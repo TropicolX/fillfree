@@ -34,13 +34,16 @@ export function StoryEditor({
   changes,
   onDone,
   onDelete,
+  from = 'name',
 }: {
   story: BankEntry;
   changes: StoryChanges;
-  /** Leaves the editor, saved or not. */
-  onDone: () => void;
+  /** Leaves the editor: with the story as it was saved, where it was. */
+  onDone: (saved?: Pick<BankEntry, 'label' | 'words' | 'facts'>) => void;
   /** Deletes the story, failing where it couldn't. */
   onDelete: () => Promise<void>;
+  /** Where focus starts: in its name, or at the end of their words, to add to them. */
+  from?: 'name' | 'words';
 }) {
   const factsHeading = useId();
   const [start] = useState(() => ({ name: nameOf(story), words: story.words }));
@@ -70,8 +73,14 @@ export function StoryEditor({
     story.facts.filter(({ id }) => !removed.includes(id)).length + added.length >= FACTS_MOST;
 
   useEffect(() => {
-    form.current?.querySelector('input')?.focus();
-  }, []);
+    if (from === 'name') {
+      form.current?.querySelector('input')?.focus();
+      return;
+    }
+    const box = form.current?.querySelector('textarea');
+    box?.focus();
+    box?.setSelectionRange(box.value.length, box.value.length);
+  }, [from]);
   useEffect(() => {
     const at = focusAt.current;
     if (at === undefined) return;
@@ -139,10 +148,15 @@ export function StoryEditor({
         }
         setSaving(true);
         setProblem(undefined);
-        changes.edit(story.id, edit).then(onDone, () => {
-          setSaving(false);
-          setProblem(ERRORS.storySaved);
-        });
+        changes.edit(story.id, edit).then(
+          () => {
+            onDone(edited(story, edit));
+          },
+          () => {
+            setSaving(false);
+            setProblem(ERRORS.storySaved);
+          },
+        );
       }}
     >
       <Field
@@ -217,7 +231,12 @@ export function StoryEditor({
         <Button variant="primary" type="submit" isDisabled={saving}>
           Save
         </Button>
-        <Button variant="link" onPress={onDone}>
+        <Button
+          variant="link"
+          onPress={() => {
+            onDone();
+          }}
+        >
           Cancel
         </Button>
         {/* Apart from saving and leaving: it takes the whole story away, with "Undo" after. */}

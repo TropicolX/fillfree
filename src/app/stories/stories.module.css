@@ -550,12 +550,18 @@
   margin-top: 0;
 }
 
-/* How strong it is, under its name and where, as a head's progress line is drawn: done segments
-   in the ground's text, the rest in their tint, and its words after them, under them where the
-   column is too narrow for both. The words say it all, so the bar is hidden from screen readers. */
-.strength {
-  --done: var(--panel-text);
+/* From 1280px, where its parts take two columns, the line runs the card's width, so "Edit story"
+   sits at its top right over the second column; the name keeps the lead's measure. */
+@media (width >= 1280px) {
+  .heading {
+    max-width: none;
+  }
+}
 
+/* How strong it is, under its name and where, as every bar on a card is drawn: done segments in
+   `--done`, the rest in their tint, and its words after them, under them where the column is too
+   narrow for both. The words say it all, so the bar is hidden from screen readers. */
+.strength {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-4);
@@ -625,7 +631,35 @@
   align-items: center;
 }
 
-/* What merging is for, with its button under it at its own width. */
+/* Its four parts, a line each: the marker, drawn as the Stories page's cards draw theirs, then the
+   part's name, and how to add it under the name where it's missing. */
+.pieces {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.piece {
+  display: flex;
+  gap: var(--space-2-5);
+  align-items: flex-start;
+}
+
+/* Its name's first line centred on the marker, which is the taller. */
+.pieceWords {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+  padding-block-start: var(--line-by-marker);
+  font: var(--type-body);
+}
+
+/* A button under what it's for, at its own width: "Add to my story" under the parts, and
+   "Merge another story" under what merging is for. */
 .told {
   display: flex;
   flex-direction: column;

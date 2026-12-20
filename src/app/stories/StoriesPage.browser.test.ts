@@ -188,7 +188,7 @@ describe('a story seen whole', () => {
         'Back to your stories',
         'Crossed in fog',
         'Harbour Ferries',
-        'Has all 4.',
+        'All 4 parts.',
         'Edit story',
         'In your words',
         'Two engines went down off the point. I brought her in on one.',
@@ -197,7 +197,11 @@ describe('a story seen whole', () => {
         'How it ended',
         'Everyone home safe',
         'Good for questions about',
+        'Pick all that fit.',
         'A disagreementA mistakeTaking the leadLearning fastA tight deadlineSomething you’re proud ofHelping someone',
+        // All four there, each ticked, and nothing to add.
+        'Its four parts',
+        'What was going on: it has itYour part: it has itHow it ended: it has itA number: it has it',
         'Keep private',
         'fillfree won’t use it in an answer or send it to your AI.',
         'Used in',
@@ -210,7 +214,9 @@ describe('a story seen whole', () => {
       { normalizeWhitespace: true },
     );
     // Only the facts they confirmed, as only they reach an answer.
-    expect(whole.getByRole('listitem').all()).toHaveLength(2);
+    expect(whole.getByRole('region', { name: 'Facts' }).getByRole('listitem').all()).toHaveLength(
+      2,
+    );
     // The list and the ways in wait under it, out of sight.
     await expect
       .element(page.getByRole('region', { name: 'Your stories 2' }))
@@ -251,12 +257,16 @@ describe('a story seen whole', () => {
       show(stories([told, FOG]).read);
       const whole = page.getByRole('article', { name: 'Covered the night rota' });
       const words = whole.getByRole('heading', { name: 'In your words' });
+      const pieces = whole.getByRole('heading', { name: 'Its four parts' });
       const people = whole.getByRole('heading', { name: 'People in it' });
       await expect.element(people).toBeVisible();
       const box = (found: typeof words) => found.element().getBoundingClientRect();
-      // Beside the rest from its top, past the lead's measure and the rule's room.
-      expect(box(people).top).toBeCloseTo(box(words).top, 0);
-      expect(box(people).left).toBeGreaterThanOrEqual(box(words).left + 540 + 2 * 32);
+      // Beside the rest from its top, its four parts first, past the lead's measure and the
+      // rule's room.
+      expect(box(pieces).top).toBeCloseTo(box(words).top, 0);
+      expect(box(pieces).left).toBeGreaterThanOrEqual(box(words).left + 540 + 2 * 32);
+      expect(box(people).left).toBe(box(pieces).left);
+      expect(box(people).top).toBeGreaterThan(box(pieces).bottom);
       for (const part of ['Send exact sums', 'Keep private']) {
         const { left } = box(whole.getByText(part, { exact: true }));
         expect(left).toBeGreaterThanOrEqual(box(people).left);
@@ -264,10 +274,17 @@ describe('a story seen whole', () => {
       for (const part of ['Used in', 'Told it twice?']) {
         expect(box(whole.getByRole('heading', { name: part })).left).toBe(box(people).left);
       }
+      // "Edit story" at the top right, level with the name, over the second column.
+      const edit = whole.getByRole('button', { name: 'Edit story' });
+      const name = whole.getByRole('heading', { name: 'Covered the night rota' });
+      expect(box(edit).right).toBeCloseTo(whole.element().getBoundingClientRect().right, 0);
+      expect(box(edit).top).toBeCloseTo(box(name).top, 0);
+      expect(box(edit).left).toBeGreaterThan(box(pieces).left);
 
-      // Under it below, in the same order.
+      // Under it below, in the same order, "Edit story" back at the end of the name's line.
       await page.viewport(1_279, 900);
       await expect.poll(() => box(people).left).toBe(box(words).left);
+      expect(box(edit).right).toBeLessThanOrEqual(box(words).left + 540);
       const themes = whole.getByRole('toolbar', { name: 'Good for questions about' });
       expect(box(people).top).toBeGreaterThan(box(themes).bottom);
     } finally {
@@ -283,11 +300,17 @@ describe('a story seen whole', () => {
       .element(whole)
       .toHaveTextContent(
         'Back to your storiesA plan you pushed back on' +
-          'Has 0 of 4. Tell it in your words to start.' +
+          '0 of 4 parts. Tell it in your words to start.' +
           'Edit storyIn your wordsNot told yet.' +
           'FactsNone yet.' +
-          'Good for questions about' +
+          'Good for questions aboutPick all that fit.' +
           'A disagreementA mistakeTaking the leadLearning fastA tight deadlineSomething you’re proud ofHelping someone' +
+          'Its four parts' +
+          'What was going on: not yetTell it in your words.' +
+          'Your part: not yetSay what you did, with “I”.' +
+          'How it ended: not yetSay how it turned out.' +
+          'A number: not yetAdd a figure: how many, how much or how long.' +
+          'Add to my story' +
           'Keep privatefillfree won’t use it in an answer or send it to your AI.' +
           'Used inNot used yet. When fillfree uses it in an answer, the application shows here.' +
           'Told it twice?Merge another story into this one, so an answer can draw on both.' +
@@ -309,7 +332,7 @@ describe('a story seen whole', () => {
     location.hash = '#/stories/s3';
     show(kept.read);
     const whole = page.getByRole('article', { name: 'The winter timetable' });
-    const said = whole.getByText('Has 3 of 4. A number would make it stronger.');
+    const said = whole.getByText('3 of 4 parts. A number would make it stronger.');
     await expect.element(said).toBeVisible();
     // The words and the bar beside them, which stay as the story changes.
     const strength = said.element().parentElement;
@@ -318,18 +341,17 @@ describe('a story seen whole', () => {
         each.getAttribute('data-state'),
       );
     expect(segments()).toEqual(['done', 'done', 'done', 'upcoming']);
-    // Under where it happened, its done segments in the page's own text colour.
+    // Under where it happened, its done segments in the brand's blue, as every bar on a card is.
     const where = whole.getByText('Harbour Ferries').element().getBoundingClientRect();
     expect(said.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(where.bottom);
     const done = strength?.querySelector('[data-state="done"]');
-    const name = whole.getByRole('heading', { name: 'The winter timetable' }).element();
-    expect(done && getComputedStyle(done).backgroundColor).toBe(getComputedStyle(name).color);
+    expect(done && getComputedStyle(done).backgroundColor).toBe('rgb(43, 59, 255)');
 
     // A figure they confirmed makes it whole.
     kept.set([
       { ...WINTER, facts: [{ id: 'f1', text: '12% fewer late sailings', confirmed: true }] },
     ]);
-    await expect.element(whole.getByText('Has all 4.')).toBeVisible();
+    await expect.element(whole.getByText('All 4 parts.')).toBeVisible();
     expect(segments()).toEqual(['done', 'done', 'done', 'done']);
   });
 
@@ -621,6 +643,92 @@ describe('a story seen whole', () => {
         .element(page.getByRole('alert'))
         .toHaveTextContent('fillfree couldn’t save that. Try again.');
       await expect.element(keep()).toBeChecked();
+    });
+  });
+
+  describe('its four parts', () => {
+    // What was going on and their part, in their words: how it ended and a number to come.
+    const HELM = story('s6', {
+      label: 'Took the helm',
+      words: 'I took the helm when the fog came in.',
+    });
+    const parts = () => page.getByRole('region', { name: 'Its four parts' });
+
+    it('ticks those it has beside it, marks the first it’s missing, and says how to add each', async () => {
+      location.hash = '#/stories/s6';
+      show(stories([HELM]).read);
+      await expect
+        .element(parts())
+        .toHaveTextContent(
+          'Its four parts' +
+            'What was going on: it has itYour part: it has it' +
+            'How it ended: not yetSay how it turned out.' +
+            'A number: not yetAdd a figure: how many, how much or how long.' +
+            'Add to my story',
+        );
+      const markers = parts()
+        .getByRole('listitem')
+        .elements()
+        .map((line) => line.querySelector('[data-mark]'));
+      expect(markers.map((marker) => marker?.getAttribute('data-mark'))).toEqual([
+        'covered',
+        'covered',
+        'next',
+        'open',
+      ]);
+      // The brand's code: done in its blue, the one it needs in the highlighter's yellow.
+      const fill = (at: number) => {
+        const marker = markers[at];
+        return marker ? getComputedStyle(marker).backgroundColor : undefined;
+      };
+      expect(fill(0)).toBe('rgb(43, 59, 255)');
+      expect(fill(2)).toBe('rgb(255, 228, 92)');
+      expect(fill(3)).toBe('rgba(0, 0, 0, 0)');
+    });
+
+    it('adds to it from the end of their words, and goes back to where they were', async () => {
+      const given: string[] = [];
+      let now = HELM;
+      const bank = stories([now]);
+      location.hash = '#/stories/s6';
+      show(bank.read, NONE_KNOWN, {
+        ...SAVED,
+        edit: (_, edit) => {
+          given.push(edit.words ?? '');
+          now = { ...now, ...edited(now, edit) };
+          bank.set([now]);
+          return Promise.resolve();
+        },
+      });
+      const add = page.getByRole('button', { name: 'Add to my story' });
+      const words = page.getByRole('textbox', { name: 'In your words', exact: true });
+      await add.click();
+      // In their words, at their end, to go on from.
+      await expect.element(words).toHaveFocus();
+      const box = words.element();
+      expect(box instanceof HTMLTextAreaElement && box.selectionStart === box.value.length).toBe(
+        true,
+      );
+      await page.getByRole('button', { name: 'Cancel' }).click();
+      await expect.element(add).toHaveFocus();
+
+      await add.click();
+      await userEvent.keyboard(' We docked on time.');
+      await page.getByRole('button', { name: 'Save' }).click();
+      expect(given).toEqual(['I took the helm when the fog came in. We docked on time.']);
+      // A number still to come: back on "Add to my story".
+      await expect.element(add).toHaveFocus();
+      await expect
+        .poll(() => parts().element().textContent)
+        .toContain('How it ended: it has itA number: not yet');
+
+      await add.click();
+      await userEvent.keyboard(' 80 aboard.');
+      await page.getByRole('button', { name: 'Save' }).click();
+      // All four: the button's gone, so back on "Edit story".
+      await expect.element(add).not.toBeInTheDocument();
+      await expect.element(page.getByRole('button', { name: 'Edit story' })).toHaveFocus();
+      await expect.element(page.getByText('All 4 parts.')).toBeVisible();
     });
   });
 

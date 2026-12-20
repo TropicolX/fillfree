@@ -12,6 +12,7 @@ import { StoryEditor } from './StoryEditor';
 import { StoryMerge } from './StoryMerge';
 import { StoryFigures } from './StoryFigures';
 import { StoryPeople } from './StoryPeople';
+import { StoryPieces } from './StoryPieces';
 import { StoryPrivate } from './StoryPrivate';
 import { StoryThemes } from './StoryThemes';
 import { shortDay } from '../short-day';
@@ -23,9 +24,10 @@ import { ErrorCode } from '../../errors/Failure';
 /*
  * A story seen whole, on the Stories page at its own address (SPEC 4.14's "view"): its name,
  * where it happened, how strong it is, their words, the facts they confirmed, how it ended, the
- * themes it's a good answer for, which the person sets here, and the applications it was used in.
- * "Edit story" changes its name, words and facts in place of the parts (`StoryEditor`), and "Merge
- * another story" makes another story it was told as part of it (`StoryMerge`).
+ * themes it's a good answer for, which the person sets here, its four parts and how to add those
+ * it's missing, and the applications it was used in. "Edit story" changes its name, words and
+ * facts in place of the parts (`StoryEditor`), as "Add to my story" does from the end of their
+ * words, and "Merge another story" makes another story it was told as part of it (`StoryMerge`).
  */
 
 /** The story open, or that it's still being read, or that there's none at its address. */
@@ -115,19 +117,29 @@ function Whole({
   known: readonly string[];
 }) {
   const { title } = storyRow(story);
-  const [editing, setEditing] = useState(false);
-  // Leaving the editor, saved or not, puts focus back on "Edit story", where they were.
+  // Where the editor's open from: its name, from "Edit story", or their words, to add to them.
+  const [editing, setEditing] = useState<'name' | 'words'>();
+  // Leaving the editor, saved or not, puts focus back on the button that opened it, where they
+  // were: on "Edit story" in place of "Add to my story" once the story as saved has all four
+  // parts, as that button goes.
   const edit = useRef<HTMLButtonElement>(null);
-  const left = useRef(false);
+  const add = useRef<HTMLButtonElement>(null);
+  const left = useRef<'edit' | 'add'>(undefined);
   useEffect(() => {
-    if (editing || !left.current) return;
-    left.current = false;
-    edit.current?.focus();
+    const to = left.current;
+    if (editing !== undefined || to === undefined) return;
+    left.current = undefined;
+    (to === 'add' ? add : edit).current?.focus();
   }, [editing]);
-  const done = useCallback(() => {
-    left.current = true;
-    setEditing(false);
-  }, []);
+  const done = useCallback(
+    (saved?: Pick<BankEntry, 'label' | 'words' | 'facts'>) => {
+      const whole =
+        saved !== undefined && storyPieces({ ...saved, taps: story.taps }).size === PIECES.length;
+      left.current = editing === 'words' && !whole ? 'add' : 'edit';
+      setEditing(undefined);
+    },
+    [editing, story.taps],
+  );
   // Leaving a merge puts focus back on "Merge another story", or on the story's name once the
   // two are one, as what it says has changed.
   const [merging, setMerging] = useState(false);
@@ -154,24 +166,25 @@ function Whole({
           {story.where !== null && <p className={styles['meta']}>{story.where.name}</p>}
           <Strength story={story} />
         </div>
-        {!editing && !merging && (
+        {editing === undefined && !merging && (
           <Button
             variant="secondary"
             ref={edit}
             onPress={() => {
-              setEditing(true);
+              setEditing('name');
             }}
           >
             Edit story
           </Button>
         )}
       </div>
-      {editing ? (
+      {editing !== undefined ? (
         <StoryEditor
           story={story}
           changes={changes}
           onDone={done}
           onDelete={() => onDelete(story)}
+          from={editing}
         />
       ) : merging ? (
         <StoryMerge story={story} others={others} changes={changes} onDone={merged} />
@@ -182,6 +195,10 @@ function Whole({
           applications={applications}
           changes={changes}
           mergeButton={mergeButton}
+          add={add}
+          onAdd={() => {
+            setEditing('words');
+          }}
           {...(others.length > 0 && {
             onMerge: () => {
               setMerging(true);
@@ -211,8 +228,8 @@ function Strength({ story }: { story: BankEntry }) {
 }
 
 /**
- * Its parts as it's read: their words, its facts, how it ended, its themes, where it was used, and
- * the way to merge another story into it, where there's another.
+ * Its parts as it's read: their words, its facts, how it ended, its themes, its four parts, where
+ * it was used, and the way to merge another story into it, where there's another.
  */
 function Parts({
   story,
@@ -220,6 +237,8 @@ function Parts({
   applications,
   changes,
   mergeButton,
+  add,
+  onAdd,
   onMerge,
 }: {
   story: BankEntry;
@@ -228,6 +247,10 @@ function Parts({
   applications: Applications;
   changes: StoryChanges;
   mergeButton: Ref<HTMLButtonElement>;
+  /** "Add to my story", under its four parts. */
+  add: Ref<HTMLButtonElement>;
+  /** Opens the editor in their words. */
+  onAdd: () => void;
   /** Opens the merge, where there's another story to merge. */
   onMerge?: () => void;
 }) {
@@ -262,6 +285,7 @@ function Parts({
         <StoryThemes story={story} changes={changes} />
       </div>
       <div className={styles['partsSide']}>
+        <StoryPieces story={story} add={add} onAdd={onAdd} />
         <StoryPeople story={story} known={known} changes={changes} />
         <StoryPrivate story={story} changes={changes} />
         <StoryFigures story={story} changes={changes} />
