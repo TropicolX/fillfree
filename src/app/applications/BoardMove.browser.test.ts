@@ -115,6 +115,25 @@ describe('moving a card on the board', () => {
     await expect.element(moved).not.toHaveAttribute('data-focus-visible');
   });
 
+  it('moves the heads’ shares with the card, as it lands', async () => {
+    await board();
+    /** How much of its head's segment a column's share fills. */
+    const filled = (name: string) => {
+      const segment = page.getByRole('heading', { name }).element().firstElementChild;
+      const share = segment?.firstElementChild;
+      return (share?.getBoundingClientRect().width ?? NaN) / (segment?.clientWidth ?? NaN);
+    };
+    expect(filled('Saved 1')).toBeCloseTo(0.5, 2);
+    expect(filled('Applied 1')).toBeCloseTo(0.5, 2);
+
+    await pressInRow(page.getByRole('button', { name: 'Move: Harbour Pilot' }), 'row');
+    await page.getByRole('menuitem', { name: 'Applied' }).click();
+
+    await expect.element(page.getByRole('heading', { name: 'Applied 2' })).toBeVisible();
+    expect(filled('Applied 2')).toBeCloseTo(1, 2);
+    expect(filled('Saved 0')).toBe(0);
+  });
+
   it('opens its menu under the card, lined up with the end of its link, not the window’s edge', async () => {
     await page.viewport(1024, 768);
     try {
