@@ -21,7 +21,7 @@ export const NOTHING_FILLED =
   'Add your details below, and fillfree puts them on application forms.';
 /** With no profile yet. */
 export const NO_PROFILE =
-  'fillfree fills in forms from your resume. Add it and check what it read.';
+  'Add your resume, and fillfree fills in forms from it. Then check what it read.';
 
 /** The line, with what goes on the highlighter apart from the words before and after it. */
 export interface ProfileLine {

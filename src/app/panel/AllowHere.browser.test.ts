@@ -22,7 +22,7 @@ const ADDRESS = 'https://careers.practice-studio.example/jobs/harbour-pilot/appl
 
 /** The ask's sentence. */
 const ASK =
-  'fillfree can read this form once you allow careers.practice-studio.example. You can take it back in Settings.';
+  'Once you allow careers.practice-studio.example, fillfree can read this form. You can take it back in Settings.';
 
 /** The ask, with the browser's answer to each press given when the test says. */
 function shown() {
@@ -108,9 +108,9 @@ describe('the panel’s ask beside a form on a site not allowed yet', () => {
         .element(page.getByRole('status').filter({ hasText: 'once you allow' }))
         .toBeVisible();
       // On the brand ground, in its lower case.
-      await expect.element(page.getByRole('region')).toMatchTextContent(/code E315 · report it/);
+      await expect.element(page.getByRole('region')).toMatchTextContent(/Code E315 · Report it/);
       await expect
-        .element(page.getByRole('link', { name: 'report it' }))
+        .element(page.getByRole('link', { name: 'Report it' }))
         .toHaveAttribute('href', '#/report?code=E315&step=form');
       expect(lines).toEqual([
         [

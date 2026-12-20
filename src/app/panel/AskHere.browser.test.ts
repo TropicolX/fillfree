@@ -119,10 +119,12 @@ describe('saving the job open on LinkedIn', () => {
     await expect
       .element(state())
       .toMatchTextContent(
-        /fillfree reads a page here only when you ask: open Easy.Apply to fill it in, or save the job for later\./,
+        /Open Easy.Apply on the job, then press “Read.Easy.Apply” here\. Or save the job for later\./,
       );
-    // The name held together, so "Easy" never ends a line without "Apply".
-    expect(state().element().textContent).toContain('Easy\u00a0Apply');
+    // The names held together, so "Easy" never ends a line without "Apply", nor the button's
+    // name a line in its middle.
+    expect(state().element().textContent).toContain('Open Easy\u00a0Apply on');
+    expect(state().element().textContent).toContain('“Read\u00a0Easy\u00a0Apply”');
     const buttons = state().getByRole('button').elements();
     expect(buttons.map((button) => button.textContent)).toEqual([
       'Read Easy Apply',
@@ -179,7 +181,7 @@ describe('saving the job open on LinkedIn', () => {
     await expect
       .element(state())
       .toMatchTextContent(
-        /fillfree reads a form here only when you ask, so open Easy.Apply first\./,
+        /Open Easy.Apply on the job, then press “Read.Easy.Apply” here\.(?! Or save)/,
       );
   });
 
@@ -253,7 +255,7 @@ describe('saving the job open on LinkedIn', () => {
     await expect
       .element(state())
       .toMatchTextContent(
-        /fillfree reads a form here only when you ask, so open Easy.Apply first\./,
+        /Open Easy.Apply on the job, then press “Read.Easy.Apply” here\.(?! Or save)/,
       );
     expect(saveButton().elements()).toHaveLength(0);
     expect(looked).toEqual([]);
@@ -269,8 +271,8 @@ describe('saving the job open on LinkedIn', () => {
     await expect
       .element(page.getByRole('alert'))
       .toMatchTextContent('fillfree couldn’t find a job on this page.');
-    const report = state().getByRole('link', { name: 'report it' });
-    await expect.element(state()).toMatchTextContent(/code E309 · report it/);
+    const report = state().getByRole('link', { name: 'Report it' });
+    await expect.element(state()).toMatchTextContent(/Code E309 · Report it/);
     await expect
       .element(report)
       .toHaveAttribute('href', `${DASHBOARD}#/report?code=E309&site=LinkedIn&step=saving`);

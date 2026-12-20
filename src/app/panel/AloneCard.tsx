@@ -25,7 +25,7 @@ export function AloneCard({ formUse, focus }: { formUse?: Use | undefined; focus
         ? {
             after: (
               <p className={savingStyles['menuTip']}>
-                to save a job from any site, <Whole>right-click</Whole> its page and choose{' '}
+                To save a job from any site, <Whole>right-click</Whole> its page and choose{' '}
                 <span className={savingStyles['menuItem']}>“Save this job to fillfree”</span>.
               </p>
             ),
@@ -33,7 +33,7 @@ export function AloneCard({ formUse, focus }: { formUse?: Use | undefined; focus
         : {})}
     >
       {explain
-        ? 'on a job page, fillfree reads the form when you ask, and fills it in with you.'
+        ? 'On a job page, fillfree reads the form when you ask, and fills it in with you.'
         : undefined}
     </EmptyState>
   );

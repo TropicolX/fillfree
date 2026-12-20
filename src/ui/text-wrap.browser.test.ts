@@ -195,8 +195,8 @@ describe('a sentence a little over a line long, in a wide box', () => {
     document.body.append(box);
     return linesOf(text);
   };
-  const SENTENCE = 'on a job page, fillfree reads the form when you ask, and fills it in with you.';
-  const TIP = 'to save a job from any site, right-click its page and choose the menu’s item.';
+  const SENTENCE = 'On a job page, fillfree reads the form when you ask, and fills it in with you.';
+  const TIP = 'To save a job from any site, right-click its page and choose the menu’s item.';
   const ENTRY = 'Filled in “Will you now or in the future require visa sponsorship?”';
   const FROM = 'From your story: The crew was short on the night run and the skipper was stuck.';
   const APPLY =

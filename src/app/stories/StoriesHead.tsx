@@ -28,7 +28,7 @@ const WAYS = {
 type Named = keyof typeof WAYS;
 
 const ANSWERS =
-  'fillfree answers “tell us about a time” questions from your stories, in your words.';
+  'From your stories, fillfree answers “tell us about a time” questions in your words.';
 
 /** The id of the control that starts `start`, from the page's own id, for focus to come back to. */
 export const startId = (base: string, start: Named | 'main' | StoryTheme): string =>

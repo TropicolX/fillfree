@@ -66,12 +66,12 @@ test('once a form has been filled from the panel, its opening card is its line a
   extensionId,
 }) => {
   await open(page, extensionId, 400);
-  const sentence = page.getByText('on a job page, fillfree reads the form when you ask');
+  const sentence = page.getByText('On a job page, fillfree reads the form when you ask');
   await expect(sentence).toBeVisible();
   // The use kept as the panel keeps it (DESIGN 7, "The panel's opening card, once used").
   await putSetting(page, 'formUsed', true);
   await page.reload();
   await expect(page.getByRole('heading', { name: 'open a job to start.' })).toBeVisible();
   await expect(sentence).toHaveCount(0);
-  await expect(page.getByText('to save a job from any site,')).toHaveCount(0);
+  await expect(page.getByText('To save a job from any site,')).toHaveCount(0);
 });

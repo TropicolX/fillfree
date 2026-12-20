@@ -14,7 +14,7 @@ export const PAST_DAYS = 30;
 
 /** How the calendar is read, said where there's nothing else to say. */
 export const CALENDAR_READ =
-  'fillfree reads your calendar every hour. Interviews with companies on your board show up here.';
+  'Every hour, fillfree reads your calendar. Interviews with companies on your board show up here.';
 
 /** What a calendar gives, said where there's none and nothing else to say. */
 export const NO_CALENDAR = 'Add your calendar’s private link, and interviews show up here.';

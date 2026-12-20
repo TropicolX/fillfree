@@ -42,7 +42,6 @@ export function SaveJobOffer({
         <Failure
           error={save.pressed.error}
           className={styles['unsaved']}
-          lowercase={surface === 'brand'}
           step="saving"
           {...(site === undefined ? {} : { site })}
         />

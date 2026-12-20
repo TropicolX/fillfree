@@ -14,12 +14,8 @@ import { KeptTick, OpenIt } from './JobSaved';
 import { useExplained, type LinkedInUse } from './linkedin-use';
 import saving from './saving.module.css';
 
-const ASK =
-  'fillfree reads a page here only when you ask. Add this person to an application to keep ' +
-  'them as a contact.';
-const NONE =
-  'fillfree reads a page here only when you ask. Save a job, and you can add the people you ' +
-  'find here to it.';
+const ASK = 'Add this person to an application to keep them as a contact.';
+const NONE = 'Save a job, and you can add the people you find here to it.';
 
 type Card = PersonToAdd & {
   to: ToAddTo[];
@@ -156,7 +152,6 @@ export function AddPerson({
           <Failure
             error={step.failed}
             className={saving['unsaved']}
-            lowercase
             step="applications"
             site={site}
           />

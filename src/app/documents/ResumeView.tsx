@@ -219,13 +219,13 @@ export function ResumeView({
           <EmptyState
             title={<>nothing to show {yet}</>}
             action={{
-              label: 'open your profile',
+              label: 'Open your profile',
               onPress: () => {
                 openProfile(profile.id);
               },
             }}
           >
-            add your name and what you’ve done to your profile, and your resume shows here.
+            Add your name and what you’ve done to your profile, and your resume shows here.
           </EmptyState>,
         )}
       </>

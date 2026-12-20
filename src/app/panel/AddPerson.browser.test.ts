@@ -112,7 +112,7 @@ describe('adding someone from their LinkedIn page', () => {
     await expect
       .element(state())
       .toMatchTextContent(
-        /fillfree reads a page here only when you ask\. Add this person to an application to keep them as a contact\./,
+        /start it\.Add this person to an application to keep them as a contact\./,
       );
     expect(state().getByRole('button').elements()).toHaveLength(1);
     expect(presses).toEqual([]);
@@ -124,9 +124,7 @@ describe('adding someone from their LinkedIn page', () => {
 
     await expect
       .element(state())
-      .toMatchTextContent(
-        /fillfree reads a page here only when you ask\. Save a job, and you can add the people you find here to it\./,
-      );
+      .toMatchTextContent(/start it\.Save a job, and you can add the people you find here to it\./);
     expect(state().getByRole('button').elements()).toHaveLength(0);
   });
 
@@ -252,7 +250,7 @@ describe('adding someone from their LinkedIn page', () => {
     open({ is: 'failed', error });
 
     await expect.element(state().getByRole('alert')).toHaveTextContent(error.words);
-    await expect.element(state()).toMatchTextContent(new RegExp(`code ${code} · report it`));
+    await expect.element(state()).toMatchTextContent(new RegExp(`Code ${code} · Report it`));
     await offer().click();
     expect(presses).toEqual([7, 7]);
     expect(state().getByRole('alert').elements()).toHaveLength(0);
