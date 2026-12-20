@@ -12,6 +12,117 @@
   max-width: var(--measure-list);
 }
 
+/* The months beside the list (DESIGN 7, "The month beside the list"): from 1280px, the list at the
+   lead's measure and the months after a hairline rule; under it, the list alone at its own. */
+.months {
+  display: none;
+}
+
+@media (width >= 1280px) {
+  .body {
+    display: grid;
+    grid-template-columns: minmax(0, var(--measure-lead)) minmax(0, 1fr);
+    gap: var(--space-8);
+    align-items: start;
+  }
+
+  .months {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    padding-inline-start: var(--space-8);
+    border-inline-start: var(--border-hairline) solid var(--panel-divider);
+  }
+}
+
+/* A month: its name in the part titles' type, then the weekday letters and its days, a
+   circle each. */
+.month {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.monthName {
+  margin: 0;
+  font: var(--type-body-strong);
+}
+
+.monthDays {
+  display: grid;
+  grid-template-columns: repeat(7, var(--month-day));
+  gap: var(--space-1);
+}
+
+.weekday {
+  color: var(--panel-muted);
+  font: var(--type-small);
+  text-align: center;
+}
+
+.day {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--month-day);
+  height: var(--month-day);
+  border-radius: var(--radius-pill);
+  color: var(--panel-text);
+  font: var(--type-small);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Today, where nothing else marks it: on the canvas, in the strong weight. */
+.day[data-today] {
+  background: var(--canvas);
+  font: var(--type-small-strong);
+}
+
+/* The brand's code, as a step's: one over filled, one to come a ring, one that needs them the
+   highlighter with the current ring. In the key, the same marks, small. */
+.day[data-mark='done'],
+.keyMark[data-mark='done'] {
+  background: var(--done);
+  color: var(--on-done);
+}
+
+.day[data-mark='coming'],
+.keyMark[data-mark='coming'] {
+  background: none;
+  box-shadow: inset 0 0 0 var(--border-control) var(--done);
+}
+
+.day[data-mark='needs'],
+.keyMark[data-mark='needs'] {
+  background: var(--highlighter);
+  box-shadow: inset 0 0 0 var(--border-control) var(--current-ring);
+  color: var(--on-highlighter);
+}
+
+.key {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+  list-style: none;
+}
+
+.keyItem {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.keyMark {
+  flex: none;
+  width: var(--step-marker);
+  height: var(--step-marker);
+  border-radius: var(--radius-pill);
+}
+
 .loading {
   display: flex;
   flex-direction: column;
