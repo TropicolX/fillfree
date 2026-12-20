@@ -351,9 +351,22 @@
   }
 }
 
-/* The job open beside the list, on the page's canvas. */
+/* The job open beside the list, on the page's canvas, with the rail's mark for the page it's on
+   at its start: a short bar, not a border down its side (DESIGN 7, "The open row marked"). */
 .current {
   background-color: var(--canvas);
+}
+
+.current::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: var(--space-1-5);
+  inline-size: var(--rail-mark-width);
+  block-size: var(--rail-mark-height);
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  translate: 0 -50%;
 }
 
 /* "Back to jobs", a link in the muted text with a chevron, on a target's height; "Close" with a
