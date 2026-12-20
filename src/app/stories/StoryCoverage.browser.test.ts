@@ -166,8 +166,26 @@ describe('the common questions the stories cover', () => {
       'Something you’re proud of',
       'Helping someone',
     ]);
-    // Its segment first, empty as it isn't covered: the card says Next, the bar only counts.
-    expect(segments(4)[0]).toBe('upcoming');
+    // The bar counts what's covered, from the left, beside the count on the title's line at its
+    // own width, not across the cards, where a segment would seem to stand for the card under it.
+    expect(segments(4)).toEqual([
+      'done',
+      'done',
+      'done',
+      'done',
+      'upcoming',
+      'upcoming',
+      'upcoming',
+    ]);
+    const title = page.getByRole('heading', { name: 'Common questions 4 of 7' }).element();
+    const chip = title.lastElementChild?.getBoundingClientRect();
+    const bar = covering(4).element().querySelector('[data-state]')?.parentElement;
+    if (chip === undefined || bar === null || bar === undefined)
+      throw new Error('No count or bar.');
+    const { left, width, top, bottom } = bar.getBoundingClientRect();
+    expect(left).toBeGreaterThan(chip.right);
+    expect(width).toBe(141);
+    expect((top + bottom) / 2).toBeCloseTo((chip.top + chip.bottom) / 2, 0);
 
     // Four across, two or one: each row ends at the list's edge, never short of it.
     for (const [width, rows] of [
@@ -215,16 +233,16 @@ describe('the common questions the stories cover', () => {
     await expect
       .element(themeRow('Taking the lead').getByRole('link'))
       .toHaveAttribute('href', '#/stories/s1');
-    // A segment for each card, in the cards' order: the covered ones done where their cards are,
-    // the rest empty, the next one's too, and nothing filling on arrival.
+    // A segment a question, the covered ones filled from the left, and nothing filling on
+    // arrival.
     expect(segments(3)).toEqual([
-      'upcoming',
-      'upcoming',
       'done',
       'done',
-      'upcoming',
-      'upcoming',
       'done',
+      'upcoming',
+      'upcoming',
+      'upcoming',
+      'upcoming',
     ]);
   });
 
@@ -303,16 +321,16 @@ describe('the common questions the stories cover', () => {
     await expect
       .element(themeRow('A disagreement'))
       .toHaveTextContent('A disagreementAsked we wait an hour');
-    // "Next" moves on to the first still open, whose card comes first now, and the covered card's
-    // own segment fills in, after it.
+    // "Next" moves on to the first still open, whose card comes first now, and the bar's fourth
+    // segment, the one the count has just gained, fills in.
     expect(segments(4)).toEqual([
-      'upcoming',
+      'done',
+      'done',
+      'done',
       'done filling',
-      'done',
-      'done',
       'upcoming',
       'upcoming',
-      'done',
+      'upcoming',
     ]);
     // It fills an empty slot: no segment was the next one's, so none was yellow to start from.
     const filling = covering(4).element().querySelector('[data-filling]');
@@ -340,11 +358,11 @@ describe('the common questions the stories cover', () => {
     await page.getByRole('button', { name: 'These are right' }).click();
 
     await expect.element(covering(4)).toBeVisible();
-    // Second, after the card "Next" has moved on to.
-    expect(segments(4)[1]).toBe('done filling');
+    // The fourth, the one the count has just gained.
+    expect(segments(4)[3]).toBe('done filling');
   });
 
-  it('fills in the segment of the card a way in covered, wherever that card is', async () => {
+  it('fills in the bar’s newest segment when a way in covers a card, wherever that card is', async () => {
     show(BANK);
     await userEvent.hover(themeRow('A tight deadline'));
     await tellOne('A tight deadline').click();
@@ -353,15 +371,16 @@ describe('the common questions the stories cover', () => {
     await page.getByRole('button', { name: 'These are right' }).click();
 
     await expect.element(covering(4)).toBeVisible();
-    // The fifth card is covered now, and the first is still the next one.
+    // The fifth card is covered now, the first is still the next one, and the bar fills its
+    // fourth segment all the same.
     expect(segments(4)).toEqual([
-      'upcoming',
-      'upcoming',
+      'done',
       'done',
       'done',
       'done filling',
       'upcoming',
-      'done',
+      'upcoming',
+      'upcoming',
     ]);
   });
 

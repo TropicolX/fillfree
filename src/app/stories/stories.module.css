@@ -230,7 +230,7 @@
   align-items: center;
 }
 
-/* The common questions the stories cover: a title with its count, a line, the segments, then the
+/* The common questions the stories cover: a title with its count and its bar, a line, then the
    seven as cards. No segment is the next one's, so one a way in covers fills an empty slot. */
 .coverage {
   --filling-from: transparent;
@@ -240,6 +240,21 @@
   flex-direction: column;
   gap: var(--space-3);
   container-type: inline-size;
+}
+
+/* The title, its count, and the count's bar beside them at the setup strip's segment size: a
+   segment a question, the covered ones filled from the left. Under the note across the cards, a
+   segment each in the cards' order didn't line up with them, as the first card takes two places
+   (DESIGN 7, "The common questions as cards"). */
+.commonHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  align-items: center;
+}
+
+.strip {
+  flex: 0 0 var(--coverage-strip);
 }
 
 /* The cards in one column, two or four, never three, five or six: the first, the next to tell,
