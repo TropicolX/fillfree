@@ -11,6 +11,7 @@ import { asksAboutFailure, followUps } from '../../questions/gaps';
 import { stepCount, stepsFor, storyFields, type StoryDraft, type StoryStep } from './story';
 import { StoryCheck } from './StoryCheck';
 import { StoryGaps } from './StoryGaps';
+import { NOT_ASKED } from './not-asked';
 import { StoryWho } from './StoryWho';
 import { unplaced, type Unplaced } from '../../writing/people';
 import styles from './story-card.module.css';
@@ -40,7 +41,7 @@ const EXAMPLE =
  * story's missing, found in code. Every step can be skipped, and what they gave is kept as they
  * go (`onKeep`), so leaving half way still helps the next draft. Each step ends in its way on and
  * "Skip"; "I'll type it myself", which leaves at any step, keeping what it was given, for the
- * question's own card to ask it, and "Don't ask me this kind again" are in the menu that ends its
+ * question's own card to ask it, and "Don't ask me for stories again" are in the menu that ends its
  * title line (DESIGN 7, "One way past a capture card").
  */
 export function StoryCard({
@@ -84,7 +85,7 @@ export function StoryCard({
    * Ferries asked me" and "I used Python" aren't.
    */
   known?: readonly string[];
-  /** "Don't ask me this kind again"; left out where the kind can't be turned off. */
+  /** "Don't ask me for stories again"; left out where the kind can't be turned off. */
   onNotAsked?: () => void;
   /**
    * Where the browser would hear them, for telling the story out loud (SPEC 4.14's talking); left
@@ -177,7 +178,7 @@ export function StoryCard({
     ...(onType === undefined
       ? []
       : [{ id: 'type', label: inside?.leave ?? 'I’ll type it myself' }]),
-    ...(onNotAsked === undefined ? [] : [{ id: 'not', label: 'Don’t ask me this kind again' }]),
+    ...(onNotAsked === undefined ? [] : [{ id: 'not', label: NOT_ASKED['a-time-when'] }]),
   ];
   const menu = rarer.length > 0 && (
     <MoreMenu

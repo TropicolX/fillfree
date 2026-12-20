@@ -13,6 +13,7 @@ import { fakeRecognition } from '../../speech/fake-recognition';
 import type { Hook } from '../../research/hooks';
 import type { Speech } from '../../ui/components/SayIt';
 import type { Hooks, SiteStep } from './HookTicks';
+import type { TapKind } from './seen';
 import { TapCard, type Tapped, type TapQuestion } from './TapCard';
 import { boxesOf, leftLine, whyAsks, whyDraft, whyParts, type PartWords } from './why-here';
 import { fromMenu, inMenu, more } from './more-menu.fixture';
@@ -58,6 +59,7 @@ const write = (tapped: Tapped, line: string) =>
     .join(', ');
 
 function show({
+  kind = 'how-you-work',
   notAsked = true,
   takeFocus = false,
   asks = ASKS,
@@ -70,6 +72,7 @@ function show({
   parts,
   leftOut,
 }: {
+  kind?: TapKind;
   notAsked?: boolean;
   takeFocus?: boolean;
   asks?: readonly TapQuestion[];
@@ -97,6 +100,7 @@ function show({
     flushSync(() => {
       root?.render(
         createElement(TapCard, {
+          kind,
           question,
           asks,
           ...(parts === undefined ? {} : { parts }),
@@ -373,13 +377,18 @@ describe('a tap card', () => {
       .toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('names the kind its menu stops, as Settings lists it', async () => {
+    show({ kind: 'why', question: 'Why do you want to work at Harbourline?' });
+    expect(await inMenu()).toEqual(['Don’t ask me why I want a job again']);
+  });
+
   it('lets them type it themselves, or turn the kind off', async () => {
     const { typed, turnedOff } = show();
 
     // Its way past it beside "Write it"; turning the kind off in the menu ending its title line.
     await userEvent.click(page.getByRole('button', { name: 'I’ll type it myself' }));
-    expect(await inMenu()).toEqual(['Don’t ask me this kind again']);
-    await fromMenu('Don’t ask me this kind again');
+    expect(await inMenu()).toEqual(['Don’t ask me how I work again']);
+    await fromMenu('Don’t ask me how I work again');
 
     expect(typed).toEqual([true]);
     expect(turnedOff).toEqual([true]);

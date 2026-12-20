@@ -114,6 +114,7 @@ describe('a box with a long answer in it', () => {
   it('shows all of a long line typed on a tap card, and again as they come back to it', async () => {
     show(
       createElement(TapCard, {
+        kind: 'why',
         question: 'What draws you to working on the water?',
         asks: whyAsks().asks,
         write: (tapped, line) => whyDraft(tapped, line, []),

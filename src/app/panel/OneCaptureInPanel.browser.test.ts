@@ -105,7 +105,7 @@ describe('one new capture an application', () => {
 
   it('asks nothing of a kind they turned off, after a restart too', async () => {
     const first = await beside([field('e1', 'First name'), open('e5', DISAGREED)]);
-    await fromMenu('Don’t ask me this kind again');
+    await fromMenu('Don’t ask me for stories again');
     expect(first.world.turnedOff).toEqual(['a-time-when']);
     await expect.element(box(DISAGREED)).toBeVisible();
 
