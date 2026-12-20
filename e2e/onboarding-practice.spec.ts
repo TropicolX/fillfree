@@ -452,10 +452,11 @@ test('when the card goes, the steps come back and nothing in the log rises in ag
   await settled(page);
   await card.getByRole('button', { name: 'I’ll type it myself' }).click();
   await expect(card).toHaveCount(0);
+  // What's left the practice form doesn't mark as needed, so no section is the next one.
   await expect(sectionsOf(panel)).toHaveText([
     'Contact details, done',
     'Experience, done',
-    'Questions, now',
+    'Questions, to do',
   ]);
   await expect(logOf(panel)).toHaveCount(5);
   // Each line rose in once, as it arrived; none rises again as the log unfolds.

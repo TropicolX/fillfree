@@ -55,18 +55,35 @@ describe('the side panel’s sections', () => {
     ]);
   });
 
-  it('once over, the first section with anything left is current: the person’s', () => {
+  it('once a run has done all it can, the first section with a field the form needs is current, and none where only optional ones are left', () => {
+    const needed = (each: Step): Step => ({ ...each, field: { ...each.field, required: true } });
     const form = [
       step('first-name', 'nobody'),
-      step('current-company', 'nobody'),
-      step('visa-sponsorship', 'person'),
+      step('cover-letter', 'person'),
+      needed(step('visa-sponsorship', 'person')),
       step('question', 'model'),
     ];
     expect(states(form, 'over')).toEqual([
       'Contact details: done',
-      'Experience: done',
+      'Documents: upcoming',
       'Questions: current',
     ]);
+    // Only optional ones left: the form is ready to send, and nothing is marked as the next.
+    expect(
+      states(
+        form.map((each) => ({ ...each, field: { ...each.field, required: false } })),
+        'over',
+      ),
+    ).toEqual(['Contact details: done', 'Documents: upcoming', 'Questions: upcoming']);
+  });
+
+  it('once a run is stopped with fields left it fills, the first section with anything left is current: where it stopped', () => {
+    const form = [
+      step('first-name', 'nobody'),
+      step('email', 'code'),
+      step('cover-letter', 'person'),
+    ];
+    expect(states(form, 'over')).toEqual(['Contact details: current', 'Documents: upcoming']);
   });
 
   it('with a card asking, the section of its field is current, not the first with anything left', () => {
