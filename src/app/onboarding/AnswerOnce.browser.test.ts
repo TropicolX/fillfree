@@ -2,6 +2,7 @@ import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, expect, it } from 'vitest';
+import { page } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { AnswerOnce } from './AnswerOnce';
@@ -14,10 +15,11 @@ import styles from './answer-once.module.css';
 
 let root: Root | undefined;
 
-afterEach(() => {
+afterEach(async () => {
   root?.unmount();
   root = undefined;
   document.body.replaceChildren();
+  await page.viewport(414, 896);
 });
 
 /** A promise that settles only when the test says so. */
@@ -142,6 +144,9 @@ it('keeps the column on the left as the cardâ€™s answers are read, so it doesnâ€
 });
 
 it('lists the questions as rows of one card, the one the card asks on the highlighter, the rest quiet words, not choices', async () => {
+  // A window as wide as the step it draws: the title's size follows the window (DESIGN 5), and in
+  // the test's 414px one its fractional size set the rows a hundred-thousandth apart in Firefox.
+  await page.viewport(1280, 900);
   const settings = {
     get: (key: string) =>
       key === 'workIn'

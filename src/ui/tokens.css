@@ -117,7 +117,10 @@
   --font-code: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; /* added: values to copy */
   --type-hero: 800 clamp(56px, 7.7vw, 112px) / 0.95 var(--font-display);
   --type-hero-tracking: -0.02em; /* changed: the reference's -0.05em touched "of", "co", "it" */
-  --type-step: 800 64px / 1 var(--font-display); /* onboarding step titles */
+
+  /* Onboarding step titles. A highlighted word never wraps, so under 460px it scales with the window,
+     to 39px at 320, where "never again." fits the 240px left it (DESIGN 5). */
+  --type-step: 800 clamp(36px, 17.8vw - 18px, 64px) / 1 var(--font-display);
   --type-step-tracking: -0.02em; /* changed: the reference's -0.045em touched the same */
   --type-step-lead: 400 18px / 1.5 var(--font-text); /* added: the onboarding reference's lead */
   --type-head-band: 800 40px / 1 var(--font-display); /* added: a working page's line in its band */

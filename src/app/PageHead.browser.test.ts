@@ -117,12 +117,19 @@ describe('a head as a band', () => {
   });
 
   it('is the full head otherwise: the line at 64px, the ways under the words, and the picture', async () => {
-    const full = head(false, 1024);
-    await expect.element(page.getByRole('button', { name: 'Import a CSV' })).toBeVisible();
+    // The line's size follows the window under 460px (DESIGN 5), so the window is the dashboard's
+    // narrowest, as the head is; it goes back to how the tests after this one expect it.
+    await page.viewport(1024, 900);
+    try {
+      const full = head(false, 1024);
+      await expect.element(page.getByRole('button', { name: 'Import a CSV' })).toBeVisible();
 
-    expect(getComputedStyle(full.line).fontSize).toBe('64px');
-    expect(getComputedStyle(full.head).paddingBlockStart).toBe('40px');
-    expect(full.ways.top).toBeGreaterThan(full.says.bottom);
-    expect(full.head.textContent).toContain('A picture');
+      expect(getComputedStyle(full.line).fontSize).toBe('64px');
+      expect(getComputedStyle(full.head).paddingBlockStart).toBe('40px');
+      expect(full.ways.top).toBeGreaterThan(full.says.bottom);
+      expect(full.head.textContent).toContain('A picture');
+    } finally {
+      await page.viewport(414, 896);
+    }
   });
 });

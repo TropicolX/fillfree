@@ -135,3 +135,39 @@ test('the big display type keeps apart the letters read together, at the step’
     ).toEqual([]);
   }
 });
+
+test('in a 320px window the step’s type, at its smallest, keeps the same letters apart', async ({
+  page,
+  extensionId,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html`);
+  await page.evaluate(async () => {
+    await document.fonts.load(`800 39px 'fillfree display'`);
+  });
+  const gaps = await clearBetween(page, { font: '--type-step', tracking: '--type-step-tracking' });
+  expect(gaps.length).toBeGreaterThan(20);
+  expect(
+    gaps.filter(({ clear }) => clear < 1).map(({ pair, clear }) => `${pair} ${String(clear)}`),
+  ).toEqual([]);
+});
+
+// A highlighted word never wraps, so the step's size scales with a narrow window (DESIGN 5): the
+// longest, "never again.", stays inside its title from 320px up.
+test('a step title’s longest highlighted words stay inside it from a 320px window up', async ({
+  page,
+  extensionId,
+}) => {
+  for (const width of [320, 360, 400, 440]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(`chrome-extension://${extensionId}/onboarding.html#/answers`);
+    const title = page.getByRole('heading', { level: 1 });
+    await expect(title).toHaveText('answer once, never again.');
+    const over = await title.evaluate((heading) => {
+      const marked = heading.querySelector('[data-sweep]');
+      if (marked === null) throw new Error('The title has no highlighter');
+      return marked.getBoundingClientRect().right - heading.getBoundingClientRect().right;
+    });
+    expect(over, `${String(width)}px`).toBeLessThanOrEqual(0);
+  }
+});
