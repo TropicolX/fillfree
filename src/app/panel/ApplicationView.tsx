@@ -435,6 +435,7 @@ function Run({
             >
               {tapping ? (
                 <TapCard
+                  kind={tap.kind}
                   question={card.question}
                   asks={tap.asks}
                   lineLabel={tap.lineLabel}

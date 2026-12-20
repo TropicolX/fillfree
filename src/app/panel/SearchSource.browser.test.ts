@@ -88,6 +88,7 @@ function show(hooks: Hooks, search: SearchStep, site?: SiteStep) {
     flushSync(() => {
       root?.render(
         createElement(TapCard, {
+          kind: 'why',
           question: 'Why do you want to work at Harbourline?',
           asks: whyAsks().asks,
           write: (tapped: Tapped, line: string) => whyDraft(tapped, line, all),

@@ -448,7 +448,7 @@ describe('the story card', () => {
     const turnedOff: true[] = [];
     show(undefined, undefined, () => turnedOff.push(true));
 
-    await fromMenu('Don’t ask me this kind again');
+    await fromMenu('Don’t ask me for stories again');
     expect(turnedOff).toEqual([true]);
 
     root?.unmount();
@@ -468,10 +468,10 @@ describe('the story card', () => {
     // Under the taps, Skip alone; the rest in the menu, not on the card.
     await expect.element(skip).toBeVisible();
     expect(box('Skip').top).toBeGreaterThan(box('Something else').bottom);
-    for (const rarer of ['I’ll type it myself', 'Don’t ask me this kind again']) {
+    for (const rarer of ['I’ll type it myself', 'Don’t ask me for stories again']) {
       expect(page.getByRole('button', { name: rarer }).query()).toBeNull();
     }
-    expect(await inMenu()).toEqual(['I’ll type it myself', 'Don’t ask me this kind again']);
+    expect(await inMenu()).toEqual(['I’ll type it myself', 'Don’t ask me for stories again']);
 
     // On "Tell it", "Next" stays the microphone's secondary, and Skip is 16px after it on its
     // row, at the panel's widest and its narrowest.

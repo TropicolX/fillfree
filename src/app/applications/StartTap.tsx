@@ -67,6 +67,7 @@ export function StartTap({
   const { parts } = tap;
   return (
     <TapCard
+      kind={kind}
       question={question}
       asks={tap.asks}
       lineLabel={tap.lineLabel}

@@ -122,7 +122,7 @@ describe('the story cards asked before a queue starts', () => {
     await expect.element(button('Skip this step')).toBeVisible();
     await expect.element(button('Skip')).not.toBeInTheDocument();
     // Its rarer ways in the menu ending the question's line.
-    expect(await inMenu()).toEqual(['Skip this question', 'Don’t ask me this kind again']);
+    expect(await inMenu()).toEqual(['Skip this question', 'Don’t ask me for stories again']);
 
     await button('Something you shipped that broke').click();
     await button('Harbour Ferries').click();
@@ -162,7 +162,7 @@ describe('the story cards asked before a queue starts', () => {
   it('asks no more story cards once they say not to ask this kind again', async () => {
     const { off, step } = show([capture(FAILED, ['1']), capture(DISAGREED, ['2'])]);
 
-    await fromMenu('Don’t ask me this kind again');
+    await fromMenu('Don’t ask me for stories again');
 
     await expect.element(step).not.toBeInTheDocument();
     expect(off).toEqual(['a-time-when']);

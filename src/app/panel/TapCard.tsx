@@ -20,6 +20,8 @@ import {
   type SiteStep,
 } from './HookTicks';
 import { PartBox } from './PartBox';
+import { NOT_ASKED } from './not-asked';
+import type { TapKind } from './seen';
 import { HOOKS, type PartWords } from './why-here';
 
 /** One tap question on a tap card: its prompt, its chips, and whether more than one is picked. */
@@ -59,6 +61,7 @@ export type Tapped = Readonly<Record<string, readonly string[]>>;
  * card then asks it.
  */
 export function TapCard({
+  kind,
   question,
   asks,
   lineLabel = 'In your own words (optional)',
@@ -120,7 +123,9 @@ export function TapCard({
   onUse: (answer: { words: string; tapped: Tapped; line: string; drafted: string }) => void;
   /** They'd rather write it themselves. */
   onType: () => void;
-  /** "Don't ask me this kind again"; left out where the kind can't be turned off. */
+  /** The kind it asks, which the way to stop it names ("Don't ask me how I work again"). */
+  kind: TapKind;
+  /** The way to stop the kind; left out where the kind can't be turned off. */
   onNotAsked?: () => void;
   /**
    * Where the browser would hear them, for saying the line rather than typing it (SPEC 4.14's
@@ -239,13 +244,13 @@ export function TapCard({
         }),
   };
 
-  // "Don't ask me this kind again", rarer than the way past it beside "Write it": in a menu at the
+  // The way to stop the kind, rarer than the way past it beside "Write it": in a menu at the
   // end of the title line, as the story card has it (DESIGN 7, "One way past a capture card").
   // Not over a draft, as it would go with the card.
   const menu = onNotAsked !== undefined && draft === undefined && (
     <MoreMenu
       label="More for this question"
-      items={[{ id: 'not', label: 'Don’t ask me this kind again' }]}
+      items={[{ id: 'not', label: NOT_ASKED[kind] }]}
       onAction={onNotAsked}
     />
   );

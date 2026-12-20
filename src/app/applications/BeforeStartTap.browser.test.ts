@@ -370,7 +370,7 @@ describe('the tap cards asked before a queue starts', () => {
       capture(WINTER, 'opinion', ['2']),
     ]);
 
-    await fromMenu('Don’t ask me this kind again');
+    await fromMenu('Don’t ask me how I work again');
 
     await expect.element(step.getByRole('heading', { level: 4 })).toHaveTextContent(WINTER);
     expect(off).toEqual(['how-you-work']);

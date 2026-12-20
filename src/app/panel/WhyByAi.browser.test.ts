@@ -54,6 +54,7 @@ function show() {
   flushSync(() => {
     root?.render(
       createElement(TapCard, {
+        kind: 'why',
         question: QUESTION,
         asks: whyAsks().asks,
         write: (tapped: Tapped, line: string) => whyDraft(tapped, line, OFFERED),
