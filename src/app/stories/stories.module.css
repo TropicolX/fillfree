@@ -231,8 +231,11 @@
 }
 
 /* The common questions the stories cover: a title with its count, a line, the segments, then the
-   seven as cards. */
+   seven as cards. No segment is the next one's, so one a way in covers fills an empty slot. */
 .coverage {
+  --filling-from: transparent;
+  --filling-edge: var(--input-border);
+
   display: flex;
   flex-direction: column;
   gap: var(--space-3);

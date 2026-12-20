@@ -139,7 +139,8 @@ describe('what’s left of setting up, in the side panel', () => {
     expect(lines[0]?.bottom).toBeLessThanOrEqual(lines[1]?.top ?? 0);
     expect(lines[1]?.bottom).toBeLessThanOrEqual(lines[2]?.top ?? 0);
     expect(getComputedStyle(page.getByText('Check your profile').element()).fontWeight).toBe('700');
-    expect(statesOn(row)).toEqual(['done', 'done', 'current', 'upcoming', 'upcoming', 'upcoming']);
+    // The bar counts what's done; the step to do next is the line over it, not a segment.
+    expect(statesOn(row)).toEqual(['done', 'done', 'upcoming', 'upcoming', 'upcoming', 'upcoming']);
     // Its × at its top right, a target of its own, the words kept clear of it.
     const hide = page
       .getByRole('button', { name: 'Hide Finish setting up' })
@@ -159,8 +160,9 @@ describe('what’s left of setting up, in the side panel', () => {
       name: 'Finish setting up Add your resume 6 steps, a couple of minutes',
     });
     await expect.element(button).toBeVisible();
+    // None done, none filled: "Add your resume" over the bar says where to start.
     expect(statesOn(button.element())).toEqual([
-      'current',
+      'upcoming',
       'upcoming',
       'upcoming',
       'upcoming',

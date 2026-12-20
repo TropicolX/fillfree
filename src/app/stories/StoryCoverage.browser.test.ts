@@ -166,7 +166,8 @@ describe('the common questions the stories cover', () => {
       'Something you’re proud of',
       'Helping someone',
     ]);
-    expect(segments(4)[0]).toBe('current');
+    // Its segment first, empty as it isn't covered: the card says Next, the bar only counts.
+    expect(segments(4)[0]).toBe('upcoming');
 
     // Four across, two or one: each row ends at the list's edge, never short of it.
     for (const [width, rows] of [
@@ -214,10 +215,10 @@ describe('the common questions the stories cover', () => {
     await expect
       .element(themeRow('Taking the lead').getByRole('link'))
       .toHaveAttribute('href', '#/stories/s1');
-    // A segment for each card, in the cards' order: the next one now, the covered ones done
-    // where their cards are, the rest to do, and nothing filling on arrival.
+    // A segment for each card, in the cards' order: the covered ones done where their cards are,
+    // the rest empty, the next one's too, and nothing filling on arrival.
     expect(segments(3)).toEqual([
-      'current',
+      'upcoming',
       'upcoming',
       'done',
       'done',
@@ -305,7 +306,7 @@ describe('the common questions the stories cover', () => {
     // "Next" moves on to the first still open, whose card comes first now, and the covered card's
     // own segment fills in, after it.
     expect(segments(4)).toEqual([
-      'current',
+      'upcoming',
       'done filling',
       'done',
       'done',
@@ -313,6 +314,10 @@ describe('the common questions the stories cover', () => {
       'upcoming',
       'done',
     ]);
+    // It fills an empty slot: no segment was the next one's, so none was yellow to start from.
+    const filling = covering(4).element().querySelector('[data-filling]');
+    if (filling === null) throw new Error('Nothing fills in.');
+    expect(getComputedStyle(filling).backgroundColor).toBe('rgba(0, 0, 0, 0)');
     await expect
       .element(themeRow('A mistake'))
       .toHaveTextContent('A mistakeNext1 private storyTell one');
@@ -350,7 +355,7 @@ describe('the common questions the stories cover', () => {
     await expect.element(covering(4)).toBeVisible();
     // The fifth card is covered now, and the first is still the next one.
     expect(segments(4)).toEqual([
-      'current',
+      'upcoming',
       'upcoming',
       'done',
       'done',

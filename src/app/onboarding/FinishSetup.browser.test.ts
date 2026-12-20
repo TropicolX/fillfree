@@ -68,7 +68,8 @@ describe('“Finish setting up” on the dashboard', () => {
     const states = [...region().element().querySelectorAll('[data-state]')].map((each) =>
       each.getAttribute('data-state'),
     );
-    expect(states).toEqual(['done', 'done', 'current', 'upcoming', 'upcoming', 'upcoming']);
+    // The bar counts what's done; the step to do next is the button under it, not a segment.
+    expect(states).toEqual(['done', 'done', 'upcoming', 'upcoming', 'upcoming', 'upcoming']);
 
     expect(stepsLinked()).toEqual([
       ['Check your profile', '#/profile'],
