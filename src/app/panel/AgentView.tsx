@@ -5,7 +5,7 @@ import { sectionsOf } from '../../engine/sections';
 import { ActivityLog } from '../../ui/components/ActivityLog';
 import { Button } from '../../ui/components/Button';
 import { OneForYou } from '../../ui/components/OneForYou';
-import { Segments, Steps } from '../../ui/components/Progress';
+import { Steps } from '../../ui/components/Progress';
 import { ErrorCode } from '../../errors/Failure';
 import { WrittenForAnAI } from '../WrittenForAnAI';
 import type { AgentShown } from './agent-panel';
@@ -125,7 +125,6 @@ export function AgentView({
       </div>
       {sections !== undefined && (
         <div className={styles['progress']}>
-          <Segments states={sections.map(({ state: each }) => each)} shares={sections} />
           <div className={styles['steps']}>
             <Steps steps={sections} pop label="The form’s sections" />
           </div>

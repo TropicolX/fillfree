@@ -5,7 +5,7 @@ import { ActivityLog } from '../../ui/components/ActivityLog';
 import { isLinkedIn } from '../../page/layer/layer';
 import { Button } from '../../ui/components/Button';
 import moment from '../../ui/components/moment.module.css';
-import { FitScore, Segments, Steps } from '../../ui/components/Progress';
+import { FitScore, Steps } from '../../ui/components/Progress';
 import { ErrorState } from '../../ui/components/States';
 import keptLine from '../../ui/components/tap-card.module.css';
 import { ERRORS, NAMED_ERRORS, named } from '../../errors/errors';
@@ -31,7 +31,7 @@ import { tapDraft } from './tapping';
 import { boxesOf, leftLine } from './why-here';
 import { TapCard } from './TapCard';
 import { WhatGoesIn } from './WhatGoesIn';
-import { withLeft } from './sections-left';
+import { withLeft, withTheirs } from './sections-left';
 import type { ApplicationActions } from './application-actions';
 import { cardNow, cardProblem, cardsFor } from './cards';
 import { askedBy, finishOf, leftFor, markedOf, quoted, statusOf, type RunState } from './run-words';
@@ -233,13 +233,18 @@ function Run({
   // Whether a card has been here, so the steps that come back as it goes fade in, not jump in.
   const [hadCard, setHadCard] = useState(card !== undefined);
   if (card !== undefined && !hadCard) setHadCard(true);
-  // The steps mark where the card asks, once it does. Before a run, or after a stop, the bar shows
-  // what one will fill, as "What goes in" lists it.
+  // The steps mark where the card asks, once it does. Before a run, while it fills, or after a
+  // stop, what a run fills is "to come" in each section until it's done, and the rest the
+  // person's, as "What goes in" lists it.
   const sections = sectionsOf(
     steps,
     phaseOf(run),
     asked?.topic,
-    new Set(run.state === 'ready' || run.state === 'stopped' ? proposed.map(({ id }) => id) : []),
+    new Set(
+      run.state === 'ready' || run.state === 'stopped' || run.state === 'filling'
+        ? proposed.map(({ id }) => id)
+        : [],
+    ),
   );
   // The question that gets the story card asks for a story first (SPEC 4.14). Once it's closed,
   // the question's own card offers what they told it, to use or change.
@@ -364,18 +369,24 @@ function Run({
               status line about it): not for a form fillfree has nothing to put in. */}
           {run.state !== 'empty' && run.state !== 'nothing' && (
             <div className={styles['progress']}>
-              <Segments states={sections.map(({ state }) => state)} shares={sections} />
-              {/* After a fill, a section with anything left says how much, as the line over it
-                  counts what's left for them. While a card asks, they make way for it, as on
-                  onboarding's practice run: the line and the bar say where the form is, and the
-                  card needs the room (DESIGN 7, "The panel's working views are calm"). */}
+              {/* Each section's marker is its progress (DESIGN 7, "The form's steps carry its
+                  progress"). Before a run, a section with fields only the person can answer says
+                  how many; after a fill, one with anything left says how much, as the line over
+                  them counts it. While a card asks, they make way for it, as on onboarding's
+                  practice run: the line says the count, and the card needs the room. */}
               <div
                 className={styles['steps']}
                 data-leaving={card === undefined ? undefined : ''}
                 data-back={card === undefined && hadCard ? '' : undefined}
               >
                 <Steps
-                  steps={run.state === 'filled' ? withLeft(sections) : sections}
+                  steps={
+                    run.state === 'filled'
+                      ? withLeft(sections)
+                      : run.state === 'ready' || run.state === 'stopped'
+                        ? withTheirs(sections)
+                        : sections
+                  }
                   pop
                   label="The form’s sections"
                 />

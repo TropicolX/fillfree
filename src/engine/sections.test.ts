@@ -120,6 +120,28 @@ describe('the side panel’s sections', () => {
     expect(shares()[0]).toBe('Contact details: 0.25 0');
   });
 
+  it('counts the fields left that no run will fill, the person’s, and their share', () => {
+    const form = [
+      step('first-name', 'nobody'),
+      step('email', 'code'),
+      step('phone', 'code'),
+      step('location', 'person'),
+      step('question', 'model'),
+    ];
+    const theirs = (fills?: ReadonlySet<string>) =>
+      sectionsOf(form, 'ready', undefined, fills).map(
+        ({ label, theirs: count, theirsShare }) =>
+          `${label}: ${String(count)} ${String(theirsShare)}`,
+      );
+    // Before a run, what it won't fill is theirs: here the location, and the question.
+    expect(theirs(new Set(['email', 'phone']))).toEqual([
+      'Contact details: 1 0.25',
+      'Questions: 1 1',
+    ]);
+    // With nothing to fill, everything left is theirs, and nothing done is.
+    expect(theirs()[0]).toBe('Contact details: 3 0.75');
+  });
+
   it('counts what’s still to do in each section', () => {
     const form = [
       step('first-name', 'nobody'),

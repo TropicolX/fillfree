@@ -10,6 +10,12 @@ export interface Step {
   state: StepState;
   /** A word on what's left in it, at the row's end: "1 left". */
   note?: string;
+  /**
+   * A form's section: the share of its fields done, and the share left that no run will fill,
+   * the person's, 0 to 1. With them its marker is a ring filling with them.
+   */
+  done?: number;
+  theirsShare?: number;
 }
 
 /**
@@ -108,55 +114,59 @@ export function TargetBar({ done, of }: { done: number; of: number }) {
   );
 }
 
-/** How much of a segment's step is done, and how much more is ready to be: shares, 0 to 1. */
-export interface Share {
-  done: number;
-  ready: number;
-}
-
-/** A share as a segment draws it: a layer from the left, as wide as its share. */
-const layer = (className: string | undefined, share: number) => (
-  <span
-    className={`${styles['share'] ?? ''} ${className ?? ''}`}
-    style={{ '--share': String(Math.min(1, Math.max(0, share))) } as CSSProperties}
-  />
-);
-
 /**
  * The segments alone, for a bar that says where things stand in words beside them. `filling` is a
  * done segment whose step has just finished: it fills from the left over the current look it had
- * (SPEC 4.1's medium moment). With `shares`, each segment shows how much of its step is done, and
- * how much more is ready to be, from the left over its own look.
+ * (SPEC 4.1's medium moment).
  */
-export function Segments({
-  states,
-  filling,
-  shares,
-}: {
-  states: readonly StepState[];
-  filling?: number;
-  shares?: readonly Share[];
-}) {
+export function Segments({ states, filling }: { states: readonly StepState[]; filling?: number }) {
   return (
     <div className={styles['segments']} aria-hidden="true">
-      {states.map((state, index) => {
-        const share = shares?.[index];
-        return index === filling ? (
+      {states.map((state, index) =>
+        index === filling ? (
           <span key={index} className={styles['segment']} data-state={state} data-filling="">
             <span className={`${styles['fill'] ?? ''} ${moment['fill'] ?? ''}`} />
           </span>
         ) : (
-          <span key={index} className={styles['segment']} data-state={state}>
-            {share !== undefined && (
-              <>
-                {layer(styles['shareReady'], share.done + share.ready)}
-                {layer(styles['shareDone'], share.done)}
-              </>
-            )}
-          </span>
-        );
-      })}
+          <span key={index} className={styles['segment']} data-state={state} />
+        ),
+      )}
     </div>
+  );
+}
+
+/** A share as an arc of the ring: so much of its length, starting so far round. */
+const arc = (share: number, from = 0): CSSProperties => {
+  const length = Math.min(100, Math.max(0, share * 100));
+  return { strokeDasharray: `${String(length)} 100`, strokeDashoffset: String(-from * 100) };
+};
+
+/**
+ * A form section's marker, as its progress (DESIGN 7, "The form's steps carry its progress"): an
+ * empty ring, its fields done as an arc of the done colour from the top, then the person's as an
+ * arc of the highlighter.
+ */
+function Ring({ done, theirs }: { done: number; theirs: number }) {
+  return (
+    <svg className={styles['ring']} viewBox="0 0 22 22" aria-hidden="true">
+      <circle className={styles['track']} cx="11" cy="11" r="9.5" pathLength="100" />
+      <circle
+        className={styles['arcTheirs']}
+        cx="11"
+        cy="11"
+        r="9.5"
+        pathLength="100"
+        style={arc(theirs, done)}
+      />
+      <circle
+        className={styles['arcDone']}
+        cx="11"
+        cy="11"
+        r="9.5"
+        pathLength="100"
+        style={arc(done)}
+      />
+    </svg>
   );
 }
 
@@ -183,11 +193,12 @@ export function Steps({
 }) {
   return (
     <ol className={styles['steps']} aria-label={label}>
-      {steps.map(({ label, state, note }) => (
+      {steps.map(({ label, state, note, done, theirsShare }) => (
         <li
           key={label}
           className={styles['step']}
           data-state={state}
+          data-ring={done === undefined ? undefined : ''}
           aria-current={state === 'current' ? 'step' : undefined}
         >
           {/* A new marker for each state, so a check that pops does so as the step is done. */}
@@ -201,7 +212,11 @@ export function Steps({
                 <path d="M5 12.5l4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             )}
-            {state === 'current' && <span className={styles['dot']} />}
+            {state !== 'done' && done !== undefined ? (
+              <Ring done={done} theirs={theirsShare ?? 0} />
+            ) : (
+              state === 'current' && <span className={styles['dot']} />
+            )}
           </span>
           <span>
             {label}

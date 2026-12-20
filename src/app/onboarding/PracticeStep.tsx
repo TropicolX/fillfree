@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import type { BankRepository } from '../../bank/repository';
 import type { Answers, Step } from '../../engine/plan';
 import { sectionsOf, type RunPhase } from '../../engine/sections';
+import { withTheirs } from '../panel/sections-left';
 import { fill } from '../../page/fill/fill';
 import type { ProfilesRepository } from '../../profiles/profiles-repository';
 import type { SettingsRepository } from '../../storage/settings';
@@ -174,6 +175,13 @@ export function PracticeStep({
       : run?.state === 'stopped' || run?.state === 'filled'
         ? 'over'
         : 'ready';
+  // What a run fills, code's fields, until each is done, a stopped run's rest too: the rest of
+  // what's left is the person's (DESIGN 7, "The form's steps carry its progress").
+  const byCode = new Set(
+    run?.state === 'filled'
+      ? []
+      : planned.filter((step) => step.by === 'code').map((step) => step.field.id),
+  );
   const fillIt = () => {
     const shown = form.current;
     if (shown === null || answers === undefined || running.current) return;
@@ -321,7 +329,11 @@ export function PracticeStep({
             run={run.state === 'filled' ? { ...run, yours: left } : run}
             // The steps mark where the card asks, while it asks. Once its answer is in, the card
             // stays only to say it was saved, and the steps follow what's left.
-            sections={sectionsOf(planned, phase, why?.topic)}
+            sections={
+              phase === 'ready'
+                ? withTheirs(sectionsOf(planned, phase, why?.topic, byCode))
+                : sectionsOf(planned, phase, why?.topic, byCode)
+            }
             card={
               asking === undefined ? undefined : (
                 <WhyCard

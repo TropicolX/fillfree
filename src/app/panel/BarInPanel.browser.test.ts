@@ -13,8 +13,9 @@ import { RunSaid } from './RunSaid';
 import { withMotion } from '../../ui/browser-test-motion';
 
 /*
- * The side panel's bar beside a form counts its fields: in each section's segment, the share
- * that's filled, and before a run the share one will fill, as "Ready to fill" counts them.
+ * Beside a form, each section's marker is its progress (DESIGN 7, "The form's steps carry its
+ * progress"): a ring, its fields done as an arc of the done colour, the person's as an arc of the
+ * highlighter, the rest its empty track. No bar over them.
  */
 
 let root: Root | undefined;
@@ -77,49 +78,44 @@ async function beside(form = FORM()) {
   return made;
 }
 
-/** The bar's segments, over the steps they stand for, shown or making way for a card. */
-const segments = () => {
-  const steps = document.querySelector('[aria-label="The form’s sections"]');
-  return [...(steps?.parentElement?.previousElementSibling?.children ?? [])];
-};
+const rows = () => page.getByRole('list', { name: 'The form’s sections' }).getByRole('listitem');
 
-/** How much of each segment its layers cover, as drawn: what's ready (from what's done), then what's done. */
-const covered = () =>
-  segments().map((segment) => {
-    const whole = segment.getBoundingClientRect();
-    return [...segment.children].map((layer) => {
-      const drawn = layer.getBoundingClientRect();
-      // Each from the segment's left edge.
-      expect(drawn.left).toBeCloseTo(whole.left, 0);
-      return Math.round((drawn.width / whole.width) * 100) / 100;
+/** Each row's ring as drawn: its done arc's length, and the person's arc's length and start. */
+const rings = () =>
+  rows()
+    .elements()
+    .map((row) => {
+      const [, theirs, done] = [...row.querySelectorAll('circle')];
+      if (theirs === undefined || done === undefined) return 'no ring';
+      const length = (arc: Element) => getComputedStyle(arc).strokeDasharray.split(/[ ,]+/u)[0];
+      return `done ${length(done) ?? ''}, theirs ${length(theirs) ?? ''} from ${getComputedStyle(theirs).strokeDashoffset}`;
     });
-  });
 
-describe('the side panel’s bar beside a form', () => {
-  it('before a run, draws the share a run will fill in each section as a line', async () => {
+describe('the side panel’s steps beside a form', () => {
+  it('before a run, rings each section with the person’s fields on the highlighter, and no bar', async () => {
     await beside();
     await expect
       .element(page.getByRole('status').first())
       .toHaveTextContent('Ready to fill 3 of 5 fields.');
-    expect(covered()).toEqual([
-      [0.75, 0],
-      [0, 0],
-    ]);
-    const [first, second] = segments();
-    const [ready, done] = first?.children ?? [];
-    if (first === undefined || second === undefined || ready === undefined || done === undefined)
-      throw new Error('No segments.');
-    // In the done colour, told from done by its height: a line through the middle, 2px tall.
-    expect(getComputedStyle(ready).backgroundColor).toBe('rgb(43, 59, 255)');
-    expect(getComputedStyle(done).backgroundColor).toBe('rgb(43, 59, 255)');
-    const slot = first.getBoundingClientRect();
-    const band = ready.getBoundingClientRect();
-    expect(band.height).toBe(2);
-    expect(band.top - slot.top).toBeCloseTo(slot.bottom - band.bottom, 5);
-    // The rest of it, and the section with nothing ready, is an empty slot: a ring at 3:1.
-    const { boxShadow, backgroundColor } = getComputedStyle(second);
-    expect(backgroundColor).toBe('rgba(0, 0, 0, 0)');
-    expect(boxShadow).toBe('rgb(128, 132, 158) 0px 0px 0px 1.5px inset');
+    // The phone the profile hasn't, a quarter of the contact details; the question, all of its.
+    expect(rings()).toEqual(['done 0px, theirs 25px from 0px', 'done 0px, theirs 100px from 0px']);
+    expect(
+      rows()
+        .elements()
+        .map((row) => row.textContent),
+    ).toEqual(['Contact details, to do, 1 for you', 'Questions, to do, 1 for you']);
+    const [track, theirs, done] = [...(rows().elements()[0]?.querySelectorAll('circle') ?? [])];
+    if (track === undefined || theirs === undefined || done === undefined)
+      throw new Error('no ring');
+    // One code: done in the done colour, the person's on the highlighter, over a track as thick
+    // as they are, so it reads as a ring filling, not a radio button.
+    expect(getComputedStyle(done).stroke).toBe('rgb(43, 59, 255)');
+    expect(getComputedStyle(theirs).stroke).toBe('rgb(255, 228, 92)');
+    expect(getComputedStyle(track).stroke).toBe('rgb(201, 204, 220)');
+    expect(getComputedStyle(track).strokeWidth).toBe(getComputedStyle(done).strokeWidth);
+    // No bar over the rows.
+    const list = page.getByRole('list', { name: 'The form’s sections' }).element();
+    expect(list.parentElement?.previousElementSibling).toBeNull();
   });
 
   it('puts the ready line’s count on the highlighter, and nothing once it’s filled', async () => {
@@ -160,18 +156,22 @@ describe('the side panel’s bar beside a form', () => {
     expect(split).toEqual([]);
   });
 
-  it('once filled, the share that’s done, and nothing more shown as ready', async () => {
+  it('once filled, each ring’s done arc grows to its share, the rest the person’s', async () => {
     const made = await beside();
     await made.app.fill();
     await settled();
     await expect
       .element(page.getByRole('status').first())
       .toHaveTextContent('Filled 3 of 5 fields. 2 left for you.');
-    // Done grows from the left as it fills.
-    await expect.poll(covered, { timeout: 2000 }).toEqual([
-      [0.75, 0.75],
-      [0, 0],
-    ]);
+    const skip = page.getByRole('button', { name: 'Skip' });
+    while (skip.query() !== null) {
+      await skip.click();
+      await settled();
+    }
+    // Done grows from the top as it fills; what's left after it is the person's.
+    await expect
+      .poll(rings, { timeout: 2000 })
+      .toEqual(['done 75px, theirs 25px from -75px', 'done 0px, theirs 100px from 0px']);
   });
 
   it('once filled, each section with anything left says how much, adding up to the line, and where the form needs none of it, that it’s optional', async () => {
@@ -179,11 +179,11 @@ describe('the side panel’s bar beside a form', () => {
       FORM().map((each) => (each.id === 'e4' ? { ...each, required: true } : each)),
     );
     const rows = page.getByRole('list', { name: 'The form’s sections' }).getByRole('listitem');
-    // Not before a run: the bar says what's ready.
+    // Before a run, what's the person's in each.
     await expect.element(rows.nth(1)).toBeVisible();
     expect(rows.elements().map((row) => row.textContent)).toEqual([
-      'Contact details, to do',
-      'Questions, to do',
+      'Contact details, to do, 1 for you',
+      'Questions, to do, 1 for you',
     ]);
 
     await made.app.fill();
@@ -230,5 +230,8 @@ describe('the side panel’s bar beside a form', () => {
       ?.getAnimations({ subtree: true })
       .filter((each) => each.playState === 'running');
     expect(moving).toEqual([]);
+    // A section with nothing left is the checked disc, not a ring.
+    expect(rings()[0]).toBe('no ring');
+    expect(rows().elements()[0]?.querySelector('path')).not.toBeNull();
   });
 });

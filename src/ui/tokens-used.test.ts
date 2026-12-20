@@ -17,7 +17,7 @@ const SET_AT_RUN_TIME: Readonly<Record<string, string>> = {
   '--fit': 'FitScore, on a row’s bar, as far as its fill runs',
   '--pinned-height':
     'PanelFooter, on the panel’s footer while it’s pinned, as tall as it is with its fade',
-  '--share': 'Progress, on a segment’s share or a target’s bar past 15, as far as it fills',
+  '--share': 'Progress, on a target’s bar past 15, as far as it fills',
   '--held-for':
     'StepRow and the due list’s row (`LEAVING`), on a step ticked, as long as its moment',
 };
