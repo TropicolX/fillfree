@@ -72,6 +72,19 @@ describe('a card moved on the board', () => {
     expect(said).toHaveLength(1);
   });
 
+  it('marks an Offer’s word, the search’s best day, and no other stage’s', async () => {
+    const { said, to } = heard();
+    await moveCard(moving(), 'r1', 'offer', to);
+    await moveCard(moving(), 'r1', 'interviewing', to);
+    await moveCard(moving(), 'r1', 'rejected', to);
+
+    expect(said.map(({ text, marked }) => [text, marked])).toEqual([
+      ['Moved to Offer.', 'Offer'],
+      ['Moved to Interviewing.', undefined],
+      ['Moved to Rejected.', undefined],
+    ]);
+  });
+
   it('has Undo done only once the card shows back in its place', async () => {
     const said: ToastMessage[] = [];
     let arrive = (): void => undefined;

@@ -23,6 +23,7 @@ export function StageColumn({
   onMove,
   settled,
   onFocused,
+  offered,
   welcome,
 }: {
   column: Column;
@@ -30,6 +31,8 @@ export function StageColumn({
   onMove: (id: string, to: Stage) => void;
   settled: Settled | undefined;
   onFocused: () => void;
+  /** The card just moved to Offer, for its pop, and what's told once the pop has run. */
+  offered?: { id: string; onDone: () => void } | undefined;
   /** On an empty board, what lands in this column and how, under a card's slot. */
   welcome?: string | undefined;
 }) {
@@ -93,7 +96,7 @@ export function StageColumn({
         aria-labelledby={heading}
         items={cards}
         // React Aria keeps each card as it rendered it until these change: the card to focus.
-        dependencies={[settled?.id, settled?.stage]}
+        dependencies={[settled?.id, settled?.stage, offered?.id]}
         dragAndDropHooks={dragAndDropHooks}
         keyboardNavigationBehavior="tab"
         className={styles['cards']}
@@ -117,6 +120,7 @@ export function StageColumn({
             onMove={onMove}
             focus={settled?.id === card.id && settled.stage === stage}
             onFocused={onFocused}
+            offered={stage === 'offer' && offered?.id === card.id ? offered : undefined}
           />
         )}
       </GridList>

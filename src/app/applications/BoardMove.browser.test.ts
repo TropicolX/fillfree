@@ -2,7 +2,7 @@ import { Dexie } from 'dexie';
 import { createElement, Fragment, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
@@ -10,6 +10,7 @@ import { ShownAt } from '../../errors/Failure';
 import { JobsRepository } from '../../jobs/jobs-repository';
 import { AppDb } from '../../storage/db';
 import { RecordsRepository } from '../../tracker/records-repository';
+import { withMotion } from '../../ui/browser-test-motion';
 import { pressInRow, seen } from '../../ui/components/row-ways.fixture';
 import { Toasts } from '../../ui/components/Toast';
 import { shortDay } from '../short-day';
@@ -273,5 +274,66 @@ describe('dragging a card on the board', () => {
     await expect.element(page.getByRole('grid', { name: 'Saved 1' })).toBeVisible();
     expect((await records.get(pilot.id))?.stage).toBe('saved');
     await expect.element(page.getByText(/^Moved to/)).not.toBeInTheDocument();
+  });
+});
+
+/** Moves a card from its menu, as a person does with the pointer. */
+async function moveTo(title: string, stage: string) {
+  await pressInRow(page.getByRole('button', { name: `Move: ${title}` }), 'row');
+  await page.getByRole('menuitem', { name: stage }).click();
+}
+
+/** Whether a card is marked as just moved to Offer, for its pop. */
+const popping = (column: string, title: string) =>
+  cardIn(column, title).element().hasAttribute('data-offered');
+
+/** What the toast's words have on the highlighter. */
+const markedIn = (words: string) =>
+  page.getByText(words).element().querySelector('[data-sweep]')?.textContent;
+
+describe('a card moved to Offer, the search’s best day', () => {
+  it('pops once it’s glided in, then is left as it was, and marks “Offer” in its toast', async () => {
+    await withMotion();
+    await board();
+    // What each card starts, heard from before the move, as the pop is over in under a second.
+    const started: string[] = [];
+    const heard = (event: AnimationEvent) => {
+      if (event.target instanceof Element && event.target.matches('[role="row"]')) {
+        started.push(`${event.target.textContent.slice(0, 13)} ${event.animationName}`);
+      }
+    };
+    document.addEventListener('animationstart', heard, true);
+    onTestFinished(() => {
+      document.removeEventListener('animationstart', heard, true);
+    });
+
+    await moveTo('Harbour Pilot', 'Offer');
+    await expect.element(cardIn('Offer 1', 'Harbour Pilot')).toHaveFocus();
+    await expect.element(page.getByText('Moved to Offer.')).toBeVisible();
+    expect(markedIn('Moved to Offer.')).toBe('Offer');
+    await expect
+      .poll(() => started.filter((each) => each.includes('offered')))
+      .toEqual([expect.stringMatching(/^Harbour Pilot .*offered/u)]);
+    await expect.poll(() => popping('Offer 1', 'Harbour Pilot'), { timeout: 3000 }).toBe(false);
+  });
+
+  it('is still with reduced motion, and a move elsewhere, or Undo putting one back in Offer, has no pop', async () => {
+    await board();
+    await moveTo('Harbour Pilot', 'Offer');
+    await expect.element(cardIn('Offer 1', 'Harbour Pilot')).toHaveFocus();
+    expect(popping('Offer 1', 'Harbour Pilot')).toBe(true);
+    expect(getComputedStyle(cardIn('Offer 1', 'Harbour Pilot').element()).animationName).toBe(
+      'none',
+    );
+
+    await moveTo('Harbour Pilot', 'Interviewing');
+    await expect.element(cardIn('Interviewing 1', 'Harbour Pilot')).toHaveFocus();
+    await expect.element(page.getByText('Moved to Interviewing.')).toBeVisible();
+    expect(markedIn('Moved to Interviewing.')).toBeUndefined();
+    expect(popping('Interviewing 1', 'Harbour Pilot')).toBe(false);
+
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect.element(cardIn('Offer 1', 'Harbour Pilot')).toHaveFocus();
+    expect(popping('Offer 1', 'Harbour Pilot')).toBe(false);
   });
 });

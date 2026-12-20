@@ -24,6 +24,7 @@ export function BoardCard({
   onMove,
   focus,
   onFocused,
+  offered,
 }: {
   card: Card;
   now: number;
@@ -31,6 +32,8 @@ export function BoardCard({
   /** Whether it was just moved here, or put back: it takes focus, as it's in a new place. */
   focus: boolean;
   onFocused: () => void;
+  /** Whether it was just moved to Offer, for its pop; told once the pop has run. */
+  offered?: { onDone: () => void } | undefined;
 }) {
   // A step due today or overdue gives the card its yellow edge, as the next thing to do.
   const due = stepNote(card, now) !== undefined;
@@ -61,6 +64,7 @@ export function BoardCard({
         </span>
       </CardFace>
       {focus && <FocusRow onFocused={onFocused} />}
+      {offered !== undefined && <OfferedRow onDone={offered.onDone} />}
     </GridListItem>
   );
 }
@@ -133,5 +137,28 @@ function FocusRow({ onFocused }: { onFocused: () => void }) {
     row?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     onFocused();
   }, [onFocused]);
+  return <span ref={mark} hidden />;
+}
+
+/**
+ * Marks the row it's rendered in as just moved to Offer, for its pop (DESIGN 7, "A move to
+ * Offer"), and tells `onDone` once the pop has run. Rendered inside the row, as `FocusRow` is.
+ */
+function OfferedRow({ onDone }: { onDone: () => void }) {
+  const mark = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const row = mark.current?.closest<HTMLElement>('[role="row"]');
+    if (row === null || row === undefined) return;
+    row.setAttribute('data-offered', '');
+    // The row's own animation, not its band's, which is on its `::after`.
+    const ended = (event: AnimationEvent) => {
+      if (event.target === row && event.pseudoElement === '') onDone();
+    };
+    row.addEventListener('animationend', ended);
+    return () => {
+      row.removeEventListener('animationend', ended);
+      row.removeAttribute('data-offered');
+    };
+  }, [onDone]);
   return <span ref={mark} hidden />;
 }

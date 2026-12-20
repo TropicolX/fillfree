@@ -9,6 +9,7 @@ import {
 } from 'react-aria-components';
 import { codeIn } from '../../errors/errors';
 import { useErrorShown } from '../../totals/shown';
+import { Highlighter } from './Brand';
 import { Button } from './Button';
 import styles from './toast.module.css';
 import { keptWhole } from './Whole';
@@ -16,6 +17,11 @@ import { keptWhole } from './Whole';
 export interface ToastMessage {
   /** What happened: "Job saved." */
   text: string;
+  /**
+   * A part of `text` on the highlighter, swept in as the toast shows: the "Offer" in "Moved to
+   * Offer.", the search's best day (DESIGN.md section 7, "A move to Offer").
+   */
+  marked?: string;
   /**
    * Undoes what happened, when it can be undone. The toast closes once it's done: what it focuses
    * then keeps focus, since the region has nothing to hand back once focus has left it.
@@ -41,9 +47,19 @@ export function showToast(message: ToastMessage): void {
 }
 
 /** A toast's words. One that says an error is counted by its code as it's shown (SPEC 2.9). */
-function ToastWords({ text }: { text: string }) {
+function ToastWords({ text, marked }: Pick<ToastMessage, 'text' | 'marked'>) {
   useErrorShown(codeIn(text));
-  return <Text slot="title">{keptWhole(text)}</Text>;
+  const at = marked === undefined ? -1 : text.indexOf(marked);
+  if (marked === undefined || at < 0) return <Text slot="title">{keptWhole(text)}</Text>;
+  return (
+    <Text slot="title">
+      {keptWhole(text.slice(0, at))}
+      <Highlighter size="label" sweepAt={0}>
+        {marked}
+      </Highlighter>
+      {keptWhole(text.slice(at + marked.length))}
+    </Text>
+  );
 }
 
 /** Inputs a person doesn't write in: a press is all they take. */
@@ -137,7 +153,7 @@ export function Toasts() {
       {({ toast }) => (
         <AriaToast toast={toast} className={styles['toast']} data-surface="inverse">
           <ToastContent className={styles['content']}>
-            <ToastWords text={toast.content.text} />
+            <ToastWords text={toast.content.text} marked={toast.content.marked} />
           </ToastContent>
           {toast.content.undo !== undefined && (
             <Button

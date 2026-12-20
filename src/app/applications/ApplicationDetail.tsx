@@ -29,6 +29,7 @@ import { cardOf } from './board';
 import { moveCard, type Moving } from './board-moves';
 import { MoveMenu } from './MoveMenu';
 import { StageTrack, StageTrackHeld } from './StageTrack';
+import { goesFurther } from './stage-track';
 import type { PostingPeople, SiteLook } from './people-reads';
 import type { WritingToThem } from './writing-to-them';
 import type { Site } from '../../research/site';
@@ -85,6 +86,8 @@ export function ApplicationDetail({
 }) {
   const view = useMemo(() => application(id), [application, id]);
   const reading = useSyncExternalStore(view.subscribe, view.value);
+  // The stage the page's last move took it on to, for the track to fill (DESIGN, "The stage track").
+  const [reached, setReached] = useState<Stage>();
   const interviewing = useMemo(() => interviews?.(id) ?? NO_INTERVIEWS, [interviews, id]);
   const interviewsKept = useSyncExternalStore(interviewing.subscribe, interviewing.value);
   const found = useFound(people, reading);
@@ -139,7 +142,10 @@ export function ApplicationDetail({
               <Head
                 opened={reading}
                 now={now}
+                reached={reached}
                 onMove={(to) => {
+                  // Set by a move alone, so Undo changes the track with nothing drawn.
+                  setReached(goesFurther(reading.record.stage, to) ? to : undefined);
                   void moveCard(moving, id, to, { say: showToast, settled: () => undefined });
                 }}
               />
@@ -200,10 +206,13 @@ function useFound(
 function Head({
   opened: { record, job },
   now,
+  reached,
   onMove,
 }: {
   opened: Opened;
   now: number;
+  /** The stage the page's last move took it on to, further along the way. */
+  reached: Stage | undefined;
   onMove: (to: Stage) => void;
 }) {
   const card = cardOf(record, job);
@@ -211,7 +220,7 @@ function Head({
   return (
     <>
       {about !== '' && <p className={styles['about']}>{about}</p>}
-      <StageTrack record={record} now={now} />
+      <StageTrack record={record} now={now} reached={reached} />
       <div className={styles['ways']}>
         <MoveMenu
           id={card.id}

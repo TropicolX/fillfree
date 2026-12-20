@@ -15,6 +15,17 @@ const WAY = [
   'offer',
 ] as const satisfies readonly Stage[];
 
+/**
+ * Whether a move from `from` to `to` goes further along the way, as the track draws it growing:
+ * to a later stage on it, or to Offer from anywhere (DESIGN, "The stage track").
+ */
+export function goesFurther(from: Stage, to: Stage): boolean {
+  if (to === 'offer') return from !== 'offer';
+  const way: readonly Stage[] = WAY;
+  const before = way.indexOf(from);
+  return before >= 0 && way.indexOf(to) > before;
+}
+
 /** Where one is reached: passed, at it now, or still to come. */
 export type TrackState = 'done' | 'current' | 'upcoming';
 
