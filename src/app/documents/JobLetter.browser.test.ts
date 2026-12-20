@@ -114,6 +114,8 @@ interface World {
   gone?: boolean;
   /** Its posting as kept: null where none is. */
   posting?: KeptPosting | null;
+  /** Where its posting can't be read. */
+  postingUnread?: boolean;
   /** Every profile, the first in use; those `readable` doesn't name can't be read. */
   profiles?: readonly Profile[];
   readable?: readonly Profile[];
@@ -142,6 +144,7 @@ function freshDb() {
 async function show({
   gone = false,
   posting = POSTING,
+  postingUnread = false,
   profiles = [PLANNER],
   readable = profiles,
   kept,
@@ -203,7 +206,7 @@ async function show({
     addResume: vi.fn(),
     openProfile: vi.fn(),
     job: () => (unread ? closed() : Promise.resolve(job)),
-    posting: () => Promise.resolve(posting ?? undefined),
+    posting: () => (postingUnread ? closed() : Promise.resolve(posting ?? undefined)),
     tailorings: tailorings({
       inUse: () => Promise.resolve(inUse),
       profile: (id) => Promise.resolve(named(id)),
@@ -570,6 +573,7 @@ const downloadPdf = () => page.getByRole('button', { name: 'Download PDF' });
 const downloadWord = () => page.getByRole('button', { name: 'Download Word' });
 const line = (words: string) => page.getByText(words, { exact: true });
 const sheets = () => page.getByRole('group', { name: 'Page 1 of 1' });
+const fitPart = () => page.getByRole('region', { name: 'How you fit this job' });
 /** What the letter's files are named and titled for: the person, then the employer. */
 const TITLE = 'Ines Marlow, cover letter, Practice Studio';
 
@@ -609,18 +613,62 @@ describe('a job’s cover letter as it prints', () => {
       expect(box(title.element()).top).toBeLessThan(box(part('Date').element()).top);
       const printed = box(sheets().element());
       expect(printed.left).toBeGreaterThan(box(part('Paragraph 1').element()).right);
-      // The sheet takes what's left beside the letter at its measure to write in.
-      expect(printed.width).toBeGreaterThan(380);
+      // The sheet is a thumbnail, twice a template card's width, and how they fit is under it.
+      expect(printed.width).toBeGreaterThanOrEqual(220);
+      expect(printed.width).toBeLessThanOrEqual(224);
       expect(box(part('Paragraph 1').element()).width).toBeGreaterThan(400);
+      const fit = box(fitPart().element());
+      expect(fit.left).toBe(box(title.element()).left);
+      expect(fit.top).toBeGreaterThan(printed.bottom);
 
-      // Under 1280px, after it.
+      // Where the column has room for both, how they fit is beside it, their headings level.
+      await page.viewport(1_920, 900);
+      await expect
+        .poll(() => box(fitPart().element()).left)
+        .toBeGreaterThan(box(sheets().element()).right);
+      const fitHeading = fitPart().getByRole('heading', { name: 'How you fit this job' });
+      expect(box(fitHeading.element()).top).toBe(box(title.element()).top);
+
+      // Under 1280px, after it, at its width, with how they fit under that.
       await page.viewport(1_279, 900);
       await expect
         .poll(() => box(sheets().element()).top)
         .toBeGreaterThan(box(part('Your name').element()).bottom);
+      expect(box(sheets().element()).width).toBeGreaterThan(400);
+      expect(box(fitPart().element()).top).toBeGreaterThan(box(sheets().element()).bottom);
     } finally {
       await page.viewport(414, 896);
     }
+  });
+
+  it('shows how they fit the job beside it, from the letter’s profile and the posting', async () => {
+    await show({ kept: WRITTEN });
+    await expect.element(fitPart()).toBeVisible();
+    await expect
+      .element(fitPart().getByRole('heading', { name: 'What fits', level: 3 }))
+      .toBeVisible();
+    await expect
+      .element(fitPart().getByText('Worked out on this device, from your profile and the posting.'))
+      .toBeVisible();
+  });
+
+  it('names the profile it’s worked out from where they have more than one', async () => {
+    await show({ kept: WRITTEN, profiles: [PLANNER, OFFICE] });
+    await expect
+      .element(
+        fitPart().getByText('Worked out on this device, from Planning roles and the posting.'),
+      )
+      .toBeVisible();
+  });
+
+  it('shows no fit where its posting can’t be read, and logs why, while the letter shows', async () => {
+    await show({ kept: WRITTEN, postingUnread: true });
+    await expect.element(sheets()).toBeVisible();
+    await expect.element(fitPart()).not.toBeInTheDocument();
+    expect(logged).toContainEqual({
+      level: 'warn',
+      message: 'Documents: a job’s posting couldn’t be read for its fit',
+    });
   });
 
   it('follows the template their resume is in, and saves its Word file', async () => {
