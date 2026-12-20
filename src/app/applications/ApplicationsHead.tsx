@@ -7,7 +7,7 @@ import { HeadWays, PageHead } from '../PageHead';
 import type { Card } from './board';
 import { CSV_TYPES } from './csv-table';
 import { COUNTED_WORDS, countedOf, nextWords, weekSaid } from './head-words';
-import { firstDayOf, sentInWeek } from './weekly-goal';
+import { firstDayOf, sentInWeek, weekByDay } from './weekly-goal';
 import type { HeadGoal } from './WeeklyGoal';
 import { figure } from '../../lib/written-in';
 
@@ -105,6 +105,7 @@ export function ApplicationsHead({
     );
   const set = typeof target === 'number' ? target : null;
   const sent = sentInWeek(shown, now, firstDay);
+  const days = weekByDay(shown, now, firstDay);
   const week = weekSaid(sent, set);
   const { counted, count } = countedOf(shown);
   return (
@@ -119,6 +120,7 @@ export function ApplicationsHead({
       progress={{
         words: week,
         bar: set === null ? undefined : { done: sent, of: set },
+        days,
         link: goal?.link,
         form: goal?.form,
       }}

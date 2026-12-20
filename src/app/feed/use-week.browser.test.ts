@@ -56,9 +56,14 @@ function boardOf(cards: Read) {
   return { board, change };
 }
 
+/** The week counted, in words, and its days apart, for the test that looks at them. */
 function Week({ board, goals }: { board: Live<Read>; goals: GoalServices }) {
   const counted = useWeek(board, goals);
-  return createElement('output', null, counted === undefined ? 'none' : JSON.stringify(counted));
+  return createElement(
+    'output',
+    { 'data-days': JSON.stringify(counted?.days ?? null) },
+    counted === undefined ? 'none' : JSON.stringify({ sent: counted.sent, goal: counted.goal }),
+  );
 }
 
 function show(board: Live<Read>, read: GoalServices['read']) {
@@ -108,6 +113,20 @@ describe('the week the Jobs head counts', () => {
 
     change([THIS_WEEK]);
     await expect.element(week()).toHaveTextContent('{"sent":1,"goal":3}');
+  });
+
+  it('counts the week day by day too, from its first day, for the head to draw', async () => {
+    show(boardOf([THIS_WEEK, LAST_WEEK]).board, () => Promise.resolve(null));
+    await expect.element(week()).toHaveTextContent('{"sent":1,"goal":null}');
+    const firstDay = firstDayOf();
+    // As 1 (Monday) to 7 (Sunday), where `getDay` has Sunday as 0.
+    const weekday = new Date(NOW).getDay() || 7;
+    const today = (weekday - firstDay + 7) % 7;
+    expect(JSON.parse(week().element().getAttribute('data-days') ?? 'null')).toEqual({
+      sent: Array.from({ length: 7 }, (_, index) => (index === today ? 1 : 0)),
+      today,
+      firstDay,
+    });
   });
 
   it('counts the week on its own where there’s no goal, or it can’t be read', async () => {

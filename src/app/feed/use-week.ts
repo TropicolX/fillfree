@@ -1,6 +1,6 @@
 import { useState, useSyncExternalStore } from 'react';
 import type { Card } from '../applications/board';
-import { firstDayOf, sentInWeek } from '../applications/weekly-goal';
+import { firstDayOf, sentInWeek, weekByDay, type WeekDays } from '../applications/weekly-goal';
 import { useKeptGoal, type GoalServices } from '../applications/WeeklyGoal';
 import type { Live } from '../live';
 
@@ -8,6 +8,8 @@ import type { Live } from '../live';
 export interface Week {
   sent: number;
   goal: number | null;
+  /** The week day by day, drawn where there's no goal. */
+  days?: WeekDays | undefined;
 }
 
 const NO_BOARD: Live<undefined> = {
@@ -29,5 +31,9 @@ export function useWeek(
   const { goal } = useKeptGoal(goals?.read);
   const [[now, firstDay]] = useState(() => [Date.now(), firstDayOf()] as const);
   if (cards === undefined || cards === 'unread' || goal === undefined) return undefined;
-  return { sent: sentInWeek(cards, now, firstDay), goal: typeof goal === 'number' ? goal : null };
+  return {
+    sent: sentInWeek(cards, now, firstDay),
+    goal: typeof goal === 'number' ? goal : null,
+    days: weekByDay(cards, now, firstDay),
+  };
 }

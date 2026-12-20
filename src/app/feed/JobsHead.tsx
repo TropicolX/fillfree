@@ -53,6 +53,7 @@ export function JobsHead({
   const progress: HeadProgress | undefined = week && {
     words: weekSaid(week.sent, week.goal),
     bar: week.goal === null ? undefined : { done: week.sent, of: week.goal },
+    days: week.days,
   };
   const found = (
     <>

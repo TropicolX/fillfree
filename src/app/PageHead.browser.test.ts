@@ -133,3 +133,79 @@ describe('a head as a band', () => {
     }
   });
 });
+
+/** A band's head with the week's progress: its words, and its days or its goal's bar. */
+function weekHead(progress: Parameters<typeof PageHead>[0]['progress']) {
+  const host = document.createElement('div');
+  host.style.width = '1024px';
+  document.body.append(host);
+  root = createRoot(host);
+  flushSync(() => {
+    root?.render(createElement(PageHead, { title: 'Applications', progress, band: true }));
+  });
+  return host;
+}
+
+describe('a head’s week', () => {
+  const days = (host: HTMLElement) =>
+    [...host.querySelectorAll('[data-state]')].map((day) => [
+      day.textContent,
+      day.getAttribute('data-state'),
+      day.hasAttribute('data-today'),
+    ]);
+
+  it('draws its days without a goal, from the week’s first: a day one went done, today marked', async () => {
+    const host = weekHead({
+      words: '3 sent this week',
+      days: { sent: [0, 2, 0, 1, 0, 0, 0], today: 3, firstDay: 7 },
+    });
+    await expect.element(page.getByText('3 sent this week')).toBeVisible();
+    expect(days(host)).toEqual([
+      ['S', 'upcoming', false],
+      ['M', 'done', false],
+      ['T', 'upcoming', false],
+      ['W', 'done', true],
+      ['T', 'upcoming', false],
+      ['F', 'upcoming', false],
+      ['S', 'upcoming', false],
+    ]);
+    // Heard as the words alone.
+    expect(host.querySelector('[data-state]')?.closest('[aria-hidden="true"]')).not.toBeNull();
+    // A day done is filled in the ground's text, today's letter on the highlighter, and the whole
+    // week as wide as the goal's bar.
+    const [, monday, , wednesday] = host.querySelectorAll('[data-state] > span:first-child');
+    const ground = (element: Element | undefined) =>
+      element === undefined ? '' : getComputedStyle(element).backgroundColor;
+    expect(ground(monday)).toBe('rgb(255, 255, 255)');
+    expect(ground(host.querySelector('[data-today] > span:last-child') ?? undefined)).toBe(
+      'rgb(255, 228, 92)',
+    );
+    expect(ground(wednesday)).toBe('rgb(255, 255, 255)');
+    expect(host.querySelector('[data-state]')?.parentElement?.getBoundingClientRect().width).toBe(
+      240,
+    );
+  });
+
+  it('starts on Monday where the week does', async () => {
+    const host = weekHead({
+      words: 'None sent yet this week',
+      days: { sent: [0, 0, 0, 0, 0, 0, 0], today: 0, firstDay: 1 },
+    });
+    await expect.element(page.getByText('None sent yet this week')).toBeVisible();
+    expect(days(host).map(([letter]) => letter)).toEqual(['M', 'T', 'W', 'T', 'F', 'S', 'S']);
+  });
+
+  it('draws the goal’s bar where there’s a goal, not the days', async () => {
+    const host = weekHead({
+      words: '1 of 3 sent this week',
+      bar: { done: 1, of: 3 },
+      days: { sent: [0, 1, 0, 0, 0, 0, 0], today: 1, firstDay: 1 },
+    });
+    await expect.element(page.getByText('1 of 3 sent this week')).toBeVisible();
+    expect(days(host)).toEqual([
+      ['', 'done', false],
+      ['', 'upcoming', false],
+      ['', 'upcoming', false],
+    ]);
+  });
+});

@@ -80,10 +80,11 @@ export function weekWords(
 
 /**
  * The week as the Applications head says it, every week (DESIGN 7, "A head says how far you've
- * come"): "0 sent this week" where none has gone, which the side panel leaves out.
+ * come"): "None sent yet this week" where none has gone, which the side panel leaves out, beside
+ * the week's days ("The week as its days").
  */
 export const weekSaid = (sent: number, goal: number | null, locale = writtenIn()): string =>
-  weekWords(sent, goal, locale) ?? `${(0).toLocaleString(locale)} sent this week`;
+  weekWords(sent, goal, locale) ?? 'None sent yet this week';
 
 /** A step's words to fit the sentence: cut at a word with "…", and with no stop of their own. */
 function stepWords(words: string): string {

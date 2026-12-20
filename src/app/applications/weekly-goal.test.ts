@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { firstDayOf, goalOf, sentInWeek, weekOf } from './weekly-goal';
+import { firstDayOf, goalOf, sentInWeek, weekByDay, weekOf } from './weekly-goal';
 
 /* The weekly goal's week, its count of applications sent, and the goal as typed. */
 
@@ -68,6 +68,49 @@ describe('the weekly goal', () => {
     // From Sunday the 13th, the 13th's counts and the 20th's is next week's.
     expect(sentInWeek(cards, at(16), SUNDAY)).toBe(3);
     expect(sentInWeek([], at(16), MONDAY)).toBe(0);
+  });
+
+  it('counts the week day by day, from its first day, and knows which is today', () => {
+    const cards = [
+      sent(at(14, 0)),
+      sent(at(14, 23, 59)),
+      sent(at(16, 9)),
+      sent(at(20, 23, 59)),
+      // Last week's, next week's, and one saved this week but not sent.
+      sent(at(13, 23, 59)),
+      sent(at(21, 0)),
+      saved(at(15)),
+    ];
+
+    // Wednesday the 16th.
+    expect(weekByDay(cards, at(16), MONDAY)).toEqual({
+      sent: [2, 0, 1, 0, 0, 0, 1],
+      today: 2,
+      firstDay: MONDAY,
+    });
+    // From Sunday the 13th: its own counts, and the 20th is next week's.
+    expect(weekByDay(cards, at(16), SUNDAY)).toEqual({
+      sent: [1, 2, 0, 1, 0, 0, 0],
+      today: 3,
+      firstDay: SUNDAY,
+    });
+    expect(weekByDay([], at(20, 23, 59), MONDAY)).toEqual({
+      sent: [0, 0, 0, 0, 0, 0, 0],
+      today: 6,
+      firstDay: MONDAY,
+    });
+  });
+
+  it('keeps each day to its own midnight across a clock change', () => {
+    // Clocks go forward in London early on Sunday 29 March 2026.
+    process.env['TZ'] = 'Europe/London';
+    const cards = [sent(at(29, 0, 30, 2)), sent(at(29, 23, 30, 2)), sent(at(30, 0, 30, 2))];
+
+    expect(weekByDay(cards, at(29, 12, 0, 2), MONDAY)).toEqual({
+      sent: [0, 0, 0, 0, 0, 0, 2],
+      today: 6,
+      firstDay: MONDAY,
+    });
   });
 
   it('takes a whole number from 1 to 100 as the goal', () => {

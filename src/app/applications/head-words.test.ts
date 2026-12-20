@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Card } from './board';
-import { countedOf, nextWords, weekWords } from './head-words';
+import { countedOf, nextWords, weekSaid, weekWords } from './head-words';
 
 /* A made-up deck officer's applications, as the Applications head speaks of them. */
 
@@ -70,6 +70,12 @@ describe('the Applications head’s words', () => {
     expect(weekWords(1, null)).toBe('1 sent this week');
     expect(weekWords(1200, null, 'en-GB')).toBe('1,200 sent this week');
     expect(weekWords(0, null)).toBeUndefined();
+  });
+
+  it('says the week every week on a head: with none sent, that none has gone yet', () => {
+    expect(weekSaid(0, null)).toBe('None sent yet this week');
+    expect(weekSaid(2, null)).toBe('2 sent this week');
+    expect(weekSaid(0, 10)).toBe('0 of 10 sent this week');
   });
 
   it('names the soonest next step with a day, as its row says the day', () => {
