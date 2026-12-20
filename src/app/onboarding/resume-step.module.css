@@ -26,7 +26,9 @@
   flex-direction: column;
   gap: var(--space-3-5);
   align-items: flex-start;
-  min-width: 260px;
+
+  /* Beside what a read found where there's room; a 320px window leaves the zone 212px inside. */
+  min-width: min(260px, 100%);
 }
 
 /* What happened to the file, and a failure's code close under it. */
@@ -191,6 +193,9 @@
   flex-direction: column;
   gap: var(--space-3);
   box-sizing: border-box;
+
+  /* Narrower than a value's one line, as in a 320px window, a box ends it in an ellipsis. */
+  min-width: 0;
   max-width: 440px;
   margin: 0;
 }
