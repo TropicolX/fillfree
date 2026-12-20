@@ -103,9 +103,12 @@
   /* Elevation. */
   --panel-shadow: 0 30px 70px rgb(14 15 26 / 35%);
   --pin-frame: var(--canvas); /* added: the drawn browser's address bar and pressed button */
-  --pin-menu: #ffffff; /* added: the extensions menu drawn on "pin it", the panel's white */
-  --pin-menu-edge: var(--card-edge); /* added */
-  --pin-menu-shadow: 0 8px 20px rgb(14 15 26 / 14%); /* added: a menu drawn small, on "pin it" */
+  --menu: #ffffff; /* added: a menu's ground, the panel's white, set off by its edge and shadow */
+  --menu-edge: var(--card-edge); /* added */
+  --menu-shadow: 0 8px 20px rgb(14 15 26 / 14%); /* added: a menu's own, small; a panel's smears */
+  --pin-menu: var(--menu); /* added: the extensions menu drawn on "pin it", as a menu is */
+  --pin-menu-edge: var(--menu-edge); /* added */
+  --pin-menu-shadow: var(--menu-shadow); /* added */
   --panel-edge: transparent;
   --panel-edge-width: 0; /* the light panel has no edge, as in the reference */
   --scrim: rgb(5 6 12 / 40%); /* added: near-black, as dark's; it dims without tinting */
@@ -472,9 +475,12 @@
 
   --panel-shadow: 0 30px 70px rgb(0 0 0 / 50%);
   --pin-frame: #05060c; /* below the page, as a dark browser's frame is */
-  --pin-menu: #22263c; /* lifted off the page under it: a shadow barely shows on dark */
-  --pin-menu-edge: var(--control-border);
-  --pin-menu-shadow: 0 8px 20px rgb(0 0 0 / 40%);
+  --menu: #22263c; /* lifted off the page under it: a shadow barely shows on dark */
+  --menu-edge: var(--control-border);
+  --menu-shadow: 0 8px 20px rgb(0 0 0 / 40%);
+  --pin-menu: var(--menu);
+  --pin-menu-edge: var(--menu-edge);
+  --pin-menu-shadow: var(--menu-shadow);
   --panel-edge: #262a42;
   --panel-edge-width: var(--border-hairline);
   --scrim: rgb(5 6 12 / 60%);
