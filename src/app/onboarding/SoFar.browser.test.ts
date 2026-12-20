@@ -75,12 +75,34 @@ describe('what setup has so far', () => {
     const host = show({ step: 'ai' });
     expect(rowsOf(host)).toEqual([
       ['Resume', '2 roles · 1 degree · 4 skills'],
-      ['AI', 'Not yet'],
-      ['Profile', 'Not yet'],
-      ['Answers', 'Not yet'],
-      ['Toolbar', 'Not yet'],
+      ['AI', 'To pick'],
+      ['Profile', 'To check'],
+      ['Answers', 'To answer'],
+      ['Toolbar', 'To pin'],
     ]);
     expect(host.querySelector('[data-current] dt')?.textContent).toBe('AI');
+  });
+
+  it('marks each row in the panel’s code, and counts the rows done in its title line', () => {
+    const host = show({ step: 'profile', ai: 'Free AI with OpenRouter', done: ['ai'] });
+    const states = [...host.querySelectorAll('dt [data-state]')].map((marker) =>
+      marker.getAttribute('data-state'),
+    );
+    expect(states).toEqual(['done', 'done', 'current', 'upcoming', 'upcoming']);
+    const [resume, , profile, answers] = [...host.querySelectorAll<HTMLElement>('dt [data-state]')];
+    if (resume === undefined || profile === undefined || answers === undefined) {
+      throw new Error('no markers');
+    }
+    // Done, the done colour with its check; the step on screen, the highlighter; to come, a ring
+    // as thick as the panel's track.
+    expect(getComputedStyle(resume).backgroundColor).toBe('rgb(43, 59, 255)');
+    expect(resume.querySelector('svg path')).not.toBeNull();
+    expect(getComputedStyle(profile).backgroundColor).toBe('rgb(255, 228, 92)');
+    expect(getComputedStyle(answers).borderTopWidth).toBe('3px');
+    expect(getComputedStyle(answers).borderTopColor).toBe('rgb(201, 204, 220)');
+    expect(host.querySelector('p')?.textContent).toBe('So far2 of 5');
+    // Named "So far" alone, whatever the count says.
+    expect(page.getByRole('region', { name: 'So far', exact: true }).elements()).toHaveLength(1);
   });
 
   it('says what each finished step gave, and "Not now" for the ones passed over', () => {
@@ -95,7 +117,7 @@ describe('what setup has so far', () => {
       ['AI', 'Not now'],
       ['Profile', 'Checked'],
       ['Answers', '10 saved'],
-      ['Toolbar', 'Not yet'],
+      ['Toolbar', 'To pin'],
     ]);
   });
 
@@ -113,9 +135,9 @@ describe('what setup has so far', () => {
     ]);
   });
 
-  it('keeps the answers row’s bar on its own step until it’s finished, whatever was saved before', () => {
+  it('keeps the answers row to come on its own step until it’s finished, whatever was saved before', () => {
     const before = show({ step: 'answers', answers: 3, done: ['ai', 'profile'] });
-    expect(rowsOf(before)[3]).toEqual(['Answers', 'Not yet']);
+    expect(rowsOf(before)[3]).toEqual(['Answers', 'To answer']);
     root?.unmount();
     document.body.replaceChildren();
     const after = show({ step: 'answers', answers: 13, done: ['ai', 'profile', 'answers'] });

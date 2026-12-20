@@ -33,13 +33,14 @@
    wide window, starting level with the title's highlighter and spanning the title's row and the
    lead's, so the two halves share their top line. Narrower, it takes no room (below). */
 @media (width > 1000px) {
-  /* 256px holds "12 roles · 3 degrees · 40 skills", and leaves the longest title, "answer once,
-     never again.", its one line at 1440 and 1280 wide. When what's beside is taller than the title
-     and a one-line lead, the room it needs goes under the lead, not between it and the title. */
+  /* 276px holds "12 roles · 3 degrees · 40 skills" after each row's marker and its label, the
+     current one in bold (measured, 275px), and leaves the longest title, "answer once, never
+     again.", its one line at 1440 and 1280 wide. When what's beside is taller than the title and a
+     one-line lead, the room it needs goes under the lead, not between it and the title. */
   .intro[data-beside] {
     display: grid;
     grid-template-rows: auto 1fr;
-    grid-template-columns: minmax(0, 1fr) 256px;
+    grid-template-columns: minmax(0, 1fr) 276px;
     gap: var(--space-3-5) var(--space-10);
     align-items: start;
   }

@@ -6,17 +6,27 @@
   gap: var(--space-2-5);
 }
 
+/* "So far", and at its end how many rows are done, "2 of 5". */
 .title {
+  display: flex;
+  gap: var(--space-3);
+  justify-content: space-between;
   margin: 0;
   color: var(--panel-text);
   font: var(--type-field-label);
+}
+
+.count {
+  color: var(--panel-muted);
+  font: var(--type-small);
+  font-variant-numeric: tabular-nums;
 }
 
 /* A label column as wide as its longest label, and what's there beside each. */
 .rows {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
-  gap: var(--space-2) var(--space-4);
+  gap: var(--space-2) var(--space-3);
   align-items: center;
   margin: 0;
 }
@@ -26,8 +36,49 @@
 }
 
 .label {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
   color: var(--panel-muted);
   font: var(--type-small);
+}
+
+/* Each row's state in the panel's code (DESIGN 7, "So far"): the checked disc for done, a ring
+   with the highlighter for the step on screen, an empty ring as thick as the panel's track for a
+   row to come or passed over. */
+.marker {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: var(--so-far-marker);
+  height: var(--so-far-marker);
+  border: 3px solid var(--upcoming-ring);
+  border-radius: var(--radius-pill);
+}
+
+.marker[data-state='done'] {
+  border: none;
+  background: var(--done);
+  color: var(--on-done);
+}
+
+.marker[data-state='current'] {
+  border: var(--border-control) solid var(--current-ring);
+  background: var(--highlighter);
+}
+
+.marker svg {
+  width: var(--so-far-check);
+  height: var(--so-far-check);
+  fill: none;
+  stroke: currentcolor;
+}
+
+/* What's to come in a row not reached, in its words. */
+.toCome {
+  color: var(--panel-muted);
 }
 
 /* The step on screen's row, so the form says where this step fits in it. */

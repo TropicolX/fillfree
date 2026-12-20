@@ -42,9 +42,14 @@ test('says on step 2 what the resume read found, beside the title, and what’s 
     'Resume read: 2 roles, 1 degree and 4 skills',
   );
   await expect(row(page, 'Resume')).toHaveText('2 roles · 1 degree · 4 skills');
-  // The rest are to come, the step on screen among them, each a bar where its words will go.
-  for (const label of ['AI', 'Profile', 'Answers', 'Toolbar']) {
-    await expect(row(page, label)).toHaveText('Not yet');
+  // The rest are to come, the step on screen among them, each saying what's to come.
+  for (const [label, words] of [
+    ['AI', 'To pick'],
+    ['Profile', 'To check'],
+    ['Answers', 'To answer'],
+    ['Toolbar', 'To pin'],
+  ] as const) {
+    await expect(row(page, label)).toHaveText(words);
   }
   await expect(soFar(page).locator('[data-current] > dt')).toHaveText('AI');
 
@@ -217,14 +222,14 @@ test('on the steps after, it says what each gave as it’s finished, beside each
   await open(page, extensionId);
   await giveResume(page);
   await button('Continue').click();
-  await expect(row(page, 'AI')).toHaveText('Not yet');
+  await expect(row(page, 'AI')).toHaveText('To pick');
   const onAi = await titleAndLead(page);
   await button('Go on without AI').click();
 
   // Check your profile: no AI for now, and this step to come.
   await expect(page).toHaveURL(/#\/profile$/);
   await expect(row(page, 'AI')).toHaveText('Not now');
-  await expect(row(page, 'Profile')).toHaveText('Not yet');
+  await expect(row(page, 'Profile')).toHaveText('To check');
   await expect(soFar(page).locator('[data-current] > dt')).toHaveText('Profile');
   // Taller than the title and a one-line lead, it takes its room under the lead, not between.
   const onProfile = await titleAndLead(page);
@@ -234,7 +239,7 @@ test('on the steps after, it says what each gave as it’s finished, beside each
   await button('Looks right').click();
   await expect(question('Where can you already work?')).toBeVisible();
   await expect(row(page, 'Profile')).toHaveText('Checked');
-  await expect(row(page, 'Answers')).toHaveText('Not yet');
+  await expect(row(page, 'Answers')).toHaveText('To answer');
   // The longest title keeps its one line beside it, as the others do.
   expect((await titleAndLead(page)).height).toBe(onProfile.height);
   await page
@@ -272,17 +277,17 @@ test('on the steps after, it says what each gave as it’s finished, beside each
   }
   await expect(row(page, 'Answers')).toHaveText('13 saved');
   await expect(row(page, 'Answers').locator('[data-sweep]')).toHaveCount(1);
-  // Its bar until the step is done, then the count: never "Not now", nor a count that's not yet
+  // To come until the step is done, then the count: never "Not now", nor a count that's not yet
   // the step's.
   const seen = await page.evaluate(() => (globalThis as unknown as { seen: string[] }).seen);
-  expect(new Set(seen)).toEqual(new Set(['Not yet|false', '13 saved|true']));
+  expect(new Set(seen)).toEqual(new Set(['To answer|false', '13 saved|true']));
 
   // Pin it: what came before, settled, and the toolbar to come.
   await button('Continue').click();
   await expect(page.getByRole('list', { name: 'How to pin fillfree' })).toBeVisible();
   await expect(row(page, 'Answers')).toHaveText('13 saved');
   await expect(soFar(page).locator('[data-sweep]')).toHaveCount(0);
-  await expect(row(page, 'Toolbar')).toHaveText('Not yet');
+  await expect(row(page, 'Toolbar')).toHaveText('To pin');
   await expect(soFar(page).locator('[data-current] > dt')).toHaveText('Toolbar');
 });
 

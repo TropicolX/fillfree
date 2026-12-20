@@ -4,6 +4,7 @@ import { Highlighter } from '../../ui/components/Brand';
 import { CountUp } from '../../ui/components/CountUp';
 import { DOT } from '../../lib/text';
 import { countsOf, type ResumeState } from './ResumeStep';
+import moment from '../../ui/components/moment.module.css';
 import styles from './so-far.module.css';
 import { addressOf } from './steps';
 
@@ -44,15 +45,30 @@ function spokenOf(resume: ResumeState): string {
   return `Resume read${counts === '' ? '' : `: ${counts}`}`;
 }
 
-/** A row not filled yet: a bar where its words will go, and, heard, that it's to come. */
-const bar = (reading = false) => (
+/** The resume's row while it's read: its bar with the highlighter running, and, heard, that it's read. */
+const reading = (
   <>
     <span className={styles['bar']} aria-hidden="true">
-      {reading && <span className={styles['ink']} />}
+      <span className={styles['ink']} />
     </span>
-    <span className={styles['heard']}>{reading ? 'Reading' : 'Not yet'}</span>
+    <span className={styles['heard']}>Reading</span>
   </>
 );
+
+/** What's to come in a row not reached yet, in its words (DESIGN 7, "So far"). */
+const TO_COME: Record<Exclude<Row['step'], 'resume'>, string> = {
+  ai: 'To pick',
+  profile: 'To check',
+  answers: 'To answer',
+  pin: 'To pin',
+};
+
+const toCome = (row: Row) => (
+  <span className={styles['toCome']}>{row.step === 'resume' ? 'Not now' : TO_COME[row.step]}</span>
+);
+
+/** Where a row stands, as its marker shows it in the panel's code. */
+type RowState = 'done' | 'current' | 'upcoming';
 
 const notNow = <span className={styles['passed']}>Not now</span>;
 
@@ -96,6 +112,22 @@ export function SoFar({
       text
     );
 
+  /** Whether a row has what its step gives: the resume read, an AI, the profile checked, and so on. */
+  const isDone = (row: Row, index: number): boolean => {
+    switch (row.step) {
+      case 'resume':
+        return resume.status === 'read';
+      case 'ai':
+        return ai !== undefined;
+      case 'profile':
+        return done.includes('profile');
+      case 'answers':
+        return answers > 0 && !(index === here && !done.includes('answers'));
+      case 'pin':
+        return done.includes('pin');
+    }
+  };
+
   const shownOf = (row: Row, index: number): ReactNode => {
     const passed = index < here;
     switch (row.step) {
@@ -103,25 +135,33 @@ export function SoFar({
         return resumeShown(resume);
       case 'ai':
         if (ai !== undefined) return words(row, ai);
-        return passed ? notNow : bar();
+        return passed ? notNow : toCome(row);
       case 'profile':
         if (done.includes('profile')) return words(row, 'Checked');
-        return passed ? notNow : bar();
+        return passed ? notNow : toCome(row);
       case 'answers':
-        // On its own step, until it's finished, its bar: the step counts them as they're saved.
-        if (index === here && !done.includes('answers')) return bar();
+        // On its own step, until it's finished, to come: the step counts them as they're saved.
+        if (index === here && !done.includes('answers')) return toCome(row);
         if (answers > 0) return words(row, `${String(answers)} saved`);
-        return passed || done.includes('answers') ? notNow : bar();
+        return passed || done.includes('answers') ? notNow : toCome(row);
       case 'pin':
         if (done.includes('pin')) return words(row, 'Pinned');
-        return passed ? notNow : bar();
+        return passed ? notNow : toCome(row);
     }
   };
 
+  const stateOf = (row: Row, index: number): RowState =>
+    isDone(row, index) ? 'done' : index === here ? 'current' : 'upcoming';
+  const doneCount = ROWS.filter((row, index) => isDone(row, index)).length;
+
   return (
     <section aria-labelledby={title} className={styles['soFar']} data-resume={resume.status}>
-      <p id={title} className={styles['title']}>
-        So far
+      {/* The region is named "So far" alone: the count beside it changes as rows are done. */}
+      <p className={styles['title']}>
+        <span id={title}>So far</span>
+        <span className={styles['count']}>
+          {String(doneCount)} of {String(ROWS.length)}
+        </span>
       </p>
       <dl className={styles['rows']}>
         {ROWS.map((row, index) => (
@@ -130,7 +170,23 @@ export function SoFar({
             className={styles['row']}
             data-current={index === here ? '' : undefined}
           >
-            <dt className={styles['label']}>{row.label}</dt>
+            <dt className={styles['label']}>
+              {/* Its state in the panel's code: done, the step on screen, or to come. A new marker
+                  for each state, so a disc done on this visit pops in as it's done. */}
+              <span
+                key={stateOf(row, index)}
+                className={`${styles['marker'] ?? ''} ${row.step === fresh ? (moment['pop'] ?? '') : ''}`}
+                data-state={stateOf(row, index)}
+                aria-hidden="true"
+              >
+                {stateOf(row, index) === 'done' && (
+                  <svg viewBox="0 0 24 24" strokeWidth="3.5">
+                    <path d="M5 12.5l4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                )}
+              </span>
+              {row.label}
+            </dt>
             <dd
               className={styles['value']}
               data-status={row.step === 'resume' ? resume.status : undefined}
@@ -155,7 +211,7 @@ export function SoFar({
  */
 function resumeShown(resume: ResumeState): ReactNode {
   if (resume.status === 'empty') return notNow;
-  if (resume.status === 'reading') return bar(true);
+  if (resume.status === 'reading') return reading;
   if (resume.status === 'error') {
     return (
       <>

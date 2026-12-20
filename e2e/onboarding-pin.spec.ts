@@ -261,12 +261,12 @@ test('pinned while the step is open, the medium moment plays', async ({ page, ex
 
   // SPEC 4.1: fillfree's button drops into the toolbar and a ring pulses from it, the key word
   // gets the highlighter, and so does "Pinned" in what setup has so far, the step's segment fills,
-  // and the checks pop: the button's and each step's.
+  // and the checks pop: the button's, each step's, and the Toolbar row's in So far.
   expect(await playing(page, '_drop_')).toBe(1);
   expect(await playing(page, '_pulse_')).toBe(1);
   expect(await playing(page, 'highlight-sweep')).toBe(2);
   expect(await playing(page, '_sweep_')).toBe(1);
-  expect(await playing(page, '_pop_')).toBe(3);
+  expect(await playing(page, '_pop_')).toBe(4);
 });
 
 /** Holds the moment's animations `ms` after they began; the screen's own entrance stays done. */

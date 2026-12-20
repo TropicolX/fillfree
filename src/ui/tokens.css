@@ -269,6 +269,8 @@
   --toast-max-width: 480px;
   --step-marker: 22px;
   --step-dot: 6px;
+  --so-far-marker: 16px; /* added: a row's marker in onboarding's So far */
+  --so-far-check: 10px; /* added: the check in a So far row's done disc */
   --switch-width: 44px;
   --switch-height: 26px;
   --switch-thumb: 20px;
