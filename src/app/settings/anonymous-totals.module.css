@@ -32,7 +32,11 @@
   font: var(--type-small-strong);
 }
 
+/* A list of sentences, so it wraps as running text (DESIGN 5.2): each item runs to the measure,
+   where balanced one just under it took a line and one just over it split in two short ones. */
 .counted {
+  text-wrap: wrap;
+  text-wrap: pretty;
   display: flex;
   flex-direction: column;
   gap: var(--space-1-5);
