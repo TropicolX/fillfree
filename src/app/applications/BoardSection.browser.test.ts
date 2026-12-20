@@ -313,6 +313,63 @@ describe('the tracker’s board', () => {
     expect(document.documentElement.scrollWidth).toBe(document.documentElement.clientWidth);
   });
 
+  it('heads each column with its segment of the stage track, filled by its share of them all', async () => {
+    show([
+      card('1', 'Harbour Pilot', { stage: 'saved' }),
+      ...Array.from({ length: 27 }, (_, index) => card(`a${String(index)}`, 'Fleet Planner')),
+      card('2', 'Route Analyst', { stage: 'screening' }),
+      card('3', 'Cargo Lead', { stage: 'rejected' }),
+    ]);
+
+    const board = page.getByRole('region', { name: 'Your applications 30' });
+    await expect.element(board).toBeVisible();
+    const heads = board.getByRole('heading', { level: 3 }).elements();
+    // The names read as before: the segment says nothing.
+    expect(heads.map((head) => head.textContent)).toEqual([
+      'Saved 1',
+      'Applied 27',
+      'Screening 1',
+      'Interviewing 0',
+      'Offer 0',
+      'Rejected 1',
+      'Withdrawn 0',
+    ]);
+    const parts = heads.map((head) => {
+      const segment = head.firstElementChild ?? head;
+      const share = segment.firstElementChild ?? segment;
+      return { head, segment, share, width: segment.getBoundingClientRect().width };
+    });
+    const [saved, applied, , interviewing, , rejected] = parts;
+    for (const { head, segment, width } of parts) {
+      expect(segment.getAttribute('aria-hidden')).toBe('true');
+      // The column's width, over its name, as the track's segment is over its stage's.
+      expect(width).toBe(head.getBoundingClientRect().width);
+      expect(segment.getBoundingClientRect().height).toBe(10);
+      expect(getComputedStyle(segment).backgroundColor).toBe('rgb(232, 234, 243)');
+    }
+    const shareOf = (part: (typeof parts)[number] | undefined) =>
+      part?.share.getBoundingClientRect().width;
+    expect(shareOf(applied)).toBeCloseTo(((applied?.width ?? 0) * 27) / 30, 0);
+    // One of thirty is less than the segment is tall: still a round dot, not nothing.
+    expect(((saved?.width ?? 0) * 1) / 30).toBeLessThan(10);
+    expect(shareOf(saved)).toBe(10);
+    expect(shareOf(interviewing)).toBe(0);
+    // On the way in the done colour, at an end in the muted ink, as the track draws them.
+    expect(getComputedStyle(saved?.share ?? document.body).backgroundColor).toBe(
+      'rgb(43, 59, 255)',
+    );
+    expect(getComputedStyle(rejected?.share ?? document.body).backgroundColor).toBe(
+      'rgb(91, 95, 122)',
+    );
+    // On the panel, over its well, not in it.
+    const well = board.getByRole('grid', { name: 'Saved 1' }).element().parentElement;
+    expect(getComputedStyle(well ?? document.body).backgroundColor).toBe('rgb(244, 245, 250)');
+    expect(getComputedStyle(saved?.head ?? document.body).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    expect(saved?.head.getBoundingClientRect().bottom).toBeLessThan(
+      well?.getBoundingClientRect().top ?? 0,
+    );
+  });
+
   it('runs on to the panel’s edges, and fades out on a side with more past it, until all of it shows', async () => {
     await page.viewport(1024, 768);
     show([...BOARD, card('5', 'Cargo Lead', { stage: 'offer' })]);

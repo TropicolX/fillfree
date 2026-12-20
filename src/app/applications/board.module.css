@@ -1,6 +1,7 @@
 /*
- * The tracker's board on the Applications page: a well of the canvas for each stage, set into the
- * page's panel, each a column of cards on the panel's colour.
+ * The tracker's board on the Applications page: for each stage a head, its segment of the stage
+ * track over its name, on the page's panel, and under it a well of the canvas set into the panel,
+ * a column of cards on the panel's colour.
  */
 
 .section {
@@ -98,7 +99,7 @@
 }
 
 /*
- * As tall as the tallest, so one with nothing in it still has room for a card. Placed, so what
+ * As tall as the tallest, so a well with nothing in it still has room for a card. Placed, so what
  * React Aria hides in it while a card is carried is inside the board's scroll, not the page's.
  */
 .column {
@@ -107,18 +108,60 @@
   flex: none;
   flex-direction: column;
   gap: var(--space-3);
-  box-sizing: border-box;
   width: var(--board-column);
+}
+
+/* Its segment, then its name, as the stage track puts a stage's (DESIGN 7, "The board", the
+   columns). As wide as its column, so scrolled to, it brings the well's ring into view with it. */
+.columnTitle {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  font: var(--type-body-strong);
+  scroll-margin-inline: var(--focus-room);
+}
+
+/* The track's tint, as a stage still to come is on an application's page. */
+.segment {
+  position: relative;
+  height: var(--segment-height);
+  border-radius: var(--radius-pill);
+  background: var(--upcoming-segment);
+}
+
+/* The column's share of every application, from the left, moving as a card lands; with reduced
+   motion at once. One with any is at least a round dot. */
+.share {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: var(--share);
+  min-width: 0;
+  border-radius: inherit;
+  background: var(--done);
+  transition-duration: var(--duration-slow);
+  transition-property: width, min-width;
+  transition-timing-function: var(--ease-out);
+}
+
+.share[data-held] {
+  min-width: var(--segment-height);
+}
+
+/* Rejected or Withdrawn: an end and not an alarm, in the muted ink, as the track draws one. */
+.segment[data-end] .share {
+  background: var(--panel-muted);
+}
+
+/* The well under the head, the rest of the column. */
+.well {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   padding: var(--space-2);
   border-radius: var(--radius-card);
   background: var(--canvas);
-}
-
-/* Scrolled to, it brings its column's padding and ring into view with it. */
-.columnTitle {
-  margin: 0;
-  font: var(--type-body-strong);
-  scroll-margin-inline: calc(var(--space-2) + var(--focus-room));
 }
 
 /* A column with no cards says so, quietly, where a card would be. */
@@ -153,11 +196,11 @@
 }
 
 /*
- * The well a dragged card would drop into takes the focus ring round its column, as does an empty
- * one with focus: Tab stops at a column with nothing in it, to say so.
+ * The well a dragged card would drop into takes the focus ring, as does an empty one with focus:
+ * Tab stops at a column with nothing in it, to say so.
  */
-.column:has(> .cards[data-drop-target]),
-.column:has(> .cards[data-focus-visible]) {
+.well:has(> .cards[data-drop-target]),
+.well:has(> .cards[data-focus-visible]) {
   outline: var(--focus-width) solid var(--focus);
   outline-offset: var(--focus-offset);
 }

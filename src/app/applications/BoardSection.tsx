@@ -123,6 +123,7 @@ export function BoardSection({
                 <StageColumn
                   key={column.stage}
                   column={column}
+                  total={cards.length}
                   now={now}
                   onMove={onMove}
                   settled={focusOn}
@@ -212,7 +213,10 @@ const WELCOMES: Partial<Record<Stage, string>> = {
 /** The stages whose wells hold a card's shape while the board is read. */
 const FILLED_WHILE_LOADING = new Set<Stage>(['saved', 'applied']);
 
-/** The seven wells with their names, and two cards' shapes in each of the first two. */
+/**
+ * The seven heads, their segments empty, over their wells, and two cards' shapes in each of the
+ * first two wells.
+ */
 function BoardLoading() {
   return (
     <Loading label="Loading your applications">
@@ -221,18 +225,23 @@ function BoardLoading() {
         <div className={styles['board']}>
           {STAGES.map((stage) => (
             <div key={stage} className={styles['column']}>
-              <p className={styles['columnTitle']}>{STAGE_NAMES[stage]}</p>
-              {FILLED_WHILE_LOADING.has(stage) && (
-                <div className={styles['cards']}>
-                  {[0, 1].map((each) => (
-                    <div key={each} className={styles['card']}>
-                      <Skeleton type="body" width="long" />
-                      <Skeleton type="small" width="medium" />
-                      <Skeleton type="small" width="short" />
-                    </div>
-                  ))}
-                </div>
-              )}
+              <p className={styles['columnTitle']}>
+                <span className={styles['segment']} />
+                <span>{STAGE_NAMES[stage]}</span>
+              </p>
+              <div className={styles['well']}>
+                {FILLED_WHILE_LOADING.has(stage) && (
+                  <div className={styles['cards']}>
+                    {[0, 1].map((each) => (
+                      <div key={each} className={styles['card']}>
+                        <Skeleton type="body" width="long" />
+                        <Skeleton type="small" width="medium" />
+                        <Skeleton type="small" width="short" />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           ))}
         </div>

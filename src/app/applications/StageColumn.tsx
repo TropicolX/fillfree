@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef } from 'react';
+import { type CSSProperties, useCallback, useEffect, useId, useRef } from 'react';
 import { GridList, isTextDropItem, useDragAndDrop } from 'react-aria-components';
 import type { Stage } from '../../tracker/record';
 import { CountChip } from '../../ui/components/CountChip';
@@ -10,8 +10,10 @@ import styles from './board.module.css';
 import type { Settled } from './board-moves';
 
 /*
- * A stage's column on the tracker's board: a well of its cards, each one that can be picked up and
- * dropped on another column, by pointer or keyboard, as React Aria's drag and drop has it.
+ * A stage's column on the tracker's board: its head, a segment of the stage track over its name
+ * (DESIGN 7, "The board", the columns), and under it a well of its cards, each one that can be
+ * picked up and dropped on another column, by pointer or keyboard, as React Aria's drag and drop
+ * has it.
  */
 
 /** What a card carries while it's dragged: its application's id. */
@@ -19,6 +21,7 @@ export const CARD_TYPE = 'application/x-fillfree-card';
 
 export function StageColumn({
   column: { stage, cards },
+  total,
   now,
   onMove,
   settled,
@@ -27,6 +30,8 @@ export function StageColumn({
   welcome,
 }: {
   column: Column;
+  /** Every application on the board, which its head's segment shows its share of. */
+  total: number;
   now: number;
   onMove: (id: string, to: Stage) => void;
   settled: Settled | undefined;
@@ -90,40 +95,71 @@ export function StageColumn({
   return (
     <div ref={column} className={styles['column']}>
       <h3 id={heading} ref={title} className={styles['columnTitle']}>
-        {STAGE_NAMES[stage]} <CountChip count={count} />
+        <StageShare stage={stage} count={count} total={total} />
+        <span>
+          {STAGE_NAMES[stage]} <CountChip count={count} />
+        </span>
       </h3>
-      <GridList
-        aria-labelledby={heading}
-        items={cards}
-        // React Aria keeps each card as it rendered it until these change: the card to focus.
-        dependencies={[settled?.id, settled?.stage, offered?.id]}
-        dragAndDropHooks={dragAndDropHooks}
-        keyboardNavigationBehavior="tab"
-        className={styles['cards']}
-        renderEmptyState={() =>
-          welcome === undefined ? (
-            <p data-glide className={styles['none']}>
-              None yet
-            </p>
-          ) : (
-            <div data-glide className={styles['welcome']}>
-              <Slot className={styles['cardSlot']} />
-              <p className={styles['none']}>{welcome}</p>
-            </div>
-          )
-        }
-      >
-        {(card) => (
-          <BoardCard
-            card={card}
-            now={now}
-            onMove={onMove}
-            focus={settled?.id === card.id && settled.stage === stage}
-            onFocused={onFocused}
-            offered={stage === 'offer' && offered?.id === card.id ? offered : undefined}
-          />
-        )}
-      </GridList>
+      <div className={styles['well']}>
+        <GridList
+          aria-labelledby={heading}
+          items={cards}
+          // React Aria keeps each card as it rendered it until these change: the card to focus.
+          dependencies={[settled?.id, settled?.stage, offered?.id]}
+          dragAndDropHooks={dragAndDropHooks}
+          keyboardNavigationBehavior="tab"
+          className={styles['cards']}
+          renderEmptyState={() =>
+            welcome === undefined ? (
+              <p data-glide className={styles['none']}>
+                None yet
+              </p>
+            ) : (
+              <div data-glide className={styles['welcome']}>
+                <Slot className={styles['cardSlot']} />
+                <p className={styles['none']}>{welcome}</p>
+              </div>
+            )
+          }
+        >
+          {(card) => (
+            <BoardCard
+              card={card}
+              now={now}
+              onMove={onMove}
+              focus={settled?.id === card.id && settled.stage === stage}
+              onFocused={onFocused}
+              offered={stage === 'offer' && offered?.id === card.id ? offered : undefined}
+            />
+          )}
+        </GridList>
+      </div>
     </div>
+  );
+}
+
+/** The stages an application ends at, off the way from Saved to Offer. */
+const ENDS = new Set<Stage>(['rejected', 'withdrawn']);
+
+/**
+ * A column's segment of the stage track: the track's tint, filled from the left with the column's
+ * share of every application on the board, never less than a round dot where it holds any. In the
+ * done colour on the way, in the muted ink at an end, as the track draws them. Its count says it in
+ * words, so screen readers skip it.
+ */
+function StageShare({ stage, count, total }: { stage: Stage; count: number; total: number }) {
+  const share = total === 0 ? 0 : Math.min(1, count / total);
+  return (
+    <span
+      className={styles['segment']}
+      aria-hidden="true"
+      {...(ENDS.has(stage) && { 'data-end': '' })}
+    >
+      <span
+        className={styles['share']}
+        {...(count > 0 && { 'data-held': '' })}
+        style={{ '--share': `${String(share * 100)}%` } as CSSProperties}
+      />
+    </span>
   );
 }
