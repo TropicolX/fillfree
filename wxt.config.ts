@@ -45,6 +45,14 @@ export default defineConfig({
       contentScriptsWithoutPageSignals(),
       bundledPackages(bundled, bundlerDir),
     ],
+    build: {
+      // Vite's 500 kB line is for files downloaded from a server; an extension's load from disk.
+      // Three are over it: the service worker (about 1.1 MB), which can't be cut, as a worker
+      // can't load code on demand; the chunk with pdf-lib's fontkit (940 kB), as fontkit alone is
+      // 570 kB; and the dashboard (about 550 kB), which could be split by page, at the cost of a
+      // wait between pages. The line sits above the largest, so a big new dependency still shows.
+      chunkSizeWarningLimit: 1200,
+    },
   }),
   // Explicit imports everywhere: easier to read, and lint and the type checker see every dependency.
   imports: false,
