@@ -297,11 +297,15 @@ describe('the tracker’s board', () => {
       .getByRole('heading', { level: 3 })
       .elements()
       .map((heading) => heading.parentElement?.getBoundingClientRect());
-    expect(new Set(wells.map((well) => well?.width))).toEqual(new Set([220]));
+    // One width for all, a fifth of the room within its bounds: at 1024px, its narrowest.
+    const widths = new Set(wells.map((well) => well?.width));
+    expect(widths.size).toBe(1);
+    const [width = 0] = widths;
+    expect(width).toBe(182);
     expect(new Set(wells.map((well) => well?.height)).size).toBe(1);
     // A long title wraps in its card, the card inside its well.
     const offer = board.getByRole('grid', { name: 'Offer 1' }).getByRole('row').element();
-    expect(offer.getBoundingClientRect().width).toBe(220 - 2 * 12);
+    expect(offer.getBoundingClientRect().width).toBe(width - 2 * 8);
     expect(offer.scrollWidth).toBe(offer.clientWidth);
     // The seven don't fit at 1024px: the board scrolls sideways, and the page doesn't.
     const row = scrollerOf(board.getByRole('heading', { level: 3 }).first().element());
@@ -334,16 +338,19 @@ describe('the tracker’s board', () => {
     const fade = () => getComputedStyle(board).maskImage;
     await expect.poll(() => board.dataset['more']).toBe('end');
     expect(fade()).not.toBe('none');
-    board.scrollLeft = 200;
+    board.scrollLeft = 40;
     await expect.poll(() => board.dataset['more']).toBe('both');
     board.scrollLeft = board.scrollWidth;
     await expect.poll(() => board.dataset['more']).toBe('start');
     expect(fade()).not.toBe('none');
-    // A card cut at the end edge, taking focus, comes into view clear of the fade there.
+    // A card cut at the end edge, taking focus, comes into view clear of the fade there: in a
+    // narrower page, as at 1024px the five stages to Offer are whole.
+    region.element().style.width = '800px';
     board.scrollLeft = 0;
     await expect.poll(() => board.dataset['more']).toBe('end');
     const offer = region.getByRole('grid', { name: 'Offer 1' }).getByRole('row').element();
-    expect(offer.getBoundingClientRect().right).toBeGreaterThan(box.right);
+    const narrow = board.getBoundingClientRect();
+    expect(offer.getBoundingClientRect().right).toBeGreaterThan(narrow.right);
     offer.focus();
     const reach = parseFloat(getComputedStyle(board).scrollPaddingInlineEnd);
     await expect
@@ -351,8 +358,10 @@ describe('the tracker’s board', () => {
       .toBeGreaterThanOrEqual(reach - 1);
     await expect.poll(() => board.dataset['more']).toBe('both');
 
-    // Its columns only reaching into its inset, all of them show: no fade.
-    const columns = wells.reduce((sum, well) => sum + well.getBoundingClientRect().width, 0);
+    // Its columns only reaching into its inset, all of them show: no fade. Wide enough for that,
+    // each column is its widest.
+    const widest = parseFloat(getComputedStyle(board).getPropertyValue('--board-column-width'));
+    const columns = widest * wells.length;
     const gaps = parseFloat(getComputedStyle(board).columnGap) * (wells.length - 1);
     region.element().style.width = `${String(columns + gaps - 10)}px`;
     board.scrollLeft = 0;
@@ -407,10 +416,13 @@ describe('the tracker’s board', () => {
         (well) => well.getBoundingClientRect().right > edge.right - fade + 1,
       );
       expect(firstCut).toBeDefined();
+      // A page on, or as far as the board goes, whichever comes first.
+      const from = firstCut?.getBoundingClientRect().left ?? 0;
+      const room = board.scrollWidth - board.clientWidth - board.scrollLeft;
       await userEvent.click(onward('end') ?? document.body);
       await expect
         .poll(() => firstCut?.getBoundingClientRect().left)
-        .toBeCloseTo(edge.left + fade, 0);
+        .toBeCloseTo(Math.max(edge.left + fade, from - room), 0);
       await expect.poll(() => open('start')).toBe(true);
 
       // At the end, only the way back.
@@ -425,7 +437,7 @@ describe('the tracker’s board', () => {
   });
 
   it('moves on at every press where no whole column fits between the fades', async () => {
-    await page.viewport(360, 800);
+    await page.viewport(320, 800);
     try {
       show([...BOARD, card('5', 'Cargo Lead', { stage: 'offer' })]);
       const region = page.getByRole('region', { name: 'Your applications 5' });
