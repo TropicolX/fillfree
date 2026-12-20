@@ -210,11 +210,12 @@ export function JobDetail({
                   <SentAction sent={sent} title={job.title} look="detail" />
                 )}
               </div>
-              {/* What Apply does, where it opens a form: the others say what they do. */}
+              {/* What Apply does, where it opens a form: the others say what they do. Nothing about
+                  sending, as the panel's "Let fillfree apply" may send it in "Submit for me", and
+                  its own caption says what it does in their mode. */}
               {sent === undefined && whereToApply(job) !== undefined && (
                 <p className={styles['applyHint']}>
                   Apply opens its form in a new tab. Press fillfree’s icon there to fill it in.
-                  Nothing is sent until you press submit on the form.
                 </p>
               )}
             </div>

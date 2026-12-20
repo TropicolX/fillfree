@@ -1228,7 +1228,7 @@ describe('a job’s detail', () => {
     await expect
       .element(article())
       .toMatchTextContent(
-        /Add to queue.*on the form\..*More at Northwind Freight.*night crossings.*head at night\.$/,
+        /Add to queue.*to fill it in\..*More at Northwind Freight.*night crossings.*head at night\.$/,
       );
 
     location.hash = '#/jobs/j1201';
@@ -1339,9 +1339,10 @@ describe('a job’s detail', () => {
   it('says what Apply does under it, where it opens a form, and nothing where it finds one first', async () => {
     history.replaceState(null, '', '#/jobs/j1200');
     show(() => Promise.resolve([listed(1_200), job(7, 100, { title: 'Mate' })]));
+    // Nothing about sending: in "Submit for me" the panel may send it, and says so there.
     const hint = article().getByText(
-      'Apply opens its form in a new tab. Press fillfree’s icon there to fill it in. Nothing is ' +
-        'sent until you press submit on the form.',
+      'Apply opens its form in a new tab. Press fillfree’s icon there to fill it in.',
+      { exact: true },
     );
     await expect.element(hint).toBeVisible();
     // Under the ways on, close to them, in the small type and the muted colour.
