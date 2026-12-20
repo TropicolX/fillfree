@@ -95,7 +95,7 @@ export interface PageServices {
   keyChange: KeyChange;
   /** A backup of everything fillfree keeps, as settings' "Your data" offers it. */
   data: DataServices;
-  /** Opens setup's "pick your ai" from settings, which leads back to settings. */
+  /** Opens setup's AI step from settings, which leads back to settings. */
   connectAi: () => void;
   /** What fillfree asked each AI for, as settings' "Usage" lists it. */
   usage: Pick<UsageLog, 'summary' | 'recent' | 'applications'>;

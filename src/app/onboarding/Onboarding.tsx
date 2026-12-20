@@ -124,6 +124,9 @@ export function Onboarding({
   // Leaving the step ends the visit, so coming back later shows them still.
   const [freshAi, setFreshAi] = useState<readonly string[]>([]);
   const [aiJustFinished, setAiJustFinished] = useState(false);
+  // Whether any AI is connected, for the AI step's title, on a visit from settings too. Read again
+  // on each step; the AI step waits for the first read, so its title never changes as it opens.
+  const [aiConnected, setAiConnected] = useState<boolean>();
   // Every question done on this visit to "answer once": its segment fills, as every finished step's.
   const [answersJustFinished, setAnswersJustFinished] = useState(false);
   // Pinned on this visit to "pin it": the bar's segment plays the medium moment, as the AI step's.
@@ -308,6 +311,20 @@ export function Onboarding({
     [connections, bank],
   );
   useEffect(() => {
+    let open = true;
+    connections.list().then(
+      (found) => {
+        if (open) setAiConnected(found.length > 0);
+      },
+      () => {
+        if (open) setAiConnected(false);
+      },
+    );
+    return () => {
+      open = false;
+    };
+  }, [connections, current]);
+  useEffect(() => {
     if (visit !== undefined) return;
     let open = true;
     void readSoFar().then((read) => {
@@ -449,6 +466,7 @@ export function Onboarding({
     );
   }
   if (current === 'ai') {
+    if (aiConnected === undefined) return null;
     // On a visit from settings, the step leads back there, not on through setup.
     const goOn = () => {
       if (fromSettings) toSettings();
@@ -466,13 +484,24 @@ export function Onboarding({
             {...(fromSettings ? { skipWords: 'Back to settings' } : {})}
           />
         }
+        // Once an AI is connected, the title says so, as the pin step's does once pinned (DESIGN,
+        // "The AI step's title, once connected"): swept in when it's connected on this visit.
         title={
-          <>
-            pick your{' '}
-            <Highlighter size="step" sweepAt={0}>
-              ai.
-            </Highlighter>
-          </>
+          !aiConnected ? (
+            <>
+              pick your{' '}
+              <Highlighter size="step" sweepAt={0}>
+                ai.
+              </Highlighter>
+            </>
+          ) : (
+            <>
+              your ai is{' '}
+              <Highlighter size="step" {...(aiJustFinished ? { sweepAt: 0 } : {})}>
+                connected.
+              </Highlighter>
+            </>
+          )
         }
         // What an AI is for, in the practice run's own question; which one to pick is on the cards
         // it names.
@@ -494,6 +523,7 @@ export function Onboarding({
             if (here !== undefined) {
               if (visit === undefined) void totals.countOnce(`AI connected: ${here.kind}`);
               setSoFar((was) => ({ ...was, ai: connectionName(here) }));
+              setAiConnected(true);
               setFreshAi((ids) => [...ids, here.id]);
               if (!done.includes('ai')) setAiJustFinished(true);
               readWithAi();

@@ -48,7 +48,7 @@ const TEST_LIMIT_MS = 60_000;
  * how it went, "Change model", which lists its provider's models and keeps the one chosen once it
  * answers, "Change key" where a key was pasted, which tries a new one before it replaces the old,
  * and "Remove" (for the ChatGPT plan, "Sign out"), which asks first. With none connected, it says
- * what still works. "Connect another AI" opens setup's "pick your ai".
+ * what still works. "Connect another AI" opens setup's AI step.
  */
 export function YourAi({
   connections,
@@ -69,7 +69,7 @@ export function YourAi({
      * first. `confirmed` is false when OpenAI didn't confirm the sign-out.
      */
     remove: (connection: Connection) => Promise<{ confirmed: boolean }>;
-    /** Opens setup's "pick your ai", which leads back here. */
+    /** Opens setup's AI step, which leads back here. */
     onConnect: () => void;
     /** How long a test may take, in milliseconds; shorter in tests. */
     limit?: number;

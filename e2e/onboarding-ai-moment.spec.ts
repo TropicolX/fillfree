@@ -79,13 +79,17 @@ test('an AI connected here plays the moment, and coming back later shows it stil
   await openAiStep(page, extensionId);
   await connectOpenRouter(page);
   expect(await momentOn(page, OPENROUTER)).toEqual(PLAYS);
+  // The title says it's done, as the pin step's does once pinned.
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('your ai is connected.');
 
   await page.keyboard.press('Enter');
   // The profile step on screen, not only in the address: going back before the page has followed
   // the address leaves it reading the AI step twice, which no person can do.
   await expect(page.getByRole('heading', { level: 1, name: 'your profile.' })).toBeFocused();
   await page.goBack();
-  await expect(page.getByRole('heading', { level: 1, name: 'pick your ai.' })).toBeFocused();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'your ai is connected.' }),
+  ).toBeFocused();
   expect(await momentOn(page, OPENROUTER)).toEqual(STILL);
   // Finished on an earlier visit, the step on screen is marked as where the person is.
   await expect(aiSegment(page)).toHaveAttribute('data-state', 'current');
