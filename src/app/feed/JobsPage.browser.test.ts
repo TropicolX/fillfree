@@ -1486,6 +1486,47 @@ describe('a job’s detail', () => {
     }
   });
 
+  it('marks the open job’s row with the rail’s bar at its start, in both themes', async () => {
+    await page.viewport(1_600, 900);
+    const probe = document.createElement('div');
+    probe.style.background = 'var(--accent)';
+    document.body.append(probe);
+    try {
+      history.replaceState(null, '', '#/jobs/j1200');
+      show(() => Promise.resolve([listed(1_200), listed(1_201)]));
+      await expect.element(article()).toBeVisible();
+      const row = (name: string) => {
+        const li = page.getByRole('link', { name }).element().closest('li');
+        if (li === null) throw new Error(`${name} has no row.`);
+        return li;
+      };
+      const open = row('Harbour Pilot');
+      const mark = getComputedStyle(open, '::before');
+      for (const theme of ['light', 'dark']) {
+        document.documentElement.dataset['theme'] = theme;
+        expect(mark.backgroundColor, theme).toBe(getComputedStyle(probe).backgroundColor);
+      }
+      // The rail's size, a short bar centred on the row's height, inside the row's room before
+      // its first column: not a border down its side.
+      expect(mark.width).toBe('4px');
+      expect(mark.height).toBe('18px');
+      const { top, bottom, left } = open.getBoundingClientRect();
+      const first = open.firstElementChild?.getBoundingClientRect();
+      if (first === undefined) throw new Error('The row is empty.');
+      const at = left + parseFloat(mark.left);
+      expect(at).toBeGreaterThan(left);
+      expect(at + 4).toBeLessThan(first.left);
+      // Its middle, as it's moved up by half its height.
+      expect(top + parseFloat(mark.top)).toBeCloseTo((top + bottom) / 2, 0);
+      // Only the open row has it.
+      expect(getComputedStyle(row('Fleet Planner 1201'), '::before').content).toBe('none');
+    } finally {
+      delete document.documentElement.dataset['theme'];
+      probe.remove();
+      await page.viewport(414, 896);
+    }
+  });
+
   it('keeps the list’s place as the window crosses 1440px with a job open', async () => {
     /** Two frames on, so a scroll has been told to the page. */
     const settled = () =>
