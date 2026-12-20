@@ -240,6 +240,17 @@ describe('what setup has so far', () => {
     expect(host.querySelector('p')?.textContent).toBe('Your setup0 of 5');
   });
 
+  it('on “you’re set”, says a resume couldn’t be read, with no way back: the screen ends setup', () => {
+    const host = show({
+      step: 'set',
+      resume: { status: 'error', file: { name: 'resume.pdf', size: 4009 }, message: 'Broken.' },
+      done: [],
+    });
+    expect(rowsOf(host)[0]).toEqual(['Resume', 'Couldn’t read it']);
+    expect(host.querySelector('a')).toBeNull();
+    expect(host.querySelector('[data-state="done"]')).toBeNull();
+  });
+
   it('ends a long name in an ellipsis, so the form keeps its width', () => {
     const host = show({
       step: 'profile',

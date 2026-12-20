@@ -14,11 +14,12 @@ const open = async (page: Page, extensionId: string) => {
 
 const soFar = (page: Page) => page.getByRole('region', { name: 'So far' });
 
-/** A row's words as shown, by its label. */
-const row = (page: Page, label: string) =>
-  soFar(page)
-    .locator('dt', { hasText: new RegExp(`^${label}$`) })
-    .locator('+ dd');
+/** The record whole, on "you're set". */
+const record = (page: Page) => page.getByRole('region', { name: 'Your setup' });
+
+/** A row's words as shown, by its label: So far's, or the record's. */
+const row = (page: Page, label: string, form = soFar(page)) =>
+  form.locator('dt', { hasText: new RegExp(`^${label}$`) }).locator('+ dd');
 
 /** The row of the step on screen, by its label: the form is beside every step from 1 to 5. */
 const current = (page: Page) => soFar(page).locator('[data-current] > dt');
@@ -190,6 +191,40 @@ test("says when it couldn't read the resume after the person went on, with a way
   await expect(row(page, 'Resume')).toHaveText('Couldn’t read it · Try another');
   await soFar(page).getByRole('link', { name: 'Try another resume' }).click();
   await expect(page).toHaveURL(/#\/resume$/);
+});
+
+test('a read still going when they reach “you’re set” is waited for: the record says what it found', async ({
+  page,
+  extensionId,
+}) => {
+  await holdReads(page);
+  await open(page, extensionId);
+  await page
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles('src/resume/fixtures/alex-rivera.pdf');
+  await expect(row(page, 'Resume')).toHaveText('Reading');
+  await page.evaluate(() => {
+    location.hash = '#/set';
+  });
+  await releaseReads(page);
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  await expect(row(page, 'Resume', record(page))).toHaveText('2 roles · 1 degree · 4 skills');
+});
+
+test('a read that failed is said on “you’re set” as it went, not as passed over', async ({
+  page,
+  extensionId,
+}) => {
+  await holdReads(page);
+  await open(page, extensionId);
+  await giveBroken(page);
+  await expect(row(page, 'Resume')).toHaveText('Reading');
+  await page.evaluate(() => {
+    location.hash = '#/set';
+  });
+  await releaseReads(page);
+  await expect(row(page, 'Resume', record(page))).toHaveText('Couldn’t read it');
 });
 
 test('says “Not now” for a resume passed over', async ({ page, extensionId }) => {

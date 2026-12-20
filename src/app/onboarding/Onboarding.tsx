@@ -188,7 +188,11 @@ export function Onboarding({
         );
       });
   }, [settings, into, foundFor]);
-  const reads = useRef({ queue: Promise.resolve(), latest: 0 });
+  // `failed`: the latest read's failure, once it's settled, for the record on "you're set".
+  const reads = useRef<{ queue: Promise<void>; latest: number; failed?: ResumeState | undefined }>({
+    queue: Promise.resolve(),
+    latest: 0,
+  });
   // The person's AI reading the resume for what code missed (SPEC 4.1, step 3), in the background:
   // when onboarding opens, when an AI connects, and when a resume has been read. One at a time;
   // each costs nothing once this resume has been filled.
@@ -240,18 +244,20 @@ export function Onboarding({
     (file: File) => {
       const shown = { name: file.name, size: file.size };
       const ticket = ++reads.current.latest;
+      reads.current.failed = undefined;
       // Counted in the day's totals when read in setup, not on a visit to add another resume.
       const counted = (how: 'resume read' | 'resume not read') => {
         if (visit === undefined) void totals.countOnce(how);
       };
       if (file.size > LARGEST_RESUME) {
         counted('resume not read');
-        setResume({
+        reads.current.failed = {
           status: 'error',
           file: shown,
           message:
             'That file is over 20 MB, so it may not be a resume. Save yours as a PDF or a Word file, then try again.',
-        });
+        };
+        setResume(reads.current.failed);
         return;
       }
       setResume({ status: 'reading', file: shown });
@@ -283,12 +289,13 @@ export function Onboarding({
             error instanceof ResumeError
               ? { words: error.message, code: error.code }
               : ERRORS.resumeUnread;
-          setResume({
+          reads.current.failed = {
             status: 'error',
             file: shown,
             message: words,
             ...(code === undefined ? {} : { code }),
-          });
+          };
+          setResume(reads.current.failed);
         }
       });
     },
@@ -356,9 +363,12 @@ export function Onboarding({
   /**
    * The record whole for "you're set", from what's stored rather than this visit's state, so it's
    * read all at once before the screen shows: the resume read into the profile in use, the steps
-   * finished, the AI and the answers.
+   * finished, the AI and the answers. A resume read still going is waited for first, so the record
+   * says what it found, or that it couldn't read it.
    */
   const readRecord = useCallback(async (): Promise<SetRecord> => {
+    // Never rejects: each read catches its own failure.
+    await reads.current.queue;
     const [given, finished, summary, inUse] = await Promise.all([
       readSoFar().catch(() => ({ ai: undefined, answers: 0 })),
       settings.get('onboardingDone').catch(() => []),
@@ -368,7 +378,7 @@ export function Onboarding({
     const resume: ResumeState =
       summary?.profileId === inUse
         ? { status: 'read', file: { name: summary.fileName, size: summary.size }, summary }
-        : { status: 'empty' };
+        : (reads.current.failed ?? { status: 'empty' });
     return { resume, ai: given.ai, answers: given.answers, done: finished };
   }, [readSoFar, settings]);
   const fromSettings = visit === 'settings';

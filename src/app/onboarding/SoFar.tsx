@@ -157,8 +157,13 @@ export function SoFar({
     const passed = index < here;
     switch (row.step) {
       case 'resume':
-        if (recap)
-          return resume.status === 'read' ? words(row, countsText(resume.summary.counts)) : notNow;
+        if (recap) {
+          if (resume.status === 'read') return words(row, countsText(resume.summary.counts));
+          // In the muted white, as "Not now": the record says what happened, with nothing to do.
+          if (resume.status === 'error')
+            return <span className={styles['passed']}>Couldn’t read it</span>;
+          return notNow;
+        }
         return resumeShown(resume, index === here ? toCome(row) : undefined);
       case 'ai':
         if (ai !== undefined) return words(row, ai);
