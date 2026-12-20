@@ -68,9 +68,11 @@ function noticeOf(
 const phaseOf = (run: RunState): RunPhase =>
   run.state === 'filling'
     ? 'filling'
-    : run.state === 'stopped' || run.state === 'filled'
-      ? 'over'
-      : 'ready';
+    : run.state === 'stopped'
+      ? 'stopped'
+      : run.state === 'filled'
+        ? 'finished'
+        : 'ready';
 
 /**
  * The side panel beside an application page (SPEC 4.7, DESIGN 8's second moment): what the page

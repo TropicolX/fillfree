@@ -545,7 +545,7 @@ describe('the agent’s run once over, with a fill’s ways back (DESIGN 7)', ()
 
     await expect
       .element(sections())
-      .toHaveTextContent('Contact details, doneQuestions, now, 1 left, optional');
+      .toHaveTextContent('Contact details, doneQuestions, to do, 1 left, optional');
     // Folded to its last line, the rest a press away.
     await expect.element(page.getByText('Stopped before the submit')).toBeVisible();
     await expect.element(page.getByText('Filled 3 fields for you')).not.toBeVisible();
