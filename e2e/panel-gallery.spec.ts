@@ -273,9 +273,11 @@ for (const scheme of SCHEMES) {
         location: { name: 'Oslo, Norway' },
       },
     });
-    // A week under way against a goal, for the finish card's bar.
+    // A week under way against a goal, for the finish card's bar; someone that far along has had
+    // fillfree fill a form, so "What goes in" folds their details (DESIGN 7).
     await withSearch(page);
     await putSetting(page, 'weeklyGoal', 5);
+    await putSetting(page, 'filledBefore', true);
     const { panel } = await panelBeside(context, extensionId, GREENHOUSE);
     await panel.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
     await expect(runStatus(panel)).toHaveText(/^Ready to fill/);
