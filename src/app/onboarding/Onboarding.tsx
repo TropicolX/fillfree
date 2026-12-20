@@ -33,7 +33,7 @@ import { PracticeDone } from './PracticeDone';
 import type { PracticeOutcome } from './practice-done';
 import { PracticeStep } from './PracticeStep';
 import type { WhyDraft, WhyRequest } from './why-draft';
-import { YouAreSet } from './YouAreSet';
+import { type SetRecord, YouAreSet } from './YouAreSet';
 import type { BankRepository } from '../../bank/repository';
 import { PROVIDER_KINDS } from '../../ai/providers';
 import type { Totals } from '../../totals/totals';
@@ -353,6 +353,24 @@ export function Onboarding({
           ),
         }
       : {};
+  /**
+   * The record whole for "you're set", from what's stored rather than this visit's state, so it's
+   * read all at once before the screen shows: the resume read into the profile in use, the steps
+   * finished, the AI and the answers.
+   */
+  const readRecord = useCallback(async (): Promise<SetRecord> => {
+    const [given, finished, summary, inUse] = await Promise.all([
+      readSoFar().catch(() => ({ ai: undefined, answers: 0 })),
+      settings.get('onboardingDone').catch(() => []),
+      settings.get('resumeImport').catch(() => null),
+      settings.get('profileInUse').catch(() => null),
+    ]);
+    const resume: ResumeState =
+      summary?.profileId === inUse
+        ? { status: 'read', file: { name: summary.fileName, size: summary.size }, summary }
+        : { status: 'empty' };
+    return { resume, ai: given.ai, answers: given.answers, done: finished };
+  }, [readSoFar, settings]);
   const fromSettings = visit === 'settings';
   const forResume = visit === 'profiles' || visit === 'documents';
   const backWords = visit === 'documents' ? 'Back to documents' : 'Back to profiles';
@@ -736,7 +754,7 @@ export function Onboarding({
         key="set"
         settings={settings}
         profiles={profiles}
-        bank={bank}
+        readRecord={readRecord}
         onDashboard={() => {
           // Saved before leaving, so leaving straight away never loses the step.
           void finish('set').then(openDashboard);

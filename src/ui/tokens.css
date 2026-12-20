@@ -83,6 +83,8 @@
   --mark-caret: #0e0f1a; /* also the bottom field */
   --mark-field: #ffffff;
   --mark-fill: #ffe45c; /* also the top field */
+  --slab-muted: #a3a7c7; /* added: quieter words on the bottom field's ink, 8:1 */
+  --slab-ring: #5d6285; /* added: an empty ring on it, 3.2:1 */
   --logo-tile: #2b3bff;
 
   /* Added: the app icon's tile, cobalt in every theme, as the browser shows it (DESIGN.md section 3).
@@ -199,8 +201,6 @@
   --brand-fields-width: clamp(360px, 39vw, 560px);
   --brand-fields-right: clamp(40px, 5.5vw, 80px);
   --brand-fields-overhang: clamp(45px, 4.9vw, 70px);
-  --brand-fields-caret-travel: -264px; /* the caret starts where the fill starts */
-  --brand-fields-caret-travel-set: -378px; /* added: on you're set it runs the field's length */
   --head-fields-width: 280px; /* added: the fields at half size in a working page's head */
   --head-fields-right: 45px;
   --head-fields-overhang: 35px;
@@ -283,6 +283,9 @@
   --step-dot: 6px;
   --so-far-marker: 16px; /* added: a row's marker in onboarding's So far */
   --so-far-check: 10px; /* added: the check in a So far row's done disc */
+  --recap-marker: 24px; /* added: a row's marker in the record on "you're set" */
+  --recap-check: 14px; /* added: its check */
+  --recap-width: 520px; /* added: the record's card, the drawing's slab as wide */
   --switch-width: 44px;
   --switch-height: 26px;
   --switch-thumb: 20px;
@@ -356,6 +359,7 @@
   --radius-highlight-step: 12px; /* added: on an onboarding step's title */
   --radius-card: 16px;
   --radius-panel: 24px;
+  --radius-slab: 28px; /* added: the brand fields' slab, as the record's card on "you're set" */
   --radius-stamp: 26px; /* added: practice done's stamp, its reference's corners in proportion */
   --radius-stamp-panel: 10px; /* added: the panel's stamp, its corners in proportion */
   --radius-stamp-card: 15px; /* added: "answer once"'s stamp, its corners in proportion */

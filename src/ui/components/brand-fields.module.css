@@ -42,26 +42,7 @@
 }
 
 .caret {
-  --from: var(--brand-fields-caret-travel);
-
   fill: var(--mark-caret);
-}
-
-/* You're set: the field fills to its end, as the welcome's is only begun, its caret running the
-   whole way, and once there the caret goes. With reduced motion the field is simply full. */
-.caretToEnd {
-  --from: var(--brand-fields-caret-travel-set);
-}
-
-.done {
-  opacity: 0;
-  animation: caret-gone var(--moment-in) ease calc(var(--at, 0s) + var(--moment-grow)) both;
-}
-
-@keyframes caret-gone {
-  from {
-    opacity: 1;
-  }
 }
 
 .check {

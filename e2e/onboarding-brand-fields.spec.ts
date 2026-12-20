@@ -3,9 +3,9 @@ import { expect, test } from './fixtures';
 import { settled } from './onboarding-steps';
 
 /*
- * The brand ground's three fields (DESIGN 8's moment 1) on the welcome and on "you're set": in any
- * window, from a narrow one to the reference's 1440 by 900, they never cover the words or the
- * buttons.
+ * The brand ground's three fields (DESIGN 8's moment 1) on the welcome, and the record in their slab
+ * on "you're set": in any window, from a narrow one to the reference's 1440 by 900, neither covers
+ * the words or the buttons.
  */
 
 const SIZES = [
@@ -30,13 +30,20 @@ const SIZES = [
 /** The most one window's check may take, its entrance waited for, under load: twice what it takes. */
 const PER_WINDOW = 4_000;
 
-/** The words and buttons on the screen that the drawing covers, by their text. */
-function covered(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
-    const drawing = document.querySelector('svg[aria-hidden="true"][viewBox="0 0 560 416"]');
-    const shapes = [...(drawing?.querySelectorAll('rect') ?? [])].map((shape) =>
-      shape.getBoundingClientRect(),
-    );
+/** The words and buttons on the screen that the drawing (or the record) covers, by their text. */
+function covered(page: Page, step: 'welcome' | 'set'): Promise<string[]> {
+  return page.evaluate((on) => {
+    // On "you're set", the record's card follows the words in the page.
+    const parts =
+      on === 'set'
+        ? [...document.querySelectorAll('main + div')]
+        : [
+            ...(document
+              .querySelector('svg[aria-hidden="true"][viewBox="0 0 560 416"]')
+              ?.querySelectorAll('rect') ?? []),
+          ];
+    if (parts.length === 0) return ['nothing beside the words'];
+    const shapes = parts.map((shape) => shape.getBoundingClientRect());
     const under = (box: DOMRect) =>
       box.width > 0 &&
       shapes.some(
@@ -65,11 +72,11 @@ function covered(page: Page): Promise<string[]> {
       if (under(button.getBoundingClientRect())) hits.add(button.textContent.trim());
     }
     return [...hits];
-  });
+  }, step);
 }
 
 for (const step of ['welcome', 'set'] as const) {
-  test(`on ${step === 'set' ? '“you’re set”' : 'the welcome'}, the drawing covers nothing, in any window`, async ({
+  test(`on ${step === 'set' ? '“you’re set”, the record' : 'the welcome, the drawing'} covers nothing, in any window`, async ({
     page,
     extensionId,
   }) => {
@@ -82,7 +89,7 @@ for (const step of ['welcome', 'set'] as const) {
       await page.goto(`chrome-extension://${extensionId}/onboarding.html#/${step}`);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       await settled(page);
-      expect.soft(await covered(page), `${String(width)} by ${String(height)}`).toEqual([]);
+      expect.soft(await covered(page, step), `${String(width)} by ${String(height)}`).toEqual([]);
     }
   });
 }

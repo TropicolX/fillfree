@@ -52,7 +52,7 @@ function show({
   done = [],
   fresh,
 }: {
-  step: SoFarStep;
+  step: SoFarStep | 'set';
   resume?: ResumeState;
   ai?: string;
   answers?: number;
@@ -197,6 +197,47 @@ describe('what setup has so far', () => {
     document.body.replaceChildren();
     const later = show({ step: 'ai', resume: FAILED });
     expect(later.querySelector('dd')?.getBoundingClientRect().width).toBeGreaterThan(100);
+  });
+
+  it('on “you’re set”, is the record whole: nothing to come, each row done swept in after the one above', () => {
+    const host = show({
+      step: 'set',
+      ai: 'Free AI with OpenRouter',
+      answers: 14,
+      done: ['ai', 'profile', 'answers'],
+    });
+    expect(host.querySelector('p')?.textContent).toBe('Your setup4 of 5');
+    expect(page.getByRole('region', { name: 'Your setup', exact: true }).elements()).toHaveLength(
+      1,
+    );
+    expect(rowsOf(host)).toEqual([
+      ['Resume', '2 roles · 1 degree · 4 skills'],
+      ['AI', 'Free AI with OpenRouter'],
+      ['Profile', 'Checked'],
+      ['Answers', '14 saved'],
+      ['Toolbar', 'Not now'],
+    ]);
+    // No row is the step on screen, and nothing is said aloud: nothing changes here.
+    expect(host.querySelector('[data-current]')).toBeNull();
+    expect(host.querySelector('[role="status"]')).toBeNull();
+    // Each done row's words and disc come in at its own stagger, one row after another.
+    const swept = [...host.querySelectorAll('[data-sweep]')].map((word) =>
+      word.getAttribute('data-at'),
+    );
+    expect(swept).toEqual(['5', '6', '7', '8']);
+    const popped = [...host.querySelectorAll('dt [data-state="done"]')].map((disc) =>
+      disc.getAttribute('data-at'),
+    );
+    expect(popped).toEqual(['5', '6', '7', '8']);
+    // The disc of a row done in yellow, as the panel's cobalt barely shows on the ink.
+    const disc = host.querySelector('dt [data-state="done"]');
+    expect(disc === null ? '' : getComputedStyle(disc).backgroundColor).toBe('rgb(255, 228, 92)');
+  });
+
+  it('on “you’re set”, says "Not now" for a resume never read', () => {
+    const host = show({ step: 'set', resume: { status: 'empty' }, done: [] });
+    expect(rowsOf(host)[0]).toEqual(['Resume', 'Not now']);
+    expect(host.querySelector('p')?.textContent).toBe('Your setup0 of 5');
   });
 
   it('ends a long name in an ellipsis, so the form keeps its width', () => {

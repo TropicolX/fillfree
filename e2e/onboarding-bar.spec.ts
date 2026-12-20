@@ -60,7 +60,8 @@ test('screens 2 to 8 share the bar, with the logo and the step in words, and the
   }
   for (const step of ['welcome', 'set'] as const) {
     await at(page, extensionId, step);
-    await expect(page.locator('[data-state]')).toHaveCount(0);
+    // No segments in their header ("you're set" has the record's rows, beside its words).
+    await expect(page.getByRole('banner').locator('[data-state]')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Skip setup' })).toHaveCount(0);
   }
 });

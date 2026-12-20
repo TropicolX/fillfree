@@ -40,21 +40,10 @@
   animation: pulse var(--moment-pulse) ease-out var(--at, 0s) both;
 }
 
-/* A shape filling from the left, as a field fills. */
-.grow {
-  transform-origin: left center;
-  animation: sweep var(--moment-grow) var(--ease-out) var(--at, 0s) both;
-}
-
 /* A step's segment filling from the left as the step finishes. */
 .fill {
   transform-origin: left center;
   animation: sweep var(--moment-segment) var(--ease-out) var(--at, 0s) both;
-}
-
-/* A caret travelling with the fill: it starts where `--from` says, and ends where it is. */
-.caret {
-  animation: caret var(--moment-grow) var(--ease-out) var(--at, 0s) both;
 }
 
 @keyframes up {
@@ -125,11 +114,5 @@
 @keyframes sweep {
   from {
     transform: scaleX(0);
-  }
-}
-
-@keyframes caret {
-  from {
-    transform: translateX(var(--from, 0));
   }
 }

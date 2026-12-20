@@ -28,3 +28,38 @@
   white-space: nowrap;
   clip-path: inset(50%);
 }
+
+/* The record, in the brand fields' slab where the drawing stood (DESIGN 7, "So far"): the mark's ink
+   in both themes. */
+.record {
+  container-type: inline-size;
+  justify-self: end;
+  box-sizing: border-box;
+  width: min(100%, var(--recap-width));
+  padding: var(--space-8);
+  border-radius: var(--radius-slab);
+  background: var(--mark-caret);
+}
+
+/* Narrow, it follows the words, at the page's foot, as the drawing did, both on one left edge. */
+@media (width < 840px) {
+  .centred > main {
+    align-self: stretch;
+  }
+
+  .record {
+    align-self: flex-start;
+    margin-top: auto;
+  }
+}
+
+/* On a phone-wide window (or one zoomed to it), the card runs nearer the window's edges than the
+   words do, so what each row says keeps its line. */
+@media (width < 480px) {
+  .record {
+    align-self: stretch;
+    width: auto;
+    margin-inline: calc(var(--space-4) - var(--space-14));
+    padding: var(--space-6);
+  }
+}
