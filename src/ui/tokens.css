@@ -113,9 +113,9 @@
   --pin-menu-edge: var(--menu-edge); /* added */
   --pin-menu-shadow: var(--menu-shadow); /* added */
   --panel-edge: transparent; /* the light panel shows no edge, as in the reference */
-  --panel-edge-width: var(
-    --border-hairline
-  ); /* there in both themes: as wide inside (DESIGN 5.3) */
+
+  /* There in both themes, so a panel is as wide inside in light as in dark (DESIGN 5.3). */
+  --panel-edge-width: var(--border-hairline);
   --scrim: rgb(5 6 12 / 40%); /* added: near-black, as dark's; it dims without tinting */
 
   /* Type. Families are bundled (fonts.css) under fillfree-only names. Line heights are the
