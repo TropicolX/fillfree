@@ -14,6 +14,13 @@
   min-height: var(--target);
 }
 
+/* The count, and how many of those are new close after it. */
+.counted {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
 .count {
   margin: 0;
   color: var(--panel-muted);
@@ -109,8 +116,9 @@
   overflow-wrap: anywhere;
 }
 
-.new {
-  margin-inline-end: var(--space-2);
+/* A row's "New", and the count's, in one look. */
+.new,
+.newCount {
   padding: 0 var(--space-2);
   border-radius: var(--radius-pill);
   background: var(--accent);
@@ -118,7 +126,15 @@
   font: var(--type-label);
   line-height: var(--count-height);
   letter-spacing: normal;
+}
+
+.new {
+  margin-inline-end: var(--space-2);
   vertical-align: var(--space-0-5);
+}
+
+.newCount {
+  margin: 0;
 }
 
 /* Who and where, then the boards it was found on, each cut short with "…" where the row is

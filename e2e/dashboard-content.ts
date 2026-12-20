@@ -1,7 +1,7 @@
 import type { BrowserContext, Locator, Page } from '@playwright/test';
 import type { Route } from '../src/app/router';
 import { expect } from './fixtures';
-import { giveResume, settled } from './onboarding-steps';
+import { giveResume, putSetting, settled } from './onboarding-steps';
 import { putRecord } from './storage';
 
 /*
@@ -41,10 +41,13 @@ const CALENDAR = [
   '',
 ].join('\r\n');
 
-const job = (id: string, title: string, company: string) => ({
+/** When the person last looked at the jobs, a day ago: a job kept since then is new. */
+const LAST_LOOK = Date.now() - DAY;
+
+const job = (id: string, title: string, company: string, createdAt = 1) => ({
   id,
-  createdAt: 1,
-  updatedAt: 1,
+  createdAt,
+  updatedAt: createdAt,
   source: 'lever',
   sourceId: `northwind/${id}`,
   title,
@@ -53,8 +56,6 @@ const job = (id: string, title: string, company: string) => ({
   listing: `https://jobs.lever.co/northwind/${id}`,
   application: { state: 'unknown' },
   alsoOn: [],
-  // New since they last looked, so the rail counts them.
-  firstSeenAt: Date.now() - DAY,
 });
 
 const application = (id: string, fields: Record<string, unknown>) => ({
@@ -103,7 +104,14 @@ export async function fillDashboard(page: Page, context: BrowserContext, extensi
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
   await giveResume(page);
   await putRecord(page, 'fillfree', 'jobs', job('job-1', 'Fleet Planner', 'Northwind Freight'));
-  await putRecord(page, 'fillfree', 'jobs', job('job-2', 'Dock Scheduler', 'Island Lines'));
+  // Kept since the last look, so the rail counts it and the Jobs page says it's new.
+  await putRecord(
+    page,
+    'fillfree',
+    'jobs',
+    job('job-2', 'Dock Scheduler', 'Island Lines', LAST_LOOK + DAY / 2),
+  );
+  await putSetting(page, 'feedSeenAt', LAST_LOOK);
   for (const record of [
     // Sent by fillfree, then moved on the board as the employer wrote back, as one at
     // Interviewing got there: each stage with its day, and each move in its history.
@@ -148,8 +156,9 @@ const SHOWN: Readonly<Record<Route, (page: Page) => Locator>> = {
 
 /** Opens a page afresh, as its address does, once what it shows has loaded and settled. */
 export async function openPage(page: Page, extensionId: string, route: Route, filled: boolean) {
+  // Loaded fresh, and once: opening Jobs marks its jobs seen, so a second load would find none new.
+  await page.goto('about:blank');
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/${route}`);
-  await page.reload();
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   if (filled) await expect(SHOWN[route](page)).toBeVisible();
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);

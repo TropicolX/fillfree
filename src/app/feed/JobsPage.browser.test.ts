@@ -1906,6 +1906,28 @@ describe('the feed’s rows', () => {
         .elements()
         .map((row) => row.textContent),
     ).not.toContainEqual(expect.stringMatching(/New/));
+    expect(page.getByText(/^\d+ new$/).elements()).toHaveLength(0);
+  });
+
+  it('counts the new jobs beside the count, the ones their rows say are, in the same look', async () => {
+    show(() => Promise.resolve([job(3, 300), job(2, 200), job(1, 100)]), 150);
+    const count = page.getByText('2 new', { exact: true });
+    await expect.element(count).toBeVisible();
+    await expect.element(page.getByText('3 jobs', { exact: true })).toBeVisible();
+    expect(
+      rows()
+        .elements()
+        .filter((row) => row.textContent.includes('New')),
+    ).toHaveLength(2);
+    const mark = rows().first().getByText('New', { exact: true }).element();
+    for (const property of ['backgroundColor', 'color', 'font'] as const) {
+      expect(getComputedStyle(count.element())[property]).toBe(getComputedStyle(mark)[property]);
+    }
+    // Close after the count, on its line.
+    const words = page.getByText('3 jobs', { exact: true }).element().getBoundingClientRect();
+    const box = count.element().getBoundingClientRect();
+    expect(box.left - words.right).toBe(8);
+    expect(Math.abs(box.top + box.height / 2 - (words.top + words.height / 2))).toBeLessThan(1);
   });
 
   it('ends a board’s name with an arrow out, underlined only under the pointer', async () => {

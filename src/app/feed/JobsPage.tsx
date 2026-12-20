@@ -219,6 +219,10 @@ export function JobsPage({
   const countLine = searching
     ? `${figure(found.length)} of ${jobsCount(all.length)}`
     : jobsCount(all.length);
+  // How many of those listed are new, beside the count, as their rows say "New" (DESIGN 7, "New
+  // jobs, counted").
+  const newCount =
+    newSince === undefined ? 0 : found.filter(({ createdAt }) => createdAt > newSince).length;
   const said = useSaidOnceSettled(
     searching && found.length === 0 ? 'No jobs match this search.' : countLine,
     search,
@@ -463,7 +467,10 @@ export function JobsPage({
       <PageBody>
         <div className={styles['feed']}>
           <div className={styles['summary']}>
-            <p className={styles['count']}>{countLine}</p>
+            <div className={styles['counted']}>
+              <p className={styles['count']}>{countLine}</p>
+              {newCount > 0 && <p className={styles['newCount']}>{figure(newCount)} new</p>}
+            </div>
             {/* With nothing found, the state's own "Clear search" is the way. */}
             {searching && found.length > 0 && (
               <Button variant="link" onPress={clear}>
