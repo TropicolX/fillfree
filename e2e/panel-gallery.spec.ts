@@ -33,7 +33,9 @@ import { PRESSABLE_ICON, pressIcon } from './toolbar';
  *
  * or with every other gallery, built first: `GALLERY_DIR=<folder> pnpm gallery`.
  *
- * Each picture is the whole panel, its name the state and the width, in a folder for the theme.
+ * Each picture is the panel's window as it rests, its name the state and the width, in a folder
+ * for the theme; where the view runs on past the window, a second one, ending `-end`, is the
+ * window scrolled to the view's end.
  */
 
 const OUT = process.env['GALLERY_DIR'];
