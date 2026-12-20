@@ -44,7 +44,12 @@ async function workedOn(page: Page, address: string, requests: number) {
 async function askedToday(page: Page, connectionId: string, kind: ProviderKind, requests: number) {
   const now = Date.now();
   const nextDay = dayBegan({ kind }, now + 30_000);
-  if (nextDay !== dayBegan({ kind }, now)) await page.waitForTimeout(nextDay - now + 1_000);
+  if (nextDay !== dayBegan({ kind }, now)) {
+    // The test's own time is lengthened by the wait, so the wait never runs it out.
+    const wait = nextDay - now + 1_000;
+    test.info().setTimeout(test.info().timeout + wait);
+    await page.waitForTimeout(wait);
+  }
   const at = Date.now();
   for (let each = 0; each < requests; each++) {
     await putRecord(page, 'fillfree', 'usage', {
