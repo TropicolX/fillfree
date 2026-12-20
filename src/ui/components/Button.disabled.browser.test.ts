@@ -81,7 +81,7 @@ describe('an unavailable button', () => {
     'in %s, of every kind with a fill, is that kind’s own look, faded',
     (theme) => {
       if (theme === 'dark') document.documentElement.dataset['theme'] = 'dark';
-      const kinds = ['primary', 'secondary', 'wide', 'cta', 'stop', 'answer', 'chatgpt'] as const;
+      const kinds = ['primary', 'secondary', 'cta', 'stop', 'answer', 'chatgpt'] as const;
       const host = document.createElement('div');
       document.body.append(host);
       const shown = createRoot(host);

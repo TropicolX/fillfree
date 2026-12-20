@@ -130,6 +130,43 @@ export function segmentOf(step: StepId): number | undefined {
 export const unfinished = (done: readonly string[]) =>
   NUMBERED_STEPS.filter(({ id }) => !done.includes(id));
 
+/**
+ * Each numbered step as a thing to do, "finish setting up"'s next step, in So far's verbs (DESIGN
+ * 7, "Finish setting up" in the side panel).
+ */
+export const TO_DO: Readonly<Record<NumberedStep['id'], string>> = {
+  resume: 'Add your resume',
+  ai: 'Pick your AI',
+  profile: 'Check your profile',
+  answers: 'Answer the usual questions',
+  pin: 'Pin fillfree',
+  practice: 'Watch a practice run',
+  // Its result, which shares step 6.
+  'practice-done': 'Watch a practice run',
+};
+
+/**
+ * The step "finish setting up" opens, the same in the panel and on the dashboard: the one the
+ * person left, or, that one finished, the next one after it not finished, or the first one not
+ * finished, as onboarding picks up where they left off. None once every step is finished.
+ */
+export function nextToFinish(
+  left: StepId | undefined,
+  done: readonly string[],
+): NumberedStep | undefined {
+  const steps = unfinished(done);
+  const from = (left === undefined ? undefined : segmentOf(left)) ?? 0;
+  return steps.find(({ number }) => number - 1 >= from) ?? steps[0];
+}
+
+/** How far setup has come: "2 of 6 done", or, with none done, how much there is. */
+export function setupCount(done: readonly string[]): string {
+  const count = NUMBERED_STEPS.filter(({ id }) => done.includes(id)).length;
+  return count === 0
+    ? `${String(NUMBERED)} steps, a couple of minutes`
+    : `${String(count)} of ${String(NUMBERED)} done`;
+}
+
 /** Where a numbered step is, in words for the top bar ("Step 2 of 6 · Your AI"). */
 export function stepWords(step: StepId): string | undefined {
   const found = STEPS.find(({ id }) => id === step);

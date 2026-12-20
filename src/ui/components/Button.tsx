@@ -18,7 +18,7 @@ import styles from './button.module.css';
  * 44px target.
  */
 export type ButtonVariant =
-  'primary' | 'secondary' | 'wide' | 'cta' | 'stop' | 'answer' | 'chatgpt' | 'link';
+  'primary' | 'secondary' | 'cta' | 'stop' | 'answer' | 'chatgpt' | 'link';
 
 export interface ButtonProps extends Omit<AriaButtonProps, 'className' | 'style' | 'children'> {
   variant: ButtonVariant;

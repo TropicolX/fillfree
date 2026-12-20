@@ -113,7 +113,7 @@ async function backToSetup(tab: Page, extensionId: string): Promise<void> {
   await tab.goto(`chrome-extension://${extensionId}/dashboard.html`);
   await tab
     .getByRole('region', { name: 'Finish setting up' })
-    .getByRole('link', { name: 'Your AI' })
+    .getByRole('link', { name: 'Your AI', exact: true })
     .click();
   await expect(tab).toHaveURL(/#\/ai$/);
 }
