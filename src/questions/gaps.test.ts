@@ -85,14 +85,16 @@ describe('a kept story’s strength', () => {
 
   it('says how many of four it has, and names what would make it stronger', () => {
     const of = (...pieces: Piece[]) => strengthWords(new Set(pieces));
-    expect(of('situation', 'part', 'ending', 'number')).toBe('Has all 4.');
-    expect(of('situation', 'part', 'ending')).toBe('Has 3 of 4. A number would make it stronger.');
+    expect(of('situation', 'part', 'ending', 'number')).toBe('All 4 parts.');
+    expect(of('situation', 'part', 'ending')).toBe(
+      '3 of 4 parts. A number would make it stronger.',
+    );
     expect(of('situation', 'number')).toBe(
-      'Has 2 of 4. Your part and how it ended would make it stronger.',
+      '2 of 4 parts. Your part and how it ended would make it stronger.',
     );
     expect(of('ending')).toBe(
-      'Has 1 of 4. What was going on, your part and a number would make it stronger.',
+      '1 of 4 parts. What was going on, your part and a number would make it stronger.',
     );
-    expect(of()).toBe('Has 0 of 4. Tell it in your words to start.');
+    expect(of()).toBe('0 of 4 parts. Tell it in your words to start.');
   });
 });

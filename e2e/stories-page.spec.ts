@@ -119,7 +119,7 @@ test('every action on a story, end to end, and the coverage changing with a stor
   await expect(page.getByText('Two engines went down off the point')).toBeVisible();
   // How strong it is: told with no "I" and no ending, a number in its words.
   await expect(
-    page.getByText('Has 2 of 4. Your part and how it ended would make it stronger.'),
+    page.getByText('2 of 4 parts. Your part and how it ended would make it stronger.'),
   ).toBeVisible();
   await expect(page.getByRole('region', { name: 'Facts' })).toHaveText(
     'Factstwo engines downbrought 40 people in on one engine',
