@@ -122,11 +122,12 @@ describe('a link with the focus', () => {
       expect(look(link)).toEqual({ fill: HIGHLIGHTER, ink: INK, underline: 'none', ring: NONE });
       const fill = link.getBoundingClientRect();
       // The space before it and the comma after it are outside the fill, and its shadows draw the
-      // room above it and the ink bar under it, so nothing is laid out again.
-      expect(fill.left).toBeGreaterThanOrEqual(
-        across(space, (space.textContent ?? '').length - 1).right,
-      );
-      expect(fill.right).toBeLessThanOrEqual(across(comma, 0).left);
+      // room above it and the ink bar under it, so nothing is laid out again. Edges are compared
+      // to a hundredth of a pixel, as Firefox gives a box and a range ending at the same place a
+      // few millionths apart.
+      const spaceEnds = across(space, (space.textContent ?? '').length - 1).right;
+      expect(fill.left).toBeGreaterThan(spaceEnds - 0.01);
+      expect(fill.right).toBeLessThan(across(comma, 0).left + 0.01);
       expect(getComputedStyle(link).boxShadow).toContain(INK);
       expect(fill.toJSON()).toEqual(before.link.toJSON());
       expect(line.getBoundingClientRect().toJSON()).toEqual(before.line.toJSON());

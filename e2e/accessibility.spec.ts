@@ -65,7 +65,7 @@ test('what opens over the pages passes axe’s WCAG 2.2 A and AA rules, in light
   }
 });
 
-test('the keyboard reaches every page’s end, each stop ringed where it can be seen, in light and dark', async ({
+test('the keyboard reaches every page’s end, each stop ringed, or a link highlighted, where it can be seen, in light and dark', async ({
   page,
   context,
   extensionId,
