@@ -39,6 +39,8 @@ import { jobNamed, overJob } from './job-named';
 import { PanelFooter } from './PanelFooter';
 import { READ_EASY_APPLY } from './AskHere';
 import { RunSaid } from './RunSaid';
+import { FinishWeek } from './FinishWeek';
+import { SENT_BY_THEM } from './finish-week';
 import styles from './application.module.css';
 
 /**
@@ -202,6 +204,7 @@ function Run({
   saveJob,
   sentByHand,
   typedOffer,
+  sends,
 }: ApplicationActions & { seen: Extract<Seen, { is: 'application' }> }) {
   const heading = useId();
   const forYou = useId();
@@ -266,7 +269,10 @@ function Run({
       ? { ...card, last: { words: story.told, from: 'story' as const } }
       : card;
   const left = asks && card === undefined && opening === null ? leftFor(steps) : [];
-  const finish = card === undefined ? finishOf(run) : undefined;
+  const filledAll = card === undefined ? finishOf(run) : undefined;
+  // Once "I sent it" has kept it so, the card says it went.
+  const finish = filledAll !== undefined && sends?.sent === true ? SENT_BY_THEM : filledAll;
+  const sentIt = sends?.onSent;
   // The view's way on, in its footer (DESIGN 7, "The panel's footer"): the fill, then the agent.
   const primary = run.state === 'ready' || run.state === 'stopped' || run.state === 'empty';
   // The agent goes on past what code knows, with the person's AI, and stops before the submit
@@ -366,7 +372,21 @@ function Run({
             said={finish ?? statusOf(run)}
             marked={finish === undefined ? markedOf(run) : undefined}
             className={styles['status']}
-          />
+          >
+            <FinishWeek
+              week={sends?.week}
+              onSent={
+                sentIt === undefined
+                  ? undefined
+                  : () => {
+                      // The pill goes as it's pressed, so focus goes to the page's name, and the
+                      // card's line says it went.
+                      sentIt();
+                      name.current?.focus();
+                    }
+              }
+            />
+          </RunSaid>
           {/* Where a run is, so only where there's one to follow (DESIGN 6: progress goes with a
               status line about it): not for a form fillfree has nothing to put in. */}
           {run.state !== 'empty' && run.state !== 'nothing' && (

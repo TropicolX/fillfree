@@ -1,0 +1,44 @@
+/* The finish card's week (DESIGN 7, "The finish", its week): "I sent it", then the week's bar and
+   its words, a step under what's theirs. */
+.week {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  align-items: flex-start;
+  margin-top: var(--space-2);
+}
+
+/* The card's outline pill: the ground's own words and edge, nothing filled, so the card keeps one
+   loud thing, its line. */
+.sentIt > button {
+  --own-edge: var(--brand-text);
+  --own-fill: transparent;
+  --own-ink: var(--brand-text);
+}
+
+/* As the head card's bar: done segments in the ground's text, the rest rings in its muted text; a
+   send fills an empty slot. The words say it all, so the bar is hidden from screen readers. */
+.count {
+  --done: var(--brand-text);
+  --input-border: var(--brand-muted);
+  --filling-from: transparent;
+  --filling-edge: var(--brand-muted);
+
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+  align-self: stretch;
+  color: var(--brand-muted);
+  font: var(--type-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.bar {
+  flex: 0 0 var(--head-bar-width);
+  max-width: 100%;
+}
+
+.words {
+  margin: 0;
+}

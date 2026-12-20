@@ -4,6 +4,7 @@ import type { Speech } from '../../ui/components/SayIt';
 import type { Checked } from '../../writing/checked';
 import type { NotQuite } from '../../writing/not-quite';
 import type { Card } from './cards';
+import type { FinishSends } from './finish-week';
 import type { HandSent } from './hand-sent';
 import type { TypedAnswer } from './typed-answers';
 import type { OneTapAnswer } from './seen';
@@ -131,6 +132,11 @@ export interface ApplicationActions {
    * the line that there's no form, with the way to it.
    */
   sentByHand?: HandSent | undefined;
+  /**
+   * The week on the finish card, and "I sent it" where the page's application hasn't gone
+   * (DESIGN 7, "The finish"); left out where nothing keeps the applications.
+   */
+  sends?: FinishSends | undefined;
   /**
    * The answers typed on the page of the application sent by hand, offered to keep under the
    * line that it's kept (DESIGN 7, "Answers typed on the page"); left out where there's none.

@@ -267,6 +267,9 @@ for (const scheme of SCHEMES) {
         location: { name: 'Oslo, Norway' },
       },
     });
+    // A week under way against a goal, for the finish card's bar.
+    await withSearch(page);
+    await putSetting(page, 'weeklyGoal', 5);
     const { panel } = await panelBeside(context, extensionId, GREENHOUSE);
     await panel.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
     await expect(runStatus(panel)).toHaveText(/^Ready to fill/);
