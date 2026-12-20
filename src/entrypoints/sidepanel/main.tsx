@@ -6,7 +6,7 @@ import { fitInUse } from '../../app/feed/fit-scores';
 import { jobReads } from '../../app/job-reads';
 import { fitHere } from '../../app/panel/fit-here';
 import { letterHere } from '../../app/panel/letter-here';
-import { linkedInUseIn } from '../../app/panel/linkedin-use';
+import { formUseIn, linkedInUseIn } from '../../app/panel/linkedin-use';
 import type { TemplateId } from '../../documents/template-ids';
 import { KeptLetters } from '../../letters/kept-letters';
 import { answersOf, profileInUse } from '../../app/answers';
@@ -179,6 +179,7 @@ async function start() {
   );
   // Whether they've used the LinkedIn states, which then don't explain themselves.
   const linkedIn = linkedInUseIn(settings);
+  const formUse = formUseIn(settings);
   // The page menu's presses, kept by the background: the tab's address, where the browser says
   // it, tells whether it still shows the page pressed on.
   const menu = besideTabs(sessionMenuSaves(), async (tabId) => (await browser.tabs.get(tabId)).url);
@@ -582,6 +583,7 @@ async function start() {
                   saving={saving}
                   people={people}
                   linkedIn={linkedIn}
+                  formUse={formUse}
                   menu={menu}
                   handSent={handSent}
                   onAllowMicrophone={() => {

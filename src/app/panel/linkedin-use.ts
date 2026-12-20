@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { logger } from '../../lib/logger';
 import type { SettingsRepository } from '../../storage/settings';
 
@@ -32,7 +32,36 @@ export const linkedInUseIn = (
  * page (`at`) it's gone at once, as a use is never taken back; and it's read again there, for a
  * use made in another window.
  */
-export function useExplained(use: LinkedInUse | undefined, on: UsedOn, at?: string) {
+export function useExplained(linkedIn: LinkedInUse | undefined, on: UsedOn, at?: string) {
+  const use = useMemo(
+    () =>
+      linkedIn === undefined
+        ? undefined
+        : { used: () => linkedIn.used(on), use: () => linkedIn.use(on) },
+    [linkedIn, on],
+  );
+  return useExplainedBy(use, at);
+}
+
+/** A use of the panel kept between visits: whether it was made, and keeping that it was. */
+export interface Use {
+  used: () => Promise<boolean>;
+  use: () => Promise<void>;
+}
+
+/** Whether the person has filled a form or saved a job from the panel, kept in settings. */
+export const formUseIn = (settings: Pick<SettingsRepository, 'get' | 'update'>): Use => ({
+  used: () => settings.get('formUsed'),
+  use: async () => {
+    await settings.update('formUsed', () => true);
+  },
+});
+
+/**
+ * Whether something explains itself until a use is made (`useExplained`, the opening card's
+ * `formUsed`): undefined while it's read; true with nowhere to keep it.
+ */
+export function useExplainedBy(use: Use | undefined, at?: string) {
   const [read, setRead] = useState<boolean | undefined>(use === undefined ? true : undefined);
   // The page they used it on here, if they have.
   const [usedAt, setUsedAt] = useState<{ at: string | undefined }>();
@@ -40,26 +69,26 @@ export function useExplained(use: LinkedInUse | undefined, on: UsedOn, at?: stri
   useEffect(() => {
     if (use === undefined) return undefined;
     let live = true;
-    use.used(on).then(
+    use.used().then(
       (used) => {
         if (live) setRead(!used);
       },
       (error: unknown) => {
-        logger.warn('Panel: whether its LinkedIn state was used wasn’t read', error);
+        logger.warn('Panel: whether a state of it was used wasn’t read', error);
         if (live) setRead(true);
       },
     );
     return () => {
       live = false;
     };
-  }, [use, on, at]);
+  }, [use, at]);
   return {
     explain,
     used: () => {
       if (use === undefined) return;
       setUsedAt((was) => was ?? { at });
-      void use.use(on).catch((error: unknown) => {
-        logger.warn('Panel: a use of its LinkedIn state wasn’t kept', error);
+      void use.use().catch((error: unknown) => {
+        logger.warn('Panel: a use of a state of it wasn’t kept', error);
       });
     },
   };

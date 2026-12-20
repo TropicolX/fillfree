@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { spills } from './gallery';
+import { putSetting } from './onboarding-steps';
 import { PRESSABLE_ICON, pressIcon } from './toolbar';
 
 /** Opens the side panel's page in a tab, at a side panel's width, and waits for it. */
@@ -58,4 +59,19 @@ test('the side panel opens the dashboard in a tab', async ({ page, extensionId, 
   const dashboard = await opened;
   await dashboard.waitForLoadState();
   expect(dashboard.url()).toBe(`chrome-extension://${extensionId}/dashboard.html`);
+});
+
+test('once a form has been filled from the panel, its opening card is its line alone', async ({
+  page,
+  extensionId,
+}) => {
+  await open(page, extensionId, 400);
+  const sentence = page.getByText('on a job page, fillfree reads the form when you ask');
+  await expect(sentence).toBeVisible();
+  // The use kept as the panel keeps it (DESIGN 7, "The panel's opening card, once used").
+  await putSetting(page, 'formUsed', true);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'open a job to start.' })).toBeVisible();
+  await expect(sentence).toHaveCount(0);
+  await expect(page.getByText('to save a job from any site,')).toHaveCount(0);
 });

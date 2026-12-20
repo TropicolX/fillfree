@@ -4,7 +4,7 @@ import type { BrowserContext, Page } from '@playwright/test';
 import { SCHEMES } from './accessibility';
 import { idsOn, setUp, test } from './agent-setup';
 import { expect } from './fixtures';
-import { giveResume, settled } from './onboarding-steps';
+import { giveResume, putSetting, settled } from './onboarding-steps';
 import { beside, card, SPONSORSHIP, WHY, withResume, withSearch } from './panel-page';
 import {
   answerBoards,
@@ -88,8 +88,10 @@ for (const scheme of SCHEMES) {
     await alone.goto(`chrome-extension://${extensionId}/sidepanel.html`);
     await expect(alone.getByRole('heading', { name: 'open a job to start.' })).toBeVisible();
     await shoot(alone, scheme, 'alone');
-    // With applications on the go, the search under the head card.
+    // With applications on the go, the search under the head card; someone with applications has
+    // used the panel, so the card is its line (DESIGN 7, "The panel's opening card, once used").
     await withSearch(page);
+    await putSetting(page, 'formUsed', true);
     await alone.reload();
     await expect(alone.getByRole('region', { name: 'Your search' })).toBeVisible();
     await shoot(alone, scheme, 'alone-search');
