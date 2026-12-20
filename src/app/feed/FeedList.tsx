@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { foundOnName } from '../../feed/names';
 import { STRONG_FIT, WEAK_FIT } from '../../jobs/fit/fit';
 import type { Job } from '../../jobs/job';
 import type { QueueItem } from '../../queue/item';
@@ -7,6 +6,7 @@ import type { Card } from '../applications/board';
 import { FitScore } from '../../ui/components/Progress';
 import { CompanyMark } from '../CompanyMark';
 import { ApplyAction } from './ApplyAction';
+import { FoundOn } from './FoundOn';
 import type { FitScores } from './fit-scores';
 import { QueueAction } from './QueueAction';
 import { SentAction } from './SentAction';
@@ -35,8 +35,6 @@ function rowHeight(): number {
   return Number.isFinite(set) && set > 0 ? set : 96;
 }
 
-const BOARDS = new Intl.ListFormat('en-GB', { type: 'conjunction' });
-
 /**
  * What it pays and when it was posted, at the row's end (DESIGN 7, "Pay and when it was
  * posted"): each where it's known, and nothing where neither is.
@@ -50,37 +48,6 @@ function Figures({ job: { pay, postedAt }, readAt }: { job: Job; readAt: number 
         <p className={styles['posted']}>{postedWords(postedAt, readAt)}</p>
       )}
     </div>
-  );
-}
-
-/** Each board the job is on, by name, as a list in words, each name a link to its listing there. */
-function FoundOn({ job }: { job: Job }) {
-  const listed = [job, ...job.alsoOn];
-  // The names, in order, between the list's own words: the nth name is the nth board's.
-  const parts = BOARDS.formatToParts(listed.map(foundOnName));
-  const names = parts.filter(({ type }) => type === 'element');
-  return (
-    <>
-      {parts.map((part) => {
-        if (part.type === 'literal') return part.value;
-        const { source, sourceId, listing } = listed[names.indexOf(part)] ?? job;
-        return (
-          <a
-            key={`${source}|${sourceId}`}
-            href={listing}
-            target="_blank"
-            rel="noreferrer"
-            className={styles['source']}
-          >
-            {part.value}
-            {/* It's a link, and it leaves for the board: said by the arrow, as colour can't. */}
-            <svg className={styles['away']} viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M6 18 18 6M8 6h10v10" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </a>
-        );
-      })}
-    </>
   );
 }
 

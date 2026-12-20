@@ -475,6 +475,7 @@ describe('the feed’s page', () => {
     await expect
       .element(article.getByRole('button', { name: /^Add to queue/ }))
       .not.toBeInTheDocument();
+    await expect.element(article.getByText(/^Apply opens its form/)).not.toBeInTheDocument();
   });
 
   it('brings in jobs kept while it’s open only at the person’s word, marked new', async () => {
@@ -1108,20 +1109,31 @@ describe('a job’s detail', () => {
     expect(location.hash).toBe('#/jobs/j1200');
     expect(scrollY).toBe(0);
     await expect.element(article().getByRole('heading', { name: 'Harbour Pilot' })).toHaveFocus();
-    // Nothing between the way back and the job's title: where it's listed says where it was found.
+    // Nothing between the way back and the job's title: its line says where it was found, each
+    // board a link to its listing there, as its row does.
     await expect.element(article()).toMatchTextContent(/^Back to jobsHarbour Pilot/);
+    const line = article().getByText(/^Northwind Freight\s·\sYstad, Sweden\s·\sHybrid\s·\svia\s/);
     await expect
-      .element(article())
-      .toMatchTextContent(/Northwind Freight · Ystad, Sweden · Hybrid/);
+      .element(line)
+      .toMatchTextContent(
+        /^Northwind Freight\s·\sYstad, Sweden\s·\sHybrid\s·\svia Lever and Remote OK \(job board\)$/,
+      );
     await expect
       .element(article())
       .toMatchTextContent(/SEK\s42,000 to SEK\s48,000 a month · Posted 3 days ago/);
     await expect
-      .element(
-        article().getByRole('link', { name: 'See it on Remote OK (job board)', exact: true }),
-      )
+      .element(line.getByRole('link', { name: 'Remote OK (job board)', exact: true }))
       .toHaveAttribute('href', 'https://remoteok.com/1200');
-    await expect.element(article().getByRole('link', { name: 'See it on Lever' })).toBeVisible();
+    await expect
+      .element(line.getByRole('link', { name: 'Lever', exact: true }))
+      .toHaveAttribute('href', 'https://jobs.lever.co/practice/1200');
+    // In the line's type, not the row's smaller one.
+    expect(getComputedStyle(line.getByRole('link', { name: 'Lever' }).element()).fontSize).toBe(
+      getComputedStyle(line.element()).fontSize,
+    );
+    await expect
+      .element(article().getByRole('heading', { name: 'Where it’s listed' }))
+      .not.toBeInTheDocument();
     // Nothing of the list behind it.
     await expect.element(page.getByRole('list', { name: 'Jobs' })).not.toBeInTheDocument();
 
@@ -1142,7 +1154,7 @@ describe('a job’s detail', () => {
     show(() => Promise.resolve([saved]));
 
     await expect
-      .element(article().getByRole('link', { name: 'See it on careers.northwind.example' }))
+      .element(article().getByRole('link', { name: 'careers.northwind.example', exact: true }))
       .toHaveAttribute('href', 'https://careers.northwind.example/jobs/12');
   });
 
@@ -1157,7 +1169,7 @@ describe('a job’s detail', () => {
     show(() => Promise.resolve([found]));
 
     await expect
-      .element(article().getByRole('link', { name: 'See it on Remote OK (job board)' }))
+      .element(article().getByRole('link', { name: 'Remote OK (job board)', exact: true }))
       .toHaveAttribute('href', 'https://remoteok.com/remote-jobs/7');
 
     // "Found on" says what its names are, so its choice is the board's own name, as saved.
@@ -1179,7 +1191,7 @@ describe('a job’s detail', () => {
     expect(location.hash).toBe('#/jobs?role=harbour');
   });
 
-  it('shows its posting after where it’s listed, and none where it has none', async () => {
+  it('shows its posting after the job and what’s to its side, and none where it has none', async () => {
     const kept: KeptPosting = {
       jobId: 'j1200',
       from: 'lever|practice/1200',
@@ -1216,7 +1228,7 @@ describe('a job’s detail', () => {
     await expect
       .element(article())
       .toMatchTextContent(
-        /Add to queue.*Where it’s listed.*See it on Lever.*night crossings.*head at night\.$/,
+        /Add to queue.*on the form\..*More at Northwind Freight.*night crossings.*head at night\.$/,
       );
 
     location.hash = '#/jobs/j1201';
@@ -1286,9 +1298,7 @@ describe('a job’s detail', () => {
       history.replaceState(null, '', '#/jobs/j1200');
       show(() => Promise.resolve([listed(1_200), listed(1_201)]));
 
-      await expect
-        .element(article().getByRole('heading', { name: 'Where it’s listed' }))
-        .toBeVisible();
+      await expect.element(article().getByRole('heading', { name: 'Harbour Pilot' })).toBeVisible();
       await expect
         .element(
           page
@@ -1304,12 +1314,12 @@ describe('a job’s detail', () => {
     }
   });
 
-  it('puts its resume, letter and listings beside it from 1280px, and under it below', async () => {
+  it('puts what it has to the side beside it from 1280px, and under it below', async () => {
     history.replaceState(null, '', '#/jobs/j1200');
     await page.viewport(1_280, 900);
     try {
       show(() => Promise.resolve([listed(1_200), listed(1_201)]));
-      const side = article().getByRole('heading', { name: 'Where it’s listed' });
+      const side = article().getByRole('heading', { name: 'More at Northwind Freight' });
       await expect.element(side).toBeVisible();
       const box = (found: Locator) => found.element().getBoundingClientRect();
       const title = article().getByRole('heading', { level: 2 });
@@ -1321,6 +1331,51 @@ describe('a job’s detail', () => {
       await expect.poll(() => box(side).left).toBe(box(title).left);
       const ways = article().getByRole('button', { name: /^Add to queue/ });
       expect(box(side).top).toBeGreaterThan(box(ways).bottom);
+    } finally {
+      await page.viewport(414, 896);
+    }
+  });
+
+  it('says what Apply does under it, where it opens a form, and nothing where it finds one first', async () => {
+    history.replaceState(null, '', '#/jobs/j1200');
+    show(() => Promise.resolve([listed(1_200), job(7, 100, { title: 'Mate' })]));
+    const hint = article().getByText(
+      'Apply opens its form in a new tab. Press fillfree’s icon there to fill it in. Nothing is ' +
+        'sent until you press submit on the form.',
+    );
+    await expect.element(hint).toBeVisible();
+    // Under the ways on, close to them, in the small type and the muted colour.
+    const ways = article().getByRole('button', { name: /^Add to queue/ });
+    // Nearer them than the page's parts are to each other (24px), so it reads as theirs.
+    const gap =
+      hint.element().getBoundingClientRect().top - ways.element().getBoundingClientRect().bottom;
+    expect(gap).toBeGreaterThanOrEqual(0);
+    expect(gap).toBeLessThan(24);
+    expect(getComputedStyle(hint.element()).color).toBe(token('--panel-muted'));
+
+    // A job on a board with no employer's page yet: its button says what it does.
+    location.hash = '#/jobs/j7';
+    const mate = page.getByRole('article', { name: 'Mate' });
+    await expect
+      .element(mate.getByRole('button', { name: 'Find where to apply: Mate' }))
+      .toBeVisible();
+    await expect.element(mate.getByText(/^Apply opens its form/)).not.toBeInTheDocument();
+  });
+
+  it('is one column, with no rule, where it has nothing to put to the side', async () => {
+    history.replaceState(null, '', '#/jobs/j1200');
+    await page.viewport(1_280, 900);
+    try {
+      show(() => Promise.resolve([listed(1_200)]));
+      const title = article().getByRole('heading', { name: 'Harbour Pilot' });
+      await expect.element(title).toBeVisible();
+      // No resume or letter without a profile, and no other job at its company.
+      const ruled = [...article().element().querySelectorAll('*')].filter((each) => {
+        const style = getComputedStyle(each);
+        return style.borderInlineStartStyle !== 'none' && style.borderTopStyle === 'none';
+      });
+      expect(ruled).toEqual([]);
+      await expect.element(article().getByRole('heading', { level: 3 })).not.toBeInTheDocument();
     } finally {
       await page.viewport(414, 896);
     }

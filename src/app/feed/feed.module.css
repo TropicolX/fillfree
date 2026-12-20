@@ -424,7 +424,26 @@
   font: var(--type-body);
 }
 
+/* The boards in the job's line, as its row has them, in the line's type. */
+.detailMeta .source {
+  font: inherit;
+}
+
 .detailFacts {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+/* The ways on, and what Apply does under them, close to them as it's about them. */
+.applying {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.applyHint {
+  max-width: var(--measure-lead);
   margin: 0;
   color: var(--panel-muted);
   font: var(--type-small);
@@ -565,15 +584,6 @@
   font: var(--type-small);
 }
 
-.listings {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 .listing {
   display: inline-flex;
   align-items: center;
@@ -581,10 +591,4 @@
   color: var(--panel-text);
   font: var(--type-small);
   text-underline-offset: var(--space-0-75);
-}
-
-/* Under its heading, a listing's words sit a part's gap from it, its target round them. */
-.sidePart > .listings {
-  margin-block: calc(-1 * var(--target-line-inset));
-  font: var(--type-small);
 }
