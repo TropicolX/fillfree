@@ -232,6 +232,41 @@ describe('the story card', () => {
     expect(closed).toEqual([true]);
   });
 
+  it('marks a question passed without an answer as left out, not still to come', async () => {
+    show();
+    await userEvent.click(page.getByRole('button', { name: 'Skip' }));
+    await userEvent.click(page.getByRole('button', { name: 'Skip' }));
+    await userEvent.fill(
+      page.getByLabelText('Tell me what happened, like you’d tell a friend.'),
+      'The rota was short in the busy season and the crossings were at risk.',
+    );
+    await userEvent.click(page.getByRole('button', { name: 'Next' }));
+    await expect.element(page.getByLabelText('What was your part?')).toHaveFocus();
+    // Passed with the box empty.
+    await userEvent.click(page.getByRole('button', { name: 'Next' }));
+
+    await expect.element(page.getByRole('button', { name: /Shipped on time/ })).toHaveFocus();
+    const bar = page.getByRole('list', { name: 'What your story has' });
+    await expect
+      .element(bar)
+      .toHaveTextContent('What was going on: saidYour part: left outHow it ended: not yet');
+    const items = bar.getByRole('listitem').elements();
+    expect(items.map((item) => item.getAttribute('aria-current'))).toEqual([null, null, 'step']);
+    // A dash by the one passed, where a question to come has a dot.
+    expect(
+      items.map((item) => {
+        const mark = item.querySelector('[aria-hidden="true"]');
+        return mark?.querySelector('rect')
+          ? 'dash'
+          : mark?.querySelector('circle')
+            ? 'dot'
+            : 'check';
+      }),
+    ).toEqual(['check', 'dash', 'dot']);
+    const dash = items[1]?.querySelector('rect')?.getBoundingClientRect();
+    expect([dash?.width, dash?.height]).toEqual([8, 2]);
+  });
+
   it('gives each example in its box as an example, not as words already typed', async () => {
     show();
     // As wide as the panel's body at its narrowest, the card drawn inside it.

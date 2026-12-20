@@ -47,8 +47,9 @@ const piecesOf = (story: StoryDraft): ReadonlySet<Piece> => {
  * The story card's gaps (SPEC 4.14; DESIGN 6): what the story has, ticked off piece by piece,
  * and a tap question for each piece it's missing, two at most, found in code from their words.
  * Each answer joins the story as it's given (`onGive`). The list holds what it has and what's
- * asked here, so each dot is a question still to come on this step, and the one asked now is
- * marked: a piece it won't ask about would be a gap with no way to fill it.
+ * asked here, so each dot is a question still to come on this step, the one asked now marked, and
+ * one passed without an answer a dash: a piece it won't ask about would be a gap with no way to
+ * fill it.
  */
 export function StoryGaps({
   story,
@@ -74,6 +75,8 @@ export function StoryGaps({
   const has = piecesOf(story);
   const ask = asks[at];
   const listed = PIECES.filter((piece) => has.has(piece) || asks.includes(piece));
+  // Asked and passed without an answer ("Not sure", an empty "Next"): it won't come back.
+  const passed = new Set(asks.slice(0, at).filter((piece) => !has.has(piece)));
   // Each question takes the keyboard as it comes, as each of the card's steps does (the card
   // gives the first its focus), and so does the box a unit asks for.
   const questions = useRef<HTMLDivElement>(null);
@@ -100,12 +103,17 @@ export function StoryGaps({
             key={piece}
             className={styles['piece']}
             data-has={has.has(piece) || undefined}
+            data-passed={passed.has(piece) || undefined}
             aria-current={(!has.has(piece) && piece === ask && 'step') || undefined}
           >
             <span className={styles['mark']} aria-hidden="true">
               {has.has(piece) ? (
                 <svg className={styles['check']} viewBox="0 0 24 24" strokeWidth="3">
                   <path d="M5 12.5l4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              ) : passed.has(piece) ? (
+                <svg className={styles['dash']} viewBox="0 0 4 1">
+                  <rect width="4" height="1" rx="0.5" />
                 </svg>
               ) : (
                 <svg className={styles['dot']} viewBox="0 0 2 2">
@@ -114,7 +122,9 @@ export function StoryGaps({
               )}
             </span>
             {PIECE_NAMES[piece]}
-            <VisuallyHidden>{has.has(piece) ? ': said' : ': not yet'}</VisuallyHidden>
+            <VisuallyHidden>
+              {has.has(piece) ? ': said' : passed.has(piece) ? ': left out' : ': not yet'}
+            </VisuallyHidden>
           </li>
         ))}
       </ul>

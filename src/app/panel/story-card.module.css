@@ -145,6 +145,13 @@
   fill: currentcolor;
 }
 
+/* A piece passed without an answer: a short dash in the dot's place, as it won't be asked again. */
+.dash {
+  width: calc(var(--piece-mark-dot) * 4 / 3);
+  height: calc(var(--piece-mark-dot) / 3);
+  fill: currentcolor;
+}
+
 /* The check's chips (DESIGN 6): what was heard, side by side, as the removable tags are drawn
    (tags.module.css), on the panel's own colour so they read on the card's. Each chip's words open
    a box to fix them; its × removes it. */
