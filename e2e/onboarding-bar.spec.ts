@@ -202,6 +202,27 @@ test('the side panel picks up at the step the person left', async ({
   );
 });
 
+test('put away in the side panel, it stays away there and stays on the Jobs page', async ({
+  page,
+  context,
+  extensionId,
+}) => {
+  await at(page, extensionId, 'profile');
+  const panel = await context.newPage();
+  await panel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
+  await panel.getByRole('button', { name: 'Hide Finish setting up' }).click();
+  await expect(panel.getByRole('status').filter({ hasText: 'Hidden here.' })).toBeFocused();
+  await expect.poll(() => storedSetting(panel, 'setupHiddenInPanel')).toBe(true);
+
+  await panel.reload();
+  await expect(panel.getByRole('banner')).toBeVisible();
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html`);
+  await expect(page.getByRole('region', { name: 'Finish setting up' })).toBeVisible();
+  // Looked at once the Jobs page has loaded, long after the panel read its settings.
+  await expect(panel.getByText('Finish setting up')).toHaveCount(0);
+  await expect(panel.getByText('Hidden here.')).toHaveCount(0);
+});
+
 test('once onboarding is done, neither the dashboard nor the side panel asks again', async ({
   page,
   context,

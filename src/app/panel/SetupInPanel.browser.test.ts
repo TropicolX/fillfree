@@ -40,12 +40,36 @@ const agentShowing = (shown: AgentShown): AgentPanel => ({
 });
 const READY = agentShowing({ state: { is: 'ready' }, title: TITLE });
 
-/** Setup left at a step, with those done; never begun, by default, as it is after installing. */
-const leftAt = (step: string | null = null, done: readonly string[] = []) =>
-  ({
+/**
+ * Setup left at a step, with those done, and put away from the panel or not; never begun, by
+ * default, as it is after installing. What's kept is in `kept`.
+ */
+function leftAt(
+  step: string | null = null,
+  done: readonly string[] = [],
+  hidden: boolean | 'unreadable' = false,
+) {
+  const kept: [string, unknown][] = [];
+  const read = (key: string) =>
+    key === 'onboardingStep'
+      ? step
+      : key === 'onboardingDone'
+        ? done
+        : key === 'setupHiddenInPanel'
+          ? hidden
+          : null;
+  const settings = {
     get: (key: string) =>
-      Promise.resolve(key === 'onboardingStep' ? step : key === 'onboardingDone' ? done : null),
-  }) as unknown as Parameters<typeof FinishSetupInPanel>[0]['settings'];
+      key === 'setupHiddenInPanel' && hidden === 'unreadable'
+        ? Promise.reject(new Error('The store is closed.'))
+        : Promise.resolve(read(key)),
+    set: (key: string, value: unknown) => {
+      kept.push([key, value]);
+      return Promise.resolve();
+    },
+  } as unknown as Parameters<typeof FinishSetupInPanel>[0]['settings'];
+  return Object.assign(settings, { kept });
+}
 
 /** The panel, 320px wide (its narrowest), beside a form or nothing, setup left at "Your profile"
  * with the resume and the AI done, or as `settings` has it. */
@@ -96,7 +120,7 @@ describe('what’s left of setting up, in the side panel', () => {
     expect(body.lastElementChild?.contains(row)).toBe(true);
 
     // Across the body inside its gutters: what it is, the step in bold, then the segments and the
-    // count, a line each, and the chevron at its end.
+    // count, a line each.
     const gutter = Number.parseFloat(getComputedStyle(body).paddingLeft);
     expect(row.getBoundingClientRect().width).toBe(body.clientWidth - 2 * gutter);
     const lines = ['Finish setting up', 'Check your profile', '2 of 6 done'].map((words) =>
@@ -109,9 +133,14 @@ describe('what’s left of setting up, in the side panel', () => {
     expect(lines[1]?.bottom).toBeLessThanOrEqual(lines[2]?.top ?? 0);
     expect(getComputedStyle(page.getByText('Check your profile').element()).fontWeight).toBe('700');
     expect(statesOn(row)).toEqual(['done', 'done', 'current', 'upcoming', 'upcoming', 'upcoming']);
-    const chevron = row.querySelector('svg');
-    if (chevron === null) throw new Error('No chevron.');
-    expect(chevron.getBoundingClientRect().left).toBeGreaterThan(lines[1]?.right ?? Infinity);
+    // Its × at its top right, a target of its own, the words kept clear of it.
+    const hide = page
+      .getByRole('button', { name: 'Hide Finish setting up' })
+      .element()
+      .getBoundingClientRect();
+    const box = row.getBoundingClientRect();
+    expect([hide.width, hide.height, hide.top, hide.right]).toEqual([44, 44, box.top, box.right]);
+    expect(lines.every(({ right }) => right <= hide.left)).toBe(true);
 
     await userEvent.click(button);
     expect(opened).toEqual(['#/profile']);
@@ -149,6 +178,56 @@ describe('what’s left of setting up, in the side panel', () => {
     await expect.element(button).toBeVisible();
     await userEvent.click(button);
     expect(opened).toEqual(['#/answers']);
+  });
+
+  it('rings its × inside the row’s box, on the keyboard, not across its border', async () => {
+    await shown(false);
+    const row = page.getByRole('button', { name: ROW }).element();
+    if (!(row instanceof HTMLElement)) throw new Error('No row.');
+    row.focus();
+    await userEvent.tab();
+    const hide = page.getByRole('button', { name: 'Hide Finish setting up' });
+    await expect.element(hide).toHaveFocus();
+    const style = getComputedStyle(hide.element());
+    expect(style.outlineStyle).toBe('solid');
+    const out = parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
+    const ring = hide.element().getBoundingClientRect();
+    const box = row.getBoundingClientRect();
+    const border = parseFloat(getComputedStyle(row).borderTopWidth);
+    expect(ring.top - out).toBeGreaterThanOrEqual(box.top + border);
+    expect(ring.right + out).toBeLessThanOrEqual(box.right - border);
+  });
+
+  it('puts away: a line with Undo where it was, read out, and kept hidden; Undo brings it back', async () => {
+    const settings = leftAt('profile', ['resume', 'ai']);
+    await shown(false, READY, settings);
+    await userEvent.click(page.getByRole('button', { name: 'Hide Finish setting up' }));
+    const line = page.getByRole('status').filter({ hasText: 'Hidden here.' });
+    await expect.element(line).toHaveTextContent('Hidden here. It’s still on the Jobs page. Undo');
+    await expect.element(line).toHaveFocus();
+    expect(page.getByRole('button', { name: ROW }).elements()).toHaveLength(0);
+    expect(settings.kept).toEqual([['setupHiddenInPanel', true]]);
+
+    await userEvent.click(page.getByRole('button', { name: 'Undo' }));
+    await expect.element(page.getByRole('button', { name: ROW })).toBeVisible();
+    await expect
+      .element(page.getByRole('button', { name: 'Hide Finish setting up' }))
+      .toHaveFocus();
+    expect(settings.kept).toEqual([
+      ['setupHiddenInPanel', true],
+      ['setupHiddenInPanel', false],
+    ]);
+  });
+
+  it('isn’t there once put away', async () => {
+    await shown(false, READY, leftAt('profile', ['resume', 'ai'], true));
+    await expect.element(page.getByRole('heading', { name: 'open a job to start.' })).toBeVisible();
+    expect(document.body.textContent).not.toContain('Finish setting up');
+  });
+
+  it('shows when whether it was put away can’t be read', async () => {
+    await shown(false, READY, leftAt('profile', ['resume', 'ai'], 'unreadable'));
+    await expect.element(page.getByRole('button', { name: ROW })).toBeVisible();
   });
 
   it('isn’t there with every step finished', async () => {

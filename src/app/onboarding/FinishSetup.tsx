@@ -1,8 +1,9 @@
-import { Fragment, useEffect, useId, useState } from 'react';
+import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import { Button } from 'react-aria-components';
+import { logger } from '../../lib/logger';
 import type { SettingsRepository } from '../../storage/settings';
 import styles from './finish-setup.module.css';
-import { ButtonLink } from '../../ui/components/Button';
+import { Button as PillButton, ButtonLink } from '../../ui/components/Button';
 import { Segments } from '../../ui/components/Progress';
 import {
   addressOf,
@@ -115,37 +116,103 @@ export function FinishSetup({ settings }: { settings: Settings }) {
 /**
  * "Finish setting up" in the side panel (SPEC 4.1; DESIGN 7): one row at the foot of the panel's
  * body, drawn as "Your search"'s rows are, which says the step to do next and how far setup has
- * come, and opens onboarding there. Gone once onboarding is done; the panel leaves it out while a
- * form is open.
+ * come, and opens onboarding there; an × at its top right puts it away. Gone once onboarding is
+ * done, or once it's put away; the panel leaves it out while a form is open.
  */
 export function FinishSetupInPanel({
   settings,
   open,
 }: {
-  settings: Settings;
+  settings: Pick<SettingsRepository, 'get' | 'set'>;
   /** Opens onboarding at an address (`#/ai`). */
   open: (address: string) => void;
 }) {
   const left = useLeft(settings);
-  if (left === undefined) return null;
+  const [hidden, setHidden] = useState<boolean>();
+  // Put away just now: the row gives way to a line with "Undo", until the panel shows another page.
+  const [justHidden, setJustHidden] = useState(false);
+  const [backFromUndo, setBackFromUndo] = useState(false);
+  const line = useRef<HTMLParagraphElement>(null);
+  const hide = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    // Unread, it shows: put away is the person's choice, never what a failed read decides.
+    void settings
+      .get('setupHiddenInPanel')
+      .then(setHidden)
+      .catch((error: unknown) => {
+        logger.error('Setup: couldn’t read whether the panel’s row was put away', error);
+        setHidden(false);
+      });
+  }, [settings]);
+  // The keyboard keeps its place: on the line as the row goes, so it's read out, and back on the
+  // × once Undo brings the row back.
+  useEffect(() => {
+    if (justHidden) line.current?.focus();
+  }, [justHidden]);
+  useEffect(() => {
+    if (backFromUndo) hide.current?.focus();
+  }, [backFromUndo]);
+
+  const keep = (put: boolean) => {
+    setHidden(put);
+    setJustHidden(put);
+    setBackFromUndo(!put);
+    settings.set('setupHiddenInPanel', put).catch((error: unknown) => {
+      logger.error('Setup: the panel’s row couldn’t be put away or back', error);
+    });
+  };
+
+  if (left === undefined || hidden === undefined) return null;
+  if (justHidden) {
+    return (
+      <div className={styles['foot']}>
+        <p role="status" ref={line} tabIndex={-1} className={styles['putAway']}>
+          Hidden here. It’s still on the Jobs page.{' '}
+          <PillButton
+            variant="link"
+            inLine
+            onPress={() => {
+              keep(false);
+            }}
+          >
+            Undo
+          </PillButton>
+        </p>
+      </div>
+    );
+  }
+  if (hidden) return null;
   const { next, done } = left;
   return (
     <div className={styles['foot']}>
-      {/* Its words are its name, a space between each line, the segments hidden from a screen
-          reader. */}
-      <Button
-        className={styles['row']}
-        onPress={() => {
-          open(addressOf(next.id));
-        }}
-      >
-        <span className={styles['kind']}>Finish setting up</span>{' '}
-        <span className={styles['what']}>{TO_DO[next.id]}</span>{' '}
-        <span className={styles['far']}>
-          <HowFar next={next} done={done} />
-        </span>
-        {chevron}
-      </Button>
+      <div className={styles['box']}>
+        {/* Its words are its name, a space between each line, the segments hidden from a screen
+            reader. */}
+        <Button
+          className={styles['row']}
+          onPress={() => {
+            open(addressOf(next.id));
+          }}
+        >
+          <span className={styles['kind']}>Finish setting up</span>{' '}
+          <span className={styles['what']}>{TO_DO[next.id]}</span>{' '}
+          <span className={styles['far']}>
+            <HowFar next={next} done={done} />
+          </span>
+        </Button>
+        <Button
+          ref={hide}
+          className={styles['hide']}
+          aria-label="Hide Finish setting up"
+          onPress={() => {
+            keep(true);
+          }}
+        >
+          <svg viewBox="0 0 24 24" strokeWidth="2.2" aria-hidden="true">
+            <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" strokeLinecap="round" />
+          </svg>
+        </Button>
+      </div>
     </div>
   );
 }
