@@ -1,17 +1,18 @@
 /* Menus and tooltips. A menu is a floating panel, the only kind of thing that floats (DESIGN.md
-   section 5); a tooltip is the toast's inverted pill, small. Both appear in 200ms on transitions,
-   so with reduced motion they only fade. */
+   section 5), and it floats small: its own hairline edge and shadow, on white in light and lifted
+   off the panel in dark, so it reads over a card of any colour. A tooltip is the toast's inverted
+   pill, small. Both appear in 200ms on transitions, so with reduced motion they only fade. */
 
 .popover {
   box-sizing: border-box;
   min-width: var(--menu-min-width);
   max-width: min(var(--menu-max-width), calc(100vw - 2 * var(--space-4)));
   overflow: auto;
-  border: var(--panel-edge-width) solid var(--panel-edge);
+  border: var(--border-hairline) solid var(--menu-edge);
   border-radius: var(--radius-card);
-  background: var(--panel);
+  background: var(--menu);
   color: var(--panel-text);
-  box-shadow: var(--panel-shadow);
+  box-shadow: var(--menu-shadow);
   transition:
     opacity var(--duration-base) var(--ease-out),
     transform var(--duration-base) var(--ease-out);

@@ -159,11 +159,13 @@ const PAIRS: [string, string, number][] = [
   ['--focus', '--attention', NON_TEXT],
   // A chip not tapped, on the tap card.
   ['--input-border', '--attention', NON_TEXT],
-  // The extensions menu drawn on “pin it”: its heading, fillfree’s row, and what pins it.
-  ['--panel-muted', '--pin-menu', TEXT],
-  ['--panel-text', '--pin-menu', TEXT],
-  ['--accent', '--pin-menu', NON_TEXT],
-  ['--primary', '--pin-menu', NON_TEXT],
+  // A menu, as the extensions menu drawn on “pin it” is one: its heading, its rows, what pins it,
+  // and the ring on an item.
+  ['--panel-muted', '--menu', TEXT],
+  ['--panel-text', '--menu', TEXT],
+  ['--accent', '--menu', NON_TEXT],
+  ['--primary', '--menu', NON_TEXT],
+  ['--focus', '--menu', NON_TEXT],
   ['--panel', '--panel-text', TEXT],
   ['--focus-on-inverse', '--panel-text', NON_TEXT],
   // The practice run's made-up employer's page, and fillfree's marks on it.

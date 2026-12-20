@@ -34,11 +34,11 @@
   box-sizing: border-box;
   width: var(--trigger-width);
   overflow: auto;
-  border: var(--panel-edge-width) solid var(--panel-edge);
+  border: var(--border-hairline) solid var(--menu-edge);
   border-radius: var(--radius-card);
-  background: var(--panel);
+  background: var(--menu);
   color: var(--panel-text);
-  box-shadow: var(--panel-shadow);
+  box-shadow: var(--menu-shadow);
   transition:
     opacity var(--duration-base) var(--ease-out),
     transform var(--duration-base) var(--ease-out);
