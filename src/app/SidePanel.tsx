@@ -41,6 +41,7 @@ const unsubscribed = () => () => undefined;
 export function SidePanel({
   notice,
   search,
+  fresh,
   application,
   agent,
   onAddResume,
@@ -59,6 +60,8 @@ export function SidePanel({
   notice?: ReactNode;
   /** The person's search, under the head card where the notice may show (`YourSearch`). */
   search?: ReactNode;
+  /** New jobs, under the search while the panel is away from a job (`NewJobs`). */
+  fresh?: ReactNode;
   /** The panel's side of the page beside it. */
   application: Application;
   /** fillfree's agent, applying on the page beside it (SPEC 4.9); left out where it can't. */
@@ -396,12 +399,13 @@ export function SidePanel({
               onChangeNoAi={application.changeNoAi}
             />
           )}
-        {/* The search, then what's left of setup at the foot: not while a form is open, its run
-            or the agent's, and not while the panel first looks at the page, so neither shows
-            only to go. */}
+        {/* The search, new jobs away from a job, then what's left of setup at the foot: not
+            while a form is open, its run or the agent's, and not while the panel first looks at
+            the page, so none shows only to go. */}
         {idle && seen.is !== 'application' && seen.is !== 'looking' && (
           <>
             {search}
+            {seen.is === 'elsewhere' && fresh}
             {notice}
           </>
         )}

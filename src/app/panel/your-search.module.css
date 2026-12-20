@@ -1,5 +1,6 @@
 /* The search under the panel's head card (DESIGN 7, "The panel's quiet pages show the search"):
-   on the panel's own ground, its label, its line and the week's bar, then its rows in a group. */
+   on the panel's own ground, its label, its line and the week's bar, then its rows in a group.
+   New jobs, away from a job, are drawn as it is, under it (`NewJobs`). */
 
 .search {
   display: flex;
@@ -108,4 +109,26 @@
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 2.2;
+}
+
+/* A job's row: the job and where it is, the chevron by both. */
+.twoLines .chevron {
+  grid-row: 1 / span 2;
+}
+
+/* New jobs, a block of its own after the search, so a step further down from it. */
+.search + .next {
+  margin-top: var(--space-6);
+}
+
+/* With no job kept yet, its line; with more than it lists, the way to the rest. */
+.none,
+.more {
+  margin: var(--space-1-5) 0 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+.more {
+  margin-top: var(--space-2-5);
 }

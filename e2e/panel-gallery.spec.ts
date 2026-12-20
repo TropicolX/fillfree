@@ -5,7 +5,7 @@ import { SCHEMES } from './accessibility';
 import { idsOn, setUp, test } from './agent-setup';
 import { expect } from './fixtures';
 import { giveResume, putSetting, settled, storedSetting } from './onboarding-steps';
-import { beside, card, SPONSORSHIP, WHY, withResume, withSearch } from './panel-page';
+import { beside, card, SPONSORSHIP, WHY, withNewJobs, withResume, withSearch } from './panel-page';
 import {
   answerBoards,
   cardIn,
@@ -112,9 +112,11 @@ for (const scheme of SCHEMES) {
     await shoot(alone, scheme, 'alone-put-away');
     await alone.getByRole('button', { name: 'Undo' }).click();
     await expect.poll(() => storedSetting(alone, 'setupHiddenInPanel')).toBe(false);
-    // With applications on the go, the search under the head card; someone with applications has
-    // used the panel, so the card is its line (DESIGN 7, "The panel's opening card, once used").
+    // With applications on the go, the search under the head card, and new jobs under it; someone
+    // with applications has used the panel, so the card is its line (DESIGN 7, "The panel's
+    // opening card, once used").
     await withSearch(page);
+    await withNewJobs(page);
     await putSetting(page, 'formUsed', true);
     await alone.reload();
     await expect(alone.getByRole('region', { name: 'Your search' })).toBeVisible();
