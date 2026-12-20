@@ -83,14 +83,15 @@
 }
 
 /* What the story has (DESIGN 6): SPEC 4.14's strength bar, drawn as a checklist so it doesn't read
-   as a second step meter under the card's own. Two rows of two, a --done disc with the stepper's
-   check by each piece it has, and by each it lacks a muted dot in its place, its label muted:
-   a list of what's there, not choices to tap, as empty rings over the card's options read. Each
-   mark level with its label's first line, with room under them before the question. */
+   as a second step meter under the card's own. The pieces it has and the ones this step asks, one
+   under another in the story's order, so it reads down as it's asked: a --done disc with the
+   stepper's check by each piece it has, and by each it lacks a muted dot in its place, its label
+   muted, and the one asked now in the text's colour. A list of what's there, not choices to tap,
+   as empty rings over the card's options read. Each mark level with its label's first line, with
+   room under them before the question. */
 .pieces {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-1-5) var(--space-3);
+  gap: var(--space-1);
   margin: 0 0 var(--space-2);
   padding: 0;
   list-style: none;
@@ -104,7 +105,8 @@
   font: var(--type-small);
 }
 
-.piece[data-has] {
+.piece[data-has],
+.piece[aria-current] {
   color: var(--panel-text);
 }
 

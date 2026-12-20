@@ -46,7 +46,9 @@ const piecesOf = (story: StoryDraft): ReadonlySet<Piece> => {
 /**
  * The story card's gaps (SPEC 4.14; DESIGN 6): what the story has, ticked off piece by piece,
  * and a tap question for each piece it's missing, two at most, found in code from their words.
- * Each answer joins the story as it's given (`onGive`).
+ * Each answer joins the story as it's given (`onGive`). The list holds what it has and what's
+ * asked here, so each dot is a question still to come on this step, and the one asked now is
+ * marked: a piece it won't ask about would be a gap with no way to fill it.
  */
 export function StoryGaps({
   story,
@@ -71,6 +73,7 @@ export function StoryGaps({
   const [typed, setTyped] = useState('');
   const has = piecesOf(story);
   const ask = asks[at];
+  const listed = PIECES.filter((piece) => has.has(piece) || asks.includes(piece));
   // Each question takes the keyboard as it comes, as each of the card's steps does (the card
   // gives the first its focus), and so does the box a unit asks for.
   const questions = useRef<HTMLDivElement>(null);
@@ -92,8 +95,13 @@ export function StoryGaps({
   return (
     <>
       <ul className={styles['pieces']} aria-label="What your story has">
-        {PIECES.map((piece) => (
-          <li key={piece} className={styles['piece']} data-has={has.has(piece) || undefined}>
+        {listed.map((piece) => (
+          <li
+            key={piece}
+            className={styles['piece']}
+            data-has={has.has(piece) || undefined}
+            aria-current={(!has.has(piece) && piece === ask && 'step') || undefined}
+          >
             <span className={styles['mark']} aria-hidden="true">
               {has.has(piece) ? (
                 <svg className={styles['check']} viewBox="0 0 24 24" strokeWidth="3">

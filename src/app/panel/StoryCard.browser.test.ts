@@ -202,19 +202,23 @@ describe('the story card', () => {
 
     await expect.element(page.getByText('Step 4 of 4', { exact: true })).toBeVisible();
     const bar = page.getByRole('list', { name: 'What your story has' });
+    // What it has and what it'll ask, the one asked now marked: no number, as it won't ask one.
+    const current = () =>
+      bar
+        .getByRole('listitem')
+        .elements()
+        .map((item) => item.getAttribute('aria-current'));
     await expect
       .element(bar)
-      .toHaveTextContent(
-        'What was going on: saidYour part: not yetHow it ended: not yetA number: not yet',
-      );
+      .toHaveTextContent('What was going on: saidYour part: not yetHow it ended: not yet');
+    expect(current()).toEqual([null, 'step', null]);
     await expect.element(page.getByLabelText('What was your part?')).toHaveFocus();
     await userEvent.fill(page.getByLabelText('What was your part?'), 'I swapped the shifts round');
     await userEvent.click(page.getByRole('button', { name: 'Next' }));
     await expect
       .element(bar)
-      .toHaveTextContent(
-        'What was going on: saidYour part: saidHow it ended: not yetA number: not yet',
-      );
+      .toHaveTextContent('What was going on: saidYour part: saidHow it ended: not yet');
+    expect(current()).toEqual([null, null, 'step']);
     // The next question takes the keyboard, as each step does.
     await expect.element(page.getByRole('button', { name: /Shipped on time/ })).toHaveFocus();
     await userEvent.click(page.getByRole('button', { name: /Shipped on time/ }));
@@ -277,7 +281,7 @@ describe('the story card', () => {
       .toHaveAttribute('placeholder', 'For example, 3 weeks');
   });
 
-  it('draws what the story has as a checklist in two rows of two, not as a second meter', async () => {
+  it('draws what the story has as a checklist down one column, as it’s asked, not as a meter', async () => {
     show();
     // As narrow as the card's words get, in the panel at 320.
     const host = document.body.firstElementChild;
@@ -295,13 +299,12 @@ describe('the story card', () => {
       .getByRole('list', { name: 'What your story has' })
       .getByRole('listitem')
       .elements();
-    expect(items).toHaveLength(4);
+    expect(items).toHaveLength(3);
     const marks = items.map((item) => item.querySelector('[aria-hidden="true"]'));
     // A check on a done disc by the piece it has; by each it lacks, a dot that keeps the mark's
     // place: no ring that reads as a choice to tap.
     expect(marks.map((mark) => (mark?.querySelector('circle') == null ? 'check' : 'dot'))).toEqual([
       'check',
-      'dot',
       'dot',
       'dot',
     ]);
@@ -332,13 +335,19 @@ describe('the story card', () => {
       expect(drawnDot.top + drawnDot.height / 2).toBe(room.top + room.height / 2);
       expect(contrast(getComputedStyle(dot).fill, groundOf(mark))).toBeGreaterThanOrEqual(3);
     }
-    // Two rows of two.
-    const [first, second, third, fourth] = items.map((item) => item.getBoundingClientRect());
-    if (!first || !second || !third || !fourth) throw new Error('Not four pieces.');
-    expect(second.top).toBe(first.top);
-    expect(fourth.top).toBe(third.top);
-    expect(third.top).toBeGreaterThanOrEqual(Math.max(first.bottom, second.bottom));
-    expect(second.left).toBeGreaterThanOrEqual(first.right);
+    // One under another in the story's order, so it reads down as it's asked.
+    const [first, second, third] = items.map((item) => item.getBoundingClientRect());
+    if (!first || !second || !third) throw new Error('Not three pieces.');
+    expect(second.top).toBeGreaterThanOrEqual(first.bottom);
+    expect(third.top).toBeGreaterThanOrEqual(second.bottom);
+    expect([second.left, third.left]).toEqual([first.left, first.left]);
+    // The one asked now in the text's colour, its dot too, and no heavier, as the question under
+    // it names it again; the one after it still muted.
+    const [had, now, later] = items.map((item) => getComputedStyle(item));
+    if (!had || !now || !later) throw new Error('Not three pieces.');
+    expect(now.color).toBe(had.color);
+    expect(now.fontWeight).toBe(later.fontWeight);
+    expect(later.color).not.toBe(had.color);
     // Each mark beside its label, not over it.
     for (const [index, item] of items.entries()) {
       const words = [...item.childNodes].find((node) => node.nodeType === Node.TEXT_NODE);
