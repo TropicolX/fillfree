@@ -469,7 +469,7 @@ export function AnswerOnce({
           </Highlighter>
         </>
       }
-      lead="fillfree never guesses these. Most take one key press. Skip any, and it’ll ask when one comes up."
+      lead="fillfree never guesses these. Most take one choice. Skip any, and it’ll ask when one comes up."
       footer={
         <>
           {lockIcon}
