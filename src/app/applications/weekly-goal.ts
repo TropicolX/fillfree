@@ -58,6 +58,45 @@ export function weekOf(now: number, firstDay: number): { from: number; to: numbe
   return { from: from.getTime(), to: to.getTime() };
 }
 
+/** The week `now` falls in, day by day, as a head draws it (DESIGN 7, "The week as its days"). */
+export interface WeekDays {
+  /** How many went each day, from the week's first. */
+  sent: readonly number[];
+  /** Today's place among them, from 0. */
+  today: number;
+  /** The day the week starts on, from 1 (Monday) to 7 (Sunday), for each day's name. */
+  firstDay: number;
+}
+
+/**
+ * The applications sent in the week `now` falls in, day by day, each day from its own midnight, so
+ * a clock change keeps its day.
+ */
+export function weekByDay(
+  cards: readonly Pick<Card, 'day'>[],
+  now: number,
+  firstDay: number,
+): WeekDays {
+  const first = new Date(weekOf(now, firstDay).from);
+  // Each day's start, and the next week's after the last.
+  const starts = Array.from({ length: 8 }, (_, index) =>
+    new Date(first.getFullYear(), first.getMonth(), first.getDate() + index).getTime(),
+  );
+  const within = (at: number, index: number) =>
+    at >= (starts[index] ?? Infinity) && at < (starts[index + 1] ?? -Infinity);
+  return {
+    sent: Array.from(
+      { length: 7 },
+      (_, index) => cards.filter(({ day }) => day.sent && within(day.at, index)).length,
+    ),
+    today: Math.max(
+      0,
+      starts.findIndex((_, index) => within(now, index)),
+    ),
+    firstDay,
+  };
+}
+
 /** How many of the applications were sent in the week `now` falls in. */
 export function sentInWeek(
   cards: readonly Pick<Card, 'day'>[],

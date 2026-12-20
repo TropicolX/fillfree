@@ -89,16 +89,29 @@ describe('the Applications head', () => {
     expect(getComputedStyle(marked).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
   });
 
-  it('leads with what’s in play where none was sent this week, the week from 0', async () => {
+  it('leads with what’s in play where none was sent this week, and says none has gone yet', async () => {
     show([card('a3', LAST_WEEK), card('a4', undefined)]);
     await expect.element(head().getByText('1 in play.')).toBeVisible();
     expect(words()).toEqual([
       '1 in play.',
       'Sent and still open, from Applied to Offer.',
-      '0 sent this week',
+      'None sent yet this week',
       'Add an application',
       'Import a CSV',
     ]);
+  });
+
+  it('draws the week’s days without a goal, a day done for each day one went', async () => {
+    show([card('a1', NOW - 60 * 60 * 1000), card('a3', LAST_WEEK), card('a4', undefined)]);
+    await expect.element(head().getByText('1 sent this week')).toBeVisible();
+    const days = [...head().element().querySelectorAll('[data-state]')];
+    expect(days).toHaveLength(7);
+    // Wednesday the 16th: today, and the day the one went.
+    const today = days.findIndex((day) => day.hasAttribute('data-today'));
+    expect(days.map((day) => day.getAttribute('data-state'))).toEqual(
+      days.map((_, index) => (index === today ? 'done' : 'upcoming')),
+    );
+    expect(days[today]?.textContent).toBe('W');
   });
 
   it('counts those sent so far where none is in play, then those saved, never none', async () => {

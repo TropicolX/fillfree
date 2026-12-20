@@ -236,9 +236,16 @@ describe('the Jobs page’s head', () => {
     expect(week.getBoundingClientRect().top).toBeGreaterThan(sentence.getBoundingClientRect().top);
   });
 
-  it('says the week from 0 where none was sent, and with no goal draws no bar', async () => {
-    await show([job(2)], {}, undefined, { sent: 0, goal: null });
-    await expect.element(head().getByText('0 sent this week', { exact: true })).toBeVisible();
-    expect(segments()).toEqual([]);
+  it('says none has gone yet where none was sent, and with no goal draws the week’s days', async () => {
+    await show([job(2)], {}, undefined, {
+      sent: 0,
+      goal: null,
+      days: { sent: [0, 0, 0, 0, 0, 0, 0], today: 2, firstDay: 1 },
+    });
+    await expect
+      .element(head().getByText('None sent yet this week', { exact: true }))
+      .toBeVisible();
+    expect(segments()).toEqual(Array.from({ length: 7 }, () => 'upcoming'));
+    expect(head().element().querySelector('[data-today]')?.textContent).toBe('W');
   });
 });

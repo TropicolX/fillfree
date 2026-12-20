@@ -6,8 +6,10 @@ import {
   type Ref,
   type RefCallback,
 } from 'react';
+import type { WeekDays as Week } from './applications/weekly-goal';
 import { TargetBar } from '../ui/components/Progress';
 import styles from './page-head.module.css';
+import { WeekDays } from './WeekDays';
 
 /*
  * A working page as DESIGN 7 draws it ("The working pages: a brand head, a calm body"): a head on
@@ -68,6 +70,8 @@ export interface HeadProgress {
   words: string;
   /** Its bar, where there's a target: how many are done, of how many. */
   bar?: { done: number; of: number } | undefined;
+  /** The week day by day, drawn in the bar's place where there's no target. */
+  days?: Week | undefined;
   /** A link about it, ending its line: the weekly goal's. */
   link?: ReactNode;
   /** What stands in its place while it's being changed: the weekly goal's form. */
@@ -121,10 +125,16 @@ export function PageHead({
           {progress !== undefined &&
             (progress.form ?? (
               <div className={styles['progress']}>
-                {progress.bar !== undefined && (
+                {progress.bar !== undefined ? (
                   <div className={styles['bar']}>
                     <TargetBar {...progress.bar} />
                   </div>
+                ) : (
+                  progress.days !== undefined && (
+                    <div className={styles['bar']}>
+                      <WeekDays {...progress.days} />
+                    </div>
+                  )
                 )}
                 <p className={styles['progressWords']}>{progress.words}</p>
                 {progress.link}

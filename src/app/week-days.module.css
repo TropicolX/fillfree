@@ -1,0 +1,44 @@
+/* The week as its days (DESIGN 7), on the head's ground: the goal's bar's segments across its
+   width, a day each, its letter under it. */
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-1-5);
+}
+
+/* A day to come, or gone with none: an empty segment, its letter in the ground's muted text. */
+.day {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: center;
+  color: var(--input-border);
+  font: var(--type-label);
+}
+
+.mark {
+  justify-self: stretch;
+  height: var(--segment-height);
+  border-radius: var(--radius-pill);
+  box-shadow: inset 0 0 0 var(--border-control) var(--input-border);
+}
+
+/* A day one went: done, filled in the ground's text. */
+.day[data-state='done'] .mark {
+  background: var(--done);
+  box-shadow: none;
+}
+
+/* Each letter as wide as the widest, so today's highlighter is the same on every day. */
+.letter {
+  box-sizing: border-box;
+  min-width: var(--week-letter);
+  padding-inline: var(--space-1);
+  border-radius: var(--radius-highlight-title);
+  text-align: center;
+}
+
+/* Today: its letter on the highlighter, as yellow is now, whatever its segment says. */
+.day[data-today] .letter {
+  background: var(--highlighter);
+  color: var(--on-highlighter);
+}
