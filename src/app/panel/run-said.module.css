@@ -18,6 +18,7 @@
 /* Practice done's stamp, at a card's size, in the card's top corner. */
 .stamp {
   --stamp-size: var(--stamp-size-card);
+  --radius-stamp: var(--radius-stamp-card);
 
   position: absolute;
   top: var(--space-5);

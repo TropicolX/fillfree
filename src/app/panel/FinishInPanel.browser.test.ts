@@ -87,7 +87,11 @@ describe('the side panel’s finish', () => {
     expect(status().element()).toBe(before);
     // Heard whole, as before; for the eye, the brand's display line.
     expect(shownOf(status().element())).toEqual({ line: 'all 2 filled.', marked: 'filled.' });
-    expect(stampOf(status().element())).toBeDefined();
+    const stamp = stampOf(status().element());
+    if (stamp === undefined) throw new Error('no stamp');
+    // At a card's size, with a card's corners, as "answer once" finished has it.
+    expect(getComputedStyle(stamp).width).toBe('64px');
+    expect(getComputedStyle(stamp).borderRadius).toBe('15px');
     const { brand, fromCorner, room, nextUnder } = await finishLayout(status().element());
     expect(brand).toBe(true);
     expect(fromCorner).toBeLessThanOrEqual(24);
