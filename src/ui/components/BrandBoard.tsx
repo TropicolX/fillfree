@@ -3,13 +3,12 @@ import brand from './brand-fields.module.css';
 /**
  * The Applications head's picture (DESIGN 7, "The Applications head"): three columns of a board in
  * the ground's light tint, the first two holding white fields and the last one field on the
- * highlighter with the check, over the block that runs off the head's foot. Drawn in the brand
- * fields' box and colours, and still, as a working page's head is opened many times a day.
+ * highlighter with the check, whole, with nothing under it. Drawn in the brand fields' scale and
+ * colours, and still, as a working page's head is opened many times a day.
  */
 export function BrandBoard() {
   return (
-    <svg className={brand['fields']} viewBox="0 0 560 416" aria-hidden="true">
-      <rect className={brand['bottom']} x="0" y="246" width="560" height="170" rx="34" />
+    <svg className={brand['fields']} viewBox="0 24 560 206" aria-hidden="true">
       <rect className={brand['column']} x="14" y="24" width="156" height="206" rx="26" />
       <rect className={brand['column']} x="202" y="24" width="156" height="206" rx="26" />
       <rect className={brand['column']} x="390" y="24" width="156" height="206" rx="26" />

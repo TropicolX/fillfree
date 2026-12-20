@@ -203,7 +203,6 @@
   --brand-fields-overhang: clamp(45px, 4.9vw, 70px);
   --head-fields-width: 280px; /* added: the fields at half size in a working page's head */
   --head-fields-right: 45px;
-  --head-fields-overhang: 35px;
   --head-bar-width: 240px; /* added: a head's progress bar, beside its words */
   --week-letter: 20px; /* added: a day's letter under a head's week, today's on the highlighter */
   --head-band-words: 320px; /* added: the least a band's words take before its ways go under them */
