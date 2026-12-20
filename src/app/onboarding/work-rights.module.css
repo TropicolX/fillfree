@@ -145,10 +145,11 @@
   border-color: var(--panel-muted);
 }
 
+/* Chosen, as a picked answer on the same step is. */
 .choice[data-selected] {
-  border-color: var(--highlighter);
-  background: var(--highlighter);
-  color: var(--on-highlighter);
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
 }
 
 /* A radio's focus is on its hidden input, so the pill draws the ring itself. */

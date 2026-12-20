@@ -92,6 +92,28 @@ describe('a segmented control', () => {
     expect(presses).toEqual(['short', 'short', 'short']);
   });
 
+  it('fills the chosen pill with the colour of what’s pressed and picked, in both themes', async () => {
+    show('medium');
+    const chosen = words('Medium').element().closest('label');
+    if (chosen === null) throw new Error('The pill has no label.');
+    // The tokens as the browser gives them, in the theme shown.
+    const probe = document.createElement('div');
+    probe.style.background = 'var(--primary)';
+    probe.style.color = 'var(--on-primary)';
+    document.body.append(probe);
+    try {
+      for (const theme of ['light', 'dark']) {
+        document.documentElement.dataset['theme'] = theme;
+        const { backgroundColor: fill, color: ink } = getComputedStyle(probe);
+        // Its fill comes in over the quick duration.
+        await expect.poll(() => getComputedStyle(chosen).backgroundColor).toBe(fill);
+        expect(getComputedStyle(chosen).color, theme).toBe(ink);
+      }
+    } finally {
+      delete document.documentElement.dataset['theme'];
+    }
+  });
+
   it('is described by the line it’s given', async () => {
     show('short', { describedBy: 'sentences-line', line: 'Your choice.' });
 
