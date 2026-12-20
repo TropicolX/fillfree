@@ -14,6 +14,13 @@
   text-wrap: pretty;
 }
 
+/* The words and what they name, said together, set out as the words and code are. */
+.said {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
 /* Quiet, as a caption is: the words above are what the person reads first. */
 .code {
   margin: 0;

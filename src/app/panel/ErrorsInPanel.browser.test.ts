@@ -95,13 +95,17 @@ describe('the side panel’s errors on the page', () => {
 
     await app.undo();
 
+    const said = page.getByRole('status').filter({ hasText: 'take out' });
     await expect
-      .element(page.getByRole('status').filter({ hasText: 'take out' }))
-      .toHaveTextContent(
-        'fillfree couldn’t take out what it filled in for these 2 fields. Change it on the page.',
-      );
-    // One to a line, in the form's order, between the words and the code.
-    const left = page.getByRole('list', { name: 'Fields it couldn’t take out' });
+      .element(
+        said.getByText(
+          'fillfree couldn’t take out what it filled in for these 2 fields. Change it on the page.',
+          { exact: true },
+        ),
+      )
+      .toBeVisible();
+    // One to a line, in the form's order, between the words and the code, and said with the words.
+    const left = said.getByRole('list', { name: 'Fields still filled in' });
     expect(
       left
         .getByRole('listitem')
@@ -127,9 +131,7 @@ describe('the side panel’s errors on the page', () => {
       .toHaveTextContent(
         'fillfree couldn’t take out what it filled in for “Email”. Change it on the page.',
       );
-    expect(page.getByRole('list', { name: 'Fields it couldn’t take out' }).elements()).toHaveLength(
-      0,
-    );
+    expect(page.getByRole('list', { name: 'Fields still filled in' }).elements()).toHaveLength(0);
   });
 
   it('gives a card’s error the board too, as a story that couldn’t be kept', async () => {

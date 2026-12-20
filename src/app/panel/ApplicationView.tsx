@@ -614,13 +614,13 @@ function Run({
                     : `these ${String(undone.length)} fields`,
                 )}
                 details={
-                  undone.length > 1 && (
-                    <ul className={styles['leftIn']} aria-label="Fields it couldn’t take out">
+                  undone.length > 1 ? (
+                    <ul className={styles['leftIn']} aria-label="Fields still filled in">
                       {undone.map((asked, at) => (
                         <li key={`${String(at)} ${asked}`}>{quoted(asked)}</li>
                       ))}
                     </ul>
-                  )
+                  ) : undefined
                 }
                 role="status"
                 className={styles['refused']}
