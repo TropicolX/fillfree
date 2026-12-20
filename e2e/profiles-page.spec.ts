@@ -17,7 +17,7 @@ test('shows the profile the resume was read into, and keeps a fix there', async 
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
   await giveResume(page);
   const summary = (await storedSetting(page, 'resumeImport')) as Record<string, unknown>;
-  const doubt = { field: 'contact.fullName', reason: 'It was all in capitals' };
+  const doubt = { field: 'contact.fullName', reason: 'Changed from all capitals' };
   await putSetting(page, 'resumeImport', { ...summary, unsure: [doubt] });
 
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/profiles`);

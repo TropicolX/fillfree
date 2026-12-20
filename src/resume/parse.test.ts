@@ -1160,7 +1160,9 @@ describe('finding the name', () => {
     const mary = parseResume(lines("# MARY-JANE O'NEIL", 'mary@example.com'));
 
     expect(ada.profile.contact?.fullName).toBe('Ada Okafor');
-    expect(ada.unsure).toEqual([{ field: 'contact.fullName', reason: 'It was all in capitals' }]);
+    expect(ada.unsure).toEqual([
+      { field: 'contact.fullName', reason: 'Changed from all capitals' },
+    ]);
     expect(mary.profile.contact?.fullName).toBe("Mary-Jane O'Neil");
   });
 
@@ -1172,7 +1174,7 @@ describe('finding the name', () => {
 
     expect(fromFile.profile.contact?.fullName).toBe('Ada Okafor');
     expect(fromFile.unsure).toEqual([
-      { field: 'contact.fullName', reason: 'It was all in capitals' },
+      { field: 'contact.fullName', reason: 'Changed from all capitals' },
     ]);
     expect(fromEmail.profile.contact?.fullName).toBe('Ada Okafor');
   });
@@ -1239,7 +1241,7 @@ describe('finding the name', () => {
 
     expect(capitals.profile.contact?.fullName).toBe('Ada Okafor');
     expect(capitals.unsure).toEqual([
-      { field: 'contact.fullName', reason: 'It was all in capitals' },
+      { field: 'contact.fullName', reason: 'Changed from all capitals' },
     ]);
     expect(coded.profile.contact?.fullName).toBe('Ada Okafor');
     expect(coded.unsure).toEqual([]);
@@ -1257,7 +1259,7 @@ describe('finding the name', () => {
     });
 
     expect(profile.contact?.fullName).toBe('Adaokafor');
-    expect(unsure).toEqual([{ field: 'contact.fullName', reason: 'It was set in spaced letters' }]);
+    expect(unsure).toEqual([{ field: 'contact.fullName', reason: 'Joined from spaced letters' }]);
     // A label set that way, which isn't the name, isn't the headline either.
     expect(parseResume(lines('# Ada Okafor', 'L I N K S\tada.example.com')).profile.headline).toBe(
       '',

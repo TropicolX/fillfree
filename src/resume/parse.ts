@@ -743,9 +743,9 @@ export function parseResume(
     : plain
       ? 'It wasn’t set as a heading'
       : named?.runTogether === true
-        ? 'It was set in spaced letters'
+        ? 'Joined from spaced letters'
         : inCapitals
-          ? 'It was all in capitals'
+          ? 'Changed from all capitals'
           : undefined;
   if (doubt !== undefined) unsure.push({ field: 'contact.fullName', reason: doubt });
 

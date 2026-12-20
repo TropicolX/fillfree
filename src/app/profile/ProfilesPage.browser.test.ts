@@ -344,7 +344,7 @@ describe('the Profiles page', () => {
   });
 
   it('draws each line’s “Edit” as a quiet link, darker on hover, and keeps the accent for “Fix” and “Add”', async () => {
-    const doubt = { field: 'contact.fullName', reason: 'It was all in capitals' };
+    const doubt = { field: 'contact.fullName', reason: 'Changed from all capitals' };
     show(services({ profile: linnea, unsure: [doubt] }));
     await expect.element(fixes().first()).toBeVisible();
     const colour = (element: Element) => getComputedStyle(element).color;
@@ -591,7 +591,7 @@ describe('the Profiles page', () => {
   });
 
   it('keeps a doubt fixed while Undo is offered fixed once the entry comes back', async () => {
-    const doubt = { field: 'contact.fullName', reason: 'It was all in capitals' };
+    const doubt = { field: 'contact.fullName', reason: 'Changed from all capitals' };
     show(services({ profile: linnea, unsure: [doubt] }));
     await userEvent.click(page.getByRole('button', { name: 'Edit Deck officer, Harbour Ferries' }));
     await userEvent.click(page.getByRole('button', { name: 'Remove this role' }));
