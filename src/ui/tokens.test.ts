@@ -6,7 +6,10 @@ import { describe, expect, it } from 'vitest';
 const here = dirname(fileURLToPath(import.meta.url));
 const read = (path: string) => readFileSync(resolve(here, path), 'utf8');
 
-/** Custom properties declared in each block of tokens.css: light on :root, dark under the attribute. */
+/**
+ * Custom properties declared in each block of tokens.css: light on :root, dark under the attribute,
+ * and the light island inside dark.
+ */
 function parseTokens(css: string) {
   const clean = css.replace(/\/\*[\s\S]*?\*\//g, '');
   const block = (selector: string) => {
@@ -17,7 +20,11 @@ function parseTokens(css: string) {
       (m) => [m[1] ?? '', m[2]?.trim() ?? ''] as const,
     );
   };
-  return { light: block(':root'), dark: block("[data-theme='dark']") };
+  return {
+    light: block(':root'),
+    dark: block("[data-theme='dark']"),
+    island: block("[data-theme='dark'] [data-theme='light']"),
+  };
 }
 
 const tokens = parseTokens(read('tokens.css'));
@@ -83,6 +90,13 @@ describe('tokens.css', () => {
 
   it('only overrides tokens in dark that exist in light', () => {
     expect(tokens.dark.map(([name]) => name).filter((name) => !light.has(name))).toEqual([]);
+  });
+
+  it('puts back light’s value of every token dark changes, where dark holds a light card', () => {
+    // DESIGN 5.1, "The card that needs you stays light".
+    const names = (declared: typeof tokens.island) => declared.map(([name]) => name).sort();
+    expect(names(tokens.island)).toEqual(names(tokens.dark));
+    for (const [name, value] of tokens.island) expect(value, name).toBe(light.get(name));
   });
 
   it('points at font files that exist', () => {
@@ -286,9 +300,10 @@ describe('contrast, WCAG 2.2 AA', () => {
     },
   );
 
-  it('in dark, the attention card is the panel’s navy, its gold edge showing at 3:1', () => {
-    // Yellow brought down to the dark theme's lightness is olive, so the card's fill keeps to the
-    // panel's blue and its edge carries the yellow.
+  it('in dark, attention off the card is the panel’s navy, its gold edge showing at 3:1', () => {
+    // The card itself is light in dark (DESIGN 5.1). Off it, yellow brought down to the dark
+    // theme's lightness is olive, so the fill keeps to the panel's blue and the edge carries the
+    // yellow.
     const fill = dark.get('--attention') ?? '';
     const [red = 0, green = 0, blue = 0] = [0, 1, 2].map((index) =>
       Number.parseInt(fill.slice(1 + 2 * index, 3 + 2 * index), 16),

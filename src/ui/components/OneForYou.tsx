@@ -23,7 +23,7 @@ export function OneForYou({
 }) {
   const title = useId();
   return (
-    <section className={styles['card']} aria-labelledby={title}>
+    <section className={styles['card']} aria-labelledby={title} data-theme="light">
       <h3 id={title} className={styles['title']}>
         One for you
       </h3>
@@ -63,7 +63,7 @@ export function Notice({
 }) {
   const heading = useId();
   return (
-    <section className={styles['card']} aria-labelledby={heading}>
+    <section className={styles['card']} aria-labelledby={heading} data-theme="light">
       <h3 id={heading} className={styles['title']}>
         {title}
       </h3>

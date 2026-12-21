@@ -279,7 +279,11 @@ export function TapCard({
   const holds = styles['holds'] ?? '';
   const framing =
     inside === undefined
-      ? { className: `${card['card'] ?? ''} ${holds}`, 'aria-labelledby': `${title} ${asked}` }
+      ? {
+          className: `${card['card'] ?? ''} ${holds}`,
+          'aria-labelledby': `${title} ${asked}`,
+          'data-theme': 'light',
+        }
       : { className: `${styles['inside'] ?? ''} ${holds}` };
   const lead = inside === undefined ? 'primary' : 'secondary';
   /** Shows a draft to change, as it was written. */
