@@ -153,6 +153,16 @@ describe('the window’s edge', () => {
     await expect.poll(opacity).toBe('0');
   });
 
+  it('counts the end in sight once the last of the view is, with only the body’s padding past it', async () => {
+    await shown({ fresh: MANY });
+    await expect.poll(opacity).toBe('1');
+    // The last job whole on the window's edge, the 16px of padding under it out of the window.
+    window.scrollTo(0, document.documentElement.scrollHeight - window.innerHeight - 12);
+    const last = page.getByRole('button', { name: 'Deck hand 24' }).element();
+    expect(last.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
+    await expect.poll(opacity).toBe('0');
+  });
+
   it('scrolls what takes focus clear of the fade, never under it', async () => {
     await shown({ fresh: MANY });
     expect(getComputedStyle(document.documentElement).scrollPaddingBottom).toBe('40px');
