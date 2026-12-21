@@ -7,6 +7,7 @@ import { putRecord } from './storage';
  * Once the page's fonts have loaded and what moves has come to rest, for measuring where things
  * sit: a step's parts rise in from below, so a box measured mid-rise sits lower than it ends up,
  * and the page scrolls smoothly to what a card asks about, so one measured mid-scroll is higher.
+ * Wait for the page to draw first: until it has, nothing moves, and this returns at once.
  */
 export async function settled(page: Page): Promise<void> {
   await page.evaluate(async () => {
