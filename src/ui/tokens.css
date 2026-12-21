@@ -125,7 +125,9 @@
   --font-display: 'fillfree display', 'Bricolage Grotesque', system-ui, sans-serif;
   --font-text: 'fillfree text', Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-code: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; /* added: values to copy */
-  --type-hero: 800 clamp(56px, 7.7vw, 112px) / 0.95 var(--font-display);
+
+  /* changed: also by the window's height, for the welcome on a short window (DESIGN 8, moment 1) */
+  --type-hero: 800 clamp(56px, min(7.7vw, 20vh - 50px), 112px) / 0.95 var(--font-display);
   --type-hero-tracking: -0.02em; /* changed: the reference's -0.05em touched "of", "co", "it" */
 
   /* Onboarding step titles. A highlighted word never wraps, so under 422px it scales with the window,
@@ -197,6 +199,16 @@
   --setup-strip-segments: 120px; /* added: the panel's "finish setting up", its six 15px segments */
   --coverage-strip: 141px; /* added: Stories' common questions, seven 15px segments */
   --welcome-copy: 780px; /* added: the welcome's copy, as its reference sets it */
+
+  /* added: under about 800px tall the welcome's edges, gaps and fields shrink with the window's
+     height, so it fits whole on a 600px laptop (DESIGN 8, moment 1) */
+  --welcome-edge: clamp(var(--space-8), 10vh - var(--space-6), var(--space-14));
+  --welcome-gap: clamp(var(--space-6), 8vh - var(--space-6), var(--space-10));
+  --welcome-drawing: clamp(
+    360px,
+    min(39vw, 100vh - 2 * var(--welcome-edge) - var(--logo-mark-lg) - var(--welcome-gap)),
+    560px
+  );
 
   /* The brand ground's three fields, measured from the onboarding reference's 1440px frame. */
   --brand-fields-width: clamp(360px, 39vw, 560px);
