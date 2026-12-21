@@ -14,7 +14,8 @@ import { KeptTick, OpenIt } from './JobSaved';
 import { useExplained, type LinkedInUse } from './linkedin-use';
 import saving from './saving.module.css';
 
-const ASK = 'Add this person to an application to keep them as a contact.';
+const ASK =
+  'Their name and headline are read only when you press, and kept on the application you pick.';
 const NONE = 'Save a job, and you can add the people you find here to it.';
 
 type Card = PersonToAdd & {
@@ -134,7 +135,7 @@ export function AddPerson({
     <EmptyState
       title={
         <>
-          on LinkedIn, you <Highlighter size="title">start</Highlighter> it.
+          add them as a <Highlighter size="title">contact.</Highlighter>
         </>
       }
       {...(any

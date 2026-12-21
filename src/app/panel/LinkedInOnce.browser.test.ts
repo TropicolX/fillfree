@@ -122,6 +122,8 @@ const draw = (at: string, linkedIn: LinkedInUse, people: AddingPeople = peopleOf
 
 const state = () => page.getByRole('region', { name: /^on LinkedIn, you/ });
 const sentence = () => state().element().querySelector('p');
+/** On someone's page, the state's head is its own (DESIGN, "On someone's LinkedIn page"). */
+const person = () => page.getByRole('region', { name: 'add them as a contact.' });
 const settled = () =>
   new Promise((resolve) => {
     setTimeout(resolve, 0);
@@ -193,8 +195,8 @@ describe('the panel’s LinkedIn states, once used', () => {
     const { use, kept } = useOf(['job']);
     draw(AMA, use);
     await expect
-      .element(state())
-      .toMatchTextContent(/Add this person to an application to keep them as a contact\./);
+      .element(person())
+      .toMatchTextContent(/Their name and headline are read only when you press/);
 
     await userEvent.click(page.getByRole('button', { name: 'Add to an application' }));
     await userEvent.click(page.getByRole('button', { name: 'Add them' }));
@@ -208,14 +210,14 @@ describe('the panel’s LinkedIn states, once used', () => {
     const { use } = useOf(['person']);
     draw(AMA, use);
     await expect.element(page.getByRole('button', { name: 'Add to an application' })).toBeVisible();
-    expect(sentence()).toBeNull();
+    expect(person().element().querySelector('p')).toBeNull();
 
     // With nothing to add them to, it still says why, however often they've added someone.
     root?.unmount();
     document.body.replaceChildren();
     draw(AMA, use, peopleOf(false));
     await expect
-      .element(state())
+      .element(person())
       .toMatchTextContent(/Save a job, and you can add the people you find here to it\./);
   });
 });

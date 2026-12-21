@@ -97,7 +97,7 @@ const draw = (at: string, people: AddingPeople) => {
   });
 };
 
-const state = () => page.getByRole('region', { name: /^on LinkedIn, you/ });
+const state = () => page.getByRole('region', { name: 'add them as a contact.' });
 const offer = () => page.getByRole('button', { name: 'Add to an application' });
 const card = () => page.getByRole('region', { name: 'Add to an application' });
 const done = () => page.getByRole('region', { name: 'Added to an application' });
@@ -112,7 +112,7 @@ describe('adding someone from their LinkedIn page', () => {
     await expect
       .element(state())
       .toMatchTextContent(
-        /start it\.Add this person to an application to keep them as a contact\./,
+        /^add them as a contact\.Their name and headline are read only when you press, and kept on the application you pick\./,
       );
     expect(state().getByRole('button').elements()).toHaveLength(1);
     expect(presses).toEqual([]);
@@ -124,7 +124,9 @@ describe('adding someone from their LinkedIn page', () => {
 
     await expect
       .element(state())
-      .toMatchTextContent(/start it\.Save a job, and you can add the people you find here to it\./);
+      .toMatchTextContent(
+        /^add them as a contact\.Save a job, and you can add the people you find here to it\./,
+      );
     expect(state().getByRole('button').elements()).toHaveLength(0);
   });
 
