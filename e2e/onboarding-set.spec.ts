@@ -165,6 +165,8 @@ const middleField = (page: Page) =>
 test('the welcome’s field is begun, its caret there to go on', async ({ page, extensionId }) => {
   await withMotion(page);
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/welcome`);
+  // Drawn first: the page waits on its database, and until it draws nothing moves to wait for.
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
   await settled(page);
   expect(await middleField(page)).toEqual({ filled: 250, caret: 1 });
 });
