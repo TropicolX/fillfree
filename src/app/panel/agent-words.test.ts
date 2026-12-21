@@ -170,6 +170,19 @@ describe('what the panel says of the agent’s run', () => {
     }
   });
 
+  it('asks for another AI in the words of the button it’s for', () => {
+    for (const why of [
+      'needs-stronger',
+      'needs-structured',
+      'needs-search',
+      'too-large',
+    ] as const) {
+      expect(agentStatus({ is: 'no-ai', why })).toMatch(
+        /and fillfree can fill and answer with it\.$/,
+      );
+    }
+  });
+
   it('says how its AI failed as fillfree says it everywhere, by name and with its code', () => {
     const anthropic = { kind: 'anthropic' } as const;
     expect(failedSaid(new ProviderError('rate-limit', 'Slow down.'), anthropic)).toEqual({

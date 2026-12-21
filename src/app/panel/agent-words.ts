@@ -170,11 +170,11 @@ function noAiWords(why: Extract<AgentState, { is: 'no-ai' }>['why']): string {
     case 'none-connected':
       return 'Connect an AI first. fillfree answers the open questions with it.';
     case 'needs-stronger':
-      return 'Your AI is for small tasks. Connect a stronger one to let fillfree apply.';
+      return 'Your AI is for small tasks. Connect a stronger one and fillfree can fill and answer with it.';
     case 'needs-structured':
     case 'needs-search':
     case 'too-large':
-      return 'None of your AIs can do this yet. Connect another one to let fillfree apply.';
+      return 'None of your AIs can do this yet. Connect another one and fillfree can fill and answer with it.';
     case 'all-spent':
       return 'Your free AIs have used up today’s allowance. Connect another one, or try again once one comes back.';
   }

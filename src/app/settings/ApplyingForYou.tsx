@@ -137,7 +137,7 @@ export function ApplyingForYou({
         Applying for you
       </h2>
       <p className={shell['sectionText']}>
-        When you let fillfree apply, it fills in the application for you.
+        When fillfree fills and answers an application with your AI, it goes as far as you choose.
       </p>
       {shown === 'unread' && (
         <Failure error={ERRORS.settingsRead} step="settings" className={styles['problem']} />
