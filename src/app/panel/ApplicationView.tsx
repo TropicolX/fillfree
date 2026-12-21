@@ -238,15 +238,6 @@ function Run({
   const card = asks ? (again ?? cardNow(steps, aside, { resumeKept, kept, typed })) : undefined;
   const asked =
     again === undefined ? steps.find((step) => step.field.id === card?.id) : changing?.step;
-  // The card that comes as a fill ends rises once the steps' rings have grown to their shares,
-  // so the fill is seen finished before its question comes (DESIGN 7, "The rows stay while a card
-  // asks"). The cards after it come as the one before goes.
-  const [runWas, setRunWas] = useState(run.state);
-  const [afterFill, setAfterFill] = useState<string | undefined>(undefined);
-  if (runWas !== run.state) {
-    setRunWas(run.state);
-    if (runWas === 'filling' && card !== undefined) setAfterFill(card.id);
-  }
   // The steps mark where the card asks, once it does. Before a run, while it fills, or after a
   // stop, what a run fills is "to come" in each section until it's done, and the rest the
   // person's, as "What goes in" lists it.
@@ -266,6 +257,25 @@ function Run({
   const telling = forStory && !story.closed;
   // A how-you-work question asks with its tap card first, until it's closed (SPEC 4.14).
   const tapping = again === undefined && card !== undefined && tap?.id === card.id && !tap.closed;
+  // A story or tap card is a card of its own, and the question's card that follows it another.
+  const cardKey =
+    card === undefined
+      ? undefined
+      : telling
+        ? `story ${card.id}`
+        : tapping
+          ? `taps ${card.id}`
+          : card.id;
+  // The card that comes as a fill ends rises once the steps' rings have grown to their shares,
+  // so the fill is seen finished before its question comes (DESIGN 7, "The rows stay while a card
+  // asks"). Only that one: once another takes its place, or it comes back later, none waits, the
+  // cards after it coming as the one before goes.
+  const [runWas, setRunWas] = useState(run.state);
+  const [afterFill, setAfterFill] = useState<string | undefined>(undefined);
+  if (runWas !== run.state) {
+    setRunWas(run.state);
+    setAfterFill(runWas === 'filling' ? cardKey : undefined);
+  } else if (afterFill !== undefined && afterFill !== cardKey) setAfterFill(undefined);
   // The draft a question the bank covers offers in its box (DESIGN 6), written once its card
   // shows, and the story card's payoff on its own question. Not where an earlier form's answer to
   // it is offered, which is theirs word for word.
@@ -454,11 +464,7 @@ function Run({
             </p>
           )}
           {opening === null && card !== undefined && asked !== undefined && (
-            <div
-              key={telling ? `story ${card.id}` : tapping ? `taps ${card.id}` : card.id}
-              className={moment['up']}
-              {...(card.id === afterFill ? at(5) : {})}
-            >
+            <div key={cardKey} className={moment['up']} {...(cardKey === afterFill ? at(5) : {})}>
               {tapping ? (
                 <TapCard
                   kind={tap.kind}
