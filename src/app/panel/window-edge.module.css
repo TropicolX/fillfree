@@ -21,9 +21,11 @@
   opacity: 1;
 }
 
-/* A pinned footer fades the view over its own divider; the window's edge is under it. */
-main:has(> [data-pinned]) + .edge {
-  display: none;
+/* A pinned footer fades the view over its own divider, so the window's edge stands down. Its fade
+   is cleared, not the edge taken out: kept in place, it still knows where the view ends, so it's
+   right the moment the footer lets go, with nothing flashing in at full strength. */
+main:has(> [data-pinned]) + .edge > .fade {
+  opacity: 0;
 }
 
 /* What takes focus is scrolled clear of the fade. A pinned footer keeps its own height clear,

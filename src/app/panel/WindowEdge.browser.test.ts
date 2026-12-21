@@ -43,9 +43,18 @@ const agent: AgentPanel = {
   tookOut: () => undefined,
 };
 
-/** The side panel in a short window, beside a form on a board, or beside no form with `fresh`. */
-async function shown({ form, fresh }: { form?: Field[]; fresh?: ReactNode }) {
-  await page.viewport(380, 480);
+/** The side panel in a window `height` tall, short by default, beside a form on a board, or beside
+ * no form with `fresh`. */
+async function shown({
+  form,
+  fresh,
+  height = 480,
+}: {
+  form?: Field[];
+  fresh?: ReactNode;
+  height?: number;
+}) {
+  await page.viewport(380, height);
   const made = panel(form);
   made.world.beside =
     form === undefined
@@ -88,6 +97,15 @@ const fade = () => {
   return found;
 };
 const opacity = () => getComputedStyle(fade()).opacity;
+/** Its opacity at each of the next `count` frames. */
+async function framesOf(count: number): Promise<string[]> {
+  const seen: string[] = [];
+  for (let frame = 0; frame < count; frame += 1) {
+    seen.push(opacity());
+    await new Promise((done) => requestAnimationFrame(done));
+  }
+  return seen;
+}
 /** New jobs, more of them than the short window holds. */
 const MANY = createElement(
   'ul',
@@ -96,7 +114,8 @@ const MANY = createElement(
     createElement('li', { key: at }, createElement('button', null, `Deck hand ${String(at + 1)}`)),
   ),
 );
-const ASKS = [
+/** A form with a question only the person can answer, fresh each time, as a fill writes into it. */
+const ASKS = (): Field[] => [
   field('e1', 'First name'),
   field('e2', 'Email'),
   field('e3', 'What draws you to working on the water?', {
@@ -107,7 +126,7 @@ const ASKS = [
 
 describe('the window’s edge', () => {
   it('fades what runs on under it while a card asks, and not once the end is in sight', async () => {
-    const made = await shown({ form: ASKS });
+    const made = await shown({ form: ASKS() });
     await made.app.fill();
     await settled();
     await expect.element(page.getByText('One for you')).toBeVisible();
@@ -136,7 +155,20 @@ describe('the window’s edge', () => {
     await shown({ form: FORM() });
     await expect.element(page.getByRole('button', { name: 'Fill it' })).toBeVisible();
     expect(document.documentElement.scrollHeight).toBeGreaterThan(window.innerHeight);
-    expect(getComputedStyle(edge()).display).toBe('none');
+    expect(new Set(await framesOf(12))).toEqual(new Set(['0']));
+  });
+
+  it('comes in clear as a footer stops being pinned with the view’s end in sight, never at full strength first', async () => {
+    const made = await shown({ form: ASKS(), height: 896 });
+    await expect.element(page.getByRole('button', { name: 'Fill it' })).toBeVisible();
+    // The footer pinned and the view's end in sight: nothing to fade.
+    expect(document.documentElement.scrollHeight).toBeLessThanOrEqual(window.innerHeight);
+    expect(new Set(await framesOf(6))).toEqual(new Set(['0']));
+    // A card asks, so the footer goes back to the end of the view, still in sight.
+    await made.app.fill();
+    await expect.element(page.getByText('One for you')).toBeVisible();
+    expect(document.documentElement.scrollHeight).toBeLessThanOrEqual(window.innerHeight);
+    expect(new Set(await framesOf(12))).toEqual(new Set(['0']));
   });
 
   it('fades a view beside no form that runs on, and none that fits', async () => {
