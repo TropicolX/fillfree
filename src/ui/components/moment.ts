@@ -37,3 +37,10 @@ export const timeOf = (
  */
 export const fillPace = (): number =>
   matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : timeOf('--moment-stagger', 100);
+
+/**
+ * How long a picked answer's fill takes to sweep in (SPEC 4.1's small moment), held before the
+ * pick goes on: `--moment-pick`, or no time with reduced motion, where it's filled at once.
+ */
+export const pickTime = (): number =>
+  matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : timeOf('--moment-pick', 360);

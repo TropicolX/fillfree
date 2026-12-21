@@ -28,6 +28,8 @@ interface AskTicksProps {
   skip: ReactNode;
   /** What the tick gone back to holds, where this is one: the card offers to take it back. */
   given?: string;
+  /** Whether the lone box's tick was pressed: it fills in, seen taken. */
+  taken?: boolean;
   /** Ticks the box on the page, or the boxes named of the group. */
   onTick: (boxes?: readonly FieldOption[]) => void;
   /** Unticks the tick gone back to, so its question is asked afresh. */
@@ -41,7 +43,17 @@ interface AskTicksProps {
  * changed: the card says what was ticked and offers to untick it, and its question is then
  * asked afresh.
  */
-export function AskTicks({ ask, asked, why, going, skip, given, onTick, onUntick }: AskTicksProps) {
+export function AskTicks({
+  ask,
+  asked,
+  why,
+  going,
+  skip,
+  given,
+  taken = false,
+  onTick,
+  onUntick,
+}: AskTicksProps) {
   // The boxes ticked on the card so far, by their place among the group's.
   const [ticked, setTicked] = useState<ReadonlySet<number>>(new Set());
   // "Fill it in" pressed with none ticked, said under the boxes till one is.
@@ -78,6 +90,7 @@ export function AskTicks({ ask, asked, why, going, skip, given, onTick, onUntick
           <Button
             variant="answer"
             isDisabled={going}
+            picked={taken}
             onPress={() => {
               onTick();
             }}

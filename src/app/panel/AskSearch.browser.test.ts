@@ -5,6 +5,7 @@ import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import type { FieldOption } from '../../page/snapshot/fields';
+import { lookOf, takenIn } from '../../ui/components/taken.fixture';
 import { AskCard } from './AskCard';
 import { SEARCH_FIRST, type Card } from './cards';
 
@@ -41,7 +42,11 @@ function show(
   const onSearch = vi.fn<(words: string) => Promise<void>>(async () => {
     await searching.promise;
   });
-  const onAnswer = vi.fn<(answer: string | FieldOption) => Promise<void>>(() => Promise.resolve());
+  // An answer is on its way into the form until the test says the form has it.
+  const answering = Promise.withResolvers<undefined>();
+  const onAnswer = vi.fn<(answer: string | FieldOption) => Promise<void>>(async () => {
+    await answering.promise;
+  });
   const onSkip = vi.fn();
   const host = document.createElement('div');
   host.style.width = '320px';
@@ -69,6 +74,9 @@ function show(
     onSkip,
     searched: () => {
       searching.resolve(undefined);
+    },
+    answered: () => {
+      answering.resolve(undefined);
     },
   };
 }
@@ -109,7 +117,7 @@ describe('the card that searches a box', () => {
   });
 
   it('offers what the box listed, one a row, and puts in the one pressed', async () => {
-    const { onAnswer } = show(asking(), { words: 'Port', options: FOUND });
+    const { onAnswer, answered } = show(asking(), { words: 'Port', options: FOUND });
     const found = card().getByRole('group', { name: 'What the form found for “Port”' });
     await expect.element(found).toBeVisible();
     expect(found.getByRole('button').elements()).toHaveLength(3);
@@ -119,6 +127,11 @@ describe('the card that searches a box', () => {
     await press('Portland, Maine');
 
     expect(onAnswer).toHaveBeenCalledExactlyOnceWith(FOUND[1]);
+    // The one pressed shows as taken (DESIGN 7, "A pick is seen taken").
+    const portland = card().getByRole('button', { name: 'Portland, Maine' }).element();
+    expect(lookOf(portland)).toEqual(takenIn(card().element()));
+    answered();
+    await expect.element(card().getByRole('button', { name: 'Portland, Maine' })).toBeEnabled();
   });
 
   it('says when a search found nothing, with the words, so others can be tried', async () => {

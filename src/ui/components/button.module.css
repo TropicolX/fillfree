@@ -118,6 +118,48 @@
   white-space: normal;
 }
 
+/*
+ * The answer just pressed, going into the form: cobalt sweeps in from the left behind its words,
+ * which take its colour as it passes, as a picked answer's does on "answer once" (DESIGN 7, "A pick
+ * is seen taken"). It keeps its full colour while the card waits on it, its neighbours faded. With
+ * reduced motion it's filled at once.
+ */
+.answer.picked {
+  --own-edge: var(--primary);
+  --own-ink: var(--on-primary);
+  --own-veil: var(--primary-veil);
+
+  isolation: isolate;
+  overflow: hidden;
+  animation: pick-words var(--moment-pick) var(--ease-out) both;
+}
+
+.answer.picked::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--primary);
+  content: '';
+  transform-origin: left center;
+  animation: pick-fill var(--moment-pick) var(--ease-out) both;
+}
+
+.answer.picked[data-disabled] {
+  opacity: 1;
+}
+
+@keyframes pick-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes pick-words {
+  from {
+    color: var(--panel-text);
+  }
+}
+
 /* The call to action on a brand ground; the ground's data-surface="brand" turns its focus ring yellow. */
 .cta {
   --own-fill: var(--brand-cta);

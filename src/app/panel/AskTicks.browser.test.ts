@@ -5,6 +5,7 @@ import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import type { FieldOption } from '../../page/snapshot/fields';
+import { lookOf, takenIn } from '../../ui/components/taken.fixture';
 import { AskCard } from './AskCard';
 import { TICK_FIRST, type Ask, type Card } from './cards';
 
@@ -86,8 +87,11 @@ describe('the card for a box to tick', () => {
 
     await press('Tick this box');
     expect(onTick).toHaveBeenCalledExactlyOnceWith(undefined);
-    // While the tick is on its way to the page, the card takes no other press.
+    // While the tick is on its way to the page, the card takes no other press, and the one
+    // pressed shows as taken (DESIGN 7, "A pick is seen taken").
     await expect.element(card().getByRole('button', { name: 'Tick this box' })).toBeDisabled();
+    const tick = card().getByRole('button', { name: 'Tick this box' }).element();
+    expect(lookOf(tick)).toEqual(takenIn(card().element()));
     await expect.element(card().getByRole('button', { name: 'Skip' })).toBeDisabled();
     taken();
     await expect.element(card().getByRole('button', { name: 'Tick this box' })).toBeEnabled();

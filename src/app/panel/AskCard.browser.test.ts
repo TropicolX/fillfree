@@ -9,6 +9,8 @@ import { expectReportIt } from '../../errors/report-it.fixture';
 import type { FieldOption } from '../../page/snapshot/fields';
 import { fakeRecognition } from '../../speech/fake-recognition';
 import type { Speech } from '../../ui/components/SayIt';
+import { lookOf, takenIn } from '../../ui/components/taken.fixture';
+import { withMotion } from '../../ui/browser-test-motion';
 import type { Checked } from '../../writing/checked';
 import { AskCard } from './AskCard';
 import { ANSWER_FIRST, PICK_FIRST, type Ask, type Card } from './cards';
@@ -112,11 +114,56 @@ describe('the card that asks a question', () => {
 
     await press('No');
     expect(onAnswer).toHaveBeenCalledExactlyOnceWith(NO);
-    // While the answer is on its way into the form, the card takes no other.
+    // While the answer is on its way into the form, the card takes no other, and the one pressed
+    // shows as taken, filled at once with reduced motion.
+    const [yes, no] = answers.getByRole('button').elements();
     await expect.element(card().getByRole('button', { name: 'Yes' })).toBeDisabled();
     await expect.element(card().getByRole('button', { name: 'Skip' })).toBeDisabled();
+    expect(no && lookOf(no)).toEqual(takenIn(card().element()));
+    expect(yes && lookOf(yes).fill).not.toBe(takenIn(card().element()).fill);
+    // The form has it; where the card stays, it asks again as it was.
     taking.resolve(undefined);
     await expect.element(card().getByRole('button', { name: 'Yes' })).toBeEnabled();
+    expect(no && lookOf(no).fill).not.toBe(takenIn(card().element()).fill);
+  });
+
+  it('fills the answer pressed in from the left, then hands it on, the others faded', async () => {
+    await withMotion();
+    const taking = Promise.withResolvers<undefined>();
+    let sent = 0;
+    const onAnswer = vi.fn(() => {
+      sent = performance.now();
+      return taking.promise;
+    });
+    show(asking({ with: 'buttons', choices: [YES, NO] }), { onAnswer });
+    const no = card().getByRole('button', { name: 'No' });
+    await expect.element(no).toBeVisible();
+    let pressed = Infinity;
+    no.element().addEventListener('pointerup', () => {
+      pressed = performance.now();
+    });
+
+    await press('No');
+    // Its fill sweeps in (--moment-pick, 360ms) before it goes in.
+    await expect.poll(() => onAnswer.mock.calls.length).toBe(1);
+    expect(sent - pressed).toBeGreaterThanOrEqual(350);
+    expect(onAnswer).toHaveBeenCalledExactlyOnceWith(NO);
+    await expect.poll(() => lookOf(no.element())).toEqual(takenIn(card().element()));
+    expect(getComputedStyle(no.element()).opacity).toBe('1');
+    const yes = card().getByRole('button', { name: 'Yes' });
+    expect(Number(getComputedStyle(yes.element()).opacity)).toBeLessThan(1);
+    taking.resolve(undefined);
+    await expect.element(yes).toBeEnabled();
+  });
+
+  it('sends nothing where the card goes while the answer pressed fills', async () => {
+    await withMotion();
+    const { onAnswer } = show(asking({ with: 'buttons', choices: [YES, NO] }));
+    await press('No');
+    root?.unmount();
+    root = undefined;
+    await new Promise((done) => setTimeout(done, 500));
+    expect(onAnswer).not.toHaveBeenCalled();
   });
 
   it('sets its choices one a row when any is too long to share one, and two a row when none is', async () => {

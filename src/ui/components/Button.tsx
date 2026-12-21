@@ -32,6 +32,8 @@ export interface ButtonProps extends Omit<AriaButtonProps, 'className' | 'style'
   ref?: Ref<HTMLButtonElement>;
   /** A link that ends a line of words, in the line's size, as `ButtonLink`'s can be. */
   inLine?: boolean;
+  /** An answer just pressed, going in: its fill sweeps in, and it keeps its colour while it goes. */
+  picked?: boolean;
 }
 
 /**
@@ -73,6 +75,7 @@ export function Button({
   variant,
   destructive = false,
   inLine = false,
+  picked = false,
   children,
   id,
   ...props
@@ -89,6 +92,7 @@ export function Button({
         styles[variant],
         destructive ? styles['destructive'] : '',
         inLine ? styles['inLine'] : '',
+        picked ? styles['picked'] : '',
       ]
         .join(' ')
         .trim()}
