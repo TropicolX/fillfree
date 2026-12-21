@@ -100,6 +100,9 @@ test('shows how long it took, what was filled, the answer saved, and nothing sen
   expect(sent).toEqual([]);
   await page.getByRole('button', { name: 'Finish setup' }).click();
   await expect(page).toHaveURL(/#\/set$/);
+  // The record counts the practice run with the rest.
+  const record = page.getByRole('region', { name: 'Your setup' });
+  await expect(record.locator('dd').last()).toHaveText('Tried');
 });
 
 test('its picture starts level with the title, and each number’s words break where they read', async ({

@@ -85,16 +85,17 @@ describe('what setup has so far', () => {
       ['Profile', 'To check'],
       ['Answers', 'To answer'],
       ['Toolbar', 'To pin'],
+      ['Practice', 'To try'],
     ]);
     expect(host.querySelector('[data-current] dt')?.textContent).toBe('AI');
   });
 
-  it('marks each row in the panel’s code, and counts the rows done in its title line', () => {
+  it('marks each row in the panel’s code, with no title or count of its own beside the steps', () => {
     const host = show({ step: 'profile', ai: 'Free AI with OpenRouter', done: ['ai'] });
     const states = [...host.querySelectorAll('dt [data-state]')].map((marker) =>
       marker.getAttribute('data-state'),
     );
-    expect(states).toEqual(['done', 'done', 'current', 'upcoming', 'upcoming']);
+    expect(states).toEqual(['done', 'done', 'current', 'upcoming', 'upcoming', 'upcoming']);
     const [resume, , profile, answers] = [...host.querySelectorAll<HTMLElement>('dt [data-state]')];
     if (resume === undefined || profile === undefined || answers === undefined) {
       throw new Error('no markers');
@@ -106,8 +107,9 @@ describe('what setup has so far', () => {
     expect(getComputedStyle(profile).backgroundColor).toBe('rgb(255, 228, 92)');
     expect(getComputedStyle(answers).borderTopWidth).toBe('3px');
     expect(getComputedStyle(answers).borderTopColor).toBe('rgb(201, 204, 220)');
-    expect(host.querySelector('p')?.textContent).toBe('So far2 of 5');
-    // Named "So far" alone, whatever the count says.
+    // The bar's "Step 3 of 6" is the one count on screen; heard, the region is still "So far".
+    expect(host.querySelector('p:not([role="status"])')).toBeNull();
+    expect(host.textContent).not.toMatch(/So far|of 6/);
     expect(page.getByRole('region', { name: 'So far', exact: true }).elements()).toHaveLength(1);
   });
 
@@ -124,6 +126,7 @@ describe('what setup has so far', () => {
       ['Profile', 'Checked'],
       ['Answers', '10 saved'],
       ['Toolbar', 'To pin'],
+      ['Practice', 'To try'],
     ]);
   });
 
@@ -138,6 +141,7 @@ describe('what setup has so far', () => {
       ['Profile', 'Checked'],
       ['Answers', 'Not now'],
       ['Toolbar', 'Pinned'],
+      ['Practice', 'To try'],
     ]);
   });
 
@@ -165,15 +169,15 @@ describe('what setup has so far', () => {
       ['Profile', 'To check'],
       ['Answers', 'To answer'],
       ['Toolbar', 'To pin'],
+      ['Practice', 'To try'],
     ]);
     expect(before.querySelector('[data-current] dt')?.textContent).toBe('Resume');
-    expect(before.querySelector('p')?.textContent).toBe('So far0 of 5');
+    expect(before.querySelector('dt [data-state="done"]')).toBeNull();
     root?.unmount();
     document.body.replaceChildren();
     const after = show({ step: 'resume' });
     expect(rowsOf(after)[0]).toEqual(['Resume', '2 roles · 1 degree · 4 skills']);
     expect(after.querySelector('dt [data-state]')?.getAttribute('data-state')).toBe('done');
-    expect(after.querySelector('p')?.textContent).toBe('So far1 of 5');
   });
 
   it('on step 1, says a read failed with no way back and nothing aloud: the step’s box has both', () => {
@@ -204,9 +208,9 @@ describe('what setup has so far', () => {
       step: 'set',
       ai: 'Free AI with OpenRouter',
       answers: 14,
-      done: ['ai', 'profile', 'answers'],
+      done: ['ai', 'profile', 'answers', 'practice'],
     });
-    expect(host.querySelector('p')?.textContent).toBe('Your setup4 of 5');
+    expect(host.querySelector('p')?.textContent).toBe('Your setup5 of 6');
     expect(page.getByRole('region', { name: 'Your setup', exact: true }).elements()).toHaveLength(
       1,
     );
@@ -216,6 +220,7 @@ describe('what setup has so far', () => {
       ['Profile', 'Checked'],
       ['Answers', '14 saved'],
       ['Toolbar', 'Not now'],
+      ['Practice', 'Tried'],
     ]);
     // No row is the step on screen, and nothing is said aloud: nothing changes here.
     expect(host.querySelector('[data-current]')).toBeNull();
@@ -224,20 +229,21 @@ describe('what setup has so far', () => {
     const swept = [...host.querySelectorAll('[data-sweep]')].map((word) =>
       word.getAttribute('data-at'),
     );
-    expect(swept).toEqual(['5', '6', '7', '8']);
+    expect(swept).toEqual(['5', '6', '7', '8', '10']);
     const popped = [...host.querySelectorAll('dt [data-state="done"]')].map((disc) =>
       disc.getAttribute('data-at'),
     );
-    expect(popped).toEqual(['5', '6', '7', '8']);
+    expect(popped).toEqual(['5', '6', '7', '8', '10']);
     // The disc of a row done in yellow, as the panel's cobalt barely shows on the ink.
     const disc = host.querySelector('dt [data-state="done"]');
     expect(disc === null ? '' : getComputedStyle(disc).backgroundColor).toBe('rgb(255, 228, 92)');
   });
 
-  it('on “you’re set”, says "Not now" for a resume never read', () => {
+  it('on “you’re set”, says "Not now" for a resume never read and a practice run skipped', () => {
     const host = show({ step: 'set', resume: { status: 'empty' }, done: [] });
     expect(rowsOf(host)[0]).toEqual(['Resume', 'Not now']);
-    expect(host.querySelector('p')?.textContent).toBe('Your setup0 of 5');
+    expect(rowsOf(host)[5]).toEqual(['Practice', 'Not now']);
+    expect(host.querySelector('p')?.textContent).toBe('Your setup0 of 6');
   });
 
   it('on “you’re set”, says a resume couldn’t be read, with no way back: the screen ends setup', () => {
@@ -274,12 +280,13 @@ describe('what setup has so far', () => {
       ['Profile', 'To check'],
       ['Answers', 'To answer'],
       ['Toolbar', 'To pin'],
+      ['Practice', 'To try'],
     ]);
     // Every ring empty, none the step on screen, and nothing said aloud: nothing changes here.
     const states = [...host.querySelectorAll('dt [data-state]')].map((marker) =>
       marker.getAttribute('data-state'),
     );
-    expect(states).toEqual(['upcoming', 'upcoming', 'upcoming', 'upcoming', 'upcoming']);
+    expect(states).toEqual(Array<string>(6).fill('upcoming'));
     expect(host.querySelector('[data-current]')).toBeNull();
     expect(host.querySelector('[role="status"]')).toBeNull();
     // What's to come in the ink's muted white, as a label is: the card is drawn on the ink.
@@ -295,6 +302,7 @@ describe('what setup has so far', () => {
       ['Profile', 'To check'],
       ['Answers', 'To answer'],
       ['Toolbar', 'To pin'],
+      ['Practice', 'To try'],
     ]);
     expect(host.querySelector('[data-sweep]')).toBeNull();
     expect(host.querySelector('dt [data-state="done"][data-at]')).toBeNull();
