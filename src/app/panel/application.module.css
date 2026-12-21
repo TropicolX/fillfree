@@ -60,25 +60,6 @@
   gap: var(--space-3-5);
 }
 
-/* The steps making way for a card: out of the flow and unseen at once, and the card rises into
-   their place; back as the last card goes, fading in where they were, so no frame shows neither.
-   Hidden, not taken out of the page, so their ticks don't pop again as they come back. */
-.steps[data-leaving] {
-  position: absolute;
-  visibility: hidden;
-  inset-inline: 0;
-}
-
-.steps[data-back] {
-  animation: steps-back var(--moment-in) ease both;
-}
-
-@keyframes steps-back {
-  from {
-    opacity: var(--arrival-opacity);
-  }
-}
-
 /* What's left for the person: rows on the panel separated by dividers (DESIGN 6's lists), each a
    field's question in the form's own words, then why it's theirs. */
 .left {
