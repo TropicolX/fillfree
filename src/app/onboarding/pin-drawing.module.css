@@ -6,6 +6,7 @@
   /* From the toolbar's right edge to its puzzle piece's left, where the menu's right edge is. */
   --puzzle-inset: calc(var(--space-7) + var(--pin-avatar) + var(--space-5));
 
+  position: relative;
   width: 100%;
   max-width: var(--pin-window-max);
 }
@@ -49,11 +50,14 @@
 
 /* Where fillfree's button goes, right of the address, left of the extensions menu: its icon at
    the drawing's scale. */
-.slot {
+.slot,
+.traveller {
   --logo-tile-size: var(--pin-app-tile);
   --logo-mark-sm: var(--pin-app-mark);
   --radius-tile: var(--pin-app-radius);
+}
 
+.slot {
   position: relative;
   display: flex;
   flex: none;
@@ -131,8 +135,9 @@
 
 /*
  * Under the toolbar, only the menu's room: the menu and a margin for its shadow, on the page's
- * ground. Pinned, the room is shut; on the visit it's pinned, it closes as the glides do while the
- * menu fades.
+ * ground. Pinned, the room is shut; on the visit it's pinned, the menu fades as fillfree's icon
+ * leaves it, and the room closes as the glides do once the icon has landed, so what's under it
+ * doesn't rise into the icon's way.
  */
 .room {
   display: grid;
@@ -144,7 +149,7 @@
 }
 
 .room[data-landing] {
-  transition: grid-template-rows var(--duration-base) var(--ease-out);
+  transition: grid-template-rows var(--duration-base) var(--ease-out) var(--moment-travel);
 }
 
 .under {
@@ -200,6 +205,77 @@
 .menuName {
   flex: 1;
   min-width: 0;
+}
+
+.rowIcon {
+  display: flex;
+  flex: none;
+}
+
+/*
+ * Pinned on this visit (DESIGN 5.4, "Pin it"): the row's icon leaves the menu at once, and its
+ * like travels from there to the toolbar's place, rising first (the entrance's easing) and sliding
+ * across as it grows (a move's), measured in `PinDrawing`. The toolbar's own shows as it lands.
+ * With reduced motion, none of it: the button is in its place.
+ */
+.traveller {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .left {
+    visibility: hidden;
+  }
+
+  .arrives {
+    animation: arrives 0s var(--moment-travel) both;
+  }
+
+  .traveller {
+    position: absolute;
+    top: var(--travel-top, 0);
+    left: var(--travel-left, 0);
+    display: flex;
+    pointer-events: none;
+    animation:
+      travel-up var(--moment-travel) var(--ease-out) both,
+      travelled 0s var(--moment-travel) forwards;
+  }
+
+  .across {
+    display: flex;
+    transform-origin: top left;
+    animation: travel-across var(--moment-travel) var(--ease-in-out) both;
+  }
+}
+
+@keyframes travel-up {
+  from {
+    transform: translateY(var(--travel-y, 0));
+  }
+}
+
+@keyframes travel-across {
+  from {
+    transform: translateX(var(--travel-x, 0)) scale(var(--travel-scale, 1));
+  }
+}
+
+@keyframes travelled {
+  to {
+    visibility: hidden;
+  }
+}
+
+/* From hidden to shown and held so, not left to the base style, so a held frame can wind it back. */
+@keyframes arrives {
+  from {
+    visibility: hidden;
+  }
+
+  to {
+    visibility: visible;
+  }
 }
 
 /* What pins fillfree in this browser: where step 2 says to click, so the one thing ringed, in

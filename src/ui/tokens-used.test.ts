@@ -18,6 +18,11 @@ const SET_AT_RUN_TIME: Readonly<Record<string, string>> = {
   '--pinned-height':
     'PanelFooter, on the panel’s footer while it’s pinned, as tall as it is with its fade',
   '--share': 'Progress, on a target’s bar past 15, as far as it fills',
+  '--travel-left': 'PinDrawing, on fillfree’s icon travelling, where the toolbar’s place is',
+  '--travel-top': 'PinDrawing, on fillfree’s icon travelling, where the toolbar’s place is',
+  '--travel-x': 'PinDrawing, on fillfree’s icon travelling, how far across it starts',
+  '--travel-y': 'PinDrawing, on fillfree’s icon travelling, how far down it starts',
+  '--travel-scale': 'PinDrawing, on fillfree’s icon travelling, how small it starts',
   '--held-for':
     'StepRow and the due list’s row (`LEAVING`), on a step ticked, as long as its moment',
   '--slot': 'ResumeStep, on a box read on this visit, its turn among the boxes with words',

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useLayoutEffect, useRef } from 'react';
 import { MarkTile } from '../../ui/components/Brand';
 import { at } from '../../ui/components/moment';
 import moment from '../../ui/components/moment.module.css';
@@ -35,9 +35,10 @@ const CONTROLS: Readonly<Record<Browser, { name: string; drawing: ReactNode }>> 
  * fillfree's row, the control that pins it
  * ringed: step 2, where people get lost, in `browser`'s own control, a ring going out from it
  * three times as the page comes in. Pinned, the menu has gone, its room with it, and fillfree's
- * button is there with a check; pinned on this visit, the menu fades as its room closes, the
- * button drops in, a ring pulses out from it, and the check pops (SPEC 4.1's medium moment). A
- * picture, so screen readers pass it by.
+ * button is there with a check; pinned on this visit, the menu fades as fillfree's icon leaves it
+ * and travels to its place in the toolbar, a ring pulses out from it as it lands, the check pops,
+ * and the menu's room closes (SPEC 4.1's medium moment; DESIGN 5.4, "Pin it"). A picture, so screen
+ * readers pass it by.
  */
 export function PinDrawing({
   pinned,
@@ -49,8 +50,29 @@ export function PinDrawing({
   browser: Browser;
 }) {
   const control = CONTROLS[browser];
+  const travels = pinned && landing;
+  const drawing = useRef<HTMLDivElement>(null);
+  const from = useRef<HTMLSpanElement>(null);
+  const to = useRef<HTMLSpanElement>(null);
+  const traveller = useRef<HTMLSpanElement>(null);
+  // The icon's way from the menu's row to the toolbar, measured as the pin lands, before the
+  // menu's room starts to close. It travels over the drawing, as the toolbar's own icon can't
+  // leave the window it's cut to.
+  useLayoutEffect(() => {
+    const box = drawing.current?.getBoundingClientRect();
+    const start = from.current?.getBoundingClientRect();
+    const end = to.current?.getBoundingClientRect();
+    const route = traveller.current?.style;
+    if (!travels || box === undefined || start === undefined || end === undefined) return;
+    if (route === undefined || end.width === 0) return;
+    route.setProperty('--travel-left', `${String(end.left - box.left)}px`);
+    route.setProperty('--travel-top', `${String(end.top - box.top)}px`);
+    route.setProperty('--travel-x', `${String(start.left - end.left)}px`);
+    route.setProperty('--travel-y', `${String(start.top - end.top)}px`);
+    route.setProperty('--travel-scale', String(start.width / end.width));
+  }, [travels]);
   return (
-    <div className={styles['drawing']} aria-hidden="true">
+    <div ref={drawing} className={styles['drawing']} aria-hidden="true">
       <div className={styles['window']}>
         <div className={styles['toolbar']}>
           <span className={styles['address']} />
@@ -58,14 +80,14 @@ export function PinDrawing({
             {pinned && (
               <>
                 {landing && (
-                  <span className={`${styles['ring'] ?? ''} ${moment['pulse'] ?? ''}`} {...at(2)} />
+                  <span className={`${styles['ring'] ?? ''} ${moment['pulse'] ?? ''}`} {...at(6)} />
                 )}
-                <span className={landing ? moment['drop'] : undefined} {...(landing ? at(0) : {})}>
+                <span ref={to} className={landing ? styles['arrives'] : undefined}>
                   <MarkTile app />
                 </span>
                 <span
                   className={`${styles['badge'] ?? ''} ${landing ? (moment['pop'] ?? '') : ''}`}
-                  {...(landing ? at(3) : {})}
+                  {...(landing ? at(7) : {})}
                 >
                   <svg viewBox="0 0 24 24">
                     <path d="M5 12.5l4.5 4.5L19 7.5" />
@@ -93,7 +115,12 @@ export function PinDrawing({
             <div className={styles['menu']} data-menu="">
               <span className={styles['menuTitle']}>Extensions</span>
               <span className={styles['menuRow']}>
-                <MarkTile app size="favicon" />
+                <span
+                  ref={from}
+                  className={`${styles['rowIcon'] ?? ''} ${travels ? (styles['left'] ?? '') : ''}`}
+                >
+                  <MarkTile app size="favicon" />
+                </span>
                 <span className={styles['menuName']}>fillfree</span>
                 <span className={styles['control']} data-control={control.name}>
                   <svg viewBox="0 0 24 24">{control.drawing}</svg>
@@ -103,6 +130,15 @@ export function PinDrawing({
           )}
         </div>
       </div>
+      {/* Rising out of the row on one wrapper and sliding across, growing, on the other, so it
+          lifts first and then goes in, on an arc. */}
+      {travels && (
+        <span ref={traveller} className={styles['traveller']}>
+          <span className={styles['across']}>
+            <MarkTile app />
+          </span>
+        </span>
+      )}
     </div>
   );
 }

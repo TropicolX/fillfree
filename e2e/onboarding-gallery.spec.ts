@@ -272,8 +272,13 @@ for (const theme of ['light', 'dark'] as const) {
         page.evaluate(() => {
           (globalThis as unknown as { pinNow: () => void }).pinNow();
         }),
-      drawn: () => expect(heading()).toHaveText('fillfree is pinned.'),
+      // As its icon sets off, not as the title changes 400ms on: by the time the title's change is
+      // seen, the menu's room would have closed past winding back.
+      drawn: () => expect(page.locator('[class*="_traveller_"]')).toBeAttached(),
+      // Its icon travels from the menu for 600ms, then its ring and check.
+      times: [0, 200, 400, 600, 900],
     });
+    await expect(heading()).toHaveText('fillfree is pinned.');
     await shot('10-pinned');
     await button('Try it on a practice form').click();
 

@@ -6,6 +6,7 @@ import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { withMotion } from '../../ui/browser-test-motion';
 import { PinDrawing } from './PinDrawing';
+import styles from './pin-drawing.module.css';
 import type { Browser } from './pin-words';
 
 /*
@@ -139,6 +140,68 @@ describe('the drawing on "pin it"', () => {
     );
     await Promise.all(closing.map((each) => each.finished));
     expect(drawing.getBoundingClientRect().height).toBe(TOOLBAR_ALONE);
+  });
+
+  it('sends fillfree’s icon from its row in the menu into the toolbar, lifting it out first', async () => {
+    await withMotion();
+    const host = show('chrome');
+    const start = host.querySelector('[data-menu] [data-app]')?.getBoundingClientRect();
+    pin();
+    const slot = host.querySelector(`.${styles['slot'] ?? 'slot'} [data-app]`);
+    const traveller = host.querySelector(`.${styles['traveller'] ?? 'traveller'} [data-app]`);
+    if (start === undefined || slot === null || traveller === null) throw new Error('drawn');
+    const end = slot.getBoundingClientRect();
+    // Every animation in the drawing held at `ms` after the pin landed.
+    const hold = (ms: number) => {
+      for (const animation of host.getAnimations({ subtree: true })) {
+        animation.pause();
+        animation.currentTime = ms;
+      }
+      return traveller.getBoundingClientRect();
+    };
+    const near = (a: number, b: number) => {
+      expect(Math.abs(a - b)).toBeLessThan(1);
+    };
+    // It leaves the row at once, starting where the row's icon was, at its size.
+    expect(getComputedStyle(host.querySelector('[data-menu] [data-app]') ?? host).visibility).toBe(
+      'hidden',
+    );
+    const first = hold(0);
+    near(first.left, start.left);
+    near(first.top, start.top);
+    near(first.width, start.width);
+    // On its way the toolbar's own isn't shown yet, and it has risen more of the way than it's
+    // gone across: it lifts out of the row, then goes in.
+    const halfway = hold(300);
+    expect(getComputedStyle(slot).visibility).toBe('hidden');
+    // The menu's room stays open while it travels, so what's under it doesn't rise into its way.
+    const drawing = host.firstElementChild ?? host;
+    expect(drawing.getBoundingClientRect().height).toBeGreaterThan(TOOLBAR_ALONE + 100);
+    const risen = (start.top - halfway.top) / (start.top - end.top);
+    const across = (halfway.left - start.left) / (end.left - start.left);
+    expect(risen).toBeGreaterThan(across);
+    expect(across).toBeGreaterThan(0.2);
+    expect(halfway.width).toBeGreaterThan(start.width);
+    expect(halfway.width).toBeLessThan(end.width);
+    // Landed in the toolbar's place, at its size, where the toolbar's own takes over.
+    const landed = hold(600);
+    near(landed.left, end.left);
+    near(landed.top, end.top);
+    near(landed.width, end.width);
+    expect(getComputedStyle(traveller).visibility).toBe('hidden');
+    expect(getComputedStyle(slot).visibility).toBe('visible');
+    // As it lands a ring goes out from it, and then its check pops.
+    expect(host.querySelector(`.${styles['ring'] ?? 'ring'}`)?.getAttribute('data-at')).toBe('6');
+    expect(host.querySelector(`.${styles['badge'] ?? 'badge'}`)?.getAttribute('data-at')).toBe('7');
+  });
+
+  it('puts fillfree’s button in its place at once with reduced motion, nothing travelling', () => {
+    const host = show('chrome');
+    pin();
+    const traveller = host.querySelector(`.${styles['traveller'] ?? 'traveller'}`);
+    expect(traveller === null || getComputedStyle(traveller).display === 'none').toBe(true);
+    const slot = host.querySelector(`.${styles['slot'] ?? 'slot'} [data-app]`);
+    expect(getComputedStyle(slot ?? document.body).visibility).toBe('visible');
   });
 
   it('shuts the menu’s room at once with reduced motion', () => {

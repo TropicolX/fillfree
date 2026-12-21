@@ -255,14 +255,16 @@ test('waiting, it rings what to click and breathes its dot, both gone with the p
 test('pinned while the step is open, the medium moment plays', async ({ page, extensionId }) => {
   await withMotion(page);
   await atPin(page, extensionId);
-  expect(await playing(page, '_drop_|_pulse_|_pop_|sweep')).toBe(0);
+  expect(await playing(page, '_travel|_pulse_|_pop_|sweep')).toBe(0);
   await pinNow(page);
   await expect(title(page)).toHaveText('fillfree is pinned.');
 
-  // SPEC 4.1: fillfree's button drops into the toolbar and a ring pulses from it, the key word
-  // gets the highlighter, and so does "Pinned" in what setup has so far, the step's segment fills,
-  // and the checks pop: the button's, each step's, and the Toolbar row's in So far.
-  expect(await playing(page, '_drop_')).toBe(1);
+  // SPEC 4.1: fillfree's icon travels from the menu into the toolbar (DESIGN 5.4, rising and going
+  // across) and a ring pulses from it, the key word gets the highlighter, and so does "Pinned" in
+  // what setup has so far, the step's segment fills, and the checks pop: the button's, each
+  // step's, and the Toolbar row's in So far.
+  expect(await playing(page, '_travel-up_')).toBe(1);
+  expect(await playing(page, '_travel-across_')).toBe(1);
   expect(await playing(page, '_pulse_')).toBe(1);
   expect(await playing(page, 'highlight-sweep')).toBe(2);
   expect(await playing(page, '_sweep_')).toBe(1);
@@ -272,7 +274,7 @@ test('pinned while the step is open, the medium moment plays', async ({ page, ex
 /** Holds the moment's animations `ms` after they began; the screen's own entrance stays done. */
 const momentAt = (page: Page, ms: number) =>
   page.evaluate((time) => {
-    const moment = /_drop_|_pulse_|_pop_|sweep|inked|ahead|_fill_/;
+    const moment = /_travel|_arrives_|_pulse_|_pop_|sweep|inked|ahead|_fill_/;
     for (const animation of document.getAnimations()) {
       if (!moment.test((animation as CSSAnimation).animationName)) continue;
       animation.pause();
@@ -289,12 +291,12 @@ test('pinned, the drawing shows it first, the steps check off, then the title sa
 }) => {
   await withMotion(page);
   await atPin(page, extensionId);
-  // When fillfree's button first drops into the drawing, and when the title first says it's pinned.
+  // When fillfree's icon first sets off in the drawing, and when the title first says it's pinned.
   await page.evaluate(() => {
     const marks: { icon?: number; title?: number } = {};
     Object.assign(globalThis, { marks });
     new MutationObserver(() => {
-      if (marks.icon === undefined && document.querySelector('[class*="_drop_"]') !== null) {
+      if (marks.icon === undefined && document.querySelector('[class*="_traveller_"]') !== null) {
         marks.icon = performance.now();
       }
       if (
@@ -322,7 +324,7 @@ test('pinned, it pays off within 300 ms, each step’s number turning to its che
   await atPin(page, extensionId);
   await pinNow(page);
   await expect(title(page)).toHaveText('fillfree is pinned.');
-  const button = page.locator('[class*="_drop_"]');
+  const travelling = page.locator('[class*="_traveller_"] [data-app]');
   const checks = page
     .getByRole('list', { name: 'How to pin fillfree' })
     .locator('[class*="_pop_"]');
@@ -332,9 +334,11 @@ test('pinned, it pays off within 300 ms, each step’s number turning to its che
   await momentAt(page, 0);
   await expect(steps(page)).toHaveText([/^1/, /^2/]);
   for (const check of await checks.all()) expect(await opacityOf(check)).toBe(0);
-  // fillfree's button is in the toolbar by 150 ms.
+  const from = await travelling.boundingBox();
+  // fillfree's icon is on its way into the toolbar by 150 ms, lifted well out of the menu's row.
   await momentAt(page, 150);
-  expect(await opacityOf(button)).toBeGreaterThanOrEqual(0.75);
+  const lifted = await travelling.boundingBox();
+  expect((from?.y ?? 0) - (lifted?.y ?? 0)).toBeGreaterThan(20);
   // By 300 ms, both checks are in, and the highlighter, 300 ms into its own sweep (it starts as
   // the title says it), is most of the way across "pinned.".
   await momentAt(page, 300);
