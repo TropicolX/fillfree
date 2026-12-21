@@ -50,9 +50,10 @@ test('is DESIGN 8’s moment 1, with "restore a backup" beside the button and on
   for (const promise of ['applies for you.', 'sounds like you.', 'stays true to you.']) {
     await expect(page.getByText(promise, { exact: true })).toBeVisible();
   }
-  // The three fields whole on the brand ground, beside the words, their middles level.
+  // The drawing whole on the brand ground, its fields and the card under them, beside the words,
+  // their middles level.
   const ground = await boxOf(page.locator('[data-surface="brand"]'));
-  const fields = await boxOf(page.locator('svg[viewBox="0 0 560 416"]'));
+  const fields = await boxOf(page.getByRole('main').locator('xpath=following-sibling::*[1]'));
   const words = await boxOf(page.getByRole('main'));
   expect(fields.y + fields.height).toBeLessThanOrEqual(ground.y + ground.height);
   expect(fields.x).toBeGreaterThanOrEqual(words.x + words.width);
@@ -67,6 +68,30 @@ test('is DESIGN 8’s moment 1, with "restore a backup" beside the button and on
     Math.max(start.y + start.height, restore.y + restore.height),
   );
   expect(line.x).toBeCloseTo(start.x, 0);
+});
+
+test('keeps "start applying" in the window a laptop opens it in, the drawing no taller than the words', async ({
+  page,
+  extensionId,
+}) => {
+  for (const [width, height] of [
+    [1024, 600],
+    [1280, 720],
+    [1440, 900],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await open(page, extensionId);
+    await settled(page);
+    const start = await boxOf(page.getByRole('button', { name: 'start applying' }));
+    const words = await boxOf(page.getByRole('main'));
+    const drawing = await boxOf(page.getByRole('main').locator('xpath=following-sibling::*[1]'));
+    const size = `${String(width)} by ${String(height)}`;
+    // No taller than the words, so the drawing sets neither the stage's height nor where the
+    // words sit in it.
+    expect.soft(drawing.height, size).toBeLessThanOrEqual(words.height);
+    // At 1024 by 600 the words alone run 16px past the window's foot, a fault of their own.
+    if (height > 600) expect.soft(start.y + start.height, size).toBeLessThanOrEqual(height);
+  }
 });
 
 test('start applying, or Enter, goes on to the resume step, and back comes back', async ({

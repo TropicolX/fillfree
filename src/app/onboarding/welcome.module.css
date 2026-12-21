@@ -41,7 +41,8 @@
   align-items: center;
 }
 
-.stage > svg {
+/* The drawing, last in the stage. */
+.stage > :last-child {
   position: static;
   justify-self: end;
   max-width: 100%;
@@ -131,7 +132,7 @@
     flex-direction: column;
   }
 
-  .stage > svg {
+  .stage > :last-child {
     align-self: flex-end;
     margin-top: auto;
   }
