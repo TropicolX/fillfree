@@ -70,27 +70,34 @@ test('is DESIGN 8’s moment 1, with "restore a backup" beside the button and on
   expect(line.x).toBeCloseTo(start.x, 0);
 });
 
-test('keeps "start applying" in the window a laptop opens it in, the drawing no taller than the words', async ({
+test('fits whole in the window a laptop opens it in, the drawing no taller than the words', async ({
   page,
   extensionId,
 }) => {
   for (const [width, height] of [
     [1024, 600],
+    [1280, 600],
+    [1366, 650],
     [1280, 720],
     [1440, 900],
   ] as const) {
     await page.setViewportSize({ width, height });
     await open(page, extensionId);
     await settled(page);
-    const start = await boxOf(page.getByRole('button', { name: 'start applying' }));
+    const note = await boxOf(page.getByText('about 3 minutes. no account, no email.'));
     const words = await boxOf(page.getByRole('main'));
     const drawing = await boxOf(page.getByRole('main').locator('xpath=following-sibling::*[1]'));
+    const scrolls = await page.evaluate(
+      () => document.documentElement.scrollHeight - window.innerHeight,
+    );
     const size = `${String(width)} by ${String(height)}`;
     // No taller than the words, so the drawing sets neither the stage's height nor where the
     // words sit in it.
     expect.soft(drawing.height, size).toBeLessThanOrEqual(words.height);
-    // At 1024 by 600 the words alone run 16px past the window's foot, a fault of their own.
-    if (height > 600) expect.soft(start.y + start.height, size).toBeLessThanOrEqual(height);
+    // The way in and the line under it, the last thing on the stage, are in the window, and
+    // nothing runs past its foot (DESIGN 8, moment 1).
+    expect.soft(note.y + note.height, size).toBeLessThanOrEqual(height);
+    expect.soft(scrolls, size).toBeLessThanOrEqual(0);
   }
 });
 
