@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import brand from './brand-fields.module.css';
 import { at, type Stagger } from './moment';
 import moment from './moment.module.css';
@@ -8,13 +9,18 @@ import moment from './moment.module.css';
  * screen appears, then the middle one fills like the logo, its caret moving across with the fill,
  * and the top one's check pops. Still, in a working page's head, it's the two fields alone,
  * whole, with no block under them and nothing moving (DESIGN 7, "The working pages", the head's
- * picture).
+ * picture). Given `children`, the block under the fields is a card holding them, as tall as they
+ * need, the fields rising from behind it as from behind the block (DESIGN 7, "So far", on the
+ * welcome).
  */
 export function BrandFields({
   still = false,
+  children,
 }: {
   /** Drawn in place, without rising or its block: a working page's head, opened many times a day. */
   still?: boolean;
+  /** What the block under the fields holds, on the welcome: "Your setup". */
+  children?: ReactNode;
 }) {
   const rise = (stagger: Stagger) => (still ? {} : at(stagger));
   const rising = still ? undefined : moment['rise'];
@@ -24,7 +30,7 @@ export function BrandFields({
   const filling = moving('grow', 7);
   const travelling = moving('caret', 7);
   const popping = moving('pop', 14);
-  return (
+  const fields = (
     <svg
       className={brand['fields']}
       viewBox={still ? '0 0 560 226' : '0 0 560 416'}
@@ -60,7 +66,7 @@ export function BrandFields({
           rx="4"
         />
       </g>
-      {!still && (
+      {!still && children === undefined && (
         <rect
           className={`${brand['bottom'] ?? ''} ${rising ?? ''}`}
           {...rise(1)}
@@ -72,5 +78,15 @@ export function BrandFields({
         />
       )}
     </svg>
+  );
+  if (still || children === undefined) return fields;
+  // The card in the block's place, over the drawing's foot, so the fields rise out from behind it.
+  return (
+    <div className={brand['drawing']}>
+      {fields}
+      <div className={`${brand['slab'] ?? ''} ${rising ?? ''}`} {...rise(1)}>
+        {children}
+      </div>
+    </div>
   );
 }

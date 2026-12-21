@@ -21,7 +21,7 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-function show({ still = false } = {}) {
+function show({ still = false, card }: { still?: boolean; card?: string } = {}) {
   const host = document.createElement('div');
   host.style.position = 'relative';
   host.style.height = '600px';
@@ -29,7 +29,7 @@ function show({ still = false } = {}) {
   const shown = createRoot(host);
   root = shown;
   flushSync(() => {
-    shown.render(createElement(BrandFields, { still }));
+    shown.render(createElement(BrandFields, { still }, card));
   });
   const svg = host.querySelector('svg');
   // Drawn from the top down: the top field and its check, then the middle field, its fill and its
@@ -101,4 +101,31 @@ it('moves nothing when still, as a page’s head draws it, even with motion', as
   await withMotion();
   const { svg } = show({ still: true });
   expect(svg.getAnimations({ subtree: true })).toHaveLength(0);
+});
+
+it('holds what it’s given in a card in its block’s place, the fields rising from behind it', async () => {
+  await withMotion();
+  const { svg, field } = show({ card: 'Your setup' });
+  const card = svg.nextElementSibling;
+  if (!(card instanceof HTMLElement)) throw new Error('The drawing has no card.');
+  expect(card.textContent).toBe('Your setup');
+  // No block drawn under the fields: the card is the block.
+  expect(svg.querySelectorAll('rect')).toHaveLength(4);
+  // It rises first, as the block did, and is drawn over the fields, which rise from behind it.
+  expect(card.getAttribute('data-at')).toBe('1');
+  expect(getComputedStyle(card).animationName).toMatch(/rise/u);
+  // Risen: as wide as the drawing, its top where the block's was, 246 of the drawing's 560 units
+  // down.
+  for (const animation of card.getAnimations()) animation.finish();
+  const unit = box(field).width / 420;
+  expect(box(card).width).toBeCloseTo(box(svg).width, 0);
+  expect((box(card).top - box(svg).top) / unit).toBeCloseTo(246, 0);
+  expect(card.compareDocumentPosition(svg) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+  expect(getComputedStyle(card).position).toBe('relative');
+});
+
+it('draws its block empty when given nothing to hold, as the gallery shows it', () => {
+  const { svg } = show();
+  expect(svg.querySelectorAll('rect')).toHaveLength(5);
+  expect(svg.nextElementSibling).toBeNull();
 });

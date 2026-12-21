@@ -33,14 +33,15 @@ const PER_WINDOW = 4_000;
 /** The words and buttons on the screen that the drawing (or the record) covers, by their text. */
 function covered(page: Page, step: 'welcome' | 'set'): Promise<string[]> {
   return page.evaluate((on) => {
-    // On "you're set", the record's card follows the words in the page.
+    // On "you're set", the record's card follows the words in the page; on the welcome, the
+    // drawing's fields and the card in its block's place, after them.
+    const drawing = document.querySelector('svg[aria-hidden="true"][viewBox="0 0 560 416"]');
     const parts =
       on === 'set'
         ? [...document.querySelectorAll('main + div')]
         : [
-            ...(document
-              .querySelector('svg[aria-hidden="true"][viewBox="0 0 560 416"]')
-              ?.querySelectorAll('rect') ?? []),
+            ...(drawing?.querySelectorAll('rect') ?? []),
+            ...(drawing?.nextElementSibling ? [drawing.nextElementSibling] : []),
           ];
     if (parts.length === 0) return ['nothing beside the words'];
     const shapes = parts.map((shape) => shape.getBoundingClientRect());
@@ -75,6 +76,15 @@ function covered(page: Page, step: 'welcome' | 'set'): Promise<string[]> {
   }, step);
 }
 
+/** The words in the welcome's card that are shown cut short: they're whole, or not shown at all. */
+function cut(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    [...document.querySelectorAll('[data-surface="brand"] dd')]
+      .filter((value) => value.clientWidth > 1 && value.scrollWidth > value.clientWidth + 1)
+      .map((value) => value.textContent),
+  );
+}
+
 for (const step of ['welcome', 'set'] as const) {
   test(`on ${step === 'set' ? '“you’re set”, the record' : 'the welcome, the drawing'} covers nothing, in any window`, async ({
     page,
@@ -90,6 +100,9 @@ for (const step of ['welcome', 'set'] as const) {
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       await settled(page);
       expect.soft(await covered(page, step), `${String(width)} by ${String(height)}`).toEqual([]);
+      if (step === 'welcome') {
+        expect.soft(await cut(page), `${String(width)} by ${String(height)}`).toEqual([]);
+      }
     }
   });
 }

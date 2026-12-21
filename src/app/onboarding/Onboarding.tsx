@@ -466,6 +466,9 @@ export function Onboarding({
           await restore(file);
           openDashboard();
         }}
+        setup={
+          <SoFar step="welcome" resume={resume} ai={soFar.ai} answers={soFar.answers} done={done} />
+        }
       />
     );
   }

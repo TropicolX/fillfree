@@ -203,6 +203,7 @@
   --brand-fields-right: clamp(40px, 5.5vw, 80px);
   --brand-fields-overhang: clamp(45px, 4.9vw, 70px);
   --brand-fields-caret-travel: -264px; /* added: in the drawing's units, the caret starts where the fill starts */
+  --brand-fields-slab-top: calc(100cqi * 246 / 560); /* added: the welcome card's top, in units */
   --head-fields-width: 280px; /* added: the fields at half size in a working page's head */
   --head-fields-right: 45px;
   --head-bar-width: 240px; /* added: a head's progress bar, beside its words */

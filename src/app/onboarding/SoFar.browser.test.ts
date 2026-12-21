@@ -52,7 +52,7 @@ function show({
   done = [],
   fresh,
 }: {
-  step: SoFarStep | 'set';
+  step: SoFarStep | 'set' | 'welcome';
   resume?: ResumeState;
   ai?: string;
   answers?: number;
@@ -259,6 +259,61 @@ describe('what setup has so far', () => {
     });
     expect(rowsOf(host)[0]).toEqual(['Resume', 'Reading']);
     expect(host.querySelector('dd [aria-hidden="true"]')).not.toBeNull();
+  });
+
+  it('on the welcome, is what setup will give: every row to come in the ink’s muted white, no count', () => {
+    const host = show({ step: 'welcome', resume: { status: 'empty' }, done: [] });
+    // Nothing's done the first time, so it's named and not counted.
+    expect(host.querySelector('p')?.textContent).toBe('Your setup');
+    expect(page.getByRole('region', { name: 'Your setup', exact: true }).elements()).toHaveLength(
+      1,
+    );
+    expect(rowsOf(host)).toEqual([
+      ['Resume', 'To add'],
+      ['AI', 'To pick'],
+      ['Profile', 'To check'],
+      ['Answers', 'To answer'],
+      ['Toolbar', 'To pin'],
+    ]);
+    // Every ring empty, none the step on screen, and nothing said aloud: nothing changes here.
+    const states = [...host.querySelectorAll('dt [data-state]')].map((marker) =>
+      marker.getAttribute('data-state'),
+    );
+    expect(states).toEqual(['upcoming', 'upcoming', 'upcoming', 'upcoming', 'upcoming']);
+    expect(host.querySelector('[data-current]')).toBeNull();
+    expect(host.querySelector('[role="status"]')).toBeNull();
+    // What's to come in the ink's muted white, as a label is: the card is drawn on the ink.
+    const toCome = host.querySelector('dd span');
+    expect(toCome === null ? '' : getComputedStyle(toCome).color).toBe('rgb(163, 167, 199)');
+  });
+
+  it('on the welcome after a step, has that row as it is, with nothing swept in', () => {
+    const host = show({ step: 'welcome', resume: READ, ai: 'Free AI with OpenRouter', done: [] });
+    expect(rowsOf(host)).toEqual([
+      ['Resume', '2 roles · 1 degree · 4 skills'],
+      ['AI', 'Free AI with OpenRouter'],
+      ['Profile', 'To check'],
+      ['Answers', 'To answer'],
+      ['Toolbar', 'To pin'],
+    ]);
+    expect(host.querySelector('[data-sweep]')).toBeNull();
+    expect(host.querySelector('dt [data-state="done"][data-at]')).toBeNull();
+    expect(host.querySelector('p')?.textContent).toBe('Your setup');
+  });
+
+  it('on the welcome, has a resume read on a later step as it is, not sweeping or counting up', () => {
+    const host = show({ step: 'welcome', resume: { ...READ, fresh: true }, done: [] });
+    // Its counts whole at once: counting up, they'd start at 1 role, 1 degree and 1 skill.
+    expect(rowsOf(host)[0]).toEqual(['Resume', '2 roles · 1 degree · 4 skills']);
+    expect(host.querySelector('[data-sweep]')).toBeNull();
+  });
+
+  it('on the welcome, says a read that failed in the muted white, with no way back but its own', () => {
+    const host = show({ step: 'welcome', resume: FAILED, done: [] });
+    expect(rowsOf(host)[0]).toEqual(['Resume', 'Couldn’t read it']);
+    const failed = host.querySelector('dd span');
+    expect(failed === null ? '' : getComputedStyle(failed).color).toBe('rgb(163, 167, 199)');
+    expect(host.querySelector('a')).toBeNull();
   });
 
   it('ends a long name in an ellipsis, so the form keeps its width', () => {

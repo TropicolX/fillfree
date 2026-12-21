@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { FileTrigger } from 'react-aria-components';
 import { BrandFields } from '../../ui/components/BrandFields';
 import { Highlighter, Lockup } from '../../ui/components/Brand';
@@ -13,16 +13,20 @@ import { DOT } from '../../lib/text';
 
 /**
  * Onboarding's first screen (SPEC 4.1, screen 1): DESIGN 8's signature moment 1 on the brand
- * ground. The copy rises in line by line, "again." gets the highlighter, and the three fields rise
- * from the bottom edge. Enter starts, as the button does.
+ * ground. The copy rises in line by line, "again." gets the highlighter, and the drawing rises from
+ * the bottom edge: its card first, holding what setup will give fillfree, then the fields from
+ * behind it. Enter starts, as the button does.
  */
 export function Welcome({
   onStart,
   onRestore,
+  setup,
 }: {
   onStart: () => void;
   /** Restores a backup file, or throws with what to tell the person. */
   onRestore: (file: File) => Promise<void>;
+  /** What setup will give fillfree, in the drawing's card (DESIGN 7, "So far", on the welcome). */
+  setup?: ReactNode;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const [restoring, setRestoring] = useState(false);
@@ -97,7 +101,7 @@ export function Welcome({
             )}
           </div>
         </main>
-        <BrandFields />
+        <BrandFields>{setup}</BrandFields>
       </div>
     </div>
   );

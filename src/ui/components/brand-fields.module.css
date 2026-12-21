@@ -8,6 +8,36 @@
   overflow: visible;
 }
 
+/* With a card for its block (the welcome's "Your setup"): the fields over it, the card where the
+   block was, from 246 of the drawing's 560 units down, as tall as it needs. The drawing clips what's
+   under its foot, so the card rises into sight from there, and the fields from behind it. */
+.drawing {
+  container-type: inline-size;
+  display: grid;
+  width: var(--brand-fields-width);
+  overflow: hidden;
+}
+
+.drawing > .fields {
+  position: static;
+  grid-area: 1 / 1;
+  width: 100%;
+  overflow: hidden;
+}
+
+.slab {
+  --rise-from: 100%;
+
+  container-type: inline-size;
+  position: relative;
+  grid-area: 1 / 1;
+  box-sizing: border-box;
+  margin-top: var(--brand-fields-slab-top);
+  padding: var(--space-8);
+  border-radius: var(--radius-slab);
+  background: var(--mark-caret);
+}
+
 /* Each part moves, and turns, within its own box. */
 .fields g,
 .fields rect,

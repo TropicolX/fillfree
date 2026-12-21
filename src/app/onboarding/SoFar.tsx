@@ -91,7 +91,9 @@ const notNow = <span className={styles['passed']}>Not now</span>;
  * on step 1, where the resume's own box says it.
  *
  * On "you're set", `step` is `set`: the record whole, "Your setup", nothing to come, every row done
- * sweeping in on the highlighter one after another as the screen's moment.
+ * sweeping in on the highlighter one after another as the screen's moment. On the welcome, it's
+ * `welcome`: "Your setup" ahead of it, no count, what each row is to have, and a row done (back on
+ * the welcome after a step) as it is, with nothing sweeping, as nothing was done there.
  */
 export function SoFar({
   step,
@@ -101,8 +103,8 @@ export function SoFar({
   done,
   fresh,
 }: {
-  /** The step on screen, or `set` for the record whole on "you're set". */
-  step: SoFarStep | 'set';
+  /** The step on screen, `set` for the record whole on "you're set", or `welcome` before it all. */
+  step: SoFarStep | 'set' | 'welcome';
   resume: ResumeState;
   /** The AI in use, by its name in settings; undefined while there's none. */
   ai?: string | undefined;
@@ -115,10 +117,13 @@ export function SoFar({
 }) {
   const title = useId();
   const recap = step === 'set';
+  const ahead = step === 'welcome';
+  // On the brand ground, as the card in the brand fields' slab.
+  const card = recap || ahead;
   // The record whole: each done row's words sweep in after the one above's, its disc popping with
   // them, from stagger 5, once the card has risen (at 3).
   const sweepOf = (index: number) => (5 + index) as Stagger;
-  // On "you're set", past every row.
+  // On "you're set", past every row; on the welcome, before them all.
   const here = recap ? ROWS.length : ROWS.findIndex((row) => row.step === step);
   const words = (row: Row, text: string): ReactNode => {
     if (recap) {
@@ -157,13 +162,17 @@ export function SoFar({
     const passed = index < here;
     switch (row.step) {
       case 'resume':
-        if (recap) {
-          if (resume.status === 'read') return words(row, countsText(resume.summary.counts));
+        if (card) {
+          // On the welcome, as it is, with nothing sweeping or counting up: nothing was done there.
+          if (resume.status === 'read') {
+            const counts = countsText(resume.summary.counts);
+            return recap ? words(row, counts) : counts;
+          }
           if (resume.status === 'reading') return reading;
-          // In the muted white, as "Not now": the record says what happened, with nothing to do.
+          // In the muted white, as "Not now": the card says what happened, with nothing to do.
           if (resume.status === 'error')
             return <span className={styles['passed']}>Couldn’t read it</span>;
-          return notNow;
+          return recap ? notNow : toCome(row);
         }
         return resumeShown(resume, index === here ? toCome(row) : undefined);
       case 'ai':
@@ -194,15 +203,19 @@ export function SoFar({
     <section
       aria-labelledby={title}
       className={styles['soFar']}
-      data-failed={resume.status === 'error' && step !== 'resume' && !recap ? '' : undefined}
-      data-recap={recap ? '' : undefined}
+      data-failed={resume.status === 'error' && step !== 'resume' && !card ? '' : undefined}
+      data-card={card ? '' : undefined}
+      data-ahead={ahead ? '' : undefined}
     >
       {/* The region is named by its title alone: the count beside it changes as rows are done. */}
       <p className={styles['title']}>
-        <span id={title}>{recap ? 'Your setup' : 'So far'}</span>
-        <span className={styles['count']}>
-          {String(doneCount)} of {String(ROWS.length)}
-        </span>
+        <span id={title}>{card ? 'Your setup' : 'So far'}</span>
+        {/* None on the welcome, where nothing's done yet the first time. */}
+        {!ahead && (
+          <span className={styles['count']}>
+            {String(doneCount)} of {String(ROWS.length)}
+          </span>
+        )}
       </p>
       <dl className={styles['rows']}>
         {ROWS.map((row, index) => (
@@ -239,9 +252,9 @@ export function SoFar({
         ))}
       </dl>
       {/* Always on the page, so a screen reader hears each change, not only what was there first;
-          but on step 1, where the resume's own box says each change, and on "you're set", where
-          nothing changes. */}
-      {step !== 'resume' && !recap && (
+          but on step 1, where the resume's own box says each change, and on "you're set" and the
+          welcome, where nothing changes. */}
+      {step !== 'resume' && !card && (
         <p role="status" className={styles['heard']}>
           {spokenOf(resume)}
         </p>
