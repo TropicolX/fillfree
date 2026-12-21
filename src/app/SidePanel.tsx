@@ -25,6 +25,7 @@ import { useTypedOffers } from './panel/use-typed-offers';
 import { useMenuSave } from './panel/use-menu-save';
 import { useSaveJob } from './panel/use-save-job';
 import { useFinishSends, type Sends } from './panel/finish-week';
+import { WindowEdge } from './panel/WindowEdge';
 import styles from './panel.module.css';
 import savingStyles from './panel/saving.module.css';
 
@@ -415,6 +416,7 @@ export function SidePanel({
           </>
         )}
       </main>
+      <WindowEdge />
     </div>
   );
 }
