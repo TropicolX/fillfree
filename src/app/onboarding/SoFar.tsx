@@ -162,15 +162,19 @@ export function SoFar({
     const passed = index < here;
     switch (row.step) {
       case 'resume':
-        if (recap) {
-          if (resume.status === 'read') return words(row, countsText(resume.summary.counts));
+        if (card) {
+          // On the welcome, as it is, with nothing sweeping or counting up: nothing was done there.
+          if (resume.status === 'read') {
+            const counts = countsText(resume.summary.counts);
+            return recap ? words(row, counts) : counts;
+          }
           if (resume.status === 'reading') return reading;
-          // In the muted white, as "Not now": the record says what happened, with nothing to do.
+          // In the muted white, as "Not now": the card says what happened, with nothing to do.
           if (resume.status === 'error')
             return <span className={styles['passed']}>Couldn’t read it</span>;
-          return notNow;
+          return recap ? notNow : toCome(row);
         }
-        return resumeShown(resume, index === here || ahead ? toCome(row) : undefined);
+        return resumeShown(resume, index === here ? toCome(row) : undefined);
       case 'ai':
         if (ai !== undefined) return words(row, ai);
         return passed ? notNow : toCome(row);

@@ -301,6 +301,21 @@ describe('what setup has so far', () => {
     expect(host.querySelector('p')?.textContent).toBe('Your setup');
   });
 
+  it('on the welcome, has a resume read on a later step as it is, not sweeping or counting up', () => {
+    const host = show({ step: 'welcome', resume: { ...READ, fresh: true }, done: [] });
+    // Its counts whole at once: counting up, they'd start at 1 role, 1 degree and 1 skill.
+    expect(rowsOf(host)[0]).toEqual(['Resume', '2 roles · 1 degree · 4 skills']);
+    expect(host.querySelector('[data-sweep]')).toBeNull();
+  });
+
+  it('on the welcome, says a read that failed in the muted white, with no way back but its own', () => {
+    const host = show({ step: 'welcome', resume: FAILED, done: [] });
+    expect(rowsOf(host)[0]).toEqual(['Resume', 'Couldn’t read it']);
+    const failed = host.querySelector('dd span');
+    expect(failed === null ? '' : getComputedStyle(failed).color).toBe('rgb(163, 167, 199)');
+    expect(host.querySelector('a')).toBeNull();
+  });
+
   it('ends a long name in an ellipsis, so the form keeps its width', () => {
     const host = show({
       step: 'profile',
