@@ -164,6 +164,14 @@ describe('the side panel’s errors on the page', () => {
     );
     await expect.element(still.getByText('It’s not on the page now.')).toBeVisible();
     expect(still.getByRole('button', { name: 'Show me' }).elements()).toHaveLength(1);
+
+    // The panel drawn again, the undo unchanged: still said gone.
+    flushSync(() => {
+      root?.render(createElement(SidePanel, { application: app, onAddResume: () => undefined }));
+    });
+    await settled();
+    await expect.element(still.getByText('It’s not on the page now.')).toBeVisible();
+    expect(still.getByRole('button', { name: 'Show me' }).elements()).toHaveLength(1);
   });
 
   it('takes the card away as the next fill starts', async () => {
