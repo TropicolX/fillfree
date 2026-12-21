@@ -1,0 +1,30 @@
+/*
+ * A count in a line or a step row, a box of its own so it can move. Where it changed as an answer
+ * landed, it ticks into place, fading in from a little below where it rose and from a little above
+ * where it fell (DESIGN 7, "A count ticks as an answer lands"). With reduced motion it's there.
+ */
+.figure {
+  display: inline-block;
+}
+
+.figure[data-tick] {
+  animation: tick-up var(--duration-slow) var(--ease-out) both;
+}
+
+.figure[data-tick='down'] {
+  animation-name: tick-down;
+}
+
+@keyframes tick-up {
+  from {
+    opacity: 0;
+    transform: translateY(0.4em);
+  }
+}
+
+@keyframes tick-down {
+  from {
+    opacity: 0;
+    transform: translateY(-0.4em);
+  }
+}

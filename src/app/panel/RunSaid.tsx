@@ -4,6 +4,7 @@ import { Highlighter } from '../../ui/components/Brand';
 import { Stamp } from '../../ui/components/Stamp';
 import type { Finish } from './run-words';
 import styles from './run-said.module.css';
+import { Figures } from '../../ui/components/Figures';
 
 /**
  * A run's status line, in a sentence or two, and at a finish (DESIGN 7, "The finish") the brand's
@@ -53,10 +54,13 @@ export function RunSaid({
   );
 }
 
-/** The line, with its one number on the highlighter where it has one. */
+/**
+ * The line, with its one number on the highlighter where it has one. Without one, its counts tick
+ * as an answer lands (DESIGN 7, "A count ticks as an answer lands").
+ */
 function withMark(said: string, marked: string | undefined): ReactNode {
   const at = marked === undefined ? -1 : said.indexOf(marked);
-  if (marked === undefined || at < 0) return said;
+  if (marked === undefined || at < 0) return <Figures words={said} />;
   return (
     <>
       {said.slice(0, at)}

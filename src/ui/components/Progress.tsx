@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { VisuallyHidden } from 'react-aria-components';
 import moment from './moment.module.css';
 import styles from './progress.module.css';
+import { Figures } from './Figures';
 
 export type StepState = 'done' | 'current' | 'upcoming';
 
@@ -227,7 +228,7 @@ export function Steps({
           {note !== undefined && (
             <span className={styles['note']}>
               <span className={styles['state']}>, </span>
-              {note}
+              <Figures words={note} />
             </span>
           )}
         </li>
