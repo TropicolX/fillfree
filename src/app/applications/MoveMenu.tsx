@@ -1,3 +1,4 @@
+import { useCallback, useRef } from 'react';
 import { STAGES, type Stage } from '../../tracker/record';
 import { Button } from '../../ui/components/Button';
 import { Menu, MenuTrigger } from '../../ui/components/Menu';
@@ -8,19 +9,9 @@ import { STAGE_NAMES } from './board';
  * What React Aria sends from a button as it gives focus back to it, once the menu the button
  * opened closes. A list catches it from inside one of its items and puts focus on the item, which
  * on the board is the card. Stopped at "Move", focus goes back to the button, as a menu's does.
+ * Cancelled, focus isn't given back at all.
  */
 const GIVEN_BACK = 'react-aria-focus-scope-restore';
-
-function keepFocusBack(button: HTMLButtonElement | null) {
-  if (button === null) return;
-  const stop = (event: Event) => {
-    event.stopPropagation();
-  };
-  button.addEventListener(GIVEN_BACK, stop);
-  return () => {
-    button.removeEventListener(GIVEN_BACK, stop);
-  };
-}
 
 /**
  * "Move", whose menu lists the other six stages: a link on a card, and on an application's page a
@@ -32,6 +23,7 @@ export function MoveMenu({
   stage,
   onMove,
   look = 'link',
+  leaves = false,
 }: {
   id: string;
   /** The application as its card names it, for the button's label. */
@@ -40,8 +32,28 @@ export function MoveMenu({
   stage: Stage;
   onMove: (id: string, to: Stage) => void;
   look?: 'link' | 'pill';
+  /**
+   * A stage picked takes it away, as a card leaves its column for another, focus going with it.
+   * "Move" then gets no focus back: given it, the column it's leaving holds focus, and once the
+   * card has gone React Aria puts that focus on the column itself, or the card next to it, after
+   * the moved card has taken it.
+   */
+  leaves?: boolean;
 }) {
   const others = STAGES.filter((each) => each !== stage);
+  const picked = useRef(false);
+  const keepFocusBack = useCallback((button: HTMLButtonElement | null) => {
+    if (button === null) return;
+    const stop = (event: Event) => {
+      event.stopPropagation();
+      if (picked.current) event.preventDefault();
+      picked.current = false;
+    };
+    button.addEventListener(GIVEN_BACK, stop);
+    return () => {
+      button.removeEventListener(GIVEN_BACK, stop);
+    };
+  }, []);
   return (
     <MenuTrigger>
       <Button
@@ -62,9 +74,11 @@ export function MoveMenu({
             items: others.map((each) => ({ id: each, label: STAGE_NAMES[each] })),
           },
         ]}
-        onAction={(picked) => {
-          const to = others.find((each) => each === picked);
-          if (to !== undefined) onMove(id, to);
+        onAction={(chosen) => {
+          const to = others.find((each) => each === chosen);
+          if (to === undefined) return;
+          picked.current = leaves;
+          onMove(id, to);
         }}
       />
     </MenuTrigger>

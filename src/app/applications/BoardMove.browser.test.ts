@@ -14,6 +14,7 @@ import { withMotion } from '../../ui/browser-test-motion';
 import { pressInRow, seen } from '../../ui/components/row-ways.fixture';
 import { Toasts } from '../../ui/components/Toast';
 import { shortDay } from '../short-day';
+import type { Moving } from './board-moves';
 import { boardView } from './board-view';
 import { BoardSection } from './BoardSection';
 
@@ -32,8 +33,11 @@ afterEach(async () => {
   }
 });
 
-/** Two applications, one saved and one applied to, on the board with its toasts. */
-async function board() {
+/**
+ * Two applications, one saved and one applied to, on the board with its toasts; their moves kept
+ * as `movingOf` keeps them, where a test needs them slow or failing.
+ */
+async function board(movingOf?: (records: RecordsRepository) => Moving) {
   const db = new AppDb(crypto.randomUUID());
   opened.push(db);
   const records = new RecordsRepository(db);
@@ -49,12 +53,13 @@ async function board() {
   });
   await records.move(planner.id, 'applied');
   const view = boardView(records, new JobsRepository(db));
+  const moving = movingOf?.(records) ?? records;
   function Board() {
     const cards = useSyncExternalStore(view.subscribe, view.value);
     return createElement(
       Fragment,
       null,
-      createElement(BoardSection, { cards, now: Date.now(), moving: records }),
+      createElement(BoardSection, { cards, now: Date.now(), moving }),
       createElement(Toasts),
     );
   }
@@ -113,6 +118,46 @@ describe('moving a card on the board', () => {
     // Moved by pointer, it shows no ring, though the browser may match its own :focus-visible.
     expect(getComputedStyle(moved.element()).outlineColor).toBe('rgba(0, 0, 0, 0)');
     await expect.element(moved).not.toHaveAttribute('data-focus-visible');
+  });
+
+  it('keeps focus on a card whose move takes a while to keep, not on the column it leaves', async () => {
+    // Kept once its menu has closed and given focus back, as a slow database might.
+    await board((records) => ({
+      move: async (id, to) => {
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        return records.move(id, to);
+      },
+      putBack: (moved) => records.putBack(moved),
+    }));
+    /** A while after focus has followed the card, for anything that would take it. */
+    const held = () => new Promise((resolve) => setTimeout(resolve, 300));
+
+    // Out of Saved, left empty: React Aria focuses an empty list whose focused item goes.
+    await moveTo('Harbour Pilot', 'Applied');
+    const moved = cardIn('Applied 2', 'Harbour Pilot');
+    await expect.element(moved).toHaveFocus();
+    await held();
+    expect(document.activeElement).toBe(moved.element());
+
+    // Out of Applied, with a card left in it, which would take the focus in its place.
+    await moveTo('Harbour Pilot', 'Interviewing');
+    const again = cardIn('Interviewing 1', 'Harbour Pilot');
+    await expect.element(again).toHaveFocus();
+    await held();
+    expect(document.activeElement).toBe(again.element());
+  });
+
+  it('puts focus on the card where it was when its move can’t be kept', async () => {
+    await board((records) => ({
+      move: () => Promise.reject(new Error('The database is closed.')),
+      putBack: (moved) => records.putBack(moved),
+    }));
+
+    await moveTo('Harbour Pilot', 'Applied');
+    await expect
+      .element(page.getByText('fillfree couldn’t move it. Try again. Code E154.'))
+      .toBeVisible();
+    await expect.element(cardIn('Saved 1', 'Harbour Pilot')).toHaveFocus();
   });
 
   it('moves the heads’ shares with the card, as it lands', async () => {

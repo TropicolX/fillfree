@@ -92,7 +92,17 @@ export function BoardSection({
   }, []);
   const onMove = (id: string, to: Stage) => {
     setOffered(to === 'offer' ? id : undefined);
-    void moveCard(moving, id, to, { say: showToast, settled: settle });
+    // Where it is now: "Move" gives a card no focus back on the board, as the card's expected to
+    // leave (MoveMenu, `leaves`), so a move that can't be kept puts focus on the card where it is.
+    const from =
+      typeof cards === 'object' ? cards.find((card) => card.id === id)?.stage : undefined;
+    void moveCard(moving, id, to, {
+      say: showToast,
+      settled: settle,
+      unkept: () => {
+        if (from !== undefined) void settle({ id, stage: from });
+      },
+    });
   };
   return (
     <section data-glide className={styles['section']} aria-labelledby={heading}>
