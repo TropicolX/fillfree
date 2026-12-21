@@ -75,7 +75,7 @@
   isolation: isolate;
   overflow: hidden;
   background: var(--panel);
-  animation: pick-words var(--moment-pick) ease both;
+  animation: pick-words var(--moment-pick) var(--ease-out) both;
 }
 
 .pill[data-landing]::before {

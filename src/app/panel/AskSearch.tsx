@@ -21,8 +21,10 @@ interface AskSearchProps {
   found?: { words: string; options: readonly FieldOption[] };
   /** Searches the box on the page for these words. */
   onSearch: (words: string) => void;
-  /** Puts in the one picked from what was found. */
-  onPick: (choice: FieldOption) => void;
+  /** Where a result was picked, its place in what was found: it fills in, seen taken. */
+  taken?: number;
+  /** Puts in the one picked from what was found, at its place there. */
+  onPick: (choice: FieldOption, place: number) => void;
   /**
    * What was answered, where this is an answer gone back to. Such a box can't be changed from
    * here: the page refuses to type over what it holds, since a lookup that finds nothing would
@@ -45,6 +47,7 @@ export function AskSearch({
   last,
   found,
   onSearch,
+  taken,
   onPick,
   given,
 }: AskSearchProps) {
@@ -119,8 +122,9 @@ export function AskSearch({
               key={index}
               variant="answer"
               isDisabled={going}
+              picked={taken === index}
               onPress={() => {
-                onPick(choice);
+                onPick(choice, index);
               }}
             >
               {choice.label}

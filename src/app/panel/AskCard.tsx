@@ -7,6 +7,7 @@ import { Button } from '../../ui/components/Button';
 import card from '../../ui/components/card.module.css';
 import { Field } from '../../ui/components/Field';
 import { SayIt, type Speech } from '../../ui/components/SayIt';
+import { pickTime } from '../../ui/components/moment';
 import { stacked } from '../../ui/components/pill-choices';
 import { Select } from '../../ui/components/Select';
 import { AskSearch } from './AskSearch';
@@ -291,6 +292,33 @@ function Asking({
   const answer = (given: string | FieldOption) => {
     sending(onAnswer(given));
   };
+  // An answer given with one press is seen taken before it goes in (DESIGN 7, "A pick is seen
+  // taken"): its fill sweeps in, the card taking no other meanwhile, then it's sent. It stays
+  // filled till the form has it; turned down, the card asks again as it was. `taken` is its place
+  // among the card's answers; a card that goes first sends nothing.
+  const [taken, setTaken] = useState<number | undefined>(undefined);
+  const hold = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(
+    () => () => {
+      clearTimeout(hold.current);
+    },
+    [],
+  );
+  const take = (place: number, send: () => Promise<void>) => {
+    setTaken(place);
+    setGoing(true);
+    const go = () => {
+      sending(
+        send().finally(() => {
+          setTaken(undefined);
+        }),
+      );
+    };
+    // With reduced motion it's filled at once, so it goes at once.
+    const held = pickTime();
+    if (held === 0) go();
+    else hold.current = setTimeout(go, held);
+  };
   const fillIn = (event: { preventDefault: () => void }) => {
     event.preventDefault();
     if (ask.with === 'list') {
@@ -537,7 +565,10 @@ function Asking({
           onSearch={(words) => {
             sending(onSearch(words));
           }}
-          onPick={answer}
+          {...(taken === undefined ? {} : { taken })}
+          onPick={(choice, place) => {
+            take(place, () => onAnswer(choice));
+          }}
         />
       ) : ask.with === 'tick' || ask.with === 'ticks' ? (
         <AskTicks
@@ -547,8 +578,10 @@ function Asking({
           going={going}
           skip={skip}
           {...(given === undefined ? {} : { given })}
+          taken={taken === 0}
           onTick={(boxes) => {
-            sending(onTick(boxes));
+            if (boxes === undefined) take(0, () => onTick(boxes));
+            else sending(onTick(boxes));
           }}
           onUntick={() => {
             sending(onUntick());
@@ -572,8 +605,9 @@ function Asking({
                 key={index}
                 variant="answer"
                 isDisabled={going}
+                picked={taken === index}
                 onPress={() => {
-                  answer(choice);
+                  take(index, () => onAnswer(choice));
                 }}
               >
                 {choice.label}
