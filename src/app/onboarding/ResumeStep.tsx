@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
 import { FileTrigger } from 'react-aria-components';
 import type { ResumeSummary } from '../../resume/summary';
 import { Button } from '../../ui/components/Button';
@@ -185,8 +185,8 @@ const metaOf = {
 } as const;
 
 /**
- * The fields a form asks first, each the stagger its highlighter or its words start at: one after
- * another, once a file has landed beside them.
+ * The fields a form asks first, each the stagger its highlighter starts at, one after another once
+ * a file has landed beside them, and its words on a later visit.
  */
 const FIELDS = [
   { label: 'Name', at: 2 },
@@ -215,19 +215,24 @@ function wordsOf({ name, role, skills, more }: Found): (ReactNode | undefined)[]
  * The start of the person's profile, the box to drop a resume in: the fields a form asks first,
  * and what fillfree reads into them. Before a file, each holds a bar where its words will go.
  * While the file is read, the brand's highlighter runs over the bars, one after another. Once it's
- * read, what it found is in its box, and a box the resume gave nothing for says so; with nothing to
- * show, the bars fill to their ends. One drawing in every state, so nothing moves as a file lands.
+ * read on this visit, the boxes it found words for fill one after another, as a form does, and a
+ * box the resume gave nothing for says so at once; with nothing to show, the bars fill to their
+ * ends. One drawing in every state, so nothing moves as a file lands.
  */
 function ProfileFields({ state }: { state: ResumeState }) {
   const found =
     state.status === 'read' && state.found !== undefined && foundAny(state.found)
       ? wordsOf(state.found)
       : undefined;
-  // Whether a file is read on this visit: then every box fills at once, its words on the
-  // highlighter that ran over its bar, which wipes off them. On a later visit they fade in,
-  // unmarked.
+  // Whether a file is read on this visit: then each box with words is written in, in turn, on the
+  // highlighter with a caret at its end, and once all are, it wipes off them. On a later visit they
+  // fade in, unmarked.
   const [readHere, setReadHere] = useState(false);
   if (state.status === 'reading' && !readHere) setReadHere(true);
+  // Each box's turn among those with words, and how many take one.
+  const turns = found?.filter((words) => words !== undefined).length ?? 0;
+  const turnOf = (index: number) =>
+    found?.slice(0, index).filter((words) => words !== undefined).length ?? 0;
   return (
     // Until there's something found, it's a picture: the words beside it say what to do.
     <dl className={styles['found']} aria-hidden={found === undefined || undefined}>
@@ -253,10 +258,17 @@ function ProfileFields({ state }: { state: ResumeState }) {
                   readHere
                     ? found[index] === undefined
                       ? ''
-                      : (landing['landing'] ?? '')
+                      : `${landing['landing'] ?? ''} ${landing['typed'] ?? ''}`
                     : (moment['in'] ?? '')
                 }`}
-                {...at(stagger)}
+                {...(readHere
+                  ? {
+                      style: {
+                        '--slot': String(turnOf(index)),
+                        '--of': String(turns),
+                      } as CSSProperties,
+                    }
+                  : at(stagger))}
               >
                 {found[index] ?? <span className={styles['none']}>Not found</span>}
               </span>

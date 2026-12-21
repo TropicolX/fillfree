@@ -20,6 +20,8 @@ const SET_AT_RUN_TIME: Readonly<Record<string, string>> = {
   '--share': 'Progress, on a target’s bar past 15, as far as it fills',
   '--held-for':
     'StepRow and the due list’s row (`LEAVING`), on a step ticked, as long as its moment',
+  '--slot': 'ResumeStep, on a box read on this visit, its turn among the boxes with words',
+  '--of': 'ResumeStep, on a box read on this visit, how many boxes take a turn',
 };
 
 /** Every stylesheet under `src`. */

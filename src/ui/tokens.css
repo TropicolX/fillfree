@@ -380,6 +380,7 @@
   --border-control: 1.5px;
   --border-fill-ring: 2px; /* added: the ring round the field fillfree is filling (DESIGN 7) */
   --border-chosen: 2px; /* added: the ring round a chosen card, as a template on Documents */
+  --border-caret: 2px; /* added: a caret in a line of words, the resume's boxes filling */
 
   /* Control states (added): hover and press lay a veil of the control's own text colour over its
      fill, so they work on every fill in both themes. */
@@ -410,6 +411,7 @@
   --moment-stamp: 600ms; /* the practice run's stamp landing */
   --moment-sweep: 560ms; /* the highlighter sweeping in behind its word */
   --moment-grow: 700ms; /* a field filling, and its caret */
+  --moment-type: 500ms; /* added: a resume box's words written in, its caret at their end */
   --moment-segment: 480ms; /* a progress segment filling */
   --moment-tick: 240ms; /* added: a ticked box's check drawing in */
   --moment-pick: 360ms; /* a chosen answer filling from the left */

@@ -144,7 +144,7 @@ describe('the resume step once a file is read', () => {
     expect(zone.element().querySelector('dl')?.hasAttribute('aria-hidden')).toBe(false);
   });
 
-  it('read on this visit, lands its words on the highlighter, which wipes off them a box at a time', async () => {
+  it('read on this visit, writes each box in turn on the highlighter, a caret at its end, then wipes it off', async () => {
     await withMotion();
     // In dark, where the words' own colour isn't the highlighter's ink.
     const zone = show(
@@ -153,40 +153,74 @@ describe('the resume step once a file is read', () => {
     );
     await expect.element(zone).toBeVisible();
     flushSync(() => {
-      root?.render(stepIn(read({ ...FOUND, role: undefined })));
+      root?.render(stepIn(read(FOUND)));
     });
     const values = [...zone.element().querySelectorAll<HTMLElement>('dd > span')];
     expect(values.map((value) => value.textContent)).toEqual([
       'Ama Mensah',
-      'Not found',
+      'Second Mate, Harbour Ferries',
       'Pilotage, Radar and 2 more',
     ]);
-    // The words are there at once, with no empty box between the bars and them.
-    for (const value of values) expect(getComputedStyle(value).opacity).toBe('1');
-    const [name, none, skills] = values;
-    if (name === undefined || none === undefined || skills === undefined)
-      throw new Error('3 boxes');
-    const marked = [name, skills];
-    const wiped = (value: Element) => getComputedStyle(value).getPropertyValue('--landed-wiped');
     const ink = 'rgb(14, 15, 26)';
-    const own = getComputedStyle(none).color;
-    // Each found box's words on the highlighter, the letters in its ink, wiping off them in turn:
-    // one edge for the yellow and the ink, so each letter takes its own colour as the yellow goes.
-    for (const value of marked) {
-      expect(wiped(value)).toBe('0%');
+    const own = getComputedStyle(values[0] ?? document.body).color;
+    // On the highlighter, the letters in its ink: one edge for the yellow and the ink, so each
+    // letter takes its own colour as the yellow goes.
+    for (const value of values) {
       expect(getComputedStyle(value).backgroundClip).toBe('text, padding-box');
       expect(getComputedStyle(value).backgroundImage).toContain(`${own} 0%, ${ink} 0%`);
     }
-    expect(marked.map((value) => getComputedStyle(value).animationDelay)).toEqual([
-      '0.52s',
-      '0.72s',
+    // Every animation in the box held at `ms` after the read landed.
+    const hold = (ms: number) => {
+      for (const animation of zone.element().getAnimations({ subtree: true })) {
+        animation.pause();
+        animation.currentTime = ms;
+      }
+    };
+    const written = (value: Element) =>
+      parseFloat(getComputedStyle(value).getPropertyValue('--landed-typed'));
+    const wiped = (value: Element) => getComputedStyle(value).getPropertyValue('--landed-wiped');
+    const caret = (value: Element) => getComputedStyle(value, '::after');
+    // Nothing written as the read lands: each box is empty until its turn, as a form's are.
+    hold(0);
+    expect(values.map(written)).toEqual([0, 0, 0]);
+    // Each box in turn, 500ms each, the next as the one above ends: halfway through the first,
+    // its caret at the end of what's written; then halfway through the second, the first's caret
+    // gone; then the third.
+    const turns = [350, 850, 1350];
+    for (const [turn, ms] of turns.entries()) {
+      hold(ms);
+      values.forEach((value, index) => {
+        const filled = written(value);
+        if (index < turn) expect(filled).toBe(100);
+        else if (index > turn) expect(filled).toBe(0);
+        else {
+          expect(filled).toBeGreaterThan(20);
+          expect(filled).toBeLessThan(80);
+        }
+      });
+      const typing = values[turn] ?? document.body;
+      expect(caret(typing).opacity).toBe('1');
+      // In the words' own colour, as a field's caret is, so it shows on the dark ground.
+      expect(caret(typing).borderRightColor).toBe(own);
+      const { m41: x } = new DOMMatrix(caret(typing).transform);
+      expect(Math.abs(x + (1 - written(typing) / 100) * typing.offsetWidth)).toBeLessThan(1);
+      if (turn > 0) expect(caret(values[turn - 1] ?? document.body).opacity).toBe('0');
+    }
+    // All written, and their marks still on, 200ms on; then each wipes off, 100ms apart.
+    hold(1750);
+    expect(values.map(written)).toEqual([100, 100, 100]);
+    expect(values.map(wiped)).toEqual(['0%', '0%', '0%']);
+    expect(values.map((value) => getComputedStyle(value).animationDelay)).toEqual([
+      '0.1s, 1.8s',
+      '0.6s, 1.9s',
+      '1.1s, 2s',
     ]);
-    // A box the resume gave nothing for has nothing read to mark.
-    expect(getComputedStyle(none).backgroundImage).toBe('none');
+    for (const animation of zone.element().getAnimations({ subtree: true })) animation.play();
     await settle(zone.element());
-    for (const value of marked) {
+    for (const value of values) {
       expect(wiped(value)).toBe('100%');
       expect(getComputedStyle(value).backgroundImage).toContain(`${own} 100%, ${ink} 100%`);
+      expect(caret(value).opacity).toBe('0');
     }
 
     // On a later visit, read before it, the words fade in with no highlighter.
@@ -196,6 +230,42 @@ describe('the resume step once a file is read', () => {
     await expect.element(later).toBeVisible();
     for (const value of later.element().querySelectorAll('dd > span')) {
       expect(getComputedStyle(value).backgroundImage).toBe('none');
+      expect(getComputedStyle(value).clipPath).toBe('none');
+    }
+  });
+
+  it('read on this visit, says at once which box the resume gave nothing for, and gives it no turn', async () => {
+    await withMotion();
+    const zone = show({ status: 'reading', file: { name: SUMMARY.fileName, size: SUMMARY.size } });
+    await expect.element(zone).toBeVisible();
+    flushSync(() => {
+      root?.render(stepIn(read({ ...FOUND, role: undefined })));
+    });
+    const [name, none, skills] = [...zone.element().querySelectorAll<HTMLElement>('dd > span')];
+    if (name === undefined || none === undefined || skills === undefined)
+      throw new Error('3 boxes');
+    expect(none.textContent).toBe('Not found');
+    // Nothing read to mark, and there at once.
+    expect(getComputedStyle(none).backgroundImage).toBe('none');
+    expect(getComputedStyle(none).clipPath).toBe('none');
+    expect(getComputedStyle(none).opacity).toBe('1');
+    // The skills take the role's turn, so no pause where it would have been.
+    expect([name, skills].map((value) => getComputedStyle(value).animationDelay)).toEqual([
+      '0.1s, 1.3s',
+      '0.6s, 1.4s',
+    ]);
+  });
+
+  it('read on this visit with reduced motion, has its words there at once, unmarked', async () => {
+    const zone = show({ status: 'reading', file: { name: SUMMARY.fileName, size: SUMMARY.size } });
+    await expect.element(zone).toBeVisible();
+    flushSync(() => {
+      root?.render(stepIn(read(FOUND)));
+    });
+    for (const value of zone.element().querySelectorAll('dd > span')) {
+      expect(getComputedStyle(value).clipPath).toBe('none');
+      expect(getComputedStyle(value).backgroundImage).toBe('none');
+      expect(getComputedStyle(value, '::after').content).toBe('none');
     }
   });
 
