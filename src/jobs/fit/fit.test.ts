@@ -145,6 +145,26 @@ describe('a job’s fit against a profile', () => {
     );
   });
 
+  it('says what holds it back most: the part that cost it the most points', () => {
+    // At 100, nothing does.
+    expect(fitOf(PLANNER)?.held).toBeUndefined();
+    // Neither of its title's words in their roles: all 25 of the title's points, more than the 15
+    // that route planning, a term their profile doesn't use, costs.
+    const deckhand = profileOf({ ...PLANNER, experience: [role('Deckhand', '2018-01', 'ECDIS')] });
+    expect(fitOf(deckhand)?.held).toEqual({ kind: 'title', part: false });
+    // One of its two words: half the title's 25, the only part it lost.
+    const planner = profileOf({ ...PLANNER, experience: [role('Planner', '2018-01')] });
+    expect(fitOf(planner, { ...ASKS, terms: [] })?.held).toEqual({ kind: 'title', part: true });
+    // Half the terms' weight: a quarter of their 60.
+    expect(fitOf(profileOf({ ...PLANNER, skills: [] }))?.held).toEqual({ kind: 'terms' });
+    // Only what it asks: its first gap.
+    const newer = profileOf({ ...PLANNER, experience: [role('Fleet Planner', '2024-06')] });
+    expect(fitOf(newer, { ...ASKS, terms: [] })?.held).toEqual({
+      kind: 'asks',
+      gap: { kind: 'years', asked: 5, have: 2 },
+    });
+  });
+
   it('has no fit for a profile with nothing to measure', () => {
     expect(fitter({ profile: profileOf({}), now: NOW })).toBeUndefined();
     expect(fitter({ profile: profileOf({ summary: 'Ferries.' }), now: NOW })).toBeDefined();
