@@ -28,15 +28,20 @@ const standing = (stage: Stage) =>
 function heard() {
   const said: ToastMessage[] = [];
   const settled: Settled[] = [];
+  const unkept: true[] = [];
   return {
     said,
     settled,
+    unkept,
     to: {
       say: (each: ToastMessage) => {
         said.push(each);
       },
       settled: (at: Settled) => {
         settled.push(at);
+      },
+      unkept: () => {
+        unkept.push(true);
       },
     },
   };
@@ -113,7 +118,7 @@ describe('a card moved on the board', () => {
   });
 
   it('stays where it was and says so with its code, with the cause logged, where it can’t be kept', async () => {
-    const { said, settled, to } = heard();
+    const { said, settled, unkept, to } = heard();
     await moveCard(
       { ...moving(), move: () => Promise.reject(new Error('The database is closed.')) },
       'r1',
@@ -123,6 +128,8 @@ describe('a card moved on the board', () => {
 
     expect(said).toEqual([{ text: 'fillfree couldn’t move it. Try again. Code E154.' }]);
     expect(settled).toEqual([]);
+    // Told, so focus can go back to the card where it is.
+    expect(unkept).toEqual([true]);
     expect(logged).toContainEqual({
       level: 'error',
       message: 'Applications: a move on the board couldn’t be kept',

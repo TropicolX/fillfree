@@ -30,7 +30,13 @@ export async function moveCard(
   {
     say,
     settled,
-  }: { say: (message: ToastMessage) => void; settled: (at: Settled) => void | Promise<void> },
+    unkept,
+  }: {
+    say: (message: ToastMessage) => void;
+    settled: (at: Settled) => void | Promise<void>;
+    /** Told where the move couldn't be kept, the card staying where it was. */
+    unkept?: () => void;
+  },
 ): Promise<void> {
   let moved: Awaited<ReturnType<Moving['move']>>;
   try {
@@ -38,6 +44,7 @@ export async function moveCard(
   } catch (error) {
     logger.error('Applications: a move on the board couldn’t be kept', error);
     say({ text: withCode(ERRORS.moveUnkept) });
+    unkept?.();
     return;
   }
   // Gone from the tracker since the board was read: the board reads it gone.

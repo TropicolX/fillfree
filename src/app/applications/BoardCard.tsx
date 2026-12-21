@@ -59,7 +59,7 @@ export function BoardCard({
             </svg>
           </AriaButton>
           <span className={ways['later']}>
-            <MoveMenu id={card.id} title={card.title} stage={card.stage} onMove={onMove} />
+            <MoveMenu id={card.id} title={card.title} stage={card.stage} onMove={onMove} leaves />
           </span>
         </span>
       </CardFace>
