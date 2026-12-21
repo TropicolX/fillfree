@@ -140,9 +140,10 @@ test("every link's focus is its words highlighted, with small corners, and moves
   expect(await below.boundingBox()).toEqual(before);
 
   await page.goto(`chrome-extension://${extensionId}/dashboard.html`);
-  await settled(page);
   // "Finish setting up"'s steps after the next one are links in a line, highlighted themselves.
   const finish = page.getByRole('region', { name: 'Finish setting up' });
+  await expect(finish).toBeVisible();
+  await settled(page);
   const yourAi = finish.getByRole('link', { name: 'Your AI', exact: true });
   await tabTo(page, yourAi);
   expect(await ring(yourAi)).toMatchObject({
