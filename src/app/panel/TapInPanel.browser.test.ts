@@ -54,6 +54,13 @@ async function besideAForm(
   return made;
 }
 
+/**
+ * Whether the card holding `heading` waits to rise, as the card that comes as a fill ends does
+ * (DESIGN 7, "The rows stay while a card asks").
+ */
+const waits = (heading: Element) =>
+  [...document.querySelectorAll('[data-at="5"]')].some((at) => at.contains(heading));
+
 describe('the tap card in the side panel', () => {
   it('asks how they work with taps, and puts the draft they keep into the form', async () => {
     const { world, fields } = await besideAForm();
@@ -150,13 +157,19 @@ describe('the tap card in the side panel', () => {
     }
   });
 
-  it('hands over to the question’s own card where they’d rather type it', async () => {
+  it('hands over to the question’s own card where they’d rather type it, at once', async () => {
     const { world } = await besideAForm();
+    // The tap card came as the fill ended, so it waited for the steps' rings.
+    const heading = page.getByRole('heading', { level: 2, name: PRIORITISE });
+    await expect.element(heading).toBeVisible();
+    expect(waits(heading.element())).toBe(true);
 
     await userEvent.click(page.getByRole('button', { name: 'I’ll type it myself' }));
 
-    // The question's own card takes the keyboard as every card does, at its question.
-    await expect.element(page.getByRole('heading', { level: 2, name: PRIORITISE })).toHaveFocus();
+    // The question's own card takes the keyboard as every card does, at its question, and comes
+    // as the tap card goes, waiting for nothing.
+    await expect.element(heading).toHaveFocus();
+    expect(waits(heading.element())).toBe(false);
     await expect.element(page.getByRole('textbox', { name: PRIORITISE })).toHaveValue('');
     expect(world.tapsKept).toEqual([]);
   });

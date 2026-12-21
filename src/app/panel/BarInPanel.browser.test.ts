@@ -191,10 +191,23 @@ describe('the side panel’s steps beside a form', () => {
     await expect
       .element(page.getByRole('status').first())
       .toHaveTextContent('Filled 3 of 5 fields. 2 left for you.');
-    // While a card asks, they make way for it; once none does, they're back.
+    // While a card asks they stay, its section the current one (DESIGN 7, "The rows stay while a
+    // card asks"). The card that comes as the fill ends rises once their rings have grown.
     await expect.element(page.getByText('One for you')).toBeVisible();
-    expect(rows.elements()).toEqual([]);
+    expect(rows.elements().map((row) => row.textContent)).toEqual([
+      'Contact details, now, 1 left',
+      'Questions, to do, 1 left, optional',
+    ]);
+    const card = () => page.getByRole('region', { name: /^One for you/ }).element().parentElement;
+    expect(card()?.dataset['at']).toBe('5');
     const skip = page.getByRole('button', { name: 'Skip' });
+    await skip.click();
+    await settled();
+    // The next card comes as the one before goes, at once, its section now the current one.
+    await expect
+      .poll(() => rows.elements().map((row) => row.textContent))
+      .toEqual(['Contact details, to do, 1 left', 'Questions, now, 1 left, optional']);
+    expect(card()?.dataset['at']).toBeUndefined();
     while (skip.query() !== null) {
       await skip.click();
       await settled();
@@ -210,7 +223,7 @@ describe('the side panel’s steps beside a form', () => {
     expect(Math.abs(note.top + note.height / 2 - (row.top + row.height / 2))).toBeLessThan(2);
   });
 
-  it('brings the rows back as the last card goes, its ticks not popping again', async () => {
+  it('keeps the rows as the last card goes, its ticks not popping again', async () => {
     await withMotion();
     // Contact details the profile fills whole, and a question for a card.
     const made = await beside(FORM().filter((each) => each.id !== 'e4'));
@@ -222,10 +235,11 @@ describe('the side panel’s steps beside a form', () => {
     await Promise.all(
       (list()?.getAnimations({ subtree: true }) ?? []).map(async (each) => each.finished),
     );
+    await expect.element(page.getByRole('list', { name: 'The form’s sections' })).toBeVisible();
     await page.getByRole('button', { name: 'Skip' }).click();
     await settled();
     await expect.element(page.getByRole('list', { name: 'The form’s sections' })).toBeVisible();
-    // Back as they were: the tick's pop over, not played again.
+    // As they were: the tick's pop over, not played again.
     const moving = list()
       ?.getAnimations({ subtree: true })
       .filter((each) => each.playState === 'running');

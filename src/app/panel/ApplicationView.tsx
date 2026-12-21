@@ -4,6 +4,7 @@ import { STRONG_FIT } from '../../jobs/fit/fit';
 import { ActivityLog } from '../../ui/components/ActivityLog';
 import { isLinkedIn } from '../../page/layer/layer';
 import { Button } from '../../ui/components/Button';
+import { at } from '../../ui/components/moment';
 import moment from '../../ui/components/moment.module.css';
 import { FitScore, Steps } from '../../ui/components/Progress';
 import { ErrorState } from '../../ui/components/States';
@@ -237,9 +238,6 @@ function Run({
   const card = asks ? (again ?? cardNow(steps, aside, { resumeKept, kept, typed })) : undefined;
   const asked =
     again === undefined ? steps.find((step) => step.field.id === card?.id) : changing?.step;
-  // Whether a card has been here, so the steps that come back as it goes fade in, not jump in.
-  const [hadCard, setHadCard] = useState(card !== undefined);
-  if (card !== undefined && !hadCard) setHadCard(true);
   // The steps mark where the card asks, once it does. Before a run, while it fills, or after a
   // stop, what a run fills is "to come" in each section until it's done, and the rest the
   // person's, as "What goes in" lists it.
@@ -259,6 +257,25 @@ function Run({
   const telling = forStory && !story.closed;
   // A how-you-work question asks with its tap card first, until it's closed (SPEC 4.14).
   const tapping = again === undefined && card !== undefined && tap?.id === card.id && !tap.closed;
+  // A story or tap card is a card of its own, and the question's card that follows it another.
+  const cardKey =
+    card === undefined
+      ? undefined
+      : telling
+        ? `story ${card.id}`
+        : tapping
+          ? `taps ${card.id}`
+          : card.id;
+  // The card that comes as a fill ends rises once the steps' rings have grown to their shares,
+  // so the fill is seen finished before its question comes (DESIGN 7, "The rows stay while a card
+  // asks"). Only that one: once another takes its place, or it comes back later, none waits, the
+  // cards after it coming as the one before goes.
+  const [runWas, setRunWas] = useState(run.state);
+  const [afterFill, setAfterFill] = useState<string | undefined>(undefined);
+  if (runWas !== run.state) {
+    setRunWas(run.state);
+    setAfterFill(runWas === 'filling' ? cardKey : undefined);
+  } else if (afterFill !== undefined && afterFill !== cardKey) setAfterFill(undefined);
   // The draft a question the bank covers offers in its box (DESIGN 6), written once its card
   // shows, and the story card's payoff on its own question. Not where an earlier form's answer to
   // it is offered, which is theirs word for word.
@@ -396,13 +413,9 @@ function Run({
               {/* Each section's marker is its progress (DESIGN 7, "The form's steps carry its
                   progress"). Before a run, a section with fields only the person can answer says
                   how many; after a fill, one with anything left says how much, as the line over
-                  them counts it. While a card asks, they make way for it, as on onboarding's
-                  practice run: the line says the count, and the card needs the room. */}
-              <div
-                className={styles['steps']}
-                data-leaving={card === undefined ? undefined : ''}
-                data-back={card === undefined && hadCard ? '' : undefined}
-              >
+                  them counts it. They stay while a card asks, its section the current one, so
+                  each answer is seen counted (DESIGN 7, "The rows stay while a card asks"). */}
+              <div className={styles['steps']}>
                 <Steps
                   steps={
                     run.state === 'filled'
@@ -451,10 +464,7 @@ function Run({
             </p>
           )}
           {opening === null && card !== undefined && asked !== undefined && (
-            <div
-              key={telling ? `story ${card.id}` : tapping ? `taps ${card.id}` : card.id}
-              className={moment['up']}
-            >
+            <div key={cardKey} className={moment['up']} {...(cardKey === afterFill ? at(5) : {})}>
               {tapping ? (
                 <TapCard
                   kind={tap.kind}
