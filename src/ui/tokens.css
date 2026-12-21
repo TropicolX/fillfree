@@ -518,3 +518,69 @@
   --panel-edge: #262a42;
   --scrim: rgb(5 6 12 / 60%);
 }
+
+/* A light island in dark: the card of what needs the person keeps light's yellow, its words and
+   what's in it, as paper stays white (DESIGN 5.1, "The card that needs you stays light"). Every
+   colour dark changes, put back to light's; tokens.test.ts holds the two lists together. Words
+   that take the page's colour take light's here, not the near-white dark gave the page. */
+[data-theme='dark'] [data-theme='light'] {
+  color-scheme: light;
+  color: var(--panel-text);
+
+  --brand-ground: #2b3bff;
+  --brand-edge: #2b3bff;
+  --brand-field: #ffffff;
+  --on-brand-field: #0e0f1a;
+  --brand-field-edge: #ffffff;
+  --chatgpt-button: #000000;
+  --on-chatgpt-button: #ffffff;
+  --head-ground: #2b3bff;
+  --head-edge: #2b3bff;
+  --canvas: #f4f5fa;
+  --panel: #ffffff;
+  --panel-text: #0e0f1a;
+  --panel-muted: #5b5f7a;
+  --panel-divider: #eef0f6;
+  --row-hover: #f7f8fc;
+  --control-border: #e3e5f0;
+  --slot-edge: #a7acc4;
+  --card-edge: #e3e5f0;
+  --input-border: #80849e;
+  --primary: #2b3bff;
+  --on-primary: #ffffff;
+  --accent: #2b3bff;
+  --on-accent: #ffffff;
+  --status-text: #2b2e45;
+  --site: #ffffff;
+  --site-edge: #dedee3;
+  --site-text: #17171b;
+  --site-label: #2e2e35;
+  --site-muted: #5d5d66;
+  --site-input-border: #85858f;
+  --timestamp: #6a6e88;
+  --error-text: #c7252b;
+  --destructive: #c7252b;
+  --on-destructive: #ffffff;
+  --done: #2b3bff;
+  --on-done: #ffffff;
+  --current-ring: #0e0f1a;
+  --upcoming-segment: #e8eaf3;
+  --upcoming-ring: #c9ccdc;
+  --attention: #fff8d6;
+  --attention-border: #f2dc6a;
+  --attention-title: #5c4a00;
+  --attention-caption: #5c5338;
+  --logo-tile: #2b3bff;
+  --focus: #2b3bff;
+  --focus-on-inverse: #ffe45c;
+  --panel-shadow: 0 30px 70px rgb(14 15 26 / 35%);
+  --pin-frame: var(--canvas);
+  --menu: #ffffff;
+  --menu-edge: var(--card-edge);
+  --menu-shadow: 0 8px 20px rgb(14 15 26 / 14%);
+  --pin-menu: var(--menu);
+  --pin-menu-edge: var(--menu-edge);
+  --pin-menu-shadow: var(--menu-shadow);
+  --panel-edge: transparent;
+  --scrim: rgb(5 6 12 / 40%);
+}

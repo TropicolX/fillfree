@@ -460,7 +460,12 @@ function Asking({
   if (!heard && (two !== undefined || notQuite !== undefined || learned !== '')) setHeard(true);
 
   return (
-    <section className={card['card']} aria-labelledby={`${title} ${asked}`} aria-busy={going}>
+    <section
+      className={card['card']}
+      aria-labelledby={`${title} ${asked}`}
+      aria-busy={going}
+      data-theme="light"
+    >
       <p id={title} className={card['title']}>
         One for you
       </p>

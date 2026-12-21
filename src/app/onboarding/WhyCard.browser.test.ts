@@ -470,16 +470,19 @@ describe('the why card', () => {
       chips.getAnimations({ subtree: true }).map(({ finished }) => finished),
     );
     expect(places()).toEqual(before);
-    // Tapped, it takes the colour a chosen answer takes on "answer once", in both themes.
+    // Tapped, it takes the colour a chosen answer takes, as the card draws it: light's in both
+    // themes, as the card stays light in dark (DESIGN 5.1).
     const chosen = document.createElement('span');
     chosen.style.background = 'var(--primary)';
-    document.body.append(chosen);
-    for (const theme of ['light', 'dark']) {
+    card().element().append(chosen);
+    const tapped = ['light', 'dark'].map((theme) => {
       document.documentElement.dataset['theme'] = theme;
-      expect(getComputedStyle(growth.element()).backgroundColor).toBe(
-        getComputedStyle(chosen).backgroundColor,
-      );
-    }
+      const colour = getComputedStyle(growth.element()).backgroundColor;
+      expect(colour, theme).toBe(getComputedStyle(chosen).backgroundColor);
+      return colour;
+    });
+    expect(tapped[1]).toBe(tapped[0]);
+    chosen.remove();
     delete document.documentElement.dataset['theme'];
   });
 

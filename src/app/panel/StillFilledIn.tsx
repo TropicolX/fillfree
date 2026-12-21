@@ -45,7 +45,7 @@ export function StillFilledIn({
       : `these ${String(left.length)} fields`,
   );
   return (
-    <section className={card['card']} aria-labelledby={title}>
+    <section className={card['card']} aria-labelledby={title} data-theme="light">
       <h3 id={title} className={card['title']}>
         Still filled in
       </h3>
