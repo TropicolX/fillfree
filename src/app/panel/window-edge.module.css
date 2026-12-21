@@ -1,0 +1,35 @@
+/* The window's edge where nothing is pinned (DESIGN 7, "A fade at the window's edge"): after the
+   panel's body, taking no room, so it sits where the view ends. */
+.edge {
+  height: 0;
+}
+
+/* The 40px at the window's foot, as over a pinned footer's divider, and as quick to go once the
+   end is in sight. Nothing a press can't reach through. */
+.fade {
+  position: fixed;
+  bottom: 0;
+  height: var(--space-10);
+  background: linear-gradient(to bottom, transparent, var(--panel));
+  inset-inline: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-quick);
+}
+
+.edge[data-over] > .fade {
+  opacity: 1;
+}
+
+/* A pinned footer fades the view over its own divider, so the window's edge stands down. Its fade
+   is cleared, not the edge taken out: kept in place, it still knows where the view ends, so it's
+   right the moment the footer lets go, with nothing flashing in at full strength. */
+main:has(> [data-pinned]) + .edge > .fade {
+  opacity: 0;
+}
+
+/* What takes focus is scrolled clear of the fade. A pinned footer keeps its own height clear,
+   written on the page, over this. */
+:root:has(.edge) {
+  scroll-padding-bottom: var(--space-10);
+}
