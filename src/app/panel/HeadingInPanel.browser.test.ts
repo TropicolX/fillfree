@@ -100,7 +100,7 @@ describe('the job heading in the side panel', () => {
 
   it('gives the agent the company, for its heading as it applies', async () => {
     const { applied } = await beside('Practice Studio');
-    await userEvent.click(page.getByRole('button', { name: 'Let fillfree apply' }));
+    await userEvent.click(page.getByRole('button', { name: 'Fill and answer with my AI' }));
     expect(applied).toEqual([[7, PAGE_TITLE, expect.anything(), 'Practice Studio']]);
   });
 });

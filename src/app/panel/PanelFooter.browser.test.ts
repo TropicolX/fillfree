@@ -68,7 +68,7 @@ async function beside(form: Field[]) {
 }
 
 const fillIt = () => page.getByRole('button', { name: 'Fill it' });
-const apply = () => page.getByRole('button', { name: 'Let fillfree apply' });
+const apply = () => page.getByRole('button', { name: 'Fill and answer with my AI' });
 /** The fade over its divider, as the page has it now: drawn by an element of its own in it. */
 const fadeOf = (footer: Element) => {
   const fade = footer.querySelector(':scope > [aria-hidden="true"]');
@@ -83,7 +83,7 @@ const footerOf = (button: Element) => {
 };
 
 describe('the panel’s footer', () => {
-  it('holds “Fill it” and “Let fillfree apply” at the panel’s bottom edge from the top of a long form, and lets the list end clear above them', async () => {
+  it('holds “Fill it” and “Fill and answer with my AI” at the panel’s bottom edge from the top of a long form, and lets the list end clear above them', async () => {
     await beside(FORM());
     await expect.element(fillIt()).toBeVisible();
     const footer = footerOf(fillIt().element());

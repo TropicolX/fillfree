@@ -109,7 +109,7 @@ test('shows the form’s line written for an AI over the agent’s log, and its 
     { action: 'click', id: submit },
   );
 
-  await panel.getByRole('button', { name: 'Let fillfree apply' }).click();
+  await panel.getByRole('button', { name: 'Fill and answer with my AI' }).click();
 
   await expect(runStatus(panel)).toHaveText('Ready to submit. Check it, then submit it yourself.');
   await expect(

@@ -30,7 +30,7 @@ test('a page with each assessment stops the run with a “one for you” card, a
   await setUp(page, extensionId);
   const { panel, job } = await panelBeside(context, extensionId, ASSESSMENTS);
 
-  await panel.getByRole('button', { name: 'Let fillfree apply' }).click();
+  await panel.getByRole('button', { name: 'Fill and answer with my AI' }).click();
 
   await expect(runStatus(panel)).toHaveText(
     'This page has a test of what you know, a take-home task, an answer to record and a timed test. Do them, then carry on.',

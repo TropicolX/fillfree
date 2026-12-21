@@ -57,6 +57,14 @@ export const formUseIn = (settings: Pick<SettingsRepository, 'get' | 'update'>):
   },
 });
 
+/** Whether the person has pressed the agent's button beside a form, kept in settings. */
+export const agentUseIn = (settings: Pick<SettingsRepository, 'get' | 'update'>): Use => ({
+  used: () => settings.get('agentUsed'),
+  use: async () => {
+    await settings.update('agentUsed', () => true);
+  },
+});
+
 /**
  * Whether something explains itself until a use is made (`useExplained`, the opening card's
  * `formUsed`): undefined while it's read; true with nowhere to keep it.

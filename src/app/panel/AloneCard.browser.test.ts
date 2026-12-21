@@ -76,7 +76,7 @@ describe('the panel’s opening card', () => {
     await expect.element(page.getByText(SENTENCE)).toBeVisible();
   });
 
-  it('keeps that a form was used as Fill it or Let fillfree apply is pressed beside one', async () => {
+  it('keeps that a form was used as Fill it or Fill and answer with my AI is pressed beside one', async () => {
     const uses: string[] = [];
     const formUse: Use = {
       used: () => Promise.resolve(false),
@@ -124,7 +124,7 @@ describe('the panel’s opening card', () => {
       );
     });
     await settled();
-    const apply = page.getByRole('button', { name: 'Let fillfree apply' });
+    const apply = page.getByRole('button', { name: 'Fill and answer with my AI' });
     await expect.element(apply).toBeVisible();
     await apply.click();
     expect(uses).toEqual(['used']);

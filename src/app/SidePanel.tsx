@@ -52,6 +52,7 @@ export function SidePanel({
   people,
   linkedIn,
   formUse,
+  agentUse,
   menu,
   handSent,
   sends,
@@ -88,6 +89,8 @@ export function SidePanel({
   linkedIn?: LinkedInUse;
   /** Whether a form has been filled or a job saved from the panel (`formUsed`). */
   formUse?: Use;
+  /** Whether the agent's button has been pressed beside a form (`agentUsed`). */
+  agentUse?: Use;
   /** The page menu's presses of "Save this job to fillfree", as the panel shows them (SPEC 4.11). */
   menu?: MenuSavesBeside;
   /** Applications the person just sent by hand on the boards' pages, as the panel says them. */
@@ -178,7 +181,7 @@ export function SidePanel({
   // so. The panel's own "Save this job" forgets it as it's pressed.
   const unsavedByMenu =
     idle && pressed.save?.is === 'failed' && !saved.kept ? pressed.save.error : undefined;
-  // "Stop" comes as "Fill it" or "Let fillfree apply" goes, and takes focus, so the keyboard
+  // "Stop" comes as "Fill it" or the agent's button goes, and takes focus, so the keyboard
   // never loses its place.
   const stop = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -342,6 +345,7 @@ export function SidePanel({
                     },
                   }
                 : {})}
+              agentUse={agentUse}
               sentByHand={sentHere}
               sends={finishSends}
               {...(tabHere === undefined || sentHere === undefined

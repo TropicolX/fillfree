@@ -75,6 +75,18 @@ describe('settings’ “Applying for you”', () => {
     expect(kept).toEqual(['review-every-step']);
   });
 
+  it('opens on what the panel’s button does, in that button’s words', async () => {
+    show();
+
+    await expect
+      .element(
+        page.getByText(
+          'When fillfree fills and answers an application with your AI, it goes as far as you choose.',
+        ),
+      )
+      .toBeVisible();
+  });
+
   it('asks for a daily limit under “Submit for me”, and keeps only a whole number from 1 to 50', async () => {
     const { kept } = show();
     await press('Submit for me');

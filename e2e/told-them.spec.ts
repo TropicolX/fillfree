@@ -81,7 +81,7 @@ test('an application fillfree sent keeps every answer as the site took it, and t
 
   // The first application at Practice Studio: nothing was sent there before.
   const first = await panelBeside(context, extensionId, GREENHOUSE);
-  const apply = first.panel.getByRole('button', { name: 'Let fillfree apply' });
+  const apply = first.panel.getByRole('button', { name: 'Apply with my AI' });
   await expect(apply).toBeVisible();
   await expect(first.panel.getByText(/^You applied to /)).toHaveCount(0);
   const keys = await keysOn(first.job);
@@ -150,7 +150,7 @@ test('a second application at a company, under another profile, names the profil
   const first = await panelBeside(context, extensionId, GREENHOUSE);
   const { submit } = await idsOn(serviceWorker, GREENHOUSE);
   openRouter.agentSteps.push({ action: 'click', id: submit });
-  await first.panel.getByRole('button', { name: 'Let fillfree apply' }).click();
+  await first.panel.getByRole('button', { name: 'Apply with my AI' }).click();
   await expect(runStatus(first.panel)).toHaveText('Sent. The page said it went through.');
   await first.job.close();
   await first.panel.close();

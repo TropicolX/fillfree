@@ -6,7 +6,7 @@ import { fitInUse } from '../../app/feed/fit-scores';
 import { jobReads } from '../../app/job-reads';
 import { fitHere } from '../../app/panel/fit-here';
 import { letterHere } from '../../app/panel/letter-here';
-import { formUseIn, linkedInUseIn } from '../../app/panel/linkedin-use';
+import { agentUseIn, formUseIn, linkedInUseIn } from '../../app/panel/linkedin-use';
 import type { TemplateId } from '../../documents/template-ids';
 import { KeptLetters } from '../../letters/kept-letters';
 import { answersOf, profileInUse } from '../../app/answers';
@@ -183,6 +183,7 @@ async function start() {
   // Whether they've used the LinkedIn states, which then don't explain themselves.
   const linkedIn = linkedInUseIn(settings);
   const formUse = formUseIn(settings);
+  const agentUse = agentUseIn(settings);
   // The page menu's presses, kept by the background: the tab's address, where the browser says
   // it, tells whether it still shows the page pressed on.
   const menu = besideTabs(sessionMenuSaves(), async (tabId) => (await browser.tabs.get(tabId)).url);
@@ -460,7 +461,7 @@ async function start() {
     whyAt: (address) => saving.whyAt(address),
     // What they told the company before, from the tracker's records (SPEC 2.4).
     told: async (company, address) => toldTo(await records.list(), company, address),
-    // How far the agent goes by itself, for the line under "Let fillfree apply" (SPEC 4.9).
+    // How far the agent goes by itself, for the agent's button and its line (SPEC 4.9).
     agentMode: () => settings.get('agentMode'),
     // Whether they've filled a form before, for what "What goes in" folds (DESIGN 7).
     filled: { before: () => settings.get('filledBefore'), now: markFilled },
@@ -592,6 +593,7 @@ async function start() {
                   people={people}
                   linkedIn={linkedIn}
                   formUse={formUse}
+                  agentUse={agentUse}
                   menu={menu}
                   handSent={handSent}
                   sends={sends}

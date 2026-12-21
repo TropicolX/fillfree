@@ -108,7 +108,7 @@ export interface PanelServices {
   told?: (company: CompanyHere, address: string) => Promise<readonly Sent[]>;
   /**
    * How far the agent goes by itself, as the person chose it in Settings (SPEC 4.9), for the line
-   * under "Let fillfree apply". Left out, or failing, it's the default, "Review before submit".
+   * under the agent's button. Left out, or failing, it's the default, "Review before submit".
    */
   agentMode?: () => Promise<Mode>;
   /**

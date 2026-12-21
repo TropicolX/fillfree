@@ -83,7 +83,7 @@ async function beside({ company = true, chose }: { company?: boolean; chose?: No
 const warning = (name = 'Harbour Ferries asks you not to use AI') =>
   page.getByRole('region', { name });
 const card = () => page.getByRole('region', { name: /^One for you/ });
-const apply = () => page.getByRole('button', { name: 'Let fillfree apply' });
+const apply = () => page.getByRole('button', { name: 'Fill and answer with my AI' });
 
 describe('an employer that asks for no AI, in the side panel', () => {
   it('quotes the employer over the card, offers both choices, and asks their AI nothing meanwhile', async () => {
@@ -163,7 +163,7 @@ describe('an employer that asks for no AI, in the side panel', () => {
     await expect.element(line).not.toHaveFocus();
   });
 
-  it('offers “Let fillfree apply” only once they choose their AI, as the agent is their AI at work', async () => {
+  it('offers “Fill and answer with my AI” only once they choose their AI, as the agent is their AI at work', async () => {
     await beside();
     await expect.element(warning()).toBeVisible();
     await expect.element(apply()).not.toBeInTheDocument();
