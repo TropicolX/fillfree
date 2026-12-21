@@ -6,7 +6,7 @@ import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import { withMotion } from '../../ui/browser-test-motion';
-import { expectLandsInItsLines, overOf } from '../../ui/components/draft-landing.fixture';
+import { expectLandsInItsLines, marksOf, overOf } from '../../ui/components/draft-landing.fixture';
 import type { RecognitionClass } from '../../speech/hear';
 import { WhyCard } from './WhyCard';
 
@@ -677,7 +677,7 @@ describe('the why card', () => {
     await expect.poll(marked).toEqual({ above: true, below: false });
   });
 
-  it('lands a draft just written over its box, each line its own mark, then hands it to the box', async () => {
+  it('writes a new draft in over its box a line at a time, then hands it to the box', async () => {
     await withMotion();
     show();
     // As the practice run's panel has it, the card coming in five staggers after the panel.
@@ -699,15 +699,78 @@ describe('the why card', () => {
       (each) => each.getBoundingClientRect().toJSON() as object,
     );
     expect(drawn).toEqual(under);
-    const mark = over.firstElementChild;
-    if (!(mark instanceof HTMLElement)) throw new Error('no mark');
-    expectLandsInItsLines(box, mark);
-    // On the highlighter, wiping off 320ms after it shows, however late its card came in.
-    expect(getComputedStyle(mark).getPropertyValue('--landed-wiped')).toBe('0%');
-    expect(getComputedStyle(mark).animationDelay).toBe('0.32s');
-    await Promise.all(mark.getAnimations().map(({ finished }) => finished));
+    expectLandsInItsLines(box, over);
+    const marks = marksOf(over);
+    // The box's own caret unseen while the draft is written: the drawn one is its.
+    expect(getComputedStyle(box).caretColor).toBe(UNSEEN);
+    const carets = new Set<string>();
+    // Every animation over the box held at `ms` after the draft came, however late its card did.
+    const hold = (ms: number) => {
+      for (const animation of over.getAnimations({ subtree: true })) {
+        animation.pause();
+        animation.currentTime = ms;
+      }
+    };
+    const written = (mark: Element) =>
+      parseFloat(getComputedStyle(mark).getPropertyValue('--landed-typed'));
+    const caret = (mark: Element) => getComputedStyle(mark, '::after');
+    // Nothing written as it comes; then each line in turn, 12ms a letter, from 100ms, the caret at
+    // the end of what's written, the line before done and its caret gone.
+    hold(0);
+    expect(marks.map(written)).toEqual(marks.map(() => 0));
+    let from = 0;
+    for (const [turn, mark] of marks.entries()) {
+      const letters = mark.textContent.length;
+      hold(100 + 12 * (from + letters / 2));
+      from += letters;
+      marks.forEach((each, index) => {
+        if (index < turn) expect(written(each)).toBe(100);
+        else if (index > turn) expect(written(each)).toBe(0);
+        else expect(written(each)).toBeCloseTo(50, 0);
+      });
+      expect(caret(mark).opacity).toBe('1');
+      carets.add(caret(mark).borderRightColor);
+      const { m41: x } = new DOMMatrix(caret(mark).transform);
+      expect(Math.abs(x + (1 - written(mark) / 100) * mark.offsetWidth)).toBeLessThan(1);
+      if (turn > 0) expect(caret(marks[turn - 1] ?? document.body).opacity).toBe('0');
+    }
+    // All written, and their marks still on, 200ms on; then they wipe off together.
+    hold(100 + 12 * from + 150);
+    expect(marks.map(written)).toEqual(marks.map(() => 100));
+    expect(
+      new Set(marks.map((mark) => getComputedStyle(mark).getPropertyValue('--landed-wiped'))),
+    ).toEqual(new Set(['0%']));
+    const wipes = marks.map((mark) => getComputedStyle(mark).animationDelay.split(', ')[1]);
+    expect(new Set(wipes)).toEqual(new Set([`${String((300 + 12 * from) / 1000)}s`]));
+    for (const animation of over.getAnimations({ subtree: true })) animation.finish();
     await expect.poll(() => overOf(box)).toBeNull();
     expect(getComputedStyle(box).color).not.toBe(UNSEEN);
+    // The drawn caret in the box's words' own colour, as a field's caret is.
+    expect(carets).toEqual(new Set([getComputedStyle(box).color]));
+  });
+
+  it('shows the box’s own caret as the draft’s last line is written, while its marks wipe off', async () => {
+    await withMotion();
+    show();
+    await tap('Growth');
+    await write();
+    const draft = card().getByLabelText('The answer');
+    await expect.element(draft).toHaveFocus();
+    const box = draft.element();
+    const over = overOf(box);
+    const last = over === null ? undefined : marksOf(over).at(-1);
+    if (last === undefined) throw new Error('nothing over the box');
+    expect(getComputedStyle(box).caretColor).toBe(UNSEEN);
+    const writing = last
+      .getAnimations()
+      .find(
+        (animation) =>
+          animation instanceof CSSAnimation && animation.animationName.includes('typed'),
+      );
+    await writing?.finished;
+    await expect.poll(() => getComputedStyle(box).caretColor).not.toBe(UNSEEN);
+    expect(overOf(box)).not.toBeNull();
+    expect(getComputedStyle(box).color).toBe(UNSEEN);
   });
 
   it('lands the draft the person’s AI wrote too, and a key hands it to the box at once', async () => {

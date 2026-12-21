@@ -307,7 +307,12 @@ for (const theme of ['light', 'dark'] as const) {
     // A draft as a light model writes one for these taps, with its line for this job.
     openRouter.whyDraft =
       'I want my work to help small businesses, and I want room to grow as a designer.\n\nFor this job: I like that this team builds tools for independent shops.';
-    await card.getByRole('button', { name: 'Write it' }).click();
+    // Written in a line at a time, then handed to its box.
+    await frames('why-draft', {
+      start: () => card.getByRole('button', { name: 'Write it' }).click(),
+      drawn: () => expect(card.locator('[class*="_written_"]').first()).toBeAttached(),
+      times: [0, 300, 700, 1100, 1500, 1900, 2300, 2700],
+    });
     await expect(card.getByLabel('The answer')).toBeVisible();
     await shot('14-why-draft', { whole: false });
     await card.getByRole('button', { name: 'Use this' }).click();

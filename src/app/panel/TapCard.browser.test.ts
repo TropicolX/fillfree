@@ -8,7 +8,7 @@ import '../../ui/base.css';
 import type { PlantedInstruction } from '../../ai/planted-instructions';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import { withMotion } from '../../ui/browser-test-motion';
-import { expectLandsInItsLines, overOf } from '../../ui/components/draft-landing.fixture';
+import { expectLandsInItsLines, marksOf, overOf } from '../../ui/components/draft-landing.fixture';
 import { fakeRecognition } from '../../speech/fake-recognition';
 import type { Hook } from '../../research/hooks';
 import type { Speech } from '../../ui/components/SayIt';
@@ -192,7 +192,7 @@ describe('a tap card', () => {
     ]);
   });
 
-  it('lands a draft just written on the highlighter, each line its own mark, over the box that holds it', async () => {
+  it('writes a new draft in on the highlighter, a line at a time, over the box that holds it', async () => {
     await withMotion();
     show();
     const box = await written();
@@ -205,13 +205,14 @@ describe('a tap card', () => {
       (each) => each.getBoundingClientRect().toJSON() as object,
     );
     expect(drawn).toEqual(under);
-    const mark = over.firstElementChild;
-    if (!(mark instanceof HTMLElement)) throw new Error('no mark');
-    expectLandsInItsLines(box, mark);
-    // On the highlighter, in its ink, wiping off from 320ms; then the box shows its own words.
-    expect(getComputedStyle(mark).getPropertyValue('--landed-wiped')).toBe('0%');
-    expect(getComputedStyle(mark).animationDelay).toBe('0.32s');
-    await Promise.all(mark.getAnimations().map(({ finished }) => finished));
+    expectLandsInItsLines(box, over);
+    // On the highlighter, in its ink, the first line from 100ms; once every line's mark has wiped
+    // off, the box shows its own words.
+    const [first] = marksOf(over);
+    if (first === undefined) throw new Error('no mark');
+    expect(getComputedStyle(first).getPropertyValue('--landed-wiped')).toBe('0%');
+    expect(getComputedStyle(first).animationDelay).toMatch(/^0\.1s, /u);
+    await Promise.all(over.getAnimations({ subtree: true }).map(({ finished }) => finished));
     await expect.poll(() => overOf(box)).toBeNull();
     expect(getComputedStyle(box).color).not.toBe('rgba(0, 0, 0, 0)');
   });
@@ -226,7 +227,18 @@ describe('a tap card', () => {
     expect(getComputedStyle(box).color).not.toBe('rgba(0, 0, 0, 0)');
   });
 
-  it('lands a draft longer than its box’s four lines over the box as it grows to fit it', async () => {
+  it('hands a landing draft to its box as its words change with no key or press', async () => {
+    await withMotion();
+    show();
+    const box = await written();
+    expect(overOf(box)).not.toBeNull();
+    // As a drop into the box does: the words change, and nothing was pressed in it.
+    await userEvent.fill(page.getByLabelText('The answer'), 'Sea charts, on every crossing');
+    expect(overOf(box)).toBeNull();
+    expect(getComputedStyle(box).color).not.toBe('rgba(0, 0, 0, 0)');
+  });
+
+  it('writes a draft longer than its box’s four lines in within 2s, over the box as it grows to fit it', async () => {
     await withMotion();
     show();
     const box = await written(
@@ -235,8 +247,7 @@ describe('a tap card', () => {
         'soundings and the pilot’s notes from the morning run',
     );
     const over = overOf(box);
-    const mark = over?.firstElementChild;
-    if (over == null || !(mark instanceof HTMLElement)) throw new Error('nothing over the box');
+    if (over === null) throw new Error('nothing over the box');
     const { lineHeight } = getComputedStyle(box);
     expect(box.getBoundingClientRect().height).toBeGreaterThan(5 * parseFloat(lineHeight));
     // The draft follows the box by a resize observer, whose word comes after the next frame's own
@@ -248,7 +259,14 @@ describe('a tap card', () => {
       (each) => each.getBoundingClientRect().toJSON() as object,
     );
     expect(drawn).toEqual(under);
-    expectLandsInItsLines(box, mark);
+    expectLandsInItsLines(box, over);
+    // Faster than 12ms a letter, so its last line is written by 2.1s, from 100ms.
+    const last = marksOf(over).at(-1);
+    if (last === undefined) throw new Error('no mark');
+    const [at = NaN] = getComputedStyle(last).animationDelay.split(', ').map(parseFloat);
+    const [lasts = NaN] = getComputedStyle(last).animationDuration.split(', ').map(parseFloat);
+    expect(at + lasts).toBeCloseTo(2.1, 3);
+    expect(lasts / last.textContent.length).toBeLessThan(0.012);
   });
 
   // Chromium keeps a gutter's room with its test scroll bars hidden; Firefox's take none.
@@ -261,10 +279,10 @@ describe('a tap card', () => {
       document.body.append(room);
       show();
       const box = await written();
-      const mark = overOf(box)?.firstElementChild;
-      if (!(mark instanceof HTMLElement)) throw new Error('nothing over the box');
+      const over = overOf(box);
+      if (over === null) throw new Error('nothing over the box');
       expect(box.offsetWidth - box.clientWidth).toBeGreaterThan(2);
-      expectLandsInItsLines(box, mark);
+      expectLandsInItsLines(box, over);
     },
   );
 
