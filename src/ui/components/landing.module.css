@@ -3,9 +3,15 @@
    the ink clipped to the letters over the yellow, their edge at one place, so each letter takes
    the text's colour as the yellow leaves it, in dark too. It starts `--moment-in` after it shows,
    and `data-at` staggers it. With reduced motion, or the system's colours forced, the words are
-   simply there. A paragraph's lines are each their own mark. The resume step's boxes, read on
-   this visit, land so, and a why card's draft just written (`DraftLanding`). */
+   simply there. A paragraph's lines are each their own mark. A why card's draft just written
+   lands so (`DraftLanding`), and the resume step's boxes, read on this visit, end so (`typed`). */
 @property --landed-wiped {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 100%;
+}
+
+@property --landed-typed {
   syntax: '<percentage>';
   inherits: false;
   initial-value: 100%;
@@ -36,10 +42,55 @@
     animation: landed var(--moment-wipe) var(--ease-in-out) calc(var(--moment-in) + var(--at, 0s))
       both;
   }
+
+  /* Written in first, a box at a time, as a form fills (DESIGN 5.4, the resume step's read): the
+     highlighter grows from the left with a caret at its end, the words coming in on it, `--slot`
+     boxes after the first; 200ms after all `--of` are written, its mark wipes off, `--slot`
+     staggers after the first's. */
+  .landing.typed {
+    --typed-at: calc(var(--moment-stagger) + var(--moment-type) * var(--slot, 0));
+
+    position: relative;
+    clip-path: inset(0 calc(100% - var(--landed-typed)) 0 0);
+    animation:
+      typed var(--moment-type) var(--ease-in-out) var(--typed-at) both,
+      landed var(--moment-wipe) var(--ease-in-out)
+        calc(var(--moment-stagger) * (3 + var(--slot, 0)) + var(--moment-type) * var(--of, 1)) both;
+  }
+
+  /* The caret: the box's width, its right edge the fill's, so the fill's clip shows only it. In
+     the words' own colour, as a field's caret is, so it shows against the ground in dark too. */
+  .landing.typed::after {
+    position: absolute;
+    inset: 0;
+    border-right: var(--border-caret) solid var(--panel-text);
+    content: '';
+    animation:
+      typed-caret var(--moment-type) var(--ease-in-out) var(--typed-at) both,
+      caret-gone var(--moment-out) linear calc(var(--typed-at) + var(--moment-type)) forwards;
+  }
 }
 
 @keyframes landed {
   from {
     --landed-wiped: 0%;
+  }
+}
+
+@keyframes typed {
+  from {
+    --landed-typed: 0%;
+  }
+}
+
+@keyframes typed-caret {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes caret-gone {
+  to {
+    opacity: 0;
   }
 }
