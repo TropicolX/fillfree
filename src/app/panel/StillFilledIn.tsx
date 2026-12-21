@@ -19,27 +19,31 @@ export function StillFilledIn({
   site,
   onShow,
 }: {
-  left: readonly [LeftIn, ...LeftIn[]];
+  /** The undo's own list, kept as it is while the undo stands. */
+  left: readonly LeftIn[];
   site?: SiteName;
   /** Shows the person a field on the page, by its ID: whether it's still there. */
   onShow: (id: string) => Promise<boolean>;
 }) {
   const title = useId();
-  const [first, ...rest] = left;
-  const error = named(
-    NAMED_ERRORS.notTakenOut,
-    rest.length === 0 ? `“${quoted(first.asked)}”` : `these ${String(left.length)} fields`,
-  );
   // One for each undo, so a field "Show me" found gone is said so until the next.
-  const ask = useMemo<Ask>(() => {
+  const ask = useMemo(() => {
     const [head, ...tail] = left;
+    if (head === undefined) return undefined;
     return {
       fields: [
         { id: head.id, words: head.asked },
         ...tail.map(({ id, asked }) => ({ id, words: asked })),
       ],
-    };
+    } satisfies Ask;
   }, [left]);
+  if (ask === undefined) return null;
+  const error = named(
+    NAMED_ERRORS.notTakenOut,
+    ask.fields.length === 1
+      ? `“${quoted(ask.fields[0].words)}”`
+      : `these ${String(left.length)} fields`,
+  );
   return (
     <section className={card['card']} aria-labelledby={title}>
       <h3 id={title} className={card['title']}>

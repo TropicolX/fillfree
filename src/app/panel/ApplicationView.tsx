@@ -630,7 +630,7 @@ function Run({
               </p>
             ) : (
               <StillFilledIn
-                left={[undone[0], ...undone.slice(1)]}
+                left={undone}
                 {...(site === undefined ? {} : { site })}
                 onShow={onShow}
               />
