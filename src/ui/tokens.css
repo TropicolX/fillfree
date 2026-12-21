@@ -39,6 +39,7 @@
   --input-border: #80849e; /* added: 3:1 or better */
   --primary: #2b3bff;
   --on-primary: #ffffff;
+  --primary-veil: #ffffff; /* added: what hover and press lay over it, its words' white */
   --accent: #2b3bff;
   --on-accent: #ffffff; /* added: words on the accent, as on the agent's tag */
 
@@ -472,11 +473,12 @@
   --card-edge: #262a42;
   --input-border: #6e7491;
 
-  /* Changed: the cobalt of done, with ink words, so yellow in dark means only "this needs you",
-     and the hover and press veils of its ink keep its words clear (DESIGN 5.1, "Dark keeps
-     cobalt"). */
-  --primary: #6e86ff;
-  --on-primary: #0e0f1a;
+  /* Changed: cobalt a little lighter, with white words as in light, standing off every dark
+     ground at 3:1; hover and press deepen it with ink, as a veil of its white words would take
+     them under 4.5:1 (DESIGN 5.1, "Dark's cobalt takes white words"). */
+  --primary: #4f5cff;
+  --on-primary: #ffffff;
+  --primary-veil: #0e0f1a;
   --accent: #8ea0ff;
   --on-accent: #0e0f1a;
   --status-text: #daddf5;
@@ -491,8 +493,8 @@
   --destructive: #ff8a8f;
   --on-destructive: #0e0f1a;
 
-  --done: #6e86ff;
-  --on-done: #0e0f1a;
+  --done: #4f5cff;
+  --on-done: #ffffff;
   --current-ring: #f3f5ff;
   --upcoming-segment: #2a2f4a;
   --upcoming-ring: #4a5070;
@@ -548,6 +550,7 @@
   --input-border: #80849e;
   --primary: #2b3bff;
   --on-primary: #ffffff;
+  --primary-veil: #ffffff;
   --accent: #2b3bff;
   --on-accent: #ffffff;
   --status-text: #2b2e45;

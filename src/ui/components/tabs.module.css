@@ -41,13 +41,14 @@
   transition: background-color var(--duration-quick) var(--ease-out);
 }
 
-/* Hover and press veil the pill with its own text colour, as the pill buttons do. */
+/* Hover and press veil the pill with its own text colour, as the pill buttons do; picked, with the
+   main button's veil (DESIGN 5.1). */
 .pill::after {
   content: '';
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: currentcolor;
+  background: var(--own-veil, currentcolor);
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--duration-quick) var(--ease-out);
@@ -62,6 +63,8 @@
 }
 
 .pill[data-selected] {
+  --own-veil: var(--primary-veil);
+
   background: var(--primary);
   color: var(--on-primary);
 }

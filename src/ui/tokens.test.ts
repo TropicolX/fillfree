@@ -52,10 +52,10 @@ const REFERENCE: [role: string, token: string, light: string, dark: string][] = 
   ['Panel muted text', '--panel-muted', '#5b5f7a', '#a9b0d6'],
   ['Panel dividers', '--panel-divider', '#eef0f6', '#262a42'],
   ['Control borders', '--control-border', '#e3e5f0', '#343954'],
-  ['Primary button', '--primary', '#2b3bff', '#6e86ff'],
-  ['Text on primary button', '--on-primary', '#ffffff', '#0e0f1a'],
-  ['Done state fill', '--done', '#2b3bff', '#6e86ff'],
-  ['Icon / text on done fill', '--on-done', '#ffffff', '#0e0f1a'],
+  ['Primary button', '--primary', '#2b3bff', '#4f5cff'],
+  ['Text on primary button', '--on-primary', '#ffffff', '#ffffff'],
+  ['Done state fill', '--done', '#2b3bff', '#4f5cff'],
+  ['Icon / text on done fill', '--on-done', '#ffffff', '#ffffff'],
   ['Current step ring', '--current-ring', '#0e0f1a', '#f3f5ff'],
   ['Accent text and icons in panels', '--accent', '#2b3bff', '#8ea0ff'],
   ['Skeletons and quiet fills', '--upcoming-segment', '#e8eaf3', '#2a2f4a'],
@@ -209,6 +209,8 @@ const PAIRS: [string, string, number][] = [
 /** Colours below 3:1 on purpose, and why that's allowed (DESIGN.md section 5.1, "Contrast"). */
 const EXEMPT: Record<string, string> = {
   '--panel-divider': 'hairlines only separate sections',
+  '--primary-veil':
+    'a thin veil over the main button, checked with its words under hover and press',
   '--control-border': 'every pill button is named by its label',
   '--card-edge': 'a card is told apart by its fill and named by its title',
   '--brand-edge': 'a brand card is named by its title; its edge only marks it off the panel',
@@ -269,7 +271,8 @@ describe('contrast, WCAG 2.2 AA', () => {
     'keeps a filled button’s words clear under its hover and press veils in %s',
     (theme, values) => {
       // Hover and press lay a veil of the button's own words over its fill (button.module.css), so
-      // white words on a fill lose contrast as the veil lightens it.
+      // white words on a fill lose contrast as the veil lightens it. The main button's veil is
+      // its own token, ink in dark, deepening it.
       const veiled = (fill: string, ink: string, share: number) =>
         `#${[0, 1, 2]
           .map((index) => {
@@ -282,15 +285,16 @@ describe('contrast, WCAG 2.2 AA', () => {
           })
           .join('')}`;
       const filled = [
-        ['--on-primary', '--primary'],
-        ['--on-destructive', '--destructive'],
-        ['--on-brand-cta', '--brand-cta'],
-        ['--on-chatgpt-button', '--chatgpt-button'],
+        ['--on-primary', '--primary', '--primary-veil'],
+        ['--on-destructive', '--destructive', '--on-destructive'],
+        ['--on-brand-cta', '--brand-cta', '--on-brand-cta'],
+        ['--on-chatgpt-button', '--chatgpt-button', '--on-chatgpt-button'],
       ] as const;
-      for (const [words, fill] of filled) {
+      for (const [words, fill, over] of filled) {
         for (const veil of ['--veil-hover', '--veil-press']) {
           const [ink, ground] = [values.get(words) ?? '', values.get(fill) ?? ''];
-          const ratio = contrast(ink, veiled(ground, ink, Number(values.get(veil))));
+          const laid = values.get(over) ?? '';
+          const ratio = contrast(ink, veiled(ground, laid, Number(values.get(veil))));
           expect(
             ratio,
             `${words} on ${fill} under ${veil} in ${theme}: ${ratio.toFixed(2)}:1`,

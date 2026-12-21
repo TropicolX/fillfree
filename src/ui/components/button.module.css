@@ -16,13 +16,14 @@
   transition: transform var(--duration-quick) var(--ease-out);
 }
 
-/* Hover and press veil the fill with the button's own text colour, in either theme. */
+/* Hover and press veil the fill with the button's own text colour, in either theme; the main
+   button's with `--primary-veil`, which deepens it in dark (DESIGN 5.1). */
 .button::after {
   content: '';
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: currentcolor;
+  background: var(--own-veil, currentcolor);
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--duration-quick) var(--ease-out);
@@ -58,6 +59,7 @@
 .primary {
   --own-fill: var(--primary);
   --own-ink: var(--on-primary);
+  --own-veil: var(--primary-veil);
 
   height: var(--button-primary-height);
   padding: 0 var(--space-6);
@@ -93,6 +95,7 @@
 .primary.destructive {
   --own-fill: var(--destructive);
   --own-ink: var(--on-destructive);
+  --own-veil: var(--on-destructive);
 }
 
 /* An answer in a "one for you" card: the panel's fill inside the card's own border colour. Two short
