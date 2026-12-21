@@ -66,14 +66,15 @@ test('says they are set by the name they wrote, counts the answers saved, and go
     page.getByText('on a new site, fillfree asks before it does anything.'),
   ).toBeVisible();
   // Beside the words, the record of what setup gave fillfree: the resume read, the answers, and
-  // "Not now" for the rest.
+  // "Not now" for the rest, the practice run skipped among them.
   const record = page.getByRole('region', { name: 'Your setup' });
-  await expect(record.locator('p').first()).toHaveText('Your setup2 of 5');
+  await expect(record.locator('p').first()).toHaveText('Your setup2 of 6');
   await expect(record.locator('dd')).toHaveText([
     '2 roles · 1 degree · 4 skills',
     'Not now',
     'Not now',
     '2 saved',
+    'Not now',
     'Not now',
   ]);
   // Only the next steps that exist.

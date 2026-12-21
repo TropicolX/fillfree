@@ -42,7 +42,9 @@ test('on step 1, beside the title: the resume to add, then read and counted', as
   await expect(row(page, 'Resume')).toHaveText('To add');
   await expect(row(page, 'AI')).toHaveText('To pick');
   await expect(current(page)).toHaveText('Resume');
-  await expect(soFar(page).locator('p').first()).toHaveText('So far0 of 5');
+  // No title or count of its own: the bar's "Step 1 of 6" is the one count on screen.
+  await expect(soFar(page).getByText(/So far|of 6/)).toHaveCount(0);
+  await expect(page.getByText('Step 1 of 6', { exact: false })).toBeVisible();
   const box = await soFar(page).boundingBox();
   const lead = await page.getByRole('main').locator('h1 + p').boundingBox();
   const title = await page.getByRole('heading', { level: 1 }).boundingBox();
@@ -52,7 +54,7 @@ test('on step 1, beside the title: the resume to add, then read and counted', as
   // Read, it's counted; the box under the title says it aloud, so the form doesn't too.
   await giveResume(page);
   await expect(row(page, 'Resume')).toHaveText('2 roles · 1 degree · 4 skills');
-  await expect(soFar(page).locator('p').first()).toHaveText('So far1 of 5');
+  await expect(soFar(page).locator('[data-state="done"]')).toHaveCount(1);
   await expect(page.getByRole('status')).toHaveCount(1);
 });
 
@@ -85,6 +87,7 @@ test('says on step 2 what the resume read found, beside the title, and what’s 
     ['Profile', 'To check'],
     ['Answers', 'To answer'],
     ['Toolbar', 'To pin'],
+    ['Practice', 'To try'],
   ] as const) {
     await expect(row(page, label)).toHaveText(words);
   }
@@ -293,8 +296,8 @@ test('in a narrow window, a read that failed is seen: the resume’s row alone, 
   await releaseReads(page);
   await expect(row(page, 'Resume')).toBeVisible();
   await expect(row(page, 'Resume')).toHaveText('Couldn’t read it · Try another');
-  await expect(soFar(page).locator('p').first()).toBeHidden();
   await expect(row(page, 'AI')).toBeHidden();
+  await expect(row(page, 'Practice')).toBeHidden();
 });
 
 /** The space between the title and its lead, and how tall the title is. */
@@ -384,6 +387,8 @@ test('on the steps after, it says what each gave as it’s finished, beside each
   await expect(soFar(page).locator('[data-sweep]')).toHaveCount(0);
   await expect(row(page, 'Toolbar')).toHaveText('To pin');
   await expect(current(page)).toHaveText('Toolbar');
+  // The practice run after it, still to try: its step has its side panel instead of So far.
+  await expect(row(page, 'Practice')).toHaveText('To try');
 });
 
 test('isn’t there on a visit from settings, only on first setup', async ({ page, extensionId }) => {

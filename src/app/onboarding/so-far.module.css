@@ -6,19 +6,16 @@
   gap: var(--space-2-5);
 }
 
-/* "So far", and at its end how many rows are done, "2 of 5". */
+/* The card's "Your setup", and at its end how many rows are done, "2 of 6". Beside the steps
+   there's no title, so the bar's "Step 2 of 6" is the one count on screen. */
 .title {
   display: flex;
   gap: var(--space-3);
   justify-content: space-between;
   margin: 0;
-  color: var(--panel-text);
-  font: var(--type-field-label);
 }
 
 .count {
-  color: var(--panel-muted);
-  font: var(--type-small);
   font-variant-numeric: tabular-nums;
 }
 
@@ -173,7 +170,6 @@
     clip-path: inset(50%);
   }
 
-  .soFar[data-failed] .title,
   .soFar[data-failed] .row:not(:first-child) {
     display: none;
   }
@@ -210,8 +206,9 @@
   letter-spacing: normal;
 }
 
+/* Its six rows 8px apart, so on the welcome at 1440 by 900 it's no taller than the words. */
 .soFar[data-card] .rows {
-  gap: var(--space-3) var(--space-5);
+  gap: var(--space-2) var(--space-5);
 }
 
 .soFar[data-card] .label {
@@ -252,15 +249,17 @@
 }
 
 /* On the welcome, a card under 440px inside keeps each row on one line, as its words are short, a
-   size down, so the drawing is no taller than the words beside it. */
+   size down, its six rows 24px apart as beside the steps, so the drawing is no taller than the
+   words beside it. */
 @container (width < 440px) {
   .soFar[data-ahead] .rows {
-    gap: var(--space-2) var(--space-5);
+    gap: var(--space-1-5) var(--space-5);
   }
 
   .soFar[data-ahead] .label,
   .soFar[data-ahead] .value {
     font: var(--type-row);
+    line-height: normal;
   }
 
   .soFar[data-ahead] .marker {
@@ -275,7 +274,7 @@
 }
 
 /* A welcome card too narrow for what's to come beside its labels (the stage's leftover beside the
-   words, at 900px and under): the five rows by their labels alone, their words heard, not seen. */
+   words, at 900px and under): the six rows by their labels alone, their words heard, not seen. */
 @container (width < 200px) {
   .soFar[data-ahead] .rows {
     grid-template-columns: minmax(0, 1fr);

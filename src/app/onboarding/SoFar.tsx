@@ -19,6 +19,7 @@ const ROWS = [
   { label: 'Profile', step: 'profile' },
   { label: 'Answers', step: 'answers' },
   { label: 'Toolbar', step: 'pin' },
+  { label: 'Practice', step: 'practice' },
 ] as const;
 
 type Row = (typeof ROWS)[number];
@@ -71,6 +72,7 @@ const TO_COME: Record<Row['step'], string> = {
   profile: 'To check',
   answers: 'To answer',
   pin: 'To pin',
+  practice: 'To try',
 };
 
 const toCome = (row: Row) => <span className={styles['toCome']}>{TO_COME[row.step]}</span>;
@@ -83,8 +85,9 @@ const notNow = <span className={styles['passed']}>Not now</span>;
 /**
  * What setup has given fillfree so far (SPEC 4.1), beside the title of steps 1 to 5: a short form
  * of its own, as the resume step's box is, a row each for the resume, the AI, the profile, the
- * answers and the toolbar. A row not reached holds a bar; a row done says what's there; a row passed
- * over says "Not now". The step done on this visit takes the highlighter, swept in behind its words.
+ * answers, the toolbar and the practice run, whose step has its side panel here instead. A row
+ * not reached holds a bar; a row done says what's there; a row passed over says "Not now". The
+ * step done on this visit takes the highlighter, swept in behind its words.
  * The resume's row says the read as it goes, as the top bar's pill did: its bar with the highlighter
  * running while it's read, its counts rolling up when it's read on this step, and, from a later
  * step, a way back to step 1 when it couldn't be read. One status line says each change aloud, but
@@ -155,6 +158,8 @@ export function SoFar({
         return answers > 0 && !(index === here && !done.includes('answers'));
       case 'pin':
         return done.includes('pin');
+      case 'practice':
+        return done.includes('practice');
     }
   };
 
@@ -189,6 +194,9 @@ export function SoFar({
       case 'pin':
         if (done.includes('pin')) return words(row, 'Pinned');
         return passed ? notNow : toCome(row);
+      case 'practice':
+        if (done.includes('practice')) return words(row, 'Tried');
+        return passed ? notNow : toCome(row);
     }
   };
 
@@ -201,22 +209,25 @@ export function SoFar({
 
   return (
     <section
-      aria-labelledby={title}
+      // Beside the steps it's untitled, so the bar's "Step 2 of 6" is the one count on screen.
+      {...(card ? { 'aria-labelledby': title } : { 'aria-label': 'So far' })}
       className={styles['soFar']}
       data-failed={resume.status === 'error' && step !== 'resume' && !card ? '' : undefined}
       data-card={card ? '' : undefined}
       data-ahead={ahead ? '' : undefined}
     >
-      {/* The region is named by its title alone: the count beside it changes as rows are done. */}
-      <p className={styles['title']}>
-        <span id={title}>{card ? 'Your setup' : 'So far'}</span>
-        {/* None on the welcome, where nothing's done yet the first time. */}
-        {!ahead && (
-          <span className={styles['count']}>
-            {String(doneCount)} of {String(ROWS.length)}
-          </span>
-        )}
-      </p>
+      {/* The card's region is named by its title alone: the count beside it changes as rows are
+          done. None on the welcome, where nothing's done yet the first time. */}
+      {card && (
+        <p className={styles['title']}>
+          <span id={title}>Your setup</span>
+          {!ahead && (
+            <span className={styles['count']}>
+              {String(doneCount)} of {String(ROWS.length)}
+            </span>
+          )}
+        </p>
+      )}
       <dl className={styles['rows']}>
         {ROWS.map((row, index) => (
           <div
