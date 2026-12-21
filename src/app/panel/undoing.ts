@@ -1,12 +1,14 @@
 import type { Desk } from './desk';
 import { askedBy } from './run-words';
+import type { LeftIn } from './seen';
 
 /**
  * Takes out of the page what the runs on this visit put in (SPEC 5's trust item, "can stop or
  * undo it"), the last first, each only where its field still holds exactly that: a field the
  * person has changed since is theirs. An answer given on a card is theirs too, and stays. The
  * page is then looked at afresh, so the form is planned as it stands and can be filled again.
- * What couldn't be taken out is said by its question, to be changed on the page.
+ * What couldn't be taken out is said by its question, to be changed on the page, and kept by its
+ * field, to be shown there.
  */
 export const undoing = (desk: Desk) =>
   async function undo(): Promise<boolean> {
@@ -14,11 +16,11 @@ export const undoing = (desk: Desk) =>
     if (before.is !== 'application' || desk.busy() || desk.put.length === 0) return false;
     const { empty } = desk.formIn(before.tabId, before.frame);
     if (empty === undefined) return false;
-    const stuck: string[] = [];
+    const stuck: LeftIn[] = [];
     /** A field still holds what fillfree put in: said by its question, in the form's order. */
     const stillIn = (id: string) => {
       const step = before.steps.find((each) => each.field.id === id);
-      if (step !== undefined) stuck.unshift(askedBy(step.field));
+      if (step !== undefined) stuck.unshift({ id, asked: askedBy(step.field) });
     };
     const pending = desk.put.toReversed();
     const stands = await desk.alone(async () => {

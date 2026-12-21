@@ -130,6 +130,7 @@ export function formIn(
     adds: async () => (await send('readAdds', {})).adds,
     add: (id) => send('pressAdd', { id }),
     empty: (id, was) => send('emptyField', { id, was }),
+    show: async (id) => (await send('showField', { id })).shown,
   };
 }
 

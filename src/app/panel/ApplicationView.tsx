@@ -39,6 +39,7 @@ import { jobNamed, overJob } from './job-named';
 import { PanelFooter } from './PanelFooter';
 import { READ_EASY_APPLY } from './AskHere';
 import { RunSaid } from './RunSaid';
+import { StillFilledIn } from './StillFilledIn';
 import { FinishWeek } from './FinishWeek';
 import { SENT_BY_THEM } from './finish-week';
 import styles from './application.module.css';
@@ -172,6 +173,7 @@ function Run({
   onUntick,
   onSearch,
   onUndo,
+  onShow,
   onChange,
   onKeep,
   onKeepStory,
@@ -622,31 +624,15 @@ function Run({
           )}
           {/* What an undo did, said as it happens: all out, or what's left to change by hand. */}
           {undone !== null &&
-            (undone.length === 0 ? (
+            (undone[0] === undefined ? (
               <p aria-live="polite" className={styles['reading']}>
                 Took out what fillfree filled. What you changed or answered yourself is as it was.
               </p>
             ) : (
-              <Failure
-                error={named(
-                  NAMED_ERRORS.notTakenOut,
-                  undone.length === 1
-                    ? `“${quoted(undone[0] ?? '')}”`
-                    : `these ${String(undone.length)} fields`,
-                )}
-                details={
-                  undone.length > 1 ? (
-                    <ul className={styles['leftIn']} aria-label="Fields still filled in">
-                      {undone.map((asked, at) => (
-                        <li key={`${String(at)} ${asked}`}>{quoted(asked)}</li>
-                      ))}
-                    </ul>
-                  ) : undefined
-                }
-                role="status"
-                className={styles['refused']}
-                step="form"
-                site={site}
+              <StillFilledIn
+                left={undone}
+                {...(site === undefined ? {} : { site })}
+                onShow={onShow}
               />
             ))}
           {(entries.length > 0 || shared !== undefined) && (

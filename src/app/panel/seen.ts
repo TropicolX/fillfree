@@ -626,11 +626,18 @@ export type Seen =
        */
       drafts: readonly Draft[];
       /**
-       * What the last undo left in: the questions, in the form's words, whose answers it couldn't
-       * take out, for the person to change on the page. None, where all of it came out.
+       * What the last undo left in: the fields whose answers it couldn't take out, each with its
+       * question in the form's words, for the person to change on the page. None, where all of
+       * it came out.
        */
-      undone: readonly string[] | null;
+      undone: readonly LeftIn[] | null;
     };
+
+/** A field an undo couldn't take fillfree's answer out of: its ID and its question. */
+export interface LeftIn {
+  id: string;
+  asked: string;
+}
 
 /** A how-you-work answer kept for one profile, and whether it's every profile's now. */
 export interface Shared {

@@ -42,6 +42,8 @@ export interface ApplicationActions {
   onSearch: (id: string, words: string) => Promise<void>;
   /** Takes out of the page what fillfree's runs put in, where it's still as they left it. */
   onUndo: () => Promise<void>;
+  /** Brings a field into view on the page and flashes its ring: whether it's there to show. */
+  onShow: (id: string) => Promise<boolean>;
   /** Goes back to the last answer given on a card, to change it. */
   onChange: () => void;
   /** Keeps the answer gone back to as it is. */

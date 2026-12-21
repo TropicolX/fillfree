@@ -22,10 +22,17 @@ const AFTER = new Set(['filled', 'stopped', 'nothing']);
  * to attach, an open question), each a run filled without being sure of, and, once a run has
  * finished, each it tried that didn't take (seen live on Greenhouse). Nothing before
  * "Fill it", while a run is on, or on any other page; and not what a stopped run can still fill,
- * which is "Fill the rest"'s.
+ * which is "Fill the rest"'s. After an undo, each field it couldn't take out, as its card points
+ * at them (DESIGN 7, "An undo that left fields in").
  */
 export function ringsOf(seen: Seen): Rings | undefined {
-  if (seen.is !== 'application' || !AFTER.has(seen.run.state)) return undefined;
+  if (seen.is !== 'application') return undefined;
+  const stillIn = (seen.undone ?? []).map(({ id }) => id);
+  if (!AFTER.has(seen.run.state)) {
+    return stillIn.length === 0
+      ? undefined
+      : { tabId: seen.tabId, frame: seen.frame, ids: stillIn };
+  }
   const finished = seen.run.state === 'filled';
   const left = seen.steps
     .filter(
@@ -33,7 +40,8 @@ export function ringsOf(seen: Seen): Rings | undefined {
         by === 'person' || by === 'model' || by === 'upload' || (by === 'code' && finished),
     )
     .map(({ field }) => field.id);
-  return { tabId: seen.tabId, frame: seen.frame, ids: [...new Set([...left, ...seen.unsure])] };
+  const ids = [...new Set([...left, ...seen.unsure, ...stillIn])];
+  return { tabId: seen.tabId, frame: seen.frame, ids };
 }
 
 /** What the auto-apply agent is acting on, to ring on the page: in which tab and frame, and how. */
