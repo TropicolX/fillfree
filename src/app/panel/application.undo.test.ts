@@ -123,13 +123,16 @@ describe('undoing a fill from the side panel', () => {
     expect(application(app.seen())).toMatchObject({ undone: [] });
   });
 
-  it('says which answers it couldn’t take out, by their questions, in the form’s order', async () => {
+  it('says which answers it couldn’t take out, by their fields and questions, in the form’s order', async () => {
     const { app, world } = await filled();
     world.stuck = ['e1', 'e3'];
 
     await app.undo();
 
-    expect(application(app.seen()).undone).toEqual(['First name', 'Email']);
+    expect(application(app.seen()).undone).toEqual([
+      { id: 'e1', asked: 'First name' },
+      { id: 'e3', asked: 'Email' },
+    ]);
   });
 
   it('when the page stops answering partway, says which answers are still in the form', async () => {
@@ -142,7 +145,10 @@ describe('undoing a fill from the side panel', () => {
     expect(world.emptied.map(([id]) => id)).toEqual(['e3']);
     expect(fields.map(({ value }) => value)).toEqual(['Linnea', 'Haverkamp', '', '']);
     // Never called done: both are named, in the form's order, to be changed on the page.
-    expect(application(app.seen()).undone).toEqual(['First name', 'Last name']);
+    expect(application(app.seen()).undone).toEqual([
+      { id: 'e1', asked: 'First name' },
+      { id: 'e2', asked: 'Last name' },
+    ]);
   });
 
   it('says nothing more of the last undo once a run begins again', async () => {

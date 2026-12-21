@@ -92,6 +92,18 @@ describe('what’s ringed on the page', () => {
     expect(ringsOf({ is: 'elsewhere' })).toBeUndefined();
   });
 
+  it('after an undo, each field it couldn’t take out, as its card points at them', () => {
+    const ready = beside({ state: 'ready', fillable: 1, total: 3 }, [NAME, WHY, SPONSOR]);
+    if (ready.is !== 'application') throw new Error('Not beside an application');
+    const undone = [
+      { id: 'e1', asked: 'Name' },
+      { id: 'e5', asked: 'Email' },
+    ];
+    expect(ringsOf({ ...ready, undone })).toEqual({ tabId: 7, frame: 'top', ids: ['e1', 'e5'] });
+    // Filled again: the person's, and the undo's, once each.
+    expect(ringsOf({ ...ready, undone, run: FILLED })?.ids).toEqual(['e2', 'e3', 'e1', 'e5']);
+  });
+
   it('every field the person has, where there’s nothing fillfree can fill', () => {
     expect(ringsOf(beside({ state: 'nothing', yours: 2 }, [WHY, SPONSOR]))?.ids).toEqual([
       'e2',

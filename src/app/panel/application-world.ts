@@ -108,6 +108,7 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
     overs: [],
     emptied: [],
     stuck: [],
+    shown: [],
     breaksAt: null,
     waited: [],
     counted: [],
@@ -258,6 +259,11 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
       target.value = Array.isArray(target.value) ? [] : '';
       target.options = target.options.map((each) => ({ ...each, chosen: false }));
       return Promise.resolve({ done: true });
+    },
+    show: (id) => {
+      if (world.gone) return Promise.reject(new MessageError('NoReceiver', 'Nothing answered.'));
+      world.shown.push(id);
+      return Promise.resolve(fields.some((each) => each.id === id));
     },
     attach: (id, file) => {
       if (world.gone) return Promise.reject(new MessageError('NoReceiver', 'Nothing answered.'));

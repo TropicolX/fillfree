@@ -760,6 +760,16 @@ export function createApplication({
       });
       return took;
     },
+    /**
+     * Brings a field of the form beside the panel into view and flashes its ring, at "Show me":
+     * whether it's on the page to show.
+     */
+    show: async (id: string): Promise<boolean> => {
+      const seen = desk.seen();
+      if (seen.is !== 'application') return false;
+      const { show } = desk.formIn(seen.tabId, seen.frame);
+      return show === undefined ? false : show(id).catch(() => false);
+    },
     /** Stops a run before its next field. */
     stop: () => {
       stopping = true;

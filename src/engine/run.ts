@@ -41,6 +41,11 @@ export interface FormPage {
    */
   empty?: (id: string, was: string) => Promise<EmptyResult>;
   /**
+   * Brings a field into the middle of the window and flashes its ring, at the person's press of
+   * "Show me": whether it's on the page to show. Left out by a page that can't.
+   */
+  show?: (id: string) => Promise<boolean>;
+  /**
    * The form's own buttons that add a group of questions, each with what it adds ("Work
    * Experience"). Left out by a page that can't.
    */

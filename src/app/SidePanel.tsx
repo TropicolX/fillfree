@@ -368,6 +368,7 @@ export function SidePanel({
               onUntick={application.untick}
               onSearch={application.search}
               onUndo={application.undo}
+              onShow={application.show}
               onChange={application.change}
               onKeep={application.keep}
               onKeepStory={(told) => void application.keepStory(told)}
