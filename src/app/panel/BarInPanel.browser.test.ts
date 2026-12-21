@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import type { Field } from '../../page/snapshot/fields';
@@ -11,6 +11,7 @@ import type { AgentPanel } from './agent-panel';
 import { field, panel, settled, TITLE } from './application-world';
 import { RunSaid } from './RunSaid';
 import { withMotion } from '../../ui/browser-test-motion';
+import { ticksIn } from '../../ui/components/ticks.fixture';
 
 /*
  * Beside a form, each section's marker is its progress (DESIGN 7, "The form's steps carry its
@@ -92,6 +93,30 @@ const rings = () =>
     });
 
 describe('the side panel’s steps beside a form', () => {
+  it('ticks the line’s counts as an answer lands, what’s filled up and what’s left down', async () => {
+    await withMotion();
+    const made = await beside();
+    await made.app.fill();
+    await settled();
+    const line = page.getByRole('status').first();
+    await expect.element(line).toHaveTextContent('Filled 3 of 5 fields. 2 left for you.');
+    expect(ticksIn(line.element())).toEqual([
+      ['3', undefined],
+      ['5', undefined],
+      ['2', undefined],
+    ]);
+
+    await userEvent.fill(page.getByRole('textbox', { name: 'Phone' }), '07700 900123');
+    await userEvent.click(page.getByRole('button', { name: 'Fill it in' }));
+
+    await expect.element(line).toHaveTextContent('Filled 4 of 5 fields. 1 left for you.');
+    expect(ticksIn(line.element())).toEqual([
+      ['4', 'up'],
+      ['5', undefined],
+      ['1', 'down'],
+    ]);
+  });
+
   it('before a run, rings each section with the person’s fields on the highlighter, and no bar', async () => {
     await beside();
     await expect
@@ -122,7 +147,11 @@ describe('the side panel’s steps beside a form', () => {
     const made = await beside();
     const line = page.getByRole('status').first();
     await expect.element(line).toHaveTextContent('Ready to fill 3 of 5 fields.');
-    const marks = () => [...line.element().querySelectorAll('span')];
+    // What's on the highlighter: a span with its band behind it. The line's counts are spans too.
+    const marks = () =>
+      [...line.element().querySelectorAll('span')].filter(
+        (span) => getComputedStyle(span, '::before').backgroundColor === 'rgb(255, 228, 92)',
+      );
     expect(marks().map(({ textContent }) => textContent)).toEqual(['3 of 5']);
     const [mark] = marks();
     expect(mark && getComputedStyle(mark, '::before').backgroundColor).toBe('rgb(255, 228, 92)');

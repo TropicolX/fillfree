@@ -5,7 +5,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import '../tokens.css';
 import '../base.css';
 import { contrast } from '../browser-test-contrast';
-import { Segments, TargetBar } from './Progress';
+import { withMotion } from '../browser-test-motion';
+import { Segments, Steps, TargetBar } from './Progress';
+import { ticksIn } from './ticks.fixture';
 
 /*
  * A progress bar's segments (DESIGN 6, "Progress"): a segment to come is an empty slot whose edge
@@ -66,5 +68,25 @@ describe('a progress bar’s segments', () => {
     expect(getComputedStyle(bar).backgroundImage).toBe(
       'linear-gradient(to right, rgb(43, 59, 255) 10%, rgba(0, 0, 0, 0) 10%)',
     );
+  });
+});
+
+describe('a form’s step rows', () => {
+  it('tick a row’s count as an answer lands, and leave the others still', async () => {
+    await withMotion();
+    const rows = (left: number) =>
+      createElement(Steps, {
+        steps: [
+          { label: 'Contact details', state: 'current', note: `${String(left)} left`, done: 0.5 },
+          { label: 'Questions', state: 'upcoming', note: '1 left, optional', done: 0 },
+        ],
+      });
+    const host = show(rows(2));
+    flushSync(() => {
+      root?.render(rows(1));
+    });
+    const [contact, questions] = host.querySelectorAll('li');
+    expect(contact && ticksIn(contact)).toEqual([['1', 'down']]);
+    expect(questions && ticksIn(questions)).toEqual([['1', undefined]]);
   });
 });
