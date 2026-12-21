@@ -412,6 +412,8 @@
   --moment-sweep: 560ms; /* the highlighter sweeping in behind its word */
   --moment-grow: 700ms; /* a field filling, and its caret */
   --moment-type: 500ms; /* added: a resume box's words written in, its caret at their end */
+  --moment-letter: 12ms; /* added: a draft's letter written in, its lines one after another */
+  --moment-write: 2s; /* added: the most a draft takes to be written in, however long */
   --moment-segment: 480ms; /* a progress segment filling */
   --moment-tick: 240ms; /* added: a ticked box's check drawing in */
   --moment-pick: 360ms; /* a chosen answer filling from the left */

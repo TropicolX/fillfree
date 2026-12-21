@@ -3,8 +3,8 @@
    the ink clipped to the letters over the yellow, their edge at one place, so each letter takes
    the text's colour as the yellow leaves it, in dark too. It starts `--moment-in` after it shows,
    and `data-at` staggers it. With reduced motion, or the system's colours forced, the words are
-   simply there. A paragraph's lines are each their own mark. A why card's draft just written
-   lands so (`DraftLanding`), and the resume step's boxes, read on this visit, end so (`typed`). */
+   simply there. A paragraph's lines are each their own mark. The resume step's boxes, read on
+   this visit, end so (`typed`), as does a draft just written (`written`, `DraftLanding`). */
 @property --landed-wiped {
   syntax: '<percentage>';
   inherits: false;
@@ -49,25 +49,53 @@
      staggers after the first's. */
   .landing.typed {
     --typed-at: calc(var(--moment-stagger) + var(--moment-type) * var(--slot, 0));
+    --typed-for: var(--moment-type);
+    --typed-ease: var(--ease-in-out);
+    --wiped-at: calc(
+      var(--moment-stagger) * (3 + var(--slot, 0)) + var(--moment-type) * var(--of, 1)
+    );
+  }
 
+  /* A draft just written, written in a line at a time (DESIGN 6, the tap cards): each line its
+     own mark, `--line-from` letters into the draft's `--letters`, `--moment-letter` a letter, or
+     faster so the whole is in within `--moment-write`, at a steady pace from line to line; 200ms
+     after the last, every mark wipes off together. Each line stays on its line. */
+  .landing.written {
+    --pace: min(var(--moment-letter), var(--moment-write) / var(--letters, 1));
+    --typed-at: calc(var(--moment-stagger) + var(--pace) * var(--line-from, 0));
+    --typed-for: calc(var(--pace) * var(--line-letters, 0));
+    --typed-ease: linear;
+    --wiped-at: calc(var(--moment-stagger) * 3 + var(--pace) * var(--letters, 0));
+
+    white-space: pre;
+  }
+
+  .landing.typed,
+  .landing.written {
     position: relative;
     clip-path: inset(0 calc(100% - var(--landed-typed)) 0 0);
     animation:
-      typed var(--moment-type) var(--ease-in-out) var(--typed-at) both,
-      landed var(--moment-wipe) var(--ease-in-out)
-        calc(var(--moment-stagger) * (3 + var(--slot, 0)) + var(--moment-type) * var(--of, 1)) both;
+      typed var(--typed-for) var(--typed-ease) var(--typed-at) both,
+      landed var(--moment-wipe) var(--ease-in-out) var(--wiped-at) both;
   }
 
   /* The caret: the box's width, its right edge the fill's, so the fill's clip shows only it. In
-     the words' own colour, as a field's caret is, so it shows against the ground in dark too. */
-  .landing.typed::after {
+     the words' own colour, as a field's caret is, so it shows against the ground in dark too. It
+     fades once at the end; a draft's caret leaves a line for the next at once. */
+  .landing.typed::after,
+  .landing.written::after {
     position: absolute;
     inset: 0;
     border-right: var(--border-caret) solid var(--panel-text);
     content: '';
     animation:
-      typed-caret var(--moment-type) var(--ease-in-out) var(--typed-at) both,
-      caret-gone var(--moment-out) linear calc(var(--typed-at) + var(--moment-type)) forwards;
+      typed-caret var(--typed-for) var(--typed-ease) var(--typed-at) both,
+      caret-gone var(--caret-out, var(--moment-out)) linear calc(var(--typed-at) + var(--typed-for))
+        forwards;
+  }
+
+  .landing.written:not(:last-of-type)::after {
+    --caret-out: 0s;
   }
 }
 

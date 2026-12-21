@@ -30,32 +30,24 @@ function boxStarts(box: HTMLTextAreaElement) {
   return starts;
 }
 
-/** The words that start a line as drawn: where a word's first letter is lower than the last's. */
-function drawnStarts(mark: Element) {
-  const text = mark.firstChild;
-  if (!(text instanceof Text)) throw new Error('no words in the mark');
-  const starts: string[] = [];
-  let at = 0;
-  let above: number | undefined;
-  for (const word of text.data.split(' ')) {
-    const letter = document.createRange();
-    letter.setStart(text, at);
-    letter.setEnd(text, at + 1);
-    const top = letter.getBoundingClientRect().top;
-    if (above !== undefined && top > above) starts.push(word);
-    above = top;
-    at += word.length + 1;
-  }
-  return starts;
-}
+/** For a browser test: the marks a draft is written in with over its box, one a line. */
+export const marksOf = (over: Element) =>
+  [...over.children].filter((child) => child instanceof HTMLSpanElement);
 
 /**
- * For a browser test: the draft landing over its box breaks its lines where the box does, each
- * line its own mark, and it has more than one.
+ * For a browser test: the draft written in over its box breaks its lines where the box does, each
+ * line its own mark on a line of its own, one under the other, and it has more than one.
  */
-export function expectLandsInItsLines(box: HTMLTextAreaElement, mark: Element) {
+export function expectLandsInItsLines(box: HTMLTextAreaElement, over: Element) {
   const starts = boxStarts(box);
   expect(starts.length).toBeGreaterThan(0);
-  expect(drawnStarts(mark)).toEqual(starts);
-  expect(mark.getClientRects()).toHaveLength(starts.length + 1);
+  const marks = marksOf(over);
+  expect(marks.slice(1).map((mark) => mark.textContent.split(' ')[0])).toEqual(starts);
+  const lineHeight = parseFloat(getComputedStyle(box).lineHeight);
+  const top = marks[0]?.getBoundingClientRect().top ?? NaN;
+  marks.forEach((mark, index) => {
+    expect(mark.getClientRects()).toHaveLength(1);
+    expect(mark.getBoundingClientRect().top - top).toBeCloseTo(index * lineHeight, 0);
+  });
+  expect(over.textContent).toBe(box.value);
 }
