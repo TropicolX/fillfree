@@ -18,10 +18,10 @@ const handover = (file: string, job: number, embeds?: StandIn): StandIn => ({
   ...(embeds === undefined ? {} : { embeds }),
 });
 
-/** Presses "Let fillfree apply" and waits for the run to stop, saying why. */
+/** Presses "Fill and answer with my AI" and waits for the run to stop, saying why. */
 async function applyOn(panel: Page, says: string) {
-  await expect(panel.getByRole('button', { name: 'Let fillfree apply' })).toBeVisible();
-  await panel.getByRole('button', { name: 'Let fillfree apply' }).click();
+  await expect(panel.getByRole('button', { name: 'Fill and answer with my AI' })).toBeVisible();
+  await panel.getByRole('button', { name: 'Fill and answer with my AI' }).click();
   await expect(runStatus(panel)).toHaveText(says);
 }
 

@@ -212,7 +212,7 @@ export function JobDetail({
                 )}
               </div>
               {/* What Apply does, where it opens a form: the others say what they do. Nothing about
-                  sending, as the panel's "Let fillfree apply" may send it in "Submit for me", and
+                  sending, as the panel's "Apply with my AI" may send it in "Submit for me", and
                   its own caption says what it does in their mode. */}
               {sent === undefined && whereToApply(job) !== undefined && (
                 <p className={styles['applyHint']}>

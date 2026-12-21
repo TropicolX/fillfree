@@ -32,7 +32,7 @@ test('lets fillfree apply on a Greenhouse page: code first, the agent’s answer
     { action: 'click', id: submit },
   );
 
-  await panel.getByRole('button', { name: 'Let fillfree apply' }).click();
+  await panel.getByRole('button', { name: 'Fill and answer with my AI' }).click();
 
   // Under review before submit, the default: it stops before the submit, for the person.
   await expect(runStatus(panel)).toHaveText('Ready to submit. Check it, then submit it yourself.');
@@ -51,7 +51,7 @@ test('lets fillfree apply on a Greenhouse page: code first, the agent’s answer
   }
 
   await panel.getByRole('button', { name: 'Back to the form' }).click();
-  await expect(panel.getByRole('button', { name: 'Let fillfree apply' })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Fill and answer with my AI' })).toBeVisible();
 
   // Settings' "Usage" counts the run's requests for the application (SPEC 4.9, "Show what's left").
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);

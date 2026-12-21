@@ -18,7 +18,7 @@ import type { Search } from './search-glance';
 /*
  * The side panel's finish beside a form (DESIGN 7, "The finish"): once a fill leaves nothing for
  * the person, what it filled in bold over what's theirs, with the stamp beside it, and no
- * "Let fillfree apply". A made-up employer's board and form.
+ * "Fill and answer with my AI". A made-up employer's board and form.
  */
 
 let root: Root | undefined;
@@ -131,10 +131,10 @@ async function beside(form: Field[], sends?: Sends) {
 }
 
 const status = () => page.getByRole('status').first();
-const apply = () => page.getByRole('button', { name: 'Let fillfree apply' });
+const apply = () => page.getByRole('button', { name: 'Fill and answer with my AI' });
 
 describe('the side panel’s finish', () => {
-  it('once a fill leaves nothing for them: the brand’s card, its line with the word on the highlighter over what’s theirs, the stamp in its corner, and no “Let fillfree apply”', async () => {
+  it('once a fill leaves nothing for them: the brand’s card, its line with the word on the highlighter over what’s theirs, the stamp in its corner, and no “Fill and answer with my AI”', async () => {
     const made = await beside([field('e1', 'First name'), field('e2', 'Email')]);
     await expect.element(apply()).toBeVisible();
     // The same status element before and after, so the change is heard.
@@ -165,7 +165,7 @@ describe('the side panel’s finish', () => {
     await expect.element(page.getByRole('button', { name: 'Undo the fill' })).toBeVisible();
   });
 
-  it('while anything is left for them: the line as it was, no stamp, and “Let fillfree apply” still offered', async () => {
+  it('while anything is left for them: the line as it was, no stamp, and “Fill and answer with my AI” still offered', async () => {
     const made = await beside([
       field('e1', 'First name'),
       field('e2', 'Email'),

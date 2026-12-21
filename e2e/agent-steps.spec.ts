@@ -23,7 +23,7 @@ test('moves through every step of an application, says each as it goes, and tell
   openRouter.agentSteps.push(onward, onward, onward, onward, { action: 'click', on: 'Submit' });
   const steps = job.getByRole('list', { name: 'Application steps' });
 
-  await panel.getByRole('button', { name: 'Let fillfree apply' }).click();
+  await panel.getByRole('button', { name: 'Fill and answer with my AI' }).click();
   // The stop is there as it works.
   await expect(panel.getByRole('button', { name: 'Stop' })).toBeVisible();
 

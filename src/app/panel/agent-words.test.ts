@@ -8,6 +8,7 @@ import {
   agentFinishOf,
   agentStatus,
   applyCaption,
+  applyName,
   failedSaid,
   handOverOf,
   movedLine,
@@ -340,7 +341,7 @@ describe('what the log says as the work moves to another AI', () => {
   });
 });
 
-describe('what “Let fillfree apply” says it will do', () => {
+describe('what the agent’s button says it will do', () => {
   const STOPS =
     'It fills what it knows, answers the rest with your AI, and stops before submitting.';
   const elsewhere = 'https://careers.example/harbour-ferries/apply';
@@ -361,5 +362,20 @@ describe('what “Let fillfree apply” says it will do', () => {
     expect(applyCaption('review-every-step', AT)).toBe(
       'It fills what it knows, asks your OK before each step your AI takes, and stops before submitting.',
     );
+  });
+});
+
+describe('the agent’s button’s name', () => {
+  const elsewhere = 'https://careers.example/harbour-ferries/apply';
+
+  it('applies only where a run sends: “Submit for me” on a board fillfree knows', () => {
+    expect(applyName('auto-submit', AT)).toBe('Apply with my AI');
+  });
+
+  it('fills and answers anywhere else, as a run stops before the submit there', () => {
+    expect(applyName('review-before-submit', AT)).toBe('Fill and answer with my AI');
+    expect(applyName('review-every-step', AT)).toBe('Fill and answer with my AI');
+    expect(applyName('auto-submit', elsewhere)).toBe('Fill and answer with my AI');
+    expect(applyName('auto-submit', undefined)).toBe('Fill and answer with my AI');
   });
 });

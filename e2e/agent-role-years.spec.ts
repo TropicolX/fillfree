@@ -3,7 +3,7 @@ import { setUp, test } from './agent-setup';
 import { GREENHOUSE, panelBeside, runStatus, siteSaw, type StandIn } from './sites';
 
 /*
- * "Let fillfree apply" on the side panel, on a page asking years in this type of role: the
+ * "Fill and answer with my AI" on the side panel, on a page asking years in this type of role: the
  * person's AI names the resume's jobs that were that kind of work before the model's turn, and
  * code adds up their dates, as a queued run does. The made-up resume's second job, a product
  * designer's from 2017 to 2021, is the one named: three years, never the eight the whole resume
@@ -26,7 +26,7 @@ test('lets fillfree apply on a page asking years in this type of role, answering
   const { panel, job } = await panelBeside(context, extensionId, ROLE_YEARS);
   await expect(runStatus(panel)).toHaveText(/^Ready to fill/);
 
-  await panel.getByRole('button', { name: 'Let fillfree apply' }).click();
+  await panel.getByRole('button', { name: 'Fill and answer with my AI' }).click();
 
   // Three years, as the named job alone spans.
   await expect

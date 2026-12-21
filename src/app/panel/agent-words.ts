@@ -36,21 +36,29 @@ const STOPPED = 'Stopped. Nothing more will be done.';
 const STOPS = 'It fills what it knows, answers the rest with your AI, and stops before submitting.';
 
 /**
- * What "Let fillfree apply" does from the page it's under, in the mode they chose (SPEC 4.9),
- * for the line under it: a run sends by itself only in "Submit for me", and only on an
+ * Whether a run from this page sends by itself (SPEC 4.9): only in "Submit for me", and only on an
  * employer's board fillfree knows (`judged`); anywhere else it stops at the submit.
  */
+const sendsFrom = (mode: Mode, address: string | undefined): boolean =>
+  mode === 'auto-submit' && address !== undefined && postingAt(address) !== undefined;
+
+/**
+ * The agent's button, named for what it does from the page it's under (DESIGN 7, "The agent's
+ * button, named for what it does"): it applies only where a run will send.
+ */
+export const applyName = (mode: Mode, address: string | undefined): string =>
+  sendsFrom(mode, address) ? 'Apply with my AI' : 'Fill and answer with my AI';
+
+/**
+ * What the agent's button does from the page it's under, in the mode they chose (SPEC 4.9), for
+ * the line under it until it's first pressed.
+ */
 export function applyCaption(mode: Mode, address: string | undefined): string {
-  switch (mode) {
-    case 'review-every-step':
-      return 'It fills what it knows, asks your OK before each step your AI takes, and stops before submitting.';
-    case 'auto-submit':
-      return address !== undefined && postingAt(address) !== undefined
-        ? 'It fills what it knows, answers the rest with your AI, and submits for you. If an answer isn’t from your profile or saved answers, it stops for you to check it first.'
-        : STOPS;
-    case 'review-before-submit':
-      return STOPS;
-  }
+  if (sendsFrom(mode, address))
+    return 'It fills what it knows, answers the rest with your AI, and submits for you. If an answer isn’t from your profile or saved answers, it stops for you to check it first.';
+  return mode === 'review-every-step'
+    ? 'It fills what it knows, asks your OK before each step your AI takes, and stops before submitting.'
+    : STOPS;
 }
 
 /**

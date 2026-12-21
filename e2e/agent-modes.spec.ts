@@ -36,7 +36,7 @@ test('“Submit for me” sends what fillfree’s own answers filled, keeps it a
       'It fills what it knows, answers the rest with your AI, and submits for you. If an answer isn’t from your profile or saved answers, it stops for you to check it first.',
     ),
   ).toBeVisible();
-  await first.panel.getByRole('button', { name: 'Let fillfree apply' }).click();
+  await first.panel.getByRole('button', { name: 'Apply with my AI' }).click();
 
   await expect(runStatus(first.panel)).toHaveText('Sent. The page said it went through.');
   expect((await siteSaw(first.job)).submissions).toBe(1);
@@ -74,7 +74,7 @@ test('“Submit for me” sends what fillfree’s own answers filled, keeps it a
   const second = await panelBeside(context, extensionId, GREENHOUSE_EDUCATION);
   const next = await idsOn(serviceWorker, GREENHOUSE_EDUCATION);
   openRouter.agentSteps.push({ action: 'click', id: next.submit });
-  await second.panel.getByRole('button', { name: 'Let fillfree apply' }).click();
+  await second.panel.getByRole('button', { name: 'Apply with my AI' }).click();
 
   // Code fills this posting's lists first, each waiting for what its words find, so it's longer,
   // as in the posting's own test.
@@ -102,7 +102,7 @@ test('“Submit for me” leaves an answer the model wrote to the person, and sa
     { action: 'click', id: submit },
   );
 
-  await panel.getByRole('button', { name: 'Let fillfree apply' }).click();
+  await panel.getByRole('button', { name: 'Apply with my AI' }).click();
 
   await expect(runStatus(panel)).toHaveText(
     'Ready to submit. An answer here isn’t from your profile or saved answers, so check it, then submit it yourself.',
@@ -132,7 +132,7 @@ test('“Review every step” asks before the model’s step, does it at the per
       'It fills what it knows, asks your OK before each step your AI takes, and stops before submitting.',
     ),
   ).toBeVisible();
-  await panel.getByRole('button', { name: 'Let fillfree apply' }).click();
+  await panel.getByRole('button', { name: 'Fill and answer with my AI' }).click();
 
   // What code filled first went in without asking; the model's step waits for the person.
   await expect(panel.getByText(/^Filled \d+ fields for you$/)).toBeVisible();

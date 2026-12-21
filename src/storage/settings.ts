@@ -85,6 +85,11 @@ const SETTINGS = {
    * opening card beside no job no longer explains itself (DESIGN 7).
    */
   formUsed: { schema: z.boolean(), fallback: false },
+  /**
+   * Whether the person has pressed the agent's button beside a form: once they have, its name says
+   * what it does, and the line under it no longer explains it (DESIGN 7).
+   */
+  agentUsed: { schema: z.boolean(), fallback: false },
   /** The resume onboarding read, if any: its profile, counts and what's unsure (SPEC 4.1). */
   resumeImport: { schema: ResumeSummary.nullable(), fallback: null },
   /**

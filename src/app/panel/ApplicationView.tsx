@@ -14,7 +14,8 @@ import { ErrorCode, Failure, ShownAt } from '../../errors/Failure';
 import { clockTime } from '../clock';
 import { narrate } from '../onboarding/narrate';
 import { WrittenForAnAI } from '../WrittenForAnAI';
-import { applyCaption } from './agent-words';
+import { applyCaption, applyName } from './agent-words';
+import { useExplainedBy } from './linkedin-use';
 import type { Seen } from './application';
 
 type Went = Extract<Seen, { is: 'application' }>['said'];
@@ -163,6 +164,7 @@ function Run({
   },
   onFill,
   onApply,
+  agentUse,
   onAgain,
   onAddResume,
   onAnswer,
@@ -302,6 +304,8 @@ function Run({
     run.state !== 'filling' &&
     run.state !== 'empty' &&
     finish === undefined;
+  // The line under the agent's button explains it until it's first pressed, on any form.
+  const agentFirst = useExplainedBy(agentUse, address);
   const setAside = cardsFor(steps, { resumeKept, typed }).some(({ id }) => aside.includes(id));
   // The question a notice is about, in the form's words.
   const about = steps.find((step) => step.field.id === said?.id);
@@ -721,10 +725,19 @@ function Run({
         )}
         {applying && (
           <div className={styles['apply']}>
-            <Button variant="secondary" onPress={onApply}>
-              Let fillfree apply
+            <Button
+              variant="secondary"
+              onPress={() => {
+                agentFirst.used();
+                onApply();
+              }}
+            >
+              {applyName(agentMode, address)}
             </Button>
-            <p className={styles['applyCaption']}>{applyCaption(agentMode, address)}</p>
+            {/* Until it's first pressed (DESIGN 7, "The agent's button, named for what it does"). */}
+            {agentFirst.explain === true && (
+              <p className={styles['applyCaption']}>{applyCaption(agentMode, address)}</p>
+            )}
           </div>
         )}
       </PanelFooter>

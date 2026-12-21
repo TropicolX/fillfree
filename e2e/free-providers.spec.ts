@@ -96,7 +96,7 @@ test('a free AI used up for the day gives way to the next free one mid-run, the 
     await route.fulfill({ status: 500, body: 'The paid key was asked.' });
   });
 
-  await panel.getByRole('button', { name: 'Let fillfree apply' }).click();
+  await panel.getByRole('button', { name: 'Fill and answer with my AI' }).click();
 
   await expect(runStatus(panel)).toHaveText('Ready to submit. Check it, then submit it yourself.');
   await expect(job.getByLabel(QUESTION)).toHaveValue('The harbour at first light.');
@@ -118,7 +118,7 @@ test('a free AI used up for the day gives way to the next free one mid-run, the 
   // The next run starts on the Gemini key, says so, and asks OpenRouter nothing more.
   await panel.getByRole('button', { name: 'Back to the form' }).click();
   gemini.steps.push({ action: 'click', id: submit });
-  await panel.getByRole('button', { name: 'Let fillfree apply' }).click();
+  await panel.getByRole('button', { name: 'Fill and answer with my AI' }).click();
   await expect(runStatus(panel)).toHaveText('Ready to submit. Check it, then submit it yourself.');
   await expect(moved(panel)).toHaveCount(1);
   expect(openRouter.seen.agentRequests).toHaveLength(1);
@@ -154,7 +154,7 @@ test('a free model that’s gone gives way to the next on the account’s list, 
   );
   const before = openRouter.seen.chats.length;
 
-  await panel.getByRole('button', { name: 'Let fillfree apply' }).click();
+  await panel.getByRole('button', { name: 'Fill and answer with my AI' }).click();
 
   await expect(runStatus(panel)).toHaveText('Ready to submit. Check it, then submit it yourself.');
   await expect(job.getByLabel(QUESTION)).toHaveValue('The harbour at first light.');

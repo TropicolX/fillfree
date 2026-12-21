@@ -5,6 +5,7 @@ import type { Checked } from '../../writing/checked';
 import type { NotQuite } from '../../writing/not-quite';
 import type { Card } from './cards';
 import type { FinishSends } from './finish-week';
+import type { Use } from './linkedin-use';
 import type { HandSent } from './hand-sent';
 import type { TypedAnswer } from './typed-answers';
 import type { OneTapAnswer } from './seen';
@@ -19,6 +20,11 @@ export interface ApplicationActions {
   onFill: () => void;
   /** Lets fillfree's agent apply on this page with the person's AI; left out where it can't. */
   onApply?: () => void;
+  /**
+   * Whether the agent's button has been pressed beside a form (`agentUsed`): the line under it
+   * explains it until then. Left out, it always does.
+   */
+  agentUse?: Use | undefined;
   /** Looks at the page again. */
   onAgain: () => void;
   /** Loads the page again, which clears whatever was typed into it. */

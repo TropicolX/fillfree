@@ -67,6 +67,7 @@ describe('SettingsRepository', () => {
       asksShown: [],
       linkedInUsed: [],
       formUsed: false,
+      agentUsed: false,
       resumeImport: null,
       profileInUse: null,
       resumeText: null,

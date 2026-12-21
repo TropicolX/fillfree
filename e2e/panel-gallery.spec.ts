@@ -295,7 +295,7 @@ for (const scheme of SCHEMES) {
       { action: 'click', id: submit },
     );
 
-    await panel.getByRole('button', { name: 'Let fillfree apply' }).click();
+    await panel.getByRole('button', { name: 'Fill and answer with my AI' }).click();
     await expect(runStatus(panel)).toHaveText(
       'Ready to submit. Check it, then submit it yourself.',
     );
