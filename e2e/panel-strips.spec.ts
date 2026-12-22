@@ -3,7 +3,7 @@ import type { BrowserContext, Page } from '@playwright/test';
 import { idsOn, setUp, test } from './agent-setup';
 import { expect } from './fixtures';
 import { giveResume, putSetting } from './onboarding-steps';
-import { beside, card, SPONSORSHIP, WHY, withResume, withSearch } from './panel-page';
+import { beside, card, SPONSORSHIP, WHY, withNewJobs, withResume, withSearch } from './panel-page';
 import {
   answerBoards,
   cardIn,
@@ -100,6 +100,11 @@ test('strips of the panel from its first look to a form filled', async ({
   );
   await alone.close();
 
+  // As in the gallery: applications on the go, so the form's finish has the week's meter, and new
+  // jobs; someone with applications has used the panel.
+  await withSearch(page);
+  await withNewJobs(page);
+  await putSetting(page, 'formUsed', true);
   const { panel } = await beside(context, extensionId, { width: 480, before: inWindow });
   await expect(runStatus(panel)).toHaveText('Ready to fill 5 of 7 fields.');
   await live(
