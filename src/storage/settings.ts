@@ -15,6 +15,15 @@ import { RESUME_TEXT_LIMIT, ResumeSummary } from '../resume/summary';
 import { POLISHES, VoiceChoice } from '../writing/voice';
 import type { AppDb } from './db';
 
+/** A day as `dayOf` writes it: "2026-12-18". */
+const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+const DashboardVisits = z.object({
+  on: Day,
+  last: z.number().int().nonnegative(),
+  since: z.number().int().nonnegative().optional(),
+});
+
 /**
  * Every setting, its shape and its default. Settings are key-value rows, so a feature adds its own
  * setting here without a schema migration.
@@ -203,6 +212,12 @@ const SETTINGS = {
    * says it (SPEC 4.11; DESIGN 7): a whole number from 1 to 100, as its field takes, or none.
    */
   weeklyGoal: { schema: z.number().int().min(1).max(100).nullable(), fallback: null },
+  /**
+   * The dashboard's visits, by the day (DESIGN 7, "What changed since the last visit, on Jobs"):
+   * the day of the latest, as `dayOf` writes it, when it was last open, and when it was last open
+   * on a day before that one, which what came since is counted from. None before the first.
+   */
+  dashboardVisits: { schema: DashboardVisits.nullable(), fallback: null },
 } as const;
 
 type SettingsSpec = typeof SETTINGS;

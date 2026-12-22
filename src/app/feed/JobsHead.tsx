@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
+import { Fragment, useMemo, type ReactNode } from 'react';
 import type { Job } from '../../jobs/job';
 import { Highlighter } from '../../ui/components/Brand';
 import { PageHead, type HeadProgress } from '../PageHead';
@@ -6,6 +6,7 @@ import { WeekWords } from '../WeekWords';
 import { hrefOf } from '../router';
 import type { FitInUse, FitScores } from './fit-scores';
 import { noneWellWords } from './head-words';
+import type { SinceWords } from './since-words';
 import { useTally } from './use-tally';
 import type { Week } from './use-week';
 import { figure } from '../../lib/written-in';
@@ -15,11 +16,28 @@ import { figure } from '../../lib/written-in';
  * use well, out of how many, from how many boards; or, with none that does or no profile to
  * measure, how many were found. Counted over every job read, not the search's, so it holds still
  * while they type. Under it, the week's applications as the Applications head says them, its bar
- * where there's a weekly goal ("A head says how far you've come"). It's always a band, as the page
+ * where there's a weekly goal ("A head says how far you've come"), and after a day away, what came
+ * by itself since ("What changed since the last visit, on Jobs"). It's always a band, as the page
  * has jobs whenever it's drawn, with the search under its words.
  */
 
 const jobsCount = (count: number) => (count === 1 ? '1 job' : `${figure(count)} jobs`);
+
+/** What came since the last visit: "Since yesterday:" muted, then each part, its page linked. */
+function Since({ since }: { since: SinceWords }) {
+  return (
+    <>
+      <span data-lead>{since.when}</span>{' '}
+      {since.parts.map(({ words, to }, index) => (
+        <Fragment key={words}>
+          {index > 0 && ', '}
+          {to === undefined ? words : <a href={hrefOf(to)}>{words}</a>}
+        </Fragment>
+      ))}
+      .
+    </>
+  );
+}
 
 export function JobsHead({
   jobs,
@@ -27,6 +45,7 @@ export function JobsHead({
   scores,
   resumeVisit,
   week,
+  since,
   children,
 }: {
   /** Every job read. */
@@ -38,6 +57,8 @@ export function JobsHead({
   resumeVisit: string;
   /** The week's sent applications and the goal, once both are read. */
   week?: Week | undefined;
+  /** What came by itself since the last visit on an earlier day; none where nothing did. */
+  since?: SinceWords | undefined;
   /** The page's search. */
   children?: ReactNode;
 }) {
@@ -55,6 +76,7 @@ export function JobsHead({
     bar: week.goal === null ? undefined : { done: week.sent, of: week.goal },
     days: week.days,
   };
+  const standing = since && <Since since={since} />;
   const found = (
     <>
       {jobsCount(jobs.length)} <Highlighter size="step">found.</Highlighter>
@@ -72,6 +94,7 @@ export function JobsHead({
             <a href={resumeVisit}>Add your resume</a> to see how each one fits you.
           </>
         }
+        standing={standing}
         progress={progress}
         search={children}
         band
@@ -98,6 +121,7 @@ export function JobsHead({
             )}
           </>
         }
+        standing={standing}
         progress={progress}
         search={children}
         band
@@ -120,6 +144,7 @@ export function JobsHead({
       title="Jobs"
       line={line}
       sentence={sentence}
+      standing={standing}
       progress={progress}
       search={children}
       band

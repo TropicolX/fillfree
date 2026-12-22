@@ -47,6 +47,7 @@ import { SearchBar } from './SearchBar';
 import { isWide, useWide } from './wide';
 import { useSent } from './use-sent';
 import { useWeek } from './use-week';
+import { sinceWords, type CameSince, type SinceWords } from './since-words';
 import { atCompanyOf } from './at-company';
 import type { Card } from '../applications/board';
 import type { GoalServices } from '../applications/WeeklyGoal';
@@ -135,6 +136,11 @@ export interface FeedServices {
   board?: Live<readonly Card[] | 'unread' | undefined> | undefined;
   /** The weekly goal, read for the week's bar; it's set on the Applications page. */
   weeklyGoal?: GoalServices | undefined;
+  /**
+   * What came by itself since the dashboard was last open on an earlier day, read as the page
+   * opens; none on a first visit.
+   */
+  cameSince?: (() => Promise<CameSince | undefined>) | undefined;
 }
 
 type Shown =
@@ -152,6 +158,8 @@ type Shown =
       fit?: FitInUse | undefined;
       scores?: FitScores | undefined;
       country?: string | undefined;
+      /** What came since the last visit, as the head says it; none where nothing did. */
+      came?: SinceWords | undefined;
     };
 
 /** Rows held in their place while the jobs, or their order, come in, `waiting` said of them. */
@@ -186,6 +194,7 @@ export function JobsPage({
   employers,
   board,
   weeklyGoal,
+  cameSince,
 }: FeedServices) {
   const week = useWeek(board, weeklyGoal);
   const [shown, setShown] = useState<Shown>({ is: 'loading' });
@@ -304,17 +313,28 @@ export function JobsPage({
         // What's new is new since the look before this one, so that's read before this look.
         const since = await seenAt();
         // A profile that can't be read leaves the list without fits, not without jobs.
-        const [all, fit, country] = await Promise.all([
+        const [all, fit, country, came] = await Promise.all([
           jobs(),
           fitAgainst().catch(() => undefined),
           homeCountry?.().catch(() => undefined),
+          cameSince?.().catch(() => undefined),
         ]);
         // Seen as the jobs were read, not after: one kept in between is still new, and comes in
         // with "Show new jobs".
         fresh.seen(all[0]?.createdAt ?? since);
         const scores = fit && new FitScores(fit.of, postings);
         if (!gone.signal.aborted) {
-          setShown({ is: 'shown', jobs: all, since, readAt: Date.now(), fit, scores, country });
+          const readAt = Date.now();
+          setShown({
+            is: 'shown',
+            jobs: all,
+            since,
+            readAt,
+            fit,
+            scores,
+            country,
+            came: came && sinceWords(came, readAt),
+          });
         }
       } catch {
         if (!gone.signal.aborted) setShown({ is: 'failed' });
@@ -323,7 +343,7 @@ export function JobsPage({
     return () => {
       gone.abort();
     };
-  }, [jobs, seenAt, fresh, fitAgainst, postings, homeCountry]);
+  }, [jobs, seenAt, fresh, fitAgainst, postings, homeCountry, cameSince]);
 
   // Every job's fit, for the head's count, after the rows on screen have asked for theirs.
   useEffect(() => {
@@ -438,6 +458,7 @@ export function JobsPage({
         scores={shown.scores}
         resumeVisit={resumeVisit}
         week={week}
+        since={shown.came}
       >
         <SearchBar
           ref={bar}

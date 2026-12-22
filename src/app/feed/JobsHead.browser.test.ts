@@ -8,6 +8,7 @@ import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { FitScores, type FitInUse, type PostingsOf } from './fit-scores';
 import { JobsHead } from './JobsHead';
+import type { SinceWords } from './since-words';
 import type { Week } from './use-week';
 
 let root: Root | undefined;
@@ -66,12 +67,16 @@ const fitOf = (named?: string): FitInUse => ({
   ...(named !== undefined && { named }),
 });
 
-/** The head, once every job's fit is worked out, with the week's applications where `week`. */
+/**
+ * The head, once every job's fit is worked out, with the week's applications where `week`, and
+ * what came since the last visit where `since`.
+ */
 async function show(
   jobs: Job[],
   kept: Record<string, string>,
   fit: FitInUse | undefined,
   week?: Week,
+  since?: SinceWords,
 ) {
   const scores = fit && new FitScores(fit.of, postingsOf(kept));
   await scores?.askAll(jobs);
@@ -86,6 +91,7 @@ async function show(
         scores,
         resumeVisit: 'https://setup.example/#/resume',
         week,
+        since,
         children: createElement('div', { role: 'search', 'aria-label': 'Jobs' }),
       }),
     );
@@ -205,7 +211,7 @@ describe('the Jobs page’s head', () => {
     }
   });
 
-  it('holds the line’s place until every job is worked out', async () => {
+  it('holds the line’s place until every job is worked out, what came since coming with it', async () => {
     const jobs = [job(1), job(2)];
     const scores = new FitScores(fitOf().of, postingsOf({ j1: 'Tidal modelling' }));
     // One asked for, as a row on screen would be; the other not yet.
@@ -213,14 +219,17 @@ describe('the Jobs page’s head', () => {
     const host = document.createElement('div');
     document.body.append(host);
     root = createRoot(host);
+    const since: SinceWords = { when: 'Since Monday:', parts: [{ words: '3 new jobs' }] };
     flushSync(() => {
-      root?.render(createElement(JobsHead, { jobs, fit: fitOf(), scores, resumeVisit: '' }));
+      root?.render(createElement(JobsHead, { jobs, fit: fitOf(), scores, resumeVisit: '', since }));
     });
     await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible();
     expect(head().element().textContent).toBe('Jobs');
 
     await scores.askAll(jobs);
-    await expect.element(head()).toMatchTextContent(/^Jobs1 fits you well\./);
+    await expect
+      .element(head())
+      .toMatchTextContent(/^Jobs1 fits you well\..*Since Monday: 3 new jobs\.$/u);
   });
 
   it('says the week’s sent applications under its sentence, with the goal’s bar', async () => {
@@ -234,6 +243,50 @@ describe('the Jobs page’s head', () => {
       .element();
     const week = head().getByText('2 of 5 sent this week').element();
     expect(week.getBoundingClientRect().top).toBeGreaterThan(sentence.getBoundingClientRect().top);
+  });
+
+  it('says what came since the last visit on a line under its sentence, scored or not', async () => {
+    const since: SinceWords = {
+      when: 'Since yesterday:',
+      parts: [
+        { words: '14 new jobs' },
+        { words: '2 sent from your queue', to: 'applications' },
+        { words: '1 interview found', to: 'interviews' },
+      ],
+    };
+    const kept = { j1: 'Tidal modelling', j2: 'Sonar mapping' };
+    for (const fit of [fitOf(), undefined]) {
+      await show([onTwo, job(2)], kept, fit, { sent: 0, goal: 5 }, since);
+      const lead = head().getByText('Since yesterday:', { exact: true });
+      await expect.element(lead).toBeVisible();
+      const line = lead.element().parentElement;
+      if (line === null) throw new Error('No line.');
+      expect(line.tagName).toBe('P');
+      expect(line.textContent).toBe(
+        'Since yesterday: 14 new jobs, 2 sent from your queue, 1 interview found.',
+      );
+      // A line of its own, under the sentence and over the week.
+      const sentence = head()
+        .getByText(/^(Of 2 jobs|From 2 boards)/u)
+        .element();
+      const week = head().getByText('0 of 5 sent this week').element();
+      const at = line.getBoundingClientRect();
+      expect(at.top).toBeGreaterThanOrEqual(sentence.getBoundingClientRect().bottom);
+      expect(week.getBoundingClientRect().top).toBeGreaterThanOrEqual(at.bottom);
+      // Its lead-in muted, the rest in the ground's text.
+      expect(lead.element().hasAttribute('data-lead')).toBe(true);
+      expect(getComputedStyle(lead.element()).color).not.toBe(getComputedStyle(line).color);
+      const links = [...line.querySelectorAll('a')].map((link) => [
+        link.textContent,
+        link.getAttribute('href'),
+      ]);
+      expect(links).toEqual([
+        ['2 sent from your queue', '#/applications'],
+        ['1 interview found', '#/interviews'],
+      ]);
+      root?.unmount();
+      document.body.replaceChildren();
+    }
   });
 
   it('says none has gone yet where none was sent, and with no goal draws the week’s days', async () => {
