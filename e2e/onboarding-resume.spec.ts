@@ -128,6 +128,43 @@ test('says it’s read once the last box is written in, not as the read lands', 
   await expect(segment).toHaveAttribute('data-state', 'done');
 });
 
+test('a second file leaves the bar’s segment done while its boxes are written in', async ({
+  page,
+  extensionId,
+}) => {
+  await withMotion(page);
+  await page.clock.install();
+  await open(page, extensionId);
+  const segment = page.getByRole('banner').locator('[data-state]').first();
+  const zone = page.getByRole('region', { name: 'Your resume file' });
+  const input = page.locator('input[type=file]').first();
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+  await input.setInputFiles('src/resume/fixtures/alex-rivera.pdf');
+  await expect(zone.locator('dd').first()).toHaveText('Alex Rivera');
+  await page.clock.runFor(1600);
+  await expect(segment).toHaveAttribute('data-state', 'done');
+  // The first read's words in the boxes: while a file is read they give way to bars, and the
+  // second read's are drawn afresh, so a new one says it has landed.
+  const words = zone.locator('dd > [class*="_value_"]').first();
+  const first = await words.elementHandle();
+  await input.setInputFiles({
+    name: 'second.pdf',
+    mimeType: 'application/pdf',
+    buffer: await readFile('src/resume/fixtures/alex-rivera.pdf'),
+  });
+  await page.waitForFunction((old) => {
+    const now = document.querySelector('dd > [class*="_value_"]');
+    return now !== null && now !== old;
+  }, first);
+  // The step was already done, so its segment stays so while the second file is written in.
+  await page.clock.runFor(500);
+  await expect(zone).toContainText('Reading it on this device');
+  await expect(segment).toHaveAttribute('data-state', 'done');
+  await page.clock.runFor(1100);
+  await expect(page.getByRole('status')).toContainText('Read. Found');
+  await expect(segment).toHaveAttribute('data-state', 'done');
+});
+
 test('says "got it. keep going." as a file lands, and reads it on this device while they go on', async ({
   page,
   extensionId,

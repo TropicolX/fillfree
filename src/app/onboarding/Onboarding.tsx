@@ -161,7 +161,9 @@ export function Onboarding({
   const [resumeJustFinished, setResumeJustFinished] = useState(false);
   // A read on this visit to the resume step is written into its boxes one after another (DESIGN
   // 5.4, the resume step's read); until the last is, nothing on the step says it's read.
-  const [resumeWriting, setResumeWriting] = useState(false);
+  // `finishing` when it's the read that finishes the step: then the bar's segment waits too, where
+  // a later file leaves it done.
+  const [resumeWriting, setResumeWriting] = useState<{ finishing: boolean }>();
   // An AI connected on this visit to the AI step, in place or on a connect page that came back to
   // it: its card and, when it finished the step, the bar's segment play SPEC 4.1's medium moment.
   // Leaving the step ends the visit, so coming back later shows them still.
@@ -316,7 +318,7 @@ export function Onboarding({
         return;
       }
       setResume({ status: 'reading', file: shown });
-      setResumeWriting(false);
+      setResumeWriting(undefined);
       reads.current.queue = reads.current.queue.then(async () => {
         try {
           const summary = await importResume(file, into);
@@ -333,14 +335,13 @@ export function Onboarding({
             fresh: !here,
             ...(found !== undefined && { found }),
           });
-          if (here && !doneRef.current.includes('resume')) {
-            setResumeJustFinished(true);
-          }
+          const finishing = here && !doneRef.current.includes('resume');
+          if (finishing) setResumeJustFinished(true);
           const writing = here ? writingTime(found) : 0;
           if (writing > 0) {
-            setResumeWriting(true);
+            setResumeWriting({ finishing });
             setTimeout(() => {
-              if (ticket === reads.current.latest) setResumeWriting(false);
+              if (ticket === reads.current.latest) setResumeWriting(undefined);
             }, writing);
           }
           await finishRef.current('resume');
@@ -538,9 +539,10 @@ export function Onboarding({
     const goOn = () => {
       location.assign(addressOf(forResume ? 'profile' : 'ai'));
     };
-    // Read, once it's written into the boxes: then the title, the lead, the bar's segment and what
-    // setup has so far all say so, with the card's own words, as its last box is filled.
-    const read = resume.status === 'read' && !resumeWriting;
+    // Read, once it's written into the boxes: then the title, the lead, what setup has so far and,
+    // where this read finishes the step, the bar's segment all say so, with the card's own words,
+    // as its last box is filled.
+    const read = resume.status === 'read' && resumeWriting === undefined;
     const shown: ResumeState =
       resume.status === 'read' && !read ? { status: 'reading', file: resume.file } : resume;
     return (
@@ -549,7 +551,7 @@ export function Onboarding({
         bar={
           <StepBar
             step="resume"
-            done={read ? done : done.filter((step) => step !== 'resume')}
+            done={resumeWriting?.finishing ? done.filter((step) => step !== 'resume') : done}
             justFinished={resumeJustFinished}
             {...outOfVisit}
           />
@@ -590,7 +592,7 @@ export function Onboarding({
       >
         <ResumeStep
           state={resume}
-          writing={resumeWriting}
+          writing={resumeWriting !== undefined}
           onFile={readResume}
           onContinue={goOn}
           // On a visit to add a resume, the top bar's way back is the way out without one.
