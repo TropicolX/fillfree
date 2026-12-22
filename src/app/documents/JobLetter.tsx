@@ -241,8 +241,10 @@ function LetterPage({
     },
     [profileId],
   );
-  // Set again once typing lets it, as setting it takes longer than a key.
-  const printing = useDeferredValue(said?.profileId === profileId ? said?.words : kept);
+  // Set again once typing lets it, as setting it takes longer than a key; set at once as it opens,
+  // where there's no letter before it to show while it's set, or it would say it couldn't be.
+  const words = said?.profileId === profileId ? said?.words : kept;
+  const printing = useDeferredValue(words) ?? words;
   const set = useLetterSet(shown?.profile, printing, shown?.template, shown?.faces);
   const count = printing === undefined ? 0 : wordCountOf(printing.words);
 
