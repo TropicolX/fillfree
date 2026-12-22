@@ -3,7 +3,6 @@ import { GridList, isTextDropItem, useDragAndDrop } from 'react-aria-components'
 import type { Stage } from '../../tracker/record';
 import { CountChip } from '../../ui/components/CountChip';
 import { Slot } from '../../ui/components/Slot';
-import { useLanded } from '../../ui/components/Glide';
 import { type Card, type Column, STAGE_NAMES } from './board';
 import { BoardCard, CardFace } from './BoardCard';
 import styles from './board.module.css';
@@ -90,8 +89,9 @@ export function StageColumn({
       return <div className={styles['preview']}>{card && <CardFace card={card} now={now} />}</div>;
     },
   });
-  // A card sent here, or away, is counted as it lands, not as it sets off.
-  const count = useLanded(cards.length);
+  // A card sent here, or away, is counted as it sets off, the count and the share moving with it
+  // as it travels (DESIGN 7, "Progress moves where it's seen").
+  const count = cards.length;
   return (
     <div ref={column} className={styles['column']}>
       <h3 id={heading} ref={title} className={styles['columnTitle']}>

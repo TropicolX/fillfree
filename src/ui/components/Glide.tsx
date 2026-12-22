@@ -5,7 +5,6 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
-  useState,
   type ReactNode,
 } from 'react';
 import { timeOf } from './moment';
@@ -347,11 +346,6 @@ export function land(part: Element) {
 
 const Settle = createContext<() => void>(() => undefined);
 
-/** Runs `done` once no part in the scope is on its way to another's place: at once outside one. */
-const Landed = createContext<(done: () => void) => void>((done) => {
-  done();
-});
-
 /**
  * Where the parts that glide are, as a box: `ready` once what it shows is read, so reading it moves
  * nothing. Its parts move at the base duration, or at the slow one for a part that travels further.
@@ -382,14 +376,6 @@ export function GlideScope({
   const gliding = useRef(new Map<Element, Going>());
   const readyNow = useRef(ready);
   const paceNow = useRef(pace);
-  /** What waits for the parts on their way to another's place to land. */
-  const waiting = useRef<(() => void)[]>([]);
-  const release = useCallback(() => {
-    if ([...gliding.current.values()].some(({ lands }) => lands)) return;
-    const now = waiting.current;
-    waiting.current = [];
-    for (const done of now) done();
-  }, []);
 
   useEffect(() => {
     const press = () => {
@@ -424,59 +410,51 @@ export function GlideScope({
     };
   }, []);
 
-  /*
-   * Glides once its parts are shown; then what waits for the parts on their way to another's place
-   * goes, if none is, and the rest as the last of those lands.
-   */
+  /** Glides once its parts are shown. */
   const glide = useCallback(() => {
     const scope = box.current;
-    try {
-      if (scope === null) return;
-      if (!drawn(scope)) {
-        shown.current = undefined;
-        return;
-      }
-      const going = gliding.current;
-      for (const [part, each] of going) {
-        if (!scope.contains(part)) {
-          each.animation.cancel();
-          going.delete(part);
-        }
-      }
-      // A height it's kept at while its parts glide is let go, to read the one layout gives it.
-      let keep = Number.parseFloat(scope.style.minHeight) || 0;
-      scope.style.minHeight = '';
-      const was = shown.current;
-      const places = placesIn(scope, going);
-      const height = scope.getBoundingClientRect().height;
-      shown.current = { places, height, ready: readyNow.current };
-      if (was?.ready === true && performance.now() - pressed.current <= AFTER_A_PRESS) {
-        const { started, moved, landed } = glidesFor(scope, was.places, places, going, {
-          carried: dropped.current === pressed.current,
-          pace: paceNow.current,
-        });
-        for (const part of landed) land(part);
-        for (const { part, animation, fades, lands } of started) {
-          const each = { animation, fades, lands };
-          going.set(part, each);
-          // On its way again, it's marked again where it lands.
-          if (lands) part.removeAttribute('data-landed');
-          animation.addEventListener('finish', () => {
-            if (going.get(part) === each) going.delete(part);
-            if (going.size === 0) scope.style.minHeight = '';
-            if (lands) land(part);
-            release();
-          });
-        }
-        if (moved) keep = Math.max(keep, was.height);
-      }
-      // Shorter now, it keeps its height until its parts are in place, so none is cut off on its
-      // way.
-      if (going.size > 0 && keep > height + 0.5) scope.style.minHeight = `${String(keep)}px`;
-    } finally {
-      release();
+    if (scope === null) return;
+    if (!drawn(scope)) {
+      shown.current = undefined;
+      return;
     }
-  }, [release]);
+    const going = gliding.current;
+    for (const [part, each] of going) {
+      if (!scope.contains(part)) {
+        each.animation.cancel();
+        going.delete(part);
+      }
+    }
+    // A height it's kept at while its parts glide is let go, to read the one layout gives it.
+    let keep = Number.parseFloat(scope.style.minHeight) || 0;
+    scope.style.minHeight = '';
+    const was = shown.current;
+    const places = placesIn(scope, going);
+    const height = scope.getBoundingClientRect().height;
+    shown.current = { places, height, ready: readyNow.current };
+    if (was?.ready === true && performance.now() - pressed.current <= AFTER_A_PRESS) {
+      const { started, moved, landed } = glidesFor(scope, was.places, places, going, {
+        carried: dropped.current === pressed.current,
+        pace: paceNow.current,
+      });
+      for (const part of landed) land(part);
+      for (const { part, animation, fades, lands } of started) {
+        const each = { animation, fades, lands };
+        going.set(part, each);
+        // On its way again, it's marked again where it lands.
+        if (lands) part.removeAttribute('data-landed');
+        animation.addEventListener('finish', () => {
+          if (going.get(part) === each) going.delete(part);
+          if (going.size === 0) scope.style.minHeight = '';
+          if (lands) land(part);
+        });
+      }
+      if (moved) keep = Math.max(keep, was.height);
+    }
+    // Shorter now, it keeps its height until its parts are in place, so none is cut off on its
+    // way.
+    if (going.size > 0 && keep > height + 0.5) scope.style.minHeight = `${String(keep)}px`;
+  }, []);
 
   /**
    * Glides once a showing is done: as a microtask, after every part's effects for it and before
@@ -500,21 +478,11 @@ export function GlideScope({
   });
   useLayoutEffect(settle);
 
-  const whenLanded = useCallback(
-    (done: () => void) => {
-      waiting.current.push(done);
-      settle();
-    },
-    [settle],
-  );
-
   return (
     <Settle value={settle}>
-      <Landed value={whenLanded}>
-        <div ref={box} className={className} hidden={hidden} data-glide-scope>
-          {children}
-        </div>
-      </Landed>
+      <div ref={box} className={className} hidden={hidden} data-glide-scope>
+        {children}
+      </div>
     </Settle>
   );
 }
@@ -523,23 +491,4 @@ export function GlideScope({
 export function useGlide(): void {
   const settle = useContext(Settle);
   useLayoutEffect(settle);
-}
-
-/**
- * `value` as it shows once the change that brought it has landed: while a part its scope's change
- * sends to another's place is on its way, the one before, so a column's count changes as the card
- * it counts arrives, not as it sets off. Outside a scope, or with nothing on its way, at once.
- */
-export function useLanded<T>(value: T): T {
-  const whenLanded = useContext(Landed);
-  const [shown, setShown] = useState(value);
-  const latest = useRef(value);
-  useLayoutEffect(() => {
-    latest.current = value;
-    if (Object.is(value, shown)) return;
-    whenLanded(() => {
-      setShown(latest.current);
-    });
-  }, [value, shown, whenLanded]);
-  return shown;
 }

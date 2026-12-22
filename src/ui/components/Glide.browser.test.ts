@@ -5,7 +5,7 @@ import { afterEach, expect, it } from 'vitest';
 import '../tokens.css';
 import '../base.css';
 import { withMotion } from '../browser-test-motion';
-import { GlideScope, land, useGlide, useLanded } from './Glide';
+import { GlideScope, land, useGlide } from './Glide';
 
 /* What a press changes moves from where it was (DESIGN.md section 5.4). */
 
@@ -386,8 +386,8 @@ it('moves nothing that changes long after a press', async () => {
 });
 
 /** Two columns side by side in a slow scope, 200px wide, of rows named by their words. */
-/** Two columns of rows in a scope, each with its count over it where `counted`. */
-function board({ counted = false } = {}) {
+/** Two columns of rows in a scope. */
+function board() {
   const host = document.createElement('div');
   const look = document.createElement('style');
   look.textContent = '.glide-board { display: flex; }';
@@ -398,7 +398,6 @@ function board({ counted = false } = {}) {
     createElement(
       'div',
       { key, style: { width: '200px', flex: 'none' } },
-      counted && createElement(Counted, { value: rows.length }),
       rows.map((row) =>
         createElement(
           'p',
@@ -423,14 +422,7 @@ function board({ counted = false } = {}) {
   const scope = () => host.querySelector<HTMLElement>('.glide-board');
   const row = (name: string) =>
     [...host.querySelectorAll('p')].find((each) => each.textContent === name);
-  /** Each column's count, as it shows. */
-  const counts = () => [...host.querySelectorAll('[data-count]')].map((each) => each.textContent);
-  return { host, show, row, scope, counts };
-}
-
-/** A column's count, as its head shows it: changed as what it counts lands. */
-function Counted({ value }: { value: number }) {
-  return createElement('span', { 'data-count': true }, String(useLanded(value)));
+  return { host, show, row, scope };
 }
 
 /** Ends each glide running on `element`, as if it had played to its end. */
@@ -532,46 +524,6 @@ it('keeps a part’s mark as it lands again while the mark shows, and takes it o
   expect(part.hasAttribute('data-landed')).toBe(true);
 
   await expect.poll(() => part.hasAttribute('data-landed')).toBe(false);
-});
-
-it('counts a part taken across to another column as it lands, in both columns', async () => {
-  await withMotion();
-  const { show, row, counts } = board({ counted: true });
-  await show(['One', 'Two'], []);
-  expect(counts()).toEqual(['2', '0']);
-
-  press();
-  await show(['Two'], ['One']);
-  await twoFrames();
-  expect(counts()).toEqual(['2', '0']);
-  finish(row('Two'));
-  await twoFrames();
-  expect(counts()).toEqual(['2', '0']);
-  finish(row('One'));
-
-  await expect.poll(counts).toEqual(['1', '1']);
-});
-
-it('counts a part dropped in another column at once, as it has landed', async () => {
-  await withMotion();
-  const { show, row, counts } = board({ counted: true });
-  await show(['One', 'Two'], []);
-
-  press();
-  row('One')?.dispatchEvent(new Event('drop', { bubbles: true }));
-  await show(['Two'], ['One']);
-
-  await expect.poll(counts).toEqual(['1', '1']);
-});
-
-it('counts a part taken across at once with reduced motion, nothing on its way', async () => {
-  const { show, counts } = board({ counted: true });
-  await show(['One', 'Two'], []);
-
-  press();
-  await show(['Two'], ['One']);
-
-  await expect.poll(counts).toEqual(['1', '1']);
 });
 
 it('keeps its height while its parts glide, where it got shorter, so none is cut off', async () => {

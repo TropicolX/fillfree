@@ -85,8 +85,10 @@ describe('the Applications head', () => {
       'Import a CSV',
     ]);
     // The number is the thing: on the highlighter, the line's only painted words.
-    const marked = head().getByText('3', { exact: true }).element();
-    expect(getComputedStyle(marked).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+    // The figure is a tally's, which can move; the highlighter holds it and nothing else.
+    const marked = head().getByText('3', { exact: true }).element().parentElement;
+    expect(marked?.textContent).toBe('3');
+    expect(marked && getComputedStyle(marked).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
   });
 
   it('leads with what’s in play where none was sent this week, and says none has gone yet', async () => {
@@ -98,6 +100,35 @@ describe('the Applications head', () => {
       'None sent yet this week',
       'Add an application',
       'Import a CSV',
+    ]);
+  });
+
+  it('moves its line’s number and the week’s as they change while shown, still as it opens', async () => {
+    await withMotion();
+    show([card('a1', NOW - 60 * 1000)]);
+    /** Each count moving in the head, as its way and the figure it leaves. */
+    const moving = () =>
+      [...head().element().querySelectorAll('[data-way]')].map((tally) => [
+        tally.getAttribute('data-way'),
+        tally.getAttribute('data-was'),
+      ]);
+    await expect.element(page.getByText('1 in play.')).toBeVisible();
+    await expect.element(page.getByText('1 sent this week')).toBeVisible();
+    expect(moving()).toEqual([]);
+
+    flushSync(() => {
+      root?.render(
+        createElement(ApplicationsHead, {
+          shown: [card('a1', NOW - 60 * 1000), card('a2', NOW - 2 * 60 * 1000)],
+          now: NOW,
+        }),
+      );
+    });
+    await expect.element(page.getByText('2 in play.')).toBeVisible();
+    await expect.element(page.getByText('2 sent this week')).toBeVisible();
+    expect(moving()).toEqual([
+      ['up', '1'],
+      ['up', '1'],
     ]);
   });
 

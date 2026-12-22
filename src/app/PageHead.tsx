@@ -66,8 +66,8 @@ export function useThingTitle(own?: Ref<HTMLHeadingElement>): RefCallback<HTMLHe
 
 /** How far toward its target a page is, as its head says it under the sentence. */
 export interface HeadProgress {
-  /** What's done, in words: "2 of 10 sent this week". */
-  words: string;
+  /** What's done, in words: "2 of 10 sent this week", its count drawn to move where it can. */
+  words: ReactNode;
   /** Its bar, where there's a target: how many are done, of how many. */
   bar?: { done: number; of: number } | undefined;
   /** The week day by day, drawn in the bar's place where there's no target. */
