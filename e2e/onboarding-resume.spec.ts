@@ -96,6 +96,101 @@ test('keeps the card where it is as the read finishes and the words change', asy
   expect((await boxOf(zone)).y).toBeCloseTo(before.y, 0);
 });
 
+test('says it’s read once the last box is written in, not as the read lands', async ({
+  page,
+  extensionId,
+}) => {
+  await withMotion(page);
+  await page.clock.install();
+  await open(page, extensionId);
+  const heading = page.getByRole('heading', { level: 1 });
+  const segment = page.getByRole('banner').locator('[data-state]').first();
+  // Held, so the boxes' turns are counted on the page's clock, from the moment the read lands.
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+  await page
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles('src/resume/fixtures/alex-rivera.pdf');
+  const zone = page.getByRole('region', { name: 'Your resume file' });
+  await expect(zone.locator('dd').first()).toHaveText('Alex Rivera');
+  // Its three boxes are written in, 100ms and then 500ms each (DESIGN 5.4): until the last is,
+  // the title, the card and the bar all still say it's being read.
+  await page.clock.runFor(1500);
+  await expect(heading).toHaveText('drop your resume.');
+  await expect(page.getByRole('status')).toHaveText(
+    'Got it. Keep going. It’ll be ready by the next step.',
+  );
+  await expect(zone).toContainText('Reading it on this device');
+  await expect(segment).toHaveAttribute('data-state', 'current');
+  await page.clock.runFor(100);
+  await expect(heading).toHaveText('your resume is read.');
+  await expect(page.getByRole('status')).toContainText('Read. Found');
+  await expect(segment).toHaveAttribute('data-state', 'done');
+});
+
+test('a second file leaves the bar’s segment done while its boxes are written in', async ({
+  page,
+  extensionId,
+}) => {
+  await withMotion(page);
+  await page.clock.install();
+  await open(page, extensionId);
+  const segment = page.getByRole('banner').locator('[data-state]').first();
+  const zone = page.getByRole('region', { name: 'Your resume file' });
+  const input = page.locator('input[type=file]').first();
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+  await input.setInputFiles('src/resume/fixtures/alex-rivera.pdf');
+  await expect(zone.locator('dd').first()).toHaveText('Alex Rivera');
+  await page.clock.runFor(1600);
+  await expect(segment).toHaveAttribute('data-state', 'done');
+  // The first read's words in the boxes: while a file is read they give way to bars, and the
+  // second read's are drawn afresh, so a new one says it has landed.
+  const words = zone.locator('dd > [class*="_value_"]').first();
+  const first = await words.elementHandle();
+  await input.setInputFiles({
+    name: 'second.pdf',
+    mimeType: 'application/pdf',
+    buffer: await readFile('src/resume/fixtures/alex-rivera.pdf'),
+  });
+  await page.waitForFunction((old) => {
+    const now = document.querySelector('dd > [class*="_value_"]');
+    return now !== null && now !== old;
+  }, first);
+  // The step was already done, so its segment stays so while the second file is written in.
+  await page.clock.runFor(500);
+  await expect(zone).toContainText('Reading it on this device');
+  await expect(segment).toHaveAttribute('data-state', 'done');
+  await page.clock.runFor(1100);
+  await expect(page.getByRole('status')).toContainText('Read. Found');
+  await expect(segment).toHaveAttribute('data-state', 'done');
+});
+
+test('a file too big to read, dropped while a read is written in, leaves the segment as the step is', async ({
+  page,
+  extensionId,
+}) => {
+  await withMotion(page);
+  await page.clock.install();
+  await open(page, extensionId);
+  const segment = page.getByRole('banner').locator('[data-state]').first();
+  const zone = page.getByRole('region', { name: 'Your resume file' });
+  const input = page.locator('input[type=file]').first();
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+  await input.setInputFiles('src/resume/fixtures/alex-rivera.pdf');
+  await expect(zone.locator('dd').first()).toHaveText('Alex Rivera');
+  await page.clock.runFor(500);
+  await expect(segment).toHaveAttribute('data-state', 'current');
+  await input.setInputFiles({
+    name: 'large.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.alloc(21_000_000),
+  });
+  await expect(zone).toContainText('over 20 MB');
+  // The first read finished the step, and nothing is being written in now, so it says so.
+  await page.clock.runFor(1100);
+  await expect(segment).toHaveAttribute('data-state', 'done');
+});
+
 test('says "got it. keep going." as a file lands, and reads it on this device while they go on', async ({
   page,
   extensionId,

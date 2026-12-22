@@ -8,7 +8,7 @@ import '../../ui/base.css';
 import type { ResumeSummary } from '../../resume/summary';
 import type { Found } from './found';
 import { withMotion } from '../../ui/browser-test-motion';
-import { ResumeStep, type ResumeState } from './ResumeStep';
+import { ResumeStep, writingTime, type ResumeState } from './ResumeStep';
 import styles from './resume-step.module.css';
 
 /* The resume step's box: the start of the person's profile, in boxes like a form's, a bar in each
@@ -45,9 +45,10 @@ const FOUND: Found = {
   more: 2,
 };
 
-const stepIn = (state: ResumeState) =>
+const stepIn = (state: ResumeState, writing = false) =>
   createElement(ResumeStep, {
     state,
+    writing,
     onFile: () => undefined,
     onContinue: () => undefined,
     onSkip: () => undefined,
@@ -131,6 +132,48 @@ describe('the resume step before a file and while it’s read', () => {
 });
 
 describe('the resume step once a file is read', () => {
+  it('says it’s still reading while a read on this visit is written into the boxes, then that it’s read', async () => {
+    const zone = show({ status: 'reading', file: { name: SUMMARY.fileName, size: SUMMARY.size } });
+    await expect.element(zone).toBeVisible();
+    const check = () => zone.element().querySelectorAll(`.${styles['check'] ?? 'check'}`).length;
+    flushSync(() => {
+      root?.render(stepIn(read(FOUND), true));
+    });
+    // The boxes have their words to write in, and nothing beside them says it's read yet.
+    expect(rows(zone.element())[0]).toEqual(['Name', 'Ama Mensah']);
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent('Got it. Keep going. It’ll be ready by the next step.');
+    expect(zone.element().textContent).toContain('Reading it on this device');
+    expect(check()).toBe(0);
+    // With the last box written, it says so.
+    flushSync(() => {
+      root?.render(stepIn(read(FOUND)));
+    });
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent(
+        'Read. Found 2 roles, 1 degree and 4 skills. You’ll check them in step 3.',
+      );
+    expect(zone.element().textContent).not.toContain('Reading it on this device');
+    expect(check()).toBe(1);
+  });
+
+  it('takes as long to write in as its boxes with words take, one after another', async () => {
+    await withMotion();
+    // 100ms before the first, then 500ms a box (DESIGN 5.4, the resume step's read).
+    expect(writingTime(FOUND)).toBe(1600);
+    const { name: _name, ...noName } = FOUND;
+    expect(writingTime(noName)).toBe(1100);
+    // Nothing found, nothing written: the bars fill to their ends instead.
+    expect(writingTime({ skills: [], more: 0 })).toBe(0);
+    expect(writingTime(undefined)).toBe(0);
+  });
+
+  it('with reduced motion, writes nothing in, so it says it’s read at once', () => {
+    expect(writingTime(FOUND)).toBe(0);
+  });
+
   it('shows what it found, name, role and two skills, each under its label', async () => {
     const zone = show(read(FOUND));
     await expect.element(zone).toBeVisible();

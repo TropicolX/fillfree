@@ -17,7 +17,7 @@ import { fixProfile, removeFromProfile, restoreToProfile } from '../profile/chan
 import { CheckProfile } from './ProfileStep';
 import { isKeyKind } from './key-providers';
 import styles from './onboarding.module.css';
-import { ResumeStep, type ResumeState } from './ResumeStep';
+import { ResumeStep, writingTime, type ResumeState } from './ResumeStep';
 import { SoFar, type SoFarStep } from './SoFar';
 import { connectionName } from '../settings/connection-name';
 import { StepBar } from './StepBar';
@@ -159,6 +159,11 @@ export function Onboarding({
   // A resume read on this visit to the resume step finished it: the bar's segment plays SPEC 4.1's
   // medium moment, as the AI step's.
   const [resumeJustFinished, setResumeJustFinished] = useState(false);
+  // A read on this visit to the resume step is written into its boxes one after another (DESIGN
+  // 5.4, the resume step's read); until the last is, nothing on the step says it's read.
+  // `finishing` when it's the read that finishes the step: then the bar's segment waits too, where
+  // a later file leaves it done.
+  const [resumeWriting, setResumeWriting] = useState<{ finishing: boolean }>();
   // An AI connected on this visit to the AI step, in place or on a connect page that came back to
   // it: its card and, when it finished the step, the bar's segment play SPEC 4.1's medium moment.
   // Leaving the step ends the visit, so coming back later shows them still.
@@ -297,6 +302,8 @@ export function Onboarding({
       const shown = { name: file.name, size: file.size };
       const ticket = ++reads.current.latest;
       reads.current.failed = undefined;
+      // A new file ends any writing in of the last, whatever becomes of it.
+      setResumeWriting(undefined);
       // Counted in the day's totals when read in setup, not on a visit to add another resume.
       const counted = (how: 'resume read' | 'resume not read') => {
         if (visit === undefined) writes.keep(totals.countOnce(how));
@@ -329,8 +336,14 @@ export function Onboarding({
             fresh: !here,
             ...(found !== undefined && { found }),
           });
-          if (here && !doneRef.current.includes('resume')) {
-            setResumeJustFinished(true);
+          const finishing = here && !doneRef.current.includes('resume');
+          if (finishing) setResumeJustFinished(true);
+          const writing = here ? writingTime(found) : 0;
+          if (writing > 0) {
+            setResumeWriting({ finishing });
+            setTimeout(() => {
+              if (ticket === reads.current.latest) setResumeWriting(undefined);
+            }, writing);
           }
           await finishRef.current('resume');
           readWithAi();
@@ -395,15 +408,16 @@ export function Onboarding({
   }, [visit, readSoFar, current]);
   /**
    * What setup has so far, beside the title of `step`, for StepPage or a step's own page: the step
-   * finished on this visit, `fresh`, takes the highlighter. First setup only: a visit has none.
+   * finished on this visit, `fresh`, takes the highlighter; `shown`, the resume as its step shows
+   * it. First setup only: a visit has none.
    */
-  const soFarBeside = (step: SoFarStep, fresh: boolean) =>
+  const soFarBeside = (step: SoFarStep, fresh: boolean, shown?: ResumeState) =>
     visit === undefined
       ? {
           beside: (
             <SoFar
               step={step}
-              resume={resume}
+              resume={shown ?? resume}
               ai={soFar.ai}
               answers={soFar.answers}
               done={done}
@@ -526,16 +540,27 @@ export function Onboarding({
     const goOn = () => {
       location.assign(addressOf(forResume ? 'profile' : 'ai'));
     };
+    // Read, once it's written into the boxes: then the title, the lead, what setup has so far and,
+    // where this read finishes the step, the bar's segment all say so, with the card's own words,
+    // as its last box is filled.
+    const read = resume.status === 'read' && resumeWriting === undefined;
+    const shown: ResumeState =
+      resume.status === 'read' && !read ? { status: 'reading', file: resume.file } : resume;
     return (
       <StepPage
         key="resume"
         bar={
-          <StepBar step="resume" done={done} justFinished={resumeJustFinished} {...outOfVisit} />
+          <StepBar
+            step="resume"
+            done={resumeWriting?.finishing ? done.filter((step) => step !== 'resume') : done}
+            justFinished={resumeJustFinished}
+            {...outOfVisit}
+          />
         }
         // Once read, the title says so, as the AI and pin steps' do (DESIGN, "A step's words once
         // it's done"): swept in when it's read on this visit, there at once on a later one.
         title={
-          resume.status === 'read' ? (
+          read ? (
             <>
               your resume is{' '}
               <Highlighter key="read" size="step" {...(resumeJustFinished ? { sweepAt: 0 } : {})}>
@@ -554,7 +579,7 @@ export function Onboarding({
         // Two sentences either way, as every step's lead, so its lines don't change as the read
         // finishes and the card under it stays where it is (measured, 320 to 1440 wide).
         lead={
-          resume.status === 'read'
+          read
             ? 'fillfree read it on this device and filled in your profile. It’s what fills your forms.'
             : 'fillfree reads it on this device and fills in your profile. A PDF or Word file works.'
         }
@@ -564,10 +589,11 @@ export function Onboarding({
             It stays on this device unless you connect an AI.
           </>
         }
-        {...soFarBeside('resume', resumeJustFinished)}
+        {...soFarBeside('resume', resumeJustFinished && read, shown)}
       >
         <ResumeStep
           state={resume}
+          writing={resumeWriting !== undefined}
           onFile={readResume}
           onContinue={goOn}
           // On a visit to add a resume, the top bar's way back is the way out without one.
