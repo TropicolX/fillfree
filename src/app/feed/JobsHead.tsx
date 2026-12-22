@@ -1,8 +1,8 @@
 import { useMemo, type ReactNode } from 'react';
 import type { Job } from '../../jobs/job';
 import { Highlighter } from '../../ui/components/Brand';
-import { weekSaid } from '../applications/head-words';
 import { PageHead, type HeadProgress } from '../PageHead';
+import { WeekWords } from '../WeekWords';
 import { hrefOf } from '../router';
 import type { FitInUse, FitScores } from './fit-scores';
 import { noneWellWords } from './head-words';
@@ -51,7 +51,7 @@ export function JobsHead({
   const from = `from ${boardsCount}`;
   const yours = fit?.named === undefined ? 'your profile' : `your ${fit.named} profile`;
   const progress: HeadProgress | undefined = week && {
-    words: weekSaid(week.sent, week.goal),
+    words: <WeekWords sent={week.sent} goal={week.goal} />,
     bar: week.goal === null ? undefined : { done: week.sent, of: week.goal },
     days: week.days,
   };

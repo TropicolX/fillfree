@@ -1,6 +1,5 @@
-import { useState } from 'react';
 import { Button } from '../../ui/components/Button';
-import { TargetBar } from '../../ui/components/Progress';
+import { TargetBar, useFilling } from '../../ui/components/Progress';
 import { weekWords } from '../applications/head-words';
 import type { FinishSends } from './finish-week';
 import styles from './finish-week.module.css';
@@ -13,14 +12,8 @@ import styles from './finish-week.module.css';
  */
 export function FinishWeek({ week, onSent }: Pick<FinishSends, 'week' | 'onSent'>) {
   const words = week === undefined ? undefined : weekWords(week.sent, week.goal);
-  // The week as the card first had it, and the segment a send has filled since: none at first,
-  // as the week was already so.
-  const [had, setHad] = useState(week?.sent);
-  const [filling, setFilling] = useState<number>();
-  if (week !== undefined && week.sent !== had) {
-    setFilling(had !== undefined && week.sent > had ? week.sent - 1 : undefined);
-    setHad(week.sent);
-  }
+  // The segment a send has filled since the card first showed.
+  const filling = useFilling(week?.sent);
   if (onSent === undefined && words === undefined) return null;
   return (
     <div className={styles['week']}>

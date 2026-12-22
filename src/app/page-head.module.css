@@ -90,8 +90,12 @@
 }
 
 /* Its bar the same width whatever the words beside it say, and the words under it where the head
-   is too narrow for both. */
+   is too narrow for both. A goal's segment filling as one goes is an empty slot until it's
+   filled. */
 .bar {
+  --filling-from: transparent;
+  --filling-edge: var(--input-border);
+
   flex: 0 0 var(--head-bar-width);
   max-width: 100%;
 }

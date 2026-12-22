@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { VisuallyHidden } from 'react-aria-components';
 import moment from './moment.module.css';
 import styles from './progress.module.css';
@@ -119,6 +119,21 @@ export function TargetBar({ done, of, filling }: { done: number; of: number; fil
       style={{ '--share': `${String(Math.min(100, (done / of) * 100))}%` } as CSSProperties}
     />
   );
+}
+
+/**
+ * The segment a count of things done fills as it rises while it's on screen, from the left
+ * (`--moment-segment`): none as it's first drawn, as it was already so, and none once it falls, as
+ * one undone empties at once (DESIGN 7, "Progress moves where it's seen").
+ */
+export function useFilling(done: number | undefined): number | undefined {
+  const [had, setHad] = useState(done);
+  const [filling, setFilling] = useState<number>();
+  if (done !== had) {
+    setFilling(had !== undefined && done !== undefined && done > had ? done - 1 : undefined);
+    setHad(done);
+  }
+  return filling;
 }
 
 /**
