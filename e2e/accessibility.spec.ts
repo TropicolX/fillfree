@@ -63,6 +63,11 @@ test('what opens over the pages passes axe’s WCAG 2.2 A and AA rules, in light
     await expect(page.getByRole('article', { name: STORY.label })).toBeVisible();
     expect.soft(await violations(page), `a story’s page, ${colorScheme}`).toEqual([]);
 
+    await page.goto(`chrome-extension://${extensionId}/dashboard.html#/documents/job-1/letter`);
+    await page.reload();
+    await expect(page.getByRole('article', { name: 'Fleet Planner' })).toBeVisible();
+    expect.soft(await violations(page), `a job’s cover letter, ${colorScheme}`).toEqual([]);
+
     await openPage(page, extensionId, 'jobs', true);
     await page.getByText('Dock Scheduler', { exact: true }).first().click();
     await expect(page.getByRole('article', { name: 'Dock Scheduler' })).toBeVisible();
@@ -89,6 +94,7 @@ test('the keyboard reaches every page’s end, each stop ringed, or a link highl
     for (const [address, name] of [
       ['applications/record-1', 'Fleet Planner'],
       [`stories/${STORY.id}`, STORY.label],
+      ['documents/job-1/letter', 'Fleet Planner'],
     ] as const) {
       await page.goto(`chrome-extension://${extensionId}/dashboard.html#/${address}`);
       await page.reload();

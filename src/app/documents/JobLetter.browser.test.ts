@@ -23,6 +23,7 @@ import { KEEP_AFTER } from './LetterEditor';
 import { letters, type Letters } from './letters';
 import { tailorings } from './tailorings';
 import shell from '../shell.module.css';
+import buttons from '../../ui/components/button.module.css';
 
 /*
  * A job's cover letter page, as someone about to apply reads and changes their letter: an invented
@@ -123,6 +124,8 @@ interface World {
   kept?: ToKeep;
   /** Where the job can't be read. */
   unread?: boolean;
+  /** Held until it's let go, so the page is seen while it's read. */
+  reading?: Promise<unknown>;
   /** Where their words can't be kept. */
   unkept?: boolean;
   /** Where keeping their words fails as it's asked. */
@@ -149,6 +152,7 @@ async function show({
   readable = profiles,
   kept,
   unread = false,
+  reading = Promise.resolve(),
   unkept = false,
   unedited = false,
   db = freshDb(),
@@ -205,7 +209,7 @@ async function show({
     save,
     addResume: vi.fn(),
     openProfile: vi.fn(),
-    job: () => (unread ? closed() : Promise.resolve(job)),
+    job: () => (unread ? closed() : reading.then(() => job)),
     posting: () => (postingUnread ? closed() : Promise.resolve(posting ?? undefined)),
     tailorings: tailorings({
       inUse: () => Promise.resolve(inUse),
@@ -294,6 +298,72 @@ describe('a job’s cover letter page', () => {
     await expect.element(part('Your name')).toHaveValue('Ines Marlow');
     // Their AI wrote it, so there's nothing to say of one.
     await expect.element(page.getByRole('link', { name: 'Connect an AI' })).not.toBeInTheDocument();
+  });
+
+  it('opens on the brand ground: what it’s for, the job, its words at the right, its downloads', async () => {
+    await page.viewport(1_280, 900);
+    try {
+      await show({ kept: WRITTEN });
+      besideTheRail();
+      const title = page.getByRole('heading', { level: 2, name: 'Transport Planner' });
+      await expect.element(title).toBeVisible();
+      await expectHead('19 words', 'Plain · A4 · 1 page');
+      const head = title.element().closest('header');
+      if (head === null) throw new Error('No head');
+      const box = (element: Element) => element.getBoundingClientRect();
+      const colour = (element: Element) => getComputedStyle(element).color;
+      // What it's for over the title, and the job's facts under it, in the ground's muted text.
+      for (const muted of [
+        'Your cover letter for',
+        'Practice Studio · Leeds',
+        'Plain · A4 · 1 page',
+      ]) {
+        const said = line(muted).element();
+        expect(head.contains(said)).toBe(true);
+        expect(colour(said)).toBe('rgb(227, 230, 255)');
+      }
+      // Its words at the right, level with the title, the number in the head's display size.
+      const words = line('19 words').element();
+      expect(head.contains(words)).toBe(true);
+      expect(box(words).left).toBeGreaterThan(box(title.element()).right);
+      expect(box(words).top).toBeCloseTo(box(title.element()).top, -1);
+      const number = words.firstElementChild;
+      expect(number && getComputedStyle(number).fontSize).toBe('40px');
+      // Its ways: the PDF as the white pill, the Word file after "or".
+      expect(head.contains(downloadPdf().element())).toBe(true);
+      expect(
+        downloadPdf()
+          .element()
+          .classList.contains(buttons['cta'] ?? ''),
+      ).toBe(true);
+      expect(
+        downloadWord()
+          .element()
+          .classList.contains(buttons['link'] ?? ''),
+      ).toBe(true);
+    } finally {
+      await page.viewport(414, 896);
+    }
+  });
+
+  it('holds its title while it’s read, and keeps focus on it once it is', async () => {
+    const { promise: reading, resolve: letGo } = Promise.withResolvers<undefined>();
+    await show({ kept: WRITTEN, reading });
+    const loading = page.getByRole('heading', {
+      level: 2,
+      name: 'Loading this job’s cover letter',
+    });
+    await expect.element(loading).toBeVisible();
+    const held = loading.element();
+    if (!(held instanceof HTMLElement)) throw new Error('No title');
+    held.focus();
+
+    letGo(undefined);
+
+    await expect
+      .element(page.getByRole('heading', { level: 2, name: 'Transport Planner' }))
+      .toHaveFocus();
+    expect(document.activeElement).toBe(held);
   });
 
   it('shows the lines of its posting written for an AI, which weren’t followed, before the letter', async () => {
@@ -572,18 +642,23 @@ describe('a job’s cover letter page', () => {
 const downloadPdf = () => page.getByRole('button', { name: 'Download PDF' });
 const downloadWord = () => page.getByRole('button', { name: 'Download Word' });
 const line = (words: string) => page.getByText(words, { exact: true });
+/** Its words in its head, and how it's set under them. */
+async function expectHead(words: string, set: string) {
+  await expect.element(line(words)).toBeVisible();
+  await expect.element(line(set)).toBeVisible();
+}
 const sheets = () => page.getByRole('group', { name: 'Page 1 of 1' });
 const fitPart = () => page.getByRole('region', { name: 'How you fit this job' });
 /** What the letter's files are named and titled for: the person, then the employer. */
 const TITLE = 'Ines Marlow, cover letter, Practice Studio';
 
 describe('a job’s cover letter as it prints', () => {
-  it('sets it in their resume’s template under its line, and saves its PDF for them', async () => {
+  it('sets it in their resume’s template, and saves its PDF for them from its head', async () => {
     const { save } = await show({ kept: WRITTEN });
     await expect
       .element(page.getByRole('heading', { name: 'This job’s cover letter' }))
       .toBeVisible();
-    await expect.element(line('Plain · A4 · 1 page · 19 words')).toBeVisible();
+    await expectHead('19 words', 'Plain · A4 · 1 page');
     expect(sheets().elements()).toHaveLength(1);
 
     await userEvent.click(downloadPdf());
@@ -673,7 +748,7 @@ describe('a job’s cover letter as it prints', () => {
 
   it('follows the template their resume is in, and saves its Word file', async () => {
     const { save } = await show({ kept: WRITTEN, template: 'banner' });
-    await expect.element(line('Banner · A4 · 1 page · 19 words')).toBeVisible();
+    await expectHead('19 words', 'Banner · A4 · 1 page');
     await userEvent.click(downloadWord());
     await vi.waitFor(() => {
       expect(save).toHaveBeenCalledOnce();
@@ -689,7 +764,7 @@ describe('a job’s cover letter as it prints', () => {
 
   it('is set in Plain where their resume’s template can’t be read, and logs why', async () => {
     await show({ kept: WRITTEN, template: null });
-    await expect.element(line('Plain · A4 · 1 page · 19 words')).toBeVisible();
+    await expectHead('19 words', 'Plain · A4 · 1 page');
     expect(logged).toContainEqual({
       level: 'warn',
       message: 'Documents: the chosen template couldn’t be read',
@@ -700,7 +775,7 @@ describe('a job’s cover letter as it prints', () => {
     const waiting = 'Once it has words, it shows here as it prints, ready to download.';
     await show();
     // No page of a greeting run into its sign-off: the letter as written is above.
-    await expect.element(line('Plain · A4 · 0 words')).toBeVisible();
+    await expectHead('0 words', 'Plain · A4');
     await expect.element(line(waiting)).toBeVisible();
     expect(sheets().elements()).toHaveLength(0);
     expect(downloadPdf().elements()).toHaveLength(0);
@@ -708,7 +783,7 @@ describe('a job’s cover letter as it prints', () => {
 
     await part('Paragraph 1').fill('I plan routes.');
     await expect.element(sheets()).toBeVisible();
-    await expect.element(line('Plain · A4 · 1 page · 3 words')).toBeVisible();
+    await expectHead('3 words', 'Plain · A4 · 1 page');
     await expect.element(downloadPdf()).toBeVisible();
     await expect.element(downloadWord()).toBeVisible();
     expect(line(waiting).elements()).toHaveLength(0);
@@ -716,15 +791,15 @@ describe('a job’s cover letter as it prints', () => {
 
   it('shows what they type as it prints, a moment after', async () => {
     await show({ kept: WRITTEN });
-    await expect.element(line('Plain · A4 · 1 page · 19 words')).toBeVisible();
+    await expectHead('19 words', 'Plain · A4 · 1 page');
     await typeAtEnd('Paragraph 2', ' Gladly, any day.');
-    await expect.element(line('Plain · A4 · 1 page · 22 words')).toBeVisible();
+    await expectHead('22 words', 'Plain · A4 · 1 page');
   });
 
   it('says where it’s longer than most letters, and doesn’t cut it', async () => {
     const long = 'Planned routes for the night fleet. '.repeat(70).trim();
     await show({ kept: { ...WRITTEN, paragraphs: [paragraph(long, 'opening')] } });
-    await expect.element(line('Plain · A4 · 1 page · 420 words, longer than most')).toBeVisible();
+    await expectHead('420 words', 'Plain · A4 · 1 page, longer than most');
     await expect.element(part('Paragraph 1')).toHaveValue(long);
   });
 
@@ -750,7 +825,7 @@ describe('a job’s cover letter as it prints', () => {
 
   it('says which characters its font doesn’t have, as they’re typed', async () => {
     await show({ kept: WRITTEN });
-    await expect.element(line('Plain · A4 · 1 page · 19 words')).toBeVisible();
+    await expectHead('19 words', 'Plain · A4 · 1 page');
     expect(
       page.getByRole('heading', { name: 'Some characters print as black bars' }).query(),
     ).toBeNull();

@@ -5,7 +5,6 @@ import type { KeptLetter } from '../../letters/kept-letters';
 import { centsOf, payWords } from '../feed/read-words';
 import { paperNameOf, summaryOf, type FileKind } from './resume-words';
 import { DOT } from '../../lib/text';
-import { figure } from '../../lib/written-in';
 
 /* The words of a job's cover letter page, as the person reads them. */
 
@@ -107,17 +106,18 @@ export const hasWords = ({ paragraphs }: KeptLetter): boolean =>
 const LONGEST = 400;
 
 /**
- * The line over a letter as it prints: "Plain · A4 · 1 page · 312 words"; and over about 400
- * words or a page, "longer than most", as a long one is said, not cut. It's short, so the line
- * keeps its place beside the downloads. With no words its page isn't shown, so it goes unsaid:
- * "Plain · A4 · 0 words".
+ * How a letter is set, under its words in its head (DESIGN 7, "A thing's head"): "Plain · A4 ·
+ * 1 page"; and over about 400 words or a page, "longer than most", as a long one is said, not
+ * cut. With no words its page isn't shown, so it goes unsaid: "Plain · A4".
  */
-export function letterSummaryOf(template: string, pages: readonly Page[], words: number): string {
-  if (words === 0) return `${template}${DOT}${paperNameOf(pages)}${DOT}0 words`;
-  const count = words === 1 ? '1 word' : `${figure(words)} words`;
-  const line = `${summaryOf(template, pages)}${DOT}${count}`;
+export function letterSetOf(template: string, pages: readonly Page[], words: number): string {
+  if (words === 0) return `${template}${DOT}${paperNameOf(pages)}`;
+  const line = summaryOf(template, pages);
   return words > LONGEST || pages.length > 1 ? `${line}, longer than most` : line;
 }
+
+/** "word" or "words", after a letter's count of them. */
+export const wordsAfter = (words: number): string => (words === 1 ? 'word' : 'words');
 
 /**
  * A letter's title, for its files and their names: "Linnea Haverkamp, cover letter, Practice

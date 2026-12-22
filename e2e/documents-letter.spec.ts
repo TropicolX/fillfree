@@ -126,9 +126,8 @@ test('a job’s cover letter prints in their resume’s template, and saves as P
   await page
     .getByRole('textbox', { name: 'Paragraph 1' })
     .fill('I run the tidal modelling for our night sailings.');
-  await expect(
-    page.getByText(/^Banner\u00a0· (A4|Letter)\u00a0· 1 page\u00a0· 9 words$/u),
-  ).toBeVisible();
+  await expect(page.getByText('9 words', { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Banner\u00a0· (A4|Letter)\u00a0· 1 page$/u)).toBeVisible();
   const sheet = page.getByRole('group', { name: 'Page 1 of 1' });
   await expect(sheet).toContainText('Linnea Haverkamp');
   await expect(sheet).toContainText('I run the tidal modelling');

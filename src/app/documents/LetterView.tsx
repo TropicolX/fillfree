@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useDeferredValue, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { VisuallyHidden } from 'react-aria-components';
 import { describeError } from '../../ai/error-messages';
 import { toProviderError } from '../../ai/errors';
@@ -88,27 +88,21 @@ export function LetterView({
   letters,
   select,
   printed,
+  onWords,
   onGone,
 }: {
   here: LetterHere;
   letters: Letters;
   /** The select of profiles, under the lead, where there's more than one. */
   select?: ReactNode;
-  /**
-   * The letter as it prints, given its words as they are on the page: under it, or from 1280px in
-   * a column beside it.
-   */
-  printed?: (words: Words) => ReactNode;
+  /** The letter as it prints: under it, or from 1280px in a column beside it. */
+  printed?: ReactNode;
+  /** Called with the words as they're on the page: as it starts, and each time they change. */
+  onWords?: (words: Words) => void;
   /** Where the job, its posting's words or the profile went while it was open. */
   onGone: () => void;
 }) {
   const [shown, setShown] = useState<Shown>({ letter: here.letter, changed: here.changed });
-  /** The words on the page, for the letter as it prints: set again once typing lets it. */
-  const [words, setWords] = useState<Words>(() => ({
-    frame: here.letter.frame,
-    words: here.letter.paragraphs.map((paragraph) => paragraph.words),
-  }));
-  const printing = useDeferredValue(words);
   /** What writing it would be now, or why it can't be, as it was last read. */
   const [can, setCan] = useState<Can>(() => canOf(here));
   const [step, setStep] = useState<Step>({ step: 'settled' });
@@ -319,11 +313,11 @@ export function LetterView({
               );
             }}
             onType={typed}
-            onWords={setWords}
+            {...(onWords !== undefined && { onWords })}
           />
           {under && ask}
         </div>
-        {printed?.(printing)}
+        {printed}
       </div>
       <VisuallyHidden>
         <p role="status">{landed}</p>

@@ -152,15 +152,11 @@ export function DocumentsPage(services: DocumentServices) {
   const jobId = useOpen();
   const part = usePart();
   if (jobId === undefined) return <ProfileResume {...services} />;
-  // A job's own page isn't what the head counts: the job's title leads it.
-  return (
-    <PageBody one="Documents">
-      {part === 'letter' ? (
-        <JobLetter key={jobId} jobId={jobId} {...services} />
-      ) : (
-        <JobResume key={jobId} jobId={jobId} {...services} />
-      )}
-    </PageBody>
+  // A job's own page isn't what the head counts: each draws its own, the job's title leading it.
+  return part === 'letter' ? (
+    <JobLetter key={jobId} jobId={jobId} {...services} />
+  ) : (
+    <JobResume key={jobId} jobId={jobId} {...services} />
   );
 }
 

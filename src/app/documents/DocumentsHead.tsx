@@ -78,30 +78,40 @@ export function DocumentsHead({
       sentence={sentence}
       band
     >
-      <HeadWays
-        main={
-          <Button
-            variant="cta"
-            isPending={making.has('pdf')}
-            onPress={() => {
-              onDownload('pdf');
-            }}
-          >
-            Download PDF
-          </Button>
-        }
-        others={
-          <Button
-            variant="link"
-            isPending={making.has('docx')}
-            onPress={() => {
-              onDownload('docx');
-            }}
-          >
-            Download Word
-          </Button>
-        }
-      />
+      <DownloadWays making={making} onDownload={onDownload} />
     </PageHead>
+  );
+}
+
+/**
+ * A document's ways in its head: "Download PDF" as the white pill, and "Download Word" after
+ * "or", each pending while its own file is made.
+ */
+export function DownloadWays({ making, onDownload }: Pick<HeadSet, 'making' | 'onDownload'>) {
+  return (
+    <HeadWays
+      main={
+        <Button
+          variant="cta"
+          isPending={making.has('pdf')}
+          onPress={() => {
+            onDownload('pdf');
+          }}
+        >
+          Download PDF
+        </Button>
+      }
+      others={
+        <Button
+          variant="link"
+          isPending={making.has('docx')}
+          onPress={() => {
+            onDownload('docx');
+          }}
+        >
+          Download Word
+        </Button>
+      }
+    />
   );
 }
