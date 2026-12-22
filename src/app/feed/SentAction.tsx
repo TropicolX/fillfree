@@ -8,7 +8,8 @@ import styles from './feed.module.css';
  * where it stands, "In your applications, at Interviewing", as the panel says it of a kept job, and
  * "Open it", to the application. Never "Apply" or "Add to queue" again: it's been sent, and the
  * queue would send it twice. In a row, in the muted small type, as "In your queue" is; on the job's
- * detail, where it's the page's way on, in the body type and the text's colour.
+ * detail beside the list, where it's the page's way on, in the body type and the text's colour; on
+ * its head, in the place of its ways, in the lead's type and the ground's text.
  */
 export function SentAction({
   sent,
@@ -18,12 +19,14 @@ export function SentAction({
   sent: Pick<Card, 'id' | 'stage'>;
   /** The job's title, that its "Open it" is told from the others' by. */
   title: string;
-  look?: 'row' | 'detail';
+  look?: 'row' | 'detail' | 'head';
 }) {
   return (
     <p
       className={
-        look === 'detail' ? `${styles['sent'] ?? ''} ${styles['sentDetail'] ?? ''}` : styles['sent']
+        look === 'row'
+          ? styles['sent']
+          : `${styles['sent'] ?? ''} ${styles[look === 'head' ? 'sentHead' : 'sentDetail'] ?? ''}`
       }
     >
       In your applications, at {STAGE_NAMES[sent.stage]}

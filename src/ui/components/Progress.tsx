@@ -22,7 +22,9 @@ export interface Step {
 /**
  * The fit score, 0 to 100: on the highlighter where it's a strong fit, and in ink with no fill
  * under that, as a weak fit on the brand's yellow would read as good news. Alone it has "Fit"
- * under it. A list's row has it smaller, muted where it's weak, over a bar of it out of 100.
+ * under it. A list's row has it smaller, muted where it's weak, over a bar of it out of 100. A
+ * thing's head has it in a tile over its bar, the tile on the highlighter where it's a strong fit
+ * and white under that (DESIGN 7, "A thing's head").
  * Said as "Fit 82 of 100".
  */
 export function FitScore({
@@ -36,12 +38,14 @@ export function FitScore({
   strong: boolean;
   /** Whether it's a weak fit, muted. */
   weak?: boolean;
-  size?: 'alone' | 'row';
+  /** Alone with "Fit" under it, in a list's row over its bar, or a tile over its bar on a head. */
+  size?: 'alone' | 'row' | 'head';
 }) {
   const shown = Math.round(score);
   const className = [
     styles['fit'],
     size === 'row' && styles['fitRow'],
+    size === 'head' && styles['fitHead'],
     strong && styles['strong'],
     weak && styles['weak'],
   ]
@@ -53,7 +57,7 @@ export function FitScore({
       <span className={styles['fitNumber']} aria-hidden="true">
         {shown}
       </span>
-      {size === 'row' ? (
+      {size !== 'alone' ? (
         <span
           className={styles['fitBar']}
           style={{ '--fit': `${String(Math.min(100, Math.max(0, shown)))}%` } as CSSProperties}

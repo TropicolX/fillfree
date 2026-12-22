@@ -56,6 +56,42 @@
   --fill: var(--panel-muted);
 }
 
+/* On a thing's head, on the brand ground (DESIGN 7, "A thing's head"): the number at the band's
+   size in a tile, on the highlighter for a strong fit and white under that, with the ink's number
+   on both, and its bar under it as wide as the tile: filled in the ground's text, the rest a ring
+   in its muted text. The shorthand resets the figures, so they're set tabular again. */
+.fitHead {
+  gap: var(--space-2);
+  align-items: stretch;
+}
+
+.fitHead .fitNumber {
+  display: grid;
+  box-sizing: border-box;
+  place-items: center;
+  min-inline-size: var(--fit-tile);
+  block-size: var(--fit-tile);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--brand-cta);
+  color: var(--on-brand-cta);
+  font: var(--type-head-band);
+  font-variant-numeric: tabular-nums;
+}
+
+.fitHead.strong .fitNumber {
+  background: var(--highlighter);
+  color: var(--on-highlighter);
+}
+
+.fitHead .fitBar {
+  --fill: var(--brand-text);
+
+  inline-size: auto;
+  background: linear-gradient(to right, var(--fill) var(--fit), transparent var(--fit));
+  box-shadow: inset 0 0 0 var(--border-hairline) var(--brand-muted);
+}
+
 .fitLabel {
   color: var(--panel-muted);
   font: var(--type-micro);

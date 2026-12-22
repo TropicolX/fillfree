@@ -1,0 +1,115 @@
+/* One thing's page (DESIGN 7, "A thing's head"): its head on the brand ground, then its body, as
+   far apart as a list's head and body are. */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+/* The band, in one column: the way back, what it says with its number at the right, then its ways
+   under them. The band's grid would put the ways at its end. */
+.thing[data-band] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-items: stretch;
+}
+
+.top {
+  display: flex;
+  gap: var(--space-6) var(--space-10);
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.says {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-items: flex-start;
+  min-width: 0;
+}
+
+/* The way back, where a list's head has its name: the ground's text, underlined as its links are,
+   a whole target high without moving the title down. */
+.back {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  align-self: flex-start;
+  min-height: var(--target);
+  margin-block: calc(-1 * var(--space-3));
+  color: var(--brand-text);
+  font: var(--type-tag);
+  text-decoration: underline;
+  text-underline-offset: var(--link-underline-offset);
+}
+
+.chevron {
+  flex: none;
+  width: var(--icon-state);
+  height: var(--icon-state);
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.2;
+}
+
+/* The title at the band's size, in its own case. */
+.title {
+  margin: 0;
+  font: var(--type-head-band);
+  letter-spacing: var(--type-step-tracking);
+  overflow-wrap: anywhere;
+}
+
+.facts {
+  color: var(--brand-muted);
+  font: var(--type-step-lead);
+}
+
+.facts p {
+  margin: 0;
+}
+
+/* A link in them in the ground's text, underlined as the head's links are, since the ground's
+   text is too near the facts' muted colour to set it apart alone; its arrow says it leaves. */
+.facts a {
+  color: var(--brand-text);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: var(--link-underline-offset);
+}
+
+/* Set apart from the facts, as it's about the number, not the thing: its lead-in muted as they are,
+   what it says in the ground's text. */
+.standing {
+  max-width: var(--measure);
+  margin: var(--space-2) 0 0;
+  font: var(--type-step-lead);
+}
+
+.standing [data-lead] {
+  color: var(--brand-muted);
+}
+
+.figure {
+  flex: none;
+}
+
+/* The ways, then what the main one does, close under them. */
+.ways {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-items: flex-start;
+  margin-block-start: var(--space-4);
+}
+
+.note {
+  max-width: var(--measure-lead);
+  margin: 0;
+  color: var(--brand-muted);
+  font: var(--type-small);
+}

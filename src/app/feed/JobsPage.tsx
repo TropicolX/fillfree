@@ -405,12 +405,10 @@ export function JobsPage({
   );
   if (open !== undefined && !beside) {
     return (
-      <PageBody one="Jobs">
-        <div className={styles['feed']}>
-          {detail(open)}
-          <Toasts />
-        </div>
-      </PageBody>
+      <>
+        {detail(open)}
+        <Toasts />
+      </>
     );
   }
   if (shown.jobs.length === 0) {

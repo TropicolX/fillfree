@@ -14,18 +14,20 @@ import { ButtonLink } from '../../ui/components/Button';
 import { FitScore } from '../../ui/components/Progress';
 import type { Letters } from '../documents/letters';
 import type { Tailorings } from '../documents/tailorings';
-import { useThingTitle } from '../PageHead';
+import { HeadWays, useThingTitle } from '../PageHead';
+import { ThingHead, ThingPage } from '../ThingHead';
 import { WrittenForAnAI } from '../WrittenForAnAI';
 import { ApplyAction } from './ApplyAction';
 import type { CloserReads } from './closer-reads';
 import { CloserReadView } from './CloserReadView';
 import type { FitInUse, PostingsOf } from './fit-scores';
 import { FitView } from './FitView';
+import { heldWords } from './fit-words';
 import { FoundOn } from './FoundOn';
 import styles from './feed.module.css';
 import { payWords, postedWords, workplaceWords } from './job-words';
 import { PostingView } from './PostingView';
-import { QueueAction } from './QueueAction';
+import { QueueAction, queueOffered } from './QueueAction';
 import { SentAction } from './SentAction';
 import { LetterWayIn } from './LetterWayIn';
 import { TailoringWayIn } from './TailoringWayIn';
@@ -143,6 +145,8 @@ export function JobDetail({
     return asks && fit.of(asks);
   }, [job, fit, parts]);
   const score = jobFit?.score;
+  // What holds it back most, on its head.
+  const held = jobFit && heldWords(jobFit);
   // Who, where and how, where any is known, then the boards: no dot before them with none.
   const meta = job === 'gone' ? '' : metaOf(job);
   // Its resume and letter, where there's a posting with words and a profile to make them from.
@@ -159,21 +163,181 @@ export function JobDetail({
         : findPlantedInstructions([{ source: 'job posting', text: postingText(parts) }]),
     [parts],
   );
+  // Its ways on: beside the list, buttons; alone, on its head, the white pill and "or" a link.
+  const look = beside ? 'detail' : 'head';
+  const apply = job !== 'gone' && <ApplyAction job={job} find={find} look={look} />;
+  const queue = job !== 'gone' && queueOffered(job, queued) && (
+    <QueueAction job={job} queued={queued} add={add} look={look} />
+  );
+  const ways =
+    job === 'gone' ? undefined : sent !== undefined ? (
+      <SentAction sent={sent} title={job.title} look={look} />
+    ) : beside ? (
+      <>
+        {apply}
+        {queue}
+      </>
+    ) : (
+      // "In your queue", once it's in, says where it stands, so no "or" before it.
+      <HeadWays
+        main={
+          <>
+            {apply}
+            {queued !== undefined && queue}
+          </>
+        }
+        others={queued === undefined && queue !== false ? queue : undefined}
+      />
+    );
+  // What Apply does, where it opens a form: the others say what they do. Nothing about sending, as
+  // the panel's "Apply with my AI" may send it in "Submit for me", and its own caption says what it
+  // does in their mode.
+  const hint =
+    job !== 'gone' && sent === undefined && whereToApply(job) !== undefined
+      ? 'Apply opens its form in a new tab. Press fillfree’s icon there to fill it in.'
+      : undefined;
+  const fitPart =
+    job === 'gone' ? null : fit === undefined ? (
+      <div className={styles['fitState']}>
+        <p className={styles['fitWords']}>Add your resume to see how each job fits you.</p>
+        <ButtonLink variant="link" href={resumeVisit}>
+          Add your resume
+        </ButtonLink>
+      </div>
+    ) : parts === undefined ? null : parts.length === 0 ? (
+      <p className={styles['fitWords']}>
+        Its board gave only the title, so there’s no fit to work out.
+      </p>
+    ) : jobFit === undefined ? (
+      <p className={styles['fitWords']}>Its posting says too little to work out a fit.</p>
+    ) : (
+      <>
+        <FitView fit={jobFit} named={fit.named} />
+        {reads !== undefined && <CloserReadView jobId={job.id} reads={reads} named={fit.named} />}
+      </>
+    );
+  const rest =
+    job === 'gone' ? null : (
+      <>
+        {side && (
+          <div className={styles['detailSide']}>
+            {tailorings !== undefined && toMake && (
+              <TailoringWayIn jobId={job.id} tailorings={tailorings} />
+            )}
+            {letters !== undefined && toMake && <LetterWayIn jobId={job.id} letters={letters} />}
+            {atCompany.length > 0 && (
+              <section className={styles['sidePart']} aria-labelledby={`${named}-more`}>
+                <h3 id={`${named}-more`} className={styles['sideHeading']}>
+                  More at {job.company}
+                </h3>
+                <ul className={styles['others']}>
+                  {atCompany.slice(0, MORE_SHOWN).map((other) => (
+                    <li key={other.id} className={styles['other']}>
+                      <a href={addressOf(other.id)} className={styles['otherTitle']}>
+                        {other.title}
+                      </a>
+                      {other.place !== '' && (
+                        <span className={styles['otherWhere']}>{other.place}</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                {/* The rest by the list's own search, so no count: it finds the name's words in
+                    titles and other companies' names too. */}
+                {atCompany.length > MORE_SHOWN && (
+                  <a className={styles['listing']} href={jobsAddress({ role: job.company })}>
+                    <span data-words>Search for {job.company}</span>
+                  </a>
+                )}
+              </section>
+            )}
+          </div>
+        )}
+        {posting !== undefined &&
+          ('failed' in posting ? (
+            <Failure
+              error={ERRORS.postingUnread}
+              className={`${styles['problem'] ?? ''} ${styles['detailRest'] ?? ''}`}
+              step="jobs"
+              role="status"
+            />
+          ) : (
+            posting.parts.length > 0 && (
+              <div className={`${styles['detailPosting'] ?? ''} ${styles['detailRest'] ?? ''}`}>
+                <WrittenForAnAI planted={planted} read={false} />
+                <PostingView parts={posting.parts} />
+              </div>
+            )
+          ))}
+      </>
+    );
+  // Alone, in the list's place: its head on the brand ground, with its fit at the right and what
+  // holds it back under its facts, and its ways under them; then what fits, what to make for it
+  // and its posting, on the calm body (DESIGN 7, "A thing's head").
+  if (!beside) {
+    return (
+      <ThingPage
+        page="Jobs"
+        named={named}
+        head={
+          <ThingHead
+            back={{ href: back, words: 'Back to jobs' }}
+            title={job === 'gone' ? 'That job isn’t here' : job.title}
+            titleId={named}
+            titleRef={titled}
+            facts={
+              job === 'gone' ? (
+                <p>It may have gone from your feed.</p>
+              ) : (
+                <>
+                  <p>
+                    {meta === '' ? 'via ' : `${meta}${DOT}via `}
+                    <FoundOn job={job} />
+                  </p>
+                  {factsOf(job, readAt) !== '' && <p>{factsOf(job, readAt)}</p>}
+                </>
+              )
+            }
+            standing={
+              held && (
+                <>
+                  {held.lead !== undefined && <span data-lead>{held.lead} </span>}
+                  {held.why}
+                </>
+              )
+            }
+            figure={
+              score === undefined ? undefined : (
+                <FitScore score={score} strong={score >= STRONG_FIT} size="head" />
+              )
+            }
+            ways={ways}
+            note={hint}
+          />
+        }
+      >
+        {job !== 'gone' && (
+          <div className={styles['detail']}>
+            <div className={styles['detailParts']}>
+              <div className={styles['detailMain']}>{fitPart}</div>
+              {rest}
+            </div>
+          </div>
+        )}
+      </ThingPage>
+    );
+  }
   return (
     <article
-      className={beside ? `${styles['detail']} ${styles['detailBeside']}` : styles['detail']}
-      data-arrived={beside ? arrived : undefined}
+      className={`${styles['detail'] ?? ''} ${styles['detailBeside'] ?? ''}`}
+      data-arrived={arrived}
       aria-labelledby={named}
     >
       <a className={styles['back']} href={back}>
         <svg className={styles['chevron']} viewBox="0 0 24 24" aria-hidden="true">
-          <path
-            d={beside ? 'M7 7l10 10M17 7L7 17' : 'M14.5 6l-6 6 6 6'}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
+          <path d="M7 7l10 10M17 7L7 17" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
-        <span data-words>{beside ? 'Close' : 'Back to jobs'}</span>
+        <span data-words>Close</span>
       </a>
       {job === 'gone' ? (
         <div className={styles['named']}>
@@ -201,97 +365,12 @@ export function JobDetail({
               {score !== undefined && <FitScore score={score} strong={score >= STRONG_FIT} />}
             </header>
             <div className={styles['applying']}>
-              <div className={styles['detailActions']}>
-                {sent === undefined ? (
-                  <>
-                    <ApplyAction job={job} find={find} look="detail" />
-                    <QueueAction job={job} queued={queued} add={add} look="detail" />
-                  </>
-                ) : (
-                  <SentAction sent={sent} title={job.title} look="detail" />
-                )}
-              </div>
-              {/* What Apply does, where it opens a form: the others say what they do. Nothing about
-                  sending, as the panel's "Apply with my AI" may send it in "Submit for me", and
-                  its own caption says what it does in their mode. */}
-              {sent === undefined && whereToApply(job) !== undefined && (
-                <p className={styles['applyHint']}>
-                  Apply opens its form in a new tab. Press fillfree’s icon there to fill it in.
-                </p>
-              )}
+              <div className={styles['detailActions']}>{ways}</div>
+              {hint !== undefined && <p className={styles['applyHint']}>{hint}</p>}
             </div>
-            {fit === undefined ? (
-              <div className={styles['fitState']}>
-                <p className={styles['fitWords']}>Add your resume to see how each job fits you.</p>
-                <ButtonLink variant="link" href={resumeVisit}>
-                  Add your resume
-                </ButtonLink>
-              </div>
-            ) : parts === undefined ? null : parts.length === 0 ? (
-              <p className={styles['fitWords']}>
-                Its board gave only the title, so there’s no fit to work out.
-              </p>
-            ) : jobFit === undefined ? (
-              <p className={styles['fitWords']}>Its posting says too little to work out a fit.</p>
-            ) : (
-              <>
-                <FitView fit={jobFit} named={fit.named} />
-                {reads !== undefined && (
-                  <CloserReadView jobId={job.id} reads={reads} named={fit.named} />
-                )}
-              </>
-            )}
+            {fitPart}
           </div>
-          {side && (
-            <div className={styles['detailSide']}>
-              {tailorings !== undefined && toMake && (
-                <TailoringWayIn jobId={job.id} tailorings={tailorings} />
-              )}
-              {letters !== undefined && toMake && <LetterWayIn jobId={job.id} letters={letters} />}
-              {atCompany.length > 0 && (
-                <section className={styles['sidePart']} aria-labelledby={`${named}-more`}>
-                  <h3 id={`${named}-more`} className={styles['sideHeading']}>
-                    More at {job.company}
-                  </h3>
-                  <ul className={styles['others']}>
-                    {atCompany.slice(0, MORE_SHOWN).map((other) => (
-                      <li key={other.id} className={styles['other']}>
-                        <a href={addressOf(other.id)} className={styles['otherTitle']}>
-                          {other.title}
-                        </a>
-                        {other.place !== '' && (
-                          <span className={styles['otherWhere']}>{other.place}</span>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                  {/* The rest by the list's own search, so no count: it finds the name's words
-                    in titles and other companies' names too. */}
-                  {atCompany.length > MORE_SHOWN && (
-                    <a className={styles['listing']} href={jobsAddress({ role: job.company })}>
-                      <span data-words>Search for {job.company}</span>
-                    </a>
-                  )}
-                </section>
-              )}
-            </div>
-          )}
-          {posting !== undefined &&
-            ('failed' in posting ? (
-              <Failure
-                error={ERRORS.postingUnread}
-                className={`${styles['problem'] ?? ''} ${styles['detailRest'] ?? ''}`}
-                step="jobs"
-                role="status"
-              />
-            ) : (
-              posting.parts.length > 0 && (
-                <div className={`${styles['detailPosting'] ?? ''} ${styles['detailRest'] ?? ''}`}>
-                  <WrittenForAnAI planted={planted} read={false} />
-                  <PostingView parts={posting.parts} />
-                </div>
-              )
-            ))}
+          {rest}
         </div>
       )}
     </article>
