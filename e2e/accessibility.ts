@@ -299,8 +299,11 @@ async function againstTheirGround(
 interface Stop {
   /** What the keyboard is on: its tag, role and name. */
   readonly label: string;
-  /** Where the walk has been here before: its first stop, or one after. */
-  readonly again: 'first' | 'later' | null;
+  /**
+   * Where the walk has been here before: its first stop, or one after, or the stop just before,
+   * Tab moving through the parts of one field, as a date's month, day and year.
+   */
+  readonly again: 'first' | 'later' | 'within' | null;
   /**
    * The ring its Tab drew in the focus colour, on it, a wrapper, a part or beside it, or for a
    * link its words highlighted, if any: the ring's colour, or the highlight's fill and the ink bar
@@ -371,6 +374,14 @@ function readStop(start: boolean): Stop | null {
     const label = `${at.tagName.toLowerCase()}${role === null ? '' : `[${role}]`} “${name}”`;
     own.walked ??= [];
     const before = own.walked.indexOf(at);
+    if (
+      before >= 0 &&
+      before === own.walked.length - 1 &&
+      at instanceof HTMLInputElement &&
+      /^(?:date|time|datetime-local|month|week)$/u.test(at.type)
+    ) {
+      return { label, again: 'within', ring: null, seen: true };
+    }
     if (before >= 0) {
       return { label, again: before === 0 ? 'first' : 'later', ring: null, seen: true };
     }
@@ -469,12 +480,20 @@ async function walk(page: Page): Promise<{ stops: Stop[]; ended: string }> {
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(done)));
   await page.evaluate(readStop, true);
   const stops: Stop[] = [];
+  // Tabs taken through one field's parts: a date's three, a date and time's six at most.
+  let within = 0;
   while (stops.length < 300) {
     await page.keyboard.press('Tab');
     const stop = await page.evaluate(readStop, false);
     if (stop === null) return { stops, ended: 'left the page' };
     if (stop.again === 'first') return { stops, ended: 'came round to its first stop' };
     if (stop.again === 'later') return { stops, ended: `caught, back at ${stop.label}` };
+    if (stop.again === 'within') {
+      within += 1;
+      if (within > 6) return { stops, ended: `caught, in ${stop.label}` };
+      continue;
+    }
+    within = 0;
     stops.push(stop);
   }
   return { stops, ended: 'still going after 300 stops' };
