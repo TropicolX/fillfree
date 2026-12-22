@@ -8,7 +8,14 @@ import { HeadWays, PageHead } from '../PageHead';
 import { WeekWords } from '../WeekWords';
 import type { Card } from './board';
 import { CSV_TYPES } from './csv-table';
-import { COUNTED_WORDS, countedOf, nextWords } from './head-words';
+import {
+  COUNTED_WORDS,
+  countedOf,
+  nextWords,
+  offerSentence,
+  offerWords,
+  type OfferWords,
+} from './head-words';
 import { firstDayOf, sentInWeek, weekByDay } from './weekly-goal';
 import type { HeadGoal } from './WeeklyGoal';
 
@@ -18,6 +25,44 @@ import type { HeadGoal } from './WeeklyGoal';
  * one, with the goal's link ending that line, and "Add an application" as the white pill, with
  * "Import a CSV" after "or". The goal's form takes the week's place while it's open.
  */
+
+/**
+ * How many times the offers have risen while the head is open, so each new one sweeps the
+ * highlighter in again: none as it's first drawn, where they were already there.
+ */
+function useNewOffers(count: number | undefined): number {
+  const [had, setHad] = useState(count);
+  const [risen, setRisen] = useState(0);
+  if (count !== had) {
+    if (had !== undefined && count !== undefined && count > had) setRisen(risen + 1);
+    setHad(count);
+  }
+  return risen;
+}
+
+/**
+ * The line where an application is at Offer (DESIGN 7, "An offer leads the Applications head"):
+ * "an offer from Northwind Freight.", "2 offers, from Northwind Freight and Harbour Ferries.",
+ * "3 offers.", the word on the highlighter sweeping in where one has just come.
+ */
+function OfferLine({ offers, risen }: { offers: OfferWords; risen: number }) {
+  const one = offers.count === 1;
+  return (
+    <>
+      {one ? (
+        'an '
+      ) : (
+        <>
+          <Tally count={offers.count} />{' '}
+        </>
+      )}
+      <Highlighter key={risen} size="step" {...(risen > 0 ? { sweepAt: 0 } : {})}>
+        {one ? 'offer' : 'offers'}
+      </Highlighter>
+      {offers.rest}
+    </>
+  );
+}
 
 /** What the head is about: the board while it's read, none at all, or every application. */
 export type HeadShown = 'loading' | 'empty' | 'unread' | readonly Card[];
@@ -45,6 +90,8 @@ export function ApplicationsHead({
   importButton?: Ref<HTMLButtonElement>;
 }) {
   const [firstDay] = useState(() => firstDayOf());
+  const offers = typeof shown === 'string' ? undefined : offerWords(shown);
+  const risen = useNewOffers(typeof shown === 'string' ? undefined : (offers?.count ?? 0));
   const picture = <BrandBoard />;
   // The line waits for the goal too, so it doesn't change its words once it's read.
   const target = goal === undefined ? 'off' : goal.goal;
@@ -112,14 +159,22 @@ export function ApplicationsHead({
     <PageHead
       title="Applications"
       line={
-        <>
-          <Highlighter size="step">
-            <Tally count={count} />
-          </Highlighter>{' '}
-          {COUNTED_WORDS[counted]}.
-        </>
+        offers === undefined ? (
+          <>
+            <Highlighter size="step">
+              <Tally count={count} />
+            </Highlighter>{' '}
+            {COUNTED_WORDS[counted]}.
+          </>
+        ) : (
+          <OfferLine offers={offers} risen={risen} />
+        )
       }
-      sentence={nextWords(shown, now, counted)}
+      sentence={
+        offers === undefined
+          ? nextWords(shown, now, counted)
+          : offerSentence(shown, now, offers.more)
+      }
       progress={{
         words: <WeekWords sent={sent} goal={set} />,
         bar: set === null ? undefined : { done: sent, of: set },

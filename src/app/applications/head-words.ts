@@ -63,6 +63,67 @@ export function countedOf(cards: readonly Pick<Card, 'stage' | 'day'>[]): {
   return { counted: 'withdrawn', count: cards.length };
 }
 
+/**
+ * What the line says where an application is at Offer (DESIGN 7, "An offer leads the Applications
+ * head").
+ */
+export interface OfferWords {
+  /** How many are at Offer. */
+  count: number;
+  /**
+   * The line after "an offer" or "2 offers", its stop and all: " from Northwind Freight.", " for
+   * Deck Officer." where one has no company, ", from Northwind Freight and Harbour Ferries."; the
+   * stop alone past two, where two don't both have a company, or where two names wouldn't fit the
+   * head's two lines. A name that ends in its own mark ("Acme Co.") takes no stop after it.
+   */
+  rest: string;
+  /** How many more are in play, not at Offer, for the sentence. */
+  more: number;
+}
+
+/** The most two companies' names may run together, so the line stays about two lines long. */
+const TWO_NAMES_MOST = 36;
+
+/** The line's words where an application is at Offer, the first to get there first; else none. */
+export function offerWords(
+  cards: readonly Pick<Card, 'stage' | 'title' | 'company' | 'came'>[],
+): OfferWords | undefined {
+  const offers = cards
+    .filter(({ stage }) => stage === 'offer')
+    .toSorted((one, other) => one.came - other.came);
+  const [first, second] = offers;
+  if (first === undefined) return undefined;
+  const more = cards.filter(({ stage }) => OPEN.has(stage)).length - offers.length;
+  const count = offers.length;
+  const said = (whose: string) => ({
+    count,
+    rest: `${whose}${/[.…?!]$/u.test(whose) ? '' : '.'}`,
+    more,
+  });
+  if (count === 1) {
+    return said(first.company === undefined ? ` for ${first.title}` : ` from ${first.company}`);
+  }
+  const [one, other] = [first.company, second?.company];
+  if (count > 2 || one === undefined || other === undefined) return said('');
+  if (one === other) return said(` from ${one}`);
+  if (one.length + other.length > TWO_NAMES_MOST) return said('');
+  return said(`, from ${one} and ${other}`);
+}
+
+/** The sentence where an application is at Offer: what else is in play, then the next step. */
+export function offerSentence(
+  cards: readonly Card[],
+  now: number,
+  more: number,
+  locale = writtenIn(),
+): string | undefined {
+  const said = [
+    more === 0 ? undefined : `${more.toLocaleString(locale)} more in play.`,
+    stepSentence(cards, now, locale),
+  ].filter((part) => part !== undefined);
+  return said.length === 0 ? undefined : said.join(' ');
+}
+
 /** The week's words around their count, so a head can draw the count as one that moves. */
 export interface WeekParts {
   before: string;
@@ -116,9 +177,14 @@ export function nextWords(
   counted: Counted,
   locale = writtenIn(),
 ): string {
+  return stepSentence(cards, now, locale) ?? COUNTED_SENTENCE[counted];
+}
+
+/** The soonest next step with a day, as its row says the day; none where no step has one. */
+function stepSentence(cards: readonly Card[], now: number, locale: string): string | undefined {
   const [soonest] = dueAcross(cards);
   const day = soonest === undefined ? undefined : dueOf(soonest.step, now, locale);
-  if (soonest === undefined || day === undefined) return COUNTED_SENTENCE[counted];
+  if (soonest === undefined || day === undefined) return undefined;
   const words = stepWords(soonest.step.words);
   // A step that ends in its own mark, or cut with "…", takes no stop after it.
   return `Next: ${words}${/[…?!]$/u.test(words) ? '' : '.'} ${day.words}.`;

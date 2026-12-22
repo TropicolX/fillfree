@@ -132,6 +132,79 @@ describe('the Applications head', () => {
     ]);
   });
 
+  describe('with an application at Offer', () => {
+    /** `id` at Offer from `company`, there since `came` minutes after NOW. */
+    const offer = (id: string, company: string, came = 0, due: Card['due'] = []): Card => ({
+      ...card(id, NOW - 60 * 1000, due),
+      stage: 'offer',
+      company,
+      came: NOW + came * 60 * 1000,
+    });
+    /** The head drawn again over `shown`. */
+    const again = (shown: HeadShown) => {
+      flushSync(() => {
+        root?.render(createElement(ApplicationsHead, { shown, now: NOW }));
+      });
+    };
+    /**
+     * The line's word on the highlighter, whether it's sweeping in, and how long its sweep's
+     * animations take (the yellow, and the word inked where it has reached), each length once.
+     */
+    const marked = () => {
+      const word = head().element().querySelector('p [data-size="step"]');
+      const sweep = word
+        ?.getAnimations({ subtree: true })
+        .map((each) => each.effect?.getComputedTiming().duration);
+      return [word?.textContent, word?.hasAttribute('data-sweep') ?? false, [...new Set(sweep)]];
+    };
+
+    it('leads with it, then says what else is in play and the next step, still as it opens', async () => {
+      await withMotion();
+      show([
+        offer('a1', 'Northwind Freight', 0, [
+          { id: 's1', words: 'Reply to the offer', due: '2026-12-18', at: 1 },
+        ]),
+        card('a2', NOW - 60 * 1000),
+      ]);
+      await expect.element(page.getByText('an offer from Northwind Freight.')).toBeVisible();
+      expect(words().slice(0, 2)).toEqual([
+        'an offer from Northwind Freight.',
+        '1 more in play. Next: Reply to the offer. Due Dec\u00a018.',
+      ]);
+      expect(marked()).toEqual(['offer', false, []]);
+    });
+
+    it('sweeps its word in as one reaches Offer while it’s open, and goes back at once as it leaves', async () => {
+      await withMotion();
+      const applied = [card('a1', NOW - 60 * 1000), card('a2', NOW - 2 * 60 * 1000)];
+      show(applied);
+      await expect.element(page.getByText('2 in play.')).toBeVisible();
+
+      const offered = [offer('a1', 'Northwind Freight'), applied[1] ?? card('a2', NOW)];
+      again(offered);
+      expect(words()[0]).toBe('an offer from Northwind Freight.');
+      expect(marked()).toEqual(['offer', true, [560]]);
+
+      again(applied);
+      expect(words()[0]).toBe('2 in play.');
+      expect(marked()).toEqual(['2', false, []]);
+
+      // Back again, it sweeps again.
+      again(offered);
+      expect(marked()).toEqual(['offer', true, [560]]);
+    });
+
+    it('names a second offer as it comes, sweeping again', async () => {
+      await withMotion();
+      const first = offer('a1', 'Northwind Freight', 1);
+      show([first, card('a2', NOW - 60 * 1000)]);
+      await expect.element(page.getByText('an offer from Northwind Freight.')).toBeVisible();
+      again([first, offer('a2', 'Harbour Ferries', 2)]);
+      expect(words()[0]).toBe('2 offers, from Northwind Freight and Harbour Ferries.');
+      expect(marked()).toEqual(['offers', true, [560]]);
+    });
+  });
+
   it('draws the week’s days without a goal, a day done for each day one went', async () => {
     show([card('a1', NOW - 60 * 60 * 1000), card('a3', LAST_WEEK), card('a4', undefined)]);
     await expect.element(head().getByText('1 sent this week')).toBeVisible();
