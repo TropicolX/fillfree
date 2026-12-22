@@ -118,6 +118,36 @@ it('counts through more than one at once, from the old number to the new', async
   expect(tally()?.hasAttribute('data-way')).toBe(false);
 });
 
+it('goes on from the figure it had reached where a count-through is cut short', async () => {
+  await withMotion();
+  const { show, tally } = heading();
+  show(12);
+  // Counting down to 2, cut short on its way by 20: it turns where it is and counts up from there.
+  let cut: number | undefined;
+  const after: number[] = [];
+  const watch = new MutationObserver(() => {
+    const passing = tally()?.getAttribute('data-passing');
+    if (passing === null || passing === undefined) return;
+    if (cut !== undefined) after.push(Number(passing));
+    else if (Number(passing) <= 9) {
+      cut = Number(passing);
+      show(20);
+      after.push(Number(tally()?.getAttribute('data-passing')));
+    }
+  });
+  const host = tally()?.parentElement;
+  if (host) watch.observe(host, { subtree: true, attributes: true, childList: true });
+  show(2);
+
+  await expect.poll(() => tally()?.hasAttribute('data-passing'), { timeout: 3000 }).toBe(false);
+  watch.disconnect();
+  expect(cut).toBeGreaterThan(2);
+  expect(after[0]).toBe(cut);
+  expect(after).toEqual([...after].sort((a, b) => a - b));
+  expect(Math.max(...after)).toBeLessThanOrEqual(20);
+  expect(tally()?.textContent).toBe('20');
+});
+
 it('is the new count at once with reduced motion', () => {
   const { show, tally } = heading();
   show(2);

@@ -24,14 +24,19 @@ interface Change {
 export function Tally({ count }: { count: number }) {
   const [shown, setShown] = useState(count);
   const [change, setChange] = useState<Change>();
-  // Changed since it was last drawn: kept as state, as the change is drawn from it.
-  if (count !== shown) {
-    setShown(count);
-    setChange(lessMotion() ? undefined : { from: shown, to: count, n: (change?.n ?? 0) + 1 });
-  }
+  const [passing, setPassing] = useState<number>();
   const through =
     change !== undefined && Math.abs(change.to - change.from) > 1 ? change : undefined;
-  const [passing, setPassing] = useState<number>();
+  // Changed since it was last drawn: kept as state, as the change is drawn from it. A count
+  // through cut short goes on from the figure it had reached, not the one it was going to.
+  if (count !== shown) {
+    const from = through === undefined ? shown : (passing ?? through.from);
+    setShown(count);
+    setPassing(undefined);
+    setChange(
+      lessMotion() || from === count ? undefined : { from, to: count, n: (change?.n ?? 0) + 1 },
+    );
+  }
   useEffect(() => {
     if (through === undefined) return;
     const { from, to } = through;
