@@ -15,6 +15,7 @@ import { BrandMonth } from '../ui/components/BrandMonth';
 import { BrandPerson } from '../ui/components/BrandPerson';
 import { BrandSheet } from '../ui/components/BrandSheet';
 import brand from '../ui/components/brand-fields.module.css';
+import { withMotion } from '../ui/browser-test-motion';
 import { Button } from '../ui/components/Button';
 import styles from './page-head.module.css';
 import { HeadWays, PageHead } from './PageHead';
@@ -206,10 +207,15 @@ function weekHead(progress: Parameters<typeof PageHead>[0]['progress']) {
   host.style.width = '1024px';
   document.body.append(host);
   root = createRoot(host);
+  weekAgain(progress);
+  return host;
+}
+
+/** The same head drawn again with the week as it is now. */
+function weekAgain(progress: Parameters<typeof PageHead>[0]['progress']) {
   flushSync(() => {
     root?.render(createElement(PageHead, { title: 'Applications', progress, band: true }));
   });
-  return host;
 }
 
 describe('a head’s week', () => {
@@ -259,6 +265,63 @@ describe('a head’s week', () => {
     });
     await expect.element(page.getByText('None sent yet this week')).toBeVisible();
     expect(days(host).map(([letter]) => letter)).toEqual(['M', 'T', 'W', 'T', 'F', 'S', 'S']);
+  });
+
+  /** The segments filling, by their place, each with its sweep's duration and how it plays. */
+  const filling = (host: HTMLElement) =>
+    [...host.querySelectorAll('[data-state]')].flatMap((day, index) => {
+      const mark = day.matches('[data-filling]') ? day : day.querySelector('[data-filling]');
+      const fill = mark?.firstElementChild;
+      if (fill === null || fill === undefined) return [];
+      const [sweep] = fill.getAnimations();
+      return [[index, getComputedStyle(fill).animationDuration, sweep?.playState ?? 'none']];
+    });
+  const week = (sent: number[]) => ({
+    words: '',
+    days: { sent, today: 2, firstDay: 1 },
+  });
+
+  it('fills today’s segment from the left as one goes while it’s open, and empties it at once when it’s undone', async () => {
+    await withMotion();
+    const host = weekHead(week([1, 0, 0, 0, 0, 0, 0]));
+    expect(filling(host)).toEqual([]);
+
+    weekAgain(week([1, 0, 1, 0, 0, 0, 0]));
+    expect(filling(host)).toEqual([[2, '0.48s', 'running']]);
+    expect(days(host)[2]).toEqual(['W', 'done', true]);
+    // A second one today fills nothing more.
+    weekAgain(week([1, 0, 2, 0, 0, 0, 0]));
+    expect(filling(host)).toEqual([[2, '0.48s', 'running']]);
+
+    weekAgain(week([1, 0, 0, 0, 0, 0, 0]));
+    expect(filling(host)).toEqual([]);
+    expect(days(host)[2]).toEqual(['W', 'upcoming', true]);
+  });
+
+  it('draws a day gone before the head opened as done, with nothing filling', async () => {
+    await withMotion();
+    const host = weekHead(week([1, 0, 1, 0, 0, 0, 0]));
+    expect(days(host)[2]).toEqual(['W', 'done', true]);
+    expect(filling(host)).toEqual([]);
+  });
+
+  it('fills the goal’s next segment as one goes, and empties it at once when it’s undone', async () => {
+    await withMotion();
+    const goal = (done: number) => ({ words: '', bar: { done, of: 3 } });
+    const host = weekHead(goal(1));
+    expect(filling(host)).toEqual([]);
+    weekAgain(goal(2));
+    expect(filling(host)).toEqual([[1, '0.48s', 'running']]);
+    weekAgain(goal(1));
+    expect(filling(host)).toEqual([]);
+    expect(days(host).map(([, state]) => state)).toEqual(['done', 'upcoming', 'upcoming']);
+  });
+
+  it('fills at once with reduced motion', () => {
+    const host = weekHead(week([0, 0, 0, 0, 0, 0, 0]));
+    weekAgain(week([0, 0, 1, 0, 0, 0, 0]));
+    expect(filling(host)).toEqual([[2, '0s', 'none']]);
+    expect(days(host)[2]).toEqual(['W', 'done', true]);
   });
 
   it('draws the goal’s bar where there’s a goal, not the days', async () => {

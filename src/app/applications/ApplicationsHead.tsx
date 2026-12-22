@@ -5,9 +5,10 @@ import { BrandBoard } from '../../ui/components/BrandBoard';
 import { Button } from '../../ui/components/Button';
 import { Tally } from '../../ui/components/Tally';
 import { HeadWays, PageHead } from '../PageHead';
+import { WeekWords } from '../WeekWords';
 import type { Card } from './board';
 import { CSV_TYPES } from './csv-table';
-import { COUNTED_WORDS, countedOf, NONE_SENT, nextWords, weekParts } from './head-words';
+import { COUNTED_WORDS, countedOf, nextWords } from './head-words';
 import { firstDayOf, sentInWeek, weekByDay } from './weekly-goal';
 import type { HeadGoal } from './WeeklyGoal';
 
@@ -106,19 +107,6 @@ export function ApplicationsHead({
   const set = typeof target === 'number' ? target : null;
   const sent = sentInWeek(shown, now, firstDay);
   const days = weekByDay(shown, now, firstDay);
-  // The week's count moves with a card sent, as the line's does (DESIGN 7, "Progress moves where
-  // it's seen").
-  const parts = weekParts(sent, set);
-  const week =
-    parts === undefined ? (
-      NONE_SENT
-    ) : (
-      <>
-        {parts.before}
-        <Tally count={parts.sent} />
-        {parts.after}
-      </>
-    );
   const { counted, count } = countedOf(shown);
   return (
     <PageHead
@@ -133,7 +121,7 @@ export function ApplicationsHead({
       }
       sentence={nextWords(shown, now, counted)}
       progress={{
-        words: week,
+        words: <WeekWords sent={sent} goal={set} />,
         bar: set === null ? undefined : { done: sent, of: set },
         days,
         link: goal?.link,

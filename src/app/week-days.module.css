@@ -16,6 +16,8 @@
 }
 
 .mark {
+  position: relative;
+  overflow: hidden;
   justify-self: stretch;
   height: var(--segment-height);
   border-radius: var(--radius-pill);
@@ -26,6 +28,19 @@
 .day[data-state='done'] .mark {
   background: var(--done);
   box-shadow: none;
+}
+
+/* A day one has just gone on: an empty slot still, the done colour sweeping in over it. */
+.day[data-state='done'] .mark[data-filling] {
+  background: transparent;
+  box-shadow: inset 0 0 0 var(--border-control) var(--input-border);
+}
+
+.fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--done);
 }
 
 /* Each letter as wide as the widest, so today's highlighter is the same on every day. */

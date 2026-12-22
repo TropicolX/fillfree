@@ -98,14 +98,6 @@ export function weekWords(
 /** Said where none is sent yet, on a head that says the week every week. */
 export const NONE_SENT = 'None sent yet this week';
 
-/**
- * The week as the Applications head says it, every week (DESIGN 7, "A head says how far you've
- * come"): "None sent yet this week" where none has gone, which the side panel leaves out, beside
- * the week's days ("The week as its days").
- */
-export const weekSaid = (sent: number, goal: number | null, locale = writtenIn()): string =>
-  weekWords(sent, goal, locale) ?? NONE_SENT;
-
 /** A step's words to fit the sentence: cut at a word with "…", and with no stop of their own. */
 function stepWords(words: string): string {
   const one = words.trim().replace(/\s+/g, ' ').replace(/\.+$/, '');

@@ -7,7 +7,7 @@ import {
   type RefCallback,
 } from 'react';
 import type { WeekDays as Week } from './applications/weekly-goal';
-import { TargetBar } from '../ui/components/Progress';
+import { TargetBar, useFilling } from '../ui/components/Progress';
 import styles from './page-head.module.css';
 import { WeekDays } from './WeekDays';
 
@@ -109,6 +109,13 @@ export function PageHead({
   band?: boolean;
 }) {
   const frame = useContext(PageFrameContext);
+  // One gone while the page is open fills its segment, the goal's next or today's (DESIGN 7,
+  // "Progress moves where it's seen").
+  const filling = useFilling(progress?.bar?.done);
+  // Today as one segment, done or not, so it fills as it's done.
+  const days = progress?.days;
+  const todayDone = days === undefined ? undefined : Number((days.sent[days.today] ?? 0) > 0);
+  const todayFills = useFilling(todayDone) !== undefined;
   return (
     <header className={styles['head']} data-surface="brand" data-band={band || undefined}>
       <div className={styles['words']}>
@@ -127,12 +134,15 @@ export function PageHead({
               <div className={styles['progress']}>
                 {progress.bar !== undefined ? (
                   <div className={styles['bar']}>
-                    <TargetBar {...progress.bar} />
+                    <TargetBar {...progress.bar} {...(filling === undefined ? {} : { filling })} />
                   </div>
                 ) : (
                   progress.days !== undefined && (
                     <div className={styles['bar']}>
-                      <WeekDays {...progress.days} />
+                      <WeekDays
+                        {...progress.days}
+                        {...(todayFills ? { filling: progress.days.today } : {})}
+                      />
                     </div>
                   )
                 )}
