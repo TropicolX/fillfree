@@ -107,3 +107,8 @@ export function ThingHead({
     </header>
   );
 }
+
+/** The main way's place, held while the thing is read, so nothing under it moves once it is. */
+export function WayHeld() {
+  return <span className={styles['wayHeld']} aria-hidden="true" />;
+}

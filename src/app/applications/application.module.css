@@ -23,16 +23,6 @@
   font: var(--type-body);
 }
 
-/* "Move", while it's read: a still shape the white pill's height, faint on the brand ground as its
-   skeletons are. */
-.wayLoading {
-  width: calc(var(--cta-height) * 2);
-  height: var(--cta-height);
-  border-radius: var(--radius-pill);
-  background: var(--brand-muted);
-  opacity: var(--veil-press);
-}
-
 /* Where it stands, under who it's for on its head's brand ground (DESIGN 7, "A thing's head"): its
    way from Saved to Offer, each stage a segment, its name and day under it. Done in the ground's
    text, the stage it's at on the highlighter, the ones to come as rings in its muted text; the

@@ -403,34 +403,6 @@
   font: var(--type-small);
 }
 
-/* A story seen whole, in place of the page: the way back, its name, then its parts. */
-.whole {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-}
-
-/* "Back to your stories", a link in the muted text with a chevron, on a target's height: the
-   target reaches up into the panel's padding, so the words start at it as a page's first line
-   does. */
-.back {
-  display: inline-flex;
-  gap: var(--space-1);
-  align-items: center;
-  align-self: flex-start;
-  min-height: var(--target);
-  margin-top: calc(var(--space-3) - var(--space-6));
-  color: var(--panel-muted);
-  font: var(--type-body);
-  text-decoration: underline;
-  text-underline-offset: var(--link-underline-offset);
-}
-
-.back:hover {
-  color: var(--panel-text);
-  text-decoration-thickness: var(--link-underline-active);
-}
-
 .chevron {
   flex: none;
   width: var(--icon-state);
@@ -438,22 +410,6 @@
   fill: none;
   stroke: currentcolor;
   stroke-width: 2.2;
-}
-
-.named {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  margin-top: calc(var(--space-3) - var(--space-6));
-}
-
-/* Its name, leading the page in the title's size, as a job's does: nothing sits over it. */
-.name {
-  max-width: var(--measure-lead);
-  margin: 0;
-  font: var(--type-title);
-  letter-spacing: var(--type-display-tracking);
-  overflow-wrap: anywhere;
 }
 
 /* What they told and what it answers, then who's in it, what goes and where it went: one after
@@ -513,8 +469,7 @@
   overflow-wrap: anywhere;
 }
 
-/* The questions it's good for, wrapping at the reading width, where the line with "Edit story"
-   ends, as the story's other parts do. */
+/* The questions it's good for, wrapping at the reading width, as the story's other parts do. */
 .topics {
   max-width: var(--measure-lead);
 }
@@ -553,39 +508,20 @@
   overflow-wrap: anywhere;
 }
 
-/* Its name and where it happened, with "Edit story" at the end of the line, as a page's own actions
-   sit by its title. */
-.heading {
-  display: flex;
-  gap: var(--space-4);
-  align-items: flex-start;
-  justify-content: space-between;
-  max-width: var(--measure-lead);
-  margin-top: calc(var(--space-3) - var(--space-6));
-}
-
-.heading > .named {
-  margin-top: 0;
-}
-
-/* From 1280px, where its parts take two columns, the line runs the card's width, so "Edit story"
-   sits at its top right over the second column; the name keeps the lead's measure. */
-@media (width >= 1280px) {
-  .heading {
-    max-width: none;
-  }
-}
-
-/* How strong it is, under its name and where, as every bar on a card is drawn: done segments in
-   `--done`, the rest in their tint, and its words after them, under them where the column is too
-   narrow for both. The words say it all, so the bar is hidden from screen readers. */
+/* How strong it is, under its name and where on its head's brand ground, as a list's head draws
+   its progress: done segments in the ground's text, the rest rings in its muted text, and its line
+   after them, under them where the head is too narrow for both: how many parts in the ground's
+   text, what would make it stronger in its muted text. The line says it all, so the bar is hidden
+   from screen readers. */
 .strength {
+  --done: var(--brand-text);
+  --input-border: var(--brand-muted);
+
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-4);
   align-items: center;
-  margin-block-start: var(--space-1);
-  color: var(--panel-muted);
+  color: var(--brand-muted);
   font: var(--type-small);
   font-variant-numeric: tabular-nums;
 }
@@ -597,6 +533,15 @@
 
 .strengthWords {
   margin: 0;
+}
+
+.strengthCount {
+  color: var(--brand-text);
+}
+
+/* Its line's place while it's read, as long as a line that names a part or two. */
+.strengthHeld {
+  flex: 1 1 var(--head-bar-width);
 }
 
 /* A story changed: its fields one under another at the reading width, each fact on a row of its
@@ -676,8 +621,8 @@
   font: var(--type-body);
 }
 
-/* A button under what it's for, at its own width: "Add to my story" under the parts, and
-   "Merge another story" under what merging is for. */
+/* A button under what it's for, at its own width: "Merge another story" under what merging is
+   for. */
 .told {
   display: flex;
   flex-direction: column;

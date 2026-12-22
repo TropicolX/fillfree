@@ -1,6 +1,6 @@
 import { RAIL, ROUTES } from '../src/app/router';
 import { expectKeyboardWalk, SCHEMES, violations } from './accessibility';
-import { CALENDARS, fillDashboard, openPage } from './dashboard-content';
+import { CALENDARS, fillDashboard, openPage, STORY } from './dashboard-content';
 import { expect, test } from './fixtures';
 
 /*
@@ -58,6 +58,11 @@ test('what opens over the pages passes axe’s WCAG 2.2 A and AA rules, in light
     await expect(page.getByRole('article', { name: 'Fleet Planner' })).toBeVisible();
     expect.soft(await violations(page), `an application’s page, ${colorScheme}`).toEqual([]);
 
+    await page.goto(`chrome-extension://${extensionId}/dashboard.html#/stories/${STORY.id}`);
+    await page.reload();
+    await expect(page.getByRole('article', { name: STORY.label })).toBeVisible();
+    expect.soft(await violations(page), `a story’s page, ${colorScheme}`).toEqual([]);
+
     await openPage(page, extensionId, 'jobs', true);
     await page.getByText('Dock Scheduler', { exact: true }).first().click();
     await expect(page.getByRole('article', { name: 'Dock Scheduler' })).toBeVisible();
@@ -79,5 +84,10 @@ test('the keyboard reaches every page’s end, each stop ringed, or a link highl
       // The skip link and the rail's pages, then at least one of the page's own.
       await expectKeyboardWalk(page, `${route}, ${colorScheme}`, 1 + RAIL.length);
     }
+    // A thing's own page, its head's ways on the brand ground.
+    await page.goto(`chrome-extension://${extensionId}/dashboard.html#/stories/${STORY.id}`);
+    await page.reload();
+    await expect(page.getByRole('article', { name: STORY.label })).toBeVisible();
+    await expectKeyboardWalk(page, `a story’s page, ${colorScheme}`, 1 + RAIL.length);
   }
 });

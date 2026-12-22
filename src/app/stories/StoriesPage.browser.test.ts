@@ -8,6 +8,7 @@ import { Job } from '../../jobs/job';
 import { ApplicationRecord } from '../../tracker/record';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import buttons from '../../ui/components/button.module.css';
 import { withMotion } from '../../ui/browser-test-motion';
 import type { Live } from '../live';
 import type { Stocking } from './WayIn';
@@ -230,13 +231,13 @@ describe('a story seen whole', () => {
       .toHaveFocus();
   });
 
-  it('wraps the questions it’s good for where the line with “Edit story” ends, on a wide page', async () => {
+  it('wraps the questions it’s good for at the width of their words, on a wide page', async () => {
     location.hash = '#/stories/s2';
     show(stories([FOG]).read).style.width = '1000px';
     const whole = page.getByRole('article', { name: 'Crossed in fog' });
-    const edit = whole.getByRole('button', { name: 'Edit story' });
-    await expect.element(edit).toBeVisible();
-    const end = edit.element().getBoundingClientRect().right;
+    const words = whole.getByText(/^Two engines went down/);
+    await expect.element(words).toBeVisible();
+    const end = words.element().getBoundingClientRect().right;
     const chips = whole
       .getByRole('toolbar', { name: 'Good for questions about' })
       .getByRole('button');
@@ -274,17 +275,10 @@ describe('a story seen whole', () => {
       for (const part of ['Used in', 'Told it twice?']) {
         expect(box(whole.getByRole('heading', { name: part })).left).toBe(box(people).left);
       }
-      // "Edit story" at the top right, level with the name, over the second column.
-      const edit = whole.getByRole('button', { name: 'Edit story' });
-      const name = whole.getByRole('heading', { name: 'Covered the night rota' });
-      expect(box(edit).right).toBeCloseTo(whole.element().getBoundingClientRect().right, 0);
-      expect(box(edit).top).toBeCloseTo(box(name).top, 0);
-      expect(box(edit).left).toBeGreaterThan(box(pieces).left);
 
-      // Under it below, in the same order, "Edit story" back at the end of the name's line.
+      // Under it below, in the same order.
       await page.viewport(1_279, 900);
       await expect.poll(() => box(people).left).toBe(box(words).left);
-      expect(box(edit).right).toBeLessThanOrEqual(box(words).left + 540);
       const themes = whole.getByRole('toolbar', { name: 'Good for questions about' });
       expect(box(people).top).toBeGreaterThan(box(themes).bottom);
     } finally {
@@ -301,7 +295,8 @@ describe('a story seen whole', () => {
       .toHaveTextContent(
         'Back to your storiesA plan you pushed back on' +
           '0 of 4 parts. Tell it in your words to start.' +
-          'Edit storyIn your wordsNot told yet.' +
+          'Add to my storyorEdit story' +
+          'In your wordsNot told yet.' +
           'FactsNone yet.' +
           'Good for questions aboutPick all that fit.' +
           'A disagreementA mistakeTaking the leadLearning fastA tight deadlineSomething you’re proud ofHelping someone' +
@@ -310,7 +305,6 @@ describe('a story seen whole', () => {
           'Your part: not yetSay what you did, with “I”.' +
           'How it ended: not yetSay how it turned out.' +
           'A number: not yetAdd a figure: how many, how much or how long.' +
-          'Add to my story' +
           'Keep privatefillfree won’t use it in an answer or send it to your AI.' +
           'Used inNot used yet. When fillfree uses it in an answer, the application shows here.' +
           'Told it twice?Merge another story into this one, so an answer can draw on both.' +
@@ -322,7 +316,26 @@ describe('a story seen whole', () => {
     await expect.element(whole.getByRole('heading', { level: 2 })).not.toHaveFocus();
   });
 
-  it('says how strong it is under its name, a segment a piece, as it changes', async () => {
+  it('offers adding to it as its head’s white pill while it’s missing a part, then editing', async () => {
+    location.hash = '#/stories/s1';
+    show(stories([FOG, STARTED]).read);
+    const add = page.getByRole('button', { name: 'Add to my story' });
+    const edit = page.getByRole('button', { name: 'Edit story' });
+    await expect.element(add).toBeVisible();
+    expect(add.element().classList.contains(buttons['cta'] ?? '')).toBe(true);
+    expect(edit.element().classList.contains(buttons['link'] ?? '')).toBe(true);
+    // Both in its head, over its body, which starts with their words.
+    expect(add.element().closest('header')).not.toBeNull();
+    expect(edit.element().closest('header')).not.toBeNull();
+
+    // A story with all four parts: nothing to add, so editing is the pill.
+    location.hash = '#/stories/s2';
+    await expect.element(page.getByRole('heading', { name: 'Crossed in fog' })).toBeVisible();
+    await expect.element(add).not.toBeInTheDocument();
+    expect(edit.element().classList.contains(buttons['cta'] ?? '')).toBe(true);
+  });
+
+  it('says how strong it is under where it happened, a segment a piece, as it changes', async () => {
     const WINTER = story('s3', {
       label: 'The winter timetable',
       words: 'The timetable slipped every winter, so I rebuilt it and we shipped it on time.',
@@ -341,11 +354,15 @@ describe('a story seen whole', () => {
         each.getAttribute('data-state'),
       );
     expect(segments()).toEqual(['done', 'done', 'done', 'upcoming']);
-    // Under where it happened, its done segments in the brand's blue, as every bar on a card is.
+    // Under where it happened on the head's brand ground, as a list's head draws its progress:
+    // done segments in the ground's text, how many parts in it too, the rest in its muted text.
     const where = whole.getByText('Harbour Ferries').element().getBoundingClientRect();
     expect(said.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(where.bottom);
     const done = strength?.querySelector('[data-state="done"]');
-    expect(done && getComputedStyle(done).backgroundColor).toBe('rgb(43, 59, 255)');
+    expect(done && getComputedStyle(done).backgroundColor).toBe('rgb(255, 255, 255)');
+    const count = whole.getByText('3 of 4 parts.', { exact: true }).element();
+    expect(getComputedStyle(count).color).toBe('rgb(255, 255, 255)');
+    expect(getComputedStyle(said.element()).color).toBe('rgb(227, 230, 255)');
 
     // A figure they confirmed makes it whole.
     kept.set([
@@ -372,15 +389,31 @@ describe('a story seen whole', () => {
     location.hash = '#/stories/gone';
     const bank = stories(undefined);
     show(bank.read);
-    await expect
-      .element(page.getByLabelText('Loading the story'))
-      .toHaveAttribute('aria-busy', 'true');
+    const loading = page.getByRole('heading', { level: 2, name: 'Loading the story' });
+    await expect.element(loading).toBeVisible();
     bank.set([FOG]);
     const whole = page.getByRole('article', { name: 'That story isn’t here' });
     await expect
       .element(whole)
       .toHaveTextContent('Back to your storiesThat story isn’t hereIt may have been deleted.');
-    await expect.element(page.getByLabelText('Loading the story')).not.toBeInTheDocument();
+    await expect.element(loading).not.toBeInTheDocument();
+  });
+
+  it('holds its title while it’s read, and keeps focus on it once it is', async () => {
+    const bank = stories(undefined);
+    show(bank.read);
+    location.hash = '#/stories/s2';
+
+    const loading = page.getByRole('heading', { level: 2, name: 'Loading the story' });
+    await expect.element(loading).toHaveFocus();
+    const held = loading.element();
+
+    bank.set([FOG]);
+
+    await expect
+      .element(page.getByRole('heading', { level: 2, name: 'Crossed in fog' }))
+      .toHaveFocus();
+    expect(document.activeElement).toBe(held);
   });
 
   describe('the themes it’s good for', () => {
@@ -663,8 +696,7 @@ describe('a story seen whole', () => {
           'Its four parts' +
             'What was going on: it has itYour part: it has it' +
             'How it ended: not yetSay how it turned out.' +
-            'A number: not yetAdd a figure: how many, how much or how long.' +
-            'Add to my story',
+            'A number: not yetAdd a figure: how many, how much or how long.',
         );
       const markers = parts()
         .getByRole('listitem')

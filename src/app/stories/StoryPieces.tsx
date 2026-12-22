@@ -1,8 +1,7 @@
-import { useId, type Ref } from 'react';
+import { useId } from 'react';
 import { VisuallyHidden } from 'react-aria-components';
 import type { BankEntry } from '../../bank/entry';
 import { PIECE_NAMES, PIECES, storyPieces, type Piece } from '../../questions/gaps';
-import { Button } from '../../ui/components/Button';
 import styles from './stories.module.css';
 
 /** How to add each part a story is missing: each is found in its words, so each is said there. */
@@ -16,20 +15,10 @@ const HOW: Readonly<Record<Piece, string>> = {
 /*
  * A story's four parts, beside it on its page (SPEC 4.14's strength bar, part by part; DESIGN 7):
  * each named as the side panel's story card names it, ticked where the story has it, the first it's
- * missing in the highlighter's yellow, as it needs them, and how to add each it's missing. Then
- * "Add to my story", which opens the editor in their words, where all four are found.
+ * missing in the highlighter's yellow, as it needs them, and how to add each it's missing. Its
+ * head's "Add to my story" opens the editor in their words, where all four are found.
  */
-export function StoryPieces({
-  story,
-  add,
-  onAdd,
-}: {
-  story: Pick<BankEntry, 'words' | 'taps' | 'facts'>;
-  /** "Add to my story", which focus comes back to as the editor closes. */
-  add: Ref<HTMLButtonElement>;
-  /** Opens the editor in their words. */
-  onAdd: () => void;
-}) {
+export function StoryPieces({ story }: { story: Pick<BankEntry, 'words' | 'taps' | 'facts'> }) {
   const heading = useId();
   const has = storyPieces(story);
   const first = PIECES.find((piece) => !has.has(piece));
@@ -61,13 +50,6 @@ export function StoryPieces({
           );
         })}
       </ul>
-      {first !== undefined && (
-        <div className={styles['told']}>
-          <Button variant="secondary" ref={add} onPress={onAdd}>
-            Add to my story
-          </Button>
-        </div>
-      )}
     </section>
   );
 }

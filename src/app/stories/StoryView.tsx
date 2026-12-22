@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react';
+import { VisuallyHidden } from 'react-aria-components';
 import type { BankEntry } from '../../bank/entry';
-import { PIECES, storyPieces, strengthWords } from '../../questions/gaps';
+import { PIECES, storyPieces, strengthWords, type Piece } from '../../questions/gaps';
 import { Button } from '../../ui/components/Button';
 import { TargetBar } from '../../ui/components/Progress';
 import { Skeleton } from '../../ui/components/Skeleton';
-import { useThingTitle } from '../PageHead';
+import { HeadWays, useThingTitle } from '../PageHead';
+import { ThingHead, ThingPage, WayHeld } from '../ThingHead';
 import { hrefOf } from '../router';
 import { storyRow } from './story-rows';
 import type { StoryChanges } from './changes';
@@ -22,16 +24,19 @@ import { ERRORS } from '../../errors/errors';
 import { ErrorCode } from '../../errors/Failure';
 
 /*
- * A story seen whole, on the Stories page at its own address (SPEC 4.14's "view"): its name,
- * where it happened, how strong it is, their words, the facts they confirmed, how it ended, the
- * themes it's a good answer for, which the person sets here, its four parts and how to add those
- * it's missing, and the applications it was used in. "Edit story" changes its name, words and
- * facts in place of the parts (`StoryEditor`), as "Add to my story" does from the end of their
- * words, and "Merge another story" makes another story it was told as part of it (`StoryMerge`).
+ * A story seen whole, on the Stories page at its own address (SPEC 4.14's "view"), as DESIGN 7
+ * draws a thing's page ("A thing's head"): its head on the brand ground says its name, where it
+ * happened and how strong it is, with "Add to my story", which opens the editor at the end of their
+ * words, and "Edit story", which opens it on its name (`StoryEditor`). Its body under it: their
+ * words, the facts they confirmed, how it ended, the themes it's a good answer for, which the
+ * person sets here, its four parts, the applications it was used in, and "Merge another story",
+ * which makes another story it was told as part of it (`StoryMerge`).
  */
 
 /** The story open, or that it's still being read, or that there's none at its address. */
 export type Opened = BankEntry | 'loading' | 'gone';
+
+const BACK = { href: hrefOf('stories'), words: 'Back to your stories' };
 
 export function StoryView({
   story,
@@ -58,67 +63,17 @@ export function StoryView({
 }) {
   const named = useId();
   const titled = useThingTitle(heading);
-  return (
-    <article className={styles['whole']} aria-labelledby={named}>
-      <a className={styles['back']} href={hrefOf('stories')}>
-        <svg className={styles['chevron']} viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M14.5 6l-6 6 6 6" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-        <span data-words>Back to your stories</span>
-      </a>
-      {story === 'loading' ? (
-        <div className={styles['loading']} aria-busy="true" aria-label="Loading the story">
-          <h2 id={named} ref={titled} tabIndex={-1} className={styles['name']}>
-            <Skeleton type="body" width="medium" />
-          </h2>
-          <Skeleton type="body" width="long" />
-        </div>
-      ) : story === 'gone' ? (
-        <div className={styles['named']}>
-          <h2 id={named} ref={titled} tabIndex={-1} className={styles['name']}>
-            That story isn’t here
-          </h2>
-          <p className={styles['none']}>It may have been deleted.</p>
-        </div>
-      ) : (
-        <Whole
-          key={story.id}
-          story={story}
-          others={others}
-          named={named}
-          heading={titled}
-          applications={applications}
-          changes={changes}
-          onDelete={onDelete}
-          known={known}
-        />
-      )}
-    </article>
-  );
-}
-
-function Whole({
-  story,
-  others,
-  named,
-  heading,
-  applications,
-  changes,
-  onDelete,
-  known,
-}: {
-  story: BankEntry;
-  others: readonly BankEntry[];
-  named: string;
-  heading: Ref<HTMLHeadingElement>;
-  applications: Applications;
-  changes: StoryChanges;
-  onDelete: (story: BankEntry) => Promise<void>;
-  known: readonly string[];
-}) {
-  const { title } = storyRow(story);
+  const shown = typeof story === 'object' ? story : undefined;
   // Where the editor's open from: its name, from "Edit story", or their words, to add to them.
   const [editing, setEditing] = useState<'name' | 'words'>();
+  const [merging, setMerging] = useState(false);
+  // Another story opened in its place starts as it's read, not as this one was being changed.
+  const [seen, setSeen] = useState(shown?.id);
+  if (seen !== shown?.id) {
+    setSeen(shown?.id);
+    setEditing(undefined);
+    setMerging(false);
+  }
   // Leaving the editor, saved or not, puts focus back on the button that opened it, where they
   // were: on "Edit story" in place of "Add to my story" once the story as saved has all four
   // parts, as that button goes.
@@ -131,18 +86,18 @@ function Whole({
     left.current = undefined;
     (to === 'add' ? add : edit).current?.focus();
   }, [editing]);
+  const taps = shown?.taps;
   const done = useCallback(
     (saved?: Pick<BankEntry, 'label' | 'words' | 'facts'>) => {
       const whole =
-        saved !== undefined && storyPieces({ ...saved, taps: story.taps }).size === PIECES.length;
+        saved !== undefined && storyPieces({ ...saved, taps: taps ?? [] }).size === PIECES.length;
       left.current = editing === 'words' && !whole ? 'add' : 'edit';
       setEditing(undefined);
     },
-    [editing, story.taps],
+    [editing, taps],
   );
   // Leaving a merge puts focus back on "Merge another story", or on the story's name once the
   // two are one, as what it says has changed.
-  const [merging, setMerging] = useState(false);
   const mergeButton = useRef<HTMLButtonElement>(null);
   const mergeLeft = useRef<'cancelled' | 'merged'>(undefined);
   useEffect(() => {
@@ -156,49 +111,70 @@ function Whole({
     mergeLeft.current = made ? 'merged' : 'cancelled';
     setMerging(false);
   }, []);
+  // One head, and one title in it, while it's read and once it is, so focus given the title as
+  // the page opens stays.
+  const head =
+    shown !== undefined
+      ? wholeHead(
+          shown,
+          editing !== undefined || merging ? undefined : (
+            <StoryWays story={shown} edit={edit} add={add} onEdit={setEditing} />
+          ),
+        )
+      : story === 'loading'
+        ? {
+            // The head's shape, line for line, so nothing under it moves once it's read.
+            title: (
+              <>
+                <VisuallyHidden>Loading the story</VisuallyHidden>
+                <Skeleton type="head" width="medium" />
+              </>
+            ),
+            facts: <Skeleton type="lead" width="short" />,
+            progress: (
+              <div className={styles['strength']}>
+                <span className={styles['strengthBar']}>
+                  <TargetBar done={0} of={PIECES.length} />
+                </span>
+                <span className={styles['strengthHeld']}>
+                  <Skeleton type="small" width="long" />
+                </span>
+              </div>
+            ),
+            ways: <WayHeld />,
+          }
+        : { title: 'That story isn’t here', facts: <p>It may have been deleted.</p> };
   return (
-    <>
-      <div className={styles['heading']}>
-        <div className={styles['named']}>
-          <h2 id={named} ref={heading} tabIndex={-1} className={styles['name']}>
-            {title}
-          </h2>
-          {story.where !== null && <p className={styles['meta']}>{story.where.name}</p>}
-          <Strength story={story} />
-        </div>
-        {editing === undefined && !merging && (
-          <Button
-            variant="secondary"
-            ref={edit}
-            onPress={() => {
-              setEditing('name');
-            }}
-          >
-            Edit story
-          </Button>
-        )}
-      </div>
-      {editing !== undefined ? (
+    <ThingPage
+      page="Stories"
+      named={named}
+      head={<ThingHead back={BACK} titleId={named} titleRef={titled} {...head} />}
+    >
+      {shown === undefined ? undefined : editing !== undefined ? (
         <StoryEditor
-          story={story}
+          key={shown.id}
+          story={shown}
           changes={changes}
           onDone={done}
-          onDelete={() => onDelete(story)}
+          onDelete={() => onDelete(shown)}
           from={editing}
         />
       ) : merging ? (
-        <StoryMerge story={story} others={others} changes={changes} onDone={merged} />
+        <StoryMerge
+          key={shown.id}
+          story={shown}
+          others={others}
+          changes={changes}
+          onDone={merged}
+        />
       ) : (
         <Parts
-          story={story}
+          key={shown.id}
+          story={shown}
           known={known}
           applications={applications}
           changes={changes}
           mergeButton={mergeButton}
-          add={add}
-          onAdd={() => {
-            setEditing('words');
-          }}
           {...(others.length > 0 && {
             onMerge: () => {
               setMerging(true);
@@ -206,23 +182,87 @@ function Whole({
           })}
         />
       )}
-    </>
+    </ThingPage>
+  );
+}
+
+/** A story's head once it's read: its name, where it happened and how strong it is. */
+function wholeHead(story: BankEntry, ways: ReactNode) {
+  const has = storyPieces(story);
+  return {
+    title: storyRow(story).title,
+    ...(story.where !== null && { facts: <p>{story.where.name}</p> }),
+    progress: <Strength has={has} />,
+    ...(ways !== undefined && { ways }),
+  };
+}
+
+/**
+ * Its ways while it's not being changed: "Add to my story" the white pill while it's missing a
+ * part, with "or Edit story" after it, and "Edit story" the pill once it has all four.
+ */
+function StoryWays({
+  story,
+  edit,
+  add,
+  onEdit,
+}: {
+  story: BankEntry;
+  /** "Edit story", which focus comes back to as the editor closes from its name. */
+  edit: Ref<HTMLButtonElement>;
+  /** "Add to my story", which focus comes back to as the editor closes from their words. */
+  add: Ref<HTMLButtonElement>;
+  /** Opens the editor: on its name, or at the end of their words. */
+  onEdit: (from: 'name' | 'words') => void;
+}) {
+  const editStory = (look: 'cta' | 'link') => (
+    <Button
+      variant={look}
+      ref={edit}
+      onPress={() => {
+        onEdit('name');
+      }}
+    >
+      Edit story
+    </Button>
+  );
+  return storyPieces(story).size < PIECES.length ? (
+    <HeadWays
+      main={
+        <Button
+          variant="cta"
+          ref={add}
+          onPress={() => {
+            onEdit('words');
+          }}
+        >
+          Add to my story
+        </Button>
+      }
+      others={editStory('link')}
+    />
+  ) : (
+    <HeadWays main={editStory('cta')} />
   );
 }
 
 /**
  * How strong it is (SPEC 4.14's strength bar; DESIGN 7, "A head says how far you've come"): a
- * segment for each of the four pieces a story needs, those it has done, and what it's missing in
- * words beside them, found in code with no model asked.
+ * segment for each of the four pieces a story needs, those it has done, and its line beside them,
+ * how many it has in the ground's text and what it's missing in its muted text, found in code with
+ * no model asked.
  */
-function Strength({ story }: { story: BankEntry }) {
-  const has = storyPieces(story);
+function Strength({ has }: { has: ReadonlySet<Piece> }) {
+  const [count, more] = strengthWords(has);
   return (
     <div className={styles['strength']}>
       <span className={styles['strengthBar']}>
         <TargetBar done={has.size} of={PIECES.length} />
       </span>
-      <p className={styles['strengthWords']}>{strengthWords(has)}</p>
+      <p className={styles['strengthWords']}>
+        <span className={styles['strengthCount']}>{count}</span>
+        {more !== undefined && <> {more}</>}
+      </p>
     </div>
   );
 }
@@ -237,8 +277,6 @@ function Parts({
   applications,
   changes,
   mergeButton,
-  add,
-  onAdd,
   onMerge,
 }: {
   story: BankEntry;
@@ -247,10 +285,6 @@ function Parts({
   applications: Applications;
   changes: StoryChanges;
   mergeButton: Ref<HTMLButtonElement>;
-  /** "Add to my story", under its four parts. */
-  add: Ref<HTMLButtonElement>;
-  /** Opens the editor in their words. */
-  onAdd: () => void;
   /** Opens the merge, where there's another story to merge. */
   onMerge?: () => void;
 }) {
@@ -285,7 +319,7 @@ function Parts({
         <StoryThemes story={story} changes={changes} />
       </div>
       <div className={styles['partsSide']}>
-        <StoryPieces story={story} add={add} onAdd={onAdd} />
+        <StoryPieces story={story} />
         <StoryPeople story={story} known={known} changes={changes} />
         <StoryPrivate story={story} changes={changes} />
         <StoryFigures story={story} changes={changes} />
