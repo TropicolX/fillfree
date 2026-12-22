@@ -471,7 +471,8 @@ describe('the feed’s page', () => {
     for (const listener of heard) listener();
     await expect.element(sent).toMatchTextContent(/at OfferOpen it$/);
 
-    // On its page, the same in the body type, as its fit's words are, in the text's colour.
+    // On its page, the same in its head, in the head's lead type as its facts are, in the
+    // brand's text colour.
     await userEvent.click(sent.getByRole('link', { name: 'Fleet Planner 2', exact: true }));
     const article = page.getByRole('article', { name: 'Fleet Planner 2' });
     const there = article.getByRole('link', { name: 'Open it: Fleet Planner 2' });
@@ -481,10 +482,8 @@ describe('the feed’s page', () => {
       'In your applications, at OfferOpen it',
     );
     const said = getComputedStyle(there.element().parentElement ?? there.element());
-    expect(said.fontSize).toBe(
-      getComputedStyle(article.getByText(/^Add your resume to see/).element()).fontSize,
-    );
-    expect(said.color).toBe(token('--panel-text'));
+    expect(said.fontSize).toBe(getComputedStyle(article.getByText(/via /).element()).fontSize);
+    expect(said.color).toBe(token('--brand-text'));
     await expect.element(article.getByRole('link', { name: /^Apply/ })).not.toBeInTheDocument();
     await expect
       .element(article.getByRole('button', { name: /^Add to queue/ }))
@@ -1345,15 +1344,16 @@ describe('a job’s detail', () => {
       const side = article().getByRole('heading', { name: 'More at Northwind Freight' });
       await expect.element(side).toBeVisible();
       const box = (found: Locator) => found.element().getBoundingClientRect();
-      const title = article().getByRole('heading', { level: 2 });
-      // Beside it, from the title's top, past the lead's measure and the rule's room.
-      expect(box(side).top).toBeCloseTo(box(title).top, 0);
-      expect(box(side).left).toBeGreaterThanOrEqual(box(title).left + 540 + 2 * 32);
+      // The body under the head starts with what fits.
+      const first = article().getByText(/^Add your resume to see/);
+      const last = article().getByRole('link', { name: 'Add your resume', exact: true });
+      // Beside it, from its top, past the lead's measure and the rule's room.
+      expect(box(side).top).toBeCloseTo(box(first).top, 0);
+      expect(box(side).left).toBeGreaterThanOrEqual(box(first).left + 540 + 2 * 32);
 
       await page.viewport(1_279, 900);
-      await expect.poll(() => box(side).left).toBe(box(title).left);
-      const ways = article().getByRole('button', { name: /^Add to queue/ });
-      expect(box(side).top).toBeGreaterThan(box(ways).bottom);
+      await expect.poll(() => box(side).left).toBe(box(first).left);
+      expect(box(side).top).toBeGreaterThan(box(last).bottom);
     } finally {
       await page.viewport(414, 896);
     }
@@ -1368,14 +1368,14 @@ describe('a job’s detail', () => {
       { exact: true },
     );
     await expect.element(hint).toBeVisible();
-    // Under the ways on, close to them, in the small type and the muted colour.
+    // Under the ways on, close to them, in the small type and the head's muted colour.
     const ways = article().getByRole('button', { name: /^Add to queue/ });
     // Nearer them than the page's parts are to each other (24px), so it reads as theirs.
     const gap =
       hint.element().getBoundingClientRect().top - ways.element().getBoundingClientRect().bottom;
     expect(gap).toBeGreaterThanOrEqual(0);
     expect(gap).toBeLessThan(24);
-    expect(getComputedStyle(hint.element()).color).toBe(token('--panel-muted'));
+    expect(getComputedStyle(hint.element()).color).toBe(token('--brand-muted'));
 
     // A job on a board with no employer's page yet: its button says what it does.
     location.hash = '#/jobs/j7';

@@ -1,9 +1,9 @@
 import type { DegreeLevel } from '../../engine/degrees';
-import type { FitPoint, Gap } from '../../jobs/fit/fit';
+import type { FitPoint, Gap, JobFit } from '../../jobs/fit/fit';
 
 /*
  * A job's fit in words, on its detail: each thing that fits, and each thing it asks for that the
- * profile doesn't show, as a sentence of its own.
+ * profile doesn't show, as a sentence of its own, and on its head what holds it back most.
  */
 
 /** "8 years", "1 year". */
@@ -56,5 +56,47 @@ export function gapWords(gap: Gap): string {
       return `${DEGREES[gap.asked]}.`;
     case 'language':
       return `${listed([gap.language])}.`;
+  }
+}
+
+/** What it asks for that holds its fit back: "5 years, and your roles add up to 3." */
+function askedWords(gap: Gap): string {
+  switch (gap.kind) {
+    case 'years':
+      return gap.have === undefined
+        ? `${yearsOf(gap.asked)}, and your profile doesn’t say how many you have.`
+        : `${yearsOf(gap.asked)}, and your roles add up to ${String(gap.have)}.`;
+    case 'degree':
+      return `${DEGREES[gap.asked].charAt(0).toLowerCase()}${DEGREES[gap.asked].slice(1)}.`;
+    case 'language':
+      return `${listed([gap.language])}.`;
+  }
+}
+
+/**
+ * What holds its fit back most, on the job's head (DESIGN 7, "A thing's head"), led in by `lead`:
+ * "What holds its fit back most: its title isn't in your roles." At 100, that everything it asks
+ * for is there, with no lead.
+ */
+export function heldWords({
+  score,
+  held,
+}: Pick<JobFit, 'score' | 'held'>): { lead?: string; why: string } | undefined {
+  if (held === undefined) {
+    return score >= 100 ? { why: 'Everything it asks for is in your profile.' } : undefined;
+  }
+  const lead = 'What holds its fit back most:';
+  switch (held.kind) {
+    case 'title':
+      return {
+        lead,
+        why: held.part
+          ? 'only part of its title is in your roles.'
+          : 'its title isn’t in your roles.',
+      };
+    case 'terms':
+      return { lead, why: 'it uses words your profile doesn’t.' };
+    case 'asks':
+      return { lead, why: `it asks for ${askedWords(held.gap)}` };
   }
 }

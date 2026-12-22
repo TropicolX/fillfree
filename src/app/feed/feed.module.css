@@ -240,6 +240,12 @@
   font: var(--type-small);
 }
 
+/* On the job's head, after the white pill, in the ground's muted text. */
+.queuedHead {
+  color: var(--brand-muted);
+  font: var(--type-body);
+}
+
 /* A job already sent says where it stands in the place of its ways, as "In your queue" does, with
    "Open it" on its baseline: the line in the middle of a target's height, and the link wrapping
    under it only where they don't fit beside each other. */
@@ -488,6 +494,11 @@
 .sentDetail {
   color: var(--panel-text);
   font: var(--type-body);
+}
+
+.sentHead {
+  color: var(--brand-text);
+  font: var(--type-step-lead);
 }
 
 /* Where a job has no fit: why, in the body type, and the way to one where there is. */

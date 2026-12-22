@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fitWords, gapWords } from './fit-words';
+import { fitWords, gapWords, heldWords } from './fit-words';
 
 describe('a fit in words', () => {
   it('says where the title is in the profile', () => {
@@ -52,5 +52,38 @@ describe('a fit in words', () => {
     expect(gapWords({ kind: 'degree', asked: 'master' })).toBe('A master’s degree.');
     expect(gapWords({ kind: 'degree', asked: 'doctorate' })).toBe('A doctorate.');
     expect(gapWords({ kind: 'language', language: 'danish' })).toBe('Danish.');
+  });
+
+  it('says what holds its fit back most, and at 100 that nothing does', () => {
+    const why = (fit: Parameters<typeof heldWords>[0]) => {
+      const words = heldWords(fit);
+      return words && [words.lead, words.why].filter(Boolean).join(' ');
+    };
+    const most = 'What holds its fit back most:';
+    expect(why({ score: 40, held: { kind: 'title', part: false } })).toBe(
+      `${most} its title isn’t in your roles.`,
+    );
+    expect(why({ score: 60, held: { kind: 'title', part: true } })).toBe(
+      `${most} only part of its title is in your roles.`,
+    );
+    expect(why({ score: 55, held: { kind: 'terms' } })).toBe(
+      `${most} it uses words your profile doesn’t.`,
+    );
+    expect(
+      why({ score: 88, held: { kind: 'asks', gap: { kind: 'years', asked: 6, have: 2 } } }),
+    ).toBe(`${most} it asks for 6 years, and your roles add up to 2.`);
+    expect(why({ score: 88, held: { kind: 'asks', gap: { kind: 'years', asked: 1 } } })).toBe(
+      `${most} it asks for 1 year, and your profile doesn’t say how many you have.`,
+    );
+    expect(
+      why({ score: 92, held: { kind: 'asks', gap: { kind: 'degree', asked: 'associate' } } }),
+    ).toBe(`${most} it asks for an associate degree.`);
+    expect(
+      why({ score: 92, held: { kind: 'asks', gap: { kind: 'language', language: 'finnish' } } }),
+    ).toBe(`${most} it asks for Finnish.`);
+    expect(heldWords({ score: 100 })).toEqual({
+      why: 'Everything it asks for is in your profile.',
+    });
+    expect(heldWords({ score: 70 })).toBeUndefined();
   });
 });

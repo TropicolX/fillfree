@@ -22,14 +22,15 @@ export function ApplyAction({
   job: Job;
   /** Looks for the job's own page on the employers' boards, and keeps what's found. */
   find: (job: Job) => Promise<unknown>;
-  look?: 'row' | 'detail';
+  look?: 'row' | 'detail' | 'head';
 }) {
   const [finding, setFinding] = useState(false);
   const [failed, setFailed] = useState(false);
   const shown = useContext(ShownAt);
   const address = whereToApply(job);
-  // On the job's detail, its one primary button; in a row, the row's one quiet button.
-  const variant = look === 'detail' ? 'primary' : 'secondary';
+  // On the job's head, the brand ground's white pill; on its detail beside the list, its one
+  // primary button; in a row, the row's one quiet button.
+  const variant = look === 'head' ? 'cta' : look === 'detail' ? 'primary' : 'secondary';
   const goTo = (href: string, label: string, words: string) => (
     <ButtonLink variant={variant} href={href} target="_blank" rel="noreferrer" aria-label={label}>
       {words}

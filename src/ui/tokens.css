@@ -288,6 +288,7 @@
   --card-mark: 32px; /* added: an application's tile with its company's initials, on the board */
   --fit-bar-width: 44px; /* added: the bar under a row's fit, out of 100 */
   --fit-bar-height: 4px;
+  --fit-tile: 72px; /* added: a job's fit on its head, a tile over its bar */
   --board-column-width: 220px; /* added: a stage's column on the tracker's board */
   --board-column-min: 182px; /* added: a stage's column at its narrowest, its cards' day and Move on one line */
   --icon-grip: 16px; /* added: the grip a board card is picked up by from the keyboard */
