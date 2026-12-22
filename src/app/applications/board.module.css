@@ -130,8 +130,8 @@
   background: var(--upcoming-segment);
 }
 
-/* The column's share of every application, from the left, moving as a card lands; with reduced
-   motion at once. One with any is at least a round dot. */
+/* The column's share of every application, from the left, moving with a card as it travels, at
+   its pace and easing; with reduced motion at once. One with any is at least a round dot. */
 .share {
   position: absolute;
   inset-block: 0;
@@ -142,7 +142,7 @@
   background: var(--done);
   transition-duration: var(--duration-slow);
   transition-property: width, min-width;
-  transition-timing-function: var(--ease-out);
+  transition-timing-function: var(--ease-in-out);
 }
 
 .share[data-held] {

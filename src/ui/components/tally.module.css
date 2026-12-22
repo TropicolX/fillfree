@@ -1,0 +1,81 @@
+/* A count as it changes (Tally.tsx): tabular figures, so each digit keeps its width. One more or
+   one fewer slides in its own line, the old figure drawn over the new one's place and both
+   clipped to it, up for more and down for fewer, at a card's travel. */
+
+.tally {
+  font-variant-numeric: tabular-nums;
+}
+
+.tally[data-way],
+.tally[data-passing] {
+  display: inline-grid;
+}
+
+.tally[data-way] {
+  overflow: clip;
+}
+
+/* The old figure, drawn and not written, so nothing reads it out. */
+.tally[data-way]::before {
+  content: attr(data-was) / '';
+}
+
+.tally[data-way]::before,
+.now {
+  grid-area: 1 / 1;
+  animation-duration: var(--duration-slow);
+  animation-timing-function: var(--ease-in-out);
+  animation-fill-mode: both;
+}
+
+.tally[data-way='up']::before {
+  animation-name: out-up;
+}
+
+.tally[data-way='up'] .now {
+  animation-name: in-up;
+}
+
+.tally[data-way='down']::before {
+  animation-name: out-down;
+}
+
+.tally[data-way='down'] .now {
+  animation-name: in-down;
+}
+
+/* Counting through, each figure on the way is drawn the same way, over the new one, which is
+   written but unseen until it's there. */
+.tally[data-passing]::before {
+  grid-area: 1 / 1;
+  justify-self: end;
+  content: attr(data-passing) / '';
+}
+
+.tally[data-passing] .now {
+  opacity: 0;
+}
+
+@keyframes in-up {
+  from {
+    translate: 0 100%;
+  }
+}
+
+@keyframes out-up {
+  to {
+    translate: 0 -100%;
+  }
+}
+
+@keyframes in-down {
+  from {
+    translate: 0 -100%;
+  }
+}
+
+@keyframes out-down {
+  to {
+    translate: 0 100%;
+  }
+}

@@ -160,7 +160,64 @@ describe('moving a card on the board', () => {
     await expect.element(cardIn('Saved 1', 'Harbour Pilot')).toHaveFocus();
   });
 
-  it('moves the heads’ shares with the card, as it lands', async () => {
+  it('changes both columns’ counts and shares as the card sets off, to land with it', async () => {
+    await withMotion();
+    // Wide enough that both columns are in view, so the card glides across, not off.
+    await page.viewport(1024, 768);
+    const { pilot } = await board();
+    // Each frame from the press on: whether the card is on its way, and how each count is moving.
+    const frames: { travelling: boolean; applied?: string | null; saved?: string | null }[] = [];
+    let watching = true;
+    onTestFinished(() => {
+      watching = false;
+    });
+    const way = (stage: string) =>
+      page
+        .getByRole('heading', { name: new RegExp(`^${stage} \\d`, 'u') })
+        .query()
+        ?.querySelector('[data-way]')
+        ?.getAttribute('data-way');
+    const watch = () => {
+      const travelling =
+        document
+          .querySelector(`[data-glide="${pilot.id}"]`)
+          ?.getAnimations()
+          .some((animation) =>
+            (animation.effect as KeyframeEffect).getKeyframes().some((key) => key['transform']),
+          ) ?? false;
+      frames.push({ travelling, applied: way('Applied'), saved: way('Saved') });
+      if (watching) requestAnimationFrame(watch);
+    };
+    await pressInRow(page.getByRole('button', { name: 'Move: Harbour Pilot' }), 'row');
+    requestAnimationFrame(watch);
+    await page.getByRole('menuitem', { name: 'Applied' }).click();
+
+    // The card sets off with both counts already on their way: one more, one fewer.
+    await expect.element(page.getByRole('heading', { name: 'Applied 2' })).toBeVisible();
+    await expect.poll(() => frames.some((frame) => frame.travelling)).toBe(true);
+    expect(frames.find((frame) => frame.travelling)).toEqual({
+      travelling: true,
+      applied: 'up',
+      saved: 'down',
+    });
+    // And never before it.
+    expect(
+      frames.slice(
+        0,
+        frames.findIndex((frame) => frame.travelling),
+      ),
+    ).not.toContainEqual(expect.objectContaining({ applied: 'up' }));
+    // The shares move at the card's pace and easing, so they land with it.
+    const share = page.getByRole('heading', { name: 'Applied 2' }).element()
+      .firstElementChild?.firstElementChild;
+    const style = share && getComputedStyle(share);
+    expect([style?.transitionDuration, style?.transitionTimingFunction]).toEqual([
+      '0.32s',
+      'cubic-bezier(0.65, 0, 0.35, 1)',
+    ]);
+  });
+
+  it('moves the heads’ shares with the card', async () => {
     await board();
     /** How much of its head's segment a column's share fills. */
     const filled = (name: string) => {

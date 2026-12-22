@@ -226,8 +226,13 @@ describe('the tracker’s board', () => {
     const tile = saved.getByText('BP', { exact: true });
     await expect.element(tile).toBeVisible();
     expect(tile.element().closest('[aria-hidden="true"]')).not.toBeNull();
-    const count = page.getByRole('heading', { name: 'Saved 1' }).getByText('1', { exact: true });
-    expect(getComputedStyle(count.element()).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+    // The figure is a tally's, which can move; the chip holds it and nothing else.
+    const count = page
+      .getByRole('heading', { name: 'Saved 1' })
+      .getByText('1', { exact: true })
+      .element().parentElement;
+    expect(count?.textContent).toBe('1');
+    expect(count && getComputedStyle(count).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
   });
 
   it('says a step due today or overdue on its card, on the highlighter, with a yellow edge', async () => {

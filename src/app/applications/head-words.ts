@@ -63,20 +63,40 @@ export function countedOf(cards: readonly Pick<Card, 'stage' | 'day'>[]): {
   return { counted: 'withdrawn', count: cards.length };
 }
 
+/** The week's words around their count, so a head can draw the count as one that moves. */
+export interface WeekParts {
+  before: string;
+  sent: number;
+  after: string;
+}
+
 /**
- * The week's sent applications in words, against the goal where there's one ("2 of 10 sent this
- * week", "Goal met: 10 of 10 sent this week"); without one, nothing where none is sent.
+ * The week's sent applications, against the goal where there's one ("2 of 10 sent this week",
+ * "Goal met: 10 of 10 sent this week"), as the words before the count and after it; without one,
+ * nothing where none is sent.
  */
+export function weekParts(
+  sent: number,
+  goal: number | null,
+  locale = writtenIn(),
+): WeekParts | undefined {
+  if (goal === null) return sent === 0 ? undefined : { before: '', sent, after: ' sent this week' };
+  const after = ` of ${goal.toLocaleString(locale)} sent this week`;
+  return { before: sent >= goal ? 'Goal met: ' : '', sent, after };
+}
+
+/** The week's sent applications in words, as `weekParts` has them. */
 export function weekWords(
   sent: number,
   goal: number | null,
   locale = writtenIn(),
 ): string | undefined {
-  const count = sent.toLocaleString(locale);
-  if (goal === null) return sent === 0 ? undefined : `${count} sent this week`;
-  const said = `${count} of ${goal.toLocaleString(locale)} sent this week`;
-  return sent >= goal ? `Goal met: ${said}` : said;
+  const parts = weekParts(sent, goal, locale);
+  return parts && `${parts.before}${parts.sent.toLocaleString(locale)}${parts.after}`;
 }
+
+/** Said where none is sent yet, on a head that says the week every week. */
+export const NONE_SENT = 'None sent yet this week';
 
 /**
  * The week as the Applications head says it, every week (DESIGN 7, "A head says how far you've
@@ -84,7 +104,7 @@ export function weekWords(
  * the week's days ("The week as its days").
  */
 export const weekSaid = (sent: number, goal: number | null, locale = writtenIn()): string =>
-  weekWords(sent, goal, locale) ?? 'None sent yet this week';
+  weekWords(sent, goal, locale) ?? NONE_SENT;
 
 /** A step's words to fit the sentence: cut at a word with "…", and with no stop of their own. */
 function stepWords(words: string): string {
