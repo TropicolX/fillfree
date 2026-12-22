@@ -145,6 +145,30 @@ describe('looking at the tab beside the panel', () => {
     });
   });
 
+  it('judges a tab still loading by the page it’s going to, and a page read by where it is', async () => {
+    const job = 'https://www.linkedin.com/jobs/view/4100/';
+    const reads: string[][] = [];
+    const lookAt = (tab: { id: number; url?: string; pendingUrl?: string }) =>
+      lookBeside({
+        tabs: { query: () => Promise.resolve([tab]) },
+        read: (_tabId, notTo) => {
+          reads.push([...notTo]);
+          return notTo.includes('top')
+            ? Promise.reject(nobody())
+            : Promise.resolve({ frame: 'top', address: job, ...PAGE });
+        },
+        adds: () => Promise.resolve([]),
+        asked: () => false,
+      });
+
+    // Loading, it has only where it's going (Chrome's): a LinkedIn page, so left unread.
+    expect(await lookAt({ id: 7, pendingUrl: job })).toEqual({ is: 'ask', tabId: 7, page: job });
+    expect(reads).toEqual([]);
+    // With no address at all (Firefox's while it loads), the page read says where it is: asked
+    // about, as it would have been, not shown as an application.
+    expect(await lookAt({ id: 7 })).toEqual({ is: 'ask', tabId: 7, page: job });
+  });
+
   it('takes each job picked in LinkedIn’s search for a page of its own', async () => {
     const lookAt = (url: string, asked: (tabId: number, page: string) => boolean) =>
       lookBeside({
