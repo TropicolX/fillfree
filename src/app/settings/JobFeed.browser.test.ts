@@ -74,11 +74,14 @@ const listed = () =>
 const field = () => page.getByRole('textbox', { name: 'Add an employer' });
 
 describe('settings’ “Job feed”', () => {
-  it('lists the employers the feed reads, each on its board, and takes one off at its press', async () => {
+  it('lists the employers the feed reads, newest first, each on its board, and takes one off at its press', async () => {
     const { kept } = show([NORTHWIND, PIKE]);
 
-    await expect.element(listed().first()).toHaveTextContent('Northwind · GreenhouseRemove');
     await expect.element(listed()).toHaveLength(2);
+    await expect.element(listed().nth(0)).toHaveTextContent('Pike And Harrow · LeverRemove');
+    await expect.element(listed().nth(1)).toHaveTextContent('Northwind · GreenhouseRemove');
+    // Five or fewer, so nothing to show all of.
+    expect(page.getByRole('button', { name: /^Show all/ }).query()).toBeNull();
     await pressInRow(page.getByRole('button', { name: 'Remove Northwind' }));
 
     await expect.element(listed()).toHaveLength(1);
@@ -94,7 +97,7 @@ describe('settings’ “Job feed”', () => {
     await expect.poll(() => seen(remove.element())).toBe(0);
     // A tap there, as on a touch screen that has a pointer too, doesn't remove what can't be seen.
     expect(remove.element().contains(tapped(remove.element()))).toBe(false);
-    await userEvent.hover(listed().first());
+    await userEvent.hover(listed().filter({ hasText: 'Northwind' }));
     await expect.poll(() => seen(remove.element())).toBe(1);
     expect(remove.element().contains(tapped(remove.element()))).toBe(true);
     await userEvent.hover(field());
@@ -141,11 +144,77 @@ describe('settings’ “Job feed”', () => {
 
     await add('jobs.lever.co/tidewater');
     await expect.element(listed()).toHaveLength(2);
-    await expect.element(listed().nth(1)).toHaveTextContent('Tidewater · LeverRemove');
+    await expect.element(listed().first()).toHaveTextContent('Tidewater · LeverRemove');
     await expect.element(field()).toHaveValue('');
     expect(kept).toEqual([
       [NORTHWIND, { board: 'lever', name: 'tidewater', company: 'Tidewater' }],
     ]);
+  });
+
+  it('shows the newest five, and the rest at “Show all”, which folds them again', async () => {
+    const many = Array.from({ length: 16 }, (_, at): Employer => ({
+      board: 'greenhouse',
+      name: `harbour-${String(at + 1)}`,
+      company: `Harbour ${String(at + 1)}`,
+    }));
+    const { kept } = show(many, {
+      at: () =>
+        Promise.resolve({
+          is: 'employer',
+          employer: { board: 'ashby', name: 'kelpline', company: 'Kelpline' },
+        }),
+    });
+    const names = () =>
+      listed()
+        .elements()
+        .map((row) => row.querySelector('span')?.firstChild?.textContent);
+    await expect.element(listed()).toHaveLength(5);
+    expect(names()).toEqual(['Harbour 16', 'Harbour 15', 'Harbour 14', 'Harbour 13', 'Harbour 12']);
+
+    const more = page.getByRole('button', { name: 'Show all 16' });
+    await expect.element(more).toHaveAttribute('aria-expanded', 'false');
+    expect(more.element().getAttribute('aria-controls')).toBe(
+      page.getByRole('list', { name: 'Employers in your feed' }).element().id,
+    );
+    // Under the list, before the field to add one.
+    const list = page.getByRole('list', { name: 'Employers in your feed' }).element();
+    expect(more.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      list.getBoundingClientRect().bottom,
+    );
+    expect(more.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      field().element().getBoundingClientRect().top,
+    );
+
+    await more.click();
+    await expect.element(listed()).toHaveLength(16);
+    const fewer = page.getByRole('button', { name: 'Show fewer' });
+    await expect.element(fewer).toHaveFocus();
+    await expect.element(fewer).toHaveAttribute('aria-expanded', 'true');
+    await fewer.click();
+    await expect.element(listed()).toHaveLength(5);
+
+    // One just added leads, so it shows folded, and the count takes it in.
+    await userEvent.fill(field(), 'jobs.ashbyhq.com/kelpline');
+    await userEvent.click(page.getByRole('button', { name: 'Add' }));
+    await expect.element(listed().first()).toHaveTextContent('Kelpline · AshbyRemove');
+    await expect.element(listed()).toHaveLength(5);
+    await expect.element(page.getByRole('button', { name: 'Show all 17' })).toBeVisible();
+    expect(kept.at(-1)?.at(-1)?.name).toBe('kelpline');
+  });
+
+  it('has no “Show all” once five or fewer are left', async () => {
+    show([
+      NORTHWIND,
+      PIKE,
+      { board: 'lever', name: 'tidewater', company: 'Tidewater' },
+      { board: 'ashby', name: 'kelpline', company: 'Kelpline' },
+      { board: 'workable', name: 'saltmarsh', company: 'Saltmarsh' },
+      { board: 'greenhouse', name: 'quayside', company: 'Quayside' },
+    ]);
+    await expect.element(page.getByRole('button', { name: 'Show all 6' })).toBeVisible();
+    await pressInRow(page.getByRole('button', { name: 'Remove Quayside' }));
+    await expect.element(listed()).toHaveLength(5);
+    await expect.element(page.getByRole('button', { name: /^Show/ })).not.toBeInTheDocument();
   });
 
   it('keeps a remove, and what’s typed, made while an add waits on its board', async () => {

@@ -14,8 +14,13 @@ import { DOT } from '../../lib/text';
 /*
  * Settings' "Job feed" (SPEC 4.3: "company list is editable, with a sensible starter list"): the
  * employers whose own boards the feed reads, each removable, and one added from its
- * jobs page's address, which is where a board's name for an employer is.
+ * jobs page's address, which is where a board's name for an employer is. Newest first, so the ones
+ * they added lead the ones it came with, and only the first five until "Show all" (DESIGN 7,
+ * "Heads that step back once learned").
  */
+
+/** How many employers show before "Show all". */
+const FIRST = 5;
 
 /** What the section reads and keeps. */
 export interface JobFeedServices {
@@ -59,6 +64,7 @@ export function JobFeed({
   const [wrong, setWrong] = useState<string>();
   const [adding, setAdding] = useState(false);
   const [unsaved, setUnsaved] = useState(false);
+  const [all, setAll] = useState(false);
 
   useEffect(() => {
     const gone = new AbortController();
@@ -135,33 +141,55 @@ export function JobFeed({
           {employers.length === 0 ? (
             <p className={shell['sectionText']}>No employers yet.</p>
           ) : (
-            <ul className={styles['employers']} aria-label="Employers in your feed">
-              {employers.map((employer) => (
-                <li
-                  key={`${employer.board}:${employer.name}`}
-                  className={`${styles['employer'] ?? ''} ${ways['row'] ?? ''}`}
-                >
-                  <span className={styles['name']}>
-                    {employer.company}
-                    <span className={styles['board']}>
-                      {DOT}
-                      {sourceName(employer.board)}
+            <ul
+              id="settings-feed-employers"
+              className={styles['employers']}
+              aria-label="Employers in your feed"
+            >
+              {[...employers]
+                .reverse()
+                .slice(0, all ? undefined : FIRST)
+                .map((employer) => (
+                  <li
+                    key={`${employer.board}:${employer.name}`}
+                    className={`${styles['employer'] ?? ''} ${ways['row'] ?? ''}`}
+                  >
+                    <span className={styles['name']}>
+                      {employer.company}
+                      <span className={styles['board']}>
+                        {DOT}
+                        {sourceName(employer.board)}
+                      </span>
                     </span>
-                  </span>
-                  <span className={ways['later']}>
-                    <Button
-                      variant="link"
-                      aria-label={`Remove ${employer.company}`}
-                      onPress={() => {
-                        change(employers.filter((each) => !same(each, employer)));
-                      }}
-                    >
-                      Remove
-                    </Button>
-                  </span>
-                </li>
-              ))}
+                    <span className={ways['later']}>
+                      <Button
+                        variant="link"
+                        aria-label={`Remove ${employer.company}`}
+                        onPress={() => {
+                          change(employers.filter((each) => !same(each, employer)));
+                        }}
+                      >
+                        Remove
+                      </Button>
+                    </span>
+                  </li>
+                ))}
             </ul>
+          )}
+          {employers.length > FIRST && (
+            // One button that stays where it is, so the keyboard's place stays with it.
+            <div className={styles['more']}>
+              <Button
+                variant="link"
+                aria-expanded={all}
+                aria-controls="settings-feed-employers"
+                onPress={() => {
+                  setAll(!all);
+                }}
+              >
+                {all ? 'Show fewer' : `Show all ${String(employers.length)}`}
+              </Button>
+            </div>
           )}
           <form
             className={styles['add']}

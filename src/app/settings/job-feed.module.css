@@ -28,6 +28,11 @@
   color: var(--panel-muted);
 }
 
+/* "Show all", under the list, as wide as its words. */
+.more {
+  display: flex;
+}
+
 /* The address to add, then "Add" under it. */
 .add {
   display: flex;
