@@ -24,7 +24,7 @@
     "prepare": "git config core.hooksPath .githooks 2>/dev/null || true",
     "e2e": "wxt build && wxt build -b edge && wxt build -b firefox && pnpm lint:firefox && playwright test --project=timed --workers=1 && playwright test --project=chromium --project=firefox",
     "verify": "pnpm check && pnpm e2e",
-    "gallery": "node -e \"process.env.GALLERY_DIR || (console.error('Set GALLERY_DIR to a folder for the pictures.'), process.exit(1))\" && wxt build && playwright test --project=chromium --workers=1 --grep \"gallery|a picture of|strips of\" e2e/onboarding-gallery.spec.ts e2e/dashboard-gallery.spec.ts e2e/dashboard-strips.spec.ts e2e/panel-gallery.spec.ts e2e/documents-gallery.spec.ts e2e/page-marks.spec.ts e2e/panel-rings.spec.ts",
+    "gallery": "node -e \"process.env.GALLERY_DIR || (console.error('Set GALLERY_DIR to a folder for the pictures.'), process.exit(1))\" && wxt build && playwright test --project=chromium --workers=1 --grep \"gallery|a picture of|strips of\" e2e/onboarding-gallery.spec.ts e2e/dashboard-gallery.spec.ts e2e/dashboard-strips.spec.ts e2e/panel-gallery.spec.ts e2e/panel-strips.spec.ts e2e/documents-gallery.spec.ts e2e/page-marks.spec.ts e2e/panel-rings.spec.ts",
     "lint:firefox": "addons-linter .output/firefox-mv3 --warnings-as-errors --disable-linter-rules no-unsanitized/property",
     "build:edge": "wxt build -b edge -m release",
     "zip:all": "wxt zip -b chrome -m release && wxt zip -b edge -m release && wxt zip -b firefox -m release",
