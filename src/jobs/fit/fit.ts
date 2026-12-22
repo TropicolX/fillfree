@@ -27,9 +27,23 @@ export type Gap =
   | { kind: 'degree'; asked: DegreeLevel }
   | { kind: 'language'; language: string };
 
+/**
+ * What holds a fit back most, of the three things it weighs: the one that cost it the most points
+ * (DESIGN 7, "A thing's head").
+ */
+export type Held =
+  /** Their roles, headline and what they want next have none of its title, or only `part` of it. */
+  | { kind: 'title'; part: boolean }
+  /** Key terms it asks for that the profile doesn't use, or uses only some words of. */
+  | { kind: 'terms' }
+  /** What it asks in years, a degree or languages: the first the profile doesn't show. */
+  | { kind: 'asks'; gap: Gap };
+
 export interface JobFit {
   /** 0 to 100. */
   score: number;
+  /** What holds it back most; none at 100. */
+  held?: Held;
   /** Three at most, the strongest first. */
   fits: readonly FitPoint[];
   /** Three at most. */
@@ -62,6 +76,17 @@ const SHARE = { terms: 60, title: 25, asks: 15 };
 const termsEarned = (share: number): number => 1 - (1 - share) ** 2;
 
 const DEGREES: readonly DegreeLevel[] = ['associate', 'bachelor', 'master', 'doctorate'];
+
+/** What holds a fit back, from the part that cost it the most points. */
+function heldBy(
+  part: 'terms' | 'title' | 'asks',
+  titleShare: number | undefined,
+  gap: Gap | undefined,
+): Held | undefined {
+  if (part === 'title') return { kind: 'title', part: (titleShare ?? 0) > 0 };
+  if (part === 'terms') return { kind: 'terms' };
+  return gap === undefined ? undefined : { kind: 'asks', gap };
+}
 
 /** The most words a term's key has: three a phrase, hyphens apart. */
 const LONGEST_KEY = 6;
@@ -188,17 +213,22 @@ export function fitter({ profile, wants, now }: FitAgainst) {
     }
 
     const parts = [
-      [SHARE.terms, termShare],
-      [SHARE.title, titleShare],
-      [SHARE.asks, asked === 0 ? 1 : met / asked],
+      { part: 'terms', most: SHARE.terms, share: termShare },
+      { part: 'title', most: SHARE.title, share: titleShare },
+      { part: 'asks', most: SHARE.asks, share: asked === 0 ? 1 : met / asked },
     ] as const;
-    const known = parts.filter(([, share]) => share !== undefined);
-    const out = known.reduce((sum, [most]) => sum + most, 0);
+    const known = parts.filter((part) => part.share !== undefined);
+    const out = known.reduce((sum, { most }) => sum + most, 0);
     const score = Math.round(
-      (known.reduce((sum, [most, share = 0]) => sum + most * share, 0) / out) * 100,
+      (known.reduce((sum, { most, share = 0 }) => sum + most * share, 0) / out) * 100,
     );
+    // The part that cost it the most points; the first of them where two cost it the same.
+    const cost = ({ most, share = 0 }: (typeof known)[number]) => most * (1 - share);
+    const costliest = known.reduce((most, part) => (cost(part) > cost(most) ? part : most));
+    const held = score === 100 ? undefined : heldBy(costliest.part, titleShare, gaps[0]);
     return {
       score,
+      ...(held !== undefined && { held }),
       fits: fits.slice(0, MOST_POINTS),
       gaps: gaps.slice(0, MOST_POINTS),
       words: counted
