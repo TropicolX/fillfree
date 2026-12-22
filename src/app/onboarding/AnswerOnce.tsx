@@ -469,7 +469,13 @@ export function AnswerOnce({
           </Highlighter>
         </>
       }
-      lead="fillfree never guesses these. Most take one choice. Skip any, and it’ll ask when one comes up."
+      // With every question answered, it stops telling how to answer (DESIGN, "A step's words once
+      // it's done").
+      lead={
+        atEnd
+          ? 'fillfree never guesses these. You can change any answer here, or in Settings later.'
+          : 'fillfree never guesses these. Most take one choice. Skip any, and it’ll ask when one comes up.'
+      }
       footer={
         <>
           {lockIcon}

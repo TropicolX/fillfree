@@ -104,6 +104,14 @@ test('answers each question by press or number, one card at a time, and lists wh
   }
 
   await expect(question(page, 'That’s all of them.')).toBeFocused();
+  // Every question answered, the lead stops telling how to answer (DESIGN, "A step's words once
+  // it's done").
+  await expect(
+    page.getByText(
+      'fillfree never guesses these. You can change any answer here, or in Settings later.',
+    ),
+  ).toBeVisible();
+  await expect(page.getByText(/Most take one choice/u)).toHaveCount(0);
   // Said once, in the footer, not again in the card.
   await expect(page.getByText('fillfree uses each one only when a form asks for it.')).toHaveCount(
     0,
