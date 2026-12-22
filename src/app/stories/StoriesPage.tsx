@@ -143,10 +143,11 @@ export function StoriesPage({
   if (open !== undefined && way === undefined && coveredBefore !== undefined)
     setCoveredBefore(undefined);
   // The control that started the way under way, which the keyboard goes back to, and where it goes
-  // where that's gone; and what the way kept, said once the head is back, so it's heard to change.
-  const startedBy = useRef<{ from: string; else: string }>(undefined);
+  // where that's gone, the first of them there; and what the way kept, said once the head is back,
+  // so it's heard to change.
+  const startedBy = useRef<{ from: string; else: readonly string[] }>(undefined);
   const told = useRef<string>(undefined);
-  const start = (begin: Start, from: string, otherwise: string) => {
+  const start = (begin: Start, from: string, otherwise: readonly string[]) => {
     startedBy.current = { from, else: otherwise };
     setSaid('');
     setCoveredBefore(kept === undefined ? undefined : coveredOnes(kept));
@@ -162,12 +163,16 @@ export function StoriesPage({
     setWay(undefined);
   };
   // Back from a way in, the keyboard goes to what started it; where that's gone (every line told,
-  // a question covered), to the head's main action, or to the common questions' title from theirs.
+  // a question covered), from the head to "Bring one in", where its link has folded into it now
+  // there are stories, or else to the head's main action; from a common question's, to their title.
   useEffect(() => {
     const started = startedBy.current;
     if (way !== undefined || started === undefined) return;
     startedBy.current = undefined;
-    (document.getElementById(started.from) ?? document.getElementById(started.else))?.focus();
+    [started.from, ...started.else]
+      .map((id) => document.getElementById(id))
+      .find((each) => each !== null)
+      ?.focus();
     const words = told.current ?? '';
     told.current = undefined;
     setSaid(words);
@@ -201,7 +206,7 @@ export function StoriesPage({
             said={said}
             base={base}
             onStart={(begin, from) => {
-              start(begin, from, startId(base, 'main'));
+              start(begin, from, [startId(base, 'bring'), startId(base, 'main')]);
             }}
           />
         )
@@ -217,7 +222,7 @@ export function StoriesPage({
             base={base}
             before={coveredBefore}
             onTell={(theme, question, from) => {
-              start({ theme, question }, from, commonId(base));
+              start({ theme, question }, from, [commonId(base)]);
             }}
           />
         )}

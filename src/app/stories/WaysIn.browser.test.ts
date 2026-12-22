@@ -113,6 +113,15 @@ function show(profile: Profile | undefined) {
 /** The head's main action, the white pill, whatever it says now. */
 const pill = () => page.getByRole('banner').getByRole('button').first();
 const way = (name: string) => page.getByRole('banner').getByRole('button', { name, exact: true });
+/** "Bring one in", the link the other ways fold under once there are stories. */
+const bring = () => page.getByRole('banner').getByRole('button', { name: 'Bring one in' });
+const bringMenu = () => page.getByRole('menu', { name: 'Bring one in' });
+
+/** Starts a way from "Bring one in"'s menu. */
+async function bringIn(name: string) {
+  await bring().click();
+  await bringMenu().getByRole('menuitem', { name, exact: true }).click();
+}
 
 /** Tells the line asked `TOLD`, and keeps what was heard. */
 async function tellAndKeep() {
@@ -143,7 +152,7 @@ describe('"From your resume"', () => {
     await expect
       .element(page.getByRole('region', { name: 'Your stories 1' }).getByText(RADAR))
       .toBeVisible();
-    await way('From your resume').click();
+    await bringIn('From your resume');
     await expect.element(page.getByRole('heading', { name: `“${WAIT}”` })).toHaveFocus();
 
     // Left with nothing more kept, nothing is said. One line is left, so there's nothing to skip
@@ -152,7 +161,7 @@ describe('"From your resume"', () => {
       .element(page.getByRole('button', { name: 'Skip this one' }))
       .not.toBeInTheDocument();
     await page.getByRole('button', { name: 'Cancel' }).click();
-    await expect.element(way('From your resume')).toHaveFocus();
+    await expect.element(bring()).toHaveFocus();
     await expect.element(page.getByText('Kept a story from your resume.')).not.toBeInTheDocument();
   });
 
@@ -166,7 +175,9 @@ describe('"From your resume"', () => {
     await expect
       .element(page.getByRole('status').filter({ hasText: 'Kept 2 stories from your resume.' }))
       .toBeVisible();
-    await expect.element(way('From your resume')).not.toBeInTheDocument();
+    await bring().click();
+    await expect.element(bringMenu().getByRole('menuitem').first()).toBeVisible();
+    expect(bringMenu().getByRole('menuitem', { name: 'From your resume' }).query()).toBeNull();
   });
 
   it('isn’t offered before a resume is read', async () => {
@@ -246,7 +257,7 @@ describe('"Interview practice"', () => {
       )
       .toBeVisible();
 
-    await way('Interview practice').click();
+    await bringIn('Interview practice');
     await expect.element(asked(PRACTICE_QUESTIONS[5] ?? '')).toHaveFocus();
     await expect
       .element(page.getByRole('region', { name: 'Interview practice Question 1 of 5' }))
@@ -295,7 +306,9 @@ describe('"From a letter or review"', () => {
     await page.getByRole('button', { name: 'Next' }).click();
     await page.getByRole('button', { name: 'These are right' }).click();
 
-    await expect.element(way('From a letter or review')).toHaveFocus();
+    // Its link has folded under "Bring one in" now there's a story, so the keyboard goes there.
+    await expect.element(bring()).toHaveFocus();
+    await expect.element(way('From a letter or review')).not.toBeInTheDocument();
     await expect
       .element(page.getByRole('status').filter({ hasText: 'Kept a story from what you pasted.' }))
       .toBeVisible();
