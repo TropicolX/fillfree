@@ -195,6 +195,22 @@ test('a step’s count being written as setup is left for the dashboard is kept'
     .toMatchObject({ 'setup reached: welcome': 1, 'setup reached: resume': 1 });
 });
 
+test('a step finished as setup is left for the dashboard is kept, and its count', async ({
+  page,
+  serviceWorker,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/set`);
+  await expect.poll(() => today(page)).toEqual({ 'setup reached: set': 1 });
+  await holdTotals(serviceWorker, 700);
+  await page.getByRole('button', { name: 'open the dashboard' }).click();
+  await expect(page).toHaveURL(`chrome-extension://${extensionId}/dashboard.html`);
+  await expect
+    .poll(() => readStore(page, 'fillfree', 'settings', 'onboardingDone'))
+    .toEqual({ key: 'onboardingDone', value: ['set'] });
+  await expect.poll(() => today(page)).toMatchObject({ 'setup finished: set': 1 });
+});
+
 test('leaving setup waits a second at most for its writes, so one that never ends doesn’t hold the person there', async ({
   page,
   serviceWorker,

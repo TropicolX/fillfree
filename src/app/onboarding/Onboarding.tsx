@@ -67,6 +67,32 @@ const READ_WAIT_MS = 2000;
  */
 const LEAVING_WAIT_MS = 1000;
 
+/**
+ * Setup's own writes (the step it's on, what it counted), so leaving for the dashboard can wait
+ * for them: going to another page ends any not kept yet.
+ */
+class SetupWrites {
+  private all: Promise<unknown> = Promise.resolve();
+
+  /** One more to wait for; one that fails is logged. */
+  keep(write: Promise<unknown>): void {
+    const kept = write.catch((error: unknown) => {
+      logger.warn('Onboarding: setup could not keep a change', error);
+    });
+    this.all = Promise.all([this.all, kept]);
+  }
+
+  /** Once all so far are kept, or `most` ms on, whichever is first. */
+  kept(most: number): Promise<unknown> {
+    return Promise.race([
+      this.all,
+      new Promise((resolve) => {
+        setTimeout(resolve, most);
+      }),
+    ]);
+  }
+}
+
 /** Whether the address names nothing yet, as when onboarding opens by itself. */
 const isBare = (hash: string) => hash === '' || hash === '#' || hash === '#/';
 
@@ -126,15 +152,8 @@ export function Onboarding({
   draftWhy?: (request: WhyRequest, signal: AbortSignal) => Promise<WhyDraft | undefined>;
 }) {
   const [hash, setHash] = useState(() => location.hash);
-  // Setup's own writes (the step it's on, what it counted), so leaving for the dashboard can wait
-  // for them: going to another page ends any not kept yet.
-  const writes = useRef<Promise<unknown>>(Promise.resolve());
-  const keep = useCallback((write: Promise<unknown>) => {
-    const kept = write.catch((error: unknown) => {
-      logger.warn('Onboarding: setup could not keep a change', error);
-    });
-    writes.current = Promise.all([writes.current, kept]);
-  }, []);
+  // So leaving for the dashboard can wait for setup's writes.
+  const [writes] = useState(() => new SetupWrites());
   // On a visit from Profiles for a new profile's "Another resume", the profile it's read into.
   const into = visitInto(location.search);
   // A resume read on this visit to the resume step finished it: the bar's segment plays SPEC 4.1's
@@ -180,7 +199,19 @@ export function Onboarding({
   const visit = visitFrom(location.search);
   const current = stepOf(hash);
   // A step finished on a visit isn't setup's, so the totals don't count it.
-  const { done, finish } = useFinishedSteps(settings, visit === undefined ? totals : undefined);
+  const { done, finish: finishStep } = useFinishedSteps(
+    settings,
+    visit === undefined ? totals : undefined,
+  );
+  // A step finished is one of setup's writes, so leaving for the dashboard waits for it too.
+  const finish = useCallback(
+    (step: StepId) => {
+      const finishing = finishStep(step);
+      writes.keep(finishing);
+      return finishing;
+    },
+    [finishStep, writes],
+  );
   // The resume: read in the background while the person keeps going (SPEC 4.1), one file at a time
   // so a later one always lands last, and shown as read when they come back to it.
   const [resume, setResume] = useState<ResumeState>({ status: 'empty' });
@@ -268,7 +299,7 @@ export function Onboarding({
       reads.current.failed = undefined;
       // Counted in the day's totals when read in setup, not on a visit to add another resume.
       const counted = (how: 'resume read' | 'resume not read') => {
-        if (visit === undefined) keep(totals.countOnce(how));
+        if (visit === undefined) writes.keep(totals.countOnce(how));
       };
       if (file.size > LARGEST_RESUME) {
         counted('resume not read');
@@ -320,7 +351,7 @@ export function Onboarding({
         }
       });
     },
-    [importResume, into, readWithAi, totals, visit, foundFor, keep],
+    [importResume, into, readWithAi, totals, visit, foundFor, writes],
   );
   // What setup has given fillfree so far, for the summary beside the steps' titles: the AI in use
   // and how many answers are saved, read again on each step. First setup only: a visit has none.
@@ -422,12 +453,12 @@ export function Onboarding({
     // A visit leaves where they stopped in setup as it was, for "pick up where you left off".
     if (visit !== undefined) return;
     if (current !== undefined) {
-      keep(settings.set('onboardingStep', current));
-      keep(totals.countOnce(`setup reached: ${current}`));
+      writes.keep(settings.set('onboardingStep', current));
+      writes.keep(totals.countOnce(`setup reached: ${current}`));
     }
     // Reaching "you're set" is the end: "finish setting up" stops asking.
-    if (current === 'set') keep(settings.set('onboardingCompletedAt', Date.now()));
-  }, [settings, totals, current, visit, keep]);
+    if (current === 'set') writes.keep(settings.set('onboardingCompletedAt', Date.now()));
+  }, [settings, totals, current, visit, writes]);
   // Whenever the address names no step (on opening, or edited to a bare one later), go to the
   // step the person was on, or the welcome if that can't be read: never a blank page.
   const bare = isBare(hash);
@@ -445,12 +476,7 @@ export function Onboarding({
   }, [settings, bare]);
 
   const openDashboard = () => {
-    void Promise.race([
-      writes.current,
-      new Promise((resolve) => {
-        setTimeout(resolve, LEAVING_WAIT_MS);
-      }),
-    ]).then(() => {
+    void writes.kept(LEAVING_WAIT_MS).then(() => {
       location.assign(browser.runtime.getURL('/dashboard.html'));
     });
   };
@@ -530,7 +556,7 @@ export function Onboarding({
           // On a visit to add a resume, the top bar's way back is the way out without one.
           {...(!forResume && {
             onSkip: () => {
-              if (visit === undefined) keep(totals.countOnce('resume skipped'));
+              if (visit === undefined) writes.keep(totals.countOnce('resume skipped'));
               goOn();
             },
           })}
@@ -595,7 +621,7 @@ export function Onboarding({
           aiRead={aiRead}
           onConnected={(here) => {
             if (here !== undefined) {
-              if (visit === undefined) keep(totals.countOnce(`AI connected: ${here.kind}`));
+              if (visit === undefined) writes.keep(totals.countOnce(`AI connected: ${here.kind}`));
               setSoFar((was) => ({ ...was, ai: connectionName(here) }));
               setAiConnected(true);
               setFreshAi((ids) => [...ids, here.id]);
@@ -825,7 +851,7 @@ export function Onboarding({
   const backToAi = () => {
     const connected = PROVIDER_KINDS.find((each) => each === kind);
     if (visit === undefined && connected !== undefined) {
-      keep(totals.countOnce(`AI connected: ${connected}`));
+      writes.keep(totals.countOnce(`AI connected: ${connected}`));
     }
     setFreshAi([kind]);
     if (!done.includes('ai')) setAiJustFinished(true);
