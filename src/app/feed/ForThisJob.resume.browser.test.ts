@@ -2,7 +2,7 @@ import { Dexie } from 'dexie';
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { DEFAULT_CAPABILITIES } from '../../ai/connections';
 import { scriptedProvider } from '../../ai/scripted-provider';
@@ -10,24 +10,33 @@ import { Job } from '../../jobs/job';
 import type { KeptPosting } from '../../jobs/postings';
 import type { Profile } from '../../profiles/profile';
 import { AppDb } from '../../storage/db';
-import { KeptTailorings, type KeptTailoring } from '../../tailoring/kept-tailorings';
+import { setLogSink, type LogLevel } from '../../lib/logger';
+import { DOT } from '../../lib/text';
+import { KeptTailorings } from '../../tailoring/kept-tailorings';
 import type { ModelTailoring } from '../../tailoring/tailor';
 import { FLOOD, PARTS, PLANNER } from '../../tailoring/tailor.fixture';
 import '../../ui/base.css';
 import '../../ui/tokens.css';
+import type { Letters } from '../documents/letters';
 import { type Tailorings, tailorings } from '../documents/tailorings';
-import { tailoredWords, TailoringWayIn } from './TailoringWayIn';
+import { ForThisJob } from './ForThisJob';
 
 /*
- * The way to a job's resume from its detail, as someone who has decided to apply sees it: the
+ * The way to a job's resume under its ways, as someone who has decided to apply sees it: the
  * made-up transport planner, an invented posting, the real service and store over the browser's
  * IndexedDB, and a scripted AI where they have one.
  */
+
+/** What's logged as each test runs. */
+let logged: { level: LogLevel; message: string }[] = [];
+const restoreLog = setLogSink((level, message) => logged.push({ level, message }));
+afterAll(restoreLog);
 
 let root: Root | undefined;
 const dbs: AppDb[] = [];
 
 afterEach(async () => {
+  logged = [];
   root?.unmount();
   root = undefined;
   document.body.replaceChildren();
@@ -86,94 +95,97 @@ function world({ noAi = false, profile = PLANNER, posting = POSTING, db = freshD
     takesAtMost: 60_000,
     kept: store,
   });
-  const render = () => {
+  const render = (
+    letters?: Pick<Letters, 'wayIn'>,
+    shownTailorings: Pick<Tailorings, 'wayIn'> = made,
+  ) => {
     const host = document.createElement('div');
     host.style.width = '640px';
     document.body.append(host);
     const shown = createRoot(host);
     root = shown;
     flushSync(() => {
-      shown.render(createElement(TailoringWayIn, { jobId: 'job-1', tailorings: made }));
+      shown.render(
+        createElement(ForThisJob, { jobId: 'job-1', tailorings: shownTailorings, letters }),
+      );
     });
   };
   return { made, store, ai, render };
 }
 
-const TAILOR = /^Tailor my resume, about \d+(\.\d)?¢$/u;
+const tailor = () => page.getByRole('link', { name: 'Tailor my resume', exact: true });
 
-describe('the way to a job’s resume from its detail', () => {
-  it('offers to tailor it with their AI, saying who pays, and starts it at the press', async () => {
-    const { render, store, ai } = world();
-    render();
-    await expect
-      .element(
-        page.getByText(
-          'Leads with what this job asks, and your AI says your lines in its words. You choose ' +
-            'each change. Your Anthropic account pays for it.',
-        ),
-      )
-      .toBeVisible();
-    // Showing it keeps nothing.
-    expect(await store.of('job-1', PLANNER, STAMP)).toBeUndefined();
-
-    await userEvent.click(page.getByRole('button', { name: TAILOR }));
-    expect(location.hash).toBe('#/documents/job-1');
-    await vi.waitFor(async () => {
-      expect(ai.requests).toHaveLength(1);
-      const found = await store.of('job-1', PLANNER, STAMP);
-      expect(found !== undefined && 'kept' in found && found.kept.asked).toBe(true);
-    });
+describe('the way to a job’s resume, under its ways', () => {
+  it('leads to the page to tailor it, and spends nothing at a press, with an AI or without', async () => {
+    for (const noAi of [false, true]) {
+      const { render, store, ai } = world({ noAi });
+      render();
+      await expect.element(tailor()).toHaveAttribute('href', '#/documents/job-1');
+      // The page it opens says what tailoring does, and who pays, before it starts.
+      await userEvent.click(tailor());
+      expect(location.hash).toBe('#/documents/job-1');
+      expect(ai.requests).toHaveLength(0);
+      expect(await store.of('job-1', PLANNER, STAMP)).toBeUndefined();
+      root?.unmount();
+      document.body.replaceChildren();
+      location.hash = '';
+    }
   });
 
-  it('without an AI, leads to the page to tailor it there', async () => {
-    const { render, store } = world({ noAi: true });
-    render();
-    await expect
-      .element(page.getByText('Leads with what this job asks. You choose each change.'))
-      .toBeVisible();
-    await expect
-      .element(page.getByRole('link', { name: 'Tailor my resume' }))
-      .toHaveAttribute('href', '#/documents/job-1');
-    expect(await store.of('job-1', PLANNER, STAMP)).toBeUndefined();
-  });
-
-  it('says how a tailoring kept for it stands, with the way back to it', async () => {
+  it('says it’s tailored once it is, the link the way back to it', async () => {
     const { render, made } = world();
     await made.open('job-1');
     render();
     await expect
-      .element(page.getByText('Tailored for this job: 2 of 2 changes in use.'))
-      .toBeVisible();
-    await expect
-      .element(page.getByRole('link', { name: 'Open your resume for this job' }))
+      .element(page.getByRole('link', { name: 'Resume tailored' }))
       .toHaveAttribute('href', '#/documents/job-1');
-    expect(page.getByRole('button', { name: TAILOR }).elements()).toHaveLength(0);
+    expect(tailor().query()).toBeNull();
   });
 
-  it('says where the profile or posting changed since, and offers it afresh', async () => {
+  it('offers it again where the profile or posting changed since', async () => {
     const db = freshDb();
     await world({ db }).made.open('job-1');
     world({ db, profile: { ...PLANNER, updatedAt: 5 } }).render();
     await expect
-      .element(page.getByText('Your profile or this posting has changed since you tailored it.'))
-      .toBeVisible();
-    await expect.element(page.getByRole('button', { name: TAILOR })).toBeVisible();
+      .element(page.getByRole('link', { name: 'Tailor my resume again' }))
+      .toHaveAttribute('href', '#/documents/job-1');
   });
 
   it('isn’t there where there’s nothing to tailor to', async () => {
     const { render, made } = world({ posting: { ...POSTING, parts: [] } });
     expect(await made.wayIn('job-1')).toBeUndefined();
     render();
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    expect(page.getByRole('heading', { name: 'Your resume for this job' }).elements()).toHaveLength(
-      0,
-    );
+    await vi.waitFor(() => {
+      expect(document.querySelector('p')).toBeNull();
+    });
   });
 
-  it('shows nothing of one job’s resume while the next one’s is read', async () => {
+  it('is left out where it can’t be read, and logs why', async () => {
+    const { render } = world();
+    render(undefined, { wayIn: () => Promise.reject(new Error('Not read.')) });
+    await vi.waitFor(() => {
+      expect(logged).toContainEqual({
+        level: 'warn',
+        message: 'Jobs: the way to a job’s resume couldn’t be read',
+      });
+    });
+    await vi.waitFor(() => {
+      expect(document.querySelector('p')).toBeNull();
+    });
+  });
+
+  it('puts a dot between it and the letter’s, on one line in the small type', async () => {
+    const { render } = world();
+    render({ wayIn: () => Promise.resolve({ profileId: PLANNER.id, asked: false }) });
+    await expect.element(tailor()).toBeVisible();
+    const line = tailor().element().parentElement;
+    expect(line?.textContent).toBe(`Tailor my resume${DOT}Write my cover letter`);
+    expect(line?.getAttribute('aria-hidden')).toBeNull();
+  });
+
+  it('holds its line’s place while the next job’s is read, showing nothing of the last', async () => {
     const { made } = world();
-    const slow: Tailorings = {
-      ...made,
+    const slow: Pick<Tailorings, 'wayIn'> = {
       wayIn: (jobId) => (jobId === 'job-1' ? made.wayIn(jobId) : new Promise(() => undefined)),
     };
     const host = document.createElement('div');
@@ -182,28 +194,22 @@ describe('the way to a job’s resume from its detail', () => {
     root = shown;
     const show = (jobId: string) => {
       flushSync(() => {
-        shown.render(createElement(TailoringWayIn, { jobId, tailorings: slow }));
+        shown.render(
+          createElement(ForThisJob, {
+            jobId,
+            tailorings: slow,
+            letters: undefined,
+            className: 'held',
+          }),
+        );
       });
     };
     show('job-1');
-    const heading = page.getByRole('heading', { name: 'Your resume for this job' });
-    await expect.element(heading).toBeVisible();
+    await expect.element(tailor()).toBeVisible();
     show('job-2');
-    expect(heading.elements()).toHaveLength(0);
-  });
-
-  it('counts one change as one, and says where there was nothing to change', () => {
-    const kept = (changes: number, on: boolean[]) =>
-      ({
-        changes: Array.from({ length: changes }, () => ({ kind: 'order' })),
-        on,
-      }) as unknown as KeptTailoring;
-    expect(tailoredWords(kept(1, [true]))).toBe('Tailored for this job: 1 of 1 change in use.');
-    expect(tailoredWords(kept(7, [true, true, false, true, true, true, false]))).toBe(
-      'Tailored for this job: 5 of 7 changes in use.',
-    );
-    expect(tailoredWords(kept(0, []))).toBe(
-      'Tailored for this job: it already leads with what this job asks.',
-    );
+    expect(tailor().query()).toBeNull();
+    const held = document.querySelector('p.held');
+    expect(held?.getAttribute('aria-hidden')).toBe('true');
+    expect(held?.textContent).toBe('');
   });
 });

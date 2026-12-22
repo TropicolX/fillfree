@@ -55,6 +55,7 @@ export function ThingHead({
   figure,
   ways,
   note,
+  makes,
 }: {
   /** The way back to its list, as the list was. */
   back: { href: string; words: string };
@@ -77,6 +78,8 @@ export function ThingHead({
   ways?: ReactNode;
   /** What the main way does, under the ways. */
   note?: ReactNode;
+  /** What to make for it first, a line of links under them. */
+  makes?: ReactNode;
 }) {
   return (
     <header
@@ -106,6 +109,7 @@ export function ThingHead({
         <div className={styles['ways']}>
           {ways}
           {note !== undefined && <p className={styles['note']}>{note}</p>}
+          {makes !== undefined && <div className={styles['makes']}>{makes}</div>}
         </div>
       )}
     </header>

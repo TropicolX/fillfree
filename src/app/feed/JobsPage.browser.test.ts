@@ -131,6 +131,8 @@ const NO_FIT: {
   employers?: () => Promise<readonly Employer[]>;
   board?: FeedServices['board'];
   weeklyGoal?: FeedServices['weeklyGoal'];
+  tailorings?: FeedServices['tailorings'];
+  letters?: FeedServices['letters'];
 } = {
   fitAgainst: () => Promise.resolve(undefined),
   postings: (ids) => Promise.resolve(ids.map(() => undefined)),
@@ -1224,7 +1226,7 @@ describe('a job’s detail', () => {
     expect(location.hash).toBe('#/jobs?role=harbour');
   });
 
-  it('shows its posting after the job and what’s to its side, and none where it has none', async () => {
+  it('shows its posting after the job, then more at its company, and none where it has none', async () => {
     const kept: KeptPosting = {
       jobId: 'j1200',
       from: 'lever|practice/1200',
@@ -1261,7 +1263,7 @@ describe('a job’s detail', () => {
     await expect
       .element(article())
       .toMatchTextContent(
-        /Add to queue.*to fill it in\..*More at Northwind Freight.*night crossings.*head at night\.$/,
+        /Add to queue.*to fill it in\..*night crossings.*head at night\.More at Northwind Freight/,
       );
 
     location.hash = '#/jobs/j1201';
@@ -1347,24 +1349,21 @@ describe('a job’s detail', () => {
     }
   });
 
-  it('puts what it has to the side beside it from 1280px, and under it below', async () => {
+  it('is one column at every width, more at its company under its posting', async () => {
     history.replaceState(null, '', '#/jobs/j1200');
-    await page.viewport(1_280, 900);
     try {
       show(() => Promise.resolve([listed(1_200), listed(1_201)]));
-      const side = article().getByRole('heading', { name: 'More at Northwind Freight' });
-      await expect.element(side).toBeVisible();
+      const more = article().getByRole('heading', { name: 'More at Northwind Freight' });
       const box = (found: Locator) => found.element().getBoundingClientRect();
-      // The body under the head starts with what fits.
+      // The body under the head starts with what fits, which ends before it.
       const first = article().getByText(/^Add your resume to see/);
       const last = article().getByRole('link', { name: 'Add your resume', exact: true });
-      // Beside it, from its top, past the lead's measure and the rule's room.
-      expect(box(side).top).toBeCloseTo(box(first).top, 0);
-      expect(box(side).left).toBeGreaterThanOrEqual(box(first).left + 540 + 2 * 32);
-
-      await page.viewport(1_279, 900);
-      await expect.poll(() => box(side).left).toBe(box(first).left);
-      expect(box(side).top).toBeGreaterThan(box(last).bottom);
+      for (const width of [1_024, 1_280, 1_439]) {
+        await page.viewport(width, 900);
+        await expect.element(more).toBeVisible();
+        await expect.poll(() => box(more).left).toBe(box(first).left);
+        expect(box(more).top).toBeGreaterThan(box(last).bottom);
+      }
     } finally {
       await page.viewport(414, 896);
     }
@@ -1397,23 +1396,82 @@ describe('a job’s detail', () => {
     await expect.element(mate.getByText(/^Apply opens its form/)).not.toBeInTheDocument();
   });
 
-  it('is one column, with no rule, where it has nothing to put to the side', async () => {
+  it('leaves what Apply does unsaid once they’ve applied to a job from fillfree', async () => {
+    const gone: Card = {
+      id: 'a9',
+      jobId: 'j9',
+      stage: 'applied',
+      title: 'Deck Hand',
+      day: { sent: true, at: 1 },
+      came: 1,
+      due: [],
+    };
+    const cards = [gone];
     history.replaceState(null, '', '#/jobs/j1200');
-    await page.viewport(1_280, 900);
-    try {
-      show(() => Promise.resolve([listed(1_200)]));
-      const title = article().getByRole('heading', { name: 'Harbour Pilot' });
-      await expect.element(title).toBeVisible();
-      // No resume or letter without a profile, and no other job at its company.
-      const ruled = [...article().element().querySelectorAll('*')].filter((each) => {
-        const style = getComputedStyle(each);
-        return style.borderInlineStartStyle !== 'none' && style.borderTopStyle === 'none';
-      });
-      expect(ruled).toEqual([]);
-      await expect.element(article().getByRole('heading', { level: 3 })).not.toBeInTheDocument();
-    } finally {
-      await page.viewport(414, 896);
-    }
+    show(() => Promise.resolve([listed(1_200)]), 0, undefined, undefined, undefined, {
+      ...NO_FIT,
+      board: { subscribe: () => () => undefined, value: () => cards },
+    });
+    await expect.element(article().getByRole('link', { name: /^Apply/ })).toBeVisible();
+    expect(
+      article()
+        .getByText(/^Apply opens its form/)
+        .query(),
+    ).toBeNull();
+  });
+
+  it('puts what to make for it in a line under its ways, its place held while its posting is read', async () => {
+    let open: () => void = () => undefined;
+    const gate = new Promise<void>((done) => {
+      open = done;
+    });
+    const read = postingsOf({ j1200: ['Tidal modelling and route planning'] });
+    const fit = {
+      ...NO_FIT,
+      postings: async (ids: readonly string[]) => {
+        await gate;
+        return read(ids);
+      },
+      fitAgainst: () =>
+        Promise.resolve<FitInUse>({
+          of: () => ({ score: 82, fits: [], gaps: [], words: [] }),
+        }),
+      tailorings: { wayIn: () => Promise.resolve({ profileId: 'p1', changed: false }) },
+      letters: { wayIn: () => Promise.resolve({ profileId: 'p1', asked: true }) },
+    };
+    history.replaceState(null, '', '#/jobs/j1200');
+    show(() => Promise.resolve([listed(1_200)]), 0, undefined, undefined, undefined, fit);
+    const queue = article().getByRole('button', { name: /^Add to queue/ });
+    await expect.element(queue).toBeVisible();
+    // Its line's place held while the posting is read, as tall as the line that comes in.
+    const header = () => article().element().querySelector('header');
+    const held = header()?.querySelector('[data-held]');
+    expect(held?.getAttribute('aria-hidden')).toBe('true');
+    const top = article().getByRole('heading', { level: 3 });
+    const heldHeight = held?.getBoundingClientRect().height;
+    expect(heldHeight).toBeGreaterThan(0);
+
+    open();
+    const tailor = article().getByRole('link', { name: 'Tailor my resume', exact: true });
+    await expect.element(tailor).toHaveAttribute('href', '#/documents/j1200');
+    await expect
+      .element(article().getByRole('link', { name: 'Write the cover letter it asks for' }))
+      .toHaveAttribute('href', '#/documents/j1200/letter');
+    expect(tailor.element().parentElement?.getBoundingClientRect().height).toBe(heldHeight);
+    // Under what Apply does, in the ground's text, the body under the head in one column.
+    expect(header()?.contains(tailor.element())).toBe(true);
+    const note = article()
+      .getByText(/^Apply opens its form/)
+      .element()
+      .getBoundingClientRect();
+    expect(tailor.element().getBoundingClientRect().top).toBeGreaterThan(note.bottom);
+    expect(getComputedStyle(tailor.element()).color).toBe(token('--brand-text'));
+    await expect.element(top.first()).toBeVisible();
+    expect(
+      article()
+        .getByRole('region', { name: /for this job$/u })
+        .query(),
+    ).toBeNull();
   });
 
   it('says the lines in its posting written for an AI over it, and that fillfree won’t follow them', async () => {
