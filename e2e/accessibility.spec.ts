@@ -84,10 +84,16 @@ test('the keyboard reaches every page’s end, each stop ringed, or a link highl
       // The skip link and the rail's pages, then at least one of the page's own.
       await expectKeyboardWalk(page, `${route}, ${colorScheme}`, 1 + RAIL.length);
     }
-    // A thing's own page, its head's ways on the brand ground.
-    await page.goto(`chrome-extension://${extensionId}/dashboard.html#/stories/${STORY.id}`);
-    await page.reload();
-    await expect(page.getByRole('article', { name: STORY.label })).toBeVisible();
-    await expectKeyboardWalk(page, `a story’s page, ${colorScheme}`, 1 + RAIL.length);
+    // A thing's own page, its head's ways on the brand ground; an application's has a date field
+    // in its next step, whose parts each take Tab.
+    for (const [address, name] of [
+      ['applications/record-1', 'Fleet Planner'],
+      [`stories/${STORY.id}`, STORY.label],
+    ] as const) {
+      await page.goto(`chrome-extension://${extensionId}/dashboard.html#/${address}`);
+      await page.reload();
+      await expect(page.getByRole('article', { name })).toBeVisible();
+      await expectKeyboardWalk(page, `${address}, ${colorScheme}`, 1 + RAIL.length);
+    }
   }
 });
