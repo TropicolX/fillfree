@@ -83,6 +83,7 @@ export function PageHead({
   line,
   counting = false,
   sentence,
+  standing,
   progress,
   children,
   search,
@@ -97,6 +98,11 @@ export function PageHead({
   counting?: boolean;
   /** What's counted, in a sentence. */
   sentence?: ReactNode;
+  /**
+   * A line of its own under the sentence, its lead-in (`data-lead`) muted: what changed since the
+   * last visit, on Jobs.
+   */
+  standing?: ReactNode;
   /** How far toward its target the page is, under the sentence. */
   progress?: HeadProgress | undefined;
   /** The page's ways: its one main action, and the others after "or". */
@@ -129,6 +135,7 @@ export function PageHead({
             line !== undefined && <p className={styles['line']}>{line}</p>
           )}
           {sentence !== undefined && <p className={styles['sentence']}>{sentence}</p>}
+          {standing !== undefined && <p className={styles['standing']}>{standing}</p>}
           {progress !== undefined &&
             (progress.form ?? (
               <div className={styles['progress']}>

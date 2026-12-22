@@ -92,6 +92,7 @@ describe('SettingsRepository', () => {
       remindersOn: true,
       remindedOn: '',
       weeklyGoal: null,
+      dashboardVisits: null,
     });
   });
 

@@ -132,6 +132,23 @@
   color: inherit;
 }
 
+/* A line of its own under the sentence, at its size: its lead-in muted, what it says and its links
+   in the ground's text, as a thing's standing line is (DESIGN 7, "What changed since the last
+   visit, on Jobs"). */
+.standing {
+  max-width: var(--measure);
+  margin: 0;
+  font: var(--type-step-lead);
+}
+
+.standing [data-lead] {
+  color: var(--brand-muted);
+}
+
+.standing a {
+  color: inherit;
+}
+
 /* The picture's column, as wide as it always was, so the words keep their room: the picture whole,
    centred on the words, its right edge as far in from the head's as it always was, with nothing
    under it (DESIGN 7, "The working pages", the head's picture). */
