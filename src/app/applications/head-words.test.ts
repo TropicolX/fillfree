@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Card } from './board';
-import { countedOf, nextWords, weekWords } from './head-words';
+import { countedOf, nextWords, offerSentence, offerWords, weekWords } from './head-words';
 
 /* A made-up deck officer's applications, as the Applications head speaks of them. */
 
@@ -135,5 +135,90 @@ describe('the Applications head’s words', () => {
     );
     expect(nextWords([], NOW, 'saved', 'en-GB')).toBe('Saved to apply to.');
     expect(nextWords([], NOW, 'withdrawn', 'en-GB')).toBe('Withdrawn before they were sent.');
+  });
+
+  describe('with an application at Offer', () => {
+    /** An application at `stage` for `company`, there since `came` hours after NOW. */
+    const there = (stage: Card['stage'], company?: string, came = 0): Card => ({
+      id: `${stage}-${company ?? 'none'}-${String(came)}`,
+      stage,
+      title: 'Deck Officer',
+      ...(company === undefined ? {} : { company }),
+      day: { sent: true, at: NOW },
+      came: NOW + came * 3_600_000,
+      due: [],
+    });
+
+    it('names the one offer’s company, or its job where it has none, and counts the rest in play', () => {
+      expect(
+        offerWords([there('applied', 'Harbourline'), there('offer', 'Northwind Freight')]),
+      ).toEqual({ count: 1, whose: ' from Northwind Freight', more: 1 });
+      expect(offerWords([there('offer')])).toEqual({
+        count: 1,
+        whose: ' for Deck Officer',
+        more: 0,
+      });
+    });
+
+    it('names two offers’ companies in the order they came, once where they’re the same', () => {
+      expect(
+        offerWords([
+          there('offer', 'Harbour Ferries', 2),
+          there('offer', 'Northwind Freight', 1),
+          there('screening', 'Harbourline'),
+          there('saved', 'Island Lines'),
+        ]),
+      ).toEqual({ count: 2, whose: ', from Northwind Freight and Harbour Ferries', more: 1 });
+      expect(
+        offerWords([there('offer', 'Harbourline', 1), there('offer', 'Harbourline', 2)]),
+      ).toEqual({ count: 2, whose: ' from Harbourline', more: 0 });
+    });
+
+    it('names no one where two don’t both have a company, or past two', () => {
+      expect(offerWords([there('offer', 'Harbourline'), there('offer')])).toEqual({
+        count: 2,
+        whose: '',
+        more: 0,
+      });
+      expect(
+        offerWords([
+          there('offer', 'Harbourline', 1),
+          there('offer', 'Northwind Freight', 2),
+          there('offer', 'Harbour Ferries', 3),
+        ]),
+      ).toEqual({ count: 3, whose: '', more: 0 });
+    });
+
+    it('names no one where two companies’ names would run the line past two lines', () => {
+      const long = 'Consolidated Maritime Logistics International';
+      expect(offerWords([there('offer', long, 1), there('offer', 'Harbourline', 2)])).toEqual({
+        count: 2,
+        whose: '',
+        more: 0,
+      });
+      expect(offerWords([there('offer', long, 1), there('offer', long, 2)])).toEqual({
+        count: 2,
+        whose: ` from ${long}`,
+        more: 0,
+      });
+    });
+
+    it('says nothing where none is at Offer', () => {
+      expect(offerWords([there('applied', 'Harbourline'), there('rejected', 'Island Lines')])).toBe(
+        undefined,
+      );
+    });
+
+    it('says what else is in play, then the next step, and nothing where there’s neither', () => {
+      const offer = {
+        ...there('offer', 'Northwind Freight'),
+        due: [step('s1', 'Reply to the offer', '2026-12-18')],
+      };
+      expect(offerSentence([offer, there('applied', 'Harbourline')], NOW, 1)).toBe(
+        '1 more in play. Next: Reply to the offer. Due Dec\u00a018.',
+      );
+      expect(offerSentence([there('offer', 'Northwind Freight')], NOW, 0)).toBeUndefined();
+      expect(offerSentence([there('offer', 'Northwind Freight')], NOW, 4)).toBe('4 more in play.');
+    });
   });
 });
