@@ -96,6 +96,38 @@ test('keeps the card where it is as the read finishes and the words change', asy
   expect((await boxOf(zone)).y).toBeCloseTo(before.y, 0);
 });
 
+test('says it’s read once the last box is written in, not as the read lands', async ({
+  page,
+  extensionId,
+}) => {
+  await withMotion(page);
+  await page.clock.install();
+  await open(page, extensionId);
+  const heading = page.getByRole('heading', { level: 1 });
+  const segment = page.getByRole('banner').locator('[data-state]').first();
+  // Held, so the boxes' turns are counted on the page's clock, from the moment the read lands.
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+  await page
+    .locator('input[type=file]')
+    .first()
+    .setInputFiles('src/resume/fixtures/alex-rivera.pdf');
+  const zone = page.getByRole('region', { name: 'Your resume file' });
+  await expect(zone.locator('dd').first()).toHaveText('Alex Rivera');
+  // Its three boxes are written in, 100ms and then 500ms each (DESIGN 5.4): until the last is,
+  // the title, the card and the bar all still say it's being read.
+  await page.clock.runFor(1500);
+  await expect(heading).toHaveText('drop your resume.');
+  await expect(page.getByRole('status')).toHaveText(
+    'Got it. Keep going. It’ll be ready by the next step.',
+  );
+  await expect(zone).toContainText('Reading it on this device');
+  await expect(segment).toHaveAttribute('data-state', 'current');
+  await page.clock.runFor(100);
+  await expect(heading).toHaveText('your resume is read.');
+  await expect(page.getByRole('status')).toContainText('Read. Found');
+  await expect(segment).toHaveAttribute('data-state', 'done');
+});
+
 test('says "got it. keep going." as a file lands, and reads it on this device while they go on', async ({
   page,
   extensionId,

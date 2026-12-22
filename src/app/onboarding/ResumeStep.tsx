@@ -3,7 +3,7 @@ import { FileTrigger } from 'react-aria-components';
 import type { ResumeSummary } from '../../resume/summary';
 import { Button } from '../../ui/components/Button';
 import { ErrorCode } from '../../errors/Failure';
-import { at } from '../../ui/components/moment';
+import { at, timeOf } from '../../ui/components/moment';
 import landing from '../../ui/components/landing.module.css';
 import moment from '../../ui/components/moment.module.css';
 import { useEnterToContinue } from './enter';
@@ -145,8 +145,11 @@ const checkIcon = (
 );
 
 /** What the step says under the file, as the read goes: its first words in bold, then the rest. */
-function messageOf(state: Exclude<ResumeState, { status: 'empty' }>): [string, string] {
-  if (state.status === 'reading')
+function messageOf(
+  state: Exclude<ResumeState, { status: 'empty' }>,
+  writing: boolean,
+): [string, string] {
+  if (state.status === 'reading' || (writing && state.status === 'read'))
     return ['Got it.', 'Keep going. It’ll be ready by the next step.'];
   if (state.status === 'error') return ['', state.message];
   const counts = countsOf(state.summary.counts);
@@ -193,6 +196,24 @@ const FIELDS = [
   { label: 'Role', at: 3 },
   { label: 'Skills', at: 4 },
 ] as const;
+
+/**
+ * How long a read on this visit takes to be written into the boxes, in milliseconds: until the
+ * last box it found words for is written (DESIGN 5.4, the resume step's read), when the words that
+ * say it's read come in. No time with reduced motion or the system's colours forced, where the
+ * words are simply there, or with nothing found to write.
+ */
+export function writingTime(found: Found | undefined): number {
+  const turns =
+    found !== undefined && foundAny(found)
+      ? wordsOf(found).filter((words) => words !== undefined).length
+      : 0;
+  const still =
+    matchMedia('(prefers-reduced-motion: reduce)').matches ||
+    matchMedia('(forced-colors: active)').matches;
+  if (still || turns === 0) return 0;
+  return timeOf('--moment-stagger', 100) + timeOf('--moment-type', 500) * turns;
+}
 
 /** The words for each of FIELDS that a read found; undefined where the resume gave none. */
 function wordsOf({ name, role, skills, more }: Found): (ReactNode | undefined)[] {
@@ -286,11 +307,18 @@ function ProfileFields({ state }: { state: ResumeState }) {
  */
 export function ResumeStep({
   state,
+  writing = false,
   onFile,
   onContinue,
   onSkip,
 }: {
   state: ResumeState;
+  /**
+   * Whether a read on this visit is still being written into the boxes (`writingTime`): until it
+   * is, the words beside them say it's being read, as the page's do, so none says it's read while
+   * a box is still empty.
+   */
+  writing?: boolean;
   onFile: (file: File) => void;
   onContinue: () => void;
   /**
@@ -302,7 +330,13 @@ export function ResumeStep({
   const dragging = useWholePageDrop(onFile);
   const given = state.status === 'reading' || state.status === 'read';
   useEnterToContinue(onContinue, given);
-  const message: [string, string] = state.status === 'empty' ? ['', ''] : messageOf(state);
+  const message: [string, string] = state.status === 'empty' ? ['', ''] : messageOf(state, writing);
+  // The file's check and line say it's read once it's written in.
+  const read = state.status === 'read' && !writing;
+  const meta =
+    state.status === 'empty'
+      ? ''
+      : metaOf[state.status === 'read' && writing ? 'reading' : state.status];
   const choose = (files: FileList | null) => {
     const file = files?.[0];
     if (file) onFile(file);
@@ -335,7 +369,7 @@ export function ResumeStep({
               >
                 <span className={styles['tile']}>
                   {documentIcon}
-                  {state.status === 'read' && (
+                  {read && (
                     <span className={`${styles['check'] ?? ''} ${moment['pop'] ?? ''}`}>
                       {checkIcon}
                     </span>
@@ -346,7 +380,7 @@ export function ResumeStep({
                   <span className={styles['meta']}>
                     {sizeOf(state.file.size)}
                     {DOT}
-                    {metaOf[state.status]}
+                    {meta}
                   </span>
                 </span>
               </div>

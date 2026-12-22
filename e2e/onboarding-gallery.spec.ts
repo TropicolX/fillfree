@@ -192,15 +192,21 @@ for (const theme of ['light', 'dark'] as const) {
       );
       return transfer;
     }, bytes);
-    // As it's read: each box written in turn, then its highlighter wiping off.
+    // As it's read: each box written in turn, then the words saying it's read as the last is
+    // filled, on the page's clock, and its highlighter wiping off.
     await frames('resume-filling', {
       start: async () => {
         await page.dispatchEvent('main', 'dragenter', { dataTransfer: dropped });
         await page.dispatchEvent('main', 'drop', { dataTransfer: dropped });
       },
-      drawn: () => expect(page.getByRole('main').getByRole('status')).toContainText('Read.'),
+      drawn: () =>
+        expect(
+          page.getByRole('region', { name: 'Your resume file' }).locator('dd').first(),
+        ).toHaveText('Alex Rivera'),
+      timed: true,
       times: [0, 350, 850, 1350, 1750, 2500],
     });
+    await expect(page.getByRole('main').getByRole('status')).toContainText('Read.');
     await shot('03-resume-read');
     await frames('resume-read', {
       start: () => button('Continue').click(),
