@@ -20,6 +20,7 @@
   --on-brand-cta: #0e0f1a;
   --brand-field: #ffffff; /* added: a field to type in on the brand ground, white in light */
   --on-brand-field: #0e0f1a;
+  --on-brand-field-muted: #5b5f7a; /* added: a field's name, shown in it while it's empty */
   --brand-field-edge: #ffffff;
   --chatgpt-button: #000000; /* added: OpenAI's sign-in button, black on a light page */
   --on-chatgpt-button: #ffffff;
@@ -359,6 +360,7 @@
   --icon-check: 12px;
   --icon-away: 12px; /* added: the arrow after a board's name in a job's row, a link out */
   --icon-mic: 16px; /* added: the microphone on "Say it" */
+  --icon-field: 18px; /* added: a mark at a field's start, the search's magnifier and pin */
   --piece-mark: 16px; /* added: a piece of a story, ticked or not, in the story card */
   --piece-mark-check: 10px;
   --piece-mark-dot: 6px;
@@ -458,6 +460,7 @@
   --brand-edge: #1824bf;
   --brand-field: #2f3ac5; /* the ground lifted (10% white), so an empty field doesn't glare */
   --on-brand-field: #ffffff;
+  --on-brand-field-muted: #e3e6ff; /* the muted words' */
   --brand-field-edge: #e3e6ff; /* the muted words', as the head's filter pills are edged */
   --chatgpt-button: #ffffff; /* white on a dark one */
   --on-chatgpt-button: #000000;
@@ -535,6 +538,7 @@
   --brand-edge: #2b3bff;
   --brand-field: #ffffff;
   --on-brand-field: #0e0f1a;
+  --on-brand-field-muted: #5b5f7a;
   --brand-field-edge: #ffffff;
   --chatgpt-button: #000000;
   --on-chatgpt-button: #ffffff;

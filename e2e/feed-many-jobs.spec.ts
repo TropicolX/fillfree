@@ -167,14 +167,14 @@ test('the Jobs page answers each key and filter within 200 ms and scrolls 6,000 
   await expect(count('6,000 jobs')).toBeVisible();
   await slowest([]);
   await page
-    .getByRole('search')
+    .getByRole('group', { name: 'Filters' })
     .getByRole('button', { name: /Way of working/ })
     .click();
   await page.getByRole('option', { name: 'Remote' }).click();
   await expect(count('1,500 of 6,000 jobs')).toBeVisible();
   expect(await slowest(['pointerdown', 'pointerup', 'click'])).toBeLessThan(ANSWERED_WITHIN);
   await page
-    .getByRole('search')
+    .getByRole('group', { name: 'Filters' })
     .getByRole('button', { name: /^Remote/ })
     .click();
   await page.getByRole('option', { name: 'Any way of working' }).click();

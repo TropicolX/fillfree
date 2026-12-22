@@ -4,8 +4,10 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+  container: feed / inline-size;
 }
 
+/* An empty feed's line: what it reads from, and the way to change it. */
 .summary {
   display: flex;
   flex-wrap: wrap;
@@ -14,10 +16,45 @@
   min-height: var(--target);
 }
 
+/* The filters at the line's start, then the count and the order of what's under them at its end
+   (DESIGN 7, "Heads that step back once learned"), so a count that changes as they search or
+   filter never moves the pills; what to do with a search on a line under them. */
+.countLine {
+  display: grid;
+  grid-template-areas: 'filtered counted order';
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: var(--space-3) var(--space-4);
+  align-items: center;
+  min-height: var(--target);
+}
+
+/* Where the filters don't fit beside the count, they go under it together, on their own line. */
+@container feed (width < 54rem) {
+  .countLine {
+    grid-template-areas:
+      'counted . order'
+      'filtered filtered filtered';
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+}
+
 /* The count, and how many of those are new close after it. */
 .counted {
   display: flex;
+  grid-area: counted;
   gap: var(--space-2);
+  align-items: center;
+}
+
+.filtered {
+  grid-area: filtered;
+}
+
+.searched {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 0 var(--space-4);
   align-items: center;
 }
 
@@ -29,7 +66,7 @@
 
 /* The list's order, at the count line's end. */
 .order {
-  margin-inline-start: auto;
+  grid-area: order;
 }
 
 /* Rows of one height, placed where they'd be, so only those near the screen are drawn. */

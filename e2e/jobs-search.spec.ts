@@ -45,7 +45,7 @@ test('the Jobs page finds jobs as asked, keeps the search over a reload, and bac
 
   await page.getByRole('textbox', { name: 'Role or company' }).fill('pilot');
   await page
-    .getByRole('search')
+    .getByRole('group', { name: 'Filters' })
     .getByRole('button', { name: /Way of working/ })
     .click();
   await page.getByRole('option', { name: 'Remote' }).click();
@@ -58,7 +58,9 @@ test('the Jobs page finds jobs as asked, keeps the search over a reload, and bac
   await page.reload();
   await expect(count('1 of 3 jobs')).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Role or company' })).toHaveValue('pilot');
-  await expect(page.getByRole('search').getByRole('button', { name: /Remote/ })).toBeVisible();
+  await expect(
+    page.getByRole('group', { name: 'Filters' }).getByRole('button', { name: /Remote/ }),
+  ).toBeVisible();
 
   await page.goBack();
   await expect(page).toHaveURL(/#\/applications$/);

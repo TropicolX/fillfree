@@ -743,7 +743,8 @@ describe('the Jobs page’s search', () => {
   const counted = (words: string) =>
     page.getByText(words, { exact: true }).and(page.getByRole('paragraph'));
   const role = () => page.getByRole('textbox', { name: 'Role or company' });
-  const pill = (name: RegExp) => page.getByRole('search').getByRole('button', { name });
+  const pill = (name: RegExp) =>
+    page.getByRole('group', { name: 'Filters' }).getByRole('button', { name });
 
   it('finds jobs as the person types, says how many of all once they stop, and keeps it in the address', async () => {
     show(three, 10);
@@ -945,7 +946,9 @@ describe('the Jobs page’s saved searches', () => {
     await userEvent.fill(page.getByRole('textbox', { name: 'Role or company' }), '');
 
     await userEvent.fill(page.getByRole('textbox', { name: 'Where' }), 'remote');
-    await userEvent.click(page.getByRole('search').getByRole('button', { name: /Level/ }));
+    await userEvent.click(
+      page.getByRole('group', { name: 'Filters' }).getByRole('button', { name: /Level/ }),
+    );
     await userEvent.click(page.getByRole('option', { name: 'Senior' }));
     await userEvent.click(page.getByRole('button', { name: 'Save this search' }));
 
@@ -1027,7 +1030,11 @@ describe('the Jobs page’s saved searches', () => {
     await userEvent.click(pill('Hybrid'));
     await expect.element(page.getByRole('textbox', { name: 'Where' })).toHaveValue('');
     await expect
-      .element(page.getByRole('search').getByRole('button', { name: /Way of working$/ }))
+      .element(
+        page
+          .getByRole('group', { name: 'Filters' })
+          .getByRole('button', { name: /Way of working$/ }),
+      )
       .toHaveTextContent('Hybrid');
     await expect.element(pill('Remote')).toHaveAttribute('aria-selected', 'false');
   });
@@ -1198,7 +1205,9 @@ describe('a job’s detail', () => {
 
     // "Found on" says what its names are, so its choice is the board's own name, as saved.
     await userEvent.click(article().getByRole('link', { name: 'Back to jobs' }));
-    await userEvent.click(page.getByRole('search').getByRole('button', { name: /Found on/ }));
+    await userEvent.click(
+      page.getByRole('group', { name: 'Filters' }).getByRole('button', { name: /Found on/ }),
+    );
     await expect
       .element(page.getByRole('option', { name: 'Remote OK (1)', exact: true }))
       .toBeVisible();
@@ -1849,8 +1858,10 @@ describe('the feed’s head', () => {
     show(() => Promise.resolve(many), 0, undefined, undefined, undefined, fit);
     const head = page.getByRole('banner');
     await expect.element(page.getByText('250 jobs', { exact: true })).toBeVisible();
-    // Its place held while the postings are read: nothing between its name and its search.
-    expect(head.element().textContent).toMatch(/^JobsRole or company/);
+    // Its place held while the postings are read: nothing between its name and its search, whose
+    // fields say their names inside them.
+    expect(head.element().textContent).toBe('Jobs');
+    expect(head.getByRole('search').query()).not.toBeNull();
 
     open();
     await expect
@@ -1892,7 +1903,7 @@ describe('the feed’s head', () => {
 
 describe('the feed’s search on its head', () => {
   it.each(['light', 'dark'] as const)(
-    'draws its boxes as fields on the ground are, and its words and pills in the ground’s colours, %s',
+    'draws its boxes as fields on the ground are, each named inside it in the box’s muted words, %s',
     async (theme) => {
       if (theme === 'dark') {
         document.documentElement.dataset['theme'] = 'dark';
@@ -1904,7 +1915,7 @@ describe('the feed’s search on its head', () => {
       const head = page.getByRole('banner');
       const box = head.getByRole('search').getByRole('textbox', { name: 'Role or company' });
       await expect.element(box).toBeVisible();
-      const style = (element: Element) => getComputedStyle(element);
+      const style = (element: Element, part?: string) => getComputedStyle(element, part);
 
       // White with ink in light; in dark the ground lifted with white words, so an empty box
       // isn't the brightest thing on a dark screen.
@@ -1914,14 +1925,16 @@ describe('the feed’s search on its head', () => {
       expect(style(box.element()).backgroundColor).toBe(token('--brand-field'));
       expect(style(box.element()).color).toBe(token('--on-brand-field'));
       expect(style(box.element()).borderTopColor).toBe(token('--brand-field-edge'));
-      expect(style(head.getByText('Role or company').element()).color).toBe(token('--brand-text'));
-      expect(style(head.getByText('A town, a country, or “remote”.').element()).color).toBe(
-        token('--brand-muted'),
-      );
-      const pill = head.getByRole('button', { name: /Way of working$/ });
-      expect(style(pill.element()).backgroundColor).toBe('rgba(0, 0, 0, 0)');
-      expect(style(pill.element()).color).toBe(token('--brand-text'));
-      expect(style(pill.element()).borderTopColor).toBe(token('--brand-muted'));
+      // Named inside it while empty, not over it, its name and its mark in the box's muted words.
+      expect(box.element().getAttribute('placeholder')).toBe('Role or company');
+      expect(head.getByText('Role or company').query()).toBeNull();
+      expect(style(box.element(), '::placeholder').color).toBe(token('--on-brand-field-muted'));
+      const mark = box.element().parentElement?.querySelector('[aria-hidden="true"]');
+      expect(mark && style(mark).color).toBe(token('--on-brand-field-muted'));
+      const where = head.getByRole('textbox', { name: 'Where' }).element();
+      expect(where.getAttribute('placeholder')).toBe('Where: a town, a country, or remote');
+      // The filters are the list's, not the head's.
+      expect(head.getByRole('group', { name: 'Filters' }).query()).toBeNull();
     },
   );
 
@@ -2212,6 +2225,36 @@ describe('the feed’s order', () => {
   });
 
   const order = () => page.getByRole('button', { name: /first/ });
+
+  it('puts the filters on the count line, where a changing count never moves them, and under it where they don’t fit beside it', async () => {
+    await page.viewport(1_280, 900);
+    show(() => Promise.resolve(five()), 0, undefined, undefined, undefined, fitting());
+    await expect.element(order()).toHaveTextContent('Best fit first');
+    const counted = (words: string) =>
+      page.getByText(words, { exact: true }).and(page.getByRole('paragraph')).element();
+    const filters = page.getByRole('group', { name: 'Filters' }).element();
+    const pill = order().element();
+    const box = (it: Element) => it.getBoundingClientRect();
+    // Read as said: the count, the filters on what it counts, then the order.
+    const all = counted('5 jobs');
+    expect(all.compareDocumentPosition(filters) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(filters.compareDocumentPosition(pill) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Drawn with the filters at the line's start, the count beside the order at its end.
+    expect(level(filters, all)).toBe(true);
+    expect(level(all, pill)).toBe(true);
+    expect(box(all).left).toBeGreaterThan(box(filters).right);
+    expect(box(pill).left).toBeGreaterThan(box(all).right);
+    const left = box(filters).left;
+    await userEvent.fill(page.getByRole('textbox', { name: 'Role or company' }), 'harbour');
+    await expect.element(page.getByText('2 of 5 jobs', { exact: true })).toBeVisible();
+    expect(box(filters).left).toBe(left);
+
+    await page.viewport(700, 900);
+    const some = counted('2 of 5 jobs');
+    await expect.poll(() => box(filters).top > box(some).bottom).toBe(true);
+    expect(level(some, pill)).toBe(true);
+    expect(Math.round(box(filters).left)).toBe(Math.round(box(some).left));
+  });
   /** The rows' titles, in the list's order. */
   const titles = () =>
     [...document.querySelectorAll('ol[aria-label="Jobs"] li p:first-child a')].map(
