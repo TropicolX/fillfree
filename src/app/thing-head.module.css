@@ -57,6 +57,14 @@
   stroke-width: 2.2;
 }
 
+/* What a document is of, close over its title and apart from the way back, in the ground's muted
+   text; over the row its title starts, so the number at the right is level with the title. */
+.eyebrow {
+  margin: var(--space-3) 0 calc(-1 * var(--space-1));
+  color: var(--brand-muted);
+  font: var(--type-label);
+}
+
 /* The title at the band's size, in its own case, as wide as its column, so its place held while
    it's read has room to be drawn. */
 .title {

@@ -731,8 +731,8 @@ describe('their AI writing a paragraph of a job’s cover letter again', () => {
     const [opening, , closing] = WRITTEN.paragraphs;
     if (opening === undefined || closing === undefined) throw new Error('It has three.');
     await written({ script: [WRITTEN, AGAIN, { paragraphs: [opening, closing] }] });
-    const counted = (words: number) =>
-      page.getByText(new RegExp(`\u00a0· ${String(words)} words$`, 'u'));
+    // Its words, as its head counts them.
+    const counted = (words: number) => page.getByText(`${String(words)} words`, { exact: true });
     await expect.element(counted(29)).toBeVisible();
     await userEvent.click(paragraphAgain(2));
     await expect.element(counted(31)).toBeVisible();

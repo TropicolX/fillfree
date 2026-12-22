@@ -109,6 +109,41 @@
   font: var(--type-body);
 }
 
+/* At the top of a thing's body, under its head, where nothing over it is to stay close to. */
+.lead:first-child {
+  margin-top: 0;
+}
+
+/* A letter's words as its head's figure (DESIGN 7, "A thing's head"), at the band's right, level
+   with the title: how many in the head's display type, "words" after them in the lead's type,
+   and how it's set under them in the ground's muted small type. */
+.figure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  align-items: flex-end;
+  text-align: end;
+}
+
+.count {
+  margin: 0;
+  font: var(--type-step-lead);
+  white-space: nowrap;
+}
+
+.number {
+  font: var(--type-head-band);
+  letter-spacing: var(--type-step-tracking);
+  font-variant-numeric: tabular-nums;
+}
+
+.set {
+  max-width: var(--head-bar-width);
+  margin: 0;
+  color: var(--brand-muted);
+  font: var(--type-small);
+}
+
 /* The select of profiles, as wide as Profiles' whatever the name. */
 .choose {
   max-width: var(--select-name-width);
@@ -151,7 +186,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Why there's nothing to download yet, in the downloads' place: muted, as it's no way on. */
+/* Why there's no letter to show yet, in its sheet's place: muted, as it's no way on. */
 .held {
   margin: 0;
   color: var(--panel-muted);

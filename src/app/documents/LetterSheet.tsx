@@ -3,7 +3,7 @@ import { letterPages, letterTextOf } from '../../documents/cover-letter';
 import type { Page } from '../../documents/pages';
 import type { SetResume } from '../../documents/plain';
 import type { TemplateId } from '../../documents/template-ids';
-import { TEMPLATES, type FacesByTypeface } from '../../documents/templates';
+import type { FacesByTypeface } from '../../documents/templates';
 import { Failure } from '../../errors/Failure';
 import { ERRORS } from '../../errors/errors';
 import { logger } from '../../lib/logger';
@@ -11,19 +11,20 @@ import type { Profile } from '../../profiles/profile';
 import { Notice } from '../../ui/components/OneForYou';
 import styles from './documents-page.module.css';
 import type { Words } from './LetterEditor';
-import { letterFileNameOf, letterSummaryOf, letterTitleOf, wordCountOf } from './letter-words';
-import { Printed } from './Printed';
+import { letterFileNameOf, letterTitleOf } from './letter-words';
+import { Sheets } from './Printed';
 import { lackingIn, lackingWords, nameOf } from './resume-words';
+import type { Downloadable } from './use-downloads';
 
 /*
  * A job's cover letter as it prints, under it on its page: set in the template their resume is
- * in, its header the letterhead, with its line, "Download PDF" and "Download Word", once it has
- * words; until then, the line says so. The template is chosen on the resume; the letter follows
- * it.
+ * in, its header the letterhead, once it has words; until then, it says so. The template is chosen
+ * on the resume; the letter follows it. Its head says how it's set and downloads it (DESIGN 7, "A
+ * thing's head").
  */
 
 /** A letter set in a template: what's set, its pages, the faces and the characters they lack. */
-interface SetPages {
+export interface SetLetter {
   readonly letter: SetResume;
   readonly faces: FacesByTypeface;
   readonly pages: readonly Page[];
@@ -33,26 +34,18 @@ interface SetPages {
 /** What's said where a letter's PDF or Word file can't be made. */
 const FAILURES = { pdf: ERRORS.letterUnsaved, docx: ERRORS.letterWordUnsaved } as const;
 
-export function LetterSheet({
-  profile,
-  employer,
-  words,
-  template,
-  faces,
-  save,
-}: {
-  /** Whose letter it is: their name and contact details head it. */
-  profile: Profile;
-  /** Who it's to, as its files are named. */
-  employer: string;
-  /** The letter's words as they are on the page. */
-  words: Words;
-  template: TemplateId;
-  /** None where they can't be read, and it can't be set. */
-  faces: FacesByTypeface | undefined;
-  save: (name: string, bytes: Uint8Array, type: string) => void;
-}) {
-  const set = useMemo((): SetPages | undefined => {
+/**
+ * The letter set in its template from its words as they are on the page; none where its faces
+ * can't be read or it can't be set.
+ */
+export function useLetterSet(
+  profile: Profile | undefined,
+  words: Words | undefined,
+  template: TemplateId | undefined,
+  faces: FacesByTypeface | undefined,
+): SetLetter | undefined {
+  return useMemo(() => {
+    if (profile === undefined || words === undefined || template === undefined) return undefined;
     if (faces === undefined) return undefined;
     try {
       const { set: letter, pages } = letterPages(
@@ -67,10 +60,28 @@ export function LetterSheet({
       return undefined;
     }
   }, [template, profile, words, faces]);
+}
 
-  const name = nameOf(profile);
-  const title = letterTitleOf(name, employer);
-  const count = wordCountOf(words.words);
+/** The letter's PDF and Word file, named for them and the employer. */
+export function letterFile(
+  set: SetLetter,
+  profile: Profile,
+  employer: string,
+  save: Downloadable['save'],
+): Downloadable {
+  const title = letterTitleOf(nameOf(profile), employer);
+  return {
+    set: set.letter,
+    pages: set.pages,
+    faces: set.faces,
+    title,
+    fileName: (kind) => letterFileNameOf(title, kind),
+    failures: FAILURES,
+    save,
+  };
+}
+
+export function LetterSheet({ set, count }: { set: SetLetter | undefined; count: number }) {
   const lacking =
     set !== undefined && set.missing.length > 0 ? lackingWords(set.missing, 'letter') : undefined;
   return (
@@ -83,23 +94,15 @@ export function LetterSheet({
       ) : (
         <>
           {lacking !== undefined && <Notice title={lacking.title}>{lacking.text}</Notice>}
-          <Printed
-            set={set.letter}
-            pages={set.pages}
-            faces={set.faces}
-            summary={letterSummaryOf(TEMPLATES[template].name, set.pages, count)}
-            // A letter with no words is still to write, as the panel holds it back from a form; its
-            // page would be its greeting run into its sign-off, and it's above as it's written.
-            held={
-              count === 0
-                ? 'Once it has words, it shows here as it prints, ready to download.'
-                : undefined
-            }
-            title={title}
-            fileName={(kind) => letterFileNameOf(title, kind)}
-            failures={FAILURES}
-            save={save}
-          />
+          {count === 0 ? (
+            // A letter with no words is still to write, as the panel holds it back from a form;
+            // its page would be its greeting run into its sign-off, and it's above as it's written.
+            <p className={styles['held']}>
+              Once it has words, it shows here as it prints, ready to download.
+            </p>
+          ) : (
+            <Sheets pages={set.pages} faces={set.faces} />
+          )}
         </>
       )}
     </section>

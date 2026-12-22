@@ -18,6 +18,7 @@ import type { DocumentServices } from './DocumentsPage';
 import styles from './documents-page.module.css';
 import { everyFaces } from './every-faces';
 import { Back } from '../Back';
+import { PageBody } from '../PageHead';
 import { JobGone, JobNamed } from './JobHeader';
 import { ResumeView, useResumeSet } from './ResumeView';
 import { TailoringAsk } from './TailoringAsk';
@@ -166,38 +167,44 @@ export function JobResume({ jobId, ...services }: DocumentServices & { jobId: st
   const toJob = <Back to={hrefOf('jobs', jobId)}>Back to the job</Back>;
   if (here === undefined) {
     return (
-      <div className={styles['page']}>
-        {toJob}
-        <Loading label="Loading this job’s resume">
-          <div className={styles['changesLoading']}>
-            <Skeleton type="title" />
-            <Skeleton type="body" />
-            <Skeleton type="body" />
-            <Skeleton type="body" />
-          </div>
-          <div className={`${styles['sheet'] ?? ''} ${styles['blankSheet'] ?? ''}`} />
-        </Loading>
-      </div>
+      <PageBody one="Documents">
+        <div className={styles['page']}>
+          {toJob}
+          <Loading label="Loading this job’s resume">
+            <div className={styles['changesLoading']}>
+              <Skeleton type="title" />
+              <Skeleton type="body" />
+              <Skeleton type="body" />
+              <Skeleton type="body" />
+            </div>
+            <div className={`${styles['sheet'] ?? ''} ${styles['blankSheet'] ?? ''}`} />
+          </Loading>
+        </div>
+      </PageBody>
     );
   }
   if (here === 'unread') {
     return (
-      <div className={styles['page']}>
-        {toJob}
-        <Failure error={ERRORS.tailoringUnshown} className={styles['problem']} step="documents" />
-      </div>
+      <PageBody one="Documents">
+        <div className={styles['page']}>
+          {toJob}
+          <Failure error={ERRORS.tailoringUnshown} className={styles['problem']} step="documents" />
+        </div>
+      </PageBody>
     );
   }
   const named = <JobNamed of="Your resume for" job={here.job} />;
   if (here.profile === null) {
     return (
-      <div className={styles['page']}>
-        {toJob}
-        {named}
-        <p className={styles['said']}>
-          Add your resume on the Profiles page, and it can be tailored to this job here.
-        </p>
-      </div>
+      <PageBody one="Documents">
+        <div className={styles['page']}>
+          {toJob}
+          {named}
+          <p className={styles['said']}>
+            Add your resume on the Profiles page, and it can be tailored to this job here.
+          </p>
+        </div>
+      </PageBody>
     );
   }
 
@@ -283,27 +290,29 @@ export function JobResume({ jobId, ...services }: DocumentServices & { jobId: st
   );
 
   return (
-    <div className={styles['page']}>
-      {toJob}
-      {named}
-      {typeof here.tailoring === 'string' ? (
-        <p className={styles['said']}>{UNTAILORED[here.tailoring]}</p>
-      ) : (
-        <p className={styles['lead']}>
-          What you choose here makes this job’s resume. Your profile stays as it is.
-        </p>
-      )}
-      <ThisJobsResume
-        shown={here}
-        chosen={choices}
-        template={template}
-        swapped={swapped}
-        onTemplate={pickTemplate}
-        save={services.save}
-        openProfile={services.openProfile}
-      />
-      <Toasts />
-    </div>
+    <PageBody one="Documents">
+      <div className={styles['page']}>
+        {toJob}
+        {named}
+        {typeof here.tailoring === 'string' ? (
+          <p className={styles['said']}>{UNTAILORED[here.tailoring]}</p>
+        ) : (
+          <p className={styles['lead']}>
+            What you choose here makes this job’s resume. Your profile stays as it is.
+          </p>
+        )}
+        <ThisJobsResume
+          shown={here}
+          chosen={choices}
+          template={template}
+          swapped={swapped}
+          onTemplate={pickTemplate}
+          save={services.save}
+          openProfile={services.openProfile}
+        />
+        <Toasts />
+      </div>
+    </PageBody>
   );
 }
 

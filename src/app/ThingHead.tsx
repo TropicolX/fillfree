@@ -39,12 +39,13 @@ export function ThingPage({
 }
 
 /**
- * The thing's head: the way back, then its title and facts with its one number at their right,
- * level with the title, where it has one, or its progress under them, then its ways under them, the
- * main one as the white pill.
+ * The thing's head: the way back, then what a document is of, its title and facts with its one
+ * number at their right, level with the title, where it has one, or its progress under them, then
+ * its ways under them, the main one as the white pill.
  */
 export function ThingHead({
   back,
+  eyebrow,
   title,
   titleId,
   titleRef,
@@ -57,6 +58,8 @@ export function ThingHead({
 }: {
   /** The way back to its list, as the list was. */
   back: { href: string; words: string };
+  /** What a document is of, over its title: "Your cover letter for". */
+  eyebrow?: ReactNode;
   /** Its title, or its place held while it's read. */
   title: ReactNode;
   titleId: string;
@@ -87,6 +90,7 @@ export function ThingHead({
         </svg>
         <span data-words>{back.words}</span>
       </a>
+      {eyebrow !== undefined && <p className={styles['eyebrow']}>{eyebrow}</p>}
       <div className={styles['top']}>
         <div className={styles['says']}>
           <h2 id={titleId} ref={titleRef} tabIndex={-1} className={styles['title']}>

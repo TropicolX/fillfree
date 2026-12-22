@@ -5,9 +5,10 @@ import {
   againLandedWords,
   againPriceWords,
   letterFileNameOf,
-  letterSummaryOf,
+  letterSetOf,
   letterTitleOf,
   wordCountOf,
+  wordsAfter,
 } from './letter-words';
 
 const ANTHROPIC: Offer = {
@@ -54,21 +55,18 @@ describe('what a cover letter as it prints says', () => {
     expect(wordCountOf([])).toBe(0);
   });
 
-  it('names its template, paper, pages and words, and says where it’s long', () => {
-    expect(letterSummaryOf('Plain', on(A4, 1), 312)).toBe(
-      'Plain\u00a0· A4\u00a0· 1 page\u00a0· 312 words',
+  it('names its template, paper and pages, and says where it’s long', () => {
+    expect(letterSetOf('Plain', on(A4, 1), 312)).toBe('Plain\u00a0· A4\u00a0· 1 page');
+    expect(letterSetOf('Banner', on(LETTER, 1), 1)).toBe('Banner\u00a0· Letter\u00a0· 1 page');
+    expect(letterSetOf('Plain', on(A4, 1), 401)).toBe(
+      'Plain\u00a0· A4\u00a0· 1 page, longer than most',
     );
-    expect(letterSummaryOf('Banner', on(LETTER, 1), 1)).toBe(
-      'Banner\u00a0· Letter\u00a0· 1 page\u00a0· 1 word',
-    );
-    expect(letterSummaryOf('Plain', on(A4, 1), 401)).toBe(
-      'Plain\u00a0· A4\u00a0· 1 page\u00a0· 401 words, longer than most',
-    );
-    expect(letterSummaryOf('Spacious', on(A4, 2), 380)).toBe(
-      'Spacious\u00a0· A4\u00a0· 2 pages\u00a0· 380 words, longer than most',
+    expect(letterSetOf('Spacious', on(A4, 2), 380)).toBe(
+      'Spacious\u00a0· A4\u00a0· 2 pages, longer than most',
     );
     // With no words its page isn't shown, so it isn't counted.
-    expect(letterSummaryOf('Plain', on(A4, 1), 0)).toBe('Plain\u00a0· A4\u00a0· 0 words');
+    expect(letterSetOf('Plain', on(A4, 1), 0)).toBe('Plain\u00a0· A4');
+    expect([0, 1, 2].map(wordsAfter)).toEqual(['words', 'word', 'words']);
   });
 
   it('names its files for them and the employer, without what’s unsaid', () => {
