@@ -33,7 +33,7 @@ import { EmptyFeed } from './EmptyFeed';
 import type { CloserReads } from './closer-reads';
 import styles from './feed.module.css';
 import { FeedList } from './FeedList';
-import { useFitOrder } from './fit-order';
+import { useFitOrder, type JobsOrder } from './fit-order';
 import { FitScores, type FitInUse, type PostingsOf } from './fit-scores';
 import { useTally } from './use-tally';
 import { JobDetail } from './JobDetail';
@@ -201,7 +201,7 @@ export function JobsPage({
   const waiting = useSyncExternalStore(fresh.subscribe, fresh.count);
   const inQueue = useSyncExternalStore(queued.subscribe, queued.value);
   const sent = useSent(board);
-  const { search, order, setSearch, setOrder } = useJobsAddress();
+  const { search, order: chosen, setSearch, setOrder } = useJobsAddress();
   const searching = isSet(search);
   const all = shown.is === 'shown' ? shown.jobs : NONE;
   const readAt = shown.is === 'shown' ? shown.readAt : 0;
@@ -210,14 +210,26 @@ export function JobsPage({
   // from when the jobs were read, as the list is them as they were then.
   const fits = useMemo(() => finder(search, readAt), [search, readAt]);
   const found = useMemo(() => (searching ? all.filter(fits) : all), [all, fits, searching]);
+  // Counted over every job read, as the head is, so it holds still while they search.
+  const tally = useTally(scores, all);
+  // Best fit first where the head is about fit, saying "N fit you well.", unless they chose an
+  // order (DESIGN 7, "Heads that step back once learned"); none while the fits come in. Settled
+  // once a visit, so new jobs shown or fits changing don't reorder the list under them.
+  const worked =
+    shown.is !== 'shown'
+      ? undefined
+      : scores === undefined
+        ? 'newest'
+        : tally && (tally.strong > 0 ? 'fit' : 'newest');
+  const [own, setOwn] = useState<JobsOrder>();
+  if (own === undefined && worked !== undefined) setOwn(worked);
+  const order: JobsOrder | undefined = chosen ?? own ?? worked;
   // Best fit first only where there's a profile to measure; none while the fits come in.
   const byFit = order === 'fit' && scores !== undefined;
   const best = useFitOrder(all, found, byFit ? scores : undefined);
-  // The rows keep a column for the fits while they come in, and go without once none has one:
-  // counted over every job read, as the head is, so it holds still while they search.
-  const tally = useTally(scores, all);
+  // The rows keep a column for the fits while they come in, and go without once none has one.
   const fitColumn = scores !== undefined && tally?.scored !== 0;
-  const listed = byFit ? best : found;
+  const listed = order === undefined ? undefined : byFit ? best : found;
   // "New" only where it tells one job from another: where every job read is new, as on a first
   // look, no row says it.
   const lastLook = shown.is === 'shown' ? shown.since : 0;
@@ -264,7 +276,7 @@ export function JobsPage({
   const returned = useCallback(() => {
     setReturning(undefined);
   }, []);
-  const addressOf = useCallback((id: string) => jobsAddress(search, id, order), [search, order]);
+  const addressOf = useCallback((id: string) => jobsAddress(search, id, chosen), [search, chosen]);
 
   useEffect(() => {
     if (!listShown) return;
@@ -411,7 +423,7 @@ export function JobsPage({
       resumeVisit={resumeVisit}
       postings={postings}
       readAt={shown.readAt}
-      back={jobsAddress(search, undefined, order)}
+      back={jobsAddress(search, undefined, chosen)}
       beside={beside}
       arrived={arrived?.job === id ? arrived.how : undefined}
       heading={named}
@@ -513,7 +525,7 @@ export function JobsPage({
                 {waiting === 1 ? 'Show 1 new job' : `Show ${figure(waiting)} new jobs`}
               </Button>
             )}
-            {scores !== undefined && (
+            {scores !== undefined && order !== undefined && (
               <div className={styles['order']}>
                 <OrderPill order={order} onChange={setOrder} />
               </div>
@@ -529,7 +541,9 @@ export function JobsPage({
                 Try fewer words, or fewer filters.
               </NothingFound>
             ) : listed === undefined ? (
-              <Rows waiting="Putting the best fits first" />
+              <Rows
+                waiting={order === 'fit' ? 'Putting the best fits first' : 'Working out each fit'}
+              />
             ) : (
               <FeedList
                 jobs={listed}
