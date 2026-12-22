@@ -63,6 +63,8 @@ export type Beside =
 interface Tab {
   id?: number;
   url?: string;
+  /** Where a tab still loading is going, before its address is there (Chrome's alone). */
+  pendingUrl?: string;
   active?: boolean;
   windowId?: number;
 }
@@ -238,16 +240,24 @@ export async function lookBeside({
 }: Look = {}): Promise<Beside> {
   const [tab] = await tabs.query({ active: true, currentWindow: true });
   if (tab?.id === undefined) return { is: 'elsewhere' };
+  // A tab still loading is judged by the page it's going to, which is what will be read.
+  const url = tab.pendingUrl ?? tab.url;
   // A page fillfree reads only when asked is left unread until the person asks, this page.
-  const askFirst = tab.url !== undefined && isAskFirstPage(tab.url);
-  if (tab.url !== undefined && askFirst && !asked(tab.id, pageOf(tab.url))) {
-    return { is: 'ask', tabId: tab.id, page: pageOf(tab.url) };
+  const askFirst = url !== undefined && isAskFirstPage(url);
+  if (url !== undefined && askFirst && !asked(tab.id, pageOf(url))) {
+    return { is: 'ask', tabId: tab.id, page: pageOf(url) };
   }
-  const itsOwnPage = askFirst || (tab.url !== undefined && isApplicationPage(tab.url));
+  const itsOwnPage = askFirst || (url !== undefined && isApplicationPage(url));
   const asks = itsOwnPage ? tries : Math.min(tries, 2);
   let putTried = false;
   for (let attempt = 1; ; attempt++) {
     const form = formOf(await readFrames(tab.id, read, at));
+    // One the tab gave no address for as it was looked at, which turned out to be such a page, is
+    // asked about as it would have been, not shown as an application.
+    const where = form?.address;
+    if (where !== undefined && isAskFirstPage(where) && !asked(tab.id, pageOf(where))) {
+      return { is: 'ask', tabId: tab.id, page: pageOf(where) };
+    }
     // A page of an allowed site with no form on it is no application, as it was before fillfree's
     // script went in: the script there tells the panel when a form comes. A board's page with
     // none is its application, which says to open the form.
@@ -262,7 +272,7 @@ export async function lookBeside({
       return {
         is: 'application',
         tabId: tab.id,
-        ...(tab.url === undefined ? {} : { address: tab.url }),
+        ...(url === undefined ? {} : { address: url }),
         ...form,
         ...(buttons.length === 0 ? {} : { adds: buttons }),
       };
@@ -273,7 +283,7 @@ export async function lookBeside({
     }
     if (attempt >= asks) {
       if (itsOwnPage) return { is: 'unread', tabId: tab.id };
-      const address = tab.url === undefined ? undefined : await toAllow(tab.id);
+      const address = url === undefined ? undefined : await toAllow(tab.id);
       return address === undefined
         ? { is: 'elsewhere', tabId: tab.id }
         : { is: 'allow', tabId: tab.id, address };
