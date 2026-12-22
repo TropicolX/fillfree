@@ -64,12 +64,36 @@ test('reads a chosen resume on this device, shows what it found, and goes on', a
     counts: { skills: number };
   };
   expect(stored.fileName).toBe('alex-rivera.pdf');
+  // Read, the step's words say so (DESIGN, "A step's words once it's done").
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('your resume is read.');
+  await expect(
+    page.getByText(
+      'fillfree read it on this device and filled in your profile. It’s what fills your forms.',
+      { exact: true },
+    ),
+  ).toBeVisible();
+  await expect(page.getByText(/A PDF or Word file works/u)).toHaveCount(0);
   // The number on screen is the stored one.
   await expect(page.getByRole('status')).toContainText(`${String(stored.counts.skills)} skills`);
   // With a resume in, the way to make one has gone.
   await expect(page.getByText(/^No resume\?/)).toHaveCount(0);
   await page.getByRole('button', { name: 'continue' }).click();
   await expect(page).toHaveURL(/#\/ai$/);
+});
+
+test('keeps the card where it is as the read finishes and the words change', async ({
+  page,
+  extensionId,
+}) => {
+  // 800 wide, where nothing beside the title sets the head's height: a lead a line shorter once
+  // read pulled the card up 27px as its fields filled.
+  await page.setViewportSize({ width: 800, height: 900 });
+  await open(page, extensionId);
+  const zone = page.getByRole('region', { name: 'Your resume file' });
+  const before = await boxOf(zone);
+  await giveResume(page);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('your resume is read.');
+  expect((await boxOf(zone)).y).toBeCloseTo(before.y, 0);
 });
 
 test('says "got it. keep going." as a file lands, and reads it on this device while they go on', async ({
@@ -349,7 +373,8 @@ test('its segment fills as the resume is read, and coming back shows where they 
   // On the AI step, as a person would be before going back.
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('pick your ai.');
   await page.goBack();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('drop your resume.');
+  // Read on an earlier visit, it says so at once.
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('your resume is read.');
   // Finished on an earlier visit, the step on screen is marked as where the person is.
   await expect(segment).toHaveAttribute('data-state', 'current');
   await expect(segment).not.toHaveAttribute('data-filling');

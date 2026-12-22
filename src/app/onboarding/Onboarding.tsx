@@ -532,15 +532,32 @@ export function Onboarding({
         bar={
           <StepBar step="resume" done={done} justFinished={resumeJustFinished} {...outOfVisit} />
         }
+        // Once read, the title says so, as the AI and pin steps' do (DESIGN, "A step's words once
+        // it's done"): swept in when it's read on this visit, there at once on a later one.
         title={
-          <>
-            drop your{' '}
-            <Highlighter size="step" sweepAt={0}>
-              resume.
-            </Highlighter>
-          </>
+          resume.status === 'read' ? (
+            <>
+              your resume is{' '}
+              <Highlighter key="read" size="step" {...(resumeJustFinished ? { sweepAt: 0 } : {})}>
+                read.
+              </Highlighter>
+            </>
+          ) : (
+            <>
+              drop your{' '}
+              <Highlighter key="drop" size="step" sweepAt={0}>
+                resume.
+              </Highlighter>
+            </>
+          )
         }
-        lead="fillfree reads it on this device and fills in your profile. A PDF or Word file works."
+        // Two sentences either way, as every step's lead, so its lines don't change as the read
+        // finishes and the card under it stays where it is (measured, 320 to 1440 wide).
+        lead={
+          resume.status === 'read'
+            ? 'fillfree read it on this device and filled in your profile. It’s what fills your forms.'
+            : 'fillfree reads it on this device and fills in your profile. A PDF or Word file works.'
+        }
         footer={
           <>
             {lockIcon}
