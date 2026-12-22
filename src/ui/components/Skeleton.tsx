@@ -24,7 +24,7 @@ export function Skeleton({
   type = 'body',
   width = 'full',
 }: {
-  type?: 'label' | 'small' | 'body' | 'title' | 'badge';
+  type?: 'label' | 'small' | 'body' | 'title' | 'head' | 'lead' | 'badge';
   width?: 'full' | 'long' | 'medium' | 'short';
 }) {
   return (

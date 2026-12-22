@@ -28,6 +28,21 @@
   font: var(--type-title);
 }
 
+/* A thing's head's title and facts (DESIGN 7, "A thing's head"). */
+.skeleton[data-type='head'] {
+  font: var(--type-head-band);
+}
+
+.skeleton[data-type='lead'] {
+  font: var(--type-step-lead);
+}
+
+/* On the brand ground, in its muted text faint over it, as a list's head holds its line. */
+[data-surface='brand'] .skeleton {
+  background-color: var(--brand-muted);
+  opacity: var(--veil-press);
+}
+
 /* The fit score's badge: the real badge's box (.fitNumber in progress.module.css) with its two
    figures hidden, so it takes exactly the same space. */
 .skeleton[data-type='badge'] {

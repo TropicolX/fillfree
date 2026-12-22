@@ -40,7 +40,8 @@ export function ThingPage({
 
 /**
  * The thing's head: the way back, then its title and facts with its one number at their right,
- * level with the title, where it has one, then its ways under them, the main one as the white pill.
+ * level with the title, where it has one, or its progress under them, then its ways under them, the
+ * main one as the white pill.
  */
 export function ThingHead({
   back,
@@ -49,13 +50,15 @@ export function ThingHead({
   titleRef,
   facts,
   standing,
+  progress,
   figure,
   ways,
   note,
 }: {
   /** The way back to its list, as the list was. */
   back: { href: string; words: string };
-  title: string;
+  /** Its title, or its place held while it's read. */
+  title: ReactNode;
   titleId: string;
   /** Its title, which takes the focus as it opens. */
   titleRef: Ref<HTMLHeadingElement>;
@@ -63,7 +66,9 @@ export function ThingHead({
   facts?: ReactNode;
   /** Where it stands, a line in the ground's text, any lead-in to it (`data-lead`) muted. */
   standing?: ReactNode;
-  /** Its one number. */
+  /** Where it is on its way, under its facts, as wide as the lead's measure. */
+  progress?: ReactNode;
+  /** Its one number, at the right. */
   figure?: ReactNode;
   /** Its ways on (`HeadWays`). */
   ways?: ReactNode;
@@ -89,6 +94,7 @@ export function ThingHead({
           </h2>
           {facts !== undefined && <div className={styles['facts']}>{facts}</div>}
           {standing !== undefined && <p className={styles['standing']}>{standing}</p>}
+          {progress !== undefined && <div className={styles['progress']}>{progress}</div>}
         </div>
         {figure !== undefined && <div className={styles['figure']}>{figure}</div>}
       </div>

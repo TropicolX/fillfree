@@ -238,7 +238,24 @@ export function ApplicationsPage({
   const empty = !loading && lined.length === 0 && typeof cards === 'object' && cards.length === 0;
   return (
     <>
-      {!opened && (
+      {/* An application's own page in the list's place, its head over its body; the list's body
+          kept under it, hidden, so the board is as they left it when they're back. */}
+      {opened ? (
+        <ApplicationDetail
+          key={open}
+          id={open}
+          application={application}
+          interviews={interviews}
+          interviewChanges={interviewChanges}
+          heading={named}
+          now={current}
+          moving={moving}
+          changes={changes}
+          people={people}
+          look={look}
+          writing={writing}
+        />
+      ) : (
         <ApplicationsHead
           shown={loading ? 'loading' : empty ? 'empty' : (cards ?? 'loading')}
           now={current}
@@ -247,23 +264,7 @@ export function ApplicationsPage({
           {...(importing === undefined ? {} : { onImport: chooseFile, importButton })}
         />
       )}
-      <PageBody {...(opened ? { one: 'Applications' } : {})}>
-        {opened && (
-          <ApplicationDetail
-            key={open}
-            id={open}
-            application={application}
-            interviews={interviews}
-            interviewChanges={interviewChanges}
-            heading={named}
-            now={current}
-            moving={moving}
-            changes={changes}
-            people={people}
-            look={look}
-            writing={writing}
-          />
-        )}
+      <PageBody hidden={opened}>
         {loading ? (
           !opened && (
             <div
@@ -317,20 +318,20 @@ export function ApplicationsPage({
             )}
           </GlideScope>
         )}
-        {adding !== undefined && (
-          <AddApplication
-            isOpen={addOpen}
-            add={adding.add}
-            onAdded={added}
-            onClose={() => {
-              setAddOpen(false);
-            }}
-            now={now}
-          />
-        )}
-        {imports.sheet}
-        <Toasts />
       </PageBody>
+      {adding !== undefined && (
+        <AddApplication
+          isOpen={addOpen}
+          add={adding.add}
+          onAdded={added}
+          onClose={() => {
+            setAddOpen(false);
+          }}
+          now={now}
+        />
+      )}
+      {imports.sheet}
+      <Toasts />
     </>
   );
 }
