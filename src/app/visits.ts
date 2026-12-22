@@ -1,3 +1,4 @@
+import { logger } from '../lib/logger';
 import type { Settings } from '../storage/settings';
 import { dayOf } from './applications/next-steps';
 
@@ -34,4 +35,30 @@ export async function keepVisit(
   const visits = visitedAt(await settings.get('dashboardVisits'), now);
   await settings.set('dashboardVisits', visits);
   return visits.since;
+}
+
+/** The page the visits are of: whether it's seen, and word when that changes. */
+export interface VisitedPage {
+  readonly visibilityState: string;
+  addEventListener: (type: 'visibilitychange', listener: () => void) => void;
+}
+
+/**
+ * Keeps this visit as the dashboard opens, and again each time it's hidden, so the next day counts
+ * from when it was last seen; gives what came is counted from. One that can't be kept is logged.
+ */
+export function keepVisits(
+  settings: VisitsKept,
+  page: VisitedPage,
+  now: () => number = Date.now,
+): Promise<number | undefined> {
+  const keep = () =>
+    keepVisit(settings, now()).catch((error: unknown) => {
+      logger.warn('Dashboard: this visit couldn’t be kept', error);
+      return undefined;
+    });
+  page.addEventListener('visibilitychange', () => {
+    if (page.visibilityState === 'hidden') void keep();
+  });
+  return keep();
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Settings } from '../storage/settings';
-import { keepVisit, visitedAt } from './visits';
+import { keepVisit, keepVisits, visitedAt } from './visits';
 
 /** A moment on a day of December 2026, in the device's own time. */
 const at = (date: number, hour: number) => new Date(2026, 11, date, hour).getTime();
@@ -47,5 +47,36 @@ describe('the dashboard’s visits', () => {
     await expect(keepVisit(settings, at(22, 9))).resolves.toBe(at(21, 18));
     expect(kept).toEqual({ on: '2026-12-22', last: at(22, 9), since: at(21, 18) });
     await expect(keepVisit(settings, at(22, 10))).resolves.toBe(at(21, 18));
+  });
+
+  it('keeps the visit again each time the page is hidden, not as it’s shown', async () => {
+    let kept: Settings['dashboardVisits'] = { on: '2026-12-21', last: at(21, 18) };
+    const settings = {
+      get: () => Promise.resolve(kept),
+      set: (_key: 'dashboardVisits', value: Settings['dashboardVisits']) => {
+        kept = value;
+        return Promise.resolve();
+      },
+    };
+    const listeners: (() => void)[] = [];
+    const page = {
+      visibilityState: 'visible',
+      addEventListener: (_type: 'visibilitychange', listener: () => void) => {
+        listeners.push(listener);
+      },
+    };
+    let now = at(22, 9);
+    await expect(keepVisits(settings, page, () => now)).resolves.toBe(at(21, 18));
+    /** The page shown or hidden an hour on, and what it does with that let run. */
+    const turn = async (to: string) => {
+      page.visibilityState = to;
+      now += 60 * 60 * 1000;
+      for (const listener of listeners) listener();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    };
+    await turn('visible');
+    expect(kept.last).toBe(at(22, 9));
+    await turn('hidden');
+    expect(kept).toEqual({ on: '2026-12-22', last: at(22, 11), since: at(21, 18) });
   });
 });

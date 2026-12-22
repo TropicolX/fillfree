@@ -36,7 +36,6 @@ import {
   resumeVisit,
   shownFirst,
 } from '../../app/onboarding/steps';
-import { logger } from '../../lib/logger';
 import { saveFile } from '../../lib/save-file';
 import { documentFaces } from '../../app/documents/document-faces';
 import { allowanceToday } from '../../app/applications/allowance-today';
@@ -56,7 +55,7 @@ import { boardView } from '../../app/applications/board-view';
 import { queueView } from '../../app/applications/queue-view';
 import { live } from '../../app/live';
 import { newJobs } from '../../app/new-jobs';
-import { keepVisit } from '../../app/visits';
+import { keepVisits } from '../../app/visits';
 import { waitingView } from '../../app/waiting';
 import { railAsk } from '../../asks/rail-ask';
 import { letters } from '../../app/documents/letters';
@@ -207,17 +206,8 @@ async function start() {
   const jobs = new JobsRepository(getDb());
   const fresh = newJobs(settings, jobs);
   // This visit, kept by the day, and when what came since is counted from (DESIGN 7, "What
-  // changed since the last visit, on Jobs"); kept again as the page is hidden, so the next day
-  // counts from when it was last seen.
-  const keep = () =>
-    keepVisit(settings).catch((error: unknown) => {
-      logger.warn('Dashboard: this visit couldn’t be kept', error);
-      return undefined;
-    });
-  const visit = keep();
-  addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') void keep();
-  });
+  // changed since the last visit, on Jobs").
+  const visit = keepVisits(settings, document);
   const waiting = waitingView(new RecordsRepository(getDb()), new KeptInterviews(getDb()));
   const ask = railAsk({ settings, records: new RecordsRepository(getDb()) });
   const queue = new QueueRepository(getDb());
