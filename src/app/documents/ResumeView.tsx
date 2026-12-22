@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { pagesOf, paperFor, type Page } from '../../documents/pages';
 import type { SetResume } from '../../documents/plain';
 import { TEMPLATE_IDS, type TemplateId } from '../../documents/template-ids';
@@ -7,13 +7,12 @@ import { Failure } from '../../errors/Failure';
 import { ERRORS } from '../../errors/errors';
 import { logger } from '../../lib/logger';
 import type { Profile } from '../../profiles/profile';
-import { Highlighter } from '../../ui/components/Brand';
 import { Notice } from '../../ui/components/OneForYou';
-import { EmptyState } from '../../ui/components/States';
 import styles from './documents-page.module.css';
-import { Printed, Sheets } from './Printed';
-import { fileNameOf, lackingIn, lackingWords, nameOf, summaryOf } from './resume-words';
+import { Sheets } from './Sheets';
+import { fileNameOf, lackingIn, lackingWords, nameOf } from './resume-words';
 import { TemplatePicker } from './TemplatePicker';
+import type { Downloadable } from './use-downloads';
 
 /**
  * A profile set in a template: its blocks, for a Word file, its pages, and the characters its
@@ -61,12 +60,13 @@ const aTask = () =>
  * Each template's first page, once it's set: one template a task, after the pages, as setting
  * one takes tens of milliseconds. The one shown is known already.
  */
-function useFirsts(setIn: SetIn): Partial<Record<TemplateId, Page>> {
+function useFirsts(setIn: SetIn | undefined): Partial<Record<TemplateId, Page>> {
   const [firsts, setFirsts] = useState<{
-    readonly of: SetIn;
+    readonly of: SetIn | undefined;
     readonly pages: Partial<Record<TemplateId, Page>>;
   }>({ of: setIn, pages: {} });
   useEffect(() => {
+    if (setIn === undefined) return;
     const drawing = new AbortController();
     void (async () => {
       for (const template of TEMPLATE_IDS) {
@@ -98,22 +98,41 @@ export interface ResumeSet {
 /**
  * A profile as set in a template, set again when the profile or the faces change, and each
  * template's first page as it's set. Each template is set once for a profile, so a template chosen
- * again is shown at once.
+ * again is shown at once. Nothing's set until both are there, as a page reads them.
  */
 export function useResumeSet(
-  profile: Profile,
-  faces: FacesByTypeface,
+  profile: Profile | undefined,
+  faces: FacesByTypeface | undefined,
   template: TemplateId,
 ): ResumeSet {
-  const setIn = useMemo(() => setsOf(profile, faces), [profile, faces]);
+  const setIn = useMemo(
+    () => (profile === undefined || faces === undefined ? undefined : setsOf(profile, faces)),
+    [profile, faces],
+  );
   const firsts = useFirsts(setIn);
-  return { set: setOrNot(setIn, template), firsts };
+  return { set: setIn === undefined ? undefined : setOrNot(setIn, template), firsts };
 }
 
-const yet = <Highlighter size="title">yet.</Highlighter>;
-
 /** What's said where a resume's PDF or Word file can't be made. */
-export const FAILURES = { pdf: ERRORS.resumeUnsaved, docx: ERRORS.resumeWordUnsaved } as const;
+const FAILURES = { pdf: ERRORS.resumeUnsaved, docx: ERRORS.resumeWordUnsaved } as const;
+
+/** A resume's PDF and Word file, named for the person. */
+export function resumeFile(
+  profile: Profile,
+  set: SetPages,
+  faces: FacesByTypeface,
+  save: Downloadable['save'],
+): Downloadable {
+  return {
+    set: set.resume,
+    pages: set.pages,
+    faces,
+    title: nameOf(profile),
+    fileName: (kind) => fileNameOf(profile, kind),
+    failures: FAILURES,
+    save,
+  };
+}
 
 /** Whether nothing's set on a page. */
 export const isBlank = (page: Page) => page.placed.length === 0;
@@ -127,21 +146,12 @@ interface ResumeViewProps {
   /** The profile as set in it, from `useResumeSet`. */
   readonly typeset: ResumeSet;
   readonly onTemplate: (template: TemplateId) => void;
-  readonly save: (name: string, bytes: Uint8Array, type: string) => void;
   readonly openProfile: (profileId: string) => void;
   /**
-   * Under a page head that says how many pages it runs to and has its downloads, and that is the
-   * empty state where nothing's set: only the picker, what the faces lack, and the pages, the
-   * picker in a column of its own and the pages in another.
-   */
-  readonly headed?: boolean;
-  /**
-   * What goes over the picker in its column: where it's headed, the profile and its jobs; on a
+   * What goes over the picker in its column: on the Documents page, the profile and its jobs; on a
    * job's page, what's chosen for the job's resume.
    */
   readonly above?: ReactNode;
-  /** Where it isn't headed, what names the pages, over them in their own column. */
-  readonly title?: string;
   /**
    * Whether its pages took others' place at a press, another template or profile chosen: they
    * fade in where the others were. Still as the page opens.
@@ -150,11 +160,10 @@ interface ResumeViewProps {
 }
 
 /**
- * A profile as a resume in the template chosen: the picker, the characters its faces lack, a line
- * naming it with "Download PDF" and "Download Word" beside it, and its pages. With nothing to set,
- * a way to the profile instead. The picker and what goes over it make one column and the pages
- * another, which sit beside each other on a wide page: under a page head, the pages alone; on a
- * job's page, under their title, with the line and its downloads over them.
+ * A profile as a resume in the template chosen, under a head that says how many pages it runs to
+ * and has its downloads, and that says so where nothing's set: the picker, what the faces lack,
+ * and the pages, the picker and what goes over it in a column of its own and the pages in another,
+ * which sit beside each other on a wide page.
  */
 export function ResumeView({
   profile,
@@ -162,22 +171,10 @@ export function ResumeView({
   template,
   typeset: { set, firsts },
   onTemplate,
-  save,
   openProfile,
-  headed = false,
   above,
-  title,
   swapped = false,
 }: ResumeViewProps) {
-  const titled = useId();
-  const made = (shown: ReactNode) => (
-    <section className={styles['resume']} aria-labelledby={titled}>
-      <h2 id={titled} className={styles['heading']}>
-        {title}
-      </h2>
-      {shown}
-    </section>
-  );
   const picker = (first?: Page) => (
     <TemplatePicker
       chosen={template}
@@ -189,35 +186,24 @@ export function ResumeView({
   );
   // The picker stays, for another template to be chosen.
   if (set === undefined) {
-    const failed = (
-      <Failure error={ERRORS.resumeUnshown} className={styles['problem']} step="documents" />
-    );
-    if (!headed) {
-      return (
-        <>
-          <Controls above={above}>{picker()}</Controls>
-          {made(failed)}
-        </>
-      );
-    }
     return (
       <Controls above={above}>
         {picker()}
-        {failed}
+        <Failure error={ERRORS.resumeUnshown} className={styles['problem']} step="documents" />
       </Controls>
     );
   }
-  const { resume, pages, missing } = set;
-
-  if (pages.every(isBlank)) {
-    if (headed) return above === undefined ? null : <Controls above={above} />;
-    // No picker, as there's nothing to set in one: what's over it, then the way to the profile.
-    return (
-      <>
-        {above}
-        {made(
-          <EmptyState
-            title={<>nothing to show {yet}</>}
+  const { pages, missing } = set;
+  // No picker, as there's nothing to set in one; the head says where to add it.
+  if (pages.every(isBlank)) return above === undefined ? null : <Controls above={above} />;
+  const lacking = missing.length > 0 ? lackingWords(missing) : undefined;
+  return (
+    <>
+      <Controls above={above}>{picker(pages[0])}</Controls>
+      <div className={styles['pages']} data-swapped={swapped ? '' : undefined}>
+        {lacking !== undefined && (
+          <Notice
+            title={lacking.title}
             action={{
               label: 'Open your profile',
               onPress: () => {
@@ -225,57 +211,11 @@ export function ResumeView({
               },
             }}
           >
-            Add your name and what you’ve done to your profile, and your resume shows here.
-          </EmptyState>,
+            {lacking.text}
+          </Notice>
         )}
-      </>
-    );
-  }
-  const lacking = missing.length > 0 ? lackingWords(missing) : undefined;
-  const notice = lacking !== undefined && (
-    <Notice
-      title={lacking.title}
-      action={{
-        label: 'Open your profile',
-        onPress: () => {
-          openProfile(profile.id);
-        },
-      }}
-    >
-      {lacking.text}
-    </Notice>
-  );
-  if (headed) {
-    return (
-      <>
-        <Controls above={above}>{picker(pages[0])}</Controls>
-        <div className={styles['pages']} data-swapped={swapped ? '' : undefined}>
-          {notice}
-          <Sheets key={`${profile.id} ${template}`} pages={pages} faces={faces} />
-        </div>
-      </>
-    );
-  }
-  return (
-    <>
-      <Controls above={above}>{picker(pages[0])}</Controls>
-      {made(
-        <>
-          {notice}
-          <Printed
-            set={resume}
-            pages={pages}
-            faces={faces}
-            summary={summaryOf(TEMPLATES[template].name, pages)}
-            title={nameOf(profile)}
-            fileName={(kind) => fileNameOf(profile, kind)}
-            failures={FAILURES}
-            save={save}
-            showing={`${profile.id} ${template}`}
-            swapped={swapped}
-          />
-        </>,
-      )}
+        <Sheets key={`${profile.id} ${template}`} pages={pages} faces={faces} />
+      </div>
     </>
   );
 }

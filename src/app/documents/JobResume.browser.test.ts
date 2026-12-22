@@ -2,6 +2,7 @@ import { Dexie } from 'dexie';
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
+import { PDFDocument } from 'pdf-lib';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { INTER_FOR_TESTS } from '../../documents/inter.fixture';
@@ -17,8 +18,10 @@ import { KeptTailorings } from '../../tailoring/kept-tailorings';
 import '../../ui/base.css';
 import '../../ui/tokens.css';
 import { withMotion } from '../../ui/browser-test-motion';
+import buttons from '../../ui/components/button.module.css';
 import shell from '../shell.module.css';
 import { DocumentsPage, type DocumentServices } from './DocumentsPage';
+import { NOTHING_SET } from './head-words';
 import { NO_LETTERS } from './letters.fixture';
 import { tailorings } from './tailorings';
 
@@ -52,6 +55,14 @@ afterEach(async () => {
 
 const linnea = Profile.parse(LINNEA);
 const deck = Profile.parse({ ...LINNEA, id: 'deck', name: 'Deck officer roles' });
+/** A profile with nothing in it to set. */
+const empty = Profile.parse({
+  id: 'p2',
+  createdAt: 2,
+  updatedAt: 2,
+  name: 'Harbour office roles',
+  contact: {},
+});
 
 const JOB = Job.parse({
   id: 'job-1',
@@ -90,6 +101,8 @@ interface World {
   open?: DocumentServices['open'];
   chosenTemplate?: DocumentServices['chosenTemplate'];
   keepTemplate?: DocumentServices['keepTemplate'];
+  /** Held until it settles, the job isn't read. */
+  reading?: Promise<unknown>;
 }
 
 function freshDb() {
@@ -109,6 +122,7 @@ function show({
   open,
   chosenTemplate = () => Promise.resolve<TemplateId>('plain'),
   keepTemplate = () => Promise.resolve(),
+  reading = Promise.resolve(),
 }: World = {}) {
   const store = new KeptTailorings(db);
   const kept = unkept
@@ -132,7 +146,7 @@ function show({
     save: vi.fn(),
     addResume: vi.fn(),
     openProfile: vi.fn(),
-    job: () => Promise.resolve(job),
+    job: () => reading.then(() => job),
     posting: () => Promise.resolve(posting ?? undefined),
     tailorings: tailorings({
       inUse: () => Promise.resolve(inUse),
@@ -159,8 +173,12 @@ function show({
   flushSync(() => {
     shown.render(createElement(DocumentsPage, services));
   });
-  return { store, db };
+  return { store, db, save: services.save, openProfile: services.openProfile };
 }
+
+const downloadPdf = () => page.getByRole('button', { name: 'Download PDF' });
+const downloadWord = () => page.getByRole('button', { name: 'Download Word' });
+const line = (words: string) => page.getByText(words, { exact: true });
 
 /** The resume's pages, as text, in the order they're set. */
 const resumeText = () =>
@@ -333,10 +351,9 @@ describe('the Documents page for a job', () => {
       await expect.element(first).toBeVisible();
       await expect.element(changes).toBeVisible();
 
-      // From the changes' top, under its title and line, beside the changes and the templates.
-      const title = page.getByRole('heading', { name: 'This job’s resume' });
-      expect(box(title.element()).top).toBeLessThanOrEqual(box(changes.element()).top);
+      // From the top of what's chosen for it, beside the changes and the templates.
       const sheet = box(first.element());
+      expect(sheet.top).toBeLessThanOrEqual(box(changes.element()).top);
       for (const before of [changes, templates]) {
         expect(sheet.left).toBeGreaterThan(box(before.element()).right);
       }
@@ -352,6 +369,110 @@ describe('the Documents page for a job', () => {
     } finally {
       await page.viewport(414, 896);
     }
+  });
+
+  it('opens on the brand ground: what it’s for, the job, its pages at the right, its downloads', async () => {
+    await page.viewport(1_280, 900);
+    try {
+      show();
+      besideTheRail();
+      const title = page.getByRole('heading', { level: 2, name: 'Second Officer' });
+      await expect.element(title).toBeVisible();
+      await expect.element(line('2 pages')).toBeVisible();
+      const head = title.element().closest('header');
+      if (head === null) throw new Error('No head');
+      const box = (element: Element) => element.getBoundingClientRect();
+      // What it's for over the title, the job's facts under it, and how it's set, in the
+      // ground's muted text.
+      for (const muted of ['Your resume for', 'Practice Studio · Ystad', 'Plain · A4']) {
+        const said = line(muted).element();
+        expect(head.contains(said)).toBe(true);
+        expect(getComputedStyle(said).color).toBe('rgb(227, 230, 255)');
+      }
+      // Its pages at the right, level with the title, the number in the head's display size.
+      const pages = line('2 pages').element();
+      expect(head.contains(pages)).toBe(true);
+      expect(box(pages).left).toBeGreaterThan(box(title.element()).right);
+      expect(box(pages).top).toBeCloseTo(box(title.element()).top, -1);
+      const number = pages.firstElementChild;
+      expect(number && getComputedStyle(number).fontSize).toBe('40px');
+      // Its ways: the PDF as the white pill, the Word file after "or"; none over the pages.
+      expect(head.contains(downloadPdf().element())).toBe(true);
+      expect(
+        downloadPdf()
+          .element()
+          .classList.contains(buttons['cta'] ?? ''),
+      ).toBe(true);
+      expect(
+        downloadWord()
+          .element()
+          .classList.contains(buttons['link'] ?? ''),
+      ).toBe(true);
+      expect(downloadPdf().elements()).toHaveLength(1);
+    } finally {
+      await page.viewport(414, 896);
+    }
+  });
+
+  it('holds its title while it’s read, and keeps focus on it once it is', async () => {
+    const { promise: reading, resolve: letGo } = Promise.withResolvers<undefined>();
+    show({ reading });
+    const loading = page.getByRole('heading', { level: 2, name: 'Loading this job’s resume' });
+    await expect.element(loading).toBeVisible();
+    const held = loading.element();
+    if (!(held instanceof HTMLElement)) throw new Error('No title');
+    held.focus();
+
+    letGo(undefined);
+
+    await expect
+      .element(page.getByRole('heading', { level: 2, name: 'Second Officer' }))
+      .toHaveFocus();
+    expect(document.activeElement).toBe(held);
+  });
+
+  it('saves the resume as the changes in use make it, as a PDF, from its head', async () => {
+    const { save } = show();
+    await expect.element(page.getByText('2 of 2 in use')).toBeVisible();
+    await useIn('skills this job asks for').click();
+    await expect.element(page.getByText('1 of 2 in use')).toBeVisible();
+    await vi.waitFor(async () => {
+      expect(await leads('Pilotage', 'Electronic charts')).toBe(true);
+    });
+
+    const head = page.getByRole('heading', { level: 2, name: 'Second Officer' }).element();
+    expect(head.closest('header')?.contains(downloadPdf().element())).toBe(true);
+    await userEvent.click(downloadPdf());
+    await vi.waitFor(() => {
+      expect(save).toHaveBeenCalledOnce();
+    });
+    const [name, bytes, type] = vi.mocked(save).mock.calls[0] ?? [];
+    expect([name, type]).toEqual(['Linnea Haverkamp resume.pdf', 'application/pdf']);
+    if (bytes === undefined) throw new Error('Nothing was saved.');
+    const saved = await PDFDocument.load(bytes, { updateMetadata: false });
+    expect(saved.getPageCount()).toBe(2);
+    await expect
+      .element(
+        page.getByText(
+          'PDF made: Linnea Haverkamp resume.pdf. Look for it in your browser’s downloads.',
+        ),
+      )
+      .toBeVisible();
+  });
+
+  it('with nothing in the profile to set, says where to add it, and opens the profile', async () => {
+    const { openProfile } = show({ profiles: [empty] });
+    await expect.element(page.getByText(NOTHING_SET)).toBeVisible();
+    const title = page.getByRole('heading', { level: 2, name: 'Second Officer' });
+    const head = title.element().closest('header');
+    if (head === null) throw new Error('No head');
+    expect(head.contains(page.getByText(NOTHING_SET).element())).toBe(true);
+    // Nothing to set, so no number, nothing to download and no template to choose.
+    expect(downloadPdf().query()).toBeNull();
+    expect(page.getByText(/^\d+ pages?$/u).query()).toBeNull();
+    expect(page.getByRole('radiogroup', { name: 'Template' }).query()).toBeNull();
+    await userEvent.click(page.getByRole('button', { name: 'Open your profile' }));
+    expect(openProfile).toHaveBeenCalledWith('p2');
   });
 
   it('shows another profile’s resume for the job, and says which forms get', async () => {

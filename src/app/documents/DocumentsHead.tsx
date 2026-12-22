@@ -4,6 +4,7 @@ import { Button } from '../../ui/components/Button';
 import { HeadWays, PageHead } from '../PageHead';
 import { NO_PROFILE, NOTHING_SET, pageWords } from './head-words';
 import type { FileKind } from './resume-words';
+import { type Downloadable, useDownloads } from './use-downloads';
 
 /*
  * The Documents page's head (DESIGN 7, "The Documents head"): how many pages the resume shown runs
@@ -114,4 +115,10 @@ export function DownloadWays({ making, onDownload }: Pick<HeadSet, 'making' | 'o
       }
     />
   );
+}
+
+/** A job's document's PDF and Word file, as its head's ways, each made when it's pressed. */
+export function FileWays({ file }: { file: Downloadable }) {
+  const { making, download } = useDownloads(file);
+  return <DownloadWays making={making} onDownload={(kind) => void download(kind)} />;
 }

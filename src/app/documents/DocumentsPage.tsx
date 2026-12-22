@@ -24,10 +24,17 @@ import { JobLetter } from './JobLetter';
 import { JobResume } from './JobResume';
 import { type JobRow, rowsOf } from './job-rows';
 import type { LetterForAJob, Letters } from './letters';
-import { Controls, FAILURES, isBlank, ResumeView, type SetPages, useResumeSet } from './ResumeView';
+import {
+  Controls,
+  isBlank,
+  ResumeView,
+  resumeFile,
+  type SetPages,
+  useResumeSet,
+} from './ResumeView';
 import { DocumentsHead } from './DocumentsHead';
 import { resumeSentence } from './head-words';
-import { fileNameOf, nameOf, paperNameOf } from './resume-words';
+import { paperNameOf } from './resume-words';
 import { useDownloads } from './use-downloads';
 import { SampleResume } from './SampleResume';
 import { TemplatePicker } from './TemplatePicker';
@@ -386,9 +393,7 @@ function ResumeShown({
             template={template}
             typeset={typeset}
             onTemplate={onTemplate}
-            save={save}
             openProfile={openProfile}
-            headed
             swapped={swapped}
             above={
               <>
@@ -418,15 +423,7 @@ function SetHead({
   sentence: string;
   save: DocumentServices['save'];
 }) {
-  const { making, download } = useDownloads({
-    set: set.resume,
-    pages: set.pages,
-    faces,
-    title: nameOf(profile),
-    fileName: (kind) => fileNameOf(profile, kind),
-    failures: FAILURES,
-    save,
-  });
+  const { making, download } = useDownloads(resumeFile(profile, set, faces, save));
   return (
     <DocumentsHead
       shown={{

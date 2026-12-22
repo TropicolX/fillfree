@@ -19,8 +19,8 @@ import styles from './documents-page.module.css';
 import { everyFaces } from './every-faces';
 import { Back } from '../Back';
 import { FitView } from '../feed/FitView';
-import { DownloadWays } from './DocumentsHead';
-import { JobGone, jobFacts } from './JobHeader';
+import { FileWays } from './DocumentsHead';
+import { JobFigure, JobGone, jobFacts } from './JobHeader';
 import editor from './letter-editor.module.css';
 import type { Words } from './LetterEditor';
 import {
@@ -37,8 +37,6 @@ import type { KeptLetter } from '../../letters/kept-letters';
 import type { LetterHere, Letters } from './letters';
 import { PageBody, useThingTitle } from '../PageHead';
 import { ThingHead, ThingPage, WayHeld } from '../ThingHead';
-import { figure } from '../../lib/written-in';
-import { type Downloadable, useDownloads } from './use-downloads';
 
 /*
  * A job's cover letter (`#/documents/<job id>/letter`): its head on the brand ground, the job's
@@ -268,8 +266,9 @@ function LetterPage({
           facts: <p>{jobFacts(page.job)}</p>,
           ...(shown !== undefined && {
             figure: (
-              <LetterFigure
+              <JobFigure
                 count={count}
+                of={wordsAfter(count)}
                 set={
                   set === undefined
                     ? undefined
@@ -280,7 +279,7 @@ function LetterPage({
             ...(count > 0 &&
               set !== undefined && {
                 ways: (
-                  <LetterDownloads
+                  <FileWays
                     file={letterFile(set, shown.profile, shown.here.letter.job.company, save)}
                   />
                 ),
@@ -319,27 +318,6 @@ function LetterPage({
       <Toasts />
     </ThingPage>
   );
-}
-
-/**
- * Its words as its head's figure: how many, in the head's display type, "words" after them in the
- * lead's, and how it's set under them.
- */
-function LetterFigure({ count, set }: { count: number; set: string | undefined }) {
-  return (
-    <div className={styles['figure']}>
-      <p className={styles['count']}>
-        <span className={styles['number']}>{figure(count)}</span> {wordsAfter(count)}
-      </p>
-      {set !== undefined && <p className={styles['set']}>{set}</p>}
-    </div>
-  );
-}
-
-/** Its PDF and Word file, as its head's ways. */
-function LetterDownloads({ file }: { file: Downloadable }) {
-  const { making, download } = useDownloads(file);
-  return <DownloadWays making={making} onDownload={(kind) => void download(kind)} />;
 }
 
 /** The letter as it's written, with more than one profile each one's own, as it prints beside. */
