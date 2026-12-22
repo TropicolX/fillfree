@@ -133,6 +133,22 @@ const picker = () => page.getByRole('radiogroup', { name: 'Template' });
 const card = (name: string) => page.getByRole('radio', { name });
 /** A card's name, where a click goes, as the radio itself is hidden for the card to show. */
 const cardName = (name: string) => picker().getByText(name, { exact: true });
+const showAll = () => page.getByRole('button', { name: 'Show all 10 templates' });
+/** The cards shown, by their names, in order. */
+const shownCards = () =>
+  picker()
+    .getByRole('radio')
+    .elements()
+    .map((radio) => radio.getAttribute('value'));
+/** The rows the shown cards make, as many cards as are level with the first. */
+function rowsOf() {
+  const tops = picker()
+    .getByRole('radio')
+    .elements()
+    .map((radio) => Math.round(radio.closest('label')?.getBoundingClientRect().top ?? 0));
+  const perRow = tops.filter((top) => top === tops[0]).length;
+  return { perRow, rows: new Set(tops).size };
+}
 
 /** The pages a page is one of: its sheet's column. */
 function sheetsOf(page: Element): Element {
@@ -285,6 +301,7 @@ describe('the Documents page', () => {
     const sheet = page.getByRole('group', { name: 'Page 1 of 1' }).element().parentElement;
     expect(sheet?.textContent).toMatch(/^Sample/u);
     expect(page.getByRole('button', { name: /^Download/u }).elements()).toHaveLength(0);
+    await userEvent.click(showAll());
     await vi.waitFor(() => {
       expect(cardPages()).toHaveLength(10);
     }, CARDS_DRAWN);
@@ -685,6 +702,67 @@ describe('the Documents page', () => {
 });
 
 describe('the template picker', () => {
+  it('shows two rows, the chosen one among them, and the rest at “Show all”, which stays open', async () => {
+    await page.viewport(1_280, 900);
+    try {
+      const { keepTemplate } = show({
+        chosenTemplate: vi.fn(() => Promise.resolve<TemplateId>('shaded')),
+      });
+      besideTheRail();
+      await expect.element(card('Shaded')).toBeChecked();
+      // Two rows of the column's cards, the last place given to the chosen one further on.
+      const { perRow, rows } = rowsOf();
+      expect(rows).toBe(2);
+      expect(perRow).toBeGreaterThanOrEqual(2);
+      const ids = shownCards();
+      expect(ids).toHaveLength(perRow * 2);
+      expect(ids.at(-1)).toBe('shaded');
+      expect(ids.slice(0, -1)).toEqual(TEMPLATE_IDS.slice(0, perRow * 2 - 1));
+
+      // "Show all" under the cards, naming how many there are.
+      const more = showAll();
+      await expect.element(more).toHaveAttribute('aria-expanded', 'false');
+      expect(more.element().getBoundingClientRect().top).toBeGreaterThan(
+        picker().element().getBoundingClientRect().bottom,
+      );
+      await userEvent.click(more);
+      expect(shownCards()).toEqual(TEMPLATE_IDS);
+      const fewer = page.getByRole('button', { name: 'Show fewer' });
+      await expect.element(fewer).toHaveFocus();
+      await expect.element(fewer).toHaveAttribute('aria-expanded', 'true');
+
+      // Choosing one leaves it open; folded again, the new choice takes the last place.
+      await userEvent.click(cardName('Editorial'));
+      await expect.poll(headText).toMatch(/ in Editorial on /u);
+      expect(keepTemplate).toHaveBeenCalledExactlyOnceWith('editorial');
+      expect(shownCards()).toEqual(TEMPLATE_IDS);
+      await userEvent.click(fewer);
+      expect(shownCards().at(-1)).toBe('editorial');
+      expect(shownCards()).toHaveLength(perRow * 2);
+    } finally {
+      await page.viewport(414, 896);
+    }
+  });
+
+  it('holds two rows as the column’s width changes', async () => {
+    await page.viewport(1_280, 900);
+    try {
+      show();
+      besideTheRail();
+      await expect.element(card('Plain')).toBeChecked();
+      const wide = rowsOf();
+      expect(wide.rows).toBe(2);
+      // Under 1280px the picker runs across the page, more cards a row.
+      await page.viewport(1_000, 900);
+      await expect.poll(() => rowsOf().perRow).toBeGreaterThan(wide.perRow);
+      expect(rowsOf().rows).toBe(2);
+      expect(shownCards()).toHaveLength(rowsOf().perRow * 2);
+      expect(shownCards()).toEqual(TEMPLATE_IDS.slice(0, rowsOf().perRow * 2));
+    } finally {
+      await page.viewport(414, 896);
+    }
+  });
+
   it('sets the resume in the template kept, each card the person’s first page in its own', async () => {
     show({ chosenTemplate: vi.fn(() => Promise.resolve<TemplateId>('banner')) });
     await expect.poll(headText).toBe(setAs('Banner', '2 pages'));
@@ -692,6 +770,7 @@ describe('the template picker', () => {
     await expect.element(card('Plain')).not.toBeChecked();
     expect(banded()).toBe(true);
     // Drawn after the pages, each a picture hidden from assistive tech: the pages say the same.
+    await userEvent.click(showAll());
     await vi.waitFor(() => {
       expect(cardPages()).toHaveLength(10);
     }, CARDS_DRAWN);
@@ -743,6 +822,7 @@ describe('the template picker', () => {
     await expect.element(card('Classic')).toBeChecked();
     const first = page.getByRole('group', { name: /^Page 1 of / }).element();
     expect(familyOf(first.querySelector('svg') ?? first)).toBe('fillfree document serif');
+    await userEvent.click(showAll());
     await vi.waitFor(() => {
       expect(cardPages()).toHaveLength(10);
     }, CARDS_DRAWN);

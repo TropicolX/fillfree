@@ -3,10 +3,23 @@
    so the choice shows by more than colour; the ring is the hairline in that colour and a shadow
    outside it, so choosing never moves a sheet. */
 
+/* The group, then "Show all" under it. */
 .picker {
   display: flex;
   flex-direction: column;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
   gap: var(--space-2);
+  align-self: stretch;
+}
+
+.more {
+  display: flex;
 }
 
 .label {
