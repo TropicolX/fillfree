@@ -29,7 +29,11 @@ test('Settings opens the report, and sending it makes no request of fillfree’s
   ).toBeVisible();
   await section.getByRole('link', { name: 'Report a problem' }).click();
 
-  const heading = page.getByRole('heading', { level: 1 });
+  // One of Settings' parts: Settings is the page heard first, the report's title where focus lands.
+  const report = page.getByRole('article', { name: 'Report a problem' });
+  await expect(report).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Settings');
+  const heading = report.getByRole('heading', { level: 2 });
   await expect(heading).toHaveText('Report a problem');
   await expect(heading).toBeFocused();
   const preview = page.getByRole('region', { name: 'What goes' }).getByRole('paragraph');

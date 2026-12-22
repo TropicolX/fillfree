@@ -8,7 +8,6 @@ import {
 } from 'react';
 import { VisuallyHidden } from 'react-aria-components';
 import { AskCard } from '../asks/AskCard';
-import { Back } from './Back';
 import type { RailAsk } from '../asks/rail-ask';
 import { ShownAt } from '../errors/Failure';
 import { PanelLogo } from '../ui/components/Brand';
@@ -41,6 +40,7 @@ const HEADED: ReadonlySet<Route> = new Set<Route>([
   'profiles',
   'stories',
   'documents',
+  'report',
 ]);
 
 /**
@@ -193,9 +193,6 @@ export function Shell({
         </main>
       ) : (
         <main className={styles['page']}>
-          {/* A page opened from another has its way back, as a job's detail has: the report
-              from Settings. */}
-          {partOf !== undefined && <Back to={hrefOf(partOf)}>{`Back to ${TITLES[partOf]}`}</Back>}
           <h1 ref={heading} tabIndex={-1} className={styles['heading']}>
             {TITLES[route]}
           </h1>
