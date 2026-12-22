@@ -34,9 +34,8 @@
   }
 }
 
-/* A job's resume in two parts under its name: what's chosen for it (the profile, the ask, the
-   changes and the picker), then the resume they make, under its title with its line and
-   downloads. From 1280px the resume goes beside what makes it, at the list's measure at most, the
+/* A job's resume in two parts under its head: what's chosen for it (the profile, the ask, the
+   changes and the picker), then the pages they make. From 1280px the resume goes beside what makes it, at the list's measure at most, the
    column before it as wide as what's left and the side panel's width at least, so the changes
    read as they do in a narrow place. With nothing to set, one column. */
 @media (width >= 1280px) {
@@ -75,9 +74,9 @@
     align-items: start;
   }
 
-  /* The sheet's line, then its downloads, in a part three template cards wide, room for both
-     buttons, with words or without, so nothing moves as the first is typed. How they fit comes
-     beside it where the column has room for both, at 1920px, and under it at 1280px. */
+  /* The sheet in a part three template cards wide, with words or without, so nothing moves as
+     the first is typed. How they fit comes beside it where the column has room for both, at
+     1920px, and under it at 1280px. */
   .beside {
     flex-flow: row wrap;
     align-items: flex-start;
@@ -89,11 +88,6 @@
 
   .beside > .resume:first-child {
     flex: 0 0 calc(var(--thumbnail-width) * 3);
-  }
-
-  .beside .bar {
-    flex-direction: column;
-    align-items: flex-start;
   }
 
   .beside .sheets {
@@ -114,9 +108,9 @@
   margin-top: 0;
 }
 
-/* A letter's words as its head's figure (DESIGN 7, "A thing's head"), at the band's right, level
-   with the title: how many in the head's display type, "words" after them in the lead's type,
-   and how it's set under them in the ground's muted small type. */
+/* A document's one number as its head's figure (DESIGN 7, "A thing's head"), at the band's right,
+   level with the title: how many in the head's display type, what of after them in the lead's
+   type, and how it's set under them in the ground's muted small type. */
 .figure {
   display: flex;
   flex-direction: column;
@@ -161,31 +155,6 @@
   gap: var(--space-4);
 }
 
-/* The button's height while it loads too, so the pages don't move when it comes. */
-.bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-4);
-  min-height: var(--button-primary-height);
-}
-
-/* "Download PDF", the page's main button, and "Download Word" after it. */
-.downloads {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  align-items: center;
-}
-
-.summary {
-  margin: 0;
-  color: var(--panel-text);
-  font: var(--type-body);
-  font-variant-numeric: tabular-nums;
-}
-
 /* Why there's no letter to show yet, in its sheet's place: muted, as it's no way on. */
 .held {
   margin: 0;
@@ -209,8 +178,7 @@
 /* Another template or profile chosen at a press: what's on its pages fades in where the others'
    was, from part of the way so no frame is empty, as another job's words do beside the Jobs list;
    the paper stays. Still as the page opens. On the Documents page and on a job's resume. */
-.pages[data-swapped] > .sheets > .sheet > :not(.sample),
-.resume[data-swapped] > .sheets > .sheet > * {
+.pages[data-swapped] > .sheets > .sheet > :not(.sample) {
   animation: pages-in var(--duration-quick) var(--ease-out);
 }
 

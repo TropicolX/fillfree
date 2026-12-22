@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { VisuallyHidden } from 'react-aria-components';
 import type { Offer } from '../../ai/offer';
 import type { NoRoute } from '../../ai/router';
-import type { FacesByTypeface } from '../../documents/templates';
+import { TEMPLATES, type FacesByTypeface } from '../../documents/templates';
 import type { TemplateId } from '../../documents/template-ids';
 import { Failure } from '../../errors/Failure';
 import { ERRORS, withCode } from '../../errors/errors';
@@ -11,23 +12,30 @@ import type { Profile } from '../../profiles/profile';
 import { tailored } from '../../tailoring/changes';
 import type { KeptTailoring } from '../../tailoring/kept-tailorings';
 import { Select } from '../../ui/components/Select';
-import { Loading, Skeleton } from '../../ui/components/Skeleton';
+import { Button } from '../../ui/components/Button';
+import { Skeleton } from '../../ui/components/Skeleton';
 import { showToast, Toasts } from '../../ui/components/Toast';
 import { hrefOf } from '../router';
 import type { DocumentServices } from './DocumentsPage';
 import styles from './documents-page.module.css';
 import { everyFaces } from './every-faces';
 import { Back } from '../Back';
-import { PageBody } from '../PageHead';
-import { JobGone, JobNamed } from './JobHeader';
-import { ResumeView, useResumeSet } from './ResumeView';
+import { HeadWays, PageBody, useThingTitle } from '../PageHead';
+import { ThingHead, ThingPage, WayHeld } from '../ThingHead';
+import { FileWays } from './DocumentsHead';
+import { NOTHING_SET } from './head-words';
+import { JobFigure, JobGone, jobFacts } from './JobHeader';
+import { isBlank, ResumeView, resumeFile, useResumeSet } from './ResumeView';
+import { paperNameOf } from './resume-words';
+import { DOT } from '../../lib/text';
 import { TailoringAsk } from './TailoringAsk';
 import { TailoringChanges } from './TailoringChanges';
 
 /*
- * The Documents page for one job (`#/documents/<job id>`): the job named as its detail names it,
- * the changes that tailor the resume to it, each beside the person's own line with its switch,
- * and the resume they make, as chosen, to download. Opening it keeps code's order at once; what
+ * The Documents page for one job (`#/documents/<job id>`): its head on the brand ground, the job's
+ * title with the resume's pages at its right and its downloads under it (DESIGN 7, "A thing's
+ * head"), then the changes that tailor the resume to it, each beside the person's own line with
+ * its switch, and the resume they make, as chosen. Opening it keeps code's order at once; what
  * they press is kept with the job and the profile until either changes. Their profile itself
  * never changes here.
  */
@@ -164,51 +172,20 @@ export function JobResume({ jobId, ...services }: DocumentServices & { jobId: st
   }, [jobId, read, list, open, faces, chosenTemplate, job, posting, tailorings, storyNames]);
 
   if (here === 'gone') return <JobGone />;
-  const toJob = <Back to={hrefOf('jobs', jobId)}>Back to the job</Back>;
-  if (here === undefined) {
-    return (
-      <PageBody one="Documents">
-        <div className={styles['page']}>
-          {toJob}
-          <Loading label="Loading this job’s resume">
-            <div className={styles['changesLoading']}>
-              <Skeleton type="title" />
-              <Skeleton type="body" />
-              <Skeleton type="body" />
-              <Skeleton type="body" />
-            </div>
-            <div className={`${styles['sheet'] ?? ''} ${styles['blankSheet'] ?? ''}`} />
-          </Loading>
-        </div>
-      </PageBody>
-    );
-  }
   if (here === 'unread') {
+    // Where it couldn't be read, the plain card a list keeps when its page can't be read: the way
+    // back, and why, with no head to say anything in.
     return (
       <PageBody one="Documents">
         <div className={styles['page']}>
-          {toJob}
+          <Back to={hrefOf('jobs', jobId)}>Back to the job</Back>
           <Failure error={ERRORS.tailoringUnshown} className={styles['problem']} step="documents" />
         </div>
       </PageBody>
     );
   }
-  const named = <JobNamed of="Your resume for" job={here.job} />;
-  if (here.profile === null) {
-    return (
-      <PageBody one="Documents">
-        <div className={styles['page']}>
-          {toJob}
-          {named}
-          <p className={styles['said']}>
-            Add your resume on the Profiles page, and it can be tailored to this job here.
-          </p>
-        </div>
-      </PageBody>
-    );
-  }
 
-  const choose = async (profileId: string) => {
+  const choose = async (was: Shown, profileId: string) => {
     chosen.current = profileId;
     const reads = { read, list, open, faces, chosenTemplate, job, posting, tailorings, storyNames };
     const opened = await openingFor(jobId, reads, profileId).catch((error: unknown) => {
@@ -217,7 +194,7 @@ export function JobResume({ jobId, ...services }: DocumentServices & { jobId: st
     });
     if (chosen.current !== profileId) return;
     if (opened === undefined || typeof opened.here !== 'object' || opened.here.profile === null) {
-      chosen.current = here.profile.id;
+      chosen.current = was.profile.id;
       showToast({ text: withCode(ERRORS.resumeUnopened) });
       return;
     }
@@ -226,9 +203,9 @@ export function JobResume({ jobId, ...services }: DocumentServices & { jobId: st
   };
 
   // Shown at once; kept for next time, or said where it can't be, as pressed until they leave.
-  const press = (on: boolean[]) => {
-    setHere({ ...here, on });
-    void tailorings.choose(jobId, here.profile.id, on).then((kept) => {
+  const press = (was: Shown, on: boolean[]) => {
+    setHere({ ...was, on });
+    void tailorings.choose(jobId, was.profile.id, on).then((kept) => {
       if (!kept) showToast({ text: withCode(ERRORS.tailoringUnkept) });
     });
   };
@@ -245,42 +222,45 @@ export function JobResume({ jobId, ...services }: DocumentServices & { jobId: st
     });
   };
 
-  const choices = (
+  const shown = here !== undefined && here.profile !== null ? here : undefined;
+  const choices = shown !== undefined && (
     <>
-      {here.names.length > 1 && (
+      {shown.names.length > 1 && (
         <div className={styles['choose']}>
           <Select
             label="Profile"
-            options={here.names.map(({ id, name }) => ({ id, label: name }))}
-            value={here.profile.id}
-            help={profileHelp(here)}
+            options={shown.names.map(({ id, name }) => ({ id, label: name }))}
+            value={shown.profile.id}
+            help={profileHelp(shown)}
             onChange={(key) => {
-              if (typeof key === 'string' && key !== here.profile.id) void choose(key);
+              if (typeof key === 'string' && key !== shown.profile.id) void choose(shown, key);
             }}
           />
         </div>
       )}
-      {typeof here.tailoring === 'object' && (
+      {typeof shown.tailoring === 'object' && (
         <TailoringAsk
-          key={here.profile.id}
+          key={shown.profile.id}
           jobId={jobId}
-          tailoring={here.tailoring}
-          offer={here.offer}
-          why={here.why}
-          asking={here.asking}
+          tailoring={shown.tailoring}
+          offer={shown.offer}
+          why={shown.why}
+          asking={shown.asking}
           ask={tailorings.ask}
           onAsked={asked}
           changes={changesHeading}
         />
       )}
-      {typeof here.tailoring === 'object' &&
-        (here.tailoring.changes.length > 0 ? (
+      {typeof shown.tailoring === 'object' &&
+        (shown.tailoring.changes.length > 0 ? (
           <TailoringChanges
-            profile={here.profile}
-            changes={here.tailoring.changes}
-            on={here.on}
-            stories={here.stories}
-            onChoose={press}
+            profile={shown.profile}
+            changes={shown.tailoring.changes}
+            on={shown.on}
+            stories={shown.stories}
+            onChoose={(on) => {
+              press(shown, on);
+            }}
             heading={changesHeading}
           />
         ) : (
@@ -290,29 +270,16 @@ export function JobResume({ jobId, ...services }: DocumentServices & { jobId: st
   );
 
   return (
-    <PageBody one="Documents">
-      <div className={styles['page']}>
-        {toJob}
-        {named}
-        {typeof here.tailoring === 'string' ? (
-          <p className={styles['said']}>{UNTAILORED[here.tailoring]}</p>
-        ) : (
-          <p className={styles['lead']}>
-            What you choose here makes this job’s resume. Your profile stays as it is.
-          </p>
-        )}
-        <ThisJobsResume
-          shown={here}
-          chosen={choices}
-          template={template}
-          swapped={swapped}
-          onTemplate={pickTemplate}
-          save={services.save}
-          openProfile={services.openProfile}
-        />
-        <Toasts />
-      </div>
-    </PageBody>
+    <ResumePage
+      jobId={jobId}
+      here={here}
+      template={template}
+      swapped={swapped}
+      chosen={choices}
+      onTemplate={pickTemplate}
+      save={services.save}
+      openProfile={services.openProfile}
+    />
   );
 }
 
@@ -324,52 +291,147 @@ function profileHelp({ names, inUse, profile }: Shown) {
     : `Forms get ${using}.`;
 }
 
+/** The changes in use, of a tailoring; none where there's nothing to tailor to. */
+const inUseOf = (tailoring: KeptTailoring | Untailored, on: readonly boolean[]) =>
+  typeof tailoring === 'string' ? [] : tailoring.changes.filter((_, at) => on[at] === true);
+
 /**
- * The resume the changes in use make, as the Documents page shows a resume, with what's chosen for
- * it over the picker: from 1280px, in a column beside its pages.
+ * The resume's page while it's read, with no profile, and shown: one head, and one title in it, in
+ * each, so focus given the title as the page opens stays (DESIGN 7, "A thing's head"). Its pages,
+ * as the changes in use make them, are its head's figure, set in its template under them, with its
+ * PDF and Word file as its ways; with nothing to set, the way to the profile.
  */
-function ThisJobsResume({
-  shown: { profile, tailoring, on, faces },
-  chosen,
+function ResumePage({
+  jobId,
+  here,
   template,
   swapped,
+  chosen,
   onTemplate,
   save,
   openProfile,
 }: {
-  shown: Shown;
-  /** The profile, the ask and the changes, over the picker. */
-  chosen: ReactNode;
+  jobId: string;
+  here: Shown | Unprofiled | undefined;
   template: TemplateId;
   /** Whether its pages took others' place at a press. */
   swapped: boolean;
+  /** The profile, the ask and the changes, over the picker. */
+  chosen: ReactNode;
   onTemplate: (template: TemplateId) => void;
   save: DocumentServices['save'];
   openProfile: DocumentServices['openProfile'];
 }) {
+  const named = useId();
+  const titled = useThingTitle();
+  const shown = here !== undefined && here.profile !== null ? here : undefined;
+  const profile = shown?.profile;
+  const tailoring = shown?.tailoring;
+  const on = shown?.on;
   const resume = useMemo(
     () =>
-      tailored(
-        profile,
-        (typeof tailoring === 'string' ? [] : tailoring.changes).filter((_, at) => on[at] === true),
-      ),
+      profile === undefined || tailoring === undefined || on === undefined
+        ? undefined
+        : tailored(profile, inUseOf(tailoring, on)),
     [profile, tailoring, on],
   );
-  const typeset = useResumeSet(resume, faces, template);
+  const typeset = useResumeSet(resume, shown?.faces, template);
+  const { set } = typeset;
+
+  const back = { href: hrefOf('jobs', jobId), words: 'Back to the job' };
+  const eyebrow = 'Your resume for';
+  const head =
+    here === undefined
+      ? {
+          // The head's shape, line for line, so nothing under it moves once it's read.
+          title: (
+            <>
+              <VisuallyHidden>Loading this job’s resume</VisuallyHidden>
+              <Skeleton type="head" width="medium" />
+            </>
+          ),
+          facts: <Skeleton type="lead" width="medium" />,
+          ways: <WayHeld />,
+        }
+      : {
+          title: here.job.title,
+          facts: <p>{jobFacts(here.job)}</p>,
+          ...(shown !== undefined &&
+            resume !== undefined &&
+            set !== undefined &&
+            (set.pages.every(isBlank)
+              ? {
+                  standing: NOTHING_SET,
+                  ways: (
+                    <HeadWays
+                      main={
+                        <Button
+                          variant="cta"
+                          onPress={() => {
+                            openProfile(shown.profile.id);
+                          }}
+                        >
+                          Open your profile
+                        </Button>
+                      }
+                    />
+                  ),
+                }
+              : {
+                  figure: (
+                    <JobFigure
+                      count={set.pages.length}
+                      of={set.pages.length === 1 ? 'page' : 'pages'}
+                      set={`${TEMPLATES[template].name}${DOT}${paperNameOf(set.pages)}`}
+                    />
+                  ),
+                  ways: <FileWays file={resumeFile(resume, set, shown.faces, save)} />,
+                })),
+        };
   return (
-    <div className={styles['chosen']}>
-      <ResumeView
-        profile={resume}
-        faces={faces}
-        template={template}
-        typeset={typeset}
-        onTemplate={onTemplate}
-        save={save}
-        openProfile={openProfile}
-        above={chosen}
-        title="This job’s resume"
-        swapped={swapped}
-      />
-    </div>
+    <ThingPage
+      page="Documents"
+      named={named}
+      head={<ThingHead back={back} eyebrow={eyebrow} titleId={named} titleRef={titled} {...head} />}
+    >
+      {here === undefined ? (
+        <div className={styles['page']} aria-hidden="true">
+          <div className={styles['changesLoading']}>
+            <Skeleton type="title" />
+            <Skeleton type="body" />
+            <Skeleton type="body" />
+            <Skeleton type="body" />
+          </div>
+          <div className={`${styles['sheet'] ?? ''} ${styles['blankSheet'] ?? ''}`} />
+        </div>
+      ) : shown === undefined || resume === undefined ? (
+        <p className={styles['said']}>
+          Add your resume on the Profiles page, and it can be tailored to this job here.
+        </p>
+      ) : (
+        <div className={styles['page']}>
+          {typeof shown.tailoring === 'string' ? (
+            <p className={styles['said']}>{UNTAILORED[shown.tailoring]}</p>
+          ) : (
+            <p className={styles['lead']}>
+              What you choose here makes this job’s resume. Your profile stays as it is.
+            </p>
+          )}
+          <div className={styles['chosen']}>
+            <ResumeView
+              profile={resume}
+              faces={shown.faces}
+              template={template}
+              typeset={typeset}
+              onTemplate={onTemplate}
+              openProfile={openProfile}
+              above={chosen}
+              swapped={swapped}
+            />
+          </div>
+        </div>
+      )}
+      <Toasts />
+    </ThingPage>
   );
 }

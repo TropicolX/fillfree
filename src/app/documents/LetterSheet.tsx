@@ -12,7 +12,7 @@ import { Notice } from '../../ui/components/OneForYou';
 import styles from './documents-page.module.css';
 import type { Words } from './LetterEditor';
 import { letterFileNameOf, letterTitleOf } from './letter-words';
-import { Sheets } from './Printed';
+import { Sheets } from './Sheets';
 import { lackingIn, lackingWords, nameOf } from './resume-words';
 import type { Downloadable } from './use-downloads';
 

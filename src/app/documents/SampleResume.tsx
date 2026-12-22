@@ -2,7 +2,7 @@ import { paperFor } from '../../documents/pages';
 import type { TemplateId } from '../../documents/template-ids';
 import type { FacesByTypeface } from '../../documents/templates';
 import styles from './documents-page.module.css';
-import { Sheets } from './Printed';
+import { Sheets } from './Sheets';
 import { Controls, useResumeSet } from './ResumeView';
 import { SAMPLE_RESUME } from './sample-resume';
 import { TemplatePicker } from './TemplatePicker';
