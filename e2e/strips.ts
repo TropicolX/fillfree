@@ -198,6 +198,11 @@ export async function live(strip: Strip, act: () => Promise<void>, times: readon
     const timers = new Map<number, Timer>();
     const real = new Map<number, number>();
     let next = 1_000_000;
+    // While frozen, no timer runs: one set then waits for the page to run on, as if set as it
+    // froze, and one cleared then is gone.
+    let frozen = false;
+    let frozenAt = 0;
+    let paused: Animation[] = [];
     const start = (id: number, timer: Timer, wait: number) => {
       real.set(
         id,
@@ -215,25 +220,22 @@ export async function live(strip: Strip, act: () => Promise<void>, times: readon
           Reflect.apply(handler, window, args);
         }
       };
-      const timer = { run, due: performance.now() + wait };
+      const timer = { run, due: (frozen ? frozenAt : performance.now()) + wait };
       timers.set(next, timer);
-      start(next, timer, wait);
+      if (!frozen) start(next, timer, wait);
       return next;
     };
     const forget = (id?: number) => {
       if (id === undefined) return;
-      const inner = real.get(id);
-      if (inner === undefined) {
+      if (!timers.delete(id)) {
         clear(id);
         return;
       }
-      clear(inner);
+      const inner = real.get(id);
+      if (inner !== undefined) clear(inner);
       real.delete(id);
-      timers.delete(id);
     };
     Object.assign(window, { setTimeout: later, clearTimeout: forget });
-    let paused: Animation[] = [];
-    let frozenAt = 0;
     const held: Held = {
       animations: [],
       pressed: Number.POSITIVE_INFINITY,
@@ -245,6 +247,7 @@ export async function live(strip: Strip, act: () => Promise<void>, times: readon
               requestAnimationFrame(look);
               return;
             }
+            frozen = true;
             frozenAt = performance.now();
             paused = document.getAnimations().filter((each) => each.playState === 'running');
             for (const each of paused) each.pause();
@@ -257,6 +260,7 @@ export async function live(strip: Strip, act: () => Promise<void>, times: readon
           requestAnimationFrame(look);
         }),
       run: () => {
+        frozen = false;
         const now = performance.now();
         held.frozenFor += now - frozenAt;
         for (const [id, timer] of timers) {
