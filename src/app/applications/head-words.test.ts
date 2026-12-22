@@ -152,10 +152,10 @@ describe('the Applications head’s words', () => {
     it('names the one offer’s company, or its job where it has none, and counts the rest in play', () => {
       expect(
         offerWords([there('applied', 'Harbourline'), there('offer', 'Northwind Freight')]),
-      ).toEqual({ count: 1, whose: ' from Northwind Freight', more: 1 });
+      ).toEqual({ count: 1, rest: ' from Northwind Freight.', more: 1 });
       expect(offerWords([there('offer')])).toEqual({
         count: 1,
-        whose: ' for Deck Officer',
+        rest: ' for Deck Officer.',
         more: 0,
       });
     });
@@ -168,16 +168,16 @@ describe('the Applications head’s words', () => {
           there('screening', 'Harbourline'),
           there('saved', 'Island Lines'),
         ]),
-      ).toEqual({ count: 2, whose: ', from Northwind Freight and Harbour Ferries', more: 1 });
+      ).toEqual({ count: 2, rest: ', from Northwind Freight and Harbour Ferries.', more: 1 });
       expect(
         offerWords([there('offer', 'Harbourline', 1), there('offer', 'Harbourline', 2)]),
-      ).toEqual({ count: 2, whose: ' from Harbourline', more: 0 });
+      ).toEqual({ count: 2, rest: ' from Harbourline.', more: 0 });
     });
 
     it('names no one where two don’t both have a company, or past two', () => {
       expect(offerWords([there('offer', 'Harbourline'), there('offer')])).toEqual({
         count: 2,
-        whose: '',
+        rest: '.',
         more: 0,
       });
       expect(
@@ -186,19 +186,30 @@ describe('the Applications head’s words', () => {
           there('offer', 'Northwind Freight', 2),
           there('offer', 'Harbour Ferries', 3),
         ]),
-      ).toEqual({ count: 3, whose: '', more: 0 });
+      ).toEqual({ count: 3, rest: '.', more: 0 });
+    });
+
+    it('puts no second stop after a name that ends in its own mark', () => {
+      expect(offerWords([there('offer', 'Saltmarsh Supply Co.')])).toEqual({
+        count: 1,
+        rest: ' from Saltmarsh Supply Co.',
+        more: 0,
+      });
+      expect(
+        offerWords([there('offer', 'Saltmarsh Co.', 1), there('offer', 'Oarlock!', 2)]),
+      ).toEqual({ count: 2, rest: ', from Saltmarsh Co. and Oarlock!', more: 0 });
     });
 
     it('names no one where two companies’ names would run the line past two lines', () => {
       const long = 'Consolidated Maritime Logistics International';
       expect(offerWords([there('offer', long, 1), there('offer', 'Harbourline', 2)])).toEqual({
         count: 2,
-        whose: '',
+        rest: '.',
         more: 0,
       });
       expect(offerWords([there('offer', long, 1), there('offer', long, 2)])).toEqual({
         count: 2,
-        whose: ` from ${long}`,
+        rest: ` from ${long}.`,
         more: 0,
       });
     });

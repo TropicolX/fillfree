@@ -59,7 +59,7 @@ function OfferLine({ offers, risen }: { offers: OfferWords; risen: number }) {
       <Highlighter key={risen} size="step" {...(risen > 0 ? { sweepAt: 0 } : {})}>
         {one ? 'offer' : 'offers'}
       </Highlighter>
-      {offers.whose}.
+      {offers.rest}
     </>
   );
 }
