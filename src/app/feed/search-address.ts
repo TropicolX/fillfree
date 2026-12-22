@@ -6,17 +6,20 @@ import type { JobsOrder } from './fit-order';
 /** The search the page's address holds now. */
 const searchNow = () => searchFrom(queryOf(location.hash));
 
-/** The order the page's address holds now: best fit first only where it says so. */
-const orderNow = (): JobsOrder =>
-  queryOf(location.hash).get('order') === 'fit' ? 'fit' : 'newest';
+/** The order the page's address holds now, where one was chosen; none where it's the page's own. */
+const orderNow = (): JobsOrder | undefined => {
+  const order = queryOf(location.hash).get('order');
+  return order === 'fit' || order === 'newest' ? order : undefined;
+};
 
 /**
- * The Jobs page's address with this search and order, and the job open on it, where one is:
- * `#/jobs/<id>?role=designer&order=fit`, so back from a job finds the list as it was.
+ * The Jobs page's address with this search, the order chosen where one was, and the job open on
+ * it, where one is: `#/jobs/<id>?role=designer&order=fit`, so back from a job finds the list as
+ * it was.
  */
-export function jobsAddress(search: JobSearch, open?: string, order: JobsOrder = 'newest'): string {
+export function jobsAddress(search: JobSearch, open?: string, order?: JobsOrder): string {
   const query = searchQuery(search);
-  if (order === 'fit') query.set('order', 'fit');
+  if (order !== undefined) query.set('order', order);
   const words = query.toString();
   const page = hrefOf('jobs', open);
   return words === '' ? page : `${page}?${words}`;
@@ -26,14 +29,15 @@ export function jobsAddress(search: JobSearch, open?: string, order: JobsOrder =
  * Puts the list in the address in place of what's there. Replacing the address fires no
  * "hashchange", so nothing reads it back. A job open beside the list stays open.
  */
-const write = (search: JobSearch, order: JobsOrder) => {
+const write = (search: JobSearch, order: JobsOrder | undefined) => {
   history.replaceState(history.state, '', jobsAddress(search, openOf(location.hash), order));
 };
 
 /** The Jobs list as its address keeps it, and a way to change each part. */
 export interface JobsList {
   search: JobSearch;
-  order: JobsOrder;
+  /** The order chosen in the pill; none where the page's own is kept. */
+  order: JobsOrder | undefined;
   setSearch: (search: JobSearch) => void;
   setOrder: (order: JobsOrder) => void;
 }

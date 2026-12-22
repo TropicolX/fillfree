@@ -312,6 +312,8 @@ describe('the feed’s page', () => {
   });
 
   it('keeps a column for the fits while they come in, and none once all are in and none has one', async () => {
+    // Newest first, as chosen: the rows show while the fits come in.
+    history.replaceState(null, '', '#/jobs?order=newest');
     let read: () => void = () => undefined;
     const fit = {
       ...NO_FIT,
@@ -2217,20 +2219,44 @@ describe('the feed’s order', () => {
     );
   const numbers = (...each: number[]) => each.map((at) => `Fleet Planner ${String(at)}`);
 
-  it('offers "Best fit first" only where there’s a profile to measure', async () => {
+  it('offers an order only where there’s a profile to measure, best fit first where one fits well', async () => {
     show(() => Promise.resolve(five()));
     await expect.element(rows()).toHaveLength(5);
     await expect.element(order()).not.toBeInTheDocument();
     root?.unmount();
 
     show(() => Promise.resolve(five()), 0, undefined, undefined, undefined, fitting());
+    await expect.element(order()).toHaveTextContent('Best fit first');
+    expect(titles()).toEqual(numbers(2, 5, 4, 1, 3));
+    expect(location.hash).toBe('#/jobs');
+  });
+
+  it('opens newest first where none fits well, holding the rows until every fit is in', async () => {
+    let open: () => void = () => undefined;
+    const gate = new Promise<void>((done) => {
+      open = done;
+    });
+    // Fits of 31, none, 54 and 31: none fits well.
+    const none = five().filter(({ id }) => id !== 'j2' && id !== 'j5');
+    show(() => Promise.resolve(none), 0, undefined, undefined, undefined, fitting(gate));
+
+    // Which order isn't known until every fit is in, so neither is said.
+    await expect
+      .element(page.getByLabelText('Working out each fit'))
+      .toHaveAttribute('aria-busy', 'true');
+    expect(titles()).toEqual([]);
+    await expect.element(order()).not.toBeInTheDocument();
+
+    open();
     await expect.element(order()).toHaveTextContent('Newest first');
-    expect(titles()).toEqual(numbers(1, 2, 3, 4, 5));
+    expect(titles()).toEqual(numbers(1, 3, 4));
   });
 
   it('puts the best fits first at a press, equal ones and those with none newest first, kept in the address', async () => {
+    history.replaceState(null, '', '#/jobs?order=newest');
     show(() => Promise.resolve(five()), 0, undefined, undefined, undefined, fitting());
-    await expect.element(order()).toBeVisible();
+    await expect.element(order()).toHaveTextContent('Newest first');
+    expect(titles()).toEqual(numbers(1, 2, 3, 4, 5));
 
     await userEvent.click(order());
     await userEvent.click(page.getByRole('option', { name: 'Best fit first' }));
@@ -2251,7 +2277,7 @@ describe('the feed’s order', () => {
     await userEvent.click(order());
     await userEvent.click(page.getByRole('option', { name: 'Newest first' }));
     await expect.poll(titles).toEqual(numbers(1, 4));
-    expect(location.hash).toBe('#/jobs?role=harbour');
+    expect(location.hash).toBe('#/jobs?role=harbour&order=newest');
   });
 
   it('opens with the order its address holds, the rows held in place until every fit is in', async () => {
