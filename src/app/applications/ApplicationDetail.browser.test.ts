@@ -166,7 +166,7 @@ function show({
   );
   // Inside the dashboard's page, as it's shown.
   const host = document.createElement('main');
-  host.className = shell['page'] ?? '';
+  host.className = shell['headed'] ?? '';
   document.body.append(host);
   root = createRoot(host);
   flushSync(() => {

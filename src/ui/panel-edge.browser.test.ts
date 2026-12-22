@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import './tokens.css';
 import './base.css';
 import overlay from './components/overlay.module.css';
-import shell from '../app/shell.module.css';
 import head from '../app/page-head.module.css';
 import practice from '../app/onboarding/practice-panel.module.css';
 import onboarding from '../app/onboarding/onboarding.module.css';
@@ -17,7 +16,6 @@ afterEach(() => {
 
 const PANELS = {
   'a dialog': overlay['sheet'],
-  'a dashboard page': shell['page'],
   'a page’s head': head['head'],
   'a page’s body': head['body'],
   'the practice form': practice['panel'],
@@ -62,7 +60,6 @@ describe('a panel’s edge', () => {
   it('is transparent in light on the panels that show none there', () => {
     const showNone = [
       overlay['sheet'],
-      shell['page'],
       head['body'],
       practice['panel'],
       onboarding['panel'],

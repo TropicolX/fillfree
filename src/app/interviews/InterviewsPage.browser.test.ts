@@ -164,7 +164,7 @@ function show(
   }: { readCalendars?: () => void; changes?: InterviewChanges } = {},
 ) {
   const host = document.createElement('main');
-  host.className = shell['page'] ?? '';
+  host.className = shell['headed'] ?? '';
   document.body.append(host);
   root = createRoot(host);
   flushSync(() => {

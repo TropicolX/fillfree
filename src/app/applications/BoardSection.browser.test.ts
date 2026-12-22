@@ -106,7 +106,7 @@ function scrollerOf(element: Element): HTMLElement {
 function show(cards: readonly Card[] | 'unread' | undefined, lined: readonly Lined[] = []) {
   // Inside the dashboard's page, as it's shown.
   const host = document.createElement('main');
-  host.className = shell['page'] ?? '';
+  host.className = shell['headed'] ?? '';
   document.body.append(host);
   root = createRoot(host);
   flushSync(() => {
@@ -494,7 +494,8 @@ describe('the tracker’s board', () => {
   });
 
   it('moves on at every press where no whole column fits between the fades', async () => {
-    await page.viewport(320, 800);
+    // Narrow enough, in the page's frame, that less than a column fits between the fades.
+    await page.viewport(280, 800);
     try {
       show([...BOARD, card('5', 'Cargo Lead', { stage: 'offer' })]);
       const region = page.getByRole('region', { name: 'Your applications 5' });

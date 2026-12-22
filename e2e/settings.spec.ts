@@ -72,6 +72,31 @@ test('no word on Settings breaks at its hyphen, at any width the dashboard takes
   expect(split).toEqual([]);
 });
 
+test('Settings opens on a band: its name, where its things stay, what the AI reads, and no ways', async ({
+  page,
+  extensionId,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  const head = page.locator('header[data-surface="brand"][data-band]');
+  await expect(head.getByRole('heading', { level: 1 })).toHaveText('Settings');
+  await expect(head.getByText('your things stay on this computer.')).toBeVisible();
+  const marked = head.locator('[data-size="step"]');
+  await expect(marked).toHaveText('computer.');
+  expect(await marked.evaluate((word) => getComputedStyle(word).backgroundColor)).not.toBe(
+    'rgba(0, 0, 0, 0)',
+  );
+  await expect(head.getByText('Your AI reads only what each task needs.')).toBeVisible();
+  await expect(head.getByRole('link')).toHaveCount(0);
+  await expect(head.getByRole('button')).toHaveCount(0);
+
+  // The sections under it, on the panel.
+  const ai = page.getByRole('region', { name: 'Your AI' });
+  const [band, section] = await Promise.all([head.boundingBox(), ai.boundingBox()]);
+  if (band === null || section === null) throw new Error('Not on screen');
+  expect(section.y).toBeGreaterThan(band.y + band.height);
+});
+
 test('“On this page” names each section, beside them from 1280px and in view as the page scrolls, and over them under it', async ({
   page,
   extensionId,
