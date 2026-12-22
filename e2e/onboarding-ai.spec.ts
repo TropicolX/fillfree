@@ -296,7 +296,9 @@ test('says so, with its code, when every free model is busy, and keeps nothing',
   await expect(reportTab).toHaveURL(
     `chrome-extension://${extensionId}/dashboard.html#/report?code=E227&step=ai`,
   );
-  await expect(reportTab.getByRole('heading', { level: 1 })).toHaveText('Report a problem');
+  await expect(reportTab.getByRole('main').getByRole('heading', { level: 2 })).toHaveText(
+    'Report a problem',
+  );
   await expect(
     reportTab.getByRole('region', { name: 'What goes' }).getByRole('paragraph'),
   ).toContainText('Error code: E227');

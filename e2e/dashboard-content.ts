@@ -256,7 +256,7 @@ const SHOWN: Readonly<Record<Route, (page: Page) => Locator>> = {
   stories: (page) => page.getByText(STORY.label).first(),
   documents: (page) => page.getByRole('group', { name: /^Page 1 of \d+$/u }),
   settings: (page) => page.getByText('Ama Mensah').first(),
-  report: (page) => page.getByRole('heading', { level: 1 }),
+  report: (page) => page.getByRole('heading', { level: 2, name: 'Report a problem' }),
 };
 
 /** Opens a page afresh, as its address does, once what it shows has loaded and settled. */

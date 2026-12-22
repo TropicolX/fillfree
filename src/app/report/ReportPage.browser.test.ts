@@ -32,12 +32,44 @@ function show(hash: string, browser: string | undefined) {
 
 const box = () => page.getByRole('textbox', { name: 'Anything to add? (optional)' });
 const goes = () => page.getByRole('region', { name: 'What goes' });
-const title = () => goes().getByRole('heading', { level: 3 });
+const title = () => goes().getByRole('heading', { level: 4 });
 const preview = () => page.getByRole('region', { name: 'What goes' }).getByRole('paragraph');
 const email = () => page.getByRole('link', { name: 'Email it' });
 const issue = () => page.getByRole('link', { name: 'Open a GitHub issue' });
 
 describe('report a problem', () => {
+  it('opens on the brand ground as one of Settings’ parts: its way back, title and sentence', async () => {
+    show('#/report', 'Chrome 150 on macOS');
+    const rect = (element: Element) => element.getBoundingClientRect();
+    await expect
+      .element(page.getByRole('heading', { level: 1, name: 'Settings' }))
+      .toBeInTheDocument();
+    const heading = page.getByRole('heading', { level: 2, name: 'Report a problem' });
+    await expect.element(heading).toBeVisible();
+    await expect.element(page.getByRole('article', { name: 'Report a problem' })).toBeVisible();
+    const head = heading.element().closest('header');
+    if (head === null) throw new Error('No head');
+    expect(head.dataset['surface']).toBe('brand');
+
+    // The way back over the title, as a thing's page has it.
+    const back = page.getByRole('link', { name: 'Back to Settings' });
+    await expect.element(back).toHaveAttribute('href', '#/settings');
+    expect(head.contains(back.element())).toBe(true);
+    const words = back.element().querySelector('[data-words]');
+    expect(words && rect(words).bottom).toBeLessThanOrEqual(rect(heading.element()).top);
+
+    // Its sentence under the title, in the ground's muted text.
+    const sentence = page.getByText(/^You see the whole report before it goes/u).element();
+    expect(head.contains(sentence)).toBe(true);
+    expect(rect(sentence).top).toBeGreaterThanOrEqual(rect(heading.element()).bottom);
+    expect(getComputedStyle(sentence).color).toBe('rgb(227, 230, 255)');
+
+    // Its ways with the form, under the head, as what goes is what's typed there.
+    expect(head.contains(email().element())).toBe(false);
+    expect(head.contains(box().element())).toBe(false);
+    expect(head.querySelectorAll('a')).toHaveLength(1);
+  });
+
   it('shows the whole report from an error, and each way holds it as shown', async () => {
     show('#/report?code=E104&site=Greenhouse&step=form', 'Chrome 150 on macOS');
     const report: Report = {
@@ -148,12 +180,12 @@ describe('report a problem', () => {
     expect(area.scrollHeight).toBeGreaterThan(area.clientHeight);
   });
 
-  it('sets the report beside the note from 1280px, from the line’s top to the caption’s foot', async () => {
+  it('sets the report beside the note from 1280px, from the note’s top to the caption’s foot', async () => {
     await page.viewport(1280, 900);
     try {
       show('#/report?code=E104&site=Greenhouse&step=form', 'Chrome 150 on macOS');
       const at = (found: { element: () => Element }) => found.element().getBoundingClientRect();
-      const line = page.getByText(/^You see the whole report before it goes/u);
+      const note = page.getByText('Anything to add? (optional)', { exact: true });
       const caption = page.getByText(/^Email opens your own email app/u);
       await expect.element(goes()).toBeVisible();
       const sheet = title().element().parentElement;
@@ -161,7 +193,7 @@ describe('report a problem', () => {
       // Beside the note, past the rule and its room each side.
       expect(at(goes()).left).toBeGreaterThanOrEqual(at(box()).right + 32);
       expect(sheetBox?.left).toBeGreaterThanOrEqual(at(goes()).left + 32);
-      expect(at(goes()).top).toBeCloseTo(at(line).top, 0);
+      expect(at(goes()).top).toBeCloseTo(at(note).top, 0);
       expect(sheetBox?.bottom).toBeCloseTo(at(caption).bottom, 0);
       expect(sheet && getComputedStyle(sheet).backgroundColor).toBe('rgb(244, 245, 250)');
 

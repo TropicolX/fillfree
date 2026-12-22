@@ -1,5 +1,5 @@
-/* Report a problem (DESIGN.md section 7): its line, the note, the report as it goes, and the two
-   ways to send it, at the width a line of reading takes. */
+/* Report a problem (DESIGN.md section 7): the note, the report as it goes, and the two ways to
+   send it, at the width a line of reading takes, under its head. */
 
 .report {
   display: flex;
@@ -8,22 +8,17 @@
   max-width: var(--measure);
 }
 
-/* From 1280px, the report beside the rest, after a hairline rule, as a sheet from the line's top
-   to the caption's foot: the line, the note and the ways at the lead's measure, in the order
-   they're read and tabbed through. */
+/* From 1280px, the report beside the rest, after a hairline rule, as a sheet from the note's top
+   to the caption's foot: the note and the ways at the lead's measure, in the order they're read
+   and tabbed through. */
 @media (width >= 1280px) {
   .report {
     display: grid;
     grid-template:
-      'line goes' auto
       'note goes' auto
       'send goes' 1fr / minmax(0, var(--measure-lead)) minmax(0, 1fr);
     gap: var(--space-6) var(--space-8);
     max-width: none;
-  }
-
-  .line {
-    grid-area: line;
   }
 
   .note {
