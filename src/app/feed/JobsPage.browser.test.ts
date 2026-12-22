@@ -2252,6 +2252,29 @@ describe('the feed’s order', () => {
     expect(titles()).toEqual(numbers(1, 3, 4));
   });
 
+  it('keeps the order it opened with when a job that fits well is shown', async () => {
+    let kept = five().filter(({ id }) => id !== 'j2' && id !== 'j5');
+    const { arrive } = show(
+      () => Promise.resolve(kept),
+      0,
+      undefined,
+      undefined,
+      undefined,
+      fitting(),
+    );
+    await expect.element(order()).toHaveTextContent('Newest first');
+    expect(titles()).toEqual(numbers(1, 3, 4));
+
+    // It fits best of all, and the head now says so; the list stays newest first.
+    kept = [job(6, 600), ...kept];
+    arrive(1);
+    await userEvent.click(page.getByRole('button', { name: 'Show 1 new job' }));
+    await expect.poll(titles).toEqual(numbers(6, 1, 3, 4));
+    await expect.element(page.getByRole('banner')).toMatchTextContent(/^Jobs1 fits you well\./u);
+    expect(titles()).toEqual(numbers(6, 1, 3, 4));
+    await expect.element(order()).toHaveTextContent('Newest first');
+  });
+
   it('puts the best fits first at a press, equal ones and those with none newest first, kept in the address', async () => {
     history.replaceState(null, '', '#/jobs?order=newest');
     show(() => Promise.resolve(five()), 0, undefined, undefined, undefined, fitting());

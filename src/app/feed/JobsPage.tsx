@@ -213,9 +213,17 @@ export function JobsPage({
   // Counted over every job read, as the head is, so it holds still while they search.
   const tally = useTally(scores, all);
   // Best fit first where the head is about fit, saying "N fit you well.", unless they chose an
-  // order (DESIGN 7, "Heads that step back once learned"); none while the fits come in.
-  const order: JobsOrder | undefined =
-    chosen ?? (scores === undefined ? 'newest' : tally && (tally.strong > 0 ? 'fit' : 'newest'));
+  // order (DESIGN 7, "Heads that step back once learned"); none while the fits come in. Settled
+  // once a visit, so new jobs shown or fits changing don't reorder the list under them.
+  const worked =
+    shown.is !== 'shown'
+      ? undefined
+      : scores === undefined
+        ? 'newest'
+        : tally && (tally.strong > 0 ? 'fit' : 'newest');
+  const [own, setOwn] = useState<JobsOrder>();
+  if (own === undefined && worked !== undefined) setOwn(worked);
+  const order: JobsOrder | undefined = chosen ?? own ?? worked;
   // Best fit first only where there's a profile to measure; none while the fits come in.
   const byFit = order === 'fit' && scores !== undefined;
   const best = useFitOrder(all, found, byFit ? scores : undefined);
