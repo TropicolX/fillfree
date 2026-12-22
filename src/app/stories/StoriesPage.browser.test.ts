@@ -374,7 +374,8 @@ describe('a story seen whole', () => {
 
   it('keeps a way in as it was while a story is open over it', async () => {
     show(stories([FOG]).read);
-    await page.getByRole('button', { name: 'From a letter or review' }).click();
+    await page.getByRole('button', { name: 'Bring one in' }).click();
+    await page.getByRole('menuitem', { name: 'From a letter or review' }).click();
     await page.getByRole('textbox', { name: 'Paste it here' }).fill('Dear crewing team,');
 
     location.hash = '#/stories/s2';

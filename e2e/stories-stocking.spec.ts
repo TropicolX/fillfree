@@ -48,15 +48,18 @@ test('each way in keeps a story only of the chips the person confirmed', async (
   await page.getByRole('button', { name: 'Done for now' }).click();
   await expect(page.getByText('Kept a story from your resume.')).toBeVisible();
 
-  // Interview practice: the first question, told, without its middle chip.
-  await page.getByRole('button', { name: 'Interview practice', exact: true }).click();
+  // Interview practice: the first question, told, without its middle chip. With a story kept, the
+  // other ways are under "Bring one in".
+  await page.getByRole('button', { name: 'Bring one in' }).click();
+  await page.getByRole('menuitem', { name: 'Interview practice', exact: true }).click();
   await page.getByRole('textbox', { name: 'What happened?' }).fill(PRACTICE_TOLD);
   await keepWithout(page, 'I put both plans side by side');
   await page.getByRole('button', { name: 'Done for now' }).click();
   await expect(page.getByText('Kept a story from interview practice.')).toBeVisible();
 
   // "From a letter or review": the story found in a letter, without its middle chip.
-  await page.getByRole('button', { name: 'From a letter or review', exact: true }).click();
+  await page.getByRole('button', { name: 'Bring one in' }).click();
+  await page.getByRole('menuitem', { name: 'From a letter or review', exact: true }).click();
   await page.getByRole('textbox', { name: 'Paste it here' }).fill(LETTER);
   await page.getByRole('button', { name: 'Find the stories' }).click();
   await expect(page.getByRole('textbox', { name: 'The story' })).toHaveValue(FLOOD);

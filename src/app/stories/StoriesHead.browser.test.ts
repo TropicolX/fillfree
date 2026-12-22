@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { BankEntry } from '../../bank/entry';
 import { questionOn } from '../../questions/practice';
 import type { StoryTheme } from '../../questions/themes';
@@ -131,18 +131,55 @@ describe('the Stories head', () => {
       '3 of 7 covered.',
       'Next to tell: a mistake. Something you shipped that broke, or a call you’d make differently now.',
       'Tell one about a mistake',
-      'From your resume',
-      'Interview practice',
-      'From a letter or review',
+      'Bring one in',
       '',
     ]);
     await expect.element(head().getByText('3 of 7')).toBeVisible();
     await head().getByRole('button', { name: 'Tell one about a mistake' }).click();
-    await head().getByRole('button', { name: 'From a letter or review' }).click();
-    expect(started).toEqual([
-      [{ theme: 'mistake', question: questionOn('mistake') }, 'p-main'],
-      ['writing', 'p-writing'],
-    ]);
+    expect(started).toEqual([[{ theme: 'mistake', question: questionOn('mistake') }, 'p-main']]);
+  });
+
+  it('once there are stories, puts the other ways in a menu under one link', async () => {
+    const { started } = show([story('s1', ['lead'])], true);
+    const bring = head().getByRole('button', { name: 'Bring one in' });
+    await expect.element(bring).toHaveAttribute('aria-haspopup', 'true');
+    // A link on the ground, as the others were, after "or".
+    expect(getComputedStyle(bring.element()).textDecorationLine).toBe('underline');
+    expect(head().element().querySelector('[class*="others"]')?.textContent).toBe('orBring one in');
+
+    await bring.click();
+    const menu = page.getByRole('menu', { name: 'Bring one in' });
+    await expect.element(menu).toBeVisible();
+    expect(
+      [...menu.element().querySelectorAll('[role="menuitem"]')].map((each) => each.textContent),
+    ).toEqual(['From your resume', 'Interview practice', 'From a letter or review']);
+    // It hangs under the link, from its start.
+    const under = bring.element().getBoundingClientRect();
+    const hangs = menu.element().getBoundingClientRect();
+    expect(hangs.top).toBeGreaterThanOrEqual(under.bottom);
+    expect(Math.abs(hangs.left - under.left)).toBeLessThan(2);
+
+    await menu.getByRole('menuitem', { name: 'From a letter or review' }).click();
+    expect(started).toEqual([['writing', 'p-bring']]);
+  });
+
+  it('opens its menu from the keyboard, and closes it with Escape, back on its link', async () => {
+    const { started } = show([story('s1', ['lead'])], false);
+    const bring = head().getByRole('button', { name: 'Bring one in' });
+    bring.element().focus();
+    await userEvent.keyboard('{Enter}');
+    const menu = page.getByRole('menu', { name: 'Bring one in' });
+    // No resume lines left to tell, so not that one.
+    await expect.element(menu.getByRole('menuitem', { name: 'Interview practice' })).toHaveFocus();
+    expect(menu.getByRole('menuitem', { name: 'From your resume' }).query()).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    await expect.element(menu).not.toBeInTheDocument();
+    await expect.element(bring).toHaveFocus();
+
+    await userEvent.keyboard('{Enter}');
+    await userEvent.keyboard('{ArrowDown}');
+    await userEvent.keyboard('{Enter}');
+    expect(started).toEqual([['writing', 'p-bring']]);
   });
 
   it('with every one covered, offers practice, and no resume where every line is told', async () => {
@@ -160,6 +197,7 @@ describe('the Stories head', () => {
       '7 of 7 covered.',
       'Each common question has a story to answer from. More give fillfree more to choose from.',
       'Start interview practice',
+      // The one way besides the pill: a link, as a menu of one would only hide it.
       'From a letter or review',
       '',
     ]);
