@@ -30,17 +30,43 @@
   resize: vertical;
 }
 
-/* The box with a control in its end, such as "Say it"'s microphone: what's typed stops short of
-   it. */
-.withEnd {
+/* The box with a control in its end, such as "Say it"'s microphone, what's typed stopping short
+   of it; or a mark at its start, such as the search's magnifier, what's typed starting after it. */
+.boxed {
   position: relative;
   display: flex;
 }
 
-.withEnd > .input {
+.boxed > .input {
   flex: 1;
   min-width: 0;
+}
+
+.boxed[data-end] > .input {
   padding-right: var(--target);
+}
+
+.boxed[data-start] > .input {
+  padding-left: calc(var(--space-3) + var(--icon-field) + var(--space-2));
+}
+
+/* The mark sits in the box's padding, centred on its height, in the colour of its empty words. */
+.start {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--space-3);
+  display: flex;
+  align-items: center;
+  color: var(--panel-muted);
+  pointer-events: none;
+}
+
+.start svg {
+  width: var(--icon-field);
+  height: var(--icon-field);
+  fill: none;
+  stroke: currentcolor;
 }
 
 /* The box and a button beside it, such as "Add", level with each other; an error goes under
@@ -57,7 +83,7 @@
 }
 
 /* In a text area, the control sits at the top of its end, clear of the grip that resizes it. */
-.withEnd > .textarea + * {
+.boxed > .textarea + * {
   bottom: auto;
   height: var(--target);
 }

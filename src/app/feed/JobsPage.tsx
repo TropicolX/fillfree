@@ -35,6 +35,7 @@ import styles from './feed.module.css';
 import { FeedList } from './FeedList';
 import { useFitOrder, type JobsOrder } from './fit-order';
 import { FitScores, type FitInUse, type PostingsOf } from './fit-scores';
+import { JobFilters } from './JobFilters';
 import { useTally } from './use-tally';
 import { JobDetail } from './JobDetail';
 import { JobsHead } from './JobsHead';
@@ -491,43 +492,55 @@ export function JobsPage({
             />
           }
           search={search}
-          jobs={shown.jobs}
           onChange={setSearch}
         />
       </JobsHead>
       <PageBody>
         <div className={styles['feed']}>
-          <div className={styles['summary']}>
+          {/* The count, the filters on what it counts, and the order of what's under them
+              (DESIGN 7, "Heads that step back once learned"), read in that order and drawn with
+              the filters first; then what to do with a search. */}
+          <div className={styles['countLine']}>
             <div className={styles['counted']}>
               <p className={styles['count']}>{countLine}</p>
               {newCount > 0 && <p className={styles['newCount']}>{figure(newCount)} new</p>}
             </div>
-            {/* With nothing found, the state's own "Clear search" is the way. */}
-            {searching && found.length > 0 && (
-              <Button variant="link" onPress={clear}>
-                Clear search
-              </Button>
-            )}
-            {searching && inUse === undefined && (
-              <SaveSearch
-                search={search}
-                saved={saved}
-                onSave={searches.save}
-                onSaved={(kept) => {
-                  setFocusSaved(kept.id);
-                }}
-              />
-            )}
-            {takesWords(search) && <OtherBoards search={search} country={shown.country} />}
-            <VisuallyHidden role="status">{said}</VisuallyHidden>
-            {waiting > 0 && (
-              <Button variant="secondary" onPress={() => void showNew()}>
-                {waiting === 1 ? 'Show 1 new job' : `Show ${figure(waiting)} new jobs`}
-              </Button>
-            )}
+            <JobFilters
+              className={styles['filtered']}
+              search={search}
+              jobs={shown.jobs}
+              onChange={setSearch}
+            />
             {scores !== undefined && order !== undefined && (
               <div className={styles['order']}>
                 <OrderPill order={order} onChange={setOrder} />
+              </div>
+            )}
+            <VisuallyHidden role="status">{said}</VisuallyHidden>
+            {(searching || waiting > 0) && (
+              <div className={styles['searched']}>
+                {/* With nothing found, the state's own "Clear search" is the way. */}
+                {searching && found.length > 0 && (
+                  <Button variant="link" onPress={clear}>
+                    Clear search
+                  </Button>
+                )}
+                {searching && inUse === undefined && (
+                  <SaveSearch
+                    search={search}
+                    saved={saved}
+                    onSave={searches.save}
+                    onSaved={(kept) => {
+                      setFocusSaved(kept.id);
+                    }}
+                  />
+                )}
+                {takesWords(search) && <OtherBoards search={search} country={shown.country} />}
+                {waiting > 0 && (
+                  <Button variant="secondary" onPress={() => void showNew()}>
+                    {waiting === 1 ? 'Show 1 new job' : `Show ${figure(waiting)} new jobs`}
+                  </Button>
+                )}
               </div>
             )}
           </div>

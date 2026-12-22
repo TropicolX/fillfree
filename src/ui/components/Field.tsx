@@ -26,6 +26,11 @@ export interface FieldProps extends Omit<TextFieldProps, 'className' | 'style' |
   /** A text area for longer answers. */
   multiline?: boolean;
   /**
+   * A mark at the start of the box, such as the search's magnifier, for the eye only: what's typed
+   * starts after it.
+   */
+  start?: ReactNode;
+  /**
    * A control in the end of the box, such as "Say it"'s microphone: what's typed stops short of it.
    * Nothing there where it's left out, or empty.
    */
@@ -41,6 +46,7 @@ export function Field({
   error,
   placeholder,
   multiline,
+  start,
   end,
   action,
   ...props
@@ -73,10 +79,10 @@ export function Field({
         <>
           {label !== undefined && <Label className={styles['label']}>{label}</Label>}
           {action === undefined ? (
-            withEnd(box, end)
+            boxed(box, start, end)
           ) : (
             <div className={styles['withAction']}>
-              {withEnd(box, end)}
+              {boxed(box, start, end)}
               {action}
             </div>
           )}
@@ -92,16 +98,23 @@ export function Field({
   );
 }
 
-/** The box, with its control in its end where it has one. */
-const withEnd = (box: ReactNode, end: ReactNode) =>
-  end === undefined || end === null ? (
-    box
-  ) : (
-    <div className={styles['withEnd']}>
+/** The box, with its mark at its start and its control in its end, where it has them. */
+function boxed(box: ReactNode, start: ReactNode, end: ReactNode) {
+  const marked = start !== undefined && start !== null;
+  const ended = end !== undefined && end !== null;
+  if (!marked && !ended) return box;
+  return (
+    <div className={styles['boxed']} data-start={marked || undefined} data-end={ended || undefined}>
+      {marked && (
+        <span className={styles['start']} aria-hidden="true">
+          {start}
+        </span>
+      )}
       {box}
       {end}
     </div>
   );
+}
 
 /**
  * A field's error, with an icon so colour isn't the only sign: one from outside the field, or
