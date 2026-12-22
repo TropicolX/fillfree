@@ -119,6 +119,16 @@
   margin-block-start: var(--space-4);
 }
 
+/* The main way's place while the thing is read: a still shape the white pill's height, faint on
+   the brand ground as its skeletons are. */
+.wayHeld {
+  width: calc(var(--cta-height) * 2);
+  height: var(--cta-height);
+  border-radius: var(--radius-pill);
+  background: var(--brand-muted);
+  opacity: var(--veil-press);
+}
+
 .note {
   max-width: var(--measure-lead);
   margin: 0;

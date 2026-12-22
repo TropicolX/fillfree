@@ -176,39 +176,41 @@ export function StoriesPage({
   const alone = open !== undefined || way !== undefined;
   return (
     <>
-      {!alone && (
-        <StoriesHead
-          kept={kept}
-          resume={lines === undefined ? undefined : lines.length > 0}
-          said={said}
-          base={base}
-          onStart={(begin, from) => {
-            start(begin, from, startId(base, 'main'));
-          }}
+      {/* A story's own page in the list's place, its head over its body (DESIGN 7, "A thing's
+          head"); the list's body kept under it, hidden, so a way in part told is still there on
+          the way back. */}
+      {open !== undefined ? (
+        <StoryView
+          story={
+            kept === undefined
+              ? 'loading'
+              : (kept.find(({ id }) => id === open) ?? (leaving?.id === open ? leaving : 'gone'))
+          }
+          others={kept?.filter(({ id }) => id !== open) ?? []}
+          heading={named}
+          applications={applications}
+          onDelete={remove}
+          changes={changes}
+          known={known}
         />
-      )}
-      <PageBody {...(alone ? { one: 'Stories' } : {})}>
-        {open !== undefined && (
-          <StoryView
-            story={
-              kept === undefined
-                ? 'loading'
-                : (kept.find(({ id }) => id === open) ?? (leaving?.id === open ? leaving : 'gone'))
-            }
-            others={kept?.filter(({ id }) => id !== open) ?? []}
-            heading={named}
-            applications={applications}
-            onDelete={remove}
-            changes={changes}
-            known={known}
+      ) : (
+        !alone && (
+          <StoriesHead
+            kept={kept}
+            resume={lines === undefined ? undefined : lines.length > 0}
+            said={said}
+            base={base}
+            onStart={(begin, from) => {
+              start(begin, from, startId(base, 'main'));
+            }}
           />
-        )}
-        {way !== undefined && (
-          // Kept while a story is open over it, so a way in part told is still there on the way back.
-          <div hidden={open !== undefined}>
-            <WayIn way={way} stocking={stocking} speech={speech} onDone={done} />
-          </div>
-        )}
+        )
+      )}
+      <PageBody
+        hidden={open !== undefined}
+        {...(open === undefined && way !== undefined && { one: 'Stories' })}
+      >
+        {way !== undefined && <WayIn way={way} stocking={stocking} speech={speech} onDone={done} />}
         {!alone && kept !== undefined && (
           <StoryCoverage
             kept={kept}

@@ -59,19 +59,19 @@ export function storyPieces({
 
 /**
  * A kept story's strength in words (DESIGN 7, "A head says how far you've come"): how many of the
- * four parts it has, and those it doesn't, as what would make it stronger. "3 of 4 parts. A
- * number would make it stronger.", then "All 4 parts."; one not told yet, how to start.
+ * four parts it has, then those it doesn't, as what would make it stronger: "3 of 4 parts." and
+ * "A number would make it stronger.", then "All 4 parts." alone; one not told yet, how to start.
  */
-export function strengthWords(has: ReadonlySet<Piece>): string {
+export function strengthWords(has: ReadonlySet<Piece>): readonly [count: string, more?: string] {
   const of = PIECES.length;
-  if (has.size === of) return `All ${of} parts.`;
-  if (has.size === 0) return `0 of ${of} parts. Tell it in your words to start.`;
+  if (has.size === of) return [`All ${of} parts.`];
+  if (has.size === 0) return [`0 of ${of} parts.`, 'Tell it in your words to start.'];
   const missing = PIECES.filter((piece) => !has.has(piece)).map((piece, at) =>
     at === 0 ? PIECE_NAMES[piece] : PIECE_NAMES[piece].toLowerCase(),
   );
   const last = missing.pop() ?? '';
   const named = missing.length === 0 ? last : `${missing.join(', ')} and ${last}`;
-  return `${has.size} of ${of} parts. ${named} would make it stronger.`;
+  return [`${has.size} of ${of} parts.`, `${named} would make it stronger.`];
 }
 
 /** The tap questions a story's gaps bring up, in the order they're asked, two at most. */

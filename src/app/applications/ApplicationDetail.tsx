@@ -20,7 +20,7 @@ import { showToast } from '../../ui/components/Toast';
 import type { Live } from '../live';
 import { Back } from '../Back';
 import { HeadWays, PageBody, useThingTitle } from '../PageHead';
-import { ThingHead, ThingPage } from '../ThingHead';
+import { ThingHead, ThingPage, WayHeld } from '../ThingHead';
 import { hrefOf, useQuery } from '../router';
 import type { ApplicationChanges } from './application-changes';
 import { ApplicationParts } from './ApplicationParts';
@@ -129,7 +129,7 @@ export function ApplicationDetail({
           ),
           facts: <Skeleton type="lead" width="long" />,
           progress: <StageTrackHeld />,
-          ways: <span className={styles['wayLoading']} aria-hidden="true" />,
+          ways: <WayHeld />,
         }
       : reading === 'gone'
         ? { title: 'That application isn’t here', facts: <p>It may have been deleted.</p> }
