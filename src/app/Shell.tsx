@@ -30,20 +30,6 @@ const NONE: NewJobs = { subscribe: () => () => undefined, count: () => 0, seen: 
 const NONE_WAITING: Live<Waiting> = { subscribe: () => () => undefined, value: () => NOTHING };
 
 /**
- * The pages that draw their own head on the brand ground and their body under it (DESIGN 7, "The
- * working pages"); the others keep the page's name over their panel.
- */
-const HEADED: ReadonlySet<Route> = new Set<Route>([
-  'jobs',
-  'applications',
-  'interviews',
-  'profiles',
-  'stories',
-  'documents',
-  'report',
-]);
-
-/**
  * A page that isn't in the rail, by the rail's page it's part of: the report is one of Settings'
  * parts, so Settings is lit while it shows (DESIGN 7, "Report a problem").
  */
@@ -187,18 +173,11 @@ export function Shell({
         </nav>
         {ask !== undefined && <AskCard ask={ask} closed={toPage} />}
       </div>
-      {HEADED.has(route) ? (
-        <main className={styles['headed']}>
-          <PageFrameContext.Provider value={frame}>{page}</PageFrameContext.Provider>
-        </main>
-      ) : (
-        <main className={styles['page']}>
-          <h1 ref={heading} tabIndex={-1} className={styles['heading']}>
-            {TITLES[route]}
-          </h1>
-          {page}
-        </main>
-      )}
+      {/* Each page draws its own head on the brand ground and its body under it (DESIGN 7, "The
+          working pages"). */}
+      <main className={styles['headed']}>
+        <PageFrameContext.Provider value={frame}>{page}</PageFrameContext.Provider>
+      </main>
     </div>
   );
 }

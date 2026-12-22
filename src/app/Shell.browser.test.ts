@@ -216,8 +216,7 @@ describe('the rail’s look', () => {
     }
   });
 
-  it('leaves the report’s head to the report, as a thing’s, and keeps its own over Settings', async () => {
-    location.hash = '#/report';
+  it('leaves every page’s head to the page, Settings’ and the report’s too', async () => {
     const pages = Object.fromEntries(ROUTES.map((each) => [each, null])) as Record<
       Route,
       ReactNode
@@ -225,22 +224,26 @@ describe('the rail’s look', () => {
     const host = document.createElement('div');
     document.body.append(host);
     root = createRoot(host);
-    flushSync(() => {
-      root?.render(createElement(Shell, { pages, fresh: counting(0).fresh }));
-    });
-    const main = page.getByRole('main');
-    await expect.element(main).toBeInTheDocument();
-    expect(main.element().querySelector('h1, a')).toBeNull();
-
-    location.hash = '#/settings';
-    await expect.element(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+    for (const route of ROUTES) {
+      location.hash = `#/${route}`;
+      flushSync(() => {
+        root?.render(createElement(Shell, { pages, fresh: counting(0).fresh }));
+      });
+      const main = page.getByRole('main');
+      await expect.element(main).toBeInTheDocument();
+      expect([route, main.element().childElementCount]).toEqual([route, 0]);
+    }
   });
 
-  it('ends a page on its own panel under its last line, not at the window’s foot', async () => {
+  it('ends a page’s body on its own panel under its last line, not at the window’s foot', async () => {
     await page.viewport(1280, 900);
     try {
       location.hash = '#/settings';
-      const short: ReactNode = createElement('div', { style: { height: '200px' } });
+      const short: ReactNode = createElement(
+        PageBody,
+        null,
+        createElement('div', { style: { height: '200px' } }),
+      );
       const pages = Object.fromEntries(ROUTES.map((each) => [each, short])) as Record<
         Route,
         ReactNode
@@ -251,7 +254,8 @@ describe('the rail’s look', () => {
       flushSync(() => {
         root?.render(createElement(Shell, { pages, fresh: counting(0).fresh }));
       });
-      const panel = page.getByRole('main').element();
+      const panel = page.getByRole('main').element().firstElementChild;
+      if (panel === null) throw new Error('No body');
       const last = panel.lastElementChild?.getBoundingClientRect().bottom ?? 0;
       const style = getComputedStyle(panel);
       const foot =
