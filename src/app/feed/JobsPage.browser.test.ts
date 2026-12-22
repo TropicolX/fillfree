@@ -1420,6 +1420,32 @@ describe('a job’s detail', () => {
     ).toBeNull();
   });
 
+  it('says nothing of what Apply does until it’s known whether they’ve applied before', async () => {
+    let cards: readonly Card[] | undefined = undefined;
+    const told = new Set<() => void>();
+    history.replaceState(null, '', '#/jobs/j1200');
+    show(() => Promise.resolve([listed(1_200)]), 0, undefined, undefined, undefined, {
+      ...NO_FIT,
+      board: {
+        subscribe: (tell: () => void) => {
+          told.add(tell);
+          return () => told.delete(tell);
+        },
+        value: () => cards,
+      },
+    });
+    await expect.element(article().getByRole('link', { name: /^Apply/ })).toBeVisible();
+    expect(
+      article()
+        .getByText(/^Apply opens its form/)
+        .query(),
+    ).toBeNull();
+
+    cards = [];
+    for (const tell of told) tell();
+    await expect.element(article().getByText(/^Apply opens its form/)).toBeVisible();
+  });
+
   it('puts what to make for it in a line under its ways, its place held while its posting is read', async () => {
     let open: () => void = () => undefined;
     const gate = new Promise<void>((done) => {

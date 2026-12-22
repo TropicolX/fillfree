@@ -201,7 +201,7 @@ export function JobsPage({
   const [shown, setShown] = useState<Shown>({ is: 'loading' });
   const waiting = useSyncExternalStore(fresh.subscribe, fresh.count);
   const inQueue = useSyncExternalStore(queued.subscribe, queued.value);
-  const sent = useSent(board);
+  const { sent, read: boardRead } = useSent(board);
   const { search, order: chosen, setSearch, setOrder } = useJobsAddress();
   const searching = isSet(search);
   const all = shown.is === 'shown' ? shown.jobs : NONE;
@@ -431,7 +431,7 @@ export function JobsPage({
       find={find}
       queued={inQueue.get(id)}
       sent={sent.get(id)}
-      learned={sent.size > 0}
+      learned={boardRead ? sent.size > 0 : undefined}
       add={addToQueue}
       atCompany={atCompany}
       addressOf={addressOf}

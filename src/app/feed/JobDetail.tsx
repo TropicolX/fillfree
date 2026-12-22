@@ -72,7 +72,7 @@ export function JobDetail({
   find,
   queued,
   sent,
-  learned = false,
+  learned,
   add,
   atCompany,
   addressOf,
@@ -108,8 +108,11 @@ export function JobDetail({
   queued: QueueItem['state'] | undefined;
   /** Its application, where it's gone: then where it stands takes the ways' place. */
   sent?: Pick<Card, 'id' | 'stage'> | undefined;
-  /** Whether they've applied to a job from fillfree before, so they know what Apply does. */
-  learned?: boolean;
+  /**
+   * Whether they've applied to a job from fillfree before, so they know what Apply does: unknown
+   * while the board's read, when what Apply does is left out, so it never shows only to go.
+   */
+  learned: boolean | undefined;
   add: (job: Job) => Promise<unknown>;
   /** The feed's other jobs at its company, newest first: none beside the list, which has them. */
   atCompany: readonly Job[];
@@ -207,7 +210,7 @@ export function JobDetail({
   // say what they do. Nothing about sending, as the panel's "Apply with my AI" may send it in
   // "Submit for me", and its own caption says what it does in their mode.
   const hint =
-    job !== 'gone' && !learned && sent === undefined && whereToApply(job) !== undefined
+    job !== 'gone' && learned === false && sent === undefined && whereToApply(job) !== undefined
       ? 'Apply opens its form in a new tab. Press fillfree’s icon there to fill it in.'
       : undefined;
   const fitPart =
