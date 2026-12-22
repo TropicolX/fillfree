@@ -130,11 +130,12 @@ describe('the drawing on "pin it"', () => {
     const closing = drawing
       .getAnimations({ subtree: true })
       .filter((each) => each instanceof CSSTransition);
+    // The room closes as a move, a few rows' height (DESIGN 5.4, "Pin it").
     expect(
       closing.map((each) => [each.transitionProperty, each.effect?.getTiming().duration]),
     ).toEqual(
       expect.arrayContaining([
-        ['grid-template-rows', 200],
+        ['grid-template-rows', 320],
         ['opacity', 120],
       ]),
     );

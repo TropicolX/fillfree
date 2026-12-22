@@ -83,16 +83,23 @@ for (const theme of ['light', 'dark'] as const) {
           create: () => Promise.reject(new DOMException('Not in this test', 'NotSupportedError')),
         },
       });
-      // No test can pin to the browser's own toolbar, so its answer is stood in for.
-      const toolbar = { pinned: false };
+      // No test can pin to the browser's own toolbar, so its answer is stood in for, and its word
+      // of the change too, so the pin is noticed on a held clock.
+      type Heard = (change: { isOnToolbar: boolean }) => void;
+      const toolbar = { pinned: false, heard: new Set<Heard>() };
       Object.assign(globalThis, {
         pinNow: () => {
           toolbar.pinned = true;
+          for (const hear of toolbar.heard) hear({ isOnToolbar: true });
         },
       });
       const { action } = (globalThis as unknown as { chrome: { action: Record<string, unknown> } })
         .chrome;
       action['getUserSettings'] = () => Promise.resolve({ isOnToolbar: toolbar.pinned });
+      action['onUserSettingsChanged'] = {
+        addListener: (hear: Heard) => toolbar.heard.add(hear),
+        removeListener: (hear: Heard) => toolbar.heard.delete(hear),
+      };
     });
     await page.clock.install();
 
@@ -278,11 +285,13 @@ for (const theme of ['light', 'dark'] as const) {
         page.evaluate(() => {
           (globalThis as unknown as { pinNow: () => void }).pinNow();
         }),
-      // As its icon sets off, not as the title changes 400ms on: by the time the title's change is
-      // seen, the menu's room would have closed past winding back.
+      // As its icon sets off, not as the title changes: by the time the title's change is seen,
+      // the menu's room would have closed past winding back.
       drawn: () => expect(page.locator('[class*="_traveller_"]')).toBeAttached(),
-      // Its icon travels from the menu for 600ms, then its ring and check.
-      times: [0, 200, 400, 600, 900],
+      // Its icon travels from the menu for 600ms, then its ring and check as the menu's room
+      // closes; at 920ms, on the page's clock, the step says it's pinned.
+      timed: true,
+      times: [0, 200, 400, 600, 760, 1000],
     });
     await expect(heading()).toHaveText('fillfree is pinned.');
     await shot('10-pinned');

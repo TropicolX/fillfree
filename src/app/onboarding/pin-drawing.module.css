@@ -136,8 +136,9 @@
 /*
  * Under the toolbar, only the menu's room: the menu and a margin for its shadow, on the page's
  * ground. Pinned, the room is shut; on the visit it's pinned, the menu fades as fillfree's icon
- * leaves it, and the room closes as the glides do once the icon has landed, so what's under it
- * doesn't rise into the icon's way.
+ * leaves it, and the room closes once the icon has landed, so what's under it doesn't rise into
+ * the icon's way. It's a move of a few rows' height, so it eases in and out over the slow
+ * duration, as a move does, rather than starting fast as a row's glide does.
  */
 .room {
   display: grid;
@@ -149,7 +150,7 @@
 }
 
 .room[data-landing] {
-  transition: grid-template-rows var(--duration-base) var(--ease-out) var(--moment-travel);
+  transition: grid-template-rows var(--duration-slow) var(--ease-in-out) var(--moment-travel);
 }
 
 .under {

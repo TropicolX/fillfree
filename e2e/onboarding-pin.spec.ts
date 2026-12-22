@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test, withMotion } from './fixtures';
-import { storedSetting } from './onboarding-steps';
+import { putSetting, storedSetting } from './onboarding-steps';
 
 /*
  * Onboarding's "pin it" (SPEC 4.1, step 6): where the extensions menu is, in the browser's own
@@ -285,35 +285,89 @@ const momentAt = (page: Page, ms: number) =>
 const opacityOf = (locator: Locator) =>
   locator.evaluate((element) => Number(getComputedStyle(element).opacity));
 
-test('pinned, the drawing shows it first, the steps check off, then the title says it', async ({
+test('pinned, the drawing shows it first, and only once it has does anything say so', async ({
   page,
   extensionId,
 }) => {
   await withMotion(page);
   await atPin(page, extensionId);
-  // When fillfree's icon first sets off in the drawing, and when the title first says it's pinned.
+  // When fillfree's icon first sets off in the drawing, and when each thing first says it's
+  // pinned: the title, the steps' checks, the Toolbar row in what setup has so far, the way on.
+  interface Marks {
+    icon?: number;
+    title?: number;
+    checks?: number;
+    soFar?: number;
+    button?: number;
+  }
   await page.evaluate(() => {
-    const marks: { icon?: number; title?: number } = {};
+    const marks: Marks = {};
     Object.assign(globalThis, { marks });
+    const mark = (key: keyof Marks, seen: boolean) => {
+      if (marks[key] === undefined && seen) marks[key] = performance.now();
+    };
     new MutationObserver(() => {
-      if (marks.icon === undefined && document.querySelector('[class*="_traveller_"]') !== null) {
-        marks.icon = performance.now();
-      }
-      if (
-        marks.title === undefined &&
-        document.querySelector('h1')?.textContent === 'fillfree is pinned.'
-      ) {
-        marks.title = performance.now();
-      }
+      mark('icon', document.querySelector('[class*="_traveller_"]') !== null);
+      mark('title', document.querySelector('h1')?.textContent === 'fillfree is pinned.');
+      mark('checks', document.querySelector('ol [class*="_disc_"]') !== null);
+      mark(
+        'soFar',
+        document.querySelector('[aria-label="So far"]')?.textContent.includes('Pinned') === true,
+      );
+      mark(
+        'button',
+        [...document.querySelectorAll('button')].some(
+          (button) => button.textContent === 'Try it on a practice form',
+        ),
+      );
     }).observe(document.body, { subtree: true, childList: true, characterData: true });
   });
   await pinNow(page);
   await expect(title(page)).toHaveText('fillfree is pinned.');
-  const marks = await page.evaluate(
-    () => (globalThis as unknown as { marks: { icon?: number; title?: number } }).marks,
-  );
-  // The icon, then the checks (100 and 200 ms), then the title, 400 ms in.
-  expect((marks.title ?? 0) - (marks.icon ?? Number.NaN)).toBeGreaterThanOrEqual(350);
+  await expect(page.getByRole('button', { name: 'Try it on a practice form' })).toBeVisible();
+  const marks = await page.evaluate(() => (globalThis as unknown as { marks: Marks }).marks);
+  // The icon travels to its place (600ms) and the menu's room closes (320ms); then the rest
+  // together (DESIGN 5.4, "Pin it").
+  const said = marks.title ?? Number.NaN;
+  expect(said - (marks.icon ?? Number.NaN)).toBeGreaterThanOrEqual(880);
+  for (const then of [marks.checks, marks.soFar, marks.button]) {
+    expect(Math.abs((then ?? Number.NaN) - said)).toBeLessThan(50);
+  }
+});
+
+test('pinned again after an earlier visit’s pin, what setup has so far stays pinned throughout', async ({
+  page,
+  extensionId,
+}) => {
+  await withMotion(page);
+  await atPin(page, extensionId);
+  // Pinned on an earlier visit, then unpinned: the step is done, but the toolbar has no fillfree.
+  await putSetting(page, 'onboardingDone', ['pin']);
+  await page.reload();
+  await expect(title(page)).toHaveText('pin it to your toolbar.');
+  await expect(
+    page
+      .getByRole('region', { name: 'So far' })
+      .locator('dt', { hasText: /^Toolbar$/ })
+      .locator('+ dd'),
+  ).toHaveText('Pinned');
+  await page.evaluate(() => {
+    const said = { unpinned: false };
+    Object.assign(globalThis, { said });
+    new MutationObserver(() => {
+      const soFar = document.querySelector('[aria-label="So far"]');
+      if (soFar !== null && !soFar.textContent.includes('Pinned')) said.unpinned = true;
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
+  await pinNow(page);
+  await expect(title(page)).toHaveText('fillfree is pinned.');
+  await expect(page.getByRole('button', { name: 'Try it on a practice form' })).toBeVisible();
+  // Only the pin that finishes the step waits for the drawing; this one finished nothing.
+  expect(
+    await page.evaluate(
+      () => (globalThis as unknown as { said: { unpinned: boolean } }).said.unpinned,
+    ),
+  ).toBe(false);
 });
 
 test('pinned, it pays off within 300 ms, each step’s number turning to its check in place', async ({

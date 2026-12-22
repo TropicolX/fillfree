@@ -176,6 +176,8 @@ export function Onboarding({
   const [answersJustFinished, setAnswersJustFinished] = useState(false);
   // Pinned on this visit to "pin it": the bar's segment plays the medium moment, as the AI step's.
   const [pinJustFinished, setPinJustFinished] = useState(false);
+  // Pinned on this visit, finishing the step, until the pin step's moment has landed and it says so.
+  const [pinLanding, setPinLanding] = useState(false);
   // The practice run's result, for practice done, kept while this page is open: a reload shows the
   // practice done without its numbers, never made-up ones. Submitted on this visit, the bar's
   // segment plays the medium moment there.
@@ -190,7 +192,10 @@ export function Onboarding({
         setFreshAi([]);
         setAiJustFinished(false);
       }
-      if (stepOf(location.hash) !== 'pin') setPinJustFinished(false);
+      if (stepOf(location.hash) !== 'pin') {
+        setPinJustFinished(false);
+        setPinLanding(false);
+      }
       if (stepOf(location.hash) !== 'practice-done') setPracticeJustFinished(false);
     };
     addEventListener('hashchange', follow);
@@ -408,19 +413,23 @@ export function Onboarding({
   }, [visit, readSoFar, current]);
   /**
    * What setup has so far, beside the title of `step`, for StepPage or a step's own page: the step
-   * finished on this visit, `fresh`, takes the highlighter; `shown`, the resume as its step shows
-   * it. First setup only: a visit has none.
+   * finished on this visit, `fresh`, takes the highlighter; `shown`, the resume and the steps done
+   * as the step shows them, where its moment hasn't yet said so. First setup only: a visit has none.
    */
-  const soFarBeside = (step: SoFarStep, fresh: boolean, shown?: ResumeState) =>
+  const soFarBeside = (
+    step: SoFarStep,
+    fresh: boolean,
+    shown: { resume?: ResumeState; done?: readonly string[] } = {},
+  ) =>
     visit === undefined
       ? {
           beside: (
             <SoFar
               step={step}
-              resume={shown ?? resume}
+              resume={shown.resume ?? resume}
               ai={soFar.ai}
               answers={soFar.answers}
-              done={done}
+              done={shown.done ?? done}
               fresh={fresh ? step : undefined}
             />
           ),
@@ -589,7 +598,7 @@ export function Onboarding({
             It stays on this device unless you connect an AI.
           </>
         }
-        {...soFarBeside('resume', resumeJustFinished && read, shown)}
+        {...soFarBeside('resume', resumeJustFinished && read, { resume: shown })}
       >
         <ResumeStep
           state={resume}
@@ -807,18 +816,34 @@ export function Onboarding({
     );
   }
   if (current === 'pin') {
+    // Pinned on this visit, the bar and what setup has so far say so with the step, once its
+    // moment has landed (DESIGN 5.4, "Pin it").
+    const shownDone = pinLanding ? done.filter((step) => step !== 'pin') : done;
     return (
       <PinStep
         key="pin"
         bar={
-          <StepBar step="pin" done={done} justFinished={pinJustFinished} onSkip={openDashboard} />
+          <StepBar
+            step="pin"
+            done={shownDone}
+            justFinished={pinJustFinished}
+            onSkip={openDashboard}
+          />
         }
-        {...soFarBeside('pin', pinJustFinished)}
+        {...soFarBeside('pin', pinJustFinished && !pinLanding, { done: shownDone })}
         toolbar={toolbar}
         browser={browserName}
         onPinned={(now) => {
-          if (now && !done.includes('pin')) setPinJustFinished(true);
+          // Only the pin that finishes the step holds the bar and So far back; one after an
+          // earlier visit's leaves them done.
+          if (now && !done.includes('pin')) {
+            setPinJustFinished(true);
+            setPinLanding(true);
+          }
           void finish('pin');
+        }}
+        onLanded={() => {
+          setPinLanding(false);
         }}
         onContinue={(finished) => {
           // Finished once pinned, or where the browser can't say; else "finish setting up" keeps it.
