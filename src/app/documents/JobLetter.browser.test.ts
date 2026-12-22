@@ -3,7 +3,7 @@ import { PDFDocument } from 'pdf-lib';
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import type { FontFile } from '../../documents/fonts';
 import { INTER_FOR_TESTS } from '../../documents/inter.fixture';
@@ -298,6 +298,22 @@ describe('a job’s cover letter page', () => {
     await expect.element(part('Your name')).toHaveValue('Ines Marlow');
     // Their AI wrote it, so there's nothing to say of one.
     await expect.element(page.getByRole('link', { name: 'Connect an AI' })).not.toBeInTheDocument();
+  });
+
+  it('opens with its letter set as it prints, never saying it couldn’t be first', async () => {
+    // Each time the page changes: whether it says the letter couldn't be shown as it prints.
+    const said: boolean[] = [];
+    const watch = new MutationObserver(() => {
+      said.push(document.body.textContent.includes('couldn’t show your letter'));
+    });
+    watch.observe(document.body, { subtree: true, childList: true, characterData: true });
+    onTestFinished(() => {
+      watch.disconnect();
+    });
+    await show({ kept: WRITTEN });
+
+    await expect.element(sheets()).toBeVisible();
+    expect(said).not.toContain(true);
   });
 
   it('opens on the brand ground: what it’s for, the job, its words at the right, its downloads', async () => {
