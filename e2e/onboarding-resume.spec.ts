@@ -165,6 +165,32 @@ test('a second file leaves the bar’s segment done while its boxes are written 
   await expect(segment).toHaveAttribute('data-state', 'done');
 });
 
+test('a file too big to read, dropped while a read is written in, leaves the segment as the step is', async ({
+  page,
+  extensionId,
+}) => {
+  await withMotion(page);
+  await page.clock.install();
+  await open(page, extensionId);
+  const segment = page.getByRole('banner').locator('[data-state]').first();
+  const zone = page.getByRole('region', { name: 'Your resume file' });
+  const input = page.locator('input[type=file]').first();
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+  await input.setInputFiles('src/resume/fixtures/alex-rivera.pdf');
+  await expect(zone.locator('dd').first()).toHaveText('Alex Rivera');
+  await page.clock.runFor(500);
+  await expect(segment).toHaveAttribute('data-state', 'current');
+  await input.setInputFiles({
+    name: 'large.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.alloc(21_000_000),
+  });
+  await expect(zone).toContainText('over 20 MB');
+  // The first read finished the step, and nothing is being written in now, so it says so.
+  await page.clock.runFor(1100);
+  await expect(segment).toHaveAttribute('data-state', 'done');
+});
+
 test('says "got it. keep going." as a file lands, and reads it on this device while they go on', async ({
   page,
   extensionId,

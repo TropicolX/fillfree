@@ -302,6 +302,8 @@ export function Onboarding({
       const shown = { name: file.name, size: file.size };
       const ticket = ++reads.current.latest;
       reads.current.failed = undefined;
+      // A new file ends any writing in of the last, whatever becomes of it.
+      setResumeWriting(undefined);
       // Counted in the day's totals when read in setup, not on a visit to add another resume.
       const counted = (how: 'resume read' | 'resume not read') => {
         if (visit === undefined) writes.keep(totals.countOnce(how));
@@ -318,7 +320,6 @@ export function Onboarding({
         return;
       }
       setResume({ status: 'reading', file: shown });
-      setResumeWriting(undefined);
       reads.current.queue = reads.current.queue.then(async () => {
         try {
           const summary = await importResume(file, into);
