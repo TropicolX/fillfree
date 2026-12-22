@@ -25,6 +25,7 @@ export function PinStep({
   toolbar,
   browser,
   onPinned,
+  onLanded,
   onContinue,
 }: {
   bar: ReactNode;
@@ -34,6 +35,11 @@ export function PinStep({
   browser: Browser;
   /** The step is finished; `now` says whether it was pinned on this visit, for its moment. */
   onPinned: (now: boolean) => void;
+  /**
+   * Pinned on this visit, its moment has landed: the icon in its place and the menu's room shut,
+   * as the step says it's pinned, for what's beside it and the bar to say so with it.
+   */
+  onLanded?: () => void;
   /** On to the practice run; `finished` says whether this step is done. */
   onContinue: (finished: boolean) => void;
 }) {
@@ -66,17 +72,23 @@ export function PinStep({
       said.current(true);
     });
   }, [pinned, toolbar]);
-  // Pinned on this visit, the title says so once the drawing has: the icon drops in, the steps'
-  // checks pop, then "fillfree is pinned." sweeps in, 400 ms in.
+  // Pinned on this visit, the step says so once the drawing has (DESIGN 5.4, "Pin it"): the icon
+  // travels to its place and lands, the menu's room closes, and only then do the steps' checks
+  // pop, "fillfree is pinned." sweep in and its way on rise, each where it stays.
   const [announced, setAnnounced] = useState(false);
+  const landed = useRef(onLanded);
+  useEffect(() => {
+    landed.current = onLanded;
+  });
   useEffect(() => {
     if (!landing) return;
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const later = setTimeout(
       () => {
         setAnnounced(true);
+        landed.current?.();
       },
-      still ? 0 : 4 * timeOf('--moment-stagger', 100),
+      still ? 0 : timeOf('--moment-travel', 600) + timeOf('--duration-slow', 320),
     );
     return () => {
       clearTimeout(later);
@@ -123,10 +135,10 @@ export function PinStep({
                 the place is never empty. */}
             <span className={styles['marker']} aria-hidden="true">
               {index + 1}
-              {done && (
+              {titled && (
                 <span
                   className={`${styles['disc'] ?? ''} ${landing ? (moment['pop'] ?? '') : ''}`}
-                  {...(landing ? at(index === 0 ? 1 : 2) : {})}
+                  {...(landing ? at(index === 0 ? 0 : 1) : {})}
                 >
                   <svg className={styles['check']} viewBox="0 0 24 24">
                     <path d="M5 12.5l4.5 4.5L19 7.5" />
@@ -152,20 +164,23 @@ export function PinStep({
       <p role="status" className={styles['said']}>
         {done ? 'fillfree is pinned.' : ''}
       </p>
-      {/* Its way on comes in with the title. */}
+      {/* Its way on comes in with the title, once the menu's room has shut, so it rises where it
+          stays rather than riding up with the steps. */}
       <div
-        className={`${styles['actions'] ?? ''} ${done && landing ? (moment['up'] ?? '') : ''}`}
-        {...(done && landing ? at(4) : {})}
+        className={`${styles['actions'] ?? ''} ${titled && landing ? (moment['up'] ?? '') : ''}`}
+        {...(titled && landing ? at(1) : {})}
       >
         {done ? (
-          <Button
-            variant="primary"
-            onPress={() => {
-              onContinue(true);
-            }}
-          >
-            Try it on a practice form
-          </Button>
+          titled && (
+            <Button
+              variant="primary"
+              onPress={() => {
+                onContinue(true);
+              }}
+            >
+              Try it on a practice form
+            </Button>
+          )
         ) : pinned === 'unknown' ? (
           <Button
             variant="primary"
