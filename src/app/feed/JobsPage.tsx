@@ -124,9 +124,9 @@ export interface FeedServices {
   /** An AI's closer read of a job, beside its fit; none where the page doesn't offer it. */
   reads?: CloserReads | undefined;
   /** Each job's resume, tailored to it; none where the page doesn't offer it. */
-  tailorings?: Tailorings | undefined;
+  tailorings?: Pick<Tailorings, 'wayIn'> | undefined;
   /** Each job's cover letter; none where the page doesn't offer it. */
-  letters?: Letters | undefined;
+  letters?: Pick<Letters, 'wayIn'> | undefined;
   /** Setup's resume step, for a job's fit where there's no profile to measure against. */
   resumeVisit: string;
   /** The country of the profile in use, for the other boards' searches; none without one. */
@@ -201,7 +201,7 @@ export function JobsPage({
   const [shown, setShown] = useState<Shown>({ is: 'loading' });
   const waiting = useSyncExternalStore(fresh.subscribe, fresh.count);
   const inQueue = useSyncExternalStore(queued.subscribe, queued.value);
-  const sent = useSent(board);
+  const { sent, read: boardRead } = useSent(board);
   const { search, order: chosen, setSearch, setOrder } = useJobsAddress();
   const searching = isSet(search);
   const all = shown.is === 'shown' ? shown.jobs : NONE;
@@ -431,6 +431,7 @@ export function JobsPage({
       find={find}
       queued={inQueue.get(id)}
       sent={sent.get(id)}
+      learned={boardRead ? sent.size > 0 : undefined}
       add={addToQueue}
       atCompany={atCompany}
       addressOf={addressOf}

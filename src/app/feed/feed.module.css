@@ -505,6 +505,22 @@
   font: var(--type-small);
 }
 
+/* What to make for it first, beside the list: its links in the text's colour, underlined, a dot
+   between them muted; a line's height held while they're read. */
+.makes {
+  max-width: var(--measure-lead);
+  min-height: 1lh;
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+.makes a {
+  color: var(--panel-text);
+  text-decoration: underline;
+  text-underline-offset: var(--link-underline-offset);
+}
+
 /* The ways on, as buttons, from the start of the line, each failure's code under its way. Each
    button is centred on the primary's height, so the two line up, and a code shown under one
    moves neither. */
@@ -561,56 +577,25 @@
   border-top: var(--border-hairline) solid var(--panel-divider);
 }
 
-/* The job and its fit, what to make for it and where else to find it, then its posting: one
-   after the other, in the order the two columns are read in from 1280px. */
+/* The job and its fit, then its posting, then more at its company: one column, at the measure
+   (DESIGN 7, "Heads that step back once learned"). */
 .detailParts,
-.detailMain,
-.detailSide {
+.detailMain {
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
 }
 
-/* From 1280px, the job in the list's place: what to make for it and where else to find it go
-   beside the job from its name's top, after a hairline rule, as an application's who and when
-   do; the posting under the job. The side's spare height goes under the job, so its parts keep
-   their places. */
-@media (width >= 1280px) {
-  .detail:not(.detailBeside) {
-    max-width: none;
-  }
-
-  .detail:not(.detailBeside) > .back {
-    max-width: var(--measure-lead);
-  }
-
-  .detail:not(.detailBeside) .detailParts {
-    display: grid;
-    grid-template-rows: auto 1fr;
-    grid-template-columns: minmax(0, var(--measure-lead)) minmax(0, 1fr);
-    gap: var(--space-6) var(--space-8);
-    align-items: start;
-  }
-
-  .detail:not(.detailBeside) .detailSide {
-    grid-row: 1 / span 2;
-    grid-column: 2;
-    padding-inline-start: var(--space-8);
-    border-inline-start: var(--border-hairline) solid var(--panel-divider);
-  }
-
-  .detail:not(.detailBeside) .detailRest {
-    grid-column: 1;
-  }
-}
-
-.sidePart {
+/* More at its company, under a rule as the posting is. */
+.more {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  padding-top: var(--space-6);
+  border-top: var(--border-hairline) solid var(--panel-divider);
 }
 
-.sideHeading {
+.moreHeading {
   margin: 0;
   font: var(--type-field-label);
 }

@@ -121,16 +121,17 @@ test('a job’s detail leads to its resume, and the Documents page lists it afte
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs/job-1`);
   await page.reload();
 
-  const wayIn = page.getByRole('region', { name: 'Your resume for this job' });
-  await expect(wayIn).toContainText('Leads with what this job asks. You choose each change.');
-  await wayIn.getByRole('link', { name: 'Tailor my resume' }).click();
+  // Under its ways, a link that says where its resume stands.
+  await page.getByRole('link', { name: 'Tailor my resume', exact: true }).click();
   await expect(page).toHaveURL(/#\/documents\/job-1$/u);
   await expect(page.getByRole('heading', { name: 'Harbour Pilot' })).toBeVisible();
   await expect(page.getByText('2 of 2 in use')).toBeVisible();
 
   await page.getByRole('link', { name: 'Back to the job' }).click();
-  await expect(wayIn).toContainText('Tailored for this job: 2 of 2 changes in use.');
-  await expect(wayIn.getByRole('link', { name: 'Open your resume for this job' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Resume tailored' })).toHaveAttribute(
+    'href',
+    '#/documents/job-1',
+  );
 
   // The Documents page lists it, as someone coming back to their resume finds it.
   await page.getByRole('link', { name: 'Documents' }).click();

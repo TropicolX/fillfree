@@ -166,10 +166,8 @@ test('a job’s detail leads to its cover letter, and says how long it is once w
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs/job-1`);
   await page.reload();
 
-  const wayIn = page.getByRole('region', { name: 'Your cover letter for this job' });
-  await expect(wayIn).toContainText('Its posting asks for one.');
-  await expect(wayIn).toContainText('Write it yourself, set as your resume is.');
-  await wayIn.getByRole('link', { name: 'Write my cover letter' }).click();
+  // Under its ways, a link that says its posting asks for one.
+  await page.getByRole('link', { name: 'Write the cover letter it asks for' }).click();
   await expect(page).toHaveURL(/#\/documents\/job-1\/letter$/u);
   await page
     .getByRole('textbox', { name: 'Paragraph 1' })
@@ -177,8 +175,7 @@ test('a job’s detail leads to its cover letter, and says how long it is once w
 
   // Back at once: what they typed is kept as they leave, and the detail waits for it.
   await page.getByRole('link', { name: 'Back to the job' }).click();
-  await expect(wayIn).toContainText('Written for this job, 9 words.');
-  await wayIn.getByRole('link', { name: 'Open your cover letter' }).click();
+  await page.getByRole('link', { name: 'Letter started' }).click();
   await expect(page).toHaveURL(/#\/documents\/job-1\/letter$/u);
   await expect(page.getByRole('textbox', { name: 'Paragraph 1' })).toHaveValue(
     'I run the tidal modelling for our night sailings.',

@@ -143,3 +143,19 @@
   color: var(--brand-muted);
   font: var(--type-small);
 }
+
+/* What to make for it first: its links in the ground's text, underlined as the head's links are,
+   a dot between them muted; a line's height held while they're read. */
+.makes p {
+  max-width: var(--measure-lead);
+  min-height: 1lh;
+  margin: 0;
+  color: var(--brand-muted);
+  font: var(--type-small);
+}
+
+.makes a {
+  color: var(--brand-text);
+  text-decoration: underline;
+  text-underline-offset: var(--link-underline-offset);
+}

@@ -16,10 +16,10 @@ import { AppDb } from '../../storage/db';
 import '../../ui/base.css';
 import '../../ui/tokens.css';
 import { letters, type Letters } from '../documents/letters';
-import { LetterWayIn, writtenWords } from './LetterWayIn';
+import { ForThisJob, letterWords } from './ForThisJob';
 
 /*
- * The way to a job's cover letter from its detail, as someone about to apply sees it: the made-up
+ * The way to a job's cover letter under its ways, as someone about to apply sees it: the made-up
  * transport planner, an invented posting, the real service and store over the browser's
  * IndexedDB, and a scripted AI where they have one.
  */
@@ -107,83 +107,65 @@ function world({ noAi = false, posting = POSTING, unread = false }: World = {}) 
     const mounted = createRoot(host);
     root = mounted;
     flushSync(() => {
-      mounted.render(createElement(LetterWayIn, { jobId: 'job-1', letters: shown }));
+      mounted.render(
+        createElement(ForThisJob, { jobId: 'job-1', tailorings: undefined, letters: shown }),
+      );
     });
   };
   return { made, store, ai, render };
 }
 
-const WRITE = /^Write my cover letter, about \d+(\.\d)?¢$/u;
-const heading = () => page.getByRole('heading', { name: 'Your cover letter for this job' });
+/** The link, whatever it says. */
+const link = () => page.getByRole('link', { name: /cover letter|Letter started/u });
 
-describe('the way to a job’s cover letter from its detail', () => {
-  it('offers to write it with their AI, saying who pays, and starts it at the press', async () => {
-    const { render, store, ai } = world();
-    render();
-    await expect
-      .element(
-        page.getByText(
-          'Written from your stories, in your voice, about what this job asks. You change any ' +
-            'word. Your Anthropic account pays for it.',
-        ),
-      )
-      .toBeVisible();
-    // Showing it keeps nothing.
-    expect(await store.of('job-1', PLANNER, STAMP)).toBeUndefined();
-
-    await userEvent.click(page.getByRole('button', { name: WRITE }));
-    expect(location.hash).toBe('#/documents/job-1/letter');
-    await vi.waitFor(async () => {
-      expect(ai.requests).toHaveLength(1);
-      expect((await store.of('job-1', PLANNER, STAMP))?.letter.paragraphs).toHaveLength(3);
-    });
+describe('the way to a job’s cover letter, under its ways', () => {
+  it('leads to the page to write it, and spends nothing at a press, with an AI or without', async () => {
+    for (const noAi of [false, true]) {
+      const { render, store, ai } = world({ noAi });
+      render();
+      const write = page.getByRole('link', { name: 'Write my cover letter', exact: true });
+      await expect.element(write).toHaveAttribute('href', '#/documents/job-1/letter');
+      // The page it opens says what writing it does, and who pays, before it starts.
+      await userEvent.click(write);
+      expect(location.hash).toBe('#/documents/job-1/letter');
+      expect(ai.requests).toHaveLength(0);
+      expect(await store.of('job-1', PLANNER, STAMP)).toBeUndefined();
+      root?.unmount();
+      document.body.replaceChildren();
+      location.hash = '';
+    }
   });
 
-  it('without an AI, leads to the page for them to write it', async () => {
-    const { render, store } = world({ noAi: true });
-    render();
-    await expect.element(page.getByText('Write it yourself, set as your resume is.')).toBeVisible();
-    await expect
-      .element(page.getByRole('link', { name: 'Write my cover letter' }))
-      .toHaveAttribute('href', '#/documents/job-1/letter');
-    expect(await store.of('job-1', PLANNER, STAMP)).toBeUndefined();
-  });
-
-  it('says how long the letter written for it is, with the way back to it', async () => {
+  it('says it’s started once it has words, the link the way back to it', async () => {
     const { render, made } = world();
     const offered = await made.wayIn('job-1');
     if (offered?.offer === undefined) throw new Error('It should offer writing it.');
     await made.write('job-1', PLANNER.id, offered.offer);
     render();
-    await expect.element(page.getByText('Written for this job, 29 words.')).toBeVisible();
     await expect
-      .element(page.getByRole('link', { name: 'Open your cover letter' }))
+      .element(page.getByRole('link', { name: 'Letter started' }))
       .toHaveAttribute('href', '#/documents/job-1/letter');
-    expect(page.getByRole('button', { name: WRITE }).query()).toBeNull();
   });
 
-  it('says first where its posting asks for one', async () => {
+  it('names the letter its posting asks for', async () => {
     const asking: KeptPosting = {
       ...POSTING,
       parts: [...PARTS, { headings: ['How to apply'], lines: ['Send a CV and a cover letter.'] }],
     };
     world({ posting: asking }).render();
-    await expect.element(page.getByText('Its posting asks for one.')).toBeVisible();
-    const said = [...document.querySelectorAll('section p')].map((each) => each.textContent);
-    expect(said[0]).toBe('Its posting asks for one.');
-  });
-
-  it('says nothing of the posting where it doesn’t ask for one', async () => {
-    world().render();
-    await expect.element(heading()).toBeVisible();
-    expect(page.getByText('Its posting asks for one.').query()).toBeNull();
+    await expect
+      .element(page.getByRole('link', { name: 'Write the cover letter it asks for' }))
+      .toHaveAttribute('href', '#/documents/job-1/letter');
   });
 
   it('is left out where there’s nothing to write to', async () => {
     const { render, made } = world({ posting: { ...POSTING, parts: [] } });
     render();
     expect(await made.wayIn('job-1')).toBeUndefined();
-    expect(heading().query()).toBeNull();
+    await vi.waitFor(() => {
+      expect(document.querySelector('p')).toBeNull();
+    });
+    expect(link().query()).toBeNull();
   });
 
   it('is left out where it can’t be read, and logs why', async () => {
@@ -194,11 +176,13 @@ describe('the way to a job’s cover letter from its detail', () => {
         message: 'Jobs: the way to a job’s cover letter couldn’t be read',
       });
     });
-    expect(heading().query()).toBeNull();
+    await vi.waitFor(() => {
+      expect(document.querySelector('p')).toBeNull();
+    });
   });
 });
 
-describe('how a job’s detail says its letter was written', () => {
+describe('how a job’s letter link says where it stands', () => {
   const kept = (words: readonly string[]) =>
     KeptLetter.parse({
       key: `job-1\u0000${PLANNER.id}`,
@@ -219,14 +203,12 @@ describe('how a job’s detail says its letter was written', () => {
       planted: [],
     });
 
-  it('counts the words of its paragraphs', () => {
-    expect(writtenWords(kept(['I plan routes.', 'Gladly.']))).toBe(
-      'Written for this job, 4 words.',
+  it('says it’s started once a paragraph has words, and not before', () => {
+    const way = { profileId: PLANNER.id, asked: false };
+    expect(letterWords({ ...way, kept: kept(['Gladly.']) })).toBe('Letter started');
+    expect(letterWords({ ...way, kept: kept(['', ' ']) })).toBe('Write my cover letter');
+    expect(letterWords({ ...way, asked: true, kept: kept(['', ' ']) })).toBe(
+      'Write the cover letter it asks for',
     );
-    expect(writtenWords(kept(['Gladly.']))).toBe('Written for this job, 1 word.');
-  });
-
-  it('says nothing of a letter with no words yet', () => {
-    expect(writtenWords(kept(['', ' ']))).toBeUndefined();
   });
 });
