@@ -181,24 +181,26 @@ describe("a job's posting", () => {
   it('keeps the job’s own listing’s posting when another source’s read ends after it', async () => {
     const db = new AppDb(crypto.randomUUID());
     dbs.push(db);
-    // Each read waits until it's let go, so two keeps can be under way at once.
-    const waiting: (() => void)[] = [];
+    // Each read waits until it's let go, so two keeps can be under way at once. It's let go by the
+    // markup it was given: which keep gets to its read first isn't fixed, as each first hashes its
+    // markup, and Node does that off the main thread.
+    const waiting = new Map<string, () => void>();
     const keep = postingKeeper(
       db,
       (pieces) =>
         new Promise((done) => {
-          waiting.push(() => {
+          waiting.set(pieces.map(({ markup: line }) => line).join('\n'), () => {
             done(pieces.map(({ markup: line }) => ({ headings: [], lines: [line] })));
           });
         }),
     );
     const fromRemote = keep(JOB, REMOTE, markup('From Remote OK'));
     const fromLever = keep(JOB, LEVER, markup('From Lever'));
-    await expect.poll(() => waiting.length).toBe(2);
+    await expect.poll(() => waiting.size).toBe(2);
     // The job's own listing's read ends first, then the other source's.
-    waiting[1]?.();
+    waiting.get('From Lever')?.();
     await fromLever;
-    waiting[0]?.();
+    waiting.get('From Remote OK')?.();
     await fromRemote;
     expect((await db.postings.get('job-1'))?.from).toBe('lever|harbour-ferries/7c1');
   });
