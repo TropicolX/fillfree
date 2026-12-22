@@ -303,17 +303,20 @@ function LetterPage({
           {'none' in page && (page.none === 'no profile' ? NO_PROFILE : UNWRITABLE[page.none])}
         </p>
       ) : (
-        <LetterShown
-          shown={shown}
-          letters={letters}
-          set={set}
-          count={count}
-          onWords={onWords}
-          onGone={onGone}
-          onChoose={(profileId) => {
-            onChoose(shown, profileId);
-          }}
-        />
+        // In the page's measure, so the letter's lines keep to the lead's however wide it is.
+        <div className={styles['page']}>
+          <LetterShown
+            shown={shown}
+            letters={letters}
+            set={set}
+            count={count}
+            onWords={onWords}
+            onGone={onGone}
+            onChoose={(profileId) => {
+              onChoose(shown, profileId);
+            }}
+          />
+        </div>
       )}
       <Toasts />
     </ThingPage>

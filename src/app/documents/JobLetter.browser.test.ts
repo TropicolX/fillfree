@@ -703,6 +703,8 @@ describe('a job’s cover letter as it prints', () => {
         .toBeGreaterThan(box(sheets().element()).right);
       const fitHeading = fitPart().getByRole('heading', { name: 'How you fit this job' });
       expect(box(fitHeading.element()).top).toBe(box(title.element()).top);
+      // The letter's lines keep to the lead's measure, however wide the window.
+      expect(box(part('Paragraph 1').element()).width).toBeLessThanOrEqual(540);
 
       // Under 1280px, after it, at its width, with how they fit under that.
       await page.viewport(1_279, 900);
