@@ -177,23 +177,26 @@ export function HeadWays({ main, others }: { main: ReactNode; others?: ReactNode
  * where the page couldn't be read. With `one`, it shows one thing in its list's place, which the
  * head's count and search aren't about: the page's name is its heading for screen readers alone,
  * and the thing's own title leads, with no notice over it (DESIGN 7, "One thing's page starts
- * with the thing").
+ * with the thing"). `hidden` keeps it, and what's in it, while a thing's own page shows in its
+ * place (DESIGN 7, "A thing's head").
  */
 export function PageBody({
   children,
   plain,
   one,
+  hidden = false,
 }: {
   children?: ReactNode;
   /** The page's name, as the rail says it. */
   plain?: string;
   /** The page's name, as the rail says it, said and not drawn. */
   one?: string;
+  hidden?: boolean;
 }) {
   const frame = useContext(PageFrameContext);
   const name = plain ?? one;
   return (
-    <div className={styles['body']}>
+    <div className={styles['body']} hidden={hidden}>
       {name !== undefined && (
         <h1
           ref={frame?.heading}

@@ -19,7 +19,8 @@ import { ErrorState } from '../../ui/components/States';
 import { showToast } from '../../ui/components/Toast';
 import type { Live } from '../live';
 import { Back } from '../Back';
-import { useThingTitle } from '../PageHead';
+import { HeadWays, PageBody, useThingTitle } from '../PageHead';
+import { ThingHead, ThingPage } from '../ThingHead';
 import { hrefOf, useQuery } from '../router';
 import type { ApplicationChanges } from './application-changes';
 import { ApplicationParts } from './ApplicationParts';
@@ -38,9 +39,9 @@ import { DOT } from '../../lib/text';
 
 /*
  * An application's own page (SPEC 4.11), opened from its card's title at its own address
- * ("#/applications/<id>") in place of the Applications page: the job it's for, where it stands
- * with "Move", and the way to the job; then their notes, what it told them, and what happened to
- * it.
+ * ("#/applications/<id>") in place of the Applications page: its head on the brand ground, with
+ * the job it's for, where it stands, "Move" and the way to the job; then on the body under it
+ * their notes, what it told them, and what happened to it.
  */
 
 /** No interviews, where the page isn't given a way to read them: the same list each read. */
@@ -96,77 +97,74 @@ export function ApplicationDetail({
   const titled = useThingTitle(heading);
   // Opened at a part, from a card's "What you told them" on the Interviews page.
   const asked = new URLSearchParams(useQuery()).get('focus');
+  // Where it couldn't be read, the plain card a list keeps when its page can't be read: the way
+  // back, and why, with no head to say anything in.
+  if (reading === 'unread') {
+    return (
+      <PageBody one="Applications">
+        <article className={styles['detail']}>
+          <Back to={hrefOf('applications')}>Back to your applications</Back>
+          <ErrorState
+            title={ERRORS.applicationUnread.words}
+            code={<ErrorCode error={ERRORS.applicationUnread} {...shown} />}
+          >
+            Reload the page to try again.
+          </ErrorState>
+        </article>
+      </PageBody>
+    );
+  }
+  const back = { href: hrefOf('applications'), words: 'Back to your applications' };
+  // One head, and one title in it, while it's read and once it is, so focus given the title as
+  // the page opens stays.
+  const head =
+    reading === undefined
+      ? {
+          // The head's shape, line for line, so nothing under it moves once it's read.
+          title: (
+            <>
+              <VisuallyHidden>Loading the application</VisuallyHidden>
+              <Skeleton type="head" width="medium" />
+            </>
+          ),
+          facts: <Skeleton type="lead" width="long" />,
+          progress: <StageTrackHeld />,
+          ways: <span className={styles['wayLoading']} aria-hidden="true" />,
+        }
+      : reading === 'gone'
+        ? { title: 'That application isn’t here', facts: <p>It may have been deleted.</p> }
+        : headOf({
+            opened: reading,
+            now,
+            reached,
+            onMove: (to) => {
+              // Set by a move alone, so Undo changes the track with nothing drawn.
+              setReached(goesFurther(reading.record.stage, to) ? to : undefined);
+              void moveCard(moving, id, to, { say: showToast, settled: () => undefined });
+            },
+          });
   return (
-    // Named by its heading, which the error state has none of.
-    <article
-      className={styles['detail']}
-      aria-labelledby={reading === 'unread' ? undefined : named}
+    <ThingPage
+      page="Applications"
+      named={named}
+      head={<ThingHead back={back} titleId={named} titleRef={titled} {...head} />}
     >
-      <Back to={hrefOf('applications')}>Back to your applications</Back>
-      {reading === 'unread' ? (
-        <ErrorState
-          title={ERRORS.applicationUnread.words}
-          code={<ErrorCode error={ERRORS.applicationUnread} {...shown} />}
-        >
-          Reload the page to try again.
-        </ErrorState>
-      ) : (
-        <>
-          {/* One heading while it's read and once it is, so focus given it as the page opens
-              stays. */}
-          <header className={styles['head']}>
-            <h2 id={named} ref={titled} tabIndex={-1} className={styles['title']}>
-              {reading === undefined ? (
-                <>
-                  <VisuallyHidden>Loading the application</VisuallyHidden>
-                  <Skeleton type="title" width="medium" />
-                </>
-              ) : reading === 'gone' ? (
-                'That application isn’t here'
-              ) : (
-                cardOf(reading.record, reading.job).title
-              )}
-            </h2>
-            {reading === undefined ? (
-              // The head's shape, line for line: who it's for, where it stands, and its ways.
-              <div className={styles['loading']} aria-hidden="true">
-                <Skeleton type="body" width="long" />
-                <StageTrackHeld />
-                <div className={styles['ways']}>
-                  <span className={styles['wayLoading']} />
-                </div>
-              </div>
-            ) : reading === 'gone' ? (
-              <p className={styles['none']}>It may have been deleted.</p>
-            ) : (
-              <Head
-                opened={reading}
-                now={now}
-                reached={reached}
-                onMove={(to) => {
-                  // Set by a move alone, so Undo changes the track with nothing drawn.
-                  setReached(goesFurther(reading.record.stage, to) ? to : undefined);
-                  void moveCard(moving, id, to, { say: showToast, settled: () => undefined });
-                }}
-              />
-            )}
-          </header>
-          {reading !== 'gone' && (
-            <ApplicationParts
-              record={reading?.record}
-              now={now}
-              changes={changes}
-              interviews={interviewsKept}
-              interviewChanges={interviewChanges}
-              opened={asked === 'told' ? 'told' : undefined}
-              found={found}
-              look={look}
-              writing={writing}
-            />
-          )}
-        </>
+      {reading !== 'gone' && (
+        <div className={styles['detail']}>
+          <ApplicationParts
+            record={reading?.record}
+            now={now}
+            changes={changes}
+            interviews={interviewsKept}
+            interviewChanges={interviewChanges}
+            opened={asked === 'told' ? 'told' : undefined}
+            found={found}
+            look={look}
+            writing={writing}
+          />
+        </div>
       )}
-    </article>
+    </ThingPage>
   );
 }
 
@@ -200,10 +198,10 @@ function useFound(
 }
 
 /**
- * Who it's for and where it stands, then its ways: "Move" and the way to the job, as a job
- * detail's head is.
+ * Its head once it's read: who it's for, where it stands on its way, then its ways, "Move" as the
+ * white pill and "or" the way to the job (DESIGN 7, "A thing's head").
  */
-function Head({
+function headOf({
   opened: { record, job },
   now,
   reached,
@@ -217,32 +215,37 @@ function Head({
 }) {
   const card = cardOf(record, job);
   const about = [card.company, job?.place.trim()].filter(Boolean).join(DOT);
-  return (
-    <>
-      {about !== '' && <p className={styles['about']}>{about}</p>}
-      <StageTrack record={record} now={now} reached={reached} />
-      <div className={styles['ways']}>
-        <MoveMenu
-          id={card.id}
-          title={card.title}
-          stage={card.stage}
-          look="pill"
-          onMove={(_id, to) => {
-            onMove(to);
-          }}
-        />
-        {job !== undefined ? (
-          <ButtonLink variant="link" href={hrefOf('jobs', job.id)}>
-            See the job
-          </ButtonLink>
-        ) : (
-          record.address !== undefined && (
-            <ButtonLink variant="link" href={record.address} target="_blank" rel="noreferrer">
-              Open its page
-            </ButtonLink>
-          )
-        )}
-      </div>
-    </>
-  );
+  const toTheJob =
+    job !== undefined ? (
+      <ButtonLink variant="link" href={hrefOf('jobs', job.id)}>
+        See the job
+      </ButtonLink>
+    ) : (
+      record.address !== undefined && (
+        <ButtonLink variant="link" href={record.address} target="_blank" rel="noreferrer">
+          Open its page
+        </ButtonLink>
+      )
+    );
+  return {
+    title: card.title,
+    ...(about !== '' && { facts: <p>{about}</p> }),
+    progress: <StageTrack record={record} now={now} reached={reached} />,
+    ways: (
+      <HeadWays
+        main={
+          <MoveMenu
+            id={card.id}
+            title={card.title}
+            stage={card.stage}
+            look="pill"
+            onMove={(_id, to) => {
+              onMove(to);
+            }}
+          />
+        }
+        others={toTheJob === false ? undefined : toTheJob}
+      />
+    ),
+  };
 }

@@ -216,8 +216,10 @@
   background: var(--panel);
 }
 
-/* Nothing in it, as when the head is the page's empty state and no notice is due. */
-.body:empty {
+/* Nothing in it, as when the head is the page's empty state and no notice is due; or kept while a
+   thing's page shows in its place. */
+.body:empty,
+.body[hidden] {
   display: none;
 }
 

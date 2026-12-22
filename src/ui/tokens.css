@@ -400,6 +400,7 @@
      fill, so they work on every fill in both themes. */
   --veil-hover: 0.08;
   --veil-press: 0.14;
+  --veil-end: 0.5; /* added: where an application's way ended, its segment's muted text at half */
   --press-scale: 0.98;
 
   /* Motion (added): quick, transform and opacity only. */

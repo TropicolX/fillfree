@@ -14,8 +14,8 @@ import { STAGE_NAMES } from './board';
 const GIVEN_BACK = 'react-aria-focus-scope-restore';
 
 /**
- * "Move", whose menu lists the other six stages: a link on a card, and on an application's page a
- * secondary pill with a chevron, as a job detail's ways are buttons.
+ * "Move", whose menu lists the other six stages: a link on a card, and on an application's page,
+ * its head's main way, the brand ground's white pill with a chevron (DESIGN 7, "A thing's head").
  */
 export function MoveMenu({
   id,
@@ -58,7 +58,7 @@ export function MoveMenu({
     <MenuTrigger>
       <Button
         ref={keepFocusBack}
-        variant={look === 'pill' ? 'secondary' : 'link'}
+        variant={look === 'pill' ? 'cta' : 'link'}
         aria-label={`Move: ${title}`}
       >
         Move

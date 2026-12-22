@@ -1,6 +1,6 @@
 /*
- * An application's own page, in the page's column at the lead's measure: the way back, then its
- * head.
+ * An application's own page under its head, at the lead's measure: its parts, or, where it couldn't
+ * be read, the way back and why.
  */
 .detail {
   display: flex;
@@ -9,21 +9,7 @@
   max-width: var(--measure-lead);
 }
 
-.head {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-/* The job's title, in a job detail's size, so one job's two pages read as one. */
-.title {
-  margin: 0;
-  font: var(--type-title);
-  letter-spacing: var(--type-display-tracking);
-  overflow-wrap: anywhere;
-}
-
-/* Who it's for, in the body's type, as a job detail's is. */
+/* A due step's line under it: its day and the application it's for, in the body's type. */
 .about {
   margin: 0;
   font: var(--type-body);
@@ -37,21 +23,20 @@
   font: var(--type-body);
 }
 
-/* While it's read, its lines take the head's own places, so nothing under it moves once it is. */
-.loading {
-  display: contents;
-}
-
-/* "Move", while it's read: a still shape the pill's height, in the skeletons' colour. */
+/* "Move", while it's read: a still shape the white pill's height, faint on the brand ground as its
+   skeletons are. */
 .wayLoading {
-  width: calc(var(--target) * 2);
-  height: var(--target);
+  width: calc(var(--cta-height) * 2);
+  height: var(--cta-height);
   border-radius: var(--radius-pill);
-  background: var(--upcoming-segment);
+  background: var(--brand-muted);
+  opacity: var(--veil-press);
 }
 
-/* Where it stands, a little apart from who it's for: its way from Saved to Offer, each stage a
-   segment as the side panel's bar draws one, its name and day under it. */
+/* Where it stands, under who it's for on its head's brand ground (DESIGN 7, "A thing's head"): its
+   way from Saved to Offer, each stage a segment, its name and day under it. Done in the ground's
+   text, the stage it's at on the highlighter, the ones to come as rings in its muted text; the
+   names of those reached in the ground's text, the rest, and the days, muted. */
 .track {
   display: grid;
 
@@ -59,7 +44,7 @@
   grid-auto-columns: minmax(min-content, 1fr);
   grid-auto-flow: column;
   gap: var(--space-1-5);
-  margin: var(--space-4) 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
@@ -69,7 +54,7 @@
   flex-direction: column;
   gap: var(--space-1);
   min-width: 0;
-  color: var(--panel-text);
+  color: var(--brand-text);
   font: var(--type-small);
 }
 
@@ -78,11 +63,11 @@
   height: var(--segment-height);
   margin-bottom: var(--space-1);
   border-radius: var(--radius-pill);
-  background: var(--upcoming-segment);
+  box-shadow: inset 0 0 0 var(--border-hairline) var(--brand-muted);
 }
 
 .trackDay {
-  color: var(--panel-muted);
+  color: var(--brand-muted);
   font-variant-numeric: tabular-nums;
 }
 
@@ -92,25 +77,27 @@
 }
 
 .trackStage[data-state='done'] .trackSegment {
-  background: var(--done);
+  background: var(--brand-text);
+  box-shadow: none;
 }
 
 .trackStage[data-state='current'] .trackSegment {
   background: var(--highlighter);
-  box-shadow: inset 0 0 0 var(--border-control) var(--current-ring);
-}
-
-/* Rejected or Withdrawn: where it ended, in the muted ink, an end and not an alarm. */
-.trackStage[data-end] .trackSegment {
-  background: var(--panel-muted);
   box-shadow: none;
 }
 
-/* Just reached by a move from the page: the track's tint, the highlighter filling it from the left
+/* Rejected or Withdrawn: where it ended, the muted text at half, between done and to come, an
+   end and not an alarm; its name says which. */
+.trackStage[data-end] .trackSegment {
+  background: var(--brand-muted);
+  opacity: var(--veil-end);
+}
+
+/* Just reached by a move from the page: still a ring, the highlighter filling it from the left
    (DESIGN, "The stage track"). */
 .trackStage[data-state='current'] .trackSegment[data-filling] {
-  background: var(--upcoming-segment);
-  box-shadow: none;
+  background: none;
+  box-shadow: inset 0 0 0 var(--border-hairline) var(--brand-muted);
 }
 
 .trackFill {
@@ -118,7 +105,6 @@
   inset: 0;
   border-radius: inherit;
   background: var(--highlighter);
-  box-shadow: inset 0 0 0 var(--border-control) var(--current-ring);
 }
 
 /* Offer reached: once its segment has filled, the stage swells a little and settles, as the board's
@@ -138,16 +124,7 @@
 }
 
 .trackStage[data-state='upcoming'] {
-  color: var(--panel-muted);
-}
-
-/* Its ways, "Move" and the way to the job, as far under the head as a job detail's are. */
-.ways {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3) var(--space-4);
-  align-items: center;
-  margin-top: var(--space-5);
+  color: var(--brand-muted);
 }
 
 /* Its parts, 32px apart, each under a small title, as a story's are. */
@@ -155,7 +132,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-8);
-  margin-top: calc(var(--space-8) - var(--space-6));
 }
 
 /* What to do and what was said, then who and when: one after the other, in the same order the

@@ -26,6 +26,7 @@
 
 .says {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: var(--space-2);
   align-items: flex-start;
@@ -56,15 +57,19 @@
   stroke-width: 2.2;
 }
 
-/* The title at the band's size, in its own case. */
+/* The title at the band's size, in its own case, as wide as its column, so its place held while
+   it's read has room to be drawn. */
 .title {
+  align-self: stretch;
   margin: 0;
   font: var(--type-head-band);
   letter-spacing: var(--type-step-tracking);
   overflow-wrap: anywhere;
 }
 
+/* As wide as their column, as the title is, so their place held while it's read is drawn. */
 .facts {
+  align-self: stretch;
   color: var(--brand-muted);
   font: var(--type-step-lead);
 }
@@ -92,6 +97,13 @@
 
 .standing [data-lead] {
   color: var(--brand-muted);
+}
+
+/* Where it is on its way, a little apart from the facts, at most the lead's measure wide. */
+.progress {
+  align-self: stretch;
+  max-width: var(--measure-lead);
+  margin: var(--space-2) 0 0;
 }
 
 .figure {

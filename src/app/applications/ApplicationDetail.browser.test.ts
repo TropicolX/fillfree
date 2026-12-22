@@ -258,7 +258,9 @@ describe('an application’s page', () => {
             'Fleet Planner',
             'Northwind Freight\u00a0· Ystad, Sweden',
             PLANNER_TRACK,
+            // The way to the job after "or", as a head's other ways are.
             'Move',
+            'or',
             'See the job',
           ].join(''),
         ),
@@ -269,7 +271,7 @@ describe('an application’s page', () => {
     await expect.element(opened.getByRole('button', { name: 'Move: Fleet Planner' })).toBeVisible();
   });
 
-  it('heads it as a job’s detail is: the title in its size, who it’s for in the body’s type, and “Move” a pill', async () => {
+  it('heads it as a job’s page is: the title at the band’s size, who it’s for in the lead’s type, and “Move” the white pill', async () => {
     location.hash = '#/applications/a1';
     show();
 
@@ -277,25 +279,27 @@ describe('an application’s page', () => {
     const heading = opened.getByRole('heading', { level: 2, name: 'Fleet Planner' });
     await expect.element(heading).toBeVisible();
     const title = heading.element();
-    // What the job detail's title is set in.
-    const probe = document.createElement('p');
-    probe.style.font = 'var(--type-title)';
-    document.body.append(probe);
-    const { fontSize, fontWeight, fontFamily } = getComputedStyle(probe);
-    probe.remove();
+    // What a token's font or colour is drawn as.
+    const drawn = (property: 'font' | 'color', token: string) => {
+      const probe = document.createElement('p');
+      probe.style[property] = `var(${token})`;
+      document.body.append(probe);
+      const style = getComputedStyle(probe);
+      const { fontSize, fontWeight, fontFamily, color } = style;
+      probe.remove();
+      return { fontSize, fontWeight, fontFamily, color };
+    };
+    const { fontSize, fontWeight, fontFamily } = drawn('font', '--type-head-band');
     expect(getComputedStyle(title)).toMatchObject({ fontSize, fontWeight, fontFamily });
+    expect(getComputedStyle(title).color).toBe(drawn('color', '--brand-text').color);
 
-    // Who it's for in the title's colour, not the muted one of the stage track's days.
+    // Who it's for in the lead's type, muted, as a job's facts are on its head.
     const about = opened.getByText('Northwind Freight · Ystad, Sweden').element();
-    const where = opened
-      .getByRole('list', { name: 'Stages' })
-      .getByText(shortDay(SENT, NOW), { exact: true })
-      .element();
-    expect(getComputedStyle(about).color).toBe(getComputedStyle(title).color);
-    expect(getComputedStyle(about).color).not.toBe(getComputedStyle(where).color);
+    expect(getComputedStyle(about).fontSize).toBe(drawn('font', '--type-step-lead').fontSize);
+    expect(getComputedStyle(about).color).toBe(drawn('color', '--brand-muted').color);
 
     const move = opened.getByRole('button', { name: 'Move: Fleet Planner' }).element();
-    expect(move.classList.contains(buttons['secondary'] ?? '')).toBe(true);
+    expect(move.classList.contains(buttons['cta'] ?? '')).toBe(true);
     expect(move.querySelector('svg')).not.toBeNull();
   });
 
@@ -314,7 +318,7 @@ describe('an application’s page', () => {
             ['Screening', 'not yet'],
             ['Interviewing', 'not yet'],
             ['Offer', 'not yet'],
-          )}MoveOpen its page`,
+          )}MoveorOpen its page`,
         ),
       );
     const own = opened.getByRole('link', { name: 'Open its page' });
@@ -331,7 +335,7 @@ describe('an application’s page', () => {
 
     await expect
       .poll(() => detail('Harbour Pilot').element().textContent)
-      .toMatch(headed(`Back to your applicationsHarbour Pilot${PLANNER_TRACK}MoveOpen its page`));
+      .toMatch(headed(`Back to your applicationsHarbour Pilot${PLANNER_TRACK}MoveorOpen its page`));
   });
 
   it('has no way to a page where it was added by hand with no link', async () => {
@@ -421,15 +425,19 @@ describe('an application’s page', () => {
       );
     const end = stages.getByRole('listitem').last();
     await expect.element(end).toHaveAttribute('aria-current', 'step');
-    // Its segment in the muted ink, not the highlighter of a stage it's at on the way.
+    // Its segment the head's muted text at half, not the highlighter of a stage it's at on the
+    // way, nor the white of the stages done.
     const segment = end.element().firstElementChild;
     if (segment === null) throw new Error('The end has no segment');
     const probe = document.createElement('p');
-    probe.style.color = 'var(--panel-muted)';
+    probe.style.color = 'var(--brand-muted)';
     document.body.append(probe);
     const muted = getComputedStyle(probe).color;
     probe.remove();
     expect(getComputedStyle(segment).backgroundColor).toBe(muted);
+    expect(getComputedStyle(segment).opacity).toBe(
+      getComputedStyle(document.documentElement).getPropertyValue('--veil-end').trim(),
+    );
   });
 
   it('moves it from the page, with a toast and Undo, as its card does', async () => {
@@ -507,22 +515,29 @@ describe('an application’s page', () => {
   });
 
   it('holds the head’s shape while it’s read, so nothing under it moves once it is', async () => {
-    const reading = changing<Reading>(undefined);
-    show({ application: () => reading.live });
-    location.hash = '#/applications/a1';
+    // At the dashboard's narrowest (DESIGN 9): narrower, who it's for and its ways wrap, which a
+    // line held for them can't know.
+    await page.viewport(1_024, 900);
+    try {
+      const reading = changing<Reading>(undefined);
+      show({ application: () => reading.live });
+      location.hash = '#/applications/a1';
 
-    await expect
-      .element(page.getByRole('heading', { level: 2, name: 'Loading the application' }))
-      .toBeVisible();
-    const head = () => document.querySelector('article header')?.getBoundingClientRect().height;
-    const held = head();
+      await expect
+        .element(page.getByRole('heading', { level: 2, name: 'Loading the application' }))
+        .toBeVisible();
+      const head = () => document.querySelector('article header')?.getBoundingClientRect().height;
+      const held = head();
 
-    reading.set({ record: PLANNER, job: JOB });
+      reading.set({ record: PLANNER, job: JOB });
 
-    await expect
-      .element(page.getByRole('heading', { level: 2, name: 'Fleet Planner' }))
-      .toBeVisible();
-    expect(head()).toBe(held);
+      await expect
+        .element(page.getByRole('heading', { level: 2, name: 'Fleet Planner' }))
+        .toBeVisible();
+      expect(head()).toBe(held);
+    } finally {
+      await page.viewport(414, 896);
+    }
   });
 
   it('says so where there’s no application at its address, with the way back', async () => {
