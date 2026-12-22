@@ -98,6 +98,11 @@ for (const scheme of SCHEMES) {
     // The page's head says how many pages it runs to, and the template it's set in.
     await expect(page.getByText(/^\d+ pages? to send\.$/u)).toBeVisible();
     await shoot('resume');
+    // Every template, from "Show all", which stays open as each is chosen: at 1280 two rows of
+    // the column's cards show.
+    await page
+      .getByRole('button', { name: `Show all ${String(TEMPLATE_IDS.length)} templates` })
+      .click();
     for (const id of TEMPLATE_IDS) {
       await page.getByRole('radiogroup', { name: 'Template' }).getByText(named(id)).click();
       await expect(
