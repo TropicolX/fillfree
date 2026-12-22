@@ -16,7 +16,7 @@ export function withShown(stored: readonly string[], shown: readonly string[]): 
  * the steps this page finished, so a list read before a step was finished never takes it away
  * again, even for a moment (the AI step would take a connection it had for a new one, and play its
  * moment again). A step kept as finished is counted in the day's totals (SPEC 2.9), once, where
- * `totals` is given: not on a visit, which isn't setup.
+ * `totals` is given: not on a visit, which isn't setup. `finish` resolves once both are kept.
  */
 export function useFinishedSteps(
   settings: Pick<SettingsRepository, 'get' | 'update'>,
@@ -38,7 +38,7 @@ export function useFinishedSteps(
         now.includes(step) ? now : [...now, step],
       );
       setDone((shown) => withShown(stored, shown));
-      void totals?.countOnce(`setup finished: ${step}`);
+      await totals?.countOnce(`setup finished: ${step}`);
     } catch {
       // Progress that can't be saved only costs the person a step in "finish setting up".
     }

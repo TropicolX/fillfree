@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Page, Worker } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { giveResume } from './onboarding-steps';
 import { countsToday as today, readStore } from './storage';
@@ -29,6 +29,48 @@ const chromeAiReady = (page: Page) =>
       },
     });
   });
+
+/**
+ * Holds the day's totals from the background for `ms`, as another of fillfree's pages writing to
+ * them does: a count made meanwhile is written only once the hold ends. Resolves once it's begun.
+ */
+async function holdTotals(serviceWorker: Worker, ms: number): Promise<void> {
+  await serviceWorker.evaluate(
+    (ms) =>
+      new Promise<void>((resolve) => {
+        const opening = indexedDB.open('fillfree');
+        opening.onsuccess = () => {
+          const db = opening.result;
+          const totals = db.transaction('totals', 'readwrite').objectStore('totals');
+          const scope = globalThis as unknown as { holding?: boolean };
+          const until = Date.now() + ms;
+          scope.holding = true;
+          const again = () => {
+            if (Date.now() < until) totals.count().onsuccess = again;
+            else scope.holding = false;
+          };
+          again();
+          db.close();
+          resolve();
+        };
+      }),
+    ms,
+  );
+}
+
+/** Setup from its welcome, once the welcome's count is written. */
+async function atWelcome(page: Page, extensionId: string) {
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/welcome`);
+  await expect.poll(() => today(page)).toEqual({ 'setup reached: welcome': 1 });
+}
+
+/** On to the resume step, then "Skip setup" at once, to the dashboard. */
+async function skipFromResume(page: Page, extensionId: string) {
+  await page.getByRole('button', { name: 'start applying', exact: true }).click();
+  await expect(page).toHaveURL(/#\/resume$/);
+  await page.getByRole('button', { name: 'Skip setup' }).click();
+  await expect(page).toHaveURL(`chrome-extension://${extensionId}/dashboard.html`);
+}
 
 /** From the welcome to the resume step, once it's on screen. */
 async function start(page: Page, onboarding: string) {
@@ -137,4 +179,48 @@ test('a fill of the practice form counts nothing', async ({ page, extensionId })
   expect(Object.keys(await today(page)).filter((name) => /^(fills|fields) /u.test(name))).toEqual(
     [],
   );
+});
+
+test('a step’s count being written as setup is left for the dashboard is kept', async ({
+  page,
+  serviceWorker,
+  extensionId,
+}) => {
+  await atWelcome(page, extensionId);
+  // The resume step's count waits for the hold, and "Skip setup" is pressed before it ends.
+  await holdTotals(serviceWorker, 700);
+  await skipFromResume(page, extensionId);
+  await expect
+    .poll(() => today(page))
+    .toMatchObject({ 'setup reached: welcome': 1, 'setup reached: resume': 1 });
+});
+
+test('a step finished as setup is left for the dashboard is kept, and its count', async ({
+  page,
+  serviceWorker,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/set`);
+  await expect.poll(() => today(page)).toEqual({ 'setup reached: set': 1 });
+  await holdTotals(serviceWorker, 700);
+  await page.getByRole('button', { name: 'open the dashboard' }).click();
+  await expect(page).toHaveURL(`chrome-extension://${extensionId}/dashboard.html`);
+  await expect
+    .poll(() => readStore(page, 'fillfree', 'settings', 'onboardingDone'))
+    .toEqual({ key: 'onboardingDone', value: ['set'] });
+  await expect.poll(() => today(page)).toMatchObject({ 'setup finished: set': 1 });
+});
+
+test('leaving setup waits a second at most for its writes, so one that never ends doesn’t hold the person there', async ({
+  page,
+  serviceWorker,
+  extensionId,
+}) => {
+  await atWelcome(page, extensionId);
+  await holdTotals(serviceWorker, 6000);
+  await skipFromResume(page, extensionId);
+  // The dashboard opened while the count was still held.
+  expect(
+    await serviceWorker.evaluate(() => (globalThis as unknown as { holding?: boolean }).holding),
+  ).toBe(true);
 });
