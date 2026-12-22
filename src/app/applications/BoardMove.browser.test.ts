@@ -162,8 +162,6 @@ describe('moving a card on the board', () => {
 
   it('changes both columns’ counts and shares as the card sets off, to land with it', async () => {
     await withMotion();
-    // Wide enough that both columns are in view, so the card glides across, not off.
-    await page.viewport(1024, 768);
     const { pilot } = await board();
     // Each frame from the press on: whether the card is on its way, and how each count is moving.
     const frames: { travelling: boolean; applied?: string | null; saved?: string | null }[] = [];
