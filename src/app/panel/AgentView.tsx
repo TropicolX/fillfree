@@ -10,6 +10,7 @@ import { Steps } from '../../ui/components/Progress';
 import { ErrorCode } from '../../errors/Failure';
 import { WrittenForAnAI } from '../WrittenForAnAI';
 import type { AgentShown } from './agent-panel';
+import type { AgentState } from './agent-run';
 import { agentFinishOf, agentStatus, askedHereStatus, handOverOf } from './agent-words';
 import type { ApplicationActions } from './application-actions';
 import { cardNow } from './cards';
@@ -26,12 +27,32 @@ import styles from './application.module.css';
 import own from './agent-view.module.css';
 
 /**
+ * The form's sections at a run's state, from its press on (DESIGN 7, "The run shows the form's rows
+ * from the press"): while it works, each as far as it's filled, the one with the field in hand the
+ * current one, and what's left the run's to fill, whoever's it was before; once it's over, as the
+ * run left them, each with how much is left, and the one a card asks in current. With no AI to go
+ * on with, nothing went in, and they stand as they were.
+ */
+function sectionsIn(state: AgentState, steps: readonly Step[], asked: Step | undefined) {
+  const itsOwn = new Set(steps.map(({ field }) => field.id));
+  if (state.is === 'ended' || state.is === 'failed') {
+    const phase = agentFinishOf(state) === undefined ? 'stopped' : 'finished';
+    return withLeft(sectionsOf(steps, phase, asked?.topic));
+  }
+  if (state.is === 'no-ai') return sectionsOf(steps, 'ready', undefined, itsOwn);
+  const acting = state.is === 'working' ? state.acting : undefined;
+  const inHand = steps.find(({ field }) => field.id === acting);
+  return sectionsOf(steps, 'filling', inHand?.topic, itsOwn);
+}
+
+/**
  * The auto-apply agent's run on the application beside the panel (DESIGN 8's fourth
  * moment): the application it's applying to, where the run is in a sentence, and what it has
- * done as it goes, newest last, with the one under way marked "Now". The panel's header holds
- * the stop while it works. Once it's over, what a fill's view shows (DESIGN 7, "The agent's run
- * has a fill's ways back"): the form's sections as the run left it, the log folded to its last
- * line, and "Undo the fill"; then the ways on: back to the form, and where the AI was the trouble,
+ * done as it goes, newest last, with the one under way marked "Now", over the form's sections, each
+ * filling as its fields go in (DESIGN 7, "The run shows the form's rows from the press"). The
+ * panel's header holds the stop while it works. Once it's over, what a fill's view shows (DESIGN 7,
+ * "The agent's run has a fill's ways back"): the sections as the run left them, the log folded to
+ * its last line, and "Undo the fill"; then the ways on: back to the form, and where the AI was the trouble,
  * trying again or connecting one. Where it stopped for questions on the form the panel holds, it
  * asks them on the form's own cards, one at a time, before its card to go on (DESIGN 6, "The
  * agent's stop for the person's answers").
@@ -71,7 +92,7 @@ export function AgentView({
    * there.
    */
   onShow: (id: string) => Promise<boolean>;
-  /** The run's form as the panel last read it, for its sections once the run is over. */
+  /** The run's form as the panel last read it, with what the run has filled since, for its sections. */
   steps?: readonly Step[];
   /** Takes out what the runs put into the page, where anything went in (`AgentPanel.put`). */
   onUndo?: () => void;
@@ -163,12 +184,8 @@ export function AgentView({
       ? state.ending.pause
       : undefined;
   const over = state.is === 'ended' || state.is === 'failed';
-  // Once it's over, the form's sections as the run left it, as after a fill; not while a card
-  // asks for what only the person can do, or is about to, as the card needs the room.
   const sections =
-    over && handOver === undefined && !reading && steps !== undefined && steps.length > 0
-      ? withLeft(sectionsOf(steps, agentFinishOf(state) === undefined ? 'stopped' : 'finished'))
-      : undefined;
+    steps === undefined || steps.length === 0 ? undefined : sectionsIn(state, steps, asked);
   // At the submit, or sent (DESIGN 7, "The finish"). Once "I sent it" has kept it so, the card
   // says it went; not offered once the page has said so, as it's sent and the week moved with it.
   const ended = agentFinishOf(state);

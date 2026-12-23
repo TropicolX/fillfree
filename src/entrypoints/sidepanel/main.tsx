@@ -501,6 +501,7 @@ async function start() {
       title,
       ...(site === undefined ? {} : { site }),
       puts,
+      pace: fillPace(),
       totals,
       filled: markFilled,
       keepRecord: (input) => records.keep(input),

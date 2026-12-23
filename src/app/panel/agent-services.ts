@@ -103,6 +103,8 @@ export interface AgentDeps {
   asks?: Driving['asks'];
   /** What the side panel's runs in the tab have put into its page (`Driving.puts`). */
   puts?: Driving['puts'];
+  /** How far apart what code fills goes in, as the person watches it (`Driving.pace`). */
+  pace?: number;
   /**
    * An employer that asks for no AI (SPEC 2.4): the sentence in the job's posting at an address
    * that says so, the company the application there is for, what the person chose at a company,
@@ -140,6 +142,7 @@ export function agentServices({
   filledFrom,
   asks,
   puts,
+  pace,
   noAi,
   log,
   startsAt,
@@ -217,6 +220,7 @@ export function agentServices({
         ...askedOfYourAi(given),
         ...(asks === undefined ? {} : { asks }),
         ...(puts === undefined ? {} : { puts }),
+        ...(pace === undefined ? {} : { pace }),
         navigate: navigator(tabId),
       });
       return {

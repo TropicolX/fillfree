@@ -313,6 +313,26 @@ for (const scheme of SCHEMES) {
     await shoot(panel, scheme, 'agent-undone');
   });
 
+  test(`the side panel's gallery of the agent's run stopped for an answer, ${scheme}`, async ({
+    context,
+    page,
+    extensionId,
+    serviceWorker,
+    openRouter,
+  }) => {
+    await setUp(page, extensionId);
+    const { panel } = await panelBeside(context, extensionId, GREENHOUSE);
+    await panel.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+    await expect(runStatus(panel)).toHaveText(/^Ready to fill/);
+    const { why } = await idsOn(serviceWorker, GREENHOUSE);
+    openRouter.agentSteps.push({ action: 'ask_user', ids: [why], question: 'Why this job?' });
+    await panel.getByRole('button', { name: 'Fill and answer with my AI' }).click();
+    // The form's rows as far as the run got, over the question it stopped on.
+    await expect(cardIn(panel)).toBeVisible();
+    await expect(panel.getByRole('list', { name: 'The form’s sections' })).toBeVisible();
+    await shoot(panel, scheme, 'agent-asks');
+  });
+
   test.describe(() => {
     test.use({ browserArgs: PRESSABLE_ICON });
 

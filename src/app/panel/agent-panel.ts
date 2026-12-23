@@ -32,6 +32,12 @@ export interface AgentShown {
   company?: string;
   /** The tab the application is in, once a run has been started there. */
   tabId?: number;
+  /**
+   * The fields the runs there have filled so far, by their IDs, and the frame their form is in,
+   * once it's found: the form's rows count each as it goes in (DESIGN 7, "The run shows the form's
+   * rows from the press").
+   */
+  filled?: { frame: string; ids: readonly string[] };
 }
 
 /** What the runs in a tab put into its page (`Puts`), and the frame its form was last found in. */
@@ -129,9 +135,17 @@ export function agentPanel(
     remembered.set(tabId, memory);
     const put = puts.get(tabId) ?? { address: '', put: [] };
     puts.set(tabId, put);
-    services = servicesFor(tabId, title, site, put);
+    const mine = servicesFor(tabId, title, site, put);
+    services = mine;
+    const filled = (): Pick<AgentShown, 'filled'> => {
+      const frame = mine.frame?.();
+      return frame === undefined ? {} : { filled: { frame, ids: put.put.map(([id]) => id) } };
+    };
+    put.changed = () => {
+      if (busy() && services === mine) show({ ...shown, ...filled() });
+    };
     run = agentRun(
-      services,
+      mine,
       goalFor(title),
       (state) => {
         show({
@@ -140,6 +154,7 @@ export function agentPanel(
           ...(site === undefined ? {} : { site }),
           ...(company === undefined ? {} : { company }),
           tabId,
+          ...filled(),
         });
       },
       memory,

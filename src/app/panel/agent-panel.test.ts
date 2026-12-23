@@ -364,6 +364,41 @@ describe('the agent’s run in the side panel', () => {
     expect(said.at(-1)).toEqual({ tabId: 7, frame: 'board-form', address, put: [['e1', '']] });
   });
 
+  it('shows each field a run fills as it goes in, and still once it’s over (DESIGN 7)', async () => {
+    const model = scriptedProvider([step({ action: 'stop', reason: 'Done.' })]);
+    const panel = agentPanel((_tabId, _title, _site, puts) => ({
+      route: () => Promise.resolve({ ok: true, provider: model }),
+      answers: () => Promise.resolve({ profile: undefined, saved: [], workIn: null }),
+      page: () => ({
+        ...blank(),
+        codeFirst: () => {
+          for (const id of ['e1', 'e2']) {
+            puts.put.push([id, 'Filled']);
+            puts.changed?.();
+          }
+          return Promise.resolve(2);
+        },
+      }),
+      mayUse: () => Promise.resolve(true),
+      frame: () => 'board-form',
+    }));
+    const seen: [string, readonly string[] | undefined][] = [];
+    panel.subscribe(() => {
+      const { state, filled } = panel.shown();
+      seen.push([state.is, filled?.ids]);
+    });
+
+    panel.apply(7, 'Harbour Pilot');
+    await expect.poll(() => panel.shown().state.is).toBe('ended');
+
+    expect(seen).toContainEqual(['working', ['e1']]);
+    expect(seen).toContainEqual(['working', ['e1', 'e2']]);
+    expect(panel.shown().filled).toEqual({ frame: 'board-form', ids: ['e1', 'e2'] });
+    // Back at the form, the form's own view counts them.
+    panel.back();
+    expect(panel.shown().filled).toBeUndefined();
+  });
+
   it('keeps what a tab’s runs put into its page, a run carried on adding to it', async () => {
     const address = 'https://jobs.lever.co/a/b/apply';
     const model = scriptedProvider([

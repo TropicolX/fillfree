@@ -55,6 +55,15 @@ describe('the side panel’s sections', () => {
     ]);
   });
 
+  it('while filling, the section of the field in hand is current where it’s known', () => {
+    const steps = [step('first-name', 'code'), step('resume', 'person'), step('unknown', 'model')];
+    expect(states(steps, 'filling', 'unknown')).toEqual([
+      'Contact details: upcoming',
+      'Documents: upcoming',
+      'Questions: current',
+    ]);
+  });
+
   it('once a run has done all it can, the first section with a field the form needs is current, and none where only optional ones are left', () => {
     const needed = (each: Step): Step => ({ ...each, field: { ...each.field, required: true } });
     const form = [

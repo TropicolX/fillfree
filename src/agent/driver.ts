@@ -113,6 +113,11 @@ export interface Driving {
    * (`Puts`): each fill and file this run puts in is added. Left out, none is kept.
    */
   puts?: Puts;
+  /**
+   * How far apart what code fills goes in, in milliseconds, for a run the person watches
+   * (`fillPace`); left out, as fast as the page answers.
+   */
+  pace?: number;
   /** How the driver waits between looks; a test's own, to run without a clock. */
   wait?: (ms: number) => Promise<void>;
 }
@@ -126,7 +131,15 @@ export interface Driving {
 export interface Puts {
   address: string;
   put: [id: string, was: string][];
+  /** Told each time that changes, so the panel can show a field filled as it is. */
+  changed?: () => void;
 }
+
+/** Nothing in the page is the runs' to take out any more: it moved on. */
+const startAfresh = (puts: Puts) => {
+  puts.put = [];
+  puts.changed?.();
+};
 
 /** An open question on the page, by its field, with what the form says of it. */
 export interface OpenAsked {
@@ -408,6 +421,7 @@ export function drivenPage({
   jobsLike,
   asks,
   puts,
+  pace = 0,
   wait = (ms) =>
     new Promise((done) => {
       setTimeout(done, ms);
@@ -474,11 +488,14 @@ export function drivenPage({
    */
   const keeping = (at: Where | undefined): Where | undefined => {
     if (at === undefined || puts === undefined) return at;
-    if (found) puts.put = [];
+    if (found) startAfresh(puts);
     found = true;
     const { form } = at;
     const kept = (id: string, result: FillResult) => {
-      if (result.done) puts.put.push([id, result.value]);
+      if (result.done) {
+        puts.put.push([id, result.value]);
+        puts.changed?.();
+      }
       return result;
     };
     const { attach } = form;
@@ -564,7 +581,7 @@ export function drivenPage({
       // Another page's IDs are its own: what went into the one before stays out of an undo here.
       if (puts !== undefined && puts.address !== readAt) {
         puts.address = readAt;
-        puts.put = [];
+        startAfresh(puts);
       }
       const known = await answersAt(page.address);
       // A question fillfree never guesses is the person's, or a saved answer's: never the
@@ -656,7 +673,7 @@ export function drivenPage({
         ...(assessments.length === 0 ? {} : { assessments }),
       };
     },
-    codeFirst: async () => {
+    codeFirst: async (signal?: AbortSignal) => {
       // Once, as every change to the page is: a page with no form, or one that moves on while
       // code fills it, is filled next turn, if anything, from a fresh read.
       let filled = 0;
@@ -666,7 +683,11 @@ export function drivenPage({
       const keptIn: { question: string; entryId: string }[] = [];
       try {
         await acting(async (_, { form }) => {
-          const run = await runOn(form, known);
+          const run = await runOn(form, known, {
+            pace,
+            stopped: () => signal?.aborted === true,
+            wait,
+          });
           const files = [run.attached, run.letter].filter(
             (each) => each !== undefined && 'name' in each,
           );

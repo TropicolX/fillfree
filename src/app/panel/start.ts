@@ -71,6 +71,10 @@ export const filledOf = (
   { stillIn = [] }: { stillIn?: readonly string[] },
 ) => filled.length + stillIn.length;
 
+/** A form's steps with these of its fields filled since it was read, by their IDs. */
+export const withFilled = (steps: readonly Step[], ids: readonly string[]): Step[] =>
+  steps.map((step) => (step.by !== 'nobody' && ids.includes(step.field.id) ? done(step) : step));
+
 /** A step once its field is filled: nobody's any more. */
 export const done = ({ field, topic }: Step): Step => ({
   field,
