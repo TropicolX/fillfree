@@ -187,6 +187,8 @@ export function agentRun(
   const filledByCode = ({ topic, from }: CodeFill) => {
     if (codes === undefined) {
       made += 1;
+      // A turn that ended in a wait leaves its "Now" line, as nothing was done: over as fields go in.
+      lines = lines.filter(({ time }) => time !== 'Now');
       codes = { id: `line-${String(made)}`, over: lines, filled: [] };
     }
     const { id, over, filled: soFar } = codes;
