@@ -10,6 +10,7 @@ import { Button } from '../../ui/components/Button';
 import field from '../../ui/components/field.module.css';
 import { TickPills } from '../../ui/components/TickPills';
 import { keysFor } from './AnswerCard';
+import { SELF_ID_WHY } from './answer-once-questions';
 import styles from './answer-once.module.css';
 
 /** The card's choices: each group, then "Prefer not to say", which stands alone. */
@@ -117,6 +118,7 @@ export function GroupsCard({
           </p>
         )}
       </div>
+      <p className={styles['note']}>{SELF_ID_WHY}</p>
       {onDeclineAll !== undefined && (
         <div>
           <Button variant="link" onPress={onDeclineAll}>
