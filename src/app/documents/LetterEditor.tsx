@@ -171,7 +171,7 @@ export function LetterEditor({
   const own = letter.paragraphs.every(({ from }) => from === undefined);
 
   return (
-    <div ref={sheet} className={styles['letter']} aria-busy={writing}>
+    <div ref={sheet} className={styles['letter']} data-theme="light" aria-busy={writing}>
       <Part
         name="Date"
         still={writing}

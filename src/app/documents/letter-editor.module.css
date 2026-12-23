@@ -1,7 +1,8 @@
 /* A job's cover letter as it reads, on one sheet in the page's text face: each part a box that
    grows with its words, with no border until it's hovered or has the keyboard, so it reads as a
    letter and edits in place. Parts of the frame are a line apart, paragraphs a little less, and
-   the name sits under the sign-off. */
+   the name sits under the sign-off. It's paper, white with black ink in either theme, as the page
+   beside it that it prints as is. */
 
 .letter {
   display: flex;
@@ -11,7 +12,7 @@
   /* As a page's margins are, a share of its width: a narrow sheet keeps the words their room. */
   padding: clamp(var(--space-6), 6%, var(--space-10)) clamp(var(--space-5), 7%, var(--space-12));
   border: var(--border-hairline) solid var(--card-edge);
-  background: var(--panel);
+  background: var(--document-paper);
   color: var(--panel-text);
   font: var(--type-row);
 }
