@@ -258,9 +258,10 @@
   }
 }
 
-/* A step due today or overdue on it: its edge in the highlighter's yellow, a little heavier. */
+/* A step due today or overdue on it: a band of the highlighter inside its own edge, as the next
+   story to tell has, a yellow line alone all but going on white. */
 .card.due {
-  border: var(--border-control) solid var(--highlighter);
+  box-shadow: inset 0 0 0 var(--highlighter-band) var(--highlighter);
 }
 
 .face {

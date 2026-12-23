@@ -211,6 +211,27 @@ describe('the common questions the stories cover', () => {
     }
   });
 
+  it('marks the next to tell with a band of the highlighter inside its own edge, in both themes', async () => {
+    show(BANK);
+    const region = page.getByRole('region', { name: /^Common questions/ });
+    await expect.element(region).toBeVisible();
+    const [next, open] = [...region.element().querySelectorAll('li')];
+    if (next === undefined || open === undefined) throw new Error('No cards.');
+    for (const theme of ['light', 'dark']) {
+      document.documentElement.dataset['theme'] = theme;
+      // Its edge as every card's, so it's drawn as one of them; the yellow a 2px band inside it,
+      // as a yellow line alone all but goes on white.
+      expect(getComputedStyle(next).borderTopColor, theme).toBe(
+        getComputedStyle(open).borderTopColor,
+      );
+      expect(getComputedStyle(next).boxShadow, theme).toBe(
+        'rgb(255, 228, 92) 0px 0px 0px 2px inset',
+      );
+      expect(getComputedStyle(open).boxShadow, theme).toBe('none');
+    }
+    delete document.documentElement.dataset['theme'];
+  });
+
   it('shows each covered one’s newest story, private ones apart, and offers “Tell one” where none is', async () => {
     show(BANK);
     await expect
