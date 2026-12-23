@@ -29,7 +29,30 @@ describe('the lines about a draft', () => {
     expect(draftLine(note)).toBe(
       'What you told me is in the box. Change it, or fill it in as it is.',
     );
-    expect(draftFrom(note)).toBe('From what you told me.');
+    // Their own words with no name: the line over the box says whose they are.
+    expect(draftFrom(note)).toBe('');
+    expect(draftFrom({ ...note, state: 'written' })).toBe('From what you told me.');
+  });
+
+  it('say a story’s name under its box only where the box doesn’t open with it', () => {
+    // Named by its first clause, as a story with no fact heard is: the box already says it.
+    const told = 'A week before the rush the route screen kept crashing, so I ran a call each day.';
+    const first = {
+      id: 'story-8',
+      name: 'A week before the rush the route screen kept crashing',
+      shelf: 'stories' as const,
+    };
+    expect(draftFrom(draft({ state: 'own', words: told, from: first }))).toBe('');
+    // Cut to a label's length, and with its spaces and capital as the Stories page shows it.
+    const cut = { ...first, name: 'A week before the rush  the route…' };
+    expect(draftFrom(draft({ state: 'own', words: told, from: cut }))).toBe('');
+    // A draft their AI wrote that opens with the name says where it's from alone.
+    expect(draftFrom(draft({ words: told, from: first }))).toBe('From your story.');
+    // Named by a fact, it says which story is in the box, their own words or a draft.
+    expect(draftFrom(draft({ state: 'own', words: told }))).toBe(
+      'From your story: Swapped the ferry rota.',
+    );
+    expect(draftFrom(draft({ words: told }))).toBe('From your story: Swapped the ferry rota.');
   });
 
   it('say a draft from the resume is one, naming the job and that telling more would help', () => {

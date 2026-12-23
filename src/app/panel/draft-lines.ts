@@ -33,24 +33,32 @@ export function draftLine({ state, from, swap, notQuite }: Draft): string {
 export const draftError = ({ state }: Draft) =>
   state === 'failed' ? ERRORS.draftUnwritten : undefined;
 
+/** Where it's from, then its name, if it has one, with a stop where the name has none. */
+const named = (said: string, name: string) =>
+  name === '' ? `${said}.` : /[.!?…]$/u.test(name) ? `${said}: ${name}` : `${said}: ${name}.`;
+
+/** Whether some words open with a name: its words, its stop or cut left off, case and spaces aside. */
+function opensWith(words: string, name: string): boolean {
+  const flat = (text: string) => text.replace(/\s+/gu, ' ').trim().toLowerCase();
+  const start = flat(name).replace(/[.!?…]+$/u, '');
+  return start !== '' && flat(words).startsWith(start);
+}
+
 /**
  * What a draft is written from, under its box: "From your story: Swapped the ferry rota." One from
  * the resume names the job as the resume does, and says it's the weaker way. None where nothing
- * from the resume came.
+ * from the resume came. The entry's name is said only where it tells them more than the box does:
+ * a story named by its first clause, in the box as they told it, would say its opening twice. Their
+ * own words with no more to say have no line, as the one over the box says whose they are
+ * (DESIGN 6, "A draft on the question's card", their own words).
  */
-export function draftFrom({ from, state }: Draft): string {
+export function draftFrom({ from, state, words }: Draft): string {
   if (state === 'unanswered' || state === 'failed') return '';
-  const resumed = isFromResume(from);
-  const said = resumed
-    ? 'From your resume'
-    : from.shelf === 'stories'
-      ? 'From your story'
-      : 'From what you told me';
-  const named =
-    from.name === ''
-      ? `${said}.`
-      : /[.!?…]$/u.test(from.name)
-        ? `${said}: ${from.name}`
-        : `${said}: ${from.name}.`;
-  return resumed ? `${named} Telling me more would make it stronger.` : named;
+  if (isFromResume(from)) {
+    return `${named('From your resume', from.name)} Telling me more would make it stronger.`;
+  }
+  const said = from.shelf === 'stories' ? 'From your story' : 'From what you told me';
+  const anew = from.name !== '' && !opensWith(words, from.name);
+  if (state === 'own' && !anew) return '';
+  return named(said, anew ? from.name : '');
 }

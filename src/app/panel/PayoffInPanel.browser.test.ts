@@ -87,7 +87,7 @@ describe('the story card’s payoff in the side panel', () => {
     expect(world.writings).toHaveLength(1);
   });
 
-  it('offers the story as they told it without an AI, with where it’s from and what else it covers', async () => {
+  it('offers the story as they told it without an AI, with what else it covers, and its opening said once', async () => {
     const { world } = await besideAForm((each) => {
       each.heard = undefined;
     });
@@ -97,10 +97,10 @@ describe('the story card’s payoff in the side panel', () => {
       .element(page.getByText('Your story is in the box. Change it, or fill it in as it is.'))
       .toBeVisible();
     await expect.element(page.getByRole('textbox', { name: LED })).toHaveValue(TOLD);
-    await expect
-      .element(page.getByText('From your story: Three of the crew were off sick.'))
-      .toBeVisible();
+    // Named by its first clause, the story has no line under the box to say it again: the one
+    // over the box says it's theirs.
     await expect.element(page.getByText('It also covers: helping someone.')).toBeVisible();
+    await expect.element(page.getByText(/^From your story/)).not.toBeInTheDocument();
     expect(world.writings).toEqual([]);
   });
 });
