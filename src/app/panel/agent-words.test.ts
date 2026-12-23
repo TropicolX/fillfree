@@ -9,6 +9,7 @@ import {
   agentStatus,
   applyCaption,
   applyName,
+  askedHereStatus,
   failedSaid,
   handOverOf,
   movedLine,
@@ -125,6 +126,57 @@ describe('what the panel says of the agent’s run', () => {
       'You didn’t allow fillfree on careers.northwind.example, so it stopped. Nothing was sent.',
     );
     expect(handOverOf(no)).toBeUndefined();
+  });
+
+  // DESIGN 6, "The agent's stop for the person's answers": asked on the panel's own cards.
+  it('counts the questions it stopped on where the panel asks them on its cards, then what’s left for the page', () => {
+    const one = ended({ why: 'asked', ask: { fields: [{ id: 'e4', words: 'Work sample' }] } });
+    const two = ended({
+      why: 'asked',
+      ask: {
+        fields: [
+          { id: 'e4', words: 'Work sample' },
+          { id: 'e7', words: 'How do you say your name?' },
+        ],
+      },
+    });
+    expect(askedHereStatus(one)).toBe('It needs you for a question.');
+    expect(askedHereStatus(two)).toBe('It needs you for 2 questions.');
+    // Once no card asks: what's still for the page, or that the answers went in.
+    expect(askedHereStatus(two, [{ id: 'e7', words: 'How do you say your name?' }])).toBe(
+      'It needs you for a question on the page.',
+    );
+    expect(askedHereStatus(two, [])).toBe('Your answers are in.');
+    expect(askedHereStatus(ended({ why: 'asked', ask: { said: 'Which sample?' } }))).toBe(
+      undefined,
+    );
+    expect(askedHereStatus(ended({ why: 'paused', pause: { why: 'bot-check' } }))).toBe(undefined);
+  });
+
+  it('after the cards, names only what’s still for the page, and with none, asks to go on', () => {
+    const two = ended({
+      why: 'asked',
+      ask: {
+        fields: [
+          { id: 'e4', words: 'Work sample' },
+          { id: 'e7', words: 'How do you say your name?' },
+        ],
+      },
+    });
+    expect(handOverOf(two, [])).toEqual({
+      question: 'Go on with the application?',
+      go: 'Carry on',
+      caption: 'fillfree goes on from where the page is now.',
+    });
+    expect(handOverOf(two, [{ id: 'e7', words: 'How do you say your name?' }])).toEqual({
+      question: 'Answered it on the page?',
+      go: 'Carry on',
+      caption: 'fillfree goes on from where the page is now.',
+      ask: { fields: [{ id: 'e7', words: 'How do you say your name?' }] },
+    });
+    // Where its AI named no field, there were no cards: the card is as it was.
+    const said = ended({ why: 'asked', ask: { said: 'Which sample?' } });
+    expect(handOverOf(said, [])).toEqual(handOverOf(said));
   });
 
   it('says the employer asks for no AI, by its name where it’s known, and that their AI was asked nothing', () => {

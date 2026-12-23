@@ -3,6 +3,7 @@ import { stepsLeft } from '../../engine/run';
 import type { FieldOption } from '../../page/snapshot/fields';
 import type { Filled } from '../onboarding/narrate';
 import { withKnown } from './answering';
+import { dealsCards } from './cards';
 import type { Desk } from './desk';
 import { askedBy } from './run-words';
 
@@ -25,7 +26,7 @@ export function ticking(desk: Desk, settle: () => Promise<void>) {
     const asked = desk.seen();
     const answers = desk.held;
     if (asked.is !== 'application' || desk.busy() || answers === undefined) return;
-    if (asked.run.state !== 'filled' && asked.run.state !== 'nothing') return;
+    if (!dealsCards(asked)) return;
     const step = asked.steps.find((each) => each.field.id === id);
     const form = desk.formIn(asked.tabId, asked.frame);
     const { tick: press } = form;

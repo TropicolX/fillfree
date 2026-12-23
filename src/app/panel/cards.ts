@@ -111,6 +111,11 @@ export interface Known {
   kept?: readonly KeptOffer[];
   /** The boxes that list only what's typed into them, by their fields' IDs: searched, not opened. */
   typed?: readonly string[];
+  /**
+   * The questions asked, by their fields' IDs, where only some of the form's are: those the
+   * agent's run stopped for the person on (DESIGN 6, "The agent's stop for the person's answers").
+   */
+  only?: readonly string[];
 }
 
 const WORDS: Partial<Record<Step['field']['kind'], WordsType>> = {
@@ -257,9 +262,10 @@ function lastFor(ask: Ask, kept: KeptOffer | undefined): Last | undefined {
  */
 export const cardsFor = (
   steps: readonly Step[],
-  { resumeKept = true, form = steps, kept = [], typed = [] }: Known = {},
+  { resumeKept = true, form = steps, kept = [], typed = [], only }: Known = {},
 ): Card[] =>
   stepsLeft(steps).flatMap((step) => {
+    if (only !== undefined && !only.includes(step.field.id)) return [];
     const ask = askFor(step, typed.includes(step.field.id));
     if (ask === undefined) return [];
     const { id, label, group, hint } = step.field;
@@ -297,6 +303,19 @@ export const fitOf = (
     : search === undefined
       ? { kind: 'option', option: answer, sure: true }
       : { kind: 'text', text: answer.label, sure: true, search };
+
+/**
+ * Whether the panel asks a form's questions on cards now: once a run has had its go, or there's
+ * nothing for one to fill, and while the agent's stop holds the form for the questions it
+ * stopped on (`held`), whatever the panel's own run has done.
+ */
+export const dealsCards = ({
+  run,
+  held,
+}: {
+  run: { state: string };
+  held?: readonly string[] | undefined;
+}): boolean => held !== undefined || run.state === 'filled' || run.state === 'nothing';
 
 /**
  * The card the panel shows now: the first question it can ask that isn't set aside (skipped,

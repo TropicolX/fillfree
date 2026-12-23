@@ -25,7 +25,7 @@ import type { NoAiChoice } from '../../companies/no-ai-choice';
 import { ticking } from './ticking';
 import { searching } from './searching';
 import { capturing } from './capturing';
-import { cardNow, cardsFor, type KeptOffer } from './cards';
+import { cardNow, cardsFor, dealsCards, type KeptOffer } from './cards';
 import { drafting } from './drafting';
 import { resumableIn } from './drafts';
 import { oneTapping } from './one-tap';
@@ -127,9 +127,21 @@ export function createApplication({
   // The pages the person asked fillfree to read where it waits to be asked (SPEC 2.4), by tab.
   const askedPages = new Set<string>();
   const listeners = new Set<() => void>();
+  // Where the agent's run stopped for the person's answers: its tab and frame, and the questions
+  // it stopped on (DESIGN 6, "The agent's stop for the person's answers"). None at any other time.
+  let stopAt: { tabId: number; frame: string; ids: readonly string[] } | undefined;
+  /** An application as shown: with the questions the agent's stop holds, on its form alone. */
+  const heldIn = (next: Seen): Seen => {
+    if (next.is !== 'application') return next;
+    if (stopAt?.tabId === next.tabId && stopAt.frame === next.frame) {
+      return { ...next, held: stopAt.ids };
+    }
+    const { held, ...rest } = next;
+    return held === undefined ? next : rest;
+  };
   const show = (next: Seen) => {
     // With what came for the tap card meanwhile, which what waited on the page didn't see.
-    seen = tap.latest(next);
+    seen = tap.latest(heldIn(next));
     for (const listener of listeners) listener();
   };
   // The latest look is the only one that counts: an older one that answers late is dropped.
@@ -246,9 +258,13 @@ export function createApplication({
   const cardShown = (tabId: number, title: string): string | undefined => {
     if (seen.is !== 'application' || seen.tabId !== tabId || seen.title !== title) return undefined;
     if (seen.changing !== null) return undefined;
-    if (seen.run.state !== 'filled' && seen.run.state !== 'nothing') return undefined;
-    const { steps, aside, resumeKept, typed } = seen;
-    return cardNow(steps, aside, { resumeKept, typed })?.id;
+    if (!dealsCards(seen)) return undefined;
+    const { steps, aside, resumeKept, typed, held } = seen;
+    return cardNow(steps, aside, {
+      resumeKept,
+      typed,
+      ...(held === undefined ? {} : { only: held }),
+    })?.id;
   };
   // Their AI's sorts and matches for a form as they come: what comes while a run is on waits for
   // its end.
@@ -954,6 +970,19 @@ export function createApplication({
     keepTyped: typed.keep,
     /** Looks at the page again, when asked. */
     again: () => lookNow(),
+    /**
+     * Holds the form where the agent's run stopped for the person's answers, its questions asked
+     * on cards there and nowhere else, or lets it go where `at` is none (`AgentPanel.asked`).
+     */
+    hold: (at: { tabId: number; frame: string; ids: readonly string[] } | undefined) => {
+      const same =
+        stopAt?.tabId === at?.tabId &&
+        stopAt?.frame === at?.frame &&
+        stopAt?.ids.join('\n') === at?.ids.join('\n');
+      if (same) return;
+      stopAt = at;
+      show(seen);
+    },
     /** Reads a page fillfree reads only when asked: the person asked, for this page. */
     readHere: () => {
       if (seen.is !== 'ask') return Promise.resolve();

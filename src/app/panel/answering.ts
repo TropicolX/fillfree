@@ -7,7 +7,7 @@ import { KEPT_FILE_LIMIT, toBase64 } from '../../files/kept-file';
 import { logger } from '../../lib/logger';
 import type { Field, FieldOption } from '../../page/snapshot/fields';
 import type { Filled } from '../onboarding/narrate';
-import { fitOf, keptUnder } from './cards';
+import { dealsCards, fitOf, keptUnder } from './cards';
 import type { Desk } from './desk';
 import { applicationAt } from './drafts';
 import { askedBy } from './run-words';
@@ -36,7 +36,7 @@ export function answering(desk: Desk, settle: () => Promise<void>) {
     const asked = desk.seen();
     const answers = desk.held;
     if (asked.is !== 'application' || desk.busy() || answers === undefined) return;
-    if (asked.run.state !== 'filled' && asked.run.state !== 'nothing') return;
+    if (!dealsCards(asked)) return;
     // An answer gone back to is changed: its question as it was asked, over what was answered.
     const back = asked.changing?.step.field.id === id ? asked.changing : null;
     const step = back?.step ?? asked.steps.find((each) => each.field.id === id);
@@ -138,7 +138,7 @@ export function answering(desk: Desk, settle: () => Promise<void>) {
     const asked = desk.seen();
     const answers = desk.held;
     if (asked.is !== 'application' || desk.busy() || answers === undefined) return;
-    if (asked.run.state !== 'filled' && asked.run.state !== 'nothing') return;
+    if (!dealsCards(asked)) return;
     const step = asked.steps.find((each) => each.field.id === id);
     const form = desk.formIn(asked.tabId, asked.frame);
     const { attach: put } = form;

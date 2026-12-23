@@ -5,6 +5,7 @@ import {
   cardNow,
   cardProblem,
   cardsFor,
+  dealsCards,
   fitOf,
   keptUnder,
   MOST_BUTTONS,
@@ -416,6 +417,31 @@ describe('the card the panel shows now', () => {
     expect(cardNow(steps, [name.id])?.question).toBe('Phone');
     expect(cardNow(steps, [name.id, phone.id])).toBeUndefined();
     expect(cardNow([], [])).toBeUndefined();
+  });
+
+  // DESIGN 6, "The agent's stop for the person's answers".
+  it('asks only the questions named, where only some are: those the agent stopped on', () => {
+    const [name, phone, site] = [
+      field('Preferred name'),
+      field('Phone', { kind: 'tel' }),
+      field('Website', { kind: 'url' }),
+    ];
+    const steps = [yours(name), yours(phone), yours(site)];
+
+    expect(cardsFor(steps, { only: [site.id, phone.id] }).map(({ question }) => question)).toEqual([
+      'Phone',
+      'Website',
+    ]);
+    expect(cardNow(steps, [phone.id], { only: [site.id, phone.id] })?.question).toBe('Website');
+    expect(cardNow(steps, [], { only: [] })).toBeUndefined();
+  });
+
+  it('is dealt once a run has had its go, or has nothing to fill, and while the agent’s stop holds the form', () => {
+    expect(dealsCards({ run: { state: 'filled' } })).toBe(true);
+    expect(dealsCards({ run: { state: 'nothing' } })).toBe(true);
+    expect(dealsCards({ run: { state: 'ready' } })).toBe(false);
+    expect(dealsCards({ run: { state: 'filling' } })).toBe(false);
+    expect(dealsCards({ run: { state: 'ready' }, held: ['e4'] })).toBe(true);
   });
 });
 
