@@ -1,4 +1,5 @@
 import tokens from '../../ui/tokens.css?raw';
+import { actionsOf, wayOn } from '../fill/actions';
 import { snapshotOf, type Field } from '../snapshot/fields';
 import type { ElementIds } from '../snapshot/ids';
 import rings from './marks.css?raw';
@@ -92,6 +93,9 @@ const DOING: Record<Acting['doing'], string> = {
 /** Space between what the agent acts on and its ring: outside a person's ring, should both be. */
 const ACTING_GAP = { x: 4, y: 4 };
 
+/** The words on the way on's tag, once fillfree has asked all it can: it's theirs to press. */
+const YOUR_TURN = 'Your turn';
+
 /** How light a background may be and still be a dark page's: the light of a mid grey. */
 const DARK = 0.18;
 
@@ -170,10 +174,10 @@ function around(elements: readonly Element[]): DOMRect | undefined {
 /** The fields marked on a page, while any are. */
 export interface Marks {
   /**
-   * Marks these fields, by the IDs a read gave them, and what the agent is acting on, in place of
-   * any marked before.
+   * Marks these fields, by the IDs a read gave them, what the agent is acting on, and the form's
+   * way on, in place of any marked before. The way on is brought into view as it's first marked.
    */
-  show: (ids: readonly string[], acting?: Acting) => number;
+  show: (ids: readonly string[], acting?: Acting, onward?: boolean) => number;
   /** Takes every mark off, and the layer with them. */
   clear: () => void;
   /**
@@ -187,6 +191,8 @@ export interface Marks {
   flashing: () => boolean[];
   /** The agent's ring, where it's drawn, its tag's words, and whether it's a dark page's. */
   acting: () => { box: DOMRect; words: string; dark: boolean } | undefined;
+  /** The way on's ring, where it's drawn, and its tag's words. */
+  onward: () => { box: DOMRect; words: string } | undefined;
 }
 
 /** Marks for a page, drawn in fillfree's layer while there are fields to mark. */
@@ -203,6 +209,10 @@ export function marksOn(page: Document, ids: ElementIds, hostname?: string): Mar
   let frame: number | undefined;
   // The agent's ring, among those marked, while there is one.
   let agent: { ring: HTMLElement; words: string; dark: boolean } | undefined;
+  // The way on's ring while there is one, and the button last brought into view, so it's brought
+  // once: the rings are asked again as the person works, and the page isn't taken back each time.
+  let way: HTMLElement | undefined;
+  let brought: Element | undefined;
 
   const place = () => {
     frame = undefined;
@@ -235,6 +245,8 @@ export function marksOn(page: Document, ids: ElementIds, hostname?: string): Mar
     frame = undefined;
     marked = [];
     agent = undefined;
+    way = undefined;
+    brought = undefined;
     layer?.close();
     layer = undefined;
   };
@@ -250,14 +262,41 @@ export function marksOn(page: Document, ids: ElementIds, hostname?: string): Mar
       .flatMap(withWords);
   };
 
+  /** Scrolls an element to the middle of the window: at once with reduced motion. */
+  const toMiddle = (element: Element) => {
+    const still = view?.matchMedia('(prefers-reduced-motion: reduce)').matches === true;
+    seenBox(element).scrollIntoView({
+      block: 'center',
+      inline: 'nearest',
+      behavior: still ? 'instant' : 'smooth',
+    });
+  };
+
+  /** Flashes a ring, off then on again at the next frame, so a second ask flashes it again. */
+  const flash = (ring: HTMLElement) => {
+    ring.classList.remove('flash');
+    view?.requestAnimationFrame(() => {
+      ring.classList.add('flash');
+    });
+    ring.addEventListener(
+      'animationend',
+      () => {
+        ring.classList.remove('flash');
+      },
+      { once: true },
+    );
+  };
+
   return {
-    show: (wanted, acting) => {
+    show: (wanted, acting, onward) => {
       const fields = snapshotOf(page, ids);
       const elements = wanted
         .map((id) => ({ id, members: membersOf(fields, id) }))
         .filter(({ members }) => members.length > 0);
       const doing = acting === undefined ? undefined : ids.elementOf(acting.id);
-      if (elements.length === 0 && doing === undefined) {
+      const on = onward === true ? wayOn(actionsOf(page, ids)) : undefined;
+      const send = on === undefined ? undefined : ids.elementOf(on.id);
+      if (elements.length === 0 && doing === undefined && send === undefined) {
         clear();
         return 0;
       }
@@ -266,6 +305,7 @@ export function marksOn(page: Document, ids: ElementIds, hostname?: string): Mar
       const { root } = layer;
       for (const { ring } of marked) ring.remove();
       agent = undefined;
+      way = undefined;
       marked = elements.map(({ id, members }) => {
         const ring = page.createElement('div');
         ring.className = 'mark';
@@ -286,6 +326,22 @@ export function marksOn(page: Document, ids: ElementIds, hostname?: string): Mar
         marked.push({ seen: [box], gap: ACTING_GAP, ring });
         agent = { ring, words: DOING[acting.doing], dark };
       }
+      if (send !== undefined) {
+        const ring = page.createElement('div');
+        ring.className = 'mark way';
+        const tag = page.createElement('span');
+        tag.className = 'tag';
+        tag.textContent = YOUR_TURN;
+        ring.append(tag);
+        root.append(ring);
+        marked.push({ seen: [seenBox(send)], gap: ACTING_GAP, ring });
+        way = ring;
+        if (brought !== send) {
+          brought = send;
+          toMiddle(send);
+          flash(ring);
+        }
+      } else brought = undefined;
       place();
       view?.addEventListener('scroll', soon, true);
       view?.addEventListener('resize', soon);
@@ -306,27 +362,9 @@ export function marksOn(page: Document, ids: ElementIds, hostname?: string): Mar
       const [first] = membersOf(snapshotOf(page, ids), id);
       if (first?.isConnected !== true) return false;
       // With reduced motion the page jumps there, and the ring fades once (marks.css).
-      const still = view?.matchMedia('(prefers-reduced-motion: reduce)').matches === true;
-      seenBox(first).scrollIntoView({
-        block: 'center',
-        inline: 'nearest',
-        behavior: still ? 'instant' : 'smooth',
-      });
+      toMiddle(first);
       const ring = marked.find((each) => each.id === id)?.ring;
-      if (ring !== undefined) {
-        // Off, then on again at the next frame, so a second press flashes it again.
-        ring.classList.remove('flash');
-        view?.requestAnimationFrame(() => {
-          ring.classList.add('flash');
-        });
-        ring.addEventListener(
-          'animationend',
-          () => {
-            ring.classList.remove('flash');
-          },
-          { once: true },
-        );
-      }
+      if (ring !== undefined) flash(ring);
       return true;
     },
     boxes: () => marked.map(({ ring }) => (ring.hidden ? undefined : ring.getBoundingClientRect())),
@@ -335,5 +373,9 @@ export function marksOn(page: Document, ids: ElementIds, hostname?: string): Mar
       agent === undefined || agent.ring.hidden
         ? undefined
         : { box: agent.ring.getBoundingClientRect(), words: agent.words, dark: agent.dark },
+    onward: () =>
+      way === undefined || way.hidden
+        ? undefined
+        : { box: way.getBoundingClientRect(), words: YOUR_TURN },
   };
 }

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { ElementIds } from '../snapshot/ids';
-import { actionsOf, pressAction, scrollPage } from './actions';
+import { actionsOf, pressAction, scrollPage, wayOn } from './actions';
 
 /*
  * The buttons and links the auto-apply agent may press, read and pressed on a real page as
@@ -127,6 +127,30 @@ describe('what the agent may press, read', () => {
 
     expect(first).toMatchObject({ label: 'Submit application', locked: true, submits: true });
     expect(then).toMatchObject({ id: first?.id, locked: false });
+  });
+});
+
+describe('the way on from a form, once every card is done (DESIGN 7)', () => {
+  const wayOnOf = (html: string) => wayOn(actionsOf(page(html), new ElementIds()))?.label;
+
+  it('is its submit, or on a form of several steps, the button to the next', () => {
+    expect(
+      wayOnOf(`<form><button type="button">Add another</button><button>Send it</button></form>`),
+    ).toBe('Send it');
+    expect(
+      wayOnOf(
+        `<form><button type="button">Back</button><button type="button">Save and continue</button></form>`,
+      ),
+    ).toBe('Save and continue');
+  });
+
+  it('is nothing where the submit is held back, even with a next step, or there’s no way on', () => {
+    expect(
+      wayOnOf(
+        `<form><button type="button">Continue</button><button disabled>Send it</button></form>`,
+      ),
+    ).toBeUndefined();
+    expect(wayOnOf(`<form><button type="button">Back</button></form>`)).toBeUndefined();
   });
 });
 

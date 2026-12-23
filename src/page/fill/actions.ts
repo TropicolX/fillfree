@@ -37,6 +37,8 @@ const SENDS = /\b(submit|send|finish|complete)\b/i;
 const APPLIES = /\bapply\b/i;
 /** The whole of what a button says when it only moves a form of several steps on, or back. */
 const A_STEP = /^(next|continue|save and continue|review|back|previous)( step)?$/i;
+/** The same, where the button moves the form on, to its next step. */
+const A_STEP_ON = /^(next|continue|save and continue|review)( step)?$/i;
 /** A link's words that move an application on, where it isn't in a form or a dialog. */
 const MOVES_ON = /\b(apply|continue|next)\b/i;
 const IN_THE_FORM = 'form, [role="dialog"], dialog';
@@ -136,6 +138,19 @@ export function actionsOf(root: Document | Element, ids: ElementIds): PageAction
       },
     ];
   });
+}
+
+/**
+ * The way on from a form once the person has done all fillfree asked (DESIGN 7, "The way on, once
+ * every card is done"): its submit, or on a form with none, the button to its next step. A submit
+ * held back until the form is done isn't it, and nor is anything else then.
+ */
+export function wayOn(actions: readonly PageAction[]): PageAction | undefined {
+  const sends = actions.filter((action) => action.submits);
+  if (sends.length > 0) return sends.find((action) => !action.locked);
+  return actions.find(
+    (action) => action.role === 'button' && !action.locked && A_STEP_ON.test(action.label),
+  );
 }
 
 /** Where a press can land: a button or a link, or something inside one. */

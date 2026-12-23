@@ -75,7 +75,7 @@ export default defineContentScript({
       port.onMessage.addListener((message) => {
         const asked = MarksAsked.safeParse(message);
         if (asked.success && asked.data.frame === frame) {
-          marks.show(asked.data.ids, asked.data.acting);
+          marks.show(asked.data.ids, asked.data.acting, asked.data.onward === true);
         }
       });
       port.onDisconnect.addListener(() => {

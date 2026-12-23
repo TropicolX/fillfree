@@ -286,3 +286,76 @@ describe('showing the person a field, at “Show me” (DESIGN 6)', () => {
     expect(window.scrollY).toBe(2000);
   });
 });
+
+describe('ringing the way on once every card is done (DESIGN 7)', () => {
+  const offMiddle = (box: DOMRect) => Math.abs(box.top + box.height / 2 - window.innerHeight / 2);
+
+  /** A made-up form with its way on far down the page, read as a run reads it. */
+  function sending(button = '<button type="submit">Send it</button>') {
+    document.body.innerHTML = `
+      <form>
+        <label>First name <input name="first"></label>
+        <div style="height: 3000px"></div>
+        ${button}
+      </form>
+      <div style="height: 3000px"></div>`;
+    const ids = new ElementIds();
+    snapshotOf(document, ids);
+    const way = document.querySelector('button');
+    if (way === null) throw new Error('No button');
+    return { ids, box: () => way.getBoundingClientRect() };
+  }
+
+  it('rings it as theirs to press, saying so, and brings it to the middle the first time only', async () => {
+    const { ids, box } = sending();
+    const marks = marksOn(document, ids, 'jobs.example.com');
+    expect(offMiddle(box())).toBeGreaterThan(1000);
+
+    expect(marks.show([], undefined, true)).toBe(1);
+
+    await expect.poll(() => offMiddle(box())).toBeLessThan(2);
+    const button = box();
+    expect(marks.onward()).toEqual({
+      box: expect.objectContaining({
+        left: button.left - 4,
+        top: button.top - 4,
+        width: button.width + 8,
+        height: button.height + 8,
+      }) as DOMRect,
+      words: 'Your turn',
+    });
+    await expect.poll(() => marks.flashing()).toEqual([true]);
+
+    // Asked again as they scroll away, it stays where they put it.
+    window.scrollTo(0, 0);
+    expect(marks.show([], undefined, true)).toBe(1);
+    await frame();
+    expect(window.scrollY).toBe(0);
+
+    // Not asked for, it goes with the layer.
+    expect(marks.show([])).toBe(0);
+    expect(marks.onward()).toBeUndefined();
+    expect([...document.body.children].map(({ tagName }) => tagName)).toEqual(['FORM', 'DIV']);
+  });
+
+  it('rings a form’s next step where it has no submit', () => {
+    const { ids } = sending('<button type="button">Next</button>');
+    const marks = marksOn(document, ids, 'jobs.example.com');
+
+    expect(marks.show([], undefined, true)).toBe(1);
+    expect(marks.onward()?.words).toBe('Your turn');
+  });
+
+  it('rings nothing and moves nothing where the submit can’t be pressed, or there’s none', () => {
+    const { ids } = sending('<button type="submit" disabled>Send it</button>');
+    const marks = marksOn(document, ids, 'jobs.example.com');
+
+    expect(marks.show([], undefined, true)).toBe(0);
+    expect(marks.onward()).toBeUndefined();
+    expect(window.scrollY).toBe(0);
+
+    const none = sending('<button type="button">Add another</button>');
+    expect(marksOn(document, none.ids, 'jobs.example.com').show([], undefined, true)).toBe(0);
+    expect(window.scrollY).toBe(0);
+  });
+});

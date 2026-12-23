@@ -369,10 +369,15 @@ export function ringLine(tabId: number): RingLine {
     gone = true;
   });
   return {
-    ask: (frame, ids, acting) => {
+    ask: (frame, ids, acting, onward) => {
       if (gone) return;
       try {
-        port.postMessage({ frame, ids: [...ids], ...(acting === undefined ? {} : { acting }) });
+        port.postMessage({
+          frame,
+          ids: [...ids],
+          ...(acting === undefined ? {} : { acting }),
+          ...(onward === true ? { onward: true } : {}),
+        });
       } catch {
         gone = true;
       }

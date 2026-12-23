@@ -76,3 +76,14 @@
   background: var(--agent-mark-dark-page);
   color: var(--on-agent-mark-dark-page);
 }
+
+/*
+ * The way on from the form, its submit or its next step's button, once fillfree has asked all it
+ * can (DESIGN 7): the person's ring, as far out as the agent's, with the same tag in the
+ * highlighter, "Your turn", so it's read as theirs to press, not a field to fill. fillfree never
+ * presses it.
+ */
+.way .tag {
+  background: var(--highlighter);
+  color: var(--on-highlighter);
+}

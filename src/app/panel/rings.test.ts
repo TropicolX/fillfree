@@ -112,6 +112,27 @@ describe('what’s ringed on the page', () => {
   });
 });
 
+describe('ringing the way on once every card is done (DESIGN 7)', () => {
+  it('rings it once the run has had its go and no card is left, answered or skipped', () => {
+    expect(ringsOf(beside(FILLED, [NAME, EMAIL]))?.onward).toBe(true);
+    // A card skipped is set aside: its field stays ringed, and the way on is next.
+    const skipped = { ...beside(FILLED, [NAME, SPONSOR]), aside: ['e3'] };
+    expect(ringsOf(skipped)).toEqual({ tabId: 7, frame: 'top', ids: ['e3'], onward: true });
+    // Nothing fillfree could fill, every card answered.
+    expect(ringsOf(beside({ state: 'nothing', yours: 1 }, [NAME]))?.onward).toBe(true);
+  });
+
+  it('rings it not while a card asks, an answer is gone back to, or the run stopped or is on', () => {
+    expect(ringsOf(beside(FILLED, [NAME, SPONSOR]))?.onward).toBeUndefined();
+    const changing = { ...beside(FILLED, [NAME]), changing: { step: NAME, answer: 'Linnea' } };
+    expect(ringsOf(changing as Seen)?.onward).toBeUndefined();
+    expect(
+      ringsOf(beside({ state: 'stopped', filled: 1, total: 2 }, [NAME]))?.onward,
+    ).toBeUndefined();
+    expect(ringsOf(beside({ state: 'filling' }, [NAME]))).toBeUndefined();
+  });
+});
+
 describe('keeping the rings in step with the panel', () => {
   /** A panel whose state the test sets, and a line that writes down what it's asked. */
   function world(first: Seen) {
@@ -132,9 +153,9 @@ describe('keeping the rings in step with the panel', () => {
       const end = { gone: false };
       ends.push(end);
       return {
-        ask: (frame, ids, acting) =>
+        ask: (frame, ids, acting, onward) =>
           said.push(
-            `ask ${frame} ${ids.join(',')}${acting === undefined ? '' : ` ${acting.doing} ${acting.id}`}`,
+            `ask ${frame} ${ids.join(',')}${acting === undefined ? '' : ` ${acting.doing} ${acting.id}`}${onward === true ? ' onward' : ''}`,
           ),
         letGo: () => said.push(`let go ${String(tabId)}`),
         gone: () => end.gone,
@@ -154,16 +175,17 @@ describe('keeping the rings in step with the panel', () => {
     becomes(beside(FILLED, [WHY, SPONSOR]));
     // The person answered one on its card.
     becomes(beside(FILLED, [WHY, { ...SPONSOR, by: 'nobody', why: 'filled' }]));
+    // And the other: with no card left, the way on is theirs, on the same line.
     becomes(beside(FILLED, [{ ...WHY, by: 'nobody', why: 'filled' }]));
     becomes(beside(FILLED, [SPONSOR]));
+    becomes(beside({ state: 'ready', fillable: 1, total: 2 }, [SPONSOR]));
     stop();
 
     expect(said).toEqual([
       'open 7',
       'ask top e2,e3',
       'ask top e2',
-      'let go 7',
-      'open 7',
+      'ask top  onward',
       'ask top e3',
       'let go 7',
     ]);
