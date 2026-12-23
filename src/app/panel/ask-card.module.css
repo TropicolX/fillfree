@@ -76,6 +76,18 @@
   justify-content: space-between;
 }
 
+/* "Fill it in", and what holds it out of reach while a draft is written in, which takes no room of
+   its own. It comes ready as the last line is in, as a tap card's "Use this" does. */
+.ready {
+  display: contents;
+}
+
+.ready > button {
+  transition:
+    transform var(--duration-quick) var(--ease-out),
+    opacity var(--duration-base) var(--ease-out);
+}
+
 /* The card's links with "Skip" (DESIGN 6, "Other ways to answer"), on a row of their own under
    "Fill it in" at every width, whatever comes or goes. Each link is a full target high, so links
    that wrap need no gap between their rows. */

@@ -452,7 +452,7 @@ export function WhyCard({
             setEmpty(false);
           }}
         />
-        <LandsOver landing={landing} box={draftBox} words={draft.words} />
+        <LandsOver landing={landing} box={draftBox} words={draft.words} look={styles['box']} />
         <p className={styles['note']}>
           {draft.byAi
             ? 'Your AI wrote this from your taps. Change anything before you use it.'

@@ -355,7 +355,7 @@ export function TapCard({
               setEmpty(false);
             }}
           />
-          <LandsOver landing={landing} box={draftBox} words={draft} />
+          <LandsOver landing={landing} box={draftBox} words={draft} look={styles['box']} />
           <p className={styles['note']}>
             {byAi
               ? 'Your AI wrote this from your taps. Change anything before you use it.'

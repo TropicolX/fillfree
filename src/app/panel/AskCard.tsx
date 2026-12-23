@@ -5,6 +5,7 @@ import type { FieldOption } from '../../page/snapshot/fields';
 import { brokenBy, rulesOf } from '../../questions/rules';
 import { Button } from '../../ui/components/Button';
 import card from '../../ui/components/card.module.css';
+import { useDraftLanding } from '../../ui/components/DraftLanding';
 import { Field } from '../../ui/components/Field';
 import { SayIt, type Speech } from '../../ui/components/SayIt';
 import { pickTime } from '../../ui/components/moment';
@@ -190,11 +191,17 @@ function Asking({
   // The box follows the draft as it comes, and empties as another story is swapped to, until
   // that story's draft does.
   const fromId = draft?.from.id;
-  const [arrivedBefore, setArrivedBefore] = useState({ fromId, arrived });
+  const [arrivedBefore, setArrivedBefore] = useState({ fromId, arrived, writing });
+  // What their AI has just written is written into the box (DESIGN 6, "Written in"): not words
+  // they've read already, as a version they picked and a story swapped back to are.
+  const landing = useDraftLanding();
+  const lands = ask.with === 'words' && ask.lines === 'several';
   if (arrived !== arrivedBefore.arrived || fromId !== arrivedBefore.fromId) {
-    setArrivedBefore({ fromId, arrived });
+    setArrivedBefore({ fromId, arrived, writing });
     if (arrived !== undefined) setWords(arrived);
     else if (fromId !== undefined && arrivedBefore.fromId !== undefined) setWords('');
+    const wrote = draft?.state === 'written' && draft.box === undefined && arrivedBefore.writing;
+    if (wrote && lands) landing.start();
   }
   useEffect(() => {
     if (draft?.state === 'waiting') onWriteDraft?.();
@@ -266,9 +273,10 @@ function Asking({
   const shown = useContext(ShownAt);
   const tone = useTone(onTone, {
     words,
-    put: (said) => {
+    put: (said, byAi) => {
       setWords(said);
       setProblem(undefined);
+      if (byAi && lands) landing.start();
     },
     empty: () => {
       setProblem(WRITE_FIRST);
@@ -340,13 +348,15 @@ function Asking({
     if (why === undefined) answer(words);
     else setProblem(why);
   };
-  // "Fill it in" waits only while fillfree is busy at the card: an answer on its way, their words
-  // said again in a tone, a draft not yet begun. Waiting on them, it's pressed and says what for: a
-  // disabled button can't say why, and can't be focused to find out.
-  const busy = going || toning || (writing && nothing);
   // Two versions, or one piece an entry lacks, stand in the box's place: their own presses are
   // the way on, and nothing is filled in from the card until one is made.
   const picking = two !== undefined || asksOne !== undefined;
+  // What's in the box is still being written in, and isn't used until it's all there.
+  const landingNow = landing.writing && lands && !picking;
+  // "Fill it in" waits only while fillfree is busy at the card: an answer on its way, their words
+  // said again in a tone, a draft not yet begun or still being written in. Waiting on them, it's
+  // pressed and says what for: a disabled button can't say why, and can't be focused to find out.
+  const busy = going || toning || (writing && nothing) || landingNow;
   const skip = (
     <Button variant="link" isDisabled={going} onPress={onSkip}>
       {given === undefined
@@ -680,6 +690,7 @@ function Asking({
                     isDisabled={going}
                     isReadOnly={writing || toning}
                     end={trigger}
+                    {...(lands ? { landing } : {})}
                     {...(broken !== undefined
                       ? {
                           help: `${broken.why.charAt(0).toUpperCase()}${broken.why.slice(1)}. Change it before you fill it in.`,
@@ -706,7 +717,9 @@ function Asking({
           )}
           {said !== '' && <p className={card['caption']}>{said}</p>}
           {covers !== '' && <p className={card['caption']}>{covers}</p>}
-          {notQuite !== undefined && <NotQuiteMe going={going} onReason={notQuite} />}
+          {notQuite !== undefined && (
+            <NotQuiteMe going={going} waits={landingNow} onReason={notQuite} />
+          )}
           {learned !== '' && (
             <p aria-hidden="true" className={card['caption']}>
               {learned}
@@ -724,9 +737,13 @@ function Asking({
               </Button>
             ) : (
               !picking && (
-                <Button variant="primary" type="submit" isDisabled={busy}>
-                  Fill it in
-                </Button>
+                // While the draft is written in, a press here is the card's, finishing the writing:
+                // on a button only disabled, it would be the button's by the time it's let go.
+                <span className={styles['ready']} inert={landingNow}>
+                  <Button variant="primary" type="submit" isDisabled={busy}>
+                    Fill it in
+                  </Button>
+                </span>
               )
             )}
             {another === undefined &&

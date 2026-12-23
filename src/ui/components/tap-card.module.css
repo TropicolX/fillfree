@@ -148,38 +148,6 @@ textarea.box.gives {
   resize: none;
 }
 
-/* A draft landing: the same box drawn over it, where it lies, with the draft written in on the
-   highlighter, its lines where the box's own lie unseen under it, so it wraps as a box does, not
-   balanced, and its marks reach past the words into the padding (`DraftLanding` sets it), not by
-   a margin. Its caret shows once the draft is written, as the box has the keyboard. The step the
-   box is in holds it (`.step`). */
-
-.under {
-  color: transparent;
-  caret-color: var(--panel-text);
-}
-
-/* While it's written in, the drawn caret is the box's: its own shows as the last line is
-   written. */
-.under.beingWritten {
-  caret-color: transparent;
-}
-
-.over {
-  position: absolute;
-  overflow: hidden;
-  border-color: transparent;
-  background: none;
-  white-space: pre-wrap;
-  overflow-wrap: break-word;
-  text-wrap: wrap;
-  pointer-events: none;
-}
-
-.over > span {
-  margin-inline: 0;
-}
-
 /* Who wrote the draft, and that it's theirs to change: the card's weightiest line, so in the type
    a connect card's note is in, not the caption's 12 pixels. */
 .note {

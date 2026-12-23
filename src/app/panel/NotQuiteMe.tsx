@@ -27,10 +27,16 @@ export const TAUGHT: Readonly<Record<NotQuite, string>> = {
  */
 export function NotQuiteMe({
   going,
+  waits,
   onReason,
 }: {
   /** Whether an answer is on its way into the form: no reason is taken meanwhile. */
   going: boolean;
+  /**
+   * Whether the draft is still being written in: the link is there, unavailable, and a press on it
+   * is the card's, which finishes the writing and does no more.
+   */
+  waits: boolean;
   onReason: (reason: NotQuite) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -63,10 +69,11 @@ export function NotQuiteMe({
 
   if (!open) {
     return (
-      <p className={styles['line']}>
+      <p className={styles['line']} inert={waits}>
         <Button
           ref={link}
           variant="link"
+          isDisabled={waits}
           onPress={() => {
             moved.current = true;
             setOpen(true);

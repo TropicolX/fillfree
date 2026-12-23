@@ -9,6 +9,7 @@ import {
   type TextFieldProps,
 } from 'react-aria-components';
 import { grow, useGrow } from '../grow';
+import { LandsOver, type Landing } from './DraftLanding';
 import { LineBox } from './LineBox';
 import styles from './field.module.css';
 
@@ -41,6 +42,11 @@ export interface FieldProps extends Omit<TextFieldProps, 'className' | 'style' |
    * Nothing there where it's left out, or empty.
    */
   end?: ReactNode;
+  /**
+   * Where a text area's words can be a draft just written, its landing (`useDraftLanding`): it's
+   * written in over the box. Given or left out for good, as the box is drawn anew where it changes.
+   */
+  landing?: Landing;
   /** A button beside the box, such as "Add", so an error under them doesn't move it. */
   action?: ReactNode;
 }
@@ -55,10 +61,11 @@ export function Field({
   grows,
   start,
   end,
+  landing,
   action,
   ...props
 }: FieldProps) {
-  const input = [styles['input'], multiline && styles['textarea'], grows && styles['grows']]
+  const look = [styles['input'], multiline && styles['textarea'], grows && styles['grows']]
     .filter(Boolean)
     .join(' ');
   // A text area is as tall as what's in it, set from outside or typed, so all of it shows.
@@ -68,16 +75,19 @@ export function Field({
   const box = multiline ? (
     <TextArea
       ref={area}
-      className={input}
+      className={`${look} ${landing?.under ?? ''}`.trim()}
       placeholder={placeholder}
       onInput={(event) => {
         grow(event.currentTarget);
       }}
     />
   ) : grows ? (
-    <LineBox box={area} words={words} className={input} placeholder={placeholder} />
+    <LineBox box={area} words={words} className={look} placeholder={placeholder} />
   ) : (
-    <Input className={input} placeholder={placeholder} />
+    <Input className={look} placeholder={placeholder} />
+  );
+  const over = landing !== undefined && (
+    <LandsOver landing={landing} box={area} words={words} look={look} />
   );
   return (
     // Only an error from outside sets isInvalid: a false here would switch React Aria's own
@@ -91,10 +101,10 @@ export function Field({
         <>
           {label !== undefined && <Label className={styles['label']}>{label}</Label>}
           {action === undefined ? (
-            boxed(box, start, end)
+            boxed(box, start, end, over)
           ) : (
             <div className={styles['withAction']}>
-              {boxed(box, start, end)}
+              {boxed(box, start, end, over)}
               {action}
             </div>
           )}
@@ -110,11 +120,14 @@ export function Field({
   );
 }
 
-/** The box, with its mark at its start and its control in its end, where it has them. */
-function boxed(box: ReactNode, start: ReactNode, end: ReactNode) {
+/**
+ * The box, with its mark at its start and its control in its end, where it has them, and what's
+ * drawn over it (`false` where nothing ever is).
+ */
+function boxed(box: ReactNode, start: ReactNode, end: ReactNode, over: ReactNode) {
   const marked = start !== undefined && start !== null;
   const ended = end !== undefined && end !== null;
-  if (!marked && !ended) return box;
+  if (!marked && !ended && over === false) return box;
   return (
     <div className={styles['boxed']} data-start={marked || undefined} data-end={ended || undefined}>
       {marked && (
@@ -124,6 +137,7 @@ function boxed(box: ReactNode, start: ReactNode, end: ReactNode) {
       )}
       {box}
       {end}
+      {over}
     </div>
   );
 }
