@@ -283,7 +283,7 @@ function groupOf(
         other.form === element.form,
     );
     if (radio) return members.includes(element) ? members : [element];
-    return members.length > 1 ? members : undefined;
+    return members.length > 1 ? withUnnamed(members, seen) : undefined;
   }
   if (element.getAttribute('role') === 'radio') {
     const group = element.closest('[role="radiogroup"]');
@@ -292,6 +292,25 @@ function groupOf(
   // A question asked as buttons that say whether they're pressed: one choice among them.
   const buttons = answerButtons(element);
   return buttons.length > 0 ? buttons : undefined;
+}
+
+/**
+ * A named group's boxes, with the boxes beside them that have no name, where all they share holds
+ * nothing else a person can see: Lever's "Custom" pronouns box, which only opens a box to write
+ * in, is one of the group's choices, as a group that holds nothing but boxes is one question.
+ */
+function withUnnamed(members: HTMLInputElement[], seen: ReadonlySet<Element>): Element[] {
+  const holder = holderOf(members);
+  if (holder === null) return members;
+  const controls = [...holder.querySelectorAll('*')].filter((each) => seen.has(each));
+  const boxes = controls.filter(
+    (each): each is HTMLInputElement =>
+      each instanceof HTMLInputElement && each.type === 'checkbox',
+  );
+  const theirs = boxes.every((box) => members.includes(box) || box.name === '');
+  return boxes.length > members.length && boxes.length === controls.length && theirs
+    ? boxes
+    : members;
 }
 
 /** The nearest element holding every member of a group. */
