@@ -17,17 +17,20 @@
  * went through the dark under it, a muddy grey for a third of a second. Hidden till its moment, so
  * a card held back by `data-at` isn't drawn early, and whole from its first frame: `in` in one step
  * at its start. Hidden by opacity, not `visibility`, so a card that takes focus as it comes still
- * can. What's on it that moves on its own keeps its own, and what the card adds once it has arrived
- * (`Paper` marks it) shows at once.
+ * can. What's on it fades with the card's own delay, carried as `--paper-at`, since base.css sets
+ * `--at` back to none inside anything with `data-at`. What's on it that moves on its own keeps its
+ * own, and what the card adds once it has arrived (`Paper` marks it) shows at once.
  */
 .paper {
+  --paper-at: var(--at, 0s);
+
   animation:
-    paper var(--moment-up) var(--ease-out) var(--at, 0s) both,
-    in var(--moment-up) steps(1, jump-start) var(--at, 0s) both;
+    paper var(--moment-up) var(--ease-out) var(--paper-at) both,
+    in var(--moment-up) steps(1, jump-start) var(--paper-at) both;
 }
 
 :where(.paper:not([data-arrived]) > [data-theme='light'] > *) {
-  animation: in var(--moment-up) var(--ease-out) var(--at, 0s) both;
+  animation: in var(--moment-up) var(--ease-out) var(--paper-at, 0s) both;
 }
 
 .in {

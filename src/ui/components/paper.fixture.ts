@@ -3,11 +3,15 @@
  * of the way through, the card and all it sits in are drawn whole, and only what's on it is faded.
  */
 
-/** Every animation under `room` held `ms` into its own run, past any delay before it. */
+/**
+ * Every animation under `room` held at one moment: `ms` into the room's own rise, past the delay
+ * before it.
+ */
 export function heldAt(room: Element, ms: number): void {
+  const start = room.getAnimations()[0]?.effect?.getTiming().delay ?? 0;
   for (const each of room.getAnimations({ subtree: true })) {
     each.pause();
-    each.currentTime = (each.effect?.getTiming().delay ?? 0) + ms;
+    each.currentTime = start + ms;
   }
 }
 
