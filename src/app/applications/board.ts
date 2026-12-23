@@ -9,6 +9,7 @@ import {
 } from '../../tracker/record';
 import { shortDay } from '../short-day';
 import { dayOf } from './next-steps';
+import { staysOf } from './stays';
 
 /*
  * The tracker's board (SPEC 4.11): SPEC's seven stages, each a column of the applications that
@@ -70,17 +71,18 @@ export interface Column {
 }
 
 /**
- * When an application came to the stage it's at: its last move, where that was to it; else, past
- * Saved, the day it was sent; else when it was first kept.
+ * When an application came to the stage it's at: the move that brought it there, which one put
+ * back the same day isn't; else, past Saved, the day it was sent; else when it was first kept.
  */
-export function cameAt({
-  stage,
-  moves,
-  sentAt,
-  createdAt,
-}: Pick<ApplicationRecord, 'stage' | 'moves' | 'sentAt' | 'createdAt'>): number {
-  const last = moves.at(-1);
-  if (last?.to === stage) return last.at;
+export function cameAt(
+  record: Pick<
+    ApplicationRecord,
+    'stage' | 'moves' | 'sentAt' | 'createdAt' | 'byHand' | 'imported'
+  >,
+): number {
+  const { stage, sentAt, createdAt } = record;
+  const last = staysOf(record).at(-1);
+  if (last?.stage === stage && last.at !== undefined) return last.at;
   if (stage !== 'saved' && sentAt !== undefined) return sentAt;
   return createdAt;
 }

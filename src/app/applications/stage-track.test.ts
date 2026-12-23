@@ -89,6 +89,31 @@ describe('an application’s stage track', () => {
     ]);
   });
 
+  it('leaves out a move put back the same day: the day it had stays, and it never got there', () => {
+    const slip = [moved('interviewing', 9), moved('offer', 12), moved('interviewing', 12)];
+    const interviewing = kept({ stage: 'interviewing', sentAt: KEPT + 3 * DAY, moves: slip });
+    expect(read(interviewing)).toEqual([
+      'saved done +0',
+      'applied done +3',
+      'screening done',
+      'interviewing current +9',
+      'offer upcoming',
+    ]);
+    // Rejected since, it got as far as Interviewing.
+    const rejected = kept({
+      stage: 'rejected',
+      sentAt: KEPT + 3 * DAY,
+      moves: [...slip, moved('rejected', 20)],
+    });
+    expect(read(rejected)).toEqual([
+      'saved done +0',
+      'applied done +3',
+      'screening done',
+      'interviewing done +9',
+      'rejected current +20',
+    ]);
+  });
+
   it('gives the stage it was added or imported at the day it came in, and none to those before', () => {
     expect(read(kept({ stage: 'screening', byHand: { stage: 'screening' } }))).toEqual([
       'saved done',
