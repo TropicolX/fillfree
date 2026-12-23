@@ -143,27 +143,26 @@ function declined(field: Field): Fit | undefined {
 }
 
 /**
- * An answer picked from a list, fitted: its words in a text field, or its option in a list. A
- * yes or no to a status is an option starting with the word, or one saying it. In a "tick all
- * that apply" group only a decline is ticked: one answer may not be all that applies.
+ * An answer picked from a list, fitted: its words in a text field, its option in a list, or its
+ * one box in a "tick all that apply" group, as the one answer they saved is all they said. A yes
+ * or no to a status is an option starting with the word, or one saying it.
  */
 function picked(field: Field, answer: Standing, status?: Status): Fit | undefined {
   const choice = answer.choice;
-  if (choice === 'not-say' || field.kind === 'checkboxes') {
-    return choice === 'not-say' ? declined(field) : undefined;
-  }
+  if (choice === 'not-say') return declined(field);
   if (status === 'veteran' && choice === 'yes' && asksProtected(field)) return undefined;
-  if (!OPTION_KINDS.has(field.kind)) return fit(field, answerWords(answer));
+  const boxes = field.kind === 'checkboxes';
+  if (!boxes && !OPTION_KINDS.has(field.kind)) return fit(field, answerWords(answer));
+  const one = (option: FieldOption | undefined) =>
+    boxes ? ticksFit(option === undefined ? undefined : [option]) : optionFit(option);
   if (status !== undefined && (choice === 'yes' || choice === 'no')) {
     const byWord = fitYesNo(field, choice === 'yes');
     if (byWord !== undefined) return byWord;
     const pattern = STATUS[status][choice];
-    return optionFit(pattern === undefined ? undefined : optionSaying(field, pattern, pattern));
+    return one(pattern === undefined ? undefined : optionSaying(field, pattern, pattern));
   }
   const reads = READS[answer.topic]?.[choice];
-  return optionFit(
-    reads === undefined ? undefined : optionSaying(field, reads.exact, reads.within),
-  );
+  return one(reads === undefined ? undefined : optionSaying(field, reads.exact, reads.within));
 }
 
 /** A yes, a no or "prefer not to say", fitted as a status is. */
@@ -458,6 +457,15 @@ export function selfIdFit(
   const answer = savedFor(topic, saved);
   if (answer === undefined) return undefined;
   if (answer.topic === 'ethnicity') return ethnicityFit(field, answer);
+  // A gender group to tick all that apply, from someone who said they're trans: their gender's
+  // box alone isn't all that applies, so the group is theirs.
+  if (
+    field.kind === 'checkboxes' &&
+    answer.topic === 'gender' &&
+    savedFor('transgender', saved)?.choice === 'yes'
+  ) {
+    return undefined;
+  }
   const status =
     answer.topic === 'disability' || answer.topic === 'veteran' || answer.topic === 'transgender'
       ? answer.topic

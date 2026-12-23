@@ -171,6 +171,7 @@ for (const [index, address] of SITES.entries()) {
         { topic: 'ethnicity', choice: 'not-say' },
         { topic: 'disability', choice: 'not-say' },
         { topic: 'veteran', choice: 'not-say' },
+        { topic: 'pronouns', choice: 'they' },
       ],
     );
     if (AI) {

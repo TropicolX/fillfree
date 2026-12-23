@@ -171,7 +171,7 @@ describe('ethnicity from the groups that describe them', () => {
       },
     );
     expect(picked(split, 'ethnicity', ofGroups('asian'))).toBeUndefined();
-    // One answer to another question may not be all that applies: only a decline is ticked.
+    // Another question's one saved answer ticks its one box, as it's all they said.
     const orientation = asked(
       'Sexual orientation (select all that apply)',
       ['Gay', 'Queer', 'Prefer not to say'],
@@ -181,10 +181,65 @@ describe('ethnicity from the groups that describe them', () => {
     );
     expect(
       picked(orientation, 'sexual-orientation', [{ topic: 'orientation', choice: 'gay' }]),
-    ).toBeUndefined();
+    ).toBe('Gay');
     expect(
       picked(orientation, 'sexual-orientation', [{ topic: 'orientation', choice: 'not-say' }]),
     ).toBe('Prefer not to say');
+  });
+
+  it('ticks the box for the pronouns they saved in a group of boxes, and leaves a group without one', () => {
+    const pronouns = asked(
+      'Pronouns',
+      [
+        'He/him',
+        'She/her',
+        'They/them',
+        'Xe/xem',
+        'Ze/hir',
+        'Ey/em',
+        'Hir/hir',
+        'Fae/faer',
+        'Hu/hu',
+        'Use name only',
+        'Custom',
+      ],
+      { kind: 'checkboxes' },
+    );
+    for (const [choice, box] of [
+      ['he', 'He/him'],
+      ['she', 'She/her'],
+      ['they', 'They/them'],
+    ] as const) {
+      expect(picked(pronouns, 'pronouns', [{ topic: 'pronouns', choice }])).toBe(box);
+    }
+    // No box declines here: using their name only is another answer, not "prefer not to say".
+    expect(
+      picked(pronouns, 'pronouns', [{ topic: 'pronouns', choice: 'not-say' }]),
+    ).toBeUndefined();
+    // "She/they" is neither she/her nor they/them, so a group with only that is theirs.
+    const mixed = asked('Pronouns', ['He/they', 'She/they'], { kind: 'checkboxes' });
+    expect(picked(mixed, 'pronouns', [{ topic: 'pronouns', choice: 'they' }])).toBeUndefined();
+  });
+
+  it('ticks a gender’s box, but not for someone who said they’re trans, whose group it is', () => {
+    const gender = asked(
+      'Gender identity (select all that apply)',
+      ['Man', 'Woman', 'Non-binary', 'Transgender', 'Prefer not to say'],
+      { kind: 'checkboxes' },
+    );
+    expect(picked(gender, 'gender', [{ topic: 'gender', choice: 'woman' }])).toBe('Woman');
+    expect(
+      picked(gender, 'gender', [
+        { topic: 'gender', choice: 'woman' },
+        { topic: 'transgender', choice: 'no' },
+      ]),
+    ).toBe('Woman');
+    expect(
+      picked(gender, 'gender', [
+        { topic: 'gender', choice: 'woman' },
+        { topic: 'transgender', choice: 'yes' },
+      ]),
+    ).toBeUndefined();
   });
 
   it('writes the groups in a text field, and never answers being a person of colour', () => {
