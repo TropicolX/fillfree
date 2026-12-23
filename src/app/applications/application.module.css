@@ -337,11 +337,18 @@
   flex-wrap: wrap;
   gap: var(--space-3);
   align-items: flex-start;
+  transition: opacity var(--duration-quick) var(--ease-out);
 }
 
 .addingWords {
   flex: 1 1 16rem;
   min-width: 0;
+}
+
+/* While a step is edited, the add row waits where it is, its own look faded as an unavailable
+   button's is: in the fields' unavailable fill, two boxes and Add read as broken, not resting. */
+.adding[data-paused] {
+  opacity: var(--disabled-opacity);
 }
 
 /* The people on it, a row each, with "Add a contact" or its form under them. */
