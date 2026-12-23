@@ -173,6 +173,22 @@ const linesTaken = (page: Page, title: string, words: string) =>
     throw new Error(`Nothing in the card says ${words}.`);
   }, words);
 
+test('ChatGPT’s “How this works” says where the plan’s usage goes, and folds away again', async ({
+  page,
+  extensionId,
+}) => {
+  await openAiStep(page, extensionId);
+  const plan = card(page, 'Your ChatGPT plan');
+  const more = plan.getByRole('button', { name: 'How this works' });
+  const said = plan.getByText(/^fillfree signs in with your ChatGPT account/);
+  await expect(said).toBeHidden();
+  await more.click();
+  await expect(more).toHaveAttribute('aria-expanded', 'true');
+  await expect(said).toContainText('You can see and manage that usage in your ChatGPT settings.');
+  await more.click();
+  await expect(said).toBeHidden();
+});
+
 test('a card’s note keeps its sentence whole, its “How this works” after it', async ({
   page,
   extensionId,
@@ -182,6 +198,9 @@ test('a card’s note keeps its sentence whole, its “How this works” after i
   await openAiStep(page, extensionId);
   const sentence = 'Free models may keep what you send.';
   expect(await linesTaken(page, 'Free AI with OpenRouter', sentence)).toBe(1);
+  expect(
+    await linesTaken(page, 'Your ChatGPT plan', 'What you send counts toward your plan’s limits.'),
+  ).toBe(1);
 
   // Connected, and the window narrower, the note half the card.
   await page.setViewportSize({ width: 760, height: 900 });
@@ -627,6 +646,14 @@ test('the two it recommends stand side by side, the others a list under them, an
     ),
   );
   expect(feet[1]?.y).toBeCloseTo(feet[0]?.y ?? 0, 0);
+  // Each card says what sending means on one line over its button, its words on the other's line,
+  // so neither has a blank row where the other has words.
+  const [said, kept] = await Promise.all([
+    lineOf(page, 'Your ChatGPT plan', 'What you send counts toward your plan’s limits.'),
+    lineOf(page, 'Free AI with OpenRouter', 'Free models may keep what you send.'),
+  ]);
+  expect(said).toBeCloseTo(kept, 0);
+  expect(said).toBeLessThanOrEqual(feet[0]?.y ?? 0);
   // The link to the others, their title, under the two at the step's left edge; then the others,
   // one row each down the step's width, in order, each button at its row's end and within it.
   const title = await page.getByRole('heading', { name: 'Other ways to connect' }).boundingBox();
