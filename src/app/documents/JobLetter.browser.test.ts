@@ -300,6 +300,31 @@ describe('a job’s cover letter page', () => {
     await expect.element(page.getByRole('link', { name: 'Connect an AI' })).not.toBeInTheDocument();
   });
 
+  it('is white paper with black ink in either theme, as the page it prints as is', async () => {
+    onTestFinished(() => {
+      delete document.documentElement.dataset['theme'];
+    });
+    await show({ kept: WRITTEN });
+    const line = part('Greeting');
+    await expect.element(line).toBeVisible();
+    const sheet = line.element().closest('[data-theme="light"]');
+    if (sheet === null) throw new Error('The letter has no sheet.');
+    const drawn = () => {
+      const { backgroundColor, borderTopColor } = getComputedStyle(sheet);
+      return {
+        paper: backgroundColor,
+        edge: borderTopColor,
+        ink: getComputedStyle(line.element()).color,
+      };
+    };
+    const light = drawn();
+    expect(light.paper).toBe('rgb(255, 255, 255)');
+    expect(light.ink).toBe('rgb(14, 15, 26)');
+
+    document.documentElement.dataset['theme'] = 'dark';
+    expect(drawn()).toEqual(light);
+  });
+
   it('opens with its letter set as it prints, never saying it couldn’t be first', async () => {
     // Each time the page changes: whether it says the letter couldn't be shown as it prints.
     const said: boolean[] = [];
