@@ -113,6 +113,9 @@ it('brings its card in whole over the dark, only what’s on it fading in, once 
     // Not drawn while it waits its turn.
     heldAt(room, -100);
     expect(getComputedStyle(room).opacity).toBe('0');
+    // Whole as its rise begins.
+    heldAt(room, 1);
+    expect(getComputedStyle(room).opacity).toBe('1');
     // A little way in: the card whole, rising, its words on their way.
     heldAt(room, 60);
     expect(fadedAround(card)).toEqual([]);
