@@ -123,3 +123,42 @@ it('brings its card in whole over the dark, only what’s on it fading in, once 
     delete document.documentElement.dataset['theme'];
   }
 });
+
+it('shows at once what its card adds once it has arrived, not with the card’s fade', async () => {
+  await withMotion();
+  const host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+  const shown = (...lines: string[]) => {
+    flushSync(() => {
+      root?.render(
+        createElement(PracticePanel, {
+          job: 'Deck Officer',
+          run: { state: 'empty' },
+          sections: [{ label: 'Questions', state: 'current' }],
+          entries: [],
+          card: createElement(
+            'section',
+            { 'data-theme': 'light' },
+            lines.map((line) => createElement('p', { key: line }, line)),
+          ),
+          onFill: none,
+          onStop: none,
+          onUndo: none,
+          onAddResume: none,
+        }),
+      );
+    });
+  };
+  shown('Why this job?');
+  const room = page.getByText('Why this job?').element().parentElement?.parentElement;
+  if (!room) throw new Error('No card.');
+  for (const each of room.getAnimations({ subtree: true })) each.finish();
+  await expect.poll(() => room.hasAttribute('data-arrived')).toBe(true);
+
+  shown('Why this job?', 'Your answer is saved for next time.');
+
+  const added = page.getByText('Your answer is saved for next time.').element();
+  expect(added.getAnimations()).toEqual([]);
+  expect(getComputedStyle(added).opacity).toBe('1');
+});

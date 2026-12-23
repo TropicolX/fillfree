@@ -4,8 +4,7 @@ import { STRONG_FIT } from '../../jobs/fit/fit';
 import { ActivityLog } from '../../ui/components/ActivityLog';
 import { isLinkedIn } from '../../page/layer/layer';
 import { Button } from '../../ui/components/Button';
-import { at } from '../../ui/components/moment';
-import moment from '../../ui/components/moment.module.css';
+import { Paper } from '../../ui/components/Paper';
 import { FitScore, Steps } from '../../ui/components/Progress';
 import { ErrorState } from '../../ui/components/States';
 import keptLine from '../../ui/components/tap-card.module.css';
@@ -468,11 +467,7 @@ function Run({
             </p>
           )}
           {opening === null && card !== undefined && asked !== undefined && (
-            <div
-              key={cardKey}
-              className={moment['paper']}
-              {...(cardKey === afterFill ? at(5) : {})}
-            >
+            <Paper key={cardKey} stagger={cardKey === afterFill ? 5 : undefined}>
               {tapping ? (
                 <TapCard
                   kind={tap.kind}
@@ -603,7 +598,7 @@ function Run({
                   {...(found?.id === card.id ? { found } : {})}
                 />
               )}
-            </div>
+            </Paper>
           )}
           {/* New facts in what they just wrote, offered to keep (DESIGN 6): under the card that
               came next, as it stops nothing. "No thanks" takes the block away, and with it
