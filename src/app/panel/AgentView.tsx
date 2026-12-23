@@ -113,6 +113,9 @@ export function AgentView({
   const left = form === undefined ? [] : stepsLeft(form.seen.steps).map(({ field }) => field.id);
   const read = form?.seen.steps.some(({ field }) => held?.includes(field.id)) === true;
   const here = form !== undefined && held !== undefined && read && stoppedOn.length > 0;
+  // Beside that form while the panel reads it afresh, before it holds it: nothing to press yet,
+  // as a press on the read before the stop would be undone as the new one lands.
+  const reading = form !== undefined && held === undefined && stoppedOn.length > 0;
   const card = here
     ? cardNow(form.seen.steps, form.seen.aside, {
         resumeKept: form.seen.resumeKept,
@@ -131,10 +134,24 @@ export function AgentView({
   useEffect(() => {
     if (dealt && cardId === undefined) name.current?.focus();
   }, [dealt, cardId]);
+  // The questions shown on a card at this stop. Only those leave the page's list once answered:
+  // one the read finds holding a value already, or locked, gets no card and stays listed.
+  const stopAsk =
+    state.is === 'ended' && state.ending.why === 'asked' ? state.ending.ask : undefined;
+  const [carded, setCarded] = useState<{ ask: typeof stopAsk; ids: readonly string[] }>({
+    ask: undefined,
+    ids: [],
+  });
+  const cardedHere = carded.ask === stopAsk ? carded.ids : [];
+  if (stopAsk !== undefined && card !== undefined && !cardedHere.includes(card.id)) {
+    setCarded({ ask: stopAsk, ids: [...cardedHere, card.id] });
+  }
   // What only the person can do, asked on the card, with the way on and the way back: after the
   // cards, the questions still for the page alone (skipped, refused, or not asked on a card).
-  const forPage = here ? stoppedOn.filter(({ id }) => left.includes(id)) : undefined;
-  const handOver = handOverOf(state, forPage);
+  const forPage = here
+    ? stoppedOn.filter(({ id }) => !cardedHere.includes(id) || left.includes(id))
+    : undefined;
+  const handOver = reading ? undefined : handOverOf(state, forPage);
   const site =
     state.is === 'ended' &&
     state.ending.why === 'paused' &&
@@ -147,9 +164,9 @@ export function AgentView({
       : undefined;
   const over = state.is === 'ended' || state.is === 'failed';
   // Once it's over, the form's sections as the run left it, as after a fill; not while a card
-  // asks for what only the person can do, as the card needs the room.
+  // asks for what only the person can do, or is about to, as the card needs the room.
   const sections =
-    over && handOver === undefined && steps !== undefined && steps.length > 0
+    over && handOver === undefined && !reading && steps !== undefined && steps.length > 0
       ? withLeft(sectionsOf(steps, agentFinishOf(state) === undefined ? 'stopped' : 'finished'))
       : undefined;
   // At the submit, or sent (DESIGN 7, "The finish"). Once "I sent it" has kept it so, the card
@@ -178,7 +195,9 @@ export function AgentView({
         <RunSaid
           said={
             finish ??
-            (here ? askedHereStatus(state, asking ? undefined : forPage) : undefined) ??
+            (here || reading
+              ? askedHereStatus(state, asking || reading ? undefined : forPage)
+              : undefined) ??
             agentStatus(state)
           }
           className={styles['status']}
@@ -264,7 +283,7 @@ export function AgentView({
   return (
     <>
       {view}
-      <PanelFooter pinned={handOver === undefined}>
+      <PanelFooter pinned={handOver === undefined && !reading}>
         {state.is === 'no-ai' && (
           <Button variant="primary" onPress={onConnect}>
             Connect an AI

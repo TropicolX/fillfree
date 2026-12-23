@@ -127,13 +127,20 @@ export function createApplication({
   // The pages the person asked fillfree to read where it waits to be asked (SPEC 2.4), by tab.
   const askedPages = new Set<string>();
   const listeners = new Set<() => void>();
-  // Where the agent's run stopped for the person's answers: its tab and frame, and the questions
-  // it stopped on (DESIGN 6, "The agent's stop for the person's answers"). None at any other time.
-  let stopAt: { tabId: number; frame: string; ids: readonly string[] } | undefined;
-  /** An application as shown: with the questions the agent's stop holds, on its form alone. */
+  // Where the agent's run stopped for the person's answers: its tab and frame, the questions it
+  // stopped on (DESIGN 6, "The agent's stop for the person's answers"), the last look begun before
+  // it, and whether a look begun since has read the form. None at any other time.
+  let stopAt:
+    | { tabId: number; frame: string; ids: readonly string[]; since: number; read: boolean }
+    | undefined;
+  /**
+   * An application as shown: with the questions the agent's stop holds, on its form alone, once a
+   * look begun after the stop has read it. Asked from an older read, a press could be undone by
+   * that look as it lands.
+   */
   const heldIn = (next: Seen): Seen => {
     if (next.is !== 'application') return next;
-    if (stopAt?.tabId === next.tabId && stopAt.frame === next.frame) {
+    if (stopAt?.read === true && stopAt.tabId === next.tabId && stopAt.frame === next.frame) {
       return { ...next, held: stopAt.ids };
     }
     const { held, ...rest } = next;
@@ -574,6 +581,10 @@ export function createApplication({
         dealtWith = saidOf(now);
         return deal(now);
       };
+      // The form the agent's stop holds, read by a look begun after the stop: asked from now on.
+      if (stopAt?.tabId === tabId && stopAt.frame === frame && mine > stopAt.since) {
+        stopAt.read = true;
+      }
       show({
         is: 'application',
         tabId,
@@ -980,8 +991,10 @@ export function createApplication({
         stopAt?.frame === at?.frame &&
         stopAt?.ids.join('\n') === at?.ids.join('\n');
       if (same) return;
-      stopAt = at;
+      stopAt = at === undefined ? undefined : { ...at, since: looks, read: false };
       show(seen);
+      // The form as the run left it, read afresh before its questions are asked.
+      if (at !== undefined) void lookNow();
     },
     /** Reads a page fillfree reads only when asked: the person asked, for this page. */
     readHere: () => {

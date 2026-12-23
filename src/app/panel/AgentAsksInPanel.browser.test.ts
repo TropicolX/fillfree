@@ -27,6 +27,7 @@ const choice = (label: string): FieldOption => ({ label, value: label, chosen: f
 const SPONSORSHIP = 'Will you now or in the future require visa sponsorship?';
 const SAY = 'How do you say your name?';
 const LICENCE = 'Do you hold a boat licence?';
+const CALLED = 'What should we call you?';
 
 /** The run stopped for these questions, in the tab beside the panel. */
 const stoppedFor = (...fields: { id: string; words: string }[]): AgentShown => {
@@ -39,8 +40,11 @@ const stoppedFor = (...fields: { id: string; words: string }[]): AgentShown => {
   };
 };
 
-/** The agent as the panel follows it, stopped so, with what was pressed kept. */
+/** The agent as the panel follows it, stopped so in the form's frame, with what was pressed kept. */
 function agentAt(shown: AgentShown, pressed: string[]): AgentPanel {
+  const { state } = shown;
+  const ask = state.is === 'ended' && state.ending.why === 'asked' ? state.ending.ask : undefined;
+  const ids = ask !== undefined && 'fields' in ask ? ask.fields.map(({ id }) => id) : [];
   return {
     shown: () => shown,
     subscribe: () => () => undefined,
@@ -50,7 +54,7 @@ function agentAt(shown: AgentShown, pressed: string[]): AgentPanel {
     stop: () => undefined,
     notAllowed: () => undefined,
     back: () => pressed.push('back'),
-    asked: () => undefined,
+    asked: () => ({ tabId: 7, frame: 'board', ids }),
     show: (id) => {
       pressed.push(`show ${id}`);
       return Promise.resolve(true);
@@ -68,6 +72,8 @@ async function beside(shown: AgentShown) {
     field('e3', SPONSORSHIP, { kind: 'choice', options: [choice('Yes'), choice('No')] }),
     field('e4', SAY),
     field('e5', LICENCE, { kind: 'choice', options: [choice('Yes'), choice('No')] }),
+    // Something is in it already, so the panel has no card for it.
+    field('e6', CALLED, { value: 'Tem' }),
   ]);
   const pressed: string[] = [];
   const host = document.createElement('div');
@@ -93,8 +99,9 @@ describe('the agent’s stop for the person’s answers, on the panel’s cards'
   it('asks each question it stopped on, on the form’s own cards, puts each answer in, then asks to go on', async () => {
     const shown = stoppedFor({ id: 'e4', words: SAY }, { id: 'e5', words: LICENCE });
     const { app, fields, pressed } = await beside(shown);
-    // Before the panel holds the form, they're listed, to find on the page.
-    await expect.element(card().getByText('Answered them on the page?')).toBeVisible();
+    // Until the panel has read the form as the run left it, nothing to press.
+    await expect.element(page.getByText('It needs you for 2 questions.')).toBeVisible();
+    await expect.element(card()).not.toBeInTheDocument();
 
     app.hold({ tabId: 7, frame: 'board', ids: ['e4', 'e5'] });
     await settled();
@@ -130,5 +137,24 @@ describe('the agent’s stop for the person’s answers, on the panel’s cards'
     await expect.element(card().getByRole('listitem').getByText(`“${SAY}”`)).toBeVisible();
     await userEvent.click(card().getByRole('button', { name: 'Show me' }));
     expect(pressed).toEqual(['show e4']);
+  });
+
+  it('names a question it stopped on that no card asks, as its field already holds something', async () => {
+    const { app, fields, pressed } = await beside(
+      stoppedFor({ id: 'e4', words: SAY }, { id: 'e6', words: CALLED }),
+    );
+    app.hold({ tabId: 7, frame: 'board', ids: ['e4', 'e6'] });
+    await settled();
+
+    await expect.element(page.getByText('It needs you for 2 questions.')).toBeVisible();
+    await userEvent.fill(card().getByLabelText(SAY), 'AY-oh-mee-deh');
+    await userEvent.click(card().getByRole('button', { name: 'Fill it in' }));
+    await expect.poll(() => fields.find(({ id }) => id === 'e4')?.value).toBe('AY-oh-mee-deh');
+
+    await expect.element(card().getByText('Answered it on the page?')).toBeVisible();
+    await expect.element(page.getByText('It needs you for a question on the page.')).toBeVisible();
+    await expect.element(card().getByRole('listitem').getByText(`“${CALLED}”`)).toBeVisible();
+    await userEvent.click(card().getByRole('button', { name: 'Show me' }));
+    expect(pressed).toEqual(['show e6']);
   });
 });

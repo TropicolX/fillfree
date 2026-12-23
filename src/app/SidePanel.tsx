@@ -127,6 +127,12 @@ export function SidePanel({
       ? seen.address
       : undefined,
   );
+  // Where the run stopped for the person's answers, and the panel looks at the form it stopped
+  // on: the form's view and its cards, to ask them there once read afresh (DESIGN 6, "The agent's
+  // stop for the person's answers").
+  const stoppedAt = agent?.asked();
+  const onStop =
+    seen.is === 'application' && stoppedAt?.tabId === seen.tabId && stoppedAt.frame === seen.frame;
   const runPut = agent?.put();
   const undoRun =
     runPut !== undefined && onRunsTab && seen.frame === runPut.frame
@@ -324,9 +330,7 @@ export function SidePanel({
             shown={applying}
             {...(onRunsTab ? { steps: seen.steps } : {})}
             {...(undoRun === undefined ? {} : { onUndo: undoRun })}
-            {...(seen.is === 'application' && seen.held !== undefined
-              ? { form: { seen, actions } }
-              : {})}
+            {...(onStop ? { form: { seen, actions } } : {})}
             sends={finishSends}
             onBack={agent.back}
             onAgain={agent.again}

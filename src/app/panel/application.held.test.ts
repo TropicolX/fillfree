@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Field, FieldOption } from '../../page/snapshot/fields';
-import { application, field, opened } from './application-world';
+import { application, field, opened, settled } from './application-world';
 import { cardNow } from './cards';
 
 /*
@@ -36,7 +36,10 @@ describe('the form the agent’s stop holds', () => {
     await app.answer('e4', 'AY-oh-mee-deh');
     expect(world.fills).toEqual([]);
 
+    // Held once the panel has read the form as the run left it: not from the read before.
     app.hold({ tabId: 7, frame: 'board', ids: ['e5', 'e4'] });
+    expect(application(app.seen()).held).toBeUndefined();
+    await settled();
     const held = application(app.seen());
     expect(held.held).toEqual(['e5', 'e4']);
     // In the form's order, and only those: the sponsorship question isn't one it stopped on.
@@ -56,11 +59,13 @@ describe('the form the agent’s stop holds', () => {
     const { app, world } = await opened(ASKED());
 
     app.hold({ tabId: 7, frame: 'another', ids: ['e4'] });
+    await settled();
     expect(application(app.seen()).held).toBeUndefined();
     await app.answer('e4', 'AY-oh-mee-deh');
     expect(world.fills).toEqual([]);
 
     app.hold({ tabId: 7, frame: 'board', ids: ['e4'] });
+    await settled();
     expect(application(app.seen()).held).toEqual(['e4']);
     app.hold(undefined);
     expect(application(app.seen()).held).toBeUndefined();
