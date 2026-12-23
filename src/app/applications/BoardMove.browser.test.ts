@@ -482,7 +482,7 @@ const markedIn = (words: string) =>
   page.getByText(words).element().querySelector('[data-sweep]')?.textContent;
 
 describe('a card moved to Offer, the search’s best day', () => {
-  it('pops once it’s glided in, then is left as it was, and marks “Offer” in its toast', async () => {
+  it('pops once it’s glided in, then is left as it was, and marks “Offer.” in its toast', async () => {
     await withMotion();
     await board();
     // What each card starts, heard from before the move, as the pop is over in under a second.
@@ -500,7 +500,8 @@ describe('a card moved to Offer, the search’s best day', () => {
     await moveTo('Harbour Pilot', 'Offer');
     await expect.element(cardIn('Offer 1', 'Harbour Pilot')).toHaveFocus();
     await expect.element(page.getByText('Moved to Offer.')).toBeVisible();
-    expect(markedIn('Moved to Offer.')).toBe('Offer');
+    // Its full stop on the highlighter too, as a head's marked word has.
+    expect(markedIn('Moved to Offer.')).toBe('Offer.');
     await expect
       .poll(() => started.filter((each) => each.includes('offered')))
       .toEqual([expect.stringMatching(/^Harbour Pilot .*offered/u)]);

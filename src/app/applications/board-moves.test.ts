@@ -84,7 +84,7 @@ describe('a card moved on the board', () => {
     await moveCard(moving(), 'r1', 'rejected', to);
 
     expect(said.map(({ text, marked }) => [text, marked])).toEqual([
-      ['Moved to Offer.', 'Offer'],
+      ['Moved to Offer.', 'Offer.'],
       ['Moved to Interviewing.', undefined],
       ['Moved to Rejected.', undefined],
     ]);
