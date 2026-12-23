@@ -112,16 +112,49 @@ it('brings its card in whole over the dark, only what’s on it fading in, once 
     if (!card || !room) throw new Error('No card.');
     // Not drawn while it waits its turn.
     heldAt(room, -100);
-    expect(getComputedStyle(card).visibility).toBe('hidden');
+    expect(getComputedStyle(room).opacity).toBe('0');
     // A little way in: the card whole, rising, its words on their way.
     heldAt(room, 60);
-    expect(getComputedStyle(card).visibility).toBe('visible');
     expect(fadedAround(card)).toEqual([]);
     expect(getComputedStyle(room).transform).not.toBe('none');
     expect(Number(getComputedStyle(words).opacity)).toBeLessThan(1);
   } finally {
     delete document.documentElement.dataset['theme'];
   }
+});
+
+/** A card that takes focus as it comes, as the why card's first choice does after the fill. */
+const asking = createElement(
+  'section',
+  { 'data-theme': 'light' },
+  createElement(
+    'button',
+    { ref: (button: HTMLButtonElement | null) => button?.focus(), type: 'button' },
+    'The product',
+  ),
+);
+
+it('lets its card take focus as it comes, while it waits its turn to rise', async () => {
+  await withMotion();
+  const host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+  flushSync(() => {
+    root?.render(
+      createElement(PracticePanel, {
+        job: 'Deck Officer',
+        run: { state: 'empty' },
+        sections: [{ label: 'Questions', state: 'current' }],
+        entries: [],
+        card: asking,
+        onFill: none,
+        onStop: none,
+        onUndo: none,
+        onAddResume: none,
+      }),
+    );
+  });
+  await expect.element(page.getByRole('button', { name: 'The product' })).toHaveFocus();
 });
 
 it('shows at once what its card adds once it has arrived, not with the card’s fade', async () => {

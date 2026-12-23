@@ -15,11 +15,15 @@
  * A light card rising in, as `.up` does, but as paper (DESIGN 5.1, "The card that needs you stays
  * light"): the card comes whole and rises, and what's on it fades in on it. Faded whole, its light
  * went through the dark under it, a muddy grey for a third of a second. Hidden till its moment, so
- * a card held back by `data-at` isn't drawn early. What's on it that moves on its own keeps its own,
- * and what the card adds once it has arrived (`Paper` marks it) shows at once.
+ * a card held back by `data-at` isn't drawn early, and whole from its first frame: `in` in one step
+ * at its start. Hidden by opacity, not `visibility`, so a card that takes focus as it comes still
+ * can. What's on it that moves on its own keeps its own, and what the card adds once it has arrived
+ * (`Paper` marks it) shows at once.
  */
 .paper {
-  animation: paper var(--moment-up) var(--ease-out) var(--at, 0s) both;
+  animation:
+    paper var(--moment-up) var(--ease-out) var(--at, 0s) both,
+    in var(--moment-up) steps(1, jump-start) var(--at, 0s) both;
 }
 
 :where(.paper:not([data-arrived]) > [data-theme='light'] > *) {
@@ -88,7 +92,6 @@
 
 @keyframes paper {
   from {
-    visibility: hidden;
     transform: translateY(10px);
   }
 }

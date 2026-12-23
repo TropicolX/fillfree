@@ -280,6 +280,17 @@ describe('the side panel’s steps beside a form', () => {
     }
   });
 
+  it('gives the next card’s question focus as it rises in after “Skip”', async () => {
+    await withMotion();
+    const made = await beside();
+    await made.app.fill();
+    await settled();
+    await expect.element(page.getByText('One for you')).toBeVisible();
+    await page.getByRole('button', { name: 'Skip' }).click();
+    const region = page.getByRole('region', { name: /^One for you/ });
+    await expect.element(region.getByRole('heading')).toHaveFocus();
+  });
+
   it('keeps the rows as the last card goes, its ticks not popping again', async () => {
     await withMotion();
     // Contact details the profile fills whole, and a question for a card.
