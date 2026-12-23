@@ -300,7 +300,7 @@ export function YourData({
                 Download a backup
               </Button>
               <Button
-                variant="secondary"
+                variant="link"
                 onPress={() => {
                   if (!wiping) setDeleting(false);
                 }}
@@ -355,7 +355,7 @@ export function YourData({
                 {restoring ? 'Restoring…' : 'Replace everything'}
               </Button>
               <Button
-                variant="secondary"
+                variant="link"
                 onPress={() => {
                   if (!restoring) setAsking(false);
                 }}

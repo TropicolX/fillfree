@@ -201,7 +201,7 @@ function Choose({ connection, listing, models, change, limit, onChanged, onClose
             Try again
           </Button>
         )}
-        <Button variant="secondary" onPress={onClose}>
+        <Button variant="link" onPress={onClose}>
           Cancel
         </Button>
       </OverlayActions>

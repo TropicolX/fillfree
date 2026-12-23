@@ -151,7 +151,7 @@ function Paste({ connection, changeKey, limit, onChanged, onClose }: PasteProps)
         <Button variant="primary" onPress={() => void use()}>
           {trying ? 'Trying it…' : 'Test and keep it'}
         </Button>
-        <Button variant="secondary" onPress={onClose}>
+        <Button variant="link" onPress={onClose}>
           Cancel
         </Button>
       </OverlayActions>

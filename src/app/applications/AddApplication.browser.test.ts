@@ -235,6 +235,24 @@ describe('adding an application by hand', () => {
     expect(await records.count()).toBe(1);
   });
 
+  it('offers “Cancel” as a link under “Add application”, in the middle, no wider than its words', async () => {
+    await show();
+    await userEvent.click(addButton());
+    const add = dialog().getByRole('button', { name: 'Add application' }).element();
+    const cancel = dialog().getByRole('button', { name: 'Cancel' }).element();
+    const main = add.getBoundingClientRect();
+    const out = cancel.getBoundingClientRect();
+    const words = cancel.querySelector('[data-words]')?.getBoundingClientRect();
+    if (!words) throw new Error('“Cancel” isn’t drawn as a link.');
+
+    expect(getComputedStyle(cancel).textDecorationLine).toBe('underline');
+    expect(out.top).toBeGreaterThanOrEqual(main.bottom);
+    expect(Math.abs(out.left + out.width / 2 - (main.left + main.width / 2))).toBeLessThan(1);
+    // Its target is its words, or 44px where they're narrower.
+    expect(out.width).toBeCloseTo(Math.max(words.width, 44), 0);
+    expect(out.width).toBeLessThan(main.width / 2);
+  });
+
   it('adds the first from the empty state, and Undo brings it back with focus on “Add an application”', async () => {
     await show({ saved: false });
     await expect.element(page.getByText('no applications yet.')).toBeVisible();
