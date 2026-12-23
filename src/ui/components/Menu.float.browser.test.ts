@@ -167,3 +167,77 @@ describe('a menu floating over the panel', () => {
     });
   }
 });
+
+/** Whether a ring is drawn round it: an outline with width and a colour that shows. */
+function ringed(element: Element): boolean {
+  const drawn = getComputedStyle(element);
+  return (
+    drawn.outlineStyle !== 'none' &&
+    Number.parseFloat(drawn.outlineWidth) > 0 &&
+    drawn.outlineColor !== 'rgba(0, 0, 0, 0)'
+  );
+}
+
+/*
+ * Only the keys ring an item (DESIGN.md section 6, "Menus"). React Aria moves focus to the item
+ * under the pointer too, and the browser's own heuristic can count that as keyboard focus, so a
+ * hovered item was ringed as if tabbed to.
+ */
+describe('a menu item’s ring', () => {
+  const menu = () =>
+    createElement(MoreMenu, {
+      label: 'More for this question',
+      items: [
+        { id: 'type', label: 'I’ll type it myself' },
+        { id: 'not', label: 'Don’t ask me this kind again' },
+      ],
+      onAction: () => undefined,
+    });
+  const select = () =>
+    createElement(Select, {
+      label: 'Notice period',
+      options: [
+        { id: 'now', label: 'Right away' },
+        { id: 'month', label: 'A month' },
+      ],
+    });
+
+  it('isn’t drawn round the menu item under the pointer', async () => {
+    show('light', menu());
+    await userEvent.click(page.getByRole('button', { name: 'More for this question' }));
+    const item = page.getByRole('menuitem', { name: 'Don’t ask me this kind again' });
+    await userEvent.hover(item);
+    await expect.poll(() => document.activeElement).toBe(item.element());
+    expect(ringed(item.element())).toBe(false);
+  });
+
+  it('is drawn round the menu item the keys are on', async () => {
+    show('light', menu());
+    page.getByRole('button', { name: 'More for this question' }).element().focus();
+    await userEvent.keyboard('{ArrowDown}');
+    const item = page.getByRole('menuitem', { name: 'I’ll type it myself' });
+    await expect.poll(() => document.activeElement).toBe(item.element());
+    expect(ringed(item.element())).toBe(true);
+  });
+
+  it('isn’t drawn round the option under the pointer', async () => {
+    show('light', select());
+    await userEvent.click(page.getByRole('button', { name: /Notice period/ }));
+    const option = page.getByRole('option', { name: 'A month' });
+    await userEvent.hover(option);
+    await expect.poll(() => document.activeElement).toBe(option.element());
+    expect(ringed(option.element())).toBe(false);
+  });
+
+  it('is drawn round the option the keys are on', async () => {
+    show('light', select());
+    page
+      .getByRole('button', { name: /Notice period/ })
+      .element()
+      .focus();
+    await userEvent.keyboard('{ArrowDown}');
+    const option = page.getByRole('option', { name: 'Right away' });
+    await expect.poll(() => document.activeElement).toBe(option.element());
+    expect(ringed(option.element())).toBe(true);
+  });
+});
