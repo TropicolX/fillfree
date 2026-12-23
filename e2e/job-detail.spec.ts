@@ -118,7 +118,7 @@ test('a job whose application has gone says where it stands in place of its ways
   await page.reload();
   const rows = page.getByRole('list', { name: 'Jobs' }).getByRole('listitem');
   const sent = rows.filter({ hasText: 'Harbour Pilot' });
-  await expect(sent).toContainText('In your applications, at Screening');
+  await expect(sent).toContainText('In your applications at Screening');
   await sent.hover();
   await expect(sent.getByRole('link', { name: /^Apply/u })).toHaveCount(0);
   await expect(sent.getByRole('button', { name: /^Add to queue/u })).toHaveCount(0);

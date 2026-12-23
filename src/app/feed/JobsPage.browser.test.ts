@@ -453,7 +453,7 @@ describe('the feed’s page', () => {
     // or queue it again, even with the pointer on it.
     const sent = rows().first();
     await userEvent.hover(sent);
-    await expect.element(sent).toMatchTextContent(/In your applications, at InterviewingOpen it$/);
+    await expect.element(sent).toMatchTextContent(/In your applications at Interviewing Open it$/);
     const openIt = sent.getByRole('link', { name: 'Open it: Fleet Planner 2' });
     expect(openIt.element().getAttribute('href')).toBe('#/applications/a2');
     const line = openIt.element().parentElement;
@@ -473,7 +473,7 @@ describe('the feed’s page', () => {
     // A move on the board shows at once.
     cards = [card('a2', 'j2', 'offer'), card('a1', 'j1', 'saved')];
     for (const listener of heard) listener();
-    await expect.element(sent).toMatchTextContent(/at OfferOpen it$/);
+    await expect.element(sent).toMatchTextContent(/at Offer Open it$/);
 
     // On its page, the same in its head, in the head's lead type as its facts are, in the
     // brand's text colour.
@@ -1618,6 +1618,75 @@ describe('a job’s detail', () => {
     } finally {
       delete document.documentElement.dataset['theme'];
       probe.remove();
+      await page.viewport(414, 896);
+    }
+  });
+
+  it('ends every row’s pay on one edge, whatever its ways are: a sent job says where it stands within their width', async () => {
+    await page.viewport(1_280, 900);
+    try {
+      const paid = { postedAt: Date.now() - 3 * DAY } as const;
+      const lever = (at: number): Partial<Job> => ({
+        ...paid,
+        source: 'lever',
+        sourceId: `practice/${String(at)}`,
+        listing: `https://jobs.lever.co/practice/${String(at)}`,
+      });
+      const cards: Card[] = [
+        {
+          id: 'a1',
+          jobId: 'j3',
+          stage: 'interviewing',
+          title: 'Fleet Planner 3',
+          day: { sent: true, at: 1 },
+          came: 1,
+          due: [],
+        },
+      ];
+      show(
+        () =>
+          Promise.resolve([
+            job(1, 500, lever(1)),
+            job(2, 400, lever(2)),
+            job(3, 300, lever(3)),
+            job(4, 200, paid),
+            job(5, 100, { ...paid, application: { state: 'missing', at: 1 } }),
+          ]),
+        0,
+        undefined,
+        queueOf(new Map([['j2', 'waiting']])),
+        undefined,
+        { ...NO_FIT, board: { subscribe: () => () => undefined, value: () => cards } },
+      );
+      const offered = [
+        /Add to queue\s*Apply$/,
+        /In your queue\s*Apply$/,
+        /In your applications at Interviewing Open it$/,
+        /Find where to apply$/,
+        /Open the listing$/,
+      ];
+      const ends: number[] = [];
+      for (const [at, ways] of offered.entries()) {
+        await expect.element(rows().nth(at)).toMatchTextContent(ways);
+        const posted = rows().nth(at).getByText('Posted 3 days ago', { exact: true });
+        ends.push(posted.element().getBoundingClientRect().right);
+      }
+      for (const end of ends) expect(Math.abs(end - (ends[0] ?? 0))).toBeLessThanOrEqual(0.5);
+
+      // On two lines, both ending where the other rows' "Apply" does.
+      const box = (found: Locator) => found.element().getBoundingClientRect();
+      const sent = rows().nth(2);
+      const apply = box(
+        rows()
+          .first()
+          .getByRole('link', { name: /^Apply/ }),
+      );
+      const first = box(sent.getByText('In your applications', { exact: true }));
+      const openIt = box(sent.getByRole('link', { name: /^Open it/ }));
+      expect(Math.abs(first.right - apply.right)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(openIt.right - apply.right)).toBeLessThanOrEqual(0.5);
+      expect((openIt.top + openIt.bottom) / 2).toBeGreaterThan(first.bottom);
+    } finally {
       await page.viewport(414, 896);
     }
   });
