@@ -1,4 +1,5 @@
 import type { BrowserContext, Locator, Page } from '@playwright/test';
+import { dayOf } from '../src/app/applications/next-steps';
 import type { Route } from '../src/app/router';
 import { expect } from './fixtures';
 import { giveResume, putSetting, settled } from './onboarding-steps';
@@ -166,8 +167,8 @@ export const STORY = {
 
 /**
  * Something on every page to read: a profile from the resume, three jobs with their postings, one
- * new, three applications (one with the calendar's interview), a story, and a calendar added in
- * Settings.
+ * new, three applications (one with the calendar's interview), a story, a calendar added in
+ * Settings, and a visit yesterday, so Jobs says what came since.
  */
 export async function fillDashboard(page: Page, context: BrowserContext, extensionId: string) {
   await context.route(`${CALENDARS}/**`, (route) =>
@@ -245,6 +246,10 @@ export async function fillDashboard(page: Page, context: BrowserContext, extensi
     .fill(`${CALENDARS}/ical/ama/private-k3y/basic.ics`);
   await calendars.getByRole('button', { name: 'Add calendar' }).click();
   await expect(calendars.getByRole('status')).toHaveText(/^Added\./u);
+  // Back today after a look yesterday (DESIGN 7, "What changed since the last visit, on Jobs"):
+  // the visit Settings just kept, counting from the last look.
+  const now = Date.now();
+  await putSetting(page, 'dashboardVisits', { on: dayOf(now), last: now, since: LAST_LOOK });
 }
 
 /** What each page shows once its content is in, so what's read is the page, not it loading. */
