@@ -277,8 +277,10 @@
   gap: var(--space-0-5);
 }
 
+/* Its strike is drawn in no colour until it's ticked, so a tick can bring it in. */
 .stepWords {
   overflow-wrap: anywhere;
+  text-decoration-color: transparent;
 }
 
 .day {
@@ -286,11 +288,17 @@
   font: var(--type-small);
 }
 
-/* A ticked step, struck through and quiet, its words still read. */
+/* A ticked step, struck through and quiet, its words still read. Ticked by the person, the strike
+   and the quiet come in with the check once the box has filled, not ahead of it (DESIGN 6,
+   "Checkboxes, radios and switches"); ticked as its page opens they're there, and unticked they
+   clear at once, as the check does. */
 .ticked {
   color: var(--panel-muted);
   text-decoration: line-through;
   overflow-wrap: anywhere;
+  transition:
+    color var(--moment-tick) var(--ease-out) var(--duration-quick),
+    text-decoration-color var(--moment-tick) var(--ease-out) var(--duration-quick);
 }
 
 /* A step ticked a moment ago fades out in its place over the moment's last part, then goes. */
