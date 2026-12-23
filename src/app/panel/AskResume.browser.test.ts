@@ -93,13 +93,16 @@ const RESUME = 'Draft from my resume for now';
 const box = () => page.getByRole('textbox');
 const linksRow = () =>
   [...(link('Skip').element().parentElement?.children ?? [])].map((each) => each.textContent);
+/** The card's main button, over its links. */
+const main = () => link('Skip').element().parentElement?.previousElementSibling?.textContent;
 
 describe('a draft from the resume for now', () => {
-  it('is offered between “Tell a story” and “Skip” where the box is empty', async () => {
+  it('is offered before “Skip”, under “Tell a story”, where the box is empty', async () => {
     const { onResume } = show();
 
     await expect.element(link(RESUME)).toBeVisible();
-    expect(linksRow()).toEqual(['Tell a story', RESUME, 'Skip']);
+    expect(main()).toBe('Tell a story');
+    expect(linksRow()).toEqual([RESUME, 'Skip']);
     await link(RESUME).click();
     expect(onResume).toHaveBeenCalledOnce();
   });
@@ -182,7 +185,8 @@ describe('a draft from the resume for now', () => {
       .element(page.getByText('Your resume doesn’t say enough for this one.'))
       .toBeVisible();
     await expect.element(box()).toHaveValue('');
-    expect(linksRow()).toEqual(['Tell a story', 'Skip']);
+    expect(main()).toBe('Tell a story');
+    expect(linksRow()).toEqual(['Skip']);
     await expect.element(box()).toHaveFocus();
   });
 
@@ -197,7 +201,8 @@ describe('a draft from the resume for now', () => {
       .element(page.getByText('Your AI didn’t answer. Write it in the box, or try again.'))
       .toBeVisible();
     await expect.element(box()).toHaveValue('');
-    expect(linksRow()).toEqual(['Tell a story', RESUME, 'Skip']);
+    expect(main()).toBe('Tell a story');
+    expect(linksRow()).toEqual([RESUME, 'Skip']);
     await expect.element(link(RESUME)).toHaveFocus();
     await userEvent.click(link(RESUME));
     expect(onResume).toHaveBeenCalledTimes(2);

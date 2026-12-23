@@ -160,6 +160,40 @@ describe('the link to a question’s capture card', () => {
     expect(document.body.textContent).not.toContain('Tell a');
   });
 
+  it('leads over an empty box in the main button’s place, and gives “Fill it in” its place back once they type', async () => {
+    const { onTell } = show(asking(PRIORITISE), { tell: 'taps' });
+    const main = () => link('Skip').element().parentElement?.previousElementSibling;
+
+    // Empty: the way to something new is the main button, "Skip" on its row under it.
+    await expect.element(link('Ask me a few questions')).toBeVisible();
+    expect(main()).toBe(link('Ask me a few questions').element());
+    await expect.element(fillIn()).not.toBeInTheDocument();
+    const foot = link('Skip').element().parentElement?.parentElement;
+    const height = foot?.getBoundingClientRect().height;
+
+    // Typed: "Fill it in" leads, the link back before "Skip", and the foot as tall as it was.
+    await page.getByRole('textbox').fill('I');
+    await expect.element(fillIn()).toBeVisible();
+    expect(main()).toBe(fillIn().element());
+    expect(
+      [...(link('Skip').element().parentElement?.children ?? [])].map((each) => each.textContent),
+    ).toEqual(['Ask me a few questions', 'Skip']);
+    expect(foot?.getBoundingClientRect().height).toBe(height);
+
+    // Emptied again, it leads again, and pressed, it opens the capture card.
+    await page.getByRole('textbox').fill('');
+    await expect.element(fillIn()).not.toBeInTheDocument();
+    await link('Ask me a few questions').click();
+    expect(onTell).toHaveBeenCalledOnce();
+  });
+
+  it('leaves “Fill it in” the main button while a draft is written into the empty box', async () => {
+    show(asking(), { draft: draft({ state: 'writing', words: '' }), tell: 'story' });
+    await expect.element(fillIn()).toBeVisible();
+    await expect.element(link('Tell a new story')).toBeVisible();
+    expect(link('Skip').element().parentElement?.previousElementSibling).toBe(fillIn().element());
+  });
+
   it('waits while an answer goes into the form, as “Skip” does', async () => {
     const { onTell } = show(asking(), {
       draft: draft(),
