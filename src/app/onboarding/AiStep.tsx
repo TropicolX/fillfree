@@ -101,12 +101,13 @@ const MORE_WAYS: readonly MenuGroup[] = [
 
 /**
  * Onboarding's AI step (SPEC 4.1, step 2): the ways in, in SPEC 2.3's order, each with one plain
- * line. The two it recommends lead, side by side: the person's ChatGPT plan, or else OpenRouter's
- * free models. The others are a list under them, "Other ways": a free Gemini key, Chrome's
- * built-in AI, "More ways" to the other connect pages, and "No AI for now" while nothing is
- * connected. ChatGPT, OpenRouter and Chrome's built-in AI connect in place, and "Continue" shows
- * once something is connected. `onConnected` marks the step done, as soon as something is
- * connected, whether here or before; it gets the connection when one is made on this screen. Cards
+ * line. The two it recommends lead, side by side, the answers to one question: the person's
+ * ChatGPT plan, or else OpenRouter's free models. The others are a list under them, folded under
+ * "Other ways to connect" until it's pressed: a free Gemini key, Chrome's built-in AI, and "More
+ * ways" to the other connect pages. ChatGPT, OpenRouter and Chrome's built-in AI connect in place.
+ * The way on is "Go on without AI" until something is connected, and "Continue" once it is, in the
+ * same place. `onConnected` marks the step done, as soon as something is connected, whether here or
+ * before; it gets the connection when one is made on this screen. Cards
  * for what's `fresh`, connected on this visit, play SPEC 4.1's medium moment. Under the cards, a
  * line says what the person's AI is doing with their resume (`aiRead`).
  */
@@ -136,7 +137,11 @@ export function AiStep({
   const [news, setNews] = useState('');
   // Once an AI is connected, the ways not chosen fold away under "Use a different AI".
   const [othersOpen, setOthersOpen] = useState(false);
+  // The ways after the two it leads with, a press away (DESIGN 6, "The AI step asks one question
+  // first").
+  const [listOpen, setListOpen] = useState(false);
   const grid = useId();
+  const listId = useId();
   /** Connected on this screen just now: "Continue" takes focus from the card that did it. */
   const [justConnected, setJustConnected] = useState(false);
   const continueButton = useRef<HTMLButtonElement>(null);
@@ -308,50 +313,66 @@ export function AiStep({
         />
       ),
     },
-    ...(any
-      ? []
-      : [
-          {
-            key: 'none',
-            chosen: false,
-            card: (
-              <ConnectCard
-                {...row(false)}
-                title="No AI for now"
-                line="fillfree still fills everything it knows and asks you the rest."
-                action={
-                  <Button variant="secondary" onPress={onWithoutAi}>
-                    Go on without AI
-                  </Button>
-                }
-              />
-            ),
-          },
-        ]),
   ];
+  // The others show once asked for, and always where the one in use is among them, which is then
+  // under their own title as before.
+  const otherInUse = others.some(({ chosen }) => chosen);
+  const listShown = listOpen || otherInUse;
   // Each way keeps its place, folded or not, so none is drawn afresh and loses what it was saying,
   // such as ChatGPT's notice on the plan it's using.
-  const place = ({ key, chosen, card }: Way) => (
-    <div key={key} className={styles['cell']} hidden={folded && !chosen}>
-      {card}
-    </div>
-  );
+  const place =
+    (other: boolean) =>
+    ({ key, chosen, card }: Way) => (
+      <div
+        key={key}
+        className={styles['cell']}
+        hidden={(folded && !chosen) || (other && !listShown)}
+      >
+        {card}
+      </div>
+    );
 
   return (
     <>
       <div id={grid} className={styles['ways']} data-folded={folded ? '' : undefined}>
-        <div className={styles['lead']}>{lead.map(place)}</div>
-        <div className={styles['others']}>
-          <h2 className={styles['othersTitle']} hidden={folded}>
-            Other ways
-          </h2>
-          {others.map(place)}
+        <div className={styles['lead']}>{lead.map(place(false))}</div>
+        <div id={listId} className={styles['others']}>
+          {/* The rest a press away, on a line under the two answers. Where the one in use is
+              among the rest, they show under their own title. */}
+          {otherInUse ? (
+            <h2 className={styles['othersTitle']} hidden={folded}>
+              Other ways
+            </h2>
+          ) : (
+            <div className={styles['fold']} hidden={folded}>
+              <h2 className={styles['foldTitle']}>
+                <Button
+                  variant="link"
+                  aria-expanded={listOpen}
+                  aria-controls={listId}
+                  onPress={() => {
+                    setListOpen((open) => !open);
+                  }}
+                >
+                  Other ways to connect
+                </Button>
+              </h2>
+            </div>
+          )}
+          {others.map(place(true))}
         </div>
       </div>
       {aiRead.status !== 'idle' && (
         <div className={styles['read']}>
           <p className={styles['reading']}>{readWords(aiRead)}</p>
           {aiRead.status === 'failed' && <ErrorCode error={RESUME_UNREAD} step="resume" />}
+        </div>
+      )}
+      {!any && (
+        <div className={styles['actions']}>
+          <Button variant="link" onPress={onWithoutAi}>
+            Go on without AI
+          </Button>
         </div>
       )}
       {any && (
