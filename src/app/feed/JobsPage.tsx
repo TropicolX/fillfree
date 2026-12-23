@@ -567,6 +567,7 @@ export function JobsPage({
                 fitColumn={fitColumn}
                 addressOf={addressOf}
                 current={open}
+                picking={beside}
                 focusOn={returning}
                 onFocused={returned}
                 find={find}

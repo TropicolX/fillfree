@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { STRONG_FIT, WEAK_FIT } from '../../jobs/fit/fit';
 import type { Job } from '../../jobs/job';
 import type { QueueItem } from '../../queue/item';
-import type { Card } from '../applications/board';
+import { type Card, STAGE_NAMES } from '../applications/board';
 import { FitScore } from '../../ui/components/Progress';
 import { CompanyMark } from '../CompanyMark';
 import { ApplyAction } from './ApplyAction';
@@ -20,8 +20,9 @@ import { payShort, postedWords } from './job-words';
  * The feed's jobs as a list (SPEC 4.3): the job's fit against the profile in use, where
  * there's a profile to measure, the job, who and where, each source it's on with a link back to
  * its listing there (as some sources' terms ask), and "New" on those first kept since the person
- * last looked; then what it pays and when it was posted. Only the rows near the screen are drawn,
- * and their fits worked out as they are.
+ * last looked; then what it pays and when it was posted, and its ways. Beside an open job, the
+ * rows are for picking one, without their ways (DESIGN 7, "Beside an open job"). Only the rows near
+ * the screen are drawn, and their fits worked out as they are.
  */
 
 /** No scores, where there's no profile to measure against. */
@@ -51,6 +52,20 @@ function Figures({ job: { pay, postedAt }, readAt }: { job: Job; readAt: number 
   );
 }
 
+/**
+ * Where a job already sent stands, in the pay's place at a row's end beside an open job, on two
+ * lines as the pay and its age are: its "Open it" is the pane's (DESIGN 7, "Beside an open job").
+ */
+function Standing({ sent }: { sent: Pick<Card, 'stage'> }) {
+  return (
+    <div className={styles['figures']}>
+      <p className={styles['standing']}>
+        <span>In your applications</span> <span>at {STAGE_NAMES[sent.stage]}</span>
+      </p>
+    </div>
+  );
+}
+
 export function FeedList({
   jobs,
   since,
@@ -63,6 +78,7 @@ export function FeedList({
   fitColumn = false,
   addressOf,
   current,
+  picking = false,
   focusOn,
   onFocused,
 }: {
@@ -75,6 +91,8 @@ export function FeedList({
   addressOf: (id: string) => string;
   /** The job open beside the list, shown as chosen. */
   current?: string | undefined;
+  /** Whether a job is open beside the list, whose rows are then for picking one. */
+  picking?: boolean;
   /** A job whose title takes focus once its row is drawn: the one just closed. */
   focusOn?: string | undefined;
   /** Says the job's title has taken focus, or that it has no row to take it. */
@@ -115,7 +133,7 @@ export function FeedList({
   return (
     <ol
       ref={list}
-      className={styles['list']}
+      className={`${styles['list'] ?? ''} ${picking ? (styles['picking'] ?? '') : ''}`.trim()}
       aria-label="Jobs"
       style={{ height: jobs.length * height }}
     >
@@ -174,17 +192,28 @@ export function FeedList({
                 </span>
               </p>
             </div>
-            <Figures job={job} readAt={readAt} />
-            <div className={styles['ways']}>
-              {gone === undefined ? (
-                <>
-                  <QueueAction job={job} queued={queued.get(job.id)} add={add} />
-                  <ApplyAction job={job} find={find} />
-                </>
+            {picking ? (
+              // Its ways are the pane's, a press on the row bringing it there.
+              gone === undefined ? (
+                <Figures job={job} readAt={readAt} />
               ) : (
-                <SentAction sent={gone} title={job.title} />
-              )}
-            </div>
+                <Standing sent={gone} />
+              )
+            ) : (
+              <>
+                <Figures job={job} readAt={readAt} />
+                <div className={styles['ways']}>
+                  {gone === undefined ? (
+                    <>
+                      <QueueAction job={job} queued={queued.get(job.id)} add={add} />
+                      <ApplyAction job={job} find={find} />
+                    </>
+                  ) : (
+                    <SentAction sent={gone} title={job.title} />
+                  )}
+                </div>
+              </>
+            )}
           </li>
         );
       })}

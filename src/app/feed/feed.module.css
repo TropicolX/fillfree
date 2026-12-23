@@ -214,7 +214,7 @@
 /* What it pays and when it was posted, before the ways (DESIGN 7, "Pay and when it was posted"):
    right-aligned on two lines, the pay in the company's strong type, its age under it, muted. Whole,
    as the title wraps and who and where give way first; on a list too narrow for them beside a job
-   on two boards (under 928px, as beside an open job, where the pane has both), not there. */
+   on two boards and its ways (under 928px, as at 1024px), not there. */
 .figures {
   display: flex;
   flex: none;
@@ -241,6 +241,22 @@
   .figures {
     display: none;
   }
+
+  /* Beside an open job, in the room the rows' ways leave (DESIGN 7, "Beside an open job"). */
+  .picking .figures {
+    display: flex;
+  }
+}
+
+/* Where a job already sent stands, in the pay's place beside an open job: on two lines, as the pay
+   and its age are. */
+.standing {
+  margin: 0;
+  text-align: end;
+}
+
+.standing > span {
+  display: block;
 }
 
 /* The way into the queue, then the way to apply, side by side at the row's end, over the

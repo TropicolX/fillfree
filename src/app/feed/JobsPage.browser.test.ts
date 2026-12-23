@@ -1622,6 +1622,77 @@ describe('a job’s detail', () => {
     }
   });
 
+  it('keeps its rows whole beside an open job, their pay at their end and their ways the pane’s, and says where a sent one stands', async () => {
+    // At 1440px, the narrowest the list is beside a job.
+    await page.viewport(1_440, 900);
+    try {
+      const one = (at: number) =>
+        job(at, 5_000 - at, {
+          title: at === 1_200 ? 'Harbour Pilot' : `Fleet Planner ${String(at)}`,
+          source: 'lever',
+          sourceId: `practice/${String(at)}`,
+          listing: `https://jobs.lever.co/practice/${String(at)}`,
+          postedAt: Date.now() - 3 * DAY,
+          pay: { currency: 'SEK', min: 42_000, max: 48_000, per: 'month' },
+        });
+      const gone: Card = {
+        id: 'a1',
+        jobId: 'j1201',
+        stage: 'interviewing',
+        title: 'Fleet Planner 1201',
+        day: { sent: true, at: 1 },
+        came: 1,
+        due: [],
+      };
+      const cards = [gone];
+      history.replaceState(null, '', '#/jobs/j1200');
+      show(
+        () => Promise.resolve([one(1_200), one(1_201), one(1_202)]),
+        0,
+        undefined,
+        undefined,
+        undefined,
+        {
+          ...NO_FIT,
+          board: { subscribe: () => () => undefined, value: () => cards },
+        },
+      );
+      await expect.element(article()).toBeVisible();
+      const row = (name: string) =>
+        rows().filter({ has: page.getByRole('link', { name, exact: true }) });
+
+      for (const name of ['Harbour Pilot', 'Fleet Planner 1202']) {
+        // Its pay and its age at its end, as at 928px and wider.
+        await expect
+          .element(row(name))
+          .toMatchTextContent(/via Lever\s*SEK\s42–48[kK] a month\s*Posted 3 days ago$/);
+        // Nothing to press but its title and its board: the pane has the ways.
+        expect(row(name).element().querySelectorAll('button').length).toBe(0);
+      }
+      // Who and where whole, not cut short with "…".
+      for (const at of [0, 1, 2]) {
+        const where = company(at).parentElement;
+        expect(where === null ? 1 : where.scrollWidth - where.clientWidth, String(at)).toBe(0);
+      }
+
+      // Sent: where it stands, in the pay's place on two lines, right-aligned as the pay is; its
+      // "Open it" is the pane's.
+      const sent = row('Fleet Planner 1201');
+      await expect
+        .element(sent)
+        .toMatchTextContent(/via Lever\s*In your applications at Interviewing$/);
+      expect(sent.getByRole('link', { name: /^Open it/ }).query()).toBeNull();
+      const [first, second] = sent.getByText(/^(In your applications|at Interviewing)$/).elements();
+      const pay = row('Fleet Planner 1202').getByText(/^SEK/).element().getBoundingClientRect();
+      if (first === undefined || second === undefined) throw new Error('Its lines are missing.');
+      const lines = [first, second].map((each) => each.getBoundingClientRect());
+      expect(lines[1]?.top).toBeGreaterThanOrEqual(lines[0]?.bottom ?? Infinity);
+      for (const line of lines) expect(Math.abs(line.right - pay.right)).toBeLessThanOrEqual(1);
+    } finally {
+      await page.viewport(414, 896);
+    }
+  });
+
   it('keeps the list’s place as the window crosses 1440px with a job open', async () => {
     /** Two frames on, so a scroll has been told to the page. */
     const settled = () =>
