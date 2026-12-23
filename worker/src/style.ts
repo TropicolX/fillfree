@@ -5,14 +5,18 @@ import page from './page.css';
 /** The dark block's opening, as a rule: the tokens' own comments name it too. */
 const DARK = "\n[data-theme='dark'] {";
 
-/** The light island's opening: the extension's cards that need the person, light in dark. */
-const ISLAND = "\n[data-theme='dark'] [data-theme='light'] {";
+/** How a block of tokens for one part of the extension's dark theme opens, as a rule. */
+const PART = "\n[data-theme='dark'] [";
 
-/** The tokens without the light island: the page has no such card, and sets no theme to match. */
-function withoutIsland(css: string): string {
-  const start = css.indexOf(ISLAND);
+/**
+ * The tokens without the blocks that dress one part of the extension in dark, its cards that need
+ * the person and its sheet of paper: the page has neither, and sets no theme for them to match.
+ */
+function withoutParts(css: string): string {
+  const start = css.indexOf(PART);
   const end = css.indexOf('\n}', start);
-  return start < 0 || end < 0 ? css : `${css.slice(0, start)}${css.slice(end + 2)}`;
+  if (start < 0 || end < 0) return css;
+  return withoutParts(`${css.slice(0, start)}${css.slice(end + 2)}`);
 }
 
 /**
@@ -29,4 +33,4 @@ export function followingTheSystem(css: string): string {
 }
 
 /** The page's stylesheet: the extension's tokens and base styles, then the page's own. */
-export const STYLE = [followingTheSystem(withoutIsland(tokens)), base, page].join('\n');
+export const STYLE = [followingTheSystem(withoutParts(tokens)), base, page].join('\n');
