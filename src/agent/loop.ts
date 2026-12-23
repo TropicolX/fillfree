@@ -40,8 +40,11 @@ export interface AgentPage {
     /** The assessments on it still to do, the person's, in the page's order (SPEC 2.4). */
     assessments?: readonly Found[];
   }>;
-  /** Code first: fills what the profile and the saved answers cover here, and says how many. */
-  codeFirst(): Promise<number>;
+  /**
+   * Code first: fills what the profile and the saved answers cover here, and says how many. A stop
+   * is heard between one field and the next.
+   */
+  codeFirst(signal?: AbortSignal): Promise<number>;
   /**
    * Then the open questions the person's stories and notes cover, each written from one on their
    * AI as the side panel's draft is, and says how many it filled. Left out, the model answers them.
@@ -400,7 +403,7 @@ export async function runAgent({
     if (shown.blocker !== undefined) {
       return { ending: { why: 'paused', pause: { why: shown.blocker } }, log };
     }
-    const codeFilled = await page.codeFirst();
+    const codeFilled = await page.codeFirst(signal);
     if (codeFilled > 0) {
       announce({ is: 'code', filled: codeFilled });
       done.push(`fillfree filled ${String(codeFilled)} field${codeFilled === 1 ? '' : 's'} itself`);

@@ -54,7 +54,8 @@ export type RunPhase = 'ready' | 'filling' | 'stopped' | 'finished';
 /**
  * The side panel's steps for a form as it stands, planned again as it fills: the form's sections in
  * order, each done once nothing in it is left to fill. While filling, the current one is the first
- * with a field code will fill. Otherwise a card asking about a field makes its section current;
+ * with a field code will fill, unless the field in hand is known, given as `asking`: its section
+ * is. Otherwise a card asking about a field makes its section current;
  * with none, once a run has done all it can, the first with a field the form needs is, and none
  * where only optional ones are left; once stopped, the first with anything left; and a run not
  * started has none current.
@@ -98,10 +99,10 @@ export function sectionsOf(
   const needs = (section: Section) =>
     its(section).some((step) => step.by !== 'nobody' && step.field.required);
   const current =
-    phase === 'filling'
-      ? present.find((section) => left(section, 'code'))
-      : asking !== undefined
-        ? sectionOf(asking)
+    asking !== undefined
+      ? sectionOf(asking)
+      : phase === 'filling'
+        ? present.find((section) => left(section, 'code'))
         : phase === 'finished'
           ? present.find(needs)
           : phase === 'stopped'

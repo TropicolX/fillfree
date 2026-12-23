@@ -27,6 +27,7 @@ import { useTypedOffers } from './panel/use-typed-offers';
 import { useMenuSave } from './panel/use-menu-save';
 import { useSaveJob } from './panel/use-save-job';
 import { useFinishSends, type Sends } from './panel/finish-week';
+import { withFilled } from './panel/start';
 import { WindowEdge } from './panel/WindowEdge';
 import styles from './panel.module.css';
 import savingStyles from './panel/saving.module.css';
@@ -120,6 +121,13 @@ export function SidePanel({
   // what its runs put in, where the panel looks at the run's tab and frame (DESIGN 7, "The agent's
   // run has a fill's ways back"). Taken out, the form's view says how that went.
   const onRunsTab = seen.is === 'application' && seen.tabId === applying.tabId;
+  // The run's form, with what the run has filled there since the panel read it: another frame's
+  // form isn't its.
+  const { filled } = applying;
+  const runSteps =
+    onRunsTab && (filled === undefined || filled.frame === seen.frame)
+      ? withFilled(seen.steps, filled?.ids ?? [])
+      : undefined;
   // The week on a finish's card, and "I sent it" for the page the finish is on: the form's, or
   // the run's where the panel looks at its tab.
   const finishSends = useFinishSends(
@@ -330,7 +338,7 @@ export function SidePanel({
         {agent !== undefined && applying.state.is !== 'ready' && (
           <AgentView
             shown={applying}
-            {...(onRunsTab ? { steps: seen.steps } : {})}
+            {...(runSteps === undefined ? {} : { steps: runSteps })}
             {...(undoRun === undefined ? {} : { onUndo: undoRun })}
             {...(onStop ? { form: { seen, actions } } : {})}
             sends={finishSends}

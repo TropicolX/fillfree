@@ -89,9 +89,14 @@ export type AgentState =
   /**
    * At work: what it has done, newest last, the one under way marked "Now", and the lines written
    * for an AI on the page it read last (`plantedOnPage`), as each state with a log has; none where
-   * left out.
+   * left out. `acting` is the field or button it's on, by its ID, while it is.
    */
-  | { is: 'working'; lines: readonly LogEntry[]; planted?: readonly PlantedInstruction[] }
+  | {
+      is: 'working';
+      lines: readonly LogEntry[];
+      planted?: readonly PlantedInstruction[];
+      acting?: string;
+    }
   /** Over, and how: stopped, handed over, sent, or stuck (`RunEnding`), with what it did. */
   | {
       is: 'ended';
@@ -179,12 +184,18 @@ export function agentRun(
     } else if (event.is === 'done' && event.action.action === 'fill' && event.outcome.done) {
       filledHere.add(`${at} ${event.action.id}`);
     }
-    services.acting?.(actingOf(event));
+    const acting = actingOf(event);
+    services.acting?.(acting);
     const line = lineOf(event);
     // What was under way is done, or didn't take: its "Now" line goes either way.
     lines = lines.filter(({ time }) => time !== 'Now');
     if (line !== undefined) add(line, event.is === 'doing' ? 'Now' : clockTime(now()));
-    set({ is: 'working', lines, planted });
+    set({
+      is: 'working',
+      lines,
+      planted,
+      ...(acting === undefined ? {} : { acting: acting.id }),
+    });
   };
 
   /** The work moved to another AI as one's allowance was used up: the log says which, and why. */

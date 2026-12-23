@@ -1822,6 +1822,49 @@ describe('what the agent’s runs put into the page, for an undo', () => {
     });
   });
 
+  /** The stand-in, driven at a watched run's pace with a record of what goes in, and its waits. */
+  function watched(puts: Puts) {
+    show(lever);
+    const waited: number[] = [];
+    const where = lineTo(FRAME);
+    const driver = drivenPage({
+      locate: () => Promise.resolve(where),
+      answers: PERSON,
+      puts,
+      pace: 90,
+      wait: (ms) => {
+        waited.push(ms);
+        return Promise.resolve();
+      },
+    });
+    return { driver, paced: () => waited.filter((ms) => ms === 90).length };
+  }
+
+  it('says so as the record starts on a page, and as each goes in, code’s at the run’s pace', async () => {
+    const told: number[] = [];
+    const puts: Puts = { address: '', put: [], changed: () => told.push(puts.put.length) };
+    const { driver, paced } = watched(puts);
+
+    await driver.read();
+    expect(told).toEqual([0]);
+    expect(await driver.codeFirst()).toBe(3);
+    expect(told).toEqual([0, 1, 2, 3]);
+    expect(paced()).toBe(3);
+  });
+
+  it('stops what code fills between one field and the next', async () => {
+    const stop = new AbortController();
+    const puts: Puts = { address: '', put: [] };
+    const { driver } = watched(puts);
+    await driver.read();
+    puts.changed = () => {
+      stop.abort();
+    };
+
+    expect(await driver.codeFirst(stop.signal)).toBe(1);
+    expect(puts.put).toHaveLength(1);
+  });
+
   it('adds to what a run before put in on the page, and starts afresh on another', async () => {
     show(lever);
     const where = lineTo(FRAME);

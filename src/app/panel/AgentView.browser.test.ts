@@ -600,9 +600,8 @@ describe('the agent’s run once over, with a fill’s ways back (DESIGN 7)', ()
     expect(pressed).toEqual(['undo']);
   });
 
-  it('shows none of it while it works, and no sections while a card asks', async () => {
+  it('offers no undo and no fold while it works, and an undo while a card asks', async () => {
     over({ title: TITLE, state: { is: 'working', lines: [] } });
-    expect(sections().query()).toBeNull();
     expect(page.getByRole('button', { name: 'Undo the fill' }).query()).toBeNull();
     expect(page.getByRole('button', { name: 'Show all' }).query()).toBeNull();
     root?.unmount();
@@ -610,7 +609,6 @@ describe('the agent’s run once over, with a fill’s ways back (DESIGN 7)', ()
 
     over(ended({ why: 'paused', pause: { why: 'bot-check' } }));
     await expect.element(page.getByText('Done the check on the page?')).toBeVisible();
-    expect(sections().query()).toBeNull();
     await expect.element(page.getByRole('button', { name: 'Undo the fill' })).toBeVisible();
   });
 
