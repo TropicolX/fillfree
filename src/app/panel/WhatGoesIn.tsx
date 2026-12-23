@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Button } from '../../ui/components/Button';
-import { cameWords } from '../applications/answer-words';
 import { detailsIn } from './details';
 import type { Proposed as Row } from './proposed';
+import { bySource } from './sources';
 import styles from './application.module.css';
 import { writtenIn } from '../../lib/written-in';
 
@@ -26,14 +26,16 @@ function readable(value: string): string {
 /**
  * What a run will put in, before the person says "Fill it" (SPEC 4.7: "shows the proposed
  * values, and fills them only after the user confirms"): a row a field, its question whole in the
- * form's words over what goes in. What fillfree isn't sure of is on the highlighter, as on
- * "check your profile", with a line saying so; an answer kept from an earlier form has a line
- * saying that. "Fill it" under it is the yes. Once they've had fillfree fill a form (`fold`),
- * what it takes from their contact details is one row, "Your details", until "Show them", and
- * again at "Hide them" (DESIGN 7, "What goes in, folded once they've filled a form").
+ * form's words over what goes in, under a line saying where it comes from, each source once, the
+ * answers kept from earlier forms first (DESIGN 7, "Kept answers at "Fill it""). What fillfree
+ * isn't sure of is on the highlighter, as on "check your profile", with a line saying so. "Fill
+ * it" under it is the yes. Once they've had fillfree fill a form (`fold`), what it takes from
+ * their contact details is one row, "Your details", until "Show them", and again at "Hide them"
+ * (DESIGN 7, "What goes in, folded once they've filled a form").
  */
 export function WhatGoesIn({ rows, fold = false }: { rows: readonly Row[]; fold?: boolean }) {
   const heading = useId();
+  const source = useId();
   const [shown, setShown] = useState(false);
   // At their press the keyboard goes with the link: shown, to the first of the rows, whose line
   // ends in "Hide them"; folded again, to "Show them".
@@ -51,58 +53,69 @@ export function WhatGoesIn({ rows, fold = false }: { rows: readonly Row[]; fold?
     pressed.current = true;
     setShown(to);
   };
+  const item = (row: Row) => {
+    if (details?.ids.has(row.id) !== true) return <Value key={row.id} {...row} />;
+    if (shown) {
+      if (row.id !== details.at) return <Value key={row.id} {...row} />;
+      return (
+        <Value
+          key={row.id}
+          {...row}
+          at={first}
+          end={
+            <Button
+              variant="link"
+              onPress={() => {
+                toggle(false);
+              }}
+            >
+              Hide them
+            </Button>
+          }
+        />
+      );
+    }
+    if (row.id !== details.at) return null;
+    return (
+      <li key={row.id} className={styles['leftItem']}>
+        {/* "Show them" at the end of the line over the details, as "Show all" ends a folded
+            log's line. */}
+        <span className={styles['detailsHead']}>
+          <span className={styles['why']}>Your details</span>
+          <span className={styles['showThem']}>
+            <Button
+              ref={show}
+              variant="link"
+              onPress={() => {
+                toggle(true);
+              }}
+            >
+              Show them
+            </Button>
+          </span>
+        </span>
+        <span className={styles['question']}>{details.line}</span>
+      </li>
+    );
+  };
   return (
     <section className={styles['left']} aria-labelledby={heading}>
       <h2 id={heading} className={styles['leftTitle']}>
         What goes in
       </h2>
-      <ul className={styles['leftList']}>
-        {rows.map((row) => {
-          if (details?.ids.has(row.id) !== true) return <Value key={row.id} {...row} />;
-          if (shown) {
-            if (row.id !== details.at) return <Value key={row.id} {...row} />;
-            return (
-              <Value
-                key={row.id}
-                {...row}
-                at={first}
-                end={
-                  <Button
-                    variant="link"
-                    onPress={() => {
-                      toggle(false);
-                    }}
-                  >
-                    Hide them
-                  </Button>
-                }
-              />
-            );
-          }
-          if (row.id !== details.at) return null;
-          return (
-            <li key={row.id} className={styles['leftItem']}>
-              {/* "Show them" at the end of the line over the details, as "Show all" ends a
-                  folded log's line. */}
-              <span className={styles['detailsHead']}>
-                <span className={styles['why']}>Your details</span>
-                <span className={styles['showThem']}>
-                  <Button
-                    ref={show}
-                    variant="link"
-                    onPress={() => {
-                      toggle(true);
-                    }}
-                  >
-                    Show them
-                  </Button>
-                </span>
-              </span>
-              <span className={styles['question']}>{details.line}</span>
-            </li>
-          );
-        })}
-      </ul>
+      {bySource(rows).map(({ words, rows: theirs }, at) => (
+        <div
+          key={words}
+          role="group"
+          aria-labelledby={`${source}-${String(at)}`}
+          className={styles['source']}
+        >
+          <p id={`${source}-${String(at)}`} className={styles['from']}>
+            {words}
+          </p>
+          <ul className={styles['leftList']}>{theirs.map(item)}</ul>
+        </div>
+      ))}
     </section>
   );
 }
@@ -115,8 +128,6 @@ function Value({
   asked,
   value,
   sure,
-  from,
-  company,
   said,
   at,
   end,
@@ -137,11 +148,6 @@ function Value({
       <span className={styles['question']}>
         <span className={sure ? undefined : styles['doubt']}>{readable(value)}</span>
       </span>
-      {/* An answer kept from an earlier form says so, as a queue's ready row does: what was true
-          at one employer may not be at the next. */}
-      {from === 'kept' && (
-        <span className={styles['why']}>{`${cameWords({ from, company })}.`}</span>
-      )}
       {said !== undefined && <span className={styles['why']}>{said}</span>}
       {!sure && <span className={styles['why']}>{UNSURE}</span>}
     </li>

@@ -42,7 +42,10 @@ export function bySource(same: readonly Sourced[]): FromOne[] {
     const words = cameWords(each.came);
     sources.set(words, [...(sources.get(words) ?? []), each]);
   }
-  return Array.from(sources, ([words, answers]) => ({ words, answers }));
+  return Array.from(sources.values()).flatMap((answers) => {
+    const [first] = answers;
+    return first === undefined ? [] : [{ words: cameWords(first.came, answers.length), answers }];
+  });
 }
 
 /** Words in their paragraphs, as a blank line parts them, each to be marked on its own. */
@@ -60,17 +63,20 @@ export const freshLine = (count: number) =>
 export const sameLine = (count: number) =>
   `${figure(count)} ${count === 1 ? 'answer' : 'answers'} the same as you approved before`;
 
-/** Where a reused answer came from: "From your profile", "From your answer for Harbour Ferries". */
-export function cameWords({ from, company }: Came): string {
+/**
+ * Where a reused answer came from, or `count` of them: "From your profile", "From your answer for
+ * Harbour Ferries", "From your answers on earlier forms".
+ */
+export function cameWords({ from, company }: Came, count = 1): string {
+  const one = count === 1;
   switch (from) {
     case 'profile':
       return 'From your profile';
     case 'saved':
       return 'From your saved answers';
     case 'kept':
-      return company === undefined
-        ? 'From your answer on an earlier form'
-        : `From your answer for ${company}`;
+      if (company !== undefined) return `From your ${one ? 'answer' : 'answers'} for ${company}`;
+      return one ? 'From your answer on an earlier form' : 'From your answers on earlier forms';
     case 'job':
       return 'From where fillfree found the job';
     case 'new':

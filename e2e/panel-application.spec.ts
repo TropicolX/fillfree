@@ -252,7 +252,9 @@ test('a question an earlier form asked is put in with what was answered then, sh
   await expect(runStatus(panel)).toHaveText('Ready to fill 2 of 2 fields.');
   const goesIn = panel.getByRole('region', { name: 'What goes in' });
   await expect(goesIn.getByRole('listitem')).toHaveCount(2);
-  await expect(goesIn.getByText('From your answer on an earlier form.')).toHaveCount(2);
+  await expect(
+    goesIn.getByRole('group', { name: 'From your answers on earlier forms' }).getByRole('listitem'),
+  ).toHaveCount(2);
   await expect(card(panel)).toHaveCount(0);
   await expect(job.getByLabel(SPONSORSHIP)).toHaveValue('');
   await expect(job.getByLabel(WHY)).toHaveValue('');

@@ -50,10 +50,9 @@ async function beside(earlier: [string, string, string?][]) {
 }
 
 const goesIn = () => page.getByRole('region', { name: 'What goes in' });
-const row = (value: string) => goesIn().getByRole('listitem').filter({ hasText: value });
 
 describe('answers kept from earlier forms, at “Fill it”', () => {
-  it('shows each in what goes in, saying it’s their answer from before, and puts it in', async () => {
+  it('shows each in what goes in first, under where it came from, and puts it in', async () => {
     const { fields } = await beside([
       [SPONSOR, 'No'],
       [WATER, 'Harbour Ferries runs the crossing I grew up on.', 'Harbour Ferries'],
@@ -61,19 +60,27 @@ describe('answers kept from earlier forms, at “Fill it”', () => {
 
     await expect.element(goesIn()).toBeVisible();
     expect(goesIn().getByRole('listitem').elements()).toHaveLength(3);
+    const from = (words: string) => goesIn().getByRole('group', { name: words, exact: true });
+    await expect.element(from('From your answer on an earlier form')).toBeVisible();
     await expect
-      .element(row('visa sponsorship').getByText('From your answer on an earlier form.'))
+      .element(from('From your answer on an earlier form').getByText(SPONSOR))
       .toBeVisible();
     // With this company's name in place of the one it was for, which the line names.
     await expect
-      .element(row(SWAPPED).getByText('From your answer for Harbour Ferries.'))
+      .element(from('From your answer for Harbour Ferries').getByText(SWAPPED))
       .toBeVisible();
-    // The profile's own value has no such line.
+    // The profile's own value after them, under its own line.
+    await expect.element(from('From your profile').getByText('Linnea')).toBeVisible();
     expect(
-      row('Linnea')
-        .getByText(/^From your/)
-        .elements(),
-    ).toHaveLength(0);
+      goesIn()
+        .getByRole('group')
+        .elements()
+        .map((group) => group.firstElementChild?.textContent),
+    ).toEqual([
+      'From your answer on an earlier form',
+      'From your answer for Harbour Ferries',
+      'From your profile',
+    ]);
 
     await userEvent.click(page.getByRole('button', { name: 'Fill it' }));
 

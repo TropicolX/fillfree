@@ -80,6 +80,25 @@
   list-style: none;
 }
 
+/* Where the rows under it come from, said once (DESIGN 7, "Kept answers at "Fill it""), in the
+   small type's strong weight as a queue's ready row says it. A source after another stands
+   further from the rows above it than from its own, so its line reads as theirs. */
+.source {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.source + .source {
+  margin-top: var(--space-4);
+}
+
+.from {
+  margin: 0;
+  color: var(--panel-text);
+  font: var(--type-small-strong);
+}
+
 .leftItem {
   display: flex;
   flex-direction: column;
