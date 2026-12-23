@@ -548,6 +548,93 @@ describe('reading a form as fields', () => {
     ]);
   });
 
+  it('takes a box with no name beside a named group into it, where they share nothing else, as Lever’s “Custom” pronouns box', () => {
+    // As Lever draws its pronouns: boxes named alike in a list, then "Custom", unnamed, which
+    // opens a hidden box to write in.
+    const root = page(`
+      <div class="application-label">Pronouns</div>
+      <ul>
+        <li><label><input type="checkbox" name="pronouns" value="He/him"><span>He/him</span></label></li>
+        <li><label><input type="checkbox" name="pronouns" value="She/her"><span>She/her</span></label></li>
+        <li><label><input type="checkbox" name="pronouns" value="They/them"><span>They/them</span></label></li>
+        <hr>
+        <li><label><input type="checkbox" name="pronouns" value="Use name only"><span>Use name only</span></label></li>
+        <hr>
+        <li>
+          <label><input type="checkbox" value="Custom"><span>Custom</span></label>
+          <input type="text" name="pronouns" style="display:none" placeholder="Write here...">
+        </li>
+      </ul>`);
+
+    const fields = snapshotOf(root, new ElementIds());
+
+    expect(fields).toHaveLength(1);
+    expect(fields[0]).toMatchObject({ kind: 'checkboxes', label: 'Pronouns' });
+    expect(fields[0]?.options.map(({ label }) => label)).toEqual([
+      'He/him',
+      'She/her',
+      'They/them',
+      'Use name only',
+      'Custom',
+    ]);
+  });
+
+  it('takes a box with no name into the group when it comes first, once', () => {
+    const root = page(`
+      <div class="application-label">Pronouns</div>
+      <ul>
+        <li><label><input type="checkbox" value="Custom"><span>Custom</span></label></li>
+        <li><label><input type="checkbox" name="pronouns" value="He/him"><span>He/him</span></label></li>
+        <li><label><input type="checkbox" name="pronouns" value="She/her"><span>She/her</span></label></li>
+      </ul>`);
+
+    const fields = snapshotOf(root, new ElementIds());
+
+    expect(fields.map(({ kind, label }) => [kind, label])).toEqual([['checkboxes', 'Pronouns']]);
+    expect(fields[0]?.options.map(({ label }) => label)).toEqual(['Custom', 'He/him', 'She/her']);
+  });
+
+  it('takes a box with no name into a group one of whose named boxes isn’t drawn', () => {
+    const root = page(`
+      <div class="application-label">Pronouns</div>
+      <ul>
+        <li><label><input type="checkbox" name="pronouns" value="He/him"><span>He/him</span></label></li>
+        <li><label><input type="checkbox" name="pronouns" value="She/her"><span>She/her</span></label></li>
+        <li style="display:none"><label><input type="checkbox" name="pronouns" value="Xe/xem"><span>Xe/xem</span></label></li>
+        <li><label><input type="checkbox" value="Custom"><span>Custom</span></label></li>
+      </ul>`);
+
+    const fields = snapshotOf(root, new ElementIds());
+
+    expect(fields.map(({ kind, label }) => [kind, label])).toEqual([['checkboxes', 'Pronouns']]);
+    expect(fields[0]?.options.map(({ label }) => label)).toEqual(['He/him', 'She/her', 'Custom']);
+  });
+
+  it('leaves a box with no name as its own question where what it shares with a group holds more', () => {
+    const root = page(`
+      <div>
+        <label><input type="checkbox" name="where" value="acc"> Accra</label>
+        <label><input type="checkbox" name="where" value="kum"> Kumasi</label>
+        <label>Email <input type="email" name="email"></label>
+        <label><input type="checkbox"> Send me news</label>
+      </div>
+      <div>
+        <label><input type="checkbox" name="when" value="am"> Mornings</label>
+        <label><input type="checkbox" name="when" value="pm"> Evenings</label>
+        <label><input type="checkbox" name="other" value="we"> Weekends</label>
+        <label><input type="checkbox"> Any time</label>
+      </div>`);
+
+    expect(snapshotOf(root, new ElementIds()).map(({ kind, label }) => [kind, label])).toEqual([
+      ['checkboxes', ''],
+      ['email', 'Email'],
+      ['checkbox', 'Send me news'],
+      ['checkboxes', ''],
+      ['checkbox', 'Weekends'],
+      ['checkbox', 'Any time'],
+    ]);
+  });
+
   it('reads custom controls by their roles and states', () => {
     const root = page(`
       <p id="notice-q">Notice period</p>
