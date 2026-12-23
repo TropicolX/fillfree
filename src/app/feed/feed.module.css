@@ -261,18 +261,27 @@
 
 /* The way into the queue, then the way to apply, side by side at the row's end, over the
    title's link, level at the top: a way that failed has its code under it, and the other stays
-   where it was. Only the ways themselves take a press: round them, it's the row's. */
+   where it was. Beside the pay and the date, one width whatever the row offers, so those end on
+   one edge down the list (DESIGN 7, "The ways are a column"); only a way that failed may be wider.
+   Only the ways themselves take a press: round them, it's the row's. */
 .ways {
   position: relative;
   z-index: 1;
   display: flex;
   gap: var(--space-4);
   align-items: flex-start;
+  justify-content: flex-end;
   pointer-events: none;
 }
 
 .ways > * {
   pointer-events: auto;
+}
+
+@container jobs (width >= 58rem) {
+  .ways {
+    min-width: var(--feed-ways);
+  }
 }
 
 /* A way on, and where it failed, its code under it. */
@@ -299,9 +308,30 @@
   font: var(--type-body);
 }
 
-/* A job already sent says where it stands in the place of its ways, as "In your queue" does, with
-   "Open it" on its baseline: the line in the middle of a target's height, and the link wrapping
-   under it only where they don't fit beside each other. */
+/* A job already sent says where it stands in the place of its ways, as "In your queue" does: on two
+   lines, right-aligned, as beside an open job, so it keeps to the ways' width, and spaced as the
+   pay and the date beside them are, so each line is level with theirs. */
+.sentRow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  align-items: flex-end;
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+  white-space: nowrap;
+}
+
+/* "Open it" ends the second line; what its target has past the line's height lies over the row
+   round it, so the two lines stay together. */
+.sentRow a {
+  margin-block: calc(-1 * var(--target-line-inset));
+  margin-inline-start: var(--space-2);
+}
+
+/* On the job's detail and its head, on one line, with "Open it" on its baseline: the line in the
+   middle of a target's height, and the link wrapping under it only where they don't fit beside
+   each other. */
 .sent {
   display: flex;
   flex-wrap: wrap;
@@ -310,8 +340,6 @@
   align-items: baseline;
   min-height: var(--target);
   margin: 0;
-  color: var(--panel-muted);
-  font: var(--type-small);
 }
 
 .source {
