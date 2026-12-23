@@ -47,6 +47,7 @@ interface State {
 }
 
 const READY: Pressed = { is: 'ready' };
+const SAVING: Pressed = { is: 'saving' };
 
 /** A job just saved, as one kept already. */
 const keptOf = ({ id, title, company, stage }: SavedJob): KeptJob => ({
@@ -106,13 +107,16 @@ export function useSaveJob(
       watching.unsubscribe();
     };
   }, [key, saving, address, looks, held]);
+  // A save that answers while held waits for the fill to end, saying "Saving…" till then, so the
+  // job saved doesn't take the body's place from a form still filling.
+  const pressed: Pressed = held && shown.pressed.is === 'saved' ? SAVING : shown.pressed;
   return {
     offered: key !== undefined,
     held,
     // While a press saves, the press says how it went: the application it keeps is read live, and
     // could otherwise show as kept before the save answers.
-    kept: shown.pressed.is === 'saving' ? null : shown.kept,
-    pressed: shown.pressed,
+    kept: pressed.is === 'saving' ? null : shown.kept,
+    pressed,
     back: shown.back,
     save: () => {
       if (held || saving === undefined || job === undefined) return;

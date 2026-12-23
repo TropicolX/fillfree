@@ -272,6 +272,30 @@ describe('saving the job on a page fillfree reads by itself', () => {
     await expect.poll(() => looked).toEqual([ADDRESS, ADDRESS]);
   });
 
+  it('keeps a save that answers during a fill saying “Saving…” till the fill ends', async () => {
+    const { saving, answer } = savingOf();
+    const made = await beside(saving);
+    await saveButton().click();
+    await expect.element(page.getByRole('button', { name: 'Saving…' })).toBeVisible();
+    const held = Promise.withResolvers<undefined>();
+    made.world.fillHeld = held.promise;
+    await userEvent.click(page.getByRole('button', { name: 'Fill it' }));
+    await expect.element(page.getByText('Filling the form.')).toBeVisible();
+
+    answer({ is: 'saved', job: SAVED });
+    // Two frames: the answer would be drawn by then, were it taken.
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    await settled();
+    // The form still fills under its heading; the job saved waits.
+    await expect.element(page.getByRole('button', { name: 'Saving…' })).toBeDisabled();
+    await expect.element(page.getByText('Filling the form.')).toBeVisible();
+    const said = page.getByRole('status').filter({ hasText: 'Saved to your applications.' });
+    expect(said.elements()).toHaveLength(0);
+
+    held.resolve(undefined);
+    await expect.element(said).toHaveFocus();
+  });
+
   it('looks again whether the job is kept once a run has filled the form', async () => {
     const { saving, kept, looked } = savingOf();
     await beside(saving);
