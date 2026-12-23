@@ -273,15 +273,8 @@ function groupOf(
     // question whatever they're named, so no box is in two.
     const together = radio ? undefined : boxesTogether(element, seen);
     if (together !== undefined) return together;
-    if (element.name === '') return radio ? [element] : undefined;
-    const pool = element.form ? [...element.form.elements] : [...root.querySelectorAll('input')];
-    const members = pool.filter(
-      (other): other is HTMLInputElement =>
-        other instanceof HTMLInputElement &&
-        other.type === element.type &&
-        other.name === element.name &&
-        other.form === element.form,
-    );
+    if (element.name === '') return radio ? [element] : besideGroup(element, root, seen);
+    const members = namedAlike(element, root);
     if (radio) return members.includes(element) ? members : [element];
     return members.length > 1 ? withUnnamed(members, seen) : undefined;
   }
@@ -308,9 +301,46 @@ function withUnnamed(members: HTMLInputElement[], seen: ReadonlySet<Element>): E
       each instanceof HTMLInputElement && each.type === 'checkbox',
   );
   const theirs = boxes.every((box) => members.includes(box) || box.name === '');
-  return boxes.length > members.length && boxes.length === controls.length && theirs
+  return boxes.some((box) => !members.includes(box)) && boxes.length === controls.length && theirs
     ? boxes
     : members;
+}
+
+/** The controls of an input's type sharing its name in its form, or outside any form. */
+function namedAlike(element: HTMLInputElement, root: Element): HTMLInputElement[] {
+  const pool = element.form ? [...element.form.elements] : [...root.querySelectorAll('input')];
+  return pool.filter(
+    (other): other is HTMLInputElement =>
+      other instanceof HTMLInputElement &&
+      other.type === element.type &&
+      other.name === element.name &&
+      other.form === element.form,
+  );
+}
+
+/**
+ * The named group a box with no name is one of the choices of, by `withUnnamed`, when it comes
+ * before the group's named boxes: looked for in what holds it, until that holds something else.
+ */
+function besideGroup(
+  box: HTMLInputElement,
+  root: Element,
+  seen: ReadonlySet<Element>,
+): Element[] | undefined {
+  for (let holder = box.parentElement; holder !== null; holder = holder.parentElement) {
+    const controls = [...holder.querySelectorAll('*')].filter((each) => seen.has(each));
+    const boxes = controls.filter(
+      (each): each is HTMLInputElement =>
+        each instanceof HTMLInputElement && each.type === 'checkbox',
+    );
+    if (boxes.length < controls.length) return undefined;
+    const named = boxes.find((each) => each.name !== '');
+    if (named === undefined) continue;
+    const members = namedAlike(named, root);
+    const group = members.length > 1 ? withUnnamed(members, seen) : members;
+    return group.includes(box) ? group : undefined;
+  }
+  return undefined;
 }
 
 /** The nearest element holding every member of a group. */

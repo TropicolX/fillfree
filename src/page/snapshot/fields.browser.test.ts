@@ -579,6 +579,37 @@ describe('reading a form as fields', () => {
     ]);
   });
 
+  it('takes a box with no name into the group when it comes first, once', () => {
+    const root = page(`
+      <div class="application-label">Pronouns</div>
+      <ul>
+        <li><label><input type="checkbox" value="Custom"><span>Custom</span></label></li>
+        <li><label><input type="checkbox" name="pronouns" value="He/him"><span>He/him</span></label></li>
+        <li><label><input type="checkbox" name="pronouns" value="She/her"><span>She/her</span></label></li>
+      </ul>`);
+
+    const fields = snapshotOf(root, new ElementIds());
+
+    expect(fields.map(({ kind, label }) => [kind, label])).toEqual([['checkboxes', 'Pronouns']]);
+    expect(fields[0]?.options.map(({ label }) => label)).toEqual(['Custom', 'He/him', 'She/her']);
+  });
+
+  it('takes a box with no name into a group one of whose named boxes isn’t drawn', () => {
+    const root = page(`
+      <div class="application-label">Pronouns</div>
+      <ul>
+        <li><label><input type="checkbox" name="pronouns" value="He/him"><span>He/him</span></label></li>
+        <li><label><input type="checkbox" name="pronouns" value="She/her"><span>She/her</span></label></li>
+        <li style="display:none"><label><input type="checkbox" name="pronouns" value="Xe/xem"><span>Xe/xem</span></label></li>
+        <li><label><input type="checkbox" value="Custom"><span>Custom</span></label></li>
+      </ul>`);
+
+    const fields = snapshotOf(root, new ElementIds());
+
+    expect(fields.map(({ kind, label }) => [kind, label])).toEqual([['checkboxes', 'Pronouns']]);
+    expect(fields[0]?.options.map(({ label }) => label)).toEqual(['He/him', 'She/her', 'Custom']);
+  });
+
   it('leaves a box with no name as its own question where what it shares with a group holds more', () => {
     const root = page(`
       <div>
