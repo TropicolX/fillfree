@@ -79,6 +79,7 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
     changed: () => undefined,
     watching: false,
     beforeFill: () => undefined,
+    fillHeld: null,
     gone: false,
     refuses: [],
     forgets: [],
@@ -188,6 +189,31 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
   // How many times the form has been read since a file was attached, if one was.
   let readsSince: number | undefined;
   let changesKept = 0;
+  /** The page's fill, as its script does it; `fill` waits on a test's `fillHeld` first. */
+  const fillNow: FormPage['fill'] = (id, fit, over) => {
+    world.beforeFill(id);
+    if (world.gone) return Promise.reject(new MessageError('NoReceiver', 'Nothing answered.'));
+    world.fills.push(id);
+    if (over !== undefined) world.overs.push([id, over]);
+    const target = fields.find((each) => each.id === id);
+    if (target === undefined) return Promise.resolve({ done: false, why: 'gone' });
+    if (world.refuses.includes(id)) return Promise.resolve({ done: false, why: 'refused' });
+    // As the page's script does: a field that holds something is changed only where it's told
+    // what that was, and it still is that.
+    const holds = Array.isArray(target.value) ? target.value[0] : target.value;
+    if (holds !== '' && holds !== undefined && holds !== false && holds !== over) {
+      return Promise.resolve({ done: false, why: 'filled' });
+    }
+    if (fit.kind === 'text' && fit.search !== undefined) {
+      world.picks.push([id, fit.text, fit.search]);
+    }
+    const value = fitWords(fit);
+    if (world.forgets.includes(id)) return Promise.resolve({ done: true, value });
+    // A choice goes in as a page holds one: that option chosen, and its words the value.
+    target.options = target.options.map((each) => ({ ...each, chosen: each.label === value }));
+    target.value = value;
+    return Promise.resolve({ done: true, value });
+  };
   const page: FormPage = {
     read: () => {
       if (readsSince !== undefined && (readsSince += 1) === 2) {
@@ -277,30 +303,10 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
       target.value = [file.name];
       return Promise.resolve({ done: true, value: file.name });
     },
-    fill: (id, fit, over) => {
-      world.beforeFill(id);
-      if (world.gone) return Promise.reject(new MessageError('NoReceiver', 'Nothing answered.'));
-      world.fills.push(id);
-      if (over !== undefined) world.overs.push([id, over]);
-      const target = fields.find((each) => each.id === id);
-      if (target === undefined) return Promise.resolve({ done: false, why: 'gone' });
-      if (world.refuses.includes(id)) return Promise.resolve({ done: false, why: 'refused' });
-      // As the page's script does: a field that holds something is changed only where it's told
-      // what that was, and it still is that.
-      const holds = Array.isArray(target.value) ? target.value[0] : target.value;
-      if (holds !== '' && holds !== undefined && holds !== false && holds !== over) {
-        return Promise.resolve({ done: false, why: 'filled' });
-      }
-      if (fit.kind === 'text' && fit.search !== undefined) {
-        world.picks.push([id, fit.text, fit.search]);
-      }
-      const value = fitWords(fit);
-      if (world.forgets.includes(id)) return Promise.resolve({ done: true, value });
-      // A choice goes in as a page holds one: that option chosen, and its words the value.
-      target.options = target.options.map((each) => ({ ...each, chosen: each.label === value }));
-      target.value = value;
-      return Promise.resolve({ done: true, value });
-    },
+    fill: (id, fit, over) =>
+      world.fillHeld === null
+        ? fillNow(id, fit, over)
+        : world.fillHeld.then(() => fillNow(id, fit, over)),
   };
   const services: PanelServices = {
     look: () => {

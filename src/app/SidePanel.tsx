@@ -145,16 +145,15 @@ export function SidePanel({
           });
         }
       : undefined;
-  // The job on a page fillfree reads by itself, to save, but not while anything fills it: after a
-  // run, whether it's kept is looked up again, as filling keeps its application.
+  // The job on a page fillfree reads by itself, to save. While the form fills, the offer stays
+  // where it is, unpressed, so the rows under it don't move; after the fill, whether it's kept is
+  // looked up again, as filling can keep its application.
   const saved = useSaveJob(
     saving,
-    applying.state.is === 'ready' &&
-      seen.is === 'application' &&
-      !filling &&
-      seen.address !== undefined
+    applying.state.is === 'ready' && seen.is === 'application' && seen.address !== undefined
       ? { tabId: seen.tabId, frame: seen.frame, address: seen.address }
       : undefined,
+    filling,
   );
   // A job saved from the page's menu in the tab beside the panel, shown while the tab shows the
   // page it was pressed on and the agent isn't at work; saved, it takes the body's place until

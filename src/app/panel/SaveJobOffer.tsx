@@ -14,7 +14,7 @@ import type { SaveJob } from './use-save-job';
  * link-style button, the ground's quieter action beside its white pill; on the panel, a secondary
  * pill. Kept, the brand ground names the job, as nothing else there does; on the panel, the
  * form's own heading names it. What went wrong shows under it with its code, and the button
- * stays, to try again.
+ * stays, to try again. While the form fills it stays in its place, not pressable.
  */
 export function SaveJobOffer({
   save,
@@ -34,6 +34,7 @@ export function SaveJobOffer({
       <Button
         variant={surface === 'brand' ? 'link' : 'secondary'}
         isPending={pending}
+        isDisabled={save.held}
         onPress={save.save}
       >
         {pending ? 'Saving…' : 'Save this job'}

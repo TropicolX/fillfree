@@ -18,6 +18,8 @@ export type Pressed = { is: 'ready' } | { is: 'saving' } | Saved;
 export interface SaveJob {
   /** Whether there's a job to save, and saving to do it. */
   offered: boolean;
+  /** Held while the form is filled: shown as it was, not pressed till the fill ends. */
+  held: boolean;
   /** Its application where it's kept, `null` where it isn't, unknown until looked up. */
   kept: KeptJob | null | undefined;
   pressed: Pressed;
@@ -45,6 +47,7 @@ interface State {
 }
 
 const READY: Pressed = { is: 'ready' };
+const SAVING: Pressed = { is: 'saving' };
 
 /** A job just saved, as one kept already. */
 const keptOf = ({ id, title, company, stage }: SavedJob): KeptJob => ({
@@ -65,9 +68,14 @@ const fresh = (key: string | undefined): State => ({
  * Saving the job open beside the panel (SPEC 4.11): whether it's kept, looked up from its address
  * alone and again as what it's read from changes (the board moves it on, in any tab), and a
  * press's way from "Saving…" to the job saved or what went wrong. Another job, or none, starts
- * afresh; an answer about one that's gone is dropped.
+ * afresh; an answer about one that's gone is dropped. `held` while the form is filled: it stays
+ * as it was, unpressed, and is looked up again once the fill ends, as filling can keep the job.
  */
-export function useSaveJob(saving: Saving | undefined, job: JobBeside | undefined): SaveJob {
+export function useSaveJob(
+  saving: Saving | undefined,
+  job: JobBeside | undefined,
+  held = false,
+): SaveJob {
   const key =
     saving === undefined || job === undefined
       ? undefined
@@ -78,7 +86,9 @@ export function useSaveJob(saving: Saving | undefined, job: JobBeside | undefine
   const address = job?.address;
   const looks = shown.looks;
   useEffect(() => {
-    if (key === undefined || saving === undefined || address === undefined) return undefined;
+    if (held || key === undefined || saving === undefined || address === undefined) {
+      return undefined;
+    }
     let current = true;
     const found = (kept: KeptJob | null) => {
       if (current) setState((was) => (was.key === key ? { ...was, kept } : was));
@@ -96,16 +106,20 @@ export function useSaveJob(saving: Saving | undefined, job: JobBeside | undefine
       current = false;
       watching.unsubscribe();
     };
-  }, [key, saving, address, looks]);
+  }, [key, saving, address, looks, held]);
+  // A save that answers while held waits for the fill to end, saying "Saving…" till then, so the
+  // job saved doesn't take the body's place from a form still filling.
+  const pressed: Pressed = held && shown.pressed.is === 'saved' ? SAVING : shown.pressed;
   return {
     offered: key !== undefined,
+    held,
     // While a press saves, the press says how it went: the application it keeps is read live, and
     // could otherwise show as kept before the save answers.
-    kept: shown.pressed.is === 'saving' ? null : shown.kept,
-    pressed: shown.pressed,
+    kept: pressed.is === 'saving' ? null : shown.kept,
+    pressed,
     back: shown.back,
     save: () => {
-      if (saving === undefined || job === undefined) return;
+      if (held || saving === undefined || job === undefined) return;
       setState((was) => ({ ...was, pressed: { is: 'saving' }, back: false }));
       void saving.save(job.tabId, job.frame).then((pressed) => {
         setState((was) => (was.key === key ? { ...was, pressed } : was));
