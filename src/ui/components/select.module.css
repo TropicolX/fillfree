@@ -76,6 +76,12 @@
   background: var(--menu-hover);
 }
 
+/* Its ring is React Aria's alone: it moves focus to the option under the pointer too, which the
+   browser can count as keyboard focus, and only the keys ring one. */
+.item:focus-visible:not([data-focus-visible]) {
+  outline-color: transparent;
+}
+
 .item[data-selected] {
   font: var(--type-body-strong);
 }

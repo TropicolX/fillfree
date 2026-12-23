@@ -63,6 +63,12 @@
   background: var(--menu-hover);
 }
 
+/* Its ring is React Aria's alone: it moves focus to the item under the pointer too, which the
+   browser can count as keyboard focus, and only the keys ring one. */
+.item:focus-visible:not([data-focus-visible]) {
+  outline-color: transparent;
+}
+
 .tooltip {
   max-width: var(--tooltip-max-width);
   padding: var(--space-1-5) var(--space-3);
