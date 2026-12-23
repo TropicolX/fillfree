@@ -29,6 +29,7 @@
 
   /* Colour: working surfaces. */
   --canvas: #f4f5fa; /* added */
+  --desk: #e8eaf3; /* added: what a document's pages lie on, a step down from the canvas */
   --panel: #ffffff;
   --panel-text: #0e0f1a;
   --panel-muted: #5b5f7a;
@@ -471,6 +472,7 @@
   --head-edge: #1824bf;
 
   --canvas: #0e0f1a;
+  --desk: #0e0f1a; /* the canvas: white paper stands off it as it is */
   --panel: #171a2b;
   --panel-text: #f3f5ff;
   --panel-muted: #a9b0d6;
@@ -549,6 +551,7 @@
   --head-ground: #2b3bff;
   --head-edge: #2b3bff;
   --canvas: #f4f5fa;
+  --desk: #e8eaf3;
   --panel: #ffffff;
   --panel-text: #0e0f1a;
   --panel-muted: #5b5f7a;

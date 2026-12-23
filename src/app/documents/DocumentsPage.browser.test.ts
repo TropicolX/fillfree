@@ -22,8 +22,10 @@ import { readZipEntry } from '../../resume/zip';
 import '../../ui/base.css';
 import '../../ui/tokens.css';
 import { withMotion } from '../../ui/browser-test-motion';
+import heads from '../page-head.module.css';
 import shell from '../shell.module.css';
 import { DocumentsPage, type DocumentServices } from './DocumentsPage';
+import styles from './documents-page.module.css';
 import { NO_PROFILE, NOTHING_SET, resumeSentence } from './head-words';
 import { NO_LETTERS } from './letters.fixture';
 import { SAMPLE_RESUME } from './sample-resume';
@@ -313,6 +315,22 @@ describe('the Documents page', () => {
     expect(banded()).toBe(false);
     expect(keepTemplate).toHaveBeenCalledExactlyOnceWith('plain');
     expect(save).not.toHaveBeenCalled();
+  });
+
+  it('starts the made-up resume’s line at its page’s left, on the widest desk', async () => {
+    try {
+      await page.viewport(1_920, 1_000);
+      show({ read: vi.fn(() => Promise.resolve(null)) });
+      besideTheRail();
+      const line = page.getByText('A made-up resume, till yours is in.');
+      await expect.element(line).toBeVisible();
+      const sheet = page.getByRole('group', { name: 'Page 1 of 1' });
+      await expect.element(sheet).toBeVisible();
+      const left = (element: Element) => element.getBoundingClientRect().left;
+      expect(Math.abs(left(line.element()) - left(sheet.element()))).toBeLessThanOrEqual(1.5);
+    } finally {
+      await page.viewport(414, 896);
+    }
   });
 
   it('sets the made-up resume on one page of A4, as the sheet held while it loads', () => {
@@ -661,7 +679,7 @@ describe('the Documents page', () => {
       for (const before of [profileSelect(), jobs, picker()]) {
         expect(sheet.left).toBeGreaterThan(box(before.element()).right);
       }
-      expect(sheet.width).toBeGreaterThan(680);
+      expect(sheet.width).toBeGreaterThan(660);
       // A card a row, as wide as the column at least 240px gives it.
       const plain = card('Plain').element().closest('label');
       if (!plain) throw new Error('No card for Plain.');
@@ -678,6 +696,42 @@ describe('the Documents page', () => {
     const inset = box(first.element()).left - box(picker().element()).left;
     expect(inset).toBeGreaterThanOrEqual(0);
     expect(inset).toBeLessThanOrEqual(1);
+  });
+
+  it('lays the pages on a desk out to the card’s edges, in the middle of it, beside the rest and under it', async () => {
+    const first = page.getByRole('group', { name: 'Page 1 of 2' });
+    const box = (element: Element) => element.getBoundingClientRect();
+    try {
+      await page.viewport(1_920, 1_000);
+      show();
+      besideTheRail();
+      await expect.element(first).toBeVisible();
+      const desk = first.element().closest(`.${styles['pages'] ?? ''}`);
+      const card = desk?.closest(`.${heads['body'] ?? ''}`);
+      if (!desk || !card) throw new Error('No desk in a card.');
+
+      for (const width of [1_920, 1_280, 1_100]) {
+        await page.viewport(width, 1_000);
+        const [on, round, sheet] = [desk, card, first.element()].map(box);
+        if (!on || !round || !sheet) throw new Error('Nothing to measure.');
+        const at = String(width);
+        expect(Math.abs(on.right - round.right), at).toBeLessThanOrEqual(0.5);
+        expect(Math.abs(on.bottom - round.bottom), at).toBeLessThanOrEqual(0.5);
+        // Beside the rest it starts at the card's top; under it, at the card's side.
+        if (width >= 1_280) expect(Math.abs(on.top - round.top), at).toBeLessThanOrEqual(0.5);
+        else expect(Math.abs(on.left - round.left), at).toBeLessThanOrEqual(0.5);
+        const [before, after] = [sheet.left - on.left, on.right - sheet.right];
+        expect(before, at).toBeGreaterThanOrEqual(28);
+        expect(Math.abs(before - after), at).toBeLessThanOrEqual(1.5);
+      }
+      // Its own colour, not the card's: white paper shows on it.
+      expect(getComputedStyle(desk).backgroundColor).not.toBe(
+        getComputedStyle(card).backgroundColor,
+      );
+      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(1_100);
+    } finally {
+      await page.viewport(414, 896);
+    }
   });
 
   it('keeps the profile and its jobs at the page’s width from 1280px where there are no pages', async () => {

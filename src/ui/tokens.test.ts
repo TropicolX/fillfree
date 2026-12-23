@@ -204,6 +204,8 @@ const PAIRS: [string, string, number][] = [
   ['--accent', '--site', NON_TEXT],
   // A document's page, as it prints.
   ['--document-ink', '--document-paper', TEXT],
+  // The line over a made-up resume, on the desk its pages lie on.
+  ['--panel-muted', '--desk', TEXT],
   // The record on "you're set", in the brand fields' slab: its words, a done row's yellow disc, and
   // an empty ring for a row passed over.
   ['--brand-text', '--mark-caret', TEXT],

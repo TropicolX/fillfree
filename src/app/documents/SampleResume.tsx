@@ -27,7 +27,7 @@ export function SampleResume({
   const { set, firsts } = useResumeSet(SAMPLE_RESUME, faces, template);
   const first = set?.pages[0];
   return (
-    <div className={`${styles['page'] ?? ''} ${styles['columns'] ?? ''}`}>
+    <div className={styles['page']}>
       <Controls>
         <TemplatePicker
           chosen={template}
