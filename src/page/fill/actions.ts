@@ -142,15 +142,23 @@ export function actionsOf(root: Document | Element, ids: ElementIds): PageAction
 
 /**
  * The way on from a form once the person has done all fillfree asked (DESIGN 7, "The way on, once
- * every card is done"): its submit, or on a form with none, the button to its next step. A submit
- * held back until the form is done isn't it, and nor is anything else then.
+ * every card is done"): its submit, or on a form with none, the button to its next step. Read
+ * narrow, where `submits` is read wide: only a button in the form or a dialog, one that sends its
+ * form before one that only says so, and of those the last, as a form's submit is at its end. A
+ * submit held back until the form is done isn't it, and nor is anything else then.
  */
-export function wayOn(actions: readonly PageAction[]): PageAction | undefined {
-  const sends = actions.filter((action) => action.submits);
-  if (sends.length > 0) return sends.find((action) => !action.locked);
-  return actions.find(
-    (action) => action.role === 'button' && !action.locked && A_STEP_ON.test(action.label),
+export function wayOn(root: Document | Element, ids: ElementIds): PageAction | undefined {
+  const inForm = actionsOf(root, ids).filter(
+    (action) => action.role === 'button' && ids.elementOf(action.id)?.closest(IN_THE_FORM) != null,
   );
+  const sends = inForm.filter((action) => action.submits);
+  const own = sends.filter((action) => {
+    const element = ids.elementOf(action.id);
+    return element !== undefined && sendsItsForm(element);
+  });
+  const last = (own.length > 0 ? own : sends).at(-1);
+  if (last !== undefined) return last.locked ? undefined : last;
+  return inForm.findLast((action) => !action.locked && A_STEP_ON.test(action.label));
 }
 
 /** Where a press can land: a button or a link, or something inside one. */

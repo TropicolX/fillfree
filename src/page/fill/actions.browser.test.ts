@@ -131,7 +131,7 @@ describe('what the agent may press, read', () => {
 });
 
 describe('the way on from a form, once every card is done (DESIGN 7)', () => {
-  const wayOnOf = (html: string) => wayOn(actionsOf(page(html), new ElementIds()))?.label;
+  const wayOnOf = (html: string) => wayOn(page(html), new ElementIds())?.label;
 
   it('is its submit, or on a form of several steps, the button to the next', () => {
     expect(
@@ -144,10 +144,32 @@ describe('the way on from a form, once every card is done (DESIGN 7)', () => {
     ).toBe('Save and continue');
   });
 
-  it('is nothing where the submit is held back, even with a next step, or there’s no way on', () => {
+  it('is the form’s own submit, not a link or button elsewhere that says it sends', () => {
+    expect(
+      wayOnOf(
+        `<a href="/resume">Submit your resume</a><button type="button">Send feedback</button>
+        <form><label>Name <input></label><button>Send it</button></form>`,
+      ),
+    ).toBe('Send it');
+    // A submit drawn as a plain button, after another that says it sends: the last, at the end.
+    expect(
+      wayOnOf(
+        `<form><button type="button">Send code</button><label>Code <input></label>
+        <button type="button">Submit application</button></form>`,
+      ),
+    ).toBe('Submit application');
+  });
+
+  it('is nothing where the submit is held back, even with a next step or a send word by it', () => {
     expect(
       wayOnOf(
         `<form><button type="button">Continue</button><button disabled>Send it</button></form>`,
+      ),
+    ).toBeUndefined();
+    expect(
+      wayOnOf(
+        `<form><button type="button">Send code</button><label>Code <input></label>
+        <button disabled>Submit application</button></form>`,
       ),
     ).toBeUndefined();
     expect(wayOnOf(`<form><button type="button">Back</button></form>`)).toBeUndefined();

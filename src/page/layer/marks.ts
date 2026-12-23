@@ -1,5 +1,5 @@
 import tokens from '../../ui/tokens.css?raw';
-import { actionsOf, wayOn } from '../fill/actions';
+import { wayOn } from '../fill/actions';
 import { snapshotOf, type Field } from '../snapshot/fields';
 import type { ElementIds } from '../snapshot/ids';
 import rings from './marks.css?raw';
@@ -294,7 +294,7 @@ export function marksOn(page: Document, ids: ElementIds, hostname?: string): Mar
         .map((id) => ({ id, members: membersOf(fields, id) }))
         .filter(({ members }) => members.length > 0);
       const doing = acting === undefined ? undefined : ids.elementOf(acting.id);
-      const on = onward === true ? wayOn(actionsOf(page, ids)) : undefined;
+      const on = onward === true ? wayOn(page, ids) : undefined;
       const send = on === undefined ? undefined : ids.elementOf(on.id);
       if (elements.length === 0 && doing === undefined && send === undefined) {
         clear();
