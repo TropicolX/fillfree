@@ -26,18 +26,23 @@ export interface MenuGroup {
   items: readonly MenuAction[];
 }
 
+/** How far a menu opens from its trigger, in px (DESIGN 6, "Menus"). */
+const MENU_GAP = 8;
+
 /**
  * A menu of actions in a floating panel, opened from the button before it in a `<MenuTrigger>`.
  * Arrow keys move through it, Enter picks, and Escape closes it and gives focus back. `items`
  * are one list; `groups` put them under headings, which screen readers announce with each group.
  * It opens under its trigger, lined up with the trigger's start edge, or with its end where the
- * trigger ends its row, so it hangs under what it belongs to; above it where there's no room.
+ * trigger ends its row, so it hangs under what it belongs to; above it where there's no room. It
+ * keeps a gap from its trigger, but where the trigger has room of its own round its mark.
  */
 export function Menu({
   label,
   items,
   onAction,
   align = 'start',
+  gap = MENU_GAP,
   current,
 }: {
   /** Names the menu for screen readers. */
@@ -46,6 +51,8 @@ export function Menu({
   onAction: (id: string) => void;
   /** The trigger's edge the menu lines up with: its end, where the trigger ends its row. */
   align?: 'start' | 'end';
+  /** How far it opens from its trigger, in px. */
+  gap?: number;
   /**
    * In a menu of places something can go, the one it's in: in its place among the rest, marked
    * "now" with a select's check, and not to be picked (DESIGN.md section 6, "Menus").
@@ -75,6 +82,7 @@ export function Menu({
     <Popover
       className={styles['popover']}
       placement={align === 'end' ? 'bottom end' : 'bottom start'}
+      offset={gap}
     >
       <AriaMenu
         className={styles['menu']}
@@ -100,7 +108,9 @@ export function Menu({
 
 /**
  * A quiet "more" mark, three dots, at the end of what it belongs to, opening a `Menu` of what's
- * rarer to do with it, lined up with the mark's end. `label` names both, "More: <what it is>".
+ * rarer to do with it, lined up with the mark's end and right on its target's edge: the target has
+ * room round the dots already, and a gap more began the menu halfway down the line under it, cutting
+ * its letters across. `label` names both, "More: <what it is>".
  * Marked `data-more`, so focus can be given back to it when what it opened is done.
  */
 export function MoreMenu({
@@ -121,7 +131,7 @@ export function MoreMenu({
           <circle cx="18.5" cy="12" r="1.75" />
         </svg>
       </AriaButton>
-      <Menu label={label} align="end" items={items} onAction={onAction} />
+      <Menu label={label} align="end" gap={0} items={items} onAction={onAction} />
     </MenuTrigger>
   );
 }

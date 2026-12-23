@@ -24,7 +24,7 @@ import type { Hooks, SiteStep } from './HookTicks';
 import type { TapKind } from './seen';
 import { TapCard, type Tapped, type TapQuestion } from './TapCard';
 import { boxesOf, leftLine, whyAsks, whyDraft, whyParts, type PartWords } from './why-here';
-import { fromMenu, inMenu, more } from './more-menu.fixture';
+import { expectMenuCoversLine, fromMenu, inMenu, more } from './more-menu.fixture';
 
 /* A tap card on its own, with made-up taps and a plain writer. */
 
@@ -198,6 +198,11 @@ describe('a tap card', () => {
         drafted: 'Tide tables and Sea charts, Each tide, before each crossing',
       },
     ]);
+  });
+
+  it('opens its menu over the whole of the question’s line, not from halfway down it', async () => {
+    show();
+    await expectMenuCoversLine(QUESTION);
   });
 
   it('writes a new draft in on the highlighter, a line at a time, over the box that holds it', async () => {
