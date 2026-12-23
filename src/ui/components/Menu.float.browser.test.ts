@@ -5,11 +5,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../tokens.css';
 import '../base.css';
+import { contrast } from '../browser-test-contrast';
 import { MoreMenu } from './Menu';
 import { Select } from './Select';
 
 /*
- * A menu floats small (DESIGN.md section 5, "Menus"): its own hairline edge and a small shadow,
+ * A menu floats small (DESIGN.md section 6, "Menus"): its own hairline edge and a small shadow,
  * on white in light and lifted off the panel in dark, so it reads over a card of any colour. The
  * panel's own shadow, 70px across, smeared grey over the story card's yellow, and in dark a menu
  * was the panel's colour.
@@ -71,6 +72,20 @@ function expectFloatingSmall(theme: 'light' | 'dark', floating: Element) {
   else expect(drawn.backgroundColor).toBe(panel);
 }
 
+/*
+ * The item under the pointer is a soft step off the menu: down from its white in light, up from it
+ * in dark. The canvas, darker than the lifted menu, sank it to a well heavier than the words.
+ */
+async function expectHoverStepsUp(theme: 'light' | 'dark', floating: Element, item: Element) {
+  await expect.poll(() => item.hasAttribute('data-hovered')).toBe(true);
+  const fill = getComputedStyle(item).backgroundColor;
+  const ground = getComputedStyle(floating).backgroundColor;
+  expect(contrast(fill, ground)).toBeGreaterThan(1.05);
+  expect(contrast(fill, ground)).toBeLessThan(1.3);
+  const black = 'rgb(0, 0, 0)';
+  expect(contrast(fill, black) > contrast(ground, black)).toBe(theme === 'dark');
+}
+
 describe('a menu floating over the panel', () => {
   for (const theme of ['light', 'dark'] as const) {
     it(`has its own edge and small shadow, in ${theme}`, async () => {
@@ -110,6 +125,45 @@ describe('a menu floating over the panel', () => {
       const floating = list.element().closest('[data-trigger]');
       if (floating === null) throw new Error('No popover.');
       expectFloatingSmall(theme, floating);
+    });
+
+    it(`marks the item under the pointer a step off the menu, not sunk, in ${theme}`, async () => {
+      show(
+        theme,
+        createElement(MoreMenu, {
+          label: 'More for this question',
+          items: [
+            { id: 'type', label: 'I’ll type it myself' },
+            { id: 'not', label: 'Don’t ask me this kind again' },
+          ],
+          onAction: () => undefined,
+        }),
+      );
+      await userEvent.click(page.getByRole('button', { name: 'More for this question' }));
+      const item = page.getByRole('menuitem', { name: 'Don’t ask me this kind again' });
+      await userEvent.hover(item);
+      const floating = page.getByRole('menu').element().parentElement;
+      if (floating === null) throw new Error('No popover.');
+      await expectHoverStepsUp(theme, floating, item.element());
+    });
+
+    it(`marks the option under the pointer a step off the list, not sunk, in ${theme}`, async () => {
+      show(
+        theme,
+        createElement(Select, {
+          label: 'Notice period',
+          options: [
+            { id: 'now', label: 'Right away' },
+            { id: 'month', label: 'A month' },
+          ],
+        }),
+      );
+      await userEvent.click(page.getByRole('button', { name: /Notice period/ }));
+      const option = page.getByRole('option', { name: 'A month' });
+      await userEvent.hover(option);
+      const floating = page.getByRole('listbox').element().closest('[data-trigger]');
+      if (floating === null) throw new Error('No popover.');
+      await expectHoverStepsUp(theme, floating, option.element());
     });
   }
 });

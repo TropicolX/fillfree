@@ -114,6 +114,7 @@
   --menu: #ffffff; /* added: a menu's ground, the panel's white, set off by its edge and shadow */
   --menu-edge: var(--card-edge); /* added */
   --menu-shadow: 0 8px 20px rgb(14 15 26 / 14%); /* added: a menu's own, small; a panel's smears */
+  --menu-hover: #f4f5fa; /* added: a menu's item under the pointer or keys, a step off its ground */
   --pin-menu: var(--menu); /* added: the extensions menu drawn on "pin it", as a menu is */
   --pin-menu-edge: var(--menu-edge); /* added */
   --pin-menu-shadow: var(--menu-shadow); /* added */
@@ -519,6 +520,7 @@
   --menu: #22263c; /* lifted off the page under it: a shadow barely shows on dark */
   --menu-edge: var(--control-border);
   --menu-shadow: 0 8px 20px rgb(0 0 0 / 40%);
+  --menu-hover: #2c3150; /* up from the menu: the canvas, darker, sank the item to a well */
   --pin-menu: var(--menu);
   --pin-menu-edge: var(--menu-edge);
   --pin-menu-shadow: var(--menu-shadow);
@@ -588,6 +590,7 @@
   --menu: #ffffff;
   --menu-edge: var(--card-edge);
   --menu-shadow: 0 8px 20px rgb(14 15 26 / 14%);
+  --menu-hover: #f4f5fa;
   --pin-menu: var(--menu);
   --pin-menu-edge: var(--menu-edge);
   --pin-menu-shadow: var(--menu-shadow);

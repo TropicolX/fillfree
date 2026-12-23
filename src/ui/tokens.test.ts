@@ -190,6 +190,10 @@ const PAIRS: [string, string, number][] = [
   ['--accent', '--menu', NON_TEXT],
   ['--primary', '--menu', NON_TEXT],
   ['--focus', '--menu', NON_TEXT],
+  // The item under the pointer or keys: its words, a chosen option's check, and its ring.
+  ['--panel-text', '--menu-hover', TEXT],
+  ['--accent', '--menu-hover', NON_TEXT],
+  ['--focus', '--menu-hover', NON_TEXT],
   ['--panel', '--panel-text', TEXT],
   ['--focus-on-inverse', '--panel-text', NON_TEXT],
   // The practice run's made-up employer's page, and fillfree's marks on it.
