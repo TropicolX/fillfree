@@ -137,6 +137,7 @@ export function StoryCheck({
               <span className={styles['fixing']}>
                 <Field
                   aria-label={`Fix “${fact}”`}
+                  grows
                   value={typed}
                   onChange={setTyped}
                   maxLength={LONGEST_FIX}
@@ -163,7 +164,7 @@ export function StoryCheck({
                     setHeard(fixed());
                     setTyped(fact);
                     setFixing(at);
-                    regain('input');
+                    regain('textarea');
                   }}
                 >
                   {fact}

@@ -93,7 +93,7 @@ export function StepEdit({
     cancel.current = onCancel;
   });
   useEffect(() => {
-    form.current?.querySelector('input')?.focus();
+    form.current?.querySelector('textarea')?.focus();
   }, []);
   // Escape anywhere in it leaves it, from either field or a button alike.
   useEffect(() => {
@@ -122,6 +122,7 @@ export function StepEdit({
         <div className={styles['addingWords']}>
           <Field
             label="Next step"
+            grows
             value={draft.words}
             maxLength={WORDS_MOST}
             {...(draft.error === undefined ? {} : { error: draft.error })}

@@ -1,10 +1,11 @@
-import { createElement, useState } from 'react';
+import { createElement, useState, type SubmitEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
 import { page, userEvent, type Locator } from 'vitest/browser';
 import '../ui/tokens.css';
 import '../ui/base.css';
+import { Button } from '../ui/components/Button';
 import { Field } from '../ui/components/Field';
 import { WhyCard } from './onboarding/WhyCard';
 import { wheresFrom } from './panel/story';
@@ -69,6 +70,174 @@ function Controlled({ start }: { start: string }) {
     onChange: setWords,
   });
 }
+
+describe('a line of their own words', () => {
+  const height = (box: Locator) => Math.round(box.element().getBoundingClientRect().height);
+
+  it('is an input’s height until it wraps, then as tall as its words, back to one line without them', async () => {
+    show(
+      createElement(
+        'div',
+        {},
+        createElement(Field, { label: 'A step', grows: true }),
+        createElement(Field, { label: 'A name' }),
+      ),
+    );
+    const step = page.getByLabelText('A step');
+    expect(height(step)).toBe(height(page.getByLabelText('A name')));
+    await userEvent.fill(step, 'Call the office');
+    expect(height(step)).toBe(height(page.getByLabelText('A name')));
+
+    await userEvent.fill(step, LONG);
+    await showsAll(step, LONG);
+    expect(height(step)).toBeGreaterThan(2 * height(page.getByLabelText('A name')));
+
+    await userEvent.fill(step, '');
+    expect(height(step)).toBe(height(page.getByLabelText('A name')));
+  });
+
+  it('opens as tall as the words it’s given to change', async () => {
+    show(createElement(Field, { label: 'A step', grows: true, defaultValue: LONG }));
+    await showsAll(page.getByLabelText('A step'), LONG);
+  });
+
+  it('keeps the buttons beside it level with its first line', async () => {
+    show(
+      createElement(Field, {
+        label: 'A step',
+        grows: true,
+        action: [
+          createElement(Button, { key: 'save', variant: 'secondary', children: 'Save' }),
+          createElement(Button, { key: 'cancel', variant: 'link', children: 'Cancel' }),
+        ],
+      }),
+    );
+    const step = page.getByLabelText('A step');
+    const middles = () =>
+      ['Save', 'Cancel'].map((name) => {
+        const { top, height } = page
+          .getByRole('button', { name })
+          .element()
+          .getBoundingClientRect();
+        return Math.round(top + height / 2 - step.element().getBoundingClientRect().top);
+      });
+    expect(middles()).toEqual([22, 22]);
+    await userEvent.fill(step, LONG);
+    await showsAll(step, LONG);
+    expect(middles()).toEqual([22, 22]);
+  });
+
+  it('stays one line of text: Enter sends its form, and a break pasted in is a space', async () => {
+    const sent: string[] = [];
+    function Form() {
+      const [words, setWords] = useState('Call the office');
+      return createElement(
+        'form',
+        {
+          onSubmit: (event: SubmitEvent) => {
+            event.preventDefault();
+            sent.push(words);
+          },
+        },
+        createElement(Field, { label: 'A step', grows: true, value: words, onChange: setWords }),
+      );
+    }
+    show(createElement(Form));
+    const step = page.getByLabelText('A step');
+    await userEvent.click(step);
+    await userEvent.keyboard('{End}{Enter}');
+    expect(sent).toEqual(['Call the office']);
+    await expect.element(step).toHaveValue('Call the office');
+
+    // Pasted in the middle, the caret stays after it.
+    const box = step.element() as HTMLTextAreaElement;
+    box.setRangeText(' Ama\nor Kofi at', 4, 4, 'end');
+    box.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertFromPaste' }));
+    await expect.element(step).toHaveValue('Call Ama or Kofi at the office');
+    expect(box.selectionStart).toBe('Call Ama or Kofi at'.length);
+  });
+
+  it('leaves Enter to who handles it, and sends nothing then', async () => {
+    let sent = 0;
+    let added = 0;
+    show(
+      createElement(
+        'form',
+        {
+          onSubmit: (event: SubmitEvent) => {
+            event.preventDefault();
+            sent += 1;
+          },
+        },
+        createElement(Field, {
+          label: 'Add a fact',
+          grows: true,
+          onKeyDown: (event) => {
+            if (event.key !== 'Enter') return;
+            event.preventDefault();
+            added += 1;
+          },
+        }),
+      ),
+    );
+    const fact = page.getByLabelText('Add a fact');
+    await userEvent.click(fact);
+    await userEvent.keyboard('Four crews{Enter}');
+    expect([added, sent]).toEqual([1, 0]);
+    await expect.element(fact).toHaveValue('Four crews');
+  });
+
+  it('shows all of it on the why cards and a story’s part', async () => {
+    const why = 'In your own words (optional)';
+    show(
+      createElement(TapCard, {
+        kind: 'why',
+        question: 'What draws you to working on the water?',
+        asks: whyAsks().asks,
+        write: (tapped, line) => whyDraft(tapped, line, []),
+        hooks: [],
+        onUse: () => undefined,
+        onType: () => undefined,
+      }),
+    );
+    await userEvent.fill(page.getByLabelText(why), LONG);
+    await showsAll(page.getByLabelText(why), LONG);
+    root?.unmount();
+    document.body.replaceChildren();
+
+    show(
+      createElement(WhyCard, {
+        question: 'What are you looking for in your next role?',
+        takeFocus: false,
+        write: () => Promise.resolve({ words: LONG, byAi: true }),
+        onUse: () => undefined,
+      }),
+    );
+    await userEvent.fill(page.getByLabelText(why), LONG);
+    await showsAll(page.getByLabelText(why), LONG);
+    root?.unmount();
+    document.body.replaceChildren();
+
+    show(
+      createElement(StoryCard, {
+        question: 'Tell us about a time you disagreed with a teammate.',
+        sparks: ['A plan you pushed back on'],
+        wheres: wheresFrom(undefined),
+        onKeep: () => undefined,
+        onClose: () => undefined,
+      }),
+    );
+    await userEvent.click(page.getByRole('button', { name: /A plan you pushed back on/ }));
+    await userEvent.click(page.getByRole('button', { name: /Volunteering/ }));
+    await userEvent.fill(
+      page.getByLabelText('Tell me what happened, like you’d tell a friend.'),
+      'We were short on the rota in the busy season.',
+    );
+    await userEvent.click(page.getByRole('button', { name: 'Next' }));
+    await userEvent.fill(page.getByLabelText('What was your part?'), LONG);
+    await showsAll(page.getByLabelText('What was your part?'), LONG);
+  });
+});
 
 describe('a box with a long answer in it', () => {
   it('shows all of it in a text field, set from outside or typed, up to most of the window', async () => {

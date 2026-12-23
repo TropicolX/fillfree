@@ -579,14 +579,7 @@
 
 /* "Add" beside its field, level with the box, not the label, and apart from the facts above. */
 .addFact {
-  display: flex;
-  gap: var(--space-2);
-  align-items: flex-end;
   margin-top: var(--space-2);
-}
-
-.addFact > :first-child {
-  flex: 1;
 }
 
 .editActions {

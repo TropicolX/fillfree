@@ -30,6 +30,15 @@
   resize: vertical;
 }
 
+/* One line of their own words, an input's height until they wrap, then as tall as they are. */
+.grows {
+  height: auto;
+  min-height: var(--target);
+  max-height: 60vh;
+  padding: var(--space-3);
+  resize: none;
+}
+
 /* The box with a control in its end, such as "Say it"'s microphone, what's typed stopping short
    of it; or a mark at its start, such as the search's magnifier, what's typed starting after it. */
 .boxed {
@@ -69,12 +78,12 @@
   stroke: currentcolor;
 }
 
-/* The box and a button beside it, such as "Add", level with each other; an error goes under
-   both. */
+/* The box and a button beside it, such as "Add", level with each other, and with the first line of
+   one that has grown; an error goes under both. */
 .withAction {
   display: flex;
   gap: var(--space-2);
-  align-items: center;
+  align-items: flex-start;
 }
 
 .withAction > :first-child {

@@ -10,6 +10,7 @@ import { MoreMenu } from '../../ui/components/Menu';
 import { at } from '../../ui/components/moment';
 import type { PillChoice } from '../../ui/components/pill-choices';
 import { SayIt, type Speech } from '../../ui/components/SayIt';
+import { LineBox } from '../../ui/components/LineBox';
 import styles from '../../ui/components/tap-card.module.css';
 import { useGrow } from '../../ui/grow';
 import {
@@ -186,8 +187,8 @@ export function TapCard({
   const [line, setLine] = useState(startLine);
   // What they said in each part's box, by its part.
   const [said, setSaid] = useState<PartWords>({});
-  const lineBox = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
-  // A long line is typed in a box that grows with it; a short one is a one-line input.
+  const lineBox = useRef<HTMLTextAreaElement>(null);
+  // A long line's box opens two lines tall; a short one's is one line, and each grows.
   useGrow(lineBox, longLine ? line : undefined);
   const [draft, setDraft] = useState<string>();
   // The draft as "Write it" wrote it, before any change of theirs, and whether their AI did.
@@ -498,10 +499,11 @@ export function TapCard({
                     }}
                   />
                 ) : (
-                  <input
-                    ref={lineBox}
+                  <LineBox
+                    box={lineBox}
+                    words={line}
                     id={lineId}
-                    className={styles['box']}
+                    className={`${styles['box'] ?? ''} ${styles['grows'] ?? ''}`}
                     value={line}
                     onChange={(event) => {
                       setLine(event.target.value);

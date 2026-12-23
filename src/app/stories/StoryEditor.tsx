@@ -73,20 +73,22 @@ export function StoryEditor({
     story.facts.filter(({ id }) => !removed.includes(id)).length + added.length >= FACTS_MOST;
 
   useEffect(() => {
+    const [name, told] = form.current?.querySelectorAll('textarea') ?? [];
     if (from === 'name') {
-      form.current?.querySelector('input')?.focus();
+      name?.focus();
       return;
     }
-    const box = form.current?.querySelector('textarea');
-    box?.focus();
-    box?.setSelectionRange(box.value.length, box.value.length);
+    told?.focus();
+    told?.setSelectionRange(told.value.length, told.value.length);
   }, [from]);
   useEffect(() => {
     const at = focusAt.current;
     if (at === undefined) return;
     focusAt.current = undefined;
     const buttons = [...(list.current?.querySelectorAll('button') ?? [])];
-    (buttons[Math.min(at, buttons.length - 1)] ?? addBox.current?.querySelector('input'))?.focus();
+    (
+      buttons[Math.min(at, buttons.length - 1)] ?? addBox.current?.querySelector('textarea')
+    )?.focus();
   });
   // Escape anywhere in it leaves it, from a field or a fact's button alike.
   useEffect(() => {
@@ -123,7 +125,7 @@ export function StoryEditor({
         event.preventDefault();
         if (name.trim() === '') {
           setUnnamed(true);
-          form.current?.querySelector('input')?.focus();
+          form.current?.querySelector('textarea')?.focus();
           return;
         }
         // A fact typed and not yet added is kept too: what they wrote before "Save" is saved.
@@ -161,6 +163,7 @@ export function StoryEditor({
     >
       <Field
         label="Name"
+        grows
         value={name}
         maxLength={LABEL_LONGEST}
         validationBehavior="aria"
@@ -203,6 +206,7 @@ export function StoryEditor({
         <div ref={addBox} className={styles['addFact']}>
           <Field
             label="Add a fact"
+            grows
             value={adding}
             maxLength={FACT_LONGEST}
             isDisabled={full}
@@ -213,10 +217,12 @@ export function StoryEditor({
               event.preventDefault();
               add();
             }}
+            action={
+              <Button variant="secondary" onPress={add} isDisabled={full}>
+                Add
+              </Button>
+            }
           />
-          <Button variant="secondary" onPress={add} isDisabled={full}>
-            Add
-          </Button>
         </div>
         {full && (
           <p className={fields['help']}>
