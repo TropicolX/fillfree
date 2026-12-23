@@ -46,6 +46,33 @@ async function check(panel: Page, where: string) {
   await expectKeyboardWalk(panel, where, 0);
 }
 
+/**
+ * No AI, and none in the browser, so each card's next step is the same in every run, and a resume
+ * read for the form to be filled from.
+ */
+async function withoutAI(context: BrowserContext, page: Page, extensionId: string) {
+  await context.addInitScript(() => {
+    Reflect.deleteProperty(globalThis, 'LanguageModel');
+  });
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+  await giveResume(page, 'alex-rivera.pdf');
+}
+
+/** The panel beside `site`, filled, at the card for `question`. */
+async function atTheCard(
+  context: BrowserContext,
+  extensionId: string,
+  colorScheme: (typeof SCHEMES)[number],
+  site: StandIn,
+  question: string,
+) {
+  const { panel } = await panelIn(context, extensionId, colorScheme, site);
+  await panel.getByRole('button', { name: 'Fill it' }).click();
+  await expect(runStatus(panel)).toHaveText(/^Filled/u);
+  await skipTo(panel, question);
+  return { panel, card: cardIn(panel) };
+}
+
 for (const colorScheme of SCHEMES) {
   test(`the side panel from its first look to a form filled passes axe’s WCAG 2.2 A and AA rules and the keyboard’s walk, ${colorScheme}`, async ({
     context,
@@ -118,37 +145,28 @@ for (const colorScheme of SCHEMES) {
     await check(panel, `them added, ${colorScheme}`);
   });
 
-  test(`the side panel’s why and story cards pass axe’s WCAG 2.2 A and AA rules and the keyboard’s walk, ${colorScheme}`, async ({
+  test(`the side panel’s why card passes axe’s WCAG 2.2 A and AA rules and the keyboard’s walk, ${colorScheme}`, async ({
     context,
     page,
     extensionId,
   }) => {
-    // No AI, and none in the browser, so each card's next step is the same in every run.
-    await context.addInitScript(() => {
-      Reflect.deleteProperty(globalThis, 'LanguageModel');
-    });
-    await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
-    await giveResume(page, 'alex-rivera.pdf');
-
-    /** The panel beside `site`, filled, at the card for `question`. */
-    const atTheCard = async (site: StandIn, question: string) => {
-      const { panel } = await panelIn(context, extensionId, colorScheme, site);
-      await panel.getByRole('button', { name: 'Fill it' }).click();
-      await expect(runStatus(panel)).toHaveText(/^Filled/u);
-      await skipTo(panel, question);
-      return { panel, card: cardIn(panel) };
-    };
-
-    const why = await atTheCard(GREENHOUSE, WHY);
+    await withoutAI(context, page, extensionId);
+    const why = await atTheCard(context, extensionId, colorScheme, GREENHOUSE, WHY);
     await check(why.panel, `the why card, ${colorScheme}`);
     await why.card.getByRole('button', { name: 'The people' }).click();
     await check(why.panel, `the why card, a reason picked, ${colorScheme}`);
     await why.card.getByRole('button', { name: 'Write it' }).click();
     await expect(why.card.getByRole('textbox', { name: 'The answer' })).not.toHaveValue('');
     await check(why.panel, `the why card’s answer, ${colorScheme}`);
-    await why.panel.close();
+  });
 
-    const story = await atTheCard(GREENHOUSE_STORY, LED);
+  test(`the side panel’s story card passes axe’s WCAG 2.2 A and AA rules and the keyboard’s walk, ${colorScheme}`, async ({
+    context,
+    page,
+    extensionId,
+  }) => {
+    await withoutAI(context, page, extensionId);
+    const story = await atTheCard(context, extensionId, colorScheme, GREENHOUSE_STORY, LED);
     await check(story.panel, `the story card, ${colorScheme}`);
     await story.card.getByRole('button', { name: 'Someone was stuck and you stepped in' }).click();
     await story.card.getByRole('button', { name: 'Parcel' }).click();
