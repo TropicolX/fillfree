@@ -103,19 +103,21 @@ export function WhatGoesIn({ rows, fold = false }: { rows: readonly Row[]; fold?
       <h2 id={heading} className={styles['leftTitle']}>
         What goes in
       </h2>
-      {bySource(rows).map(({ words, rows: theirs }, at) => (
-        <div
-          key={words}
-          role="group"
-          aria-labelledby={`${source}-${String(at)}`}
-          className={styles['source']}
-        >
-          <p id={`${source}-${String(at)}`} className={styles['from']}>
-            {words}
-          </p>
-          <ul className={styles['leftList']}>{theirs.map(item)}</ul>
-        </div>
-      ))}
+      <div className={styles['sources']}>
+        {bySource(rows).map(({ words, rows: theirs }, at) => (
+          <div
+            key={words}
+            role="group"
+            aria-labelledby={`${source}-${String(at)}`}
+            className={styles['source']}
+          >
+            <p id={`${source}-${String(at)}`} className={styles['from']}>
+              {words}
+            </p>
+            <ul className={styles['leftList']}>{theirs.map(item)}</ul>
+          </div>
+        ))}
+      </div>
     </section>
   );
 }

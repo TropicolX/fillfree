@@ -80,17 +80,20 @@
   list-style: none;
 }
 
+/* The sources, as far apart as a queue's ready row sets its own, so a source's line is nearer its
+   own rows than the rows above it. */
+.sources {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
 /* Where the rows under it come from, said once (DESIGN 7, "Kept answers at "Fill it""), in the
-   small type's strong weight as a queue's ready row says it. A source after another stands
-   further from the rows above it than from its own, so its line reads as theirs. */
+   small type's strong weight as a queue's ready row says it. */
 .source {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-}
-
-.source + .source {
-  margin-top: var(--space-4);
 }
 
 .from {

@@ -409,16 +409,17 @@ test.describe('fillfree on the Ashby stand-in', () => {
     await giveResume(page, 'alex-rivera.pdf');
     const { panel, job } = await panelBeside(context, extensionId, ASHBY);
     await expect(runStatus(panel)).toHaveText('Ready to fill 6 of 14 fields.');
-    // What goes in, before "Fill it": a row for each of the six, by the form's question.
+    // What goes in, before "Fill it": a row for each of the six, by the form's question, under
+    // where it comes from: the profile's five, then the resume.
     const proposed = panel.getByRole('region', { name: 'What goes in' }).getByRole('listitem');
     await expect(proposed).toHaveCount(6);
     await expect(proposed).toContainText([
       /^Name.*Alex Rivera$/,
       /^Email.*alex\.rivera@example\.com$/,
-      /^Resume.*alex-rivera\.pdf$/,
       /^LinkedIn profile.*linkedin\.com\/in\/alex-rivera-example$/,
       /^Current company.*Parcel$/,
       /^Which country will you work from\?.*United States$/,
+      /^Resume.*alex-rivera\.pdf$/,
     ]);
     // Nothing is in the page until "Fill it".
     expect(await held(job)).toEqual({});
