@@ -3,7 +3,7 @@ import { at, type Stagger } from './moment';
 import moment from './moment.module.css';
 
 /**
- * Where a light card rises in as paper (`moment.module.css`, `.paper`): whole, while what's on it
+ * Where a card that needs the person rises in as paper (`moment.module.css`, `.paper`): whole, while what's on it
  * fades in. Once it has arrived, it says so, and what the card adds to itself after that shows at
  * once, not with a fade of its own as if the card were only now arriving.
  */

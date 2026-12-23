@@ -201,6 +201,9 @@ describe('a toggle’s tap', () => {
       document.documentElement.dataset['theme'] = theme;
       for (const ground of ['--attention', '--panel']) {
         host.style.background = `var(${ground})`;
+        // The card is marked by its ground, which in dark gives what's on it its edges.
+        if (ground === '--attention') host.dataset['ground'] = 'attention';
+        else delete host.dataset['ground'];
         const behind = getComputedStyle(host).backgroundColor;
         for (const each of off) {
           const { borderTopColor: edge, backgroundColor: fill } = getComputedStyle(each);

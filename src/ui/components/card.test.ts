@@ -18,13 +18,13 @@ function drawingCards(folder: string): [path: string, name: string][] {
   });
 }
 
-it('marks every card that needs the person light, so dark draws it as light does', () => {
-  // DESIGN 5.1, "The card that needs you stays light": the card's own class, at each place it's
-  // used, goes with the light theme's mark.
+it('marks every card that needs the person by its ground, so dark draws what’s on it in its gold', () => {
+  // DESIGN 5.1, "The card that needs you is gold in dark": the card's own class, at each place it's
+  // used, goes with its ground's mark.
   const unmarked = drawingCards(src).flatMap(([path, name]) => {
     const code = readFileSync(path, 'utf8');
     const cards = code.match(new RegExp(`\\b${name}\\['card'\\]`, 'g'))?.length ?? 0;
-    const marked = code.match(/data-theme="light"|'data-theme': 'light'/g)?.length ?? 0;
+    const marked = code.match(/data-ground="attention"|'data-ground': 'attention'/g)?.length ?? 0;
     return cards === marked
       ? []
       : [`${relative(src, path)}: ${String(cards)} cards, ${String(marked)} marked`];

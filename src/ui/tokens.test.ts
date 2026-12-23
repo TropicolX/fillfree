@@ -8,7 +8,7 @@ const read = (path: string) => readFileSync(resolve(here, path), 'utf8');
 
 /**
  * Custom properties declared in each block of tokens.css: light on :root, dark under the attribute,
- * and the light island inside dark.
+ * and inside dark, the sheet of light paper and the card that needs the person.
  */
 function parseTokens(css: string) {
   const clean = css.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -23,13 +23,16 @@ function parseTokens(css: string) {
   return {
     light: block(':root'),
     dark: block("[data-theme='dark']"),
-    island: block("[data-theme='dark'] [data-theme='light']"),
+    paper: block("[data-theme='dark'] [data-theme='light']"),
+    card: block("[data-theme='dark'] [data-ground='attention']"),
   };
 }
 
 const tokens = parseTokens(read('tokens.css'));
 const light = new Map(tokens.light);
 const dark = new Map([...tokens.light, ...tokens.dark]);
+/** What's on the card that needs the person, in dark. */
+const card = new Map([...dark, ...tokens.card]);
 
 /**
  * The design reference's colour table (DESIGN.md section 5.1), role by role: the token that
@@ -53,9 +56,9 @@ const REFERENCE: [role: string, token: string, light: string, dark: string][] = 
   ['Panel muted text', '--panel-muted', '#5b5f7a', '#a9b0d6'],
   ['Panel dividers', '--panel-divider', '#eef0f6', '#262a42'],
   ['Control borders', '--control-border', '#e3e5f0', '#343954'],
-  ['Primary button', '--primary', '#2b3bff', '#4f5cff'],
+  ['Primary button', '--primary', '#2b3bff', '#5663ff'],
   ['Text on primary button', '--on-primary', '#ffffff', '#ffffff'],
-  ['Done state fill', '--done', '#2b3bff', '#4f5cff'],
+  ['Done state fill', '--done', '#2b3bff', '#5663ff'],
   ['Icon / text on done fill', '--on-done', '#ffffff', '#ffffff'],
   ['Current step ring', '--current-ring', '#0e0f1a', '#f3f5ff'],
   ['Accent text and icons in panels', '--accent', '#2b3bff', '#8ea0ff'],
@@ -63,10 +66,10 @@ const REFERENCE: [role: string, token: string, light: string, dark: string][] = 
   ['Upcoming step ring', '--upcoming-ring', '#c9ccdc', '#4a5070'],
   ['Status text', '--status-text', '#2b2e45', '#daddf5'],
   ['Timestamps', '--timestamp', '#6a6e88', '#a9b0d6'],
-  ["Attention card ('one for you')", '--attention', '#fff8d6', '#1c2034'],
-  ['Attention card border', '--attention-border', '#f2dc6a', '#8f7c2c'],
+  ["Attention card ('one for you')", '--attention', '#fff8d6', '#392c06'],
+  ['Attention card border', '--attention-border', '#f2dc6a', '#f2dc6a'],
   ['Attention card title', '--attention-title', '#5c4a00', '#ffe45c'],
-  ['Attention card caption', '--attention-caption', '#5c5338', '#cfc79e'],
+  ['Attention card caption', '--attention-caption', '#5c5338', '#d9d1a8'],
   ['Mark caret and bottom field', '--mark-caret', '#0e0f1a', '#0e0f1a'],
   ['Mark field', '--mark-field', '#ffffff', '#ffffff'],
   ['Mark fill and top field', '--mark-fill', '#ffe45c', '#ffe45c'],
@@ -93,11 +96,11 @@ describe('tokens.css', () => {
     expect(tokens.dark.map(([name]) => name).filter((name) => !light.has(name))).toEqual([]);
   });
 
-  it('puts back light’s value of every token dark changes, where dark holds a light card', () => {
-    // DESIGN 5.1, "The card that needs you stays light".
-    const names = (declared: typeof tokens.island) => declared.map(([name]) => name).sort();
-    expect(names(tokens.island)).toEqual(names(tokens.dark));
-    for (const [name, value] of tokens.island) expect(value, name).toBe(light.get(name));
+  it('puts back light’s value of every token dark changes, where dark holds light paper', () => {
+    // DESIGN 5.1: a letter being written is white in both themes, as it prints.
+    const names = (declared: typeof tokens.paper) => declared.map(([name]) => name).sort();
+    expect(names(tokens.paper)).toEqual(names(tokens.dark));
+    for (const [name, value] of tokens.paper) expect(value, name).toBe(light.get(name));
   });
 
   it('points at font files that exist', () => {
@@ -175,12 +178,9 @@ const PAIRS: [string, string, number][] = [
   ['--on-agent-mark', '--agent-mark', TEXT],
   ['--on-agent-mark-dark-page', '--agent-mark-dark-page', TEXT],
   ['--on-done', '--done', NON_TEXT],
-  ['--panel-text', '--attention', TEXT],
+  // Attention's words where they're off the card too: a tag, a flag.
   ['--attention-title', '--attention', TEXT],
   ['--attention-caption', '--attention', TEXT],
-  ['--focus', '--attention', NON_TEXT],
-  // A chip not tapped, on the tap card.
-  ['--input-border', '--attention', NON_TEXT],
   // A menu, as the extensions menu drawn on “pin it” is one: its heading, its rows, what pins it,
   // and the ring on an item.
   ['--panel-muted', '--menu', TEXT],
@@ -212,6 +212,22 @@ const PAIRS: [string, string, number][] = [
   ['--slab-muted', '--mark-caret', TEXT],
   ['--highlighter', '--mark-caret', NON_TEXT],
   ['--slab-ring', '--mark-caret', NON_TEXT],
+];
+
+/** What sits straight on the card that needs the person: checked in light, and in dark on the card. */
+const ON_THE_CARD: [string, string, number][] = [
+  ...[
+    '--panel-text',
+    '--panel-muted',
+    '--status-text',
+    '--accent',
+    '--error-text',
+    '--destructive',
+  ].map((words): [string, string, number] => [words, '--attention', TEXT]),
+  ['--focus', '--attention', NON_TEXT],
+  // A chip not tapped, a picked one and the main button, by their edge or their fill alone.
+  ['--input-border', '--attention', NON_TEXT],
+  ['--primary', '--attention', NON_TEXT],
 ];
 
 /** Colours below 3:1 on purpose, and why that's allowed (DESIGN.md section 5.1, "Contrast"). */
@@ -257,10 +273,11 @@ describe('contrast, WCAG 2.2 AA', () => {
   });
 
   it.each([
-    ['light', light],
-    ['dark', dark],
-  ])('passes for every pair in %s', (theme, values) => {
-    for (const [foreground, background, minimum] of PAIRS) {
+    ['light', light, [...PAIRS, ...ON_THE_CARD]],
+    ['dark', dark, PAIRS],
+    ['dark, on the card that needs the person', card, [...PAIRS, ...ON_THE_CARD]],
+  ])('passes for every pair in %s', (theme, values, pairs) => {
+    for (const [foreground, background, minimum] of pairs) {
       const [fg, bg] = [values.get(foreground), values.get(background)];
       expect(fg, `${foreground} in ${theme}`).toMatch(/^#[0-9a-f]{6}$/);
       expect(bg, `${background} in ${theme}`).toMatch(/^#[0-9a-f]{6}$/);
@@ -312,16 +329,25 @@ describe('contrast, WCAG 2.2 AA', () => {
     },
   );
 
-  it('in dark, attention off the card is the panel’s navy, its gold edge showing at 3:1', () => {
-    // The card itself is light in dark (DESIGN 5.1). Off it, yellow brought down to the dark
-    // theme's lightness is olive, so the fill keeps to the panel's blue and the edge carries the
-    // yellow.
-    const fill = dark.get('--attention') ?? '';
-    const [red = 0, green = 0, blue = 0] = [0, 1, 2].map((index) =>
-      Number.parseInt(fill.slice(1 + 2 * index, 3 + 2 * index), 16),
-    );
-    expect(blue).toBeGreaterThan(Math.max(red, green));
-    expect(contrast(dark.get('--attention-border') ?? '', fill)).toBeGreaterThanOrEqual(NON_TEXT);
+  it('in dark, the card that needs the person is gold, not olive or the panel’s navy', () => {
+    // Yellow brought straight down to the dark theme's lightness is olive; its hue moved toward
+    // orange by a few degrees, it stays gold (DESIGN 5.1).
+    const hue = (hex: string) => {
+      const [red = 0, green = 0, blue = 0] = [0, 1, 2].map((index) =>
+        Number.parseInt(hex.slice(1 + 2 * index, 3 + 2 * index), 16),
+      );
+      expect(red, hex).toBeGreaterThanOrEqual(green);
+      expect(green, hex).toBeGreaterThan(blue);
+      return (60 * (green - blue)) / (red - blue);
+    };
+    const ground = hue(dark.get('--attention') ?? '');
+    expect(ground).toBeGreaterThan(40);
+    expect(ground).toBeLessThan(47);
+    // What the panel draws in navy, the card draws in its gold.
+    for (const [name, value] of tokens.card) expect(hue(value), name).toBeGreaterThan(40);
+    expect(
+      contrast(dark.get('--attention-border') ?? '', dark.get('--attention') ?? ''),
+    ).toBeGreaterThanOrEqual(NON_TEXT);
   });
 
   it.each([

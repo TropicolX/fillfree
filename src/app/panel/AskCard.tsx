@@ -494,7 +494,7 @@ function Asking({
       className={card['card']}
       aria-labelledby={`${title} ${asked}`}
       aria-busy={going}
-      data-theme="light"
+      data-ground="attention"
     >
       <p id={title} className={card['title']}>
         One for you

@@ -486,7 +486,7 @@
   /* Changed: cobalt a little lighter, with white words as in light, standing off every dark
      ground at 3:1; hover and press deepen it with ink, as a veil of its white words would take
      them under 4.5:1 (DESIGN 5.1, "Dark's cobalt takes white words"). */
-  --primary: #4f5cff;
+  --primary: #5663ff;
   --on-primary: #ffffff;
   --primary-veil: #0e0f1a;
   --accent: #8ea0ff;
@@ -503,16 +503,18 @@
   --destructive: #ff8a8f;
   --on-destructive: #0e0f1a;
 
-  --done: #4f5cff;
+  --done: #5663ff;
   --on-done: #ffffff;
   --current-ring: #f3f5ff;
   --upcoming-segment: #2a2f4a;
   --upcoming-ring: #4a5070;
 
-  --attention: #1c2034;
-  --attention-border: #8f7c2c;
+  /* Changed: yellow at night, gold rather than olive, and as light as cobalt stands off at 3:1
+     (DESIGN 5.1, "The card that needs you is gold in dark"). */
+  --attention: #392c06;
+  --attention-border: #f2dc6a;
   --attention-title: #ffe45c;
-  --attention-caption: #cfc79e;
+  --attention-caption: #d9d1a8;
 
   --logo-tile: #1824bf;
 
@@ -532,8 +534,30 @@
   --scrim: rgb(5 6 12 / 60%);
 }
 
-/* A light island in dark: the card of what needs the person keeps light's yellow, its words and
-   what's in it, as paper stays white (DESIGN 5.1, "The card that needs you stays light"). Every
+/* On the card that needs the person, in dark: the neutral colours in the card's own gold, so what's
+   put in it is drawn for it, a field or a chip a well in it, and nothing on it is the panel's navy
+   (DESIGN 5.1, "The card that needs you is gold in dark"). Words that take the page's colour take
+   the card's here. In light the neutrals sit on its cream as they are. */
+[data-theme='dark'] [data-ground='attention'] {
+  color: var(--panel-text);
+
+  --canvas: #1c1502;
+  --panel: #251c03;
+  --panel-text: #fffbe8;
+  --panel-muted: #d9d1a8;
+  --panel-divider: #5d4d15;
+  --row-hover: #302505;
+  --control-border: #847227;
+  --slot-edge: #847227;
+  --card-edge: #756324;
+  --input-border: #b8a052;
+  --status-text: #f0e9cc;
+  --timestamp: #d9d1a8;
+  --upcoming-segment: #47390f;
+  --upcoming-ring: #847227;
+}
+
+/* Light paper on a dark page: a sheet that prints white, being written on (DESIGN 5.1). Every
    colour dark changes, put back to light's; tokens.test.ts holds the two lists together. Words
    that take the page's colour take light's here, not the near-white dark gave the page. */
 [data-theme='dark'] [data-theme='light'] {
