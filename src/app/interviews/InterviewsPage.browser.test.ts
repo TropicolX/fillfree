@@ -2053,32 +2053,39 @@ describe('the months beside the list', () => {
     }
   });
 
-  it('marks today a soft step off the panel in both themes: up from it in dark, not sunk', async () => {
+  it('marks today in the strong weight over a bar in its number’s colour, whatever else marks it, in both themes', async () => {
     await page.viewport(1280, 900);
-    const root = document.documentElement;
+    const { dataset } = document.documentElement;
     try {
-      show(fixed({ listed: [TOMORROW], unplaced: [], applications: [], calendars: 1 }));
-      const name = page.getByText('December', { exact: true });
-      await expect.element(name).toBeVisible();
-      const today = name.element().parentElement?.querySelector('[data-today]');
-      if (!today) throw new Error('No today in the month.');
-      const panel = document.createElement('div');
-      panel.style.background = 'var(--panel)';
-      document.body.append(panel);
-      const black = 'rgb(0, 0, 0)';
-      for (const theme of ['light', 'dark'] as const) {
-        root.dataset['theme'] = theme;
-        const fill = getComputedStyle(today).backgroundColor;
-        const ground = getComputedStyle(panel).backgroundColor;
-        // Soft, as nothing else marks it: a step, not a mark's weight.
-        expect(contrast(fill, ground), theme).toBeGreaterThan(1.05);
-        expect(contrast(fill, ground), theme).toBeLessThan(1.3);
-        // Down from white in light, up from the panel in dark.
-        const lighter = contrast(fill, black) > contrast(ground, black);
-        expect(lighter, theme).toBe(theme === 'dark');
+      // The 12th, with nothing on it, then with one on no application yet.
+      for (const unplaced of [[], [off('today', { start: at(12, 16), end: at(12, 17) })]]) {
+        show(fixed({ listed: [TOMORROW], unplaced, applications: [], calendars: 1 }));
+        const name = page.getByText('December', { exact: true });
+        await expect.element(name).toBeVisible();
+        const today = name.element().parentElement?.querySelector('[data-today]');
+        if (!today) throw new Error('No today in the month.');
+        expect(today.getAttribute('data-mark')).toBe(unplaced.length === 0 ? null : 'needs');
+        const panel = document.createElement('div');
+        panel.style.background = 'var(--panel)';
+        document.body.append(panel);
+        for (const theme of ['light', 'dark'] as const) {
+          dataset['theme'] = theme;
+          const drawn = getComputedStyle(today);
+          const bar = getComputedStyle(today, '::after');
+          const ground =
+            drawn.backgroundColor === 'rgba(0, 0, 0, 0)'
+              ? getComputedStyle(panel).backgroundColor
+              : drawn.backgroundColor;
+          expect(drawn.fontWeight, theme).toBe('600');
+          expect(bar.backgroundColor, theme).toBe(drawn.color);
+          expect(contrast(bar.backgroundColor, ground), theme).toBeGreaterThanOrEqual(4.5);
+        }
+        delete dataset['theme'];
+        root?.unmount();
+        document.body.replaceChildren();
       }
     } finally {
-      delete root.dataset['theme'];
+      delete dataset['theme'];
       await page.viewport(414, 896);
     }
   });

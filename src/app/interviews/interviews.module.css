@@ -72,11 +72,21 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Today, where nothing else marks it: a soft step off the panel, in the strong weight. In dark
-   that step is up, not down to the canvas, which read as a black hole heavier than the marks. */
+/* Today, whatever else marks it: in the strong weight, over a short bar in its number's colour, as
+   the rail marks the page it's on. */
 .day[data-today] {
-  background: var(--day-today);
+  position: relative;
   font: var(--type-small-strong);
+}
+
+.day[data-today]::after {
+  content: '';
+  position: absolute;
+  bottom: var(--space-1);
+  width: var(--space-3);
+  height: var(--space-0-5);
+  border-radius: var(--radius-pill);
+  background: currentcolor;
 }
 
 /* The brand's code, as a step's: one over filled, one to come a ring, one that needs them the

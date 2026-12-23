@@ -10,6 +10,7 @@ import type { FieldOption } from '../../page/snapshot/fields';
 import { fakeRecognition } from '../../speech/fake-recognition';
 import type { Speech } from '../../ui/components/SayIt';
 import { lookOf, takenIn } from '../../ui/components/taken.fixture';
+import { contrast } from '../../ui/browser-test-contrast';
 import { withMotion } from '../../ui/browser-test-motion';
 import type { Checked } from '../../writing/checked';
 import { AskCard } from './AskCard';
@@ -125,6 +126,16 @@ describe('the card that asks a question', () => {
     taking.resolve(undefined);
     await expect.element(card().getByRole('button', { name: 'Yes' })).toBeEnabled();
     expect(no && lookOf(no).fill).not.toBe(takenIn(card().element()).fill);
+  });
+
+  it('edges an answer to press at 3:1 on the card and on the answer, as a tap card’s chips are', async () => {
+    show(asking({ with: 'buttons', choices: [YES, NO] }));
+    const answer = card().getByRole('button', { name: 'Yes' });
+    await expect.element(answer).toBeVisible();
+    const { borderTopColor, backgroundColor } = getComputedStyle(answer.element());
+    const behind = getComputedStyle(card().element()).backgroundColor;
+    expect(contrast(borderTopColor, behind)).toBeGreaterThanOrEqual(3);
+    expect(contrast(borderTopColor, backgroundColor)).toBeGreaterThanOrEqual(3);
   });
 
   it('fills the answer pressed in from the left, then hands it on, the others faded', async () => {

@@ -172,8 +172,6 @@ const PAIRS: [string, string, number][] = [
   ['--on-accent', '--accent', TEXT],
   // A company's initials on its tile in the feed.
   ['--accent', '--upcoming-segment', TEXT],
-  // Today's number in a month, on its soft step off the panel.
-  ['--panel-text', '--day-today', TEXT],
   ['--on-agent-mark', '--agent-mark', TEXT],
   ['--on-agent-mark-dark-page', '--agent-mark-dark-page', TEXT],
   ['--on-done', '--done', NON_TEXT],

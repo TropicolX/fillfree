@@ -113,11 +113,12 @@
   --own-veil: var(--on-destructive);
 }
 
-/* An answer in a "one for you" card: the panel's fill inside the card's own border colour. Two short
+/* An answer in a "one for you" card: the panel's fill inside a field's edge, as the chips on such a
+   card have (DESIGN 5.1): on the card's yellow, its own border read as unavailable. Two short
    answers share a row at equal widths, as in the reference. A longer one takes a row of its own and
    wraps its words, so no answer leaves the card. */
 .answer {
-  --own-edge: var(--attention-border);
+  --own-edge: var(--input-border);
   --own-fill: var(--panel);
   --own-ink: var(--panel-text);
 
