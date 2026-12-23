@@ -1,7 +1,7 @@
 import { createElement, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
@@ -327,12 +327,28 @@ describe('the next steps due across applications', () => {
 
   /** A step's row, by its words. */
   const rowOf = (words: string) => box(words).element().closest('li') ?? undefined;
-  /** The first frame of each animation running on `element`, as the browser gives it: words. */
-  const starts = (element: Element | undefined) =>
-    (element?.getAnimations() ?? []).map((animation) => {
+  /** The first frame of each animation given, as the browser gives it: words. */
+  const firstFrames = (animations: Animation[]) =>
+    animations.map((animation) => {
       const [first] = (animation.effect as KeyframeEffect).getKeyframes();
       return { transform: first?.['transform'], opacity: first?.['opacity'] };
     });
+  /** The first frame of each animation running on `element`. */
+  const starts = (element: Element | undefined) => firstFrames(element?.getAnimations() ?? []);
+  /**
+   * Every animation started from now on, kept as it's made: a glide that has finished by the time a
+   * test looks has left `getAnimations`, and a held moment's end gives the page 200ms, a glide's
+   * own length, so on a slow run it had (the glide read 166ms in, 183ms in Firefox).
+   */
+  const keepAnimations = () => {
+    const animate = vi.spyOn(Element.prototype, 'animate');
+    return (element: Element | undefined) =>
+      firstFrames(
+        animate.mock.results.flatMap((made, at) =>
+          made.type === 'return' && animate.mock.contexts[at] === element ? [made.value] : [],
+        ),
+      );
+  };
   const seven = () => [
     record('d', {
       steps: Array.from({ length: 7 }, (_, at) =>
@@ -351,13 +367,14 @@ describe('the next steps due across applications', () => {
       (rowOf('Step 1')?.getBoundingClientRect().top ?? 0);
 
     await tick('Step 1');
+    const startedOn = keepAnimations();
     await moments.pass();
     await expect.element(box('Step 1')).not.toBeInTheDocument();
 
-    expect(starts(rowOf('Step 2'))).toEqual([
+    expect(startedOn(rowOf('Step 2'))).toEqual([
       { transform: `translate(0px, ${String(gap)}px)`, opacity: undefined },
     ]);
-    expect(starts(rowOf('Step 6'))).toEqual([{ transform: 'translateY(4px)', opacity: '0' }]);
+    expect(startedOn(rowOf('Step 6'))).toEqual([{ transform: 'translateY(4px)', opacity: '0' }]);
   });
 
   it('opens up for the rest at “Show all”, the press going down', async () => {
