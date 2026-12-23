@@ -244,7 +244,8 @@ describe('a story seen whole', () => {
 
     const rights = chips.elements().map((chip) => chip.getBoundingClientRect().right);
     expect(rights).toHaveLength(7);
-    expect(Math.max(...rights)).toBeLessThanOrEqual(end);
+    // Their full rows reach that width and no further (DESIGN 6, "Chips that wrap").
+    expect(Math.max(...rights)).toBeCloseTo(end, 1);
   });
 
   it('sets who’s in it, what goes and where it went beside the rest from 1280px', async () => {

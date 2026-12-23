@@ -6,6 +6,7 @@ import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import { withMotion } from '../../ui/browser-test-motion';
+import { expectJustified } from '../../ui/components/chips.fixture';
 import {
   expectLandsInItsLines,
   followingOf,
@@ -491,6 +492,24 @@ describe('the why card', () => {
     expect(tapped[1]).toBe(tapped[0]);
     chosen.remove();
     delete document.documentElement.dataset['theme'];
+  });
+
+  it('sets its chips as justified lines, each full row the card’s width', async () => {
+    const host = document.createElement('div');
+    host.style.width = '348px';
+    document.body.append(host);
+    root = createRoot(host);
+    root.render(
+      createElement(WhyCard, {
+        question: 'What are you looking for in your next role?',
+        onUse: vi.fn(),
+      }),
+    );
+    const growth = card().getByRole('button', { name: 'Growth' });
+    await expect.element(growth).toBeVisible();
+    const chips = growth.element().parentElement;
+    if (chips === null) throw new Error('No chips.');
+    expectJustified(chips);
   });
 
   it('sets “Write it” at its own width, with “I’ll type it myself” beside it on its line', async () => {

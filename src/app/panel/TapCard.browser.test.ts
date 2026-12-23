@@ -8,6 +8,7 @@ import '../../ui/base.css';
 import type { PlantedInstruction } from '../../ai/planted-instructions';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import { withMotion } from '../../ui/browser-test-motion';
+import { expectJustified } from '../../ui/components/chips.fixture';
 import {
   expectLandsInItsLines,
   followingOf,
@@ -494,6 +495,18 @@ describe('a why card’s question', () => {
     await expect
       .element(page.getByRole('toolbar', { name: 'What drew you to it?' }))
       .toHaveAccessibleDescription('The pay stays out of your answer.');
+  });
+
+  it('sets its chips as justified lines, each full row the card’s width', async () => {
+    const asked = 'Why do you want to work at Berth 7 Ferries?';
+    show({ question: asked, asks: whyAsks().asks, parts: boxesOf(whyParts(asked)) });
+    const chips = page.getByRole('toolbar', { name: asked });
+    await expect.element(chips).toBeVisible();
+    // The side panel's card at the panel's 480px.
+    const host = document.body.firstElementChild;
+    if (!(host instanceof HTMLElement)) throw new Error('No card.');
+    host.style.width = '448px';
+    expectJustified(chips.element());
   });
 });
 
