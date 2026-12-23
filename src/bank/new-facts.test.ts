@@ -65,6 +65,9 @@ describe('new facts in what they wrote', () => {
     expect(newFacts('I spent two years on the ferries.', known)).toEqual([]);
     expect(newFacts('The company grew to 40 boats.', known)).toEqual([]);
     expect(newFacts('Two.', known)).toEqual([]);
+    // "The one" and "one day" count nothing.
+    expect(newFacts('I was the one who fixed the radar.', known)).toEqual([]);
+    expect(newFacts('One day I led the night watch.', known)).toEqual([]);
   });
 
   it('reads a number in words only as a whole word, in any language', () => {

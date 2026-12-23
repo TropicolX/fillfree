@@ -56,6 +56,10 @@ describe('a practice story’s tip', () => {
     expect(tipFor('I moved the launch, and it shipped on time.')).toBe(
       'A number makes it stick: how many, how long, how much. Rough is fine.',
     );
+    // What they did about it is their part, with nothing after it to say how it ended.
+    expect(
+      tipFor('Two leads wanted different launch dates, so I put both plans side by side.'),
+    ).toBe('Interviewers listen for how it ended. Next time, end with what came of it.');
     // Missing more than one, the first of them.
     expect(tipFor('We moved the launch.')).toBe(
       'Interviewers listen for your part. Next time, say what you did, with “I”.',
