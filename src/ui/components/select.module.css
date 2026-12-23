@@ -58,7 +58,7 @@
   outline: none;
 }
 
-/* Options are 44px targets; the one under the pointer or keyboard takes the list's selection fill,
+/* Options are 44px targets; the one under the pointer or keyboard takes the menu's hover fill,
    and the chosen one is bold, with a check. */
 .item {
   display: flex;
@@ -73,7 +73,7 @@
 
 .item[data-focused],
 .item[data-hovered] {
-  background: var(--canvas);
+  background: var(--menu-hover);
 }
 
 .item[data-selected] {

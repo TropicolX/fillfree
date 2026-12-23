@@ -45,8 +45,8 @@
   font: var(--type-label);
 }
 
-/* Each item is a 44px target. The one under the pointer or keyboard takes the list's selection
-   fill (DESIGN.md section 6), and keyboard focus also rings it. */
+/* Each item is a 44px target. The one under the pointer or keyboard takes the menu's hover fill,
+   a step off its ground (DESIGN.md section 6, "Menus"), and keyboard focus also rings it. */
 .item {
   display: flex;
   align-items: center;
@@ -60,7 +60,7 @@
 
 .item[data-focused],
 .item[data-hovered] {
-  background: var(--canvas);
+  background: var(--menu-hover);
 }
 
 .tooltip {
