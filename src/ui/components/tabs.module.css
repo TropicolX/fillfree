@@ -27,6 +27,7 @@
 
 .pill {
   position: relative;
+  isolation: isolate;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -42,10 +43,11 @@
 }
 
 /* Hover and press veil the pill with its own text colour, as the pill buttons do; picked, with the
-   main button's veil (DESIGN 5.1). */
+   main button's veil (DESIGN 5.1), under its words as theirs is. */
 .pill::after {
   content: '';
   position: absolute;
+  z-index: -1;
   inset: 0;
   border-radius: inherit;
   background: var(--own-veil, currentcolor);
