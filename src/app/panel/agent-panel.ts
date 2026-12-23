@@ -219,6 +219,21 @@ export function lookWhenOver(agent: AgentPanel, look: () => void): () => void {
 }
 
 /**
+ * Says what the runs put into a page each time that changes, so the panel counts it as filled
+ * where it looks at that form (DESIGN 7, "The agent's run has a fill's ways back"): none while a
+ * run is on.
+ */
+export function countWhenPut(
+  agent: AgentPanel,
+  ranHere: (put: PutIn | undefined) => void,
+): () => void {
+  ranHere(agent.put());
+  return agent.subscribe(() => {
+    ranHere(agent.put());
+  });
+}
+
+/**
  * Holds the form where a run stopped for the person's answers, each time that changes, so the
  * panel asks them there on its own cards (DESIGN 6, "The agent's stop for the person's answers"),
  * and lets it go once the stop is over, however it ends.

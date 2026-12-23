@@ -526,6 +526,12 @@ export type Seen =
        */
       held?: readonly string[];
       /**
+       * How many of the form's fields the agent's runs put in on this visit and still hold what
+       * they put (DESIGN 7, "The agent's run has a fill's ways back"): counted as filled with the
+       * panel's own in every count of the form. None where no run put anything in.
+       */
+      byAgent?: number;
+      /**
        * The question that gets the story card (SPEC 4.14), by its field's ID and in the form's
        * words, with what the card offers: its sparks and where it could have happened. Once the
        * card is closed, what the person told it, which the question's own card offers to use.

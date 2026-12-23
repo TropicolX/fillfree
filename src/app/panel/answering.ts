@@ -11,6 +11,7 @@ import { dealsCards, fitOf, keptUnder } from './cards';
 import type { Desk } from './desk';
 import { applicationAt } from './drafts';
 import { askedBy } from './run-words';
+import { filledOf } from './start';
 
 /** A page's fields, each shut list with the choices opening it showed on this visit. */
 export const withKnown = (desk: Desk, fields: readonly Field[]): Field[] =>
@@ -100,7 +101,7 @@ export function answering(desk: Desk, settle: () => Promise<void>) {
           said: result.done ? null : { id, what: 'unchanged' },
           run: {
             state: 'filled',
-            filled: asked.filled.length,
+            filled: filledOf(asked.filled, asked),
             total,
             yours: stepsLeft(steps).length,
           },
@@ -121,7 +122,12 @@ export function answering(desk: Desk, settle: () => Promise<void>) {
           changeable: desk.answered.length > 0,
           aside: took ? asked.aside : [...asked.aside, id],
           said: took ? null : { id, what: 'refused' },
-          run: { state: 'filled', filled: filled.length, total, yours: stepsLeft(steps).length },
+          run: {
+            state: 'filled',
+            filled: filledOf(filled, asked),
+            total,
+            yours: stepsLeft(steps).length,
+          },
         });
       }
     });
@@ -184,7 +190,7 @@ export function answering(desk: Desk, settle: () => Promise<void>) {
         said: took ? null : { id, what: 'unattached' },
         run: {
           state: 'filled',
-          filled: filled.length,
+          filled: filledOf(filled, asked),
           total: desk.total,
           yours: stepsLeft(steps).length,
         },

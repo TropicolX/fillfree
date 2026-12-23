@@ -124,10 +124,10 @@ test('hands an application over at its submit where a question it never guesses 
   expect((await siteSaw(job)).submissions).toBe(0);
   expect(openRouter.seen.agentRequests).toHaveLength(2);
 
-  // Back to the form as the run left it, looked at again once it was over: nothing more for
-  // fillfree, and what's left for the person ringed, as after a fill.
+  // Back to the form as the run left it, looked at again once it was over: what the run put in
+  // counted as filled, and what's left for the person ringed, as after a fill.
   await panel.getByRole('button', { name: 'Back to the form' }).click();
-  await expect(panel.getByText('Nothing here fillfree can fill. 4 left for you.')).toBeVisible();
+  await expect(runStatus(panel)).toHaveText('Filled 12 of 16 fields. 4 left for you.');
   await expect.poll(() => ringed(job)).toBe(true);
 });
 
@@ -164,5 +164,31 @@ test('asks the questions it stopped for at the submit on the panel’s own cards
   await expect(cardIn(panel).getByText('Go on with the application?')).toBeVisible();
   await cardIn(panel).getByRole('button', { name: 'Carry on' }).click();
   await expect(runStatus(panel)).toHaveText('Ready to submit. Check it, then submit it yourself.');
+  expect((await siteSaw(job)).submissions).toBe(0);
+});
+
+test('counts what the run put in on the form’s view, with an answer given at its stop', async ({
+  context,
+  page,
+  extensionId,
+  serviceWorker,
+  openRouter,
+}) => {
+  await setUp(page, extensionId);
+  const { panel, job } = await panelBeside(context, extensionId, GREENHOUSE);
+  const { why, submit } = await idsOn(serviceWorker, GREENHOUSE);
+  openRouter.agentSteps.push(
+    { action: 'fill', id: why, value: 'The harbour at first light.' },
+    { action: 'click', id: submit },
+  );
+
+  await applyOn(panel, 'It needs you for 2 questions.');
+  await cardIn(panel).getByRole('button', { name: 'Show its choices' }).click();
+  await cardIn(panel).getByRole('button', { name: 'Yes', exact: true }).click();
+  await expect(cardIn(panel).getByRole('heading')).toHaveText(SPONSORSHIP);
+
+  // Back to the form before the other: what the run put in and the answer, counted together.
+  await panel.getByRole('button', { name: 'Back to the form' }).click();
+  await expect(runStatus(panel)).toHaveText('Filled 13 of 16 fields. 3 left for you.');
   expect((await siteSaw(job)).submissions).toBe(0);
 });
