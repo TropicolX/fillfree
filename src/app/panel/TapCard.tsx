@@ -7,7 +7,7 @@ import { Button } from '../../ui/components/Button';
 import { LandsOver, useDraftLanding } from '../../ui/components/DraftLanding';
 import card from '../../ui/components/card.module.css';
 import { MoreMenu } from '../../ui/components/Menu';
-import { at } from '../../ui/components/moment';
+import moment from '../../ui/components/moment.module.css';
 import type { PillChoice } from '../../ui/components/pill-choices';
 import { SayIt, type Speech } from '../../ui/components/SayIt';
 import { LineBox } from '../../ui/components/LineBox';
@@ -191,6 +191,8 @@ export function TapCard({
   // A long line's box opens two lines tall; a short one's is one line, and each grows.
   useGrow(lineBox, longLine ? line : undefined);
   const [draft, setDraft] = useState<string>();
+  // The taps brought back from the draft: they come in from the left, as a step gone back to does.
+  const [back, setBack] = useState(false);
   // The draft as "Write it" wrote it, before any change of theirs, and whether their AI did.
   const written = useRef('');
   const [byAi, setByAi] = useState(false);
@@ -277,16 +279,14 @@ export function TapCard({
     );
   // Its own card, or laid out as one inside another's.
   const Frame = inside === undefined ? 'section' : 'div';
-  // Either way it holds a landing draft, drawn where its box lies.
-  const holds = styles['holds'] ?? '';
   const framing =
     inside === undefined
       ? {
-          className: `${card['card'] ?? ''} ${holds}`,
+          className: card['card'],
           'aria-labelledby': `${title} ${asked}`,
           'data-ground': 'attention',
         }
-      : { className: `${styles['inside'] ?? ''} ${holds}` };
+      : { className: styles['inside'] };
   const lead = inside === undefined ? 'primary' : 'secondary';
   /** Shows a draft to change, as it was written. */
   const showDraft = (words: string, ai: boolean) => {
@@ -340,57 +340,59 @@ export function TapCard({
     return (
       <Frame {...framing}>
         {heading}
-        <label htmlFor={draftId} className={styles['label']}>
-          The answer
-        </label>
-        <textarea
-          ref={draftBox}
-          id={draftId}
-          className={`${styles['box'] ?? ''} ${styles['gives'] ?? ''} ${landing.under}`}
-          rows={4}
-          value={draft}
-          onChange={(event) => {
-            setDraft(event.target.value);
-            setEmpty(false);
-          }}
-          {...landing.handOver}
-        />
-        <LandsOver landing={landing} box={draftBox} words={draft} />
-        <p className={`${styles['note'] ?? ''} ${landing.follows}`}>
-          {byAi
-            ? 'Your AI wrote this from your taps. Change anything before you use it.'
-            : 'From your taps. Change anything before you use it.'}
-        </p>
-        {left !== '' && <p className={`${styles['note'] ?? ''} ${landing.follows}`}>{left}</p>}
-        <div className={`${styles['actions'] ?? ''} ${landing.follows}`} {...at(1)}>
-          {empty && (
-            <p role="alert" className={styles['error']}>
-              Write something, or change your taps.
-            </p>
-          )}
-          <Button
-            variant={lead}
-            onPress={() => {
-              const words = draft.trim();
-              if (words === '') {
-                setEmpty(true);
-                return;
-              }
-              onUse({ words, tapped, line: line.trim(), drafted: written.current });
-            }}
-          >
-            Use this
-          </Button>
-          <Button
-            variant="secondary"
-            onPress={() => {
-              moved.current = true;
-              setDraft(undefined);
+        <div key="draft" className={`${styles['step'] ?? ''} ${moment['onward'] ?? ''}`}>
+          <label htmlFor={draftId} className={styles['label']}>
+            The answer
+          </label>
+          <textarea
+            ref={draftBox}
+            id={draftId}
+            className={`${styles['box'] ?? ''} ${styles['gives'] ?? ''} ${landing.under}`}
+            rows={4}
+            value={draft}
+            onChange={(event) => {
+              setDraft(event.target.value);
               setEmpty(false);
             }}
-          >
-            Change my taps
-          </Button>
+          />
+          <LandsOver landing={landing} box={draftBox} words={draft} />
+          <p className={styles['note']}>
+            {byAi
+              ? 'Your AI wrote this from your taps. Change anything before you use it.'
+              : 'From your taps. Change anything before you use it.'}
+          </p>
+          {left !== '' && <p className={styles['note']}>{left}</p>}
+          <div className={styles['actions']} inert={landing.writing}>
+            {empty && (
+              <p role="alert" className={styles['error']}>
+                Write something, or change your taps.
+              </p>
+            )}
+            <Button
+              variant={lead}
+              onPress={() => {
+                const words = draft.trim();
+                if (words === '') {
+                  setEmpty(true);
+                  return;
+                }
+                onUse({ words, tapped, line: line.trim(), drafted: written.current });
+              }}
+            >
+              Use this
+            </Button>
+            <Button
+              variant="secondary"
+              onPress={() => {
+                moved.current = true;
+                setBack(true);
+                setDraft(undefined);
+                setEmpty(false);
+              }}
+            >
+              Change my taps
+            </Button>
+          </div>
         </div>
       </Frame>
     );
@@ -399,168 +401,173 @@ export function TapCard({
   return (
     <Frame {...framing}>
       {heading}
-      <div ref={body} className={styles['taps']}>
-        {asks.map(({ id, prompt, choices, many, note, restates = false }, at) => {
-          // A prompt that asks the card's question again goes, unless it says which part.
-          const prompted = !restates || parts.length > 0;
-          return (
-            <div key={id} className={styles['tapQuestion']}>
-              {prompted && (
-                <p id={`${prefix}-${id}`} className={styles['label']}>
-                  {prompt}
-                </p>
-              )}
-              <ToggleButtonGroup
-                selectionMode={many ? 'multiple' : 'single'}
-                selectedKeys={picked[id] ?? new Set()}
-                onSelectionChange={(keys) => {
-                  setPicked({ ...picked, [id]: keys });
-                  setEmpty(false);
-                  // One answer taken: the next question has the keyboard.
-                  const next = asks[at + 1];
-                  if (!many && keys.size > 0 && next !== undefined) {
-                    requestAnimationFrame(() => {
-                      body.current
-                        ?.querySelector<HTMLElement>(`[data-asks="${next.id}"] button`)
-                        ?.focus();
-                    });
-                  }
-                }}
-                {...(prompted
-                  ? { 'aria-labelledby': `${prefix}-${id}` }
-                  : { 'aria-label': question })}
-                {...(note === undefined ? {} : { 'aria-describedby': `${prefix}-${id}-note` })}
-                className={styles['chips']}
-                data-asks={id}
-              >
-                {choices.map((choice) => (
-                  <ToggleButton key={choice.id} id={choice.id} className={styles['chip']}>
-                    <ChipCheck />
-                    {choice.words}
-                  </ToggleButton>
-                ))}
-              </ToggleButtonGroup>
-              {note !== undefined && (
-                <p id={`${prefix}-${id}-note`} className={styles['from']}>
-                  {note}
-                </p>
-              )}
-            </div>
-          );
-        })}
-        {hooks !== undefined && (
-          <HookTicks
-            hooks={hooks}
-            planted={planted}
-            site={site}
-            onSite={onSite}
-            search={search}
-            onSearch={onSearch}
-            ticked={ticks}
-            onTick={(key, on) => {
-              const next = new Set(ticks);
-              if (on) next.add(key);
-              else next.delete(key);
-              setTicks(next);
+      <div
+        key="taps"
+        className={`${styles['step'] ?? ''} ${back ? (moment['back'] ?? '') : ''}`.trim()}
+      >
+        <div ref={body} className={styles['taps']}>
+          {asks.map(({ id, prompt, choices, many, note, restates = false }, at) => {
+            // A prompt that asks the card's question again goes, unless it says which part.
+            const prompted = !restates || parts.length > 0;
+            return (
+              <div key={id} className={styles['tapQuestion']}>
+                {prompted && (
+                  <p id={`${prefix}-${id}`} className={styles['label']}>
+                    {prompt}
+                  </p>
+                )}
+                <ToggleButtonGroup
+                  selectionMode={many ? 'multiple' : 'single'}
+                  selectedKeys={picked[id] ?? new Set()}
+                  onSelectionChange={(keys) => {
+                    setPicked({ ...picked, [id]: keys });
+                    setEmpty(false);
+                    // One answer taken: the next question has the keyboard.
+                    const next = asks[at + 1];
+                    if (!many && keys.size > 0 && next !== undefined) {
+                      requestAnimationFrame(() => {
+                        body.current
+                          ?.querySelector<HTMLElement>(`[data-asks="${next.id}"] button`)
+                          ?.focus();
+                      });
+                    }
+                  }}
+                  {...(prompted
+                    ? { 'aria-labelledby': `${prefix}-${id}` }
+                    : { 'aria-label': question })}
+                  {...(note === undefined ? {} : { 'aria-describedby': `${prefix}-${id}-note` })}
+                  className={styles['chips']}
+                  data-asks={id}
+                >
+                  {choices.map((choice) => (
+                    <ToggleButton key={choice.id} id={choice.id} className={styles['chip']}>
+                      <ChipCheck />
+                      {choice.words}
+                    </ToggleButton>
+                  ))}
+                </ToggleButtonGroup>
+                {note !== undefined && (
+                  <p id={`${prefix}-${id}-note`} className={styles['from']}>
+                    {note}
+                  </p>
+                )}
+              </div>
+            );
+          })}
+          {hooks !== undefined && (
+            <HookTicks
+              hooks={hooks}
+              planted={planted}
+              site={site}
+              onSite={onSite}
+              search={search}
+              onSearch={onSearch}
+              ticked={ticks}
+              onTick={(key, on) => {
+                const next = new Set(ticks);
+                if (on) next.add(key);
+                else next.delete(key);
+                setTicks(next);
+                setEmpty(false);
+              }}
+            />
+          )}
+          <label htmlFor={lineId} className={styles['label']}>
+            {lineLabel}
+          </label>
+          {/* The line said rather than typed: the microphone in the end of the box it fills, and
+            what it says under the box, as onboarding's why card has it. */}
+          <SayIt
+            speech={speech}
+            look="icon"
+            value={line}
+            onChange={(said) => {
+              setLine(said);
               setEmpty(false);
             }}
-          />
-        )}
-        <label htmlFor={lineId} className={styles['label']}>
-          {lineLabel}
-        </label>
-        {/* The line said rather than typed: the microphone in the end of the box it fills, and
-            what it says under the box, as onboarding's why card has it. */}
-        <SayIt
-          speech={speech}
-          look="icon"
-          value={line}
-          onChange={(said) => {
-            setLine(said);
-            setEmpty(false);
-          }}
-          onType={() => {
-            lineBox.current?.focus();
-          }}
-        >
-          {({ trigger, states }) => (
+            onType={() => {
+              lineBox.current?.focus();
+            }}
+          >
+            {({ trigger, states }) => (
+              <>
+                <div className={styles['line']}>
+                  {longLine ? (
+                    <textarea
+                      ref={lineBox}
+                      id={lineId}
+                      className={`${styles['box'] ?? ''} ${styles['gives'] ?? ''}`}
+                      rows={2}
+                      value={line}
+                      onChange={(event) => {
+                        setLine(event.target.value);
+                        setEmpty(false);
+                      }}
+                    />
+                  ) : (
+                    <LineBox
+                      box={lineBox}
+                      words={line}
+                      id={lineId}
+                      className={`${styles['box'] ?? ''} ${styles['grows'] ?? ''}`}
+                      value={line}
+                      onChange={(event) => {
+                        setLine(event.target.value);
+                        setEmpty(false);
+                      }}
+                    />
+                  )}
+                  {trigger}
+                </div>
+                {states}
+              </>
+            )}
+          </SayIt>
+          {parts.map((part) => (
+            <PartBox
+              key={part}
+              part={part}
+              value={said[part] ?? ''}
+              onChange={(words) => {
+                setSaid({ ...said, [part]: words });
+                setEmpty(false);
+              }}
+              speech={speech}
+            />
+          ))}
+        </div>
+        <div className={styles['actions']}>
+          {empty && (
+            <p role="alert" className={styles['error']}>
+              {emptyWords}
+            </p>
+          )}
+          {writing ? (
+            // While their AI writes: words where the button was, and the way to stop waiting.
+            <div className={styles['writing']}>
+              <p role="status">Writing it…</p>
+              <Button
+                variant="link"
+                onPress={() => {
+                  stopWriting.current?.();
+                }}
+              >
+                Write it without AI
+              </Button>
+            </div>
+          ) : (
             <>
-              <div className={styles['line']}>
-                {longLine ? (
-                  <textarea
-                    ref={lineBox}
-                    id={lineId}
-                    className={`${styles['box'] ?? ''} ${styles['gives'] ?? ''}`}
-                    rows={2}
-                    value={line}
-                    onChange={(event) => {
-                      setLine(event.target.value);
-                      setEmpty(false);
-                    }}
-                  />
-                ) : (
-                  <LineBox
-                    box={lineBox}
-                    words={line}
-                    id={lineId}
-                    className={`${styles['box'] ?? ''} ${styles['grows'] ?? ''}`}
-                    value={line}
-                    onChange={(event) => {
-                      setLine(event.target.value);
-                      setEmpty(false);
-                    }}
-                  />
-                )}
-                {trigger}
-              </div>
-              {states}
+              <Button variant={lead} onPress={writeIt}>
+                Write it
+              </Button>
+              <span className={styles['skip']}>
+                <Button variant="link" onPress={onType}>
+                  {inside?.leave ?? 'I’ll type it myself'}
+                </Button>
+              </span>
             </>
           )}
-        </SayIt>
-        {parts.map((part) => (
-          <PartBox
-            key={part}
-            part={part}
-            value={said[part] ?? ''}
-            onChange={(words) => {
-              setSaid({ ...said, [part]: words });
-              setEmpty(false);
-            }}
-            speech={speech}
-          />
-        ))}
-      </div>
-      <div className={styles['actions']}>
-        {empty && (
-          <p role="alert" className={styles['error']}>
-            {emptyWords}
-          </p>
-        )}
-        {writing ? (
-          // While their AI writes: words where the button was, and the way to stop waiting.
-          <div className={styles['writing']}>
-            <p role="status">Writing it…</p>
-            <Button
-              variant="link"
-              onPress={() => {
-                stopWriting.current?.();
-              }}
-            >
-              Write it without AI
-            </Button>
-          </div>
-        ) : (
-          <>
-            <Button variant={lead} onPress={writeIt}>
-              Write it
-            </Button>
-            <span className={styles['skip']}>
-              <Button variant="link" onPress={onType}>
-                {inside?.leave ?? 'I’ll type it myself'}
-              </Button>
-            </span>
-          </>
-        )}
+        </div>
       </div>
     </Frame>
   );

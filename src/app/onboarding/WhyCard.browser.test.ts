@@ -13,7 +13,8 @@ import {
   lastLineWritten,
   marksOf,
   overOf,
-  riseOf,
+  stepsIn,
+  writtenSlowly,
 } from '../../ui/components/draft-landing.fixture';
 import type { RecognitionClass } from '../../speech/hear';
 import { WhyCard } from './WhyCard';
@@ -740,14 +741,14 @@ describe('the why card', () => {
     const written = (mark: Element) =>
       parseFloat(getComputedStyle(mark).getPropertyValue('--landed-typed'));
     const caret = (mark: Element) => getComputedStyle(mark, '::after');
-    // Nothing written as it comes; then each line in turn, 12ms a letter, from 100ms, the caret at
+    // Nothing written as it comes; then each line in turn, 8ms a letter, from 100ms, the caret at
     // the end of what's written, the line before done and its caret gone.
     hold(0);
     expect(marks.map(written)).toEqual(marks.map(() => 0));
     let from = 0;
     for (const [turn, mark] of marks.entries()) {
       const letters = mark.textContent.length;
-      hold(100 + 12 * (from + letters / 2));
+      hold(100 + 8 * (from + letters / 2));
       from += letters;
       marks.forEach((each, index) => {
         if (index < turn) expect(written(each)).toBe(100);
@@ -761,13 +762,13 @@ describe('the why card', () => {
       if (turn > 0) expect(caret(marks[turn - 1] ?? document.body).opacity).toBe('0');
     }
     // All written, and their marks still on, 200ms on; then they wipe off together.
-    hold(100 + 12 * from + 150);
+    hold(100 + 8 * from + 150);
     expect(marks.map(written)).toEqual(marks.map(() => 100));
     expect(
       new Set(marks.map((mark) => getComputedStyle(mark).getPropertyValue('--landed-wiped'))),
     ).toEqual(new Set(['0%']));
     const wipes = marks.map((mark) => getComputedStyle(mark).animationDelay.split(', ')[1]);
-    expect(new Set(wipes)).toEqual(new Set([`${String((300 + 12 * from) / 1000)}s`]));
+    expect(new Set(wipes)).toEqual(new Set([`${String((300 + 8 * from) / 1000)}s`]));
     for (const animation of over.getAnimations({ subtree: true })) animation.finish();
     await expect.poll(() => overOf(box)).toBeNull();
     expect(getComputedStyle(box).color).not.toBe(UNSEEN);
@@ -775,48 +776,62 @@ describe('the why card', () => {
     expect(carets).toEqual(new Set([getComputedStyle(box).color]));
   });
 
-  it('holds its note and buttons until the draft is written in, then raises them, however late its card came', async () => {
+  it('has its buttons out of reach until the draft is written in, or finished by a press on the card', async () => {
     await withMotion();
-    show();
-    // As the practice run's panel has it, the card coming in five staggers after the panel.
-    document.body.lastElementChild?.setAttribute('data-at', '5');
+    writtenSlowly();
+    const { onUse } = show();
     await tap('Growth');
+    const drafted = async () => {
+      await write();
+      const draft = card().getByLabelText('The answer');
+      await expect.element(draft).toHaveFocus();
+      const box = draft.element();
+      const [note, buttons] = followingOf(box);
+      if (note === undefined || buttons === undefined) throw new Error('nothing after the box');
+      expect(getComputedStyle(note).opacity).toBe('1');
+      expect(buttons.inert).toBe(true);
+      return { box, buttons };
+    };
+    const first = await drafted();
+    await lastLineWritten(first.box);
+    await expect.poll(() => first.buttons.inert).toBe(false);
+    await userEvent.click(card().getByRole('button', { name: 'Change my taps' }));
+    const second = await drafted();
+    await userEvent.click(card().getByText('Use this', { exact: true }), { force: true });
+    expect(overOf(second.box)).toBeNull();
+    expect(second.buttons.inert).toBe(false);
+    expect(onUse).not.toHaveBeenCalled();
+  });
+
+  it('brings each step in from the right, and the taps back from the left', async () => {
+    await withMotion();
+    const came = stepsIn();
+    show();
+    await tap('A mission I believe in');
+    const which = card().getByRole('radiogroup', { name: 'Which mission?' });
     await write();
-    const draft = card().getByLabelText('The answer');
-    await expect.element(draft).toHaveFocus();
-    const box = draft.element();
-    const following = followingOf(box);
-    expect(following.map((each) => getComputedStyle(each).visibility)).toEqual([
-      'hidden',
-      'hidden',
-    ]);
-    await lastLineWritten(box);
-    // The note at once and the buttons a stagger after, from the last line, not the card.
-    await expect
-      .poll(() => following.map((each) => getComputedStyle(each).visibility))
-      .toEqual(['visible', 'visible']);
-    expect(following.map(riseOf)).toEqual([0, 100]);
+    await expect.element(which).toBeInTheDocument();
+    await expect.poll(() => came).toEqual(['onward']);
+    await userEvent.click(card().getByRole('button', { name: 'Back' }));
+    await expect.poll(() => came).toEqual(['onward', 'back']);
+    await write();
+    await expect.element(which).toBeInTheDocument();
+    await write();
+    await expect.element(card().getByLabelText('The answer')).toHaveFocus();
+    await expect.poll(() => came).toEqual(['onward', 'back', 'onward', 'onward']);
   });
 
   it('shows the box’s own caret as the draft’s last line is written, while its marks wipe off', async () => {
     await withMotion();
+    writtenSlowly();
     show();
     await tap('Growth');
     await write();
     const draft = card().getByLabelText('The answer');
     await expect.element(draft).toHaveFocus();
     const box = draft.element();
-    const over = overOf(box);
-    const last = over === null ? undefined : marksOf(over).at(-1);
-    if (last === undefined) throw new Error('nothing over the box');
     expect(getComputedStyle(box).caretColor).toBe(UNSEEN);
-    const writing = last
-      .getAnimations()
-      .find(
-        (animation) =>
-          animation instanceof CSSAnimation && animation.animationName.includes('typed'),
-      );
-    await writing?.finished;
+    await lastLineWritten(box);
     await expect.poll(() => getComputedStyle(box).caretColor).not.toBe(UNSEEN);
     expect(overOf(box)).not.toBeNull();
     expect(getComputedStyle(box).color).toBe(UNSEEN);
@@ -824,6 +839,7 @@ describe('the why card', () => {
 
   it('lands the draft the person’s AI wrote too, and a key hands it to the box at once', async () => {
     await withMotion();
+    writtenSlowly();
     let finish: (drafted: { words: string; byAi: boolean }) => void = () => undefined;
     show(
       false,

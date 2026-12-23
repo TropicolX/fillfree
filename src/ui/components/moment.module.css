@@ -44,6 +44,11 @@
   animation: onward var(--duration-base) var(--ease-out);
 }
 
+/* The step before it brought back, from the left as they go back. */
+.back {
+  animation: back var(--duration-base) var(--ease-out);
+}
+
 /* Fading out, as a count's old number does while its new one comes in: gone at the end, and gone
    from the start with reduced motion. */
 .out {
@@ -104,6 +109,13 @@
   from {
     opacity: var(--arrival-opacity);
     transform: translateX(var(--space-3));
+  }
+}
+
+@keyframes back {
+  from {
+    opacity: var(--arrival-opacity);
+    transform: translateX(calc(-1 * var(--space-3)));
   }
 }
 
