@@ -30,7 +30,8 @@ import { drafting } from './drafting';
 import { resumableIn } from './drafts';
 import { oneTapping } from './one-tap';
 import { fromResume } from '../../writing/from-resume';
-import { done, startOf } from './start';
+import type { RunState } from './run-words';
+import { done, filledOf, startOf } from './start';
 import { noting } from './noting';
 import { tapping } from './tapping';
 import { telling } from './telling';
@@ -133,6 +134,11 @@ export function createApplication({
   let stopAt:
     | { tabId: number; frame: string; ids: readonly string[]; since: number; read: boolean }
     | undefined;
+  // What the agent's runs put into a page, by its tab, frame and address, and the fields' IDs
+  // (`AgentPanel.put`): a look at that form counts what still holds it (DESIGN 7, "The agent's run
+  // has a fill's ways back"). None while a run is on, before one, or once it's taken out.
+  let agentPut:
+    { tabId: number; frame: string; address: string; ids: ReadonlySet<string> } | undefined;
   /**
    * An application as shown: with the questions the agent's stop holds, on its form alone, once a
    * look begun after the stop has read it. Asked from an older read, a press could be undone by
@@ -581,6 +587,20 @@ export function createApplication({
         dealtWith = saidOf(now);
         return deal(now);
       };
+      // What the agent's runs put into this form and it still holds: filled, as a fill's would be.
+      // Where nothing is left for fillfree to fill, the form stands as after a fill.
+      const byAgent =
+        agentPut?.tabId === tabId && agentPut.frame === frame && agentPut.address === address
+          ? steps.filter(
+              (step) =>
+                step.by === 'nobody' && step.why === 'filled' && agentPut?.ids.has(step.field.id),
+            ).length
+          : 0;
+      const start = startOf(steps, read, desk.adds, (profiles ?? 1) > 1);
+      const run: RunState =
+        start.state === 'nothing' && byAgent > 0
+          ? { state: 'filled', filled: byAgent, total: steps.length, yours: start.yours }
+          : start;
       // The form the agent's stop holds, read by a look begun after the stop: asked from now on.
       if (stopAt?.tabId === tabId && stopAt.frame === frame && mine > stopAt.since) {
         stopAt.read = true;
@@ -593,8 +613,9 @@ export function createApplication({
         ...(address === undefined ? {} : { site: siteNamed(address), address }),
         steps,
         proposed: proposedOf(steps, read, desk.adds),
-        run: startOf(steps, read, desk.adds, (profiles ?? 1) > 1),
+        run,
         filled: [],
+        ...(byAgent > 0 ? { byAgent } : {}),
         unsure: [],
         aside: [],
         said: null,
@@ -674,8 +695,9 @@ export function createApplication({
     const site = seen.site ?? 'another site';
     void totals?.count(`fills started: ${site}`);
     void filled?.now().catch(() => undefined);
-    // What's filled on this visit already, by an earlier run stopped part way, say: not this run's.
-    const earlier = seen.filled.length;
+    // What's filled on this visit already, by an earlier run stopped part way or the agent's, say:
+    // not this run's.
+    const earlier = filledOf(seen.filled, seen);
     inRun = true;
     // What answers kept from earlier forms put in, to note in the application's record after.
     const keptIn: Step[] = [];
@@ -709,7 +731,7 @@ export function createApplication({
           show(filling);
         },
       });
-      const filled = filling.filled.length;
+      const filled = filledOf(filling.filled, filling);
       // Counted against the form as the run left it, as an answer on a card is: the page may
       // ask more than when the panel looked, as a form's own "Add" makes it.
       desk.total = result.after.length;
@@ -791,6 +813,8 @@ export function createApplication({
       let took = false;
       await whenFree(async () => {
         took = await undoRun(run);
+        // Taken out, it's counted no more: a field holding something there now is the person's.
+        if (took) agentPut = undefined;
       });
       return took;
     },
@@ -981,6 +1005,21 @@ export function createApplication({
     keepTyped: typed.keep,
     /** Looks at the page again, when asked. */
     again: () => lookNow(),
+    /**
+     * What the agent's runs put into a page, counted as filled where the panel looks at that form
+     * from its next look on, or none (`AgentPanel.put`).
+     */
+    ranHere: (put: (RunPut & { address: string }) | undefined) => {
+      agentPut =
+        put === undefined
+          ? undefined
+          : {
+              tabId: put.tabId,
+              frame: put.frame,
+              address: put.address,
+              ids: new Set(put.put.map(([id]) => id)),
+            };
+    },
     /**
      * Holds the form where the agent's run stopped for the person's answers, its questions asked
      * on cards there and nowhere else, or lets it go where `at` is none (`AgentPanel.asked`).

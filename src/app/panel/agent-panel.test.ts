@@ -3,7 +3,7 @@ import { scriptedProvider, type ScriptStep } from '../../ai/scripted-provider';
 import type { Puts } from '../../agent/driver';
 import type { AgentPage } from '../../agent/loop';
 import type { SiteName } from '../../report/report';
-import { agentPanel, holdWhenAsked, lookWhenOver } from './agent-panel';
+import { agentPanel, countWhenPut, holdWhenAsked, lookWhenOver } from './agent-panel';
 import type { AgentServices } from './agent-run';
 
 /* The agent's run as the side panel holds it: one at a time, from the press to back again. */
@@ -332,6 +332,36 @@ describe('the agent’s run in the side panel', () => {
     panel.apply(7, 'Harbour Pilot: step 3 of 3');
 
     expect(await ended(0)).toMatchObject(held);
+  });
+
+  it('says what the runs put into a page once one is over, for the panel to count (DESIGN 7)', async () => {
+    const address = 'https://jobs.lever.co/a/b/apply';
+    const model = scriptedProvider([step({ action: 'stop', reason: 'Done.' })]);
+    const panel = agentPanel((_tabId, _title, _site, puts) => ({
+      route: () => Promise.resolve({ ok: true, provider: model }),
+      answers: () => Promise.resolve({ profile: undefined, saved: [], workIn: null }),
+      page: () => ({
+        ...blank(),
+        codeFirst: () => {
+          puts.address = address;
+          puts.put.push(['e1', '']);
+          return Promise.resolve(1);
+        },
+      }),
+      mayUse: () => Promise.resolve(true),
+      frame: () => 'board-form',
+    }));
+    const said: unknown[] = [];
+    countWhenPut(panel, (put) => {
+      said.push(put);
+    });
+    expect(said).toEqual([undefined]);
+
+    panel.apply(7, 'Harbour Pilot');
+    // Nothing while it's on.
+    expect(said.at(-1)).toBeUndefined();
+    await expect.poll(() => panel.shown().state.is).toBe('ended');
+    expect(said.at(-1)).toEqual({ tabId: 7, frame: 'board-form', address, put: [['e1', '']] });
   });
 
   it('keeps what a tab’s runs put into its page, a run carried on adding to it', async () => {

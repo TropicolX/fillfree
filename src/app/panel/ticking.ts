@@ -6,6 +6,7 @@ import { withKnown } from './answering';
 import { dealsCards } from './cards';
 import type { Desk } from './desk';
 import { askedBy } from './run-words';
+import { filledOf } from './start';
 
 /** The kinds of field answered with a tick: a box, a switch, or a group of boxes. */
 const TICKED = new Set(['checkbox', 'switch', 'checkboxes']);
@@ -54,7 +55,12 @@ export function ticking(desk: Desk, settle: () => Promise<void>) {
         changeable: desk.answered.length > 0,
         aside: took ? asked.aside : [...asked.aside, id],
         said: took ? null : { id, what: 'refused' },
-        run: { state: 'filled', filled: filled.length, total, yours: stepsLeft(steps).length },
+        run: {
+          state: 'filled',
+          filled: filledOf(filled, asked),
+          total,
+          yours: stepsLeft(steps).length,
+        },
       });
     });
     if (stands) await settle();
@@ -94,7 +100,12 @@ export function ticking(desk: Desk, settle: () => Promise<void>) {
         changing: null,
         changeable: desk.answered.length > 0,
         said: out ? null : { id, what: 'unchanged' },
-        run: { state: 'filled', filled: filled.length, total, yours: stepsLeft(steps).length },
+        run: {
+          state: 'filled',
+          filled: filledOf(filled, asked),
+          total,
+          yours: stepsLeft(steps).length,
+        },
       });
     });
     if (stands) await settle();

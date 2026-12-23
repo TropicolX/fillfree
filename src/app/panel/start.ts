@@ -46,6 +46,13 @@ export function startOf(
     : { state: 'nothing', yours: stepsLeft(steps).length };
 }
 
+/**
+ * How many of the form's fields are filled on this visit: what the panel put in, its `filled`,
+ * and what the agent's runs did, still there.
+ */
+export const filledOf = (filled: readonly unknown[], { byAgent = 0 }: { byAgent?: number }) =>
+  filled.length + byAgent;
+
 /** A step once its field is filled: nobody's any more. */
 export const done = ({ field, topic }: Step): Step => ({
   field,
