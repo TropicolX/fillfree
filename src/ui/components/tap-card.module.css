@@ -2,10 +2,20 @@
    person's own, then the draft. First made for onboarding's why card (SPEC 4.1, step 7); the side
    panel's tap cards (SPEC 4.14) share them, so the two read alike. */
 
+/* Set as justified lines (DESIGN 6, "Chips that wrap"): a full row's chips share the room left in
+   it, so the row reaches both edges; the last row keeps its length, as a paragraph's last line
+   does, its room taken by the space after it. That space is as wide as the gap before it is, less,
+   so it never takes a row of its own. */
 .chips {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+.chips::after {
+  flex: 1000 0 0;
+  margin-inline-start: calc(-1 * var(--space-2));
+  content: '';
 }
 
 /* A chip is a pill, as the card's answers are; tapped, it fills with the colour a chosen answer
@@ -15,8 +25,10 @@
    edge is all that says it can be tapped too (the card's own pale yellow read as unavailable). */
 .chip {
   display: inline-flex;
+  flex: 1 0 auto;
   gap: var(--space-1-5);
   align-items: center;
+  justify-content: center;
   box-sizing: border-box;
   min-height: var(--target);
   padding: var(--space-2) calc(var(--space-3-5) + (var(--icon-check) + var(--space-1-5)) / 2)
