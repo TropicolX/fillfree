@@ -323,15 +323,11 @@
   --pin-toolbar: 96px;
   --pin-address: 52px;
   --pin-slot: 60px;
-  --pin-puzzle: 32px;
+  --pin-puzzle: 48px; /* its piece about 28px of it, a little bigger than the 24px icons */
   --pin-avatar: 40px;
   --pin-favicon: 24px;
-  --pin-app-tile: 44px; /* added: fillfree's button, the 30px tile drawn at the drawing's scale */
-  --pin-app-mark: 35px; /* added: its mark, in the 30px tile's proportions */
-  --pin-app-radius: 13px; /* added: its corners, in the same proportions */
-  --pin-badge: 28px;
-  --pin-badge-check: 16px;
-  --pin-badge-offset: -10px;
+  --pin-badge: 18px;
+  --pin-badge-check: 11px;
   --pin-ring: 4px;
   --pin-menu-width: 340px;
   --pin-control: 42px;

@@ -48,15 +48,8 @@
   background: var(--pin-frame);
 }
 
-/* Where fillfree's button goes, right of the address, left of the extensions menu: its icon at
-   the drawing's scale. */
-.slot,
-.traveller {
-  --logo-tile-size: var(--pin-app-tile);
-  --logo-mark-sm: var(--pin-app-mark);
-  --radius-tile: var(--pin-app-radius);
-}
-
+/* Where fillfree's button goes, right of the address, left of the extensions menu: its icon the
+   menu row's, as a browser shows an extension the same icon in both. */
 .slot {
   position: relative;
   display: flex;
@@ -74,10 +67,16 @@
   box-shadow: 0 0 0 var(--pin-ring) var(--accent);
 }
 
+/* A box, not a line of text, so no line height sets the icon off its middle. */
+.app {
+  display: flex;
+}
+
+/* On the icon's top right corner. */
 .badge {
   position: absolute;
-  top: var(--pin-badge-offset);
-  right: var(--pin-badge-offset);
+  top: calc((var(--pin-slot) - var(--pin-favicon) - var(--pin-badge)) / 2);
+  right: calc((var(--pin-slot) - var(--pin-favicon) - var(--pin-badge)) / 2);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -114,7 +113,7 @@
   height: var(--pin-puzzle);
   fill: none;
   stroke: currentcolor;
-  stroke-width: 2;
+  stroke-width: 1.25;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -216,7 +215,7 @@
 /*
  * Pinned on this visit (DESIGN 5.4, "Pin it"): the row's icon leaves the menu at once, and its
  * like travels from there to the toolbar's place, rising first (the entrance's easing) and sliding
- * across as it grows (a move's), measured in `PinDrawing`. The toolbar's own shows as it lands.
+ * across (a move's), measured in `PinDrawing`. The toolbar's own shows as it lands.
  * With reduced motion, none of it: the button is in its place.
  */
 .traveller {
@@ -245,7 +244,6 @@
 
   .across {
     display: flex;
-    transform-origin: top left;
     animation: travel-across var(--moment-travel) var(--ease-in-out) both;
   }
 }
@@ -258,7 +256,7 @@
 
 @keyframes travel-across {
   from {
-    transform: translateX(var(--travel-x, 0)) scale(var(--travel-scale, 1));
+    transform: translateX(var(--travel-x, 0));
   }
 }
 
