@@ -8,6 +8,7 @@ import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import { setLogSink, type LogLevel } from '../../lib/logger';
+import { contrast } from '../../ui/browser-test-contrast';
 import type { Contact } from '../../tracker/record';
 import { timeWords } from '../applications/interview-words';
 import { KEEP_AFTER } from '../applications/use-kept-as-typed';
@@ -2048,6 +2049,36 @@ describe('the months beside the list', () => {
       await page.viewport(1279, 900);
       await expect.element(name).not.toBeVisible();
     } finally {
+      await page.viewport(414, 896);
+    }
+  });
+
+  it('marks today a soft step off the panel in both themes: up from it in dark, not sunk', async () => {
+    await page.viewport(1280, 900);
+    const root = document.documentElement;
+    try {
+      show(fixed({ listed: [TOMORROW], unplaced: [], applications: [], calendars: 1 }));
+      const name = page.getByText('December', { exact: true });
+      await expect.element(name).toBeVisible();
+      const today = name.element().parentElement?.querySelector('[data-today]');
+      if (!today) throw new Error('No today in the month.');
+      const panel = document.createElement('div');
+      panel.style.background = 'var(--panel)';
+      document.body.append(panel);
+      const black = 'rgb(0, 0, 0)';
+      for (const theme of ['light', 'dark'] as const) {
+        root.dataset['theme'] = theme;
+        const fill = getComputedStyle(today).backgroundColor;
+        const ground = getComputedStyle(panel).backgroundColor;
+        // Soft, as nothing else marks it: a step, not a mark's weight.
+        expect(contrast(fill, ground), theme).toBeGreaterThan(1.05);
+        expect(contrast(fill, ground), theme).toBeLessThan(1.3);
+        // Down from white in light, up from the panel in dark.
+        const lighter = contrast(fill, black) > contrast(ground, black);
+        expect(lighter, theme).toBe(theme === 'dark');
+      }
+    } finally {
+      delete root.dataset['theme'];
       await page.viewport(414, 896);
     }
   });

@@ -72,9 +72,10 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Today, where nothing else marks it: on the canvas, in the strong weight. */
+/* Today, where nothing else marks it: a soft step off the panel, in the strong weight. In dark
+   that step is up, not down to the canvas, which read as a black hole heavier than the marks. */
 .day[data-today] {
-  background: var(--canvas);
+  background: var(--day-today);
   font: var(--type-small-strong);
 }
 

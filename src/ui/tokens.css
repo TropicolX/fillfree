@@ -34,6 +34,7 @@
   --panel-muted: #5b5f7a;
   --panel-divider: #eef0f6;
   --row-hover: #f7f8fc; /* added: a list's row under the pointer, a step off the panel */
+  --day-today: #f4f5fa; /* added: today in a month, a soft step off the panel */
   --control-border: #e3e5f0;
   --slot-edge: #a7acc4; /* added: where something will land on an empty page, dashed */
   --card-edge: #e3e5f0; /* added: a card's edge on onboarding's steps, as its reference draws it */
@@ -471,6 +472,7 @@
   --panel-muted: #a9b0d6;
   --panel-divider: #262a42;
   --row-hover: #1c2034;
+  --day-today: #22263c; /* lighter than the panel: the canvas, darker, sank it to a hole */
   --control-border: #343954;
   --slot-edge: #474d6e;
   --card-edge: #262a42;
@@ -548,6 +550,7 @@
   --panel-muted: #5b5f7a;
   --panel-divider: #eef0f6;
   --row-hover: #f7f8fc;
+  --day-today: #f4f5fa;
   --control-border: #e3e5f0;
   --slot-edge: #a7acc4;
   --card-edge: #e3e5f0;
