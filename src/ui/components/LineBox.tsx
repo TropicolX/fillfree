@@ -10,13 +10,27 @@ function onOneLine(box: HTMLTextAreaElement) {
   box.setSelectionRange(at, at);
 }
 
+/**
+ * Sends a form as Enter in an input does: by its first submit button, so one that's disabled holds
+ * it back. A form with no such button is sent as it is.
+ */
+function sendForm(form: HTMLFormElement) {
+  const main = [...form.elements].find(
+    (each): each is HTMLButtonElement =>
+      each instanceof HTMLButtonElement && each.type === 'submit',
+  );
+  if (main) main.click();
+  else form.requestSubmit();
+}
+
 /** Enter does what it does in a one-line input: it sends the box's form, and adds no break. */
 function onEnter(event: KeyboardEvent<HTMLTextAreaElement>) {
   // Enter that picks a word from an input method's list is the list's.
   if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
   const handled = event.defaultPrevented;
   event.preventDefault();
-  if (!handled) event.currentTarget.form?.requestSubmit();
+  const { form } = event.currentTarget;
+  if (!handled && form) sendForm(form);
 }
 
 /**

@@ -157,6 +157,42 @@ describe('a line of their own words', () => {
     expect(box.selectionStart).toBe('Call Ama or Kofi at'.length);
   });
 
+  it('sends by the form’s own button, so Enter again while it’s saving sends nothing', async () => {
+    const sent: string[] = [];
+    function Form() {
+      const [saving, setSaving] = useState(false);
+      return createElement(
+        'form',
+        {
+          onSubmit: (event: SubmitEvent) => {
+            event.preventDefault();
+            sent.push('once');
+            setSaving(true);
+          },
+        },
+        createElement(Field, { label: 'A name', grows: true }),
+        // The first button isn't the form's: Enter goes past it.
+        createElement(Button, { variant: 'secondary', children: 'Add' }),
+        createElement(Button, {
+          variant: 'primary',
+          type: 'submit',
+          isDisabled: saving,
+          children: 'Save',
+        }),
+      );
+    }
+    show(createElement(Form));
+    const name = page.getByLabelText('A name');
+    await userEvent.click(name);
+    await userEvent.keyboard('The night move{Enter}');
+    expect(sent).toEqual(['once']);
+    await expect.element(page.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await expect.element(name).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    expect(sent).toEqual(['once']);
+    await expect.element(name).toHaveValue('The night move');
+  });
+
   it('leaves Enter to who handles it, and sends nothing then', async () => {
     let sent = 0;
     let added = 0;
