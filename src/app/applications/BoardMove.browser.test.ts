@@ -108,6 +108,22 @@ const itemsOf = (name: string) =>
     .map((each) => each.querySelector('p')?.textContent);
 
 describe('moving a card on the board', () => {
+  it('opens its menu by the keys on the first stage it can go to, past the one it’s at', async () => {
+    await board();
+
+    const move = page.getByRole('button', { name: 'Move: Harbour Pilot' });
+    (move.element() as HTMLElement).focus();
+    await userEvent.keyboard('{Enter}');
+    const menu = page.getByRole('menu', { name: 'Move: Harbour Pilot' });
+    await expect.element(menu.getByRole('menuitem', { name: 'Applied' })).toHaveFocus();
+    // Up from there wraps round to the last, and down comes back, never stopping at "Saved".
+    await userEvent.keyboard('{ArrowUp}');
+    await expect.element(menu.getByRole('menuitem', { name: 'Withdrawn' })).toHaveFocus();
+    await userEvent.keyboard('{ArrowDown}');
+    await expect.element(menu.getByRole('menuitem', { name: 'Applied' })).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+  });
+
   it('moves it from its menu to the top of the stage picked, says so, and focus follows the card', async () => {
     await board();
 
@@ -115,12 +131,24 @@ describe('moving a card on the board', () => {
     // Named by its button, as React Aria names a menu; its one group is headed "Move to".
     const menu = page.getByRole('menu', { name: 'Move: Harbour Pilot' });
     await expect.element(menu.getByRole('group', { name: 'Move to' })).toBeVisible();
+    // Every stage in order, the one it's at marked "now" and not to be picked.
     expect(
       menu
         .getByRole('menuitem')
         .elements()
         .map((each) => each.textContent),
-    ).toEqual(['Applied', 'Screening', 'Interviewing', 'Offer', 'Rejected', 'Withdrawn']);
+    ).toEqual([
+      'Saved now',
+      'Applied',
+      'Screening',
+      'Interviewing',
+      'Offer',
+      'Rejected',
+      'Withdrawn',
+    ]);
+    await expect
+      .element(menu.getByRole('menuitem', { name: 'Saved now', exact: true }))
+      .toHaveAttribute('aria-disabled', 'true');
     await menu.getByRole('menuitem', { name: 'Applied' }).click();
 
     await expect.element(page.getByRole('grid', { name: 'Applied 2' })).toBeVisible();

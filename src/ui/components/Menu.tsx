@@ -38,6 +38,7 @@ export function Menu({
   items,
   onAction,
   align = 'start',
+  current,
 }: {
   /** Names the menu for screen readers. */
   label: string;
@@ -45,12 +46,31 @@ export function Menu({
   onAction: (id: string) => void;
   /** The trigger's edge the menu lines up with: its end, where the trigger ends its row. */
   align?: 'start' | 'end';
+  /**
+   * In a menu of places something can go, the one it's in: in its place among the rest, marked
+   * "now" with a select's check, and not to be picked (DESIGN.md section 6, "Menus").
+   */
+  current?: string;
 }) {
-  const item = ({ id, label: words }: MenuAction) => (
-    <MenuItem key={id} id={id} className={styles['item']} textValue={words}>
-      {words}
-    </MenuItem>
-  );
+  const item = ({ id, label: words }: MenuAction) =>
+    id === current ? (
+      <MenuItem
+        key={id}
+        id={id}
+        className={`${styles['item']} ${styles['current']}`}
+        textValue={words}
+        isDisabled
+      >
+        <span className={styles['words']}>{words}</span> <span className={styles['now']}>now</span>
+        <svg className={styles['check']} viewBox="0 0 24 24" strokeWidth="2.5" aria-hidden="true">
+          <path d="M5 12.5l4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </MenuItem>
+    ) : (
+      <MenuItem key={id} id={id} className={styles['item']} textValue={words}>
+        {words}
+      </MenuItem>
+    );
   return (
     <Popover
       className={styles['popover']}
