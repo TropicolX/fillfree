@@ -470,7 +470,7 @@ describe('a run from the side panel', () => {
     expect(world.fills).toEqual(['e1', 'e2', 'e3']);
     expect(shown).not.toContain('failed');
     expect(world.looks).toBe(3);
-    expect(application(app.seen()).run).toEqual({ state: 'nothing', yours: 2 });
+    expect(application(app.seen()).run).toEqual({ state: 'filled', filled: 3, total: 5, yours: 2 });
   });
 
   it('when the page goes from under a run, looks at what’s there now', async () => {
