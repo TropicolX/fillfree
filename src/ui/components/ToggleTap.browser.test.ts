@@ -27,13 +27,14 @@ afterEach(() => {
   delete document.documentElement.dataset['theme'];
 });
 
-function show(element: ReactElement) {
+function show(element: ReactElement): HTMLElement {
   const host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
   flushSync(() => {
     root?.render(element);
   });
+  return host;
 }
 
 /** Chips as the tap card draws them, "Mission" ticked as they're shown. */
@@ -56,18 +57,40 @@ const chips = () =>
   );
 
 /** Each change running on `element` as it's drawn: what changes, how long, and how it eases. */
-const changes = (element: Element | null | undefined) => {
+const described = (animations: Animation[]) => {
   const tokens = getComputedStyle(document.documentElement);
   const token = (easing: string | undefined) =>
     ['--ease-out', '--ease-pop'].find((name) => tokens.getPropertyValue(name).trim() === easing) ??
     easing;
-  return (element?.getAnimations() ?? [])
+  return animations
     .map((animation) => ({
       what: (animation as CSSTransition).transitionProperty,
       duration: animation.effect?.getTiming().duration,
       easing: token(animation.effect?.getTiming().easing),
     }))
     .sort((one, other) => one.what.localeCompare(other.what));
+};
+
+/** The transitions running on `element`. */
+const changes = (element: Element | null | undefined) => described(element?.getAnimations() ?? []);
+
+/**
+ * The transitions that start in `scope` from now on, each kept as it starts, with those still
+ * running: a short one that has ended by the time a test looks has left `getAnimations`. In CI a
+ * slow click left the check's 120ms fade over and gone, its 440ms pop still there.
+ */
+const keepChanges = (scope: Element) => {
+  const kept = new Set<Animation>();
+  scope.addEventListener('transitionrun', ({ target }) => {
+    for (const each of (target as Element).getAnimations()) kept.add(each);
+  });
+  return (element: Element | null | undefined) =>
+    described([
+      ...new Set([
+        ...[...kept].filter((each) => (each.effect as KeyframeEffect).target === element),
+        ...(element?.getAnimations() ?? []),
+      ]),
+    ]);
 };
 
 const POP = [
@@ -142,15 +165,16 @@ describe('a toggle’s tap', () => {
           });
         },
       });
-    show(pills());
+    const host = show(pills());
     const white = page.getByRole('button', { name: /White/u }).element();
     expect(changes(white.querySelector('svg'))).toEqual([]);
+    const startedOn = keepChanges(host);
 
     await userEvent.click(page.getByRole('button', { name: /Hispanic or Latino/u }));
 
     const hispanic = page.getByRole('button', { name: /Hispanic or Latino/u }).element();
-    expect(changes(hispanic.querySelector('svg'))).toEqual(POP);
-    expect(changes(hispanic).map(({ what }) => what)).toEqual(
+    expect(startedOn(hispanic.querySelector('svg'))).toEqual(POP);
+    expect(startedOn(hispanic).map(({ what }) => what)).toEqual(
       expect.arrayContaining(['background-color', 'color']),
     );
   });
