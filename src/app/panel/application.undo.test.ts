@@ -140,6 +140,11 @@ describe('undoing a fill from the side panel', () => {
     expect(statusOf(application(app.seen()).run)).toBe(
       'Ready to fill 1 of 4 fields. 2 are filled already.',
     );
+
+    // And once a run has filled that one, all three count as filled.
+    world.stuck = [];
+    await app.fill();
+    expect(statusOf(application(app.seen()).run)).toBe('Filled 3 of 4 fields. 1 left for you.');
   });
 
   it('when the page stops answering partway, says which answers are still in the form', async () => {

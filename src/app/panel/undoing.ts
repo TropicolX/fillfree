@@ -1,6 +1,7 @@
 import type { Desk } from './desk';
 import { askedBy } from './run-words';
 import type { LeftIn } from './seen';
+import { withStill } from './start';
 
 /**
  * Takes out of the page what the runs on this visit put in (SPEC 5's trust item, "can stop or
@@ -44,12 +45,15 @@ export const undoing = (desk: Desk) =>
     // Asked afresh: the look has put something new on show.
     const after = desk.seen();
     if (after.is === 'application') {
-      // The ready line beside what's still in says so: what a run would fill now is the rest.
-      const run =
-        after.run.state === 'ready' && stuck.length > 0
-          ? { ...after.run, still: stuck.length }
-          : after.run;
-      desk.show({ ...after, run, undone: stuck });
+      // What it left in counts as filled in the form's lines, with what the agent's runs put in and
+      // this undo didn't try: not what the person changed of either.
+      const tried = new Set(pending.map(([id]) => id));
+      const stillIn = [
+        ...(after.stillIn ?? []).filter((id) => !tried.has(id)),
+        ...stuck.map(({ id }) => id),
+      ];
+      const run = withStill(after.run, stillIn.length, after.steps.length);
+      desk.show({ ...after, run, stillIn, undone: stuck });
     }
     return true;
   };
