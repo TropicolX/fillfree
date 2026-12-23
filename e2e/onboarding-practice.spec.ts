@@ -38,10 +38,8 @@ test('shows a practice application for the job they do, marked as practice, ever
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('watch it work.');
   const form = page.getByRole('form', { name: 'Senior Product Designer' });
   await expect(form).toBeVisible();
-  // A working surface's words, in sentence case, as the panel's "Practice · Practice Studio" are.
-  await expect(
-    form.getByText('Practice Studio · Practice application', { exact: true }),
-  ).toBeVisible();
+  // The company over the job, as an employer's form has it; that it's practice is the tag's to say.
+  await expect(form.getByText('Practice Studio', { exact: true })).toBeVisible();
   await expect(
     form.getByText('Practice. Nothing is sent anywhere.', { exact: true }),
   ).toBeVisible();
@@ -99,7 +97,8 @@ test('“Fill it” fills it from their profile, and says what is left for them'
   await giveResume(page, 'alex-rivera.pdf');
   await atPractice(page, extensionId);
   const panel = panelOf(page);
-  await expect(panel.getByText('Practice · Practice Studio')).toBeVisible();
+  // Named as the panel names a real page's job.
+  await expect(panel.getByText('On this page · Practice Studio', { exact: true })).toBeVisible();
   await expect(panel.getByText('Senior Product Designer')).toBeVisible();
   await expect(statusOf(panel)).toHaveText('Ready to fill 8 of 10 fields.');
   // The form's sections, as the panel's steps, all still to do: Questions with the two only they

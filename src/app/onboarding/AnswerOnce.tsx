@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import {
   answerWords,
   countryCodeOf,
@@ -257,6 +257,10 @@ export function AnswerOnce({
   const [end, setEnd] = useState<'to come' | 'shown' | 'over'>('to come');
   if (openHere && atEnd && end === 'to come') setEnd('shown');
   if (!atEnd && end === 'shown') setEnd('over');
+  // With nothing left to ask, the step's title and lead say so, as a connected AI's and a pinned
+  // icon's do, once the last answer has landed. An answer changed from there doesn't unsay it.
+  const [allDone, setAllDone] = useState(false);
+  if (!allDone && read && !stillOpen && landed === undefined) setAllDone(true);
   /** What they said to a question, shown on its card while they change it, chosen and in words. */
   const currentOf = (key: string) => {
     const before = saved?.find((each) => standingKey(each) === key);
@@ -462,17 +466,27 @@ export function AnswerOnce({
       bar={bar}
       {...(beside !== undefined && { beside })}
       title={
-        <>
-          answer once,{' '}
-          <Highlighter size="step" sweepAt={0}>
-            never again.
-          </Highlighter>
-        </>
+        // Every question left for a form, there's no answer to say is saved.
+        allDone && shown.length > 0 ? (
+          <Fragment key="done">
+            your answers are{' '}
+            <Highlighter size="step" {...(openHere ? { sweepAt: 0 } : {})}>
+              saved.
+            </Highlighter>
+          </Fragment>
+        ) : (
+          <Fragment key="asking">
+            answer once,{' '}
+            <Highlighter size="step" sweepAt={0}>
+              never again.
+            </Highlighter>
+          </Fragment>
+        )
       }
       // With every question answered, it stops telling how to answer (DESIGN, "A step's words once
       // it's done").
       lead={
-        atEnd
+        allDone
           ? 'fillfree never guesses these. You can change any answer here, or in Settings later.'
           : 'fillfree never guesses these. Most take one choice. Skip any, and it’ll ask when one comes up.'
       }

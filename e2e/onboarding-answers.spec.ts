@@ -104,8 +104,9 @@ test('answers each question by press or number, one card at a time, and lists wh
   }
 
   await expect(question(page, 'That’s all of them.')).toBeFocused();
-  // Every question answered, the lead stops telling how to answer (DESIGN, "A step's words once
-  // it's done").
+  // Every question answered, the title says so, and the lead stops telling how to answer (DESIGN, "A
+  // step's words once it's done").
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('your answers are saved.');
   await expect(
     page.getByText(
       'fillfree never guesses these. You can change any answer here, or in Settings later.',

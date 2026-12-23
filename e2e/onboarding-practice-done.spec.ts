@@ -93,9 +93,7 @@ test('shows how long it took, what was filled, the answer saved, and nothing sen
     ),
   ).toBeVisible();
   // The stamp lands on a picture of the application as it went, its words as the form's were.
-  await expect(
-    page.getByText('Practice Studio · Practice application', { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText('Practice Studio', { exact: true })).toBeVisible();
   await expect(page.getByText('Alex Rivera', { exact: true })).toBeVisible();
   await expect(page.getByText('alex.rivera@example.com', { exact: true })).toBeVisible();
   expect(await playing(page, '_stamp_')).toBe(1);
@@ -193,8 +191,8 @@ test('its picture’s heading keeps clear of the stamp, its eyebrow on one line'
   // measured unturned.
   const picture = page.locator('main > div:nth-child(2)');
   const { height, size, end, ring } = await picture.evaluate((element) => {
-    const eyebrow = [...element.querySelectorAll('span')].find((each) =>
-      each.textContent.endsWith('Practice application'),
+    const eyebrow = [...element.querySelectorAll('span')].find(
+      (each) => each.textContent === 'Practice Studio',
     );
     const stamp = element.querySelector('svg')?.parentElement ?? undefined;
     if (eyebrow === undefined || stamp === undefined) throw new Error('No eyebrow or stamp.');

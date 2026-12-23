@@ -1,7 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode, type Ref } from 'react';
 import { PRACTICE_EMPLOYER, PRACTICE_POSTING } from './practice';
 import styles from './practice-form.module.css';
-import { DOT } from '../../lib/text';
 
 const NONE: ReadonlySet<string> = new Set();
 
@@ -123,10 +122,7 @@ export function PracticeForm({
     >
       <div className={styles['head']}>
         <div className={styles['job']}>
-          <span className={styles['employer']}>
-            {PRACTICE_EMPLOYER}
-            {DOT}Practice application
-          </span>
+          <span className={styles['employer']}>{PRACTICE_EMPLOYER}</span>
           <h2 id={title} className={styles['title']}>
             {job}
           </h2>
