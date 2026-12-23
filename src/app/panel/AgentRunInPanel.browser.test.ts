@@ -1,10 +1,11 @@
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 import { page } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import type { LogEntry } from '../../ui/components/ActivityLog';
 import { SidePanel } from '../SidePanel';
 import type { AgentPanel, AgentShown } from './agent-panel';
 import { field, panel, settled, TITLE } from './application-world';
@@ -101,6 +102,59 @@ describe('the form’s rows through the agent’s run', () => {
     // Code's fields are in: while its AI thinks, no row is the one it's on.
     go(working(['e1', 'e2']));
     expect(said()).toEqual(['Contact details, done', 'Documents, to do', 'Questions, to do']);
+  });
+
+  it('are seen from the top as a run starts, wherever its button was pressed from', async () => {
+    const go = await beside();
+    const more = document.createElement('div');
+    more.style.height = '200vh';
+    document.body.append(more);
+    window.scrollTo(0, 300);
+    expect(window.scrollY).toBe(300);
+
+    go(at({ is: 'starting' }));
+    await expect.element(page.getByRole('button', { name: 'Stop' })).toHaveFocus();
+    expect(window.scrollY).toBe(0);
+  });
+
+  it('scroll under “Stop”, which stays in view, as a long log is followed past the panel’s foot', async () => {
+    const go = await beside();
+    const lines = (count: number): LogEntry[] =>
+      Array.from({ length: count }, (_, at) => ({
+        id: String(at),
+        icon: 'done',
+        text: `Filled field ${String(at)}`,
+        time: '14:02',
+      }));
+    onTestFinished(() => {
+      window.scrollTo(0, 0);
+    });
+    const long = Math.ceil(innerHeight / 20);
+    for (let count = 1; count <= long; count += 1) go(at({ is: 'working', lines: lines(count) }));
+
+    expect(window.scrollY).toBeGreaterThan(100);
+    const newest = page.getByText(`Filled field ${String(long - 1)}`).element();
+    expect(newest.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
+    const stop = page.getByRole('button', { name: 'Stop' }).element();
+    const { left, top, width, height } = stop.getBoundingClientRect();
+    expect(top).toBeGreaterThanOrEqual(0);
+    // Over the rows that pass under it.
+    const there = document.elementFromPoint(left + width / 2, top + height / 2);
+    expect(stop.contains(there)).toBe(true);
+
+    // Over: seen from its top, the page's name with focus.
+    go(
+      at({
+        is: 'ended',
+        lines: lines(long),
+        ending: {
+          why: 'paused',
+          pause: { why: 'ready-to-submit', action: { action: 'click', id: 'e99' } },
+        },
+      }),
+    );
+    await expect.element(page.getByRole('heading', { level: 1 })).toHaveFocus();
+    expect(window.scrollY).toBe(0);
   });
 
   it('mark the section of the field it’s on', async () => {

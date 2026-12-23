@@ -1,10 +1,11 @@
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../tokens.css';
 import '../base.css';
+import { withMotion } from '../browser-test-motion';
 import { ActivityLog, type LogEntry } from './ActivityLog';
 
 /* The activity log, whole and folded to its newest line, as a person reads and opens it. */
@@ -62,6 +63,25 @@ describe('the activity log', () => {
       ['Filled your email and phone 14:02', '0'],
       ['Filled your city 14:03', '1'],
     ]);
+  });
+
+  it('waits under three dots that breathe one after another, and are still with reduced motion', async () => {
+    const waiting: LogEntry = {
+      id: 'wait',
+      icon: 'looking',
+      text: 'Looking at what’s left',
+      time: 'Now',
+    };
+    const { host } = show([...ENTRIES, waiting], false);
+    const dots = [...host.querySelectorAll('circle')];
+    expect(dots).toHaveLength(3);
+    const breathing = () => dots.map((dot) => dot.getAnimations().length);
+    expect(breathing()).toEqual([0, 0, 0]);
+
+    await withMotion();
+    expect(breathing()).toEqual([1, 1, 1]);
+    const starts = dots.map((dot) => dot.getAnimations()[0]?.effect?.getTiming().delay);
+    expect(starts).toEqual([0, 200, 400]);
   });
 
   it('puts what went in on its own line under what it did, its time kept on the first', () => {
@@ -122,6 +142,54 @@ describe('the activity log', () => {
     show(ENTRIES.slice(0, 1), true);
     await expect.element(lines().first()).toHaveTextContent('Filled your name 14:02');
     expect(page.getByRole('button').all()).toHaveLength(0);
+  });
+
+  it('follows its newest line past the foot of the window while a run goes on, and leaves them where they’ve scrolled to', () => {
+    const host = document.createElement('div');
+    // As the panel has room under its log.
+    host.style.paddingBlockEnd = '40px';
+    document.body.append(host);
+    const shown = createRoot(host);
+    root = shown;
+    const entries = (count: number): LogEntry[] =>
+      Array.from({ length: count }, (_, at) => ({
+        id: String(at),
+        icon: 'done',
+        text: `Filled field ${String(at)}`,
+        time: '14:02',
+      }));
+    const grow = (count: number, follow: boolean) => {
+      flushSync(() => {
+        shown.render(createElement(ActivityLog, { entries: entries(count), follow }));
+      });
+      return (
+        (host.querySelector('li:last-child')?.getBoundingClientRect().bottom ?? 0) - innerHeight
+      );
+    };
+    onTestFinished(() => {
+      window.scrollTo(0, 0);
+    });
+    // Up to the foot, then past it: the line that's come stands 16px clear of it.
+    let count = 1;
+    let clear = grow(count, true);
+    while (window.scrollY === 0 && count < 200) {
+      count += 1;
+      clear = grow(count, true);
+    }
+    expect(clear).toBeCloseTo(-16, 0);
+    expect(grow(count + 5, true)).toBeCloseTo(-16, 0);
+    expect(grow(count + 6, true)).toBeCloseTo(-16, 0);
+
+    // Scrolled back up to read: they stay there, and it goes on under them.
+    window.scrollTo(0, 0);
+    expect(grow(count + 7, true)).toBeGreaterThan(0);
+    expect(window.scrollY).toBe(0);
+    // Back at its end, it's followed again; once the run is over, nothing moves.
+    window.scrollTo(0, document.documentElement.scrollHeight);
+    expect(grow(count + 8, true)).toBeCloseTo(-16, 0);
+    const stays = window.scrollY;
+    grow(count + 9, false);
+    expect(window.scrollY).toBe(stays);
   });
 
   it('keeps its entries through a fold and back, so none rises in again', () => {

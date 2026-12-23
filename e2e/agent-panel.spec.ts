@@ -38,9 +38,12 @@ test('lets fillfree apply on a Greenhouse page: code first, the agent’s answer
   await expect(runStatus(panel)).toHaveText('Ready to submit. Check it, then submit it yourself.');
   await expect(job.getByLabel(QUESTION)).toHaveValue('The harbour at first light.');
   // What code filled first, then the agent's answer, each a line of the log, folded once over.
-  // Every field but the open question, with no request: the count SPEC 4.9's proof records.
+  // Every field but the open question, with no request, told a group at a time as a fill's are.
   await panel.getByRole('button', { name: /^Show all/ }).click();
-  await expect(panel.getByText('Filled 13 fields for you', { exact: true })).toBeVisible();
+  const log = panel.getByRole('list', { name: 'What fillfree did' });
+  await expect(log.getByRole('listitem').first()).toContainText('Attached your resume');
+  await expect(log.getByText('Filled your name')).toBeVisible();
+  await expect(log.getByText('Used your saved sponsorship answer')).toBeVisible();
   await expect(panel.getByText(`Filled “${QUESTION}”`)).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Back to the form' })).toBeVisible();
   expect((await siteSaw(job)).submissions).toBe(0);
@@ -51,6 +54,8 @@ test('lets fillfree apply on a Greenhouse page: code first, the agent’s answer
   }
 
   await panel.getByRole('button', { name: 'Back to the form' }).click();
+  // Code's 13 and the agent's one, counted in the form's own view.
+  await expect(runStatus(panel)).toHaveText(/^Filled 14 of 16 fields/);
   await expect(panel.getByRole('button', { name: 'Fill and answer with my AI' })).toBeVisible();
 
   // Settings' "Usage" counts the run's requests for the application (SPEC 4.9, "Show what's left").

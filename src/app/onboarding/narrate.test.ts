@@ -14,6 +14,23 @@ const fromSaved = (topic: Topic, minute = 2): Filled => ({ topic, from: 'saved',
 const lines = (filled: Filled[]) => narrate(filled, time).map(({ text }) => text);
 
 describe('the side panel’s log of a run', () => {
+  it('says what’s read from the resume’s jobs by what it says, never as “your details”', () => {
+    expect(
+      lines([
+        fromProfile('worked-here'),
+        fromProfile('first-name'),
+        fromProfile('years'),
+        fromProfile('years'),
+        fromProfile('current-title'),
+      ]),
+    ).toEqual([
+      'Said if you’ve worked there before',
+      'Filled your name',
+      'Filled your years of experience',
+      'Filled your job title',
+    ]);
+  });
+
   it('tells the fields a group at a time, a name’s parts as one name', () => {
     expect(
       lines([

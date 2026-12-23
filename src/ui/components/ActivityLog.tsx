@@ -1,9 +1,9 @@
-import { useId, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from './Button';
 import moment from './moment.module.css';
 import styles from './log.module.css';
 
-export type LogIcon = 'done' | 'attached' | 'writing';
+export type LogIcon = 'done' | 'attached' | 'writing' | 'looking';
 
 export interface LogEntry {
   id: string;
@@ -22,12 +22,15 @@ export interface LogEntry {
   time: string;
 }
 
-const PATHS: Record<LogIcon, string> = {
+const PATHS: Record<Exclude<LogIcon, 'looking'>, string> = {
   done: 'M5 12.5l4.5 4.5L19 7.5',
   attached:
     'M21 11.5 12.5 20a5 5 0 0 1-7-7L14 4.5a3.3 3.3 0 0 1 4.7 4.7L10.2 17.7a1.7 1.7 0 0 1-2.4-2.4L15.5 7.6',
   writing: 'M4 20h4L19 9l-4-4L4 16v4z',
 };
+
+/** The three dots of a wait on the person's AI, breathing one after another while it lasts. */
+const DOTS = [5, 12, 19];
 
 /**
  * What fillfree did, newest last, with the step in progress marked "Now". With `rise`, for a run
@@ -44,18 +47,36 @@ export function ActivityLog({
   label = 'What fillfree did',
   rise = false,
   folded = false,
+  follow = false,
 }: {
   entries: readonly LogEntry[];
   label?: string;
   rise?: boolean;
   folded?: boolean;
+  /**
+   * While a run goes on: keeps the newest line in view as the log grows past the panel's foot,
+   * unless they've scrolled away from it.
+   */
+  follow?: boolean;
 }) {
   const list = useId();
   const [open, setOpen] = useState(false);
   const folds = folded && entries.length > 1;
   const last = entries.at(-1);
+  const lines = useRef<HTMLOListElement>(null);
+  // The line that was the newest, as it was drawn: where they're looking, if it's in view.
+  const watched = useRef<Element | null>(null);
+  useLayoutEffect(() => {
+    const newest = lines.current?.lastElementChild ?? null;
+    const was =
+      watched.current?.isConnected === true ? watched.current : newest?.previousElementSibling;
+    watched.current = newest;
+    if (!follow || newest === null) return;
+    const seen = was == null || was.getBoundingClientRect().top < window.innerHeight;
+    if (seen) newest.scrollIntoView({ block: 'nearest' });
+  }, [follow, last?.id]);
   return (
-    <ol id={list} className={styles['log']} aria-label={label}>
+    <ol ref={lines} id={list} className={styles['log']} aria-label={label}>
       {/* Folded, the others stay on the page, hidden, so none rises in again when they're shown:
           an entry rises in once, as it arrives. */}
       {entries.map((entry, index) => (
@@ -66,7 +87,11 @@ export function ActivityLog({
           data-folded={folds && !open && entry !== last ? '' : undefined}
         >
           <svg className={styles['icon']} viewBox="0 0 24 24" strokeWidth="2.2" aria-hidden="true">
-            <path d={PATHS[entry.icon]} strokeLinecap="round" strokeLinejoin="round" />
+            {entry.icon === 'looking' ? (
+              DOTS.map((x) => <circle key={x} className={styles['dot']} cx={x} cy="12" r="2.5" />)
+            ) : (
+              <path d={PATHS[entry.icon]} strokeLinecap="round" strokeLinejoin="round" />
+            )}
           </svg>
           <span className={styles['text']}>
             {entry.text}

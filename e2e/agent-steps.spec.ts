@@ -33,7 +33,9 @@ test('moves through every step of an application, says each as it goes, and tell
   // it's over, and opened.
   await panel.getByRole('button', { name: /^Show all/ }).click();
   await expect(panel.getByText('Pressed “Save and Continue”')).toHaveCount(4);
-  await expect(panel.getByText(/^Filled \d+ fields? for you$/).first()).toBeVisible();
+  const log = panel.getByRole('list', { name: 'What fillfree did' });
+  await expect(log.getByText('Filled your email and phone')).toBeVisible();
+  await expect(log.getByText('Attached your resume')).toBeVisible();
   const saw = await siteSaw(job);
   expect(saw.submissions).toBe(0);
   // What code put in on the first step is still held, and the resume went with it.

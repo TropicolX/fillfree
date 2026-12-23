@@ -181,7 +181,11 @@ function Run({
     const before = was.current;
     was.current = run.state;
     if (run.state === 'stopped' && before !== 'stopped') rest.current?.focus();
-    if (run.state === 'filled' && before === 'filling') name.current?.focus();
+    if (run.state === 'filled' && before === 'filling') {
+      // From its top, wherever the run's log was followed to.
+      scrollTo(0, 0);
+      name.current?.focus({ preventScroll: true });
+    }
   }, [run.state]);
 
   // What's left is the person's once fillfree has done what it can, or has nothing to do: a
@@ -437,7 +441,12 @@ function Run({
             ))}
           {(entries.length > 0 || shared !== undefined) && (
             <div className={styles['log']} data-glide="log">
-              <ActivityLog entries={entries} rise folded={card !== undefined} />
+              <ActivityLog
+                entries={entries}
+                rise
+                folded={card !== undefined}
+                follow={run.state === 'filling'}
+              />
               {shared !== undefined && (
                 <KeptFor
                   shared={shared}

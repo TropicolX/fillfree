@@ -13,7 +13,7 @@ import { oneLine } from './view';
 
 /** A line in the activity log, as `ActivityLog` draws one: in progress, or done. */
 export interface RunLine {
-  icon: 'done' | 'writing';
+  icon: 'done' | 'writing' | 'looking';
   text: string;
   /** What went in, quoted, where that helps. */
   detail?: string;
@@ -31,15 +31,15 @@ const named = (element: AgentElement | undefined) =>
 /** A site by its name alone, never the rest of its address. */
 const siteOf = (url: string) => (URL.canParse(url) ? new URL(url).hostname : 'another page');
 
+/** What the log tells a line at a time: what code fills is told in groups, as a fill's log is. */
+type Told = Exclude<RunEvent, { is: 'code' }>;
+
 /**
  * The activity log's line for something the run did, or nothing for what the person needn't
  * watch: a scroll, or an action that didn't take, which the model is told and tries otherwise.
  */
-export function lineOf(event: RunEvent): RunLine | undefined {
-  if (event.is === 'code') {
-    const fields = event.filled === 1 ? 'field' : 'fields';
-    return { icon: 'done', text: `Filled ${String(event.filled)} ${fields} for you` };
-  }
+export function lineOf(event: Told): RunLine | undefined {
+  if (event.is === 'looking') return { icon: 'looking', text: 'Looking at what’s left' };
   if (event.is === 'drafted') {
     const answers = event.filled === 1 ? 'answer' : 'answers';
     return {

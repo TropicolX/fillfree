@@ -80,7 +80,7 @@ describe('the agent’s run in the side panel', () => {
       state: {
         is: 'working',
         lines: [
-          line('a', 'Filled 6 fields for you', '14:02'),
+          line('a', 'Filled your email and phone', '14:02'),
           line('b', 'Writing “Why Northwind?”', 'Now'),
         ],
       },
@@ -101,7 +101,7 @@ describe('the agent’s run in the side panel', () => {
       title: TITLE,
       state: {
         is: 'working',
-        lines: [line('a', 'Filled 6 fields for you', '14:02')],
+        lines: [line('a', 'Filled your email and phone', '14:02')],
         planted: [{ source: 'https://jobs.example/apply', sentence }],
       },
     });
@@ -111,7 +111,7 @@ describe('the agent’s run in the side panel', () => {
     );
     await expect.element(lead).toBeVisible();
     await expect.element(page.getByText(`“${sentence}”`)).toBeVisible();
-    const log = page.getByText('Filled 6 fields for you');
+    const log = page.getByText('Filled your email and phone');
     expect(
       lead.element().compareDocumentPosition(log.element()) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
@@ -319,7 +319,7 @@ describe('the agent’s run in the side panel', () => {
       state: {
         is: 'ended',
         ending: { why: 'not-allowed', host: 'careers.northwind.example' },
-        lines: [line('a', 'Filled 6 fields for you', '14:02')],
+        lines: [line('a', 'Filled your email and phone', '14:02')],
       },
     });
 
@@ -328,7 +328,7 @@ describe('the agent’s run in the side panel', () => {
       .toHaveTextContent(
         'You didn’t allow fillfree on careers.northwind.example, so it stopped. Nothing was sent.',
       );
-    await expect.element(page.getByText('Filled 6 fields for you')).toBeVisible();
+    await expect.element(page.getByText('Filled your email and phone')).toBeVisible();
     expect(page.getByRole('region', { name: /^One for you/ }).elements()).toHaveLength(0);
     expect(page.getByRole('button', { name: 'Allow it' }).elements()).toHaveLength(0);
     // The card it was answered from is gone, so the keyboard isn't left on nothing.
@@ -538,7 +538,7 @@ describe('the agent’s run in the side panel', () => {
 
 describe('the agent’s run once over, with a fill’s ways back (DESIGN 7)', () => {
   const LINES = [
-    line('a', 'Filled 3 fields for you', '14:02'),
+    line('a', 'Filled your name', '14:02'),
     line('b', 'Pressed “Next”', '14:03'),
     line('c', 'Stopped before the submit', '14:05'),
   ];
@@ -592,9 +592,9 @@ describe('the agent’s run once over, with a fill’s ways back (DESIGN 7)', ()
       .toHaveTextContent('Contact details, doneQuestions, to do, 1 left, optional');
     // Folded to its last line, the rest a press away.
     await expect.element(page.getByText('Stopped before the submit')).toBeVisible();
-    await expect.element(page.getByText('Filled 3 fields for you')).not.toBeVisible();
+    await expect.element(page.getByText('Filled your name')).not.toBeVisible();
     await page.getByRole('button', { name: 'Show all' }).click();
-    await expect.element(page.getByText('Filled 3 fields for you')).toBeVisible();
+    await expect.element(page.getByText('Filled your name')).toBeVisible();
 
     await page.getByRole('button', { name: 'Undo the fill' }).click();
     expect(pressed).toEqual(['undo']);

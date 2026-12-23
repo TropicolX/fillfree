@@ -21,11 +21,12 @@ function application(): AgentPage {
   let codeWent = false;
   return {
     read: () => Promise.resolve({ address: ADDRESS, elements: elements.map((e) => ({ ...e })) }),
-    codeFirst: () => {
+    codeFirst: (_, told) => {
       if (codeWent) return Promise.resolve(0);
       codeWent = true;
       const name = elements.find(({ id }) => id === 'e1');
       if (name) name.value = 'Alex';
+      told?.({ topic: 'first-name', from: 'profile' });
       return Promise.resolve(1);
     },
     click: () => Promise.resolve({ done: true }),
@@ -43,17 +44,13 @@ function application(): AgentPage {
 }
 
 /** An event in short: what it is, the action and its element's ID, and whether it took. */
-const short = (event: RunEvent) =>
-  event.is === 'code' || event.is === 'drafted' || event.is === 'picked'
-    ? `${event.is} ${String(event.filled)}`
-    : [
-        event.is,
-        event.action.action,
-        event.element?.id ?? '-',
-        event.is === 'done' ? String(event.outcome.done) : '',
-      ]
-        .filter(Boolean)
-        .join(' ');
+const short = (event: RunEvent) => {
+  if (event.is === 'code') return `code ${event.topic} from ${event.from}`;
+  if (event.is === 'looking') return 'looking';
+  if (event.is === 'drafted' || event.is === 'picked') return `${event.is} ${String(event.filled)}`;
+  const took = event.is === 'done' ? String(event.outcome.done) : '';
+  return [event.is, event.action.action, event.element?.id ?? '-', took].filter(Boolean).join(' ');
+};
 
 describe('the agent’s run, as it happens', () => {
   it('tells what code filled, then each action as it begins and ends, a page’s fills one by one', async () => {
@@ -81,18 +78,23 @@ describe('the agent’s run, as it happens', () => {
     });
 
     // The fill code refused (an ID not on the page) is the model's to hear, not the person's.
+    // Each wait on their AI is told once, whatever it's asked in it.
     expect(events.map(short)).toEqual([
-      'code 1',
+      'code first-name from profile',
+      'looking',
       'doing fill e2',
       'done fill e2 true',
       'doing fill e3',
       'done fill e3 false',
+      'looking',
       'doing scroll -',
       'done scroll - true',
+      'looking',
       'doing click e4',
       'done click e4 true',
+      'looking',
     ]);
-    expect(events[1]).toMatchObject({ element: { label: 'Why Northwind?' } });
+    expect(events[2]).toMatchObject({ element: { label: 'Why Northwind?' } });
   });
 
   it('writes what their stories cover once code has filled, before the model’s turn', async () => {
@@ -133,7 +135,13 @@ describe('the agent’s run, as it happens', () => {
       onEvent: (event) => events.push(event),
     });
 
-    expect(events.map(short).slice(0, 3)).toEqual(['code 1', 'drafted 1', 'doing fill e3']);
+    expect(events.map(short).slice(0, 5)).toEqual([
+      'code first-name from profile',
+      'looking',
+      'drafted 1',
+      'looking',
+      'doing fill e3',
+    ]);
     expect(remembered.newWords).toBe(true);
   });
 
@@ -183,7 +191,12 @@ describe('the agent’s run, as it happens', () => {
       onEvent: (event) => events.push(event),
     });
 
-    expect(events.map(short)).toEqual(['code 1', 'picked 1']);
+    expect(events.map(short)).toEqual([
+      'code first-name from profile',
+      'looking',
+      'picked 1',
+      'looking',
+    ]);
     expect(order).toEqual(['pick', 'draft']);
     expect(remembered.newWords).toBe(true);
     expect(model.requests[0]?.messages[1]?.content).toContain(

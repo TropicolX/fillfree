@@ -23,6 +23,14 @@
   border-bottom: var(--border-hairline) solid var(--panel-divider);
 }
 
+/* While a run is on its control is "Stop", always in view (SPEC 4.9): the log scrolls under it. */
+.header[data-pinned] {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  background: var(--panel);
+}
+
 .body {
   display: flex;
   flex: 1;
