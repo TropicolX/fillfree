@@ -1,5 +1,5 @@
 import { plan } from '../../engine/plan';
-import { cardNow, cardsFor } from './cards';
+import { cardNow, cardsFor, dealsCards } from './cards';
 import type { Desk } from './desk';
 
 /** Reading a shut list's choices by opening it on the page, when asked and ahead of its card. */
@@ -19,7 +19,7 @@ export function opening(desk: Desk) {
     if (asked.is !== 'application' || desk.busy() || answers === undefined || desk.known.has(id)) {
       return false;
     }
-    if (asked.run.state !== 'filled' && asked.run.state !== 'nothing') return false;
+    if (!dealsCards(asked)) return false;
     const step = asked.steps.find((each) => each.field.id === id);
     if (step === undefined) return false;
     const form = desk.formIn(asked.tabId, asked.frame);
@@ -53,9 +53,13 @@ export function opening(desk: Desk) {
     for (;;) {
       const seen = desk.seen();
       if (!desk.began || seen.is !== 'application' || desk.busy()) return;
-      const asks = seen.run.state === 'filled' || seen.run.state === 'nothing';
-      const next = asks
-        ? cardNow(seen.steps, seen.aside, { resumeKept: seen.resumeKept, typed: seen.typed })
+      const { steps, aside, resumeKept, typed, held } = seen;
+      const next = dealsCards(seen)
+        ? cardNow(steps, aside, {
+            resumeKept,
+            typed,
+            ...(held === undefined ? {} : { only: held }),
+          })
         : undefined;
       if (next?.ask.with !== 'opening' || !(await open(next.id))) return;
     }

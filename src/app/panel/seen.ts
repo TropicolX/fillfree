@@ -520,6 +520,12 @@ export type Seen =
        */
       changing: { step: Step; was: string } | null;
       /**
+       * The questions the agent's run stopped for the person on, by their fields' IDs, while its
+       * stop holds this form (DESIGN 6, "The agent's stop for the person's answers"): those alone
+       * are asked on cards then, whatever the panel's own run has done. None at any other time.
+       */
+      held?: readonly string[];
+      /**
        * The question that gets the story card (SPEC 4.14), by its field's ID and in the form's
        * words, with what the card offers: its sparks and where it could have happened. Once the
        * card is closed, what the person told it, which the question's own card offers to use.

@@ -10,6 +10,7 @@ import type { AgentPanel, AgentShown } from './panel/agent-panel';
 import { AgentView } from './panel/AgentView';
 import type { Application } from './panel/application';
 import { ApplicationView } from './panel/ApplicationView';
+import type { ApplicationActions } from './panel/application-actions';
 import { AllowHere } from './panel/AllowHere';
 import { AskHere } from './panel/AskHere';
 import { JobSaved } from './panel/JobSaved';
@@ -126,6 +127,12 @@ export function SidePanel({
       ? seen.address
       : undefined,
   );
+  // Where the run stopped for the person's answers, and the panel looks at the form it stopped
+  // on: the form's view and its cards, to ask them there once read afresh (DESIGN 6, "The agent's
+  // stop for the person's answers").
+  const stoppedAt = agent?.asked();
+  const onStop =
+    seen.is === 'application' && stoppedAt?.tabId === seen.tabId && stoppedAt.frame === seen.frame;
   const runPut = agent?.put();
   const undoRun =
     runPut !== undefined && onRunsTab && seen.frame === runPut.frame
@@ -182,6 +189,57 @@ export function SidePanel({
   // so. The panel's own "Save this job" forgets it as it's pressed.
   const unsavedByMenu =
     idle && pressed.save?.is === 'failed' && !saved.kept ? pressed.save.error : undefined;
+  // What the form's view and its cards do at the person's presses: the agent's view asks the
+  // questions its run stopped on with the same cards, where the panel holds their form.
+  const actions = {
+    onFill: () => {
+      markUsed();
+      void application.fill();
+    },
+    onAgain: () => void application.again(),
+    onGoToForm: application.goToForm,
+    onReload: application.reload,
+    onAddResume,
+    onAnswer: application.answer,
+    onSkip: application.skip,
+    onAskAgain: application.askAgain,
+    onOpen: application.open,
+    onAttach: application.attach,
+    onTick: application.tick,
+    onUntick: application.untick,
+    onSearch: application.search,
+    onUndo: application.undo,
+    onShow: application.show,
+    onChange: application.change,
+    onKeep: application.keep,
+    onKeepStory: (told) => void application.keepStory(told),
+    onCloseStory: () => void application.closeStory(),
+    onTypeStory: () => void application.typeStory(),
+    onTell: (id) => void application.tell(id),
+    onResume: (id) => void application.resume(id),
+    onAnswerOneTap: application.answerOneTap,
+    onTypeOneTap: application.typeOneTap,
+    speech,
+    onTurnOffStory: application.turnOffStory,
+    onHearStory: application.hearStory,
+    onWriteDraft: (id) => void application.writeDraft(id),
+    onSwapDraft: application.swapDraft,
+    onPickVersion: application.pickVersion,
+    onNotQuite: (id, reason) => void application.notQuite(id, reason),
+    onTone: application.tone,
+    onFillDraft: application.fillDraft,
+    onUseTaps: application.useTaps,
+    onWriteTaps: application.writeTaps,
+    onTypeTaps: application.typeTaps,
+    onReadSite: application.readSite,
+    onSearchWeb: application.searchWeb,
+    onTurnOffTaps: application.turnOffTaps,
+    onShareKept: application.shareKept,
+    onKeepOffer: application.keepOffer,
+    onDropOffer: application.dropOffer,
+    onChooseNoAi: application.chooseNoAi,
+    onChangeNoAi: application.changeNoAi,
+  } satisfies ApplicationActions;
   // "Stop" comes as "Fill it" or the agent's button goes, and takes focus, so the keyboard
   // never loses its place.
   const stop = useRef<HTMLButtonElement>(null);
@@ -272,6 +330,7 @@ export function SidePanel({
             shown={applying}
             {...(onRunsTab ? { steps: seen.steps } : {})}
             {...(undoRun === undefined ? {} : { onUndo: undoRun })}
+            {...(onStop ? { form: { seen, actions } } : {})}
             sends={finishSends}
             onBack={agent.back}
             onAgain={agent.again}
@@ -336,10 +395,6 @@ export function SidePanel({
                     ),
                   }
                 : {})}
-              onFill={() => {
-                markUsed();
-                void application.fill();
-              }}
               {...(agent !== undefined &&
               seen.is === 'application' &&
               // The agent is their AI at work, so it's offered only where their AI isn't held:
@@ -367,49 +422,7 @@ export function SidePanel({
                       onDrop: typed.drop,
                     },
                   })}
-              onAgain={() => void application.again()}
-              onGoToForm={application.goToForm}
-              onReload={application.reload}
-              onAddResume={onAddResume}
-              onAnswer={application.answer}
-              onSkip={application.skip}
-              onAskAgain={application.askAgain}
-              onOpen={application.open}
-              onAttach={application.attach}
-              onTick={application.tick}
-              onUntick={application.untick}
-              onSearch={application.search}
-              onUndo={application.undo}
-              onShow={application.show}
-              onChange={application.change}
-              onKeep={application.keep}
-              onKeepStory={(told) => void application.keepStory(told)}
-              onCloseStory={() => void application.closeStory()}
-              onTypeStory={() => void application.typeStory()}
-              onTell={(id) => void application.tell(id)}
-              onResume={(id) => void application.resume(id)}
-              onAnswerOneTap={application.answerOneTap}
-              onTypeOneTap={application.typeOneTap}
-              speech={speech}
-              onTurnOffStory={application.turnOffStory}
-              onHearStory={application.hearStory}
-              onWriteDraft={(id) => void application.writeDraft(id)}
-              onSwapDraft={application.swapDraft}
-              onPickVersion={application.pickVersion}
-              onNotQuite={(id, reason) => void application.notQuite(id, reason)}
-              onTone={application.tone}
-              onFillDraft={application.fillDraft}
-              onUseTaps={application.useTaps}
-              onWriteTaps={application.writeTaps}
-              onTypeTaps={application.typeTaps}
-              onReadSite={application.readSite}
-              onSearchWeb={application.searchWeb}
-              onTurnOffTaps={application.turnOffTaps}
-              onShareKept={application.shareKept}
-              onKeepOffer={application.keepOffer}
-              onDropOffer={application.dropOffer}
-              onChooseNoAi={application.chooseNoAi}
-              onChangeNoAi={application.changeNoAi}
+              {...actions}
             />
           )}
         {/* The search, new jobs away from a job, then what's left of setup at the foot: not

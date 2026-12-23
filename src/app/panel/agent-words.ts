@@ -3,7 +3,7 @@ import { ProviderError } from '../../ai/errors';
 import type { Provider } from '../../ai/provider';
 import type { ProviderRef } from '../../ai/providers';
 import type { Action, AgentElement } from '../../agent/action';
-import type { Ask } from '../../agent/loop';
+import type { Ask, AskedField } from '../../agent/loop';
 import type { Mode } from '../../agent/policy';
 import { postingAt } from '../../boards/posting';
 import { oneLine } from '../../agent/view';
@@ -201,6 +201,27 @@ export function failedSaid(error: unknown, provider: ProviderRef | undefined): S
   return { words: `${title}. ${body}`, ...(code === undefined ? {} : { code }) };
 }
 
+/**
+ * The line where a run stopped for questions the panel asks on its own cards, in place of
+ * `agentStatus`'s (DESIGN 6, "The agent's stop for the person's answers"): while a card asks, how
+ * many it stopped on, not "on the page"; once none does, how many are still for the page
+ * (`forPage`), or, with none, that the answers are in. None at any other stop.
+ */
+export function askedHereStatus(
+  state: AgentState,
+  forPage?: readonly AskedField[],
+): string | undefined {
+  if (state.is !== 'ended' || state.ending.why !== 'asked') return undefined;
+  const { ask } = state.ending;
+  if (!('fields' in ask)) return undefined;
+  if (forPage?.length === 0) return 'Your answers are in.';
+  const count = (forPage ?? ask.fields).length;
+  const where = forPage === undefined ? '' : ' on the page';
+  return count === 1
+    ? `It needs you for a question${where}.`
+    : `It needs you for ${String(count)} questions${where}.`;
+}
+
 /** Where the agent's run is, in a sentence, as the panel says it and screen readers hear it. */
 export function agentStatus(state: AgentState): string {
   switch (state.is) {
@@ -255,15 +276,34 @@ function stepWords(action: Action, element: AgentElement | undefined): string {
 }
 
 const CARRY_ON = 'Carry on';
+/** Said under "Carry on" where a run stopped for questions. */
+const CARRIED_ON = 'fillfree goes on from where the page is now.';
 
 /**
  * The card for a run that has stopped for the person, where there's something they can do and
  * then go on: nothing for a run that's under way, over for good, or ready for their own submit.
+ * Where it stopped for questions the panel then asked on its own cards, `forPage` is those still
+ * for the page (skipped, refused, or not asked in the panel): the card names them alone, and with
+ * none, it only asks to go on.
  */
-export function handOverOf(state: AgentState): HandOver | undefined {
+export function handOverOf(
+  state: AgentState,
+  forPage?: readonly AskedField[],
+): HandOver | undefined {
   if (state.is !== 'ended') return undefined;
   const { ending } = state;
   if (ending.why === 'asked') {
+    const [first, ...rest] = forPage ?? [];
+    if (forPage !== undefined && 'fields' in ending.ask) {
+      return first === undefined
+        ? { question: 'Go on with the application?', go: CARRY_ON, caption: CARRIED_ON }
+        : {
+            question: `Answered ${rest.length === 0 ? 'it' : 'them'} on the page?`,
+            go: CARRY_ON,
+            caption: CARRIED_ON,
+            ask: { fields: [first, ...rest] },
+          };
+    }
     const { ask } = ending;
     return {
       question:
@@ -271,7 +311,7 @@ export function handOverOf(state: AgentState): HandOver | undefined {
           ? 'Done what it asks?'
           : `Answered ${ask.fields.length === 1 ? 'it' : 'them'} on the page?`,
       go: CARRY_ON,
-      caption: 'fillfree goes on from where the page is now.',
+      caption: CARRIED_ON,
       ask,
     };
   }

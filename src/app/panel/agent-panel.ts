@@ -217,3 +217,18 @@ export function lookWhenOver(agent: AgentPanel, look: () => void): () => void {
     busy = now;
   });
 }
+
+/**
+ * Holds the form where a run stopped for the person's answers, each time that changes, so the
+ * panel asks them there on its own cards (DESIGN 6, "The agent's stop for the person's answers"),
+ * and lets it go once the stop is over, however it ends.
+ */
+export function holdWhenAsked(
+  agent: AgentPanel,
+  hold: (at: Rings | undefined) => void,
+): () => void {
+  hold(agent.asked());
+  return agent.subscribe(() => {
+    hold(agent.asked());
+  });
+}

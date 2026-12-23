@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { NoAiChoice } from '../../companies/no-ai-choice';
 import type { Step } from '../../engine/plan';
+import { stepsLeft } from '../../engine/run';
 import { sectionsOf } from '../../engine/sections';
 import { ActivityLog } from '../../ui/components/ActivityLog';
 import { Button } from '../../ui/components/Button';
@@ -9,7 +10,11 @@ import { Steps } from '../../ui/components/Progress';
 import { ErrorCode } from '../../errors/Failure';
 import { WrittenForAnAI } from '../WrittenForAnAI';
 import type { AgentShown } from './agent-panel';
-import { agentFinishOf, agentStatus, handOverOf } from './agent-words';
+import { agentFinishOf, agentStatus, askedHereStatus, handOverOf } from './agent-words';
+import type { ApplicationActions } from './application-actions';
+import { cardNow } from './cards';
+import { FormCard } from './FormCard';
+import type { Applying } from './seen';
 import { AskedFields } from './AskedFields';
 import { PanelFooter } from './PanelFooter';
 import { jobNamed, overJob } from './job-named';
@@ -27,7 +32,9 @@ import own from './agent-view.module.css';
  * the stop while it works. Once it's over, what a fill's view shows (DESIGN 7, "The agent's run
  * has a fill's ways back"): the form's sections as the run left it, the log folded to its last
  * line, and "Undo the fill"; then the ways on: back to the form, and where the AI was the trouble,
- * trying again or connecting one.
+ * trying again or connecting one. Where it stopped for questions on the form the panel holds, it
+ * asks them on the form's own cards, one at a time, before its card to go on (DESIGN 6, "The
+ * agent's stop for the person's answers").
  */
 export function AgentView({
   shown: { state, title, site: where, company },
@@ -41,6 +48,7 @@ export function AgentView({
   steps,
   onUndo,
   sends,
+  form,
 }: {
   shown: AgentShown;
   onBack: () => void;
@@ -72,6 +80,11 @@ export function AgentView({
    * sent (DESIGN 7, "The finish").
    */
   sends?: FinishSends | undefined;
+  /**
+   * The form beside the panel and what its cards do, where the panel holds it for the questions
+   * the run stopped on (`Applying.held`): they're asked there on its own cards.
+   */
+  form?: { seen: Applying; actions: ApplicationActions } | undefined;
 }) {
   const heading = useId();
   const name = useRef<HTMLHeadingElement>(null);
@@ -90,8 +103,55 @@ export function AgentView({
   }, [notAllowed]);
   const lines = 'lines' in state ? state.lines : [];
   const planted = 'lines' in state ? (state.planted ?? []) : [];
-  // What only the person can do, asked on the card, with the way on and the way back.
-  const handOver = handOverOf(state);
+  // The questions it stopped on, asked on the form's own cards where the panel holds its form and
+  // has read them there: else they're listed, to find on the page.
+  const stoppedOn =
+    state.is === 'ended' && state.ending.why === 'asked' && 'fields' in state.ending.ask
+      ? state.ending.ask.fields
+      : [];
+  const held = form?.seen.held;
+  const left = form === undefined ? [] : stepsLeft(form.seen.steps).map(({ field }) => field.id);
+  const read = form?.seen.steps.some(({ field }) => held?.includes(field.id)) === true;
+  const here = form !== undefined && held !== undefined && read && stoppedOn.length > 0;
+  // Beside that form while the panel reads it afresh, before it holds it: nothing to press yet,
+  // as a press on the read before the stop would be undone as the new one lands.
+  const reading = form !== undefined && held === undefined && stoppedOn.length > 0;
+  const card = here
+    ? cardNow(form.seen.steps, form.seen.aside, {
+        resumeKept: form.seen.resumeKept,
+        kept: form.seen.kept,
+        typed: form.seen.typed,
+        only: held,
+      })
+    : undefined;
+  const asked = form?.seen.steps.find((step) => step.field.id === card?.id);
+  const asking = here && (card !== undefined || form.seen.opening !== null);
+  // Once a card has been dealt with, the next takes focus; after the last, the page's name does.
+  // Each stop starts afresh: its first card comes as the run ends, where focus goes to the name.
+  const [dealt, setDealt] = useState(false);
+  if (busy && dealt) setDealt(false);
+  const cardId = card?.id;
+  useEffect(() => {
+    if (dealt && cardId === undefined) name.current?.focus();
+  }, [dealt, cardId]);
+  // The questions shown on a card at this stop. Only those leave the page's list once answered:
+  // one the read finds holding a value already, or locked, gets no card and stays listed.
+  const stopAsk =
+    state.is === 'ended' && state.ending.why === 'asked' ? state.ending.ask : undefined;
+  const [carded, setCarded] = useState<{ ask: typeof stopAsk; ids: readonly string[] }>({
+    ask: undefined,
+    ids: [],
+  });
+  const cardedHere = carded.ask === stopAsk ? carded.ids : [];
+  if (stopAsk !== undefined && card !== undefined && !cardedHere.includes(card.id)) {
+    setCarded({ ask: stopAsk, ids: [...cardedHere, card.id] });
+  }
+  // What only the person can do, asked on the card, with the way on and the way back: after the
+  // cards, the questions still for the page alone (skipped, refused, or not asked on a card).
+  const forPage = here
+    ? stoppedOn.filter(({ id }) => !cardedHere.includes(id) || left.includes(id))
+    : undefined;
+  const handOver = reading ? undefined : handOverOf(state, forPage);
   const site =
     state.is === 'ended' &&
     state.ending.why === 'paused' &&
@@ -104,9 +164,9 @@ export function AgentView({
       : undefined;
   const over = state.is === 'ended' || state.is === 'failed';
   // Once it's over, the form's sections as the run left it, as after a fill; not while a card
-  // asks for what only the person can do, as the card needs the room.
+  // asks for what only the person can do, or is about to, as the card needs the room.
   const sections =
-    over && handOver === undefined && steps !== undefined && steps.length > 0
+    over && handOver === undefined && !reading && steps !== undefined && steps.length > 0
       ? withLeft(sectionsOf(steps, agentFinishOf(state) === undefined ? 'stopped' : 'finished'))
       : undefined;
   // At the submit, or sent (DESIGN 7, "The finish"). Once "I sent it" has kept it so, the card
@@ -132,7 +192,16 @@ export function AgentView({
       {/* Where the run is, and a failure's code close under it (DESIGN 7). The status is always
           there, so each change is heard. At the submit, or sent, it's a finish, with the stamp. */}
       <div className={own['said']}>
-        <RunSaid said={finish ?? agentStatus(state)} className={styles['status']}>
+        <RunSaid
+          said={
+            finish ??
+            (here || reading
+              ? askedHereStatus(state, asking || reading ? undefined : forPage)
+              : undefined) ??
+            agentStatus(state)
+          }
+          className={styles['status']}
+        >
           <FinishWeek
             week={sends?.week}
             onSent={
@@ -157,7 +226,23 @@ export function AgentView({
           </div>
         </div>
       )}
-      {handOver !== undefined && (
+      {here && (
+        <FormCard
+          seen={form.seen}
+          card={card}
+          again={undefined}
+          asked={asked}
+          dealt={dealt}
+          onDealt={() => {
+            setDealt(true);
+          }}
+          onLeave={() => {
+            name.current?.focus();
+          }}
+          {...form.actions}
+        />
+      )}
+      {handOver !== undefined && !asking && (
         <OneForYou
           question={handOver.question}
           answers={handOver.back === undefined ? [handOver.go] : [handOver.go, handOver.back]}
@@ -198,7 +283,7 @@ export function AgentView({
   return (
     <>
       {view}
-      <PanelFooter pinned={handOver === undefined}>
+      <PanelFooter pinned={handOver === undefined && !reading}>
         {state.is === 'no-ai' && (
           <Button variant="primary" onPress={onConnect}>
             Connect an AI

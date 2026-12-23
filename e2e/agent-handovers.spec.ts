@@ -25,6 +25,9 @@ async function applyOn(panel: Page, says: string) {
   await expect(runStatus(panel)).toHaveText(says);
 }
 
+const WORK = 'Are you legally authorised to work in the country this job is based in?';
+const SPONSORSHIP = 'Will you now or in the future need sponsorship to work there?';
+
 const CHALLENGE: StandIn = {
   origin: 'https://www.google.com',
   file: 'handovers/challenge.html',
@@ -86,20 +89,24 @@ test('hands an application over at its submit where a question it never guesses 
   );
 
   // Both questions it never guesses, as with nothing saying where the job is, sponsorship there
-  // is theirs too: the line counts them, and the card names them in the form's words.
-  await applyOn(panel, 'It needs you for 2 questions on the page.');
-  // Each with "Show me" under its words.
+  // is theirs too: the line counts them, and the panel asks each on its own card.
+  await applyOn(panel, 'It needs you for 2 questions.');
+  await expect(cardIn(panel).getByRole('heading')).toHaveText(WORK);
+  // Ringed on the page while the stop stands, as nothing else is: no "Fill it" ran.
+  await expect.poll(() => ringed(job)).toBe(true);
+  // Skipped, both are the page's: the card to go on names them in the form's words, each with
+  // "Show me" under its words.
+  await cardIn(panel).getByRole('button', { name: 'Skip' }).click();
+  await expect(cardIn(panel).getByRole('heading')).toHaveText(SPONSORSHIP);
+  await cardIn(panel).getByRole('button', { name: 'Skip' }).click();
+  await expect(runStatus(panel)).toHaveText('It needs you for 2 questions on the page.');
   await expect(cardIn(panel).getByRole('listitem')).toHaveCount(2);
   await expect(cardIn(panel).getByRole('listitem')).toContainText([
     '“Are you legally authorised to work in the country this job is based in?”',
     '“Will you now or in the future need sponsorship to work there?”',
   ]);
-  // Ringed on the page while the card shows, as nothing else is: no "Fill it" ran.
-  await expect.poll(() => ringed(job)).toBe(true);
   // "Show me" brings the second to the middle of the page's window.
-  const sponsorship = job.getByLabel(
-    'Will you now or in the future need sponsorship to work there?',
-  );
+  const sponsorship = job.getByLabel(SPONSORSHIP);
   const offMiddle = async () => {
     const box = await sponsorship.boundingBox();
     const height = job.viewportSize()?.height ?? 0;
@@ -122,4 +129,40 @@ test('hands an application over at its submit where a question it never guesses 
   await panel.getByRole('button', { name: 'Back to the form' }).click();
   await expect(panel.getByText('Nothing here fillfree can fill. 4 left for you.')).toBeVisible();
   await expect.poll(() => ringed(job)).toBe(true);
+});
+
+test('asks the questions it stopped for at the submit on the panel’s own cards, then goes on to the submit', async ({
+  context,
+  page,
+  extensionId,
+  serviceWorker,
+  openRouter,
+}) => {
+  await setUp(page, extensionId);
+  const { panel, job } = await panelBeside(context, extensionId, GREENHOUSE);
+  const { why, submit } = await idsOn(serviceWorker, GREENHOUSE);
+  openRouter.agentSteps.push(
+    { action: 'fill', id: why, value: 'The harbour at first light.' },
+    { action: 'click', id: submit },
+    // Carried on with both answered: to the submit again, where it stops for the person.
+    { action: 'click', id: submit },
+  );
+
+  await applyOn(panel, 'It needs you for 2 questions.');
+  // A list the page keeps shut is read there at a press, as after a fill, then each choice is a
+  // button, and the one pressed goes into the page.
+  await expect(cardIn(panel).getByRole('heading')).toHaveText(WORK);
+  await cardIn(panel).getByRole('button', { name: 'Show its choices' }).click();
+  await cardIn(panel).getByRole('button', { name: 'Yes', exact: true }).click();
+  await expect.poll(async () => (await siteSaw(job)).state['question_4102']).toBe('Yes');
+  // The next comes with its choices read.
+  await expect(cardIn(panel).getByRole('heading')).toHaveText(SPONSORSHIP);
+  await cardIn(panel).getByRole('button', { name: 'No', exact: true }).click();
+  await expect.poll(async () => (await siteSaw(job)).state['question_4103']).toBe('No');
+
+  await expect(runStatus(panel)).toHaveText('Your answers are in.');
+  await expect(cardIn(panel).getByText('Go on with the application?')).toBeVisible();
+  await cardIn(panel).getByRole('button', { name: 'Carry on' }).click();
+  await expect(runStatus(panel)).toHaveText('Ready to submit. Check it, then submit it yourself.');
+  expect((await siteSaw(job)).submissions).toBe(0);
 });

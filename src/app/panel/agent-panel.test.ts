@@ -3,7 +3,7 @@ import { scriptedProvider, type ScriptStep } from '../../ai/scripted-provider';
 import type { Puts } from '../../agent/driver';
 import type { AgentPage } from '../../agent/loop';
 import type { SiteName } from '../../report/report';
-import { agentPanel, lookWhenOver } from './agent-panel';
+import { agentPanel, holdWhenAsked, lookWhenOver } from './agent-panel';
 import type { AgentServices } from './agent-run';
 
 /* The agent's run as the side panel holds it: one at a time, from the press to back again. */
@@ -229,6 +229,42 @@ describe('the agent’s run in the side panel', () => {
     expect(panel.asked()).toBeUndefined();
     panel.back();
     expect(panel.asked()).toBeUndefined();
+  });
+
+  it('holds the form a stop is for its questions while it stands, and lets it go however it ends (DESIGN 6)', async () => {
+    const page: AgentPage = {
+      ...blank(),
+      read: () =>
+        Promise.resolve({
+          address: 'https://jobs.lever.co/a/b/apply',
+          elements: [{ id: 'e5', role: 'text', label: 'Why Coastal Crossings?' }],
+        }),
+    };
+    const model = scriptedProvider([
+      step({ action: 'ask_user', ids: ['e5'], question: 'Why this company?' }),
+      step({ action: 'stop', reason: 'Done.' }),
+    ]);
+    const panel = agentPanel(() => ({
+      route: () => Promise.resolve({ ok: true, provider: model }),
+      answers: () => Promise.resolve({ profile: undefined, saved: [], workIn: null }),
+      page: () => page,
+      mayUse: () => Promise.resolve(true),
+      frame: () => 'board-form',
+    }));
+    const holds: unknown[] = [];
+    holdWhenAsked(panel, (at) => {
+      holds.push(at);
+    });
+    expect(holds).toEqual([undefined]);
+
+    panel.apply(7, 'Harbour Pilot');
+    await expect.poll(() => panel.shown().state.is).toBe('ended');
+    expect(holds.at(-1)).toEqual({ tabId: 7, frame: 'board-form', ids: ['e5'] });
+    // Carried on, it's let go as the run goes on, and stays so once it's over another way.
+    panel.carryOn();
+    expect(holds.at(-1)).toBeUndefined();
+    await expect.poll(() => panel.shown().state).toMatchObject({ ending: { why: 'stopped' } });
+    expect(holds.at(-1)).toBeUndefined();
   });
 
   it('remembers new words in a tab through its runs, retitled or come back to, and keeps each tab’s apart', async () => {

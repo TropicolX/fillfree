@@ -1,5 +1,6 @@
 import { holdsValue } from '../../engine/fit';
 import { MOST_SEARCHED } from '../../page/contract';
+import { dealsCards } from './cards';
 import type { Desk } from './desk';
 
 /**
@@ -12,7 +13,7 @@ export const searching = (desk: Desk) =>
   async function search(id: string, words: string): Promise<void> {
     const asked = desk.seen();
     if (asked.is !== 'application' || desk.busy() || desk.held === undefined) return;
-    if (asked.run.state !== 'filled' && asked.run.state !== 'nothing') return;
+    if (!dealsCards(asked)) return;
     const searched = words.trim();
     const { lookUp } = desk.formIn(asked.tabId, asked.frame);
     // Only a box that lists what's typed into it, with nothing in it and no choices of its own.
