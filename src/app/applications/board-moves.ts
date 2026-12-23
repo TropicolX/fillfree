@@ -60,10 +60,11 @@ export async function moveCard(
       say({ text: withCode(ERRORS.moveUndone), undo });
     }
   };
-  // An offer is the search's best day: its word on the highlighter (DESIGN 7, "A move to Offer").
+  // An offer is the search's best day: its word on the highlighter (DESIGN 7, "A move to Offer"),
+  // its full stop on it too, as a head's marked word has, not left against the mark's edge.
   say({
     text: `Moved to ${STAGE_NAMES[to]}.`,
     undo,
-    ...(to === 'offer' && { marked: STAGE_NAMES[to] }),
+    ...(to === 'offer' && { marked: `${STAGE_NAMES[to]}.` }),
   });
 }
