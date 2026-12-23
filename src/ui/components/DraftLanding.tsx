@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { flushSync } from 'react-dom';
 import lands from './landing.module.css';
+import moment from './moment.module.css';
 import styles from './tap-card.module.css';
 
 /** Where a draft lands on the highlighter: as `landing.module.css` draws it. */
@@ -18,17 +19,21 @@ const LANDS = '(prefers-reduced-motion: no-preference) and (forced-colors: none)
 /**
  * A draft just written, landing (DESIGN 6, the tap card and onboarding's why card): written in over
  * its box a line at a time on the highlighter, then each line's mark wiping off, while the box under
- * it holds the words to change all along. Where motion isn't wanted it's in the box at once. A key,
- * a press or a scroll hands it straight to the box. The card holding the box takes `holds`.
+ * it holds the words to change all along. What follows the box waits for the last line. Where
+ * motion isn't wanted it's in the box at once. A key, a press or a scroll hands it straight to the
+ * box. The card holding the box takes `holds`.
  */
 export function useDraftLanding() {
   // Being written in, then written and its marks wiping off.
   const [on, setOn] = useState<false | 'writing' | 'written'>(false);
+  // What follows the box rose in as this draft's last line was written, rather than handed over.
+  const [rose, setRose] = useState(false);
   const done = useCallback(() => {
     setOn(false);
   }, []);
   const written = useCallback(() => {
     setOn((now) => now && 'written');
+    setRose(true);
   }, []);
   return {
     on,
@@ -37,6 +42,7 @@ export function useDraftLanding() {
     /** Lands the draft just shown, where motion is wanted. */
     start: () => {
       setOn(matchMedia(LANDS).matches && 'writing');
+      setRose(false);
     },
     /**
      * The box's class while the draft lands over it: its words unseen, and its caret there once the
@@ -45,8 +51,23 @@ export function useDraftLanding() {
     under: on
       ? `${styles['under'] ?? ''} ${on === 'writing' ? (styles['beingWritten'] ?? '') : ''}`
       : '',
-    /** What hands the draft straight to the box. */
-    handOver: { onKeyDown: done, onPointerDown: done, onScroll: done },
+    /**
+     * The class of what follows the box, its notes and buttons: held, their room kept, while the
+     * draft is written in, so all of it is in before it can be used, and rising in as its last line
+     * is (`data-at` staggers them). Handed to the box first, or with no motion, they're there.
+     */
+    follows: on === 'writing' ? (styles['held'] ?? '') : rose ? (moment['up'] ?? '') : '',
+    /**
+     * What hands the draft straight to the box. A key does so before the browser acts on it, so
+     * Tab finds what follows the box there to take focus.
+     */
+    handOver: {
+      onKeyDown: () => {
+        flushSync(done);
+      },
+      onPointerDown: done,
+      onScroll: done,
+    },
   };
 }
 

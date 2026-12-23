@@ -51,3 +51,32 @@ export function expectLandsInItsLines(box: HTMLTextAreaElement, over: Element) {
   });
   expect(over.textContent).toBe(box.value);
 }
+
+/** What follows a draft's box in its card: its notes, then the row with "Use this". */
+export function followingOf(box: Element): HTMLElement[] {
+  const after: HTMLElement[] = [];
+  for (let next = box.nextElementSibling; next instanceof HTMLElement;) {
+    if (next !== overOf(box)) after.push(next);
+    if ([...next.querySelectorAll('button')].some((each) => each.textContent === 'Use this')) {
+      return after;
+    }
+    next = next.nextElementSibling;
+  }
+  throw new Error('no "Use this" after the box');
+}
+
+/** When an element rises in, in ms after it's given the moment, or undefined if it doesn't. */
+export const riseOf = (element: Element) => element.getAnimations()[0]?.effect?.getTiming().delay;
+
+/** Once the draft over `box` has its last line written in, its marks still to wipe off. */
+export async function lastLineWritten(box: Element) {
+  const over = overOf(box);
+  const last = over === null ? undefined : marksOf(over).at(-1);
+  if (last === undefined) throw new Error('nothing over the box');
+  const typed = last
+    .getAnimations()
+    .find(
+      (animation) => animation instanceof CSSAnimation && animation.animationName.includes('typed'),
+    );
+  await typed?.finished;
+}

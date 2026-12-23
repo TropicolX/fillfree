@@ -7,6 +7,7 @@ import { Button } from '../../ui/components/Button';
 import { LandsOver, useDraftLanding } from '../../ui/components/DraftLanding';
 import card from '../../ui/components/card.module.css';
 import { MoreMenu } from '../../ui/components/Menu';
+import { at } from '../../ui/components/moment';
 import type { PillChoice } from '../../ui/components/pill-choices';
 import { SayIt, type Speech } from '../../ui/components/SayIt';
 import styles from '../../ui/components/tap-card.module.css';
@@ -354,13 +355,13 @@ export function TapCard({
           {...landing.handOver}
         />
         <LandsOver landing={landing} box={draftBox} words={draft} />
-        <p className={styles['note']}>
+        <p className={`${styles['note'] ?? ''} ${landing.follows}`}>
           {byAi
             ? 'Your AI wrote this from your taps. Change anything before you use it.'
             : 'From your taps. Change anything before you use it.'}
         </p>
-        {left !== '' && <p className={styles['note']}>{left}</p>}
-        <div className={styles['actions']}>
+        {left !== '' && <p className={`${styles['note'] ?? ''} ${landing.follows}`}>{left}</p>}
+        <div className={`${styles['actions'] ?? ''} ${landing.follows}`} {...at(1)}>
           {empty && (
             <p role="alert" className={styles['error']}>
               Write something, or change your taps.
