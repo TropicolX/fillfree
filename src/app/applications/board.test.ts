@@ -75,6 +75,18 @@ describe('an application’s card', () => {
     const back = [{ to: 'saved' as const, at: on(12) }];
     const sent = { sentAt: on(3), sentBy: 'agent' as const };
     expect(says({ stage: 'saved', ...sent, moves: back })).toBe('Since 12\u00a0Dec');
+    // Moved on and put back the same day: a slip, so the day it had stays.
+    const slip = [
+      ...on9,
+      { to: 'offer' as const, at: on(12) },
+      { to: 'interviewing' as const, at: on(12) + 60_000 },
+    ];
+    expect(says({ stage: 'interviewing', sentAt: on(3), moves: slip })).toBe('Since 9\u00a0Dec');
+    const never = [
+      { to: 'screening' as const, at: on(12) },
+      { to: 'applied' as const, at: on(12) + 60_000 },
+    ];
+    expect(says({ stage: 'applied', sentAt: on(3), moves: never })).toBe('Since 3\u00a0Dec');
     // Added past Saved with no day they applied, or imported with none: the day it came in.
     expect(says({ stage: 'applied' })).toBe('Since 1\u00a0Dec');
     const imported = {

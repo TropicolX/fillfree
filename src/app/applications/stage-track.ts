@@ -1,4 +1,5 @@
 import type { ApplicationRecord, Stage } from '../../tracker/record';
+import { staysOf } from './stays';
 
 /*
  * An application's stage track (DESIGN, "An application's page", "The stage track"): the way from
@@ -42,16 +43,13 @@ type Kept = Pick<
 >;
 
 /**
- * The day it got to a stage: the latest move to it; Applied's, the day it was sent; Saved's, the
+ * The day it got to a stage: the latest move that brought it there; Applied's, the day it was sent; Saved's, the
  * day it was kept, where it started there; and the day it came in, for the stage it was added or
  * imported at. Undefined where it never got there, or did with no day kept.
  */
 function dayAt(record: Kept, stage: Stage): number | undefined {
-  const { createdAt, sentAt, moves, byHand, imported } = record;
-  const moved = moves.reduce<number | undefined>(
-    (latest, { to, at }) => (to === stage && (latest === undefined || at > latest) ? at : latest),
-    undefined,
-  );
+  const { createdAt, sentAt, byHand, imported } = record;
+  const moved = staysOf(record).findLast((stay) => stay.stage === stage)?.at;
   const cameIn = (imported ?? byHand)?.stage;
   if (stage === 'applied' && sentAt !== undefined) return sentAt;
   if (moved !== undefined) return moved;
