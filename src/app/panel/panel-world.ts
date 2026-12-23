@@ -42,6 +42,8 @@ export interface World {
   watching: boolean;
   /** Called before each fill goes in; a test's own, to act mid-run. */
   beforeFill: (id: string) => void;
+  /** A test's own wait before each fill goes in, to look at the panel mid-run; none by default. */
+  fillHeld: Promise<unknown> | null;
   gone: boolean;
   /** Fields the page refuses to fill, and fields it says it filled and leaves empty, by ID. */
   refuses: string[];

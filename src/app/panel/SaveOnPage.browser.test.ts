@@ -247,6 +247,31 @@ describe('saving the job on a page fillfree reads by itself', () => {
     await expect.element(saveButton()).toBeVisible();
   });
 
+  it('keeps “Save this job” in its place while the form fills, not pressed till the fill ends', async () => {
+    const { saving, looked, asked } = savingOf();
+    const made = await beside(saving);
+    const held = Promise.withResolvers<undefined>();
+    made.world.fillHeld = held.promise;
+    await expect.element(saveButton()).toBeEnabled();
+    const atRest = page
+      .getByText(/^Ready to fill/u)
+      .element()
+      .getBoundingClientRect().top;
+
+    await userEvent.click(page.getByRole('button', { name: 'Fill it' }));
+    const filling = page.getByText('Filling the form.');
+    await expect.element(filling).toBeVisible();
+    await expect.element(saveButton()).toBeDisabled();
+    expect(filling.element().getBoundingClientRect().top).toBe(atRest);
+    await userEvent.click(saveButton(), { force: true });
+    expect(asked).toEqual([]);
+
+    held.resolve(undefined);
+    await expect.element(saveButton()).toBeEnabled();
+    // Looked up again once the fill ends, as filling can keep the job.
+    await expect.poll(() => looked).toEqual([ADDRESS, ADDRESS]);
+  });
+
   it('looks again whether the job is kept once a run has filled the form', async () => {
     const { saving, kept, looked } = savingOf();
     await beside(saving);
