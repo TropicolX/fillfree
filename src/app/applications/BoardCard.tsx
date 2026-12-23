@@ -2,9 +2,10 @@ import { type ReactNode, useEffect, useRef } from 'react';
 import { Button as AriaButton, GridListItem } from 'react-aria-components';
 import type { Stage } from '../../tracker/record';
 import { Highlighter } from '../../ui/components/Brand';
+import { Button } from '../../ui/components/Button';
 import { CompanyMark } from '../CompanyMark';
 import { hrefOf } from '../router';
-import { type Card, interviewWords, sinceWords, stepNote } from './board';
+import { type Card, interviewWords, offersInterviewing, sinceWords, stepNote } from './board';
 import styles from './board.module.css';
 import { MoveMenu } from './MoveMenu';
 import ways from '../../ui/components/row-ways.module.css';
@@ -12,10 +13,10 @@ import ways from '../../ui/components/row-ways.module.css';
 /*
  * An application on the tracker's board (DESIGN 7, "The Applications head", step (c)): the
  * company's initials on its tile, its job, whose title opens its page, the company, its next
- * interview where one's coming, a step due today or overdue on the highlighter with the card's
- * edge in yellow, then the day it came to its column and "Move", whose menu lists the other six
- * stages, shown on the card's hover or focus as the grip is. The card itself can be dragged to
- * another column.
+ * interview where one's coming, and short of Interviewing "Move to Interviewing" under it (DESIGN
+ * 7, "A card"), a step due today or overdue on the highlighter with the card's edge in yellow,
+ * then the day it came to its column and "Move", whose menu lists the other six stages, shown on
+ * the card's hover or focus as the grip is. The card itself can be dragged to another column.
  */
 
 export function BoardCard({
@@ -44,7 +45,25 @@ export function BoardCard({
       textValue={card.title}
       className={[styles['card'], ways['row'], due && styles['due']].filter(Boolean).join(' ')}
     >
-      <CardFace card={card} now={now} linked>
+      <CardFace
+        card={card}
+        now={now}
+        linked
+        toInterviewing={
+          offersInterviewing(card, now) ? (
+            <Button
+              variant="link"
+              inLine
+              aria-label={`Move to Interviewing: ${card.title}`}
+              onPress={() => {
+                onMove(card.id, 'interviewing');
+              }}
+            >
+              Move to Interviewing
+            </Button>
+          ) : undefined
+        }
+      >
         <span className={styles['move']}>
           {/* Where a keyboard picks the card up, as React Aria's drag and drop has it; a pointer
               picks up the card itself, so this takes no pointer. */}
@@ -77,12 +96,15 @@ export function CardFace({
   card,
   now,
   linked = false,
+  toInterviewing,
   children,
 }: {
   card: Card;
   now: number;
   /** Whether its title opens its page: on the board, not as it's carried. */
   linked?: boolean;
+  /** "Move to Interviewing" under its interview, on the board, not as it's carried. */
+  toInterviewing?: ReactNode;
   /** What the day's line holds on its right. */
   children?: ReactNode;
 }) {
@@ -111,6 +133,7 @@ export function CardFace({
         </div>
       </div>
       {coming !== undefined && <p className={styles['coming']}>{coming}</p>}
+      {toInterviewing !== undefined && <p className={styles['toInterviewing']}>{toInterviewing}</p>}
       {note !== undefined && (
         <p className={styles['note']}>
           <Highlighter size="label">{note}</Highlighter>

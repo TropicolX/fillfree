@@ -204,7 +204,7 @@ describe('the tracker’s board', () => {
       .element(row)
       .toHaveTextContent(
         `NFFleet PlannerNorthwind FreightInterview on ${spaced(shortDay(booked.start, NOW))}` +
-          `Since ${spaced(shortDay(NOW - 3 * DAY, NOW))}Move`,
+          `Move to InterviewingSince ${spaced(shortDay(NOW - 3 * DAY, NOW))}Move`,
       );
     const line = (words: string) => {
       const found = row.getByText(words).element();

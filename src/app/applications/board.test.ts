@@ -5,6 +5,7 @@ import {
   cardOf,
   columnsOf,
   interviewWords,
+  offersInterviewing,
   sentByJob,
   sinceWords,
   stepNote,
@@ -113,6 +114,26 @@ describe('an application’s card', () => {
       { start: new Date(2027, 6, 14, 9).getTime(), end: Infinity },
     ]);
     expect(interviewWords(july, now, 'en-GB')).toBe('Interview on 14\u00a0Jul\u00a02027');
+  });
+
+  it('offers “Move to Interviewing” short of Interviewing with an interview coming', () => {
+    const now = 1_000;
+    const coming = [{ start: 2_000, end: 3_000 }];
+    const offers = (stage: Card['stage'], interviews?: Card['interviews']) =>
+      offersInterviewing({ stage, ...(interviews && { interviews }) }, now);
+
+    expect(
+      (['saved', 'applied', 'screening'] as const).map((stage) => offers(stage, coming)),
+    ).toEqual([true, true, true]);
+    // There already, or past it: no.
+    expect(
+      (['interviewing', 'offer', 'rejected', 'withdrawn'] as const).map((stage) =>
+        offers(stage, coming),
+      ),
+    ).toEqual([false, false, false, false]);
+    // None coming: none at all, or only one that's over.
+    expect(offers('applied')).toBe(false);
+    expect(offers('applied', [{ start: 100, end: 500 }])).toBe(false);
   });
 
   it('came to its stage with its last move there, else as it was sent, else as it was kept', () => {

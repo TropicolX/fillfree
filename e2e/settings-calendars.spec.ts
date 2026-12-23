@@ -211,8 +211,13 @@ test('an interview found as a calendar is added names its day on its board card'
     (at) => new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }),
     IN_A_WEEK,
   );
-  // On its own line, over the day it came to its column.
-  await expect(card).toContainText(`Interview on ${day}Since `);
+  // On its own line, then, as it's short of Interviewing, the way there, over the day it came to
+  // its column.
+  await expect(card).toContainText(`Interview on ${day}Move to InterviewingSince `);
+  await card.getByRole('button', { name: /^Move to Interviewing/u }).click();
+  const moved = page.getByRole('grid', { name: 'Interviewing 1' }).getByRole('row');
+  await expect(moved).toContainText(`Interview on ${day}Since `);
+  await expect(moved).toBeFocused();
 });
 
 test('the Interviews page asks for a calendar, opens Settings at it, and lists what it finds, each opening its application', async ({

@@ -152,6 +152,18 @@ export function interviewWords(
 }
 
 /**
+ * Whether its card offers "Move to Interviewing": an interview's coming on it and it's short of
+ * Interviewing. fillfree found the interview and asks, as it moves no card itself (DESIGN 7, "A
+ * card").
+ */
+export function offersInterviewing(card: Pick<Card, 'stage' | 'interviews'>, now: number): boolean {
+  return (
+    STAGES.indexOf(card.stage) < STAGES.indexOf('interviewing') &&
+    interviewWords(card, now) !== undefined
+  );
+}
+
+/**
  * "Since 1 Dec", the day it came to the column it's in, by the one rule in every column, so the
  * line never names a stage the card isn't at. With the year where it isn't this one.
  */

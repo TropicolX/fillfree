@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import type { KeptInterview } from '../../calendars/kept-interviews';
 import { ShownAt } from '../../errors/Failure';
 import { JobsRepository } from '../../jobs/jobs-repository';
 import { AppDb } from '../../storage/db';
@@ -35,9 +36,13 @@ afterEach(async () => {
 
 /**
  * Two applications, one saved and one applied to, on the board with its toasts; their moves kept
- * as `movingOf` keeps them, where a test needs them slow or failing.
+ * as `movingOf` keeps them, where a test needs them slow or failing. With `booked`, the one
+ * applied to has an interview found for it in a week.
  */
-async function board(movingOf?: (records: RecordsRepository) => Moving) {
+async function board(
+  movingOf?: (records: RecordsRepository) => Moving,
+  { booked = false }: { booked?: boolean } = {},
+) {
   const db = new AppDb(crypto.randomUUID());
   opened.push(db);
   const records = new RecordsRepository(db);
@@ -52,7 +57,20 @@ async function board(movingOf?: (records: RecordsRepository) => Moving) {
     by: 'panel',
   });
   await records.move(planner.id, 'applied');
-  const view = boardView(records, new JobsRepository(db));
+  const inAWeek = Date.now() + 7 * 24 * 60 * 60 * 1000;
+  const interview: KeptInterview = {
+    uid: 'i1',
+    calendarId: 'c1',
+    recordId: planner.id,
+    title: 'Interview, Northwind',
+    start: inAWeek,
+    end: inAWeek + 60 * 60 * 1000,
+    place: '',
+    people: [],
+    foundAt: Date.now(),
+  };
+  const kept = { all: () => Promise.resolve(booked ? [interview] : []) };
+  const view = boardView(records, new JobsRepository(db), { kept });
   const moving = movingOf?.(records) ?? records;
   function Board() {
     const cards = useSyncExternalStore(view.subscribe, view.value);
@@ -72,7 +90,7 @@ async function board(movingOf?: (records: RecordsRepository) => Moving) {
     );
   });
   await expect.element(page.getByRole('grid', { name: 'Saved 1' })).toBeVisible();
-  return { records, pilot };
+  return { records, pilot, planner };
 }
 
 /** Today, as the text matcher reads it, which takes its no-break spaces for spaces. */
@@ -330,6 +348,59 @@ describe('moving a card on the board', () => {
     // A second press opens it again from where focus is.
     await userEvent.keyboard('{Enter}');
     await expect.element(menu).toBeVisible();
+  });
+
+  it('offers “Move to Interviewing” on a card short of it with an interview coming, as its menu would move it', async () => {
+    const { records, planner } = await board(undefined, { booked: true });
+    const offer = page.getByRole('button', { name: 'Move to Interviewing: Fleet Planner' });
+    // Shown at rest, as it asks, where "Move" waits for the card's hover or focus.
+    await userEvent.hover(page.getByRole('heading', { name: 'Saved 1' }));
+    await expect.element(offer).toBeVisible();
+    expect(seen(offer.element())).toBe(1);
+    await expect.element(offer).toHaveTextContent('Move to Interviewing');
+    // Not on a card with nothing coming.
+    expect(cardIn('Saved 1', 'Harbour Pilot').element().textContent).not.toContain('Interviewing');
+
+    await userEvent.click(offer);
+
+    await expect.element(page.getByRole('grid', { name: 'Interviewing 1' })).toBeVisible();
+    await expect.element(page.getByText('Moved to Interviewing.')).toBeVisible();
+    const moved = cardIn('Interviewing 1', 'Fleet Planner');
+    await expect.element(moved).toHaveFocus();
+    // There, it no longer asks.
+    expect(moved.element().textContent).not.toContain('Move to Interviewing');
+    expect((await records.get(planner.id))?.stage).toBe('interviewing');
+
+    // Undo puts it back, and it asks again.
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect.element(cardIn('Applied 1', 'Fleet Planner')).toHaveFocus();
+    await expect.element(offer).toBeVisible();
+  });
+
+  it('gives “Move to Interviewing” a 44px target, its words clear of “Move”’s under it', async () => {
+    await board(undefined, { booked: true });
+    const offer = page.getByRole('button', { name: 'Move to Interviewing: Fleet Planner' });
+    const move = page.getByRole('button', { name: 'Move: Fleet Planner' });
+    await userEvent.hover(cardIn('Applied 1', 'Fleet Planner'));
+    await expect.poll(() => seen(move.element())).toBe(1);
+
+    const box = offer.element().getBoundingClientRect();
+    expect(box.height).toBe(44);
+    const words = document.createRange();
+    words.selectNodeContents(offer.element());
+    const drawn = words.getBoundingClientRect();
+    const under = move.element().getBoundingClientRect();
+    const since = cardIn('Applied 1', 'Fleet Planner')
+      .getByText(/^Since /)
+      .element();
+    // A press on its words is its own, the day's line as close under as that allows.
+    expect(under.top).toBeGreaterThanOrEqual(drawn.bottom - 0.5);
+    expect(since.getBoundingClientRect().top - drawn.bottom).toBeLessThan(16);
+    // As close under the interview as the card's lines are.
+    const interview = cardIn('Applied 1', 'Fleet Planner')
+      .getByText(/^Interview on /)
+      .element();
+    expect(drawn.top - interview.getBoundingClientRect().bottom).toBeLessThan(6);
   });
 
   it('gives "Move" a 44px target inside its card’s line', async () => {

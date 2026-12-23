@@ -319,6 +319,16 @@
   overflow-wrap: anywhere;
 }
 
+/*
+ * "Move to Interviewing", under the interview it's for, its 44px target overhanging the line, so
+ * the words sit as close under it as the card's lines do (DESIGN 7, "A card").
+ */
+.toInterviewing {
+  display: flex;
+  margin: calc(-1 * var(--target-line-inset)) 0;
+  font: var(--type-small);
+}
+
 /* "Step due today" or "Step overdue", on the highlighter, under who it's for. */
 .note {
   margin: var(--space-1-5) 0 0;
@@ -352,6 +362,13 @@
   gap: var(--space-1);
   align-items: center;
   margin-top: var(--space-1);
+}
+
+/* Under "Move to Interviewing", its words clear of the target "Move" overhangs this line with. In
+   the line's type, which the overhang is measured in. */
+.toInterviewing + .dayLine {
+  margin-top: calc(var(--target-line-inset) - var(--space-1));
+  font: var(--type-small);
 }
 
 .day {
