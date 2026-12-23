@@ -39,6 +39,9 @@ export const undoing = (desk: Desk) =>
         // the page itself has gone, the look that follows says that instead.
         for (const [id] of pending.slice(reached)) stillIn(id);
       }
+      // Whatever it left in, the look to come begins the form afresh.
+      desk.put = [];
+      desk.answered = [];
     });
     // Looked at afresh either way: by now, where nothing changed beside the panel meanwhile.
     if (stands) await desk.lookNow();

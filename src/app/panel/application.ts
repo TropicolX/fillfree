@@ -7,7 +7,7 @@ import { namedOn } from '../../writing/people';
 import { jobsOf } from '../../writing/tense';
 import { plan, type Answers, type Step } from '../../engine/plan';
 import { runOn, stepsLeft } from '../../engine/run';
-import { answering } from './answering';
+import { answering, withKnown } from './answering';
 import type { Desk } from './desk';
 import type { Field, FieldOption } from '../../page/snapshot/fields';
 import { companyKey } from '../../jobs/match';
@@ -30,6 +30,7 @@ import { drafting } from './drafting';
 import { resumableIn } from './drafts';
 import { oneTapping } from './one-tap';
 import { fromResume } from '../../writing/from-resume';
+import { standing } from './standing';
 import { done, filledOf, startOf, withStill } from './start';
 import { noting } from './noting';
 import { tapping } from './tapping';
@@ -346,6 +347,7 @@ export function createApplication({
   /** One thing done on the page at a time, and a fresh look if the page changed under it. */
   async function alone(work: () => Promise<void>): Promise<boolean> {
     running = true;
+    let cut = false;
     let over: () => void = () => undefined;
     under = new Promise<void>((done) => {
       over = done;
@@ -355,27 +357,33 @@ export function createApplication({
     } catch {
       // The page went from under it (closed, or loaded again): look at what's there now.
       changedMeanwhile = true;
+      cut = true;
     } finally {
       running = false;
       over();
     }
     if (!changedMeanwhile) return true;
     changedMeanwhile = false;
-    await lookNow();
+    // What it did there stands at the same form, unless it was cut short.
+    await lookNow({ again: !cut });
+    // The card to come there has its list opened, as after any run.
+    await settle();
     return false;
   }
 
   /**
    * Looks at what's beside the panel; `sooner` is how many of its own looks came just before.
    * One a run or an answer overtook is made again once it's over, unless `overtaken` says what
-   * to do in its place.
+   * to do in its place. Made `again` so, what was done at the form stands where it's the same
+   * form (`standing`); any other look begins it afresh.
    */
-  async function lookNow(
+  async function lookNow({
     sooner = 0,
+    again = false,
     overtaken = () => {
       changedMeanwhile = true;
     },
-  ): Promise<void> {
+  }: { sooner?: number; again?: boolean; overtaken?: () => void } = {}): Promise<void> {
     if (busy()) {
       overtaken();
       return;
@@ -483,7 +491,19 @@ export function createApplication({
         ...(named === undefined ? {} : { theirs: named }),
         ...(coverLetter === undefined ? {} : { coverLetter }),
       };
-      const steps = plan(beside.fields, read);
+      const { tabId, frame, title } = beside;
+      const found = plan(beside.fields, read);
+      const stands = again
+        ? standing(desk, seen, { tabId, frame, address, steps: found })
+        : undefined;
+      if (stands === undefined) {
+        desk.began = false;
+        desk.known = new Map();
+        desk.put = [];
+        desk.answered = [];
+      }
+      // With the choices of the lists opened there, which a read of the page doesn't give.
+      const steps = stands === undefined ? found : plan(withKnown(desk, beside.fields), read);
       // What's theirs on this form, for the answers they type on its page, offered to keep once
       // they send it (DESIGN 7, "Answers typed on the page"). A page with no form, as a send's
       // confirmation, leaves the form before it as it was.
@@ -497,11 +517,6 @@ export function createApplication({
       desk.held = read;
       desk.adds = beside.adds ?? [];
       desk.total = steps.length;
-      desk.began = false;
-      desk.known = new Map();
-      desk.put = [];
-      desk.answered = [];
-      const { tabId, frame, title } = beside;
       const writing = {
         profileId: read.profile?.id ?? null,
         ...(read.profile === undefined
@@ -636,13 +651,14 @@ export function createApplication({
         ...(name === undefined ? {} : { company: name }),
         changing: null,
         storyOffer: null,
+        ...stands,
         ...deal(like),
       });
       // No form there yet is said at once, and looked at again without being asked: the look
       // counts only if nothing else has looked meanwhile, and no run is on.
       if (steps.length === 0 && sooner < LOOKS_FOR_A_FORM) {
         void wait(BETWEEN_LOOKS).then(() =>
-          mine === looks && !busy() ? lookNow(sooner + 1) : undefined,
+          mine === looks && !busy() ? lookNow({ sooner: sooner + 1 }) : undefined,
         );
       }
     } catch {
@@ -665,10 +681,12 @@ export function createApplication({
     if (!desk.began) {
       // Nothing changed on the page: one a press overtook deals them once it's over, as a look
       // made again would begin the form afresh.
-      void lookNow(0, () => {
-        void whenFree(() => {
-          dealLate(where);
-        });
+      void lookNow({
+        overtaken: () => {
+          void whenFree(() => {
+            dealLate(where);
+          });
+        },
       });
       return;
     }
