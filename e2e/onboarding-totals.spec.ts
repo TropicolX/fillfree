@@ -95,6 +95,7 @@ test('setup counts each step reached and finished once, the resume read and the 
   await page.goBack();
   await expect(page).toHaveURL(/#\/resume$/);
   await page.goForward();
+  await page.getByRole('button', { name: 'Other ways to connect' }).click();
   await page
     .getByRole('group', { name: 'Chrome’s built-in AI' })
     .getByRole('button', { name: 'Use it' })
@@ -153,6 +154,7 @@ test('setup counts a resume it couldn’t read and the step skipped, and an AI c
   // The AI step wasn't finished in setup. Finished on a visit from settings, it isn't counted, nor
   // the AI connected: the step is kept as finished, and a second later there's still no count.
   await page.goto(`${onboarding}?from=settings#/ai`);
+  await page.getByRole('button', { name: 'Other ways to connect' }).click();
   await page
     .getByRole('group', { name: 'Chrome’s built-in AI' })
     .getByRole('button', { name: 'Use it' })
