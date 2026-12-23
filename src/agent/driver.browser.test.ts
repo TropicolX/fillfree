@@ -4,6 +4,7 @@ import lever from '../../e2e/sites/lever/application.html?raw';
 import { scriptedProvider, type ScriptStep } from '../ai/scripted-provider';
 import { formIn } from '../app/panel/beside';
 import type { Answers } from '../engine/plan';
+import type { CodeFill } from '../engine/run';
 import { createListener, type Transport } from '../messaging/protocol';
 import { pageHandlers } from '../page/answer';
 import { PageContract } from '../page/contract';
@@ -1850,6 +1851,25 @@ describe('what the agent’s runs put into the page, for an undo', () => {
     expect(await driver.codeFirst()).toBe(3);
     expect(told).toEqual([0, 1, 2, 3]);
     expect(paced()).toBe(3);
+  });
+
+  it('says what each field code fills is about, and where its answer came from', async () => {
+    show(lever);
+    const where = lineTo(FRAME);
+    const driver = keeping({ address: '', put: [] }, () => Promise.resolve(where), {
+      ...PERSON,
+      resume: RESUME,
+    });
+    await driver.read();
+    const told: CodeFill[] = [];
+
+    expect(await driver.codeFirst(undefined, (fill) => told.push(fill))).toBe(4);
+    expect(told).toEqual([
+      { topic: 'resume', from: 'file' },
+      { topic: 'full-name', from: 'profile' },
+      { topic: 'email', from: 'profile' },
+      { topic: 'start-date', from: 'saved' },
+    ]);
   });
 
   it('stops what code fills between one field and the next', async () => {

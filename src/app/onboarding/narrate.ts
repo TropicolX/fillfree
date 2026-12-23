@@ -15,7 +15,7 @@ export type Filled = { topic: Topic; at: Date } &
   );
 
 /** The profile's fields that are words: the resume and the cover letter are files, told apart. */
-type Detail = Exclude<ProfileTopic, 'resume' | 'cover-letter'>;
+type Detail = Exclude<ProfileTopic, 'resume' | 'cover-letter'> | 'years';
 
 /**
  * What a field from the profile is, in the log's words, and the group it's told with: a name's
@@ -50,6 +50,8 @@ const THING: Record<Detail, [group: string, words: string]> = {
   'graduation-date': ['education', 'graduation date'],
   'work-history': ['history', 'work history'],
   'education-history': ['history', 'education'],
+  // Counted from the resume's dates.
+  years: ['years', 'years of experience'],
 };
 
 /**
@@ -115,6 +117,11 @@ export function narrate(filled: readonly Filled[], time: (at: Date) => string): 
     }
     if (from === 'job') {
       lines.push({ words: [], text: 'Said where you found the job', at });
+      continue;
+    }
+    if (topic === 'worked-here') {
+      // From the companies on their resumes: a yes or a no.
+      lines.push({ words: [], text: 'Said if you’ve worked there before', at });
       continue;
     }
     const [group, words] = topic in THING ? THING[topic as Detail] : ['other', 'details'];

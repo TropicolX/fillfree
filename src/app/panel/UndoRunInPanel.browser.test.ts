@@ -46,7 +46,7 @@ function agentOver(done: string[]): AgentPanel {
         why: 'paused',
         pause: { why: 'ready-to-submit', action: { action: 'click', id: 'e9' } },
       },
-      lines: [{ id: 'a', icon: 'done', text: 'Filled 3 fields for you', time: '14:02' }],
+      lines: [{ id: 'a', icon: 'done', text: 'Filled your name', time: '14:02' }],
     },
   };
   let put: PutIn | undefined = PUT;

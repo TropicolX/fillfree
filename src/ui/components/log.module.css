@@ -17,6 +17,9 @@
   align-items: flex-start;
   color: var(--panel-text);
   font: var(--type-small);
+
+  /* Followed to the panel's foot, the newest line stands clear of it. */
+  scroll-margin-block-end: var(--space-4);
 }
 
 /* Folded away: out of the flow and unseen, but still on the page, so it never rises in again. */
@@ -40,6 +43,28 @@
   translate: calc(var(--space-0-5) * -1) 0;
   fill: none;
   stroke: var(--accent);
+}
+
+/* A wait on the person's AI: three dots, each breathing a beat after the one before it, as the pin
+   step's dot does while it waits (DESIGN 5.4). Still with reduced motion. */
+.dot {
+  fill: var(--accent);
+  stroke: none;
+  animation: breathe var(--moment-breathe) var(--ease-in-out) infinite alternate;
+}
+
+.dot:nth-child(2) {
+  animation-delay: calc(var(--moment-stagger) * 2);
+}
+
+.dot:nth-child(3) {
+  animation-delay: calc(var(--moment-stagger) * 4);
+}
+
+@keyframes breathe {
+  to {
+    opacity: 0.35;
+  }
 }
 
 /* Details such as an email address or a file name may have no spaces to break at. */

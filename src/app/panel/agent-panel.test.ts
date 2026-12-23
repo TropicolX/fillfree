@@ -48,7 +48,8 @@ describe('the agent’s run in the side panel', () => {
     panel.back();
 
     expect(tabs).toEqual([7]);
-    expect(seen).toEqual(['starting', 'working', 'ended', 'ready']);
+    // At work, and again as it waits on their AI.
+    expect(seen).toEqual(['starting', 'working', 'working', 'ended', 'ready']);
     expect(panel.shown()).toEqual({ state: { is: 'ready' }, title: '' });
   });
 

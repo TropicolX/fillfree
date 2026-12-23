@@ -249,16 +249,18 @@ export function SidePanel({
     onChangeNoAi: application.changeNoAi,
   } satisfies ApplicationActions;
   // "Stop" comes as "Fill it" or the agent's button goes, and takes focus, so the keyboard
-  // never loses its place.
+  // never loses its place. The run is seen from its top, wherever its button was pressed from.
   const stop = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (filling || working) stop.current?.focus();
+    if (!filling && !working) return;
+    scrollTo(0, 0);
+    stop.current?.focus({ preventScroll: true });
   }, [filling, working]);
   const body = useRef<HTMLElement>(null);
   useEffect(() => (body.current === null ? undefined : glideRows(body.current)), []);
   return (
     <div className={styles['panel']}>
-      <header className={styles['header']}>
+      <header className={styles['header']} data-pinned={filling || working ? '' : undefined}>
         <PanelLogo />
         {filling || working ? (
           <Button

@@ -5,6 +5,7 @@ import { FREE_CONNECTION_ID } from '../../ai/openrouter/free-connection';
 import { scriptedProvider, type ScriptStep } from '../../ai/scripted-provider';
 import type { AgentElement } from '../../agent/action';
 import type { AgentPage, Ending, Outcome } from '../../agent/loop';
+import type { CodeFill } from '../../engine/run';
 import { clockTime } from '../clock';
 import { agentRun, reachedTheEnd, type AgentServices, type AgentState } from './agent-run';
 
@@ -30,9 +31,10 @@ function application(fill: () => Promise<Outcome> = () => Promise.resolve({ done
         address: 'https://job-boards.greenhouse.io/northwind/jobs/4417702',
         elements: elements.map((each) => ({ ...each })),
       }),
-    codeFirst: () => {
+    codeFirst: (_, told) => {
       if (codeWent) return Promise.resolve(0);
       codeWent = true;
+      told?.({ topic: 'first-name', from: 'profile' });
       return Promise.resolve(1);
     },
     click: () => Promise.resolve({ done: true }),
@@ -83,23 +85,74 @@ describe('the agent’s run in the panel', () => {
 
     expect(states.at(-1)).toMatchObject({ is: 'ended', ending: { why: 'stopped' } });
     expect(linesOf(states.at(-1))).toEqual([
-      `Filled 1 field for you @${T}`,
+      `Filled your name @${T}`,
       `Filled “Why Northwind?” @${T}`,
       `Pressed “Next” @${T}`,
     ]);
-    // While it wrote the answer, that was the line under way.
+    // While its AI worked out what to do, the log said it was, then what was under way.
     expect(states.map(linesOf)).toContainEqual([
-      `Filled 1 field for you @${T}`,
+      `Filled your name @${T}`,
+      'Looking at what’s left @Now',
+    ]);
+    expect(states.map(linesOf)).toContainEqual([
+      `Filled your name @${T}`,
       'Writing “Why Northwind?” @Now',
     ]);
     expect(rings).toEqual([
-      undefined,
       { id: 'e2', doing: 'filling' },
       undefined,
       { id: 'e4', doing: 'pressing' },
       undefined,
       undefined,
     ]);
+  });
+
+  it('tells what code fills as a fill does, a group at a time as it goes in, each page’s apart', async () => {
+    const page = application();
+    const pages: CodeFill[][] = [
+      [
+        { topic: 'resume', from: 'file' },
+        { topic: 'email', from: 'profile' },
+        { topic: 'phone', from: 'profile' },
+        { topic: 'visa-sponsorship', from: 'saved' },
+      ],
+      [{ topic: 'phone', from: 'profile' }],
+    ];
+    page.codeFirst = (_, told) => {
+      const here = pages.shift() ?? [];
+      for (const each of here) told?.(each);
+      return Promise.resolve(here.length);
+    };
+    const model = scriptedProvider([
+      step({ action: 'click', id: 'e4' }),
+      step({ action: 'stop', reason: 'Up to the submit button.' }),
+    ]);
+    const { given, states, changed } = services(model, page);
+
+    await agentRun(given, GOAL, changed).start();
+
+    const first = [
+      `Attached your resume @${T}`,
+      `Filled your email and phone @${T}`,
+      `Used your saved sponsorship answer @${T}`,
+    ];
+    expect(linesOf(states.at(-1))).toEqual([
+      ...first,
+      `Pressed “Next” @${T}`,
+      `Filled your phone @${T}`,
+    ]);
+    // Each as it goes in, the line it joins growing in place.
+    const attached = first[0] ?? '';
+    expect(states.map(linesOf)).toContainEqual([attached, `Filled your email @${T}`]);
+    const second = states.flatMap((state) => ('lines' in state ? (state.lines[1] ?? []) : []));
+    expect(new Set(second.map(({ text }) => text))).toEqual(
+      new Set(['Filled your email', 'Filled your email and phone']),
+    );
+    expect(new Set(second.map(({ id }) => id)).size).toBe(1);
+    // And no two lines at once are the same one.
+    const ids = states.at(-1);
+    const all = ids !== undefined && 'lines' in ids ? ids.lines.map(({ id }) => id) : [];
+    expect(new Set(all).size).toBe(5);
   });
 
   it('keeps the lines written for an AI on the page it read last with its log', async () => {
@@ -199,10 +252,17 @@ describe('the agent’s run in the panel', () => {
     const last = states.at(-1);
     expect(last).toMatchObject({ is: 'ended', ending: { why: 'stopped' } });
     expect(linesOf(last)).toEqual([
-      `Filled 1 field for you @${T}`,
+      `Filled your name @${T}`,
       `Filled “Why Northwind?” @${T}`,
       `Using your Gemini key @${T}`,
       `Pressed “Next” @${T}`,
+    ]);
+    // Said over the line under way, as the wait goes on with the next.
+    expect(states.map(linesOf)).toContainEqual([
+      `Filled your name @${T}`,
+      `Filled “Why Northwind?” @${T}`,
+      `Using your Gemini key @${T}`,
+      'Looking at what’s left @Now',
     ]);
     expect(last && 'lines' in last && last.lines[2]?.detail).toBe(
       `The free AI with OpenRouter is used up until ${clockTime(back)}`,
@@ -232,10 +292,7 @@ describe('the agent’s run in the panel', () => {
 
     await agentRun(given, GOAL, changed).start();
 
-    expect(linesOf(states.at(-1))).toEqual([
-      `Using Home Gemini @${T}`,
-      `Filled 1 field for you @${T}`,
-    ]);
+    expect(linesOf(states.at(-1))).toEqual([`Using Home Gemini @${T}`, `Filled your name @${T}`]);
     expect(free.requests).toHaveLength(0);
   });
 
@@ -308,7 +365,7 @@ describe('the agent’s run in the panel', () => {
           'Scripted asked fillfree to slow down. It only takes so many requests at a time. Try again in a minute.',
         code: 'E204',
       },
-      lines: [expect.objectContaining({ text: 'Filled 1 field for you' })],
+      lines: [expect.objectContaining({ text: 'Filled your name' })],
       planted: [],
     });
   });

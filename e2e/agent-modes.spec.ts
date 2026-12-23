@@ -135,7 +135,8 @@ test('“Review every step” asks before the model’s step, does it at the per
   await panel.getByRole('button', { name: 'Fill and answer with my AI' }).click();
 
   // What code filled first went in without asking; the model's step waits for the person.
-  await expect(panel.getByText(/^Filled \d+ fields for you$/)).toBeVisible();
+  await panel.getByRole('button', { name: /^Show all/ }).click();
+  await expect(panel.getByText('Used your saved sponsorship answer')).toBeVisible();
   const card = panel.getByRole('region', { name: /^One for you/ });
   await expect(card).toContainText(`Fill “${QUESTION}” with “The harbour at first light.”?`);
   await expect(job.getByLabel(QUESTION)).toHaveValue('');

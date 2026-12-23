@@ -2,7 +2,7 @@ import { leftoverFor, leftoverTyped } from '../companies/leftover';
 import { isNeverGuessed, isPrivate, type Topic } from '../engine/classify';
 import { fit, fitWords, holdsValue, isPlaceholder, plain, type Fit } from '../engine/fit';
 import { plan, type Answers, type Step } from '../engine/plan';
-import { runOn, type CodeStep, type FormPage } from '../engine/run';
+import { runOn, type CodeFill, type CodeStep, type FormPage } from '../engine/run';
 import { monthsWith, yearsAsked, yearsWords } from '../engine/years';
 import { createClient, MessageError, type Transport } from '../messaging/protocol';
 import { PageContract } from '../page/contract';
@@ -673,7 +673,7 @@ export function drivenPage({
         ...(assessments.length === 0 ? {} : { assessments }),
       };
     },
-    codeFirst: async (signal?: AbortSignal) => {
+    codeFirst: async (signal?: AbortSignal, told?: (fill: CodeFill) => void) => {
       // Once, as every change to the page is: a page with no form, or one that moves on while
       // code fills it, is filled next turn, if anything, from a fresh read.
       let filled = 0;
@@ -687,6 +687,8 @@ export function drivenPage({
             pace,
             stopped: () => signal?.aborted === true,
             wait,
+            onAttached: ({ topic }) => told?.({ topic, from: 'file' }),
+            onFilled: ({ topic, from }) => told?.({ topic, from }),
           });
           const files = [run.attached, run.letter].filter(
             (each) => each !== undefined && 'name' in each,

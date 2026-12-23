@@ -14,11 +14,13 @@ import { DEFAULT_POLICY, type NoAiHold, type Policy } from '../../agent/policy';
 import { plantedOnPage } from '../../agent/view';
 import { actingOf, lineOf, type RunLine } from '../../agent/words';
 import type { Answers } from '../../engine/plan';
+import type { CodeFill } from '../../engine/run';
 import type { LogEntry } from '../../ui/components/ActivityLog';
 import type { ProviderRef } from '../../ai/providers';
 import type { SiteName } from '../../report/report';
 import type { Totals } from '../../totals/totals';
 import { clockTime } from '../clock';
+import { narrate, type Filled } from '../onboarding/narrate';
 import { failedSaid, movedLine, type Said } from './agent-words';
 
 /*
@@ -156,6 +158,9 @@ export function agentRun(
 ) {
   const now = services.now ?? (() => new Date());
   let lines: LogEntry[] = [];
+  // What code is filling now, told as a fill's log tells it, in groups that grow as their next
+  // field goes in (`narrate`), under the lines before it. Over once the run does something else.
+  let codes: { id: string; over: readonly LogEntry[]; filled: Filled[] } | undefined;
   let planted: PlantedInstruction[] = [];
   let made = 0;
   let stopping: AbortController | undefined;
@@ -174,22 +179,44 @@ export function agentRun(
   /** A line into the log, at `time`. */
   const add = (line: RunLine, time: string) => {
     made += 1;
+    codes = undefined;
     lines = [...lines, { id: `line-${String(made)}`, ...line, time }];
+  };
+
+  /** A field code filled, into the group of the log's lines it belongs to. */
+  const filledByCode = ({ topic, from }: CodeFill) => {
+    if (codes === undefined) {
+      made += 1;
+      codes = { id: `line-${String(made)}`, over: lines, filled: [] };
+    }
+    const { id, over, filled: soFar } = codes;
+    soFar.push({ topic, from, at: now() });
+    lines = [
+      ...over,
+      ...narrate(soFar, clockTime).map((entry) => ({ ...entry, id: `${id}-${entry.id}` })),
+    ];
   };
 
   /** A thing the run did, into the log and onto the page. */
   const heard = (event: RunEvent) => {
-    if (event.is === 'code' || event.is === 'drafted' || event.is === 'picked') {
+    if (event.is === 'code') {
+      filled += 1;
+      filledByCode(event);
+      set({ is: 'working', lines, planted });
+      return;
+    }
+    if (event.is === 'drafted' || event.is === 'picked') {
       filled += event.filled;
     } else if (event.is === 'done' && event.action.action === 'fill' && event.outcome.done) {
       filledHere.add(`${at} ${event.action.id}`);
     }
     const acting = actingOf(event);
-    services.acting?.(acting);
+    if (event.is !== 'looking') services.acting?.(acting);
     const line = lineOf(event);
     // What was under way is done, or didn't take: its "Now" line goes either way.
     lines = lines.filter(({ time }) => time !== 'Now');
-    if (line !== undefined) add(line, event.is === 'doing' ? 'Now' : clockTime(now()));
+    const underWay = event.is === 'doing' || event.is === 'looking';
+    if (line !== undefined) add(line, underWay ? 'Now' : clockTime(now()));
     set({
       is: 'working',
       lines,
@@ -200,7 +227,11 @@ export function agentRun(
 
   /** The work moved to another AI as one's allowance was used up: the log says which, and why. */
   const moved: Moved = (to, from, until) => {
+    // Over the line under way: the work goes on there.
+    const underWay = lines.filter(({ time }) => time === 'Now');
+    lines = lines.filter(({ time }) => time !== 'Now');
     add(movedLine(to, from, clockTime(until)), clockTime(now()));
+    lines = [...lines, ...underWay];
     if (state.is === 'working') set({ is: 'working', lines, planted });
   };
 
@@ -214,6 +245,7 @@ export function agentRun(
     start: async (approved?: Action) => {
       if (state.is === 'starting' || state.is === 'working') return;
       lines = [];
+      codes = undefined;
       planted = [];
       filled = 0;
       filledHere.clear();

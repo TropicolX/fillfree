@@ -2,6 +2,7 @@ import { ProviderError } from '../ai/errors';
 import { buildMessages } from '../ai/prompt';
 import type { Message, Provider } from '../ai/provider';
 import { postingAt } from '../boards/posting';
+import type { CodeFill } from '../engine/run';
 import { checked, Turn, type Action, type AgentElement, type Refused } from './action';
 import {
   DEFAULT_POLICY,
@@ -42,9 +43,9 @@ export interface AgentPage {
   }>;
   /**
    * Code first: fills what the profile and the saved answers cover here, and says how many. A stop
-   * is heard between one field and the next.
+   * is heard between one field and the next. `told` hears of each as it goes in.
    */
-  codeFirst(signal?: AbortSignal): Promise<number>;
+  codeFirst(signal?: AbortSignal, told?: (fill: CodeFill) => void): Promise<number>;
   /**
    * Then the open questions the person's stories and notes cover, each written from one on their
    * AI as the side panel's draft is, and says how many it filled. Left out, the model answers them.
@@ -181,15 +182,17 @@ export type OneAction = Exclude<Action, { action: 'fill_page' | 'ask_user' | 'st
 
 /**
  * One thing the run does, told as it happens, so the person can watch it work (SPEC 4.9):
- * what code filled, each action as it's about to be done on the element it names, and
- * what came of it. Waits stay inside the harness.
+ * each field code fills, when their AI is at work, each action as it's about to be done on the
+ * element it names, and what came of it. The model's waits stay inside the harness.
  */
 export type RunEvent =
-  | { is: 'code'; filled: number }
+  | ({ is: 'code' } & CodeFill)
   /** What code filled with answers written from what the person told fillfree. */
   | { is: 'drafted'; filled: number }
   /** What code filled with the choices their AI picked from the resume. */
   | { is: 'picked'; filled: number }
+  /** Waiting on the person's AI, whatever it's asked, until the next of these. */
+  | { is: 'looking' }
   | { is: 'doing'; action: OneAction; element?: AgentElement }
   | { is: 'done'; action: OneAction; element?: AgentElement; outcome: Outcome };
 
@@ -372,7 +375,11 @@ export async function runAgent({
   heldBy?: (address: string, said: string | undefined) => Promise<NoAiHold | undefined>;
 }): Promise<{ ending: Ending; log: TurnLog[] }> {
   let approval = approved === undefined ? undefined : JSON.stringify(approved);
+  let looking = false;
   const announce = (event: RunEvent) => {
+    // Once for each wait, however many times the AI is asked in it.
+    if (event.is === 'looking' && looking) return;
+    looking = event.is === 'looking';
     try {
       onEvent(event);
     } catch {
@@ -403,8 +410,9 @@ export async function runAgent({
     if (shown.blocker !== undefined) {
       return { ending: { why: 'paused', pause: { why: shown.blocker } }, log };
     }
-    const codeFilled = await page.codeFirst(signal);
-    if (codeFilled > 0) announce({ is: 'code', filled: codeFilled });
+    const codeFilled = await page.codeFirst(signal, (fill) => {
+      announce({ is: 'code', ...fill });
+    });
     // Stopped between one field and the next: the run is over there, as they said, whatever else
     // the page would have stopped it for.
     if (stoppedBy(signal)) return { ending: { why: 'cancelled' }, log };
@@ -457,6 +465,7 @@ export async function runAgent({
     // stories and notes cover are written from them, once nothing holds the run here, before its
     // model is asked anything of the page (SPEC 4.14): both are new answers. Picked first, so a
     // question a pick brings up is written in the same turn.
+    announce({ is: 'looking' });
     const picked = (await page.pickFirst?.(signal)) ?? { filled: 0, left: 0 };
     if (stoppedBy(signal)) return { ending: { why: 'cancelled' }, log };
     if (picked.filled > 0) {
@@ -466,6 +475,7 @@ export async function runAgent({
         `fillfree chose ${String(filled)} answer${filled === 1 ? '' : 's'} from the person's resume`,
       );
     }
+    announce({ is: 'looking' });
     const drafted = (await page.draftFirst?.(signal)) ?? 0;
     if (stoppedBy(signal)) return { ending: { why: 'cancelled' }, log };
     if (drafted > 0) {
@@ -501,6 +511,7 @@ export async function runAgent({
     if (unchanged >= NO_PROGRESS) {
       return { ending: { why: 'stuck', reason: 'The page has not changed in five turns.' }, log };
     }
+    announce({ is: 'looking' });
     const messages: Message[] = buildMessages({
       system: SYSTEM,
       task: 'Answer with the next action.',

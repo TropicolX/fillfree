@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import type { AgentElement } from './action';
-import type { RunEvent } from './loop';
 import { actingOf, lineOf } from './words';
 
 /* What the person is shown of the agent's run: a log line for each thing done, and the ring. */
@@ -14,12 +13,11 @@ const DONE = { done: true as const };
 describe('the activity log’s lines for the agent', () => {
   it('says what it does by each element’s label, from the person’s side, and never its ID', () => {
     const lines = [
-      lineOf({ is: 'code', filled: 6 }),
-      lineOf({ is: 'code', filled: 1 }),
       lineOf({ is: 'drafted', filled: 2 }),
       lineOf({ is: 'drafted', filled: 1 }),
       lineOf({ is: 'picked', filled: 3 }),
       lineOf({ is: 'picked', filled: 1 }),
+      lineOf({ is: 'looking' }),
       lineOf({ is: 'doing', action: fill, element: WHY }),
       lineOf({ is: 'done', action: fill, element: WHY, outcome: DONE }),
       lineOf({ is: 'doing', action: press, element: NEXT }),
@@ -28,12 +26,11 @@ describe('the activity log’s lines for the agent', () => {
     ];
 
     expect(lines).toEqual([
-      { icon: 'done', text: 'Filled 6 fields for you' },
-      { icon: 'done', text: 'Filled 1 field for you' },
       { icon: 'done', text: 'Wrote 2 answers from what you’ve told fillfree' },
       { icon: 'done', text: 'Wrote 1 answer from what you’ve told fillfree' },
       { icon: 'done', text: 'Chose 3 answers from your resume' },
       { icon: 'done', text: 'Chose 1 answer from your resume' },
+      { icon: 'looking', text: 'Looking at what’s left' },
       { icon: 'writing', text: 'Writing “Why Northwind?”' },
       { icon: 'done', text: 'Filled “Why Northwind?”', detail: '“The routes.”' },
       { icon: 'writing', text: 'Pressing “Next”' },
@@ -46,7 +43,7 @@ describe('the activity log’s lines for the agent', () => {
   it('shows nothing of a scroll or of what didn’t take, and cuts what’s long to one short line', () => {
     const long: AgentElement = { ...WHY, label: `Tell us about a time\nyou ${'led '.repeat(30)}` };
     const scroll = { action: 'scroll' as const, direction: 'down' as const };
-    const events: RunEvent[] = [
+    const events: Parameters<typeof lineOf>[0][] = [
       { is: 'doing', action: scroll },
       { is: 'done', action: scroll, outcome: DONE },
       { is: 'done', action: fill, element: WHY, outcome: { done: false, why: 'no' } },
@@ -87,6 +84,7 @@ describe('the ring on the page as the agent acts', () => {
     expect(
       actingOf({ is: 'doing', action: { action: 'scroll', direction: 'up' } }),
     ).toBeUndefined();
-    expect(actingOf({ is: 'code', filled: 2 })).toBeUndefined();
+    expect(actingOf({ is: 'code', topic: 'email', from: 'profile' })).toBeUndefined();
+    expect(actingOf({ is: 'looking' })).toBeUndefined();
   });
 });

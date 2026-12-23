@@ -62,6 +62,13 @@ const isCodeStep = (step: Step): step is CodeStep => step.by === 'code';
 /** The steps of a plan that code fills (SPEC 2.3), in the form's order. */
 export const codeSteps = (steps: readonly Step[]): CodeStep[] => steps.filter(isCodeStep);
 
+/** A field code filled, as it's told: what it's about, and where its answer came from. */
+export interface CodeFill {
+  topic: Step['topic'];
+  /** "file" is one of the person's own files, attached. */
+  from: CodeStep['from'] | 'file';
+}
+
 /** The steps still to do on a form: everyone's but those left as they are. */
 export const stepsLeft = (steps: readonly Step[]): Step[] =>
   steps.filter((step) => step.by !== 'nobody');

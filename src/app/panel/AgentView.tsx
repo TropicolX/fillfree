@@ -111,10 +111,13 @@ export function AgentView({
   const name = useRef<HTMLHeadingElement>(null);
   const busy = state.is === 'starting' || state.is === 'working';
   // As the run ends, focus goes to the application's name, where how it ended follows, as it
-  // does when a fill ends.
+  // does when a fill ends: from the view's top, wherever the run's log was followed to.
   const was = useRef(busy);
   useEffect(() => {
-    if (was.current && !busy) name.current?.focus();
+    if (was.current && !busy) {
+      scrollTo(0, 0);
+      name.current?.focus({ preventScroll: true });
+    }
     was.current = busy;
   }, [busy]);
   // Where they said no to a site, the card they answered from goes, and focus with it to the name.
@@ -285,7 +288,7 @@ export function AgentView({
       {lines.length > 0 && (
         <div className={styles['log']} data-glide="log">
           {/* Folded to its last line once over, as what's next matters more than each step. */}
-          <ActivityLog entries={lines} rise folded={over} />
+          <ActivityLog entries={lines} rise folded={over} follow={busy} />
           {/* With what it did, the way to take it back, as after a fill (SPEC 5: "can stop or undo
               it"). */}
           {over && onUndo !== undefined && (

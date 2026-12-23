@@ -63,8 +63,8 @@
   font: var(--type-small);
 }
 
-/* Breathes while the page listens for the pin, fillfree's one loop (DESIGN 5.4): it goes with
-   the pin, and it's still with reduced motion. */
+/* Breathes while the page listens for the pin (DESIGN 5.4): it goes with the pin, and it's still
+   with reduced motion. */
 .listening {
   flex: none;
   width: var(--step-dot);
