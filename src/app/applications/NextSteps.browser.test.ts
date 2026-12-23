@@ -598,31 +598,38 @@ describe('an application’s next steps', () => {
     await expect.element(editField()).not.toBeInTheDocument();
   });
 
-  it('keeps one step form in play: the add row waits, out of reach, while a step is edited, keeping what’s in it', async () => {
+  it('keeps one step form in play: the add row waits, faded and out of reach, while a step is edited, keeping what’s in it', async () => {
     show({ steps: [step('call', 'Call the recruiter back')] });
     await field().fill('Send the portfolio link');
-    const addDue = () => page.getByLabelText('Due (optional)').last();
-    const addButton = () => page.getByRole('button', { name: 'Add', exact: true });
+    const words = field().element();
+    const adding = words.closest('form');
+    if (adding === null) throw new Error('The add row has no form.');
+    /** Whether the add row is out of reach: none of its fields or its button takes focus. */
+    const waits = () => {
+      for (const each of adding.querySelectorAll<HTMLElement>('input, button')) each.focus();
+      return adding.inert && !adding.contains(document.activeElement);
+    };
 
     await pick('Call the recruiter back', 'Edit');
     await expect.element(editField()).toHaveFocus();
-    await expect.element(field()).toBeDisabled();
-    await expect.element(addDue()).toBeDisabled();
-    await expect.element(addButton()).toBeDisabled();
-    await expect.element(field()).toHaveValue('Send the portfolio link');
+    expect(waits()).toBe(true);
+    // Its own look faded, as an unavailable button's is, not the fields' grey fill.
+    await expect.poll(() => getComputedStyle(adding).opacity).toBe('0.4');
+    expect(words).not.toHaveAttribute('data-disabled');
+    expect(words).toHaveValue('Send the portfolio link');
 
     await page.getByRole('button', { name: 'Cancel' }).click();
-    await expect.element(field()).toBeEnabled();
-    await expect.element(addDue()).toBeEnabled();
-    await expect.element(addButton()).toBeEnabled();
+    await expect.element(box('Call the recruiter back')).toHaveFocus();
+    expect(waits()).toBe(false);
+    await expect.poll(() => getComputedStyle(adding).opacity).toBe('1');
     await expect.element(field()).toHaveValue('Send the portfolio link');
 
     await pick('Call the recruiter back', 'Edit');
-    await expect.element(field()).toBeDisabled();
+    expect(waits()).toBe(true);
     await editField().fill('Call them on Monday');
     await userEvent.keyboard('{Enter}');
     await expect.element(box('Call them on Monday')).toHaveFocus();
-    await expect.element(field()).toBeEnabled();
+    expect(waits()).toBe(false);
     await expect.element(field()).toHaveValue('Send the portfolio link');
   });
 
