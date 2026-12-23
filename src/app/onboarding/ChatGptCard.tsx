@@ -14,6 +14,7 @@ import { ConnectCard } from '../../ui/components/ConnectCard';
 import { Dialog, OverlayActions } from '../../ui/components/Overlay';
 import styles from './ai-step.module.css';
 import { CardProblem, type Outcome } from './CardProblem';
+import { MoreInfo } from './MoreInfo';
 
 const TITLE = 'Your ChatGPT plan';
 /** What it is, once it's the AI in use. */
@@ -24,6 +25,21 @@ const CHOOSING = (
     <strong>Paying for ChatGPT?</strong> Use the Plus or Pro plan you already have.
   </>
 );
+/**
+ * What sending costs, before the button that sends it, in the shape of OpenRouter's note (SPEC
+ * 2.3), so the two cards' rows match: a short line, then "How this works".
+ */
+const NOTE = (
+  <>
+    What you send counts toward your plan’s limits.{' '}
+    <MoreInfo label="How this works">
+      fillfree signs in with your ChatGPT account, so what it sends goes to OpenAI and counts toward
+      your plan’s usage limits. You can see and manage that usage in your ChatGPT settings. fillfree
+      sends your AI only what a question needs.
+    </MoreInfo>
+  </>
+);
+
 const SIGNING_IN = 'Finish signing in on OpenAI’s page, in the tab fillfree opened.';
 const checking = (who: string) => `Signed in as ${who}. Checking your plan’s models.`;
 
@@ -152,6 +168,7 @@ export function ChatGptCard({
     <ConnectCard
       title={TITLE}
       line={CHOOSING}
+      note={NOTE}
       action={
         phase === 'signing-in' ? (
           <>

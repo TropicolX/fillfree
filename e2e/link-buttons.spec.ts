@@ -59,7 +59,9 @@ test('text links and a card note answer the pointer too: their underline thicken
   expect(resting).not.toBe('2px');
 
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/ai`);
-  const more = page.getByRole('button', { name: 'How this works' });
+  const more = page
+    .getByRole('group', { name: 'Free AI with OpenRouter' })
+    .getByRole('button', { name: 'How this works' });
   expect(await thickness(more)).not.toBe('2px');
   await more.hover();
   expect(await thickness(more)).toBe('2px');
