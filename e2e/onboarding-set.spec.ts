@@ -129,8 +129,10 @@ const playing = (page: Page, pattern: string) =>
     (source) =>
       document
         .getAnimations()
-        .filter((animation) => new RegExp(source).test((animation as CSSAnimation).animationName))
-        .length,
+        .filter(
+          (animation) =>
+            animation instanceof CSSAnimation && new RegExp(source).test(animation.animationName),
+        ).length,
     pattern,
   );
 
@@ -224,7 +226,11 @@ test('its count rolls as its line comes in, and the highlight and the button are
   // The highlight and the way on are in by 400 ms.
   await page.evaluate(() => {
     for (const animation of document.getAnimations()) {
-      if (!/_up_|highlight|inked|ahead/.test((animation as CSSAnimation).animationName)) continue;
+      if (
+        !(animation instanceof CSSAnimation) ||
+        !/_up_|highlight|inked|ahead/.test(animation.animationName)
+      )
+        continue;
       animation.pause();
       animation.currentTime = 400;
     }

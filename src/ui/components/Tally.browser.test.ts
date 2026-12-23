@@ -35,16 +35,18 @@ function heading() {
 
 /** Each animation running on the tally and its old figure, as name, duration and easing. */
 const running = (tally: Element | null) =>
-  (tally?.getAnimations({ subtree: true }) ?? []).map((animation) => {
-    const effect = animation.effect as KeyframeEffect;
-    return [
-      (animation as CSSAnimation).animationName.replace(/^_|_.*$/gu, ''),
-      effect.pseudoElement ?? '',
-      effect.getComputedTiming().duration,
-      // A CSS animation's timing function is its keyframes'.
-      effect.getKeyframes()[0]?.easing,
-    ];
-  });
+  (tally?.getAnimations({ subtree: true }) ?? [])
+    .filter((animation) => animation instanceof CSSAnimation)
+    .map((animation) => {
+      const effect = animation.effect as KeyframeEffect;
+      return [
+        animation.animationName.replace(/^_|_.*$/gu, ''),
+        effect.pseudoElement ?? '',
+        effect.getComputedTiming().duration,
+        // A CSS animation's timing function is its keyframes'.
+        effect.getKeyframes()[0]?.easing,
+      ];
+    });
 
 it('draws its count as it’s first shown, standing still', async () => {
   await withMotion();

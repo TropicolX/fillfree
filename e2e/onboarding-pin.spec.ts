@@ -229,8 +229,10 @@ const playing = (page: Page, pattern: string) =>
     (source) =>
       document
         .getAnimations()
-        .filter((animation) => new RegExp(source).test((animation as CSSAnimation).animationName))
-        .length,
+        .filter(
+          (animation) =>
+            animation instanceof CSSAnimation && new RegExp(source).test(animation.animationName),
+        ).length,
     pattern,
   );
 
@@ -277,7 +279,7 @@ const momentAt = (page: Page, ms: number) =>
   page.evaluate((time) => {
     const moment = /_travel|_arrives_|_pulse_|_pop_|sweep|inked|ahead|_fill_/;
     for (const animation of document.getAnimations()) {
-      if (!moment.test((animation as CSSAnimation).animationName)) continue;
+      if (!(animation instanceof CSSAnimation) || !moment.test(animation.animationName)) continue;
       animation.pause();
       animation.currentTime = time;
     }

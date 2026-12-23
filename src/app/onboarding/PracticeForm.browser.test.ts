@@ -357,7 +357,10 @@ describe('the practice application as it was sent', () => {
     // The first name's flash starts at its brightest, as its value landed.
     const flash = first.parentElement
       ?.getAnimations({ subtree: true })
-      .find((animation) => (animation as CSSAnimation).animationName.includes('flash'));
+      .find(
+        (animation) =>
+          animation instanceof CSSAnimation && animation.animationName.includes('flash'),
+      );
     expect(
       flash?.effect instanceof KeyframeEffect && flash.effect.getKeyframes()[0]?.['opacity'],
     ).toBe('0.5');

@@ -1278,8 +1278,10 @@ const playing = (page: Page, pattern: string) =>
     (source) =>
       document
         .getAnimations()
-        .filter((animation) => new RegExp(source).test((animation as CSSAnimation).animationName))
-        .length,
+        .filter(
+          (animation) =>
+            animation instanceof CSSAnimation && new RegExp(source).test(animation.animationName),
+        ).length,
     pattern,
   );
 
@@ -1393,8 +1395,10 @@ test('the countries land as an answer does: each row turns in place, the count t
       (list) =>
         list
           .getAnimations({ subtree: true })
-          .filter((animation) => (animation as CSSAnimation).animationName.includes('_drop_'))
-          .length,
+          .filter(
+            (animation) =>
+              animation instanceof CSSAnimation && animation.animationName.includes('_drop_'),
+          ).length,
     ),
   ).toBe(0);
   // The card saved is a picture of its rows as answered, out of reach, fading as the next comes
