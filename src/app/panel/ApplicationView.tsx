@@ -3,6 +3,7 @@ import { sectionsOf, type RunPhase } from '../../engine/sections';
 import { STRONG_FIT } from '../../jobs/fit/fit';
 import { ActivityLog } from '../../ui/components/ActivityLog';
 import { isLinkedIn } from '../../page/layer/layer';
+import { formAway } from '../../boards/posting';
 import { Button } from '../../ui/components/Button';
 import { Paper } from '../../ui/components/Paper';
 import { FitScore, Steps } from '../../ui/components/Progress';
@@ -165,6 +166,7 @@ function Run({
   onApply,
   agentUse,
   onAgain,
+  onGoToForm,
   onAddResume,
   onAnswer,
   onSkip,
@@ -327,6 +329,10 @@ function Run({
   // No fields is also Easy Apply open on its review step, so the line is true of both.
   const easyApply =
     address !== undefined && URL.canParse(address) && isLinkedIn(new URL(address).hostname);
+  // A board's posting whose form is a page of its own: the way there, in one press (DESIGN 7, "A
+  // posting with its form elsewhere"), where the panel can open it.
+  const formElsewhere =
+    onGoToForm !== undefined && address !== undefined && formAway(address) !== undefined;
   const view = (
     <article className={styles['application']} aria-labelledby={heading}>
       <header className={styles['heading']}>
@@ -350,6 +356,8 @@ function Run({
             {sent === undefined ? (
               easyApply ? (
                 'Nothing to fill here. Open Easy\u00a0Apply if it’s closed, then read it here.'
+              ) : formElsewhere ? (
+                'This page is the job’s posting. Its form is on a page of its own.'
               ) : (
                 'No form on this page yet. Open the application itself and fillfree will read it.'
               )
@@ -362,7 +370,11 @@ function Run({
               </>
             )}
           </p>
-          {sent === undefined ? (
+          {sent === undefined && formElsewhere ? (
+            <Button variant="primary" onPress={onGoToForm}>
+              Go to the application
+            </Button>
+          ) : sent === undefined ? (
             <Button variant="secondary" onPress={onAgain}>
               {easyApply ? READ_EASY_APPLY : 'Read the page again'}
             </Button>

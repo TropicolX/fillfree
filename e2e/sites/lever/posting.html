@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Practice Studio - Harbour Pilot</title>
+    <!--
+      A stand-in for a job's posting on jobs.lever.co, written from scratch for fillfree's tests:
+      the job's description with no form, and "Apply for this job", a link to the form at the
+      posting's address with `/apply` after it, as the real board keeps them. The employer and the
+      job are made up, and so are the words and styles. Tests serve it under the real hostname;
+      nothing reaches the real site.
+    -->
+    <style>
+      body {
+        max-width: 760px;
+        margin: 32px auto;
+        padding: 0 16px;
+        color: #1c1f24;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+      }
+      .apply {
+        display: inline-block;
+        padding: 10px 20px;
+        border-radius: 4px;
+        background: #1c1f24;
+        color: #fff;
+        text-decoration: none;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h2>Harbour Pilot</h2>
+      <p>Portland, OR · Operations · Full-time</p>
+      <a class="apply" href="/practice-studio/4c1d9a7e-52b3-4f60-8e1a-7d3c2b1a0f9e/apply"
+        >Apply for this job</a
+      >
+    </header>
+    <main>
+      <p>Bring ships in safely, in every weather, with a crew that looks out for each other.</p>
+      <h3>What you'll do</h3>
+      <ul>
+        <li>Board inbound vessels and take them to their berths.</li>
+        <li>Keep the harbour's charts and tide notes current.</li>
+      </ul>
+    </main>
+  </body>
+</html>

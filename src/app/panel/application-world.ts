@@ -75,6 +75,7 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
     fills: [],
     forms: [],
     reloaded: [],
+    went: [],
     changed: () => undefined,
     watching: false,
     beforeFill: () => undefined,
@@ -323,6 +324,9 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
       return page;
     },
     reload: (tabId) => world.reloaded.push(tabId),
+    go: (tabId, address) => {
+      world.went.push({ tabId, address });
+    },
     keepResume: (profileId, file) => {
       world.kept.push([profileId, file.name]);
       return Promise.resolve();

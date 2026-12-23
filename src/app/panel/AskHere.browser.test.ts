@@ -355,3 +355,45 @@ describe('“Read Easy Apply” with no form to read', () => {
     expect(page.getByRole('button', { name: 'Read the page again' }).elements()).toHaveLength(0);
   });
 });
+
+describe('a board’s posting whose form is a page of its own (DESIGN 7)', () => {
+  const POSTING = 'https://jobs.lever.co/practice-studio/4c1d9a7e-52b3-4f60-8e1a-7d3c2b1a0f9e';
+
+  /** The panel beside a page with no form, at `address`. */
+  async function noFormAt(address: string) {
+    const made = panel([]);
+    made.world.beside = {
+      is: 'application',
+      tabId: 7,
+      frame: 'board',
+      title: TITLE,
+      fields: [],
+      address,
+    };
+    draw(made.app, savingOf().saving);
+    await settled();
+    return made;
+  }
+
+  it('says the form is on a page of its own, and goes there in one press', async () => {
+    const { world } = await noFormAt(POSTING);
+
+    await expect
+      .element(page.getByRole('status').filter({ hasText: 'This page is the job’s posting.' }))
+      .toHaveTextContent('This page is the job’s posting. Its form is on a page of its own.');
+    expect(page.getByRole('button', { name: 'Read the page again' }).elements()).toHaveLength(0);
+    await page.getByRole('button', { name: 'Go to the application' }).click();
+
+    expect(world.went).toEqual([{ tabId: 7, address: `${POSTING}/apply` }]);
+  });
+
+  it('keeps the line for any other page with no form, and its “Read the page again”', async () => {
+    await noFormAt(`${POSTING}/apply`);
+
+    await expect
+      .element(page.getByRole('status').filter({ hasText: 'No form on this page yet.' }))
+      .toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Read the page again' })).toBeVisible();
+    expect(page.getByRole('button', { name: 'Go to the application' }).elements()).toHaveLength(0);
+  });
+});

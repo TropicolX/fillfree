@@ -135,6 +135,24 @@ export function postingAt(address: string): Posting | undefined {
 }
 
 /**
+ * The job's application form, where `address` is its posting on a board and the form is a page of
+ * its own there (Lever's, Ashby's and Workable's are): nothing for the form itself, a posting
+ * that holds its form (Greenhouse's), or an address on no board.
+ */
+export function formAway(address: string): string | undefined {
+  const posting = postingAt(address);
+  // Greenhouse's posting is its form, at whichever of its hosts.
+  if (posting === undefined || posting.applying || posting.board === 'greenhouse') return undefined;
+  const form = applicationOf(posting);
+  if (form === undefined) return undefined;
+  const page = (at: string) => {
+    const url = new URL(at);
+    return `${url.origin}${url.pathname.replace(/\/$/, '')}`;
+  };
+  return page(form) === page(address) ? undefined : form;
+}
+
+/**
  * The address of a posting's application form on its board, made from its parts, so a listing
  * leads to the form whatever address it was found at. Nothing for a front page, or for Workday,
  * whose addresses hold a site and a place that a posting's parts don't.

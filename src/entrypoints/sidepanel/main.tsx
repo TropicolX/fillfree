@@ -210,6 +210,7 @@ async function start() {
     profileCount: () => sources.profiles.count(),
     formIn: (tabId, frame) => formIn(tabId, frame),
     reload: (tabId) => void browser.tabs.reload(tabId),
+    go: (tabId, address) => void browser.tabs.update(tabId, { url: address }),
     keepResume: (profileId, file) => sources.files.keepResume(profileId, file),
     keepAnswer: ({ question, topic, words, company }) =>
       sources.bank.keepAnswer({ question, category: categoryOf(topic), words, company }),

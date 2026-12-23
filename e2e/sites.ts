@@ -73,6 +73,13 @@ export const LEVER: StandIn = {
   address: 'https://jobs.lever.co/practice-studio/4c1d9a7e-52b3-4f60-8e1a-7d3c2b1a0f9e/apply',
 };
 
+/** The same job's posting on Lever, with no form: "Apply for this job" leads to `LEVER`'s page. */
+export const LEVER_POSTING: StandIn = {
+  ...LEVER,
+  file: 'lever/posting.html',
+  address: LEVER.address.replace(/\/apply$/, ''),
+};
+
 export const ASHBY: StandIn = {
   origin: 'https://jobs.ashbyhq.com',
   file: 'ashby/application.html',
@@ -147,6 +154,17 @@ export async function openStandIn(page: Page, site: StandIn): Promise<void> {
     );
   }
   await page.goto(site.address);
+}
+
+/**
+ * Serves a stand-in at its own address alone, over one already served for its whole host: a
+ * posting's form at its address on the same board.
+ */
+export async function serveAt(page: Page, site: StandIn): Promise<void> {
+  const body = await readFile(resolve(SITES, site.file), 'utf8');
+  await page.route(site.address, (route) =>
+    route.fulfill({ contentType: 'text/html; charset=utf-8', body }),
+  );
 }
 
 /**
