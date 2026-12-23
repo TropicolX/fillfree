@@ -16,16 +16,15 @@ const NODE_TESTS = [
 const ISOLATED = isolatedTests(fileURLToPath(new URL('.', import.meta.url)));
 
 /*
- * On CI's runner, which has two cores, Vitest's default is one worker (a core fewer than there
- * are), so each test file waited for the one before. The Node tests keep the processor busy, so
- * they get one worker a core. The browser tests mostly wait (for the page, a frame, a timer), so
- * they get four, measured against two. Locally the defaults stay.
+ * The browser tests get four workers a browser, everywhere. On CI's runner, which has two cores,
+ * Vitest's default is one worker (a core fewer than there are), so each test file waited for the
+ * one before; these tests mostly wait (for the page, a frame, a timer), so they get four, measured
+ * against two. On a computer with 14 cores the default is 13, and most runs failed a test or a few,
+ * other ones each time ("Frame was detached"); on four, none did. The Node tests keep the
+ * processor busy, so on CI they get one worker a core, and locally the default stays.
  */
 const CI = process.env['CI'] === 'true';
-const browser = (name: 'chromium' | 'firefox') => ({
-  browser: name,
-  ...(CI ? { maxWorkers: 4 } : {}),
-});
+const browser = (name: 'chromium' | 'firefox') => ({ browser: name, maxWorkers: 4 });
 
 export default defineConfig({
   test: {
