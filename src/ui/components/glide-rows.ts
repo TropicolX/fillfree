@@ -256,9 +256,13 @@ function moveRows(column: Element, change: Change, going: Map<Element, Going>) {
   }
 }
 
+/** What words go into: an input that's ticked, slid or given a file is pressed by its keys. */
+const TYPED_INTO =
+  'textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"])';
+
 /** Whether a key is part of typing into a box, whose growing under their hands isn't a press. */
 const isTyping = ({ target, key }: KeyboardEvent) =>
-  key !== 'Enter' && target instanceof Element && target.matches('textarea, input');
+  key !== 'Enter' && target instanceof Element && target.matches(TYPED_INTO);
 
 /** Moves `column`'s rows at each press that changes them, until what it returns is called. */
 export function glideRows(column: HTMLElement): () => void {

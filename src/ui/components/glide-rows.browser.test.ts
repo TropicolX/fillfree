@@ -262,6 +262,23 @@ describe('the panel’s rows', () => {
     expect(startOf('log')).toEqual(down(-20));
   });
 
+  it('move at a key that ticks a box or picks a choice, as at a click on it', async () => {
+    await withMotion();
+    column(row('card', 50), row('log', 30));
+    let tall = 50;
+    for (const type of ['checkbox', 'radio']) {
+      const box = document.createElement('input');
+      box.type = type;
+      at('card').append(box);
+      box.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+      tall += 20;
+      at('card').style.height = `${String(tall)}px`;
+      await drawn();
+      expect(startOf('log'), type).toEqual(down(-20));
+      for (const each of document.getAnimations()) each.finish();
+    }
+  });
+
   it('are still as the panel is made wider or narrower', async () => {
     await withMotion();
     const all = column(row('card', 50), row('log', 30));
