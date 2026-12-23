@@ -74,6 +74,8 @@ async function chromeAi(page: Page, availability: Availability) {
 const open = async (page: Page, extensionId: string) => {
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/ai`);
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  // Among the other ways, a press away (DESIGN 6, "The AI step asks one question first").
+  await page.getByRole('button', { name: 'Other ways to connect' }).click();
 };
 
 /** Chrome's card on the AI step. */

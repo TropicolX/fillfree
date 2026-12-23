@@ -55,35 +55,40 @@ async function openAiStep(page: Page, extensionId: string, chromeAi: ChromeAi = 
 
 const card = (page: Page, title: string) => page.getByRole('group', { name: title });
 
+/** "Other ways to connect", which opens the ways in after the two the step leads with. */
+const otherWays = (page: Page) => page.getByRole('button', { name: 'Other ways to connect' });
+
 /** "More ways" card's button, which opens the other ways in. */
 const moreWays = (page: Page) =>
   card(page, 'More ways').getByRole('button', { name: 'Choose one' });
 
-test('offers the ways in, in order, the two it recommends first, and goes on without an AI', async ({
+test('offers the ways in, in order, the two it recommends first, the rest a press away, and goes on without an AI', async ({
   page,
   extensionId,
 }) => {
   await openAiStep(page, extensionId);
 
-  // The plan they pay for, or else free models, then the others under their own heading.
+  // The plan they pay for, or else free models, then a link to the others.
   await expect(page.getByRole('heading', { level: 2 })).toHaveText([
     'Your ChatGPT plan',
     'Free AI with OpenRouter',
-    'Other ways',
+    'Other ways to connect',
   ]);
+  await expect(otherWays(page)).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByRole('heading', { level: 3 })).toHaveCount(0);
+  await otherWays(page).click();
+  await expect(otherWays(page)).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByRole('heading', { level: 3 })).toHaveText([
     'A free Gemini key',
     'Chrome’s built-in AI',
     // Providers 4 and 5.
     'More ways',
-    // The way out, last.
-    'No AI for now',
   ]);
   // Where what's sent goes is on OpenRouter's card before anything is sent (SPEC 2.3).
   await expect(card(page, 'Free AI with OpenRouter')).toContainText(
     'Free models may keep what you send.',
   );
-  // Nothing to continue with yet: the way on is "No AI for now".
+  // Nothing to continue with yet: the way on is "Go on without AI", where "Continue" comes.
   await expect(page.getByRole('button', { name: 'Continue', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Go on without AI' }).click();
   await expect(page).toHaveURL(/#\/profile$/);
@@ -113,6 +118,7 @@ test('each way in says what it is and what it costs, in one plain line, and no A
   extensionId,
 }) => {
   await openAiStep(page, extensionId, 'downloadable');
+  await otherWays(page).click();
   for (const [title, line] of [
     ['Your ChatGPT plan', 'Paying for ChatGPT? Use the Plus or Pro plan you already have.'],
     ['Free AI with OpenRouter', 'Not paying? Free models with a free account. No card needed.'],
@@ -122,10 +128,14 @@ test('each way in says what it is and what it costs, in one plain line, and no A
       'Chrome’s built-in AI',
       'Free, on this computer, for small tasks. Chrome downloads it to this computer once.',
     ],
-    ['No AI for now', 'fillfree still fills everything it knows and asks you the rest.'],
   ] as const) {
     await expect(card(page, title).getByText(line, { exact: true })).toBeVisible();
   }
+  // No AI is a way on too (SPEC 4.1, step 3): who it's for and what still works, its link ending
+  // the line.
+  await expect(page.getByText('No AI for now?', { exact: true }).locator('..')).toHaveText(
+    'No AI for now? fillfree still fills everything it knows and asks you the rest. Go on without AI',
+  );
 });
 
 test('"How this works" says where free requests go, and folds away again', async ({
@@ -220,9 +230,9 @@ test('connects OpenRouter in place: its page in a tab, the key kept, a free mode
     }),
   ]);
   expect(JSON.stringify(connections)).not.toContain(STAND_IN_KEY);
-  // The step is done, "No AI for now" has gone, the ways not chosen have folded away, and continue
-  // has focus for Enter.
-  await expect(page.getByRole('heading', { name: 'No AI for now' })).toHaveCount(0);
+  // The step is done, "Go on without AI" has given way to "Continue", the ways not chosen have
+  // folded away, and continue has focus for Enter.
+  await expect(page.getByRole('button', { name: 'Go on without AI' })).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Free AI with OpenRouter']);
   await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeFocused();
   // What setup has so far names it, on the highlighter, as this step's news.
@@ -374,7 +384,7 @@ test('shows what is already connected, and continues', async ({ page, extensionI
     }),
   ).toBeVisible();
   await expect(connected.getByText('Not paying?')).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'No AI for now' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Go on without AI' })).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/#\/profile$/);
@@ -396,7 +406,7 @@ test('gives a connection made another way a card of its own', async ({ page, ext
   const ollama = card(page, 'Ollama');
   await expect(ollama).toContainText('The model llama-fixture');
   await expect(ollama).toContainText('Connected on this computer');
-  await expect(page.getByRole('heading', { name: 'No AI for now' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Go on without AI' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeVisible();
   // An AI is connected, so the step is done, though it wasn't connected here.
   await expect.poll(() => storedSetting(page, 'onboardingDone')).toContain('ai');
@@ -570,6 +580,7 @@ test('"More ways" lists the other ways in, by kind, and opens each one\'s page',
 }) => {
   await openAiStep(page, extensionId);
 
+  await otherWays(page).click();
   await moreWays(page).click();
   // React Aria names the menu by the button that opens it.
   const menu = page.getByRole('menu', { name: 'Choose one' });
@@ -591,7 +602,7 @@ test('"More ways" lists the other ways in, by kind, and opens each one\'s page',
 });
 
 /** The ways in after the two the step leads with, in their order. */
-const OTHERS = ['A free Gemini key', 'Chrome’s built-in AI', 'More ways', 'No AI for now'] as const;
+const OTHERS = ['A free Gemini key', 'Chrome’s built-in AI', 'More ways'] as const;
 
 test('the two it recommends stand side by side, the others a list under them, and the step fits a phone', async ({
   page,
@@ -599,6 +610,7 @@ test('the two it recommends stand side by side, the others a list under them, an
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openAiStep(page, extensionId, 'downloadable');
+  await otherWays(page).click();
   await settled(page);
   const [plan, free] = await Promise.all([
     card(page, 'Your ChatGPT plan').boundingBox(),
@@ -615,9 +627,13 @@ test('the two it recommends stand side by side, the others a list under them, an
     ),
   );
   expect(feet[1]?.y).toBeCloseTo(feet[0]?.y ?? 0, 0);
-  // The others, one row each down the step's width, in order, each button at its row's end and
-  // within it, under the two.
-  let above = plan.y + plan.height;
+  // The link to the others, their title, under the two at the step's left edge; then the others,
+  // one row each down the step's width, in order, each button at its row's end and within it.
+  const title = await page.getByRole('heading', { name: 'Other ways to connect' }).boundingBox();
+  if (title === null) throw new Error('“Other ways to connect” isn’t on screen.');
+  expect(title.y).toBeGreaterThan(plan.y + plan.height);
+  expect(title.x).toBeCloseTo(plan.x, 0);
+  let above = title.y + title.height;
   for (const title of OTHERS) {
     const row = await card(page, title).boundingBox();
     const button = await card(page, title).getByRole('button').last().boundingBox();
@@ -662,6 +678,7 @@ test('a way this computer can’t use has its “What it needs” where a button
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openAiStep(page, extensionId);
+  await otherWays(page).click();
   await settled(page);
   const chrome = card(page, 'Chrome’s built-in AI');
   const needs = chrome.getByRole('button', { name: 'What it needs' });
@@ -708,8 +725,14 @@ test('once an AI is connected, the ways not chosen fold under “Use a different
 
   await different.click();
   await expect(different).toHaveAttribute('aria-expanded', 'true');
-  // Each in its place, in SPEC 2.3's order; with an AI connected, there's no "No AI for now".
-  await expect(ways).toHaveText(['Your ChatGPT plan', 'Free AI with OpenRouter', 'Other ways']);
+  // Each in its place, in SPEC 2.3's order, the others a press away as before anything was chosen.
+  await expect(ways).toHaveText([
+    'Your ChatGPT plan',
+    'Free AI with OpenRouter',
+    'Other ways to connect',
+  ]);
+  await expect(page.getByRole('heading', { level: 3 })).toHaveCount(0);
+  await otherWays(page).click();
   await expect(page.getByRole('heading', { level: 3 })).toHaveText([
     'A free Gemini key',
     'Chrome’s built-in AI',
@@ -717,6 +740,31 @@ test('once an AI is connected, the ways not chosen fold under “Use a different
   ]);
   await different.click();
   await expect(ways).toHaveText(['Free AI with OpenRouter']);
+});
+
+test('with one of the other ways in use, “Use a different AI” shows the others open under their title', async ({
+  page,
+  extensionId,
+}) => {
+  await openAiStep(page, extensionId);
+  await putSetting(page, 'aiConnections', [UNNOTED[1].connection]);
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(['A free Gemini key']);
+
+  await page.getByRole('button', { name: 'Use a different AI' }).click();
+  // The one in use sits among the others, so they're shown, under a plain title, with no link to
+  // open what's already open.
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+    'Your ChatGPT plan',
+    'Free AI with OpenRouter',
+    'Other ways',
+  ]);
+  await expect(otherWays(page)).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 3 })).toHaveText([
+    'A free Gemini key',
+    'Chrome’s built-in AI',
+    'More ways',
+  ]);
 });
 
 test('Enter on a menu opened with the pointer stays on the step', async ({ page, extensionId }) => {
@@ -733,6 +781,7 @@ test('Enter on a menu opened with the pointer stays on the step', async ({ page,
   await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Use a different AI' }).click();
+  await otherWays(page).click();
   await moreWays(page).click();
   // Opened with the pointer, the menu holds focus itself, with no item picked yet.
   await expect(page.getByRole('menu', { name: 'Choose one' })).toBeFocused();

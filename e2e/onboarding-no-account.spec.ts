@@ -74,7 +74,9 @@ test('from install to a working AI and an imported resume, with no payment and n
   await expect(page.getByRole('main').getByRole('status')).toContainText('Read.');
   await button('Continue').click();
 
-  // A working AI: Chrome's built-in one, free and on this computer, with no key and no sign-in.
+  // A working AI: Chrome's built-in one, free and on this computer, with no key and no sign-in,
+  // among the other ways.
+  await button('Other ways to connect').click();
   const chromeAi = page.getByRole('group', { name: 'Chrome’s built-in AI' });
   await expect(chromeAi).toContainText('Free, on this computer, for small tasks.');
   await chromeAi.getByRole('button', { name: 'Use it' }).click();

@@ -46,8 +46,33 @@
 
 /* Either part, once everything in it has folded away, takes no room, so what's in use leads. */
 .lead:not(:has(> .cell:not([hidden]))),
-.others:not(:has(> .cell:not([hidden]))) {
+.others:not(:has(> .cell:not([hidden]), > .fold:not([hidden]))) {
   display: none;
+}
+
+/* Under the two answers, "Other ways to connect", which opens the rest under it. Opened, it's the
+   list's title, ruled as the title was. Its words sit on the line the title's did, its target
+   reaching into the space round, so opening it doesn't push the list down. */
+.fold {
+  display: flex;
+}
+
+.foldTitle > button {
+  margin-block: calc(-1 * var(--target-line-inset));
+}
+
+.fold:has([aria-expanded='true']) {
+  padding-bottom: var(--space-3);
+  border-bottom: var(--border-hairline) solid var(--card-edge);
+}
+
+.fold[hidden] {
+  display: none;
+}
+
+.foldTitle {
+  margin: 0;
+  font: inherit;
 }
 
 /* The one in use, once the others fold away: the row is its own, so it never stands alone in half
@@ -61,6 +86,25 @@
   flex-wrap: wrap;
   gap: var(--space-6);
   align-items: center;
+}
+
+/* With nothing connected, the way on: who it's for, what still works and the link, one line in
+   the cards' voice ("Not paying?"). */
+.without {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-choice-line);
+  text-wrap: pretty;
+}
+
+.without strong {
+  color: var(--panel-text);
+  font-weight: 600;
+}
+
+/* Its target reaches into the lines round, so a line it wraps onto keeps the paragraph's leading. */
+.without > button {
+  margin-block: calc(-1 * var(--target-line-inset));
 }
 
 /* What a card is doing while it connects, on a line of its own above "stop". */
