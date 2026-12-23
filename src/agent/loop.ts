@@ -404,8 +404,11 @@ export async function runAgent({
       return { ending: { why: 'paused', pause: { why: shown.blocker } }, log };
     }
     const codeFilled = await page.codeFirst(signal);
+    if (codeFilled > 0) announce({ is: 'code', filled: codeFilled });
+    // Stopped between one field and the next: the run is over there, as they said, whatever else
+    // the page would have stopped it for.
+    if (stoppedBy(signal)) return { ending: { why: 'cancelled' }, log };
     if (codeFilled > 0) {
-      announce({ is: 'code', filled: codeFilled });
       done.push(`fillfree filled ${String(codeFilled)} field${codeFilled === 1 ? '' : 's'} itself`);
       shown = await page.read();
       // Filling a form can bring a bot check up.

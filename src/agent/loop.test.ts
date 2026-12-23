@@ -671,6 +671,44 @@ describe('the agent’s loop where an employer asks for no AI (SPEC 2.4)', () =>
   });
 });
 
+describe('the agent’s loop, stopped while code fills', () => {
+  it('ends as cancelled there, whatever else the page would have stopped it for', async () => {
+    const { page } = application();
+    const stopping = new AbortController();
+    let reads = 0;
+    const model = scriptedProvider([]);
+
+    const run = await runAgent({
+      goal: GOAL,
+      page: {
+        ...page,
+        read: async () => {
+          reads += 1;
+          const assessment = {
+            assessment: 'timed',
+            label: 'How would you route a ferry?',
+          } as const;
+          return { ...(await page.read()), assessments: [assessment] };
+        },
+        codeFirst: async () => {
+          const filled = await page.codeFirst();
+          stopping.abort();
+          return filled;
+        },
+      },
+      model,
+      budget: BUDGET,
+      signal: stopping.signal,
+      heldBy: () => Promise.resolve({ said: 'Please don’t use AI here.' }),
+    });
+
+    expect(run).toEqual({ ending: { why: 'cancelled' }, log: [] });
+    // The page isn't read again for it, nor the model asked.
+    expect(reads).toBe(1);
+    expect(model.requests).toEqual([]);
+  });
+});
+
 describe('the agent’s loop where a page holds an assessment (SPEC 2.4)', () => {
   const TIMED = { assessment: 'timed', label: 'How would you design a rate limiter?' } as const;
   const RECORDED = { assessment: 'recorded', label: 'Record your answer' } as const;
