@@ -214,6 +214,30 @@ describe('the side panel beside a page', () => {
     expect(world.looks).toBe(2);
   });
 
+  it('looks again for a form in any frame of the tab where it shows none, as one drawn in a new frame', async () => {
+    const { app, world } = panel([]);
+    app.start();
+    await settled();
+    expect(world.looks).toBe(1);
+
+    // Another window's tab still isn't what's shown.
+    world.changed({ tabId: 9, frame: 'new' });
+    await settled();
+    expect(world.looks).toBe(1);
+    // A frame of this tab, which a look hasn't read: the form drawn as its tab is pressed.
+    world.changed({ tabId: 7, frame: 'new' });
+    await settled();
+    expect(world.looks).toBe(2);
+
+    // A tab with no application at all, the same.
+    world.beside = { is: 'elsewhere', tabId: 7 };
+    world.changed();
+    await settled();
+    world.changed({ tabId: 7, frame: 'new' });
+    await settled();
+    expect(world.looks).toBe(4);
+  });
+
   it('keeps only its latest look: one that answers late is dropped', async () => {
     const slow = Promise.withResolvers<Beside>();
     const { app, world } = panel();

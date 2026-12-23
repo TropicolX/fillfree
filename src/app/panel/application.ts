@@ -735,10 +735,15 @@ export function createApplication({
       return watch((turned) => {
         // A form's next page counts only where it's the form shown. Another window's tab, or
         // another frame of this one (a cookie box drawn on an employer's page around a board's
-        // form), would put the panel back to its start for nothing.
+        // form), would put the panel back to its start for nothing. Where the tab shows no form,
+        // any frame of it that has one counts: a careers page draws its form in a new frame as
+        // its "Application" tab is pressed, and nothing else says so.
         const shown =
           turned === undefined ||
-          (seen.is === 'application' && seen.tabId === turned.tabId && seen.frame === turned.frame);
+          (seen.is === 'application' &&
+            seen.tabId === turned.tabId &&
+            (seen.frame === turned.frame || seen.steps.length === 0)) ||
+          (seen.is === 'elsewhere' && seen.tabId === turned.tabId);
         if (shown) void lookNow();
       });
     },

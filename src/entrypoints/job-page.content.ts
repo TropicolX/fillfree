@@ -62,6 +62,9 @@ export default defineContentScript({
       ids,
       () => void tell('turned', { frame }).catch(() => undefined),
     );
+    // A frame in another page may have come after the panel looked, as a careers page draws its
+    // form in a new frame when its "Application" tab is pressed: it says so as its form shows.
+    if (window.self !== window.top) turns.fromNothing();
     // The fields to mark, asked over the panel's line to the tab and only over it, so no mark
     // outlives the line. Only fillfree's own lines count, and the marks go when the last one
     // closes: a panel opened again holds a new line before the old one's end is heard. "Show me"

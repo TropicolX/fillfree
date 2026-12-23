@@ -120,6 +120,15 @@ export const EMBEDDED: StandIn = {
 };
 
 /**
+ * The same employer's page with the form a tab away: hidden at first, and drawn again in a new
+ * frame as its "Application" tab is pressed.
+ */
+export const EMBEDDED_TAB: StandIn = {
+  ...EMBEDDED,
+  file: 'employer/careers-tabs.html',
+};
+
+/**
  * An employer's own application form on its own site: plain HTML, with no board behind it. fillfree
  * reads it only once the person allows the site, as nothing puts its script into the page before.
  */
