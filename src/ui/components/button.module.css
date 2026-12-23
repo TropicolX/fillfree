@@ -84,6 +84,21 @@
 }
 
 /*
+ * In a panel's 64px header (DESIGN 6, "Panel header"): a secondary or stop pill drawn 36px tall, so
+ * it keeps the header's inset as the logo's tile does, its target still 44px: a strip above and
+ * below takes the press, placed from inside the pill's edge, so it reaches past that too.
+ */
+.compact {
+  height: var(--header-pill);
+}
+
+.compact::before {
+  content: '';
+  position: absolute;
+  inset: calc((var(--header-pill) - var(--target)) / 2 - var(--border-control)) 0;
+}
+
+/*
  * A press that deletes what can't come back, and asks first: its words and edge in the destructive
  * red, or, as the yes that deletes, the red as its fill. A delete with "Undo" after stays a link.
  */

@@ -193,12 +193,18 @@ export function SidePanel({
       <header className={styles['header']}>
         <PanelLogo />
         {filling || working ? (
-          <Button variant="stop" onPress={working ? agent?.stop : application.stop} ref={stop}>
+          <Button
+            variant="stop"
+            compact
+            onPress={working ? agent?.stop : application.stop}
+            ref={stop}
+          >
             Stop
           </Button>
         ) : (
           <Button
             variant="secondary"
+            compact
             onPress={() => {
               void browser.tabs.create({ url: browser.runtime.getURL('/dashboard.html') });
             }}

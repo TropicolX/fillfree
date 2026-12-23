@@ -70,13 +70,13 @@ export function PracticePanel({
       <header className={styles['header']}>
         <PanelLogo />
         {run.state === 'filling' && (
-          <Button variant="stop" onPress={onStop} ref={stop}>
+          <Button variant="stop" compact onPress={onStop} ref={stop}>
             Stop
           </Button>
         )}
         {/* Where "Stop" was, once there's nothing to stop: the fill, taken back (SPEC 5's trust). */}
         {(run.state === 'filled' || run.state === 'stopped') && (
-          <Button variant="secondary" onPress={onUndo}>
+          <Button variant="secondary" compact onPress={onUndo}>
             Undo the fill
           </Button>
         )}
