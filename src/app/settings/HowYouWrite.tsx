@@ -17,14 +17,16 @@ import {
   type VoiceChoice,
   UNTIL_KNOWN,
 } from '../../writing/voice';
+import { listed } from '../panel/how-you-work';
 import shell from '../shell.module.css';
 import styles from './how-you-write.module.css';
 
 /*
  * Settings' "How fillfree writes as you" (SPEC 4.14's voice profile and polish setting; DESIGN 7):
  * how much fillfree changes their words, and the five things it found in their writing, each of
- * which they can choose for themselves and give back for fillfree to work out. Under them, the
- * drafts they changed that it learns from, which they can forget.
+ * which they can choose for themselves and give back for fillfree to work out. Those it can't tell
+ * yet and they haven't chosen fold into one line until they open them. Under them, the drafts they
+ * changed that it learns from, which they can forget.
  */
 
 /**
@@ -139,6 +141,8 @@ export function HowYouWrite({ read, choose, setPolish, forget, putBack }: HowYou
   const forgetLink = useRef<HTMLButtonElement>(null);
   const forgetAgain = useRef(false);
   const rows = useRef(new Map<Trait, HTMLDivElement>());
+  // Rows with nothing to light that they opened to choose, or gave back, shown while the page is.
+  const [opened, setOpened] = useState<ReadonlySet<Trait>>(new Set());
   // The row given back, whose lit pill takes the focus once it's drawn again, as its link goes.
   const refocus = useRef<Trait | undefined>(undefined);
   // What's saved as far as the section knows, and the latest change asked of each setting: a save
@@ -230,9 +234,10 @@ export function HowYouWrite({ read, choose, setPolish, forget, putBack }: HowYou
     );
   };
 
-  /** Gives a trait back, and keeps focus in its row as the link goes. */
+  /** Gives a trait back, and keeps focus in its row as the link goes, the row staying shown. */
   const giveBack = (trait: Trait) => {
     refocus.current = trait;
+    setOpened((now) => new Set(now).add(trait));
     keep(trait, undefined);
   };
 
@@ -302,6 +307,18 @@ export function HowYouWrite({ read, choose, setPolish, forget, putBack }: HowYou
   };
 
   const found = shown === undefined || shown === 'unread' ? {} : foundIn(shown.voice);
+  // The rows with nothing to light (DESIGN 7), folded into one line until they're opened.
+  const folded =
+    shown === undefined || shown === 'unread'
+      ? []
+      : ROWS.filter(
+          ({ trait }) =>
+            shown.chosen[trait] === undefined &&
+            found[trait] === undefined &&
+            UNTIL_KNOWN[trait] === undefined &&
+            !opened.has(trait),
+        );
+  const drawn = ROWS.filter((each) => !folded.includes(each));
 
   return (
     <section className={shell['section']} aria-labelledby={`${id}-title`}>
@@ -333,7 +350,7 @@ export function HowYouWrite({ read, choose, setPolish, forget, putBack }: HowYou
           </RadioGroup>
           <div className={styles['found']}>
             <h3 className={styles['subTitle']}>What fillfree found in your writing</h3>
-            {ROWS.map(({ trait, label, about, options }) => {
+            {drawn.map(({ trait, label, about, options }) => {
               const mine = shown.chosen[trait];
               const lit = mine ?? found[trait] ?? UNTIL_KNOWN[trait];
               const lineId = `${id}-${trait}`;
@@ -394,6 +411,23 @@ export function HowYouWrite({ read, choose, setPolish, forget, putBack }: HowYou
                 </div>
               );
             })}
+            {folded.length > 0 && (
+              <p className={[styles['line'], styles['chosen']].join(' ')}>
+                <span id={`${id}-folded`}>
+                  {`Not enough of your writing to tell yet: ${listed(folded.map(({ label }) => label))}.`}
+                </span>
+                <Button
+                  variant="link"
+                  aria-describedby={`${id}-folded`}
+                  onPress={() => {
+                    refocus.current = folded[0]?.trait;
+                    setOpened((now) => new Set([...now, ...folded.map(({ trait }) => trait)]));
+                  }}
+                >
+                  {folded.length === 1 ? 'Choose it myself' : 'Choose them myself'}
+                </Button>
+              </p>
+            )}
           </div>
           {shown.changed > 0 && (
             <p className={[styles['line'], styles['chosen']].join(' ')}>
