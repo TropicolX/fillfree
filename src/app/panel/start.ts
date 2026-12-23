@@ -47,11 +47,29 @@ export function startOf(
 }
 
 /**
- * How many of the form's fields are filled on this visit: what the panel put in, its `filled`,
- * and what the agent's runs did, still there.
+ * Where a form just looked at stands, with this many of its fields still holding what fillfree put
+ * in before: as after a fill where nothing is left for code, and where some is, a ready run that
+ * says how many are filled already.
  */
-export const filledOf = (filled: readonly unknown[], { byAgent = 0 }: { byAgent?: number }) =>
-  filled.length + byAgent;
+export function withStill(run: RunState, still: number, total: number): RunState {
+  if (run.state === 'ready') {
+    return { ...run, ...(still > 0 || run.still !== undefined ? { still } : {}) };
+  }
+  if (run.state !== 'nothing' && run.state !== 'filled') return run;
+  const { yours } = run;
+  return still === 0
+    ? { state: 'nothing', yours }
+    : { state: 'filled', filled: still, total, yours };
+}
+
+/**
+ * How many of the form's fields fillfree has filled: what the panel put in on this visit, its
+ * `filled`, and what it put in before that and is still there.
+ */
+export const filledOf = (
+  filled: readonly unknown[],
+  { stillIn = [] }: { stillIn?: readonly string[] },
+) => filled.length + stillIn.length;
 
 /** A step once its field is filled: nobody's any more. */
 export const done = ({ field, topic }: Step): Step => ({

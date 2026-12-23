@@ -30,8 +30,7 @@ import { drafting } from './drafting';
 import { resumableIn } from './drafts';
 import { oneTapping } from './one-tap';
 import { fromResume } from '../../writing/from-resume';
-import type { RunState } from './run-words';
-import { done, filledOf, startOf } from './start';
+import { done, filledOf, startOf, withStill } from './start';
 import { noting } from './noting';
 import { tapping } from './tapping';
 import { telling } from './telling';
@@ -588,19 +587,16 @@ export function createApplication({
         return deal(now);
       };
       // What the agent's runs put into this form and it still holds: filled, as a fill's would be.
-      // Where nothing is left for fillfree to fill, the form stands as after a fill.
-      const byAgent =
+      const stillIn =
         agentPut?.tabId === tabId && agentPut.frame === frame && agentPut.address === address
-          ? steps.filter(
-              (step) =>
-                step.by === 'nobody' && step.why === 'filled' && agentPut?.ids.has(step.field.id),
-            ).length
-          : 0;
+          ? steps.flatMap(({ field, ...step }) =>
+              step.by === 'nobody' && step.why === 'filled' && agentPut?.ids.has(field.id)
+                ? [field.id]
+                : [],
+            )
+          : [];
       const start = startOf(steps, read, desk.adds, (profiles ?? 1) > 1);
-      const run: RunState =
-        start.state === 'nothing' && byAgent > 0
-          ? { state: 'filled', filled: byAgent, total: steps.length, yours: start.yours }
-          : start;
+      const run = withStill(start, stillIn.length, steps.length);
       // The form the agent's stop holds, read by a look begun after the stop: asked from now on.
       if (stopAt?.tabId === tabId && stopAt.frame === frame && mine > stopAt.since) {
         stopAt.read = true;
@@ -615,7 +611,7 @@ export function createApplication({
         proposed: proposedOf(steps, read, desk.adds),
         run,
         filled: [],
-        ...(byAgent > 0 ? { byAgent } : {}),
+        ...(stillIn.length > 0 ? { stillIn } : {}),
         unsure: [],
         aside: [],
         said: null,

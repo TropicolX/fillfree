@@ -77,6 +77,46 @@ describe('the form’s view after the agent’s run', () => {
     expect(statusOf(run)).toBe('Filled all 2 fields. Check it before you go on.');
   });
 
+  it('says what the run put in beside what a fill would, where code can fill more', async () => {
+    const { app } = await looked(
+      (made) => {
+        made.ranHere(PUT);
+      },
+      [...FORM(), field('e6', 'Last name')],
+    );
+    const { run } = application(app.seen());
+    expect(run).toMatchObject({ state: 'ready', fillable: 1, total: 5, still: 2 });
+    expect(statusOf(run)).toBe('Ready to fill 1 of 5 fields. 2 are filled already.');
+  });
+
+  it('counts what an undo leaves in with what the run put in, each field once', async () => {
+    const more = [...FORM(), field('e6', 'Last name')];
+    const ran = (made: ReturnType<typeof panel>['app']) => {
+      made.ranHere(PUT);
+    };
+    // The run's two, then a fill of one more, which its undo can't take out.
+    const filled = await looked(ran, more);
+    await filled.app.fill();
+    filled.world.stuck = ['e6'];
+    await filled.app.undo();
+    expect(application(filled.app.seen()).undone).toEqual([{ id: 'e6', asked: 'Last name' }]);
+    expect(statusOf(application(filled.app.seen()).run)).toBe(
+      'Filled 3 of 5 fields. 2 left for you.',
+    );
+
+    // The run's own undo, which leaves one of its two in: that one, and not twice.
+    const put = [
+      ['e1', 'Tem'],
+      ['e2', 'tem@harbour.test'],
+    ] as const;
+    const ranOnly = await looked(ran, [...FORM(), field('e6', 'Last name')]);
+    ranOnly.world.stuck = ['e1'];
+    expect(await ranOnly.app.undoRun({ ...PUT, put })).toBe(true);
+    expect(statusOf(application(ranOnly.app.seen()).run)).toBe(
+      'Ready to fill 2 of 5 fields. 1 is filled already.',
+    );
+  });
+
   it('counts nothing on another page, or once nothing it put in is kept', async () => {
     const { app } = await looked((made) => {
       made.ranHere({ ...PUT, address: 'https://jobs.example/harbourline/pilot' });

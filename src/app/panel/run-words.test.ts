@@ -49,6 +49,21 @@ describe('a run’s state in a sentence', () => {
       } as const,
       'Ready to add a job from Pilotage roles.',
     ],
+    // What fillfree put in before and is still in, after what a run would fill now.
+    [
+      { state: 'ready', fillable: 6, total: 16, still: 7 } as const,
+      'Ready to fill 6 of 16 fields. 7 are filled already.',
+    ],
+    [
+      {
+        state: 'ready',
+        fillable: 2,
+        total: 5,
+        adding: { jobs: 1, schools: 0 },
+        still: 1,
+      } as const,
+      'Ready to fill 2 of 5 fields, and add a job. 1 is filled already.',
+    ],
     [{ state: 'filling' } as const, 'Filling the form.'],
     [{ state: 'stopped', filled: 2, total: 9 } as const, 'Stopped after 2 of 9 fields.'],
     [
