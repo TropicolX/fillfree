@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Harbour Pilot | Careers at Practice Studio</title>
+    <!--
+      A stand-in for an employer's careers page that puts its job board's form a tab away, written
+      from scratch for fillfree's tests: "Role overview" shows first, and "Application" holds the
+      board's form in a frame from the board's host. The frame is there but hidden from the start,
+      and pressing the tab draws it again, as a new frame, the way such pages do: so the form comes
+      in a frame that no look of fillfree's has read. The employer and the job are made up. Tests
+      serve both pages; nothing reaches a real site.
+    -->
+    <style>
+      body {
+        max-width: 760px;
+        margin: 32px auto;
+        padding: 0 16px;
+        color: #1c1f24;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+      }
+      [role='tablist'] {
+        display: flex;
+        gap: 8px;
+        margin: 24px 0;
+      }
+      [role='tab'] {
+        padding: 8px 16px;
+        border: 1px solid #c9ccd3;
+        border-radius: 999px;
+        background: #fff;
+        font: inherit;
+      }
+      [role='tab'][aria-selected='true'] {
+        border-color: #1c1f24;
+        background: #1c1f24;
+        color: #fff;
+      }
+      iframe {
+        width: 100%;
+        height: 1900px;
+        border: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <header><a href="/">Practice Studio</a> · <a href="/careers">Careers</a></header>
+    <h1>Harbour Pilot</h1>
+    <div role="tablist" aria-label="Job information">
+      <button role="tab" id="tab-overview" aria-selected="true" aria-controls="overview">
+        Role overview
+      </button>
+      <button role="tab" id="tab-application" aria-selected="false" aria-controls="application">
+        Application
+      </button>
+    </div>
+    <section id="overview" role="tabpanel" aria-labelledby="tab-overview">
+      <p>Bring ships in safely, in every weather, with a crew that looks out for each other.</p>
+    </section>
+    <section id="application" role="tabpanel" aria-labelledby="tab-application" hidden>
+      <iframe
+        title="Job application"
+        src="https://job-boards.greenhouse.io/embed/job_app?for=practicestudio&amp;token=4100"
+      ></iframe>
+    </section>
+    <script>
+      const tabs = [...document.querySelectorAll('[role="tab"]')];
+      for (const tab of tabs) {
+        tab.addEventListener('click', () => {
+          for (const each of tabs) {
+            const chosen = each === tab;
+            each.setAttribute('aria-selected', String(chosen));
+            document.getElementById(each.getAttribute('aria-controls')).hidden = !chosen;
+          }
+          if (tab.id !== 'tab-application') return;
+          // The form's frame is drawn again, a new one in place of the hidden one.
+          const old = document.querySelector('#application iframe');
+          const frame = document.createElement('iframe');
+          frame.title = old.title;
+          frame.src = old.src;
+          old.replaceWith(frame);
+        });
+      }
+    </script>
+  </body>
+</html>

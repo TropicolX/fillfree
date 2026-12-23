@@ -5,6 +5,7 @@ import { giveResume } from './onboarding-steps';
 import {
   askShowingTab,
   EMBEDDED,
+  EMBEDDED_TAB,
   openStandIn,
   panelBeside,
   type ReadField,
@@ -144,4 +145,27 @@ test('the side panel beside an employer’s page finds the form in its frame, an
   });
   // The employer's own box is as it was: nothing of fillfree's is on that page to fill it.
   await expect(job.getByLabel('Get our news')).toHaveValue('');
+});
+
+test('the side panel reads the form an employer’s page draws in a new frame as its tab is pressed', async ({
+  context,
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+  await giveResume(page, 'alex-rivera.pdf');
+  const { panel, job } = await panelBeside(context, extensionId, EMBEDDED_TAB);
+  // The form's frame is there but hidden, so it holds nothing a person can see.
+  await expect(runStatus(panel)).toHaveText(/^No form on this page yet\./);
+  // The person reads the role first: longer than the panel looks again by itself at a page with
+  // no form, about three seconds, so only the press can bring the form.
+  await job.waitForTimeout(4_000);
+
+  // Pressed on the page, by the person: the form comes in a frame no look has read.
+  await job.getByRole('tab', { name: 'Application' }).click();
+
+  await expect(runStatus(panel)).toHaveText('Ready to fill 7 of 16 fields.');
+  await expect(panel.getByRole('heading', { level: 1 })).toHaveText(
+    'Harbour Pilot at Practice Studio',
+  );
 });

@@ -114,6 +114,43 @@ describe('another page of the form in place of the one read', () => {
   });
 });
 
+describe('a frame that came after the panel looked', () => {
+  /** A frame's page, watched from nothing, as one no look of the panel's has read. */
+  function arrived(html: string) {
+    const { form, watch, turns } = watched(html, { read: false });
+    watch.fromNothing();
+    return { form, watch, turns };
+  }
+
+  it('tells of its form, there as it starts or come since', async () => {
+    const there = arrived(FIRST);
+    await settled();
+    expect(there.turns()).toBe(1);
+    for (const stop of stopping.splice(0)) stop();
+    document.body.replaceChildren();
+
+    const coming = arrived('<p>Loading the application</p>');
+    await settled();
+    expect(coming.turns()).toBe(0);
+    coming.form.innerHTML = FIRST;
+    await settled();
+    expect(coming.turns()).toBe(1);
+  });
+
+  it('tells nothing where the panel has read it already, or it holds no form', async () => {
+    const { watch, turns } = watched(FIRST);
+    watch.fromNothing();
+    await settled();
+    expect(turns()).toBe(0);
+    for (const stop of stopping.splice(0)) stop();
+    document.body.replaceChildren();
+
+    const empty = arrived('<p>Thanks for your interest.</p>');
+    await settled();
+    expect(empty.turns()).toBe(0);
+  });
+});
+
 describe('reads that come late, and reads that come since', () => {
   it('a read of the next page by a look the panel dropped doesn’t hide the change', async () => {
     // As a page loads the panel looks several times, keeps the newest look and drops the

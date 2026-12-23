@@ -40,7 +40,11 @@ export function watchTurns(
   ids: ElementIds,
   turned: () => void,
   { still = 300, atMost = 1_000 }: Pace = {},
-): { read: (fields: readonly { id: string }[], at?: number) => void; stop: () => void } {
+): {
+  read: (fields: readonly { id: string }[], at?: number) => void;
+  fromNothing: () => void;
+  stop: () => void;
+} {
   let known: readonly string[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
   let since: number | undefined;
@@ -63,6 +67,15 @@ export function watchTurns(
     timer = setTimeout(look, at - since >= atMost ? 0 : still);
   });
 
+  const observe = () => {
+    observer.observe(root, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['class', 'style', 'hidden', 'aria-hidden', 'open'],
+    });
+  };
+
   let newest: number | undefined;
   return {
     read: (fields, at) => {
@@ -71,13 +84,20 @@ export function watchTurns(
       const first = newest === undefined;
       newest = at;
       known = fields.map((field) => field.id);
-      if (!first) return;
-      observer.observe(root, {
-        subtree: true,
-        childList: true,
-        attributes: true,
-        attributeFilter: ['class', 'style', 'hidden', 'aria-hidden', 'open'],
-      });
+      if (first) observe();
+    },
+    /**
+     * Watches as if the panel had read the page and found no form, before any look of the
+     * panel's: a form here now, or one that comes, is told. For a frame that came after the
+     * panel looked, which no look has read; the panel's first look then measures as ever.
+     */
+    fromNothing: () => {
+      if (newest !== undefined) return;
+      newest = 0;
+      known = [];
+      observe();
+      clearTimeout(timer);
+      timer = setTimeout(look, still);
     },
     stop: () => {
       observer.disconnect();
