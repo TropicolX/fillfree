@@ -5,6 +5,7 @@ import { Button } from '../../ui/components/Button';
 import { ActivityLog, type LogEntry } from '../../ui/components/ActivityLog';
 import { at } from '../../ui/components/moment';
 import moment from '../../ui/components/moment.module.css';
+import { Paper } from '../../ui/components/Paper';
 import { Steps, type Step } from '../../ui/components/Progress';
 import { finishOf, markedOf, statusOf, type RunState } from '../panel/run-words';
 import { RunSaid } from '../panel/RunSaid';
@@ -114,9 +115,9 @@ export function PracticePanel({
           {/* A question left for the person rises in last (SPEC 4.1: "the one for you card arrives
               last"), after the run's last check. */}
           {card !== undefined && (
-            <div className={`${styles['cardRoom'] ?? ''} ${moment['up'] ?? ''}`} {...at(5)}>
+            <Paper className={styles['cardRoom']} stagger={5}>
               {card}
-            </div>
+            </Paper>
           )}
           {/* With a card, the log folds to what fillfree did last, and rises in under it. It stays
               the same log, so when the card goes nothing in it rises in again. */}

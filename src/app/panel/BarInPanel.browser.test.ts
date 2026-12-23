@@ -11,6 +11,7 @@ import type { AgentPanel } from './agent-panel';
 import { field, panel, settled, TITLE } from './application-world';
 import { RunSaid } from './RunSaid';
 import { withMotion } from '../../ui/browser-test-motion';
+import { fadedAround, heldAt } from '../../ui/components/paper.fixture';
 import { ticksIn } from '../../ui/components/ticks.fixture';
 
 /*
@@ -250,6 +251,44 @@ describe('the side panel’s steps beside a form', () => {
     if (note === undefined) throw new Error('no note on the row');
     expect(note.right).toBeCloseTo(row.right, 0);
     expect(Math.abs(note.top + note.height / 2 - (row.top + row.height / 2))).toBeLessThan(2);
+  });
+
+  it('brings the next card in whole over the dark panel, only what’s on it fading in', async () => {
+    await withMotion();
+    document.documentElement.dataset['theme'] = 'dark';
+    try {
+      const made = await beside();
+      await made.app.fill();
+      await settled();
+      await expect.element(page.getByText('One for you')).toBeVisible();
+      await page.getByRole('button', { name: 'Skip' }).click();
+      const region = page.getByRole('region', { name: /^One for you/ });
+      await expect.element(region).toBeVisible();
+      const card = region.element();
+      const room = card.parentElement;
+      if (!room) throw new Error('No card.');
+      // A little way in: the card whole, rising, its words on their way, never the panel's navy
+      // through it.
+      heldAt(room, 60);
+      expect(fadedAround(card)).toEqual([]);
+      expect(getComputedStyle(room).transform).not.toBe('none');
+      const title = card.firstElementChild;
+      if (!title) throw new Error('No title.');
+      expect(Number(getComputedStyle(title).opacity)).toBeLessThan(1);
+    } finally {
+      delete document.documentElement.dataset['theme'];
+    }
+  });
+
+  it('gives the next card’s question focus as it rises in after “Skip”', async () => {
+    await withMotion();
+    const made = await beside();
+    await made.app.fill();
+    await settled();
+    await expect.element(page.getByText('One for you')).toBeVisible();
+    await page.getByRole('button', { name: 'Skip' }).click();
+    const region = page.getByRole('region', { name: /^One for you/ });
+    await expect.element(region.getByRole('heading')).toHaveFocus();
   });
 
   it('keeps the rows as the last card goes, its ticks not popping again', async () => {
