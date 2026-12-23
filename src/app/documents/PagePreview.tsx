@@ -5,6 +5,7 @@ import type { Colour } from '../../documents/lines';
 import type { Page } from '../../documents/pages';
 import type { FacesByTypeface } from '../../documents/templates';
 import type { Typeface } from '../../documents/typefaces';
+import { viewOf, type Crop } from './page-crop';
 import './document-fonts.css';
 import styles from './preview.module.css';
 
@@ -41,6 +42,8 @@ interface PagePreviewProps {
    * itself, as a template's thumbnail is, and hidden from assistive tech.
    */
   readonly label?: string;
+  /** The part of the page drawn, as a template's card draws its top; else all of it. */
+  readonly crop?: Crop;
 }
 
 /**
@@ -50,13 +53,18 @@ interface PagePreviewProps {
  * read in the order it's set. It's drawn again only when its page or faces change, not each time
  * a template's thumbnail comes in beside it.
  */
-export const PagePreview = memo(function PagePreview({ page, faces, label }: PagePreviewProps) {
+export const PagePreview = memo(function PagePreview({
+  page,
+  faces,
+  label,
+  crop,
+}: PagePreviewProps) {
   const { paper, placed } = page;
   const drawn = drawnFaces(faces);
   return (
     <svg
       className={styles['page']}
-      viewBox={`0 0 ${String(paper.width)} ${String(paper.height)}`}
+      viewBox={viewOf(paper, crop)}
       {...(label === undefined ? { 'aria-hidden': true } : { role: 'group', 'aria-label': label })}
     >
       <rect className={styles['paper']} width={paper.width} height={paper.height} />

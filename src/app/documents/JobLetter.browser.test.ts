@@ -704,7 +704,7 @@ describe('a job’s cover letter as it prints', () => {
       expect(box(title.element()).top).toBeLessThan(box(part('Date').element()).top);
       const printed = box(sheets().element());
       expect(printed.left).toBeGreaterThan(box(part('Paragraph 1').element()).right);
-      // The sheet is a thumbnail, twice a template card's width, and how they fit is under it.
+      // The sheet is a thumbnail, 224px wide, and how they fit is under it.
       expect(printed.width).toBeGreaterThanOrEqual(220);
       expect(printed.width).toBeLessThanOrEqual(224);
       expect(box(part('Paragraph 1').element()).width).toBeGreaterThan(400);

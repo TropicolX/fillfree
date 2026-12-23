@@ -282,7 +282,10 @@
   --select-name-min: 180px; /* added: the narrowest it gets before what's beside it goes under it */
   --filter-list-width: 320px; /* added: the widest a filter's list gets */
   --currency-width: 112px; /* added: a select of currency codes, "USD" and its chevron */
-  --thumbnail-width: 112px; /* added: a template's card on the Documents page, its first page */
+  --thumbnail-width: 112px; /* added: a small page's unit: a job's letter's sheet is twice it */
+  --template-card-min: 200px; /* added: a template's card at its narrowest, its first page's top */
+  --template-card-max: 280px; /* added: at its widest, so the cards never vie with the pages */
+  --picker-column-min: 240px; /* added: Documents' column beside the pages, a card wide at 1280 */
   --count-height: 20px; /* added: a count beside a page's name in the dashboard's rail */
   --rail-mark-width: 4px; /* added: the bar marking the rail's current page */
   --rail-mark-height: 18px;

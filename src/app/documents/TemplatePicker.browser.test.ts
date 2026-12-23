@@ -53,10 +53,33 @@ describe('the template picker', () => {
     expect(page.getByRole('button', { name: /^Show/ }).query()).toBeNull();
   });
 
-  it('shows two rows in a narrow column, the rest at “Show all”', async () => {
+  it('shows four cards in a column a card wide, the rest at “Show all”', async () => {
     show(260);
     await expect.element(page.getByRole('button', { name: 'Show all 10 templates' })).toBeVisible();
-    // Two cards a row in a 260px column.
+    // A card a row in a 260px column, so four rows of them.
     expect(shown()).toEqual(TEMPLATE_IDS.slice(0, 4));
+  });
+
+  it('shows two rows where a row holds more than one card', async () => {
+    show(700);
+    await expect.element(page.getByRole('button', { name: 'Show all 10 templates' })).toBeVisible();
+    // Three cards a row in a 700px column.
+    expect(shown()).toEqual(TEMPLATE_IDS.slice(0, 6));
+  });
+
+  it('draws the top of each first page, half as tall as it’s wide, on a card 280px wide at most', async () => {
+    show(400);
+    await expect.element(page.getByRole('radio', { name: 'Plain' })).toBeChecked();
+    const card = page.getByRole('radio', { name: 'Plain' }).element().closest('label');
+    const drawn = card?.querySelector('svg');
+    if (!card || !drawn) throw new Error('No card drawn.');
+    const inset = 28;
+    expect(drawn.getAttribute('viewBox')).toBe(
+      `${String(inset)} 0 ${String(A4.width - 2 * inset)} ${String((A4.width - 2 * inset) / 2)}`,
+    );
+    // One card a row in a 400px column, held to 280px.
+    expect(card.getBoundingClientRect().width).toBe(280);
+    const { width, height } = drawn.getBoundingClientRect();
+    expect(height).toBeCloseTo(width / 2, 0);
   });
 });
