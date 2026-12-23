@@ -7,6 +7,7 @@ import {
   useRef,
   type ReactNode,
 } from 'react';
+import { AFTER_A_PRESS, numberOf, offsetOf, overlap, tokenOf, type Box } from './glide-read';
 import { timeOf } from './moment';
 
 /*
@@ -21,17 +22,6 @@ import { timeOf } from './moment';
  * moves, and only once the page's own content is read: a page opening, or reading what it shows, is
  * still.
  */
-
-/** How long after a press what changes on the page is taken as the press's. */
-const AFTER_A_PRESS = 2000;
-
-/** A part's box against its scope's. */
-interface Box {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-}
 
 /**
  * Where a part is: against the nearest marked part it's `within`, else the scope, so a scroll moves
@@ -54,27 +44,12 @@ interface Going {
   lands: boolean;
 }
 
-/** How far a glide going has its part from its place, and how far faded in, as it is drawn now. */
-function offsetOf(part: Element): { x: number; y: number; opacity: number } {
-  const style = getComputedStyle(part);
-  const { e, f } =
-    style.transform === 'none' ? { e: 0, f: 0 } : new DOMMatrixReadOnly(style.transform);
-  return { x: e, y: f, opacity: Number(style.opacity) };
-}
-
 /**
  * Whether two places differ by what can be seen: a place read under a glide going comes back a
  * hair off the one it was read at.
  */
 const apart = (one: Place, other: Place) =>
   Math.abs(one.x - other.x) > 0.5 || Math.abs(one.y - other.y) > 0.5;
-
-/** Whether two boxes share any of their area. */
-const overlap = (one: Box, other: Box) =>
-  one.left < other.left + other.width &&
-  other.left < one.left + one.width &&
-  one.top < other.top + other.height &&
-  other.top < one.top + one.height;
 
 /**
  * The name a part is marked with, as `data-glide="<name>"`, if it has one: a part shown in the
@@ -140,16 +115,6 @@ function placesIn(scope: HTMLElement, going: ReadonlyMap<Element, Going>): Map<E
  * shown again they start from where they are then.
  */
 const drawn = (scope: Element) => scope.getClientRects().length > 0;
-
-/** A design token's value, as `scope` has it. */
-const tokenOf = (scope: Element, name: string) =>
-  getComputedStyle(scope).getPropertyValue(name).trim();
-
-/** A design token's number, as `scope` has it, or `otherwise` where it has none. */
-function numberOf(scope: Element, name: string, otherwise: number): number {
-  const value = Number.parseFloat(tokenOf(scope, name));
-  return Number.isNaN(value) ? otherwise : value;
-}
 
 /** How long a scope's parts take to move, and how long one that's new waits for its room. */
 interface Pace {

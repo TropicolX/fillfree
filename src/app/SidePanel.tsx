@@ -4,6 +4,7 @@ import { whichBrowser } from './onboarding/pin-words';
 import { browser } from 'wxt/browser';
 import { PanelLogo } from '../ui/components/Brand';
 import { Button } from '../ui/components/Button';
+import { glideRows } from '../ui/components/glide-rows';
 import { logger } from '../lib/logger';
 import { Failure } from '../errors/Failure';
 import type { AgentPanel, AgentShown } from './panel/agent-panel';
@@ -245,6 +246,8 @@ export function SidePanel({
   useEffect(() => {
     if (filling || working) stop.current?.focus();
   }, [filling, working]);
+  const body = useRef<HTMLElement>(null);
+  useEffect(() => (body.current === null ? undefined : glideRows(body.current)), []);
   return (
     <div className={styles['panel']}>
       <header className={styles['header']}>
@@ -270,7 +273,7 @@ export function SidePanel({
           </Button>
         )}
       </header>
-      <main className={styles['body']}>
+      <main ref={body} className={styles['body']} data-glide-rows>
         {/* While the agent's run shows, it's all the body holds: the page it drives moves on,
             and what the panel then sees beside it never shows over the run, nor starts a read
             of its own. */}

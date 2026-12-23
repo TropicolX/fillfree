@@ -90,7 +90,7 @@ export function JobSaved({
   const at = [job.company, job.place].filter((part) => part !== '').join(DOT);
   const missing = missingWords(job);
   return (
-    <section className={styles['saved']} aria-labelledby={heading}>
+    <section className={styles['saved']} aria-labelledby={heading} data-depth={1}>
       <div className={styles['savedLine']}>
         <p role="status" ref={said} tabIndex={-1} className={tap['saved']}>
           <KeptTick />

@@ -103,7 +103,7 @@ export function WhatGoesIn({ rows, fold = false }: { rows: readonly Row[]; fold?
       <h2 id={heading} className={styles['leftTitle']}>
         What goes in
       </h2>
-      <div className={styles['sources']}>
+      <div className={styles['sources']} data-glide-rows>
         {bySource(rows).map(({ words, rows: theirs }, at) => (
           <div
             key={words}

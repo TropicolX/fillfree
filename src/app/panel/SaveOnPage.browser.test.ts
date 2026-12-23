@@ -7,6 +7,7 @@ import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { lineOf, wordsIn } from '../../ui/browser-test-baseline';
+import { withMotion } from '../../ui/browser-test-motion';
 import { ERRORS } from '../../errors/errors';
 import { DashboardAddress } from '../../errors/Failure';
 import { AppDb } from '../../storage/db';
@@ -158,6 +159,31 @@ describe('saving the job on a page fillfree reads by itself', () => {
       .element(kept.getByRole('link', { name: 'Open it' }))
       .toHaveAttribute('href', `${DASHBOARD}#/applications/a1`);
     expect(saveButton().elements()).toHaveLength(0);
+  });
+
+  it('brings the job saved in from the right, and the form back from the left at “Skip”', async () => {
+    await withMotion();
+    const { saving, answer } = savingOf();
+    await beside(saving);
+    // Slow enough to be seen on its way, however slow the machine.
+    document.querySelector('main')?.style.setProperty('--duration-base', '60s');
+    const comesFrom = (view: Element) =>
+      (view.getAnimations()[0]?.effect as KeyframeEffect | undefined)?.getKeyframes()[0]?.[
+        'transform'
+      ];
+
+    await saveButton().click();
+    answer({ is: 'saved', job: SAVED });
+    const saved = page.getByRole('region', { name: TITLE });
+    await expect.element(saved).toBeInTheDocument();
+    expect(comesFrom(saved.element())).toBe('translateX(12px)');
+
+    // A press waits for what it's on to be still.
+    for (const animation of document.getAnimations()) animation.finish();
+    await userEvent.click(page.getByRole('button', { name: 'Skip' }));
+    const form = page.getByRole('article', { name: TITLE });
+    await expect.element(form).toBeInTheDocument();
+    expect(comesFrom(form.element())).toBe('translateX(-12px)');
   });
 
   it('sets “Open it” on the line it ends, in that line’s type, saved and then kept', async () => {
