@@ -257,11 +257,14 @@ export function JobsPage({
   const open = useOpen();
   // From 1440px a job opens beside the list, which keeps its place; under that, in its place.
   const wide = useWide();
-  const beside = wide && open !== undefined;
+  // Beside the list it's one of the jobs in it, so a search that doesn't find it puts it away, and
+  // one that finds it again brings it back: the address keeps it. One gone from the feed says so.
+  const openJob = open === undefined ? undefined : all.find(({ id }) => id === open);
+  const beside = wide && open !== undefined && (openJob === undefined || fits(openJob));
   // Its company's other jobs, where the job takes the list's place: beside it, the list has them.
   const atCompany = useMemo(
-    () => (open === undefined || beside ? NONE : atCompanyOf(all, open)),
-    [all, open, beside],
+    () => (open === undefined || wide ? NONE : atCompanyOf(all, open)),
+    [all, open, wide],
   );
   const listShown = open === undefined || wide;
   const named = useRef<HTMLHeadingElement>(null);
@@ -270,9 +273,11 @@ export function JobsPage({
   const listScroll = useRef(0);
   const before = useRef(open);
   const wasWide = useRef(wide);
+  const wasBeside = useRef(beside);
   const [returning, setReturning] = useState<string>();
-  // The job a press just brought beside the list, and how: opened there, or in another's place.
-  // Not as the page opens with one, nor as the window crosses 1440px: nothing was pressed.
+  // The job just brought beside the list, and how: opened there by a press or by a search that
+  // finds it again, or in another's place. Not as the page opens with one, nor as the window
+  // crosses 1440px: nothing was asked for.
   const [arrived, setArrived] = useState<{ job: string; how: 'opened' | 'other' }>();
   const returned = useCallback(() => {
     setReturning(undefined);
@@ -300,12 +305,16 @@ export function JobsPage({
     before.current = open;
     wasWide.current = wide;
     if (shown.is !== 'shown') return;
+    const wasThere = wasBeside.current;
+    wasBeside.current = beside;
     // The window crossing 1440px with a job open: the job takes the list's place from its top,
     // or the list comes back beside it where it was.
     if (was === open) {
       if (open !== undefined && widened) {
         setArrived(undefined);
         scrollTo(0, wide ? listScroll.current : 0);
+      } else if (open !== undefined && beside && !wasThere) {
+        setArrived({ job: open, how: 'opened' });
       }
       return;
     }
@@ -317,7 +326,7 @@ export function JobsPage({
       if (!wide) scrollTo(0, listScroll.current);
       setReturning(was);
     }
-  }, [open, shown.is, wide]);
+  }, [open, shown.is, wide, beside]);
 
   useEffect(() => {
     const gone = new AbortController();
@@ -437,7 +446,7 @@ export function JobsPage({
       addressOf={addressOf}
     />
   );
-  if (open !== undefined && !beside) {
+  if (open !== undefined && !wide) {
     return (
       <>
         {detail(open)}
