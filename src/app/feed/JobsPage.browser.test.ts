@@ -1622,7 +1622,7 @@ describe('a job’s detail', () => {
     }
   });
 
-  it('keeps its rows whole beside an open job, their pay at their end and their ways the pane’s, and says where a sent one stands', async () => {
+  it('keeps its rows whole beside an open job, their pay at their end and their ways the pane’s, and says where a sent or queued one stands', async () => {
     // At 1440px, the narrowest the list is beside a job.
     await page.viewport(1_440, 900);
     try {
@@ -1647,10 +1647,10 @@ describe('a job’s detail', () => {
       const cards = [gone];
       history.replaceState(null, '', '#/jobs/j1200');
       show(
-        () => Promise.resolve([one(1_200), one(1_201), one(1_202)]),
+        () => Promise.resolve([one(1_200), one(1_201), one(1_202), one(1_203)]),
         0,
         undefined,
-        undefined,
+        queueOf(new Map([['j1203', 'waiting']])),
         undefined,
         {
           ...NO_FIT,
@@ -1670,7 +1670,7 @@ describe('a job’s detail', () => {
         expect(row(name).element().querySelectorAll('button').length).toBe(0);
       }
       // Who and where whole, not cut short with "…".
-      for (const at of [0, 1, 2]) {
+      for (const at of [0, 1, 2, 3]) {
         const where = company(at).parentElement;
         expect(where === null ? 1 : where.scrollWidth - where.clientWidth, String(at)).toBe(0);
       }
@@ -1688,6 +1688,12 @@ describe('a job’s detail', () => {
       const lines = [first, second].map((each) => each.getBoundingClientRect());
       expect(lines[1]?.top).toBeGreaterThanOrEqual(lines[0]?.bottom ?? Infinity);
       for (const line of lines) expect(Math.abs(line.right - pay.right)).toBeLessThanOrEqual(1);
+
+      // Queued: "In your queue" in the pay's place, as its ways said at 1920px.
+      const queued = row('Fleet Planner 1203');
+      await expect.element(queued).toMatchTextContent(/via Lever\s*In your queue$/);
+      const words = queued.getByText('In your queue', { exact: true }).element();
+      expect(Math.abs(words.getBoundingClientRect().right - pay.right)).toBeLessThanOrEqual(1);
     } finally {
       await page.viewport(414, 896);
     }

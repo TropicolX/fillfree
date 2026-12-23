@@ -248,8 +248,8 @@
   }
 }
 
-/* Where a job already sent stands, in the pay's place beside an open job: on two lines, as the pay
-   and its age are. */
+/* Where a job already sent or queued stands, in the pay's place beside an open job: a sent one on
+   two lines, as the pay and its age are. */
 .standing {
   margin: 0;
   text-align: end;

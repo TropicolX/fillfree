@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { STRONG_FIT, WEAK_FIT } from '../../jobs/fit/fit';
 import type { Job } from '../../jobs/job';
 import type { QueueItem } from '../../queue/item';
@@ -8,7 +8,7 @@ import { CompanyMark } from '../CompanyMark';
 import { ApplyAction } from './ApplyAction';
 import { FoundOn } from './FoundOn';
 import type { FitScores } from './fit-scores';
-import { QueueAction } from './QueueAction';
+import { QueueAction, queueOffered } from './QueueAction';
 import { SentAction } from './SentAction';
 import ways from '../../ui/components/row-ways.module.css';
 import styles from './feed.module.css';
@@ -53,15 +53,13 @@ function Figures({ job: { pay, postedAt }, readAt }: { job: Job; readAt: number 
 }
 
 /**
- * Where a job already sent stands, in the pay's place at a row's end beside an open job, on two
- * lines as the pay and its age are: its "Open it" is the pane's (DESIGN 7, "Beside an open job").
+ * Where a job already sent or queued stands, in the pay's place at a row's end beside an open job,
+ * as its ways would say it: its "Open it" is the pane's (DESIGN 7, "Beside an open job").
  */
-function Standing({ sent }: { sent: Pick<Card, 'stage'> }) {
+function Standing({ children }: { children: ReactNode }) {
   return (
     <div className={styles['figures']}>
-      <p className={styles['standing']}>
-        <span>In your applications</span> <span>at {STAGE_NAMES[sent.stage]}</span>
-      </p>
+      <p className={styles['standing']}>{children}</p>
     </div>
   );
 }
@@ -141,6 +139,7 @@ export function FeedList({
         const index = from + at;
         const score = scores?.of(job.id);
         const gone = sent.get(job.id);
+        const inQueue = queued.get(job.id);
         return (
           <li
             key={job.id}
@@ -194,10 +193,14 @@ export function FeedList({
             </div>
             {picking ? (
               // Its ways are the pane's, a press on the row bringing it there.
-              gone === undefined ? (
-                <Figures job={job} readAt={readAt} />
+              gone !== undefined ? (
+                <Standing>
+                  <span>In your applications</span> <span>at {STAGE_NAMES[gone.stage]}</span>
+                </Standing>
+              ) : inQueue !== undefined && queueOffered(job, inQueue) ? (
+                <Standing>In your queue</Standing>
               ) : (
-                <Standing sent={gone} />
+                <Figures job={job} readAt={readAt} />
               )
             ) : (
               <>
@@ -205,7 +208,7 @@ export function FeedList({
                 <div className={styles['ways']}>
                   {gone === undefined ? (
                     <>
-                      <QueueAction job={job} queued={queued.get(job.id)} add={add} />
+                      <QueueAction job={job} queued={inQueue} add={add} />
                       <ApplyAction job={job} find={find} />
                     </>
                   ) : (
