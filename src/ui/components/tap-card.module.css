@@ -164,6 +164,12 @@ textarea.box.gives {
   margin-inline: 0;
 }
 
+/* What follows a draft's box while the draft is written in: its room kept, so nothing moves as it
+   rises in, and out of reach, so nothing of the draft is used before it's all in (DESIGN 6). */
+.held {
+  visibility: hidden;
+}
+
 /* Who wrote the draft, and that it's theirs to change: the card's weightiest line, so in the type
    a connect card's note is in, not the caption's 12 pixels. */
 .note {

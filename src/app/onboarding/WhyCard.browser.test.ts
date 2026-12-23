@@ -6,7 +6,14 @@ import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import { withMotion } from '../../ui/browser-test-motion';
-import { expectLandsInItsLines, marksOf, overOf } from '../../ui/components/draft-landing.fixture';
+import {
+  expectLandsInItsLines,
+  followingOf,
+  lastLineWritten,
+  marksOf,
+  overOf,
+  riseOf,
+} from '../../ui/components/draft-landing.fixture';
 import type { RecognitionClass } from '../../speech/hear';
 import { WhyCard } from './WhyCard';
 
@@ -750,6 +757,29 @@ describe('the why card', () => {
     expect(getComputedStyle(box).color).not.toBe(UNSEEN);
     // The drawn caret in the box's words' own colour, as a field's caret is.
     expect(carets).toEqual(new Set([getComputedStyle(box).color]));
+  });
+
+  it('holds its note and buttons until the draft is written in, then raises them, however late its card came', async () => {
+    await withMotion();
+    show();
+    // As the practice run's panel has it, the card coming in five staggers after the panel.
+    document.body.lastElementChild?.setAttribute('data-at', '5');
+    await tap('Growth');
+    await write();
+    const draft = card().getByLabelText('The answer');
+    await expect.element(draft).toHaveFocus();
+    const box = draft.element();
+    const following = followingOf(box);
+    expect(following.map((each) => getComputedStyle(each).visibility)).toEqual([
+      'hidden',
+      'hidden',
+    ]);
+    await lastLineWritten(box);
+    // The note at once and the buttons a stagger after, from the last line, not the card.
+    await expect
+      .poll(() => following.map((each) => getComputedStyle(each).visibility))
+      .toEqual(['visible', 'visible']);
+    expect(following.map(riseOf)).toEqual([0, 100]);
   });
 
   it('shows the box’s own caret as the draft’s last line is written, while its marks wipe off', async () => {

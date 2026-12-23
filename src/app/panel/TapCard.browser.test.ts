@@ -8,7 +8,14 @@ import '../../ui/base.css';
 import type { PlantedInstruction } from '../../ai/planted-instructions';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import { withMotion } from '../../ui/browser-test-motion';
-import { expectLandsInItsLines, marksOf, overOf } from '../../ui/components/draft-landing.fixture';
+import {
+  expectLandsInItsLines,
+  followingOf,
+  lastLineWritten,
+  marksOf,
+  overOf,
+  riseOf,
+} from '../../ui/components/draft-landing.fixture';
 import { fakeRecognition } from '../../speech/fake-recognition';
 import type { Hook } from '../../research/hooks';
 import type { Speech } from '../../ui/components/SayIt';
@@ -227,6 +234,39 @@ describe('a tap card', () => {
     expect(getComputedStyle(box).color).not.toBe('rgba(0, 0, 0, 0)');
   });
 
+  it('holds its note and buttons, their room kept, until the draft is written in, then raises them', async () => {
+    await withMotion();
+    show();
+    const box = await written();
+    const following = followingOf(box);
+    // Out of sight and out of reach while the draft is written in, where they'll rise.
+    expect(following.map((each) => getComputedStyle(each).visibility)).toEqual(
+      following.map(() => 'hidden'),
+    );
+    const room = following.map((each) => each.offsetTop);
+    await lastLineWritten(box);
+    // Its last line in, they rise: the note at once, the buttons a stagger after, none moving.
+    await expect
+      .poll(() => following.map((each) => getComputedStyle(each).visibility))
+      .toEqual(following.map(() => 'visible'));
+    expect(following.map(riseOf)).toEqual([...following.slice(1).map(() => 0), 100]);
+    expect(following.map((each) => each.offsetTop)).toEqual(room);
+  });
+
+  it('brings its note and buttons at once when the draft is handed to its box, Tab reaching them', async () => {
+    await withMotion();
+    show();
+    const box = await written();
+    expect(overOf(box)).not.toBeNull();
+    await userEvent.tab();
+    await expect.element(page.getByRole('button', { name: 'Use this' })).toHaveFocus();
+    const following = followingOf(box);
+    expect(following.map((each) => getComputedStyle(each).visibility)).toEqual(
+      following.map(() => 'visible'),
+    );
+    expect(following.map(riseOf)).toEqual(following.map(() => undefined));
+  });
+
   it('hands a landing draft to its box as its words change with no key or press', async () => {
     await withMotion();
     show();
@@ -291,6 +331,10 @@ describe('a tap card', () => {
     const box = await written();
     expect(overOf(box)).toBeNull();
     expect(getComputedStyle(box).color).not.toBe('rgba(0, 0, 0, 0)');
+    const following = followingOf(box);
+    expect(following.map((each) => getComputedStyle(each).visibility)).toEqual(
+      following.map(() => 'visible'),
+    );
   });
 
   it('opens with a choice picked already, says where it comes from, and lets them tap it off', async () => {

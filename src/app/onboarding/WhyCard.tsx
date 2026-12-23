@@ -7,6 +7,7 @@ import { LandsOver, useDraftLanding } from '../../ui/components/DraftLanding';
 import { ERRORS } from '../../errors/errors';
 import { ErrorCode } from '../../errors/Failure';
 import card from '../../ui/components/card.module.css';
+import { at } from '../../ui/components/moment';
 import moment from '../../ui/components/moment.module.css';
 import { SayIt, type Speech } from '../../ui/components/SayIt';
 import { useScrolled } from './use-scrolled';
@@ -441,12 +442,12 @@ export function WhyCard({
         {...landing.handOver}
       />
       <LandsOver landing={landing} box={draftBox} words={draft.words} />
-      <p className={styles['note']}>
+      <p className={`${styles['note'] ?? ''} ${landing.follows}`}>
         {draft.byAi
           ? 'Your AI wrote this from your taps. Change anything before you use it.'
           : 'From your taps. Change anything before you use it.'}
       </p>
-      <div className={styles['actions']}>
+      <div className={`${styles['actions'] ?? ''} ${landing.follows}`} {...at(1)}>
         {empty && (
           <p role="alert" className={styles['error']}>
             Write something, or change your taps.
