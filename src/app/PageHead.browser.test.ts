@@ -153,6 +153,17 @@ const PICTURES = [
 ] as const;
 
 describe('a head’s picture', () => {
+  it('marks the Interviews month’s day on the highlighter with no caret, as fillfree fills no day', () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    root = createRoot(host);
+    flushSync(() => {
+      root?.render(createElement(BrandMonth));
+    });
+    expect(host.querySelectorAll(`.${brand['top'] ?? ''}`)).toHaveLength(1);
+    expect(host.querySelectorAll(`.${brand['caret'] ?? ''}`)).toHaveLength(0);
+  });
+
   it.each(PICTURES)(
     'stands whole on the ground, centred on the words, with nothing under it: %s',
     async (title, picture) => {
