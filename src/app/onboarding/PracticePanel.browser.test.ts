@@ -20,13 +20,13 @@ afterEach(() => {
 
 const none = () => undefined;
 
-/** The panel, with `card` under its steps where there is one. */
-function show(card?: string) {
+/** The panel, with `card` under its steps where there is one, as its run is. */
+function show(card?: string, filling = false) {
   flushSync(() => {
     root?.render(
       createElement(PracticePanel, {
         job: 'Deck Officer',
-        run: { state: 'empty' },
+        run: { state: filling ? 'filling' : 'empty' },
         sections: [
           { label: 'Contact details', state: 'done' },
           { label: 'Questions', state: 'current' },
@@ -58,4 +58,23 @@ it('fades its steps back in where the card was from part of the way, so no frame
   fade?.pause();
   if (fade !== undefined) fade.currentTime = 0;
   expect(steps === null ? undefined : getComputedStyle(steps).opacity).toBe('0.4');
+});
+
+it('sets “Stop” in its header with room round it, 16px from the side as the logo is', () => {
+  const host = document.createElement('div');
+  host.style.width = '380px';
+  document.body.append(host);
+  root = createRoot(host);
+  show(undefined, true);
+  const header = host.querySelector('header');
+  const stop = header?.querySelector('button');
+  const logo = header?.firstElementChild;
+  if (header == null || stop == null || logo == null) throw new Error('no header');
+  const [box, pill, mark] = [header, stop, logo].map((each) => each.getBoundingClientRect());
+  if (box === undefined || pill === undefined || mark === undefined) throw new Error('not drawn');
+  // Centred over the header's divider: 13.5px above and below, where a 44px one had 9.5.
+  expect(pill.top - box.top).toBe(13.5);
+  expect(box.bottom - 1 - pill.bottom).toBe(13.5);
+  expect(box.right - pill.right).toBe(16);
+  expect(mark.left - box.left).toBe(16);
 });

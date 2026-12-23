@@ -34,6 +34,8 @@ export interface ButtonProps extends Omit<AriaButtonProps, 'className' | 'style'
   inLine?: boolean;
   /** An answer just pressed, going in: its fill sweeps in, and it keeps its colour while it goes. */
   picked?: boolean;
+  /** In a panel's header: drawn short, so it keeps the header's inset, its target still 44px. */
+  compact?: boolean;
 }
 
 /**
@@ -76,6 +78,7 @@ export function Button({
   destructive = false,
   inLine = false,
   picked = false,
+  compact = false,
   children,
   id,
   ...props
@@ -93,6 +96,7 @@ export function Button({
         destructive ? styles['destructive'] : '',
         inLine ? styles['inLine'] : '',
         picked ? styles['picked'] : '',
+        compact ? styles['compact'] : '',
       ]
         .join(' ')
         .trim()}

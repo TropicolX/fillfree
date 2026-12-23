@@ -260,6 +260,7 @@
   --stat-min: 160px; /* added: a step's number's narrowest column, as practice done sets it */
   --stat-min-card: 64px; /* added: in "answer once"'s card, so three stay in a row on a phone */
   --target-inner: 36px; /* a button inside a 44px field, whose box is the target */
+  --header-pill: 36px; /* added: a pill in a panel's 64px header, drawn short of its 44px target */
   --button-primary-height: 52px;
   --cta-height: 56px;
   --answer-height: 56px; /* added: a pill answer on "answer once", as its reference draws it */

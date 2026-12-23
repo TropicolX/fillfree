@@ -15,7 +15,7 @@ export function SidePanelSample() {
       <section className={styles['panel']} aria-label="Side panel">
         <header className={styles['header']}>
           <PanelLogo />
-          <Button variant="stop" onPress={noop}>
+          <Button variant="stop" compact onPress={noop}>
             Stop
           </Button>
         </header>

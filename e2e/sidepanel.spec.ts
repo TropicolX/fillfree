@@ -43,8 +43,18 @@ for (const width of [320, 600]) {
     await open(page, extensionId, width);
     const header = page.getByRole('banner');
     await expect(header.getByText('fillfree', { exact: true })).toBeVisible();
+    // Its target at least 44px tall, however tall it's drawn (in the header, 36px).
     const dashboard = header.getByRole('button', { name: 'Dashboard' });
-    expect((await dashboard.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    const target = await dashboard.evaluate((button) => {
+      const drawn = button.getBoundingClientRect();
+      const middle = drawn.left + drawn.width / 2;
+      const hits: number[] = [];
+      for (let y = drawn.top - 10; y <= drawn.bottom + 10; y += 0.5) {
+        if (button.contains(document.elementFromPoint(middle, y))) hits.push(y);
+      }
+      return (hits.at(-1) ?? 0) - (hits[0] ?? 0);
+    });
+    expect(target).toBeGreaterThanOrEqual(44);
     // The empty state fills the panel between its 16px gutters, at every width.
     const empty = await page.getByRole('region', { name: 'open a job to start.' }).boundingBox();
     expect(empty).toMatchObject({ x: 16, width: width - 32 });
