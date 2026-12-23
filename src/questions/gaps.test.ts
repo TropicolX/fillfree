@@ -57,8 +57,14 @@ describe('a told story’s gaps, found in code', () => {
       'Four of the crew were off sick, so I covered for Tunde, Ali and Sam.',
       'The queue was long, so I cut the wait by 2.5 hours.',
       'The skipper was ill, so I took the crossing. I’d never done it before.',
-      // Someone else's doing before theirs is the situation.
+      'The skipper was ill, so I took the crossing, it was my first time.',
+      'The skipper was ill, so I took the crossing. The weather was rough.',
+      'The skipper was ill, so I asked Tunde to help, and he did. We talked it through first.',
+      // Someone else's doing, and how things stood, are the situation.
       'The leads disagreed, so they asked me to choose.',
+      'We were two short, so they asked me to choose.',
+      'I was new to the team, so it was hard to speak up.',
+      'We were two short, so nobody had a break.',
       'I take on too much and rush, so I plan my week before I say yes…',
     ]) {
       expect(piecesIn(told).has('ending'), told).toBe(false);
