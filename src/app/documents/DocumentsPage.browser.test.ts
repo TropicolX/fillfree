@@ -662,8 +662,11 @@ describe('the Documents page', () => {
         expect(sheet.left).toBeGreaterThan(box(before.element()).right);
       }
       expect(sheet.width).toBeGreaterThan(680);
-      // Two of the picker's cards a row at least.
-      expect(box(cardName('Banner').element()).top).toBe(box(cardName('Plain').element()).top);
+      // A card a row, as wide as the column at least 240px gives it.
+      const plain = card('Plain').element().closest('label');
+      if (!plain) throw new Error('No card for Plain.');
+      expect(box(cardName('Banner').element()).top).toBeGreaterThan(box(plain).bottom);
+      expect(box(plain).width).toBeGreaterThanOrEqual(240);
     } finally {
       await page.viewport(414, 896);
     }
@@ -702,7 +705,7 @@ describe('the Documents page', () => {
 });
 
 describe('the template picker', () => {
-  it('shows two rows, the chosen one among them, and the rest at “Show all”, which stays open', async () => {
+  it('shows four cards beside the pages, the chosen one among them, and the rest at “Show all”, which stays open', async () => {
     await page.viewport(1_280, 900);
     try {
       const { keepTemplate } = show({
@@ -710,14 +713,15 @@ describe('the template picker', () => {
       });
       besideTheRail();
       await expect.element(card('Shaded')).toBeChecked();
-      // Two rows of the column's cards, the last place given to the chosen one further on.
+      // A card a row beside the pages, four of them, the last place given to the chosen one
+      // further on.
       const { perRow, rows } = rowsOf();
-      expect(rows).toBe(2);
-      expect(perRow).toBeGreaterThanOrEqual(2);
+      expect(perRow).toBe(1);
+      expect(rows).toBe(4);
       const ids = shownCards();
-      expect(ids).toHaveLength(perRow * 2);
+      expect(ids).toHaveLength(4);
       expect(ids.at(-1)).toBe('shaded');
-      expect(ids.slice(0, -1)).toEqual(TEMPLATE_IDS.slice(0, perRow * 2 - 1));
+      expect(ids.slice(0, -1)).toEqual(TEMPLATE_IDS.slice(0, 3));
 
       // "Show all" under the cards, naming how many there are.
       const more = showAll();
@@ -738,21 +742,21 @@ describe('the template picker', () => {
       expect(shownCards()).toEqual(TEMPLATE_IDS);
       await userEvent.click(fewer);
       expect(shownCards().at(-1)).toBe('editorial');
-      expect(shownCards()).toHaveLength(perRow * 2);
+      expect(shownCards()).toHaveLength(4);
     } finally {
       await page.viewport(414, 896);
     }
   });
 
-  it('holds two rows as the column’s width changes', async () => {
+  it('folds to four cards beside the pages and to two rows across the page', async () => {
     await page.viewport(1_280, 900);
     try {
       show();
       besideTheRail();
       await expect.element(card('Plain')).toBeChecked();
       const wide = rowsOf();
-      expect(wide.rows).toBe(2);
-      // Under 1280px the picker runs across the page, more cards a row.
+      expect(wide.rows).toBe(4);
+      // Under 1280px the picker runs across the page, more cards a row, in two rows.
       await page.viewport(1_000, 900);
       await expect.poll(() => rowsOf().perRow).toBeGreaterThan(wide.perRow);
       expect(rowsOf().rows).toBe(2);
