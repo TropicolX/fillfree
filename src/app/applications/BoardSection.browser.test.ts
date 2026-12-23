@@ -259,9 +259,13 @@ describe('the tracker’s board', () => {
     expect(row('Bosun').element().textContent).not.toMatch(/Step/);
     const note = row('Deck Officer').getByText('Step due today', { exact: true });
     expect(getComputedStyle(note.element()).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
-    const edge = (title: string) => getComputedStyle(row(title).element()).borderTopColor;
-    expect(edge('Deck Officer')).toBe(edge('Marine Planner'));
-    expect(edge('Deck Officer')).not.toBe(edge('Bosun'));
+    // Its own edge, as every card's, and inside it a 2px band of the highlighter, as a yellow
+    // line alone all but goes on white.
+    const look = (title: string) => getComputedStyle(row(title).element());
+    expect(look('Deck Officer').borderTopColor).toBe(look('Bosun').borderTopColor);
+    expect(look('Deck Officer').boxShadow).toBe('rgb(255, 228, 92) 0px 0px 0px 2px inset');
+    expect(look('Marine Planner').boxShadow).toBe(look('Deck Officer').boxShadow);
+    expect(look('Bosun').boxShadow).toBe('none');
   });
 
   it('stops Tab at a column with nothing in it, ringed round its well', async () => {

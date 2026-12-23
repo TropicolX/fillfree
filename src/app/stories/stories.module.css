@@ -285,7 +285,8 @@
   }
 }
 
-/* A card, with onboarding's card edge; the next to tell has the highlighter's. */
+/* A card, with onboarding's card edge; the next to tell has a band of the highlighter inside it, as
+   a yellow line alone all but goes on white (DESIGN 7, "The Stories head"). */
 .theme {
   position: relative;
   display: flex;
@@ -298,7 +299,7 @@
 }
 
 .theme[data-mark='next'] {
-  border-color: var(--highlighter);
+  box-shadow: inset 0 0 0 var(--highlighter-band) var(--highlighter);
 }
 
 /* The marker stays level with the name's first line, as a name of two lines would otherwise pull
