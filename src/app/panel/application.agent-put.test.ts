@@ -77,6 +77,18 @@ describe('the form’s view after the agent’s run', () => {
     expect(statusOf(run)).toBe('Filled all 2 fields. Check it before you go on.');
   });
 
+  it('says what the run put in beside what a fill would, where code can fill more', async () => {
+    const { app } = await looked(
+      (made) => {
+        made.ranHere(PUT);
+      },
+      [...FORM(), field('e6', 'Last name')],
+    );
+    const { run } = application(app.seen());
+    expect(run).toMatchObject({ state: 'ready', fillable: 1, total: 5, still: 2 });
+    expect(statusOf(run)).toBe('Ready to fill 1 of 5 fields. 2 are filled already.');
+  });
+
   it('counts nothing on another page, or once nothing it put in is kept', async () => {
     const { app } = await looked((made) => {
       made.ranHere({ ...PUT, address: 'https://jobs.example/harbourline/pilot' });

@@ -43,7 +43,14 @@ export const undoing = (desk: Desk) =>
     if (stands) await desk.lookNow();
     // Asked afresh: the look has put something new on show.
     const after = desk.seen();
-    if (after.is === 'application') desk.show({ ...after, undone: stuck });
+    if (after.is === 'application') {
+      // The ready line beside what's still in says so: what a run would fill now is the rest.
+      const run =
+        after.run.state === 'ready' && stuck.length > 0
+          ? { ...after.run, still: stuck.length }
+          : after.run;
+      desk.show({ ...after, run, undone: stuck });
+    }
     return true;
   };
 

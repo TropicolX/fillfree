@@ -17,7 +17,9 @@ export type RunState =
   | { state: 'nothing'; yours: number }
   /**
    * With `adding`, the jobs and schools a run adds to the form with its own "Add"; with `from`, the
-   * name of the profile it fills from, said where the person keeps more than one.
+   * name of the profile it fills from, said where the person keeps more than one; with `still`, how
+   * many fields hold what fillfree put in before: an agent's run that left some for a fill, or an
+   * undo that couldn't empty them.
    */
   | {
       state: 'ready';
@@ -25,6 +27,7 @@ export type RunState =
       total: number;
       adding?: { jobs: number; schools: number };
       from?: string;
+      still?: number;
     }
   | { state: 'filling' }
   /** The person stopped it, with fields still to fill. */
@@ -43,6 +46,10 @@ const addingWords = ({ jobs, schools }: { jobs: number; schools: number }) =>
     .filter(Boolean)
     .join(' and ');
 
+/** What fillfree filled before and is still in, after the ready line: " 7 are filled already." */
+const stillWords = (still = 0) =>
+  still === 0 ? '' : ` ${String(still)} ${still === 1 ? 'is' : 'are'} filled already.`;
+
 /** The run's state in a sentence, as screen readers hear it when it changes. */
 export function statusOf(run: RunState): string {
   switch (run.state) {
@@ -55,9 +62,10 @@ export function statusOf(run: RunState): string {
     case 'ready': {
       const adding = run.adding === undefined ? '' : addingWords(run.adding);
       const from = run.from === undefined ? '' : ` from ${run.from}`;
-      if (adding !== '' && run.fillable === 0) return `Ready to add ${adding}${from}.`;
+      const still = stillWords(run.still);
+      if (adding !== '' && run.fillable === 0) return `Ready to add ${adding}${from}.${still}`;
       const filling = `Ready to fill ${String(run.fillable)} of ${String(run.total)} ${fields(run.total)}${from}`;
-      return adding === '' ? `${filling}.` : `${filling}, and add ${adding}.`;
+      return adding === '' ? `${filling}.${still}` : `${filling}, and add ${adding}.${still}`;
     }
     case 'filling':
       return 'Filling the form.';

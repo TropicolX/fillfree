@@ -26,6 +26,10 @@ test('says what an undo left in on its own card, and “Show me” brings a fiel
     /^fillfree couldn’t take out what it filled in for .+\. Change it on the page\.$/,
   );
   await expect(still.getByText(/^Code E307/)).toBeVisible();
+  // The line over the card counts them, beside what a fill would do now.
+  await expect(runStatus(panel)).toHaveText(
+    /^Ready to fill \d+ of \d+ fields\. \d+ are filled already\.$/,
+  );
   const last = still.getByRole('listitem').last();
   const asked = ((await last.locator('span').first().textContent()) ?? '').replace(/[“”]/g, '');
   expect(asked).not.toBe('');

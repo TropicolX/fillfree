@@ -588,7 +588,8 @@ export function createApplication({
         return deal(now);
       };
       // What the agent's runs put into this form and it still holds: filled, as a fill's would be.
-      // Where nothing is left for fillfree to fill, the form stands as after a fill.
+      // Where nothing is left for fillfree to fill, the form stands as after a fill; where some is,
+      // the ready line says how many are filled already.
       const byAgent =
         agentPut?.tabId === tabId && agentPut.frame === frame && agentPut.address === address
           ? steps.filter(
@@ -598,9 +599,13 @@ export function createApplication({
           : 0;
       const start = startOf(steps, read, desk.adds, (profiles ?? 1) > 1);
       const run: RunState =
-        start.state === 'nothing' && byAgent > 0
-          ? { state: 'filled', filled: byAgent, total: steps.length, yours: start.yours }
-          : start;
+        byAgent === 0
+          ? start
+          : start.state === 'nothing'
+            ? { state: 'filled', filled: byAgent, total: steps.length, yours: start.yours }
+            : start.state === 'ready'
+              ? { ...start, still: byAgent }
+              : start;
       // The form the agent's stop holds, read by a look begun after the stop: asked from now on.
       if (stopAt?.tabId === tabId && stopAt.frame === frame && mine > stopAt.since) {
         stopAt.read = true;

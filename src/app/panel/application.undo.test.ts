@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Field, FieldOption } from '../../page/snapshot/fields';
 import { application, field, opened, settled } from './application-world';
+import { statusOf } from './run-words';
 
 /* The side panel taking back what a run filled, and nothing that's the person's. */
 
@@ -52,6 +53,8 @@ describe('undoing a fill from the side panel', () => {
       undoable: false,
       undone: [],
     });
+    // Nothing of the run's is in the form, so the line counts nothing filled.
+    expect(statusOf(application(app.seen()).run)).toBe('Ready to fill 3 of 4 fields.');
   });
 
   it('isn’t lost when it’s pressed while a card’s answer is still on its way: it waits, then undoes', async () => {
@@ -133,6 +136,10 @@ describe('undoing a fill from the side panel', () => {
       { id: 'e1', asked: 'First name' },
       { id: 'e3', asked: 'Email' },
     ]);
+    // The line over them counts them too: a run now would fill only the one it took out.
+    expect(statusOf(application(app.seen()).run)).toBe(
+      'Ready to fill 1 of 4 fields. 2 are filled already.',
+    );
   });
 
   it('when the page stops answering partway, says which answers are still in the form', async () => {
