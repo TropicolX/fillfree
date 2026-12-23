@@ -83,7 +83,7 @@ export function StoryGaps({
   const moved = useRef(false);
   useEffect(() => {
     if (!moved.current) return;
-    questions.current?.querySelector<HTMLElement>('button, input')?.focus();
+    questions.current?.querySelector<HTMLElement>('button, input, textarea')?.focus();
   }, [at, unit]);
 
   const next = (given?: StoryDraft) => {
@@ -136,6 +136,7 @@ export function StoryGaps({
             </p>
             <Field
               aria-labelledby={asked}
+              grows
               value={typed}
               onChange={setTyped}
               placeholder="For example, I redid the rota"

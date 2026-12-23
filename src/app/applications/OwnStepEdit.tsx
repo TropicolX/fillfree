@@ -33,7 +33,7 @@ export function OwnStepEdit({
     cancel.current = onCancel;
   });
   useEffect(() => {
-    form.current?.querySelector('input')?.focus();
+    form.current?.querySelector('textarea')?.focus();
   }, []);
   // Escape anywhere in it leaves it, from the field or a button alike.
   useEffect(() => {
@@ -60,6 +60,7 @@ export function OwnStepEdit({
       >
         <Field
           label="Step"
+          grows
           value={draft.words}
           maxLength={OWN_WORDS_MOST}
           {...(draft.error === undefined ? {} : { error: draft.error })}

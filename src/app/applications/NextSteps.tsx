@@ -85,7 +85,7 @@ export function NextSteps({
 
   const boxOf = (step: string) =>
     part.current?.querySelector<HTMLElement>(`[data-step="${CSS.escape(step)}"] input`);
-  const field = () => part.current?.querySelector<HTMLElement>('[data-adding] input');
+  const field = () => part.current?.querySelector<HTMLElement>('[data-adding] textarea');
   /** What's done's toggle, there once a step is ticked: where focus goes with no add row. */
   const doneToggle = () => part.current?.querySelector<HTMLElement>('[data-done] button');
 
@@ -420,6 +420,7 @@ export function NextSteps({
           <div className={styles['addingWords']} data-adding>
             <Field
               label="Add a next step"
+              grows
               value={words}
               maxLength={WORDS_MOST}
               onChange={setWords}

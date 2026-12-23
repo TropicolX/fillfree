@@ -7,6 +7,7 @@ import { MOST_WHY_LINE, type Why } from '../../tracker/record';
 import { Button } from '../../ui/components/Button';
 import card from '../../ui/components/card.module.css';
 import { SayIt, type Speech } from '../../ui/components/SayIt';
+import { LineBox } from '../../ui/components/LineBox';
 import tap from '../../ui/components/tap-card.module.css';
 import styles from './saving.module.css';
 import { whyAsks } from './why-here';
@@ -95,7 +96,7 @@ export function WhyOnSave({
   const lineId = useId();
   const [drew, setDrew] = useState<ReadonlySet<Key>>(new Set());
   const [line, setLine] = useState('');
-  const lineBox = useRef<HTMLInputElement>(null);
+  const lineBox = useRef<HTMLTextAreaElement>(null);
   const why = whyOf(drew, line);
   const { now, failed } = useKeptAsTheyGo(why, keep);
   return (
@@ -145,10 +146,11 @@ export function WhyOnSave({
           {({ trigger, states }) => (
             <>
               <div className={tap['line']}>
-                <input
-                  ref={lineBox}
+                <LineBox
+                  box={lineBox}
+                  words={line}
                   id={lineId}
-                  className={tap['box']}
+                  className={`${tap['box'] ?? ''} ${tap['grows'] ?? ''}`}
                   maxLength={MOST_WHY_LINE}
                   value={line}
                   onChange={(event) => {

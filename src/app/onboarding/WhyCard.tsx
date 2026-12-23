@@ -12,6 +12,7 @@ import moment from '../../ui/components/moment.module.css';
 import { SayIt, type Speech } from '../../ui/components/SayIt';
 import { useScrolled } from './use-scrolled';
 import { AREAS, areaTap, ASKS_ABOUT, sentenceOf, WANTS } from './why';
+import { LineBox } from '../../ui/components/LineBox';
 import styles from '../../ui/components/tap-card.module.css';
 
 /** What the person answered: the words that go in, the chips they tapped, and whether they changed
@@ -121,7 +122,7 @@ export function WhyCard({
   useGrow(draftBox, draft?.words);
   // A draft just written lands over its box, where motion is wanted.
   const landing = useDraftLanding();
-  const lineBox = useRef<HTMLInputElement>(null);
+  const lineBox = useRef<HTMLTextAreaElement>(null);
   const firstChip = useRef<HTMLButtonElement>(null);
   const firstArea = useRef<HTMLButtonElement>(null);
   const showing = draft !== undefined ? 'draft' : about && asking !== undefined ? 'about' : 'taps';
@@ -360,10 +361,11 @@ export function WhyCard({
             {({ trigger, states }) => (
               <>
                 <div className={styles['line']}>
-                  <input
-                    ref={lineBox}
+                  <LineBox
+                    box={lineBox}
+                    words={line}
                     id={lineId}
-                    className={styles['box']}
+                    className={`${styles['box'] ?? ''} ${styles['grows'] ?? ''}`}
                     value={line}
                     onChange={(event) => {
                       setLine(event.target.value);

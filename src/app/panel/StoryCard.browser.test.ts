@@ -293,7 +293,7 @@ describe('the story card', () => {
     await expect.element(part).toHaveAttribute('placeholder', 'For example, I redid the rota');
     // The whole example shows: a cut one reads as the start of an answer.
     const box = part.element();
-    if (!(box instanceof HTMLInputElement)) throw new Error('No box.');
+    if (!(box instanceof HTMLTextAreaElement)) throw new Error('No box.');
     const style = getComputedStyle(box);
     const pen = document.createElement('canvas').getContext('2d');
     if (pen === null) throw new Error('No canvas.');

@@ -106,7 +106,7 @@ export function GetReady({
 
   const boxOf = (step: string) =>
     part.current?.querySelector<HTMLElement>(`[data-step="${CSS.escape(step)}"] input`);
-  const field = () => part.current?.querySelector<HTMLElement>('[data-adding] input');
+  const field = () => part.current?.querySelector<HTMLElement>('[data-adding] textarea');
   // Once the steps show it, whether before a change's answer or after.
   useLayoutEffect(() => {
     const want = follow.current;
@@ -319,6 +319,7 @@ export function GetReady({
         >
           <Field
             label="Add a step"
+            grows
             value={words}
             maxLength={OWN_WORDS_MOST}
             onChange={setWords}

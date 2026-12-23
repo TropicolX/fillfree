@@ -369,7 +369,7 @@ describe('the tap card in the side panel', () => {
     await expect.element(page.getByText('What for?')).toBeVisible();
     // The taps say how, so the example is a line of one row, not the answer's heart.
     const example = page.getByLabelText('A real example (optional)');
-    expect(example.element().tagName).toBe('INPUT');
+    await expect.element(example).toHaveAttribute('rows', '1');
 
     await userEvent.click(page.getByRole('button', { name: 'Sort by deadline' }));
     await userEvent.click(page.getByRole('button', { name: 'Keeping a crossing on time' }));

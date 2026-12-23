@@ -135,6 +135,12 @@ textarea.box {
   padding-right: var(--target);
 }
 
+/* The line's box is as tall as its words. */
+textarea.box.grows {
+  max-height: 60vh;
+  resize: none;
+}
+
 /* The draft's box sizes with the card, so it has no grip of its own to drag: dragging it shoved
    the card about in a panel held to the window. */
 textarea.box.gives {

@@ -9,6 +9,7 @@ import {
   type TextFieldProps,
 } from 'react-aria-components';
 import { grow, useGrow } from '../grow';
+import { LineBox } from './LineBox';
 import styles from './field.module.css';
 
 export interface FieldProps extends Omit<TextFieldProps, 'className' | 'style' | 'children'> {
@@ -25,6 +26,11 @@ export interface FieldProps extends Omit<TextFieldProps, 'className' | 'style' |
   placeholder?: string;
   /** A text area for longer answers. */
   multiline?: boolean;
+  /**
+   * For a line of the person's own words, such as a next step: one line that grows as they wrap,
+   * where an input would run them out of sight. A name, an address or a number is an input's.
+   */
+  grows?: boolean;
   /**
    * A mark at the start of the box, such as the search's magnifier, for the eye only: what's typed
    * starts after it.
@@ -46,15 +52,19 @@ export function Field({
   error,
   placeholder,
   multiline,
+  grows,
   start,
   end,
   action,
   ...props
 }: FieldProps) {
-  const input = [styles['input'], multiline && styles['textarea']].filter(Boolean).join(' ');
+  const input = [styles['input'], multiline && styles['textarea'], grows && styles['grows']]
+    .filter(Boolean)
+    .join(' ');
   // A text area is as tall as what's in it, set from outside or typed, so all of it shows.
   const area = useRef<HTMLTextAreaElement>(null);
-  useGrow(area, multiline === true ? (props.value ?? props.defaultValue ?? '') : undefined);
+  const words = props.value ?? props.defaultValue ?? '';
+  useGrow(area, multiline === true ? words : undefined);
   const box = multiline ? (
     <TextArea
       ref={area}
@@ -64,6 +74,8 @@ export function Field({
         grow(event.currentTarget);
       }}
     />
+  ) : grows ? (
+    <LineBox box={area} words={words} className={input} placeholder={placeholder} />
   ) : (
     <Input className={input} placeholder={placeholder} />
   );
