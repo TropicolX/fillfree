@@ -3,6 +3,7 @@ import { CHOICES, Standing, type StandingTopic } from '../../bank/standing';
 import { Button } from '../../ui/components/Button';
 import { Pills } from '../../ui/components/Pills';
 import { SalaryRangeFields, StartDate } from './AnswerFields';
+import { SELF_ID, SELF_ID_WHY } from './answer-once-questions';
 import styles from './answer-once.module.css';
 
 /*
@@ -116,6 +117,7 @@ export function AnswerCard({
           }}
         />
       )}
+      {SELF_ID.includes(topic) && <p className={styles['note']}>{SELF_ID_WHY}</p>}
       {onDeclineAll !== undefined && (
         <div>
           <Button variant="link" onPress={onDeclineAll}>

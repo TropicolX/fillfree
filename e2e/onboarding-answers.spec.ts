@@ -287,6 +287,47 @@ test('"prefer not to say to all of these" answers the self-ID questions most for
   );
 });
 
+/** Why each self-ID question is asked, on its card. */
+const WHY = 'Job forms ask this as a voluntary question. fillfree never shows it to an AI.';
+
+test('each self-ID question says why it’s asked, under its answers and over the way to decline them all', async ({
+  page,
+  extensionId,
+}) => {
+  await atAnswers(page, extensionId);
+  await page.keyboard.press('2');
+  await expect(question(page, 'When could you start?')).toBeFocused();
+  await page.keyboard.press('1');
+  await expect(question(page, 'What salary are you after?')).toBeFocused();
+  // Salary isn't one of them: it has its own line.
+  await expect(page.getByText(WHY, { exact: true })).toHaveCount(0);
+  await page.keyboard.press('1');
+
+  const decline = page.getByRole('button', { name: 'Prefer not to say to all of these' });
+  for (const [asked, answers] of [
+    [
+      'How do you describe your gender?',
+      page.getByRole('group', { name: 'How do you describe your gender?' }),
+    ],
+    // Ethnicity's groups are ticked, then saved.
+    ['Which of these describe you?', page.getByRole('button', { name: 'Save', exact: true })],
+  ] as const) {
+    await expect(question(page, asked)).toBeFocused();
+    // The card answered goes as the next lands: measured once it's the only one.
+    await expect(page.getByText(WHY, { exact: true })).toHaveCount(1);
+    const [above, why, below] = await Promise.all([
+      answers.boundingBox(),
+      page.getByText(WHY, { exact: true }).boundingBox(),
+      decline.boundingBox(),
+    ]);
+    if (above === null || why === null || below === null) throw new Error(`${asked} isn’t drawn.`);
+    expect(why.y, asked).toBeGreaterThanOrEqual(above.y + above.height);
+    expect(why.y + why.height, asked).toBeLessThanOrEqual(below.y);
+    // On to the next: the gender card's first answer.
+    if (asked === 'How do you describe your gender?') await page.keyboard.press('1');
+  }
+});
+
 /** The step at "More about you": the questions before it answered, the self-ID ones declined. */
 async function atMore(page: Page, extensionId: string) {
   await atAnswers(page, extensionId);

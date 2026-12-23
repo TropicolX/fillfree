@@ -31,6 +31,14 @@ export const QUESTIONS: readonly { topic: StandingTopic; leaveOut?: string }[] =
 export const SELF_ID: readonly StandingTopic[] = ['gender', 'ethnicity', 'disability', 'veteran'];
 
 /**
+ * Why each of SELF_ID is asked, on its card over "prefer not to say to all of these": forms ask it,
+ * and it's never an AI's (DESIGN 6, Self-ID on "answer once"). Only where a form asks is the
+ * step's foot.
+ */
+export const SELF_ID_WHY =
+  'Job forms ask this as a voluntary question. fillfree never shows it to an AI.';
+
+/**
  * The self-ID questions fewer forms ask, the same way. Until one is answered or left on its own
  * they stand as one card, "More about you", and its "Answer them now" brings theirs.
  */
