@@ -1,3 +1,5 @@
+import { saysNumber } from '../writing/says-number';
+
 /**
  * The four pieces a told story needs (SPEC 4.14's strength bar), and which it has, found in code
  * as SPEC's nudges are, with no model asked: what was going on, their part, how it ended, and a
@@ -17,14 +19,17 @@ export const PIECE_NAMES: Readonly<Record<Piece, string>> = {
 /** Their own part: the story said with "I", "my" or "me". One told only as "we" asks for it. */
 const THEIR_PART = /\b(i|i'm|i've|i'd|my|me|myself)\b/i;
 
-/** How it ended, in the words a story ends with. */
+/** How it ended, in the words a story ends with: "it worked", and not "I worked with". */
 const ENDING =
-  /\b(in the end|eventually|finally|ended|end result|result(ed)?|so (we|i|it)|shipped|launched|delivered|finished|worked|didn't work|did not work|went live|on time|late|learn(ed|t)|since then|now (we|i|it))\b/i;
+  /\b(in the end|eventually|finally|ended|end result|result(ed)?|so (it|they|nobody|everyone)|shipped|launched|delivered|finished|(it|that|this|which|they) (all )?(worked|held)|worked (out|well)|didn't work|did not work|went live|on time|late|learn(ed|t)|since then|now (we|i|it))\b/i;
 
-/** A figure: digits, a percentage, or any number in words. */
-const NUMBER =
-  // A number in words is one only as a whole word, in any language's letters: "tenía" isn't "ten".
-  /\d|(?<![\p{L}\p{N}])(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(thir|four|fif|six|seven|eigh|nine)teen|(twen|thir|for|fif|six|seven|eigh|nine)ty|(hundred|thousand|million|billion|dozen)s?|half|double|twice)(?![\p{L}\p{N}])/iu;
+/**
+ * What they did about it, then what came after: "so I put both plans side by side, and we went
+ * later", "so I swapped the shifts and we kept every crossing". With nothing after, that's their
+ * part and no ending: "so I took the crossing."
+ */
+const DID_THEN =
+  /\bso (we|i)\b[^,.;:!?\n—–]*(([,.;:!?\n—–]|\s-\s)+\s*[\p{L}\p{N}]|\sand (we|it|they|nobody|everyone)\b)/iu;
 
 /** The pieces a story's own words have. */
 export function piecesIn(words: string): ReadonlySet<Piece> {
@@ -33,8 +38,8 @@ export function piecesIn(words: string): ReadonlySet<Piece> {
   if (said === '') return found;
   found.add('situation');
   if (THEIR_PART.test(said)) found.add('part');
-  if (ENDING.test(said)) found.add('ending');
-  if (NUMBER.test(said)) found.add('number');
+  if (ENDING.test(said) || DID_THEN.test(said)) found.add('ending');
+  if (saysNumber(said)) found.add('number');
   return found;
 }
 
@@ -53,7 +58,7 @@ export function storyPieces({
 }): ReadonlySet<Piece> {
   const has = new Set(piecesIn(words));
   if (taps.length > 0) has.add('ending');
-  if (facts.some(({ text, confirmed }) => confirmed && NUMBER.test(text))) has.add('number');
+  if (facts.some(({ text, confirmed }) => confirmed && saysNumber(text))) has.add('number');
   return has;
 }
 

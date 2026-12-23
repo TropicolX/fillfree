@@ -36,17 +36,40 @@ describe('a told story’s gaps, found in code', () => {
     expect(followUps('')).toEqual([]);
   });
 
-  it('knows a figure in any words, not only the round ones', () => {
-    for (const figure of ['eleven', 'fifteen', 'nineteen', 'forty', 'sixty', 'ninety', 'dozens']) {
-      expect(piecesIn(`We carried ${figure} passengers across.`).has('number')).toBe(true);
+  it('takes what they did for an ending only where something comes after it', () => {
+    for (const told of [
+      'Two leads wanted different dates, so I put both plans side by side, and we went later.',
+      'Handoffs kept slipping, so I set up a weekly review with the engineers. We hit every date.',
+      'The rota left the harbour short, so I swapped the shifts — nobody sailed two nights running.',
+      'The rota was short, so we swapped the shifts - and nobody sailed two nights running.',
+      'The rota left us short, so I swapped shifts and we kept every crossing.',
+      'I swapped the ferry rota round so nobody sailed two nights running.',
+    ]) {
+      expect(piecesIn(told).has('ending'), told).toBe(true);
     }
-    expect(piecesIn('We carried the passengers across.').has('number')).toBe(false);
+    for (const told of [
+      'Two leads wanted different launch dates, so I put both plans side by side.',
+      'The skipper was ill, so I took the crossing.',
+      'Four of the crew were off sick, so I covered for Tunde and ran the handover.',
+      'I take on too much and rush, so I plan my week before I say yes…',
+    ]) {
+      expect(piecesIn(told).has('ending'), told).toBe(false);
+    }
   });
 
-  it('reads a number in words only as a whole word, in any language', () => {
-    expect(piecesIn('Cada equipo tenía su idea, así que los reuní.').has('number')).toBe(false);
-    expect(piecesIn('Tenía dos semanas.').has('number')).toBe(false);
-    expect(piecesIn('We were ten, then twelve.').has('number')).toBe(true);
+  it('knows that it worked from that they worked with someone', () => {
+    for (const told of ['I moved the buoys. It worked.', 'It all held.', 'It worked out well.']) {
+      expect(piecesIn(told).has('ending'), told).toBe(true);
+    }
+    for (const told of ['I worked with Tunde on the rota.', 'I’ve worked with radar for years.']) {
+      expect(piecesIn(told).has('ending'), told).toBe(false);
+    }
+  });
+
+  it('knows a figure in any words, and “one” only where it counts something', () => {
+    expect(piecesIn('We carried fifteen passengers across.').has('number')).toBe(true);
+    expect(piecesIn('We carried the passengers across.').has('number')).toBe(false);
+    expect(piecesIn('One of my crew saw it differently.').has('number')).toBe(false);
   });
 
   it('reads a curly apostrophe as a straight one', () => {

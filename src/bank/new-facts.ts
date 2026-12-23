@@ -1,4 +1,5 @@
 import type { Profile } from '../profiles/profile';
+import { saysNumber } from '../writing/says-number';
 import type { BankEntry } from './entry';
 
 /*
@@ -11,13 +12,6 @@ import type { BankEntry } from './entry';
 
 /** They're in it: "I", "we", "my team", "our crew". */
 const THEM = /\b(i|we|my (team|crew|group|unit)|our (team|crew|group|unit))\b/i;
-
-/**
- * A figure: a number, a share, or a count in words, as a whole word in any language's letters:
- * "Tenía" isn't "ten".
- */
-const FIGURE =
-  /(\d|(?<![\p{L}\p{N}])(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|dozens?|hundreds?|thousands?|half|twice|double|triple)(?![\p{L}\p{N}]))/iu;
 
 /** A result: something they did that changed something. */
 const RESULT =
@@ -86,7 +80,7 @@ export function newFacts(written: string, known: readonly string[]): string[] {
     const words = sentence.split(/\s+/).length;
     if (words < FEWEST || words > MOST || sentence.length > LONGEST) continue;
     if (/@|https?:|www\./i.test(sentence)) continue;
-    if (!THEM.test(sentence) || !FIGURE.test(sentence) || !RESULT.test(sentence)) continue;
+    if (!THEM.test(sentence) || !saysNumber(sentence) || !RESULT.test(sentence)) continue;
     const said = plain(sentence);
     // A resume line leaves out its subject ("Trained three deckhands"), so one is known without
     // it too.
