@@ -186,6 +186,8 @@ test('writes the answer as they chose in Settings: the spelling they picked, kep
   const { panel, writings, card } = await atTheStoryCard(context, page, extensionId, async () => {
     await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
     const section = page.getByRole('region', { name: 'How fillfree writes as you' });
+    // With nothing of theirs to tell it from, spelling waits under "Choose them myself".
+    await section.getByRole('button', { name: 'Choose them myself' }).click();
     await section.getByText('American', { exact: true }).click();
     await section.getByText('Keep it close to how I said it', { exact: true }).click();
     // Each is kept as it's made, without waiting on the screen: the test waits for the writes.

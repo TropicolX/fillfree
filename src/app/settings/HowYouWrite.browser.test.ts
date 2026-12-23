@@ -219,20 +219,9 @@ describe('settings’ “How fillfree writes as you”', () => {
     expect(chosen).toEqual([['sentences', 'short']]);
   });
 
-  it('where it can’t tell yet, lights what fillfree uses and says so in each row it can’t', async () => {
+  it('where it can’t tell yet, lights what fillfree uses, and folds the rows with nothing to light into one line', async () => {
     show({ voice: {}, chosen: { spelling: 'american' } });
 
-    for (const name of ['Sentences', '“I” or “we”']) {
-      await expect
-        .element(row(name))
-        .toHaveAccessibleDescription('Not enough of your writing to tell yet.');
-    }
-    await expect.element(radio('Short')).not.toBeChecked();
-    await expect.element(radio('Medium')).not.toBeChecked();
-    await expect.element(radio('Long')).not.toBeChecked();
-    await expect.element(radio('“I”')).not.toBeChecked();
-    await expect.element(radio('Mostly “I”')).not.toBeChecked();
-    await expect.element(radio('“We” as often')).not.toBeChecked();
     for (const [name, lit] of [
       ['Contractions', 'Use them'],
       ['Words', 'Everyday'],
@@ -244,7 +233,67 @@ describe('settings’ “How fillfree writes as you”', () => {
     }
     await expect.element(radio('American')).toBeChecked();
     await expect.element(row('Spelling')).toHaveAccessibleDescription('Your choice.');
+    // Sentences and "I" or "we" have nothing to light: no pills, one line naming them.
+    await expect.element(row('Sentences')).not.toBeInTheDocument();
+    await expect.element(row('“I” or “we”')).not.toBeInTheDocument();
+    const fold = page.getByRole('button', { name: 'Choose them myself' });
+    await expect
+      .element(fold)
+      .toHaveAccessibleDescription(
+        'Not enough of your writing to tell yet: Sentences and “I” or “we”.',
+      );
     await expect.element(page.getByText(/hasn’t enough of your writing/)).not.toBeInTheDocument();
+  });
+
+  it('opens the folded rows in their places, nothing lit, with the focus on the first', async () => {
+    show({ voice: {}, chosen: { spelling: 'american' } });
+
+    await page.getByRole('button', { name: 'Choose them myself' }).click();
+    await expect.element(row('Sentences')).toBeInTheDocument();
+    const names = page
+      .getByRole('radiogroup')
+      .elements()
+      .map((group) => group.getAttribute('aria-label'));
+    expect(names.slice(-5)).toEqual([
+      'Sentences',
+      'Contractions',
+      'Spelling',
+      'Words',
+      '“I” or “we”',
+    ]);
+    for (const name of ['Sentences', '“I” or “we”']) {
+      await expect
+        .element(row(name))
+        .toHaveAccessibleDescription('Not enough of your writing to tell yet.');
+    }
+    for (const name of ['Short', 'Medium', 'Long', '“I”', 'Mostly “I”', '“We” as often']) {
+      await expect.element(radio(name)).not.toBeChecked();
+    }
+    await expect.element(radio('Short')).toHaveFocus();
+    await expect
+      .element(page.getByRole('button', { name: /^Choose (them|it) myself$/ }))
+      .not.toBeInTheDocument();
+  });
+
+  it('names one folded row as “it”, and keeps a row given back to nothing where it is', async () => {
+    const { chosen } = show({ voice: {}, chosen: { spelling: 'american', self: 'i' } });
+
+    await expect
+      .element(page.getByRole('button', { name: 'Choose it myself' }))
+      .toHaveAccessibleDescription('Not enough of your writing to tell yet: Sentences.');
+
+    await page.getByRole('button', { name: 'Let fillfree work it out for your spelling' }).click();
+    await expect
+      .element(row('Spelling'))
+      .toHaveAccessibleDescription('Not enough of your writing to tell yet.');
+    await expect.element(radio('British')).not.toBeChecked();
+    await expect.element(radio('American')).not.toBeChecked();
+    await expect.element(radio('British')).toHaveFocus();
+    // Only the row given back stays; the one never shown is still in the line.
+    await expect
+      .element(page.getByRole('button', { name: 'Choose it myself' }))
+      .toHaveAccessibleDescription('Not enough of your writing to tell yet: Sentences.');
+    expect(chosen).toEqual([['spelling', undefined]]);
   });
 
   it('keeps what fillfree uses as their choice when they press it, and gives it back to that', async () => {

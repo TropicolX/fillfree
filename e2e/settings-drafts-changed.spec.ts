@@ -67,8 +67,11 @@ test('says it learns from the drafts they changed, and forgets them all, with an
   await expect(page.getByText('fillfree forgot the 3 drafts you changed.')).toBeVisible();
   await expect(section.getByRole('heading', { name: 'How fillfree writes as you' })).toBeFocused();
   await expect(section.getByText(/^Learned from/u)).toHaveCount(0);
-  // The story alone is too little to say how long their sentences run.
-  await expect(sentences).not.toHaveAccessibleDescription(SIX);
+  // The story alone is too little to say how long their sentences run: the row folds into the line.
+  await expect(sentences).toHaveCount(0);
+  await expect(
+    section.getByText(/^Not enough of your writing to tell yet: Sentences\b/u),
+  ).toBeVisible();
   expect(await readStore(page, 'fillfree', 'changes')).toEqual([]);
 
   await page.getByRole('button', { name: 'Undo' }).click();
