@@ -7,7 +7,7 @@ import '../tokens.css';
 import '../base.css';
 import { OneForYou } from './OneForYou';
 
-/* The card that needs the person is drawn in dark as light draws it (DESIGN 5.1). */
+/* The card that needs the person is gold in dark, and so is all that's on it (DESIGN 5.1). */
 
 afterEach(() => {
   delete document.documentElement.dataset['theme'];
@@ -50,10 +50,20 @@ async function drawn(theme: 'light' | 'dark') {
   return seen;
 }
 
-it('draws “One for you” in dark as light draws it, its yellow kept', async () => {
+it('draws “One for you” on cream in light and on gold in dark, its answers wells in it', async () => {
   const light = await drawn('light');
   const dark = await drawn('dark');
 
-  expect(dark).toEqual(light);
-  expect(dark.card[0]).toBe('rgb(255, 248, 214)');
+  expect(light.card[0]).toBe('rgb(255, 248, 214)');
+  expect(light.answer[0]).toBe('rgb(255, 255, 255)');
+  expect(dark.card).toEqual(['rgb(57, 44, 6)', 'rgb(242, 220, 106)', 'rgb(255, 251, 232)', 'dark']);
+  expect(dark.title[2]).toBe('rgb(255, 228, 92)');
+  expect(dark.question[2]).toBe('rgb(255, 251, 232)');
+  expect(dark.caption[2]).toBe('rgb(217, 209, 168)');
+  // The panel's own well there is navy: on the card it's the card's gold, deeper.
+  expect(dark.answer.slice(0, 3)).toEqual([
+    'rgb(37, 28, 3)',
+    'rgb(184, 160, 82)',
+    'rgb(255, 251, 232)',
+  ]);
 });

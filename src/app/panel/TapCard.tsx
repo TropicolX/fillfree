@@ -284,7 +284,7 @@ export function TapCard({
       ? {
           className: `${card['card'] ?? ''} ${holds}`,
           'aria-labelledby': `${title} ${asked}`,
-          'data-theme': 'light',
+          'data-ground': 'attention',
         }
       : { className: `${styles['inside'] ?? ''} ${holds}` };
   const lead = inside === undefined ? 'primary' : 'secondary';

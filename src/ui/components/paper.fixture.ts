@@ -1,5 +1,5 @@
 /*
- * A light card rising in as paper (DESIGN 5.1, "The card that needs you stays light"): held part
+ * A card rising in as paper (DESIGN 5.1, "The card that needs you is gold in dark"): held part
  * of the way through, the card and all it sits in are drawn whole, and only what's on it is faded.
  */
 

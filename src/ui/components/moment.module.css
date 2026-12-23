@@ -12,9 +12,9 @@
 }
 
 /*
- * A light card rising in, as `.up` does, but as paper (DESIGN 5.1, "The card that needs you stays
- * light"): the card comes whole and rises, and what's on it fades in on it. Faded whole, its light
- * went through the dark under it, a muddy grey for a third of a second. Hidden till its moment, so
+ * A card that needs the person rising in, as `.up` does, but as paper (DESIGN 5.1, "The card that
+ * needs you is gold in dark"): the card comes whole and rises, and what's on it fades in on it, so
+ * it's there to read on from its first frame, in its own colour. Hidden till its moment, so
  * a card held back by `data-at` isn't drawn early, and whole from its first frame: `in` in one step
  * at its start. Hidden by opacity, not `visibility`, so a card that takes focus as it comes still
  * can. What's on it fades with the card's own delay, carried as `--paper-at`, since base.css sets
@@ -29,7 +29,7 @@
     in var(--moment-up) steps(1, jump-start) var(--paper-at) both;
 }
 
-:where(.paper:not([data-arrived]) > [data-theme='light'] > *) {
+:where(.paper:not([data-arrived]) > [data-ground='attention'] > *) {
   animation: in var(--moment-up) var(--ease-out) var(--paper-at, 0s) both;
 }
 

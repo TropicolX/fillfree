@@ -163,7 +163,7 @@ export function WhyCard({
       </p>
     );
     return (
-      <section className={card['card']} aria-labelledby={title} data-theme="light">
+      <section className={card['card']} aria-labelledby={title} data-ground="attention">
         {heading}
         {saved === false ? (
           <div className={styles['unkept']}>
@@ -245,7 +245,7 @@ export function WhyCard({
     return (
       <section
         className={`${card['card'] ?? ''} ${styles['fits'] ?? ''}`}
-        data-theme="light"
+        data-ground="attention"
         aria-labelledby={title}
         data-fits=""
       >
@@ -313,7 +313,7 @@ export function WhyCard({
     return (
       <section
         className={`${card['card'] ?? ''} ${styles['fits'] ?? ''}`}
-        data-theme="light"
+        data-ground="attention"
         aria-labelledby={title}
         data-fits=""
       >
@@ -423,7 +423,7 @@ export function WhyCard({
   return (
     <section
       className={`${card['card'] ?? ''} ${styles['fits'] ?? ''} ${styles['holds'] ?? ''}`}
-      data-theme="light"
+      data-ground="attention"
       aria-labelledby={title}
       data-fits=""
     >

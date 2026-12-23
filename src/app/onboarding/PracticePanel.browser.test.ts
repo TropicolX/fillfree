@@ -96,7 +96,7 @@ it('brings its card in whole over the dark, only what’s on it fading in, once 
           entries: [],
           card: createElement(
             'section',
-            { 'data-theme': 'light' },
+            { 'data-ground': 'attention' },
             createElement('p', null, 'Why this job?'),
           ),
           onFill: none,
@@ -129,7 +129,7 @@ it('brings its card in whole over the dark, only what’s on it fading in, once 
 /** A card that takes focus as it comes, as the why card's first choice does after the fill. */
 const asking = createElement(
   'section',
-  { 'data-theme': 'light' },
+  { 'data-ground': 'attention' },
   createElement(
     'button',
     { ref: (button: HTMLButtonElement | null) => button?.focus(), type: 'button' },
@@ -175,7 +175,7 @@ it('shows at once what its card adds once it has arrived, not with the card’s 
           entries: [],
           card: createElement(
             'section',
-            { 'data-theme': 'light' },
+            { 'data-ground': 'attention' },
             lines.map((line) => createElement('p', { key: line }, line)),
           ),
           onFill: none,

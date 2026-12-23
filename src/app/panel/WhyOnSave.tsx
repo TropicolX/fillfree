@@ -100,7 +100,7 @@ export function WhyOnSave({
   const why = whyOf(drew, line);
   const { now, failed } = useKeptAsTheyGo(why, keep);
   return (
-    <div className={`${card['card'] ?? ''} ${styles['why'] ?? ''}`} data-theme="light">
+    <div className={`${card['card'] ?? ''} ${styles['why'] ?? ''}`} data-ground="attention">
       {/* The question, and why it's asked now, before the chips that answer it. */}
       <div className={styles['asked']}>
         <h3 id={asked} className={card['question']}>

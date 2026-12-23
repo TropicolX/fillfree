@@ -71,12 +71,9 @@ for (const theme of ['light', 'dark'] as const) {
       await openGallery(page, extensionId, theme);
       const focus = await page.evaluate(() => {
         const style = getComputedStyle(document.documentElement);
-        // A card that needs the person is light in dark too (DESIGN 5.1), its ring light's.
-        const card = document.querySelector('[data-theme="dark"] [data-theme="light"]');
         return {
           panel: style.getPropertyValue('--focus').trim(),
           brand: style.getPropertyValue('--focus-on-brand').trim(),
-          card: card === null ? '' : getComputedStyle(card).getPropertyValue('--focus').trim(),
         };
       });
       // Tab through the page, checking every button it lands on; the fields between are skipped.
@@ -113,7 +110,6 @@ for (const theme of ['light', 'dark'] as const) {
             })(element).trim(),
             outline: `${style.outlineStyle} ${style.outlineWidth} ${style.outlineOffset}`,
             colour: style.outlineColor,
-            inCard: element.closest('[data-theme="dark"] [data-theme="light"]') !== null,
           };
         });
         if (ring.tag !== 'BUTTON') continue;
@@ -127,11 +123,7 @@ for (const theme of ['light', 'dark'] as const) {
           continue;
         }
         expect(ring.outline, ring.name).toBe('solid 2px 2px');
-        const expected = ON_BRAND.has(ring.name)
-          ? focus.brand
-          : ring.inCard
-            ? focus.card
-            : focus.panel;
+        const expected = ON_BRAND.has(ring.name) ? focus.brand : focus.panel;
         expect(
           await page.evaluate((hex) => {
             const probe = document.createElement('i');

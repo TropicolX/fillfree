@@ -214,7 +214,11 @@ export function StoryCard({
   if (step === 'closed') {
     if (inside !== undefined) return null;
     return (
-      <section className={card['card']} aria-labelledby={`${title} ${asked}`} data-theme="light">
+      <section
+        className={card['card']}
+        aria-labelledby={`${title} ${asked}`}
+        data-ground="attention"
+      >
         {heading()}
         <p role="status" className={styles['closed']}>
           {kept(story)
@@ -247,7 +251,11 @@ export function StoryCard({
   return (
     <Frame
       {...(inside === undefined
-        ? { className: card['card'], 'aria-labelledby': `${title} ${asked}`, 'data-theme': 'light' }
+        ? {
+            className: card['card'],
+            'aria-labelledby': `${title} ${asked}`,
+            'data-ground': 'attention',
+          }
         : { className: styles['inside'] })}
     >
       {/* Inside another card, as on the queue's step, there's no title line: the menu ends the
