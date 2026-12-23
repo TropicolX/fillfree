@@ -18,8 +18,8 @@ export interface ToastMessage {
   /** What happened: "Job saved." */
   text: string;
   /**
-   * A part of `text` on the highlighter, swept in as the toast shows: the "Offer" in "Moved to
-   * Offer.", the search's best day (DESIGN.md section 7, "A move to Offer").
+   * A part of `text` on the highlighter, swept in as the toast shows: the "Offer." in "Moved to
+   * Offer.", the search's best day, its full stop with it (DESIGN.md section 7, "A move to Offer").
    */
   marked?: string;
   /**
