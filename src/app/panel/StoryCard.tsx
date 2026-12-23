@@ -3,6 +3,7 @@ import { useGrow } from '../../ui/grow';
 import { Button } from '../../ui/components/Button';
 import card from '../../ui/components/card.module.css';
 import { MoreMenu } from '../../ui/components/Menu';
+import moment from '../../ui/components/moment.module.css';
 import { Pills } from '../../ui/components/Pills';
 import type { PillChoice } from '../../ui/components/pill-choices';
 import { SayIt, type Speech } from '../../ui/components/SayIt';
@@ -271,7 +272,12 @@ export function StoryCard({
           <p className={styles['count']}>{count}</p>
         </>
       )}
-      <div ref={body} key={step} className={styles['step']}>
+      {/* Each step after the first comes in from the right, as the one before it was answered. */}
+      <div
+        ref={body}
+        key={step}
+        className={`${styles['step'] ?? ''} ${step === 'spark' ? '' : (moment['onward'] ?? '')}`.trim()}
+      >
         {step === 'spark' && (
           <>
             <p id={prompt} className={styles['prompt']}>
@@ -283,6 +289,7 @@ export function StoryCard({
                 { id: ELSE, words: 'Something else' },
               ]}
               labelledBy={prompt}
+              holds
               onPick={(id) => {
                 const spark = id === ELSE ? undefined : sparks[Number(id)];
                 onward(spark === undefined ? story : { ...story, spark });
@@ -299,6 +306,7 @@ export function StoryCard({
             <Pills
               choices={wheres.choices}
               labelledBy={prompt}
+              holds
               onPick={(id) => {
                 const where = wheres.whereOf(id);
                 onward(where === undefined ? story : { ...story, where });

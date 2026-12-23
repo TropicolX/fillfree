@@ -129,6 +129,22 @@
   color: var(--on-done);
 }
 
+/* A piece just given: its dot grows into its tick, past its size and back as a check pops, so its
+   place in the list is never empty. */
+.piece[data-given] > .mark {
+  animation: given var(--moment-pop) var(--ease-out);
+}
+
+@keyframes given {
+  0% {
+    transform: scale(0.25);
+  }
+
+  60% {
+    transform: scale(1.14);
+  }
+}
+
 .check {
   width: var(--piece-mark-check);
   height: var(--piece-mark-check);

@@ -2,8 +2,10 @@ import { createElement, type ReactElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
 import '../tokens.css';
 import '../base.css';
+import { withMotion } from '../browser-test-motion';
 import { Pills } from './Pills';
 import { TickPills } from './TickPills';
 
@@ -109,5 +111,72 @@ describe('pill answers, picked or ticked', () => {
 
     expect(first().pill.querySelector('svg')).not.toBeNull();
     expect(shape()).toEqual(before);
+  });
+});
+
+describe('pills that hold a pick till it’s seen', () => {
+  /** Three pills that hold, the picks handed on, and each one's marks. */
+  function held() {
+    const picks: string[] = [];
+    show(
+      createElement(Pills, {
+        choices: ['Shipped on time', 'Late but better', 'Not sure'].map((words) => ({
+          id: words,
+          words,
+        })),
+        labelledBy: 'nothing',
+        holds: true,
+        onPick: (id) => picks.push(id),
+      }),
+    );
+    /** Pressed at once, with none of the pointer's own time taken from the hold. */
+    const press = (words: string) => {
+      (page.getByRole('button', { name: words }).element() as HTMLElement).click();
+    };
+    const taken = () =>
+      [...(host?.querySelectorAll('button[data-picked][data-landing]') ?? [])].map(
+        (each) => each.querySelector('span:last-of-type')?.textContent,
+      );
+    return { picks, press, taken };
+  }
+
+  it('fill the one pressed before handing it on, once, whatever’s pressed meanwhile', async () => {
+    await withMotion();
+    const { picks, press, taken } = held();
+
+    press('Late but better');
+    await expect.poll(taken).toEqual(['Late but better']);
+    // Filling, and not handed on yet: its sweep is running.
+    const sweep = host?.querySelector('[data-landing]')?.getAnimations({ subtree: true }) ?? [];
+    expect(sweep.some(({ playState }) => playState === 'running')).toBe(true);
+    expect(picks).toEqual([]);
+
+    press('Shipped on time');
+    await userEvent.keyboard('3');
+    expect(taken()).toEqual(['Late but better']);
+
+    await expect.poll(() => picks).toEqual(['Late but better']);
+    // Handed on, it's no longer held, so the next pick is its own.
+    await expect.poll(taken).toEqual([]);
+  });
+
+  it('hand on nothing once they’re gone, as where the step was skipped', async () => {
+    await withMotion();
+    const { picks, press, taken } = held();
+    press('Not sure');
+    await expect.poll(taken).toEqual(['Not sure']);
+
+    show(createElement('p', null, 'The next step'));
+    await new Promise((done) => setTimeout(done, 500));
+
+    expect(picks).toEqual([]);
+  });
+
+  it('hand it on at once with reduced motion', () => {
+    const { picks, press } = held();
+
+    press('Not sure');
+
+    expect(picks).toEqual(['Not sure']);
   });
 });

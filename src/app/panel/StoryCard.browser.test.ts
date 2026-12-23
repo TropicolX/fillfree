@@ -3,13 +3,14 @@ import { fakeRecognition } from '../../speech/fake-recognition';
 import type { Speech } from '../../ui/components/SayIt';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import type { Said } from '../../bank/entry';
 import buttons from '../../ui/components/button.module.css';
 import { contrast } from '../../ui/browser-test-contrast';
+import { withMotion } from '../../ui/browser-test-motion';
 import { expectMenuCoversLine, fromMenu, inMenu, more } from './more-menu.fixture';
 import { wheresFrom, type StoryDraft } from './story';
 import { StoryCard } from './StoryCard';
@@ -236,6 +237,74 @@ describe('the story card', () => {
       ending: 'Shipped on time',
     });
     expect(closed).toEqual([true]);
+  });
+
+  it('shows what was pressed taken, then brings the next step in from the right, its card still', async () => {
+    await withMotion();
+    const { kept } = show();
+    const spark = page.getByRole('button', { name: /A plan you pushed back on/ });
+    // Each step's arrival, held as it starts, so it's read before it's over.
+    const arrivals: Animation[] = [];
+    const hold = (event: AnimationEvent) => {
+      if (!event.animationName.includes('onward') || !(event.target instanceof Element)) return;
+      for (const each of event.target.getAnimations()) {
+        each.pause();
+        arrivals.push(each);
+      }
+    };
+    document.addEventListener('animationstart', hold);
+    onTestFinished(() => {
+      document.removeEventListener('animationstart', hold);
+    });
+
+    (spark.element() as HTMLElement).click();
+    await expect.poll(() => spark.element().hasAttribute('data-landing')).toBe(true);
+    expect(kept).toEqual([]);
+    await expect.element(page.getByText('Step 1 of 4', { exact: true })).toBeVisible();
+
+    await expect.element(page.getByText('Where was it?', { exact: true })).toBeInTheDocument();
+    const step = page.getByText('Where was it?', { exact: true }).element().parentElement;
+    // One arrival, the step's own: the first came with its card.
+    await expect.poll(() => arrivals.length).toBe(1);
+    const [arrival] = arrivals;
+    if (arrival === undefined || step === null) throw new Error('The step just appears.');
+    expect(step.getAnimations()).toEqual([arrival]);
+    arrival.currentTime = 0;
+    const style = getComputedStyle(step);
+    expect(new DOMMatrixReadOnly(style.transform).e).toBe(12);
+    expect(Number(style.opacity)).toBeCloseTo(0.4, 2);
+    expect(kept).toEqual([{ spark: 'A plan you pushed back on' }]);
+  });
+
+  it('grows a piece’s dot into its tick as it’s given, and leaves the ones there before it still', async () => {
+    await withMotion();
+    show();
+    const skip = page.getByRole('button', { name: 'Skip' });
+    await userEvent.click(skip);
+    await expect.element(page.getByText('Where was it?', { exact: true })).toBeVisible();
+    await userEvent.click(skip);
+    await userEvent.fill(
+      page.getByLabelText('Tell me what happened, like you’d tell a friend.'),
+      'The rota was short in the busy season and the crossings were at risk.',
+    );
+    await userEvent.click(page.getByRole('button', { name: 'Next' }));
+    const list = page.getByRole('list', { name: 'What your story has' });
+    const popped = () =>
+      list
+        .getByRole('listitem')
+        .elements()
+        .map((item) => {
+          const mark = item.querySelector('span');
+          return mark !== null && getComputedStyle(mark).animationName.includes('given');
+        });
+    await expect.element(list).toBeVisible();
+    expect(popped()).toEqual([false, false, false]);
+
+    await userEvent.fill(page.getByLabelText('What was your part?'), 'I swapped the shifts round');
+    await userEvent.click(page.getByRole('button', { name: 'Next' }));
+
+    await expect.element(page.getByText('How did it end?', { exact: true })).toBeVisible();
+    expect(popped()).toEqual([false, true, false]);
   });
 
   it('marks a question passed without an answer as left out, not still to come', async () => {

@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import moment from '../../ui/components/moment.module.css';
 import { Pills } from '../../ui/components/Pills';
 import type { Unplaced } from '../../writing/people';
 import type { StoryDraft } from './story';
@@ -57,7 +58,7 @@ export function StoryWho({
   };
 
   return (
-    <div ref={step} className={styles['step']}>
+    <div ref={step} key={at} className={`${styles['step'] ?? ''} ${moment['onward'] ?? ''}`}>
       <p id={asked} className={styles['prompt']}>
         Who’s {ask.shown}?
       </p>
@@ -67,6 +68,7 @@ export function StoryWho({
       <Pills
         choices={[...WHO, ...(ask.sure ? [] : [{ id: NO_ONE, words: 'Not a person' }])]}
         labelledBy={asked}
+        holds
         onPick={pick}
       />
       <div className={styles['ways']}>{skip}</div>

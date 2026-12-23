@@ -40,6 +40,8 @@ test.skip(OUT === undefined, 'Run with GALLERY_DIR set, to keep the pictures.');
 /** The times an entrance or a glide is shot at, and those of a quick fade. */
 const GLIDE = [0, 80, 160, 320] as const;
 const QUICK = [0, 40, 80, 160] as const;
+/** A pick seen taken, then the next step coming in, in real time: a timer hands the pick on. */
+const TAKEN = [0, 120, 300, 400, 480, 640] as const;
 /** A form filled: the fields ticking in, then the card for what's left. */
 const FILL = [0, 150, 300, 600, 900, 1500] as const;
 /** The last answer filled, then the form's view settling on what's done. */
@@ -222,15 +224,15 @@ test('strips of the panel answering the why and story cards', async ({
   );
   await story.panel.keyboard.press('Escape');
   await expect(story.panel.getByRole('menu')).toHaveCount(0);
-  await moment(
+  await live(
     strip(story.panel, 'story-kind'),
     () => story.card.getByRole('button', { name: 'Someone was stuck and you stepped in' }).click(),
-    GLIDE,
+    TAKEN,
   );
-  await moment(
+  await live(
     strip(story.panel, 'story-where'),
     () => story.card.getByRole('button', { name: 'Parcel' }).click(),
-    GLIDE,
+    TAKEN,
   );
   await story.card
     .getByLabel('Tell me what happened, like you’d tell a friend.')
