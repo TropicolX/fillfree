@@ -5,10 +5,12 @@ import {
   attachTo,
   chooseIn,
   LEVER,
+  LEVER_POSTING,
   openStandIn,
   panelBeside,
   readFields,
   runStatus,
+  serveAt,
   siteSaw,
   typeInto,
 } from './sites';
@@ -453,4 +455,24 @@ test.describe('fillfree on the Lever stand-in', () => {
     ).toContainText('Attached your resume');
     expect((await siteSaw(job)).submissions).toBe(0);
   });
+});
+
+test('the side panel beside the job’s posting goes to its form in one press', async ({
+  context,
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+  await giveResume(page, 'alex-rivera.pdf');
+  const { panel, job } = await panelBeside(context, extensionId, LEVER_POSTING);
+  await serveAt(job, LEVER);
+  await expect(runStatus(panel)).toHaveText(
+    'This page is the job’s posting. Its form is on a page of its own.',
+  );
+
+  await panel.getByRole('button', { name: 'Go to the application' }).click();
+
+  await expect(job).toHaveURL(LEVER.address);
+  await expect(runStatus(panel)).toHaveText(/^Ready to fill \d+ of \d+ fields\.$/);
+  expect((await siteSaw(job)).submissions).toBe(0);
 });

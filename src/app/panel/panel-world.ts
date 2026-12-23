@@ -36,6 +36,8 @@ export interface World {
   /** Which tab and frame each run's form was asked for. */
   forms: [number, string][];
   reloaded: number[];
+  /** The addresses opened in a tab, as `go` was asked. */
+  went: { tabId: number; address: string }[];
   changed: (turned?: Turned) => void;
   watching: boolean;
   /** Called before each fill goes in; a test's own, to act mid-run. */

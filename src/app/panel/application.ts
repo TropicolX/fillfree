@@ -37,6 +37,7 @@ import { telling } from './telling';
 import { undoing, undoingRun, type RunPut } from './undoing';
 import { keepingTyped } from './keeping-typed';
 import { leftOnTabs, theirsIn } from './typed-answers';
+import { formAway } from '../../boards/posting';
 
 export type { PanelServices, Seen } from './seen';
 
@@ -84,6 +85,7 @@ export function createApplication({
   profileCount,
   formIn,
   reload,
+  go,
   keepResume,
   keepAnswer,
   kept,
@@ -961,6 +963,15 @@ export function createApplication({
     /** Loads the page beside the panel again, which puts fillfree's script there. */
     reload: () => {
       if (seen.is === 'unread' || seen.is === 'application') reload(seen.tabId);
+    },
+    /**
+     * Opens the job's form in the tab, from its posting on a board where the form is a page of its
+     * own (DESIGN 7, "A posting with its form elsewhere"). The tab's new page is looked at as any is.
+     */
+    goToForm: () => {
+      if (seen.is !== 'application' || seen.address === undefined) return;
+      const form = formAway(seen.address);
+      if (form !== undefined) go?.(seen.tabId, form);
     },
   };
 }

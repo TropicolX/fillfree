@@ -368,6 +368,7 @@ export function SidePanel({
                     },
                   })}
               onAgain={() => void application.again()}
+              onGoToForm={application.goToForm}
               onReload={application.reload}
               onAddResume={onAddResume}
               onAnswer={application.answer}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applicationOf, postingAt } from './posting';
+import { applicationOf, formAway, postingAt } from './posting';
 
 /* Made-up employers and jobs, at addresses shaped as each board's are. */
 
@@ -194,5 +194,32 @@ describe('where a posting is applied to', () => {
 
     expect(front && applicationOf(front)).toBeUndefined();
     expect(workday && applicationOf(workday)).toBeUndefined();
+  });
+});
+
+describe('a posting whose form is a page of its own', () => {
+  it('leads to the form from the posting, on the boards that keep them apart', () => {
+    expect(formAway(`https://jobs.lever.co/brightwater/${JOB}`)).toBe(
+      `https://jobs.lever.co/brightwater/${JOB}/apply`,
+    );
+    expect(formAway(`https://jobs.ashbyhq.com/Kalmar%20Maritime/${JOB}?utm_source=list`)).toBe(
+      `https://jobs.ashbyhq.com/Kalmar%20Maritime/${JOB}/application`,
+    );
+    expect(formAway('https://apply.workable.com/parcel-studio/j/7C1D2E3F4A/')).toBe(
+      'https://apply.workable.com/j/7C1D2E3F4A/apply',
+    );
+  });
+
+  it('is nothing on the form itself, a posting that holds its form, a front page or another site', () => {
+    expect(formAway(`https://jobs.lever.co/brightwater/${JOB}/apply`)).toBeUndefined();
+    expect(
+      formAway(`https://jobs.ashbyhq.com/Kalmar%20Maritime/${JOB}/application`),
+    ).toBeUndefined();
+    expect(
+      formAway('https://job-boards.greenhouse.io/northwindfreight/jobs/4417702'),
+    ).toBeUndefined();
+    expect(formAway('https://boards.greenhouse.io/northwindfreight/jobs/4417702')).toBeUndefined();
+    expect(formAway('https://jobs.lever.co/brightwater')).toBeUndefined();
+    expect(formAway('https://careers.example.com/jobs/4417702')).toBeUndefined();
   });
 });

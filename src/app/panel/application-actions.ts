@@ -27,6 +27,8 @@ export interface ApplicationActions {
   agentUse?: Use | undefined;
   /** Looks at the page again. */
   onAgain: () => void;
+  /** Opens the job's form in the tab, from a posting whose form is a page of its own. */
+  onGoToForm?: () => void;
   /** Loads the page again, which clears whatever was typed into it. */
   onReload: () => void;
   onAddResume: () => void;
