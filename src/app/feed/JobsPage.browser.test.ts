@@ -1888,6 +1888,90 @@ describe('a job’s detail', () => {
     }
   });
 
+  it('goes from beside the list with a search that doesn’t find it, and comes back with one that does', async () => {
+    await withMotion();
+    await page.viewport(1_600, 900);
+    try {
+      history.replaceState(null, '', '#/jobs');
+      show(() => Promise.resolve(two));
+      await userEvent.click(page.getByRole('link', { name: 'Harbour Pilot' }));
+      await expect.element(article()).toBeVisible();
+      const role = page.getByRole('textbox', { name: 'Role or company' });
+
+      // Found by the search, it stays.
+      await userEvent.fill(role, 'harbour');
+      await expect.element(page.getByText('1 of 2 jobs', { exact: true })).toBeVisible();
+      await expect.element(article()).toBeVisible();
+
+      // Not found, it goes with its row, the list whole again, and typing goes on in the field.
+      await userEvent.fill(role, 'planner');
+      await expect.element(page.getByRole('link', { name: 'Fleet Planner 1201' })).toBeVisible();
+      await expect.element(article()).not.toBeInTheDocument();
+      await expect.element(role).toHaveFocus();
+      const { width } = page.getByRole('list', { name: 'Jobs' }).element().getBoundingClientRect();
+      expect(width).toBeGreaterThan(928);
+
+      // With nothing found, there's nothing beside that.
+      await userEvent.fill(role, 'zebra');
+      await expect.element(page.getByText('No jobs match this search.').first()).toBeVisible();
+      await expect.element(article()).not.toBeInTheDocument();
+
+      // The search cleared, it's back as it was, sliding in, and focus stays in the search.
+      const seen = starting();
+      await userEvent.click(page.getByRole('button', { name: 'Clear search' }));
+      await expect.element(article()).toBeVisible();
+      await expect.poll(() => on(seen, article().element()).length).toBe(1);
+      expect(location.hash).toBe('#/jobs/j1200');
+      await expect.element(role).toHaveFocus();
+    } finally {
+      await page.viewport(414, 896);
+    }
+  });
+
+  it('opens the job picked from a search in the place of the one the search put away', async () => {
+    await withMotion();
+    await page.viewport(1_600, 900);
+    try {
+      history.replaceState(null, '', '#/jobs/j1200?role=planner');
+      show(() => Promise.resolve(two));
+      // An address with both: the list as searched, with nothing beside it.
+      await expect.element(page.getByText('1 of 2 jobs', { exact: true })).toBeVisible();
+      await expect.element(article()).not.toBeInTheDocument();
+
+      const seen = starting();
+      await userEvent.click(page.getByRole('link', { name: 'Fleet Planner 1201' }));
+      const picked = page.getByRole('article', { name: 'Fleet Planner 1201' });
+      await expect.element(picked).toBeVisible();
+      await expect.element(picked.getByRole('heading', { level: 2 })).toHaveFocus();
+      // Nothing was beside the list, so it slides in, and isn't faded in over another job's words.
+      const pane = picked.element();
+      await expect.poll(() => on(seen, pane).length).toBe(1);
+      expect(within(seen, pane)).toEqual([]);
+      await userEvent.click(page.getByRole('button', { name: 'Clear search' }));
+      await expect.element(page.getByText('2 jobs', { exact: true })).toBeVisible();
+      await expect.element(picked).toBeVisible();
+      await expect.element(article()).not.toBeInTheDocument();
+
+      // Under 1440px a job open takes the list's place, whatever was searched for.
+      await page.viewport(414, 896);
+      await expect.element(picked).toBeVisible();
+    } finally {
+      await page.viewport(414, 896);
+    }
+  });
+
+  it('says so beside the list where the job isn’t in the feed, whatever is searched for', async () => {
+    await page.viewport(1_600, 900);
+    try {
+      history.replaceState(null, '', '#/jobs/gone?role=planner');
+      show(() => Promise.resolve(two));
+      await expect.element(page.getByText('1 of 2 jobs', { exact: true })).toBeVisible();
+      await expect.element(page.getByText('It may have gone from your feed.')).toBeVisible();
+    } finally {
+      await page.viewport(414, 896);
+    }
+  });
+
   it('is there at once as the page opens with it, as the window widens, and with reduced motion', async () => {
     await withMotion();
     await page.viewport(1_600, 900);
