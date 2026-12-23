@@ -319,7 +319,7 @@ export function JobsPage({
       return;
     }
     if (open !== undefined) {
-      setArrived(wide ? { job: open, how: was === undefined ? 'opened' : 'other' } : undefined);
+      setArrived(wide ? { job: open, how: wasThere ? 'other' : 'opened' } : undefined);
       if (!wide) scrollTo(0, 0);
       named.current?.focus({ preventScroll: true });
     } else if (was !== undefined) {

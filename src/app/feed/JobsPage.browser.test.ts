@@ -1929,6 +1929,7 @@ describe('a job’s detail', () => {
   });
 
   it('opens the job picked from a search in the place of the one the search put away', async () => {
+    await withMotion();
     await page.viewport(1_600, 900);
     try {
       history.replaceState(null, '', '#/jobs/j1200?role=planner');
@@ -1937,10 +1938,15 @@ describe('a job’s detail', () => {
       await expect.element(page.getByText('1 of 2 jobs', { exact: true })).toBeVisible();
       await expect.element(article()).not.toBeInTheDocument();
 
+      const seen = starting();
       await userEvent.click(page.getByRole('link', { name: 'Fleet Planner 1201' }));
       const picked = page.getByRole('article', { name: 'Fleet Planner 1201' });
       await expect.element(picked).toBeVisible();
       await expect.element(picked.getByRole('heading', { level: 2 })).toHaveFocus();
+      // Nothing was beside the list, so it slides in, and isn't faded in over another job's words.
+      const pane = picked.element();
+      await expect.poll(() => on(seen, pane).length).toBe(1);
+      expect(within(seen, pane)).toEqual([]);
       await userEvent.click(page.getByRole('button', { name: 'Clear search' }));
       await expect.element(page.getByText('2 jobs', { exact: true })).toBeVisible();
       await expect.element(picked).toBeVisible();
