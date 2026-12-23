@@ -378,16 +378,18 @@ function Asking({
     (draft?.from.shelf === 'stories' && !resumed) ||
     last?.from === 'story' ||
     asksOne?.from.shelf === 'stories';
+  const tellWords =
+    tell === 'taps' ? 'Ask me a few questions' : fromStory ? 'Tell a new story' : 'Tell a story';
   const tellLink =
     tell === undefined || onTell === undefined || given !== undefined ? undefined : (
       <Button variant="link" isDisabled={going} onPress={onTell}>
-        {tell === 'taps'
-          ? 'Ask me a few questions'
-          : fromStory
-            ? 'Tell a new story'
-            : 'Tell a story'}
+        {tellWords}
       </Button>
     );
+  // Over an empty box, with nothing being written into it, that way leads in the main button's
+  // place (DESIGN 6, "Other ways to answer", over an empty box): "Fill it in" could only say
+  // there's nothing to fill. The first thing typed gives "Fill it in" its place back.
+  const leads = tellLink !== undefined && nothing && !busy && !picking;
   // A draft from the resume, the weaker way (DESIGN 6, "Other ways to answer"): where nothing from
   // the bank or an earlier form is in the box, and nothing they typed, which a draft would replace.
   // It waits while it's written, keeping its focus, and goes once a draft or the reason none came
@@ -716,10 +718,16 @@ function Asking({
             </p>
           )}
           <div className={styles['foot']}>
-            {!picking && (
-              <Button variant="primary" type="submit" isDisabled={busy}>
-                Fill it in
+            {leads ? (
+              <Button variant="primary" isDisabled={going} onPress={onTell}>
+                {tellWords}
               </Button>
+            ) : (
+              !picking && (
+                <Button variant="primary" type="submit" isDisabled={busy}>
+                  Fill it in
+                </Button>
+              )
             )}
             {another === undefined &&
             tellLink === undefined &&
@@ -729,10 +737,10 @@ function Asking({
               skip
             ) : (
               // Two links or more keep a row of their own under "Fill it in", so the foot doesn't
-              // move as one comes or goes.
+              // move as one comes or goes; so does "Skip" under a way to something new that leads.
               <div className={styles['links']}>
                 {another}
-                {tellLink}
+                {!leads && tellLink}
                 {typeLink}
                 {resumeLink}
                 {toneLink}

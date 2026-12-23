@@ -115,6 +115,8 @@ const link = (name: string) => page.getByRole('button', { name, exact: true });
 /** The links in the card's foot, in order. */
 const links = () =>
   [...(link('Skip').element().parentElement?.children ?? [])].map((each) => each.textContent);
+/** The card's main button, over its links. */
+const main = () => link('Skip').element().parentElement?.previousElementSibling?.textContent;
 
 describe('the one-for-you card’s choices', () => {
   it('a time when, with stories that fit: the best one’s draft, another in one tap, or a new one', async () => {
@@ -137,7 +139,9 @@ describe('the one-for-you card’s choices', () => {
 
   it('a time when, with nothing that fits: a story, or the resume for now', async () => {
     await asked('Tell us about a time you changed how a rota worked.');
-    expect(links()).toEqual(['Tell a story', 'Draft from my resume for now', 'Skip']);
+    // Over the empty box, telling one is the main button.
+    expect(main()).toBe('Tell a story');
+    expect(links()).toEqual(['Draft from my resume for now', 'Skip']);
     // "I'll write it" is the box itself.
     await expect.element(page.getByRole('textbox')).toBeEnabled();
   });
@@ -152,12 +156,14 @@ describe('the one-for-you card’s choices', () => {
 
   it('how you work and a skill check, with nothing: a few questions, or the resume for now', async () => {
     await asked('How do you approach a safety drill?');
-    expect(links()).toEqual(['Ask me a few questions', 'Draft from my resume for now', 'Skip']);
+    expect(main()).toBe('Ask me a few questions');
+    expect(links()).toEqual(['Draft from my resume for now', 'Skip']);
 
     root?.unmount();
     document.body.replaceChildren();
     await asked('How proficient are you with crew rota software?');
-    expect(links()).toEqual(['Ask me a few questions', 'Draft from my resume for now', 'Skip']);
+    expect(main()).toBe('Ask me a few questions');
+    expect(links()).toEqual(['Draft from my resume for now', 'Skip']);
   });
 
   it('why, an opinion and about you: a few questions, never the resume', async () => {
@@ -167,7 +173,8 @@ describe('the one-for-you card’s choices', () => {
       'Tell us about yourself and your crew work.',
     ]) {
       await asked(question);
-      expect(links()).toEqual(['Ask me a few questions', 'Skip']);
+      expect(main()).toBe('Ask me a few questions');
+      expect(links()).toEqual(['Skip']);
       root?.unmount();
       document.body.replaceChildren();
     }
@@ -177,6 +184,7 @@ describe('the one-for-you card’s choices', () => {
     await asked('Tell us about a time you changed how a rota worked.', [], (world) => {
       world.heard = undefined;
     });
-    expect(links()).toEqual(['Tell a story', 'Skip']);
+    expect(main()).toBe('Tell a story');
+    expect(links()).toEqual(['Skip']);
   });
 });
