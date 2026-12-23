@@ -14,7 +14,7 @@ import { withMotion } from '../../ui/browser-test-motion';
 import { Toasts } from '../../ui/components/Toast';
 import { shortDay } from '../short-day';
 import type { ApplicationChanges } from './application-changes';
-import { fadeOf, holdMoments } from './held.fixture';
+import { fadeOf, holdMoments, transitionsOf } from './held.fixture';
 import { NextSteps } from './NextSteps';
 
 /* An application's next steps on its page, over a made-up application's steps. */
@@ -276,6 +276,39 @@ describe('an application’s next steps', () => {
     expect(fadeOf(box('Send a thank-you note').element())).toEqual([
       { delay: 480, duration: 120, to: '0' },
     ]);
+  });
+
+  it('strikes a ticked step’s words as its check draws, once the box has filled, and clears them at once', async () => {
+    await withMotion();
+    show({ steps: [step('call', 'Call the recruiter back')] });
+    holdMoments();
+    const words = () => page.getByText('Call the recruiter back', { exact: true }).element();
+
+    await press('Call the recruiter back');
+    await expect.element(box('Call the recruiter back')).toBeChecked();
+    const check = words().closest('label')?.querySelector('svg');
+    if (check === null || check === undefined) throw new Error('The box has no check.');
+    // The strike and the quiet colour come in over the check's moment, after the fill's.
+    const drawn = { delay: 120, duration: 240 };
+    expect(transitionsOf(check)).toEqual([{ moves: 'stroke-dashoffset', ...drawn }]);
+    expect(transitionsOf(words())).toEqual([
+      { moves: 'color', ...drawn },
+      { moves: 'text-decoration-color', ...drawn },
+    ]);
+    await Promise.all(
+      words()
+        .getAnimations()
+        .map(({ finished }) => finished),
+    );
+    const struck = getComputedStyle(words());
+    expect(struck.textDecorationLine).toBe('line-through');
+    expect(struck.textDecorationColor).toBe(struck.color);
+
+    // Unticked in its moment, at once.
+    await press('Call the recruiter back');
+    await expect.element(box('Call the recruiter back')).not.toBeChecked();
+    expect(transitionsOf(words())).toEqual([]);
+    expect(getComputedStyle(words()).textDecorationColor).toBe('rgba(0, 0, 0, 0)');
   });
 
   it('keeps a step unticked in its moment where it is, with nothing said', async () => {

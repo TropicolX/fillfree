@@ -52,3 +52,18 @@ export const fadeOf = (box: Element) =>
     const frames = (animation.effect as KeyframeEffect).getKeyframes();
     return { delay: Math.round(Number(delay)), duration, to: frames.at(-1)?.['opacity'] };
   });
+
+/**
+ * Each transition running on `element`, as a tick starts them (DESIGN 6, "Checkboxes, radios and
+ * switches"): what it moves, when it starts and how long it runs, to the millisecond, in the order
+ * of what it moves.
+ */
+export const transitionsOf = (element: Element) =>
+  element
+    .getAnimations()
+    .filter((each): each is CSSTransition => each instanceof CSSTransition)
+    .map((each) => {
+      const { delay, duration } = each.effect?.getTiming() ?? {};
+      return { moves: each.transitionProperty, delay: Math.round(Number(delay)), duration };
+    })
+    .sort((one, other) => one.moves.localeCompare(other.moves));
