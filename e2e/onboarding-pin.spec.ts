@@ -137,7 +137,8 @@ test('draws fillfree’s icon as the browser shows it, cobalt in dark mode too',
     (globalThis as unknown as { pinNow: () => void }).pinNow();
   });
   await expect(title(page)).toHaveText('fillfree is pinned.');
-  expect(await background('[data-app]:not([data-size])')).toBe(cobalt);
+  // The toolbar's, in fillfree's button: the menu row's icon, as a browser shows it in both.
+  expect(await background('[class*="_slot_"] [data-app]')).toBe(cobalt);
   expect(await fills()).toContain('rgb(14, 15, 26)');
   expect(await fills()).not.toContain(cobalt);
   // The product's own logo tile is the night cobalt in dark mode.

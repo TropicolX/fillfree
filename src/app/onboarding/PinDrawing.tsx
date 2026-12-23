@@ -69,7 +69,6 @@ export function PinDrawing({
     route.setProperty('--travel-top', `${String(end.top - box.top)}px`);
     route.setProperty('--travel-x', `${String(start.left - end.left)}px`);
     route.setProperty('--travel-y', `${String(start.top - end.top)}px`);
-    route.setProperty('--travel-scale', String(start.width / end.width));
   }, [travels]);
   return (
     <div ref={drawing} className={styles['drawing']} aria-hidden="true">
@@ -82,8 +81,11 @@ export function PinDrawing({
                 {landing && (
                   <span className={`${styles['ring'] ?? ''} ${moment['pulse'] ?? ''}`} {...at(6)} />
                 )}
-                <span ref={to} className={landing ? styles['arrives'] : undefined}>
-                  <MarkTile app />
+                <span
+                  ref={to}
+                  className={`${styles['app'] ?? ''} ${landing ? (styles['arrives'] ?? '') : ''}`}
+                >
+                  <MarkTile app size="favicon" />
                 </span>
                 <span
                   className={`${styles['badge'] ?? ''} ${landing ? (moment['pop'] ?? '') : ''}`}
@@ -97,7 +99,8 @@ export function PinDrawing({
             )}
           </span>
           <span className={styles['puzzle']} data-open={!pinned || undefined}>
-            <svg viewBox="0 0 24 24">
+            {/* The piece's middle at the box's. */}
+            <svg viewBox="1.8 -2.3 24 24">
               <path d="M9 5h2.4a1.6 1.6 0 1 1 3.2 0H17a1.5 1.5 0 0 1 1.5 1.5v2.4a1.6 1.6 0 1 1 0 3.2v2.4A1.5 1.5 0 0 1 17 16h-2.4a1.6 1.6 0 1 0-3.2 0H9a1.5 1.5 0 0 1-1.5-1.5v-2.4a1.6 1.6 0 1 0 0-3.2V6.5A1.5 1.5 0 0 1 9 5z" />
             </svg>
           </span>
@@ -130,12 +133,12 @@ export function PinDrawing({
           )}
         </div>
       </div>
-      {/* Rising out of the row on one wrapper and sliding across, growing, on the other, so it
-          lifts first and then goes in, on an arc. */}
+      {/* Rising out of the row on one wrapper and sliding across on the other, so it lifts first
+          and then goes in, on an arc. */}
       {travels && (
         <span ref={traveller} className={styles['traveller']}>
           <span className={styles['across']}>
-            <MarkTile app />
+            <MarkTile app size="favicon" />
           </span>
         </span>
       )}

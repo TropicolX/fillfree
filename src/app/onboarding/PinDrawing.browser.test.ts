@@ -182,8 +182,9 @@ describe('the drawing on "pin it"', () => {
     const across = (halfway.left - start.left) / (end.left - start.left);
     expect(risen).toBeGreaterThan(across);
     expect(across).toBeGreaterThan(0.2);
-    expect(halfway.width).toBeGreaterThan(start.width);
-    expect(halfway.width).toBeLessThan(end.width);
+    // The same icon all the way, so the same size.
+    near(halfway.width, start.width);
+    near(end.width, start.width);
     // Landed in the toolbar's place, at its size, where the toolbar's own takes over.
     const landed = hold(600);
     near(landed.left, end.left);
@@ -224,10 +225,48 @@ describe('the drawing on "pin it"', () => {
     }
     root?.unmount();
     document.body.replaceChildren();
-    // Pinned: the toolbar's, at the drawing's scale.
+    // Pinned: the toolbar's, the menu row's icon, as a browser shows an extension the same one.
     const button = show('chrome', true).querySelector('[data-app]');
     expect(button?.querySelector('svg rect')).not.toBeNull();
     const { width, height } = button?.getBoundingClientRect() ?? new DOMRect();
-    expect([width, height]).toEqual([44, 44]);
+    expect([width, height]).toEqual([24, 24]);
+  });
+
+  it('draws the puzzle piece in the middle of its button, a little bigger than fillfree’s icon', () => {
+    const host = show('chrome', true);
+    const icon = host.querySelector('[data-app]')?.getBoundingClientRect();
+    const button = host.querySelector(`.${styles['puzzle'] ?? 'puzzle'}`);
+    const piece = button?.querySelector('path');
+    const svg = piece?.ownerSVGElement;
+    if (icon === undefined || button == null || piece == null || svg == null) {
+      throw new Error('not drawn');
+    }
+    // The piece's shape in the drawing's own units, as each browser measures it alike, placed.
+    const box = svg.getBoundingClientRect();
+    const view = svg.viewBox.baseVal;
+    const unit = box.width / view.width;
+    const shape = piece.getBBox();
+    const room = button.getBoundingClientRect();
+    const middle = (from: number, start: number, size: number) => from + (start + size / 2) * unit;
+    expect(
+      Math.abs(middle(box.left, shape.x - view.x, shape.width) - (room.left + room.width / 2)),
+    ).toBeLessThan(1);
+    expect(
+      Math.abs(middle(box.top, shape.y - view.y, shape.height) - (room.top + room.height / 2)),
+    ).toBeLessThan(1);
+    // As it's seen: its outline's width on top of the shape's.
+    const seen = (shape.width + parseFloat(getComputedStyle(piece).strokeWidth)) * unit;
+    expect(seen).toBeGreaterThan(icon.width);
+    expect(seen).toBeLessThan(icon.width * 1.3);
+  });
+
+  it('sets the pinned check on the corner of fillfree’s icon', () => {
+    const host = show('chrome', true);
+    const icon = host.querySelector('[data-app]')?.getBoundingClientRect();
+    const check = host.querySelector(`.${styles['badge'] ?? 'badge'}`)?.getBoundingClientRect();
+    if (icon === undefined || check === undefined) throw new Error('not drawn');
+    expect(Math.abs(check.left + check.width / 2 - icon.right)).toBeLessThan(1);
+    expect(Math.abs(check.top + check.height / 2 - icon.top)).toBeLessThan(1);
+    expect(check.width).toBeLessThan(icon.width);
   });
 });
