@@ -356,7 +356,7 @@ export function ImportSheet({
           >
             {importWords(titled ? adding.length : 0)}
           </Button>
-          <Button variant="secondary" onPress={onClose}>
+          <Button variant="link" onPress={onClose}>
             Cancel
           </Button>
         </OverlayActions>

@@ -172,7 +172,7 @@ export function QueueWays({ item, actions }: { item: QueueItem; actions: QueueAc
             Skip it
           </Button>
           <Button
-            variant="secondary"
+            variant="link"
             onPress={() => {
               setAsking(false);
             }}

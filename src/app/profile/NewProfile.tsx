@@ -155,7 +155,7 @@ function Make({ shown, names, lookingFor, onMake, onClose }: NewProfileProps) {
         <Button type="submit" variant="primary" isDisabled={making}>
           Make profile
         </Button>
-        <Button variant="secondary" onPress={onClose}>
+        <Button variant="link" onPress={onClose}>
           Cancel
         </Button>
       </OverlayActions>

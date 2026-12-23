@@ -477,7 +477,7 @@ export function YourAi({
                 {removal === 'removing' ? words.doing : words.action}
               </Button>
               <Button
-                variant="secondary"
+                variant="link"
                 onPress={() => {
                   if (removal !== 'removing') setAsking(false);
                 }}

@@ -79,13 +79,20 @@
 }
 
 /* Actions stack full width, the main one first, as the reference's panel footer does; a 52px
-   primary pill beside a 44px secondary one looked uneven. */
+   primary pill beside a 44px secondary one looked uneven. The way out ("Cancel") is a link, as
+   it is everywhere else, under them in the middle, its target as wide as its words, 44px at
+   least (DESIGN.md section 6, "Dialogs and sheets"). */
 .actions {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   align-items: stretch;
   margin-top: var(--space-2);
+}
+
+.actions > :has(> [data-words]) {
+  align-self: center;
+  min-width: var(--target);
 }
 
 /* Paragraphs in a dialog or sheet read as the "one for you" question does. A paragraph with a

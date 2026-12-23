@@ -346,7 +346,7 @@ function Gallery() {
                     <Button variant="primary" onPress={close}>
                       Save answer
                     </Button>
-                    <Button variant="secondary" onPress={close}>
+                    <Button variant="link" onPress={close}>
                       Not now
                     </Button>
                   </OverlayActions>

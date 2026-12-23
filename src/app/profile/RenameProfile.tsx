@@ -101,7 +101,7 @@ function Rename({ name, others, onRename, onClose }: RenameProps) {
         <Button type="submit" variant="primary" isDisabled={saving}>
           Save
         </Button>
-        <Button variant="secondary" onPress={onClose}>
+        <Button variant="link" onPress={onClose}>
           Cancel
         </Button>
       </OverlayActions>

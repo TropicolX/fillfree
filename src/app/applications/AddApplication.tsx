@@ -202,7 +202,7 @@ function Add({
         <Button type="submit" variant="primary" isDisabled={adding}>
           Add application
         </Button>
-        <Button variant="secondary" onPress={onClose}>
+        <Button variant="link" onPress={onClose}>
           Cancel
         </Button>
       </OverlayActions>
