@@ -5,7 +5,6 @@ import { ActivityLog } from '../../ui/components/ActivityLog';
 import { isLinkedIn } from '../../page/layer/layer';
 import { formAway } from '../../boards/posting';
 import { Button } from '../../ui/components/Button';
-import { Paper } from '../../ui/components/Paper';
 import { FitScore, Steps } from '../../ui/components/Progress';
 import { ErrorState } from '../../ui/components/States';
 import keptLine from '../../ui/components/tap-card.module.css';
@@ -19,23 +18,17 @@ import { useExplainedBy } from './linkedin-use';
 import type { Seen } from './application';
 
 type Went = Extract<Seen, { is: 'application' }>['said'];
-import { AskCard } from './AskCard';
+import { FormCard } from './FormCard';
 import { KeptTick, OpenIt } from './JobSaved';
-import { StoryCard } from './StoryCard';
 import { NoAiWarning } from './NoAiWarning';
 import { ToldThem } from './ToldThem';
 import { plantedOnForm } from './planted-on-form';
-import { StoryOffer } from './StoryOffer';
 import { KeepTyped } from './KeepTyped';
 import { KeptFor } from './KeptFor';
-import { longLineOf } from './tap-facts';
-import { tapDraft } from './tapping';
-import { boxesOf, leftLine } from './why-here';
-import { TapCard } from './TapCard';
 import { WhatGoesIn } from './WhatGoesIn';
 import { withLeft, withTheirs } from './sections-left';
 import type { ApplicationActions } from './application-actions';
-import { cardNow, cardProblem, cardsFor } from './cards';
+import { cardNow, cardsFor } from './cards';
 import { askedBy, finishOf, leftFor, markedOf, quoted, statusOf, type RunState } from './run-words';
 import { jobNamed, overJob } from './job-named';
 import { PanelFooter } from './PanelFooter';
@@ -125,7 +118,10 @@ export function ApplicationView({
 }
 
 function Run({
-  seen: {
+  seen,
+  ...actions
+}: ApplicationActions & { seen: Extract<Seen, { is: 'application' }> }) {
+  const {
     tabId,
     title,
     company,
@@ -139,13 +135,10 @@ function Run({
     opening,
     resumeKept,
     kept,
-    leftover,
     typed,
-    found,
     undoable,
     undone,
     changeable,
-    canTone,
     noAi,
     told,
     agentMode,
@@ -153,65 +146,27 @@ function Run({
     address,
     fit,
     changing,
-    story,
-    tap,
-    tellable,
-    resumable,
-    oneTaps,
-    storyOffer,
-    drafts,
     shared,
-  },
-  onFill,
-  onApply,
-  agentUse,
-  onAgain,
-  onGoToForm,
-  onAddResume,
-  onAnswer,
-  onSkip,
-  onAskAgain,
-  onOpen,
-  onAttach,
-  onTick,
-  onUntick,
-  onSearch,
-  onUndo,
-  onShow,
-  onChange,
-  onKeep,
-  onKeepStory,
-  onCloseStory,
-  onTypeStory,
-  onTurnOffStory,
-  onHearStory,
-  onWriteDraft,
-  onSwapDraft,
-  onPickVersion,
-  onNotQuite,
-  onTone,
-  onFillDraft,
-  onUseTaps,
-  onWriteTaps,
-  onTypeTaps,
-  onTurnOffTaps,
-  onShareKept,
-  onTell,
-  onResume,
-  onAnswerOneTap,
-  onTypeOneTap,
-  onReadSite,
-  onSearchWeb,
-  onKeepOffer,
-  onDropOffer,
-  onChooseNoAi,
-  onChangeNoAi,
-  speech,
-  saveJob,
-  sentByHand,
-  typedOffer,
-  sends,
-}: ApplicationActions & { seen: Extract<Seen, { is: 'application' }> }) {
+  } = seen;
+  const {
+    onFill,
+    onApply,
+    agentUse,
+    onAgain,
+    onGoToForm,
+    onAddResume,
+    onAskAgain,
+    onUndo,
+    onShow,
+    onChange,
+    onShareKept,
+    onChooseNoAi,
+    onChangeNoAi,
+    saveJob,
+    sentByHand,
+    typedOffer,
+    sends,
+  } = actions;
   const heading = useId();
   const forYou = useId();
   // The form's own lines written for an AI, said over the card (SPEC 2.4).
@@ -254,42 +209,6 @@ function Run({
         : [],
     ),
   );
-  // The question that gets the story card asks for a story first (SPEC 4.14). Once it's closed,
-  // the question's own card offers what they told it, to use or change.
-  const forStory = again === undefined && card !== undefined && story?.id === card.id;
-  const telling = forStory && !story.closed;
-  // A how-you-work question asks with its tap card first, until it's closed (SPEC 4.14).
-  const tapping = again === undefined && card !== undefined && tap?.id === card.id && !tap.closed;
-  // A story or tap card is a card of its own, and the question's card that follows it another.
-  const cardKey =
-    card === undefined
-      ? undefined
-      : telling
-        ? `story ${card.id}`
-        : tapping
-          ? `taps ${card.id}`
-          : card.id;
-  // The card that comes as a fill ends rises once the steps' rings have grown to their shares,
-  // so the fill is seen finished before its question comes (DESIGN 7, "The rows stay while a card
-  // asks"). Only that one: once another takes its place, or it comes back later, none waits, the
-  // cards after it coming as the one before goes.
-  const [runWas, setRunWas] = useState(run.state);
-  const [afterFill, setAfterFill] = useState<string | undefined>(undefined);
-  if (runWas !== run.state) {
-    setRunWas(run.state);
-    setAfterFill(runWas === 'filling' ? cardKey : undefined);
-  } else if (afterFill !== undefined && afterFill !== cardKey) setAfterFill(undefined);
-  // The draft a question the bank covers offers in its box (DESIGN 6), written once its card
-  // shows, and the story card's payoff on its own question. Not where an earlier form's answer to
-  // it is offered, which is theirs word for word.
-  const drafted =
-    card !== undefined && card.last === undefined
-      ? drafts.find(({ id }) => id === card.id)
-      : undefined;
-  const offered =
-    forStory && story.closed && story.told !== '' && drafted === undefined
-      ? { ...card, last: { words: story.told, from: 'story' as const } }
-      : card;
   const left = asks && card === undefined && opening === null ? leftFor(steps) : [];
   const filledAll = card === undefined ? finishOf(run) : undefined;
   // Once "I sent it" has kept it so, the card says it went.
@@ -313,9 +232,6 @@ function Run({
   const unread = about === undefined ? 'a list' : askedBy(about.field);
   // Once a card has been dealt with, the next takes focus; after the last, the page's name does.
   const [dealt, setDealt] = useState(false);
-  // The list the person asked to see the choices of, whose card they were looking at: one read
-  // ahead of its card is the next question to them.
-  const [shown, setShown] = useState<string | null>(null);
   const cardId = card?.id;
   useEffect(() => {
     if (dealt && cardId === undefined) name.current?.focus();
@@ -471,161 +387,20 @@ function Run({
           {/* Lines in the form's own words written for an AI (DESIGN 6): about the whole page, so
               over the card too, after what they told them. */}
           <WrittenForAnAI planted={planted} on="page" />
-          {/* A list is read before its card is shown: the card arrives with its choices, or the
-              question stays on the page. Said as it happens, and not as a status of the run. */}
-          {opening !== null && (
-            <p aria-live="polite" className={styles['reading']}>
-              {opening === shown ? 'Reading its choices…' : 'Reading the next question…'}
-            </p>
-          )}
-          {opening === null && card !== undefined && asked !== undefined && (
-            <Paper key={cardKey} stagger={cardKey === afterFill ? 5 : undefined}>
-              {tapping ? (
-                <TapCard
-                  kind={tap.kind}
-                  question={card.question}
-                  asks={tap.asks}
-                  lineLabel={tap.lineLabel}
-                  {...(tap.line === undefined ? {} : { startLine: tap.line })}
-                  {...(tap.emptyWords === undefined ? {} : { emptyWords: tap.emptyWords })}
-                  longLine={longLineOf(tap.kind, tap.offered, tap.asks)}
-                  write={(tapped, line, said) => tapDraft(tap, tapped, line, said)}
-                  writeByAi={tap.byAi === true ? onWriteTaps : undefined}
-                  parts={tap.parts === undefined ? [] : boxesOf(tap.parts)}
-                  leftOut={(tapped, line, said) =>
-                    tap.parts === undefined ? '' : leftLine(tap.parts, tapped, line, said)
-                  }
-                  hooks={tap.hooks}
-                  planted={tap.planted}
-                  site={tap.site}
-                  onSite={onReadSite}
-                  search={tap.search}
-                  onSearch={onSearchWeb}
-                  takeFocus={dealt}
-                  onUse={(given) => {
-                    setDealt(true);
-                    void onUseTaps(given);
-                  }}
-                  onType={() => {
-                    setDealt(true);
-                    onTypeTaps();
-                  }}
-                  onNotAsked={() => {
-                    setDealt(true);
-                    void onTurnOffTaps();
-                  }}
-                  speech={speech}
-                />
-              ) : telling ? (
-                <StoryCard
-                  question={card.question}
-                  sparks={story.sparks}
-                  wheres={story.wheres}
-                  known={story.known}
-                  takeFocus={dealt}
-                  {...(story.canHear ? { hear: onHearStory } : {})}
-                  onKeep={onKeepStory}
-                  onClose={() => {
-                    setDealt(true);
-                    onCloseStory();
-                  }}
-                  onType={() => {
-                    setDealt(true);
-                    onTypeStory();
-                  }}
-                  onNotAsked={() => {
-                    setDealt(true);
-                    void onTurnOffStory();
-                  }}
-                  speech={speech}
-                />
-              ) : (
-                <AskCard
-                  speech={speech}
-                  card={offered ?? card}
-                  takeFocus={dealt}
-                  problemWith={(words) => cardProblem(asked, words, leftover)}
-                  draft={drafted}
-                  onWriteDraft={() => {
-                    onWriteDraft(card.id);
-                  }}
-                  onSwapDraft={(words) => {
-                    onSwapDraft(card.id, words);
-                  }}
-                  tell={again === undefined ? tellable[card.id] : undefined}
-                  onTell={() => {
-                    setDealt(true);
-                    onTell(card.id);
-                  }}
-                  resumable={again === undefined && resumable.includes(card.id)}
-                  onResume={() => {
-                    onResume(card.id);
-                  }}
-                  oneTap={
-                    again === undefined ? oneTaps.find(({ id }) => id === card.id) : undefined
-                  }
-                  onAnswerOneTap={(answer) => onAnswerOneTap(card.id, answer)}
-                  onTypeOneTap={() => {
-                    onTypeOneTap(card.id);
-                  }}
-                  onPickVersion={(at) => {
-                    onPickVersion(card.id, at);
-                  }}
-                  onNotQuite={(reason) => {
-                    onNotQuite(card.id, reason);
-                  }}
-                  {...(canTone && (offered ?? card).tone !== undefined
-                    ? { onTone: (words, signal) => onTone(offered ?? card, words, signal) }
-                    : {})}
-                  onAnswer={(answer) => {
-                    setDealt(true);
-                    return drafted !== undefined && typeof answer === 'string'
-                      ? onFillDraft(card.id, answer)
-                      : onAnswer(card.id, answer);
-                  }}
-                  onSkip={() => {
-                    setDealt(true);
-                    if (again === undefined) onSkip(card.id);
-                    else onKeep();
-                  }}
-                  {...(again === undefined || changing === null ? {} : { given: changing.was })}
-                  onOpen={() => {
-                    setDealt(true);
-                    setShown(card.id);
-                    void onOpen(card.id);
-                  }}
-                  onAttach={(file) => {
-                    setDealt(true);
-                    return onAttach(card.id, file);
-                  }}
-                  onTick={(boxes) => {
-                    setDealt(true);
-                    return onTick(card.id, boxes);
-                  }}
-                  onUntick={() => {
-                    setDealt(true);
-                    return onUntick();
-                  }}
-                  onSearch={(words) => onSearch(card.id, words)}
-                  {...(found?.id === card.id ? { found } : {})}
-                />
-              )}
-            </Paper>
-          )}
-          {/* New facts in what they just wrote, offered to keep (DESIGN 6): under the card that
-              came next, as it stops nothing. "No thanks" takes the block away, and with it
-              the keyboard, which goes to the page's name, as after a card. */}
-          {storyOffer !== null && (
-            <StoryOffer
-              facts={storyOffer.facts}
-              state={storyOffer.state}
-              onKeep={() => void onKeepOffer()}
-              onDrop={() => {
-                onDropOffer();
-                name.current?.focus();
-              }}
-            />
-          )}
+          <FormCard
+            seen={seen}
+            card={card}
+            again={again}
+            asked={asked}
+            dealt={dealt}
+            onDealt={() => {
+              setDealt(true);
+            }}
+            onLeave={() => {
+              name.current?.focus();
+            }}
+            {...actions}
+          />
           {left.length > 0 && (
             <section className={styles['left']} aria-labelledby={forYou}>
               <h2 id={forYou} className={styles['leftTitle']}>
