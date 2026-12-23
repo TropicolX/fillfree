@@ -2,10 +2,12 @@ import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, expect, it } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
+import { Standing, type StandingTopic } from '../../bank/standing';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { AnswerOnce } from './AnswerOnce';
+import { QUESTIONS } from './answer-once-questions';
 import styles from './answer-once.module.css';
 
 /*
@@ -219,4 +221,77 @@ it('lists the questions as rows of one card, the one the card asks on the highli
     return range.getBoundingClientRect().left - row.getBoundingClientRect().left;
   };
   expect(Math.abs(start(next) - start(now))).toBeLessThanOrEqual(1);
+});
+
+/** The step with these answers saved and these questions left, where they can work already said. */
+async function opened(saved: readonly Standing[], later: readonly string[]) {
+  const settings = {
+    get: (key: string) =>
+      Promise.resolve(key === 'workIn' ? [] : key === 'answersAskLater' ? later : null),
+    update: () => Promise.resolve(later),
+  } as unknown as Props['settings'];
+  const bank = {
+    standingAnswers: () => Promise.resolve(saved),
+    saveStanding: () => Promise.resolve(),
+    saveWorkRights: () => Promise.resolve(),
+  } as unknown as Props['bank'];
+  const profiles = { get: () => Promise.resolve(undefined) } as unknown as Props['profiles'];
+  const host = document.createElement('div');
+  document.body.append(host);
+  const shown = createRoot(host);
+  root = shown;
+  flushSync(() => {
+    shown.render(
+      createElement(AnswerOnce, {
+        bar: null,
+        bank,
+        settings,
+        profiles,
+        onFinished: () => undefined,
+        onContinue: () => undefined,
+      }),
+    );
+  });
+  await settle();
+  return { title: () => host.querySelector('h1')?.textContent };
+}
+
+const ONE_PRESS: Partial<Record<StandingTopic, string>> = {
+  elsewhere: 'ask',
+  moving: 'yes',
+  start: 'now',
+  salary: 'per-job',
+};
+
+/** An answer to a question: "Prefer not to say" where it can be. */
+const answerTo = (topic: StandingTopic) =>
+  Standing.parse({
+    topic,
+    choice: ONE_PRESS[topic] ?? 'not-say',
+  });
+const topics = QUESTIONS.map(({ topic }) => topic);
+
+it('says the answers are saved once nothing is left to ask, and goes on saying it as one is changed', async () => {
+  const { title } = await opened(topics.filter((topic) => topic !== 'moving').map(answerTo), []);
+  await expect
+    .element(page.getByRole('heading', { name: 'Would you move for a job?' }))
+    .toBeVisible();
+  expect(title()).toBe('answer once, never again.');
+
+  // The last one answered: the title turns once its answer has landed in the list.
+  await userEvent.keyboard('1');
+  await expect.poll(title, { timeout: 3_000 }).toBe('your answers are saved.');
+  await expect
+    .element(page.getByText(/^fillfree never guesses these\. You can change/u))
+    .toBeVisible();
+
+  await userEvent.click(page.getByRole('button', { name: /^Change /u }).first());
+  await expect.element(page.getByRole('button', { name: 'Keep my answer' })).toBeVisible();
+  expect(title()).toBe('your answers are saved.');
+});
+
+it('doesn’t say answers are saved where every question was left for a form', async () => {
+  const { title } = await opened([], topics);
+  await expect.element(page.getByRole('heading', { name: 'That’s all of them.' })).toBeVisible();
+  expect(title()).toBe('answer once, never again.');
 });

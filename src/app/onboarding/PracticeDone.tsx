@@ -10,7 +10,6 @@ import { secondsWords, statWords, type PracticeOutcome } from './practice-done';
 import styles from './practice-done.module.css';
 import { Stat, Stats } from './Stats';
 import { StepPage } from './StepPage';
-import { DOT } from '../../lib/text';
 
 /**
  * The practice application as it went, a picture of it, with the stamp landing on its corner (SPEC
@@ -21,10 +20,7 @@ function Stamped({ sent }: { sent: PracticeOutcome['sent'] }) {
   return (
     <div className={styles['stamped']} aria-hidden="true">
       <div className={`${styles['sheet'] ?? ''} ${moment['up'] ?? ''}`}>
-        <span className={styles['employer']}>
-          {PRACTICE_EMPLOYER}
-          {DOT}Practice application
-        </span>
+        <span className={styles['employer']}>{PRACTICE_EMPLOYER}</span>
         <span className={styles['job']}>{sent.job}</span>
         {sent.rows.map(({ label, value }) => (
           <span key={label} className={styles['row']}>

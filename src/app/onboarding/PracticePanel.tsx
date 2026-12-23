@@ -7,11 +7,11 @@ import { at } from '../../ui/components/moment';
 import moment from '../../ui/components/moment.module.css';
 import { Paper } from '../../ui/components/Paper';
 import { Steps, type Step } from '../../ui/components/Progress';
+import { overJob } from '../panel/job-named';
 import { finishOf, markedOf, statusOf, type RunState } from '../panel/run-words';
 import { RunSaid } from '../panel/RunSaid';
 import { PRACTICE_EMPLOYER } from './practice';
 import styles from './practice-panel.module.css';
-import { DOT } from '../../lib/text';
 
 /** Where the practice run is, as its panel says: the states a run beside any form has. */
 export type PracticeRun = Exclude<RunState, { state: 'nothing' }>;
@@ -84,10 +84,7 @@ export function PracticePanel({
       </header>
       <div className={styles['scroll']}>
         <div className={styles['heading']}>
-          <span className={styles['eyebrow']}>
-            Practice{DOT}
-            {PRACTICE_EMPLOYER}
-          </span>
+          <span className={styles['eyebrow']}>{overJob('On this page', PRACTICE_EMPLOYER)}</span>
           <p className={styles['title']}>{job}</p>
         </div>
         <div className={styles['body']}>
