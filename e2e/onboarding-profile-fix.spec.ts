@@ -194,8 +194,10 @@ const playing = (page: Page, pattern: string) =>
     (source) =>
       document
         .getAnimations()
-        .filter((animation) => new RegExp(source).test((animation as CSSAnimation).animationName))
-        .length,
+        .filter(
+          (animation) =>
+            animation instanceof CSSAnimation && new RegExp(source).test(animation.animationName),
+        ).length,
     pattern,
   );
 
@@ -265,7 +267,8 @@ test('a fix pays off by 300 ms, and leaves its line spaced as any other', async 
   const moment = /cleared|_pop_|_in_/;
   await page.evaluate((source) => {
     for (const animation of document.getAnimations()) {
-      if (!new RegExp(source).test((animation as CSSAnimation).animationName)) continue;
+      if (!(animation instanceof CSSAnimation) || !new RegExp(source).test(animation.animationName))
+        continue;
       animation.pause();
       animation.currentTime = 300;
     }

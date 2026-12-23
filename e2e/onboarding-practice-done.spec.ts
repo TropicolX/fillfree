@@ -14,8 +14,10 @@ const playing = (page: Page, pattern: string) =>
     (source) =>
       document
         .getAnimations()
-        .filter((animation) => new RegExp(source).test((animation as CSSAnimation).animationName))
-        .length,
+        .filter(
+          (animation) =>
+            animation instanceof CSSAnimation && new RegExp(source).test(animation.animationName),
+        ).length,
     pattern,
   );
 
@@ -277,8 +279,11 @@ test('everything on it is in by 400 ms, “Finish setup” too', async ({ page, 
   // Its moment, held 400 ms in.
   await page.evaluate(() => {
     for (const animation of document.getAnimations()) {
-      const name = (animation as CSSAnimation).animationName;
-      if (!/_up_|_stamp_|highlight|inked|ahead/.test(name)) continue;
+      if (
+        !(animation instanceof CSSAnimation) ||
+        !/_up_|_stamp_|highlight|inked|ahead/.test(animation.animationName)
+      )
+        continue;
       animation.pause();
       animation.currentTime = 400;
     }

@@ -171,8 +171,10 @@ const playing = (page: Page, pattern: string) =>
     (source) =>
       document
         .getAnimations()
-        .filter((animation) => new RegExp(source).test((animation as CSSAnimation).animationName))
-        .length,
+        .filter(
+          (animation) =>
+            animation instanceof CSSAnimation && new RegExp(source).test(animation.animationName),
+        ).length,
     pattern,
   );
 
@@ -204,7 +206,8 @@ test('fields fill one after another, each with the ring and the flash @timed', a
           document.getAnimations().filter((animation) => {
             const { progress } = animation.effect?.getComputedTiming() ?? {};
             return (
-              (animation as CSSAnimation).animationName.includes('_flash_') &&
+              animation instanceof CSSAnimation &&
+              animation.animationName.includes('_flash_') &&
               animation.playState === 'running' &&
               (progress ?? 1) < 0.8
             );
