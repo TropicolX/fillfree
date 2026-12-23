@@ -192,7 +192,20 @@ describe('the draft on a question’s card', () => {
     await expect
       .element(page.getByRole('status'))
       .toHaveTextContent('What you told me is in the box. Change it, or fill it in as it is.');
-    await expect.element(page.getByText('From what you told me.')).toBeVisible();
+    // With no name, nothing under the box: the line over it has said whose words they are.
+    await expect.element(page.getByText(/^From what you told me/)).not.toBeInTheDocument();
+  });
+
+  it('says nothing of where their own words are from where the story’s name is how they open', async () => {
+    const first = {
+      id: 'story-8',
+      name: 'The ferry rota left the harbour short',
+      shelf: 'stories' as const,
+    };
+    show(draft({ state: 'own', words: TOLD, from: first, covers: ['helping someone'] }));
+    await expect.element(box()).toHaveValue(TOLD);
+    await expect.element(page.getByText('It also covers: helping someone.')).toBeVisible();
+    await expect.element(page.getByText(/^From your story/)).not.toBeInTheDocument();
   });
 
   it('writes it from what they told it on another shelf, and keeps a name’s own stop', async () => {
