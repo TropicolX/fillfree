@@ -6,6 +6,7 @@ import { page } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { withMotion } from '../../ui/browser-test-motion';
+import { fadedAround, heldAt } from '../../ui/components/paper.fixture';
 import { PracticePanel } from './PracticePanel';
 
 /* The practice run's side panel as a card it held goes. */
@@ -77,4 +78,48 @@ it('sets “Stop” in its header with room round it, 16px from the side as the 
   expect(box.bottom - 1 - pill.bottom).toBe(13.5);
   expect(box.right - pill.right).toBe(16);
   expect(mark.left - box.left).toBe(16);
+});
+
+it('brings its card in whole over the dark, only what’s on it fading in, once the run has ended', async () => {
+  await withMotion();
+  document.documentElement.dataset['theme'] = 'dark';
+  try {
+    const host = document.createElement('div');
+    document.body.append(host);
+    root = createRoot(host);
+    flushSync(() => {
+      root?.render(
+        createElement(PracticePanel, {
+          job: 'Deck Officer',
+          run: { state: 'empty' },
+          sections: [{ label: 'Questions', state: 'current' }],
+          entries: [],
+          card: createElement(
+            'section',
+            { 'data-theme': 'light' },
+            createElement('p', null, 'Why this job?'),
+          ),
+          onFill: none,
+          onStop: none,
+          onUndo: none,
+          onAddResume: none,
+        }),
+      );
+    });
+    const words = page.getByText('Why this job?').element();
+    const card = words.parentElement;
+    const room = card?.parentElement;
+    if (!card || !room) throw new Error('No card.');
+    // Not drawn while it waits its turn.
+    heldAt(room, -100);
+    expect(getComputedStyle(card).visibility).toBe('hidden');
+    // A little way in: the card whole, rising, its words on their way.
+    heldAt(room, 60);
+    expect(getComputedStyle(card).visibility).toBe('visible');
+    expect(fadedAround(card)).toEqual([]);
+    expect(getComputedStyle(room).transform).not.toBe('none');
+    expect(Number(getComputedStyle(words).opacity)).toBeLessThan(1);
+  } finally {
+    delete document.documentElement.dataset['theme'];
+  }
 });

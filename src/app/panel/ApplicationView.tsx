@@ -468,7 +468,11 @@ function Run({
             </p>
           )}
           {opening === null && card !== undefined && asked !== undefined && (
-            <div key={cardKey} className={moment['up']} {...(cardKey === afterFill ? at(5) : {})}>
+            <div
+              key={cardKey}
+              className={moment['paper']}
+              {...(cardKey === afterFill ? at(5) : {})}
+            >
               {tapping ? (
                 <TapCard
                   kind={tap.kind}

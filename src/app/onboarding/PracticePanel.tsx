@@ -114,7 +114,7 @@ export function PracticePanel({
           {/* A question left for the person rises in last (SPEC 4.1: "the one for you card arrives
               last"), after the run's last check. */}
           {card !== undefined && (
-            <div className={`${styles['cardRoom'] ?? ''} ${moment['up'] ?? ''}`} {...at(5)}>
+            <div className={`${styles['cardRoom'] ?? ''} ${moment['paper'] ?? ''}`} {...at(5)}>
               {card}
             </div>
           )}
