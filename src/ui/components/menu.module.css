@@ -63,6 +63,31 @@
   background: var(--menu-hover);
 }
 
+/* The place something is now, in a menu of places it can go: its words, then "now" in the muted
+   small type and a select's check at the end. Not to be picked, so no fill and no hand. */
+.current {
+  gap: var(--space-1-5);
+  cursor: default;
+}
+
+.words {
+  flex: 1;
+  min-width: 0;
+}
+
+.now {
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+.check {
+  flex: none;
+  width: var(--icon-log);
+  height: var(--icon-log);
+  fill: none;
+  stroke: var(--accent);
+}
+
 /* Its ring is React Aria's alone: it moves focus to the item under the pointer too, which the
    browser can count as keyboard focus, and only the keys ring one. */
 .item:focus-visible:not([data-focus-visible]) {

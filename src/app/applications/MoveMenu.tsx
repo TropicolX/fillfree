@@ -14,8 +14,9 @@ import { STAGE_NAMES } from './board';
 const GIVEN_BACK = 'react-aria-focus-scope-restore';
 
 /**
- * "Move", whose menu lists the other six stages: a link on a card, and on an application's page,
- * its head's main way, the brand ground's white pill with a chevron (DESIGN 7, "A thing's head").
+ * "Move", whose menu lists the seven stages, the one it's at marked "now": a link on a card, and
+ * on an application's page, its head's main way, the brand ground's white pill with a chevron
+ * (DESIGN 7, "A thing's head").
  */
 export function MoveMenu({
   id,
@@ -28,7 +29,7 @@ export function MoveMenu({
   id: string;
   /** The application as its card names it, for the button's label. */
   title: string;
-  /** The stage it's at, left out of the menu. */
+  /** The stage it's at, marked in the menu and not to be picked. */
   stage: Stage;
   onMove: (id: string, to: Stage) => void;
   look?: 'link' | 'pill';
@@ -40,7 +41,6 @@ export function MoveMenu({
    */
   leaves?: boolean;
 }) {
-  const others = STAGES.filter((each) => each !== stage);
   const picked = useRef(false);
   const keepFocusBack = useCallback((button: HTMLButtonElement | null) => {
     if (button === null) return;
@@ -71,11 +71,12 @@ export function MoveMenu({
         items={[
           {
             title: 'Move to',
-            items: others.map((each) => ({ id: each, label: STAGE_NAMES[each] })),
+            items: STAGES.map((each) => ({ id: each, label: STAGE_NAMES[each] })),
           },
         ]}
+        current={stage}
         onAction={(chosen) => {
-          const to = others.find((each) => each === chosen);
+          const to = STAGES.find((each) => each === chosen && each !== stage);
           if (to === undefined) return;
           picked.current = leaves;
           onMove(id, to);
