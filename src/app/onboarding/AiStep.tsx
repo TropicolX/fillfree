@@ -105,8 +105,8 @@ const MORE_WAYS: readonly MenuGroup[] = [
  * ChatGPT plan, or else OpenRouter's free models. The others are a list under them, folded under
  * "Other ways to connect" until it's pressed: a free Gemini key, Chrome's built-in AI, and "More
  * ways" to the other connect pages. ChatGPT, OpenRouter and Chrome's built-in AI connect in place.
- * The way on is "Go on without AI" until something is connected, and "Continue" once it is, in the
- * same place. `onConnected` marks the step done, as soon as something is connected, whether here or
+ * The way on is "No AI for now?", what still works and "Go on without AI" until something is
+ * connected, and "Continue" once it is, in the same place. `onConnected` marks the step done, as soon as something is connected, whether here or
  * before; it gets the connection when one is made on this screen. Cards
  * for what's `fresh`, connected on this visit, play SPEC 4.1's medium moment. Under the cards, a
  * line says what the person's AI is doing with their resume (`aiRead`).
@@ -370,9 +370,14 @@ export function AiStep({
       )}
       {!any && (
         <div className={styles['actions']}>
-          <Button variant="link" onPress={onWithoutAi}>
-            Go on without AI
-          </Button>
+          {/* No AI is a way on too, saying what still works (SPEC 4.1, step 3). */}
+          <p className={styles['without']}>
+            <strong>No AI for now?</strong> fillfree still fills everything it knows and asks you
+            the rest.{' '}
+            <Button variant="link" inLine onPress={onWithoutAi}>
+              Go on without AI
+            </Button>
+          </p>
         </div>
       )}
       {any && (

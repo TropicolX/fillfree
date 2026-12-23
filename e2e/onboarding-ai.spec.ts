@@ -113,7 +113,7 @@ test('its lead says what an AI is for, in the practice run’s own question, and
   await expect(card(page, 'Free AI with OpenRouter').getByText('Not paying?')).toBeVisible();
 });
 
-test('each way in says what it is and what it costs, in one plain line', async ({
+test('each way in says what it is and what it costs, in one plain line, and no AI says what still works', async ({
   page,
   extensionId,
 }) => {
@@ -131,6 +131,11 @@ test('each way in says what it is and what it costs, in one plain line', async (
   ] as const) {
     await expect(card(page, title).getByText(line, { exact: true })).toBeVisible();
   }
+  // No AI is a way on too (SPEC 4.1, step 3): who it's for and what still works, its link ending
+  // the line.
+  await expect(page.getByText('No AI for now?', { exact: true }).locator('..')).toHaveText(
+    'No AI for now? fillfree still fills everything it knows and asks you the rest. Go on without AI',
+  );
 });
 
 test('"How this works" says where free requests go, and folds away again', async ({

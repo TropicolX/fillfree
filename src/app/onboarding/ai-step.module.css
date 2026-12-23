@@ -88,6 +88,25 @@
   align-items: center;
 }
 
+/* With nothing connected, the way on: who it's for, what still works and the link, one line in
+   the cards' voice ("Not paying?"). */
+.without {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-choice-line);
+  text-wrap: pretty;
+}
+
+.without strong {
+  color: var(--panel-text);
+  font-weight: 600;
+}
+
+/* Its target reaches into the lines round, so a line it wraps onto keeps the paragraph's leading. */
+.without > button {
+  margin-block: calc(-1 * var(--target-line-inset));
+}
+
 /* What a card is doing while it connects, on a line of its own above "stop". */
 .doing {
   flex: 1 1 100%;
