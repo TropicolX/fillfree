@@ -26,3 +26,27 @@ export async function inMenu(): Promise<string[]> {
   await expect.element(page.getByRole('menu')).not.toBeInTheDocument();
   return words;
 }
+
+/**
+ * Opens the card's menu and expects it over the whole of the line it lies on: from above the tops
+ * of its letters, not from halfway down them. `question` is the line's words.
+ */
+export async function expectMenuCoversLine(question: string) {
+  await userEvent.click(more());
+  await expect.element(page.getByRole('menu')).toBeVisible();
+  // As it's laid out, not where its way in has moved it.
+  await Promise.all(document.getAnimations().map((each) => each.finished));
+  const line = page.getByText(question, { exact: true }).element();
+  const words = document.createRange();
+  words.selectNodeContents(line);
+  const [first] = words.getClientRects();
+  const pen = document.createElement('canvas').getContext('2d');
+  if (first === undefined || pen === null) throw new Error('The line can’t be measured.');
+  pen.font = getComputedStyle(line).font;
+  const { fontBoundingBoxAscent, actualBoundingBoxAscent } = pen.measureText(question);
+  const letters = first.top + fontBoundingBoxAscent - actualBoundingBoxAscent;
+  const menu = page.getByRole('menu').element().parentElement?.getBoundingClientRect();
+  expect(menu?.top).toBeLessThanOrEqual(letters);
+  // Under its mark all the same: it covers none of the target.
+  expect(menu?.top).toBeGreaterThanOrEqual(more().element().getBoundingClientRect().bottom - 0.5);
+}

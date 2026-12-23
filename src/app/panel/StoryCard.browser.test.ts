@@ -10,7 +10,7 @@ import '../../ui/base.css';
 import type { Said } from '../../bank/entry';
 import buttons from '../../ui/components/button.module.css';
 import { contrast } from '../../ui/browser-test-contrast';
-import { fromMenu, inMenu, more } from './more-menu.fixture';
+import { expectMenuCoversLine, fromMenu, inMenu, more } from './more-menu.fixture';
 import { wheresFrom, type StoryDraft } from './story';
 import { StoryCard } from './StoryCard';
 
@@ -131,6 +131,12 @@ describe('the story card', () => {
     expect(target.left - said.right).toBeCloseTo(4, 0);
     expect(line()?.getBoundingClientRect().height).toBe(bare);
     expect(card.querySelector('[class*="segments"]')).toBeNull();
+  });
+
+  it('opens its menu over the whole of the question’s line, not from halfway down it', async () => {
+    const question = 'Tell us about a time you disagreed with a teammate.';
+    show(question);
+    await expectMenuCoversLine(question);
   });
 
   it('asks for a spark, where it was and what happened, keeping each as it goes', async () => {
