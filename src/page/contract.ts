@@ -27,6 +27,11 @@ export const MarksAsked = z.object({
   frame: z.string(),
   ids: z.array(z.string()),
   acting: z.object({ id: z.string(), doing: z.enum(['filling', 'pressing']) }).optional(),
+  /**
+   * The way on from the form, its submit or its next step's button, ringed as theirs to press and
+   * brought into view, once every card is done.
+   */
+  onward: z.literal(true).optional(),
 });
 
 /*

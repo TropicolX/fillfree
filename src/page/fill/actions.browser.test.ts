@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { ElementIds } from '../snapshot/ids';
-import { actionsOf, pressAction, scrollPage } from './actions';
+import { actionsOf, pressAction, scrollPage, wayOn } from './actions';
 
 /*
  * The buttons and links the auto-apply agent may press, read and pressed on a real page as
@@ -127,6 +127,52 @@ describe('what the agent may press, read', () => {
 
     expect(first).toMatchObject({ label: 'Submit application', locked: true, submits: true });
     expect(then).toMatchObject({ id: first?.id, locked: false });
+  });
+});
+
+describe('the way on from a form, once every card is done (DESIGN 7)', () => {
+  const wayOnOf = (html: string) => wayOn(page(html), new ElementIds())?.label;
+
+  it('is its submit, or on a form of several steps, the button to the next', () => {
+    expect(
+      wayOnOf(`<form><button type="button">Add another</button><button>Send it</button></form>`),
+    ).toBe('Send it');
+    expect(
+      wayOnOf(
+        `<form><button type="button">Back</button><button type="button">Save and continue</button></form>`,
+      ),
+    ).toBe('Save and continue');
+  });
+
+  it('is the form’s own submit, not a link or button elsewhere that says it sends', () => {
+    expect(
+      wayOnOf(
+        `<a href="/resume">Submit your resume</a><button type="button">Send feedback</button>
+        <form><label>Name <input></label><button>Send it</button></form>`,
+      ),
+    ).toBe('Send it');
+    // A submit drawn as a plain button, after another that says it sends: the last, at the end.
+    expect(
+      wayOnOf(
+        `<form><button type="button">Send code</button><label>Code <input></label>
+        <button type="button">Submit application</button></form>`,
+      ),
+    ).toBe('Submit application');
+  });
+
+  it('is nothing where the submit is held back, even with a next step or a send word by it', () => {
+    expect(
+      wayOnOf(
+        `<form><button type="button">Continue</button><button disabled>Send it</button></form>`,
+      ),
+    ).toBeUndefined();
+    expect(
+      wayOnOf(
+        `<form><button type="button">Send code</button><label>Code <input></label>
+        <button disabled>Submit application</button></form>`,
+      ),
+    ).toBeUndefined();
+    expect(wayOnOf(`<form><button type="button">Back</button></form>`)).toBeUndefined();
   });
 });
 

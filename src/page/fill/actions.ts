@@ -37,6 +37,8 @@ const SENDS = /\b(submit|send|finish|complete)\b/i;
 const APPLIES = /\bapply\b/i;
 /** The whole of what a button says when it only moves a form of several steps on, or back. */
 const A_STEP = /^(next|continue|save and continue|review|back|previous)( step)?$/i;
+/** The same, where the button moves the form on, to its next step. */
+const A_STEP_ON = /^(next|continue|save and continue|review)( step)?$/i;
 /** A link's words that move an application on, where it isn't in a form or a dialog. */
 const MOVES_ON = /\b(apply|continue|next)\b/i;
 const IN_THE_FORM = 'form, [role="dialog"], dialog';
@@ -136,6 +138,27 @@ export function actionsOf(root: Document | Element, ids: ElementIds): PageAction
       },
     ];
   });
+}
+
+/**
+ * The way on from a form once the person has done all fillfree asked (DESIGN 7, "The way on, once
+ * every card is done"): its submit, or on a form with none, the button to its next step. Read
+ * narrow, where `submits` is read wide: only a button in the form or a dialog, one that sends its
+ * form before one that only says so, and of those the last, as a form's submit is at its end. A
+ * submit held back until the form is done isn't it, and nor is anything else then.
+ */
+export function wayOn(root: Document | Element, ids: ElementIds): PageAction | undefined {
+  const inForm = actionsOf(root, ids).filter(
+    (action) => action.role === 'button' && ids.elementOf(action.id)?.closest(IN_THE_FORM) != null,
+  );
+  const sends = inForm.filter((action) => action.submits);
+  const own = sends.filter((action) => {
+    const element = ids.elementOf(action.id);
+    return element !== undefined && sendsItsForm(element);
+  });
+  const last = (own.length > 0 ? own : sends).at(-1);
+  if (last !== undefined) return last.locked ? undefined : last;
+  return inForm.findLast((action) => !action.locked && A_STEP_ON.test(action.label));
 }
 
 /** Where a press can land: a button or a link, or something inside one. */

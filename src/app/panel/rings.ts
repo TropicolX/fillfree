@@ -1,3 +1,4 @@
+import { cardNow } from './cards';
 import type { Seen } from './seen';
 
 /*
@@ -6,11 +7,16 @@ import type { Seen } from './seen';
  * to that tab.
  */
 
-/** What's ringed on a page: in which tab and frame, which fields. */
+/** What's ringed on a page: in which tab and frame, which fields, and its way on, in its time. */
 export interface Rings {
   tabId: number;
   frame: string;
   ids: readonly string[];
+  /**
+   * The way on from the form, its submit or the button to its next step, theirs to press, once
+   * fillfree has asked all it can (DESIGN 7).
+   */
+  onward?: true;
 }
 
 /** The run's states once it has had its go, or there was nothing for it to fill. */
@@ -23,7 +29,8 @@ const AFTER = new Set(['filled', 'stopped', 'nothing']);
  * finished, each it tried that didn't take (seen live on Greenhouse). Nothing before
  * "Fill it", while a run is on, or on any other page; and not what a stopped run can still fill,
  * which is "Fill the rest"'s. After an undo, each field it couldn't take out, as its card points
- * at them (DESIGN 7, "An undo that left fields in").
+ * at them (DESIGN 7, "An undo that left fields in"). Once every card is answered or skipped, the
+ * way on from the form as well, theirs to press (DESIGN 7, "The way on, once every card is done").
  */
 export function ringsOf(seen: Seen): Rings | undefined {
   if (seen.is !== 'application') return undefined;
@@ -41,7 +48,13 @@ export function ringsOf(seen: Seen): Rings | undefined {
     )
     .map(({ field }) => field.id);
   const ids = [...new Set([...left, ...seen.unsure, ...stillIn])];
-  return { tabId: seen.tabId, frame: seen.frame, ids };
+  // Every card answered or skipped, after a run that had its go: what's next is the way on.
+  const asked =
+    (seen.run.state === 'filled' || seen.run.state === 'nothing') &&
+    seen.changing === null &&
+    cardNow(seen.steps, seen.aside, { resumeKept: seen.resumeKept, typed: seen.typed }) ===
+      undefined;
+  return { tabId: seen.tabId, frame: seen.frame, ids, ...(asked ? { onward: true } : {}) };
 }
 
 /** What the auto-apply agent is acting on, to ring on the page: in which tab and frame, and how. */
@@ -58,7 +71,12 @@ export interface RingLine {
    * Rings these fields in that frame, and what the agent is acting on there, in place of any
    * rung before.
    */
-  ask: (frame: string, ids: readonly string[], acting?: Pick<AgentRing, 'id' | 'doing'>) => void;
+  ask: (
+    frame: string,
+    ids: readonly string[],
+    acting?: Pick<AgentRing, 'id' | 'doing'>,
+    onward?: boolean,
+  ) => void;
   /** Lets the line go, and the page takes its rings off. */
   letGo: () => void;
   /** Whether the page's end has gone: the tab loaded again or moved on to another page. */
@@ -120,7 +138,7 @@ export function holdRings(
             frame: its.frame,
             ids: [...new Set([...ids, ...(stopped?.ids ?? [])])],
           }
-        : rings !== undefined && rings.ids.length > 0
+        : rings !== undefined && (rings.ids.length > 0 || rings.onward === true)
           ? rings
           : undefined;
     const same = held?.tabId === wanted?.tabId && held?.frame === wanted?.frame;
@@ -128,10 +146,12 @@ export function holdRings(
     if (wanted === undefined) return;
     held ??= { tabId: wanted.tabId, frame: wanted.frame, line: lineTo(wanted.tabId), asked: '' };
     const doing = acting === undefined ? undefined : { id: acting.id, doing: acting.doing };
-    const asked = `${wanted.frame} ${wanted.ids.join(' ')} ${doing === undefined ? '' : `${doing.doing} ${doing.id}`}`;
+    // The way on is the person's own run's: not while the agent is at work or stopped for them.
+    const onward = its === undefined && rings?.onward === true;
+    const asked = `${wanted.frame} ${wanted.ids.join(' ')} ${doing === undefined ? '' : `${doing.doing} ${doing.id}`}${onward ? ' onward' : ''}`;
     if (asked === held.asked) return;
     held.asked = asked;
-    held.line.ask(wanted.frame, wanted.ids, doing);
+    held.line.ask(wanted.frame, wanted.ids, doing, onward);
   };
   const stop = panel.subscribe(follow);
   const stopActing = agent?.subscribe(follow);
