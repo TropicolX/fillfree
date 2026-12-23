@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
-import { page, userEvent } from 'vitest/browser';
+import { page } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { ShownAt } from '../../errors/Failure';
@@ -66,6 +66,16 @@ const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 /** The wait before a save run by the test: a slow machine can take over a second to press a key. */
 const holdTheClock = () => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 
+/**
+ * The box's words as they've typed them so far, put in from the page itself: Vitest moves a held
+ * clock on while it waits for a key it presses, by as much as the machine is slow.
+ */
+function typed(words: string) {
+  const area = box().element();
+  Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(area, words);
+  area.dispatchEvent(new InputEvent('input', { bubbles: true }));
+}
+
 describe('an application’s notes', () => {
   it('shows what’s kept in a box named by its part, as tall as it, saved as they type', async () => {
     show({ notes: 'Ask about the night rota.\nThey plan in their own tool.\nCall back Monday.' });
@@ -80,11 +90,11 @@ describe('an application’s notes', () => {
     expect(area.scrollHeight).toBeLessThanOrEqual(area.clientHeight);
   });
 
-  it('keeps what they type a second after they stop, once', async () => {
+  it('keeps what they type a second after they stop, once', () => {
     const note = show();
     holdTheClock();
 
-    await userEvent.type(box(), 'Called back');
+    typed('Called back');
     vi.advanceTimersByTime(KEEP_AFTER - 1);
     expect(note).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
@@ -93,13 +103,13 @@ describe('an application’s notes', () => {
     expect(note).toHaveBeenCalledOnce();
   });
 
-  it('puts the save off while they type on, to a second after their last key', async () => {
+  it('puts the save off while they type on, to a second after their last key', () => {
     const note = show();
     holdTheClock();
 
-    await userEvent.type(box(), 'Called');
+    typed('Called');
     vi.advanceTimersByTime(KEEP_AFTER * 0.7);
-    await userEvent.keyboard(' back');
+    typed('Called back');
     // Well over a second since the first key, just short of one since the last.
     vi.advanceTimersByTime(KEEP_AFTER - 1);
     expect(note).not.toHaveBeenCalled();
