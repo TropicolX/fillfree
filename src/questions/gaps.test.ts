@@ -36,7 +36,7 @@ describe('a told story’s gaps, found in code', () => {
     expect(followUps('')).toEqual([]);
   });
 
-  it('takes what they did for an ending only where something comes after it', () => {
+  it('takes what they did for an ending only where it says what came of it', () => {
     for (const told of [
       'Two leads wanted different dates, so I put both plans side by side, and we went later.',
       'Handoffs kept slipping, so I set up a weekly review with the engineers. We hit every date.',
@@ -44,6 +44,8 @@ describe('a told story’s gaps, found in code', () => {
       'The rota was short, so we swapped the shifts - and nobody sailed two nights running.',
       'The rota left us short, so I swapped shifts and we kept every crossing.',
       'I swapped the ferry rota round so nobody sailed two nights running.',
+      'The rota left us short, so I swapped the shifts. The crossings never slipped again.',
+      'The skipper was ill, so I took the crossing. I’d never done it before, but we made it.',
     ]) {
       expect(piecesIn(told).has('ending'), told).toBe(true);
     }
@@ -51,6 +53,12 @@ describe('a told story’s gaps, found in code', () => {
       'Two leads wanted different launch dates, so I put both plans side by side.',
       'The skipper was ill, so I took the crossing.',
       'Four of the crew were off sick, so I covered for Tunde and ran the handover.',
+      // A list's comma, a decimal point, and more of their part say nothing of how it ended.
+      'Four of the crew were off sick, so I covered for Tunde, Ali and Sam.',
+      'The queue was long, so I cut the wait by 2.5 hours.',
+      'The skipper was ill, so I took the crossing. I’d never done it before.',
+      // Someone else's doing before theirs is the situation.
+      'The leads disagreed, so they asked me to choose.',
       'I take on too much and rush, so I plan my week before I say yes…',
     ]) {
       expect(piecesIn(told).has('ending'), told).toBe(false);
@@ -58,10 +66,15 @@ describe('a told story’s gaps, found in code', () => {
   });
 
   it('knows that it worked from that they worked with someone', () => {
-    for (const told of ['I moved the buoys. It worked.', 'It all held.', 'It worked out well.']) {
+    for (const told of ['I moved the buoys. It worked.', 'It all held.', 'It worked out.']) {
       expect(piecesIn(told).has('ending'), told).toBe(true);
     }
-    for (const told of ['I worked with Tunde on the rota.', 'I’ve worked with radar for years.']) {
+    for (const told of [
+      'I worked with Tunde on the rota.',
+      'I’ve worked with radar for years.',
+      'I worked out a new rota with Tunde.',
+      'We worked well together.',
+    ]) {
       expect(piecesIn(told).has('ending'), told).toBe(false);
     }
   });

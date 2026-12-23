@@ -19,17 +19,25 @@ export const PIECE_NAMES: Readonly<Record<Piece, string>> = {
 /** Their own part: the story said with "I", "my" or "me". One told only as "we" asks for it. */
 const THEIR_PART = /\b(i|i'm|i've|i'd|my|me|myself)\b/i;
 
-/** How it ended, in the words a story ends with: "it worked", and not "I worked with". */
+/** How it ended, in the words a story ends with: "it worked", and not "I worked with" someone. */
 const ENDING =
-  /\b(in the end|eventually|finally|ended|end result|result(ed)?|so (it|they|nobody|everyone)|shipped|launched|delivered|finished|(it|that|this|which|they) (all )?(worked|held)|worked (out|well)|didn't work|did not work|went live|on time|late|learn(ed|t)|since then|now (we|i|it))\b/i;
+  /\b(in the end|eventually|finally|ended|end result|result(ed)?|shipped|launched|delivered|finished|(it|that|this|which|they) (all )?(worked|held)|didn't work|did not work|went live|on time|late|learn(ed|t)|since then|now (we|i|it))\b/i;
+
+/** Who or what an ending is about: not "I", whose clause is more of their part. */
+const CAME_OF_IT = '(we|it|they|nobody|no one|everyone|everybody|both)';
 
 /**
- * What they did about it, then what came after: "so I put both plans side by side, and we went
- * later", "so I swapped the shifts and we kept every crossing". With nothing after, that's their
- * part and no ending: "so I took the crossing."
+ * What they did about it, then what came of it, told of something else than "I": "so I put both
+ * plans side by side, and we went later", "so I swapped the shifts. The crossings ran.", "I swapped
+ * them round so nobody sailed two nights running". With only their part after "so I", there's no
+ * ending: "so I took the crossing. I'd never done it before."
  */
-const DID_THEN =
-  /\bso (we|i)\b[^,.;:!?\n—–]*(([,.;:!?\n—–]|\s-\s)+\s*[\p{L}\p{N}]|\sand (we|it|they|nobody|everyone)\b)/iu;
+const DID_THEN = new RegExp(
+  `\\bso (we|i)\\b[^]*?([,.;:!?\\n—–]|\\s-|\\sand)\\s*((and|but|then|so) )*${CAME_OF_IT}\\b` +
+    '|\\bso (we|i)\\b[^.!?\\n]*[.!?\\n]+\\s*(the|our)\\b' +
+    `|\\b(we|i)\\b[^.!?\\n]*\\bso (that )?${CAME_OF_IT}\\b`,
+  'i',
+);
 
 /** The pieces a story's own words have. */
 export function piecesIn(words: string): ReadonlySet<Piece> {
