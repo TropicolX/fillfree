@@ -44,6 +44,7 @@ describe('a told story’s gaps, found in code', () => {
       'The rota was short, so we swapped the shifts - and nobody sailed two nights running.',
       'The rota left us short, so I swapped shifts and we kept every crossing.',
       'I swapped the ferry rota round so nobody sailed two nights running.',
+      'I swapped the ferry rota round so that the crossings ran every night.',
       'The rota left us short, so I swapped the shifts. The crossings never slipped again.',
       'The skipper was ill, so I took the crossing. I’d never done it before, but we made it.',
     ]) {
@@ -65,6 +66,10 @@ describe('a told story’s gaps, found in code', () => {
       'We were two short, so they asked me to choose.',
       'I was new to the team, so it was hard to speak up.',
       'We were two short, so nobody had a break.',
+      'I was new, so the others ran the meeting.',
+      'I was the new one, so the team kept me on nights.',
+      'I was junior, so nobody listened.',
+      'We were two short, so nobody sailed that week.',
       'I take on too much and rush, so I plan my week before I say yes…',
     ]) {
       expect(piecesIn(told).has('ending'), told).toBe(false);

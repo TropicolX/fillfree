@@ -23,24 +23,29 @@ const THEIR_PART = /\b(i|i'm|i've|i'd|my|me|myself)\b/i;
 const ENDING =
   /\b(in the end|eventually|finally|ended|end result|result(ed)?|shipped|launched|delivered|finished|(it|that|this|which|they) (all )?(worked|held)|didn't work|did not work|went live|on time|late|learn(ed|t)|since then|now (we|i|it))\b/i;
 
+/** That nobody had to any more: "nobody sailed two nights running", not "nobody had a break". */
+const NOBODY = '(nobody|no one)(?! (was|were|had|knew|could|wanted)\\b)';
+
 /**
  * What came of it, as a clause of its own: something other than "I", and a verb that says what
- * happened to it ("we hit every date", "the crossings never slipped"), or that nobody had to any
- * more. "It was my first time" and "we talked it through" tell more of the story, not its end.
+ * happened to it ("we hit every date", "the crossings never slipped"). "It was my first time" and
+ * "we talked it through" tell more of the story, not its end.
  */
 const CAME_OF_IT =
   '((we|it|they|both|everyone|everybody|both of \\w+|the \\w+|our \\w+)( all| both| still| then)?' +
   ' (made it|kept|hit|ran|went|got|won|passed|held|sailed|agreed|stopped|dropped|fell|rose|grew|doubled|halved|saved|never)' +
-  '|(nobody|no one)(?! (was|were|had|knew|could|wanted)\\b))\\b';
+  `|${NOBODY})\\b`;
 
 /**
  * What they did about it, then what came of it: "so I put both plans side by side, and we went
- * later", "I swapped the shifts round so nobody sailed two nights running". Only words are read, so
- * where they don't say it plainly it's taken as not said: asked how it ended, the person can say.
+ * later". Or what they did it for: "I swapped the shifts round so nobody sailed two nights
+ * running", "so that the crossings ran". A plain "so" after how things stood is the situation: "I
+ * was new, so the others ran the meeting". Only words are read, so where they don't say it plainly
+ * it's taken as not said: asked how it ended, the person can say.
  */
 const DID_THEN = new RegExp(
   `\\bso (we|i)\\b[^]*?([,.;:!?\\n—–]|\\s-|\\sand)\\s*((and|but|then|so) )*${CAME_OF_IT}` +
-    `|\\b(we|i)\\b[^.!?\\n]*\\bso (that )?${CAME_OF_IT}`,
+    `|\\b(we|i) (?!(was|were|am|are|had|have)\\b)[^.!?\\n]*\\bso (that ${CAME_OF_IT}|${NOBODY}\\b)`,
   'i',
 );
 
