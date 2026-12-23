@@ -25,6 +25,7 @@ afterEach(() => {
   root?.unmount();
   root = undefined;
   logged = [];
+  vi.useRealTimers();
   // As a test may have hidden the page.
   Reflect.deleteProperty(document, 'visibilityState');
   document.body.replaceChildren();
@@ -62,6 +63,9 @@ const box = () => page.getByRole('textbox', { name: 'Notes' });
 const elsewhere = () => page.getByRole('button', { name: 'Elsewhere' });
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
+/** The wait before a save run by the test: a slow machine can take over a second to press a key. */
+const holdTheClock = () => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
 describe('an application’s notes', () => {
   it('shows what’s kept in a box named by its part, as tall as it, saved as they type', async () => {
     show({ notes: 'Ask about the night rota.\nThey plan in their own tool.\nCall back Monday.' });
@@ -78,27 +82,29 @@ describe('an application’s notes', () => {
 
   it('keeps what they type a second after they stop, once', async () => {
     const note = show();
+    holdTheClock();
 
     await userEvent.type(box(), 'Called back');
-    await wait(KEEP_AFTER / 2);
+    vi.advanceTimersByTime(KEEP_AFTER - 1);
     expect(note).not.toHaveBeenCalled();
-    await expect
-      .poll(() => note.mock.calls, { timeout: KEEP_AFTER * 3 })
-      .toEqual([['a1', 'Called back']]);
+    vi.advanceTimersByTime(1);
+    expect(note.mock.calls).toEqual([['a1', 'Called back']]);
+    vi.advanceTimersByTime(KEEP_AFTER * 2);
+    expect(note).toHaveBeenCalledOnce();
   });
 
   it('puts the save off while they type on, to a second after their last key', async () => {
     const note = show();
+    holdTheClock();
 
     await userEvent.type(box(), 'Called');
-    await wait(KEEP_AFTER * 0.7);
+    vi.advanceTimersByTime(KEEP_AFTER * 0.7);
     await userEvent.keyboard(' back');
-    await wait(KEEP_AFTER * 0.5);
-    // Over a second since the first key, half of one since the last.
+    // Well over a second since the first key, just short of one since the last.
+    vi.advanceTimersByTime(KEEP_AFTER - 1);
     expect(note).not.toHaveBeenCalled();
-    await expect
-      .poll(() => note.mock.calls, { timeout: KEEP_AFTER * 3 })
-      .toEqual([['a1', 'Called back']]);
+    vi.advanceTimersByTime(1);
+    expect(note.mock.calls).toEqual([['a1', 'Called back']]);
   });
 
   it('keeps them at once as they leave the box, and not again', async () => {
