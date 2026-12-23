@@ -25,7 +25,7 @@ import { ThingHead, ThingPage, WayHeld } from '../ThingHead';
 import { FileWays } from './DocumentsHead';
 import { NOTHING_SET } from './head-words';
 import { JobFigure, JobGone, jobFacts } from './JobHeader';
-import { isBlank, ResumeView, resumeFile, useResumeSet } from './ResumeView';
+import { Controls, isBlank, ResumeView, resumeFile, useResumeSet } from './ResumeView';
 import { paperNameOf } from './resume-words';
 import { DOT } from '../../lib/text';
 import { TailoringAsk } from './TailoringAsk';
@@ -395,40 +395,46 @@ function ResumePage({
       head={<ThingHead back={back} eyebrow={eyebrow} titleId={named} titleRef={titled} {...head} />}
     >
       {here === undefined ? (
-        <div className={styles['page']} aria-hidden="true">
-          <div className={styles['changesLoading']}>
-            <Skeleton type="title" />
-            <Skeleton type="body" />
-            <Skeleton type="body" />
-            <Skeleton type="body" />
+        <div className={`${styles['page'] ?? ''} ${styles['chosen'] ?? ''}`} aria-hidden="true">
+          <Controls>
+            <div className={styles['changesLoading']}>
+              <Skeleton type="title" />
+              <Skeleton type="body" />
+              <Skeleton type="body" />
+              <Skeleton type="body" />
+            </div>
+          </Controls>
+          <div className={styles['pages']}>
+            <div className={`${styles['sheet'] ?? ''} ${styles['blankSheet'] ?? ''}`} />
           </div>
-          <div className={`${styles['sheet'] ?? ''} ${styles['blankSheet'] ?? ''}`} />
         </div>
       ) : shown === undefined || resume === undefined ? (
         <p className={styles['said']}>
           Add your resume on the Profiles page, and it can be tailored to this job here.
         </p>
       ) : (
-        <div className={styles['page']}>
-          {typeof shown.tailoring === 'string' ? (
-            <p className={styles['said']}>{UNTAILORED[shown.tailoring]}</p>
-          ) : (
-            <p className={styles['lead']}>
-              What you choose here makes this job’s resume. Your profile stays as it is.
-            </p>
-          )}
-          <div className={styles['chosen']}>
-            <ResumeView
-              profile={resume}
-              faces={shown.faces}
-              template={template}
-              typeset={typeset}
-              onTemplate={onTemplate}
-              openProfile={openProfile}
-              above={chosen}
-              swapped={swapped}
-            />
-          </div>
+        <div className={`${styles['page'] ?? ''} ${styles['chosen'] ?? ''}`}>
+          <ResumeView
+            profile={resume}
+            faces={shown.faces}
+            template={template}
+            typeset={typeset}
+            onTemplate={onTemplate}
+            openProfile={openProfile}
+            above={
+              <>
+                {typeof shown.tailoring === 'string' ? (
+                  <p className={styles['said']}>{UNTAILORED[shown.tailoring]}</p>
+                ) : (
+                  <p className={styles['lead']}>
+                    What you choose here makes this job’s resume. Your profile stays as it is.
+                  </p>
+                )}
+                {chosen}
+              </>
+            }
+            swapped={swapped}
+          />
         </div>
       )}
       <Toasts />

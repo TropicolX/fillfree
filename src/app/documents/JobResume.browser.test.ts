@@ -357,7 +357,10 @@ describe('the Documents page for a job', () => {
       for (const before of [changes, templates]) {
         expect(sheet.left).toBeGreaterThan(box(before.element()).right);
       }
-      expect(sheet.width).toBeGreaterThan(540);
+      expect(sheet.width).toBeGreaterThan(520);
+      // What it's for, with what's chosen, not over both.
+      const lead = page.getByText(/^What you choose here makes this job’s resume\./u);
+      expect(sheet.left).toBeGreaterThan(box(lead.element()).right);
       // The changes as wide as the side panel at least.
       expect(box(changes.element()).width).toBeGreaterThanOrEqual(380);
 

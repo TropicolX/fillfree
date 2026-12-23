@@ -8,46 +8,75 @@
   max-width: var(--measure-list);
 }
 
-/* The resume's page in two parts: the profile, its jobs and the picker, then the pages, one after
-   the other. From 1280px, where the card has room for both, the pages go beside the rest from the
-   body's top, up to the list's measure, the column before them as wide as what's left and 240px at
-   least, a template's card across it. The sheet's own edge is the line between the two. With no
-   pages (nothing to set, or a template that can't set it), one column at the list's measure. */
+/* The resume's page in two parts, a job's resume the same: what's chosen for it (the profile, its
+   jobs or its changes, and the picker), then the pages that makes, one after the other. */
 .controls,
 .pages,
-.chosen,
 .written {
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
 }
 
-@media (width >= 1280px) {
-  .columns:has(> .pages) {
-    display: grid;
-    grid-template-columns:
-      minmax(var(--picker-column-min), 1fr)
-      minmax(0, var(--measure-list));
-    gap: var(--space-8);
-    align-items: start;
-    max-width: calc(var(--measure-lead) + var(--space-8) + var(--measure-list));
-  }
+.controls {
+  max-width: var(--measure-list);
 }
 
-/* A job's resume in two parts under its head: what's chosen for it (the profile, the ask, the
-   changes and the picker), then the pages they make. From 1280px the resume goes beside what makes it, at the list's measure at most, the
-   column before it as wide as what's left and the side panel's width at least, so the changes
-   read as they do in a narrow place. With nothing to set, one column. */
+.page:has(> .pages) {
+  max-width: none;
+}
+
+/* The pages lie on a desk (DESIGN 7, "The pages lie on a desk"): out over the card's own edge at its
+   sides and its foot, with its corners and its edge again, and the pages in the middle of it. */
+.pages {
+  --desk-reach: calc(-1 * (var(--body-inset) + var(--panel-edge-width)));
+
+  margin: 0 var(--desk-reach) var(--desk-reach);
+  padding: var(--body-inset);
+  border: var(--panel-edge-width) solid var(--panel-edge);
+  border-top: none;
+  border-radius: 0 0 var(--radius-panel) var(--radius-panel);
+  background: var(--desk);
+}
+
+.pages > * {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--measure-list);
+  margin-inline: auto;
+}
+
+/* From 1280px, where the card has room for both, the pages go beside the rest, on the card's side
+   from its top to its foot. The column before them is as wide as what's left past the list's
+   measure, a template's card at least and the lead's measure at most; on a job's resume, the side
+   panel's width at least, so the changes read as they do in a narrow place. With no pages (nothing
+   to set, or a template that can't set it), one column. */
 @media (width >= 1280px) {
-  .page:has(> .chosen > .controls) {
-    max-width: calc(var(--measure-lead) + var(--space-8) + var(--measure-list));
+  .page:has(> .pages) {
+    --column-min: var(--picker-column-min);
+
+    display: grid;
+    grid-template-columns:
+      clamp(
+        var(--column-min),
+        100% - var(--measure-list) - var(--body-inset) - var(--space-6),
+        var(--measure-lead)
+      )
+      minmax(0, 1fr);
+    gap: var(--space-6);
+    align-items: start;
   }
 
-  .chosen:has(> .controls) {
-    display: grid;
-    grid-template-columns: minmax(var(--panel-width), 1fr) minmax(0, var(--measure-list));
-    gap: var(--space-8);
-    align-items: start;
+  .chosen:has(> .pages) {
+    --column-min: var(--panel-width);
+  }
+
+  .pages {
+    align-self: stretch;
+    margin: var(--desk-reach) var(--desk-reach) var(--desk-reach) 0;
+    border-top: var(--panel-edge-width) solid var(--panel-edge);
+    border-left: none;
+    border-radius: 0 var(--radius-panel) var(--radius-panel) 0;
   }
 }
 
@@ -168,7 +197,7 @@
   gap: var(--space-6);
 }
 
-/* A page's edge, so a white page shows on the light canvas; and its paper under what's drawn on
+/* A page's edge, so a white page shows on the light desk; and its paper under what's drawn on
    it, so a page that fades in keeps its paper white in either theme. */
 .sheet {
   border: var(--border-hairline) solid var(--card-edge);
@@ -195,7 +224,7 @@
 }
 
 .sampleLine {
-  margin: 0;
+  margin-block: 0;
   color: var(--panel-muted);
   font: var(--type-small);
 }

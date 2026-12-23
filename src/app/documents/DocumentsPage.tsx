@@ -292,7 +292,7 @@ function ProfileResume({
         <DocumentsHead shown="loading" />
         <PageBody>
           <Loading label="Loading your resume">
-            <div className={`${styles['page'] ?? ''} ${styles['columns'] ?? ''}`}>
+            <div className={styles['page']}>
               <Controls>
                 <TemplatePicker chosen={null} firsts={{}} paper={A4} />
               </Controls>
@@ -386,7 +386,7 @@ function ResumeShown({
         />
       )}
       <PageBody>
-        <div className={`${styles['page'] ?? ''} ${styles['columns'] ?? ''}`}>
+        <div className={styles['page']}>
           <ResumeView
             profile={profile}
             faces={shown.faces}
