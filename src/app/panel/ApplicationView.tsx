@@ -250,8 +250,8 @@ function Run({
   const formElsewhere =
     onGoToForm !== undefined && address !== undefined && formAway(address) !== undefined;
   const view = (
-    <article className={styles['application']} aria-labelledby={heading}>
-      <header className={styles['heading']}>
+    <article className={styles['application']} aria-labelledby={heading} data-glide-rows>
+      <header className={styles['heading']} data-glide="job">
         <div className={styles['named']}>
           {/* The job, with the company over it, where it's known, and not in it again. */}
           <span className={styles['eyebrow']}>{overJob('On this page', company)}</span>
@@ -340,7 +340,7 @@ function Run({
           {/* Where a run is, so only where there's one to follow (DESIGN 6: progress goes with a
               status line about it): not for a form fillfree has nothing to put in. */}
           {run.state !== 'empty' && run.state !== 'nothing' && (
-            <div className={styles['progress']}>
+            <div className={styles['progress']} data-glide="steps">
               {/* Each section's marker is its progress (DESIGN 7, "The form's steps carry its
                   progress"). Before a run, a section with fields only the person can answer says
                   how many; after a fill, one with anything left says how much, as the line over
@@ -436,7 +436,7 @@ function Run({
               />
             ))}
           {(entries.length > 0 || shared !== undefined) && (
-            <div className={styles['log']}>
+            <div className={styles['log']} data-glide="log">
               <ActivityLog entries={entries} rise folded={card !== undefined} />
               {shared !== undefined && (
                 <KeptFor

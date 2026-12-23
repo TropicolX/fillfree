@@ -206,7 +206,7 @@ function PersonCard({
   const { chosen, to, person, address, adding = false, failed } = card;
   const already = isContactOn(chosen, address);
   return (
-    <section className={styles['card']} aria-labelledby={heading}>
+    <section className={styles['card']} aria-labelledby={heading} data-depth={1}>
       <Heading id={heading} />
       <Person person={person} address={address} />
       <Select
@@ -254,7 +254,7 @@ function PersonAdded({ them, to, onDone }: { them: PersonToAdd; to: ToAddTo; onD
     said.current?.focus();
   }, []);
   return (
-    <section className={styles['card']} aria-labelledby={heading}>
+    <section className={styles['card']} aria-labelledby={heading} data-depth={2}>
       <h2 id={heading} className={styles['heading']}>
         Added to an application
       </h2>

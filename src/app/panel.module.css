@@ -7,6 +7,9 @@
   min-height: 100vh;
   background: var(--panel);
   color: var(--panel-text);
+
+  /* A row on its way in from past the panel's foot never makes the window scroll. */
+  overflow: clip;
 }
 
 .header {

@@ -176,8 +176,13 @@ export function AgentView({
   const finish = ended !== undefined && !pageSent && sends?.sent === true ? SENT_BY_THEM : ended;
   const sentIt = pageSent ? undefined : sends?.onSent;
   const view = (
-    <article className={styles['application']} aria-labelledby={heading}>
-      <header className={styles['heading']}>
+    <article
+      className={styles['application']}
+      aria-labelledby={heading}
+      data-glide-rows
+      data-depth={1}
+    >
+      <header className={styles['heading']} data-glide="job">
         {/* Over the title, as on the form's view: the heading is a row, for the form's fit. */}
         <div className={styles['named']}>
           {/* "Applying" only while it is: once over, or never started, it's the page again. */}
@@ -220,7 +225,7 @@ export function AgentView({
         )}
       </div>
       {sections !== undefined && (
-        <div className={styles['progress']}>
+        <div className={styles['progress']} data-glide="steps">
           <div className={styles['steps']}>
             <Steps steps={sections} pop label="The form’s sections" />
           </div>
@@ -261,7 +266,7 @@ export function AgentView({
           card: over the log, for the page the run read last. */}
       <WrittenForAnAI planted={planted} on="page" />
       {lines.length > 0 && (
-        <div className={styles['log']}>
+        <div className={styles['log']} data-glide="log">
           {/* Folded to its last line once over, as what's next matters more than each step. */}
           <ActivityLog entries={lines} rise folded={over} />
           {/* With what it did, the way to take it back, as after a fill (SPEC 5: "can stop or undo
