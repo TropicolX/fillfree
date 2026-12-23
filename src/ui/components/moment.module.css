@@ -37,6 +37,13 @@
   animation: in var(--moment-in) ease var(--at, 0s) both;
 }
 
+/* A step taking the place of the one before it, in from the right as the person goes on (DESIGN
+   5.4, "The panel's presses move too"): from part way there, as what takes another's place never
+   starts from nothing, and from inside the card's own padding, so nothing crosses its edge. */
+.onward {
+  animation: onward var(--duration-base) var(--ease-out);
+}
+
 /* Fading out, as a count's old number does while its new one comes in: gone at the end, and gone
    from the start with reduced motion. */
 .out {
@@ -90,6 +97,13 @@
 @keyframes in {
   from {
     opacity: 0;
+  }
+}
+
+@keyframes onward {
+  from {
+    opacity: var(--arrival-opacity);
+    transform: translateX(var(--space-3));
   }
 }
 

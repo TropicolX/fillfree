@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { VisuallyHidden } from 'react-aria-components';
 import { Button } from '../../ui/components/Button';
 import { Field } from '../../ui/components/Field';
+import moment from '../../ui/components/moment.module.css';
 import { Pills } from '../../ui/components/Pills';
 import { followUps, PIECE_NAMES, PIECES, piecesIn, type Piece } from '../../questions/gaps';
 import { ENDINGS, NOT_SURE, type StoryDraft } from './story';
@@ -72,6 +73,8 @@ export function StoryGaps({
   const [at, setAt] = useState(0);
   const [unit, setUnit] = useState<(typeof UNITS)[number]>();
   const [typed, setTyped] = useState('');
+  // What it had as this step came, so a piece given here is seen ticked off.
+  const [had] = useState(() => piecesOf(story));
   const has = piecesOf(story);
   const ask = asks[at];
   const listed = PIECES.filter((piece) => has.has(piece) || asks.includes(piece));
@@ -103,6 +106,7 @@ export function StoryGaps({
             key={piece}
             className={styles['piece']}
             data-has={has.has(piece) || undefined}
+            data-given={(has.has(piece) && !had.has(piece)) || undefined}
             data-passed={passed.has(piece) || undefined}
             aria-current={(!has.has(piece) && piece === ask && 'step') || undefined}
           >
@@ -128,7 +132,12 @@ export function StoryGaps({
           </li>
         ))}
       </ul>
-      <div ref={questions} className={styles['step']}>
+      {/* The first comes with the step; each after it from the right, as the step itself does. */}
+      <div
+        ref={questions}
+        key={`${ask ?? ''} ${unit?.id ?? ''}`}
+        className={`${styles['step'] ?? ''} ${at > 0 || unit !== undefined ? (moment['onward'] ?? '') : ''}`.trim()}
+      >
         {ask === 'part' && (
           <>
             <p id={asked} className={styles['prompt']}>
@@ -166,6 +175,7 @@ export function StoryGaps({
                 words,
               }))}
               labelledBy={asked}
+              holds
               onPick={(ending) => {
                 next(ending === NOT_SURE ? undefined : { ...story, ending });
               }}
@@ -184,6 +194,7 @@ export function StoryGaps({
                 { id: NO_IDEA, words: 'No idea' },
               ]}
               labelledBy={asked}
+              holds
               onPick={(id) => {
                 const picked = UNITS.find((each) => each.id === id);
                 if (picked === undefined) next();

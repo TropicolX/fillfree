@@ -1,6 +1,6 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from 'react-aria-components';
-import { at } from './moment';
+import { at, pickTime } from './moment';
 import moment from './moment.module.css';
 import { stacked, type PillChoice } from './pill-choices';
 import styles from './pills.module.css';
@@ -22,12 +22,16 @@ export const elsewhere = (target: EventTarget | null) =>
  * only one set of pills is on a page at a time. Picking is final, so these are buttons, not radios,
  * whose arrow keys would pick each one they passed. The answer being saved plays SPEC 4.1's small
  * moment: it fills from the left, and its check pops.
+ *
+ * Where a press moves the card on and nothing's saved first, the pills hold the pick themselves
+ * (`holds`): the one pressed is seen taken, then handed on. A second press meanwhile does nothing.
  */
 export function Pills({
   choices,
   labelledBy,
   picked,
   landing = false,
+  holds = false,
   keys = true,
   onPick,
 }: {
@@ -38,10 +42,40 @@ export function Pills({
   picked?: string | undefined;
   /** Whether the one picked was just picked, to be saved: it plays the small moment. */
   landing?: boolean;
+  /** Whether a pick is held here till it's seen taken, where these go as it's handed on. */
+  holds?: boolean;
   /** Whether number keys pick, as they do unless these pills are a picture of ones left behind. */
   keys?: boolean;
   onPick: (id: string) => void;
 }) {
+  const [held, setHeld] = useState<string>();
+  const hold = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(
+    () => () => {
+      clearTimeout(hold.current);
+    },
+    [],
+  );
+  const taken = held ?? picked;
+  const lands = held !== undefined || landing;
+  const pick = useCallback(
+    (id: string) => {
+      if (hold.current !== undefined) return;
+      // With reduced motion it's filled at once, so it's handed on at once.
+      const time = holds ? pickTime() : 0;
+      if (time === 0) {
+        onPick(id);
+        return;
+      }
+      setHeld(id);
+      hold.current = setTimeout(() => {
+        hold.current = undefined;
+        setHeld(undefined);
+        onPick(id);
+      }, time);
+    },
+    [holds, onPick],
+  );
   useEffect(() => {
     if (!keys) return;
     const pickByNumber = (event: KeyboardEvent) => {
@@ -50,13 +84,13 @@ export function Pills({
       const choice = choices[Number(event.key) - 1];
       if (choice === undefined) return;
       event.preventDefault();
-      onPick(choice.id);
+      pick(choice.id);
     };
     document.addEventListener('keydown', pickByNumber);
     return () => {
       document.removeEventListener('keydown', pickByNumber);
     };
-  }, [choices, onPick, keys]);
+  }, [choices, pick, keys]);
 
   return (
     <div
@@ -69,26 +103,26 @@ export function Pills({
         <Button
           key={id}
           className={styles['pill']}
-          data-picked={picked === id || undefined}
-          data-landing={(landing && picked === id) || undefined}
+          data-picked={taken === id || undefined}
+          data-landing={(lands && taken === id) || undefined}
           // React Aria's buttons pass on only some aria attributes, and not this one.
           ref={(node) => {
             node?.setAttribute('aria-keyshortcuts', String(index + 1));
           }}
           onPress={() => {
-            onPick(id);
+            pick(id);
           }}
         >
           <span className={styles['number']} aria-hidden="true">
             {index + 1}
           </span>
           <span className={styles['words']}>{words}</span>
-          {picked === id && (
+          {taken === id && (
             <svg
-              className={`${styles['check'] ?? ''} ${landing ? (moment['pop'] ?? '') : ''}`}
+              className={`${styles['check'] ?? ''} ${lands ? (moment['pop'] ?? '') : ''}`}
               viewBox="0 0 24 24"
               aria-hidden="true"
-              {...(landing ? at(2) : {})}
+              {...(lands ? at(2) : {})}
             >
               <path d="M5 12.5l4.5 4.5L19 7.5" />
             </svg>
