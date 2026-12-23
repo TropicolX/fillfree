@@ -84,4 +84,20 @@ describe('a ready application’s answers', () => {
     expect(cameWords({ from: 'kept' })).toBe('From your answer on an earlier form');
     expect(cameWords({ from: 'job' })).toBe('From where fillfree found the job');
   });
+
+  it('say “answers” over more than one kept answer', () => {
+    expect(cameWords({ from: 'kept', company: 'Harbour Ferries' }, 2)).toBe(
+      'From your answers for Harbour Ferries',
+    );
+    expect(cameWords({ from: 'kept' }, 3)).toBe('From your answers on earlier forms');
+    expect(cameWords({ from: 'kept' }, 1)).toBe('From your answer on an earlier form');
+    const answered = (question: string) => ({
+      question,
+      answer: 'Yes',
+      came: { from: 'kept' as const, company: 'Pier Cafe' },
+    });
+    expect(bySource([answered('Why here?'), answered('Notice?')])[0]?.words).toBe(
+      'From your answers for Pier Cafe',
+    );
+  });
 });

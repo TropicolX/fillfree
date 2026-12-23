@@ -92,44 +92,75 @@ describe('what goes in', () => {
   it('folds the contact details into one row once they have, until “Show them”, and again at “Hide them”', async () => {
     show(FORM, true);
     const rows = page.getByRole('region', { name: 'What goes in' }).getByRole('listitem');
+    const details = rows.nth(1);
     await expect
-      .element(rows.first())
-      .toHaveTextContent(
-        'Your detailsShow themFirst name, last name, email and phone, from your profile',
-      );
-    // The resume, the doubt and the kept answer keep their rows, in the form's order.
-    expect(rows.elements().map((row) => row.firstElementChild?.textContent)).toEqual([
-      'Your detailsShow them',
-      'Resume/CV',
-      'City',
-      'Notice period',
-    ]);
+      .element(details)
+      .toHaveTextContent('Your detailsShow themFirst name, last name, email and phone');
+    // The doubt keeps its row with the profile's, the kept answer and the resume theirs, each
+    // under where it came from.
+    const folded = ['Notice period', 'Your detailsShow them', 'City', 'Resume/CV'];
+    expect(rows.elements().map((row) => row.firstElementChild?.textContent)).toEqual(folded);
     // The link sits on the line it ends, which is no taller for it than a question's line.
-    const head = rows.first().element().firstElementChild?.getBoundingClientRect();
-    const line = rows.nth(1).element().firstElementChild?.getBoundingClientRect();
+    const head = details.element().firstElementChild?.getBoundingClientRect();
+    const line = rows.nth(2).element().firstElementChild?.getBoundingClientRect();
     expect(head?.height).toBe(line?.height);
 
     await userEvent.click(page.getByRole('button', { name: 'Show them' }));
     // Each in its place, the first taking the keyboard from the link that's gone, its line ending
     // in "Hide them" where "Show them" was, no taller for it.
-    expect(rows.elements().map((row) => row.firstElementChild?.textContent)).toEqual(
-      FORM.map(({ asked }, at) => (at === 0 ? `${asked}Hide them` : asked)),
-    );
-    await expect.element(rows.first()).toHaveFocus();
-    const shownHead = rows.first().element().firstElementChild?.getBoundingClientRect();
+    expect(rows.elements().map((row) => row.firstElementChild?.textContent)).toEqual([
+      'Notice period',
+      'First nameHide them',
+      'Last name',
+      'Email',
+      'Phone',
+      'City',
+      'Resume/CV',
+    ]);
+    await expect.element(details).toHaveFocus();
+    const shownHead = details.element().firstElementChild?.getBoundingClientRect();
     expect(shownHead?.height).toBe(line?.height);
     const hide = page.getByRole('button', { name: 'Hide them' }).element().getBoundingClientRect();
-    const row = rows.first().element().getBoundingClientRect();
+    const row = details.element().getBoundingClientRect();
     expect(Math.round(hide.right)).toBe(Math.round(row.right));
 
     await userEvent.click(page.getByRole('button', { name: 'Hide them' }));
-    expect(rows.elements().map((row) => row.firstElementChild?.textContent)).toEqual([
-      'Your detailsShow them',
-      'Resume/CV',
-      'City',
-      'Notice period',
-    ]);
+    expect(rows.elements().map((row) => row.firstElementChild?.textContent)).toEqual(folded);
     await expect.element(page.getByRole('button', { name: 'Show them' })).toHaveFocus();
+  });
+
+  it('says where each row comes from once, over its rows, the kept answers first', async () => {
+    show(
+      [
+        ...FORM,
+        {
+          id: 'e8',
+          asked: 'Why us?',
+          value: 'The crossing.',
+          from: 'kept',
+          company: 'Tern Line',
+          sure: true,
+        },
+        { id: 'e9', asked: 'Start date', value: 'In June', from: 'kept', sure: true },
+        { id: 'e10', asked: 'Cover letter', value: 'letter.pdf', from: 'letter', sure: true },
+      ],
+      true,
+    );
+    const list = page.getByRole('region', { name: 'What goes in' });
+    await expect.element(list.getByRole('group').first()).toBeVisible();
+    const groups = list.getByRole('group').elements();
+    const named = (group: Element) =>
+      document.getElementById(group.getAttribute('aria-labelledby') ?? '')?.textContent;
+    const asked = (group: Element) =>
+      [...group.querySelectorAll('li')].map((row) => row.firstElementChild?.textContent);
+    expect(groups.map((group) => [named(group), asked(group)])).toEqual([
+      ['From your answers on earlier forms', ['Notice period', 'Start date']],
+      ['From your answer for Tern Line', ['Why us?']],
+      ['From your profile', ['Your detailsShow them', 'City']],
+      ['From your documents', ['Resume/CV', 'Cover letter']],
+    ]);
+    // No row says it again.
+    expect(list.getByText(/^From your answer/).elements()).toHaveLength(2);
   });
 
   it('folds nothing where only one row is a contact detail', async () => {
@@ -137,8 +168,12 @@ describe('what goes in', () => {
       FORM.filter(({ id }) => !['e2', 'e4', 'e5'].includes(id)),
       true,
     );
-    const rows = page.getByRole('region', { name: 'What goes in' }).getByRole('listitem');
-    await expect.element(rows.first()).toHaveTextContent('First nameLinnea');
+    const profile = page
+      .getByRole('region', { name: 'What goes in' })
+      .getByRole('group', { name: 'From your profile' });
+    await expect
+      .element(profile.getByRole('listitem').first())
+      .toHaveTextContent('First nameLinnea');
     expect(page.getByText('Your details').query()).toBeNull();
   });
 

@@ -35,8 +35,8 @@ export interface Details {
   /** The first of them, whose place "Your details" takes. */
   at: string;
   /**
-   * Each detail named once, in the form's order: "First name, email and phone, from your
-   * profile".
+   * Each detail named once, in the form's order: "First name, email and phone". The line over
+   * them says they're from the profile.
    */
   line: string;
 }
@@ -57,6 +57,6 @@ export function detailsIn(rows: readonly Proposed[]): Details | undefined {
   return {
     ids: new Set(details.map(({ id }) => id)),
     at: first.id,
-    line: `${listed.charAt(0).toUpperCase()}${listed.slice(1)}, from your profile`,
+    line: `${listed.charAt(0).toUpperCase()}${listed.slice(1)}`,
   };
 }

@@ -20,7 +20,7 @@ describe('your details', () => {
       row('e4', { topic: 'phone' }),
       row('e5', { topic: 'phone' }),
     ]);
-    expect(details?.line).toBe('Full name, LinkedIn and phone, from your profile');
+    expect(details?.line).toBe('Full name, LinkedIn and phone');
     expect(details?.at).toBe('e2');
     expect([...(details?.ids ?? [])]).toEqual(['e2', 'e3', 'e4', 'e5']);
   });
@@ -33,7 +33,7 @@ describe('your details', () => {
       row('e4', { topic: 'current-title' }),
       row('e5', { topic: 'address' }),
     ]);
-    expect(details?.line).toBe('Email and address, from your profile');
+    expect(details?.line).toBe('Email and address');
   });
 
   it('folds nothing for one detail', () => {
