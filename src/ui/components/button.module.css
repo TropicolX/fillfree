@@ -2,6 +2,7 @@
 
 .button {
   position: relative;
+  isolation: isolate;
   display: inline-flex;
   flex: none;
   gap: var(--space-2);
@@ -17,10 +18,12 @@
 }
 
 /* Hover and press veil the fill with the button's own text colour, in either theme; the main
-   button's with `--primary-veil`, which deepens it in dark (DESIGN 5.1). */
+   button's with `--primary-veil`, which deepens it in dark (DESIGN 5.1). It's laid under the words:
+   over them it dimmed them too, and the main button's fell to 4.34:1 in dark. */
 .button::after {
   content: '';
   position: absolute;
+  z-index: -1;
   inset: 0;
   border-radius: inherit;
   background: var(--own-veil, currentcolor);
@@ -145,7 +148,6 @@
   --own-ink: var(--on-primary);
   --own-veil: var(--primary-veil);
 
-  isolation: isolate;
   overflow: hidden;
   animation: pick-words var(--moment-pick) var(--ease-out) both;
 }

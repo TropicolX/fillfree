@@ -151,10 +151,8 @@ textarea.box.gives {
 /* A draft landing: the same box drawn over it, where it lies, with the draft written in on the
    highlighter, its lines where the box's own lie unseen under it, so it wraps as a box does, not
    balanced, and its marks reach past the words into the padding (`DraftLanding` sets it), not by
-   a margin. Its caret shows once the draft is written, as the box has the keyboard. */
-.holds {
-  position: relative;
-}
+   a margin. Its caret shows once the draft is written, as the box has the keyboard. The step the
+   box is in holds it (`.step`). */
 
 .under {
   color: transparent;
@@ -182,12 +180,6 @@ textarea.box.gives {
   margin-inline: 0;
 }
 
-/* What follows a draft's box while the draft is written in: its room kept, so nothing moves as it
-   rises in, and out of reach, so nothing of the draft is used before it's all in (DESIGN 6). */
-.held {
-  visibility: hidden;
-}
-
 /* Who wrote the draft, and that it's theirs to change: the card's weightiest line, so in the type
    a connect card's note is in, not the caption's 12 pixels. */
 .note {
@@ -209,6 +201,17 @@ textarea.box.gives {
   margin: 0;
   color: var(--error-text);
   font: var(--type-small);
+}
+
+/* Everything under the question, laid out as the card is: the chips, a follow-up, or the draft. One
+   takes another's place whole, so it comes in as one (`moment.module.css`, `.onward`, `.back`). */
+.step {
+  position: relative;
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: inherit;
+  min-height: 0;
 }
 
 /*
@@ -269,6 +272,13 @@ textarea.box.gives {
   flex-wrap: wrap;
   gap: var(--space-2);
   align-items: center;
+  transition: opacity var(--duration-base) var(--ease-out);
+}
+
+/* A draft's, while it's being written in: there, but out of reach and faded as a button that can't
+   be used is, so nothing of the draft is used before it's all in (DESIGN 6). */
+.actions[inert] {
+  opacity: var(--disabled-opacity);
 }
 
 .actions > * {

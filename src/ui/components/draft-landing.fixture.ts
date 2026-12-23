@@ -1,4 +1,4 @@
-import { expect } from 'vitest';
+import { expect, onTestFinished } from 'vitest';
 
 /** For a browser test: what's drawn over a draft's box while the draft lands, if anything is. */
 export const overOf = (box: Element) => {
@@ -65,18 +65,46 @@ export function followingOf(box: Element): HTMLElement[] {
   throw new Error('no "Use this" after the box');
 }
 
-/** When an element rises in, in ms after it's given the moment, or undefined if it doesn't. */
-export const riseOf = (element: Element) => element.getAnimations()[0]?.effect?.getTiming().delay;
+/**
+ * For a browser test: a draft takes a minute to be written in while the test runs, so it's still
+ * being written however slow the machine is.
+ */
+export function writtenSlowly() {
+  const { style } = document.documentElement;
+  style.setProperty('--moment-letter', '10s');
+  style.setProperty('--moment-write', '60s');
+  onTestFinished(() => {
+    style.removeProperty('--moment-letter');
+    style.removeProperty('--moment-write');
+  });
+}
 
-/** Once the draft over `box` has its last line written in, its marks still to wipe off. */
+/** Writes the rest of the draft over `box` in at once, its marks still to wipe off. */
 export async function lastLineWritten(box: Element) {
   const over = overOf(box);
-  const last = over === null ? undefined : marksOf(over).at(-1);
-  if (last === undefined) throw new Error('nothing over the box');
-  const typed = last
-    .getAnimations()
-    .find(
-      (animation) => animation instanceof CSSAnimation && animation.animationName.includes('typed'),
-    );
-  await typed?.finished;
+  if (over === null) throw new Error('nothing over the box');
+  const typed = marksOf(over).flatMap((mark) =>
+    mark
+      .getAnimations()
+      .filter(
+        (animation) =>
+          animation instanceof CSSAnimation && animation.animationName.includes('typed'),
+      ),
+  );
+  for (const animation of typed) animation.finish();
+  await Promise.all(typed.map(({ finished }) => finished));
+}
+
+/** For a browser test: how each step of a card comes in from here on, in order. */
+export function stepsIn() {
+  const came: string[] = [];
+  const heard = ({ animationName }: AnimationEvent) => {
+    const step = /onward|back/u.exec(animationName)?.[0];
+    if (step !== undefined) came.push(step);
+  };
+  document.addEventListener('animationstart', heard);
+  onTestFinished(() => {
+    document.removeEventListener('animationstart', heard);
+  });
+  return came;
 }

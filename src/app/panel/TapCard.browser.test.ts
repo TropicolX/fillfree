@@ -15,7 +15,8 @@ import {
   lastLineWritten,
   marksOf,
   overOf,
-  riseOf,
+  stepsIn,
+  writtenSlowly,
 } from '../../ui/components/draft-landing.fixture';
 import { fakeRecognition } from '../../speech/fake-recognition';
 import type { Hook } from '../../research/hooks';
@@ -232,6 +233,7 @@ describe('a tap card', () => {
 
   it('hands a landing draft to its box at a key', async () => {
     await withMotion();
+    writtenSlowly();
     show();
     const box = await written();
     expect(overOf(box)).not.toBeNull();
@@ -240,41 +242,81 @@ describe('a tap card', () => {
     expect(getComputedStyle(box).color).not.toBe('rgba(0, 0, 0, 0)');
   });
 
-  it('holds its note and buttons, their room kept, until the draft is written in, then raises them', async () => {
+  it('has its note and buttons in their places as the draft is written in, the buttons faded and out of reach until it is', async () => {
     await withMotion();
+    writtenSlowly();
     show();
     const box = await written();
     const following = followingOf(box);
-    // Out of sight and out of reach while the draft is written in, where they'll rise.
-    expect(following.map((each) => getComputedStyle(each).visibility)).toEqual(
-      following.map(() => 'hidden'),
-    );
-    const room = following.map((each) => each.offsetTop);
+    const buttons = following.at(-1) ?? document.body;
+    const faded = getComputedStyle(buttons).getPropertyValue('--disabled-opacity').trim();
+    expect(buttons.inert).toBe(true);
+    expect(getComputedStyle(buttons).opacity).toBe(faded);
+    for (const note of following.slice(0, -1)) {
+      expect(note.checkVisibility({ opacityProperty: true })).toBe(true);
+      expect(getComputedStyle(note).opacity).toBe('1');
+    }
+    const places = following.map((each) => each.offsetTop);
     await lastLineWritten(box);
-    // Its last line in, they rise: the note at once, the buttons a stagger after, none moving.
-    await expect
-      .poll(() => following.map((each) => getComputedStyle(each).visibility))
-      .toEqual(following.map(() => 'visible'));
-    expect(following.map(riseOf)).toEqual([...following.slice(1).map(() => 0), 100]);
-    expect(following.map((each) => each.offsetTop)).toEqual(room);
+    // Its last line in, its marks still on: they can be pressed, and nothing has moved.
+    await expect.poll(() => buttons.inert).toBe(false);
+    expect(overOf(box)).not.toBeNull();
+    await expect.poll(() => getComputedStyle(buttons).opacity).toBe('1');
+    expect(following.map((each) => each.offsetTop)).toEqual(places);
   });
 
-  it('brings its note and buttons at once when the draft is handed to its box, Tab reaching them', async () => {
+  it('finishes the writing at a press anywhere, on its faded “Use this” too, and uses nothing', async () => {
     await withMotion();
+    writtenSlowly();
+    const { used } = show();
+    const pressed = [
+      page.getByRole('heading', { name: QUESTION }),
+      page.getByText('Use this', { exact: true }),
+    ];
+    for (const on of pressed) {
+      const box = await written();
+      const buttons = followingOf(box).at(-1);
+      expect(buttons?.inert).toBe(true);
+      // Past the check that it can take a press: it can't, and the press is the card's.
+      await userEvent.click(on, { force: true });
+      expect(overOf(box)).toBeNull();
+      expect(buttons?.inert).toBe(false);
+      expect(used).toEqual([]);
+      await userEvent.click(page.getByRole('button', { name: 'Change my taps' }));
+    }
+    const box = await written();
+    await userEvent.click(page.getByText('Use this', { exact: true }), { force: true });
+    await userEvent.click(page.getByRole('button', { name: 'Use this' }));
+    expect(used).toHaveLength(1);
+    expect(used[0]?.words).toBe(box.value);
+  });
+
+  it('has its buttons ready when the draft is handed to its box, Tab reaching them', async () => {
+    await withMotion();
+    writtenSlowly();
     show();
     const box = await written();
     expect(overOf(box)).not.toBeNull();
     await userEvent.tab();
     await expect.element(page.getByRole('button', { name: 'Use this' })).toHaveFocus();
-    const following = followingOf(box);
-    expect(following.map((each) => getComputedStyle(each).visibility)).toEqual(
-      following.map(() => 'visible'),
-    );
-    expect(following.map(riseOf)).toEqual(following.map(() => undefined));
+    expect(overOf(box)).toBeNull();
+    expect(followingOf(box).at(-1)?.inert).toBe(false);
+  });
+
+  it('brings the draft in from the right in its taps’ place, and the taps back from the left', async () => {
+    await withMotion();
+    const came = stepsIn();
+    show();
+    await written();
+    await expect.poll(() => came).toEqual(['onward']);
+    await userEvent.click(page.getByRole('heading', { name: QUESTION }));
+    await userEvent.click(page.getByRole('button', { name: 'Change my taps' }));
+    await expect.poll(() => came).toEqual(['onward', 'back']);
   });
 
   it('hands a landing draft to its box as its words change with no key or press', async () => {
     await withMotion();
+    writtenSlowly();
     show();
     const box = await written();
     expect(overOf(box)).not.toBeNull();
@@ -284,7 +326,7 @@ describe('a tap card', () => {
     expect(getComputedStyle(box).color).not.toBe('rgba(0, 0, 0, 0)');
   });
 
-  it('writes a draft longer than its box’s four lines in within 2s, over the box as it grows to fit it', async () => {
+  it('writes a draft longer than its box’s four lines in within 1.2s, over the box as it grows to fit it', async () => {
     await withMotion();
     show();
     const box = await written(
@@ -306,13 +348,13 @@ describe('a tap card', () => {
     );
     expect(drawn).toEqual(under);
     expectLandsInItsLines(box, over);
-    // Faster than 12ms a letter, so its last line is written by 2.1s, from 100ms.
+    // Faster than 8ms a letter, so its last line is written by 1.3s, from 100ms.
     const last = marksOf(over).at(-1);
     if (last === undefined) throw new Error('no mark');
     const [at = NaN] = getComputedStyle(last).animationDelay.split(', ').map(parseFloat);
     const [lasts = NaN] = getComputedStyle(last).animationDuration.split(', ').map(parseFloat);
-    expect(at + lasts).toBeCloseTo(2.1, 3);
-    expect(lasts / last.textContent.length).toBeLessThan(0.012);
+    expect(at + lasts).toBeCloseTo(1.3, 3);
+    expect(lasts / last.textContent.length).toBeLessThan(0.008);
   });
 
   // Chromium keeps a gutter's room with its test scroll bars hidden; Firefox's take none.
@@ -337,10 +379,7 @@ describe('a tap card', () => {
     const box = await written();
     expect(overOf(box)).toBeNull();
     expect(getComputedStyle(box).color).not.toBe('rgba(0, 0, 0, 0)');
-    const following = followingOf(box);
-    expect(following.map((each) => getComputedStyle(each).visibility)).toEqual(
-      following.map(() => 'visible'),
-    );
+    expect(followingOf(box).at(-1)?.inert).toBe(false);
   });
 
   it('opens with a choice picked already, says where it comes from, and lets them tap it off', async () => {
