@@ -47,6 +47,8 @@ describe('a told story’s gaps, found in code', () => {
       'I swapped the ferry rota round so that the crossings ran every night.',
       'The rota left us short, so I swapped the shifts. The crossings never slipped again.',
       'The skipper was ill, so I took the crossing. I’d never done it before, but we made it.',
+      'Our lead left, so I took over. I asked each crew for a week of theirs. We hit every date.',
+      'We were 2.5 hours behind, so I cut two stops.\nThe crossings never slipped again.',
     ]) {
       expect(piecesIn(told).has('ending'), told).toBe(true);
     }
@@ -70,6 +72,14 @@ describe('a told story’s gaps, found in code', () => {
       'I was the new one, so the team kept me on nights.',
       'I was junior, so nobody listened.',
       'We were two short, so nobody sailed that week.',
+      'I felt new, so nobody listened.',
+      'We felt rushed, so nobody slept.',
+      // More of the story, over a few sentences, isn't its end, whatever verb it has.
+      'The skipper was ill, so I took the crossing. We got to the harbour at six.',
+      'The skipper was ill, so I took the crossing. The weather got worse.',
+      'Our lead left, so I took over. The team ran standups daily.',
+      'Our lead left, so I took over the standups. I asked the crew what they needed, and they went quiet.',
+      'Our lead left, so I took over. We kept the old rota for a week. Then I asked each crew for theirs.',
       'I take on too much and rush, so I plan my week before I say yes…',
     ]) {
       expect(piecesIn(told).has('ending'), told).toBe(false);

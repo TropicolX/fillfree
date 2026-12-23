@@ -27,27 +27,50 @@ const ENDING =
 const NOBODY = '(nobody|no one)(?! (was|were|had|knew|could|wanted)\\b)';
 
 /**
- * What came of it, as a clause of its own: something other than "I", and a verb that says what
- * happened to it ("we hit every date", "the crossings never slipped"). "It was my first time" and
- * "we talked it through" tell more of the story, not its end.
+ * What came of it, as a clause of its own: something other than "I", and a verb that says how it
+ * came out ("we hit every date", "the crossings never slipped"). "Got", "ran" and "went" tell a
+ * story as often as they end one, so only with the words that make them an end.
  */
 const CAME_OF_IT =
   '((we|it|they|both|everyone|everybody|both of \\w+|the \\w+|our \\w+)( all| both| still| then)?' +
-  ' (made it|kept|hit|ran|went|got|won|passed|held|sailed|agreed|stopped|dropped|fell|rose|grew|doubled|halved|saved|never)' +
+  ' (made it|kept|hit|won|passed|held|sailed|agreed|doubled|halved|saved|never' +
+  '|ran every|went (later|ahead|with)|got it done)' +
   `|${NOBODY})\\b`;
 
-/**
- * What they did about it, then what came of it: "so I put both plans side by side, and we went
- * later". Or what they did it for: "I swapped the shifts round so nobody sailed two nights
- * running", "so that the crossings ran". A plain "so" after how things stood is the situation: "I
- * was new, so the others ran the meeting". Only words are read, so where they don't say it plainly
- * it's taken as not said: asked how it ended, the person can say.
- */
-const DID_THEN = new RegExp(
-  `\\bso (we|i)\\b[^]*?([,.;:!?\\n—–]|\\s-|\\sand)\\s*((and|but|then|so) )*${CAME_OF_IT}` +
-    `|\\b(we|i) (?!(was|were|am|are|had|have)\\b)[^.!?\\n]*\\bso (that ${CAME_OF_IT}|${NOBODY}\\b)`,
+/** What came of it, at a sentence's start or after a comma, a dash, "and" or "but". */
+const THEN_IT_CAME = new RegExp(
+  `(^|[,;:—–]|\\s-|\\s(and|but))\\s*((and|but|then|so) )*${CAME_OF_IT}`,
   'i',
 );
+
+/**
+ * What they did it for: "I swapped the shifts round so nobody sailed two nights running", "so that
+ * the crossings ran every night". After a comma, or after how things stood, a "so" tells the
+ * situation: "I was new, so nobody listened".
+ */
+const DID_IT_FOR = new RegExp(
+  `\\b(we|i) (?!(was|were|am|are|had|have|felt)\\b)[^.!?\\n]*[^\\s,.!?]\\s+so (that ${CAME_OF_IT}|${NOBODY}\\b)`,
+  'i',
+);
+
+/** The start of what they did about it: "The rota left us short, so I swapped the shifts". */
+const SO_THEY_DID = /^.*?\bso (we|i)\b/i;
+
+/**
+ * Whether it says what came of what they did: in the sentence that says what they did ("so I put
+ * both plans side by side, and we went later"), or in the last one, where a story ends. What's
+ * between the two is more of the story. Only words are read, so where they don't say it plainly
+ * it's taken as not said: asked how it ended, the person can say.
+ */
+function saysWhatCame(said: string): boolean {
+  if (DID_IT_FOR.test(said)) return true;
+  const sentences = said.split(/(?<=[.!?…])\s+|\n+/);
+  const did = sentences.findIndex((sentence) => SO_THEY_DID.test(sentence));
+  if (did === -1) return false;
+  const after = sentences[did]?.replace(SO_THEY_DID, '') ?? '';
+  const last = did < sentences.length - 1 ? (sentences.at(-1) ?? '') : '';
+  return THEN_IT_CAME.test(after) || THEN_IT_CAME.test(last);
+}
 
 /** The pieces a story's own words have. */
 export function piecesIn(words: string): ReadonlySet<Piece> {
@@ -56,7 +79,7 @@ export function piecesIn(words: string): ReadonlySet<Piece> {
   if (said === '') return found;
   found.add('situation');
   if (THEIR_PART.test(said)) found.add('part');
-  if (ENDING.test(said) || DID_THEN.test(said)) found.add('ending');
+  if (ENDING.test(said) || saysWhatCame(said)) found.add('ending');
   if (saysNumber(said)) found.add('number');
   return found;
 }
