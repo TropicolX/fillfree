@@ -11,7 +11,7 @@ import type { Said, Where } from '../../bank/entry';
 import { asksAboutFailure, piecesIn } from '../../questions/gaps';
 import { ComesIn } from './ComesIn';
 import { heardOnce } from './heard-once';
-import { NO_IDEA, NOT_SURE, storyFields, unitOf, withPiece, type StoryDraft } from './story';
+import { NOT_SURE, storyFields, unitOf, withPiece, type StoryDraft } from './story';
 import {
   countAt,
   isBefore,
@@ -360,7 +360,8 @@ export function StoryCard({
     'who-2': said !== undefined,
     part: story.part !== undefined,
     ending: story.ending !== undefined || picks.ending === NOT_SURE,
-    number: story.figure !== undefined || picks.number === NO_IDEA,
+    // Its unit alone, too, as its pill is filled: its amount is the next question.
+    number: picks.number !== undefined,
     amount: story.figure !== undefined,
     check: false,
   };
@@ -370,10 +371,9 @@ export function StoryCard({
   const pass = () => {
     // Who's who skipped: each name not yet answered is said as "someone".
     if (who !== undefined && !given) onward(someone(latest.current, asks), { past: 'who-2' });
-    else if (place === 'number') {
-      if (!given) setPicks({ ...picks, number: undefined });
-      onward(story, { past: 'amount' });
-    } else onward(story);
+    // A figure kept is kept whole: its amount isn't asked again.
+    else if (place === 'number' && story.figure !== undefined) onward(story, { past: 'amount' });
+    else onward(story);
   };
   const before = placeBefore(place, askedAt(story));
   /** The foot of the question on show: its way on, where it has one, "Back", and what passes it. */

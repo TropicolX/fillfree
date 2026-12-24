@@ -947,18 +947,37 @@ describe('the story card', () => {
       expect([has('Skip'), has('Keep it')]).toEqual([false, true]);
     });
 
-    it('goes past a unit with no amount given as a figure passed', async () => {
+    it('keeps a unit picked where its amount is passed, and asks the amount again', async () => {
       const { kept } = show(undefined, () => Promise.resolve(['rewrote the rota']));
       await tellIt(WHOLE);
       await press('%');
-      await back();
       await press('Skip');
       await sees('What I heard');
       expect(kept.at(-1)).not.toHaveProperty('figure');
-      // Passed, not picked: there's no amount to go back to.
       await back();
+      await expect.element(page.getByLabelText('How much?')).toHaveValue('');
+      expect([has('Skip'), has('Keep it')]).toEqual([true, false]);
+      await back();
+      // Its pill is filled, so it's there to keep, not to skip, and its amount comes after it.
+      expect(picked()).toBe('%');
+      expect([has('Skip'), has('Keep it')]).toEqual([false, true]);
+      await press('Keep it');
+      await userEvent.fill(page.getByLabelText('How much?'), '12');
+      await press('Add it');
+      await sees('What I heard');
+      expect(kept.at(-1)).toMatchObject({ figure: '12%' });
+
+      // The same where the story said a number for a while: the unit and its amount are there.
+      for (const words of [`${WHOLE} We were 9 short.`, WHOLE]) {
+        while (page.getByLabelText(TELL).query() === null) await back();
+        await userEvent.fill(page.getByLabelText(TELL), words);
+        await press('Next');
+      }
       await sees('Roughly how much?');
-      expect(picked()).toBeUndefined();
+      expect(kept.at(-1)?.figure).toBeUndefined();
+      expect([picked(), has('Skip'), has('Keep it')]).toEqual(['%', false, true]);
+      await press('Keep it');
+      await expect.element(page.getByLabelText('How much?')).toHaveValue('12');
     });
 
     it('brings a question gone back to in from the left, once, with the story’s list still', async () => {
