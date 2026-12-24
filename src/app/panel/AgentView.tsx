@@ -183,6 +183,8 @@ export function AgentView({
     asking: folded,
     cameBack,
   } = useAsking(asking || handOver !== undefined, busy);
+  // Its own card asks to go on, or for something on the page: the line, shown then, says which.
+  const heard = folded && asking;
   const site =
     state.is === 'ended' &&
     state.ending.why === 'paused' &&
@@ -221,7 +223,7 @@ export function AgentView({
       />
       {/* Where the run is, and a failure's code close under it (DESIGN 7). The status is always
           there, so each change is heard. At the submit, or sent, it's a finish, with the stamp. */}
-      <div className={own['said']}>
+      <div className={heard ? own['heard'] : own['said']}>
         <RunSaid
           said={
             finish ??
@@ -231,8 +233,7 @@ export function AgentView({
             agentStatus(state)
           }
           className={styles['status']}
-          // Its own card asks to go on, or for something on the page: the line says which.
-          heard={folded && asking}
+          heard={heard}
         >
           <FinishWeek
             week={sends?.week}

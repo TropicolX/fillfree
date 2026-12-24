@@ -108,6 +108,12 @@ describe('the agent’s stop for the person’s answers, on the panel’s cards'
 
     await expect.element(page.getByText('It needs you for 2 questions.')).toBeVisible();
     await expect.element(page.getByRole('button', { name: 'Show me' })).not.toBeInTheDocument();
+    // The line is only heard, so the bar is as near the head's line as in the form's view.
+    const line = page.getByRole('heading', { level: 1 }).element().closest('header');
+    const bar = page.getByRole('list', { name: 'The form’s sections' }).element();
+    expect(
+      bar.getBoundingClientRect().top - (line?.getBoundingClientRect().bottom ?? Number.NaN),
+    ).toBeCloseTo(8, 0);
     await userEvent.fill(card().getByLabelText(SAY), 'AY-oh-mee-deh');
     await userEvent.click(card().getByRole('button', { name: 'Fill it in' }));
     await expect.poll(() => fields.find(({ id }) => id === 'e4')?.value).toBe('AY-oh-mee-deh');
