@@ -100,6 +100,24 @@ const card = () => page.getByRole('region', { name: /^One for you/ });
 const press = (name: string) => userEvent.click(card().getByRole('button', { name }));
 
 describe('the card that asks a question', () => {
+  it('keeps “Skip” near its foot, its words as far from the edge as the card’s others, a whole target to press', async () => {
+    show(asking({ with: 'buttons', choices: [YES, NO] }));
+    const skip = card().getByRole('button', { name: 'Skip' });
+    await expect.element(skip).toBeVisible();
+    const words = document.createRange();
+    words.selectNodeContents(skip.element());
+    const at = words.getBoundingClientRect();
+    const title = card().getByText('One for you').element().getBoundingClientRect();
+    const edge = card().element().getBoundingClientRect();
+    expect(Math.abs(edge.bottom - at.bottom - (title.top - edge.top))).toBeLessThan(5);
+    const why = card().getByText('fillfree never guesses this.').element().getBoundingClientRect();
+    expect(at.top - why.bottom).toBeLessThan(20);
+    expect(skip.element().getBoundingClientRect().height).toBe(44);
+    // All of the target is its own: the row's reach into the padding cuts none of it.
+    const middle = edge.left + 30;
+    expect(document.elementFromPoint(middle, edge.bottom - 6)).toBe(skip.element());
+  });
+
   it('asks in the form’s own words, with its choices as buttons, and hands on the one pressed', async () => {
     const taking = Promise.withResolvers<undefined>();
     const onAnswer = vi.fn(() => taking.promise);
