@@ -217,6 +217,8 @@ describe('what a posting asks for', () => {
         'Bilingual English/Spanish',
         'Intermediate (B1+) or upper-intermediate Turkish',
         'A good command of English, and other languages',
+        'C1-level German, B2/C1 Danish or near-fluent Finnish',
+        'Near‑native Dutch, native‐like Greek and mother‑tongue Polish',
       ),
     ).toEqual([]);
     expect(terms('React Native and conversational design')).toEqual([
@@ -228,6 +230,7 @@ describe('what a posting asks for', () => {
       'professional services',
       'public speaking',
     ]);
+    expect(terms('Cloud-native systems')).toEqual(['Cloud-native systems']);
     expect(terms('Strong verbal and written communication skills')).toEqual([
       'written communication',
     ]);

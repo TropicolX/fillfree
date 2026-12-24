@@ -66,12 +66,21 @@ const ALONE_WORDS = wordSet(ALONE);
  * term alone, but kept in a phrase, as "React Native" and "conversational design" are terms.
  */
 const SPOKEN_WORDS = wordSet(`a1 a2 b1 b2 bilingual business-level c1 c2 conversational fluency
-  fluent intermediate lower-intermediate mother-tongue multilingual native native-level near-native
-  professional speak speaker speakers speaking spoken trilingual upper-intermediate verbal
-  written`);
+  fluent intermediate mother-tongue multilingual native professional speak speaker speakers
+  speaking spoken trilingual verbal written`);
+/** What such a word is joined to with a hyphen, or a slash: "near-native", "C1-level". */
+const SPOKEN_WITH = wordSet('business level like lower near pre upper');
 
-/** Whether a word is one of those, a level's "+" aside ("B1+"). */
-const isSpokenWord = (word: string): boolean => SPOKEN_WORDS.has(word.replace(/\+$/u, ''));
+/** Whether a word is one of those: alone, a level's "+" aside ("B1+"), or joined ("B2/C1"). */
+const isSpokenWord = (word: string): boolean => {
+  const said = word.replace(/[‐‑]/gu, '-').replace(/\+$/u, '');
+  const parts = said.split(/[-/]/u);
+  return (
+    SPOKEN_WORDS.has(said) ||
+    (parts.some((part) => SPOKEN_WORDS.has(part)) &&
+      parts.every((part) => SPOKEN_WORDS.has(part) || SPOKEN_WITH.has(part)))
+  );
+};
 
 /**
  * Numbers written as words, which count rather than name: never a term alone, as "Five years"
