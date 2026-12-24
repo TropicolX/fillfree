@@ -1,13 +1,16 @@
 /* What fillfree wrote, handed over: the words come in at once on the highlighter, in its ink, and
-   it wipes off them to the right, as a fix's highlight does on the profile. One box draws both,
-   the ink clipped to the letters over the yellow, their edge at one place, so each letter takes
-   the text's colour as the yellow leaves it, in dark too. It starts `--moment-in` after it shows,
+   it wipes off them to the right, as a fix's highlight does on the profile. The box draws the
+   yellow and the words' own span in it, `.ink`, their two colours, clipped to the letters: they
+   cover the same width, so their edge is at one place and each letter takes the text's colour as
+   the yellow leaves it, in dark too. They're two boxes as Firefox clips a background to letters
+   only where every layer of it is: in one box, the colours covered the words. It starts
+   `--moment-in` after it shows,
    and `data-at` staggers it. With reduced motion, or the system's colours forced, the words are
    simply there. A paragraph's lines are each their own mark. The resume step's boxes, read on
    this visit, end so (`typed`), as does a draft just written (`written`, `DraftLanding`). */
 @property --landed-wiped {
   syntax: '<percentage>';
-  inherits: false;
+  inherits: true;
   initial-value: 100%;
 }
 
@@ -23,24 +26,23 @@
     padding: var(--space-0-5) var(--space-1);
     border-radius: var(--radius-mark);
     box-decoration-break: clone;
-    background-image:
-      linear-gradient(
-        to right,
-        var(--panel-text) var(--landed-wiped),
-        var(--on-highlighter) var(--landed-wiped)
-      ),
-      linear-gradient(var(--highlighter), var(--highlighter));
-    background-clip: text, padding-box;
-    background-position:
-      0 0,
-      right;
-    background-size:
-      100% 100%,
-      calc(100% - var(--landed-wiped)) 100%;
-    background-repeat: no-repeat;
-    -webkit-text-fill-color: transparent;
+    background: linear-gradient(var(--highlighter), var(--highlighter)) right /
+      calc(100% - var(--landed-wiped)) 100% no-repeat;
     animation: landed var(--moment-wipe) var(--ease-in-out) calc(var(--moment-in) + var(--at, 0s))
       both;
+  }
+
+  /* As wide as the mark, its padding too, so the two edges are one. */
+  .ink {
+    margin: 0 calc(var(--space-1) * -1);
+    padding: 0 var(--space-1);
+    background: linear-gradient(
+      to right,
+      var(--panel-text) var(--landed-wiped),
+      var(--on-highlighter) var(--landed-wiped)
+    );
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
   }
 
   /* Written in first, a box at a time, as a form fills (DESIGN 5.4, the resume step's read): the

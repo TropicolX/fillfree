@@ -223,6 +223,11 @@
   background: var(--canvas);
 }
 
+/* The words' mark on the highlighter, as they're written in. */
+.mark {
+  min-width: 0;
+}
+
 /* One line: a long role ends in an ellipsis, and "and 2 more" always shows after the skills. */
 .value {
   display: flex;

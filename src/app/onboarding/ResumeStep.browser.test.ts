@@ -207,10 +207,14 @@ describe('the resume step once a file is read', () => {
     const ink = 'rgb(14, 15, 26)';
     const own = getComputedStyle(values[0] ?? document.body).color;
     // On the highlighter, the letters in its ink: one edge for the yellow and the ink, so each
-    // letter takes its own colour as the yellow goes.
+    // letter takes its own colour as the yellow goes (`landing.browser.test.ts` sees it drawn).
     for (const value of values) {
-      expect(getComputedStyle(value).backgroundClip).toBe('text, padding-box');
-      expect(getComputedStyle(value).backgroundImage).toContain(`${own} 0%, ${ink} 0%`);
+      const [words] = value.children;
+      if (words === undefined) throw new Error('no words');
+      expect(getComputedStyle(words).backgroundClip).toBe('text');
+      expect(getComputedStyle(words).backgroundImage).toContain(`${own} 0%, ${ink} 0%`);
+      const [mark, over] = [value.getBoundingClientRect(), words.getBoundingClientRect()];
+      expect([over.left, over.right]).toEqual([mark.left, mark.right]);
     }
     // Every animation in the box held at `ms` after the read landed.
     const hold = (ms: number) => {
@@ -262,7 +266,9 @@ describe('the resume step once a file is read', () => {
     await settle(zone.element());
     for (const value of values) {
       expect(wiped(value)).toBe('100%');
-      expect(getComputedStyle(value).backgroundImage).toContain(`${own} 100%, ${ink} 100%`);
+      expect(getComputedStyle(value.firstElementChild ?? value).backgroundImage).toContain(
+        `${own} 100%, ${ink} 100%`,
+      );
       expect(caret(value).opacity).toBe('0');
     }
 
