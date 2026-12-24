@@ -431,6 +431,24 @@ it('opens on from where a list’s foot is drawn, and shows it whole at once as 
   expect(cuts(part('ul'))).toEqual([]);
 });
 
+it('gives up the height it kept once a list closed on its way open has moved what’s under it back', async () => {
+  await withMotion();
+  const { show, part } = opening();
+  await show(['One']);
+  const scope = part('ul')?.closest('[data-glide-scope]');
+  if (!(scope instanceof HTMLElement)) throw new Error('no scope');
+  press();
+  await show(['One', 'Two', 'Three']);
+  press();
+  await show(['One']);
+
+  // Shorter now, it's as tall as it was while what's under the list moves up.
+  expect(scope.style.minHeight).not.toBe('');
+  expect(starts(part('p'))).toHaveLength(1);
+  for (const each of scope.getAnimations({ subtree: true })) each.finish();
+  await expect.poll(() => scope.style.minHeight).toBe('');
+});
+
 it('waits for a part going across a new one’s place, though it’s marked to open', async () => {
   await withMotion();
   const host = document.createElement('div');

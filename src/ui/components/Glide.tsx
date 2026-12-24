@@ -561,6 +561,10 @@ export function GlideScope({
           if (lands) land(part);
         });
       }
+      // One cancelled with nothing in its place, as a list closed on its way open, never finishes.
+      for (const [part, { animation }] of going) {
+        if (animation.playState === 'idle') going.delete(part);
+      }
       if (moved) keep = Math.max(keep, was.height);
     }
     // Shorter now, it keeps its height until its parts are in place, so none is cut off on its
