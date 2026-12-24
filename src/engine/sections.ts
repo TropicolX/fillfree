@@ -63,7 +63,7 @@ export type RunPhase = 'ready' | 'filling' | 'stopped' | 'finished';
  * answered or locked), and `ready`, those left that a run will fill, given as `fills`, their IDs on
  * the page. And `left`, how many of its fields are still to do, `needed` of them those the form
  * marks as required, and `theirs`, those left that no run will fill, the person's, with
- * `theirsShare` their share.
+ * `theirsShare` their share. And `fields`, how many it has.
  */
 export function sectionsOf(
   steps: readonly Step[],
@@ -79,6 +79,7 @@ export function sectionsOf(
   needed: number;
   theirs: number;
   theirsShare: number;
+  fields: number;
 }[] {
   const present = ORDER.filter((section) =>
     steps.some((step) => sectionOf(step.topic) === section),
@@ -120,5 +121,6 @@ export function sectionsOf(
     needed: its(label).filter((step) => step.by !== 'nobody' && step.field.required).length,
     theirs: its(label).filter((step) => isTheirs(step)).length,
     theirsShare: share(label, isTheirs),
+    fields: its(label).length,
   }));
 }

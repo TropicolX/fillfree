@@ -22,7 +22,6 @@ import styles from './application.module.css';
  */
 export function FormCard({
   seen: {
-    run,
     opening,
     leftover,
     found,
@@ -104,16 +103,6 @@ export function FormCard({
         : tapping
           ? `taps ${card.id}`
           : card.id;
-  // The card that comes as a fill ends rises once the steps' rings have grown to their shares,
-  // so the fill is seen finished before its question comes (DESIGN 7, "The rows stay while a card
-  // asks"). Only that one: once another takes its place, or it comes back later, none waits, the
-  // cards after it coming as the one before goes.
-  const [runWas, setRunWas] = useState(run.state);
-  const [afterFill, setAfterFill] = useState<string | undefined>(undefined);
-  if (runWas !== run.state) {
-    setRunWas(run.state);
-    setAfterFill(runWas === 'filling' ? cardKey : undefined);
-  } else if (afterFill !== undefined && afterFill !== cardKey) setAfterFill(undefined);
   // The draft a question the bank covers offers in its box (DESIGN 6), written once its card
   // shows, and the story card's payoff on its own question. Not where an earlier form's answer to
   // it is offered, which is theirs word for word.
@@ -138,7 +127,7 @@ export function FormCard({
         </p>
       )}
       {opening === null && card !== undefined && asked !== undefined && (
-        <Paper key={cardKey} stagger={cardKey === afterFill ? 5 : undefined}>
+        <Paper key={cardKey}>
           {tapping ? (
             <TapCard
               kind={tap.kind}

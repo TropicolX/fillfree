@@ -10,7 +10,8 @@ import { timeOf } from './moment';
  * another's place, a row both have under one name (`data-glide="<name>"`) is the same row, and only
  * the rest come in. It watches the column itself, so whatever is drawn in it moves the same way,
  * with nothing to call. Only a press moves anything: not the page beside the panel changing, not a
- * box growing as they type, and nothing with reduced motion.
+ * box growing as they type, and nothing with reduced motion. A row that's only heard (`data-heard`)
+ * has no place, so it comes in as a new one once it's shown.
  *
  * A way in on the dashboard asks a thing at a time in one column too, and moves the same (DESIGN
  * 7, "A way in moves, and shows what it makes"). It's a part of its page, so it keeps its height
@@ -66,7 +67,7 @@ function placesIn(column: Element): Map<Element, Place> {
   const places = new Map<Element, Place>();
   const origin = column.getBoundingClientRect();
   for (const row of column.querySelectorAll(ROWS)) {
-    if (row.getClientRects().length === 0) continue;
+    if (row.getClientRects().length === 0 || row.hasAttribute('data-heard')) continue;
     const holder = row.parentElement?.closest(ROWS);
     const within =
       holder !== null && holder !== undefined && column.contains(holder) ? holder : column;

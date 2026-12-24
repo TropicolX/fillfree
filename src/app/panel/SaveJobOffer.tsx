@@ -14,16 +14,18 @@ import type { SaveJob } from './use-save-job';
  * kept, its stage as the board names it. On the brand ground (LinkedIn's state) it's the
  * link-style button, the ground's quieter action beside its white pill, and kept, nothing: the job
  * has its own place there (`KeptHere`). On the panel it's a secondary pill, under the form's
- * heading. What went wrong shows under it with its code, and the button stays, to try again.
+ * heading, and a link under the log while a card asks. What went wrong shows under it with its code, and the button stays, to try again.
  * While the form fills it stays in its place, not pressable.
  */
 export function SaveJobOffer({
   save,
   surface,
+  as = surface === 'brand' ? 'link' : 'pill',
   site,
 }: {
   save: SaveJob;
   surface: 'brand' | 'panel';
+  as?: 'pill' | 'link';
   /** The site the job is on, as a report names it. */
   site?: SiteName | undefined;
 }) {
@@ -42,7 +44,7 @@ export function SaveJobOffer({
     <div className={styles['offer']}>
       <Button
         ref={button}
-        variant={surface === 'brand' ? 'link' : 'secondary'}
+        variant={as === 'link' ? 'link' : 'secondary'}
         isPending={pending}
         isDisabled={save.held}
         onPress={save.save}

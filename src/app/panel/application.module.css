@@ -7,39 +7,6 @@
   gap: var(--space-3-5);
 }
 
-/* The page's name, and the job's fit at its end where there's one, as on the Jobs page. */
-.heading {
-  display: flex;
-  gap: var(--space-4);
-  align-items: flex-start;
-  justify-content: space-between;
-}
-
-.named {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
-.eyebrow {
-  color: var(--panel-muted);
-  font: var(--type-label);
-}
-
-/* "Save this job" under the page's name, a step further from it than the name's own lines. */
-.save {
-  margin-top: var(--space-2);
-}
-
-/* The page's own title, which can be long: it wraps, at any width. */
-.title {
-  margin: 0;
-  font: var(--type-title);
-  letter-spacing: var(--type-display-tracking);
-  overflow-wrap: anywhere;
-}
-
 .status {
   margin: 0;
   color: var(--status-text);
@@ -50,14 +17,6 @@
    job's is. */
 .open {
   align-self: flex-start;
-}
-
-/* The segments, then the steps under them, the body's own gap apart. */
-.progress {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3-5);
 }
 
 /* What's left for the person: rows on the panel separated by dividers (DESIGN 6's lists), each a

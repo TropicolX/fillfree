@@ -1,0 +1,69 @@
+/* The job over a form's view and the agent's run, and the form's sections under what it says
+   (DESIGN 7): in full, or folded to a line and a bar while a card asks. */
+
+/* The page's name, and the job's fit at its end where there's one, as on the Jobs page. */
+.head {
+  display: flex;
+  gap: var(--space-4);
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.named {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.eyebrow {
+  color: var(--panel-muted);
+  font: var(--type-label);
+}
+
+/* The page's own title, which can be long: it wraps, at any width. */
+.title {
+  margin: 0;
+  font: var(--type-title);
+  letter-spacing: var(--type-display-tracking);
+  overflow-wrap: anywhere;
+}
+
+/* "Save this job" under the page's name, a step further from it than the name's own lines. */
+.under {
+  margin-top: var(--space-2);
+}
+
+/* Folded, the job, its company and how far the form is read as one line; a long name wraps, the
+   count staying at the end of its first line. */
+.head[data-asking] {
+  align-items: baseline;
+}
+
+.head[data-asking] .named {
+  display: block;
+}
+
+.head[data-asking] .title {
+  display: inline;
+  font: var(--type-body-strong);
+  letter-spacing: normal;
+}
+
+.company {
+  color: var(--panel-muted);
+  font: var(--type-small);
+  overflow-wrap: anywhere;
+}
+
+.far {
+  flex: none;
+  color: var(--panel-muted);
+  font: var(--type-small);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The bar belongs to the line over it, nearer it than the view's own gap. */
+.sections[data-asking] {
+  margin-block-start: calc(var(--space-2) - var(--space-3-5));
+}
