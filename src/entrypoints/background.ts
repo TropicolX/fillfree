@@ -11,10 +11,11 @@ import { sessionMenuSaves } from '../app/panel/menu-saves';
 import { saveRead } from '../app/panel/saving';
 import { keepAwake, type PowerApi } from '../background/awake';
 import { startCalendarReads } from '../background/calendar-reads';
-import { startFeed } from '../background/feed';
+import { FeedNews, startFeed } from '../background/feed';
 import { openOnboardingOnInstall } from '../background/first-run';
 import { handSends } from '../background/hand-sends';
 import { addSaveMenu, readPressed, saveFromMenu } from '../background/save-menu';
+import { oneAtATime } from '../background/one-at-a-time';
 import { QueueNews, queueAlarm, queueSession, queueWindows } from '../background/queue';
 import { allowanceBack, queueHold, resumeAlarm } from '../background/queue-allowance';
 import { notifyQueue, openQueueOnClick, sumUp } from '../background/queue-notices';
@@ -139,11 +140,11 @@ export default defineBackground(() => {
       presses: sessionMenuSaves(),
     }),
   );
-  // The feed, refreshed every 20 minutes (SPEC 4.3).
+  // The feed, refreshed every 20 minutes, and as an employer is added (SPEC 4.3).
   const settings = new SettingsRepository(getDb());
   const jobs = new JobsRepository(getDb());
   const keepPosting = postingKeeper(getDb(), backgroundMarkupReader());
-  void startFeed(browser.alarms, () =>
+  const refreshFeed = oneAtATime(() =>
     refresh({
       sources: async () => feedSources(await settings.get('feedEmployers')),
       keep: (listing) => jobs.keep(listing),
@@ -154,6 +155,13 @@ export default defineBackground(() => {
       },
     }),
   );
+  void startFeed(browser.alarms, refreshFeed);
+  listen(FeedNews, {
+    employersChanged: async () => {
+      await refreshFeed();
+      return undefined;
+    },
+  });
   // The calendars, read every hour for interviews (SPEC 4.12).
   const reading = calendars({
     settings,
