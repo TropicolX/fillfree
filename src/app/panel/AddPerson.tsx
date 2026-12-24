@@ -5,6 +5,7 @@ import { logger } from '../../lib/logger';
 import type { SiteName } from '../../report/report';
 import { Highlighter } from '../../ui/components/Brand';
 import { Button } from '../../ui/components/Button';
+import { useLongWait } from '../../ui/components/long-wait';
 import { Select } from '../../ui/components/Select';
 import { EmptyState } from '../../ui/components/States';
 import tap from '../../ui/components/tap-card.module.css';
@@ -71,6 +72,8 @@ export function AddPerson({
     };
   }, [people]);
 
+  const reading = step.is === 'reading';
+  const longRead = useLongWait(reading);
   const press = () => {
     setStep({ is: 'reading' });
     void people.open(tabId).then((opened) => {
@@ -128,7 +131,6 @@ export function AddPerson({
     );
   }
   if (step.is === 'added') return <PersonAdded them={step.them} to={step.to} onDone={back} />;
-  const reading = step.is === 'reading';
   // Until it's known whether they've added someone, nothing: the sentence would show and then go.
   if (explained.explain === undefined) return null;
   return (
@@ -141,7 +143,7 @@ export function AddPerson({
       {...(any
         ? {
             action: {
-              label: reading ? 'Reading…' : 'Add to an application',
+              label: longRead ? 'Reading…' : 'Add to an application',
               onPress: press,
               pending: reading,
             },
@@ -205,6 +207,7 @@ function PersonCard({
   const heading = useId();
   const { chosen, to, person, address, adding = false, failed } = card;
   const already = isContactOn(chosen, address);
+  const longAdd = useLongWait(adding);
   return (
     <section className={styles['card']} aria-labelledby={heading} data-depth={1}>
       <Heading id={heading} />
@@ -229,7 +232,7 @@ function PersonCard({
           <OpenIt id={chosen.id} variant="secondary" />
         ) : (
           <Button variant="primary" isPending={adding} onPress={onAdd}>
-            {adding ? 'Adding…' : 'Add them'}
+            {longAdd ? 'Adding…' : 'Add them'}
           </Button>
         )}
         <Button variant="link" isDisabled={adding} onPress={onCancel}>

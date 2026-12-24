@@ -4,6 +4,7 @@ import { ErrorCode, ShownAt } from '../../errors/Failure';
 import { whereToApply } from '../../jobs/employer-page';
 import type { Job } from '../../jobs/job';
 import { Button, ButtonLink } from '../../ui/components/Button';
+import { useLongWait } from '../../ui/components/long-wait';
 import styles from './feed.module.css';
 
 /*
@@ -25,6 +26,7 @@ export function ApplyAction({
   look?: 'row' | 'detail' | 'head';
 }) {
   const [finding, setFinding] = useState(false);
+  const long = useLongWait(finding);
   const [failed, setFailed] = useState(false);
   const shown = useContext(ShownAt);
   const address = whereToApply(job);
@@ -40,11 +42,7 @@ export function ApplyAction({
   if (job.application.state !== 'unknown') {
     return goTo(job.listing, `Open the listing: ${job.title}`, 'Open the listing');
   }
-  const words = finding
-    ? 'Finding…'
-    : failed
-      ? ERRORS.boardsUnreached.words
-      : 'Find where to apply';
+  const words = long ? 'Finding…' : failed ? ERRORS.boardsUnreached.words : 'Find where to apply';
   // Its words first, so a press by voice of what's shown finds it (WCAG 2.5.3), less the error's
   // full stop before the job.
   const label = `${words.replace(/\.$/u, '')}: ${job.title}`;
