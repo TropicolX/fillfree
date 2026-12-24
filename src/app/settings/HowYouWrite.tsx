@@ -22,6 +22,7 @@ import { listed } from '../panel/how-you-work';
 import shell from '../shell.module.css';
 import { Saved, useChanging } from './Saved';
 import styles from './how-you-write.module.css';
+import { SettingsSection } from './SettingsSection';
 
 /*
  * Settings' "How fillfree writes as you" (SPEC 4.14's voice profile and polish setting; DESIGN 7):
@@ -329,14 +330,12 @@ export function HowYouWrite({ read, choose, setPolish, forget, putBack }: HowYou
   const drawn = ROWS.filter((each) => !folded.includes(each));
 
   return (
-    <section data-glide className={shell['section']} aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`} className={shell['sectionTitle']} ref={title} tabIndex={-1}>
-        How fillfree writes as you
-      </h2>
-      <p className={shell['sectionText']}>
-        fillfree writes your answers the way you write. It works this out from your resume and what
-        you’ve told it, and you can change any of it.
-      </p>
+    <SettingsSection
+      id={`${id}-title`}
+      title="How fillfree writes as you"
+      heading={title}
+      lead="fillfree writes your answers the way you write. It works this out from your resume and what you’ve told it, and you can change any of it."
+    >
       {shown === 'unread' && (
         <Failure error={ERRORS.settingsRead} step="settings" className={styles['problem']} />
       )}
@@ -470,6 +469,6 @@ export function HowYouWrite({ read, choose, setPolish, forget, putBack }: HowYou
           )}
         </div>
       )}
-    </section>
+    </SettingsSection>
   );
 }

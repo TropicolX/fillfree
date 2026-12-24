@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Microphone, MicrophoneState } from '../../speech/microphone';
 import { Button } from '../../ui/components/Button';
-import shell from '../shell.module.css';
 import styles from './microphone.module.css';
+import { SettingsSection } from './SettingsSection';
 
 /*
  * Settings' "Microphone" (SPEC 4.14's talking): where fillfree stands with the microphone, and
@@ -64,14 +64,12 @@ export function MicrophoneSetting({
   if (state === undefined) return null;
   const answered = ANSWERED[state];
   return (
-    <section data-glide className={shell['section']} aria-labelledby="settings-microphone">
-      <h2 id="settings-microphone" ref={title} tabIndex={-1} className={shell['sectionTitle']}>
-        Microphone
-      </h2>
-      <p className={shell['sectionText']}>
-        For saying your answers out loud on the side panel’s cards. fillfree keeps your words, never
-        the sound.
-      </p>
+    <SettingsSection
+      id="settings-microphone"
+      title="Microphone"
+      heading={title}
+      lead="For saying your answers out loud on the side panel’s cards. fillfree keeps your words, never the sound."
+    >
       {answered === undefined ? (
         <div>
           <Button
@@ -101,6 +99,6 @@ export function MicrophoneSetting({
           No microphone answered. Check one is connected, then try again.
         </p>
       )}
-    </section>
+    </SettingsSection>
   );
 }

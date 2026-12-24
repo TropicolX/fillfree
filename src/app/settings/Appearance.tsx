@@ -7,6 +7,7 @@ import shell from '../shell.module.css';
 import { useTheme } from '../theme';
 import styles from './appearance.module.css';
 import { Saved, useChanging } from './Saved';
+import { SettingsSection } from './SettingsSection';
 
 const THEMES: readonly { id: ThemePreference; title: string }[] = [
   { id: 'light', title: 'Light' },
@@ -22,11 +23,11 @@ export function Appearance() {
   // One that doesn't save says so only while it's the latest: a newer one says how it went itself.
   const latest = useRef(0);
   return (
-    <section data-glide className={shell['section']} aria-labelledby="settings-appearance">
-      <h2 id="settings-appearance" className={shell['sectionTitle']}>
-        Appearance
-      </h2>
-      <p className={shell['sectionText']}>Light, dark, or whatever your computer is set to.</p>
+    <SettingsSection
+      id="settings-appearance"
+      title="Appearance"
+      lead="Light, dark, or whatever your computer is set to."
+    >
       <div className={shell['besideControl']}>
         <Segmented
           label="Theme"
@@ -47,6 +48,6 @@ export function Appearance() {
       {unsaved && (
         <Failure error={ERRORS.settingSaved} step="settings" className={styles['problem']} />
       )}
-    </section>
+    </SettingsSection>
   );
 }

@@ -8,10 +8,10 @@ import type { TotalsSwitch } from '../../totals/switch';
 import { Button } from '../../ui/components/Button';
 import { Switch } from '../../ui/components/Choice';
 import { useGlide } from '../../ui/components/Glide';
-import shell from '../shell.module.css';
 import { Saved, useChanging } from './Saved';
 import styles from './anonymous-totals.module.css';
 import { whenWords } from './Usage';
+import { SettingsSection } from './SettingsSection';
 
 /*
  * Settings' "Anonymous totals" (SPEC 2.9; DESIGN 7, "Settings' Anonymous totals"): the switch,
@@ -112,19 +112,22 @@ export function AnonymousTotals({
   };
 
   return (
-    <section data-glide className={shell['section']} aria-labelledby="settings-totals">
-      <h2 id="settings-totals" className={shell['sectionTitle']}>
-        Anonymous totals
-      </h2>
-      <p className={`${shell['sectionText'] ?? ''} ${styles['lead'] ?? ''}`}>
-        Once a day, fillfree sends counts of what it did. They’re added up with every other
-        install’s at{' '}
-        <a href={PAGE} target="_blank" rel="noreferrer">
-          totals.fillfree.app
-        </a>
-        , where anyone can see them, and they show the person who makes fillfree which sites it
-        fills well and where it fails.
-      </p>
+    <SettingsSection
+      id="settings-totals"
+      title="Anonymous totals"
+      leadClass={styles['lead']}
+      lead={
+        <>
+          Once a day, fillfree sends counts of what it did. They’re added up with every other
+          install’s at{' '}
+          <a href={PAGE} target="_blank" rel="noreferrer">
+            totals.fillfree.app
+          </a>
+          , where anyone can see them, and they show the person who makes fillfree which sites it
+          fills well and where it fails.
+        </>
+      }
+    >
       {shown === 'unread' && (
         <Failure error={ERRORS.settingsRead} step="settings" className={styles['problem']} />
       )}
@@ -188,7 +191,7 @@ export function AnonymousTotals({
           )}
         </>
       )}
-    </section>
+    </SettingsSection>
   );
 }
 

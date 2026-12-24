@@ -21,6 +21,7 @@ import { SavedScope } from './settings/Saved';
 import { SectionIndex } from './settings/SectionIndex';
 import settings from './settings/settings-page.module.css';
 import { SavedAnswersSetting } from './settings/SavedAnswersSetting';
+import { SettingsSection } from './settings/SettingsSection';
 import { Sites } from './settings/Sites';
 import { Usage } from './settings/Usage';
 import { YourAi } from './settings/YourAi';
@@ -105,17 +106,15 @@ export function SettingsPage({
                 <Appearance />
                 <YourData {...data} />
                 <AnonymousTotals {...totals} />
-                <section data-glide className={styles['section']} aria-labelledby="settings-report">
-                  <h2 id="settings-report" className={styles['sectionTitle']}>
-                    Report a problem
-                  </h2>
-                  <p className={styles['sectionText']}>
-                    Something not working? Tell the person who makes fillfree.
-                  </p>
+                <SettingsSection
+                  id="settings-report"
+                  title="Report a problem"
+                  lead="Something not working? Tell the person who makes fillfree."
+                >
                   <ButtonLink variant="secondary" href={reportAddress('', { step: 'settings' })}>
                     Report a problem
                   </ButtonLink>
-                </section>
+                </SettingsSection>
                 <p data-glide className={styles['about']}>
                   fillfree {version}, free software under the{' '}
                   <a href="/LICENSE.txt" target="_blank" rel="noreferrer">

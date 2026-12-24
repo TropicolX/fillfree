@@ -6,6 +6,7 @@ import { Button } from '../../ui/components/Button';
 import { useGlide } from '../../ui/components/Glide';
 import shell from '../shell.module.css';
 import styles from './questions-not-asked.module.css';
+import { SettingsSection } from './SettingsSection';
 
 /*
  * Settings' "Questions fillfree leaves to you" (SPEC 4.14's "don't ask me this kind again";
@@ -83,14 +84,11 @@ export function QuestionsNotAsked({ read, askAgain }: NotAskedServices) {
   };
 
   return (
-    <section data-glide className={shell['section']} aria-labelledby="settings-not-asked">
-      <h2 id="settings-not-asked" className={shell['sectionTitle']}>
-        Questions fillfree leaves to you
-      </h2>
-      <p className={shell['sectionText']}>
-        You said not to ask about these on a card. fillfree leaves them for you to answer on the
-        form.
-      </p>
+    <SettingsSection
+      id="settings-not-asked"
+      title="Questions fillfree leaves to you"
+      lead="You said not to ask about these on a card. fillfree leaves them for you to answer on the form."
+    >
       {kinds.length === 0 ? (
         <p data-glide className={shell['sectionText']} role="status">
           fillfree asks about every kind again.
@@ -116,6 +114,6 @@ export function QuestionsNotAsked({ read, askAgain }: NotAskedServices) {
       {unsaved && (
         <Failure error={ERRORS.settingSaved} step="settings" className={styles['problem']} />
       )}
-    </section>
+    </SettingsSection>
   );
 }

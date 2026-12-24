@@ -15,11 +15,11 @@ import { applicationName } from '../../tracker/record';
 import { Button } from '../../ui/components/Button';
 import { useGlide } from '../../ui/components/Glide';
 import { keptWhole } from '../../ui/components/Whole';
-import shell from '../shell.module.css';
 import { connectionName, removedName } from './connection-name';
 import styles from './usage.module.css';
 import { asOne, DOT } from '../../lib/text';
 import { writtenIn } from '../../lib/written-in';
+import { SettingsSection } from './SettingsSection';
 
 /** What went wrong with a request, in a few plain words. */
 const WENT: Readonly<Record<ProviderErrorKind, string>> = {
@@ -126,14 +126,11 @@ export function Usage({
   // The log can hold more than the latest it lists.
   const kept = shown?.totals.reduce((sum, { requests }) => sum + requests, 0) ?? 0;
   return (
-    <section data-glide className={shell['section']} aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`} className={shell['sectionTitle']}>
-        Usage
-      </h2>
-      <p className={shell['sectionText']}>
-        What fillfree asked your AI to do in the last 90 days. The list is kept on this computer,
-        and none of what was sent is in it.
-      </p>
+    <SettingsSection
+      id={`${id}-title`}
+      title="Usage"
+      lead="What fillfree asked your AI to do in the last 90 days. The list is kept on this computer, and none of what was sent is in it."
+    >
       {loaded === 'failed' && (
         <Failure error={ERRORS.usageRead} step="settings" className={styles['none']} />
       )}
@@ -219,6 +216,6 @@ export function Usage({
             )}
           </>
         ))}
-    </section>
+    </SettingsSection>
   );
 }

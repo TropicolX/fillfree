@@ -35,6 +35,7 @@ import {
 } from './calendar-words';
 import styles from './calendars.module.css';
 import ways from '../../ui/components/row-ways.module.css';
+import { SettingsSection } from './SettingsSection';
 
 /*
  * Settings' "Calendars" (SPEC 4.12; DESIGN 7, "Interviews"): the calendars interviews are read
@@ -345,11 +346,12 @@ export function CalendarsSetting({
   };
 
   return (
-    <section data-glide className={shell['section']} aria-labelledby="settings-calendars">
-      <h2 id="settings-calendars" ref={title} tabIndex={-1} className={shell['sectionTitle']}>
-        Calendars
-      </h2>
-      <p className={shell['sectionText']}>{CALENDARS_LEAD}</p>
+    <SettingsSection
+      id="settings-calendars"
+      title="Calendars"
+      heading={title}
+      lead={CALENDARS_LEAD}
+    >
       {shown === 'unread' && (
         <Failure error={ERRORS.settingsRead} step="settings" className={styles['problem']} />
       )}
@@ -450,6 +452,6 @@ export function CalendarsSetting({
           )}
         </>
       )}
-    </section>
+    </SettingsSection>
   );
 }
