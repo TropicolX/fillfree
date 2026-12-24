@@ -57,9 +57,26 @@ describe('the search at a glance', () => {
   });
 
   it('has no bar with no goal, and leaves the week out where none was sent', () => {
-    expect(glance([card('a')])).toEqual({ line: '1 in play\u00a0· 1 sent this week' });
+    expect(glance([card('a')])).toEqual({
+      line: '1 in play\u00a0· 1 sent this week',
+      counted: { count: 1, words: 'in play' },
+      sent: 1,
+    });
     const saved = { stage: 'saved' as const, day: { sent: false, at: NOW } };
-    expect(glance([card('a', saved), card('b', saved)])).toEqual({ line: '2 saved' });
+    expect(glance([card('a', saved), card('b', saved)])).toEqual({
+      line: '2 saved',
+      counted: { count: 2, words: 'saved' },
+      sent: 0,
+    });
+  });
+
+  it('has the offers where an application is at Offer, as the Applications head leads with them', () => {
+    const offer = { stage: 'offer' as const, company: 'Island Lines' };
+    expect(glance([card('a', offer), card('b')])?.offers).toEqual({
+      count: 1,
+      rest: ' from Island Lines.',
+      more: 1,
+    });
   });
 
   it('has the soonest interview not yet over, across applications, as Interviews says when', () => {

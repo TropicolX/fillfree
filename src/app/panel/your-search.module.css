@@ -116,9 +116,9 @@
   grid-row: 1 / span 2;
 }
 
-/* New jobs, a block of its own after the search, so a step further down from it. */
-.search + .next {
-  margin-top: var(--space-6);
+/* A label's own rows, close under it. */
+.label + .rows {
+  margin-top: var(--space-2-5);
 }
 
 /* With more than it lists, the way to the rest. */

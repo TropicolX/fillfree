@@ -14,7 +14,6 @@ import { FinishSetupInPanel } from '../../app/onboarding/FinishSetup';
 import { searchView } from '../../app/panel/search-glance';
 import { keptView } from '../../app/panel/new-jobs';
 import { NewJobs } from '../../app/panel/NewJobs';
-import { YourSearch } from '../../app/panel/YourSearch';
 import { sendsFrom } from '../../app/panel/finish-week';
 import { KeptInterviews } from '../../calendars/kept-interviews';
 import { addressOf } from '../../app/onboarding/steps';
@@ -594,7 +593,7 @@ async function start() {
                   notice={(alone) => (
                     <FinishSetupInPanel settings={settings} open={openOnboarding} alone={alone} />
                   )}
-                  search={<YourSearch view={search} />}
+                  search={search}
                   fresh={<NewJobs kept={kept} search={search} />}
                   kept={kept}
                   application={application}

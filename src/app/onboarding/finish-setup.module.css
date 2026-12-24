@@ -71,14 +71,9 @@
 }
 
 /* In the side panel, away from a job: setup's steps, drawn as "Your search" is (DESIGN 7, "The panel
-   away from a job has something to do"): its label, how far it's come, then its rows in a group;
-   after another block of the panel's, a step further down from it. */
+   away from a job has something to do"): its label, how far it's come, then its rows in a group. */
 .setup {
   margin-top: var(--space-2);
-}
-
-section + section + .setup {
-  margin-top: var(--space-6);
 }
 
 .label {

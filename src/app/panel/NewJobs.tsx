@@ -34,10 +34,7 @@ export function NewJobs({
   if (shown === undefined) return null;
   const jobsPage = `${dashboard}${hrefOf('jobs')}`;
   return (
-    <section
-      className={`${styles['search'] ?? ''} ${styles['next'] ?? ''}`}
-      aria-labelledby={heading}
-    >
+    <section className={styles['search']} aria-labelledby={heading}>
       <h2 id={heading} className={styles['label']}>
         New jobs
       </h2>
