@@ -406,7 +406,7 @@ export function SidePanel({
               seen={seen}
               {...(seen.is === 'application' && saved.offered
                 ? {
-                    saveJob: (
+                    saveJob: (as: 'pill' | 'link') => (
                       <SaveJobOffer
                         // Pressed, it's tried in the place of the page menu's press.
                         save={{
@@ -418,6 +418,7 @@ export function SidePanel({
                           },
                         }}
                         surface="panel"
+                        as={as}
                         site={seen.site}
                       />
                     ),

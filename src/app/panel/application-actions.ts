@@ -133,10 +133,10 @@ export interface ApplicationActions {
    */
   speech?: Speech | undefined;
   /**
-   * "Save this job" under the page's name, or that it's kept (SPEC 4.11); left out where nothing
-   * can be saved.
+   * "Save this job", or that it's kept (SPEC 4.11), as a pill under the page's name or a link with
+   * the ways back; left out where nothing can be saved.
    */
-  saveJob?: ReactNode;
+  saveJob?: (as: 'pill' | 'link') => ReactNode;
   /**
    * An application the person just sent by hand on this page (SPEC 4.11), said in the place of
    * the line that there's no form, with the way to it.

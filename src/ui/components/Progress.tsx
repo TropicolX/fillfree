@@ -207,6 +207,45 @@ const STATE_WORDS: Record<StepState, string> = {
 };
 
 /**
+ * The sections of a run on one line, while a card asks (DESIGN 7, "A question gets the panel's
+ * room"): the same list as `Steps`, each a part of one bar as wide as its share of the form's
+ * fields, its fields done in the done colour from the left, then the person's on the highlighter.
+ * What a row says in words, each part says to a screen reader.
+ */
+export function SectionBar({
+  steps,
+  label,
+}: {
+  steps: readonly (Step & { fields: number })[];
+  label: string;
+}) {
+  return (
+    <ol className={styles['bar']} aria-label={label}>
+      {steps.map(({ label, state, note, done = 0, theirsShare = 0, fields }) => (
+        <li
+          key={label}
+          className={styles['part']}
+          style={
+            {
+              '--fields': String(fields),
+              '--done-to': `${String(done * 100)}%`,
+              '--theirs-to': `${String((done + theirsShare) * 100)}%`,
+            } as CSSProperties
+          }
+          aria-current={state === 'current' ? 'step' : undefined}
+        >
+          <span className={styles['partTheirs']} aria-hidden="true" />
+          <span className={styles['partDone']} aria-hidden="true" />
+          <span className={styles['state']}>
+            {[label, STATE_WORDS[state], ...(note === undefined ? [] : [note])].join(', ')}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/**
  * The sections of a run, each saying its state in words as well as by its marker. With `pop`, for
  * a run the person is watching, a step's checked disc pops in whole as it's done (SPEC 4.1's
  * moments).

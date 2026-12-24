@@ -16,19 +16,22 @@ export function RunSaid({
   said,
   marked,
   className,
+  heard = false,
   children,
 }: {
   said: string | Finish;
   /** The part of the line on the highlighter, where it has one (`markedOf`). */
   marked?: string | undefined;
   className?: string;
+  /** Only heard: while a card asks, the folded head shows how far the form is. */
+  heard?: boolean;
   /** At a finish, what goes on the card under its words: the week (`FinishWeek`). */
   children?: ReactNode;
 }) {
   const finish = typeof said === 'string' ? undefined : said;
   return (
     <div
-      className={styles['said']}
+      className={heard ? styles['heard'] : styles['said']}
       data-finish={finish === undefined ? undefined : ''}
       data-surface={finish === undefined ? undefined : 'brand'}
     >

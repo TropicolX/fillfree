@@ -295,6 +295,44 @@
   background: var(--on-highlighter);
 }
 
+/* The rows on one line while a card asks: one bar, each section a part of it as wide as its share of
+   the form's fields, never so thin it's a dot. */
+.bar {
+  display: flex;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.part {
+  position: relative;
+  flex: var(--fields) 1 0;
+  overflow: hidden;
+  min-inline-size: var(--space-5);
+  block-size: var(--segment-height);
+  border-radius: var(--radius-pill);
+  box-shadow: inset 0 0 0 var(--border-control) var(--input-border);
+}
+
+/* Each fill grows to where it ends as an answer lands, the person's under what's done. */
+.partDone,
+.partTheirs {
+  position: absolute;
+  inset: 0 auto 0 0;
+  transition: inline-size var(--moment-segment) var(--ease-out);
+}
+
+.partDone {
+  inline-size: var(--done-to);
+  background: var(--done);
+}
+
+.partTheirs {
+  inline-size: var(--theirs-to);
+  background: var(--highlighter);
+}
+
 /* Words for screen readers that the markers show by colour. */
 .state {
   position: absolute;

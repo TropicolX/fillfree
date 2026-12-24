@@ -5,7 +5,7 @@ import { ActivityLog } from '../../ui/components/ActivityLog';
 import { isLinkedIn } from '../../page/layer/layer';
 import { formAway } from '../../boards/posting';
 import { Button } from '../../ui/components/Button';
-import { FitScore, Steps } from '../../ui/components/Progress';
+import { FitScore } from '../../ui/components/Progress';
 import { ErrorState } from '../../ui/components/States';
 import keptLine from '../../ui/components/tap-card.module.css';
 import { ERRORS, NAMED_ERRORS, named } from '../../errors/errors';
@@ -40,13 +40,14 @@ import {
   statusOf,
   type RunState,
 } from './run-words';
-import { overJob } from './job-named';
+import { FormSections, JobHead } from './JobHead';
 import { PanelFooter } from './PanelFooter';
 import { READ_EASY_APPLY } from './AskHere';
 import { RunSaid } from './RunSaid';
 import { StillFilledIn } from './StillFilledIn';
 import { FinishWeek } from './FinishWeek';
 import { SENT_BY_THEM } from './finish-week';
+import { useAsking } from './use-asking';
 import styles from './application.module.css';
 
 /**
@@ -235,6 +236,12 @@ function Run({
           : [],
     ),
   );
+  // While a card asks, or the next question is read, the head folds for it (DESIGN 7, "A question
+  // gets the panel's room"), once the fill has been seen finished.
+  const { held, asking, cameBack } = useAsking(
+    asks && (card !== undefined || opening !== null),
+    run.state === 'filling',
+  );
   const left = asks && card === undefined && opening === null ? leftFor(steps) : [];
   const filledAll = card === undefined ? finishOf(run) : undefined;
   // Once "I sent it" has kept it so, the card says it went.
@@ -277,21 +284,29 @@ function Run({
   // posting with its form elsewhere"), where the panel can open it.
   const formElsewhere =
     onGoToForm !== undefined && address !== undefined && formAway(address) !== undefined;
+  const shownSections =
+    run.state === 'filled'
+      ? withLeft(sections)
+      : run.state === 'ready' || run.state === 'stopped'
+        ? withTheirs(sections)
+        : sections;
+  // Folded, the head has no room for the save, so it's with the other ways to do something about
+  // the run, under what it did.
+  const saves = sent === undefined ? saveJob : undefined;
+  const saveUnder = asking ? saves?.('link') : undefined;
   const view = (
     <article className={styles['application']} aria-labelledby={heading} data-glide-rows>
-      <header className={styles['heading']} data-glide="job">
-        <div className={styles['named']}>
-          {/* The job, with the company over it, where it's known, and not in it again. */}
-          <span className={styles['eyebrow']}>{overJob('On this page', company)}</span>
-          <h1 id={heading} ref={name} tabIndex={-1} className={styles['title']}>
-            {job || 'This application'}
-          </h1>
-          {saveJob !== undefined && sent === undefined && (
-            <div className={styles['save']}>{saveJob}</div>
-          )}
-        </div>
-        {fit !== undefined && <FitScore score={fit.score} strong={fit.score >= STRONG_FIT} />}
-      </header>
+      <JobHead
+        id={heading}
+        heading={name}
+        doing="On this page"
+        company={company}
+        job={job}
+        asking={asking}
+        sections={shownSections}
+        under={saves?.('pill')}
+        fit={fit !== undefined && <FitScore score={fit.score} strong={fit.score >= STRONG_FIT} />}
+      />
       {steps.length === 0 ? (
         <>
           {/* After a send by hand, the same line says it was kept (DESIGN 7, "Sent by hand"), so
@@ -352,6 +367,7 @@ function Run({
             said={finish ?? statusOf(run)}
             marked={finish === undefined ? markedOf(run) : undefined}
             className={styles['status']}
+            heard={asking}
           >
             <FinishWeek
               week={sends?.week}
@@ -370,26 +386,7 @@ function Run({
           {/* Where a run is, so only where there's one to follow (DESIGN 6: progress goes with a
               status line about it): not for a form fillfree has nothing to put in. */}
           {run.state !== 'empty' && run.state !== 'nothing' && (
-            <div className={styles['progress']} data-glide="steps">
-              {/* Each section's marker is its progress (DESIGN 7, "The form's steps carry its
-                  progress"). Before a run, a section with fields only the person can answer says
-                  how many; after a fill, one with anything left says how much, as the line over
-                  them counts it. They stay while a card asks, its section the current one, so
-                  each answer is seen counted (DESIGN 7, "The rows stay while a card asks"). */}
-              <div className={styles['steps']}>
-                <Steps
-                  steps={
-                    run.state === 'filled'
-                      ? withLeft(sections)
-                      : run.state === 'ready' || run.state === 'stopped'
-                        ? withTheirs(sections)
-                        : sections
-                  }
-                  pop
-                  label="The form’s sections"
-                />
-              </div>
-            </div>
+            <FormSections sections={shownSections} asking={asking} cameBack={cameBack} />
           )}
           {said !== null && (
             <Failure
@@ -419,7 +416,7 @@ function Run({
           <WrittenForAnAI planted={planted} on="page" />
           <FormCard
             seen={seen}
-            card={card}
+            card={held ? undefined : card}
             again={again}
             asked={asked}
             dealt={dealt}
@@ -466,14 +463,16 @@ function Run({
               onShow={onShow}
             />
           )}
-          {(entries.length > 0 || shared !== undefined) && (
+          {(entries.length > 0 || shared !== undefined || saveUnder !== undefined) && (
             <div className={styles['log']} data-glide="log">
-              <ActivityLog
-                entries={entries}
-                rise
-                folded={card !== undefined}
-                follow={run.state === 'filling'}
-              />
+              {entries.length > 0 && (
+                <ActivityLog
+                  entries={entries}
+                  rise
+                  folded={card !== undefined}
+                  follow={run.state === 'filling'}
+                />
+              )}
               {shared !== undefined && (
                 <KeptFor
                   shared={shared}
@@ -508,6 +507,7 @@ function Run({
                     Change my last answer
                   </Button>
                 )}
+                {saveUnder}
               </div>
             </div>
           )}

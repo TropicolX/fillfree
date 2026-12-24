@@ -6,3 +6,8 @@
   flex-direction: column;
   gap: var(--space-1);
 }
+
+/* Its line only heard, as a card asks: no box of its own, so no gap of the view's either. */
+.heard {
+  display: contents;
+}

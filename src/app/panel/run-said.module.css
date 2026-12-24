@@ -3,6 +3,21 @@
   flex-direction: column;
 }
 
+/* Said, not shown: out of the flow, so it takes no gap of the view's, and with no box of its own to
+   move from, so what's shown in its place next comes in as new (`glide-rows.ts`). */
+.heard {
+  display: contents;
+}
+
+.heard > p {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
 /* At a finish, the brand's card, as the quiet pages' head card (DESIGN 7, "The finish"): its ground,
    its edge unseen, its padding, the stamp in its top corner. */
 .said[data-finish] {

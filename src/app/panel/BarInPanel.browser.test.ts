@@ -221,23 +221,20 @@ describe('the side panel’s steps beside a form', () => {
     await expect
       .element(page.getByRole('status').first())
       .toHaveTextContent('Filled 3 of 5 fields. 2 left for you.');
-    // While a card asks they stay, its section the current one (DESIGN 7, "The rows stay while a
-    // card asks"). The card that comes as the fill ends rises once their rings have grown.
+    // While a card asks they're one bar, its section the current one, each saying the same (DESIGN
+    // 7, "A question gets the panel's room").
     await expect.element(page.getByText('One for you')).toBeVisible();
     expect(rows.elements().map((row) => row.textContent)).toEqual([
       'Contact details, now, 1 left',
       'Questions, to do, 1 left, optional',
     ]);
-    const card = () => page.getByRole('region', { name: /^One for you/ }).element().parentElement;
-    expect(card()?.dataset['at']).toBe('5');
     const skip = page.getByRole('button', { name: 'Skip' });
     await skip.click();
     await settled();
-    // The next card comes as the one before goes, at once, its section now the current one.
+    // The next card's section is now the current one.
     await expect
       .poll(() => rows.elements().map((row) => row.textContent))
       .toEqual(['Contact details, to do, 1 left', 'Questions, now, 1 left, optional']);
-    expect(card()?.dataset['at']).toBeUndefined();
     while (skip.query() !== null) {
       await skip.click();
       await settled();

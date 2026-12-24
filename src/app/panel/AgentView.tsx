@@ -6,7 +6,6 @@ import { sectionsOf } from '../../engine/sections';
 import { ActivityLog } from '../../ui/components/ActivityLog';
 import { Button } from '../../ui/components/Button';
 import { OneForYou } from '../../ui/components/OneForYou';
-import { Steps } from '../../ui/components/Progress';
 import { ErrorCode } from '../../errors/Failure';
 import { WrittenForAnAI } from '../WrittenForAnAI';
 import type { AgentShown } from './agent-panel';
@@ -18,11 +17,12 @@ import { FormCard } from './FormCard';
 import type { Applying } from './seen';
 import { AskedFields } from './AskedFields';
 import { PanelFooter } from './PanelFooter';
-import { overJob } from './job-named';
+import { FormSections, JobHead } from './JobHead';
 import { RunSaid } from './RunSaid';
 import { FinishWeek } from './FinishWeek';
 import { SENT_BY_THEM, type FinishSends } from './finish-week';
 import { withLeft } from './sections-left';
+import { useAsking } from './use-asking';
 import styles from './application.module.css';
 import own from './agent-view.module.css';
 
@@ -176,6 +176,15 @@ export function AgentView({
     ? stoppedOn.filter(({ id }) => !cardedHere.includes(id) || left.includes(id))
     : undefined;
   const handOver = reading ? undefined : handOverOf(state, forPage);
+  // The head folds while a card asks, the form's or its own, once the run has been seen stopped, as
+  // it does after a fill (DESIGN 7, "A question gets the panel's room").
+  const {
+    held: waits,
+    asking: folded,
+    cameBack,
+  } = useAsking(asking || handOver !== undefined, busy);
+  // Its own card asks to go on, or for something on the page: the line, shown then, says which.
+  const heard = folded && asking;
   const site =
     state.is === 'ended' &&
     state.ending.why === 'paused' &&
@@ -202,21 +211,19 @@ export function AgentView({
       data-glide-rows
       data-depth={1}
     >
-      <header className={styles['heading']} data-glide="job">
-        {/* Over the title, as on the form's view: the heading is a row, for the form's fit. */}
-        <div className={styles['named']}>
-          {/* "Applying" only while it is: once over, or never started, it's the page again. */}
-          <span className={styles['eyebrow']}>
-            {overJob(busy ? 'Applying' : 'On this page', company)}
-          </span>
-          <h1 id={heading} ref={name} tabIndex={-1} className={styles['title']}>
-            {(job ?? title) || 'This application'}
-          </h1>
-        </div>
-      </header>
+      <JobHead
+        id={heading}
+        heading={name}
+        // "Applying" only while it is: once over, or never started, it's the page again.
+        doing={busy ? 'Applying' : 'On this page'}
+        company={company}
+        job={job ?? title}
+        asking={folded}
+        sections={sections}
+      />
       {/* Where the run is, and a failure's code close under it (DESIGN 7). The status is always
           there, so each change is heard. At the submit, or sent, it's a finish, with the stamp. */}
-      <div className={own['said']}>
+      <div className={heard ? own['heard'] : own['said']}>
         <RunSaid
           said={
             finish ??
@@ -226,6 +233,7 @@ export function AgentView({
             agentStatus(state)
           }
           className={styles['status']}
+          heard={heard}
         >
           <FinishWeek
             week={sends?.week}
@@ -245,16 +253,12 @@ export function AgentView({
         )}
       </div>
       {sections !== undefined && (
-        <div className={styles['progress']} data-glide="steps">
-          <div className={styles['steps']}>
-            <Steps steps={sections} pop label="The form’s sections" />
-          </div>
-        </div>
+        <FormSections sections={sections} asking={folded} cameBack={cameBack} />
       )}
       {here && (
         <FormCard
           seen={form.seen}
-          card={card}
+          card={waits ? undefined : card}
           again={undefined}
           asked={asked}
           dealt={dealt}
@@ -267,7 +271,7 @@ export function AgentView({
           {...form.actions}
         />
       )}
-      {handOver !== undefined && !asking && (
+      {handOver !== undefined && !asking && !waits && (
         <OneForYou
           question={handOver.question}
           answers={handOver.back === undefined ? [handOver.go] : [handOver.go, handOver.back]}
