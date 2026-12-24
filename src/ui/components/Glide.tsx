@@ -292,19 +292,28 @@ function glidesFor(
   };
   // Where each part gone was, as "None yet" where a card comes: one new there shows from the start.
   const gone = [...was].filter(([part]) => !places.has(part)).map(([, before]) => before.box);
+  const arrivals = added.map((part) => {
+    const wait = waitFor(part);
+    const at = places.get(part);
+    const replaces = wait === 0 && at !== undefined && gone.some((each) => overlap(each, at.box));
+    return { part, wait, over: replaces ? at : undefined };
+  });
   if (!still) {
     for (const [part, before] of was) {
-      // One in a part that's gone too goes with it.
+      // One in a part that's gone too goes with it; and one whose place another takes at once goes
+      // at once, or its words would show through the other's. One in another part isn't there yet
+      // where that part is on its way, so only one beside it takes its place.
       const alone = before.within === scope || places.has(before.within);
-      if (!places.has(part) && alone) fadeOut(part, before, scope);
+      const taken = arrivals.some(
+        ({ over }) => over?.within === before.within && overlap(over.box, before.box),
+      );
+      if (!places.has(part) && alone && !taken) fadeOut(part, before, scope);
     }
   }
   const arrival = numberOf(scope, '--arrival-opacity', 0.4);
-  for (const part of added) {
-    const wait = waitFor(part);
-    const box = places.get(part)?.box;
-    const replaces = wait === 0 && box !== undefined && gone.some((each) => overlap(each, box));
-    const animation = fadeUp(part, { still, wait, from: replaces ? arrival : 0 }, scope);
+  for (const { part, wait, over } of arrivals) {
+    const from = over === undefined ? 0 : arrival;
+    const animation = fadeUp(part, { still, wait, from }, scope);
     started.push({ part, animation, fades: true, lands: false });
   }
   // One in a smaller one's place shows at once, as it took that one's place, and opens from that

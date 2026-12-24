@@ -654,11 +654,16 @@ async function start() {
           ),
         new Map(),
       ),
-      addToQueue: (job) => {
-        const address = whereToApply(job);
-        return address === undefined
-          ? Promise.reject(new Error('This job’s application page isn’t known yet.'))
-          : queue.add([{ jobId: job.id, address, title: job.title }]);
+      queueing: {
+        add: async (job) => {
+          const address = whereToApply(job);
+          if (address === undefined)
+            throw new Error('This job’s application page isn’t known yet.');
+          const [item] = await queue.add([{ jobId: job.id, address, title: job.title }]);
+          if (item === undefined) throw new Error('The queue kept nothing.');
+          return item;
+        },
+        takeOut: ({ id }) => queue.takeOut(id),
       },
       fitAgainst: () => fitInUse({ ...profileStores, bank }, new Date()),
       homeCountry: async () => {

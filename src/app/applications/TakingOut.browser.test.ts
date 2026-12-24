@@ -63,8 +63,16 @@ const asking: StartAsking = {
   settle: unused,
 };
 
-/** The page over its own database, with `titles` in the queue, its store's ways as `over` has them. */
-async function show(titles: readonly string[], over: Partial<QueueActions> = {}) {
+/**
+ * The page over its own database, with `titles` in the queue and `sent` on the board, the queue's ways
+ * as `over` has them.
+ */
+async function show(
+  titles: readonly string[],
+  over: Partial<QueueActions> = {},
+  sent: readonly string[] = [],
+  switched = control,
+) {
   const db = new AppDb(crypto.randomUUID());
   opened.push(db);
   const queue = new QueueRepository(db);
@@ -75,6 +83,7 @@ async function show(titles: readonly string[], over: Partial<QueueActions> = {})
       title,
     })),
   );
+  for (const title of sent) await records.addByHand({ title, stage: 'applied', sentAt: 1 });
   const actions: QueueActions = {
     goTo: unused,
     closes: unused,
@@ -103,7 +112,7 @@ async function show(titles: readonly string[], over: Partial<QueueActions> = {})
           application: () => fixed<Reading>(undefined),
           moving: records,
           changes: records,
-          control,
+          control: switched,
           actions,
           asking,
           adding: { add: unused, undo: unused },
@@ -122,6 +131,9 @@ const press = async (title: string) => {
   await userEvent.click(way(title));
 };
 const undo = () => page.getByRole('button', { name: 'Undo' });
+/** The section's title, one on its way out too. */
+const heading = () =>
+  [...document.querySelectorAll('h2')].find((each) => each.textContent === 'Applying for you');
 const upNext = () =>
   page
     .getByRole('region', { name: /^Up next/ })
@@ -191,17 +203,30 @@ describe('taking a job out of the queue', () => {
     await focused('Mate');
   });
 
-  it('fades the whole section out as its last job goes, never a blank in its place', async () => {
+  it('fades the whole section out as its last job goes, the board closing up over it', async () => {
     await withMotion();
     document.documentElement.style.setProperty('--duration-quick', '1200ms');
-    await show(['Fleet Planner']);
-    const title = () =>
-      [...document.querySelectorAll('h2')].find((each) => each.textContent === 'Applying for you');
+    await show(['Fleet Planner'], {}, ['Harbour Pilot']);
+    await expect.element(page.getByRole('link', { name: /Harbour Pilot/ })).toBeVisible();
 
     await press('Fleet Planner');
 
-    await expect.poll(() => title()?.closest('[inert]')?.tagName).toBe('SECTION');
-    await expect.poll(title, { timeout: 4000 }).toBeUndefined();
+    await expect.poll(() => heading()?.closest('[inert]')?.tagName).toBe('SECTION');
+    await expect.poll(heading, { timeout: 4000 }).toBeUndefined();
+  });
+
+  it('has the empty board there at once as the last job of all goes, never both or neither', async () => {
+    await withMotion();
+    document.documentElement.style.setProperty('--duration-quick', '30s');
+    document.documentElement.style.setProperty('--duration-base', '30s');
+    await show(['Fleet Planner']);
+
+    await press('Fleet Planner');
+
+    await expect.poll(heading).toBeUndefined();
+    const board = page.getByRole('region', { name: /^Your applications/ }).element();
+    // On its way in from part of the way, so it shows from its first frame.
+    expect(Number(getComputedStyle(board).opacity)).toBeGreaterThanOrEqual(0.4);
   });
 
   it('leaves focus on the one before where it was last, and on the head with none left', async () => {
@@ -274,4 +299,41 @@ describe('taking a job out of the queue', () => {
 
     await expect.element(way('Fleet Planner')).toHaveFocus();
   });
+});
+
+it('has “Stop” where “Start applying” was at the press, never one over the other', async () => {
+  await withMotion();
+  document.documentElement.style.setProperty('--duration-quick', '30s');
+  document.documentElement.style.setProperty('--duration-base', '30s');
+  let on = false;
+  const listeners = new Set<() => void>();
+  const turn = (to: boolean) => () => {
+    on = to;
+    for (const each of listeners) each();
+  };
+  await show(['Fleet Planner'], {}, [], {
+    ...control,
+    on: {
+      subscribe: (listener) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+      value: () => on,
+    },
+    start: turn(true),
+    stop: turn(false),
+    keptAwake: () => Promise.resolve(true),
+  });
+  const drawn = () =>
+    [...document.querySelectorAll('button')]
+      .map((each) => each.textContent)
+      .filter((words) => words === 'Stop' || words === 'Start applying');
+
+  await userEvent.click(page.getByRole('button', { name: 'Start applying' }));
+  await expect.poll(drawn).toEqual(['Stop']);
+
+  // There, and still, for the next press.
+  for (const each of document.getAnimations()) each.finish();
+  await userEvent.click(page.getByRole('button', { name: 'Stop' }));
+  await expect.poll(drawn).toEqual(['Start applying']);
 });

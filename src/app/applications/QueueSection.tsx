@@ -95,7 +95,7 @@ export function QueueSection({
       </h2>
       <p className={styles['summary']}>{summary(counts)}</p>
       {control.on ? (
-        <div className={styles['switch']}>
+        <div data-glide data-fades-out className={styles['switch']}>
           <Button variant="stop" onPress={control.onStop}>
             Stop
           </Button>

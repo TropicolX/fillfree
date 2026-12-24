@@ -174,13 +174,22 @@ export function PageHead({
  * A head's ways to start: the main one as the white pill, then "or" and the others as links. The
  * links go to the next line together when they don't fit beside the pill, never one on its own.
  */
-export function HeadWays({ main, others }: { main: ReactNode; others?: ReactNode }) {
+export function HeadWays({
+  main,
+  others,
+  or = true,
+}: {
+  main: ReactNode;
+  others?: ReactNode;
+  /** Whether the others are ways instead of the main one, not what's come of one. */
+  or?: boolean;
+}) {
   return (
     <div className={styles['ways']}>
       {main}
       {others !== undefined && (
         <span className={styles['others']}>
-          <span className={styles['or']}>or</span>
+          {or && <span className={styles['or']}>or</span>}
           {others}
         </span>
       )}

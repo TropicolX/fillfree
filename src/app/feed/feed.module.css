@@ -260,6 +260,14 @@
   display: block;
 }
 
+/* One in the queue, with its check before the words. */
+.standing > .standsQueued {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+  justify-content: flex-end;
+}
+
 /* The way into the queue, then the way to apply, side by side at the row's end, over the
    title's link, level at the top: a way that failed has its code under it, and the other stays
    where it was. Beside the pay and the date, one width whatever the row offers, so those end on
@@ -293,20 +301,31 @@
   align-items: flex-end;
 }
 
-/* A job already in the queue says so where its way in was, in the muted small type. */
+/* A job in the queue says so where its way in was, with a check before the words, both in the
+   colour of the link they are. Just queued, the check pops and the words come in with it. */
 .queued {
-  display: inline-flex;
+  flex-direction: row;
   align-items: center;
-  min-height: var(--target);
-  margin: 0;
   color: var(--panel-muted);
-  font: var(--type-small);
 }
 
-/* On the job's head, after the white pill, in the ground's muted text. */
-.queuedHead {
-  color: var(--brand-muted);
-  font: var(--type-body);
+[data-surface='brand'] .queued {
+  color: var(--brand-text);
+}
+
+.queued[data-arrived] {
+  animation: words-in var(--duration-quick) var(--ease-out);
+}
+
+.queuedMark {
+  flex: none;
+  width: var(--icon-check);
+  height: var(--icon-check);
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 3;
 }
 
 /* A job already sent says where it stands in the place of its ways, as "In your queue" does: on two
@@ -585,7 +604,6 @@
   place-items: center start;
 }
 
-.detailActions .queued,
 .detailActions .sent {
   min-height: var(--button-primary-height);
 }

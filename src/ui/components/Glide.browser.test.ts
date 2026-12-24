@@ -460,6 +460,70 @@ it('fades out a part gone where it was, under the ones coming over it and out of
   expect(row('One')?.isConnected).toBe(true);
 });
 
+it('drops a part gone at once where another takes its place, so their words never mix', async () => {
+  await withMotion();
+  const { show, row } = placed();
+  await show(['One', 'Two', 'Three']);
+
+  press();
+  await show(['One', 'New']);
+
+  // New where Two was, from part of the way; Three, under them, fades where it was.
+  expect(starts(row('New'))).toEqual([{ transform: 'translateY(4px)', opacity: '0.4' }]);
+  expect(row('Two')).toBeUndefined();
+  expect(starts(row('Three'))).toEqual([{ transform: undefined, opacity: '1' }]);
+});
+
+it('fades out a part gone though what comes there is in a part still on its way', async () => {
+  await withMotion();
+  const host = document.createElement('div');
+  document.body.append(host);
+  const shown = createRoot(host);
+  root = shown;
+  /** A group over another, and the second with a row of the first's once that has gone. */
+  const show = async (carriedOn: boolean) => {
+    const row = (name: string) =>
+      createElement(
+        'p',
+        { key: name, 'data-glide': true, style: { height: '40px', margin: 0 } },
+        name,
+      );
+    flushSync(() => {
+      shown.render(
+        createElement(GlideScope, {
+          ready: true,
+          children: createElement(
+            'div',
+            { style: { position: 'relative' } },
+            !carriedOn &&
+              createElement(
+                'section',
+                { key: 'first', 'data-glide': true, 'data-fades-out': true },
+                row('Asks'),
+              ),
+            createElement(
+              'section',
+              { key: 'second', 'data-glide': true },
+              carriedOn && row('Waits'),
+              row('Next'),
+            ),
+          ),
+        }),
+      );
+    });
+    await Promise.resolve();
+  };
+  await show(false);
+
+  press();
+  await show(true);
+
+  const [first, second] = host.querySelectorAll('section');
+  expect(first?.textContent).toBe('Asks');
+  expect(starts(first)).toEqual([{ transform: undefined, opacity: '1' }]);
+  expect(starts(second)).toEqual([{ transform: 'translate(0px, 40px)', opacity: undefined }]);
+});
+
 it('drops a part gone at once with reduced motion', async () => {
   const { show, row } = placed();
   await show(['One', 'Two']);
