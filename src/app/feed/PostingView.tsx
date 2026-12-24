@@ -1,21 +1,29 @@
 import type { PostingPart } from '../../boards/description';
+import type { Mark } from '../../jobs/fit/marks';
+import { MarkedText } from './MarkedText';
 import styles from './posting.module.css';
 
 /*
  * A job's posting as its board gave it, read into parts (`partsOf`): each heading once, where
  * its part starts, in the field-label type, and under it the part's lines, its list's items as a
- * list and the rest as paragraphs.
+ * list and the rest as paragraphs, with what its fit names marked in them.
  */
 
+/** A line, and its place in its part. */
+interface Line {
+  text: string;
+  at: number;
+}
+
 /** A part's lines, a run of a list's items together as one list. */
-function blocksOf({ lines, items = [] }: PostingPart): { list: boolean; lines: string[] }[] {
+function blocksOf({ lines, items = [] }: PostingPart): { list: boolean; lines: Line[] }[] {
   const listed = new Set(items);
-  const blocks: { list: boolean; lines: string[] }[] = [];
-  lines.forEach((line, at) => {
+  const blocks: { list: boolean; lines: Line[] }[] = [];
+  lines.forEach((text, at) => {
     const list = listed.has(at);
     const last = blocks.at(-1);
-    if (list && last?.list === true) last.lines.push(line);
-    else blocks.push({ list, lines: [line] });
+    if (list && last?.list === true) last.lines.push({ text, at });
+    else blocks.push({ list, lines: [{ text, at }] });
   });
   return blocks;
 }
@@ -29,7 +37,24 @@ function headingsFrom(part: PostingPart, before: PostingPart | undefined) {
     : part.headings.slice(from).map((text, at) => ({ text, depth: from + at }));
 }
 
-export function PostingView({ parts }: { parts: readonly PostingPart[] }) {
+export function PostingView({
+  parts,
+  marks = [],
+}: {
+  parts: readonly PostingPart[];
+  /** What its fit names, where it says it (`marksIn`). */
+  marks?: readonly Mark[];
+}) {
+  // What they have is drawn one after another, down the posting.
+  const has = marks.filter((mark) => mark.has);
+  const marked = ({ text, at }: Line, part: number) => (
+    <MarkedText
+      text={text}
+      marks={marks
+        .filter((mark) => mark.part === part && mark.at === at)
+        .map((mark) => (mark.has ? { ...mark, drawn: has.indexOf(mark) + 1 } : mark))}
+    />
+  );
   return (
     <div className={styles['posting']}>
       {parts.map((part, at) => (
@@ -46,16 +71,16 @@ export function PostingView({ parts }: { parts: readonly PostingPart[] }) {
               </h4>
             ),
           )}
-          {blocksOf(part).map((block, place) =>
-            block.list ? (
+          {blocksOf(part).map(({ list, lines }, place) =>
+            list ? (
               <ul key={place} className={styles['list']}>
-                {block.lines.map((line, item) => (
-                  <li key={item}>{line}</li>
+                {lines.map((line) => (
+                  <li key={line.at}>{marked(line, at)}</li>
                 ))}
               </ul>
             ) : (
               <p key={place} className={styles['line']}>
-                {block.lines[0]}
+                {lines.map((line) => marked(line, at))}
               </p>
             ),
           )}

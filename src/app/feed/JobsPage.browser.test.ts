@@ -2363,6 +2363,10 @@ describe('a job’s detail', () => {
           ].join('.*'),
         ),
       );
+    // What it has is marked in the posting, and in what fits, which says what the marks are.
+    expect(
+      [...article().element().querySelectorAll('mark')].map((mark) => mark.textContent),
+    ).toEqual(['Tidal modelling', 'route planning', 'Tidal modelling', 'route planning']);
     // A word is to look at, not a way on.
     await expect
       .element(article().getByRole('listitem').filter({ hasText: 'ECDIS' }))

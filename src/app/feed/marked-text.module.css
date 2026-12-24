@@ -1,0 +1,57 @@
+/* What a job's fit names, marked where the posting says it, line by line as a marker pen leaves it.
+   Forced colours leave out both grounds; the fit with it says the same in words. */
+.has,
+.lacks {
+  padding: calc(var(--space-0-5) / 2) var(--space-0-5);
+  border-radius: var(--radius-mark);
+  box-decoration-break: clone;
+}
+
+/* Drawn from the left as its job opens, one after another (`data-at`). */
+.has {
+  background: var(--highlighter);
+  color: var(--on-highlighter);
+  animation: drawn var(--moment-sweep) var(--ease-out) var(--at, 0s) backwards;
+}
+
+/* As it goes the letters are in the highlighter's ink where the yellow has reached and in the
+   text's own colour ahead of it, so none is lost against either in dark. */
+@keyframes drawn {
+  from {
+    background-color: transparent;
+    background-image:
+      linear-gradient(var(--on-highlighter), var(--on-highlighter)),
+      linear-gradient(var(--panel-text), var(--panel-text)),
+      linear-gradient(var(--highlighter), var(--highlighter));
+    background-repeat: no-repeat;
+    background-position: left, right, left;
+    background-clip: text, text, border-box;
+    background-size:
+      0 100%,
+      100% 100%,
+      0 100%;
+    color: transparent;
+  }
+
+  to {
+    background-color: transparent;
+    background-image:
+      linear-gradient(var(--on-highlighter), var(--on-highlighter)),
+      linear-gradient(var(--panel-text), var(--panel-text)),
+      linear-gradient(var(--highlighter), var(--highlighter));
+    background-repeat: no-repeat;
+    background-position: left, right, left;
+    background-clip: text, text, border-box;
+    background-size:
+      100% 100%,
+      0 100%,
+      100% 100%;
+    color: transparent;
+  }
+}
+
+/* As its word's pill in the fit is. */
+.lacks {
+  background: var(--canvas);
+  color: inherit;
+}
