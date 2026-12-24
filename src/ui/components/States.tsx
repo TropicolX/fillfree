@@ -30,6 +30,7 @@ export function EmptyState({
   aside,
   focus = false,
   turns = false,
+  depth,
 }: {
   /** One lowercase line, with exactly one word on a `<Highlighter size="title">`. */
   title: ReactNode;
@@ -55,6 +56,8 @@ export function EmptyState({
    * state: what's new in it comes in, and its foot moves to its new place round it.
    */
   turns?: boolean;
+  /** How far in the card itself is, where it takes another view's place in that column. */
+  depth?: number;
 }) {
   const heading = useId();
   const line = useRef<HTMLHeadingElement>(null);
@@ -66,6 +69,7 @@ export function EmptyState({
       className={`${styles['empty'] ?? ''} ${aside === undefined ? '' : (styles['sided'] ?? '')}`}
       data-surface="brand"
       aria-labelledby={heading}
+      data-depth={depth}
       {...(turns && { 'data-glide-rows': '', 'data-edged': '' })}
     >
       <h2

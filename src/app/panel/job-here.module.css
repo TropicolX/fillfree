@@ -1,13 +1,6 @@
 /* A job on LinkedIn, on the panel's head card (DESIGN.md, "A job on LinkedIn gets the head card, and
    keeps it"). */
 
-/* A long title, a size down from the headline's, so it's a few lines beside its score and not a
-   wall of them. */
-.long {
-  font: var(--type-asked);
-  letter-spacing: var(--type-asked-tracking);
-}
-
 /* How Easy Apply is read, till they've done it once: the sentence a job not kept has under its line. */
 .how {
   max-width: var(--measure);

@@ -128,6 +128,7 @@ function replacedBy(now: Place, gone: readonly Gone[]): Gone | undefined {
 }
 
 const holdsRows = (row: Element) => row.matches(HOLDS_ROWS);
+const isEdged = (row: Element) => row.hasAttribute('data-edged');
 
 /** The animation bringing a row's edge to its foot, if one is. */
 const edges = new WeakMap<Element, Animation>();
@@ -152,7 +153,11 @@ function moveEdge(row: Element, by: number, timing: KeyframeAnimationOptions) {
 /** A row gone, with where it was. */
 type Gone = readonly [Element, Place];
 
-/** Each view of rows that took another's place, with the one it took. */
+/**
+ * Each view of rows that took another's place, with the one it took: only the rows come in, so one
+ * with an edge of its own has to have taken such a one's place, or its ground would be there before
+ * them.
+ */
 function viewsIn(
   now: ReadonlyMap<Element, Place>,
   was: ReadonlyMap<Element, Place>,
@@ -162,7 +167,7 @@ function viewsIn(
   for (const [row, at] of now) {
     if (was.has(row) || !holdsRows(row)) continue;
     const old = replacedBy(at, gone)?.[0];
-    if (old !== undefined && holdsRows(old)) views.set(row, old);
+    if (old !== undefined && holdsRows(old) && (isEdged(old) || !isEdged(row))) views.set(row, old);
   }
   return views;
 }
@@ -264,8 +269,7 @@ function moveRows(
   for (const [row, at] of change.now) {
     const before = change.was.get(row);
     const by = before === undefined ? 0 : at.box.height - before.box.height;
-    if (row.hasAttribute('data-edged') && Math.abs(by) > 0.5)
-      moveEdge(row, by, { duration, easing });
+    if (isEdged(row) && Math.abs(by) > 0.5) moveEdge(row, by, { duration, easing });
   }
 
   const aside = numberOf(column, ASIDE, 12);
@@ -275,7 +279,7 @@ function moveRows(
       // As it was, unless it grew where it is, and holds no rows to make that room themselves, or
       // has an edge of its own that would show over the rows on their way out of it.
       const held = holdsRows(row) || row.querySelector(HOLDS_ROWS) !== null;
-      if (going.has(row) || (held && !row.hasAttribute('data-edged'))) continue;
+      if (going.has(row) || (held && !isEdged(row))) continue;
       const opened = opening(at, before);
       if (opened !== undefined) start(row, opened, false);
       continue;

@@ -213,6 +213,37 @@ describe('the panel’s rows', () => {
     expect(delayOf('card')).toBe(120);
   });
 
+  it('come in with the card they’re in where it takes the place of a view with no edge', async () => {
+    await withMotion();
+    const all = column(view('form', [row('said', 100)]));
+
+    press();
+    at('form').replaceWith(
+      view('card', [row('job', 40), row('ways', 40)], { 'data-edged': '', 'data-depth': '1' }),
+    );
+    await drawn();
+    expect(startOf('card')).toEqual({
+      transform: 'translateX(12px)',
+      opacity: '0.4',
+      clipPath: undefined,
+    });
+    expect([startOf('job'), startOf('ways')]).toEqual([undefined, undefined]);
+
+    // Another such card in its place has its ground there already, so only what's on it comes in.
+    for (const animation of document.getAnimations()) animation.finish();
+    press();
+    all.firstElementChild?.replaceWith(
+      view('next', [row('name', 40), row('more', 40)], { 'data-edged': '', 'data-depth': '2' }),
+    );
+    await drawn();
+    expect(startOf('next')).toBeUndefined();
+    expect(startOf('name')).toEqual({
+      transform: 'translateX(12px)',
+      opacity: '0.4',
+      clipPath: undefined,
+    });
+  });
+
   it('come whole, and are read by the window, where they’re pinned to its edge', async () => {
     await withMotion();
     await page.viewport(300, 400);
