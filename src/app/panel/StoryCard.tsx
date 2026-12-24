@@ -4,15 +4,25 @@ import { Asked, ForYou } from '../../ui/components/Asked';
 import { Button } from '../../ui/components/Button';
 import card from '../../ui/components/card.module.css';
 import { MoreMenu } from '../../ui/components/Menu';
-import moment from '../../ui/components/moment.module.css';
 import { Pills } from '../../ui/components/Pills';
 import type { PillChoice } from '../../ui/components/pill-choices';
 import { SayIt, type Speech } from '../../ui/components/SayIt';
 import type { Said, Where } from '../../bank/entry';
-import { asksAboutFailure, followUps } from '../../questions/gaps';
-import { stepCount, stepsFor, storyFields, type StoryDraft, type StoryStep } from './story';
+import { asksAboutFailure } from '../../questions/gaps';
+import { ComesIn } from './ComesIn';
+import { heardOnce } from './heard-once';
+import { NO_IDEA, NOT_SURE, storyFields, unitOf, withPiece, type StoryDraft } from './story';
+import {
+  countAt,
+  isBefore,
+  isGap,
+  placeAfter,
+  placeBefore,
+  placesFor,
+  type Place,
+} from './story-places';
 import { StoryCheck } from './StoryCheck';
-import { StoryGaps } from './StoryGaps';
+import { StoryGaps, type GapBoxes } from './StoryGaps';
 import { NOT_ASKED } from './not-asked';
 import { StoryWho } from './StoryWho';
 import { unplaced, type Unplaced } from '../../writing/people';
@@ -21,7 +31,6 @@ import styles from './story-card.module.css';
 /** The spark that's none of the card's own: the person has another moment in mind. */
 const ELSE = 'else';
 
-/** The shape of a told story, in the grey of the box before anything is typed. */
 /** The most people the card asks about: as the gaps, two at most. */
 const MOST_ASKED = 2;
 
@@ -34,6 +43,29 @@ function someone(story: StoryDraft, asks: readonly Unplaced[]): StoryDraft {
     : { ...story, people: [...people, ...rest.map(({ name }) => ({ name, as: 'someone' }))] };
 }
 
+/** Someone in the story said as this, in place of what they were said as before. */
+function saying(story: StoryDraft, name: string, as: Said['as']): StoryDraft {
+  const people = story.people ?? [];
+  return withPiece(
+    story,
+    'people',
+    people.some((one) => one.name === name)
+      ? people.map((one) => (one.name === name ? { name, as } : one))
+      : [...people, { name, as }],
+  );
+}
+
+/** The pills they've picked, by the place that asked. */
+type Picks = Partial<Record<'spark' | 'where' | 'ending' | 'number', string>>;
+
+/** Where the card is, the place it came from, and what was heard before where that's the check. */
+interface Walk {
+  place: Place | 'closed';
+  from?: Place;
+  heard?: readonly string[];
+}
+
+/** The shape of a told story, in the grey of the box before anything is typed. */
 const EXAMPLE =
   'For example, two of the crew left in launch week, so I ran the handover, and we sailed on time.';
 
@@ -41,8 +73,9 @@ const EXAMPLE =
  * The story card (SPEC 4.14; DESIGN 6), for a "time when" question the person has no story for:
  * a spark to think of a moment, where it was, what happened, in their own words, and what the
  * story's missing, found in code. Every step can be skipped, and what they gave is kept as they
- * go (`onKeep`), so leaving half way still helps the next draft. Each step ends in its way on and
- * "Skip"; "I'll type it myself", which leaves at any step, keeping what it was given, for the
+ * go (`onKeep`), so leaving half way still helps the next draft. Each step ends in its way on,
+ * "Back" to the question before it, with what they gave there still in it (DESIGN 7, "A story's
+ * waits show the story, and each step has a way back"), and "Skip"; "I'll type it myself", which leaves at any step, keeping what it was given, for the
  * question's own card to ask it, and "Don't ask me for stories again" are in the menu that ends its
  * title line (DESIGN 7, "One way past a capture card").
  */
@@ -107,19 +140,18 @@ export function StoryCard({
   const asked = useId();
   const prompt = useId();
   const told = useId();
-  const steps = stepsFor(hear !== undefined);
-  const [step, setStep] = useState<StoryStep | 'closed'>('spark');
+  const [{ place, from, heard }, setWalk] = useState<Walk>({ place: 'spark' });
   const [story, setStory] = useState<StoryDraft>({});
   const [words, setWords] = useState('');
-  // How many questions its gaps still ask, the one on show included.
-  const [gapsLeft, setGapsLeft] = useState(0);
+  const [picks, setPicks] = useState<Picks>({});
+  const [boxes, setBoxes] = useState<GapBoxes>({ part: '', amount: '' });
   // Who to ask about, once they've told it and before it's heard, where there's someone to ask.
-  const [who, setWho] = useState<readonly Unplaced[]>();
+  const [asks, setAsks] = useState<readonly Unplaced[]>([]);
+  const [hearing] = useState(heardOnce);
   const body = useRef<HTMLDivElement>(null);
   const tellBox = useRef<HTMLTextAreaElement>(null);
   useGrow(tellBox, words);
   const asking = useRef<HTMLHeadingElement>(null);
-  const moved = useRef(false);
   // The story as last kept, so moving on never keeps it twice, whatever the state has caught up to.
   const latest = useRef<StoryDraft>(story);
   // Its question takes the keyboard as it's shown where the card before it was just answered, as
@@ -127,11 +159,16 @@ export function StoryCard({
   useEffect(() => {
     if (takeFocus) asking.current?.focus();
   }, [takeFocus]);
-  // Each step takes the keyboard as it comes, once the person has moved on from the first.
+  // Each question takes the keyboard as it comes, once the person has moved on from the first: on
+  // what they gave it, where they've been here before.
+  const been = from !== undefined;
+  const wentBack = from !== undefined && place !== 'closed' && isBefore(place, from);
   useEffect(() => {
-    if (!moved.current) return;
-    body.current?.querySelector<HTMLElement>('button, textarea, input')?.focus();
-  }, [step]);
+    if (!been) return;
+    const first = (which: string) => body.current?.querySelector<HTMLElement>(which);
+    const theirs = first('[data-picked]') ?? (wentBack ? first('textarea, input') : undefined);
+    (theirs ?? first('button, textarea, input'))?.focus();
+  }, [place, been, wentBack]);
 
   const kept = (next: StoryDraft) => Object.values(next).some((value) => value !== undefined);
 
@@ -142,23 +179,96 @@ export function StoryCard({
     onKeep(next);
   };
 
-  /** Keeps what this step gave, if anything, and moves to the next step or closes. */
-  const onward = (next: StoryDraft) => {
-    moved.current = true;
+  /** What was heard in the story, where it's been heard: undefined where it's still to be. */
+  const heardIn = (next: StoryDraft) => hearing.known(storyFields(next).words, next.people ?? []);
+
+  /** The places the story as it now is gets asked at: the check, where there's something to check. */
+  const askedAt = (next: StoryDraft, unit = picks.number, people = asks) =>
+    placesFor({
+      story: next,
+      people: people.length,
+      unit,
+      checks: hear !== undefined && storyFields(next).words !== '' && heardIn(next)?.length !== 0,
+    });
+
+  const goTo = (next: StoryDraft, at: Place) => {
+    const known = at === 'check' ? heardIn(next) : undefined;
+    setWalk({
+      place: at,
+      ...(place === 'closed' ? {} : { from: place }),
+      ...(known === undefined ? {} : { heard: known }),
+    });
+  };
+
+  /** Keeps what this question was given, if anything, and moves to the next one asked, or closes. */
+  const onward = (
+    next: StoryDraft,
+    {
+      past = place,
+      unit,
+      people,
+    }: { past?: Place | 'closed'; unit?: string | undefined; people?: readonly Unplaced[] } = {},
+  ) => {
     if (next !== latest.current) keep(next);
-    let at = step === 'closed' ? steps.length : steps.indexOf(step) + 1;
-    // A story that has every piece, or says nothing, has no gaps to ask about.
-    if (steps[at] === 'gaps' && followUps(next.words ?? '').length === 0) at += 1;
-    // A story not told has nothing to hear.
-    if (steps[at] === 'check' && storyFields(next).words === '') at += 1;
-    const following = steps[at];
-    if (following !== undefined) {
-      if (following === 'gaps') setGapsLeft(followUps(next.words ?? '').length);
-      setStep(following);
+    const at = past === 'closed' ? undefined : placeAfter(past, askedAt(next, unit, people));
+    if (at !== undefined) {
+      goTo(next, at);
       return;
     }
-    setStep('closed');
+    setWalk({ place: 'closed' });
     onClose(kept(next));
+  };
+
+  /** What's in the box as the story's words, and who in it to ask about before their AI hears it. */
+  const telling = (): { told: StoryDraft; people: readonly Unplaced[] } => {
+    const said = words.trim();
+    const people = hear === undefined ? [] : unplaced([said], known);
+    if (said === (story.words ?? '')) return { told: story, people };
+    // Someone placed already and still in it stays as they said; one no longer in it goes.
+    const placed = story.people?.filter(({ name }) => people.some((one) => one.name === name));
+    const told = withPiece(story, 'words', said === '' ? undefined : said);
+    return {
+      told: withPiece(told, 'people', placed?.length === 0 ? undefined : placed),
+      people,
+    };
+  };
+
+  /** "Next" on the box: who's in it is asked first, two at most, where there's an AI to hear it. */
+  const tell = () => {
+    const { told, people } = telling();
+    // Past the second, a name nothing marks as someone's is said as "someone".
+    const rest = people.slice(MOST_ASKED).filter(({ sure }) => !sure);
+    const asked = people.slice(0, MOST_ASKED);
+    setAsks(asked);
+    onward(someone(told, rest), { people: asked });
+  };
+
+  /** One of a question's pills, picked: what it gives the story, and what it takes the place of. */
+  const pick = (at: keyof Picks, id: string) => {
+    setPicks({ ...picks, [at]: id });
+    if (at === 'spark') {
+      onward(withPiece(story, 'spark', id === ELSE ? undefined : sparks[Number(id)]));
+    } else if (at === 'where') onward(withPiece(story, 'where', wheres.whereOf(id)));
+    else if (at === 'ending') {
+      onward(withPiece(story, 'ending', id === NOT_SURE ? undefined : id));
+    } else {
+      // A figure is of its unit: another one's is asked afresh.
+      const same = id === picks.number;
+      if (!same) setBoxes({ ...boxes, amount: '' });
+      onward(same ? story : withPiece(story, 'figure', undefined), { unit: id });
+    }
+  };
+
+  /** A gap's box, sent: what's in it, or nothing where it's empty. */
+  const send = () => {
+    if (place === 'part') {
+      const part = boxes.part.trim();
+      onward(withPiece(story, 'part', part === '' ? undefined : part));
+      return;
+    }
+    const amount = boxes.amount.trim();
+    const figure = amount === '' ? undefined : unitOf(picks.number)?.as(amount);
+    onward(withPiece(story, 'figure', figure));
   };
 
   /**
@@ -168,13 +278,11 @@ export function StoryCard({
    * is "someone".
    */
   const typeIt = () => {
-    const said = words.trim();
-    if (step === 'tell' && who !== undefined) keep(someone(latest.current, who));
-    else if (step === 'tell' && said !== '') {
-      const next = { ...latest.current, words: said };
-      keep(someone(next, hear === undefined ? [] : unplaced([said], known, next.people)));
-    }
-    setStep('closed');
+    const { told, people } =
+      place === 'tell' && words.trim() !== '' ? telling() : { told: latest.current, people: asks };
+    const next = someone(told, people);
+    if (next !== latest.current) keep(next);
+    setWalk({ place: 'closed' });
     onType?.();
   };
 
@@ -203,7 +311,7 @@ export function StoryCard({
   // `end`, the menu.
   // Past its first step, what the step asks is the headline, and the form's question the line over
   // it.
-  const onItsWay = step !== 'spark' && step !== 'closed';
+  const onItsWay = place !== 'spark' && place !== 'closed';
   const heading = (count?: string, end?: ReactNode) => (
     <>
       <div className={card['head']}>
@@ -217,7 +325,7 @@ export function StoryCard({
     </>
   );
 
-  if (step === 'closed') {
+  if (place === 'closed') {
     if (inside !== undefined) return null;
     return (
       <section
@@ -235,25 +343,59 @@ export function StoryCard({
     );
   }
 
-  const count = stepCount(step, steps, gapsLeft);
+  const count = countAt(place, story, hear !== undefined);
   // A step's way on, where it's its only button, is the primary pill, but inside another card.
   const lead = inside === undefined ? 'primary' : 'secondary';
-  // Passes the step it's on: beside the step's way on, or under its taps.
-  const skipWords = inside === undefined ? 'Skip' : 'Skip this step';
-  const skip = (
-    <Button
-      variant="link"
-      onPress={() => {
-        // Who's who skipped: each name not yet answered is said as "someone".
-        if (step === 'tell' && who !== undefined) {
-          setWho(undefined);
-          onward(someone(latest.current, who));
-        } else onward(story);
-      }}
-    >
-      {skipWords}
-    </Button>
+  const who = place === 'who-1' ? asks[0] : place === 'who-2' ? asks[1] : undefined;
+  const said = story.people?.find(({ name }) => name === who?.name);
+
+  /** Whether the question on show has been answered, as it is where they've gone back to it. */
+  const given =
+    place === 'tell'
+      ? story.words !== undefined
+      : place === 'part'
+        ? story.part !== undefined
+        : place === 'number'
+          ? picks.number === NO_IDEA || story.figure !== undefined
+          : place === 'amount'
+            ? story.figure !== undefined
+            : who !== undefined
+              ? said !== undefined
+              : place !== 'check' && picks[place as keyof Picks] !== undefined;
+
+  /** "Skip" passes the question on show, and "Keep it" one they've answered, as it is. */
+  const pass = () => {
+    // Who's who skipped: each name not yet answered is said as "someone".
+    if (who !== undefined && !given) onward(someone(latest.current, asks), { past: 'who-2' });
+    else if (place === 'number') {
+      if (!given) setPicks({ ...picks, number: undefined });
+      onward(story, { past: 'amount' });
+    } else onward(story);
+  };
+  const before = placeBefore(place, askedAt(story));
+  /** The foot of the question on show: its way on, where it has one, "Back", and what passes it. */
+  const foot = (on?: ReactNode) => (
+    <div className={styles['ways']} data-links={on === undefined || undefined}>
+      {on}
+      {before !== undefined && (
+        <Button
+          variant="link"
+          onPress={() => {
+            goTo(story, before);
+          }}
+        >
+          Back
+        </Button>
+      )}
+      {/* An answer in its box is kept with its way on: "Keep it" beside that would say it twice. */}
+      {!(given && on !== undefined) && (
+        <Button variant="link" onPress={pass}>
+          {given ? 'Keep it' : inside === undefined ? 'Skip' : 'Skip this step'}
+        </Button>
+      )}
+    </div>
   );
+  const way = from === undefined ? undefined : wentBack ? 'back' : 'onward';
   const Frame = inside === undefined ? 'section' : 'div';
   return (
     <Frame
@@ -278,14 +420,15 @@ export function StoryCard({
           <p className={styles['count']}>{count}</p>
         </>
       )}
-      {/* Each step after the first comes in from the right, as the one before it was answered. */}
-      <div
+      {/* Each step after the first comes in from the right, as the one before it was answered, and
+          one they go back to from the left. The gaps are one step, with its list. */}
+      <ComesIn
         ref={body}
-        key={step}
+        key={isGap(place) ? 'gaps' : place}
+        way={way}
         data-leads={(inside === undefined && onItsWay) || undefined}
-        className={`${styles['step'] ?? ''} ${step === 'spark' ? '' : (moment['onward'] ?? '')}`.trim()}
       >
-        {step === 'spark' && (
+        {place === 'spark' && (
           <>
             <p id={prompt} className={styles['prompt']}>
               Which comes to mind?
@@ -296,16 +439,16 @@ export function StoryCard({
                 { id: ELSE, words: 'Something else' },
               ]}
               labelledBy={prompt}
+              picked={picks.spark}
               holds
               onPick={(id) => {
-                const spark = id === ELSE ? undefined : sparks[Number(id)];
-                onward(spark === undefined ? story : { ...story, spark });
+                pick('spark', id);
               }}
             />
-            <div className={styles['ways']}>{skip}</div>
+            {foot()}
           </>
         )}
-        {step === 'where' && (
+        {place === 'where' && (
           <>
             <p id={prompt} className={styles['prompt']}>
               Where was it?
@@ -313,28 +456,26 @@ export function StoryCard({
             <Pills
               choices={wheres.choices}
               labelledBy={prompt}
+              picked={picks.where}
               holds
               onPick={(id) => {
-                const where = wheres.whereOf(id);
-                onward(where === undefined ? story : { ...story, where });
+                pick('where', id);
               }}
             />
-            <div className={styles['ways']}>{skip}</div>
+            {foot()}
           </>
         )}
-        {step === 'tell' && who !== undefined && (
+        {who !== undefined && (
           <StoryWho
-            asks={who}
-            story={story}
-            onGive={keep}
-            onDone={(next) => {
-              setWho(undefined);
-              onward(next);
+            ask={who}
+            said={said}
+            onPick={(as) => {
+              onward(saying(story, who.name, as));
             }}
-            skip={skip}
+            foot={foot()}
           />
         )}
-        {step === 'tell' && who === undefined && (
+        {place === 'tell' && (
           <>
             <label htmlFor={told} className={styles['prompt']}>
               Tell me what happened, like you’d tell a friend.
@@ -367,56 +508,45 @@ export function StoryCard({
               }}
             />
             {/* "Next" is the microphone's secondary, as voice comes first here. */}
-            <div className={styles['ways']}>
-              <Button
-                variant="secondary"
-                onPress={() => {
-                  const said = words.trim();
-                  const next = said === '' ? story : { ...story, words: said };
-                  // Who the people in it are, before their AI hears it: none asked with no AI.
-                  const asks = hear === undefined ? [] : unplaced([said], known, next.people);
-                  if (asks.length === 0) onward(next);
-                  else {
-                    // Past the second, a name nothing marks as someone's is said as "someone".
-                    keep(
-                      someone(
-                        next,
-                        asks.slice(MOST_ASKED).filter(({ sure }) => !sure),
-                      ),
-                    );
-                    setWho(asks.slice(0, MOST_ASKED));
-                  }
-                }}
-              >
+            {foot(
+              <Button variant="secondary" onPress={tell}>
                 Next
-              </Button>
-              {skip}
-            </div>
+              </Button>,
+            )}
           </>
         )}
-        {step === 'gaps' && (
+        {isGap(place) && (
           <StoryGaps
             story={story}
-            onGive={keep}
-            onNext={() => {
-              setGapsLeft((left) => left - 1);
+            place={place}
+            way={from !== undefined && isGap(from) ? way : undefined}
+            ending={picks.ending}
+            unit={picks.number}
+            boxes={boxes}
+            onType={(box, typed) => {
+              setBoxes({ ...boxes, [box]: typed });
             }}
-            onDone={onward}
+            onPick={(id) => {
+              pick(place === 'ending' ? 'ending' : 'number', id);
+            }}
+            onSend={send}
+            foot={foot}
             lead={lead}
-            skipWords={skipWords}
           />
         )}
-        {step === 'check' && hear !== undefined && (
+        {place === 'check' && hear !== undefined && (
           <StoryCheck
             words={storyFields(story).words}
-            hear={hear}
+            hear={(said, people) => hearing.hear(said, people, hear)}
+            {...(heard === undefined ? {} : { heard })}
+            onFix={hearing.fix}
             story={story}
             onDone={onward}
             lead={lead}
-            skip={skip}
+            foot={foot}
           />
         )}
-      </div>
+      </ComesIn>
     </Frame>
   );
 }
