@@ -39,7 +39,7 @@ test('each way in keeps a story only of the chips the person confirmed', async (
   // "From your resume", the head's main way in on a first visit: the first line, told, without
   // its middle chip.
   await page.getByRole('button', { name: 'Start from your resume' }).click();
-  const quoted = page.getByRole('heading', { level: 3 });
+  const quoted = page.getByRole('heading', { level: 3, name: /^“/ });
   await expect(quoted).toBeFocused();
   const line = (await quoted.textContent())?.replace(/^“|”$/g, '') ?? '';
   expect(line).not.toBe('');
@@ -53,6 +53,10 @@ test('each way in keeps a story only of the chips the person confirmed', async (
   await page.getByRole('button', { name: 'Bring one in' }).click();
   await page.getByRole('menuitem', { name: 'Interview practice', exact: true }).click();
   await page.getByRole('textbox', { name: 'What happened?' }).fill(PRACTICE_TOLD);
+  // Beside it, what they've told of what a good answer has.
+  const listensFor = page.getByRole('region', { name: 'What interviewers listen for' });
+  await expect(listensFor.getByText('How it ended')).toBeVisible();
+  await expect(listensFor.getByRole('listitem').filter({ hasText: ': it has it' })).toHaveCount(4);
   await keepWithout(page, 'I put both plans side by side');
   await page.getByRole('button', { name: 'Done for now' }).click();
   await expect(page.getByText('Kept a story from interview practice.')).toBeVisible();

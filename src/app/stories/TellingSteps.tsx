@@ -10,6 +10,7 @@ import { StoryCheck } from '../panel/StoryCheck';
 import story from '../panel/story-card.module.css';
 import { useThingTitle } from '../PageHead';
 import { KeptThisTime } from './KeptThisTime';
+import { ListenFor } from './ListenFor';
 import styles from './stories.module.css';
 import { ERRORS } from '../../errors/errors';
 import { ErrorCode } from '../../errors/Failure';
@@ -26,6 +27,9 @@ export interface TellingStep {
   /** The story kept for this step: their words, and the chips they kept, each confirmed. */
   keeps: (words: string, facts: readonly string[]) => StoryFields;
 }
+
+/** The box's hint: what a story told has in it, which the list beside it says where it shows. */
+const PARTS = 'What was going on, what you did, and how it ended. Rough numbers are fine.';
 
 /** Why a step is being told again: nothing told, nothing heard, or every chip taken off. */
 const AGAIN = {
@@ -83,9 +87,10 @@ export function TellingSteps({
   title: string;
   /** What a step is called where it's counted: "Line", for "Line 2 of 14". */
   counted: string;
-  /** The box's label, asked of each step, and the hint under it. */
+  /** The box's label, asked of each step. */
   prompt: string;
-  hint: string;
+  /** The hint under it, where it isn't what a story told has in it (`PARTS`). */
+  hint?: string;
   /** The shape of a story told, in the grey of the box before anything is typed. */
   example: string;
   /** The steps, as the way started. */
@@ -104,6 +109,7 @@ export function TellingSteps({
   const heading = useId();
   const titled = useThingTitle();
   const told = useId();
+  const hinted = useId();
   const [at, setAt] = useState(0);
   const [words, setWords] = useState(steps[0]?.words ?? '');
   const [telling, setTelling] = useState<Telling>({ step: 'tell' });
@@ -236,7 +242,12 @@ export function TellingSteps({
                   <label htmlFor={told} className={story['prompt']}>
                     {prompt}
                   </label>
-                  <p className={story['hint']}>{hint}</p>
+                  <p
+                    id={hinted}
+                    className={`${story['hint'] ?? ''} ${hint === undefined ? (styles['partsHint'] ?? '') : ''}`.trim()}
+                  >
+                    {hint ?? PARTS}
+                  </p>
                   {telling.again !== undefined && (
                     <p role="alert" className={styles['again']}>
                       {AGAIN[telling.again]}
@@ -257,6 +268,7 @@ export function TellingSteps({
                   <textarea
                     ref={box}
                     id={told}
+                    aria-describedby={hinted}
                     className={story['box']}
                     placeholder={example}
                     value={words}
@@ -344,7 +356,10 @@ export function TellingSteps({
             </Button>
           </span>
         </div>
-        {kept.length > 0 && <KeptThisTime stories={kept} />}
+        <div className={styles['beside']} data-glide-rows>
+          <ListenFor words={words} cameWith={step.words ?? ''} />
+          {kept.length > 0 && <KeptThisTime stories={kept} />}
+        </div>
       </div>
     </section>
   );

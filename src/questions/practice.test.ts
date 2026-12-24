@@ -48,30 +48,26 @@ describe('interview practice’s questions', () => {
 describe('a practice story’s tip', () => {
   it('is the first piece it’s missing: their part, then how it ended, then a number', () => {
     expect(tipFor('We moved the launch and it shipped on time with two people.')).toBe(
-      'Interviewers listen for your part. Next time, say what you did, with “I”.',
+      'Next time, say what you did, with “I”.',
     );
     expect(tipFor('I moved the launch to the next week, with two people on it.')).toBe(
-      'Interviewers listen for how it ended. Next time, end with what came of it.',
+      'Next time, end with what came of it.',
     );
     expect(tipFor('I moved the launch, and it shipped on time.')).toBe(
-      'A number makes it stick: how many, how long, how much. Rough is fine.',
+      'Next time, add a number, so it sticks. Rough is fine.',
     );
     // What they did about it is their part, with nothing after it to say how it ended.
     expect(
       tipFor('Two leads wanted different launch dates, so I put both plans side by side.'),
-    ).toBe('Interviewers listen for how it ended. Next time, end with what came of it.');
+    ).toBe('Next time, end with what came of it.');
     // Missing more than one, the first of them.
-    expect(tipFor('We moved the launch.')).toBe(
-      'Interviewers listen for your part. Next time, say what you did, with “I”.',
-    );
-    expect(tipFor('I moved the launch.')).toBe(
-      'Interviewers listen for how it ended. Next time, end with what came of it.',
-    );
+    expect(tipFor('We moved the launch.')).toBe('Next time, say what you did, with “I”.');
+    expect(tipFor('I moved the launch.')).toBe('Next time, end with what came of it.');
   });
 
   it('says so where the story has them all, and is none for nothing told', () => {
     expect(tipFor('I moved the launch by 2 days, and it shipped on time.')).toBe(
-      'That has what interviewers listen for: what was going on, your part, how it ended, and a number.',
+      'That has everything interviewers listen for.',
     );
     expect(tipFor('  ')).toBeUndefined();
   });

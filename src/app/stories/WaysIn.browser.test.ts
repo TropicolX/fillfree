@@ -192,7 +192,7 @@ describe('"From your resume"', () => {
 
 describe('"Interview practice"', () => {
   const asked = (question: string) => page.getByRole('heading', { name: question });
-  const TIP = 'Interviewers listen for your part. Next time, say what you did, with “I”.';
+  const TIP = 'Next time, say what you did, with “I”.';
   const WE = 'We moved the launch, and it shipped on time.';
 
   it('asks five questions with examples, a tip over each story’s chips, and keeps only what’s kept, named by its first fact', async () => {

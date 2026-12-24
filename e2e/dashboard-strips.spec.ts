@@ -295,10 +295,16 @@ test('strips of the stories: started, brought in, told, and marked', async ({
   );
   const next = page.getByRole('button', { name: 'Next', exact: true });
   await moment(strip(page, 'stories-practice-empty'), () => next.click(), GLIDE);
-  await page
-    .getByRole('textbox')
-    .first()
-    .fill('Two leads wanted different launch dates, so I put both plans side by side.');
+  // Told: what it has so far of what a good answer has, ticked beside it.
+  await moment(
+    strip(page, 'stories-practice-told'),
+    () =>
+      page
+        .getByRole('textbox')
+        .first()
+        .fill('Two leads wanted different launch dates, so I put both plans side by side.'),
+    GLIDE,
+  );
   await moment(strip(page, 'stories-practice-heard'), () => next.click(), GLIDE);
   await moment(
     strip(page, 'stories-practice-kept'),

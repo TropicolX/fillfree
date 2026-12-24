@@ -31,10 +31,13 @@ const halves = (words: string) => Promise.resolve(words.replace('.', '').split('
 function show({
   way = { from: 'practice', questions: [FIRST, SECOND, THIRD] },
   hear = halves,
+  find = [],
   wide = 1100,
 }: {
   way?: Way;
   hear?: (words: string) => Promise<readonly string[]>;
+  /** The stories found in what's pasted. */
+  find?: readonly string[];
   wide?: number;
 } = {}) {
   const host = document.createElement('div');
@@ -48,7 +51,7 @@ function show({
         speech: undefined,
         stocking: {
           profile: () => Promise.resolve(undefined),
-          find: () => Promise.resolve([]),
+          find: () => Promise.resolve(find),
           hear,
           keep: () => Promise.resolve(),
         },
@@ -70,6 +73,19 @@ const pressNow = (name: string) => {
 };
 const heard = () => page.getByRole('list', { name: 'What I heard' });
 const kept = () => page.getByRole('region', { name: 'Kept this time' });
+const listensFor = () => page.getByRole('region', { name: 'What interviewers listen for' });
+/** Each of a story's parts on the list, with its marker, and whether that came with a pop. */
+const parts = () =>
+  listensFor()
+    .getByRole('listitem')
+    .elements()
+    .map((part) => {
+      const marker = part.querySelector('[data-mark]');
+      const pops = marker
+        ?.getAnimations({ subtree: true })
+        .some(({ playState }) => playState === 'running');
+      return `${marker?.getAttribute('data-mark') ?? ''}${pops ? ', popping' : ''}`;
+    });
 
 /** Tells the question asked `words`, and keeps what was heard. */
 async function tellAndKeep(words: string) {
@@ -245,10 +261,10 @@ describe('what a way in shows of itself', () => {
     const question = asked(THIRD).element().getBoundingClientRect();
     const skip = page.getByRole('button', { name: 'Skip this one' });
     expect(title().left).toBeGreaterThan(question.right);
-    expect(title().top).toBeLessThan(question.bottom);
+    expect(title().top).toBeLessThan(skip.element().getBoundingClientRect().top);
 
     const host = document.body.firstElementChild;
-    if (host instanceof HTMLElement) host.style.width = '700px';
+    if (host instanceof HTMLElement) host.style.width = '690px';
     await expect.poll(() => title().top > skip.element().getBoundingClientRect().bottom).toBe(true);
   });
 
@@ -261,5 +277,68 @@ describe('what a way in shows of itself', () => {
     await press('Next');
     await expect.element(page.getByText('Kept.', { exact: true })).not.toBeInTheDocument();
     expect(top()).toBe(said);
+  });
+});
+
+describe('what interviewers listen for, beside the question', () => {
+  it('ticks each part as it’s told, and moves nothing', async () => {
+    await withMotion();
+    show();
+    expect(parts()).toEqual(['next', 'open', 'open', 'open']);
+    const tall = listensFor().element().getBoundingClientRect().height;
+
+    await userEvent.fill(box(), 'Two leads');
+    expect(parts()).toEqual(['next', 'open', 'open', 'open']);
+    await userEvent.fill(box(), 'Two leads wanted different dates');
+    expect(parts()).toEqual(['covered, popping', 'next', 'open', 'covered, popping']);
+    for (const each of document.getAnimations()) each.finish();
+    await userEvent.fill(box(), LEADS);
+    // Only the one just told pops.
+    expect(parts()).toEqual(['covered', 'covered, popping', 'next', 'covered']);
+    expect(listensFor().element().getBoundingClientRect().height).toBe(tall);
+    await expect
+      .element(listensFor().getByRole('listitem').nth(2))
+      .toHaveTextContent('How it ended: not yetSay how it turned out.');
+    await expect
+      .element(listensFor().getByRole('listitem').nth(1))
+      .toHaveTextContent('Your part: it has itSay what you did, with “I”.');
+
+    // What they told is still what's listed while it's checked, and the next question begins again.
+    for (const each of document.getAnimations()) each.finish();
+    await press('Next');
+    await expect.element(heard()).toBeVisible();
+    expect(parts()).toEqual(['covered', 'covered', 'next', 'covered']);
+    await press('These are right');
+    await expect.element(asked(SECOND)).toBeVisible();
+    expect(parts()).toEqual(['next', 'open', 'open', 'open']);
+  });
+
+  it('is there of a story that came written, with no pop', async () => {
+    await withMotion();
+    show({ way: { from: 'writing' }, find: [LEADS, RADAR] });
+    await userEvent.fill(page.getByRole('textbox'), `${LEADS}\n\n${RADAR}`);
+    await press('Find the stories');
+    await expect.element(listensFor()).toBeVisible();
+    expect(parts()).toEqual(['covered', 'covered', 'next', 'covered']);
+  });
+
+  it('says it once: on the list where there’s room, and in the box’s hint where not', async () => {
+    const hint = /^What was going on, what you did, and how it ended\./;
+    show();
+    const seen = () => page.getByText(hint).element().getBoundingClientRect().height > 1;
+    await expect.element(listensFor()).toBeVisible();
+    expect(seen()).toBe(false);
+    // Hidden from sight alone: the box is still described by it.
+    await expect.element(box()).toHaveAccessibleDescription(hint);
+
+    const host = document.body.firstElementChild;
+    if (host instanceof HTMLElement) host.style.width = '690px';
+    await expect.element(listensFor()).not.toBeInTheDocument();
+    expect(seen()).toBe(true);
+    // Nor any room kept for the list, under the links.
+    const links = page.getByRole('button', { name: 'Skip this one' }).element();
+    const foot = host?.getBoundingClientRect().bottom ?? 0;
+    expect(foot - links.getBoundingClientRect().bottom).toBeLessThan(24);
+    await expect.element(box()).toHaveAccessibleDescription(hint);
   });
 });
