@@ -6,6 +6,7 @@ import type { Employer } from '../../feed/employer-board';
 import { sourceName } from '../../feed/names';
 import { Button } from '../../ui/components/Button';
 import { Field } from '../../ui/components/Field';
+import { useGlide } from '../../ui/components/Glide';
 import { useLongWait } from '../../ui/components/long-wait';
 import ways from '../../ui/components/row-ways.module.css';
 import shell from '../shell.module.css';
@@ -90,6 +91,7 @@ export function JobFeed({
     title.current?.focus();
   }, [opened, employers]);
 
+  useGlide();
   /**
    * Keeps the list, showing it at once. Where it doesn't save, it's put back, unless another
    * change has come since, which stands.
@@ -128,7 +130,7 @@ export function JobFeed({
   };
 
   return (
-    <section className={shell['section']} aria-labelledby="settings-feed">
+    <section data-glide className={shell['section']} aria-labelledby="settings-feed">
       <h2 id="settings-feed" ref={title} tabIndex={-1} className={shell['sectionTitle']}>
         Job feed
       </h2>
@@ -141,10 +143,14 @@ export function JobFeed({
       {employers !== undefined && employers !== 'unread' && (
         <>
           {employers.length === 0 ? (
-            <p className={shell['sectionText']}>No employers yet.</p>
+            <p data-glide data-fades-out className={shell['sectionText']}>
+              No employers yet.
+            </p>
           ) : (
             <ul
               id="settings-feed-employers"
+              data-glide
+              data-opens
               className={styles['employers']}
               aria-label="Employers in your feed"
             >
@@ -154,6 +160,8 @@ export function JobFeed({
                 .map((employer) => (
                   <li
                     key={`${employer.board}:${employer.name}`}
+                    data-glide
+                    data-fades-out
                     className={`${styles['employer'] ?? ''} ${ways['row'] ?? ''}`}
                   >
                     <span className={styles['name']}>
@@ -180,7 +188,7 @@ export function JobFeed({
           )}
           {employers.length > FIRST && (
             // One button that stays where it is, so the keyboard's place stays with it.
-            <div className={styles['more']}>
+            <div data-glide data-fades-out className={styles['more']}>
               <Button
                 variant="link"
                 aria-expanded={all}
@@ -194,6 +202,7 @@ export function JobFeed({
             </div>
           )}
           <form
+            data-glide
             className={styles['add']}
             onSubmit={(event) => {
               event.preventDefault();

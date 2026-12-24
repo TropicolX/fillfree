@@ -33,7 +33,7 @@ export function SavedAnswersSetting({ stillOpen, address }: SavedAnswersServices
     };
   }, [stillOpen]);
   return (
-    <section className={shell['section']} aria-labelledby="settings-answers">
+    <section data-glide className={shell['section']} aria-labelledby="settings-answers">
       <h2 id="settings-answers" className={shell['sectionTitle']}>
         Saved answers
       </h2>

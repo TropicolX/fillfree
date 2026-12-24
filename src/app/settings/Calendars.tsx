@@ -12,6 +12,7 @@ import { ErrorCode, Failure } from '../../errors/Failure';
 import { Button } from '../../ui/components/Button';
 import { logger } from '../../lib/logger';
 import { Field } from '../../ui/components/Field';
+import { useGlide } from '../../ui/components/Glide';
 import { showToast } from '../../ui/components/Toast';
 import shell from '../shell.module.css';
 import {
@@ -203,6 +204,7 @@ export function CalendarsSetting({
       });
   };
 
+  useGlide();
   /** Puts a removed calendar back. Called from Undo's press, so the browser can ask again. */
   const putBack = (removed: Removed): Promise<void> =>
     restore(removed).then(
@@ -330,7 +332,7 @@ export function CalendarsSetting({
   };
 
   return (
-    <section className={shell['section']} aria-labelledby="settings-calendars">
+    <section data-glide className={shell['section']} aria-labelledby="settings-calendars">
       <h2 id="settings-calendars" ref={title} tabIndex={-1} className={shell['sectionTitle']}>
         Calendars
       </h2>
@@ -346,6 +348,8 @@ export function CalendarsSetting({
                 <li
                   key={calendar.id}
                   data-id={calendar.id}
+                  data-glide
+                  data-fades-out
                   className={`${styles['calendar'] ?? ''} ${ways['row'] ?? ''}`}
                 >
                   <div className={styles['what']}>
@@ -381,10 +385,14 @@ export function CalendarsSetting({
             </ul>
           )}
           {shown.length >= MOST_CALENDARS ? (
-            <p className={shell['sectionText']}>{AT_MOST}</p>
+            <p data-glide data-fades-out className={shell['sectionText']}>
+              {AT_MOST}
+            </p>
           ) : (
             <form
               ref={form}
+              data-glide
+              data-fades-out
               className={styles['add']}
               onSubmit={(event) => {
                 event.preventDefault();

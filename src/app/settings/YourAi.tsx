@@ -6,6 +6,7 @@ import type { Connections } from '../../ai/connections';
 import { ERRORS } from '../../errors/errors';
 import { ErrorCode, Failure } from '../../errors/Failure';
 import { Button } from '../../ui/components/Button';
+import { useGlide } from '../../ui/components/Glide';
 import { Dialog, OverlayActions } from '../../ui/components/Overlay';
 import { keptWhole } from '../../ui/components/Whole';
 import shell from '../shell.module.css';
@@ -201,6 +202,7 @@ export function YourAi({
   };
   const words = asked === undefined || shown === undefined ? undefined : removalWords(asked, shown);
 
+  useGlide();
   // The one "Change model" is open for: kept while its dialog closes, as `asked` is.
   const [changing, setChanging] = useState<Connection>();
   const [listing, setListing] = useState<Promise<OfferedModel[]>>();
@@ -234,7 +236,7 @@ export function YourAi({
   };
 
   return (
-    <section className={shell['section']} aria-labelledby={`${id}-title`}>
+    <section data-glide className={shell['section']} aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`} ref={title} tabIndex={-1} className={shell['sectionTitle']}>
         Your AI
       </h2>
@@ -264,7 +266,13 @@ export function YourAi({
                 const nameId = `${id}-${connection.id}`;
                 const result = tested[connection.id];
                 return (
-                  <li key={connection.id} className={styles['row']}>
+                  <li
+                    key={connection.id}
+                    data-glide
+                    data-opens
+                    data-fades-out
+                    className={styles['row']}
+                  >
                     <span className={styles['what']}>
                       <span
                         id={nameId}
@@ -394,7 +402,7 @@ export function YourAi({
                 );
               })}
             </ul>
-            <div className={styles['more']}>
+            <div data-glide data-fades-out className={styles['more']}>
               <Button variant="link" onPress={onConnect}>
                 Connect another AI
               </Button>

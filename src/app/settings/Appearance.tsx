@@ -22,7 +22,7 @@ export function Appearance() {
   // One that doesn't save says so only while it's the latest: a newer one says how it went itself.
   const latest = useRef(0);
   return (
-    <section className={shell['section']} aria-labelledby="settings-appearance">
+    <section data-glide className={shell['section']} aria-labelledby="settings-appearance">
       <h2 id="settings-appearance" className={shell['sectionTitle']}>
         Appearance
       </h2>

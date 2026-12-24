@@ -5,6 +5,7 @@ import { ButtonLink } from '../ui/components/Button';
 import { Toasts } from '../ui/components/Toast';
 import { Whole } from '../ui/components/Whole';
 import { Highlighter } from '../ui/components/Brand';
+import { GlideScope } from '../ui/components/Glide';
 import { PageBody, PageHead } from './PageHead';
 import { AnonymousTotals } from './settings/AnonymousTotals';
 import { Appearance } from './settings/Appearance';
@@ -78,59 +79,61 @@ export function SettingsPage({
         <SavedScope>
           <div className={settings['settings']}>
             <SectionIndex of={sections} />
-            <div
-              ref={sections}
-              className={`${styles['sections'] ?? ''} ${settings['sections'] ?? ''}`}
-            >
-              <YourAi
-                connections={connections}
-                test={test}
-                remove={remove}
-                {...modelChange}
-                {...keyChange}
-                onConnect={connectAi}
-              />
-              <Usage usage={usage} connections={connections} />
-              <ApplyingForYou {...agent} />
-              <SavedAnswersSetting {...savedAnswers} />
-              <QuestionsNotAsked {...notAsked} />
-              <HowYouWrite {...voice} />
-              <JobFeed {...employers} opened={focus === 'feed'} />
-              <Reminders {...reminders} />
-              <CalendarsSetting {...calendars} opened={focus === 'calendars'} />
-              <Sites sites={sites} connections={connections} />
-              <MicrophoneSetting microphone={microphone} opened={opensAt === 'microphone'} />
-              <Appearance />
-              <YourData {...data} />
-              <AnonymousTotals {...totals} />
-              <section className={styles['section']} aria-labelledby="settings-report">
-                <h2 id="settings-report" className={styles['sectionTitle']}>
-                  Report a problem
-                </h2>
-                <p className={styles['sectionText']}>
-                  Something not working? Tell the person who makes fillfree.
+            {/* A row that comes or goes, a list shown whole, a limit that opens under its choice:
+                  what's under it moves to its new place (DESIGN 5.4). Nothing moves till a press on
+                  this page, so the sections reading what they show don't. */}
+            <GlideScope className={settings['sections']} pace="slow" ready>
+              <div ref={sections} className={styles['sections']}>
+                <YourAi
+                  connections={connections}
+                  test={test}
+                  remove={remove}
+                  {...modelChange}
+                  {...keyChange}
+                  onConnect={connectAi}
+                />
+                <Usage usage={usage} connections={connections} />
+                <ApplyingForYou {...agent} />
+                <SavedAnswersSetting {...savedAnswers} />
+                <QuestionsNotAsked {...notAsked} />
+                <HowYouWrite {...voice} />
+                <JobFeed {...employers} opened={focus === 'feed'} />
+                <Reminders {...reminders} />
+                <CalendarsSetting {...calendars} opened={focus === 'calendars'} />
+                <Sites sites={sites} connections={connections} />
+                <MicrophoneSetting microphone={microphone} opened={opensAt === 'microphone'} />
+                <Appearance />
+                <YourData {...data} />
+                <AnonymousTotals {...totals} />
+                <section data-glide className={styles['section']} aria-labelledby="settings-report">
+                  <h2 id="settings-report" className={styles['sectionTitle']}>
+                    Report a problem
+                  </h2>
+                  <p className={styles['sectionText']}>
+                    Something not working? Tell the person who makes fillfree.
+                  </p>
+                  <ButtonLink variant="secondary" href={reportAddress('', { step: 'settings' })}>
+                    Report a problem
+                  </ButtonLink>
+                </section>
+                <p data-glide className={styles['about']}>
+                  fillfree {version}, free software under the{' '}
+                  <a href="/LICENSE.txt" target="_blank" rel="noreferrer">
+                    <Whole>AGPL-3.0-or-later</Whole>
+                  </a>
+                  . Source code at{' '}
+                  <a href="https://github.com/TropicolX/fillfree" target="_blank" rel="noreferrer">
+                    github.com/TropicolX/fillfree
+                  </a>
+                  .{' '}
+                  <a href="/THIRD_PARTY_NOTICES.txt" target="_blank" rel="noreferrer">
+                    <Whole>Third-party</Whole> notices
+                  </a>
+                  .
                 </p>
-                <ButtonLink variant="secondary" href={reportAddress('', { step: 'settings' })}>
-                  Report a problem
-                </ButtonLink>
-              </section>
-              <p className={styles['about']}>
-                fillfree {version}, free software under the{' '}
-                <a href="/LICENSE.txt" target="_blank" rel="noreferrer">
-                  <Whole>AGPL-3.0-or-later</Whole>
-                </a>
-                . Source code at{' '}
-                <a href="https://github.com/TropicolX/fillfree" target="_blank" rel="noreferrer">
-                  github.com/TropicolX/fillfree
-                </a>
-                .{' '}
-                <a href="/THIRD_PARTY_NOTICES.txt" target="_blank" rel="noreferrer">
-                  <Whole>Third-party</Whole> notices
-                </a>
-                .
-              </p>
+              </div>
               <Toasts />
-            </div>
+            </GlideScope>
           </div>
         </SavedScope>
       </PageBody>

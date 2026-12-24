@@ -3,6 +3,7 @@ import { QUESTION_KINDS, type QuestionKind } from '../../questions/kind-names';
 import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
 import { Button } from '../../ui/components/Button';
+import { useGlide } from '../../ui/components/Glide';
 import shell from '../shell.module.css';
 import styles from './questions-not-asked.module.css';
 
@@ -61,6 +62,7 @@ export function QuestionsNotAsked({ read, askAgain }: NotAskedServices) {
     };
   }, [read]);
 
+  useGlide();
   if (kinds === undefined || !hadSome) return null;
 
   const ask = (kind: QuestionKind) => {
@@ -81,7 +83,7 @@ export function QuestionsNotAsked({ read, askAgain }: NotAskedServices) {
   };
 
   return (
-    <section className={shell['section']} aria-labelledby="settings-not-asked">
+    <section data-glide className={shell['section']} aria-labelledby="settings-not-asked">
       <h2 id="settings-not-asked" className={shell['sectionTitle']}>
         Questions fillfree leaves to you
       </h2>
@@ -90,13 +92,13 @@ export function QuestionsNotAsked({ read, askAgain }: NotAskedServices) {
         form.
       </p>
       {kinds.length === 0 ? (
-        <p className={shell['sectionText']} role="status">
+        <p data-glide className={shell['sectionText']} role="status">
           fillfree asks about every kind again.
         </p>
       ) : (
         <ul className={styles['kinds']} aria-label="Kinds of question fillfree leaves to you">
           {kinds.map((kind) => (
-            <li key={kind} className={styles['kind']}>
+            <li key={kind} data-glide data-fades-out className={styles['kind']}>
               <span className={styles['name']}>{KIND_WORDS[kind]}</span>
               <Button
                 variant="link"

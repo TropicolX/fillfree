@@ -1,5 +1,5 @@
 import type { Locator, Route } from '@playwright/test';
-import { expect, test } from './fixtures';
+import { expect, test, withMotion } from './fixtures';
 import { putSetting, storedSetting } from './onboarding-steps';
 import { splitAtHyphens } from '../src/ui/components/whole.fixture';
 import { putRecord, readStore } from './storage';
@@ -97,6 +97,93 @@ test('each setting kept as it’s changed says so where it was pressed, one at a
       .toBe(true);
     await expect(saved).toHaveCount(1);
   }
+});
+
+/** What a part is doing, by its animations: opening down to its foot, moving, or fading in. */
+const doing = (part: Locator) =>
+  part.evaluate((element) =>
+    element.getAnimations().map(({ effect }) => {
+      const [first] = effect instanceof KeyframeEffect ? effect.getKeyframes() : [];
+      if (first?.['clipPath'] !== undefined) return 'opens';
+      return first?.['opacity'] === undefined ? 'moves' : 'fades';
+    }),
+  );
+
+test('what a press opens on Settings opens down, and what’s under it goes down with it', async ({
+  page,
+  extensionId,
+}) => {
+  await withMotion(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  const section = (name: string) =>
+    page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name }) });
+  const [applying, writing, feed, sites, data] = [
+    section('Applying for you'),
+    section('How fillfree writes as you'),
+    section('Job feed'),
+    section('Sites fillfree may use'),
+    section('Your data'),
+  ];
+  const employers = feed.getByRole('list', { name: 'Employers in your feed' });
+  await expect(employers.getByRole('listitem')).toHaveCount(5);
+  await expect(sites.getByRole('button', { name: /^Show all/ })).toBeVisible();
+
+  // Slowed, so each is read on its way.
+  await page.evaluate(() => {
+    for (const token of ['--duration-quick', '--duration-base', '--duration-slow']) {
+      document.documentElement.style.setProperty(token, '20000ms');
+    }
+  });
+  /** Takes everything on its way to where it's going. */
+  const arrive = () =>
+    page.evaluate(() => {
+      for (const each of document.getAnimations()) {
+        if (Number.isFinite(each.effect?.getComputedTiming().endTime)) each.finish();
+      }
+    });
+
+  // The daily limit, under its choice.
+  await applying.getByText('Submit for me', { exact: true }).click();
+  await expect.poll(() => doing(applying.locator('[data-opens]'))).toEqual(['opens']);
+  const pace = applying.locator('[data-glide]').filter({ hasText: 'How many queued' });
+  expect(await doing(pace)).toEqual(['moves']);
+  expect(await doing(writing)).toEqual(['moves']);
+  await arrive();
+
+  // Each choice about their writing, where only those it has words for showed.
+  await writing.getByRole('button', { name: 'Choose them myself' }).click();
+  await expect
+    .poll(() => doing(writing.locator('[data-opens]').filter({ hasText: 'Sentences' })))
+    .toEqual(['opens']);
+  expect(await doing(writing.locator('[data-opens]').filter({ hasText: 'Contractions' }))).toEqual([
+    'moves',
+  ]);
+  await arrive();
+
+  // A list shown whole.
+  await feed.getByRole('button', { name: /^Show all/ }).click();
+  await expect.poll(() => doing(employers)).toEqual(['opens']);
+  expect(await doing(section('Reminders'))).toEqual(['moves']);
+  await arrive();
+  await sites.getByRole('button', { name: /^Show all/ }).click();
+  await expect
+    .poll(() => doing(sites.getByRole('list', { name: 'Sites it came with' })))
+    .toEqual(['opens']);
+  expect(await doing(data)).toEqual(['moves']);
+  await arrive();
+
+  // One taken away: the rows under it close up.
+  const [first, second] = [employers.locator('li').nth(0), employers.locator('li').nth(1)];
+  const next = await second.innerText();
+  await first.hover();
+  await first.getByRole('button', { name: /^Remove/ }).click();
+  await expect
+    .poll(async () => {
+      const row = employers.locator('li:not([aria-hidden])').first();
+      return [await row.innerText(), await doing(row)];
+    })
+    .toEqual([next, ['moves']]);
 });
 
 test('no word on Settings breaks at its hyphen, at any width the dashboard takes', async ({

@@ -11,6 +11,7 @@ import {
   type ImportProblem,
 } from '../../storage/backup';
 import { Button } from '../../ui/components/Button';
+import { useGlide } from '../../ui/components/Glide';
 import { useLongWait } from '../../ui/components/long-wait';
 import { Dialog, OverlayActions } from '../../ui/components/Overlay';
 import { keptWhole, Whole } from '../../ui/components/Whole';
@@ -172,6 +173,7 @@ export function YourData({
   };
   const [made, setMade] = useState<Made>();
   const longMake = useLongWait(made?.status === 'making');
+  useGlide();
   const download = async () => {
     if (made?.status === 'making') return;
     setMade({ status: 'making' });
@@ -195,7 +197,7 @@ export function YourData({
           ? `Backup made: ${made.name}. Look for it in your browser’s downloads.`
           : ERRORS.backupMade.words;
   return (
-    <section className={shell['section']} aria-labelledby={`${id}-title`}>
+    <section data-glide className={shell['section']} aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`} ref={title} tabIndex={-1} className={shell['sectionTitle']}>
         Your data
       </h2>
@@ -208,7 +210,7 @@ export function YourData({
         </p>
       )}
       <ul className={styles['list']}>
-        <li className={styles['row']}>
+        <li data-glide data-opens className={styles['row']}>
           <span className={styles['what']}>
             <span id={`${id}-backup`} className={styles['name']}>
               A backup
@@ -232,7 +234,7 @@ export function YourData({
             {made?.status === 'failed' && <ErrorCode error={ERRORS.backupMade} step="settings" />}
           </div>
         </li>
-        <li className={styles['row']}>
+        <li data-glide data-opens className={styles['row']}>
           <span className={styles['what']}>
             <span id={`${id}-restore`} className={styles['name']}>
               Restore a backup
@@ -257,7 +259,7 @@ export function YourData({
             )}
           </div>
         </li>
-        <li className={styles['row']}>
+        <li data-glide data-opens className={styles['row']}>
           <span className={styles['what']}>
             <span id={`${id}-delete`} className={styles['name']}>
               Everything fillfree keeps
