@@ -292,7 +292,8 @@ function Run({
         : sections;
   // Folded, the head has no room for the save, so it's with the other ways to do something about
   // the run, under what it did.
-  const saveUnder = asking ? saveJob?.('link') : undefined;
+  const saves = sent === undefined ? saveJob : undefined;
+  const saveUnder = asking ? saves?.('link') : undefined;
   const view = (
     <article className={styles['application']} aria-labelledby={heading} data-glide-rows>
       <JobHead
@@ -303,7 +304,7 @@ function Run({
         job={job}
         asking={asking}
         sections={shownSections}
-        under={sent === undefined ? saveJob?.('pill') : undefined}
+        under={saves?.('pill')}
         fit={fit !== undefined && <FitScore score={fit.score} strong={fit.score >= STRONG_FIT} />}
       />
       {steps.length === 0 ? (
