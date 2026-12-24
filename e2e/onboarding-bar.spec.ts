@@ -203,6 +203,27 @@ test('the side panel picks up at the step the person left', async ({
   );
 });
 
+test('once the side panel has filled a form, it’s one line there, that opens the same step', async ({
+  page,
+  context,
+  extensionId,
+}) => {
+  await at(page, extensionId, 'profile');
+  await putSetting(page, 'formUsed', true);
+
+  const panel = await context.newPage();
+  await panel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
+  const finish = panel.getByRole('button', { name: 'Finish setting up', exact: true });
+  await expect(finish).toBeVisible();
+  await expect(panel.getByText('Check your profile')).toHaveCount(0);
+  const opened = context.waitForEvent('page');
+  await finish.click();
+
+  await expect(await opened).toHaveURL(
+    `chrome-extension://${extensionId}/onboarding.html#/profile`,
+  );
+});
+
 test('put away in the side panel, it stays away there and stays on the Jobs page', async ({
   page,
   context,

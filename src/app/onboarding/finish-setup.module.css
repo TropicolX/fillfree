@@ -180,6 +180,24 @@
   stroke: currentcolor;
 }
 
+/* Once they've used the panel: its name, the way there, and how far, on one line with no box. The
+   link's target is the line's height, so the × is level with the words, and its mark ends where
+   the panel's content does, its target reaching into the gutter. */
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  align-items: baseline;
+  padding-inline-end: var(--target);
+  color: var(--panel-muted);
+  font: var(--type-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.line .hide {
+  right: calc((var(--icon-state) - var(--target)) / 2);
+}
+
 /* Put away: one line where the row was, and "Undo" after it. */
 .putAway {
   margin: 0;
