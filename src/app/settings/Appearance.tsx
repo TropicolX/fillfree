@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
 import { Segmented } from '../../ui/components/Tabs';
@@ -19,6 +19,8 @@ export function Appearance() {
   const { preference, choose } = useTheme();
   const [unsaved, setUnsaved] = useState(false);
   const changing = useChanging();
+  // One that doesn't save says so only while it's the latest: a newer one says how it went itself.
+  const latest = useRef(0);
   return (
     <section className={shell['section']} aria-labelledby="settings-appearance">
       <h2 id="settings-appearance" className={shell['sectionTitle']}>
@@ -33,9 +35,10 @@ export function Appearance() {
           onChange={(id) => {
             const theme = THEMES.find((option) => option.id === id);
             if (!theme) return;
+            const mine = ++latest.current;
             setUnsaved(false);
             choose(theme.id).then(changing('theme'), () => {
-              setUnsaved(true);
+              if (latest.current === mine) setUnsaved(true);
             });
           }}
         />

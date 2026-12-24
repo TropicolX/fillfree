@@ -199,4 +199,55 @@ describe('Appearance', () => {
     expect(savedBeside()).toEqual([]);
     await expectReportIt('E109', 'settings');
   });
+
+  it('says nothing of one that didn’t save once a newer one is chosen, which stands', async () => {
+    onTestFinished(setLogSink(() => undefined));
+    const { fail, keep } = show();
+    await press('Dark');
+    await press('System');
+    fail();
+    keep();
+    await expect.poll(savedBeside).toHaveLength(1);
+    await expect.element(page.getByRole('radio', { name: 'System' })).toBeChecked();
+    expect(page.getByText('That didn’t save. Try again.').query()).toBeNull();
+  });
+});
+
+describe('Applying for you, where one doesn’t save', () => {
+  it('goes back to what was kept, and says so, leaving the others as they are', async () => {
+    const { fail, keep } = show();
+    await press('Review every step');
+    await press('Three');
+    fail();
+    await expect.element(page.getByText('That didn’t save. Try again.')).toBeVisible();
+    await expect.element(page.getByRole('radio', { name: 'Review before submit' })).toBeChecked();
+    await expect.element(page.getByRole('radio', { name: 'Three' })).toBeChecked();
+    keep();
+    await expect.poll(savedBeside).toEqual(['ThreeSaved']);
+  });
+
+  it('says nothing of one once a newer one is chosen, which stands', async () => {
+    const { fail, keep } = show();
+    await press('Three');
+    await press('One');
+    fail();
+    keep();
+    await expect.poll(savedBeside).toEqual(['OneSaved']);
+    await expect.element(page.getByRole('radio', { name: 'One' })).toBeChecked();
+    expect(page.getByText('That didn’t save. Try again.').query()).toBeNull();
+  });
+
+  it('goes back to the last one kept, where two in a row don’t save', async () => {
+    const { fail, keep } = show();
+    await press('Three');
+    keep();
+    await expect.poll(savedBeside).toEqual(['ThreeSaved']);
+    await press('One');
+    await press('Two');
+    fail();
+    fail();
+    await expect.element(page.getByRole('radio', { name: 'Three' })).toBeChecked();
+    await expect.element(page.getByText('That didn’t save. Try again.')).toBeVisible();
+    expect(savedBeside()).toEqual([]);
+  });
 });

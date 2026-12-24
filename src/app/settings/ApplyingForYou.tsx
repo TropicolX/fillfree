@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { DAILY_CAP, type Mode } from '../../agent/policy';
 import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
@@ -78,12 +78,18 @@ export function ApplyingForYou({
   const [capWrong, setCapWrong] = useState(false);
   const [unsaved, setUnsaved] = useState(false);
   const changing = useChanging();
+  // What's saved as far as the section knows, and the latest change asked of each setting: a save
+  // that fails puts its own setting back to what last saved, and says so, only while its change is
+  // still the latest.
+  const kept = useRef<AgentSettings>(undefined);
+  const asked = useRef({ mode: 0, dailyCap: 0, atOnce: 0 });
 
   useEffect(() => {
     let live = true;
     read().then(
       (settings) => {
         if (!live) return;
+        kept.current = { ...settings };
         setShown(settings);
         setTyped(String(settings.dailyCap));
       },
@@ -96,26 +102,31 @@ export function ApplyingForYou({
     };
   }, [read]);
 
-  const choose = (mode: Mode) => {
-    if (shown === undefined || shown === 'unread') return;
-    const before = shown;
-    setShown({ ...before, mode });
+  /** Shows a change to `setting` at once and keeps it, `of` its name for "Saved". */
+  const change = <K extends keyof AgentSettings>(
+    setting: K,
+    to: AgentSettings[K],
+    { keep, of }: { keep: (to: AgentSettings[K]) => Promise<void>; of: string },
+  ) => {
+    const mine = ++asked.current[setting];
+    const put = (value: AgentSettings[K]) => {
+      setShown((was) => (typeof was === 'object' ? { ...was, [setting]: value } : was));
+    };
+    put(to);
     setUnsaved(false);
-    chooseMode(mode).then(changing('mode'), () => {
-      setShown(before);
-      setUnsaved(true);
-    });
-  };
-
-  const pace = (atOnce: number) => {
-    if (shown === undefined || shown === 'unread') return;
-    const before = shown;
-    setShown({ ...before, atOnce });
-    setUnsaved(false);
-    setAtOnce(atOnce).then(changing('at once'), () => {
-      setShown(before);
-      setUnsaved(true);
-    });
+    const saved = changing(of);
+    keep(to).then(
+      () => {
+        if (kept.current) kept.current[setting] = to;
+        saved();
+      },
+      () => {
+        if (kept.current === undefined || asked.current[setting] !== mine) return;
+        put(kept.current[setting]);
+        if (setting === 'dailyCap') setTyped(String(kept.current.dailyCap));
+        setUnsaved(true);
+      },
+    );
   };
 
   const keepCap = () => {
@@ -123,14 +134,7 @@ export function ApplyingForYou({
     const cap = capOf(typed);
     setCapWrong(cap === undefined);
     if (cap === undefined || cap === shown.dailyCap) return;
-    const before = shown;
-    setShown({ ...before, dailyCap: cap });
-    setUnsaved(false);
-    setDailyCap(cap).then(changing('daily limit'), () => {
-      setShown(before);
-      setTyped(String(before.dailyCap));
-      setUnsaved(true);
-    });
+    change('dailyCap', cap, { keep: setDailyCap, of: 'daily limit' });
   };
 
   return (
@@ -151,7 +155,7 @@ export function ApplyingForYou({
             value={shown.mode}
             onChange={(value) => {
               const chosen = CHOICES.find(({ mode }) => mode === value);
-              if (chosen) choose(chosen.mode);
+              if (chosen) change('mode', chosen.mode, { keep: chooseMode, of: 'mode' });
             }}
           >
             {CHOICES.map(({ mode, title, about }) => (
@@ -190,7 +194,7 @@ export function ApplyingForYou({
             value={String(shown.atOnce)}
             onChange={(value) => {
               const chosen = PACES.find(({ atOnce }) => String(atOnce) === value);
-              if (chosen) pace(chosen.atOnce);
+              if (chosen) change('atOnce', chosen.atOnce, { keep: setAtOnce, of: 'at once' });
             }}
           >
             {PACES.map(({ atOnce, title, about }) => (
