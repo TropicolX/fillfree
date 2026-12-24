@@ -27,6 +27,7 @@ export function EmptyState({
   children,
   action,
   after,
+  aside,
   focus = false,
   turns = false,
 }: {
@@ -41,6 +42,8 @@ export function EmptyState({
   action?: Action | Way;
   /** Under it, a quieter way on where there's one, and what's said about it. */
   after?: ReactNode;
+  /** At the right of its line and sentence, as a job's fit is. */
+  aside?: ReactNode;
   /**
    * Its line takes the focus, as it comes back in the place of what had it (the panel's job
    * saved, after "Skip" or "Done"), so the keyboard keeps its place and it's read out. A card that
@@ -60,7 +63,7 @@ export function EmptyState({
   }, [focus]);
   return (
     <section
-      className={styles['empty']}
+      className={`${styles['empty'] ?? ''} ${aside === undefined ? '' : (styles['sided'] ?? '')}`}
       data-surface="brand"
       aria-labelledby={heading}
       {...(turns && { 'data-glide-rows': '', 'data-edged': '' })}
@@ -74,6 +77,7 @@ export function EmptyState({
         {title}
       </h2>
       {children !== undefined && <p className={styles['emptyText']}>{children}</p>}
+      {aside !== undefined && <div className={styles['aside']}>{aside}</div>}
       {action !== undefined &&
         ('href' in action ? (
           <ButtonLink

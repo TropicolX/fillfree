@@ -1,0 +1,9 @@
+/* A head card's ways on (DESIGN.md, "The card stays, and becomes theirs"). */
+
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  align-items: center;
+  margin-top: var(--space-2);
+}

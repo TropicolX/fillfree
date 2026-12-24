@@ -431,7 +431,6 @@ export function SidePanel({
                             saved.save();
                           },
                         }}
-                        surface="panel"
                         as={as}
                         site={seen.site}
                       />
