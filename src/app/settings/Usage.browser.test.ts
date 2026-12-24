@@ -240,8 +240,19 @@ describe('settings’ “Usage”', () => {
     await expect.element(section().getByText('These are the latest 50 of 213.')).toBeVisible();
   });
 
+  it('isn’t there with no AI and nothing asked of one', async () => {
+    const { asked } = show([]);
+    await expect.poll(() => asked.latest).toHaveLength(1);
+    await expect.element(section()).not.toBeInTheDocument();
+  });
+
+  it('is there with no AI now, where one was asked for something before', async () => {
+    show([request(DAY, 'gemini-gone', 'gemini', 'fill resume gaps')]);
+    await expect.element(latest().first()).toBeVisible();
+  });
+
   it('with nothing asked yet, says where it will be listed', async () => {
-    show([]);
+    show([], [], [connection('gemini', 'gemini', 'g')]);
     await expect
       .element(
         section().getByText(
@@ -264,7 +275,7 @@ describe('settings’ “Usage”', () => {
   });
 
   it('says none of what was sent is in the list', async () => {
-    show([]);
+    show([], [], [connection('gemini', 'gemini', 'g')]);
     await expect
       .element(
         section().getByText(

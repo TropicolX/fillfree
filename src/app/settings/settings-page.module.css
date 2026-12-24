@@ -7,6 +7,11 @@
   gap: var(--space-8);
 }
 
+/* The head's second sentence while it's read whether it's true: its place, and nothing said. */
+.unread {
+  visibility: hidden;
+}
+
 .sections {
   display: flex;
   flex-direction: column;

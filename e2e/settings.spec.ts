@@ -307,7 +307,10 @@ test('Settings opens on a band: its name, where its things stay, what the AI rea
   expect(await marked.evaluate((word) => getComputedStyle(word).backgroundColor)).not.toBe(
     'rgba(0, 0, 0, 0)',
   );
-  await expect(head.getByText('Your AI reads only what each task needs.')).toBeVisible();
+  // What does leave it is said with it, the totals only while they're on.
+  const leaves = head.getByText('Your AI reads only what each task needs.');
+  const counts = 'Once a day fillfree sends counts, with no name and no words of yours.';
+  await expect(leaves).toContainText(counts);
   await expect(head.getByRole('link')).toHaveCount(0);
   await expect(head.getByRole('button')).toHaveCount(0);
 
@@ -329,10 +332,21 @@ test('Settings is in five parts, each at its own address with a tile that says h
     .getByRole('navigation', { name: 'Parts of Settings' })
     .locator('[aria-current]');
 
+  // The part shown comes in from its tile's side, except the one the page opened on.
+  const cameIn = () =>
+    headings.first().evaluate((heading) => {
+      for (let holder = heading.parentElement; holder; holder = holder.parentElement) {
+        const { animationName } = getComputedStyle(holder);
+        if (animationName !== 'none') return animationName;
+      }
+      return 'still';
+    });
+
   // Opened at the AI, which is the one thing to do while there's none.
   await expect(current).toHaveAccessibleName('Your AI');
   await expect(current).toHaveAccessibleDescription('Not connected yet Next');
-  await expect(headings).toHaveText(['Your AI', 'Usage']);
+  await expect(headings).toHaveText(['Your AI']);
+  expect(await cameIn()).toBe('still');
 
   // How each stands is said before it's opened.
   await expect(part(page, 'Applying')).toHaveAccessibleDescription('Stops before submitting');
@@ -345,7 +359,8 @@ test('Settings is in five parts, each at its own address with a tile that says h
   await expect(current).toHaveAccessibleName('Applying');
   await expect(part(page, 'Applying')).toBeFocused();
   await expect(headings.first()).toHaveText('Applying for you');
-  await expect(page.getByRole('region', { name: 'Usage' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Your AI' })).toHaveCount(0);
+  await expect.poll(cameIn).toMatch(/_onward_/u);
   await page.getByText('Submit for me', { exact: true }).click();
   await expect(part(page, 'Applying')).toHaveAccessibleDescription('Submits for you');
 
@@ -354,8 +369,10 @@ test('Settings is in five parts, each at its own address with a tile that says h
   await expect(headings.first()).toHaveText('Applying for you');
   await part(page, 'Look and help').click();
   await expect(headings).toHaveText(['Appearance', 'Report a problem']);
+  await expect.poll(cameIn).toMatch(/_onward_/u);
   await page.goBack();
   await expect(current).toHaveAccessibleName('Applying');
+  await expect.poll(cameIn).toMatch(/_back_/u);
 
   // A section's name is beside its controls, on their first line; over them in a narrower window.
   const applying = page.getByRole('region', { name: 'Applying for you' });
@@ -402,6 +419,9 @@ test('anonymous totals are on as installed; turned off, what wasn’t sent goes 
   const send = totals.getByRole('switch', { name: 'Send anonymous totals once a day' });
   const sent = totals.getByRole('list', { name: 'Sent in the last 30 days' }).getByRole('listitem');
   await expect(send).toBeChecked();
+  // The page's head says they're sent, for as long as they are.
+  const head = page.getByText('Your AI reads only what each task needs.');
+  await expect(head).toContainText('Once a day fillfree sends counts');
   await putRecord(page, 'fillfree', 'totals', { day: '2026-12-13', counts: { offers: 1 } });
   await putRecord(page, 'fillfree', 'sentReports', {
     sentAt: Date.now() - 60 * 60 * 1000,
@@ -412,6 +432,7 @@ test('anonymous totals are on as installed; turned off, what wasn’t sent goes 
 
   await totals.getByText('Send anonymous totals once a day').click();
   await expect(send).not.toBeChecked();
+  await expect(head).toHaveText('Your AI reads only what each task needs.');
   await expect.poll(() => storedSetting(page, 'totalsOn')).toBe(false);
   await expect.poll(() => readStore(page, 'fillfree', 'totals')).toEqual([]);
 

@@ -78,7 +78,8 @@ interface Shown {
  * Settings' "Usage" (SPEC 3: a local usage log for each provider): how many times fillfree asked
  * each AI for something over the 90 days the log keeps, how many of those didn't go through, and
  * the latest of them, each with when, what it was for, and what went wrong if it did. Nothing of
- * what was sent is kept or shown.
+ * what was sent is kept or shown. It's there once there's an AI to ask, or something was asked of
+ * one (DESIGN 7, "Settings in parts").
  */
 export function Usage({
   usage,
@@ -123,6 +124,13 @@ export function Usage({
     const connection = shown?.connected.find(({ id: known }) => known === connectionId);
     return connection === undefined ? removedName(connectionId, kind) : connectionName(connection);
   };
+  // With no AI, and nothing asked of one that's gone, there's nothing for it to be about.
+  if (
+    loaded === undefined ||
+    (loaded !== 'failed' && loaded.connected.length === 0 && loaded.recent.length === 0)
+  ) {
+    return null;
+  }
   // The log can hold more than the latest it lists.
   const kept = shown?.totals.reduce((sum, { requests }) => sum + requests, 0) ?? 0;
   return (
