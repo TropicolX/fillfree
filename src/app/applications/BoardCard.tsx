@@ -8,6 +8,7 @@ import { hrefOf } from '../router';
 import { type Card, interviewWords, offersInterviewing, sinceWords, stepNote } from './board';
 import styles from './board.module.css';
 import { MoveMenu } from './MoveMenu';
+import landed from '../../ui/components/landed.module.css';
 import ways from '../../ui/components/row-ways.module.css';
 
 /*
@@ -43,7 +44,9 @@ export function BoardCard({
       id={card.id}
       data-glide={card.id}
       textValue={card.title}
-      className={[styles['card'], ways['row'], due && styles['due']].filter(Boolean).join(' ')}
+      className={[styles['card'], landed['lands'], ways['row'], due && styles['due']]
+        .filter(Boolean)
+        .join(' ')}
     >
       <CardFace
         card={card}

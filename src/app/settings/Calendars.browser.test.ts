@@ -345,6 +345,7 @@ describe('settings’ “Calendars”', () => {
     await expect
       .element(rows().first())
       .toHaveTextContent('Kofi Asante · calendar.google.comRead just nowRemove');
+    await expect.element(rows().first()).toHaveAttribute('data-landed');
     await expect.element(page.getByRole('status')).toHaveTextContent('Added. 2 interviews found.');
     await expect.element(field()).toHaveValue('');
     await expect.element(field()).toHaveFocus();
@@ -476,6 +477,8 @@ describe('settings’ “Calendars”', () => {
     });
     await expect.element(rows()).toHaveLength(2);
     await expect.element(page.getByRole('button', { name: `Remove ${AMA.shown}` })).toHaveFocus();
+    await expect.element(rows().filter({ hasText: AMA.shown })).toHaveAttribute('data-landed');
+    await expect.element(rows().filter({ hasText: WORK.shown })).not.toHaveAttribute('data-landed');
   });
 
   it('says so where “Undo” is refused the calendar’s site, leaving it out', async () => {

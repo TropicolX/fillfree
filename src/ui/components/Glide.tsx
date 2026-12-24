@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   type ReactNode,
 } from 'react';
@@ -433,7 +434,30 @@ export function land(part: Element) {
   part.addEventListener('animationend', off);
 }
 
-const Settle = createContext<() => void>(() => undefined);
+/**
+ * Lands `part` once what it's coming in by is done, so the mark isn't spent while it fades in:
+ * something a press added, such as an employer in the feed's list. Called as it's shown, it waits
+ * for its scope's glide, which starts as a microtask.
+ */
+export async function landOnceIn(part: Element): Promise<void> {
+  await Promise.resolve();
+  try {
+    await Promise.all(part.getAnimations().map((each) => each.finished));
+  } catch {
+    return; // Moved again on its way in, or gone.
+  }
+  land(part);
+}
+
+/** What a scope gives the components in it. */
+interface InScope {
+  /** Glides its parts, once the showing is done. */
+  settle: () => void;
+  /** Counts what shows next as the press's. */
+  arrives: () => void;
+}
+
+const Scope = createContext<InScope>({ settle: () => undefined, arrives: () => undefined });
 
 /** Whether two lists hold the same things. */
 const same = (one: readonly unknown[], other: readonly unknown[]) =>
@@ -586,6 +610,11 @@ export function GlideScope({
     });
   }, [glide]);
 
+  const arrives = useCallback(() => {
+    pressed.current = performance.now();
+  }, []);
+  const inScope = useMemo(() => ({ settle, arrives }), [settle, arrives]);
+
   // Whether the content is read, as the showing's glide (queued after these effects) finds it:
   // the showing that reads it glides from places taken before it was, so it moves nothing.
   useLayoutEffect(() => {
@@ -596,16 +625,21 @@ export function GlideScope({
   useLayoutEffect(settle);
 
   return (
-    <Settle value={settle}>
+    <Scope value={inScope}>
       <div ref={box} className={className} hidden={hidden} data-glide-scope>
         {children}
       </div>
-    </Settle>
+    </Scope>
   );
 }
 
-/** Glides its scope's parts each time the component calling it shows a change. */
-export function useGlide(): void {
-  const settle = useContext(Settle);
+/**
+ * Glides its scope's parts each time the component calling it shows a change. What it gives back
+ * is for something a press asked for that can take longer than a press counts for, as an employer
+ * whose board is asked first: called just before it's shown, it moves as the press's own.
+ */
+export function useGlide(): () => void {
+  const { settle, arrives } = useContext(Scope);
   useLayoutEffect(settle);
+  return arrives;
 }

@@ -12,7 +12,8 @@ import { ErrorCode, Failure } from '../../errors/Failure';
 import { Button } from '../../ui/components/Button';
 import { logger } from '../../lib/logger';
 import { Field } from '../../ui/components/Field';
-import { useGlide } from '../../ui/components/Glide';
+import { landOnceIn, useGlide } from '../../ui/components/Glide';
+import landed from '../../ui/components/landed.module.css';
 import { showToast } from '../../ui/components/Toast';
 import shell from '../shell.module.css';
 import {
@@ -106,13 +107,16 @@ export function CalendarsSetting({
   const form = useRef<HTMLFormElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const rows = useRef<HTMLUListElement>(null);
-  // A calendar Undo put back, whose "Remove" takes the focus the toast had.
+  // For the list's next showing: a calendar Undo put back, whose "Remove" takes the focus the
+  // toast had, and one just added or put back, which lands.
   const backAgain = useRef<string | undefined>(undefined);
+  const landNext = useRef<string | undefined>(undefined);
   const broughtIn = useRef(false);
   // The site being asked for again and read, and those the browser's prompt said no for.
   const [allowing, setAllowing] = useState<string>();
   const [refusedAgain, setRefusedAgain] = useState<ReadonlySet<string>>(new Set());
   const lines = useId();
+  const arrives = useGlide();
 
   useEffect(() => {
     if (!opened || shown === undefined || broughtIn.current) return;
@@ -155,10 +159,15 @@ export function CalendarsSetting({
   }, [list]);
 
   useEffect(() => {
-    const id = backAgain.current;
-    if (id === undefined) return;
+    const row = (id: string | undefined) =>
+      id === undefined
+        ? undefined
+        : rows.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`);
+    row(backAgain.current)?.querySelector('button')?.focus();
+    const lands = row(landNext.current);
     backAgain.current = undefined;
-    rows.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"] button`)?.focus();
+    landNext.current = undefined;
+    if (lands) void landOnceIn(lands);
   }, [shown]);
 
   /**
@@ -186,6 +195,9 @@ export function CalendarsSetting({
             setWrong(saidOf(result));
             return;
           }
+          // However long the read took, it comes in as the press's own.
+          arrives();
+          landNext.current = result.added.id;
           setShown((was) => (typeof was === 'object' ? [...was, result.added] : was));
           if (typing.current === asked) {
             typing.current = '';
@@ -204,7 +216,6 @@ export function CalendarsSetting({
       });
   };
 
-  useGlide();
   /** Puts a removed calendar back. Called from Undo's press, so the browser can ask again. */
   const putBack = (removed: Removed): Promise<void> =>
     restore(removed).then(
@@ -221,7 +232,9 @@ export function CalendarsSetting({
         }
         return list().then(
           (kept) => {
+            arrives();
             backAgain.current = removed.calendar.id;
+            landNext.current = removed.calendar.id;
             setShown(kept);
           },
           () => {
@@ -350,7 +363,7 @@ export function CalendarsSetting({
                   data-id={calendar.id}
                   data-glide
                   data-fades-out
-                  className={`${styles['calendar'] ?? ''} ${ways['row'] ?? ''}`}
+                  className={[styles['calendar'], landed['row'], ways['row']].join(' ')}
                 >
                   <div className={styles['what']}>
                     <span className={styles['name']}>{calendar.shown}</span>
@@ -430,7 +443,7 @@ export function CalendarsSetting({
             </form>
           )}
           <p role="status" className={styles['said']}>
-            {added}
+            {added !== undefined && <span data-glide>{added}</span>}
           </p>
           {unsaved && (
             <Failure error={ERRORS.settingSaved} step="settings" className={styles['problem']} />

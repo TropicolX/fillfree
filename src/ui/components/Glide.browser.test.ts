@@ -1,11 +1,11 @@
-import { createElement, Fragment } from 'react';
+import { createElement, Fragment, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, expect, it } from 'vitest';
 import '../tokens.css';
 import '../base.css';
 import { withMotion } from '../browser-test-motion';
-import { GlideScope, land, useGlide } from './Glide';
+import { GlideScope, land, landOnceIn, useGlide } from './Glide';
 
 /* What a press changes moves from where it was (DESIGN.md section 5.4). */
 
@@ -626,6 +626,56 @@ it('moves nothing that changes long after a press', async () => {
 
   expect(starts(row('One'))).toEqual([]);
   expect(starts(row('New'))).toEqual([]);
+});
+
+it('moves what a press asked for as the press’s own, however long after, and marks it once it’s in', async () => {
+  await withMotion();
+  const host = document.createElement('div');
+  document.body.append(host);
+  const shown = createRoot(host);
+  root = shown;
+  function Rows() {
+    const [rows, setRows] = useState(['One']);
+    const arrives = useGlide();
+    const comes = () => {
+      arrives();
+      setRows(['New', ...rows]);
+    };
+    return createElement(
+      Fragment,
+      null,
+      rows.map((row) =>
+        createElement(
+          'p',
+          { key: row, 'data-glide': true, style: { height: '40px', margin: 0 } },
+          row,
+        ),
+      ),
+      createElement('button', { onClick: comes }),
+    );
+  }
+  flushSync(() => {
+    shown.render(createElement(GlideScope, { ready: true, children: createElement(Rows) }));
+  });
+  await Promise.resolve();
+  const row = (name: string) =>
+    [...host.querySelectorAll('p')].find((each) => each.textContent === name);
+
+  press();
+  await new Promise((done) => setTimeout(done, 2100));
+  // Its answer, not a press: a click alone is none.
+  host.querySelector('button')?.click();
+  await Promise.resolve();
+  const added = row('New');
+  if (!added) throw new Error('no row');
+  void landOnceIn(added);
+  await twoFrames();
+
+  expect(starts(row('One'))).toEqual([{ transform: 'translate(0px, -40px)', opacity: undefined }]);
+  expect(starts(added)).toEqual([{ transform: 'translateY(4px)', opacity: '0' }]);
+  expect(added.hasAttribute('data-landed')).toBe(false);
+  for (const each of added.getAnimations()) each.finish();
+  await expect.poll(() => added.hasAttribute('data-landed')).toBe(true);
 });
 
 /**

@@ -87,8 +87,13 @@
   font: var(--type-small);
 }
 
+.said > span {
+  display: block;
+}
+
+/* Still there for a screen reader to hear change, and out of the way. */
 .said:empty {
-  display: none;
+  position: absolute;
 }
 
 /* Said, and not shown: the field shows the same words under it. */

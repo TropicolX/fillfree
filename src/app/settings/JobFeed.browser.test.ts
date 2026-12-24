@@ -1,4 +1,4 @@
-import { createElement } from 'react';
+import { createElement, Fragment } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -9,6 +9,7 @@ import type { Employer } from '../../feed/employer-board';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import { Toasts } from '../../ui/components/Toast';
 import { JobFeed } from './JobFeed';
 
 /* Settings' "Job feed" on its own, over made-up employers and a stand-in for the boards. */
@@ -23,6 +24,8 @@ afterEach(() => {
 
 const NORTHWIND: Employer = { board: 'greenhouse', name: 'northwind', company: 'Northwind' };
 const PIKE: Employer = { board: 'lever', name: 'pike-and-harrow', company: 'Pike And Harrow' };
+const KELPLINE: Employer = { board: 'ashby', name: 'kelpline', company: 'Kelpline' };
+const TIDEWATER: Employer = { board: 'lever', name: 'tidewater', company: 'Tidewater' };
 
 /** The section over these employers, with each list it kept, and boards that answer as said. */
 function show(
@@ -34,7 +37,8 @@ function show(
     reading,
   }: {
     at?: (address: string) => Promise<Added>;
-    failing?: boolean;
+    /** Whether a change doesn't save, or how many do before the rest don't. */
+    failing?: boolean | number;
     /** Whether the page was opened for it, below the fold, as under Settings' other sections. */
     opened?: boolean;
     /** The read, held till the test lets it land. */
@@ -42,6 +46,7 @@ function show(
   } = {},
 ) {
   const kept: (readonly Employer[])[] = [];
+  let stored: readonly Employer[] = employers instanceof Error ? [] : employers;
   const host = document.createElement('div');
   if (opened !== undefined) {
     const above = document.createElement('div');
@@ -53,20 +58,35 @@ function show(
   root = shown;
   flushSync(() => {
     shown.render(
-      createElement(JobFeed, {
-        read: () =>
-          reading ??
-          (employers instanceof Error ? Promise.reject(employers) : Promise.resolve(employers)),
-        keep: (list) => {
-          kept.push(list);
-          return failing ? Promise.reject(new Error('Database closed.')) : Promise.resolve();
-        },
-        employerAt: at,
-        ...(opened !== undefined && { opened }),
-      }),
+      createElement(
+        Fragment,
+        null,
+        createElement(JobFeed, {
+          read: () =>
+            reading ??
+            (employers instanceof Error ? Promise.reject(employers) : Promise.resolve(stored)),
+          keep: (list) => {
+            kept.push(list);
+            if (failing === true || (failing !== false && kept.length > failing)) {
+              return Promise.reject(new Error('Database closed.'));
+            }
+            stored = list;
+            return Promise.resolve();
+          },
+          employerAt: at,
+          ...(opened !== undefined && { opened }),
+        }),
+        createElement(Toasts),
+      ),
     );
   });
-  return { kept };
+  return {
+    kept,
+    /** Keeps a list from another of fillfree's tabs. */
+    elsewhere: (list: readonly Employer[]) => {
+      stored = list;
+    },
+  };
 }
 
 const listed = () =>
@@ -110,11 +130,12 @@ describe('settings’ “Job feed”', () => {
     const answers: Record<string, Added> = {
       'jobs.lever.co/tidewater': {
         is: 'employer',
-        employer: { board: 'lever', name: 'tidewater', company: 'Tidewater' },
+        employer: TIDEWATER,
+        open: 14,
       },
       'northwind.example/careers': { is: 'not-a-board' },
       'jobs.ashbyhq.com/nobody': { is: 'no-answer' },
-      'job-boards.greenhouse.io/northwind': { is: 'employer', employer: NORTHWIND },
+      'job-boards.greenhouse.io/northwind': { is: 'employer', employer: NORTHWIND, open: 3 },
     };
     const { kept } = show([NORTHWIND], {
       at: (address) => Promise.resolve(answers[address] ?? { is: 'not-a-board' }),
@@ -146,9 +167,87 @@ describe('settings’ “Job feed”', () => {
     await expect.element(listed()).toHaveLength(2);
     await expect.element(listed().first()).toHaveTextContent('Tidewater · LeverRemove');
     await expect.element(field()).toHaveValue('');
-    expect(kept).toEqual([
-      [NORTHWIND, { board: 'lever', name: 'tidewater', company: 'Tidewater' }],
-    ]);
+    expect(kept).toEqual([[NORTHWIND, TIDEWATER]]);
+    // It says what comes of it, the focus in the field for the next one, till they type that.
+    const said = page.getByRole('status');
+    await expect
+      .element(said)
+      .toHaveTextContent('Tidewater added. Its 14 open jobs are coming into your feed.');
+    await expect.element(field()).toHaveFocus();
+    await userEvent.fill(field(), 'jobs.ashbyhq.com');
+    await expect.element(said).toHaveTextContent('');
+  });
+
+  it.each([
+    [1, 'Tidewater added. Its one open job is coming into your feed.'],
+    [0, 'Tidewater added. It has no jobs open right now.'],
+  ])('says so where one added has %i jobs open', async (open, words) => {
+    show([NORTHWIND], { at: () => Promise.resolve({ is: 'employer', employer: TIDEWATER, open }) });
+    await userEvent.fill(field(), 'jobs.lever.co/tidewater');
+    await userEvent.keyboard('{Enter}');
+
+    await expect.element(page.getByRole('status')).toHaveTextContent(words);
+  });
+
+  it('reads out why one can’t be added, as the focus stays in the field', async () => {
+    show([NORTHWIND]);
+    await userEvent.fill(field(), 'northwind.example/careers');
+    await userEvent.click(page.getByRole('button', { name: 'Add' }));
+
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent('That isn’t a jobs page on Greenhouse, Lever, Ashby or Workable.');
+    await expect.element(field()).toHaveFocus();
+  });
+
+  it('puts one removed back in its place at “Undo”, the focus on its “Remove”', async () => {
+    const { kept } = show([NORTHWIND, PIKE, KELPLINE]);
+    await pressInRow(page.getByRole('button', { name: 'Remove Pike And Harrow' }));
+    await expect.element(page.getByText('Pike And Harrow removed from your feed.')).toBeVisible();
+
+    await userEvent.click(page.getByRole('button', { name: 'Undo' }));
+    await expect.element(listed()).toHaveLength(3);
+    await expect.element(listed().nth(1)).toHaveTextContent('Pike And Harrow · LeverRemove');
+    await expect
+      .element(page.getByRole('button', { name: 'Remove Pike And Harrow' }))
+      .toHaveFocus();
+    expect(kept.at(-1)).toEqual([NORTHWIND, PIKE, KELPLINE]);
+  });
+
+  it('puts one back in the list as it’s kept by then, as changed in another tab', async () => {
+    const { kept, elsewhere } = show([NORTHWIND, PIKE]);
+    await pressInRow(page.getByRole('button', { name: 'Remove Northwind' }));
+    const undo = page.getByRole('button', { name: 'Undo' });
+    await expect.element(undo).toBeVisible();
+    elsewhere([PIKE, TIDEWATER]);
+    await userEvent.click(undo);
+
+    await expect.element(listed()).toHaveLength(3);
+    expect(kept.at(-1)).toEqual([NORTHWIND, PIKE, TIDEWATER]);
+  });
+
+  it('says so where “Undo” doesn’t save, and offers it again', async () => {
+    const { kept } = show([NORTHWIND, PIKE], { failing: 1 });
+    await pressInRow(page.getByRole('button', { name: 'Remove Northwind' }));
+    await userEvent.click(page.getByRole('button', { name: 'Undo' }));
+
+    await expect.element(page.getByText(/^That didn’t save\. Try again\./)).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+    await expect.element(listed()).toHaveLength(1);
+    expect(kept).toHaveLength(2);
+  });
+
+  it('moves the focus to the row that takes a removed one’s place, then the last, then the title', async () => {
+    show([NORTHWIND, PIKE, KELPLINE]);
+    const remove = (name: string) => page.getByRole('button', { name: `Remove ${name}` });
+    await pressInRow(remove('Pike And Harrow'));
+    await expect.element(remove('Northwind')).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await expect.element(remove('Kelpline')).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+
+    await expect.element(page.getByText('No employers yet.')).toBeVisible();
+    await expect.element(page.getByRole('heading', { name: 'Job feed' })).toHaveFocus();
   });
 
   it('shows the newest five, and the rest at “Show all”, which folds them again', async () => {
@@ -161,7 +260,8 @@ describe('settings’ “Job feed”', () => {
       at: () =>
         Promise.resolve({
           is: 'employer',
-          employer: { board: 'ashby', name: 'kelpline', company: 'Kelpline' },
+          employer: KELPLINE,
+          open: 2,
         }),
     });
     const names = () =>
@@ -219,14 +319,13 @@ describe('settings’ “Job feed”', () => {
 
   it('keeps a remove, and what’s typed, made while an add waits on its board', async () => {
     const answered = Promise.withResolvers<Added>();
-    const TIDEWATER: Employer = { board: 'lever', name: 'tidewater', company: 'Tidewater' };
     const { kept } = show([NORTHWIND, PIKE], { at: () => answered.promise });
 
     await userEvent.fill(field(), 'jobs.lever.co/tidewater');
     await userEvent.click(page.getByRole('button', { name: 'Add' }));
     await pressInRow(page.getByRole('button', { name: 'Remove Northwind' }));
     await userEvent.fill(field(), 'jobs.lever.co/kelpline');
-    answered.resolve({ is: 'employer', employer: TIDEWATER });
+    answered.resolve({ is: 'employer', employer: TIDEWATER, open: 2 });
 
     await expect.element(listed()).toHaveLength(2);
     expect(kept).toEqual([[PIKE], [PIKE, TIDEWATER]]);
