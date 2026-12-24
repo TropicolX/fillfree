@@ -84,7 +84,8 @@ describe('an answer just picked, partway through its sweep', () => {
       createElement(Button, { variant: 'answer', picked: true, children: WORDS }),
     ],
   ])('turns each letter as the fill passes it, on %s', async (_, element) => {
-    const { edge, behind, ahead } = either(await drawnAt(element, 70));
+    // With its edge halfway across, so there are letters either side of it.
+    const { edge, behind, ahead } = either(await drawnAt(element, 45));
 
     expect(edge).toBeGreaterThan(0.3);
     expect(edge).toBeLessThan(0.8);
