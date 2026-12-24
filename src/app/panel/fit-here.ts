@@ -1,17 +1,23 @@
 import type { PostingPart } from '../../boards/description';
 import type { CompanyHere } from '../../companies/here';
-import { asksOf } from '../../jobs/fit/asks';
+import { asksOf, type PostingAsks } from '../../jobs/fit/asks';
+import type { JobFit } from '../../jobs/fit/fit';
 import type { Job } from '../../jobs/job';
 import type { KeptPosting } from '../../jobs/postings';
 import type { FitInUse } from '../feed/fit-scores';
 import { jobNamed } from './job-named';
 
 /*
- * The fit of the job at an application's address, for the side panel's heading: worked out as the
- * Jobs page works it out for the same job, against the same profile, so both give one number.
+ * The fit of the job at an application's address, for the side panel: worked out as the Jobs page
+ * works it out for the same job, against the same profile, so both say one thing.
  * Where the tracker ties the address to a job in the feed, from that job and its kept posting;
  * else from the page's title, less the company it names, and the posting read from its board.
  */
+
+/** A job's fit, and the name of the profile it's against, where more than one is kept. */
+export interface FitHere extends JobFit {
+  named?: string | undefined;
+}
 
 export function fitHere({
   fitInUse,
@@ -35,16 +41,19 @@ export function fitHere({
   /** The company the application at an address is for, whose page has this title. */
   companyAt: (address: string, title: string) => Promise<Pick<CompanyHere, 'names'> | undefined>;
 }) {
-  /** The job's fit score at `address`, whose page is called `title`; none where it has none. */
-  return async (address: string, title: string): Promise<number | undefined> => {
+  /** The fit of the job at `address`, whose page is called `title`; none where it has none. */
+  return async (address: string, title: string): Promise<FitHere | undefined> => {
     const fit = await fitInUse();
     if (fit === undefined) return undefined;
+    const from = (asks: PostingAsks | undefined): FitHere | undefined => {
+      const found = asks && fit.of(asks);
+      return found && { ...found, named: fit.named };
+    };
     const jobId = (await recordAt(address))?.jobId;
     const job = jobId === undefined ? undefined : await jobAt(jobId);
     const kept = job === undefined ? undefined : (await keptAt(job.id))?.parts;
     if (job !== undefined && kept !== undefined && kept.length > 0) {
-      const asks = asksOf(job, kept);
-      return asks && fit.of(asks)?.score;
+      return from(asksOf(job, kept));
     }
     const posting = await postingFor(address);
     if (posting === undefined || posting.parts.length === 0) return undefined;
@@ -55,7 +64,6 @@ export function fitHere({
       company: posting.company,
       place: '',
     };
-    const asks = asksOf(named, posting.parts);
-    return asks && fit.of(asks)?.score;
+    return from(asksOf(named, posting.parts));
   };
 }

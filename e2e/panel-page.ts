@@ -305,6 +305,47 @@ export async function withResume(page: Page, extensionId: string): Promise<void>
   await giveResume(page, 'alex-rivera.pdf');
 }
 
+/** Gives fillfree a made-up harbour pilot's profile, in use, as the profiles table keeps one. */
+export async function withPilot(page: Page): Promise<void> {
+  const profile = {
+    id: 'profile-of-a-pilot',
+    createdAt: 1,
+    updatedAt: 1,
+    name: 'Pilotage roles',
+    contact: {
+      fullName: 'Linnea Haverkamp',
+      email: 'linnea@example.com',
+      phone: '',
+      location: { city: 'Ystad', region: '', country: 'Sweden', postalCode: '' },
+    },
+    headline: 'Harbour pilot',
+    summary: '',
+    links: [],
+    experience: [
+      {
+        id: 'role-1',
+        company: 'Coastal Crossings',
+        title: 'Deputy Harbour Pilot',
+        location: '',
+        start: '2016-03',
+        end: '2025-03',
+        current: false,
+        summary: '',
+        highlights: [],
+      },
+    ],
+    education: [],
+    skills: ['Ship handling', 'Passage planning', 'Tidal modelling', 'Radar plotting'].map(
+      (name, at) => ({ id: `skill-${String(at)}`, name, category: '' }),
+    ),
+    projects: [],
+    certifications: [],
+    languages: [],
+  };
+  await putRecord(page, 'fillfree', 'profiles', profile);
+  await putSetting(page, 'profileInUse', profile.id);
+}
+
 /** The card the panel asks a question in. */
 export const card = (panel: Page) => panel.getByRole('region', { name: /^One for you/ });
 

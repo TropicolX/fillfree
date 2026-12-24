@@ -1,10 +1,13 @@
 import { expect, test } from './fixtures';
 import { giveResume } from './onboarding-steps';
 import { findTraces } from './page-traces';
+import { withPilot } from './panel-page';
 import {
+  answerBoards,
   attachTo,
   chooseIn,
   LEVER,
+  LEVER_POSTED,
   LEVER_POSTING,
   openStandIn,
   panelBeside,
@@ -480,4 +483,38 @@ test('the side panel beside the job’s posting goes to its form in one press', 
   await expect(job).toHaveURL(LEVER.address);
   await expect(runStatus(panel)).toHaveText(/^Ready to fill \d+ of \d+ fields\.$/);
   expect((await siteSaw(job)).submissions).toBe(0);
+});
+
+test('beside the job’s posting the side panel says how they fit it, and gives way to its form', async ({
+  context,
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html`);
+  await withPilot(page);
+  await answerBoards(context, LEVER_POSTED);
+  const { panel, job } = await panelBeside(context, extensionId, LEVER_POSTING);
+  await serveAt(job, LEVER);
+
+  const why = panel.getByRole('region', { name: 'How you fit this job' });
+  await expect(why.getByRole('heading')).toHaveText([
+    'How you fit this job',
+    'What fits',
+    'What it asks for that your profile doesn’t show',
+    'Words it uses that your profile doesn’t',
+  ]);
+  await expect(why).toContainText('Your roles include Deputy Harbour Pilot, its title.');
+  await expect(why).toContainText('9 years in your roles; it asks for 5.');
+  await expect(why).toContainText('A master’s degree.');
+  await expect(why).toContainText('Worked out on this device, from your profile and the posting.');
+  const score = panel.getByText(/^Fit \d+ of 100/);
+  await expect(score).toBeVisible();
+  const said = await score.textContent();
+
+  await panel.getByRole('button', { name: 'Go to the application' }).click();
+
+  // Its number stays by the job's name as the form takes the panel.
+  await expect(runStatus(panel)).toHaveText(/^Ready to fill \d+ of \d+ fields\.$/);
+  await expect(why).toHaveCount(0);
+  await expect(score).toHaveText(said ?? '');
 });

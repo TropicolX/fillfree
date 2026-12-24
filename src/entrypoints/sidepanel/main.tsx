@@ -440,7 +440,7 @@ async function start() {
       ),
     whereIs,
     companyAt,
-    // The job's fit in the heading, as the Jobs page gives it.
+    // The job's fit, as the Jobs page gives it.
     fitAt: fitHere({
       fitInUse: () => fitInUse(sources, new Date()),
       recordAt: (address) => records.at(address),

@@ -2,11 +2,14 @@ import type { BrowserContext, Page } from '@playwright/test';
 import { expectKeyboardWalk, SCHEMES, violations } from './accessibility';
 import { expect, test } from './fixtures';
 import { giveResume } from './onboarding-steps';
-import { beside, card, SPONSORSHIP, WHY, withResume } from './panel-page';
+import { beside, card, SPONSORSHIP, WHY, withPilot, withResume } from './panel-page';
 import {
+  answerBoards,
   cardIn,
   GREENHOUSE,
   GREENHOUSE_STORY,
+  LEVER_POSTED,
+  LEVER_POSTING,
   LINKEDIN,
   LINKEDIN_PERSON,
   openStandIn,
@@ -18,7 +21,7 @@ import {
 /*
  * The side panel against WCAG 2.2 A and AA (SPEC section 5: contrast in both themes, and a visible
  * focus state on every control): its states from its first look to a form filled, a job saved and
- * someone added to it, and the why and story cards, in light and dark, through axe's rules and the
+ * someone added to it, a job's posting, and the why and story cards, in light and dark, through axe's rules and the
  * keyboard's walk.
  */
 
@@ -143,6 +146,19 @@ for (const colorScheme of SCHEMES) {
       panel.getByRole('region', { name: 'Added to an application' }).getByRole('status'),
     ).toHaveText('Ama Mensah is a contact on Harbour Pilot at Practice Studio.');
     await check(panel, `them added, ${colorScheme}`);
+  });
+
+  test(`the side panel beside a job’s posting passes axe’s WCAG 2.2 A and AA rules and the keyboard’s walk, ${colorScheme}`, async ({
+    context,
+    page,
+    extensionId,
+  }) => {
+    await page.goto(`chrome-extension://${extensionId}/dashboard.html`);
+    await withPilot(page);
+    await answerBoards(context, LEVER_POSTED);
+    const { panel } = await panelIn(context, extensionId, colorScheme, LEVER_POSTING);
+    await expect(panel.getByRole('region', { name: 'How you fit this job' })).toBeVisible();
+    await check(panel, 'a posting and how they fit it');
   });
 
   test(`the side panel’s why card passes axe’s WCAG 2.2 A and AA rules and the keyboard’s walk, ${colorScheme}`, async ({
