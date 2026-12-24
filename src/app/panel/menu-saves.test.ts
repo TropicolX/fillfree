@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { ERRORS } from '../../errors/errors';
-import { menuSavesIn, type MenuSaveStorage, type SessionChanges } from './menu-saves';
+import {
+  menuSavesIn,
+  type MenuSave,
+  type MenuSaveStorage,
+  type SessionChanges,
+} from './menu-saves';
 import type { Saved } from './saving';
 
 /* The page menu's presses, kept for the side panel in a stand-in for session storage. */
@@ -34,7 +39,7 @@ function session() {
 }
 
 const PAGE = 'https://careers.northwind.example/jobs/12';
-const SAVED: Saved = {
+const SAVED: Extract<Saved, { is: 'saved' }> = {
   is: 'saved',
   job: {
     id: 'a1',
@@ -55,6 +60,10 @@ describe('the page menu’s presses', () => {
     expect(await saves.shownAt(7, PAGE)).toEqual({ is: 'saving' });
     await saves.set(7, PAGE, SAVED);
     expect(await saves.shownAt(7, PAGE)).toEqual(SAVED);
+    // With what the save made, for its "Undo".
+    const made: MenuSave = { ...SAVED, job: { ...SAVED.job, made: { jobId: 'j1' } } };
+    await saves.set(7, PAGE, made);
+    expect(await saves.shownAt(7, PAGE)).toEqual(made);
   });
 
   it('gives none once the tab shows another page, or the browser no longer says which', async () => {

@@ -301,6 +301,15 @@ export function SidePanel({
             fitOf={saving?.fitOf}
             keepWhy={saved.keepWhy}
             speech={speech}
+            undo={async () => {
+              const off = (await saving?.unsave?.(fromMenu)) ?? false;
+              if (off) {
+                pressed.done();
+                saved.lookAgain(true);
+                lookAfterSaving();
+              }
+              return off;
+            }}
             onDone={() => {
               pressed.done();
               saved.lookAgain();
@@ -375,6 +384,11 @@ export function SidePanel({
               fitOf={saving?.fitOf}
               keepWhy={saved.keepWhy}
               speech={speech}
+              undo={async () => {
+                const off = await saved.undo();
+                if (off) lookAfterSaving();
+                return off;
+              }}
               onDone={() => {
                 saved.done();
                 lookAfterSaving();

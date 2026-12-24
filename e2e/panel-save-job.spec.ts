@@ -1,6 +1,7 @@
 import { expect, test } from './fixtures';
 import { giveResume } from './onboarding-steps';
 import { GREENHOUSE, panelBeside } from './sites';
+import { readStore } from './storage';
 
 /*
  * Saving the job on a page fillfree reads by itself, from the side panel: Greenhouse's stand-in,
@@ -19,6 +20,13 @@ test('beside a board’s page, saves its job, shows it saved, and says it’s ke
 
   await panel.getByRole('button', { name: 'Save this job' }).click();
 
+  await expect(panel.getByText('Saved to your applications.')).toBeFocused();
+  // Taken back, nothing of it is left, and it's saved again from where it was.
+  await panel.getByRole('button', { name: 'Undo' }).click();
+  await expect(panel.getByRole('button', { name: 'Save this job' })).toBeFocused();
+  expect(await readStore(page, 'fillfree', 'records')).toEqual([]);
+  expect(await readStore(page, 'fillfree', 'jobs')).toEqual([]);
+  await panel.getByRole('button', { name: 'Save this job' }).click();
   await expect(panel.getByText('Saved to your applications.')).toBeFocused();
   const saved = panel.getByRole('region', { name: 'Harbour Pilot' });
   const open = saved.getByRole('link', { name: 'Open it' });

@@ -3,9 +3,10 @@ import { Dexie } from 'dexie';
 import { afterEach, describe, expect, it } from 'vitest';
 import { JobsRepository } from '../jobs/jobs-repository';
 import type { JobOnPage } from '../page/posting/job';
+import { QueueRepository } from '../queue/queue-repository';
 import { AppDb } from '../storage/db';
 import { RecordsRepository } from './records-repository';
-import { savedFor, saveJob } from './saved-job';
+import { savedFor, saveJob, unsaveJob } from './saved-job';
 
 /* Made-up jobs saved from the pages they were on. */
 
@@ -44,7 +45,7 @@ describe('a job saved from its page', () => {
   it('is kept as the feed keeps a job, with its posting, and an application at Saved for it', async () => {
     const db = freshDb();
 
-    const application = await saveJob(db, { job: JOB, address: ADDRESS });
+    const { application } = await saveJob(db, { job: JOB, address: ADDRESS });
 
     const job = await only(db.jobs.toArray());
     expect(job).toMatchObject({
@@ -100,7 +101,7 @@ describe('a job saved from its page', () => {
     });
     await records.move(kept.id, 'applied');
 
-    const application = await saveJob(db, { job: JOB, address: ADDRESS });
+    const { application } = await saveJob(db, { job: JOB, address: ADDRESS });
 
     expect(application).toMatchObject({
       id: kept.id,
@@ -116,7 +117,7 @@ describe('a job saved from its page', () => {
     const db = freshDb();
     const page = 'https://careers.northwind.example/jobs/fleet-planner';
 
-    const application = await saveJob(db, {
+    const { application } = await saveJob(db, {
       job: { ...JOB, from: 'data' },
       address: `${page}?utm_source=board#apply`,
     });
@@ -170,7 +171,7 @@ describe('a job saved from its page', () => {
     };
     await db.postings.put(posting);
 
-    const application = await saveJob(db, { job: JOB, address: ADDRESS });
+    const { application } = await saveJob(db, { job: JOB, address: ADDRESS });
 
     const job = await only(db.jobs.toArray());
     expect(job.id).toBe(feed.id);
@@ -182,12 +183,86 @@ describe('a job saved from its page', () => {
   it('is found from a tab’s address alone: on LinkedIn, from any list it’s open in', async () => {
     const db = freshDb();
     const board = 'https://job-boards.greenhouse.io/practice-studio/jobs/4100';
-    const onLinkedIn = await saveJob(db, { job: JOB, address: ADDRESS });
-    const onBoard = await saveJob(db, { job: { ...JOB, title: 'Deck Officer' }, address: board });
+    const { application: onLinkedIn } = await saveJob(db, { job: JOB, address: ADDRESS });
+    const { application: onBoard } = await saveJob(db, {
+      job: { ...JOB, title: 'Deck Officer' },
+      address: board,
+    });
 
     const search = 'https://www.linkedin.com/jobs/search/?currentJobId=4100000000&keywords=pilot';
     expect((await savedFor(db, search))?.id).toBe(onLinkedIn.id);
     expect((await savedFor(db, `${board}#app`))?.id).toBe(onBoard.id);
     expect(await savedFor(db, 'https://www.linkedin.com/jobs/view/4100000001/')).toBeUndefined();
+  });
+});
+
+describe('undoing a save', () => {
+  it('takes off its application and its job, with the job’s posting', async () => {
+    const db = freshDb();
+    const { application, made } = await saveJob(db, { job: JOB, address: ADDRESS });
+    expect(made).toEqual({ jobId: application.jobId });
+
+    expect(await unsaveJob(db, application.id, made ?? {})).toBe(true);
+
+    expect(await db.records.count()).toBe(0);
+    expect(await db.jobs.count()).toBe(0);
+    expect(await db.postings.count()).toBe(0);
+  });
+
+  it('leaves a job fillfree had already', async () => {
+    const db = freshDb();
+    const feed = await new JobsRepository(db).create({
+      source: 'greenhouse',
+      sourceId: 'practice-studio/4100',
+      title: JOB.title,
+      company: JOB.company,
+      place: JOB.place,
+      listing: 'https://job-boards.greenhouse.io/practice-studio/jobs/4100',
+    });
+
+    const { application, made } = await saveJob(db, { job: JOB, address: ADDRESS });
+    expect(application.jobId).toBe(feed.id);
+    expect(made).toEqual({});
+
+    expect(await unsaveJob(db, application.id, made ?? {})).toBe(true);
+    expect(await db.records.count()).toBe(0);
+    expect((await only(db.jobs.toArray())).id).toBe(feed.id);
+  });
+
+  it('has nothing to take off where the application was there already', async () => {
+    const db = freshDb();
+    await saveJob(db, { job: JOB, address: ADDRESS });
+
+    expect(await saveJob(db, { job: JOB, address: ADDRESS })).not.toHaveProperty('made');
+  });
+
+  it('leaves the job where another application is for it', async () => {
+    const db = freshDb();
+    const { application, made } = await saveJob(db, { job: JOB, address: ADDRESS });
+    const other = await new RecordsRepository(db).keep({
+      address: 'https://jobs.example/practice-studio/pilot',
+      title: JOB.title,
+      ...(application.jobId === undefined ? {} : { jobId: application.jobId }),
+    });
+
+    expect(await unsaveJob(db, application.id, made ?? {})).toBe(true);
+
+    expect((await only(db.records.toArray())).id).toBe(other.id);
+    expect(await db.jobs.count()).toBe(1);
+    expect(await db.postings.count()).toBe(1);
+  });
+
+  it('takes nothing off once fillfree has started on it in the queue', async () => {
+    const db = freshDb();
+    const board = 'https://job-boards.greenhouse.io/practice-studio/jobs/4100';
+    const { application, made } = await saveJob(db, { job: JOB, address: board });
+    const queue = new QueueRepository(db);
+    const [item] = await queue.add([{ address: board, title: JOB.title }]);
+    await queue.start(item?.id ?? '', { tabId: 40, windowId: 7 }, Date.now());
+
+    expect(await unsaveJob(db, application.id, made ?? {})).toBe(false);
+
+    expect(await db.records.count()).toBe(1);
+    expect(await db.jobs.count()).toBe(1);
   });
 });

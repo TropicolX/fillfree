@@ -8,7 +8,7 @@ import type { JobOnPage } from '../../page/posting/job';
 import type { AppDb } from '../../storage/db';
 import { MOST_WHY_LINE, type Stage, type Why } from '../../tracker/record';
 import { RecordsRepository } from '../../tracker/records-repository';
-import { savedFor, saveJob } from '../../tracker/saved-job';
+import { savedFor, saveJob, unsaveJob, type Made } from '../../tracker/saved-job';
 import type { FitHere } from './fit-here';
 
 /** A job just saved from the page beside the panel, as the panel shows it. */
@@ -23,6 +23,8 @@ export interface SavedJob {
   pay?: Pay;
   /** Where its application stands: Saved for a job new to fillfree, else where it stood. */
   stage: Stage;
+  /** What the save made, for "Undo": none where its application was there already. */
+  made?: Made;
 }
 
 /** A job kept already: its application's ID, and the job by name. */
@@ -57,6 +59,8 @@ export interface Saving {
    * Whether it was kept.
    */
   keepWhy: (id: string, why: Why | undefined) => Promise<boolean>;
+  /** Takes off what saving a job made, as "Undo" does. Whether it did. */
+  unsave?: (job: SavedJob) => Promise<boolean>;
 }
 
 /** The job a page shows and its address, as `readPosting` answers. */
@@ -137,7 +141,7 @@ export async function saveRead(
   const known = await withKept(db, posting.job, address);
   const job = ask === undefined ? known : await filledIn(known, ask, who);
   try {
-    const kept = await saveJob(db, { job, address });
+    const { application: kept, made } = await saveJob(db, { job, address });
     return {
       is: 'saved',
       job: {
@@ -147,6 +151,7 @@ export async function saveRead(
         place: job.place,
         ...(job.facts.pay === undefined ? {} : { pay: job.facts.pay }),
         stage: kept.stage,
+        ...(made === undefined ? {} : { made }),
       },
     };
   } catch (error) {
@@ -190,6 +195,21 @@ export function savingIn(db: AppDb, read: Read, ask?: AskPlaceAndPay): Saving {
           `Side panel: ${ERRORS.whyUnkept.code}, what drew them to a job wasn’t kept`,
           error,
         );
+        return false;
+      }
+    },
+    unsave: async ({ id, made }) => {
+      if (made === undefined) return false;
+      try {
+        const undone = await unsaveJob(db, id, made);
+        if (!undone) {
+          logger.info(
+            `Side panel: ${ERRORS.saveNotUndone.code}, fillfree has started on the job in the queue`,
+          );
+        }
+        return undone;
+      } catch (error) {
+        logger.warn(`Side panel: ${ERRORS.saveNotUndone.code}, a save wasn’t undone`, error);
         return false;
       }
     },

@@ -29,6 +29,11 @@ export function SaveJobOffer({
 }) {
   const pending = save.pressed.is === 'saving';
   const long = useLongWait(pending);
+  // Back from a save undone, it takes the focus "Undo" had: the press that saves it again.
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (save.undone) button.current?.focus();
+  }, [save.undone]);
   if (!save.offered) return null;
   if (save.kept) {
     return surface === 'brand' ? null : <Kept job={save.kept} focus={save.back} />;
@@ -36,6 +41,7 @@ export function SaveJobOffer({
   return (
     <div className={styles['offer']}>
       <Button
+        ref={button}
         variant={surface === 'brand' ? 'link' : 'secondary'}
         isPending={pending}
         isDisabled={save.held}

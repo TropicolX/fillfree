@@ -25,14 +25,19 @@ export interface SaveJob {
   pressed: Pressed;
   /** Set by "Skip" or "Done", so what says it's kept can take the focus the press had. */
   back: boolean;
+  /** Set by "Undo", so "Save this job" can take the focus it had. */
+  undone: boolean;
   save: () => void;
+  /** "Undo" on the saved job: what the save made comes off. Whether it did. */
+  undo: () => Promise<boolean>;
   /** "Skip" or "Done" on the saved job: the panel as it was, with the job kept. */
   done: () => void;
   /**
    * Back from a job saved another way (the page's menu): whether it's kept is looked up again,
-   * and what says it's kept takes the focus "Skip" or "Done" had.
+   * and what says it's kept takes the focus "Skip" or "Done" had, or "Save this job" the focus
+   * "Undo" had, where it was `undone`.
    */
-  lookAgain: () => void;
+  lookAgain: (undone?: boolean) => void;
   /** Keeps what drew them to a job saved, by its application's ID: whether it was kept. */
   keepWhy: (id: string, why: Why | undefined) => Promise<boolean>;
 }
@@ -42,6 +47,7 @@ interface State {
   kept: KeptJob | null | undefined;
   pressed: Pressed;
   back: boolean;
+  undone: boolean;
   /** How many times it's been looked up again. */
   looks: number;
 }
@@ -61,6 +67,7 @@ const fresh = (key: string | undefined): State => ({
   kept: undefined,
   pressed: READY,
   back: false,
+  undone: false,
   looks: 0,
 });
 
@@ -118,9 +125,10 @@ export function useSaveJob(
     kept: pressed.is === 'saving' ? null : shown.kept,
     pressed,
     back: shown.back,
+    undone: shown.undone,
     save: () => {
       if (held || saving === undefined || job === undefined) return;
-      setState((was) => ({ ...was, pressed: { is: 'saving' }, back: false }));
+      setState((was) => ({ ...was, pressed: { is: 'saving' }, back: false, undone: false }));
       void saving.save(job.tabId, job.frame).then((pressed) => {
         setState((was) => (was.key === key ? { ...was, pressed } : was));
       });
@@ -132,8 +140,24 @@ export function useSaveJob(
           : was,
       );
     },
-    lookAgain: () => {
-      setState((was) => ({ ...was, kept: undefined, back: true, looks: was.looks + 1 }));
+    undo: async () => {
+      if (shown.pressed.is !== 'saved') return false;
+      const off = (await saving?.unsave?.(shown.pressed.job)) ?? false;
+      if (off) {
+        setState((was) =>
+          was.key === key ? { ...was, kept: null, pressed: READY, undone: true } : was,
+        );
+      }
+      return off;
+    },
+    lookAgain: (undone = false) => {
+      setState((was) => ({
+        ...was,
+        kept: undefined,
+        back: !undone,
+        undone,
+        looks: was.looks + 1,
+      }));
     },
     keepWhy: (id, why) => saving?.keepWhy(id, why) ?? Promise.resolve(false),
   };

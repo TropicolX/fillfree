@@ -135,6 +135,22 @@ describe('a job saved from the page’s menu, beside a page fillfree can’t see
     expect(dropped).toEqual([7]);
   });
 
+  it('takes the job off at “Undo”, and shows the panel as it was', async () => {
+    const { menu, dropped } = pressesOf({ 7: { is: 'saved', job: { ...SAVED, made: {} } } });
+    const undone: string[] = [];
+    const unsave = ({ id }: SavedJob) => {
+      undone.push(id);
+      return Promise.resolve(true);
+    };
+    await besideOf(ELSEWHERE, menu, { ...savingOf(), unsave });
+
+    await userEvent.click(page.getByRole('button', { name: 'Undo' }));
+
+    await expect.element(empty()).toHaveFocus();
+    expect(undone).toEqual(['a1']);
+    expect(dropped).toEqual([7]);
+  });
+
   it('shows the job’s score as it’s saved, from what’s kept of it', async () => {
     const { menu } = pressesOf({ 7: { is: 'saved', job: SAVED } });
     const fit = { score: 82, fits: [], gaps: [], words: [] };
@@ -241,6 +257,15 @@ describe('a job saved from the page’s menu, beside a page fillfree reads by it
     const inThem = page.getByRole('status').filter({ hasText: 'In your applications' });
     await expect.element(inThem).toHaveFocus();
     expect(page.getByRole('button', { name: 'Save this job' }).elements()).toHaveLength(0);
+  });
+
+  it('gives “Save this job” the focus after “Undo”', async () => {
+    const { menu } = pressesOf({ 7: { is: 'saved', job: { ...SAVED, made: {} } } });
+    await besideOf(form, menu, { ...savingOf(), unsave: () => Promise.resolve(true) });
+
+    await userEvent.click(page.getByRole('button', { name: 'Undo' }));
+
+    await expect.element(page.getByRole('button', { name: 'Save this job' })).toHaveFocus();
   });
 
   it('keeps a run’s account after “Skip” on a job saved from the menu once the form is filled', async () => {

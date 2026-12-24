@@ -508,6 +508,12 @@ export const ERRORS = {
     cause: 'Undoing the delete of an application didn’t put it back on the board.',
     words: 'fillfree couldn’t put that application back. Try again.',
   },
+  saveNotUndone: {
+    code: 'E193',
+    cause:
+      'Undoing a save, on the job just saved from the side panel, didn’t take the job off, so it stays saved.',
+    words: 'fillfree couldn’t undo that save. Try again.',
+  },
   sharedUnchanged: {
     code: 'E188',
     cause:
