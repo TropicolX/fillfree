@@ -304,7 +304,7 @@ for (const scheme of SCHEMES) {
     await shoot(panel, scheme, 'agent-ready-to-submit');
 
     // Taken out, the form's view says how that went, ready to fill again: here, as after a fill,
-    // with the board's lists it can't empty named.
+    // with the board's one list that keeps its choice named.
     await panel.getByRole('button', { name: 'Undo the fill' }).click();
     await expect(panel.getByRole('button', { name: 'Fill it' })).toBeVisible();
     await expect(

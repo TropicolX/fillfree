@@ -99,7 +99,7 @@ function key(field: Element, name: string) {
 }
 
 /** A combobox's own text field: itself, or the one inside a wrapper that is the combobox. */
-const inputOf = (box: Element) =>
+export const inputOf = (box: Element) =>
   box instanceof HTMLInputElement ? box : box.querySelector('input');
 
 /** What a list is worked through: its own text field, or a list asked as a button, the button. */
@@ -167,6 +167,25 @@ async function shutList(box: Element, input: HTMLElement) {
   await later(25);
   const open = [box, input].some((each) => each.getAttribute('aria-expanded') === 'true');
   if (open || optionsShown(box, input).length > 0) leave(input);
+}
+
+/**
+ * Clears a list that shows its choice beside a field left empty, as a person at the keyboard
+ * does: Backspace in the field. react-select's lists take it, so Greenhouse's do, and open their
+ * menu with it, so the list is left after. One that keeps its choice (Greenhouse's "Country" does)
+ * is left as it was. A field that holds its choice as words isn't touched: typing nothing into it
+ * wouldn't say what its site still holds. Says whether the list shows no choice now.
+ */
+export async function clearList(box: Element): Promise<boolean> {
+  const input = inputOf(box);
+  if (input?.value !== '') return false;
+  input.focus();
+  key(input, 'Backspace');
+  const until = Date.now() + CHOICE_WAIT;
+  while (shownChoice(input) !== '' && Date.now() < until) await later(25);
+  leave(input);
+  await later(25);
+  return shownChoice(input) === '';
 }
 
 /**

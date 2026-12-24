@@ -38,6 +38,43 @@ function heard(element: Element | null) {
   return counts;
 }
 
+/**
+ * A list as Greenhouse draws one with a choice made: the choice beside a text field that stays
+ * empty, the field a few pixels wide, and buttons at the end. Backspace in the field clears it and
+ * opens its menu, as react-select does, unless it's one that keeps its choice.
+ */
+function siteList(label: string, choice: string, { clears = true } = {}) {
+  const id = label.toLowerCase().replace(/\W+/g, '-');
+  const root = page(`
+    <label for="${id}">${label}</label>
+    <div class="control" style="display: flex">
+      <div style="display: grid">
+        <div class="single-value" style="grid-area: 1 / 1">${choice}</div>
+        <div style="grid-area: 1 / 1">
+          <input id="${id}" role="combobox" aria-autocomplete="list" aria-expanded="false"
+            style="width: 4px; border: 0; padding: 0">
+        </div>
+      </div>
+      ${clears ? '<button type="button" aria-label="Clear selections">×</button>' : ''}
+      <button type="button" aria-label="Toggle flyout">▾</button>
+    </div>`);
+  const input = root.querySelector('input');
+  const shown = root.querySelector('.single-value');
+  if (input === null || shown === null) throw new Error('no list');
+  const keys: string[] = [];
+  input.addEventListener('keydown', ({ key }) => {
+    keys.push(key);
+    input.setAttribute('aria-expanded', 'true');
+    if (key !== 'Backspace' || !clears) return;
+    shown.className = 'placeholder';
+    shown.textContent = 'Select...';
+  });
+  input.addEventListener('blur', () => {
+    input.setAttribute('aria-expanded', 'false');
+  });
+  return { root, input, keys };
+}
+
 const EDITOR = `<div id="note" contenteditable="true" role="textbox" aria-label="A note"></div>`;
 
 describe('taking out what fillfree put in', () => {
@@ -94,6 +131,62 @@ describe('taking out what fillfree put in', () => {
     expect(await empty(field('Boat'), 'A tug', ids)).toEqual({ done: false, why: 'changed' });
     expect(await empty(field('Boat'), 'A ferry', ids)).toEqual({ done: true });
     expect(boat?.selectedIndex).toBe(-1);
+  });
+
+  it('clears a site’s own list by Backspace in it, as a person would, and leaves it shut', async () => {
+    const list = siteList('Willing to travel?', 'Yes');
+    const { ids, field } = read(list.root);
+    expect(field('Willing to travel?').value).toBe('Yes');
+
+    expect(await empty(field('Willing to travel?'), 'Yes', ids)).toEqual({ done: true });
+
+    expect(field('Willing to travel?').value).toBe('');
+    expect(list.input.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).not.toBe(list.input);
+  });
+
+  it('leaves a list that holds another choice by now, and one that keeps its choice', async () => {
+    const list = siteList('Willing to travel?', 'No');
+    const kept = siteList('Country', 'Norway', { clears: false });
+    const { ids, field } = read(document.body);
+
+    expect(await empty(field('Willing to travel?'), 'Yes', ids)).toEqual({
+      done: false,
+      why: 'changed',
+    });
+    expect(list.keys).toEqual([]);
+    expect(await empty(field('Country'), 'Norway', ids)).toEqual({ done: false, why: 'not-yet' });
+
+    expect(field('Willing to travel?').value).toBe('No');
+    expect(field('Country').value).toBe('Norway');
+    expect(kept.input.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('leaves a list that’s locked, on itself or on the text field in its wrapper, and a typeahead that holds its choice as words', async () => {
+    const list = siteList('Willing to travel?', 'Yes');
+    list.input.disabled = true;
+    // The older way of marking a list: the box round the text field is the combobox.
+    const wrapped = siteList('Willing to sail?', 'Yes');
+    wrapped.input.removeAttribute('role');
+    wrapped.input.disabled = true;
+    const wrapper = wrapped.root.querySelector('.control');
+    wrapper?.setAttribute('role', 'combobox');
+    wrapper?.setAttribute('aria-label', 'Willing to sail?');
+    const typeahead = page(`
+      <label for="town">Town</label>
+      <input id="town" role="combobox" aria-expanded="false" value="Bergen">`);
+    const { ids, field } = read(document.body);
+
+    expect(await empty(field('Willing to travel?'), 'Yes', ids)).toEqual({
+      done: false,
+      why: 'locked',
+    });
+    const sail = field('Willing to sail?');
+    expect(sail.kind).toBe('combobox');
+    expect(await empty(sail, String(sail.value), ids)).toEqual({ done: false, why: 'locked' });
+    expect(await empty(field('Town'), 'Bergen', ids)).toEqual({ done: false, why: 'not-yet' });
+    expect([...list.keys, ...wrapped.keys]).toEqual([]);
+    expect(typeahead.querySelector('input')?.value).toBe('Bergen');
   });
 
   it('leaves a radio button pressed, and says it can’t take that out: a person can’t uncheck one either', async () => {
