@@ -24,6 +24,11 @@
   font: var(--type-field-label);
 }
 
+/* The first starts the posting, level with what's beside it. */
+.part:first-child > .heading:first-child {
+  margin-top: 0;
+}
+
 .line {
   margin: 0;
   font: var(--type-body-wrap);
