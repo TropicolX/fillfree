@@ -150,9 +150,6 @@ export function AgentView({
     : undefined;
   const asked = form?.seen.steps.find((step) => step.field.id === card?.id);
   const asking = here && (card !== undefined || form.seen.opening !== null);
-  // The head folds while one of its cards asks, once the run has been seen stopped, as a fill's
-  // does (DESIGN 7, "A question gets the panel's room").
-  const { held: waits, asking: folded, cameBack } = useAsking(asking, busy);
   // Once a card has been dealt with, the next takes focus; after the last, the page's name does.
   // Each stop starts afresh: its first card comes as the run ends, where focus goes to the name.
   const [dealt, setDealt] = useState(false);
@@ -179,6 +176,13 @@ export function AgentView({
     ? stoppedOn.filter(({ id }) => !cardedHere.includes(id) || left.includes(id))
     : undefined;
   const handOver = reading ? undefined : handOverOf(state, forPage);
+  // The head folds while a card asks, the form's or its own, once the run has been seen stopped, as
+  // it does after a fill (DESIGN 7, "A question gets the panel's room").
+  const {
+    held: waits,
+    asking: folded,
+    cameBack,
+  } = useAsking(asking || handOver !== undefined, busy);
   const site =
     state.is === 'ended' &&
     state.ending.why === 'paused' &&
@@ -227,7 +231,8 @@ export function AgentView({
             agentStatus(state)
           }
           className={styles['status']}
-          heard={folded}
+          // Its own card asks to go on, or for something on the page: the line says which.
+          heard={folded && asking}
         >
           <FinishWeek
             week={sends?.week}
@@ -265,7 +270,7 @@ export function AgentView({
           {...form.actions}
         />
       )}
-      {handOver !== undefined && !asking && (
+      {handOver !== undefined && !asking && !waits && (
         <OneForYou
           question={handOver.question}
           answers={handOver.back === undefined ? [handOver.go] : [handOver.go, handOver.back]}
