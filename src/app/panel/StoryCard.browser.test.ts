@@ -830,6 +830,46 @@ describe('the story card', () => {
       await expect.element(page.getByLabelText('What was your part?')).toHaveValue('I swapped');
     });
 
+    it('says a piece once where they go back and put it in the story itself', async () => {
+      const { kept } = show(undefined, () => Promise.resolve(['redid the rota']));
+      await tellIt(SHORT);
+      await userEvent.fill(page.getByLabelText('What was your part?'), 'I redid the rota');
+      await press('Next');
+      await press(/Shipped on time/);
+      await sees('What I heard');
+      await back();
+      await back();
+      await back();
+      // Their part and how it ended are in it now, so neither is asked, or said after it.
+      const whole = `${SHORT} I redid the rota, and in the end we were a day late.`;
+      await userEvent.fill(page.getByLabelText(TELL), whole);
+      await press('Next');
+      await sees('Roughly how much?');
+      expect(kept.at(-1)).toStrictEqual({ words: whole, part: undefined, ending: undefined });
+      await press('%');
+      await userEvent.fill(page.getByLabelText('How much?'), '12');
+      await press('Add it');
+      await sees('What I heard');
+
+      // Taken out of the words again, each is asked again, with nothing picked for it.
+      await back();
+      await back();
+      await back();
+      await userEvent.fill(page.getByLabelText(TELL), SHORT);
+      await press('Next');
+      await expect.element(page.getByLabelText('What was your part?')).toBeVisible();
+      await press('Skip');
+      await sees('How did it end?');
+      expect([picked(), has('Skip')]).toEqual([undefined, true]);
+      // A figure still isn't in the words, so it's still theirs.
+      expect(kept.at(-1)).toMatchObject({ words: SHORT, figure: '12%' });
+      await back();
+      await back();
+      await userEvent.fill(page.getByLabelText(TELL), `${SHORT} We were 9 short.`);
+      await press('Next');
+      expect(kept.at(-1)?.figure).toBeUndefined();
+    });
+
     it('goes back from an amount to its unit, and asks another unit’s afresh', async () => {
       // With an AI, so the figure isn't the last thing asked.
       const { kept } = show(undefined, () => Promise.resolve(['rewrote the rota']));

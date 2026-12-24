@@ -8,7 +8,7 @@ import { Pills } from '../../ui/components/Pills';
 import type { PillChoice } from '../../ui/components/pill-choices';
 import { SayIt, type Speech } from '../../ui/components/SayIt';
 import type { Said, Where } from '../../bank/entry';
-import { asksAboutFailure } from '../../questions/gaps';
+import { asksAboutFailure, piecesIn } from '../../questions/gaps';
 import { ComesIn } from './ComesIn';
 import { heardOnce } from './heard-once';
 import { NO_IDEA, NOT_SURE, storyFields, unitOf, withPiece, type StoryDraft } from './story';
@@ -225,11 +225,14 @@ export function StoryCard({
     const people = hear === undefined ? [] : unplaced([said], known);
     // Someone placed already and still in it stays as they said; one no longer in it goes.
     const placed = story.people?.filter(({ name }) => people.some((one) => one.name === name));
-    const told = withPiece(story, 'words', said === '' ? undefined : said);
-    return {
-      told: withPiece(told, 'people', placed?.length === 0 ? undefined : placed),
-      people,
-    };
+    let told = withPiece(story, 'words', said === '' ? undefined : said);
+    told = withPiece(told, 'people', placed?.length === 0 ? undefined : placed);
+    // A piece they've since put in the story itself isn't said again after it.
+    const says = piecesIn(said);
+    if (says.has('part')) told = withPiece(told, 'part', undefined);
+    if (says.has('ending')) told = withPiece(told, 'ending', undefined);
+    if (says.has('number')) told = withPiece(told, 'figure', undefined);
+    return { told, people };
   };
 
   /** "Next" on the box: who's in it is asked first, two at most, where there's an AI to hear it. */
@@ -348,19 +351,20 @@ export function StoryCard({
   const who = place === 'who-1' ? asks[0] : place === 'who-2' ? asks[1] : undefined;
   const said = story.people?.find(({ name }) => name === who?.name);
 
-  /** Whether the question on show has been answered, as it is where they've gone back to it. */
-  const given =
-    place === 'tell'
-      ? story.words !== undefined
-      : place === 'part'
-        ? story.part !== undefined
-        : place === 'number'
-          ? picks.number === NO_IDEA || story.figure !== undefined
-          : place === 'amount'
-            ? story.figure !== undefined
-            : who !== undefined
-              ? said !== undefined
-              : place !== 'check' && picks[place as keyof Picks] !== undefined;
+  /** Whether each question has been answered, as it may be where they've gone back to it. */
+  const answered: Readonly<Record<Place, boolean>> = {
+    spark: picks.spark !== undefined,
+    where: picks.where !== undefined,
+    tell: story.words !== undefined,
+    'who-1': said !== undefined,
+    'who-2': said !== undefined,
+    part: story.part !== undefined,
+    ending: story.ending !== undefined || picks.ending === NOT_SURE,
+    number: story.figure !== undefined || picks.number === NO_IDEA,
+    amount: story.figure !== undefined,
+    check: false,
+  };
+  const given = answered[place];
 
   /** "Skip" passes the question on show, and "Keep it" one they've answered, as it is. */
   const pass = () => {
@@ -519,7 +523,7 @@ export function StoryCard({
             story={story}
             place={place}
             way={from !== undefined && isGap(from) ? way : undefined}
-            ending={picks.ending}
+            ending={answered.ending ? picks.ending : undefined}
             unit={picks.number}
             boxes={boxes}
             onType={(box, typed) => {
