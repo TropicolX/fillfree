@@ -499,7 +499,7 @@ describe('saving the job open on LinkedIn', () => {
     await expect.poll(cameFrom).toEqual(new Set(['translateX(-12px)']));
 
     await saveButton().click();
-    answer({ is: 'saved', job: SAVED });
+    answer({ is: 'saved', job: unpaid });
     await expect.element(page.getByText('Saved to your applications.')).toBeVisible();
     animate.mockClear();
     await page.getByRole('button', { name: 'Skip' }).click();
