@@ -106,6 +106,35 @@ test('shows the notice after the first sign-in only', async ({ page, extensionId
   await expect(welcome(page)).toHaveCount(0);
 });
 
+test('keeps the tile’s question filled in while they’re on OpenAI’s page, till they press “Stop”', async ({
+  auth: { server },
+  page,
+  context,
+  extensionId,
+}) => {
+  server.person.waits = true;
+  await open(page, extensionId);
+  /** How much of "ChatGPT?" the highlighter covers, none to all. */
+  const filled = () =>
+    page.getByText('ChatGPT?', { exact: true }).evaluate((words) => {
+      const { transform } = getComputedStyle(words, '::before');
+      return transform === 'none' ? 1 : new DOMMatrix(transform).a;
+    });
+  expect(await filled()).toBe(0);
+
+  const opened = context.waitForEvent('page');
+  await chatGpt(page).getByRole('button', { name: 'Continue with ChatGPT' }).click();
+  const signIn = await opened;
+  await expect(chatGpt(page)).toContainText('Finish signing in on OpenAI’s page');
+  await page.mouse.move(0, 0);
+  await expect.poll(filled).toBe(1);
+
+  await chatGpt(page).getByRole('button', { name: 'Stop' }).click();
+  await expect.poll(() => signIn.isClosed()).toBe(true);
+  await expect(chatGpt(page).getByRole('button', { name: 'Continue with ChatGPT' })).toBeFocused();
+  expect(await storedSetting(page, 'aiConnections')).toBeUndefined();
+});
+
 test("says nothing was connected, quietly, when the person says no on OpenAI's page", async ({
   auth: { server },
   page,

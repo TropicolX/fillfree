@@ -77,6 +77,10 @@ async function bodyOf(request: IncomingMessage): Promise<string> {
 async function answerAuth(server: MockAuthServer, request: IncomingMessage): Promise<Reply> {
   const url = `https://auth.openai.com${request.url ?? '/'}`;
   if (url.startsWith('https://auth.openai.com/api/accounts/authorize?')) {
+    if (server.person.waits === true) {
+      const page = '<!doctype html><title>OpenAI</title><p>sign in to OpenAI</p>';
+      return { status: 200, headers: { 'content-type': 'text/html' }, body: page };
+    }
     return { status: 302, headers: { location: server.signIn(url) }, body: '' };
   }
   if (url === 'https://auth.openai.com/favicon.ico') return { status: 404, headers: {}, body: '' };

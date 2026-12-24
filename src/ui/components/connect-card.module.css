@@ -62,12 +62,6 @@
   text-wrap: pretty;
 }
 
-/* Who a way in is for, before what it is ("Paying for ChatGPT?"): in the text's colour. */
-.line strong {
-  color: var(--panel-text);
-  font-weight: 600;
-}
-
 /* A row, so the button keeps its own width rather than stretching across the card, at the card's
    foot, so a row of cards has its buttons on one line. */
 .action {
@@ -152,6 +146,63 @@
     grid-column: 2;
     place-self: baseline end;
   }
+}
+
+/* An answer to the step's question, led by it: a tile, the question at the size "answer once" asks
+   its own. Its rows are close, so with the other ways open the whole step still fits a 900px
+   window. Connected, beside another tile, it's drawn at the same sizes. */
+.card[data-shape='tile'] {
+  gap: var(--space-3);
+  padding: var(--space-6);
+}
+
+.card[data-shape='tile'] .title {
+  font: var(--type-card-question);
+  letter-spacing: var(--type-card-question-tracking);
+}
+
+.card[data-shape='tile'] :is(.line, .note) {
+  font: var(--type-question);
+}
+
+.card[data-shape='tile'] .action {
+  padding-top: var(--space-1);
+}
+
+.card[data-shape='tile'] .badge {
+  top: var(--space-6);
+  right: var(--space-6);
+}
+
+/* The question's last words, filled in with the highlighter as their answer is pointed at, and for
+   as long as it's connecting. */
+.marked {
+  position: relative;
+  z-index: 0;
+  white-space: nowrap;
+  transition: color var(--duration-quick) var(--ease-out);
+}
+
+.marked::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 calc(-1 * var(--space-1)) calc(-1 * var(--space-0-5));
+  border-radius: var(--radius-highlight-title);
+  background: var(--highlighter);
+  content: '';
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform var(--duration-base) var(--ease-out);
+}
+
+.card[data-connecting] .marked,
+.card:has(> .action > :is([data-hovered], [data-focus-visible], [data-pressed])) .marked {
+  color: var(--on-highlighter);
+}
+
+.card[data-connecting] .marked::before,
+.card:has(> .action > :is([data-hovered], [data-focus-visible], [data-pressed])) .marked::before {
+  transform: none;
 }
 
 /* A way in after the main two, a row of the list under them: on the page itself, its words on the

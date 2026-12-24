@@ -40,8 +40,8 @@ const oauthError = (error: string, status = 400) =>
   Response.json({ error, error_description: error }, { status });
 
 export class MockAuthServer {
-  /** What the person does on the next sign-in page, and the email their account has. */
-  person: { declines?: boolean; withoutPlan?: boolean; email?: string } = {};
+  /** What the person does on the next sign-in page (`waits`: they stay on it), and their email. */
+  person: { declines?: boolean; waits?: boolean; withoutPlan?: boolean; email?: string } = {};
   /** The server's clock, for the times in its ID tokens. */
   now: () => number = Date.now;
   /** How many times its signing keys were fetched. */

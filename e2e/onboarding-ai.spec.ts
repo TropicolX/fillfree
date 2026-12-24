@@ -68,10 +68,11 @@ test('offers the ways in, in order, the two it recommends first, the rest a pres
 }) => {
   await openAiStep(page, extensionId);
 
-  // The plan they pay for, or else free models, then a link to the others.
+  // The plan they pay for, or else free models, each led by its question, then a link to the
+  // others.
   await expect(page.getByRole('heading', { level: 2 })).toHaveText([
-    'Your ChatGPT plan',
-    'Free AI with OpenRouter',
+    'Paying for ChatGPT?',
+    'Not paying?',
     'Other ways to connect',
   ]);
   await expect(otherWays(page)).toHaveAttribute('aria-expanded', 'false');
@@ -120,8 +121,8 @@ test('each way in says what it is and what it costs, in one plain line, and no A
   await openAiStep(page, extensionId, 'downloadable');
   await otherWays(page).click();
   for (const [title, line] of [
-    ['Your ChatGPT plan', 'Paying for ChatGPT? Use the Plus or Pro plan you already have.'],
-    ['Free AI with OpenRouter', 'Not paying? Free models with a free account. No card needed.'],
+    ['Your ChatGPT plan', 'Use the Plus or Pro plan you already have.'],
+    ['Free AI with OpenRouter', 'Use OpenRouter’s free models, with a free account and no card.'],
     // What Google's free tier costs is what it may do with what's sent, so its line says so.
     ['A free Gemini key', 'Free from Google, which may use what you send.'],
     [
@@ -351,12 +352,48 @@ test("says so when the person says no on OpenRouter's page, and keeps nothing", 
   // Saying no was the person's choice, not a failure: it reads like the card's line, not in red.
   const colourOf = (text: typeof said) =>
     text.evaluate((element) => getComputedStyle(element).color);
-  // The line itself, not its "Not paying?", which is set darker.
-  const line = openRouterCard.getByText(/Free models with a free account/);
+  const line = openRouterCard.getByText(/^Use OpenRouter’s free models/);
   expect(await colourOf(said)).toBe(await colourOf(line));
   await expect(openRouterCard.getByRole('button', { name: 'Connect OpenRouter' })).toBeFocused();
   expect(openRouter.seen.exchanges).toBe(0);
   expect(await storedSetting(page, 'aiConnections')).toBeUndefined();
+});
+
+test('fills in a tile’s question while its button is pointed at, and for as long as it’s connecting', async ({
+  page,
+  context,
+  extensionId,
+  openRouter,
+}) => {
+  openRouter.person.waits = true;
+  await openAiStep(page, extensionId);
+  const openRouterCard = card(page, 'Free AI with OpenRouter');
+  /** How much of a question's marked words the highlighter covers, none to all, and their box. */
+  const filled = (question: string) =>
+    page.getByText(question, { exact: true }).evaluate((words) => {
+      const { transform } = getComputedStyle(words, '::before');
+      const { x, y, width } = words.getBoundingClientRect();
+      return { across: transform === 'none' ? 1 : new DOMMatrix(transform).a, box: [x, y, width] };
+    });
+  const across = async (question: string) => (await filled(question)).across;
+  const still = (await filled('Not paying?')).box;
+  expect(await across('Not paying?')).toBe(0);
+
+  await openRouterCard.getByRole('button', { name: 'Connect OpenRouter' }).hover();
+  await expect.poll(() => across('Not paying?')).toBe(1);
+  // Its own answer's alone, and nothing moves for it.
+  expect(await across('ChatGPT?')).toBe(0);
+  expect((await filled('Not paying?')).box).toEqual(still);
+  await page.mouse.move(0, 0);
+  await expect.poll(() => across('Not paying?')).toBe(0);
+
+  // Pressed, it stays filled in, wherever the pointer goes, till the sign-in ends.
+  const opened = context.waitForEvent('page');
+  await openRouterCard.getByRole('button', { name: 'Connect OpenRouter' }).click();
+  await opened;
+  await page.mouse.move(0, 0);
+  await expect(openRouterCard.getByRole('button', { name: 'Stop' })).toBeVisible();
+  await expect.poll(() => across('Not paying?')).toBe(1);
 });
 
 test('stops a sign-in the person leaves, and closes its tab', async ({
@@ -752,13 +789,23 @@ test('once an AI is connected, the ways not chosen fold under “Use a different
 
   await different.click();
   await expect(different).toHaveAttribute('aria-expanded', 'true');
-  // Each in its place, in SPEC 2.3's order, the others a press away as before anything was chosen.
+  // Each in its place, in SPEC 2.3's order, the one in use by its name, the others a press away as
+  // before anything was chosen.
   await expect(ways).toHaveText([
-    'Your ChatGPT plan',
+    'Paying for ChatGPT?',
     'Free AI with OpenRouter',
     'Other ways to connect',
   ]);
   await expect(page.getByRole('heading', { level: 3 })).toHaveCount(0);
+  // The one in use, beside a tile, is drawn at a tile's sizes; on its own it's a card again.
+  const drawn = (title: string) =>
+    card(page, title).evaluate((box) => {
+      const heading = box.querySelector('h2');
+      if (heading === null) throw new Error('No heading.');
+      return [getComputedStyle(box).paddingLeft, getComputedStyle(heading).fontSize];
+    });
+  const inUse = await drawn('Free AI with OpenRouter');
+  expect(inUse).toEqual(await drawn('Your ChatGPT plan'));
   await otherWays(page).click();
   await expect(page.getByRole('heading', { level: 3 })).toHaveText([
     'A free Gemini key',
@@ -767,6 +814,7 @@ test('once an AI is connected, the ways not chosen fold under “Use a different
   ]);
   await different.click();
   await expect(ways).toHaveText(['Free AI with OpenRouter']);
+  expect(await drawn('Free AI with OpenRouter')).not.toEqual(inUse);
 });
 
 test('with one of the other ways in use, “Use a different AI” shows the others open under their title', async ({
@@ -782,8 +830,8 @@ test('with one of the other ways in use, “Use a different AI” shows the othe
   // The one in use sits among the others, so they're shown, under a plain title, with no link to
   // open what's already open.
   await expect(page.getByRole('heading', { level: 2 })).toHaveText([
-    'Your ChatGPT plan',
-    'Free AI with OpenRouter',
+    'Paying for ChatGPT?',
+    'Not paying?',
     'Other ways',
   ]);
   await expect(otherWays(page)).toHaveCount(0);
