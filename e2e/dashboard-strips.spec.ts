@@ -22,6 +22,29 @@ const DAY = 86_400_000;
 test.skip(OUT === undefined, 'Run with GALLERY_DIR set, to keep the pictures.');
 test.use({ grantedSites: [`${CALENDARS}/*`] });
 
+const EMPLOYERS = [
+  'Alder Freight',
+  'Beacon Tiles',
+  'Copperfield Post',
+  'Driftwood Audio',
+  'Elmbridge Rail',
+  'Fernhill Labs',
+  'Gullwing Tools',
+  'Hazel & Pike',
+  'Inkwell Maps',
+  'Juniper Kilns',
+  'Kestrel Cargo',
+  'Larkspur Health',
+  'Millrace Energy',
+  'Northgate Looms',
+  'Oakum Boats',
+  'Pebble Street',
+].map((company) => ({
+  board: 'greenhouse',
+  name: company.toLowerCase().replace(/\W+/gu, ''),
+  company,
+}));
+
 /** The times an entrance or a glide is shot at, and those of a quick fade. */
 const GLIDE = [0, 80, 160, 320] as const;
 const QUICK = [0, 40, 80, 160] as const;
@@ -411,6 +434,8 @@ test('strips of the settings: every employer shown, and a switch flipped', async
   test.setTimeout(180_000);
   await setUp(page);
   await fillDashboard(page, context, extensionId);
+  // Invented employers, as many as fillfree starts with: this strip opens the whole list.
+  await putRecord(page, 'fillfree', 'settings', { key: 'feedEmployers', value: EMPLOYERS });
   await openPage(page, extensionId, 'settings', true);
   // The employers' list, not the questions fillfree hasn't asked, which folds too.
   const all = page.locator('button[aria-controls="settings-feed-employers"]');
