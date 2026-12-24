@@ -2,7 +2,7 @@ import { createElement, type ReactElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
-import { page, userEvent } from 'vitest/browser';
+import { page } from 'vitest/browser';
 import '../tokens.css';
 import '../base.css';
 import { withMotion } from '../browser-test-motion';
@@ -133,16 +133,20 @@ describe('pills that hold a pick till it’s seen', () => {
     const press = (words: string) => {
       (page.getByRole('button', { name: words }).element() as HTMLElement).click();
     };
+    /** A number key, at once too: one sent through the browser took as long as the hold on CI. */
+    const pressKey = (key: string) => {
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    };
     const taken = () =>
       [...(host?.querySelectorAll('button[data-picked][data-landing]') ?? [])].map(
         (each) => each.querySelector('span:last-of-type')?.textContent,
       );
-    return { picks, press, taken };
+    return { picks, press, pressKey, taken };
   }
 
   it('fill the one pressed before handing it on, once, whatever’s pressed meanwhile', async () => {
     await withMotion();
-    const { picks, press, taken } = held();
+    const { picks, press, pressKey, taken } = held();
 
     press('Late but better');
     await expect.poll(taken).toEqual(['Late but better']);
@@ -152,7 +156,9 @@ describe('pills that hold a pick till it’s seen', () => {
     expect(picks).toEqual([]);
 
     press('Shipped on time');
-    await userEvent.keyboard('3');
+    pressKey('3');
+    // Drawn since, so a second pick taken would show.
+    await new Promise(requestAnimationFrame);
     expect(taken()).toEqual(['Late but better']);
 
     await expect.poll(() => picks).toEqual(['Late but better']);
