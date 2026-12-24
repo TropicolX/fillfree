@@ -1,6 +1,10 @@
 /* Settings' "Your AI": a row a connection, its name and model, and where it stands. Every value is
    a token. */
 
+.toDo[data-unread] {
+  visibility: hidden;
+}
+
 /* One grid for every row, a column a link, so "Test it", "Change key" and "Remove" each stand in
    the same place on every row, whichever of them a row has. No gap between columns: the parts
    keep their own room after them, so a column no row uses, as "Change key"'s is with no key

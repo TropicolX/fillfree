@@ -244,7 +244,13 @@ export function YourAi({
         <>
           fillfree uses one AI for what only words can answer, like what you’re looking for in your
           next role.
-          {shown?.all.length !== 0 && ' Check that it works, or choose another.'}
+          {/* Its place is kept while the list is read, so nothing under it moves as it comes. */}
+          {loaded !== 'failed' && shown?.all.length !== 0 && (
+            <span className={styles['toDo']} data-unread={shown === undefined || undefined}>
+              {' '}
+              Check that it works, or choose another.
+            </span>
+          )}
         </>
       }
     >
