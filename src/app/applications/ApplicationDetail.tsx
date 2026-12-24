@@ -12,7 +12,7 @@ import type { KeptInterview } from '../../calendars/kept-interviews';
 import { ERRORS } from '../../errors/errors';
 import { ErrorCode, ShownAt } from '../../errors/Failure';
 import { logger } from '../../lib/logger';
-import type { Stage } from '../../tracker/record';
+import type { ApplicationRecord, Stage } from '../../tracker/record';
 import { ButtonLink } from '../../ui/components/Button';
 import { Skeleton } from '../../ui/components/Skeleton';
 import { ErrorState } from '../../ui/components/States';
@@ -63,6 +63,7 @@ export function ApplicationDetail({
   people,
   look,
   writing,
+  onDelete,
 }: {
   id: string;
   /** Each application, kept read by its id (`applicationView`). */
@@ -84,9 +85,15 @@ export function ApplicationDetail({
   look?: ((site: Site) => Promise<SiteLook>) | undefined;
   /** Writing to someone on it, from their row (`writingToThem`). */
   writing?: WritingToThem | undefined;
+  /** Deletes it and goes back to the board, saying whether it did. */
+  onDelete?: ((record: ApplicationRecord) => Promise<boolean>) | undefined;
 }) {
   const view = useMemo(() => application(id), [application, id]);
-  const reading = useSyncExternalStore(view.subscribe, view.value);
+  const read = useSyncExternalStore(view.subscribe, view.value);
+  // The application being deleted, shown as it was until the page is back on the board: the live
+  // read leaves it out as soon as the delete is kept, so it would show as gone in between.
+  const [leaving, setLeaving] = useState<Opened>();
+  const reading = leaving ?? read;
   // The stage the page's last move took it on to, for the track to fill (DESIGN, "The stage track").
   const [reached, setReached] = useState<Stage>();
   const interviewing = useMemo(() => interviews?.(id) ?? NO_INTERVIEWS, [interviews, id]);
@@ -161,6 +168,17 @@ export function ApplicationDetail({
             found={found}
             look={look}
             writing={writing}
+            onDelete={
+              onDelete === undefined || reading === undefined
+                ? undefined
+                : () => {
+                    if (leaving !== undefined) return;
+                    setLeaving(reading);
+                    void onDelete(reading.record).then((deleted) => {
+                      if (!deleted) setLeaving(undefined);
+                    });
+                  }
+            }
           />
         </div>
       )}

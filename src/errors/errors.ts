@@ -498,6 +498,16 @@ export const ERRORS = {
     cause: 'Undoing a job’s removal from the queue didn’t put it back.',
     words: 'fillfree couldn’t put that back in your queue. Try again.',
   },
+  applicationUndeleted: {
+    code: 'E191',
+    cause: 'An application wasn’t deleted, from its own page, so it stays.',
+    words: 'fillfree couldn’t delete that application. Try again.',
+  },
+  applicationUnreturned: {
+    code: 'E192',
+    cause: 'Undoing the delete of an application didn’t put it back on the board.',
+    words: 'fillfree couldn’t put that application back. Try again.',
+  },
   sharedUnchanged: {
     code: 'E188',
     cause:

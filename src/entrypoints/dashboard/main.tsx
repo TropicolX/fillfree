@@ -103,6 +103,7 @@ import { exportData, importData } from '../../storage/backup';
 import { deleteAllData, standardWipeSteps } from '../../storage/delete-all';
 import { getDb } from '../../storage/db';
 import { SettingsRepository } from '../../storage/settings';
+import { deleteApplication, putBackApplication } from '../../tracker/delete-application';
 import { RecordsRepository } from '../../tracker/records-repository';
 import { savedFor } from '../../tracker/saved-job';
 import { ChangesRepository } from '../../writing/changes-repository';
@@ -475,6 +476,10 @@ async function start() {
     adding: {
       add: (byHand) => new RecordsRepository(getDb()).addByHand(byHand),
       undo: (id) => new RecordsRepository(getDb()).delete(id),
+    },
+    deleting: {
+      delete: (id) => deleteApplication(getDb(), id),
+      putBack: (deleted) => putBackApplication(getDb(), deleted),
     },
     applicationsCsv: () => applicationsCsv(new RecordsRepository(getDb()), jobs),
     // Who an application's posting names to reach, read once a visit (DESIGN 7).

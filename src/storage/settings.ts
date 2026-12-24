@@ -172,6 +172,11 @@ const SETTINGS = {
     fallback: DEFAULT_POLICY.dailyCap,
   },
   /**
+   * When the agent sent each application the person has deleted since, for a day or two: a send
+   * still counts toward the day's cap once its record is gone.
+   */
+  deletedSends: { schema: z.array(z.number().int().nonnegative()), fallback: [] as number[] },
+  /**
    * What the person chose of how fillfree writes as them, a trait at a time (SPEC 4.14; DESIGN 7,
    * "How fillfree writes as you"): each wins over what their writing shows, until they let
    * fillfree work it out again.

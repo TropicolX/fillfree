@@ -2,6 +2,7 @@ import { postingAt, type Posting } from '../boards/posting';
 import { matchOf } from '../jobs/match';
 import type { AppDb } from '../storage/db';
 import { EntityRepository, type RepositoryOptions } from '../storage/entity-repository';
+import { SettingsRepository } from '../storage/settings';
 import { Totals } from '../totals/totals';
 import type { Held } from './held';
 import {
@@ -59,10 +60,14 @@ const atOfferBefore = ({ stage, moves, byHand, imported }: ApplicationRecord) =>
 /** When an application was sent and by whom, where it was: nothing where it wasn't. */
 type Sent = Pick<ApplicationRecord, 'sentAt' | 'sentBy'>;
 
-const sentOf = ({ sentAt, sentBy }: Sent): Sent => ({
+export const sentOf = ({ sentAt, sentBy }: Sent): Sent => ({
   ...(sentAt === undefined ? {} : { sentAt }),
   ...(sentBy === undefined ? {} : { sentBy }),
 });
+
+/** Whether fillfree's agent sent an application, not the person. */
+export const sentByAgent = ({ by, sentAt, sentBy }: ApplicationRecord) =>
+  sentAt !== undefined && (sentBy ?? by) === 'agent';
 
 /** When an application moved to `to` at `at` was sent, as the board says it. */
 function sentOnMove(was: Sent, to: Stage, at: number): Sent {
@@ -126,7 +131,7 @@ export interface SentByHand {
  * after, in the form's order. Each document in place of one of its kind. A form of steps holds
  * only its last at the send, so what it doesn't hold stays.
  */
-function heldOver(kept: Held, held: Held): Held {
+export function heldOver(kept: Held, held: Held): Held {
   const said = new Map(held.answers.map((each) => [each.question, each]));
   const answers = kept.answers.map((each) => {
     const now = said.get(each.question);
@@ -171,6 +176,13 @@ const jobKey = (page: string): string | undefined => {
     ? undefined
     : JSON.stringify([posting.board, posting.company ?? null, posting.job, posting.eu ?? null]);
 };
+
+/** Whether two addresses are one application's: the same page, or the same job on its board. */
+export function sameApplication(one: string, other: string): boolean {
+  const [page, another] = [pageOf(one), pageOf(other)];
+  const key = jobKey(page);
+  return page === another || (key !== undefined && key === jobKey(another));
+}
 
 /**
  * What tells a job already kept, as an import reads it once: the pages kept, and each
@@ -249,10 +261,12 @@ const sameJob = (one: Posting, other: Posting | undefined) =>
 /** The tracker's records, one an application's page, however often it's filled. */
 export class RecordsRepository extends EntityRepository<ApplicationRecord, RecordInput> {
   private readonly totals: Totals;
+  private readonly settings: SettingsRepository;
 
   constructor(db: AppDb, options?: RepositoryOptions) {
     super(db.records, ApplicationRecord, options);
     this.totals = new Totals(db, options);
+    this.settings = new SettingsRepository(db);
   }
 
   /**
@@ -311,15 +325,15 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
 
   /**
    * How many applications fillfree's agent has sent since a moment: those it saw go, not those
-   * the person said they sent. Its daily cap counts these (SPEC 4.9).
+   * the person said they sent, and one deleted since with them. Its daily cap counts these
+   * (SPEC 4.9).
    */
-  sentByAgentSince(since: number): Promise<number> {
-    return this.table
-      .filter(
-        ({ by, sentAt, sentBy }) =>
-          sentAt !== undefined && sentAt >= since && (sentBy ?? by) === 'agent',
-      )
+  async sentByAgentSince(since: number): Promise<number> {
+    const kept = await this.table
+      .filter((record) => sentByAgent(record) && (record.sentAt ?? 0) >= since)
       .count();
+    const deleted = await this.settings.get('deletedSends');
+    return kept + deleted.filter((at) => at >= since).length;
   }
 
   /**

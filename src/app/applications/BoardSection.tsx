@@ -1,4 +1,4 @@
-import { useCallback, useContext, useId, useRef, useState } from 'react';
+import { type Ref, useCallback, useContext, useId, useRef, useState } from 'react';
 import { Button as AriaButton } from 'react-aria-components';
 import { ERRORS } from '../../errors/errors';
 import { Failure, ShownAt } from '../../errors/Failure';
@@ -31,6 +31,7 @@ export function BoardSection({
   returning,
   onReturned,
   onDownload,
+  titleRef,
   welcome = false,
 }: {
   /** Every application as its card; nothing until they're read, "unread" where they can't be. */
@@ -46,6 +47,8 @@ export function BoardSection({
   onReturned?: () => void;
   /** Makes the CSV of every application and hands it to the browser. */
   onDownload?: () => void;
+  /** Its heading, which takes focus as an application is deleted. */
+  titleRef?: Ref<HTMLHeadingElement>;
   /**
    * The board of an empty page (DESIGN 7, "An empty page shows what comes"): its columns as they
    * will be, the first two saying what lands in them and how.
@@ -107,7 +110,7 @@ export function BoardSection({
   return (
     <section data-glide className={styles['section']} aria-labelledby={heading}>
       <div className={styles['head']}>
-        <h2 id={heading} className={styles['title']}>
+        <h2 id={heading} ref={titleRef} tabIndex={-1} className={styles['title']}>
           Your applications{' '}
           {typeof cards === 'object' && (
             <span className={styles['count']}>{figure(cards.length)}</span>
