@@ -1,17 +1,20 @@
-import { useContext, useEffect, useId, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { ERRORS } from '../../errors/errors';
 import { DashboardAddress, Failure } from '../../errors/Failure';
 import type { Why } from '../../tracker/record';
 import { Button, ButtonLink } from '../../ui/components/Button';
 import moment from '../../ui/components/moment.module.css';
 import type { Speech } from '../../ui/components/SayIt';
+import { EmptyState } from '../../ui/components/States';
 import tap from '../../ui/components/tap-card.module.css';
 import { payWords } from '../feed/job-words';
 import { hrefOf } from '../router';
-import { NamedJob } from './NamedJob';
+import type { FitHere } from './fit-here';
+import { jobHeadline, type HeadCard } from './job-headline';
 import type { SavedJob, Saving } from './saving';
 import styles from './saving.module.css';
 import { useFitOf } from './use-fit-of';
+import { Ways } from './Ways';
 import { WhyOnSave } from './WhyOnSave';
 import { DOT } from '../../lib/text';
 
@@ -67,11 +70,83 @@ export function OpenIt({
 }
 
 /**
- * A job just saved from the page beside the panel, in the place of what was there: the line that
- * says so, which takes focus so it's read out, with the way to its page in the dashboard beside
- * it, as a job kept already has, and "Undo" where the save made its application; the job as it was read, with its fit score, what its page didn't
- * show, and what drew them to it, in a card of its own. "Skip", or "Done" once they've said
- * something, puts the panel back as it was.
+ * The head card for a job just saved (DESIGN 7, "A job on LinkedIn gets the head card, and keeps
+ * it"): the job as it was read, with its fit score and what its page didn't show; then that it's
+ * kept, with the way to it in the dashboard, and "Undo" where the save made its application. `fit`
+ * is undefined while it's worked out.
+ */
+export function savedCard(
+  job: SavedJob,
+  fit: FitHere | null | undefined,
+  undo: () => Promise<boolean>,
+): HeadCard {
+  const at = [job.company, job.place].filter((part) => part !== '').join(DOT);
+  const lines = [at, job.pay === undefined ? '' : payWords(job.pay)].filter((line) => line !== '');
+  return {
+    ...jobHeadline(
+      job.title,
+      lines.length === 0
+        ? undefined
+        : lines.map((line) => (
+            <span key={line} className={styles['savedOf']}>
+              {line}
+            </span>
+          )),
+      fit,
+    ),
+    after: <Saved key="saved" job={job} undo={undo} />,
+  };
+}
+
+/** How far in a job just saved is, so it comes in from the right and goes back to the left. */
+const DEPTH = 1;
+
+/** That it's saved, which takes the focus so it's read out, the way to it, and "Undo". */
+function Saved({ job, undo }: { job: SavedJob; undo: () => Promise<boolean> }) {
+  const [stays, setStays] = useState(false);
+  const said = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    said.current?.focus();
+  }, []);
+  const missing = missingWords(job);
+  return (
+    <>
+      {missing !== undefined && (
+        <p className={styles['missing']} data-depth={DEPTH}>
+          {missing}
+        </p>
+      )}
+      <p role="status" ref={said} tabIndex={-1} className={tap['saved']} data-depth={DEPTH}>
+        <KeptTick />
+        Saved to your applications.
+      </p>
+      <Ways depth={DEPTH} links>
+        <OpenIt id={job.id} />
+        {job.made !== undefined && (
+          <Button
+            variant="link"
+            onPress={() => {
+              setStays(false);
+              void undo().then((off) => {
+                setStays(!off);
+              });
+            }}
+          >
+            Undo
+          </Button>
+        )}
+      </Ways>
+      {stays && (
+        <Failure error={ERRORS.saveNotUndone} className={styles['unsaved']} step="saving" />
+      )}
+    </>
+  );
+}
+
+/**
+ * A job just saved from a board's page or the page's own menu, in the place of what was there: its
+ * head card, and under it what drew them to it. "Skip", or "Done" once they've said something, puts
+ * the panel back as it was.
  */
 export function JobSaved({
   job,
@@ -91,49 +166,11 @@ export function JobSaved({
   undo: () => Promise<boolean>;
   onDone: () => void;
 }) {
-  const [stays, setStays] = useState(false);
-  const said = useRef<HTMLParagraphElement>(null);
-  const heading = useId();
   const fit = useFitOf(fitOf, job.id);
-  useEffect(() => {
-    said.current?.focus();
-  }, []);
-  const at = [job.company, job.place].filter((part) => part !== '').join(DOT);
-  const missing = missingWords(job);
   return (
-    <section className={styles['saved']} aria-labelledby={heading} data-depth={1}>
-      <div className={styles['savedLine']}>
-        <p role="status" ref={said} tabIndex={-1} className={tap['saved']}>
-          <KeptTick />
-          Saved to your applications.
-        </p>
-        <span className={styles['savedWays']}>
-          <OpenIt id={job.id} inLine />
-          {job.made !== undefined && (
-            <Button
-              variant="link"
-              inLine
-              onPress={() => {
-                setStays(false);
-                void undo().then((off) => {
-                  setStays(!off);
-                });
-              }}
-            >
-              Undo
-            </Button>
-          )}
-        </span>
-      </div>
-      {stays && <Failure error={ERRORS.saveNotUndone} step="saving" />}
-      <NamedJob
-        id={heading}
-        title={job.title}
-        lines={[...(at === '' ? [] : [at]), ...(job.pay === undefined ? [] : [payWords(job.pay)])]}
-        score={fit?.score}
-      />
-      {missing !== undefined && <p className={styles['missing']}>{missing}</p>}
+    <>
+      <EmptyState turns depth={DEPTH} {...savedCard(job, fit, undo)} />
       <WhyOnSave keep={(why) => keepWhy(job.id, why)} speech={speech} onDone={onDone} />
-    </section>
+    </>
   );
 }

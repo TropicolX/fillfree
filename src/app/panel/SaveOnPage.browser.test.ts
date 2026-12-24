@@ -178,7 +178,8 @@ describe('saving the job on a page fillfree reads by itself', () => {
   it('brings the job saved in from the right, and the form back from the left at “Skip”', async () => {
     await withMotion();
     const { saving, answer } = savingOf();
-    await beside(saving);
+    const fit = { score: 82, fits: [], gaps: [], words: [] };
+    await beside({ ...saving, fitOf: () => Promise.resolve(fit) });
     // Slow enough to be seen on its way, however slow the machine.
     document.querySelector('main')?.style.setProperty('--duration-base', '60s');
     const comesFrom = (view: Element) =>
@@ -192,25 +193,19 @@ describe('saving the job on a page fillfree reads by itself', () => {
     await expect.element(saved).toBeInTheDocument();
     expect(comesFrom(saved.element())).toBe('translateX(12px)');
 
-    // A press waits for what it's on to be still.
+    // A press waits for what it's on to be still, once all of it has come.
+    await expect.element(saved.getByText('Fit 82 of 100')).toBeInTheDocument();
     for (const animation of document.getAnimations()) animation.finish();
     await userEvent.click(page.getByRole('button', { name: 'Skip' }));
-    const form = page.getByRole('article', { name: TITLE });
-    await expect.element(form).toBeInTheDocument();
-    expect(comesFrom(form.element())).toBe('translateX(-12px)');
+    // The form's rows come in, its foot staying at the window's edge.
+    await expect.element(heading()).toBeInTheDocument();
+    const [first] = page.getByRole('article', { name: TITLE }).element().children;
+    expect(first && comesFrom(first)).toBe('translateX(-12px)');
   });
 
-  it('sets “Open it” on the line it ends, in that line’s type, saved and then kept', async () => {
-    const { saving, answer } = savingOf();
+  it('sets “Open it” on the line it ends, in that line’s type, where the job’s kept', async () => {
+    const { saving } = savingOf({ [ADDRESS]: 'a1' });
     await beside(saving);
-    await saveButton().click();
-    answer({ is: 'saved', job: SAVED });
-
-    const said = page.getByRole('status').filter({ hasText: 'Saved to your applications.' });
-    await expect.element(said).toBeVisible();
-    expectOneLine(said.element(), 'Saved to your applications.', openIt().element());
-
-    await userEvent.click(page.getByRole('button', { name: 'Skip' }));
     const kept = page.getByRole('status').filter({ hasText: 'In your applications' });
     await expect.element(kept).toBeVisible();
     expectOneLine(kept.element(), 'In your applications', openIt().element());
@@ -239,19 +234,26 @@ describe('saving the job on a page fillfree reads by itself', () => {
 
   it('says a save wasn’t undone, with its code, and keeps the job saved, to try again', async () => {
     const { saving, answer } = savingOf();
-    const answers = [false, true];
-    saving.unsave = () => Promise.resolve(answers.shift() ?? false);
+    const undos: ((undone: boolean) => void)[] = [];
+    saving.unsave = () =>
+      new Promise((undone) => {
+        undos.push(undone);
+      });
     await beside(saving);
     await saveButton().click();
     answer({ is: 'saved', job: { ...SAVED, made: {} } });
     const undo = page.getByRole('button', { name: 'Undo' });
 
     await userEvent.click(undo);
+    undos.shift()?.(false);
     await expect.element(page.getByText(ERRORS.saveNotUndone.words)).toBeVisible();
     await expect.element(page.getByText(/E193/u)).toBeVisible();
     await expect.element(page.getByText('Saved to your applications.')).toBeVisible();
 
+    // Tried again, what went wrong isn't said till it has.
     await userEvent.click(undo);
+    await expect.poll(() => page.getByText(ERRORS.saveNotUndone.words).elements()).toHaveLength(0);
+    undos.shift()?.(true);
     await expect.element(saveButton()).toHaveFocus();
   });
 

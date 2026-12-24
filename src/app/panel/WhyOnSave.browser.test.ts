@@ -151,18 +151,14 @@ describe('what drew them to a job, asked as it’s saved', () => {
     await expect.element(done()).toBeVisible();
   });
 
-  it('says the job is saved with the way to it beside it, and asks in a card why it’s asked before the chips', async () => {
+  it('says the job is saved, with the way to it, on the job’s card, and asks under it why it’s asked before the chips', async () => {
     const { saving } = savingOf();
     await saved(saving);
-
-    // "Open it" on the saved line, as a job kept already has it, not stranded under the job.
-    const line = page.getByRole('status').filter({ hasText: 'Saved to your applications.' });
-    const middle = (element: Element) => {
-      const { top, bottom } = element.getBoundingClientRect();
-      return (top + bottom) / 2;
-    };
-    const open = page.getByRole('link', { name: 'Open it' }).element();
-    expect(Math.abs(middle(open) - middle(line.element()))).toBeLessThan(2);
+    const job = page.getByRole('region', { name: SAVED.title });
+    const after = (one: Element, other: Element) =>
+      Boolean(one.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const line = job.getByRole('status').filter({ hasText: 'Saved to your applications.' });
+    expect(after(line.element(), job.getByRole('link', { name: 'Open it' }).element())).toBe(true);
 
     // The question heads a card of its own, why it's asked under it and before the chips, the pay's
     // note after them.
@@ -170,14 +166,14 @@ describe('what drew them to a job, asked as it’s saved', () => {
     const drew = page.getByRole('toolbar', { name: 'What drew you to it?' }).element();
     const reason = page.getByText('For when the job’s form asks why you want it.').element();
     const pay = page.getByText('The pay stays out of your answer.').element();
-    const after = (one: Element, other: Element) =>
-      Boolean(one.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING);
     expect([after(asked, reason), after(reason, drew), after(drew, pay)]).toEqual([
       true,
       true,
       true,
     ]);
     const card = asked.parentElement?.parentElement;
+    expect(job.element().contains(asked)).toBe(false);
+    expect(after(job.element(), asked)).toBe(true);
     expect(card?.contains(skip().element())).toBe(true);
     // On the attention ground, as a form's question card is.
     expect(card && getComputedStyle(card).backgroundColor).toBe(ATTENTION);
