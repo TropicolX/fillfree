@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ButtonLink } from '../../ui/components/Button';
-import shell from '../shell.module.css';
 import { figure } from '../../lib/written-in';
+import { SettingsSection } from './SettingsSection';
 
 /*
  * Settings' "Saved answers" (DESIGN 6, "Self-ID on “answer once”", after setup): the questions
@@ -33,17 +33,19 @@ export function SavedAnswersSetting({ stillOpen, address }: SavedAnswersServices
     };
   }, [stillOpen]);
   return (
-    <section data-glide className={shell['section']} aria-labelledby="settings-answers">
-      <h2 id="settings-answers" className={shell['sectionTitle']}>
-        Saved answers
-      </h2>
-      <p className={shell['sectionText']}>
-        The questions fillfree never guesses, as you answered them on “answer once”.
-        {open !== undefined && open > 0 && ` ${figure(open)} not answered yet.`}
-      </p>
+    <SettingsSection
+      id="settings-answers"
+      title="Saved answers"
+      lead={
+        <>
+          The questions fillfree never guesses, as you answered them on “answer once”.
+          {open !== undefined && open > 0 && ` ${figure(open)} not answered yet.`}
+        </>
+      }
+    >
       <ButtonLink variant="secondary" href={address}>
         See and change them
       </ButtonLink>
-    </section>
+    </SettingsSection>
   );
 }

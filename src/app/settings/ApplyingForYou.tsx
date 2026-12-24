@@ -5,9 +5,9 @@ import { Failure } from '../../errors/Failure';
 import { Radio, RadioGroup } from '../../ui/components/Choice';
 import { Field } from '../../ui/components/Field';
 import { useGlide } from '../../ui/components/Glide';
-import shell from '../shell.module.css';
 import { Saved, useChanging } from './Saved';
 import styles from './applying.module.css';
+import { SettingsSection } from './SettingsSection';
 
 /*
  * Settings' "Applying for you" (SPEC 4.9): how far fillfree goes when the person
@@ -141,13 +141,11 @@ export function ApplyingForYou({
   };
 
   return (
-    <section data-glide className={shell['section']} aria-labelledby="settings-applying">
-      <h2 id="settings-applying" className={shell['sectionTitle']}>
-        Applying for you
-      </h2>
-      <p className={shell['sectionText']}>
-        When fillfree fills and answers an application with your AI, it goes as far as you choose.
-      </p>
+    <SettingsSection
+      id="settings-applying"
+      title="Applying for you"
+      lead="When fillfree fills and answers an application with your AI, it goes as far as you choose."
+    >
       {shown === 'unread' && (
         <Failure error={ERRORS.settingsRead} step="settings" className={styles['problem']} />
       )}
@@ -214,6 +212,6 @@ export function ApplyingForYou({
           )}
         </div>
       )}
-    </section>
+    </SettingsSection>
   );
 }

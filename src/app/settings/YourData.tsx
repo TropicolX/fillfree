@@ -15,10 +15,10 @@ import { useGlide } from '../../ui/components/Glide';
 import { useLongWait } from '../../ui/components/long-wait';
 import { Dialog, OverlayActions } from '../../ui/components/Overlay';
 import { keptWhole, Whole } from '../../ui/components/Whole';
-import shell from '../shell.module.css';
 import styles from './your-data.module.css';
 import { asOne } from '../../lib/text';
 import { writtenIn } from '../../lib/written-in';
+import { SettingsSection } from './SettingsSection';
 
 /** What settings' "Your data" asks of storage. */
 export interface DataServices {
@@ -197,13 +197,12 @@ export function YourData({
           ? `Backup made: ${made.name}. Look for it in your browser’s downloads.`
           : ERRORS.backupMade.words;
   return (
-    <section data-glide className={shell['section']} aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`} ref={title} tabIndex={-1} className={shell['sectionTitle']}>
-        Your data
-      </h2>
-      <p className={shell['sectionText']}>
-        Everything fillfree knows about you is kept on this computer.
-      </p>
+    <SettingsSection
+      id={`${id}-title`}
+      title="Your data"
+      heading={title}
+      lead="Everything fillfree knows about you is kept on this computer."
+    >
       {restoredFrom !== undefined && (
         <p className={styles['restored']}>
           Restored the backup made on {dayOf(restoredFrom, locale)}.
@@ -374,6 +373,6 @@ export function YourData({
           </>
         )}
       </Dialog>
-    </section>
+    </SettingsSection>
   );
 }

@@ -14,6 +14,7 @@ import { connectionNameInSentence } from './connection-name';
 import { siteName } from './site-words';
 import styles from './sites.module.css';
 import ways from '../../ui/components/row-ways.module.css';
+import { SettingsSection } from './SettingsSection';
 
 /*
  * Settings' "Sites fillfree may use" (SPEC 2.5, "explain why in the UI"): the sites
@@ -123,13 +124,11 @@ export function Sites({
   const off = shown ? REQUIRED_HOSTS.filter(({ pattern }) => !shown.granted.has(pattern)) : [];
 
   return (
-    <section data-glide className={shell['section']} aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`} className={shell['sectionTitle']}>
-        Sites fillfree may use
-      </h2>
-      <p className={shell['sectionText']}>
-        These are the only sites fillfree may read or send to. For any other, it asks you first.
-      </p>
+    <SettingsSection
+      id={`${id}-title`}
+      title="Sites fillfree may use"
+      lead="These are the only sites fillfree may read or send to. For any other, it asks you first."
+    >
       {read === 'unread' && (
         <Failure error={ERRORS.sitesRead} step="settings" className={styles['problem']} />
       )}
@@ -262,6 +261,6 @@ export function Sites({
           )}
         </>
       )}
-    </section>
+    </SettingsSection>
   );
 }

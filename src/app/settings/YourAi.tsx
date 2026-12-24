@@ -9,13 +9,13 @@ import { Button } from '../../ui/components/Button';
 import { useGlide } from '../../ui/components/Glide';
 import { Dialog, OverlayActions } from '../../ui/components/Overlay';
 import { keptWhole } from '../../ui/components/Whole';
-import shell from '../shell.module.css';
 import { ChangeKey, type KeyChange } from './ChangeKey';
 import { ChangeModel, type ModelChange } from './ChangeModel';
 import { connectionName, connectionNameInSentence } from './connection-name';
 import { failureWords, type Failed } from './failure-words';
 import { removalWords } from './removal-words';
 import styles from './your-ai.module.css';
+import { SettingsSection } from './SettingsSection';
 
 interface Shown {
   all: readonly Connection[];
@@ -236,14 +236,12 @@ export function YourAi({
   };
 
   return (
-    <section data-glide className={shell['section']} aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`} ref={title} tabIndex={-1} className={shell['sectionTitle']}>
-        Your AI
-      </h2>
-      <p className={shell['sectionText']}>
-        fillfree uses one AI for what only words can answer, like what you’re looking for in your
-        next role. Check that it works, or choose another.
-      </p>
+    <SettingsSection
+      id={`${id}-title`}
+      title="Your AI"
+      heading={title}
+      lead="fillfree uses one AI for what only words can answer, like what you’re looking for in your next role. Check that it works, or choose another."
+    >
       {loaded === 'failed' && (
         <Failure error={ERRORS.aiRead} step="settings" className={styles['none']} />
       )}
@@ -496,6 +494,6 @@ export function YourAi({
           </>
         )}
       </Dialog>
-    </section>
+    </SettingsSection>
   );
 }

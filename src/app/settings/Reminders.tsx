@@ -3,9 +3,9 @@ import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
 import { logger } from '../../lib/logger';
 import { Switch } from '../../ui/components/Choice';
-import shell from '../shell.module.css';
 import { Saved, useChanging } from './Saved';
 import styles from './reminders.module.css';
+import { SettingsSection } from './SettingsSection';
 
 /*
  * Settings' "Reminders" (SPEC 4.11; DESIGN 7, "Next steps, reminders and a weekly goal"): one
@@ -66,10 +66,7 @@ export function Reminders({ read, keep }: ReminderServices) {
   };
 
   return (
-    <section data-glide className={shell['section']} aria-labelledby="settings-reminders">
-      <h2 id="settings-reminders" className={shell['sectionTitle']}>
-        Reminders
-      </h2>
+    <SettingsSection id="settings-reminders" title="Reminders">
       {on === 'unread' && (
         <Failure error={ERRORS.settingsRead} step="settings" className={styles['problem']} />
       )}
@@ -88,6 +85,6 @@ export function Reminders({ read, keep }: ReminderServices) {
           )}
         </div>
       )}
-    </section>
+    </SettingsSection>
   );
 }

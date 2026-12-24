@@ -15,6 +15,7 @@ import { showToast } from '../../ui/components/Toast';
 import shell from '../shell.module.css';
 import styles from './job-feed.module.css';
 import { DOT } from '../../lib/text';
+import { SettingsSection } from './SettingsSection';
 
 /*
  * Settings' "Job feed" (SPEC 4.3: "company list is editable, with a sensible starter list"): the
@@ -208,13 +209,12 @@ export function JobFeed({
   };
 
   return (
-    <section data-glide className={shell['section']} aria-labelledby="settings-feed">
-      <h2 id="settings-feed" ref={title} tabIndex={-1} className={shell['sectionTitle']}>
-        Job feed
-      </h2>
-      <p className={shell['sectionText']}>
-        fillfree reads these employers’ job boards every 20 minutes, with Hacker News and Remote OK.
-      </p>
+    <SettingsSection
+      id="settings-feed"
+      title="Job feed"
+      heading={title}
+      lead="fillfree reads these employers’ job boards every 20 minutes, with Hacker News and Remote OK."
+    >
       {employers === 'unread' && (
         <Failure error={ERRORS.feedRead} step="settings" className={styles['problem']} />
       )}
@@ -317,6 +317,6 @@ export function JobFeed({
           )}
         </>
       )}
-    </section>
+    </SettingsSection>
   );
 }
