@@ -1,17 +1,22 @@
+import { useEffect, useRef } from 'react';
 import type { StoryFields } from '../../bank/entry';
 import type { Profile } from '../../profiles/profile';
 import { STORY_THEMES, type StoryTheme } from '../../questions/themes';
+import { glideRows } from '../../ui/components/glide-rows';
+import moment from '../../ui/components/moment.module.css';
 import type { Speech } from '../../ui/components/SayIt';
 import type { ResumeLine } from './behind';
 import { DigBehind } from './DigBehind';
 import { FromWriting } from './FromWriting';
 import { Practice } from './Practice';
+import styles from './stories.module.css';
 import { figure } from '../../lib/written-in';
 
 /*
  * A way to add stories (SPEC 4.14's stocking up; DESIGN 7, "The Stories head"), started from the
  * Stories head or a common question's "Tell one", and shown in the page's place a step at a time
- * until it's done or left.
+ * until it's done or left. It's one narrow column that asks a thing at a time, as the side panel
+ * is, so it comes in, and each press in it moves, as the panel's does (DESIGN 5.4).
  */
 
 /**
@@ -74,6 +79,24 @@ export function WayIn({
   /** It's done or left, having kept `count` stories. */
   onDone: (count: number) => void;
 }) {
+  const column = useRef<HTMLDivElement>(null);
+  useEffect(
+    () => (column.current === null ? undefined : glideRows(column.current, { keepsHeight: true })),
+    [],
+  );
+  return (
+    <div
+      ref={column}
+      className={`${styles['column'] ?? ''} ${moment['onward'] ?? ''}`}
+      data-glide-rows
+    >
+      <Steps way={way} stocking={stocking} speech={speech} onDone={onDone} />
+    </div>
+  );
+}
+
+/** The way's own steps. */
+function Steps({ way, stocking, speech, onDone }: Parameters<typeof WayIn>[0]) {
   const telling = { hear: stocking.hear, keep: stocking.keep, speech, onDone };
   if (way.from === 'resume') return <DigBehind lines={way.lines} {...telling} />;
   if (way.from === 'practice') return <Practice questions={way.questions} {...telling} />;

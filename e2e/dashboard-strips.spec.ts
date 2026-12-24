@@ -285,6 +285,32 @@ test('strips of the stories: started, brought in, told, and marked', async ({
     GLIDE,
   );
 
+  // A round of practice: a story read back and kept, and a question skipped.
+  await openPage(page, extensionId, 'stories', true);
+  await page.getByRole('button', { name: 'Bring one in' }).click();
+  await moment(
+    strip(page, 'stories-practice'),
+    () => page.getByRole('menuitem', { name: 'Interview practice' }).click(),
+    GLIDE,
+  );
+  const next = page.getByRole('button', { name: 'Next', exact: true });
+  await moment(strip(page, 'stories-practice-empty'), () => next.click(), GLIDE);
+  await page
+    .getByRole('textbox')
+    .first()
+    .fill('Two leads wanted different launch dates, so I put both plans side by side.');
+  await moment(strip(page, 'stories-practice-heard'), () => next.click(), GLIDE);
+  await moment(
+    strip(page, 'stories-practice-kept'),
+    () => page.getByRole('button', { name: 'These are right' }).click(),
+    GLIDE,
+  );
+  await moment(
+    strip(page, 'stories-practice-skip'),
+    () => page.getByRole('button', { name: 'Skip this one' }).click(),
+    GLIDE,
+  );
+
   // A story's page: what questions it's good for, one more picked.
   await openPage(page, extensionId, 'stories', true);
   await page.getByText(STORY.label).first().click();

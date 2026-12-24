@@ -4,6 +4,7 @@ import { ERRORS, withCode } from '../../errors/errors';
 import type { Profile } from '../../profiles/profile';
 import { practiceRound } from '../../questions/practice';
 import type { StoryTheme } from '../../questions/themes';
+import moment from '../../ui/components/moment.module.css';
 import { Skeleton } from '../../ui/components/Skeleton';
 import { showToast, Toasts } from '../../ui/components/Toast';
 import { useSpeech } from '../../ui/components/use-speech';
@@ -142,6 +143,10 @@ export function StoriesPage({
   const [coveredBefore, setCoveredBefore] = useState<readonly StoryTheme[]>();
   if (open !== undefined && way === undefined && coveredBefore !== undefined)
     setCoveredBefore(undefined);
+  // Whether the page is back from a way in, so it comes in from the left, as the step before does
+  // in the panel (DESIGN 5.4); a page opened, or back from a story, is just there.
+  const [back, setBack] = useState(false);
+  if (open !== undefined && back) setBack(false);
   // The control that started the way under way, which the keyboard goes back to, and where it goes
   // where that's gone, the first of them there; and what the way kept, said once the head is back,
   // so it's heard to change.
@@ -160,6 +165,7 @@ export function StoriesPage({
   };
   const done = (count: number) => {
     if (way !== undefined) told.current = keptWords(count, way);
+    setBack(true);
     setWay(undefined);
   };
   // Back from a way in, the keyboard goes to what started it; where that's gone (every line told,
@@ -216,61 +222,65 @@ export function StoriesPage({
         {...(open === undefined && way !== undefined && { one: 'Stories' })}
       >
         {way !== undefined && <WayIn way={way} stocking={stocking} speech={speech} onDone={done} />}
-        {!alone && kept !== undefined && (
-          <StoryCoverage
-            kept={kept}
-            base={base}
-            before={coveredBefore}
-            onTell={(theme, question, from) => {
-              start({ theme, question }, from, [commonId(base)]);
-            }}
-          />
-        )}
         {!alone && (
-          <section className={styles['kept']} aria-labelledby={heading}>
-            <h2 id={heading} ref={yours} tabIndex={-1} className={styles['title']}>
-              Your stories
-              {kept !== undefined && kept.length > 0 && (
-                <span className={styles['count']}>{figure(kept.length)}</span>
-              )}
-            </h2>
-            {kept === undefined ? (
-              <div className={styles['loading']} aria-busy="true" aria-label="Loading your stories">
-                <Skeleton type="body" width="long" />
-                <Skeleton type="small" width="medium" />
-              </div>
-            ) : kept.length === 0 ? (
-              <p className={styles['none']}>
-                None yet. Stories you keep above, or in the side panel, show up here.
-              </p>
-            ) : (
-              <ul ref={list} className={styles['list']}>
-                {kept.map((entry) => {
-                  const { id, title, meta, on } = storyRow(entry);
-                  return (
-                    <li key={id}>
-                      <a className={styles['open']} href={hrefOf('stories', id)} data-own-focus>
-                        <span className={styles['text']}>
-                          <span className={styles['story']}>{title}</span>
-                          {meta !== '' && <span className={styles['meta']}>{meta}</span>}
-                        </span>
-                        {on !== '' && <span className={styles['on']}>{on}</span>}
-                        <svg className={styles['chevron']} viewBox="0 0 24 24" aria-hidden="true">
-                          <path d="M9.5 6l6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
-                      </a>
-                    </li>
-                  );
-                })}
-              </ul>
+          <div className={`${styles['page'] ?? ''} ${back ? (moment['back'] ?? '') : ''}`.trim()}>
+            {kept !== undefined && (
+              <StoryCoverage
+                kept={kept}
+                base={base}
+                before={coveredBefore}
+                onTell={(theme, question, from) => {
+                  start({ theme, question }, from, [commonId(base)]);
+                }}
+              />
             )}
-          </section>
-        )}
-        {!alone && (
-          <p className={styles['note']}>
-            Kept on this device. With an AI connected, your AI reads what you tell or paste here, to
-            find the stories and their facts.
-          </p>
+            <section className={styles['kept']} aria-labelledby={heading}>
+              <h2 id={heading} ref={yours} tabIndex={-1} className={styles['title']}>
+                Your stories
+                {kept !== undefined && kept.length > 0 && (
+                  <span className={styles['count']}>{figure(kept.length)}</span>
+                )}
+              </h2>
+              {kept === undefined ? (
+                <div
+                  className={styles['loading']}
+                  aria-busy="true"
+                  aria-label="Loading your stories"
+                >
+                  <Skeleton type="body" width="long" />
+                  <Skeleton type="small" width="medium" />
+                </div>
+              ) : kept.length === 0 ? (
+                <p className={styles['none']}>
+                  None yet. Stories you keep above, or in the side panel, show up here.
+                </p>
+              ) : (
+                <ul ref={list} className={styles['list']}>
+                  {kept.map((entry) => {
+                    const { id, title, meta, on } = storyRow(entry);
+                    return (
+                      <li key={id}>
+                        <a className={styles['open']} href={hrefOf('stories', id)} data-own-focus>
+                          <span className={styles['text']}>
+                            <span className={styles['story']}>{title}</span>
+                            {meta !== '' && <span className={styles['meta']}>{meta}</span>}
+                          </span>
+                          {on !== '' && <span className={styles['on']}>{on}</span>}
+                          <svg className={styles['chevron']} viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M9.5 6l6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
+                          </svg>
+                        </a>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+            <p className={styles['note']}>
+              Kept on this device. With an AI connected, your AI reads what you tell or paste here,
+              to find the stories and their facts.
+            </p>
+          </div>
         )}
       </PageBody>
       <Toasts />

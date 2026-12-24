@@ -29,7 +29,7 @@ function startOf(words: string): string {
 }
 
 /** How many facts are kept, in words: "1 fact", "3 facts", or nothing for none. */
-function factsKept(count: number): string {
+export function factsKept(count: number): string {
   if (count === 0) return '';
   return count === 1 ? '1 fact' : `${figure(count)} facts`;
 }

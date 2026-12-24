@@ -11,6 +11,11 @@ import { timeOf } from './moment';
  * the rest come in. It watches the column itself, so whatever is drawn in it moves the same way,
  * with nothing to call. Only a press moves anything: not the page beside the panel changing, not a
  * box growing as they type, and nothing with reduced motion.
+ *
+ * A way in on the dashboard asks a thing at a time in one column too, and moves the same (DESIGN
+ * 7, "A way in moves, and shows what it makes"). It's a part of its page, so it keeps its height
+ * till its rows are in place (`keepsHeight`); and its card has an edge of its own, so though it
+ * holds rows it opens to its new foot itself (`data-edged`).
  */
 
 const HOLDS_ROWS = '[data-glide-rows]';
@@ -168,7 +173,12 @@ function wayIn(
 }
 
 /** Moves `column`'s rows from `was` to `now`, those on their way already from where they're drawn. */
-function moveRows(column: Element, change: Change, going: Map<Element, Going>) {
+function moveRows(
+  column: Element,
+  change: Change,
+  going: Map<Element, Going>,
+  settled: () => void,
+) {
   const duration = timeOf('--duration-base', 200, column);
   const easing = tokenOf(column, '--ease-out');
   const start = (row: Element, [first, last]: [Keyframe, Keyframe], fades: boolean, delay = 0) => {
@@ -177,6 +187,7 @@ function moveRows(column: Element, change: Change, going: Map<Element, Going>) {
     going.set(row, mine);
     animation.addEventListener('finish', () => {
       if (going.get(row) === mine) going.delete(row);
+      if (going.size === 0) settled();
     });
   };
 
@@ -219,8 +230,10 @@ function moveRows(column: Element, change: Change, going: Map<Element, Going>) {
   const arrival = numberOf(column, '--arrival-opacity', 0.4);
   for (const { row, at, before } of rest) {
     if (before !== undefined) {
-      // As it was, unless it grew where it is, and holds no rows to make that room themselves.
-      if (going.has(row) || holdsRows(row) || row.querySelector(HOLDS_ROWS) !== null) continue;
+      // As it was, unless it grew where it is, and holds no rows to make that room themselves, or
+      // has an edge of its own that would show over the rows on their way out of it.
+      const held = holdsRows(row) || row.querySelector(HOLDS_ROWS) !== null;
+      if (going.has(row) || (held && !row.hasAttribute('data-edged'))) continue;
       const opened = opening(at.box, before.box);
       if (opened !== undefined) start(row, opened, false);
       continue;
@@ -264,20 +277,31 @@ const TYPED_INTO =
 const isTyping = ({ target, key }: KeyboardEvent) =>
   key !== 'Enter' && target instanceof Element && target.matches(TYPED_INTO);
 
-/** Moves `column`'s rows at each press that changes them, until what it returns is called. */
-export function glideRows(column: HTMLElement): () => void {
+/**
+ * Moves `column`'s rows at each press that changes them, until what it returns is called. One that
+ * `keepsHeight` is as tall as it was till they're in place where it's shorter now, so what's drawn
+ * round it, as a page's panel, never leaves one on its way outside it.
+ */
+export function glideRows(
+  column: HTMLElement,
+  { keepsHeight = false }: { keepsHeight?: boolean } = {},
+): () => void {
   const going = new Map<Element, Going>();
   let pressed = Number.NEGATIVE_INFINITY;
-  let shown = { places: new Map<Element, Place>(), width: 0 };
+  let shown = { places: new Map<Element, Place>(), width: 0, height: 0 };
+  const letGo = () => {
+    if (keepsHeight) column.style.minHeight = '';
+  };
   const read = () => {
     const places = placesIn(column);
     for (const row of shown.places.keys()) if (!places.has(row)) sizes.unobserve(row);
     for (const row of places.keys()) if (!shown.places.has(row)) sizes.observe(row);
-    shown = { places, width: column.clientWidth };
+    shown = { places, width: column.clientWidth, height: column.getBoundingClientRect().height };
   };
   // Called before what changed is drawn: as the page's parts change, and as a row changes size.
   const change = () => {
     const was = shown;
+    letGo();
     read();
     for (const row of going.keys()) if (!shown.places.has(row)) going.delete(row);
     if (performance.now() - pressed > AFTER_A_PRESS || shown.width !== was.width) return;
@@ -285,7 +309,10 @@ export function glideRows(column: HTMLElement): () => void {
     const now = shown.places;
     const gone = [...was.places].filter(([row]) => !now.has(row));
     const views = viewsIn(now, was.places, gone);
-    moveRows(column, { was: was.places, now, gone, views }, going);
+    moveRows(column, { was: was.places, now, gone, views }, going, letGo);
+    if (!keepsHeight || going.size === 0 || shown.height >= was.height) return;
+    column.style.minHeight = `${String(was.height)}px`;
+    shown.height = was.height;
   };
   const sizes = new ResizeObserver(change);
   const parts = new MutationObserver(change);

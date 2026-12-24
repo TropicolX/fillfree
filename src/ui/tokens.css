@@ -203,6 +203,8 @@
   --step-segments-width: 270px; /* its six 40px segments */
   --setup-strip-segments: 120px; /* added: the panel's "finish setting up", its six 15px segments */
   --coverage-strip: 141px; /* added: Stories' common questions, seven 15px segments */
+  --said-mark: 16px; /* added: the check beside "Kept.", a step's marker at the small type's size */
+  --strip-segment: 15px; /* added: a segment where a bar has one for each of a round's questions */
   --welcome-copy: 780px; /* added: the welcome's copy, as its reference sets it */
 
   /* added: under about 800px tall the welcome's edges, gaps and fields shrink with the window's

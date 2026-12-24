@@ -18,6 +18,7 @@ const LONGEST_FIX = 80;
 export function StoryCheck({
   words,
   hear,
+  heard: before,
   story,
   onDone,
   lead = 'secondary',
@@ -30,6 +31,8 @@ export function StoryCheck({
    * they said who they are on the card (`StoryDraft.people`).
    */
   hear: (words: string, told: readonly Said[]) => Promise<readonly string[]>;
+  /** What was heard, where it's known as the check comes: then it's never read back first. */
+  heard?: readonly string[];
   story: StoryDraft;
   /** Done with the check, with the story as it now is. */
   onDone: (story: StoryDraft) => void;
@@ -42,7 +45,7 @@ export function StoryCheck({
   skip?: ReactNode;
 }) {
   const label = useId();
-  const [heard, setHeard] = useState<string[]>();
+  const [heard, setHeard] = useState(before === undefined ? undefined : [...before]);
   const [fixing, setFixing] = useState<number>();
   const [typed, setTyped] = useState('');
   const chips = useRef<HTMLUListElement>(null);
@@ -55,7 +58,9 @@ export function StoryCheck({
 
   // One request a card: a fresh `hear` from a re-render, or a second mount, waits for the first.
   const hearing = useRef<Promise<readonly string[]>>(undefined);
+  const known = before !== undefined;
   useEffect(() => {
+    if (known) return;
     let live = true;
     hearing.current ??= hear(words, latest.current.story.people ?? []).catch(() => []);
     void hearing.current.then((facts) => {
@@ -66,7 +71,7 @@ export function StoryCheck({
     return () => {
       live = false;
     };
-  }, [hear, words]);
+  }, [hear, words, known]);
 
   // The chips take the keyboard as they come: the step had nothing to focus while it listened,
   // and the button that brought the person here is gone.
