@@ -253,7 +253,7 @@ function Over({
                   }
                   onAnimationEnd={index === last ? ended : undefined}
                 >
-                  {line.words}
+                  <span className={lands['ink']}>{line.words}</span>
                 </span>
               )}
               {line.after}

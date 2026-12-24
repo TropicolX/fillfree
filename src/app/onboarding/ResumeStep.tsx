@@ -275,7 +275,7 @@ function ProfileFields({ state }: { state: ResumeState }) {
             ) : (
               <span
                 key={state.status === 'read' ? state.summary.readAt : undefined}
-                className={`${styles['value'] ?? ''} ${
+                className={`${styles['mark'] ?? ''} ${
                   readHere
                     ? found[index] === undefined
                       ? ''
@@ -291,7 +291,13 @@ function ProfileFields({ state }: { state: ResumeState }) {
                     }
                   : at(stagger))}
               >
-                {found[index] ?? <span className={styles['none']}>Not found</span>}
+                <span
+                  className={`${styles['value'] ?? ''} ${
+                    readHere && found[index] !== undefined ? (landing['ink'] ?? '') : ''
+                  }`}
+                >
+                  {found[index] ?? <span className={styles['none']}>Not found</span>}
+                </span>
               </span>
             )}
           </dd>
