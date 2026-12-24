@@ -11,13 +11,13 @@ import {
 } from 'react';
 import { flushSync } from 'react-dom';
 import lands from './landing.module.css';
-import styles from './tap-card.module.css';
 
 /** Where a draft lands on the highlighter: as `landing.module.css` draws it. */
 const LANDS = '(prefers-reduced-motion: no-preference) and (forced-colors: none)';
 
 /**
- * A draft just written, landing (DESIGN 6, the tap card and onboarding's why card): written in over
+ * A draft just written, landing (DESIGN 6, the tap card, onboarding's why card and a question's own
+ * card): written in over
  * its box a line at a time on the highlighter, then each line's mark wiping off, while the box under
  * it holds the words to change all along. Where motion isn't wanted it's in the box at once. A key,
  * a press anywhere or a scroll of the box finishes the writing. What holds the box takes `step`.
@@ -44,7 +44,7 @@ export function useDraftLanding() {
      * draft is written, the drawn caret's until then.
      */
     under: on
-      ? `${styles['under'] ?? ''} ${on === 'writing' ? (styles['beingWritten'] ?? '') : ''}`
+      ? `${lands['under'] ?? ''} ${on === 'writing' ? (lands['beingWritten'] ?? '') : ''}`
       : '',
     /**
      * Whether the draft is still being written, for the `inert` of what uses it, its card's
@@ -54,13 +54,26 @@ export function useDraftLanding() {
   };
 }
 
-type Landing = ReturnType<typeof useDraftLanding>;
+export type Landing = ReturnType<typeof useDraftLanding>;
 type Box = RefObject<HTMLTextAreaElement | null>;
 
-/** The draft as it lands, over its box: a screen reader, and their typing, have the box. */
-export function LandsOver({ landing, box, words }: { landing: Landing; box: Box; words: string }) {
+/**
+ * The draft as it lands, over its box, drawn as the box is by its own class (`look`): a screen
+ * reader, and their typing, have the box.
+ */
+export function LandsOver({
+  landing,
+  box,
+  words,
+  look,
+}: {
+  landing: Landing;
+  box: Box;
+  words: string;
+  look: string | undefined;
+}) {
   if (!landing.on) return null;
-  return <Over box={box} words={words} written={landing.written} done={landing.done} />;
+  return <Over box={box} words={words} look={look} written={landing.written} done={landing.done} />;
 }
 
 /** A line of the draft as its box breaks it: its words, then the spaces it ends on, and how. */
@@ -113,11 +126,13 @@ function linesOf(text: Text): Line[] {
 function Over({
   box,
   words,
+  look = '',
   written,
   done,
 }: {
   box: Box;
   words: string;
+  look: string | undefined;
   written: () => void;
   done: () => void;
 }) {
@@ -214,7 +229,7 @@ function Over({
     <div
       ref={over}
       aria-hidden="true"
-      className={`${styles['box'] ?? ''} ${styles['over'] ?? ''}`}
+      className={`${look} ${lands['over'] ?? ''}`}
       style={{ '--letters': String(letters) } as CSSProperties}
     >
       {lines === undefined ? (

@@ -8,6 +8,7 @@ import '../../ui/base.css';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import type { FieldOption } from '../../page/snapshot/fields';
 import { fakeRecognition } from '../../speech/fake-recognition';
+import { overOf, writtenSlowly } from '../../ui/components/draft-landing.fixture';
 import type { Speech } from '../../ui/components/SayIt';
 import { lookOf, takenIn } from '../../ui/components/taken.fixture';
 import { contrast } from '../../ui/browser-test-contrast';
@@ -674,6 +675,24 @@ describe('a delicate question’s card, with a tone (SPEC 2.4)', () => {
     await expect
       .element(card().getByRole('button', { name: 'Make it brief and positive' }))
       .toBeVisible();
+  });
+
+  it('writes its words in over theirs, and puts theirs back at once', async () => {
+    await withMotion();
+    writtenSlowly();
+    const { said, onTone } = toning();
+    show(delicate(), { onTone });
+    await userEvent.fill(box(), THEIRS);
+    await press('Make it brief and positive');
+    said.resolve({ ok: true, words: BRIEF, broken: [] });
+    await expect.element(box()).toHaveValue(BRIEF);
+    expect(overOf(box().element())?.textContent).toBe(BRIEF);
+    await expect.element(card().getByRole('button', { name: 'Fill it in' })).toBeDisabled();
+
+    await press('Back to my words');
+    await expect.element(box()).toHaveValue(THEIRS);
+    expect(overOf(box().element())).toBeNull();
+    await expect.element(card().getByRole('button', { name: 'Fill it in' })).toBeEnabled();
   });
 
   it('keeps their words where what comes back isn’t taken, or nothing does, and says which', async () => {

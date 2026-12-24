@@ -99,6 +99,37 @@
   }
 }
 
+/* A draft written in over its box: the same box drawn over it (`look`, its own class), where it
+   lies, its lines where the box's own lie unseen under it, so it wraps as a box does, not balanced,
+   and its marks reach past the words into the padding (`DraftLanding` sets it), not by a margin.
+   Whatever class draws the box, these win. */
+div.over {
+  position: absolute;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-color: transparent;
+  background: none;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  text-wrap: wrap;
+  pointer-events: none;
+  resize: none;
+}
+
+.over > span {
+  margin-inline: 0;
+}
+
+/* The box under it: its caret shows once the draft is written, the drawn one being its until then. */
+textarea.under {
+  color: transparent;
+  caret-color: var(--panel-text);
+}
+
+textarea.under.beingWritten {
+  caret-color: transparent;
+}
+
 @keyframes landed {
   from {
     --landed-wiped: 0%;

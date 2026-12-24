@@ -5,9 +5,18 @@ import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { expectReportIt } from '../../errors/report-it.fixture';
+import { fakeRecognition } from '../../speech/fake-recognition';
+import { withMotion } from '../../ui/browser-test-motion';
+import {
+  expectLandsInItsLines,
+  lastLineWritten,
+  overOf,
+  writtenSlowly,
+} from '../../ui/components/draft-landing.fixture';
+import type { Speech } from '../../ui/components/SayIt';
 import { AskCard } from './AskCard';
 import type { Card } from './cards';
-import type { Draft } from './seen';
+import type { Draft, Version } from './seen';
 
 /* The draft on a question's own card (DESIGN 6, "A draft on the question's card"), as a person sees it. */
 
@@ -42,11 +51,18 @@ const draft = (more: Partial<Draft> = {}): Draft => ({
 });
 
 /** The card with a draft, and a way to show it again as the draft moves on. */
-function show(first: Draft | undefined, asked = asking(), given?: string) {
+function show(
+  first: Draft | undefined,
+  asked = asking(),
+  given?: string,
+  /** Offers "Not quite me", and the microphone. */
+  offers: { notQuite?: true; speech?: Speech } = {},
+) {
   const onAnswer = vi.fn(() => Promise.resolve());
   const onSkip = vi.fn();
   const onWriteDraft = vi.fn();
   const onSwapDraft = vi.fn();
+  const onNotQuite = vi.fn();
   const host = document.createElement('div');
   host.style.width = '320px';
   document.body.append(host);
@@ -67,16 +83,19 @@ function show(first: Draft | undefined, asked = asking(), given?: string) {
         ...(now === undefined ? {} : { draft: now }),
         onWriteDraft,
         onSwapDraft,
+        ...(offers.notQuite === undefined ? {} : { onNotQuite }),
+        speech: offers.speech,
         ...(given === undefined ? {} : { given }),
       }),
     );
   };
   render(first);
-  return { onAnswer, onSkip, onWriteDraft, onSwapDraft, render };
+  return { onAnswer, onSkip, onWriteDraft, onSwapDraft, onNotQuite, render };
 }
 
 const box = () => page.getByRole('textbox');
 const fillIn = () => page.getByRole('button', { name: 'Fill it in' });
+const notQuiteMe = () => page.getByRole('button', { name: 'Not quite me' });
 
 describe('the draft on a question’s card', () => {
   it('asks for it once as the card shows it waiting, and says it’s writing, the box shut meanwhile', async () => {
@@ -149,6 +168,128 @@ describe('the draft on a question’s card', () => {
     await userEvent.fill(box(), `${WRITTEN} Nobody missed a crossing.`);
     await fillIn().click();
     expect(onAnswer).toHaveBeenCalledExactlyOnceWith(`${WRITTEN} Nobody missed a crossing.`);
+  });
+
+  it('writes the draft in over its box a line at a time, and is ready once its last line is', async () => {
+    await withMotion();
+    writtenSlowly();
+    const { onAnswer, render } = show(draft({ state: 'writing', words: '' }), asking(), undefined, {
+      notQuite: true,
+    });
+    await expect.element(fillIn()).toBeDisabled();
+    render(draft());
+    await expect.element(box()).toHaveValue(WRITTEN);
+    const area = box().element() as HTMLTextAreaElement;
+    const over = overOf(area);
+    if (over === null) throw new Error('nothing over the box');
+    const [drawn, under] = [over, area].map(
+      (each) => each.getBoundingClientRect().toJSON() as object,
+    );
+    expect(drawn).toEqual(under);
+    expect(getComputedStyle(over).borderTopColor).toBe('rgba(0, 0, 0, 0)');
+    expect(getComputedStyle(area).color).toBe('rgba(0, 0, 0, 0)');
+    expectLandsInItsLines(area, over);
+    // What it's from is said from the first; the ways to use it wait.
+    await expect.element(page.getByText('From your story: Swapped the ferry rota.')).toBeVisible();
+    await expect.element(fillIn()).toBeDisabled();
+    await expect.element(notQuiteMe()).toBeDisabled();
+    await expect.element(page.getByRole('button', { name: 'Skip' })).toBeEnabled();
+
+    await lastLineWritten(area);
+    await expect.element(fillIn()).toBeEnabled();
+    await expect.element(notQuiteMe()).toBeEnabled();
+    expect(overOf(area)).not.toBeNull();
+    await userEvent.click(fillIn());
+    expect(onAnswer).toHaveBeenCalledExactlyOnceWith(WRITTEN);
+  });
+
+  it('finishes the writing at a press, on “Fill it in” too, and fills nothing in with it', async () => {
+    await withMotion();
+    writtenSlowly();
+    const { onAnswer, onNotQuite, render } = show(
+      draft({ state: 'writing', words: '' }),
+      asking(),
+      undefined,
+      { notQuite: true },
+    );
+    const pressed = [
+      page.getByRole('heading'),
+      page.getByText('Not quite me', { exact: true }),
+      page.getByText('Fill it in', { exact: true }),
+    ];
+    for (const on of pressed) {
+      render(draft({ state: 'writing', words: '' }));
+      await expect.element(box()).toHaveAttribute('readonly');
+      render(draft());
+      await expect.element(box()).not.toHaveAttribute('readonly');
+      expect(overOf(box().element())).not.toBeNull();
+      await userEvent.click(on, { force: true });
+      expect(overOf(box().element())).toBeNull();
+      await expect.element(fillIn()).toBeEnabled();
+      await expect.element(notQuiteMe()).toBeVisible();
+    }
+    expect(onNotQuite).not.toHaveBeenCalled();
+    expect(onAnswer).not.toHaveBeenCalled();
+    await userEvent.click(fillIn());
+    expect(onAnswer).toHaveBeenCalledOnce();
+  });
+
+  it('writes it in clear of the microphone in the end of its box', async () => {
+    await withMotion();
+    writtenSlowly();
+    const { Class } = fakeRecognition();
+    const { render } = show(draft({ state: 'writing', words: '' }), asking(), undefined, {
+      speech: { Class, hearing: { kind: 'device' }, agreed: false, onAgreed: () => undefined },
+    });
+    await expect.element(box()).toHaveAttribute('readonly');
+    render(draft());
+    await expect.element(box()).toHaveValue(WRITTEN);
+    const area = box().element() as HTMLTextAreaElement;
+    const over = overOf(area);
+    if (over === null) throw new Error('nothing over the box');
+    expect(parseFloat(getComputedStyle(area).paddingRight)).toBeGreaterThan(40);
+    expectLandsInItsLines(area, over);
+  });
+
+  it('has words they’ve read or left already in its box at once', async () => {
+    await withMotion();
+    const { render } = show(draft());
+    await expect.element(box()).toHaveValue(WRITTEN);
+    expect(overOf(box().element())).toBeNull();
+    // Their own words, where nothing was written.
+    render(draft({ state: 'writing', words: '' }));
+    await expect.element(box()).toHaveAttribute('readonly');
+    render(draft({ state: 'own', words: TOLD }));
+    await expect.element(box()).toHaveValue(TOLD);
+    expect(overOf(box().element())).toBeNull();
+    // One of two versions, picked.
+    const version = { broken: [], end: 'short sentences' } as unknown as Version;
+    const two: [Version, Version] = [
+      { ...version, words: WRITTEN },
+      { ...version, words: TOLD },
+    ];
+    render(draft({ state: 'two', words: '', two }));
+    await expect.element(page.getByRole('group', { name: 'First version' })).toBeVisible();
+    render(draft());
+    await expect.element(box()).toHaveValue(WRITTEN);
+    expect(overOf(box().element())).toBeNull();
+    await expect.element(fillIn()).toBeEnabled();
+    // A story swapped back to, as they left it.
+    render(draft({ state: 'writing', words: '', swap: 'another' }));
+    await expect.element(box()).toHaveAttribute('readonly');
+    render(draft({ swap: 'best', box: 'I swapped the shifts, and we sailed.' }));
+    await expect.element(box()).toHaveValue('I swapped the shifts, and we sailed.');
+    expect(overOf(box().element())).toBeNull();
+    await expect.element(fillIn()).toBeEnabled();
+  });
+
+  it('puts a draft for a box of one line in at once, ready', async () => {
+    await withMotion();
+    const oneLine: Card = { ...asking(), ask: { with: 'words', lines: 'one', type: 'text' } };
+    const { render } = show(draft({ state: 'writing', words: '' }), oneLine);
+    render(draft());
+    await expect.element(box()).toHaveValue(WRITTEN);
+    await expect.element(fillIn()).toBeEnabled();
   });
 
   it('says a rule the draft breaks under the box, checked again as they type, and still fills it in', async () => {

@@ -1,33 +1,40 @@
 import { expect, onTestFinished } from 'vitest';
 
 /** For a browser test: what's drawn over a draft's box while the draft lands, if anything is. */
-export const overOf = (box: Element) => {
-  const next = box.nextElementSibling;
-  return next instanceof HTMLElement && next.getAttribute('aria-hidden') === 'true' ? next : null;
-};
+export const overOf = (box: Element) =>
+  [...(box.parentElement?.children ?? [])].find(
+    (each): each is HTMLDivElement =>
+      each instanceof HTMLDivElement && each.getAttribute('aria-hidden') === 'true',
+  ) ?? null;
 
-/** The words that start a line in a box: where its line count grows, as its words are added. */
+/**
+ * The words that start a line in a box, where it gets taller as its words are added, and how tall
+ * each line is.
+ */
 function boxStarts(box: HTMLTextAreaElement) {
   const words = box.value.split(' ');
   const bare = box.cloneNode(true) as HTMLTextAreaElement;
-  Object.assign(bare.style, { height: '0', minHeight: '0' });
+  // Its own width, out of any row the box shares.
+  const width = `${String(box.offsetWidth)}px`;
+  Object.assign(bare.style, { height: '0', minHeight: '0', position: 'absolute', width });
   box.after(bare);
   const style = getComputedStyle(bare);
-  const lines = (value: string) => {
+  const tall = (value: string) => {
     bare.value = value;
-    const height =
-      bare.scrollHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-    return Math.round(height / parseFloat(style.lineHeight));
+    return bare.scrollHeight;
   };
   const starts: string[] = [];
-  let had = 1;
+  const one = tall(words[0] ?? '');
+  let had = one;
   words.forEach((word, index) => {
-    const has = lines(words.slice(0, index + 1).join(' '));
+    const has = tall(words.slice(0, index + 1).join(' '));
     if (has > had) starts.push(word);
     had = has;
   });
+  // The type's own, or where it leaves it to the font, what the lines came to.
+  const lineHeight = parseFloat(style.lineHeight) || (had - one) / starts.length;
   bare.remove();
-  return starts;
+  return { starts, lineHeight };
 }
 
 /** For a browser test: the marks a draft is written in with over its box, one a line. */
@@ -39,11 +46,10 @@ export const marksOf = (over: Element) =>
  * line its own mark on a line of its own, one under the other, and it has more than one.
  */
 export function expectLandsInItsLines(box: HTMLTextAreaElement, over: Element) {
-  const starts = boxStarts(box);
+  const { starts, lineHeight } = boxStarts(box);
   expect(starts.length).toBeGreaterThan(0);
   const marks = marksOf(over);
   expect(marks.slice(1).map((mark) => mark.textContent.split(' ')[0])).toEqual(starts);
-  const lineHeight = parseFloat(getComputedStyle(box).lineHeight);
   const top = marks[0]?.getBoundingClientRect().top ?? NaN;
   marks.forEach((mark, index) => {
     expect(mark.getClientRects()).toHaveLength(1);

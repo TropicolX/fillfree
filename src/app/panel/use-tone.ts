@@ -58,7 +58,16 @@ const lineOf = (toning: Toning): string | undefined =>
  */
 export function useTone(
   onTone: ((words: string, signal: AbortSignal) => Promise<Checked | undefined>) | undefined,
-  { words, put, empty }: { words: string; put: (words: string) => void; empty: () => void },
+  {
+    words,
+    put,
+    empty,
+  }: {
+    words: string;
+    /** Puts words in the box: their AI's, just written, or theirs, put back. */
+    put: (words: string, byAi: boolean) => void;
+    empty: () => void;
+  },
 ) {
   const [toning, setToning] = useState<Toning>({ is: 'none' });
   const asking = useRef<AbortController | undefined>(undefined);
@@ -84,7 +93,7 @@ export function useTone(
     void onTone(theirs, controller.signal).then((checked) => {
       if (controller.signal.aborted) return;
       if (checked?.ok === true) {
-        put(checked.words);
+        put(checked.words, true);
         setToning({ is: 'written', theirs });
       } else {
         setToning({ is: 'kept', why: keptFor(checked) });
@@ -94,7 +103,7 @@ export function useTone(
   // "Back to my words": what they wrote, as they wrote it.
   const back = () => {
     if (toning.is !== 'written') return;
-    put(toning.theirs);
+    put(toning.theirs, false);
     setToning({ is: 'none' });
   };
   // Their AI not answering is an error, with its code under the line; the other ways their words
