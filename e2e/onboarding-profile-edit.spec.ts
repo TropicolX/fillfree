@@ -48,7 +48,7 @@ test('edits a line fillfree had no doubt about: every field, kept, marked, focus
   const edited = page.getByRole('button', { name: 'Edit Senior Product Designer, Parcel Labs' });
   await expect(edited).toBeFocused();
   await expect(read(page)).toContainText('Senior Product Designer, Parcel Labs');
-  await expect(read(page).getByText('Fixed', { exact: true })).toBeVisible();
+  await expect(read(page).getByText('Saved', { exact: true })).toBeVisible();
   // An edit isn't a doubt: the title still has nothing to check.
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('nothing to check.');
   expect(await readStore(page, 'fillfree', 'profiles', profileId)).toMatchObject({
@@ -131,7 +131,7 @@ test('an edit left with Escape, or done with nothing changed, changes and marks 
   await page.getByLabel('From').fill(' 2010');
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(edit).toBeFocused();
-  await expect(read(page).getByText('Fixed', { exact: true })).toHaveCount(0);
+  await expect(read(page).getByText(/^(Fixed|Saved)$/u)).toHaveCount(0);
 });
 
 test('a doubted line has its "Fix", and once fixed, its "Edit"', async ({ page, extensionId }) => {
@@ -170,7 +170,7 @@ test("edits a link, says when it isn't a web address, and reads its kind again",
   await expect(
     page.getByRole('button', { name: 'Edit github.com/alex-rivera-example' }),
   ).toBeFocused();
-  await expect(read(page).getByText('Fixed', { exact: true })).toBeVisible();
+  await expect(read(page).getByText('Saved', { exact: true })).toBeVisible();
   // A GitHub address is a GitHub link now, for the form field that asks for one.
   expect(await readStore(page, 'fillfree', 'profiles', profileId)).toMatchObject({
     links: [{ kind: 'github', url: 'github.com/alex-rivera-example' }],

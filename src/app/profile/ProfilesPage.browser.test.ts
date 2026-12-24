@@ -137,6 +137,13 @@ function many(start: readonly Profile[], overrides: Partial<ProfileServices> = {
     read: vi.fn(() => Promise.resolve(withDoubts(inUse))),
     list: vi.fn(() => Promise.resolve([...kept.values()].map(({ id, name }) => ({ id, name })))),
     open: vi.fn((id: string) => Promise.resolve(withDoubts(id))),
+    fix: vi.fn((id: string, field: string, values: Record<string, string>) => {
+      const profile = kept.get(id);
+      if (profile === undefined) return Promise.reject(new Error('Gone'));
+      const fixed = applyFix(profile, field, values);
+      kept.set(id, fixed);
+      return Promise.resolve({ profile: fixed, unsure: [] });
+    }),
     remove: vi.fn((id: string, field: string) => {
       const profile = kept.get(id);
       const taken = profile === undefined ? undefined : removeEntry(profile, field);
@@ -683,6 +690,34 @@ describe('the Profiles page', () => {
   });
 });
 
+describe('what a line says once it’s changed', () => {
+  it('is “Fixed” where fillfree had a doubt, “Added” where it had found none, else “Saved”', async () => {
+    const doubt = { field: 'experience.experience-1.dates', reason: 'The dates were unclear' };
+    show(services({ profile: linnea, unsure: [doubt] }));
+    const said = () =>
+      page
+        .getByText(/^(Fixed|Added|Saved)$/u)
+        .elements()
+        .map(({ textContent }) => textContent);
+    const done = () => userEvent.click(page.getByRole('button', { name: 'Done' }));
+
+    await userEvent.click(page.getByRole('button', { name: 'Edit Deckhand, Northwind' }));
+    await userEvent.fill(page.getByRole('textbox', { name: 'Company' }), 'Northwind Lines');
+    await done();
+    await expect.poll(said).toEqual(['Saved']);
+
+    await userEvent.click(fixes().first());
+    await done();
+    await expect.poll(said).toEqual(['Fixed', 'Saved']);
+
+    await userEvent.click(page.getByRole('button', { name: 'Add what wasn’t found' }));
+    await userEvent.click(page.getByRole('menuitem', { name: 'Add a headline' }));
+    await userEvent.fill(page.getByRole('textbox', { name: 'Headline' }), 'Deck officer');
+    await done();
+    await expect.poll(said).toEqual(['Added', 'Fixed', 'Saved']);
+  });
+});
+
 describe('a line opened into its fields', () => {
   /** With motion, its moves slow enough to be read on their way. */
   async function slowly() {
@@ -734,6 +769,7 @@ describe('a line opened into its fields', () => {
   it('leaves the window on the next line as one is removed from the foot of its fields', async () => {
     await slowly();
     await page.viewport(1280, 600);
+    onTestFinished(() => page.viewport(414, 896));
     const kept = services({ profile: linnea, unsure: [] });
     // Taken out of what's kept on the computer, it's gone a moment after the press.
     const remove = async (id: string, field: string) => {
@@ -1300,6 +1336,40 @@ describe('the profile as a form gets it', () => {
     } finally {
       await page.viewport(414, 896);
     }
+  });
+
+  it('shows which boxes a change reached, and none as another profile is chosen', async () => {
+    await withMotion();
+    await page.viewport(1_280, 900);
+    // Long enough to be read before the marks go.
+    document.documentElement.style.setProperty('--moment-pulse', '3000ms');
+    onTestFinished(async () => {
+      document.documentElement.style.removeProperty('--moment-pulse');
+      await page.viewport(414, 896);
+    });
+    /** The labels of the boxes marked, in order. */
+    const marked = () =>
+      [...onAForm().element().querySelectorAll('[data-landed]')].map(
+        (box) => box.previousElementSibling?.textContent,
+      );
+    show(many([filled, pilot]));
+    await expect.element(onAForm()).toBeVisible();
+    expect(marked()).toEqual([]);
+
+    await userEvent.click(page.getByRole('button', { name: 'Edit contact details' }));
+    await userEvent.fill(page.getByRole('textbox', { name: 'Name' }), 'Saoirse Birkeland');
+    await userEvent.fill(page.getByRole('textbox', { name: 'Phone' }), '+47 555 01 23');
+    await userEvent.click(page.getByRole('button', { name: 'Done' }));
+    await expect.poll(marked).toEqual(['First name', 'Last name', 'Phone']);
+    await expect.poll(marked, { timeout: 5000 }).toEqual([]);
+
+    await userEvent.click(profileSelect());
+    await userEvent.click(page.getByRole('option', { name: 'Pilotage roles' }));
+    await expect
+      .element(page.getByRole('button', { name: 'Edit Harbour pilot, Saltmarsh Shipping' }))
+      .toBeVisible();
+    expect(fieldsOf()[1]).toEqual(['Last name', 'Haverkamp']);
+    expect(marked()).toEqual([]);
   });
 
   it('marks a name it can’t split for sure as the panel does, once it’s changed', async () => {
