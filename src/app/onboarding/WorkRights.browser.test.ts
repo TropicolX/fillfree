@@ -50,13 +50,55 @@ async function add(typed: string, name: string) {
 }
 
 describe('where can you already work?', () => {
-  it('suggests a country with nothing chosen, and number keys choose nothing', async () => {
-    show([{ country: 'NG', choice: null }]);
+  it('suggests a country with nothing chosen, and a number key chooses its answer, kept only by saving', async () => {
+    const { onSave } = show([{ country: 'NG', choice: null }]);
     await expect.element(answer('Nigeria', 'No sponsorship needed')).not.toBeChecked();
     await expect.element(answer('Nigeria', 'I’ll need sponsorship later')).not.toBeChecked();
+    await expect.element(page.getByText('Press 1 or 2, then Save')).toBeVisible();
 
     await userEvent.keyboard('1');
-    await expect.element(answer('Nigeria', 'No sponsorship needed')).not.toBeChecked();
+    await expect.element(answer('Nigeria', 'No sponsorship needed')).toBeChecked();
+    // The other key puts a slip right, from the answer the first one took focus to.
+    await userEvent.keyboard('2');
+    await expect.element(answer('Nigeria', 'I’ll need sponsorship later')).toBeChecked();
+    await expect.element(answer('Nigeria', 'I’ll need sponsorship later')).toHaveFocus();
+    expect(onSave).not.toHaveBeenCalled();
+
+    await userEvent.keyboard('{Enter}');
+    await expect.poll(() => onSave.mock.calls).toEqual([[[{ country: 'NG', choice: 'later' }]]]);
+  });
+
+  it('numbers the answers down the rows, as many rows as the digits reach', async () => {
+    const countries = ['NG', 'KE', 'GH', 'ZA', 'EG'];
+    show(countries.map((country) => ({ country, choice: null })));
+    await expect.element(page.getByText('Press 1 to 8, then Save')).toBeVisible();
+    const key = (country: string, words: string) =>
+      answer(country, words).element().getAttribute('aria-keyshortcuts');
+    expect(key('Nigeria', 'No sponsorship needed')).toBe('1');
+    expect(key('South Africa', 'I’ll need sponsorship later')).toBe('8');
+    expect(key('Egypt', 'No sponsorship needed')).toBeNull();
+
+    await userEvent.keyboard('4');
+    await expect.element(answer('Kenya', 'I’ll need sponsorship later')).toBeChecked();
+    await userEvent.keyboard('9');
+    await expect.element(answer('Egypt', 'No sponsorship needed')).not.toBeChecked();
+
+    // With a row taken off, the ones under it take its numbers.
+    await userEvent.click(page.getByRole('button', { name: 'Remove Nigeria' }));
+    await expect.element(row('Nigeria')).not.toBeInTheDocument();
+    expect(key('Kenya', 'No sponsorship needed')).toBe('1');
+    expect(key('Egypt', 'I’ll need sponsorship later')).toBe('8');
+  });
+
+  it('leaves a digit typed into the country box to the box', async () => {
+    show([{ country: 'NG', choice: null }]);
+    await expect.element(row('Nigeria')).toBeVisible();
+    // Found now: the box's open list hides the rest of the page from roles.
+    const yes = answer('Nigeria', 'No sponsorship needed').element();
+    await userEvent.click(box());
+    await userEvent.keyboard('1');
+    await expect.element(box()).toHaveValue('1');
+    await expect.element(yes).not.toBeChecked();
   });
 
   it('sets each row’s cross beside its country’s name, so it reads as taking that one off', async () => {

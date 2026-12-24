@@ -76,6 +76,11 @@
   font: var(--type-label);
 }
 
+/* A pill with no key of its own keeps the ring's room, so its words line up with the rest. */
+.number[data-none] {
+  visibility: hidden;
+}
+
 .pill[data-picked] .number,
 .pill[data-selected] .number {
   border-color: currentcolor;

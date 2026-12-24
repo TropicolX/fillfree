@@ -13,6 +13,9 @@ import { Button } from '../../ui/components/Button';
 import { ComboBox } from '../../ui/components/ComboBox';
 import { FieldMessage } from '../../ui/components/Field';
 import moment from '../../ui/components/moment.module.css';
+import { elsewhere } from '../../ui/components/Pills';
+import pills from '../../ui/components/pills.module.css';
+import { keysFor } from './AnswerCard';
 import type { WorkRow } from './work-rights';
 import card from './answer-once.module.css';
 import styles from './work-rights.module.css';
@@ -69,10 +72,15 @@ const matching = (rows: readonly WorkRow[], typed: string) => {
 
 const ANSWERS = (['yes', 'later'] as const).map((id) => ({ id, words: CHOICES.work[id] }));
 
+/** How many rows have number keys: as many as the nine digits give both answers of. */
+const KEYED_ROWS = Math.floor(9 / ANSWERS.length);
+
 /**
  * "Where can you already work?" (SPEC 4.1, step 5): a row a country, each answered "no
  * sponsorship needed" or "I'll need sponsorship later", starting from `start`. More are found by
  * typing; a row can be taken off. Nothing is chosen for them: it's a legal answer, theirs to give.
+ * The answers are pills numbered down the rows, and a number key chooses its own, as on the
+ * step's other cards; it's kept only by "Save", or by Enter from the answer.
  * "Save" keeps the rows once each has its answer, or none, and says which still needs one.
  * Still, it's a picture of the card just saved, as it looked: no heading to find.
  */
@@ -145,6 +153,25 @@ export function WorkRights({
     setMissing((before) => new Set([...before].filter((each) => each !== code)));
   };
 
+  useEffect(() => {
+    if (still) return;
+    const chooseByNumber = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.isComposing || elsewhere(event.target) || !/^[1-9]$/.test(event.key)) return;
+      const nth = Number(event.key) - 1;
+      const row = rows.slice(0, KEYED_ROWS)[Math.floor(nth / ANSWERS.length)];
+      const answer = ANSWERS[nth % ANSWERS.length];
+      if (row === undefined || answer === undefined) return;
+      event.preventDefault();
+      choose(row.country, answer.id);
+      focusOn(row.country);
+    };
+    document.addEventListener('keydown', chooseByNumber);
+    return () => {
+      document.removeEventListener('keydown', chooseByNumber);
+    };
+  }, [rows, still]);
+
   const save = () => {
     let next = rows;
     const text = typed.trim();
@@ -191,7 +218,7 @@ export function WorkRights({
       >
         {rows.length > 0 && (
           <ul ref={list} className={styles['rows']} aria-label="Countries you can already work in">
-            {rows.map(({ country, choice }) => (
+            {rows.map(({ country, choice }, nth) => (
               <li
                 key={country}
                 data-country={country}
@@ -224,11 +251,46 @@ export function WorkRights({
                   }}
                 >
                   <div className={styles['answers']}>
-                    {ANSWERS.map(({ id: answer, words }) => (
-                      <RadioField key={answer} value={answer} className={styles['field']}>
-                        <RadioButton className={styles['choice']}>{words}</RadioButton>
-                      </RadioField>
-                    ))}
+                    {ANSWERS.map(({ id: answer, words }, index) => {
+                      const key =
+                        nth < KEYED_ROWS ? String(nth * ANSWERS.length + index + 1) : undefined;
+                      return (
+                        <RadioField
+                          key={answer}
+                          value={answer}
+                          className={styles['field']}
+                          // React Aria's radios don't pass this attribute on.
+                          inputRef={(node) => {
+                            if (key !== undefined) node?.setAttribute('aria-keyshortcuts', key);
+                            else node?.removeAttribute('aria-keyshortcuts');
+                          }}
+                        >
+                          <RadioButton
+                            className={`${pills['pill'] ?? ''} ${styles['choice'] ?? ''}`}
+                            data-ticks
+                          >
+                            <span className={pills['face']}>
+                              <span
+                                className={pills['number']}
+                                data-none={key === undefined || undefined}
+                                aria-hidden="true"
+                              >
+                                {key}
+                              </span>
+                              <span className={pills['words']}>{words}</span>
+                              {/* There while it's not chosen too, unseen, so a choice pops it in. */}
+                              <svg
+                                className={pills['check']}
+                                viewBox="0 0 24 24"
+                                aria-hidden="true"
+                              >
+                                <path d="M5 12.5l4.5 4.5L19 7.5" />
+                              </svg>
+                            </span>
+                          </RadioButton>
+                        </RadioField>
+                      );
+                    })}
                   </div>
                   <FieldMessage error={`Choose one for ${countryName(country)}, or remove it.`} />
                 </RadioGroup>
@@ -293,6 +355,11 @@ export function WorkRights({
           <Button variant="link" onPress={onLater}>
             {laterWords}
           </Button>
+          {rows.length > 0 && (
+            <span className={card['keys']}>
+              {keysFor(Math.min(rows.length, KEYED_ROWS) * ANSWERS.length)}, then Save
+            </span>
+          )}
         </div>
       </form>
     </>
