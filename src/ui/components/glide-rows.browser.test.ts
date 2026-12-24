@@ -245,20 +245,6 @@ describe('the panel’s rows', () => {
     expect(card.getAnimations()).toEqual([own]);
   });
 
-  it('come in as new where they were only heard till now', async () => {
-    await withMotion();
-    column(row('job', 40), row('said', 1, { 'data-heard': '' }), row('card', 60));
-
-    press();
-    at('card').remove();
-    at('said').removeAttribute('data-heard');
-    at('said').style.height = '90px';
-    await drawn();
-
-    // It took the card's place, from its side, and not down from where it was heard.
-    expect(startOf('said')).toMatchObject({ opacity: '0.4', transform: 'translateX(12px)' });
-  });
-
   it('are still with no press before, and as they type', async () => {
     await withMotion();
     column(row('card', 50), row('log', 30));

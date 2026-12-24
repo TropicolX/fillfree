@@ -128,7 +128,14 @@ describe('the panel’s head while a card asks', () => {
     await expect.element(heading()).toHaveFocus();
     expect(getComputedStyle(heading().element()).fontSize).toBe('26px');
     expect(far.query()).toBeNull();
-    await expect.element(page.getByText('Filled 4 of 5 fields. 1 left for you.')).toBeVisible();
+    const said = page.getByText('Filled 4 of 5 fields. 1 left for you.');
+    await expect.element(said).toBeVisible();
+    // Only heard till now, it comes in where it is, not down from the top of the panel.
+    const row = said.element().closest('[data-glide-rows] > *');
+    const moves = row?.getAnimations().map(({ effect }) => effect as KeyframeEffect) ?? [];
+    expect(moves.map((move) => move.getKeyframes().map(({ opacity }) => opacity)[0])).toEqual([
+      '0.4',
+    ]);
   });
 
   it('waits till a fill has been seen finished, then makes way for its question in one go', async () => {

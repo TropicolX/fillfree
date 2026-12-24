@@ -32,7 +32,6 @@ export function RunSaid({
   return (
     <div
       className={heard ? styles['heard'] : styles['said']}
-      data-heard={heard ? '' : undefined}
       data-finish={finish === undefined ? undefined : ''}
       data-surface={finish === undefined ? undefined : 'brand'}
     >
