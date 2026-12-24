@@ -170,6 +170,25 @@ async function shutList(box: Element, input: HTMLElement) {
 }
 
 /**
+ * Clears a list that shows its choice beside a field left empty, as a person at the keyboard
+ * does: Backspace in the field. react-select's lists take it, so Greenhouse's do, and open their
+ * menu with it, so the list is left after. One that keeps its choice (Greenhouse's "Country" does)
+ * is left as it was. A field that holds its choice as words isn't touched: typing nothing into it
+ * wouldn't say what its site still holds. Says whether the list shows no choice now.
+ */
+export async function clearList(box: Element): Promise<boolean> {
+  const input = inputOf(box);
+  if (input?.value !== '') return false;
+  input.focus();
+  key(input, 'Backspace');
+  const until = Date.now() + CHOICE_WAIT;
+  while (shownChoice(input) !== '' && Date.now() < until) await later(25);
+  leave(input);
+  await later(25);
+  return shownChoice(input) === '';
+}
+
+/**
  * The choices a list offers, read by opening it and shutting it again. Many lists hold no options
  * until they're opened (every list on a Greenhouse page), so the plan
  * can't choose from them until then. This acts on the page, so it's done only in a run the person

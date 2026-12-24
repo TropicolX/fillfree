@@ -200,7 +200,7 @@
         />
       </div>
 
-      <div class="field" data-select="country" data-required>
+      <div class="field" data-select="country" data-required data-keeps>
         <label id="country-label" for="country">Country<span>*</span></label>
         <script type="application/json">
           [
@@ -827,6 +827,16 @@
             close();
           }
 
+          function clear() {
+            chosen = null;
+            site.state[name] = '';
+            hidden.value = '';
+            shown.className = 'placeholder';
+            shown.id = `react-select-${name}-placeholder`;
+            shown.textContent = 'Select...';
+            input.setAttribute('aria-describedby', shown.id);
+          }
+
           control.addEventListener('mousedown', (event) => {
             if (event.target !== input) event.preventDefault();
             input.focus();
@@ -843,6 +853,16 @@
                   (focused + (event.key === 'ArrowDown' ? 1 : count - 1)) % Math.max(count, 1);
                 draw();
               }
+            } else if (
+              // Measured: a script's Backspace or Delete clears a list as a person's does, and
+              // opens its menu; “Country” keeps its choice.
+              (event.key === 'Backspace' || event.key === 'Delete') &&
+              input.value === '' &&
+              !('keeps' in field.dataset)
+            ) {
+              event.preventDefault();
+              if (chosen !== null) clear();
+              open();
             } else if (event.key === 'Enter' && menu !== null) {
               event.preventDefault();
               const label = matching()[focused];

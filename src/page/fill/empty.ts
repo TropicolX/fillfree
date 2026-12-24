@@ -2,6 +2,7 @@ import type { Field } from '../snapshot/fields';
 import type { ElementIds } from '../snapshot/ids';
 import { seenText } from '../snapshot/text';
 import { announce, locked, setValue } from './basics';
+import { clearList } from './lists';
 import { isTicked, setTicked, TICKED, ticksOf } from './tick';
 
 /**
@@ -91,10 +92,11 @@ async function emptyEditor(editor: HTMLElement): Promise<EmptyResult> {
  * `was` is what the fill said the field held. Words, a native list's choice and an attached
  * file are taken out the way the page's own code notices. Nothing is touched that holds
  * anything else by now. A box fillfree ticked is unticked, and of a group, the ones it ticked.
- * Three kinds have no way out that a page is sure to take, so those say
- * "not yet": a custom list's choice; an answer given by pressing one of a site's own buttons;
- * and a radio button, which a person can't uncheck either, and which a page that keeps its own
- * record of the answer (React does) would go on holding however the button were made to look.
+ * A site's own list is cleared from the keyboard, where it takes that. Three kinds have no way
+ * out that a page is sure to take, so those say "not yet": a list that keeps its choice; an
+ * answer given by pressing one of a site's own buttons; and a radio button, which a person can't
+ * uncheck either, and which a page that keeps its own record of the answer (React does) would go
+ * on holding however the button were made to look.
  */
 export async function empty(field: Field, was: string, ids: ElementIds): Promise<EmptyResult> {
   const element = ids.elementOf(field.id);
@@ -139,8 +141,11 @@ export async function empty(field: Field, was: string, ids: ElementIds): Promise
     for (const box of boxes) all = (await setTicked(box, false)) && all;
     return all ? { done: true } : { done: false, why: 'not-yet' };
   }
-  // A custom list holds its choice in the site's own way, and typing nothing into it clears none.
-  if (field.kind === 'combobox') return { done: false, why: 'not-yet' };
+  if (field.kind === 'combobox') {
+    if (!stillHolds(field, was, ids)) return { done: false, why: 'changed' };
+    if (locked(element)) return { done: false, why: 'locked' };
+    return (await clearList(element)) ? { done: true } : { done: false, why: 'not-yet' };
+  }
   if (locked(element)) return { done: false, why: 'locked' };
   if (element instanceof HTMLElement && element.isContentEditable) {
     return spaced(seenText(element)) === spaced(was)
