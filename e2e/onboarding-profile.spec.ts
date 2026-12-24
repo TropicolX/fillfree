@@ -49,13 +49,10 @@ test('a line’s doubts sit under it, a reason a line, each with its “Fix” b
   if (line === null) throw new Error('The role isn’t drawn.');
   const reasons = role.locator('[data-fix]');
   await expect(reasons).toHaveCount(2);
-  // Two on one line, so each starts with the words it's about.
+  // Two on one line, each naming what it's about, never the highlighted words over it again.
   for (const [words, fix] of [
-    [
-      'Product Designer, Tessel: Check which is the role and which the company',
-      'experience.experience-1.title',
-    ],
-    ['2017 to 2021: The dates were unclear', 'experience.experience-1.dates'],
+    ['Check which is the role and which the company', 'experience.experience-1.title'],
+    ['The dates were unclear', 'experience.experience-1.dates'],
   ] as const) {
     const reason = role.getByText(words, { exact: true });
     const said = await reason.boundingBox();

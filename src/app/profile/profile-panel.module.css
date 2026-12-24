@@ -214,7 +214,7 @@
   margin-top: 0;
 }
 
-/* What a reason is about, when a line has more than one: its words, in the text's colour. */
+/* What a reason is about, where a line has more than one and it doesn't say: in the text's colour. */
 .about {
   color: var(--panel-text);
 }

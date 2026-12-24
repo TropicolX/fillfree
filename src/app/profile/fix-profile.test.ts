@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Profile } from '../../profiles/profile';
 import {
+  aboutDoubt,
   applyFix,
   checkFix,
   fixFieldsFor,
@@ -72,6 +73,43 @@ describe('fixing a doubt on "check your profile"', () => {
     ).toMatchObject({ city: 'Atlanta', region: '', country: 'Georgia' });
     // The profile it was given is left as it was.
     expect(profile.experience[0]?.title).toBe('Parcel');
+  });
+});
+
+describe('saying what a doubt is about, on a line with more than one', () => {
+  it('says nothing where the doubt names it', () => {
+    const role = 'experience.experience-1.title';
+    const dates = 'experience.experience-1.dates';
+    expect(aboutDoubt('Check which is the role and which the company', [role])).toBeUndefined();
+    expect(aboutDoubt('The dates were unclear', [dates])).toBeUndefined();
+    const degree = 'education.education-0.degree';
+    expect(aboutDoubt('Check which is the degree and which the school', [degree])).toBeUndefined();
+  });
+
+  it('names the field where the doubt doesn’t, or each of them', () => {
+    expect(aboutDoubt('Changed from all capitals', ['contact.fullName'])).toBe('Name');
+    expect(aboutDoubt('It may be a state or a country', ['contact.location'])).toBe('Place');
+    const filled = 'Your AI filled this in';
+    expect(aboutDoubt(filled, ['experience.experience-1.title'])).toBe('Role');
+    expect(
+      aboutDoubt(filled, ['experience.experience-1.title', 'experience.experience-1.dates']),
+    ).toBe('Role and dates');
+    // One it names and one it doesn't: both, or it would seem to be about the one alone.
+    expect(
+      aboutDoubt('The dates were unclear', [
+        'experience.experience-1.title',
+        'experience.experience-1.dates',
+      ]),
+    ).toBe('Role and dates');
+    expect(aboutDoubt(filled, ['contact.email', 'contact.phone', 'contact.location'])).toBe(
+      'Email, phone and place',
+    );
+  });
+
+  it('says nothing for a field it has no name for', () => {
+    expect(aboutDoubt('It was too long, so the end was left out', ['projects.0.summary'])).toBe(
+      undefined,
+    );
   });
 });
 
