@@ -797,6 +797,15 @@ test('once an AI is connected, the ways not chosen fold under “Use a different
     'Other ways to connect',
   ]);
   await expect(page.getByRole('heading', { level: 3 })).toHaveCount(0);
+  // The one in use, beside a tile, is drawn at a tile's sizes; on its own it's a card again.
+  const drawn = (title: string) =>
+    card(page, title).evaluate((box) => {
+      const heading = box.querySelector('h2');
+      if (heading === null) throw new Error('No heading.');
+      return [getComputedStyle(box).paddingLeft, getComputedStyle(heading).fontSize];
+    });
+  const inUse = await drawn('Free AI with OpenRouter');
+  expect(inUse).toEqual(await drawn('Your ChatGPT plan'));
   await otherWays(page).click();
   await expect(page.getByRole('heading', { level: 3 })).toHaveText([
     'A free Gemini key',
@@ -805,6 +814,7 @@ test('once an AI is connected, the ways not chosen fold under “Use a different
   ]);
   await different.click();
   await expect(ways).toHaveText(['Free AI with OpenRouter']);
+  expect(await drawn('Free AI with OpenRouter')).not.toEqual(inUse);
 });
 
 test('with one of the other ways in use, “Use a different AI” shows the others open under their title', async ({

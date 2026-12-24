@@ -62,12 +62,6 @@
   text-wrap: pretty;
 }
 
-/* Who a way in is for, before what it is ("Paying for ChatGPT?"): in the text's colour. */
-.line strong {
-  color: var(--panel-text);
-  font-weight: 600;
-}
-
 /* A row, so the button keeps its own width rather than stretching across the card, at the card's
    foot, so a row of cards has its buttons on one line. */
 .action {
