@@ -363,7 +363,9 @@ test('fills in a tile’s question while its button is pointed at, and for as lo
   page,
   context,
   extensionId,
+  openRouter,
 }) => {
+  openRouter.person.waits = true;
   await openAiStep(page, extensionId);
   const openRouterCard = card(page, 'Free AI with OpenRouter');
   /** How much of a question's marked words the highlighter covers, none to all, and their box. */

@@ -162,10 +162,6 @@
   padding: var(--space-6);
 }
 
-.card[data-shape='tile'] .head {
-  gap: var(--space-2);
-}
-
 .card[data-shape='tile'] .title {
   font: var(--type-card-question);
   letter-spacing: var(--type-card-question-tracking);
