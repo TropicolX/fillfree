@@ -399,6 +399,30 @@ describe('adding someone from their LinkedIn page', () => {
       expect(added).toEqual([[FREIGHT, { person: ON.person, address: AMA }]]);
       expect(presses).toEqual([]);
     });
+
+    it('goes back to them at “Cancel”, the keyboard on their name', async () => {
+      const { people } = peopleOf({ on: ON, to: [FREIGHT] });
+      draw(AMA, people);
+      await hers().getByRole('button', { name: 'Add to another application' }).click();
+      await hers().getByRole('button', { name: 'Cancel' }).click();
+
+      await expect.element(hers().getByRole('heading')).toHaveFocus();
+      await expect.element(hers()).toMatchTextContent(/A contact on Deck Officer/);
+    });
+
+    it('says it couldn’t add them where the only other application is gone', async () => {
+      const { people, add } = peopleOf({ on: ON, to: [FREIGHT] });
+      draw(AMA, people);
+      await hers().getByRole('button', { name: 'Add to another application' }).click();
+      await addThem().click();
+      add({ is: 'failed', error: ERRORS.personUnkept, gone: true });
+
+      await expect
+        .element(hers().getByRole('alert'))
+        .toHaveTextContent('fillfree couldn’t add them. Try again.');
+      await expect.element(hers()).toMatchTextContent(/A contact on Deck Officer/);
+      await expect.element(hers().getByRole('heading')).toHaveFocus();
+    });
   });
 
   it.each([

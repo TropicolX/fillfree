@@ -52,8 +52,14 @@ interface JustAdded {
   pick?: Pick;
 }
 
+/** What a press before it left the first state to say, and whether it takes the focus back. */
+interface Said {
+  failed?: ErrorEntry;
+  back?: true;
+}
+
 type Step =
-  | { is: 'offered'; failed?: ErrorEntry; back?: true }
+  | ({ is: 'offered' } & Said)
   /** `to` as the offer had it: once they're kept, the applications are read again without it. */
   | { is: 'pressed'; to: Beside['to'] | undefined }
   | ({ is: 'picking'; adding?: boolean; failed?: ErrorEntry } & Pick)
@@ -175,9 +181,11 @@ export function AddPerson({
     ),
   });
 
-  const known = ({ person, id, named }: KnownOn): Shows => {
+  // Back from the pick, or from an add to another that failed, the name takes the focus.
+  const known = ({ person, id, named }: KnownOn, { failed, back }: Said): Shows => {
     const [chosen] = to ?? [];
     return {
+      focus: back === true && 'known',
       title: <Named key="known" name={person.name} />,
       children: person.headline,
       after: (
@@ -199,15 +207,13 @@ export function AddPerson({
               </Button>
             )}
           </div>
+          {failed !== undefined && <Failed error={failed} site={site} />}
         </>
       ),
     };
   };
 
-  const offered = (
-    to: Beside['to'] | undefined,
-    { failed, back = false }: { failed?: ErrorEntry | undefined; back?: boolean } = {},
-  ): Shows => {
+  const offered = (to: Beside['to'] | undefined, { failed, back }: Said = {}): Shows => {
     // With one there's nothing to pick, so the line says which it is and the press adds them.
     const only = to?.length === 1 ? to[0] : undefined;
     const press = async () => {
@@ -240,7 +246,7 @@ export function AddPerson({
         },
       }),
       after: failed !== undefined && <Failed error={failed} site={site} />,
-      focus: back && 'offered',
+      focus: back === true && 'offered',
     };
   };
 
@@ -248,7 +254,7 @@ export function AddPerson({
     if (step.is === 'picking') return picking(step);
     if (step.is === 'added') return justAdded(step);
     if (step.is === 'pressed') return offered(step.to);
-    return on === undefined ? offered(to, step) : known(on);
+    return on === undefined ? offered(to, step) : known(on, step);
   };
   return <EmptyState turns {...shows()} />;
 }
