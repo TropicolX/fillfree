@@ -295,7 +295,8 @@ export function asksOf(
     CUT_AT.has(word.replace(/(?<=\p{L}{3})[+#]+$/u, '')) ||
     places.has(word) ||
     own.has(word) ||
-    named.has(word) ||
+    // A language, or some with a slash between them ("English/Spanish").
+    word.split('/').every((part) => named.has(part)) ||
     /^[\d.,%$€£+/-]+$/.test(word) ||
     isTimeSpan(word) ||
     isAdverb(word) ||

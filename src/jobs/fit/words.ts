@@ -49,14 +49,14 @@ const EVERY_POSTING = `abilities ability able acumen added advanced amazing anyo
  * Words that say little alone but much in a phrase: "customer success", "deep learning",
  * "quality assurance", "distributed systems". They don't cut a phrase, and aren't a term alone.
  */
-const ALONE = `base business businesses change changes client clients continuous core creative
-  customer customers data deal deals deep development engineer engineering engineers executive
-  executives external field function functions growth high internal issue issues key large lead
-  management manager managers operations organisation organization organizations partner partners
-  people performance plan plans platform problem problems process processes product production
-  products program programs project projects quality real relationships services software solution
-  solutions stakeholder stakeholders success support system systems talent technical technology
-  tools user users value values`;
+const ALONE = `base business businesses change changes client clients command continuous core
+  creative customer customers data deal deals deep development engineer engineering engineers
+  executive executives external field function functions growth high internal issue issues key
+  language languages large lead management manager managers operations organisation organization
+  organizations partner partners people performance plan plans platform problem problems process
+  processes product production products program programs project projects quality real
+  relationships services software solution solutions stakeholder stakeholders success support
+  system systems talent technical technology tools user users value values`;
 
 const ALONE_WORDS = wordSet(ALONE);
 
@@ -66,13 +66,12 @@ const ALONE_WORDS = wordSet(ALONE);
  * term alone, but kept in a phrase, as "React Native" and "conversational design" are terms.
  */
 const SPOKEN_WORDS = wordSet(`a1 a2 b1 b2 bilingual business-level c1 c2 conversational fluency
-  fluent multilingual native native-level near-native professional speak speaker speakers speaking
-  spoken trilingual verbal written`);
-const SPOKEN_PHRASES: ReadonlySet<string> = new Set([
-  'mother tongue',
-  'native speaker',
-  'native speakers',
-]);
+  fluent intermediate lower-intermediate mother-tongue multilingual native native-level near-native
+  professional speak speaker speakers speaking spoken trilingual upper-intermediate verbal
+  written`);
+
+/** Whether a word is one of those, a level's "+" aside ("B1+"). */
+const isSpokenWord = (word: string): boolean => SPOKEN_WORDS.has(word.replace(/\+$/u, ''));
 
 /**
  * Numbers written as words, which count rather than name: never a term alone, as "Five years"
@@ -107,11 +106,17 @@ export const isTimeSpan = (word: string): boolean => {
   );
 };
 
-/** Whether a phrase says too little to be a term: "business", "five", "fluent", "native speaker". */
+/**
+ * Whether a phrase says too little to be a term: a word that does alone ("business", "five"), or
+ * nothing in it but how well a language is spoken ("fluent", "native speaker", "business fluent").
+ */
 export function saysLittle(words: readonly string[]): boolean {
   const [word = '', ...more] = words;
-  if (more.length > 0) return SPOKEN_PHRASES.has(words.join(' '));
-  return ALONE_WORDS.has(word) || SPOKEN_WORDS.has(word) || isNumberWord(word);
+  if (more.length === 0 && (ALONE_WORDS.has(word) || isNumberWord(word))) return true;
+  return (
+    words.join(' ') === 'mother tongue' ||
+    words.every((said) => said === 'business' || isSpokenWord(said))
+  );
 }
 
 /**
