@@ -111,20 +111,56 @@ function kindOf(headings: readonly string[]): Kind {
   return ASKS.test(nearest) ? 'asks' : 'role';
 }
 
-/** A posting's lines that say what the job is, each with how it counts. */
-function linesOf(parts: readonly PostingPart[]): { line: string; kind: Kind }[] {
-  return parts.flatMap(({ headings, lines }) => {
+/** A line of a posting that says what the job is, how it counts, and where it is. */
+export interface PostingLine {
+  line: string;
+  kind: Kind;
+  /** Its part's place in the posting, and its own in the part. */
+  part: number;
+  at: number;
+}
+
+/** A posting's lines that say what the job is, in its order. */
+export function linesOf(parts: readonly PostingPart[]): PostingLine[] {
+  return parts.flatMap(({ headings, lines }, part) => {
     const kind = kindOf(headings);
     if (kind === 'other') return [];
     const ends = lines.findIndex((line) => NOTICE.test(line));
     return (ends === -1 ? lines : lines.slice(0, ends))
-      .filter((line) => line.split(/\s+/).length <= LONGEST_LINE && !GIVES.test(line))
-      .map((line) => ({ line, kind: BONUS_LINE.test(line) ? ('bonus' as const) : kind }));
+      .map((line, at) => ({
+        line,
+        kind: BONUS_LINE.test(line) ? ('bonus' as const) : kind,
+        part,
+        at,
+      }))
+      .filter(({ line }) => line.split(/\s+/).length <= LONGEST_LINE && !GIVES.test(line));
   });
 }
 
+/**
+ * The lines that say what it asks in years, a degree and languages: those under what it asks,
+ * else all of them, less any that would only like it.
+ */
+export function sayingLines(lines: readonly PostingLine[]): PostingLine[] {
+  const asking = lines.filter(({ kind }) => kind === 'asks');
+  return (asking.length > 0 ? asking : lines).filter(({ line }) => !WOULD_LIKE.test(line));
+}
+
+/** Something a line says, and where in it. */
+export interface Said<T> {
+  says: T;
+  from: number;
+  to: number;
+}
+
+const saidAt = <T>(says: T, match: RegExpExecArray): Said<T> => ({
+  says,
+  from: match.index,
+  to: match.index + match[0].length,
+});
+
 /** Where a line's phrases break: punctuation, and a dash, slash or ampersand between spaces. */
-const BREAKS = /[,;:()[\]!?"“”•|]|\.(?:\s|$)|\s[-–—/&]\s|\s[–—]|[–—]\s/;
+export const BREAKS = /[,;:()[\]!?"“”•|]|\.(?:\s|$)|\s[-–—/&]\s|\s[–—]|[–—]\s/;
 
 /** The phrases of a line, as written, cut at punctuation and at `cut`'s words: three words at most. */
 function phrasesOf(line: string, cut: (word: string) => boolean): string[] {
@@ -161,13 +197,16 @@ const NUMBERS: Record<string, number> = {
 const YEARS =
   /\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\s*\+?\s*(?:(?:-|–|to)\s*\d{1,2}\s*)?\+?\s*years?\b(?!\s+old)/gi;
 
-/** The fewest years a line asks for: a range's low end, the most of several asked. */
+/** Each number of years a line says: a range's low end. */
+export const yearsSaid = (line: string): Said<number>[] =>
+  [...line.matchAll(YEARS)].map((match) => {
+    const [, count = ''] = match;
+    return saidAt(NUMBERS[count.toLowerCase()] ?? Number(count), match);
+  });
+
+/** The fewest years lines ask for: the most of several asked. */
 function yearsIn(lines: readonly string[]): number | undefined {
-  const asked = lines.flatMap((line) =>
-    [...line.matchAll(YEARS)].map(
-      ([, count = '']) => NUMBERS[count.toLowerCase()] ?? Number(count),
-    ),
-  );
+  const asked = lines.flatMap((line) => yearsSaid(line).map(({ says }) => says));
   return asked.length === 0 ? undefined : Math.max(...asked);
 }
 
@@ -184,33 +223,46 @@ const NAMED_DEGREE =
 const ANY_DEGREE = /\bdegree\b/i;
 const LEVELS: readonly DegreeLevel[] = ['associate', 'bachelor', 'master', 'doctorate'];
 
-/** The least degree lines ask for, where none says another way will do ("or equivalent"). */
-function degreeIn(lines: readonly string[]): DegreeLevel | undefined {
-  const asked = lines
-    .filter(
-      (line) =>
-        !/\b(equivalent|or similar|or relevant|enrolled|pursuing|studying|working towards?)\b/i.test(
-          line,
-        ),
-    )
-    .flatMap((line) => {
-      const named = [...line.matchAll(NAMED_DEGREE)].map(([word]) => degreeLevel(word));
-      return named.length > 0 ? named : ANY_DEGREE.test(line) ? ['bachelor' as const] : [];
-    })
-    .filter((level) => level !== undefined);
-  return asked.sort((a, b) => LEVELS.indexOf(a) - LEVELS.indexOf(b))[0];
+/** A line where another way than a degree will do, or that asks for one not finished. */
+const ANOTHER_WAY =
+  /\b(equivalent|or similar|or relevant|enrolled|pursuing|studying|working towards?)\b/i;
+
+/** Each degree a line asks for, none where another way will do ("or equivalent"). */
+export function degreesSaid(line: string): Said<DegreeLevel>[] {
+  if (ANOTHER_WAY.test(line)) return [];
+  const named = [...line.matchAll(NAMED_DEGREE)];
+  if (named.length > 0) {
+    return named.flatMap((match) => {
+      const level = degreeLevel(match[0]);
+      return level === undefined ? [] : [saidAt(level, match)];
+    });
+  }
+  const any = ANY_DEGREE.exec(line);
+  return any === null ? [] : [saidAt('bachelor', any)];
 }
+
+/** The least degree lines ask for. */
+const degreeIn = (lines: readonly string[]): DegreeLevel | undefined =>
+  lines
+    .flatMap((line) => degreesSaid(line).map(({ says }) => says))
+    .sort((a, b) => LEVELS.indexOf(a) - LEVELS.indexOf(b))[0];
 
 const FLUENT =
   /\b(fluen(t|cy)|native|bilingual|proficien(t|cy)|business[- ]level|professional working|speak|speaking|written and spoken|spoken and written)\b/i;
 
-/** The languages lines ask someone to speak, but English, which anyone reading fillfree does. */
-function languagesIn(lines: readonly string[]): string[] {
-  const asked = lines
-    .filter((line) => FLUENT.test(line))
-    .flatMap((line) => LANGUAGES.filter((name) => new RegExp(`\\b${name}\\b`).test(line)));
-  return [...new Set(asked)].filter((name) => name !== 'English');
+/** Each language a line asks someone to speak, but English, which anyone reading fillfree does. */
+export function languagesSaid(line: string): Said<string>[] {
+  if (!FLUENT.test(line)) return [];
+  return LANGUAGES.filter((name) => name !== 'English').flatMap((name) => {
+    const match = new RegExp(`\\b${name}\\b`).exec(line);
+    return match === null ? [] : [saidAt(name, match)];
+  });
 }
+
+/** The languages lines ask someone to speak, each once. */
+const languagesIn = (lines: readonly string[]): string[] => [
+  ...new Set(lines.flatMap((line) => languagesSaid(line).map(({ says }) => says))),
+];
 
 /** Level words in a title, which say how senior, not what the job is. */
 const TITLE_LEVEL =
@@ -262,10 +314,7 @@ export function asksOf(
       else terms.set(key, { ...known, weight: known.weight + weight, asked: known.asked || asked });
     }
   }
-  const asking = lines.filter(({ kind }) => kind === 'asks').map(({ line }) => line);
-  const said = (asking.length > 0 ? asking : lines.map(({ line }) => line)).filter(
-    (line) => !WOULD_LIKE.test(line),
-  );
+  const said = sayingLines(lines).map(({ line }) => line);
   const years = yearsIn(said);
   const degree = degreeIn(said);
   return {

@@ -5,6 +5,7 @@ import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
 import { asksOf } from '../../jobs/fit/asks';
 import { STRONG_FIT } from '../../jobs/fit/fit';
+import { marksIn } from '../../jobs/fit/marks';
 import { whereToApply } from '../../jobs/employer-page';
 import type { Job } from '../../jobs/job';
 import type { QueueItem } from '../../queue/item';
@@ -152,6 +153,11 @@ export function JobDetail({
     return asks && fit.of(asks);
   }, [job, fit, parts]);
   const score = jobFit?.score;
+  // Where its posting says what its fit names.
+  const marks = useMemo(
+    () => (jobFit === undefined || parts === undefined ? undefined : marksIn(parts, jobFit)),
+    [jobFit, parts],
+  );
   // What holds it back most, on its head.
   const held = jobFit && heldWords(jobFit);
   // Who, where and how, where any is known, then the boards: no dot before them with none.
@@ -227,7 +233,7 @@ export function JobDetail({
       <p className={styles['fitWords']}>Its posting says too little to work out a fit.</p>
     ) : (
       <>
-        <FitView fit={jobFit} named={fit.named} />
+        <FitView fit={jobFit} named={fit.named} marked />
         {reads !== undefined && <CloserReadView jobId={job.id} reads={reads} named={fit.named} />}
       </>
     );
@@ -246,7 +252,7 @@ export function JobDetail({
             posting.parts.length > 0 && (
               <div className={styles['detailPosting']}>
                 <WrittenForAnAI planted={planted} read={false} />
-                <PostingView parts={posting.parts} />
+                <PostingView parts={posting.parts} marks={marks} />
               </div>
             )
           ))}
