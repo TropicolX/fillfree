@@ -14,7 +14,13 @@
 }
 
 .cap input {
-  width: var(--field-short-width);
+  max-width: var(--field-short-width);
+}
+
+/* "Saved", level with the middle of the box it's beside. */
+.besideBox {
+  display: flex;
+  align-self: center;
 }
 
 .problem {

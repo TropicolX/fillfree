@@ -1,0 +1,27 @@
+/* What was just kept (DESIGN.md section 7, "A setting says it's saved"): a check in the done
+   colour, then its word. */
+
+.kept {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  color: var(--panel-muted);
+  font: var(--type-caption);
+  vertical-align: middle;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--fixed-check);
+  height: var(--fixed-check);
+  border-radius: var(--radius-pill);
+  background: var(--done);
+  color: var(--on-done);
+}
+
+.check svg {
+  width: var(--fixed-check-mark);
+  height: var(--fixed-check-mark);
+}

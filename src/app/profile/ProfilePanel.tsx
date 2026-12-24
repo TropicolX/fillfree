@@ -16,6 +16,7 @@ import type { Unsure } from '../../resume/parse';
 import { Button } from '../../ui/components/Button';
 import { Checkbox } from '../../ui/components/Choice';
 import { Field } from '../../ui/components/Field';
+import { Kept } from '../../ui/components/Kept';
 import { Menu, MenuTrigger } from '../../ui/components/Menu';
 import { at } from '../../ui/components/moment';
 import moment from '../../ui/components/moment.module.css';
@@ -488,22 +489,10 @@ const howOf = (changed: readonly { added?: boolean; plain?: boolean }[]): How =>
  * the check pops in, and its word with it.
  */
 function Changed({ landing, how }: { landing: boolean; how: How }) {
-  // In by 300 ms, as the highlight wipes away.
-  const play = landing ? at(1) : {};
   return (
-    <span className={styles['fixed']}>
-      <span
-        className={`${styles['fixedCheck'] ?? ''} ${landing ? (moment['pop'] ?? '') : ''}`}
-        aria-hidden="true"
-        {...play}
-      >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2">
-          <path d="M5 12.5l4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </span>
-      <span className={landing ? moment['in'] : undefined} {...play}>
-        {how}
-      </span>
+    <span className={styles['changed']}>
+      {/* In by 300 ms, as the highlight wipes away. */}
+      <Kept how={how} lands={landing} after={1} />
     </span>
   );
 }

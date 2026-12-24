@@ -2,13 +2,12 @@ import { useRef } from 'react';
 import type { PageServices } from './pages';
 import { reportAddress } from '../report/report';
 import { ButtonLink } from '../ui/components/Button';
-import { Segmented } from '../ui/components/Tabs';
 import { Toasts } from '../ui/components/Toast';
 import { Whole } from '../ui/components/Whole';
-import type { ThemePreference } from '../ui/theme';
 import { Highlighter } from '../ui/components/Brand';
 import { PageBody, PageHead } from './PageHead';
 import { AnonymousTotals } from './settings/AnonymousTotals';
+import { Appearance } from './settings/Appearance';
 import { ApplyingForYou } from './settings/ApplyingForYou';
 import { useQuery } from './router';
 import { CalendarsSetting } from './settings/Calendars';
@@ -17,6 +16,7 @@ import { JobFeed } from './settings/JobFeed';
 import { MicrophoneSetting } from './settings/MicrophoneSetting';
 import { QuestionsNotAsked } from './settings/QuestionsNotAsked';
 import { Reminders } from './settings/Reminders';
+import { SavedScope } from './settings/Saved';
 import { SectionIndex } from './settings/SectionIndex';
 import settings from './settings/settings-page.module.css';
 import { SavedAnswersSetting } from './settings/SavedAnswersSetting';
@@ -25,13 +25,6 @@ import { Usage } from './settings/Usage';
 import { YourAi } from './settings/YourAi';
 import { YourData } from './settings/YourData';
 import styles from './shell.module.css';
-import { useTheme } from './theme';
-
-const THEMES: readonly { id: ThemePreference; title: string }[] = [
-  { id: 'light', title: 'Light' },
-  { id: 'dark', title: 'Dark' },
-  { id: 'system', title: 'System' },
-];
 
 /**
  * Settings: the person's AI, what fillfree asked of it, how far it goes when it applies, their
@@ -65,7 +58,6 @@ export function SettingsPage({
   opensAt,
   version,
 }: PageServices) {
-  const { preference, choose } = useTheme();
   // Opened at a section from elsewhere in the dashboard: the Interviews page's "add a calendar",
   // the empty Jobs page's "Change them".
   const focus = new URLSearchParams(useQuery()).get('focus');
@@ -83,78 +75,64 @@ export function SettingsPage({
         band
       />
       <PageBody>
-        <div className={settings['settings']}>
-          <SectionIndex of={sections} />
-          <div
-            ref={sections}
-            className={`${styles['sections'] ?? ''} ${settings['sections'] ?? ''}`}
-          >
-            <YourAi
-              connections={connections}
-              test={test}
-              remove={remove}
-              {...modelChange}
-              {...keyChange}
-              onConnect={connectAi}
-            />
-            <Usage usage={usage} connections={connections} />
-            <ApplyingForYou {...agent} />
-            <SavedAnswersSetting {...savedAnswers} />
-            <QuestionsNotAsked {...notAsked} />
-            <HowYouWrite {...voice} />
-            <JobFeed {...employers} opened={focus === 'feed'} />
-            <Reminders {...reminders} />
-            <CalendarsSetting {...calendars} opened={focus === 'calendars'} />
-            <Sites sites={sites} connections={connections} />
-            <MicrophoneSetting microphone={microphone} opened={opensAt === 'microphone'} />
-            <section className={styles['section']} aria-labelledby="settings-appearance">
-              <h2 id="settings-appearance" className={styles['sectionTitle']}>
-                Appearance
-              </h2>
-              <p className={styles['sectionText']}>
-                Light, dark, or whatever your computer is set to.
-              </p>
-              <Segmented
-                label="Theme"
-                options={THEMES}
-                value={preference}
-                onChange={(id) => {
-                  const theme = THEMES.find((option) => option.id === id);
-                  if (theme) choose(theme.id);
-                }}
+        <SavedScope>
+          <div className={settings['settings']}>
+            <SectionIndex of={sections} />
+            <div
+              ref={sections}
+              className={`${styles['sections'] ?? ''} ${settings['sections'] ?? ''}`}
+            >
+              <YourAi
+                connections={connections}
+                test={test}
+                remove={remove}
+                {...modelChange}
+                {...keyChange}
+                onConnect={connectAi}
               />
-            </section>
-            <YourData {...data} />
-            <AnonymousTotals {...totals} />
-            <section className={styles['section']} aria-labelledby="settings-report">
-              <h2 id="settings-report" className={styles['sectionTitle']}>
-                Report a problem
-              </h2>
-              <p className={styles['sectionText']}>
-                Something not working? Tell the person who makes fillfree.
+              <Usage usage={usage} connections={connections} />
+              <ApplyingForYou {...agent} />
+              <SavedAnswersSetting {...savedAnswers} />
+              <QuestionsNotAsked {...notAsked} />
+              <HowYouWrite {...voice} />
+              <JobFeed {...employers} opened={focus === 'feed'} />
+              <Reminders {...reminders} />
+              <CalendarsSetting {...calendars} opened={focus === 'calendars'} />
+              <Sites sites={sites} connections={connections} />
+              <MicrophoneSetting microphone={microphone} opened={opensAt === 'microphone'} />
+              <Appearance />
+              <YourData {...data} />
+              <AnonymousTotals {...totals} />
+              <section className={styles['section']} aria-labelledby="settings-report">
+                <h2 id="settings-report" className={styles['sectionTitle']}>
+                  Report a problem
+                </h2>
+                <p className={styles['sectionText']}>
+                  Something not working? Tell the person who makes fillfree.
+                </p>
+                <ButtonLink variant="secondary" href={reportAddress('', { step: 'settings' })}>
+                  Report a problem
+                </ButtonLink>
+              </section>
+              <p className={styles['about']}>
+                fillfree {version}, free software under the{' '}
+                <a href="/LICENSE.txt" target="_blank" rel="noreferrer">
+                  <Whole>AGPL-3.0-or-later</Whole>
+                </a>
+                . Source code at{' '}
+                <a href="https://github.com/TropicolX/fillfree" target="_blank" rel="noreferrer">
+                  github.com/TropicolX/fillfree
+                </a>
+                .{' '}
+                <a href="/THIRD_PARTY_NOTICES.txt" target="_blank" rel="noreferrer">
+                  <Whole>Third-party</Whole> notices
+                </a>
+                .
               </p>
-              <ButtonLink variant="secondary" href={reportAddress('', { step: 'settings' })}>
-                Report a problem
-              </ButtonLink>
-            </section>
-            <p className={styles['about']}>
-              fillfree {version}, free software under the{' '}
-              <a href="/LICENSE.txt" target="_blank" rel="noreferrer">
-                <Whole>AGPL-3.0-or-later</Whole>
-              </a>
-              . Source code at{' '}
-              <a href="https://github.com/TropicolX/fillfree" target="_blank" rel="noreferrer">
-                github.com/TropicolX/fillfree
-              </a>
-              .{' '}
-              <a href="/THIRD_PARTY_NOTICES.txt" target="_blank" rel="noreferrer">
-                <Whole>Third-party</Whole> notices
-              </a>
-              .
-            </p>
-            <Toasts />
+              <Toasts />
+            </div>
           </div>
-        </div>
+        </SavedScope>
       </PageBody>
     </>
   );

@@ -1,0 +1,7 @@
+/* Settings' "Appearance": under its control, what went wrong where the theme couldn't be kept. */
+
+.problem {
+  margin: 0;
+  color: var(--error-text);
+  font: var(--type-small);
+}

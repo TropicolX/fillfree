@@ -5,6 +5,7 @@ import { Failure } from '../../errors/Failure';
 import { Radio, RadioGroup } from '../../ui/components/Choice';
 import { Field } from '../../ui/components/Field';
 import shell from '../shell.module.css';
+import { Saved, useChanging } from './Saved';
 import styles from './applying.module.css';
 
 /*
@@ -76,6 +77,7 @@ export function ApplyingForYou({
   const [typed, setTyped] = useState('');
   const [capWrong, setCapWrong] = useState(false);
   const [unsaved, setUnsaved] = useState(false);
+  const changing = useChanging();
 
   useEffect(() => {
     let live = true;
@@ -99,7 +101,7 @@ export function ApplyingForYou({
     const before = shown;
     setShown({ ...before, mode });
     setUnsaved(false);
-    chooseMode(mode).catch(() => {
+    chooseMode(mode).then(changing('mode'), () => {
       setShown(before);
       setUnsaved(true);
     });
@@ -110,7 +112,7 @@ export function ApplyingForYou({
     const before = shown;
     setShown({ ...before, atOnce });
     setUnsaved(false);
-    setAtOnce(atOnce).catch(() => {
+    setAtOnce(atOnce).then(changing('at once'), () => {
       setShown(before);
       setUnsaved(true);
     });
@@ -124,7 +126,7 @@ export function ApplyingForYou({
     const before = shown;
     setShown({ ...before, dailyCap: cap });
     setUnsaved(false);
-    setDailyCap(cap).catch(() => {
+    setDailyCap(cap).then(changing('daily limit'), () => {
       setShown(before);
       setTyped(String(before.dailyCap));
       setUnsaved(true);
@@ -155,6 +157,7 @@ export function ApplyingForYou({
             {CHOICES.map(({ mode, title, about }) => (
               <Radio key={mode} value={mode} description={about}>
                 {title}
+                {mode === shown.mode && <Saved of="mode" />}
               </Radio>
             ))}
           </RadioGroup>
@@ -173,6 +176,11 @@ export function ApplyingForYou({
                 onKeyDown={(event) => {
                   if (event.key === 'Enter') keepCap();
                 }}
+                action={
+                  <span className={styles['besideBox']}>
+                    <Saved of="daily limit" />
+                  </span>
+                }
                 {...(capWrong ? { error: CAP_WRONG } : {})}
               />
             </div>
@@ -188,6 +196,7 @@ export function ApplyingForYou({
             {PACES.map(({ atOnce, title, about }) => (
               <Radio key={atOnce} value={String(atOnce)} description={about}>
                 {title}
+                {atOnce === shown.atOnce && <Saved of="at once" />}
               </Radio>
             ))}
           </RadioGroup>

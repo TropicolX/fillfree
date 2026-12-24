@@ -8,6 +8,7 @@ import type { TotalsSwitch } from '../../totals/switch';
 import { Button } from '../../ui/components/Button';
 import { Switch } from '../../ui/components/Choice';
 import shell from '../shell.module.css';
+import { Saved, useChanging } from './Saved';
 import styles from './anonymous-totals.module.css';
 import { whenWords } from './Usage';
 
@@ -49,6 +50,7 @@ export function AnonymousTotals({
 }: AnonymousTotalsServices) {
   const [shown, setShown] = useState<Read>();
   const [unsaved, setUnsaved] = useState(false);
+  const changing = useChanging();
   const [all, setAll] = useState(false);
   const id = useId();
   // What's saved as far as the section knows, and the latest flip: a save that fails puts the
@@ -87,12 +89,14 @@ export function AnonymousTotals({
     const mine = ++latest.current;
     setShown((was) => (typeof was === 'object' ? { ...was, on: next } : was));
     setUnsaved(false);
+    const saved = changing('totals');
     // Called in the press itself, as Firefox asks for its permission only then.
     keep(next).then(
       (on) => {
         kept.current = on;
         // Refused by Firefox, the switch goes back with nothing said: the person said no.
-        if (on !== next && latest.current === mine) {
+        if (on === next) saved();
+        else if (latest.current === mine) {
           setShown((was) => (typeof was === 'object' ? { ...was, on } : was));
         }
       },
@@ -131,6 +135,7 @@ export function AnonymousTotals({
               description="Turning it off deletes what’s counted and not sent yet."
             >
               Send anonymous totals once a day
+              <Saved of="totals" />
             </Switch>
             {unsaved && (
               <Failure error={ERRORS.settingSaved} step="settings" className={styles['problem']} />

@@ -55,6 +55,50 @@ test('the theme choice applies at once, survives a reload, and can follow the sy
   await expect(html).toHaveAttribute('data-theme', 'dark');
 });
 
+test('each setting kept as it’s changed says so where it was pressed, one at a time', async ({
+  page,
+  extensionId,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  const saved = page.locator('[aria-hidden="true"]').getByText('Saved', { exact: true });
+  // Choices and switches say it at the end of their own words.
+  for (const words of [
+    'Review every step',
+    'Three',
+    'Keep it close to how I said it',
+    'Remind me when a next step is due',
+    'Send anonymous totals once a day',
+  ]) {
+    const choice = page.locator('label').filter({ hasText: words });
+    await choice.click();
+    await expect(choice.getByText('Saved', { exact: true })).toBeVisible();
+    await expect(saved).toHaveCount(1);
+  }
+  // A segmented control has it beside it, on its line.
+  for (const [group, option] of [
+    ['Contractions', 'Write words out'],
+    ['Words', 'Formal'],
+    ['Theme', 'Dark'],
+  ] as const) {
+    const control = page.getByRole('radiogroup', { name: group, exact: true });
+    await control.getByText(option, { exact: true }).click();
+    await expect
+      .poll(async () => {
+        const [at, track] = await Promise.all([
+          saved.boundingBox({ timeout: 1000 }).catch(() => null),
+          control.boundingBox(),
+        ]);
+        if (at === null || track === null) return 'not shown';
+        const middle = (box: { y: number; height: number }) => box.y + box.height / 2;
+        const after = at.x - (track.x + track.width);
+        return Math.abs(middle(at) - middle(track)) < 4 && after > 0 && after < 48;
+      })
+      .toBe(true);
+    await expect(saved).toHaveCount(1);
+  }
+});
+
 test('no word on Settings breaks at its hyphen, at any width the dashboard takes', async ({
   page,
   extensionId,
