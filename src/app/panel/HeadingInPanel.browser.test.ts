@@ -98,9 +98,11 @@ describe('the job heading in the side panel', () => {
     await expect.element(page.getByText('On this page', { exact: true })).toBeVisible();
   });
 
-  it('gives the agent the company, for its heading as it applies', async () => {
+  it('gives the agent the company and the job, for its heading as it applies', async () => {
     const { applied } = await beside('Practice Studio');
     await userEvent.click(page.getByRole('button', { name: 'Fill and answer with my AI' }));
-    expect(applied).toEqual([[7, PAGE_TITLE, expect.anything(), 'Practice Studio']]);
+    expect(applied).toEqual([
+      [7, PAGE_TITLE, expect.anything(), 'Practice Studio', 'Harbour Pilot'],
+    ]);
   });
 });

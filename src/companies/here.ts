@@ -6,7 +6,7 @@ import { companiesIn, namedIn, sameCompany } from './names';
 export interface CompanyHere {
   /** Its name to put in an answer: as its job, its posting or its page's title writes it, if any. */
   name?: string;
-  /** Every name to find it by in words: that, and its board's own name for it. */
+  /** Every name to find it by in words: that, its title's, and its board's own name for it. */
   names: readonly string[];
 }
 
@@ -30,6 +30,7 @@ export function companyHere(
   const name = [job, posting, titled].map((each) => each?.trim() ?? '').find((each) => each !== '');
   const names = companiesIn([
     ...(name === undefined ? [] : [name]),
+    ...(titled === undefined ? [] : [titled]),
     ...(board === undefined ? [] : [board]),
   ]);
   if (names.length === 0) return undefined;

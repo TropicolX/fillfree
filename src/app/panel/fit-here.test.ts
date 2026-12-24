@@ -50,7 +50,7 @@ function services({
         read.push(address);
         return Promise.resolve(posting ?? undefined);
       },
-      companyAt: () => Promise.resolve({ name: 'Harbour Line' }),
+      companyAt: () => Promise.resolve({ names: ['Harbour Line Ltd', 'harbourline'] }),
     }),
   };
 }

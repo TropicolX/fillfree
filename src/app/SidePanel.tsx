@@ -415,7 +415,7 @@ export function SidePanel({
                 ? {
                     onApply: () => {
                       markUsed();
-                      agent.apply(seen.tabId, seen.title, seen.site, seen.company);
+                      agent.apply(seen.tabId, seen.title, seen.site, seen.company, seen.job);
                     },
                   }
                 : {})}

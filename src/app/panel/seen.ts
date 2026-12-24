@@ -423,6 +423,8 @@ export type Seen =
       /** The name the script in the form's frame answers under. */
       frame: string;
       title: string;
+      /** The job, from the page's title less the board's words and the company's name (`jobNamed`). */
+      job: string;
       /**
        * The site the page is on, as a report names it (a job board's name, or "another site"),
        * where the page's address is known: never the address itself.
@@ -512,7 +514,7 @@ export type Seen =
       fit?: number;
       /**
        * The company the application is for, by the name fillfree puts in answers here, where it's
-       * known: over the heading, and taken off the page's title under it (`jobNamed`).
+       * known: over the heading.
        */
       company?: string;
       /**

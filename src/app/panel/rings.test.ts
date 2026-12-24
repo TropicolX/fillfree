@@ -36,6 +36,7 @@ const beside = (
   tabId,
   frame,
   title: 'Harbour Pilot',
+  job: 'Harbour Pilot',
   steps,
   proposed: [],
   run,

@@ -27,9 +27,11 @@ describe('the company an application is for', () => {
       name: 'Harbour Ferries',
       names: ['Harbour Ferries'],
     });
-    expect(companyHere(LEVER, { posting: 'Harbour Ferries Ltd', title })).toMatchObject({
-      name: 'Harbour Ferries Ltd',
-    });
+    // Its posting's own name for it comes first; both are its names.
+    const northwind = 'https://jobs.lever.co/northwind/abc/apply';
+    expect(
+      companyHere(northwind, { posting: 'Northwind Freight', title: 'Deckhand at Northwind' }),
+    ).toEqual({ name: 'Northwind Freight', names: ['Northwind Freight', 'Northwind'] });
     // Another company's in the title, or a page on no board fillfree knows.
     expect(companyHere(LEVER, { title: 'Pier Cafe - Deckhand' })).toEqual({
       names: ['harbour-ferries'],

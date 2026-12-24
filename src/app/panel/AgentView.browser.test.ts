@@ -130,6 +130,7 @@ describe('the agent’s run in the side panel', () => {
   it('names the job, its company over it and not in it again, as the form’s view does', async () => {
     show({
       title: 'Job Application for Harbour Pilot at Practice Studio',
+      job: 'Harbour Pilot',
       company: 'Practice Studio',
       state: { is: 'working', lines: [] },
     });

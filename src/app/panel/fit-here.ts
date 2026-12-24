@@ -1,4 +1,5 @@
 import type { PostingPart } from '../../boards/description';
+import type { CompanyHere } from '../../companies/here';
 import { asksOf } from '../../jobs/fit/asks';
 import type { Job } from '../../jobs/job';
 import type { KeptPosting } from '../../jobs/postings';
@@ -32,7 +33,7 @@ export function fitHere({
     address: string,
   ) => Promise<{ company: string; parts: readonly PostingPart[] } | undefined>;
   /** The company the application at an address is for, whose page has this title. */
-  companyAt: (address: string, title: string) => Promise<{ name?: string } | undefined>;
+  companyAt: (address: string, title: string) => Promise<Pick<CompanyHere, 'names'> | undefined>;
 }) {
   /** The job's fit score at `address`, whose page is called `title`; none where it has none. */
   return async (address: string, title: string): Promise<number | undefined> => {
@@ -50,7 +51,7 @@ export function fitHere({
     // The title as the heading has it: "Job Application for" and the company's name in it would
     // count as words of the job's own.
     const named = job ?? {
-      title: jobNamed(title, (await companyAt(address, title))?.name),
+      title: jobNamed(title, (await companyAt(address, title))?.names),
       company: posting.company,
       place: '',
     };
