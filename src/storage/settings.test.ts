@@ -61,6 +61,7 @@ describe('SettingsRepository', () => {
       answersAskLater: [],
       workIn: null,
       defaultConnection: null,
+      deletedSends: [],
       aiSpent: {},
       aiLimits: {},
       chatGptPlanNoticeShown: false,

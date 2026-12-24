@@ -3,13 +3,14 @@ import type { KeptInterview } from '../../calendars/kept-interviews';
 import { ERRORS, withCode } from '../../errors/errors';
 import { logger } from '../../lib/logger';
 import { saveFile } from '../../lib/save-file';
+import type { Deleted } from '../../tracker/delete-application';
 import type { ApplicationRecord } from '../../tracker/record';
 import { GlideScope } from '../../ui/components/Glide';
 import { Skeleton } from '../../ui/components/Skeleton';
 import { showToast, Toasts } from '../../ui/components/Toast';
 import type { Live } from '../live';
 import { PageBody } from '../PageHead';
-import { useOpen } from '../router';
+import { hrefOf, useOpen } from '../router';
 import shell from '../shell.module.css';
 import { ApplicationDetail } from './ApplicationDetail';
 import type { Opened, Reading } from './application-view';
@@ -43,6 +44,16 @@ import { useTakingOut } from './use-taking-out';
  * in place of them, at its own address ("#/applications/<id>"), so back and bookmarks work for it.
  */
 
+/** Deleting an application, and putting it back with "Undo" (`deleteApplication`). */
+export interface Deleting {
+  delete: (id: string) => Promise<Deleted | 'started' | 'gone'>;
+  putBack: (deleted: Deleted) => Promise<void>;
+}
+
+/** Said where fillfree has started on it in the queue, as its run would only put it back. */
+export const STARTED_IN_QUEUE =
+  'fillfree has started on this one in your queue. Delete it once that’s over.';
+
 /** The queue before it's read: nothing to take out. */
 const UNREAD: readonly Lined[] = [];
 
@@ -61,6 +72,7 @@ export function ApplicationsPage({
   stepsOpened = false,
   goal,
   adding,
+  deleting,
   importing,
   csv,
   people,
@@ -98,6 +110,8 @@ export function ApplicationsPage({
   goal?: GoalServices;
   /** Adding an application by hand, and taking it off again with "Undo". */
   adding?: Adding;
+  /** Deleting an application from its page, and putting it back with "Undo". */
+  deleting?: Deleting;
   /** Importing applications from a CSV, and taking them off again with "Undo". */
   importing?: Importing;
   /** The CSV of every application (`applicationsCsv`), for "Download CSV". */
@@ -123,15 +137,62 @@ export function ApplicationsPage({
   const returned = useCallback(() => {
     setReturning(undefined);
   }, []);
+  // The application just deleted from its page, till the board shows without it.
+  const deleted = useRef<string>(undefined);
+  const yours = useRef<HTMLHeadingElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
   // Opening an application puts focus on its title; going back puts it on its card, where they
-  // were. A page opened at an application's address leaves focus to the dashboard's heading.
+  // were, or on "Your applications" once it's deleted. A page opened at an application's address
+  // leaves focus to the dashboard's heading.
   useEffect(() => {
     const was = before.current;
     before.current = open;
     if (was === open) return;
-    if (open !== undefined) named.current?.focus();
-    else if (was !== undefined) setReturning(was);
+    if (open !== undefined) {
+      deleted.current = undefined;
+      named.current?.focus();
+    } else if (was !== undefined && was !== deleted.current) setReturning(was);
   }, [open]);
+  // Once the board is without it, as the last one's going puts the empty page's board in its
+  // place. With a queue and nothing else there's no board, and the head keeps "Add an application".
+  useEffect(() => {
+    if (deleted.current === undefined || open !== undefined || typeof cards !== 'object') return;
+    if (cards.some(({ id }) => id === deleted.current)) return;
+    deleted.current = undefined;
+    (yours.current ?? addButton.current)?.focus();
+  }, [open, cards]);
+  const remove = async ({ id }: ApplicationRecord, { delete: take, putBack }: Deleting) => {
+    let taken: Awaited<ReturnType<Deleting['delete']>>;
+    try {
+      taken = await take(id);
+    } catch (error) {
+      logger.error('Applications: an application wasn’t deleted', error);
+      showToast({ text: withCode(ERRORS.applicationUndeleted) });
+      return false;
+    }
+    // Deleted already, as in another tab, its page says so.
+    if (taken === 'gone') return false;
+    if (taken === 'started') {
+      showToast({ text: STARTED_IN_QUEUE });
+      return false;
+    }
+    const back = taken;
+    deleted.current = id;
+    location.hash = hrefOf('applications');
+    const undo = async () => {
+      try {
+        await putBack(back);
+      } catch (error) {
+        logger.error('Applications: a deleted application couldn’t be put back', error);
+        showToast({ text: withCode(ERRORS.applicationUnreturned), undo });
+        return;
+      }
+      // Its card takes focus, unless they've opened another meanwhile.
+      if (before.current === undefined) setReturning(id);
+    };
+    showToast({ text: 'Application deleted.', undo });
+    return true;
+  };
   const [awake, setAwake] = useState<boolean>();
   // Asked again as it starts, as a Start may have just let fillfree keep it awake.
   useEffect(() => {
@@ -180,7 +241,6 @@ export function ApplicationsPage({
   // Read here, not in the head, which an open application takes off the page: it's read once.
   const headGoal = useHeadGoal(goal);
   const [addOpen, setAddOpen] = useState(false);
-  const addButton = useRef<HTMLButtonElement>(null);
   const openAdd = () => {
     setAddOpen(true);
   };
@@ -266,6 +326,7 @@ export function ApplicationsPage({
           people={people}
           look={look}
           writing={writing}
+          onDelete={deleting === undefined ? undefined : (record) => remove(record, deleting)}
         />
       ) : (
         <ApplicationsHead
@@ -292,7 +353,7 @@ export function ApplicationsPage({
           // The board as it will be: its columns, and what lands in the first two.
           !opened && (
             <GlideScope className={shell['sections']} ready>
-              <BoardSection cards={[]} now={current} moving={moving} welcome />
+              <BoardSection cards={[]} now={current} moving={moving} titleRef={yours} welcome />
             </GlideScope>
           )
         ) : (
@@ -319,6 +380,7 @@ export function ApplicationsPage({
                 cards={cards}
                 now={current}
                 moving={moving}
+                titleRef={yours}
                 returning={returning}
                 onReturned={returned}
                 {...(csv === undefined

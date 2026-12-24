@@ -5,7 +5,7 @@ import type { UsageLog } from '../ai/usage-log';
 import type { Shown } from '../errors/Failure';
 import type { SitesInUse } from '../permissions/sites-in-use';
 import type { AllowanceToday } from './applications/allowance-words';
-import { ApplicationsPage } from './applications/ApplicationsPage';
+import { ApplicationsPage, type Deleting } from './applications/ApplicationsPage';
 import type { InterviewsRead } from './interviews/interviews-read';
 import { type InterviewChanges, InterviewsPage } from './interviews/InterviewsPage';
 import type { StartAsking } from './applications/BeforeStart';
@@ -176,6 +176,8 @@ export interface PageServices {
   weeklyGoal: GoalServices;
   /** Adding an application by hand on the Applications page, and Undo (SPEC 4.11). */
   adding: Adding;
+  /** Deleting an application from its page, and putting it back with "Undo". */
+  deleting: Deleting;
   /** The CSV of every application, for "Download CSV" (SPEC 4.11). */
   applicationsCsv: () => Promise<string>;
   /** Importing applications from a CSV, and Undo (SPEC 4.11). */
@@ -214,6 +216,7 @@ export const pagesFor = (services: PageServices): Readonly<Record<Route, ReactNo
       stepsOpened={services.opensAt === 'next-steps'}
       goal={services.weeklyGoal}
       adding={services.adding}
+      deleting={services.deleting}
       csv={services.applicationsCsv}
       importing={services.importing}
       people={services.postingPeople}

@@ -1,6 +1,7 @@
 import { type ReactNode, type Ref, useEffect, useId, useRef } from 'react';
 import type { KeptInterview } from '../../calendars/kept-interviews';
 import type { ApplicationRecord } from '../../tracker/record';
+import { Button } from '../../ui/components/Button';
 import { Skeleton } from '../../ui/components/Skeleton';
 import { GlideScope } from '../../ui/components/Glide';
 import { shortDay } from '../short-day';
@@ -35,6 +36,7 @@ export function ApplicationParts({
   writing,
   interviewChanges,
   opened,
+  onDelete,
 }: {
   record: ApplicationRecord | undefined;
   now: number;
@@ -54,6 +56,8 @@ export function ApplicationParts({
   look?: ((site: Site) => Promise<SiteLook>) | undefined;
   /** Writing to someone on it, from their row. */
   writing?: WritingToThem | undefined;
+  /** Takes the whole application off the board, with "Undo" after. */
+  onDelete?: (() => void) | undefined;
 }) {
   const told = useRef<HTMLHeadingElement>(null);
   const toTold = () => {
@@ -127,6 +131,13 @@ export function ApplicationParts({
             <History record={record} interviews={interviews} now={now} />
           )}
         </Part>
+        {record !== undefined && onDelete !== undefined && (
+          <div data-glide>
+            <Button variant="link" onPress={onDelete}>
+              Delete application
+            </Button>
+          </div>
+        )}
       </div>
     </GlideScope>
   );

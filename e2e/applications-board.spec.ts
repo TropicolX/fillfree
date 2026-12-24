@@ -975,3 +975,29 @@ test('a card carried from the keyboard brings each column it would drop in into 
   }
   await page.keyboard.press('Escape');
 });
+
+test('an application deleted from its page is off the board and out of the queue, and Undo puts both back', async ({
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications`);
+  const address = 'https://jobs.lever.co/northwind/r5/apply';
+  const theirs = record('r5', { title: 'Harbour Pilot', notes: 'Ask about the night shift.' });
+  const waiting = { createdAt: 1, updatedAt: 1, title: 'Harbour Pilot', state: 'waiting' };
+  await putRecord(page, 'fillfree', 'records', theirs);
+  await putRecord(page, 'fillfree', 'records', record('r6', { title: 'Deck Officer' }));
+  await putRecord(page, 'fillfree', 'queue', { id: 'q1', address, ...waiting });
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications/r5`);
+  await page.reload();
+
+  await page.getByRole('button', { name: 'Delete application' }).click();
+  await expect(page.getByText('Application deleted.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your applications 1' })).toBeFocused();
+  await expect.poll(() => readStore(page, 'fillfree', 'records')).toEqual(['r6']);
+  expect(await readStore(page, 'fillfree', 'queue')).toEqual([]);
+
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByRole('row', { name: 'Harbour Pilot' })).toBeFocused();
+  expect(await readStore(page, 'fillfree', 'records', 'r5')).toEqual(theirs);
+  expect(await readStore(page, 'fillfree', 'queue')).toEqual(['q1']);
+});

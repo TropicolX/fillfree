@@ -25,7 +25,7 @@ export function pressUnderCap(
   id: string,
   { at, since, cap }: { at: number; since: number; cap: number },
 ): Promise<void> {
-  return db.transaction('rw', db.records, db.queue, async () => {
+  return db.transaction('rw', db.records, db.queue, db.settings, async () => {
     const sent = await new RecordsRepository(db).sentByAgentSince(since);
     // Every other press today not yet over: one running, and one paused or sent back whose
     // outcome is unclear, as it may have gone. One that's over and sent is in
