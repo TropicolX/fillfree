@@ -130,8 +130,10 @@ function FixEditor({
   // check turned back: ticking a box that clears an error leaves it where it is.
   const [turnedBack, setTurnedBack] = useState(0);
   useEffect(() => {
-    // On the next frame: a tag list draws its tags a moment after the fix opens.
+    // On the next frame: a tag list draws its tags a moment after the fix opens. A field that took
+    // focus before then keeps it, so what's typed there doesn't go on in the first.
     const frame = requestAnimationFrame(() => {
+      if (turnedBack === 0 && form.current?.contains(document.activeElement) === true) return;
       const invalid = form.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
       const first = form.current?.querySelector<HTMLElement>('input, textarea, [role="row"]');
       (invalid ?? first)?.focus();
