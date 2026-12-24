@@ -67,9 +67,9 @@
   color: var(--panel-muted);
 }
 
-/* A step's foot: its way on and "Skip" beside it, 16px apart as a button and its link are, or
-   "Skip" alone under the taps that answer it. Wrapped where the card is narrow; each is a whole
-   target tall, so the rows need no gap of their own. */
+/* A step's foot: its way on, "Back" and "Skip" beside it, 16px apart as a button and its link are,
+   or the links alone under the taps that answer it. Wrapped where the card is narrow; each is a
+   whole target tall, so the rows need no gap of their own. */
 .ways {
   display: flex;
   flex-wrap: wrap;
@@ -77,8 +77,8 @@
   align-items: center;
 }
 
-/* "Skip" alone under the taps, as the question's own card has it. */
-.ways:has(> :only-child) {
+/* Links alone under the taps, as the question's own card has its "Skip". */
+.ways[data-links] {
   margin-block: calc(-1 * var(--space-1-5)) calc(-1 * var(--space-2-5));
 }
 

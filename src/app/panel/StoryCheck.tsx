@@ -20,9 +20,10 @@ export function StoryCheck({
   hear,
   heard: before,
   story,
+  onFix,
   onDone,
   lead = 'secondary',
-  skip,
+  foot,
 }: {
   /** The story as told so far, to hear. */
   words: string;
@@ -34,15 +35,17 @@ export function StoryCheck({
   /** What was heard, where it's known as the check comes: then it's never read back first. */
   heard?: readonly string[];
   story: StoryDraft;
+  /** What was heard as they've now fixed it, for a card they can go back on to have it again. */
+  onFix?: (facts: readonly string[]) => void;
   /** Done with the check, with the story as it now is. */
   onDone: (story: StoryDraft) => void;
   /** "These are right": the story card's primary pill, but inside another card. */
   lead?: 'primary' | 'secondary';
   /**
-   * The story card's "Skip", beside "These are right", and alone while the story's read back.
-   * Left out on the Stories page, which has its own ways past it.
+   * The story card's foot, given "These are right" to start it, and nothing while the story's read
+   * back. Left out on the Stories page, which has its own ways past it.
    */
-  skip?: ReactNode;
+  foot?: (on?: ReactNode) => ReactNode;
 }) {
   const label = useId();
   const [heard, setHeard] = useState(before === undefined ? undefined : [...before]);
@@ -95,15 +98,21 @@ export function StoryCheck({
         <p aria-live="polite" className={styles['hint']}>
           Reading your story back…
         </p>
-        {skip !== undefined && <div className={styles['ways']}>{skip}</div>}
+        {foot?.()}
       </>
     );
   }
 
   /** The chips with the one open to fix as it's typed, where something is: a blank box changes none. */
-  const fixed = (): string[] => {
-    const text = typed.trim();
+  const fixed = (as = typed): string[] => {
+    const text = as.trim();
     return heard.map((fact, each) => (each === fixing && text !== '' ? text : fact));
+  };
+
+  /** The chips as they now stand. */
+  const change = (facts: string[]) => {
+    setHeard(facts);
+    onFix?.(facts);
   };
 
   const right = (
@@ -121,7 +130,7 @@ export function StoryCheck({
   );
 
   const fix = () => {
-    setHeard(fixed());
+    change(fixed());
     setFixing(undefined);
     regain();
   };
@@ -144,7 +153,10 @@ export function StoryCheck({
                   aria-label={`Fix “${fact}”`}
                   grows
                   value={typed}
-                  onChange={setTyped}
+                  onChange={(text) => {
+                    setTyped(text);
+                    onFix?.(fixed(text));
+                  }}
                   maxLength={LONGEST_FIX}
                   onKeyDown={(event) => {
                     if (event.key === 'Enter') fix();
@@ -166,7 +178,7 @@ export function StoryCheck({
                   aria-label={`Fix ${fact}`}
                   onPress={() => {
                     // One open at a time: a fix still open counts as typed as the next opens.
-                    setHeard(fixed());
+                    change(fixed());
                     setTyped(fact);
                     setFixing(at);
                     regain('textarea');
@@ -179,7 +191,7 @@ export function StoryCheck({
                   aria-label={`Remove ${fact}`}
                   onPress={() => {
                     // A fix still open counts as typed here too.
-                    setHeard(fixed().filter((_, each) => each !== at));
+                    change(fixed().filter((_, each) => each !== at));
                     setFixing(undefined);
                     regain();
                   }}
@@ -201,14 +213,7 @@ export function StoryCheck({
       </ul>
       {/* A chip's words fix it, which nothing else shows: said, in SPEC 4.14's words. */}
       <p className={styles['hint']}>Tap one to fix it. Only what you keep goes into an answer.</p>
-      {skip === undefined ? (
-        right
-      ) : (
-        <div className={styles['ways']}>
-          {right}
-          {skip}
-        </div>
-      )}
+      {foot === undefined ? right : foot(right)}
     </>
   );
 }

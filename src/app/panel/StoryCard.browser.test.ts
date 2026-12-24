@@ -569,33 +569,43 @@ describe('the story card', () => {
     expect(await inMenu()).toEqual(['I’ll type it myself']);
   });
 
-  it('ends each step in its way on and Skip beside it, the rarer ways in its menu', async () => {
+  it('ends each step in its way on, Back and Skip beside it, the rarer ways in its menu', async () => {
     show(undefined, undefined, () => undefined);
     const card = document.body.firstElementChild as HTMLElement;
     const box = (name: string) =>
       page.getByRole('button', { name, exact: true }).element().getBoundingClientRect();
     const skip = page.getByRole('button', { name: 'Skip', exact: true });
 
-    // Under the taps, Skip alone; the rest in the menu, not on the card.
+    // Under the taps, Skip alone, as there's nothing to go back to; the rest in the menu, not on
+    // the card.
     await expect.element(skip).toBeVisible();
+    expect(page.getByRole('button', { name: 'Back' }).query()).toBeNull();
     expect(box('Skip').top).toBeGreaterThan(box('Something else').bottom);
     for (const rarer of ['I’ll type it myself', 'Don’t ask me for stories again']) {
       expect(page.getByRole('button', { name: rarer }).query()).toBeNull();
     }
     expect(await inMenu()).toEqual(['I’ll type it myself', 'Don’t ask me for stories again']);
 
-    // On "Tell it", "Next" stays the microphone's secondary, and Skip is 16px after it on its
-    // row, at the panel's widest and its narrowest.
+    // Then Back and Skip alone, reaching into the card's padding as Skip did.
     await userEvent.click(skip);
+    await expect.element(page.getByText('Where was it?')).toBeVisible();
+    expect(box('Skip').left - box('Back').right).toBe(16);
+    const foot = page.getByRole('region').element().getBoundingClientRect().bottom;
+    expect(foot - box('Back').bottom).toBeLessThan(8);
+
+    // On "Tell it", "Next" stays the microphone's secondary, and Back and Skip are each 16px
+    // after the one before on its row, at the panel's widest and its narrowest.
     await userEvent.click(skip);
     const next = page.getByRole('button', { name: 'Next', exact: true });
     await expect.element(next).toBeVisible();
     expect(next.element().classList.contains(buttons['secondary'] ?? '')).toBe(true);
     for (const width of ['448px', '288px']) {
       card.style.width = width;
-      const [on, past] = [box('Next'), box('Skip')];
-      expect(past.left - on.right).toBe(16);
-      expect(past.top + past.height / 2).toBeCloseTo(on.top + on.height / 2, 0);
+      const [on, back, past] = [box('Next'), box('Back'), box('Skip')];
+      expect([back.left - on.right, past.left - back.right]).toEqual([16, 16]);
+      for (const link of [back, past]) {
+        expect(link.top + link.height / 2).toBeCloseTo(on.top + on.height / 2, 0);
+      }
     }
   });
 
@@ -692,6 +702,515 @@ describe('the story card', () => {
     show(undefined, undefined, undefined, undefined, false);
     await expect.element(page.getByRole('button', { name: 'Skip' })).toBeVisible();
     expect(await inMenu()).toEqual([]);
+  });
+
+  describe('a way back', () => {
+    const TELL = 'Tell me what happened, like you’d tell a friend.';
+    const SHORT = 'The rota was short in the busy season and the crossings were at risk.';
+    const WHOLE = 'I rewrote the rota and in the end the crossings ran.';
+    const press = (name: string | RegExp) =>
+      userEvent.click(page.getByRole('button', { name, ...(name === '%' && { exact: true }) }));
+    const back = () => press('Back');
+    const sees = (words: string) =>
+      expect.element(page.getByText(words, { exact: true })).toBeVisible();
+    /** The pill filled as the one they picked, by its words. */
+    const picked = () => {
+      const pill = document.querySelector('[data-picked]');
+      return pill?.querySelector('span > span:last-of-type')?.textContent;
+    };
+    const has = (name: string) => page.getByRole('button', { name, exact: true }).query() !== null;
+
+    /** Tells it `words`, past the first two steps. */
+    async function tellIt(words: string) {
+      await press('Skip');
+      await press('Skip');
+      await userEvent.fill(page.getByLabelText(TELL), words);
+      await press('Next');
+    }
+
+    it('goes back a question at a time, each with what they gave it, and on again with it kept', async () => {
+      const { kept, closed } = show();
+      await press(/A plan you pushed back on/);
+      await press(/Volunteering/);
+      await userEvent.fill(page.getByLabelText(TELL), SHORT);
+      await press('Next');
+      await userEvent.fill(page.getByLabelText('What was your part?'), 'I swapped the shifts');
+      await press('Next');
+      await sees('How did it end?');
+      const given = kept.at(-1);
+
+      await back();
+      await sees('Step 4 of 5');
+      const part = page.getByLabelText('What was your part?');
+      await expect.element(part).toHaveValue('I swapped the shifts');
+      await expect.element(part).toHaveFocus();
+      // A box with their answer in it is kept with its way on: nothing else to say so.
+      expect([has('Skip'), has('Keep it')]).toEqual([false, false]);
+      await back();
+      await sees('Step 3 of 5');
+      await expect.element(page.getByLabelText(TELL)).toHaveValue(SHORT);
+      await expect.element(page.getByLabelText(TELL)).toHaveFocus();
+      await back();
+      await sees('Step 2 of 5');
+      expect(picked()).toBe('Volunteering');
+      await expect.element(page.getByRole('button', { name: /Volunteering/ })).toHaveFocus();
+      await back();
+      await sees('Step 1 of 5');
+      expect(picked()).toBe('A plan you pushed back on');
+      // The first: nothing before it.
+      expect([has('Back'), has('Skip'), has('Keep it')]).toEqual([false, false, true]);
+
+      await press('Keep it');
+      await sees('Where was it?');
+      await press('Keep it');
+      await press('Next');
+      await press('Next');
+      await press(/Shipped on time/);
+      expect(kept.at(-1)).toEqual({ ...given, ending: 'Shipped on time' });
+      expect(closed).toEqual([true]);
+    });
+
+    it('goes back to their words in the box, not to saying them out loud again', async () => {
+      const { Class } = fakeRecognition();
+      show(undefined, undefined, undefined, {
+        Class,
+        hearing: { kind: 'device' },
+        agreed: false,
+        onAgreed: () => undefined,
+      });
+      await press('Skip');
+      await press('Skip');
+      await expect.element(page.getByRole('button', { name: 'Say it' })).toHaveFocus();
+      await userEvent.fill(page.getByLabelText(TELL), SHORT);
+      await press('Next');
+      await sees('What was your part?');
+      await back();
+      await expect.element(page.getByLabelText(TELL)).toHaveFocus();
+    });
+
+    it('puts another answer in the last one’s place, and takes out one taken back', async () => {
+      const { kept } = show();
+      await press(/A plan you pushed back on/);
+      await back();
+      await press(/You and a teammate saw it differently/);
+      expect(kept.at(-1)).toEqual({ spark: 'You and a teammate saw it differently' });
+      await back();
+      await press(/Something else/);
+      // There, and empty: what's saved is laid over the last save, so it has to say so.
+      expect(kept.at(-1)).toStrictEqual({ spark: undefined });
+      await back();
+      expect(picked()).toBe('Something else');
+
+      await press('Keep it');
+      await press('Skip');
+      await userEvent.fill(page.getByLabelText(TELL), SHORT);
+      await press('Next');
+      await userEvent.fill(page.getByLabelText('What was your part?'), 'I swapped the shifts');
+      await press('Next');
+      await back();
+      await userEvent.clear(page.getByLabelText('What was your part?'));
+      await press('Next');
+      await expect
+        .element(page.getByRole('list', { name: 'What your story has' }))
+        .toHaveTextContent('What was going on: saidYour part: left outHow it ended: not yet');
+      expect(kept.at(-1)).toStrictEqual({ spark: undefined, words: SHORT, part: undefined });
+    });
+
+    it('keeps what’s typed and not sent, on the way back and on again', async () => {
+      const { kept } = show();
+      await tellIt(SHORT);
+      await userEvent.fill(page.getByLabelText('What was your part?'), 'I swapped');
+      await back();
+      await userEvent.fill(page.getByLabelText(TELL), `${SHORT} So we met.`);
+      await back();
+      await press('Skip');
+      await expect.element(page.getByLabelText(TELL)).toHaveValue(`${SHORT} So we met.`);
+      expect(kept).toEqual([{ words: SHORT }]);
+      await press('Next');
+      await expect.element(page.getByLabelText('What was your part?')).toHaveValue('I swapped');
+    });
+
+    it('keeps their part in its box while they give an amount', async () => {
+      const { kept } = show(undefined, () => Promise.resolve(['ran the crossings']));
+      // How it ended is in it, so it's their part and then a figure that's asked.
+      await tellIt('The crossings were at risk in the busy season, and in the end they ran.');
+      await userEvent.fill(page.getByLabelText('What was your part?'), 'I swapped the shifts');
+      await press('Next');
+      await press('%');
+      await userEvent.fill(page.getByLabelText('How much?'), '12');
+      await back();
+      await back();
+      await expect
+        .element(page.getByLabelText('What was your part?'))
+        .toHaveValue('I swapped the shifts');
+      await press('Next');
+      expect(kept.at(-1)).toMatchObject({ part: 'I swapped the shifts' });
+      await press('%');
+      await expect.element(page.getByLabelText('How much?')).toHaveValue('12');
+    });
+
+    it('says a piece once where they go back and put it in the story itself', async () => {
+      const { kept } = show(undefined, () => Promise.resolve(['redid the rota']));
+      await tellIt(SHORT);
+      await userEvent.fill(page.getByLabelText('What was your part?'), 'I redid the rota');
+      await press('Next');
+      await press(/Shipped on time/);
+      await sees('What I heard');
+      await back();
+      await back();
+      await back();
+      // Their part and how it ended are in it now, so neither is asked, or said after it.
+      const whole = `${SHORT} I redid the rota, and in the end we were a day late.`;
+      await userEvent.fill(page.getByLabelText(TELL), whole);
+      await press('Next');
+      await sees('Roughly how much?');
+      expect(kept.at(-1)).toStrictEqual({ words: whole, part: undefined, ending: undefined });
+      await press('%');
+      await userEvent.fill(page.getByLabelText('How much?'), '12');
+      await press('Add it');
+      await sees('What I heard');
+
+      // Taken out of the words again, each is asked again, with nothing picked for it.
+      await back();
+      await back();
+      await back();
+      await userEvent.fill(page.getByLabelText(TELL), SHORT);
+      await press('Next');
+      await expect.element(page.getByLabelText('What was your part?')).toBeVisible();
+      await press('Skip');
+      await sees('How did it end?');
+      expect([picked(), has('Skip')]).toEqual([undefined, true]);
+      // A figure still isn't in the words, so it's still theirs.
+      expect(kept.at(-1)).toMatchObject({ words: SHORT, figure: '12%' });
+      await back();
+      await back();
+      await userEvent.fill(page.getByLabelText(TELL), `${SHORT} We were 9 short.`);
+      await press('Next');
+      expect(kept.at(-1)?.figure).toBeUndefined();
+    });
+
+    it('goes back from an amount to its unit, and asks another unit’s afresh', async () => {
+      // With an AI, so the figure isn't the last thing asked.
+      const { kept } = show(undefined, () => Promise.resolve(['rewrote the rota']));
+      await tellIt(WHOLE);
+      await press('%');
+      await userEvent.fill(page.getByLabelText('How much?'), '12');
+      await press('Add it');
+      await sees('What I heard');
+      expect(kept.at(-1)).toMatchObject({ figure: '12%' });
+
+      await back();
+      await expect.element(page.getByLabelText('How much?')).toHaveValue('12');
+      expect([has('Skip'), has('Keep it')]).toEqual([false, false]);
+      await back();
+      await sees('Roughly how much?');
+      expect(picked()).toBe('%');
+      // The one there is kept, its amount with it.
+      await press('Keep it');
+      await sees('What I heard');
+      expect(kept.at(-1)).toMatchObject({ figure: '12%' });
+      await back();
+      await back();
+      await press('%');
+      await expect.element(page.getByLabelText('How much?')).toHaveValue('12');
+      expect(kept.at(-1)).toMatchObject({ figure: '12%' });
+      await back();
+      await press('People');
+      await expect.element(page.getByLabelText('How many?')).toHaveValue('');
+      expect(kept.at(-1)?.figure).toBeUndefined();
+      await press('Skip');
+      await sees('What I heard');
+
+      await back();
+      await back();
+      await press('No idea');
+      await sees('What I heard');
+      await back();
+      await sees('Roughly how much?');
+      expect(picked()).toBe('No idea');
+      expect(has('Keep it')).toBe(true);
+    });
+
+    it('takes “Not sure” as an answer, with no ending kept for it', async () => {
+      const { kept } = show(undefined, () => Promise.resolve(['swapped the shifts']));
+      await tellIt(SHORT);
+      await press('Skip');
+      await press(/Shipped on time/);
+      await sees('What I heard');
+      expect(kept.at(-1)).toMatchObject({ ending: 'Shipped on time' });
+      await back();
+      await press('Not sure');
+      await sees('What I heard');
+      expect(kept.at(-1)).toStrictEqual({ words: SHORT, ending: undefined });
+      await back();
+      expect(picked()).toBe('Not sure');
+      expect([has('Skip'), has('Keep it')]).toEqual([false, true]);
+    });
+
+    it('keeps a unit picked where its amount is passed, and asks the amount again', async () => {
+      const { kept } = show(undefined, () => Promise.resolve(['rewrote the rota']));
+      await tellIt(WHOLE);
+      await press('%');
+      await press('Skip');
+      await sees('What I heard');
+      expect(kept.at(-1)).not.toHaveProperty('figure');
+      await back();
+      await expect.element(page.getByLabelText('How much?')).toHaveValue('');
+      expect([has('Skip'), has('Keep it')]).toEqual([true, false]);
+      await back();
+      // Its pill is filled, so it's there to keep, not to skip, and its amount comes after it.
+      expect(picked()).toBe('%');
+      expect([has('Skip'), has('Keep it')]).toEqual([false, true]);
+      await press('Keep it');
+      await userEvent.fill(page.getByLabelText('How much?'), '12');
+      await press('Add it');
+      await sees('What I heard');
+      expect(kept.at(-1)).toMatchObject({ figure: '12%' });
+
+      // The same where the story said a number for a while: the unit and its amount are there.
+      for (const words of [`${WHOLE} We were 9 short.`, WHOLE]) {
+        while (page.getByLabelText(TELL).query() === null) await back();
+        await userEvent.fill(page.getByLabelText(TELL), words);
+        await press('Next');
+      }
+      await sees('Roughly how much?');
+      expect(kept.at(-1)?.figure).toBeUndefined();
+      expect([picked(), has('Skip'), has('Keep it')]).toEqual(['%', false, true]);
+      await press('Keep it');
+      await expect.element(page.getByLabelText('How much?')).toHaveValue('12');
+    });
+
+    it('brings a question gone back to in from the left, once, with the story’s list still', async () => {
+      await withMotion();
+      show();
+      await tellIt(SHORT);
+      await sees('What was your part?');
+      await press('Next');
+      await sees('How did it end?');
+      // Once its own arrival is over.
+      await Promise.all(document.getAnimations().map((each) => each.finished));
+      const list = page.getByRole('list', { name: 'What your story has' }).element();
+      const moves: [string, Element][] = [];
+      const start = (event: AnimationEvent) => {
+        if (!/onward|back/.test(event.animationName) || !(event.target instanceof Element)) return;
+        moves.push([event.animationName.includes('back') ? 'back' : 'onward', event.target]);
+        for (const each of event.target.getAnimations()) {
+          each.pause();
+          each.currentTime = 0;
+        }
+      };
+      document.addEventListener('animationstart', start);
+      onTestFinished(() => {
+        document.removeEventListener('animationstart', start);
+      });
+
+      // Within the gaps: the question alone.
+      await back();
+      await expect.poll(() => moves.length).toBe(1);
+      const question = moves[0]?.[1];
+      expect(moves[0]?.[0]).toBe('back');
+      expect(question?.contains(page.getByLabelText('What was your part?').element())).toBe(true);
+      expect(question?.contains(list)).toBe(false);
+      expect(list.isConnected).toBe(true);
+      expect(new DOMMatrixReadOnly(getComputedStyle(question ?? list).transform).e).toBe(-12);
+
+      // Back out of them: the step whole.
+      await back();
+      await expect.poll(() => moves.length).toBe(2);
+      expect(moves[1]?.[0]).toBe('back');
+      expect(moves[1]?.[1].contains(page.getByLabelText(TELL).element())).toBe(true);
+      // And in again from the right, its question with it and not on its own.
+      await press('Next');
+      await sees('What was your part?');
+      await expect.poll(() => moves.length).toBe(3);
+      expect(moves[2]?.[0]).toBe('onward');
+      expect(moves[2]?.[1].querySelector('ul')).not.toBeNull();
+    });
+
+    describe('with who’s who and what was heard', () => {
+      const CREW =
+        'Four of the crew were off sick, so I ran the handover with Tunde and Kemi, and in the ' +
+        'end we sailed on time.';
+      const HEARD = ['ran the handover', 'sailed on time', 'saved the crossing'];
+
+      /** The card with an AI that hears, and what it was sent. */
+      function heard(facts: () => Promise<readonly string[]> = () => Promise.resolve(HEARD)) {
+        const sent: [string, readonly Said[]][] = [];
+        const shown = show(undefined, (words, told) => {
+          sent.push([words, told]);
+          return facts();
+        });
+        return { ...shown, sent };
+      }
+
+      it('skips who’s who in one go, each name said as someone', async () => {
+        const { kept } = heard();
+        await tellIt(CREW);
+        await sees('Who’s Tunde?');
+        await press('Skip');
+        await sees('What I heard');
+        expect(kept.at(-1)?.people).toEqual([
+          { name: 'Tunde', as: 'someone' },
+          { name: 'Kemi', as: 'someone' },
+        ]);
+      });
+
+      it('goes back to who someone is, and changes who they said', async () => {
+        const { kept, sent } = heard();
+        await tellIt(CREW);
+        await sees('Who’s Tunde?');
+        await press('A client');
+        await sees('Who’s Kemi?');
+        await back();
+        expect(picked()).toBe('A client');
+        await expect.element(page.getByRole('button', { name: 'A client' })).toHaveFocus();
+        await press('A colleague');
+        await press('My manager');
+        await sees('What I heard');
+        const people = [
+          { name: 'Tunde', as: 'a colleague' },
+          { name: 'Kemi', as: 'my manager' },
+        ];
+        expect(kept.at(-1)?.people).toEqual(people);
+
+        await back();
+        await sees('Who’s Kemi?');
+        expect(picked()).toBe('My manager');
+        await back();
+        await press('Keep it');
+        await press('Keep it');
+        await sees('What I heard');
+        expect(sent).toEqual([[CREW, people]]);
+        // Then the box they were told in, before who they are.
+        await back();
+        await back();
+        await back();
+        await expect.element(page.getByLabelText(TELL)).toHaveValue(CREW);
+      });
+
+      it('asks again only for what changed in their words, and lets go of a name taken out', async () => {
+        const { kept, sent } = heard();
+        await tellIt(CREW);
+        await press('A colleague');
+        await press('My manager');
+        await sees('What I heard');
+        for (const question of ['Who’s Kemi?', 'Who’s Tunde?']) {
+          await back();
+          await sees(question);
+        }
+        await back();
+        const alone = CREW.replace('Tunde and Kemi', 'Kemi');
+        await userEvent.fill(page.getByLabelText(TELL), alone);
+        await press('Next');
+
+        await sees('Who’s Kemi?');
+        expect(picked()).toBe('My manager');
+        await press('Keep it');
+        await sees('What I heard');
+        const people = [{ name: 'Kemi', as: 'my manager' }];
+        expect(kept.at(-1)).toEqual({ words: alone, people });
+        expect(sent.map(([words, told]) => [words, told]).at(-1)).toEqual([alone, people]);
+        expect(sent).toHaveLength(2);
+
+        // With no one left in it, no one's kept with it.
+        await back();
+        await back();
+        const none = CREW.replace(' with Tunde and Kemi', '');
+        await userEvent.fill(page.getByLabelText(TELL), none);
+        await press('Next');
+        await sees('What I heard');
+        expect(kept.at(-1)).toStrictEqual({ words: none, people: undefined });
+      });
+
+      it('has “Not a person” filled where they go back to a name they said that of', async () => {
+        const { kept } = heard();
+        await tellIt('I moved all 40 shifts to Harbour, and in the end we sailed on time.');
+        await sees('Who’s Harbour?');
+        await press('Not a person');
+        await sees('What I heard');
+        expect(kept.at(-1)?.people).toEqual([{ name: 'Harbour', as: null }]);
+        await back();
+        expect(picked()).toBe('Not a person');
+        await press('Keep it');
+        await sees('What I heard');
+        expect(kept.at(-1)?.people).toEqual([{ name: 'Harbour', as: null }]);
+      });
+
+      it('says a name not answered as “someone” where they leave from a question before it', async () => {
+        const { kept, typed } = heard();
+        await tellIt(CREW);
+        await press('A colleague');
+        await sees('Who’s Kemi?');
+        await back();
+        await back();
+        await back();
+        await sees('Where was it?');
+        await fromMenu('I’ll type it myself');
+        expect(typed).toEqual([true]);
+        expect(kept.at(-1)?.people).toEqual([
+          { name: 'Tunde', as: 'a colleague' },
+          { name: 'Kemi', as: 'someone' },
+        ]);
+      });
+
+      it('has what was heard there again as they left it, and sends the story once', async () => {
+        const { kept, sent } = heard();
+        await tellIt(CREW.replace(' with Tunde and Kemi', ''));
+        await sees('What I heard');
+        await press('Remove saved the crossing');
+        await press('Fix ran the handover');
+        await userEvent.fill(page.getByLabelText('Fix “ran the handover”'), 'led the handover');
+        await press('Done');
+        await press('Fix sailed on time');
+        await userEvent.fill(page.getByLabelText('Fix “sailed on time”'), 'left on time');
+        // Left open: what's typed counts, as it does with "These are right".
+        await back();
+        await expect.element(page.getByLabelText(TELL)).toBeVisible();
+
+        await press('Next');
+        const chips = page.getByRole('list', { name: 'What I heard' });
+        await expect.element(chips.getByRole('button', { name: /^Fix led/ })).toHaveFocus();
+        expect(page.getByText('Reading your story back…').query()).toBeNull();
+        await press('These are right');
+        expect(kept.at(-1)?.facts).toEqual(['led the handover', 'left on time']);
+        expect(sent).toHaveLength(1);
+      });
+
+      it('goes back while the story’s still being read, without sending it twice', async () => {
+        let answer: (facts: readonly string[]) => void = () => undefined;
+        const { sent, closed } = heard(
+          () =>
+            new Promise((resolve) => {
+              answer = resolve;
+            }),
+        );
+        await tellIt(CREW.replace(' with Tunde and Kemi', ''));
+        await sees('Reading your story back…');
+        await back();
+        await expect.element(page.getByLabelText(TELL)).toBeVisible();
+        await press('Next');
+        await sees('Reading your story back…');
+        await back();
+        answer(HEARD);
+        await expect.element(page.getByLabelText(TELL)).toBeVisible();
+        await press('Next');
+        // Heard while they were away: there as they come.
+        await sees('What I heard');
+        expect(sent).toHaveLength(1);
+        expect(closed).toEqual([]);
+      });
+
+      it('has nothing to check where they took every chip out, and ends there', async () => {
+        const { kept, closed } = heard(() => Promise.resolve(['ran the handover']));
+        const words = CREW.replace(' with Tunde and Kemi', '');
+        await tellIt(words);
+        await press('Remove ran the handover');
+        await back();
+        await press('Next');
+        await expect.poll(() => closed).toEqual([true]);
+        expect(kept.at(-1)).toEqual({ words });
+      });
+    });
   });
 
   describe('with an AI to hear the story', () => {

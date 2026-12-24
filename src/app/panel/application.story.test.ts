@@ -74,6 +74,20 @@ describe('the story card in the side panel', () => {
     expect(application(app.seen()).story).toMatchObject({ id: 'e5', closed: true, told: TOLD });
   });
 
+  it('takes out what they went back and took out, and who’s who with a name gone from it', async () => {
+    const { app, world } = await filled();
+    const people = [{ name: 'Tunde', as: 'a colleague' }];
+    await app.keepStory({ spark: 'A plan you pushed back on', words: TOLD, people });
+    await app.keepStory({ words: TOLD, ending: 'Shipped on time' });
+    expect(world.stories.at(-1)?.[0]).toMatchObject({ taps: ['Shipped on time'], people });
+
+    await app.keepStory({ words: TOLD, ending: undefined, people: undefined });
+    expect(world.stories.at(-1)).toEqual([
+      expect.objectContaining({ words: TOLD, taps: [], people: [] }),
+      'story-1',
+    ]);
+  });
+
   it('carries on with the same entry after a fresh look, and stays closed once closed', async () => {
     const { app, world } = await filled();
     await app.keepStory({ words: TOLD });

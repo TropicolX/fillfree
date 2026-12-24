@@ -9,23 +9,34 @@ import { sentence } from './how-you-work';
 
 /**
  * A story as the story card gathers it (SPEC 4.14), kept as it goes so leaving half way still
- * helps the next draft: the spark picked, where it happened, and the person's own words.
+ * helps the next draft: the spark picked, where it happened, and the person's own words. A piece
+ * they went back and took out is there as undefined, so a save laid over the last takes it out too.
  */
 export interface StoryDraft {
-  spark?: string;
-  where?: Where;
-  words?: string;
+  spark?: string | undefined;
+  where?: Where | undefined;
+  words?: string | undefined;
   /** What they did, where the story didn't say ("What was your part?"). */
-  part?: string;
+  part?: string | undefined;
   /** How it ended, as they tapped it ("Shipped on time"). */
-  ending?: string;
+  ending?: string | undefined;
   /** A rough figure they gave ("12%", "4 people"): theirs, so it reaches an answer as it is. */
-  figure?: string;
+  figure?: string | undefined;
   /** What fillfree heard in it that they kept on the check ("led 4 people"): each confirmed. */
-  facts?: readonly string[];
+  facts?: readonly string[] | undefined;
   /** Who the people in it are, as they said on the card ("A colleague"): said so, not named. */
-  people?: readonly Said[];
+  people?: readonly Said[] | undefined;
 }
+
+/**
+ * The story with a piece of it as it's given now, undefined where it's taken out: the same story
+ * where that's how it stood.
+ */
+export const withPiece = <Piece extends keyof StoryDraft>(
+  story: StoryDraft,
+  piece: Piece,
+  value: StoryDraft[Piece],
+): StoryDraft => (story[piece] === value ? story : { ...story, [piece]: value });
 
 /**
  * How it ended, as the story card offers it (SPEC 4.14), and as a draft without an AI says it
@@ -40,6 +51,35 @@ export const ENDINGS = [
   },
 ] as const;
 export const NOT_SURE = 'Not sure';
+
+/** What a rough figure is of, each with its question and the shape of one in its box. */
+export const UNITS = [
+  { id: '%', words: '%', asks: 'How much?', example: '12', as: (value: string) => `${value}%` },
+  {
+    id: 'time',
+    words: 'Time',
+    asks: 'How long?',
+    example: '3 weeks',
+    as: (value: string) => value,
+  },
+  {
+    id: 'money',
+    words: 'Money',
+    asks: 'How much?',
+    example: '£2,000',
+    as: (value: string) => value,
+  },
+  {
+    id: 'people',
+    words: 'People',
+    asks: 'How many?',
+    example: '4',
+    as: (value: string) => `${value} people`,
+  },
+] as const;
+/** The unit picked, where the pill picked is one. */
+export const unitOf = (id: string | undefined) => UNITS.find((unit) => unit.id === id);
+export const NO_IDEA = 'no-idea';
 
 /** The steps that ask something, in order (DESIGN 6's story card). */
 export const STORY_STEPS = ['spark', 'where', 'tell', 'gaps', 'check'] as const;
@@ -143,6 +183,7 @@ export function storyFields(story: StoryDraft, question?: string): StoryFields {
       ...(figure === undefined ? [] : [{ id: 'figure', text: figure, confirmed: true }]),
     ],
     questionKinds: kindsFor(question, given(story.spark)),
-    ...(story.people === undefined ? {} : { people: [...story.people] }),
+    // None, once each name they'd placed is out of their words, for a save to take them out too.
+    ...('people' in story ? { people: [...(story.people ?? [])] } : {}),
   };
 }

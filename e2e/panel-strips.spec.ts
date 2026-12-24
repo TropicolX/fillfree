@@ -244,6 +244,12 @@ test('strips of the panel answering the why and story cards', async ({
     () => story.card.getByRole('button', { name: 'Parcel' }).click(),
     TAKEN,
   );
+  await moment(
+    strip(story.panel, 'story-back'),
+    () => story.card.getByRole('button', { name: 'Back' }).click(),
+    GLIDE,
+  );
+  await story.card.getByRole('button', { name: 'Keep it' }).click();
   await story.card
     .getByLabel('Tell me what happened, like you’d tell a friend.')
     .fill(
