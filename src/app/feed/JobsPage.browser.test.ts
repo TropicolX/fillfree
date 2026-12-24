@@ -1546,21 +1546,114 @@ describe('a job’s detail', () => {
     }
   });
 
-  it('is one column at every width, more at its company under its posting', async () => {
+  it('has its fit beside its posting from 1280px, their first lines level, and over it under that', async () => {
+    const fit = {
+      ...NO_FIT,
+      postings: postingsOf({ j1200: ['Tidal modelling', 'A calm head at night'] }),
+      fitAgainst: () =>
+        Promise.resolve<FitInUse>({
+          of: () => ({
+            score: 60,
+            fits: [{ kind: 'years', have: 8, asked: 5 }],
+            gaps: [],
+            words: [],
+          }),
+        }),
+    };
     history.replaceState(null, '', '#/jobs/j1200');
     try {
-      show(() => Promise.resolve([listed(1_200), listed(1_201)]));
+      show(
+        () => Promise.resolve([listed(1_200), listed(1_201)]),
+        0,
+        undefined,
+        undefined,
+        undefined,
+        fit,
+      );
+      const fits = article().getByRole('heading', { name: 'What fits' });
+      const posting = article().getByRole('heading', { name: 'What you bring' });
       const more = article().getByRole('heading', { name: 'More at Northwind Freight' });
       const box = (found: Locator) => found.element().getBoundingClientRect();
-      // The body under the head starts with what fits, which ends before it.
-      const first = article().getByText(/^Add your resume to see/);
-      const last = article().getByRole('link', { name: 'Add your resume', exact: true });
-      for (const width of [1_024, 1_280, 1_439]) {
+      for (const width of [1_280, 1_439]) {
         await page.viewport(width, 900);
-        await expect.element(more).toBeVisible();
-        await expect.poll(() => box(more).left).toBe(box(first).left);
-        expect(box(more).top).toBeGreaterThan(box(last).bottom);
+        await expect.element(posting).toBeVisible();
+        await expect.poll(() => box(fits).left).toBeGreaterThan(box(posting).right);
+        expect(box(fits).top).toBeCloseTo(box(posting).top, 0);
+        // Whoever has read it and wants another finds them at its end.
+        expect(box(more).left).toBe(box(posting).left);
+        expect(box(more).top).toBeGreaterThan(box(posting).bottom);
       }
+      for (const width of [1_024, 1_279]) {
+        await page.viewport(width, 900);
+        await expect.poll(() => box(fits).left).toBe(box(posting).left);
+        expect(box(posting).top).toBeGreaterThan(box(fits).bottom);
+        expect(box(more).left).toBe(box(posting).left);
+      }
+    } finally {
+      await page.viewport(414, 896);
+    }
+  });
+
+  it('keeps its fit in view as a long posting scrolls', async () => {
+    const lines = Array.from({ length: 80 }, (_, at) => `Crossing ${String(at)}, in the night.`);
+    const fit = {
+      ...NO_FIT,
+      postings: postingsOf({ j1200: lines }),
+      fitAgainst: () =>
+        Promise.resolve<FitInUse>({
+          of: () => ({
+            score: 60,
+            fits: [{ kind: 'years', have: 8, asked: 5 }],
+            gaps: [],
+            words: [],
+          }),
+        }),
+    };
+    history.replaceState(null, '', '#/jobs/j1200');
+    try {
+      await page.viewport(1_280, 900);
+      show(() => Promise.resolve([listed(1_200)]), 0, undefined, undefined, undefined, fit);
+      const fits = article().getByRole('heading', { name: 'What fits' });
+      await expect.element(fits).toBeVisible();
+      article().getByText('Crossing 79, in the night.').element().scrollIntoView({ block: 'end' });
+      await expect
+        .poll(
+          () =>
+            article().getByText('Crossing 0, in the night.').element().getBoundingClientRect()
+              .bottom,
+        )
+        .toBeLessThan(0);
+      const { top, bottom } = fits.element().getBoundingClientRect();
+      expect(top).toBeGreaterThanOrEqual(0);
+      expect(bottom).toBeLessThan(200);
+    } finally {
+      await page.viewport(414, 896);
+    }
+  });
+
+  it('is one column with no posting to put its fit beside', async () => {
+    const fit = {
+      ...NO_FIT,
+      postings: postingsOf({ j1200: [] }),
+      fitAgainst: () => Promise.resolve<FitInUse>({ of: () => undefined }),
+    };
+    history.replaceState(null, '', '#/jobs/j1200');
+    try {
+      await page.viewport(1_280, 900);
+      show(
+        () => Promise.resolve([listed(1_200), listed(1_201)]),
+        0,
+        undefined,
+        undefined,
+        undefined,
+        fit,
+      );
+      const why = article().getByText(/^Its board gave only the title/);
+      const more = article().getByRole('heading', { name: 'More at Northwind Freight' });
+      await expect.element(why).toBeVisible();
+      const box = (found: Locator) => found.element().getBoundingClientRect();
+      expect(box(more).left).toBe(box(why).left);
+      expect(box(more).top).toBeGreaterThan(box(why).bottom);
     } finally {
       await page.viewport(414, 896);
     }

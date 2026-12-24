@@ -144,6 +144,7 @@ export function JobDetail({
   // Nothing while it's read: it's on the device, so a placeholder would only flash.
   const posting = read?.id === id ? read : undefined;
   const parts = posting === undefined || 'failed' in posting ? undefined : posting.parts;
+  const hasPosting = parts !== undefined && parts.length > 0;
   // Its fit, from its posting, as its row's score is worked out.
   const jobFit = useMemo(() => {
     if (job === 'gone' || fit === undefined || parts === undefined || parts.length === 0) return;
@@ -159,7 +160,7 @@ export function JobDetail({
   // under its ways (DESIGN 7, "Heads that step back once learned"); their line's place held while
   // its posting is read.
   const makers = fit !== undefined && (tailorings !== undefined || letters !== undefined);
-  const toMake = makers && parts !== undefined && parts.length > 0;
+  const toMake = makers && hasPosting;
   const holdMakes = makers && posting === undefined;
   const makes =
     job === 'gone' ? undefined : toMake ? (
@@ -278,9 +279,9 @@ export function JobDetail({
       </>
     );
   // Alone, in the list's place: its head on the brand ground, with its fit at the right and what
-  // holds it back under its facts, and its ways under them with what to make for it; then what
-  // fits, its posting and more at its company, one column on the calm body (DESIGN 7, "A thing's
-  // head").
+  // holds it back under its facts, and its ways under them with what to make for it; then on the
+  // calm body what fits, its posting and more at its company, the fit beside the rest where the
+  // window has room (DESIGN 7, "The posting beside its fit").
   if (!beside) {
     return (
       <ThingPage
@@ -325,11 +326,11 @@ export function JobDetail({
         }
       >
         {job !== 'gone' && (
-          <div className={styles['detail']}>
-            <div className={styles['detailParts']}>
+          <div className={styles['detail']} data-alone={hasPosting || undefined}>
+            <div className={styles['detailFit']}>
               <div className={styles['detailMain']}>{fitPart}</div>
-              {rest}
             </div>
+            <div className={styles['detailReading']}>{rest}</div>
           </div>
         )}
       </ThingPage>

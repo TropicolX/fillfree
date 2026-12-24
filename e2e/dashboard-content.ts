@@ -66,12 +66,15 @@ const job = (id: string, title: string, company: string, facts: Facts, createdAt
   alsoOn: [],
 });
 
-/** A job's posting as the feed's refresh keeps it, its parts each under its headings. */
-const posting = (id: string, parts: { headings: string[]; lines: string[] }[]) => ({
+/** A job's posting as the feed's refresh keeps it: each part's lines under its headings, or a list. */
+const posting = (id: string, parts: { headings: string[]; lines: string[]; list?: true }[]) => ({
   jobId: id,
   from: `lever|northwind/${id}`,
   stamp: '0'.repeat(64),
-  parts,
+  parts: parts.map(({ list, ...part }) => ({
+    ...part,
+    ...(list && { items: part.lines.map((_, at) => at) }),
+  })),
 });
 
 /**
@@ -90,6 +93,7 @@ const POSTINGS = [
     {
       headings: ['What you bring'],
       lines: ['Route planning', 'Prototyping', 'User research with drivers', 'Figma'],
+      list: true,
     },
   ]),
   posting('job-3', [
@@ -109,6 +113,7 @@ const POSTINGS = [
         'Design systems',
         'Accessibility reviews',
       ],
+      list: true,
     },
   ]),
   posting('job-2', [
@@ -116,7 +121,18 @@ const POSTINGS = [
       headings: ['About the job'],
       lines: [
         'Island Lines runs eight ferries a day from Ystad. You’ll plan when each one docks, loads and leaves, and keep the quay crews in the loop when the weather moves things.',
+        'You’ll sit with the crews at the terminal, and spend a day a month on board, so the plan you make is one people can work to.',
       ],
+    },
+    {
+      headings: ['What you’ll do'],
+      lines: [
+        'Plan each week’s dockings with the captains, the port and the crews',
+        'Change the day’s plan as the weather turns, and tell everyone it touches',
+        'Look at where the time goes on the quay, and try out better ways to load',
+        'Write the plan up so that whoever has the night shift can run it',
+      ],
+      list: true,
     },
     {
       headings: ['What you bring'],
@@ -124,7 +140,20 @@ const POSTINGS = [
         '3 years or more planning schedules or operations',
         'Prototyping a new plan before it reaches the quay',
         'User research with crews',
-        'Swedish',
+        'Fluent Swedish',
+      ],
+      list: true,
+    },
+    {
+      headings: ['Nice to have'],
+      lines: ['Time at sea or in a port', 'Figma, for the boards on the quay'],
+      list: true,
+    },
+    {
+      headings: ['What we offer'],
+      lines: [
+        'Free crossings for you and three others, five weeks off, and a pension.',
+        'We plan in the office at the terminal on Mondays and Thursdays. The rest of the week is up to you.',
       ],
     },
   ]),

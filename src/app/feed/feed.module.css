@@ -643,13 +643,56 @@
   border-top: var(--border-hairline) solid var(--panel-divider);
 }
 
-/* The job and its fit, then its posting, then more at its company: one column, at the measure
-   (DESIGN 7, "Heads that step back once learned"). */
+/* The job and its fit, then its posting, then more at its company. */
 .detailParts,
-.detailMain {
+.detailMain,
+.detailReading {
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
+}
+
+/* From 1280px, a job in the list's place has its posting at the measure and, after a hairline
+   rule, its fit beside it, which stays in view as the posting scrolls and scrolls on its own
+   where it's taller than the window (DESIGN 7, "The posting beside its fit"). The fit comes first
+   to read and to tab to, as it does under 1280px. */
+@media (width >= 1280px) {
+  .detail[data-alone] {
+    display: grid;
+    grid-template-columns: minmax(0, var(--measure)) minmax(0, 1fr);
+    gap: var(--space-8);
+    max-width: none;
+  }
+
+  .detail[data-alone] > .detailFit {
+    --focus-room: calc(var(--focus-width) + var(--focus-offset));
+
+    grid-row: 1;
+    grid-column: 2;
+    border-inline-start: var(--border-hairline) solid var(--panel-divider);
+  }
+
+  .detail[data-alone] .detailMain {
+    position: sticky;
+    top: calc(var(--space-6) - var(--focus-room));
+    max-height: calc(100dvh - 2 * var(--space-6));
+    margin-block-start: calc(-1 * var(--focus-room));
+    padding-block: var(--focus-room);
+    padding-inline: var(--space-8) var(--focus-room);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .detail[data-alone] > .detailReading {
+    grid-row: 1;
+    grid-column: 1;
+  }
+
+  /* The posting starts its column, with no rule over it. */
+  .detail[data-alone] .detailPosting {
+    padding-top: 0;
+    border-top: 0;
+  }
 }
 
 /* More at its company, under a rule as the posting is. */
