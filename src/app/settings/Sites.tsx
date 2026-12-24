@@ -7,6 +7,7 @@ import { Failure } from '../../errors/Failure';
 import { REQUIRED_HOSTS } from '../../permissions/hosts';
 import type { SitesInUse } from '../../permissions/sites-in-use';
 import { Button } from '../../ui/components/Button';
+import { useGlide } from '../../ui/components/Glide';
 import { Address } from '../../ui/components/Whole';
 import shell from '../shell.module.css';
 import { connectionNameInSentence } from './connection-name';
@@ -112,6 +113,7 @@ export function Sites({
     );
   };
 
+  useGlide();
   const shown = typeof read === 'object' ? read : undefined;
   const mine = shown
     ? [...shown.granted]
@@ -121,7 +123,7 @@ export function Sites({
   const off = shown ? REQUIRED_HOSTS.filter(({ pattern }) => !shown.granted.has(pattern)) : [];
 
   return (
-    <section className={shell['section']} aria-labelledby={`${id}-title`}>
+    <section data-glide className={shell['section']} aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`} className={shell['sectionTitle']}>
         Sites fillfree may use
       </h2>
@@ -137,7 +139,7 @@ export function Sites({
             Sites you allowed
           </h3>
           {mine.length === 0 ? (
-            <p className={shell['sectionText']}>
+            <p data-glide data-fades-out className={shell['sectionText']}>
               None yet. When an application is on a site that isn’t listed here, fillfree asks you
               there.
             </p>
@@ -146,7 +148,12 @@ export function Sites({
               {mine.map((pattern) => {
                 const use = usedBy(pattern, shown.connections);
                 return (
-                  <li key={pattern} className={`${styles['site'] ?? ''} ${ways['row'] ?? ''}`}>
+                  <li
+                    key={pattern}
+                    data-glide
+                    data-fades-out
+                    className={`${styles['site'] ?? ''} ${ways['row'] ?? ''}`}
+                  >
                     <span className={styles['what']}>
                       <span className={styles['name']}>
                         <Address>{siteName(pattern)}</Address>
@@ -175,21 +182,21 @@ export function Sites({
           {said?.problem === true && (
             <Failure error={said} step="settings" className={styles['problem']} />
           )}
-          <h3 id={`${id}-came`} className={styles['subTitle']}>
+          <h3 data-glide id={`${id}-came`} className={styles['subTitle']}>
             Sites it came with
           </h3>
-          <p className={shell['sectionText']}>
+          <p data-glide className={shell['sectionText']}>
             The job boards and application sites fillfree supports. They go when you remove fillfree
             from your browser.
           </p>
           {off.length > 0 && (
             <>
-              <p id={`${id}-off`} className={shell['sectionText']}>
+              <p data-glide data-fades-out id={`${id}-off`} className={shell['sectionText']}>
                 Turned off in your browser’s settings:
               </p>
               <ul className={styles['sites']} aria-labelledby={`${id}-off`}>
                 {off.map(({ pattern, use }) => (
-                  <li key={pattern} className={styles['site']}>
+                  <li key={pattern} data-glide data-fades-out className={styles['site']}>
                     <span className={styles['what']}>
                       <span className={styles['name']}>
                         <Address>{siteName(pattern)}</Address>
@@ -216,18 +223,27 @@ export function Sites({
               )}
             </>
           )}
-          <Button
-            variant="link"
-            aria-expanded={open}
-            {...(open && { 'aria-controls': `${id}-came-list` })}
-            onPress={() => {
-              setOpen(!open);
-            }}
-          >
-            {open ? 'Hide them' : `Show all ${String(REQUIRED_HOSTS.length)}`}
-          </Button>
+          <div data-glide>
+            <Button
+              variant="link"
+              aria-expanded={open}
+              {...(open && { 'aria-controls': `${id}-came-list` })}
+              onPress={() => {
+                setOpen(!open);
+              }}
+            >
+              {open ? 'Hide them' : `Show all ${String(REQUIRED_HOSTS.length)}`}
+            </Button>
+          </div>
           {open && (
-            <ul id={`${id}-came-list`} className={styles['sites']} aria-labelledby={`${id}-came`}>
+            <ul
+              data-glide
+              data-opens
+              data-fades-out
+              id={`${id}-came-list`}
+              className={styles['sites']}
+              aria-labelledby={`${id}-came`}
+            >
               {REQUIRED_HOSTS.map(({ pattern, use }) => (
                 <li key={pattern} className={styles['site']}>
                   <span className={styles['what']}>

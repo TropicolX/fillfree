@@ -3,6 +3,7 @@ import { ERRORS, withCode } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
 import { Button } from '../../ui/components/Button';
 import { Radio, RadioGroup } from '../../ui/components/Choice';
+import { useGlide } from '../../ui/components/Glide';
 import { Segmented } from '../../ui/components/Tabs';
 import { showToast } from '../../ui/components/Toast';
 import type { DraftChange } from '../../writing/draft-change';
@@ -156,6 +157,7 @@ export function HowYouWrite({ read, choose, setPolish, forget, putBack }: HowYou
   const asked = useRef(new Map<Trait | 'polish', number>());
   const id = useId();
 
+  useGlide();
   useEffect(() => {
     const trait = refocus.current;
     if (trait === undefined) return;
@@ -327,7 +329,7 @@ export function HowYouWrite({ read, choose, setPolish, forget, putBack }: HowYou
   const drawn = ROWS.filter((each) => !folded.includes(each));
 
   return (
-    <section className={shell['section']} aria-labelledby={`${id}-title`}>
+    <section data-glide className={shell['section']} aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`} className={shell['sectionTitle']} ref={title} tabIndex={-1}>
         How fillfree writes as you
       </h2>
@@ -391,6 +393,8 @@ export function HowYouWrite({ read, choose, setPolish, forget, putBack }: HowYou
               return (
                 <div
                   key={trait}
+                  data-glide
+                  data-opens
                   className={styles['row']}
                   ref={(row) => {
                     if (row) rows.current.set(trait, row);
@@ -423,7 +427,7 @@ export function HowYouWrite({ read, choose, setPolish, forget, putBack }: HowYou
               );
             })}
             {folded.length > 0 && (
-              <p className={[styles['line'], styles['chosen']].join(' ')}>
+              <p data-glide data-fades-out className={[styles['line'], styles['chosen']].join(' ')}>
                 <span id={`${id}-folded`}>
                   {`Not enough of your writing to tell yet: ${listed(folded.map(({ label }) => label))}.`}
                 </span>
@@ -441,7 +445,7 @@ export function HowYouWrite({ read, choose, setPolish, forget, putBack }: HowYou
             )}
           </div>
           {shown.changed > 0 && (
-            <p className={[styles['line'], styles['chosen']].join(' ')}>
+            <p data-glide data-fades-out className={[styles['line'], styles['chosen']].join(' ')}>
               <span id={`${id}-changed`}>
                 Learned from {draftsWords(shown.changed)} you changed. Your latest changes go to
                 your AI as examples when it answers a similar question.

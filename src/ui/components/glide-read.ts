@@ -29,6 +29,26 @@ export const overlap = (one: Box, other: Box) =>
   one.top < other.top + other.height &&
   other.top < one.top + one.height;
 
+/** The box round two others, and so round what goes from one to the other. */
+export function around(one: Box, other: Box): Box {
+  const left = Math.min(one.left, other.left);
+  const top = Math.min(one.top, other.top);
+  return {
+    left,
+    top,
+    width: Math.max(one.left + one.width, other.left + other.width) - left,
+    height: Math.max(one.top + one.height, other.top + other.height) - top,
+  };
+}
+
+/** How much of a part's foot is cut off as it opens, as it is drawn now. */
+export function cutOf(part: Element): number {
+  const [, , foot] = getComputedStyle(part)
+    .clipPath.replace(/^inset\(/, '')
+    .split(' ');
+  return Number.parseFloat(foot ?? '') || 0;
+}
+
 /** A design token's value, as `scope` has it. */
 export const tokenOf = (scope: Element, name: string) =>
   getComputedStyle(scope).getPropertyValue(name).trim();

@@ -13,6 +13,7 @@ import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
 import { applicationName } from '../../tracker/record';
 import { Button } from '../../ui/components/Button';
+import { useGlide } from '../../ui/components/Glide';
 import { keptWhole } from '../../ui/components/Whole';
 import shell from '../shell.module.css';
 import { connectionName, removedName } from './connection-name';
@@ -116,6 +117,7 @@ export function Usage({
       open = false;
     };
   }, [usage, connections, now]);
+  useGlide();
   const shown = typeof loaded === 'object' ? loaded : undefined;
   const nameOf = (connectionId: string, kind: Connection['kind']) => {
     const connection = shown?.connected.find(({ id: known }) => known === connectionId);
@@ -124,7 +126,7 @@ export function Usage({
   // The log can hold more than the latest it lists.
   const kept = shown?.totals.reduce((sum, { requests }) => sum + requests, 0) ?? 0;
   return (
-    <section className={shell['section']} aria-labelledby={`${id}-title`}>
+    <section data-glide className={shell['section']} aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`} className={shell['sectionTitle']}>
         Usage
       </h2>
@@ -175,9 +177,9 @@ export function Usage({
                 </>
               )}
             </div>
-            <ul className={styles['list']} aria-label="Latest requests">
+            <ul data-glide data-opens className={styles['list']} aria-label="Latest requests">
               {(all ? shown.recent : shown.recent.slice(0, FIRST)).map((entry) => (
-                <li key={entry.seq} className={styles['row']}>
+                <li key={entry.seq} data-glide data-fades-out className={styles['row']}>
                   <span className={styles['when']}>{whenWords(entry.at, now(), locale)}</span>
                   <span className={styles['what']}>{taskWords(entry.task)}</span>
                   <span className={styles['detail']}>
@@ -194,13 +196,13 @@ export function Usage({
               ))}
             </ul>
             {all && kept > shown.recent.length && (
-              <p className={styles['kept']}>
+              <p data-glide data-fades-out className={styles['kept']}>
                 These are the latest {shown.recent.length} of {kept}.
               </p>
             )}
             {shown.recent.length > FIRST && (
               // One button that stays where it is, so the keyboard's place stays with it.
-              <div className={styles['more']}>
+              <div data-glide className={styles['more']}>
                 <Button
                   variant="link"
                   onPress={() => {

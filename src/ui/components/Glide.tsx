@@ -7,7 +7,16 @@ import {
   useRef,
   type ReactNode,
 } from 'react';
-import { AFTER_A_PRESS, numberOf, offsetOf, overlap, tokenOf, type Box } from './glide-read';
+import {
+  AFTER_A_PRESS,
+  around,
+  cutOf,
+  numberOf,
+  offsetOf,
+  overlap,
+  tokenOf,
+  type Box,
+} from './glide-read';
 import { timeOf } from './moment';
 
 /*
@@ -17,10 +26,11 @@ import { timeOf } from './moment';
  * glides from its old place to its new one, and one that's new fades up 4px once the parts in its
  * way have made its room: from nothing into room that was empty, and from `--arrival-opacity` where
  * a part gone was drawn, so no frame shows neither. One that takes another part's place under its
- * name, as a card in another column, is marked where it lands. A glide still going when the page
- * changes again carries on, or goes on from where it's drawn. Only a change soon after a press
- * moves, and only once the page's own content is read: a page opening, or reading what it shows, is
- * still.
+ * name, as a card in another column, is marked where it lands. One marked `data-opens`, new or
+ * grown taller, is there at once instead and opens down with what's under it: a list shown whole. A
+ * glide still going when the page changes again carries on, or goes on from where it's drawn. Only
+ * a change soon after a press moves, and only once the page's own content is read: a page opening,
+ * or reading what it shows, is still.
  */
 
 /**
@@ -37,13 +47,15 @@ interface Place {
 }
 
 /**
- * A glide going: its animation, whether it fades the part in as well as moving it, and whether it
- * `lands` the part in another's place, as a card going to another column.
+ * A glide going: its animation, whether it fades the part in as well as moving it, whether it
+ * `lands` the part in another's place, as a card going to another column, and whether the part
+ * `opens` down to its foot rather than moving.
  */
 interface Going {
   animation: Animation;
   fades: boolean;
   lands: boolean;
+  opens?: boolean;
 }
 
 /**
@@ -88,6 +100,8 @@ function placeBefore(
  */
 function placesIn(scope: HTMLElement, going: ReadonlyMap<Element, Going>): Map<Element, Place> {
   const places = new Map<Element, Place>();
+  // How far each part is drawn from its place in the scope; the page's order has what holds first.
+  const drawnOff = new Map<Element, { x: number; y: number }>();
   const origin = scope.getBoundingClientRect();
   for (const part of scope.querySelectorAll('[data-glide]')) {
     const holder = part.parentElement;
@@ -97,13 +111,17 @@ function placesIn(scope: HTMLElement, going: ReadonlyMap<Element, Going>): Map<E
     const from = within === scope ? origin : within.getBoundingClientRect();
     const at = part.getBoundingClientRect();
     const off = going.has(part) ? offsetOf(part) : { x: 0, y: 0 };
+    // A part it's in takes it along, so in the scope it's off by that one's way too.
+    const along = drawnOff.get(within);
+    const all = { x: off.x + (along?.x ?? 0), y: off.y + (along?.y ?? 0) };
+    drawnOff.set(part, all);
     places.set(part, {
       x: at.left - from.left - off.x,
       y: at.top - from.top - off.y,
       within,
       box: {
-        left: at.left - origin.left - off.x,
-        top: at.top - origin.top - off.y,
+        left: at.left - origin.left - all.x,
+        top: at.top - origin.top - all.y,
         width: at.width,
         height: at.height,
       },
@@ -232,7 +250,8 @@ type Started = Going & { part: Element };
 /**
  * Starts the glides from `was` to `places`: each part that moved goes from where it's drawn to its
  * place; one that's new fades in once what's in its way has moved, and one that took a smaller
- * one's place is there at once, opening to its height with what makes its room. A part `carried`
+ * one's place, or is marked to open, is there at once, opening to its height with what makes its
+ * room. A part `carried`
  * there by a pointer and dropped is in its place at once, over any part still making its room.
  * What's started, whether any part moved, and the parts dropped, landed.
  */
@@ -249,15 +268,31 @@ function glidesFor(
   const added: Element[] = [];
   // Each part in a smaller one's place, and how much taller it is.
   const grown: { part: Element; by: number }[] = [];
+  // Each part marked to open that's new, or taller than it's drawn, and by how much.
+  const opened = new Map<Element, number>();
   const dropped: Element[] = [];
-  // Each part that moved, and where it was: a new part there waits for it to go.
-  const left: { part: Element; box: Box }[] = [];
+  // Each part that moved, from where to where: a new part anywhere it goes over waits for it.
+  const left: { part: Element; from: Box; to: Box }[] = [];
+  const opens = (part: Element) => !still && part.hasAttribute('data-opens');
   for (const [part, at] of places) {
     const before = placeBefore(part, at, was, !carried);
     if (before === undefined) {
       if (carried && placeBefore(part, at, was, true) !== undefined) dropped.push(part);
       // One in a part that's new too comes in with it.
-      else if (!places.has(at.within) || was.has(at.within)) added.push(part);
+      else if (!places.has(at.within) || was.has(at.within)) {
+        added.push(part);
+      }
+    } else if (
+      opens(part) &&
+      was.has(part) &&
+      !apart(before, at) &&
+      at.box.height !== before.box.height
+    ) {
+      // One opening already goes on from where its foot is drawn.
+      const now = going.get(part);
+      const drawn = before.box.height - (now?.opens === true ? cutOf(part) : 0);
+      if (now?.opens === true) now.animation.cancel();
+      if (at.box.height > drawn + 0.5) opened.set(part, at.box.height - drawn);
     } else if (!was.has(part) && !apart(before, at) && at.box.height > before.box.height + 0.5) {
       grown.push({ part, by: at.box.height - before.box.height });
     } else if (!still && apart(before, at)) {
@@ -280,19 +315,39 @@ function glidesFor(
         },
       );
       started.push({ part, animation, fades, lands });
-      left.push({ part, box: before.box });
+      left.push({ part, from: before.box, to: at.box });
     }
   }
   // Not for one it's in, which takes it along.
   const waitFor = (part: Element) => {
     const box = places.get(part)?.box;
-    const inWay = (each: { part: Element; box: Box }) =>
-      box !== undefined && overlap(each.box, box) && !each.part.contains(part);
-    return left.some(inWay) ? room : 0;
+    if (box === undefined) return 0;
+    const inWay = left.some(
+      (each) => overlap(around(each.from, each.to), box) && !each.part.contains(part),
+    );
+    return inWay ? room : 0;
   };
   // Where each part gone was, as "None yet" where a card comes: one new there shows from the start.
   const gone = [...was].filter(([part]) => !places.has(part)).map(([, before]) => before.box);
-  const arrivals = added.map((part) => {
+  // One new past where an opening part's foot was comes in with it.
+  const comesWith = (part: Element) => {
+    const at = places.get(part);
+    const list = at === undefined ? undefined : places.get(at.within)?.box;
+    const by = at === undefined ? undefined : opened.get(at.within);
+    if (at === undefined || list === undefined || by === undefined) return false;
+    return at.box.top > list.top + list.height - by - 0.5;
+  };
+  // One marked to open does, unless a part over it goes to under it, across it: it fades in after.
+  const crossed = (box: Box) =>
+    left.some(
+      ({ from, to }) => from.top < box.top && to.top > box.top && overlap(around(from, to), box),
+    );
+  for (const part of added) {
+    const box = places.get(part)?.box;
+    if (opens(part) && box !== undefined && !crossed(box)) opened.set(part, box.height);
+  }
+  const fading = added.filter((part) => !opened.has(part) && !comesWith(part));
+  const arrivals = fading.map((part) => {
     const wait = waitFor(part);
     const at = places.get(part);
     const replaces = wait === 0 && at !== undefined && gone.some((each) => overlap(each, at.box));
@@ -322,18 +377,28 @@ function glidesFor(
   // Over them still, with a ring's room on its other sides, so nothing of its own is cut but its
   // foot.
   const ring = numberOf(scope, '--focus-width', 2) + numberOf(scope, '--focus-offset', 2);
+  const side = `-${String(ring)}px`;
+  const openTo = (part: Element, by: number, over: Keyframe) =>
+    part.animate(
+      [
+        { ...over, clipPath: `inset(${side} ${side} ${String(by)}px)` },
+        { ...over, clipPath: `inset(${side} ${side} 0px)` },
+      ],
+      { duration: move, easing: tokenOf(scope, '--ease-out') },
+    );
   for (const { part, by } of grown) {
-    if (waitFor(part) > 0) {
-      const room = `-${String(ring)}px`;
-      const animation = part.animate(
-        [
-          { zIndex: 1, clipPath: `inset(${room} ${room} ${String(by)}px)` },
-          { zIndex: 1, clipPath: `inset(${room} ${room} 0px)` },
-        ],
-        { duration: move, easing: tokenOf(scope, '--ease-out') },
-      );
-      started.push({ part, animation, fades: false, lands: false });
-    }
+    if (waitFor(part) === 0) continue;
+    started.push({ part, animation: openTo(part, by, { zIndex: 1 }), fades: false, lands: false });
+  }
+  // One marked to open does the same, over nothing, as what's under it goes down with its foot.
+  for (const [part, by] of opened) {
+    started.push({
+      part,
+      animation: openTo(part, by, {}),
+      fades: false,
+      lands: false,
+      opens: true,
+    });
   }
   // One dropped has landed, and stays over the parts making its room until they're there. Under
   // reduced motion none moves, so it's just there.
@@ -485,8 +550,8 @@ export function GlideScope({
         pace: paceNow.current,
       });
       for (const part of landed) land(part);
-      for (const { part, animation, fades, lands } of started) {
-        const each = { animation, fades, lands };
+      for (const { part, ...each } of started) {
+        const { animation, lands } = each;
         going.set(part, each);
         // On its way again, it's marked again where it lands.
         if (lands) part.removeAttribute('data-landed');

@@ -7,6 +7,7 @@ import type { SentReport, TotalsReport } from '../../totals/send';
 import type { TotalsSwitch } from '../../totals/switch';
 import { Button } from '../../ui/components/Button';
 import { Switch } from '../../ui/components/Choice';
+import { useGlide } from '../../ui/components/Glide';
 import shell from '../shell.module.css';
 import { Saved, useChanging } from './Saved';
 import styles from './anonymous-totals.module.css';
@@ -85,6 +86,7 @@ export function AnonymousTotals({
     [watch],
   );
 
+  useGlide();
   const flip = (next: boolean) => {
     const mine = ++latest.current;
     setShown((was) => (typeof was === 'object' ? { ...was, on: next } : was));
@@ -110,7 +112,7 @@ export function AnonymousTotals({
   };
 
   return (
-    <section className={shell['section']} aria-labelledby="settings-totals">
+    <section data-glide className={shell['section']} aria-labelledby="settings-totals">
       <h2 id="settings-totals" className={shell['sectionTitle']}>
         Anonymous totals
       </h2>
@@ -164,14 +166,14 @@ export function AnonymousTotals({
             </p>
           ) : (
             <>
-              <ul className={styles['list']} aria-labelledby={`${id}-sent`}>
+              <ul data-glide data-opens className={styles['list']} aria-labelledby={`${id}-sent`}>
                 {(all ? shown.sent : shown.sent.slice(0, FIRST)).map(({ sentAt, report }) => (
                   <Sent key={sentAt} when={whenWords(sentAt, now())} report={report} />
                 ))}
               </ul>
               {shown.sent.length > FIRST && (
                 // One button that stays where it is, so the keyboard's place stays with it.
-                <div className={styles['more']}>
+                <div data-glide className={styles['more']}>
                   <Button
                     variant="link"
                     onPress={() => {
@@ -202,8 +204,9 @@ const fieldsOf = ({ version, browser, os, counts }: TotalsReport): [string, stri
 function Sent({ when, report }: { when: string; report: TotalsReport }) {
   const [open, setOpen] = useState(false);
   const id = useId();
+  useGlide();
   return (
-    <li className={styles['row']}>
+    <li data-glide data-opens data-fades-out className={styles['row']}>
       <AriaButton
         className={styles['open']}
         aria-expanded={open}

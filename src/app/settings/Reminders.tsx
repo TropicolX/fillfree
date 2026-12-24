@@ -66,7 +66,7 @@ export function Reminders({ read, keep }: ReminderServices) {
   };
 
   return (
-    <section className={shell['section']} aria-labelledby="settings-reminders">
+    <section data-glide className={shell['section']} aria-labelledby="settings-reminders">
       <h2 id="settings-reminders" className={shell['sectionTitle']}>
         Reminders
       </h2>

@@ -4,6 +4,7 @@ import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
 import { Radio, RadioGroup } from '../../ui/components/Choice';
 import { Field } from '../../ui/components/Field';
+import { useGlide } from '../../ui/components/Glide';
 import shell from '../shell.module.css';
 import { Saved, useChanging } from './Saved';
 import styles from './applying.module.css';
@@ -102,6 +103,8 @@ export function ApplyingForYou({
     };
   }, [read]);
 
+  useGlide();
+
   /** Shows a change to `setting` at once and keeps it, `of` its name for "Saved". */
   const change = <K extends keyof AgentSettings>(
     setting: K,
@@ -138,7 +141,7 @@ export function ApplyingForYou({
   };
 
   return (
-    <section className={shell['section']} aria-labelledby="settings-applying">
+    <section data-glide className={shell['section']} aria-labelledby="settings-applying">
       <h2 id="settings-applying" className={shell['sectionTitle']}>
         Applying for you
       </h2>
@@ -166,7 +169,7 @@ export function ApplyingForYou({
             ))}
           </RadioGroup>
           {shown.mode === 'auto-submit' && (
-            <div className={styles['cap']}>
+            <div data-glide data-opens data-fades-out className={styles['cap']}>
               <Field
                 label="Daily limit"
                 help={`From ${String(DAILY_CAP.least)} to ${String(DAILY_CAP.most)} applications a day.`}
@@ -189,21 +192,23 @@ export function ApplyingForYou({
               />
             </div>
           )}
-          <RadioGroup
-            label="How many queued applications at once"
-            value={String(shown.atOnce)}
-            onChange={(value) => {
-              const chosen = PACES.find(({ atOnce }) => String(atOnce) === value);
-              if (chosen) change('atOnce', chosen.atOnce, { keep: setAtOnce, of: 'at once' });
-            }}
-          >
-            {PACES.map(({ atOnce, title, about }) => (
-              <Radio key={atOnce} value={String(atOnce)} description={about}>
-                {title}
-                {atOnce === shown.atOnce && <Saved of="at once" />}
-              </Radio>
-            ))}
-          </RadioGroup>
+          <div data-glide>
+            <RadioGroup
+              label="How many queued applications at once"
+              value={String(shown.atOnce)}
+              onChange={(value) => {
+                const chosen = PACES.find(({ atOnce }) => String(atOnce) === value);
+                if (chosen) change('atOnce', chosen.atOnce, { keep: setAtOnce, of: 'at once' });
+              }}
+            >
+              {PACES.map(({ atOnce, title, about }) => (
+                <Radio key={atOnce} value={String(atOnce)} description={about}>
+                  {title}
+                  {atOnce === shown.atOnce && <Saved of="at once" />}
+                </Radio>
+              ))}
+            </RadioGroup>
+          </div>
           {unsaved && (
             <Failure error={ERRORS.settingSaved} step="settings" className={styles['problem']} />
           )}

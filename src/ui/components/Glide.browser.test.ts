@@ -313,6 +313,231 @@ const easings = (element: Element | undefined) => {
   });
 };
 
+/** A list marked to open, in a scope, with a part under it; each row 40px tall. */
+function opening() {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const shown = createRoot(host);
+  root = shown;
+  const show = async (rows: readonly string[]) => {
+    flushSync(() => {
+      shown.render(
+        createElement(GlideScope, {
+          ready: true,
+          children: createElement(
+            Fragment,
+            null,
+            rows.length > 0 &&
+              createElement(
+                'ul',
+                { 'data-glide': true, 'data-opens': true, style: { margin: 0, padding: 0 } },
+                rows.map((row) =>
+                  createElement(
+                    'li',
+                    { key: row, 'data-glide': true, style: { height: '40px', display: 'block' } },
+                    row,
+                  ),
+                ),
+              ),
+            createElement('p', { 'data-glide': true, style: { margin: 0 } }, 'After'),
+          ),
+        }),
+      );
+    });
+    await Promise.resolve();
+  };
+  const part = (selector: string, words = '') =>
+    [...host.querySelectorAll(selector)].find((each) => each.textContent.startsWith(words));
+  return { show, part };
+}
+
+/** How much of a part's foot each animation on it cuts off at first, and how long it takes. */
+const cuts = (element: Element | undefined) =>
+  (element?.getAnimations() ?? []).map((animation) => {
+    const [first] = (animation.effect as KeyframeEffect).getKeyframes();
+    const foot = String(first?.['clipPath']).split(' ')[2];
+    return { foot: foot?.replace(')', ''), takes: animation.effect?.getTiming().duration };
+  });
+
+it('opens a list shown whole down to its foot, its new rows there at once, with what’s under it', async () => {
+  await withMotion();
+  const { show, part } = opening();
+  await show(['One', 'Two']);
+
+  press();
+  await show(['One', 'Two', 'Three', 'Four', 'Five']);
+
+  expect(cuts(part('ul'))).toEqual([{ foot: '120px', takes: 200 }]);
+  for (const row of ['One', 'Two', 'Three', 'Four', 'Five']) {
+    expect(starts(part('li', row))).toEqual([]);
+  }
+  // Its foot goes down at the pace of what's under it, so neither covers the other.
+  expect(starts(part('p'))).toEqual([{ transform: 'translate(0px, -120px)', opacity: undefined }]);
+  expect(part('p')?.getAnimations()[0]?.effect?.getTiming().easing).toBe(
+    part('ul')?.getAnimations()[0]?.effect?.getTiming().easing,
+  );
+});
+
+it('opens a part that’s new from nothing, where it’s marked to', async () => {
+  await withMotion();
+  const { show, part } = opening();
+  await show([]);
+
+  press();
+  await show(['One', 'Two']);
+
+  expect(cuts(part('ul'))).toEqual([{ foot: '80px', takes: 200 }]);
+  expect(starts(part('li', 'One'))).toEqual([]);
+});
+
+it('fades up a row new over the ones a list had, though the list opens', async () => {
+  await withMotion();
+  const { show, part } = opening();
+  await show(['One', 'Two']);
+
+  press();
+  await show(['New', 'One', 'Two']);
+
+  expect(starts(part('li', 'New'))).toEqual([{ transform: 'translateY(4px)', opacity: '0' }]);
+  expect(delays(part('li', 'New'))).toEqual([120]);
+  expect(starts(part('li', 'One'))).toEqual([
+    { transform: 'translate(0px, -40px)', opacity: undefined },
+  ]);
+});
+
+it('opens on from where a list’s foot is drawn, and shows it whole at once as it’s made shorter', async () => {
+  await withMotion();
+  const { show, part } = opening();
+  await show(['One']);
+  press();
+  await show(['One', 'Two', 'Three']);
+  // Half of the 80px it opens by, by the clock of its own easing.
+  const [going] = part('ul')?.getAnimations() ?? [];
+  going?.pause();
+  if (going) going.currentTime = 60;
+  const list = part('ul');
+  if (!list) throw new Error('no list');
+  const cut = Number.parseFloat(getComputedStyle(list).clipPath.split(' ')[2] ?? '');
+  expect(cut).toBeGreaterThan(5);
+  expect(cut).toBeLessThan(75);
+
+  press();
+  await show(['One', 'Two', 'Three', 'Four']);
+  expect(cuts(part('ul'))).toHaveLength(1);
+  expect(Number.parseFloat(cuts(part('ul'))[0]?.foot ?? '')).toBeCloseTo(cut + 40, 0);
+
+  press();
+  await show(['One']);
+  expect(cuts(part('ul'))).toEqual([]);
+});
+
+it('waits for a part going across a new one’s place, though it’s marked to open', async () => {
+  await withMotion();
+  const host = document.createElement('div');
+  document.body.append(host);
+  const shown = createRoot(host);
+  root = shown;
+  const show = async (rows: readonly string[]) => {
+    flushSync(() => {
+      shown.render(
+        createElement(GlideScope, {
+          ready: true,
+          children: rows.map((row) =>
+            createElement(
+              'p',
+              {
+                key: row,
+                'data-glide': true,
+                'data-opens': true,
+                style: { height: '40px', margin: 0 },
+              },
+              row,
+            ),
+          ),
+        }),
+      );
+    });
+    await Promise.resolve();
+  };
+  const row = (name: string) =>
+    [...host.querySelectorAll('p')].find((each) => each.textContent === name);
+  await show(['Words']);
+
+  press();
+  await show(['Sentences', 'Spelling', 'Words']);
+
+  // "Words" goes from the first place to the third, over the second.
+  expect(cuts(row('Sentences'))).toEqual([{ foot: '40px', takes: 200 }]);
+  expect(starts(row('Spelling'))).toEqual([{ transform: 'translateY(4px)', opacity: '0' }]);
+  expect(delays(row('Spelling'))).toEqual([120]);
+});
+
+it('opens a part in one that has moved since, by where that one is and not where it was drawn', async () => {
+  await withMotion();
+  const host = document.createElement('div');
+  document.body.append(host);
+  const shown = createRoot(host);
+  root = shown;
+  const row = (words: string, height = 40) =>
+    createElement(
+      'p',
+      {
+        key: words,
+        'data-glide': true,
+        'data-opens': true,
+        style: { height: `${String(height)}px`, margin: 0 },
+      },
+      words,
+    );
+  const show = async (first: number, rows: readonly string[]) => {
+    flushSync(() => {
+      shown.render(
+        createElement(GlideScope, {
+          ready: true,
+          children: createElement(
+            Fragment,
+            null,
+            createElement('section', { 'data-glide': true }, row('Over', first)),
+            createElement(
+              'section',
+              { 'data-glide': true },
+              rows.map((each) => row(each)),
+            ),
+          ),
+        }),
+      );
+    });
+    await Promise.resolve();
+  };
+  const part = (words: string) =>
+    [...host.querySelectorAll('p')].find((each) => each.textContent === words);
+  await show(40, ['Two']);
+
+  // Shown again as it's on its way down, and it gets there.
+  press();
+  await show(140, ['Two']);
+  await show(140, ['Two']);
+  const second = host.querySelectorAll('section')[1];
+  expect(starts(second)).toEqual([{ transform: 'translate(0px, -100px)', opacity: undefined }]);
+  for (const each of host.getAnimations({ subtree: true })) each.finish();
+
+  press();
+  await show(140, ['One', 'Two']);
+  expect(cuts(part('One')).map(({ foot }) => foot)).toEqual(['40px']);
+  expect(starts(part('Two'))).toEqual([{ transform: 'translate(0px, -40px)', opacity: undefined }]);
+});
+
+it('opens nothing with reduced motion: what’s new only fades in', async () => {
+  const { show, part } = opening();
+  await show(['One']);
+
+  press();
+  await show(['One', 'Two']);
+
+  expect(cuts(part('ul'))).toEqual([]);
+  expect(starts(part('li', 'Two'))).toEqual([{ transform: undefined, opacity: '0' }]);
+});
+
 it('closes up behind a row that leaves, fast at first, so no room shows empty', async () => {
   await withMotion();
   const { show, row } = list();

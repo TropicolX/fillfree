@@ -64,7 +64,7 @@ export function MicrophoneSetting({
   if (state === undefined) return null;
   const answered = ANSWERED[state];
   return (
-    <section className={shell['section']} aria-labelledby="settings-microphone">
+    <section data-glide className={shell['section']} aria-labelledby="settings-microphone">
       <h2 id="settings-microphone" ref={title} tabIndex={-1} className={shell['sectionTitle']}>
         Microphone
       </h2>
