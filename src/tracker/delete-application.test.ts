@@ -1,9 +1,11 @@
 import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
 import { afterEach, describe, expect, it } from 'vitest';
+import { KeptInterviews, type KeptInterview } from '../calendars/kept-interviews';
 import { QueueRepository } from '../queue/queue-repository';
 import { AppDb } from '../storage/db';
 import { SettingsRepository } from '../storage/settings';
+import { Totals } from '../totals/totals';
 import { deleteApplication, putBackApplication, type Deleted } from './delete-application';
 import { RecordsRepository } from './records-repository';
 
@@ -41,6 +43,19 @@ async function kept() {
     },
   };
 }
+
+/** An interview in a calendar, as it's kept. */
+const interview = (uid: string, more: Partial<KeptInterview>): KeptInterview => ({
+  uid,
+  calendarId: 'work',
+  title: 'Interview',
+  start: NOW + DAY,
+  end: NOW + DAY + 1,
+  place: '',
+  people: [],
+  foundAt: NOW,
+  ...more,
+});
 
 /** What a delete took off, where it did. */
 async function taken(db: AppDb, id: string, now = NOW): Promise<Deleted> {
@@ -160,6 +175,57 @@ describe('deleting an application', () => {
         sentBy: 'person',
         totalled: { sent: true },
       },
+    ]);
+  });
+
+  it('leaves its interviews on no application, and Undo puts back each not moved since', async () => {
+    const { db, records, id } = await kept();
+    const { id: other } = await records.keep({ address: `${PAGE}2`, title: 'Harbour Pilot' });
+    const interviews = new KeptInterviews(db, new Totals(db));
+    await db.interviews.bulkAdd([
+      interview('found', { recordId: id }),
+      interview('chosen', { recordId: id, chosen: true, remember: 'Bring the plan' }),
+      interview('moved', { recordId: id }),
+      interview('elsewhere', { recordId: other, chosen: true }),
+    ]);
+    const before = await interviews.all();
+
+    const deleted = await taken(db, id);
+    const on = async () =>
+      Object.fromEntries((await interviews.all()).map(({ uid, recordId }) => [uid, recordId]));
+    expect(await on()).toEqual({
+      found: undefined,
+      chosen: undefined,
+      moved: undefined,
+      elsewhere: other,
+    });
+    await interviews.choose('moved', other);
+
+    await putBackApplication(db, deleted);
+    expect(await interviews.all()).toEqual(
+      before.map((each) =>
+        each.uid === 'elsewhere'
+          ? each
+          : {
+              ...each,
+              counted: true,
+              ...(each.uid === 'moved' ? { recordId: other, chosen: true } : {}),
+            },
+      ),
+    );
+    // On an application before, so none is new to the day's totals.
+    expect(await db.totals.toArray()).toEqual([]);
+  });
+
+  it('brings along an interview put on the one made for its page since', async () => {
+    const { db, records, id } = await kept();
+    const deleted = await taken(db, id);
+    const since = await records.keep({ address: PAGE, title: 'Fleet Planner' });
+    await db.interviews.add(interview('late', { recordId: since.id, chosen: true }));
+
+    await putBackApplication(db, deleted);
+    expect(await db.interviews.toArray()).toEqual([
+      interview('late', { recordId: id, chosen: true }),
     ]);
   });
 
