@@ -66,9 +66,11 @@ export async function lineUpOnly(page: Page, jobs: number[]) {
 export async function startApplying(page: Page) {
   const start = page.getByRole('button', { name: 'Start applying' });
   await expect(start).toBeVisible();
-  await expect(
-    page.getByRole('status').filter({ hasText: 'Checking what these applications ask' }),
-  ).toBeHidden({ timeout: 15_000 });
+  await expect(page.getByRole('region', { name: 'Applying for you' })).toHaveAttribute(
+    'aria-busy',
+    'false',
+    { timeout: 15_000 },
+  );
   await start.click();
 }
 

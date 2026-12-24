@@ -3,6 +3,7 @@ import { Failure } from '../../errors/Failure';
 import type { SiteName } from '../../report/report';
 import { STAGE_NAMES } from '../applications/board';
 import { Button } from '../../ui/components/Button';
+import { useLongWait } from '../../ui/components/long-wait';
 import { OpenIt } from './JobSaved';
 import styles from './saving.module.css';
 import type { KeptJob } from './saving';
@@ -26,9 +27,10 @@ export function SaveJobOffer({
   /** The site the job is on, as a report names it. */
   site?: SiteName | undefined;
 }) {
+  const pending = save.pressed.is === 'saving';
+  const long = useLongWait(pending);
   if (!save.offered) return null;
   if (save.kept) return <Kept job={save.kept} named={surface === 'brand'} focus={save.back} />;
-  const pending = save.pressed.is === 'saving';
   return (
     <div className={styles['offer']}>
       <Button
@@ -37,7 +39,7 @@ export function SaveJobOffer({
         isDisabled={save.held}
         onPress={save.save}
       >
-        {pending ? 'Saving…' : 'Save this job'}
+        {long ? 'Saving…' : 'Save this job'}
       </Button>
       {save.pressed.is === 'failed' && (
         <Failure

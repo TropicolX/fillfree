@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { useGrow } from '../../ui/grow';
 import type { StoryFields } from '../../bank/entry';
 import { Button } from '../../ui/components/Button';
-import { at as from } from '../../ui/components/moment';
+import { useLongWait } from '../../ui/components/long-wait';
 import moment from '../../ui/components/moment.module.css';
 import { TargetBar, useFilling } from '../../ui/components/Progress';
 import { SayIt, type Speech } from '../../ui/components/SayIt';
@@ -116,6 +116,7 @@ export function TellingSteps({
   const [kept, setKept] = useState<readonly StoryFields[]>([]);
   const [said, setSaid] = useState<Said>();
   const busy = said === 'keeping';
+  const long = useLongWait(busy);
   // The telling being heard now, if one is: one at a time, and none once they've gone on from it.
   const listening = useRef<symbol>(undefined);
   const quote = useRef<HTMLHeadingElement>(null);
@@ -207,12 +208,7 @@ export function TellingSteps({
               Kept.
             </>
           )}
-          {/* Only where it takes a while, as most are kept before it could be read. */}
-          {said === 'keeping' && (
-            <span className={moment['in']} {...from(3)}>
-              Keeping it…
-            </span>
-          )}
+          {long && 'Keeping it…'}
         </p>
       </div>
       <div className={styles['round']} data-glide-rows>

@@ -11,6 +11,7 @@ import {
   type ImportProblem,
 } from '../../storage/backup';
 import { Button } from '../../ui/components/Button';
+import { useLongWait } from '../../ui/components/long-wait';
 import { Dialog, OverlayActions } from '../../ui/components/Overlay';
 import { keptWhole, Whole } from '../../ui/components/Whole';
 import shell from '../shell.module.css';
@@ -119,6 +120,7 @@ export function YourData({
   const [chosen, setChosen] = useState<ExportFile>();
   const [asking, setAsking] = useState(false);
   const [restoring, setRestoring] = useState(false);
+  const longRestore = useLongWait(restoring);
   const [refused, setRefused] = useState<Refused>();
   const choose = async (files: FileList | null) => {
     const file = files?.[0];
@@ -149,6 +151,7 @@ export function YourData({
   // "Delete all my data": asked first, then what's left, where a step couldn't be done.
   const [deleting, setDeleting] = useState(false);
   const [wiping, setWiping] = useState(false);
+  const longWipe = useLongWait(wiping);
   const [left, setLeft] = useState<readonly string[]>();
   const deleteAll = async () => {
     if (wiping) return;
@@ -168,6 +171,7 @@ export function YourData({
     }
   };
   const [made, setMade] = useState<Made>();
+  const longMake = useLongWait(made?.status === 'making');
   const download = async () => {
     if (made?.status === 'making') return;
     setMade({ status: 'making' });
@@ -184,7 +188,9 @@ export function YourData({
     made === undefined
       ? ''
       : made.status === 'making'
-        ? 'Making your backup…'
+        ? longMake
+          ? 'Making your backup…'
+          : ''
         : made.status === 'made'
           ? `Backup made: ${made.name}. Look for it in your browser’s downloads.`
           : ERRORS.backupMade.words;
@@ -294,7 +300,7 @@ export function YourData({
             </p>
             <OverlayActions>
               <Button variant="primary" destructive onPress={() => void deleteAll()}>
-                {wiping ? 'Deleting…' : 'Delete everything'}
+                {longWipe ? 'Deleting…' : 'Delete everything'}
               </Button>
               <Button variant="secondary" onPress={() => void download()}>
                 Download a backup
@@ -323,7 +329,7 @@ export function YourData({
             </div>
             <OverlayActions>
               <Button variant="primary" destructive onPress={() => void deleteAll()}>
-                {wiping ? 'Deleting…' : 'Try again'}
+                {longWipe ? 'Deleting…' : 'Try again'}
               </Button>
               <Button variant="secondary" onPress={startOver}>
                 Start again anyway
@@ -352,7 +358,7 @@ export function YourData({
             </p>
             <OverlayActions>
               <Button variant="primary" destructive onPress={() => void replace()}>
-                {restoring ? 'Restoring…' : 'Replace everything'}
+                {longRestore ? 'Restoring…' : 'Replace everything'}
               </Button>
               <Button
                 variant="link"

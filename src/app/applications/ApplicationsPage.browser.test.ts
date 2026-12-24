@@ -918,6 +918,11 @@ describe('the Applications page', () => {
     };
     show([queued('1', 'Fleet Planner', {})], undefined, undefined, reading);
 
+    // Only once it's taken a while, as most are read before it could be.
+    await expect
+      .element(page.getByRole('region', { name: 'Applying for you' }))
+      .toHaveAttribute('aria-busy', 'true');
+    expect(page.getByText('Checking what these applications ask…').elements()).toEqual([]);
     await expect.element(page.getByText('Checking what these applications ask…')).toBeVisible();
 
     root?.unmount();
