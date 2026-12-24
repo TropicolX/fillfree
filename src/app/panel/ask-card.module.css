@@ -76,6 +76,18 @@
   justify-content: space-between;
 }
 
+/* "Skip" alone, or the links on their row: a link's target is far taller than its words, so it
+   reaches into the card's padding, and "Skip" up toward the line over it, or the words float in the
+   card's foot. */
+.foot:has(> :only-child) {
+  margin-block-start: calc(-1 * var(--space-1-5));
+}
+
+.foot:has(> :only-child),
+.foot:has(> .links:last-child) {
+  margin-block-end: calc(-1 * var(--space-2-5));
+}
+
 /* "Fill it in" comes ready as a draft's last line is in, as a tap card's "Use this" does. */
 .foot > button {
   transition:

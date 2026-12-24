@@ -77,6 +77,11 @@
   align-items: center;
 }
 
+/* "Skip" alone under the taps, as the question's own card has it. */
+.ways:has(> :only-child) {
+  margin-block: calc(-1 * var(--space-1-5)) calc(-1 * var(--space-2-5));
+}
+
 /* Drawn inside another card (the queue's step before it starts): laid out as the card is, with
    that card's frame around it, and its captions in that card's muted grey, as the attention
    card's warm caption is made for its yellow. */
