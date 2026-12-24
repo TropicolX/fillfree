@@ -100,6 +100,15 @@ const card = () => page.getByRole('region', { name: /^One for you/ });
 const press = (name: string) => userEvent.click(card().getByRole('button', { name }));
 
 describe('the card that asks a question', () => {
+  it('keeps the form’s hint nearer its question than the answers are', async () => {
+    const HINT = 'You can change this later.';
+    show(asking({ with: 'buttons', choices: [YES, NO] }, { hint: HINT }));
+    await expect.element(card().getByText(HINT)).toBeVisible();
+    const question = card().getByRole('heading').element().getBoundingClientRect();
+    const hint = card().getByText(HINT).element().getBoundingClientRect();
+    expect(hint.top - question.bottom).toBeCloseTo(10, 0);
+  });
+
   it('keeps “Skip” near its foot, its words as far from the edge as the card’s others, a whole target to press', async () => {
     show(asking({ with: 'buttons', choices: [YES, NO] }));
     const skip = card().getByRole('button', { name: 'Skip' });

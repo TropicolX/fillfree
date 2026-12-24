@@ -112,6 +112,8 @@ describe('the why card', () => {
     // What it asks is the headline now.
     const headline = card().getByText('Which mission?').element();
     expect(getComputedStyle(headline).fontSize).toBe('20px');
+    const over = card().getByText('What are you looking for in your next role?').element();
+    expect(getComputedStyle(over).fontSize).toBe('15px');
     await expect.element(card().getByRole('button', { name: 'Growth' })).not.toBeInTheDocument();
     await expect
       .element(card().getByLabelText('In your own words (optional)'))

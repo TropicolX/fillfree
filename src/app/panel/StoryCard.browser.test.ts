@@ -180,6 +180,10 @@ describe('the story card', () => {
     const size = (words: string) => getComputedStyle(page.getByText(words).element()).fontSize;
     await expect.element(page.getByText('Which comes to mind?')).toBeVisible();
     expect([size(question), size('Which comes to mind?')]).toEqual(['20px', '13px']);
+    // “Skip” reaches into the card's padding, so its words sit near the foot.
+    const skip = page.getByRole('button', { name: 'Skip' }).element().getBoundingClientRect();
+    const foot = page.getByRole('region').element().getBoundingClientRect().bottom;
+    expect(foot - skip.bottom).toBeLessThan(8);
 
     await userEvent.click(page.getByRole('button', { name: /A plan you pushed back on/ }));
     await expect.element(page.getByText('Where was it?')).toBeVisible();
