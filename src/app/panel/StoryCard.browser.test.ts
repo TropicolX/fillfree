@@ -830,6 +830,25 @@ describe('the story card', () => {
       await expect.element(page.getByLabelText('What was your part?')).toHaveValue('I swapped');
     });
 
+    it('keeps their part in its box while they give an amount', async () => {
+      const { kept } = show(undefined, () => Promise.resolve(['ran the crossings']));
+      // How it ended is in it, so it's their part and then a figure that's asked.
+      await tellIt('The crossings were at risk in the busy season, and in the end they ran.');
+      await userEvent.fill(page.getByLabelText('What was your part?'), 'I swapped the shifts');
+      await press('Next');
+      await press('%');
+      await userEvent.fill(page.getByLabelText('How much?'), '12');
+      await back();
+      await back();
+      await expect
+        .element(page.getByLabelText('What was your part?'))
+        .toHaveValue('I swapped the shifts');
+      await press('Next');
+      expect(kept.at(-1)).toMatchObject({ part: 'I swapped the shifts' });
+      await press('%');
+      await expect.element(page.getByLabelText('How much?')).toHaveValue('12');
+    });
+
     it('says a piece once where they go back and put it in the story itself', async () => {
       const { kept } = show(undefined, () => Promise.resolve(['redid the rota']));
       await tellIt(SHORT);
@@ -894,6 +913,7 @@ describe('the story card', () => {
       await back();
       await press('%');
       await expect.element(page.getByLabelText('How much?')).toHaveValue('12');
+      expect(kept.at(-1)).toMatchObject({ figure: '12%' });
       await back();
       await press('People');
       await expect.element(page.getByLabelText('How many?')).toHaveValue('');
@@ -909,6 +929,22 @@ describe('the story card', () => {
       await sees('Roughly how much?');
       expect(picked()).toBe('No idea');
       expect(has('Keep it')).toBe(true);
+    });
+
+    it('takes “Not sure” as an answer, with no ending kept for it', async () => {
+      const { kept } = show(undefined, () => Promise.resolve(['swapped the shifts']));
+      await tellIt(SHORT);
+      await press('Skip');
+      await press(/Shipped on time/);
+      await sees('What I heard');
+      expect(kept.at(-1)).toMatchObject({ ending: 'Shipped on time' });
+      await back();
+      await press('Not sure');
+      await sees('What I heard');
+      expect(kept.at(-1)).toStrictEqual({ words: SHORT, ending: undefined });
+      await back();
+      expect(picked()).toBe('Not sure');
+      expect([has('Skip'), has('Keep it')]).toEqual([false, true]);
     });
 
     it('goes past a unit with no amount given as a figure passed', async () => {
@@ -988,6 +1024,18 @@ describe('the story card', () => {
         return { ...shown, sent };
       }
 
+      it('skips who’s who in one go, each name said as someone', async () => {
+        const { kept } = heard();
+        await tellIt(CREW);
+        await sees('Who’s Tunde?');
+        await press('Skip');
+        await sees('What I heard');
+        expect(kept.at(-1)?.people).toEqual([
+          { name: 'Tunde', as: 'someone' },
+          { name: 'Kemi', as: 'someone' },
+        ]);
+      });
+
       it('goes back to who someone is, and changes who they said', async () => {
         const { kept, sent } = heard();
         await tellIt(CREW);
@@ -1053,6 +1101,20 @@ describe('the story card', () => {
         await press('Next');
         await sees('What I heard');
         expect(kept.at(-1)).toStrictEqual({ words: none, people: undefined });
+      });
+
+      it('has “Not a person” filled where they go back to a name they said that of', async () => {
+        const { kept } = heard();
+        await tellIt('I moved all 40 shifts to Harbour, and in the end we sailed on time.');
+        await sees('Who’s Harbour?');
+        await press('Not a person');
+        await sees('What I heard');
+        expect(kept.at(-1)?.people).toEqual([{ name: 'Harbour', as: null }]);
+        await back();
+        expect(picked()).toBe('Not a person');
+        await press('Keep it');
+        await sees('What I heard');
+        expect(kept.at(-1)?.people).toEqual([{ name: 'Harbour', as: null }]);
       });
 
       it('says a name not answered as “someone” where they leave from a question before it', async () => {
