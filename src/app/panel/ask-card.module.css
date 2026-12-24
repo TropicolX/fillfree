@@ -76,13 +76,8 @@
   justify-content: space-between;
 }
 
-/* "Fill it in", and what holds it out of reach while a draft is written in, which takes no room of
-   its own. It comes ready as the last line is in, as a tap card's "Use this" does. */
-.ready {
-  display: contents;
-}
-
-.ready > button {
+/* "Fill it in" comes ready as a draft's last line is in, as a tap card's "Use this" does. */
+.foot > button {
   transition:
     transform var(--duration-quick) var(--ease-out),
     opacity var(--duration-base) var(--ease-out);

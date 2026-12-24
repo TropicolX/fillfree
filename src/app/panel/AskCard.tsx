@@ -737,13 +737,11 @@ function Asking({
               </Button>
             ) : (
               !picking && (
-                // While the draft is written in, a press here is the card's, finishing the writing:
-                // on a button only disabled, it would be the button's by the time it's let go.
-                <span className={styles['ready']} inert={landingNow}>
-                  <Button variant="primary" type="submit" isDisabled={busy}>
-                    Fill it in
-                  </Button>
-                </span>
+                // Inert while the draft is written in, so a press here is the card's, finishing the
+                // writing: only disabled, the button would have it by the time it's let go.
+                <Button variant="primary" type="submit" isDisabled={busy} inert={landingNow}>
+                  Fill it in
+                </Button>
               )
             )}
             {another === undefined &&
