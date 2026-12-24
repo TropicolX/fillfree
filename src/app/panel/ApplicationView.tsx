@@ -19,6 +19,7 @@ import type { Seen } from './application';
 
 type Went = Extract<Seen, { is: 'application' }>['said'];
 import { FormCard } from './FormCard';
+import { HowYouFit } from './HowYouFit';
 import { KeptTick, OpenIt } from './JobSaved';
 import { NoAiWarning } from './NoAiWarning';
 import { ToldThem } from './ToldThem';
@@ -289,7 +290,7 @@ function Run({
             <div className={styles['save']}>{saveJob}</div>
           )}
         </div>
-        {fit !== undefined && <FitScore score={fit} strong={fit >= STRONG_FIT} />}
+        {fit !== undefined && <FitScore score={fit.score} strong={fit.score >= STRONG_FIT} />}
       </header>
       {steps.length === 0 ? (
         <>
@@ -340,6 +341,8 @@ function Run({
               }}
             />
           )}
+          {/* With no form to fill, what they're deciding is whether to apply. */}
+          {sent === undefined && fit !== undefined && <HowYouFit fit={fit} />}
         </>
       ) : (
         <>

@@ -1,0 +1,16 @@
+/* How the person fits the job beside the panel: apart from the way on over it by a rule, with as
+   much room each side of it, then its name and the Jobs page's own lists. */
+
+.part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: calc(var(--space-6) - var(--space-3-5));
+  padding-top: var(--space-6);
+  border-top: var(--border-hairline) solid var(--panel-divider);
+}
+
+.heading {
+  margin: 0;
+  font: var(--type-card-title);
+}

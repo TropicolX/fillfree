@@ -430,7 +430,7 @@ export function createApplication({
       // Where the job is posted, from its board, for a question about the right to work that
       // names no country (`placesOf`); the company it's for, for an answer kept from it to mark;
       // and whose names count, but this application's, for the check before an answer goes in
-      // (SPEC 4.14's company names); the job's fit, for the heading; and what drew them to it,
+      // (SPEC 4.14's company names); the job's fit; and what drew them to it,
       // where they said as they saved it, for the why card. A look that waited for them may be
       // overtaken.
       const address = beside.address;

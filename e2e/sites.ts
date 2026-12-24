@@ -80,6 +80,30 @@ export const LEVER_POSTING: StandIn = {
   address: LEVER.address.replace(/\/apply$/, ''),
 };
 
+/** That posting as Lever's board gives it, for `answerBoards`: what the page says, and asks. */
+export const LEVER_POSTED = {
+  'https://api.lever.co/v0/postings/practice-studio/4c1d9a7e-52b3-4f60-8e1a-7d3c2b1a0f9e': {
+    description:
+      '<p>Bring ships in safely, in every weather, with a crew that looks out for each other.</p>',
+    lists: [
+      {
+        text: 'What you’ll do',
+        content:
+          '<li>Board inbound vessels and take them to their berths.</li>' +
+          '<li>Keep the harbour’s charts and tide notes current.</li>',
+      },
+      {
+        text: 'What you’ll need',
+        content:
+          '<li>At least 5 years of ship handling</li>' +
+          '<li>Passage planning and tidal modelling</li>' +
+          '<li>ECDIS and radar plotting</li>' +
+          '<li>A master’s degree in nautical science</li>',
+      },
+    ],
+  },
+};
+
 export const ASHBY: StandIn = {
   origin: 'https://jobs.ashbyhq.com',
   file: 'ashby/application.html',

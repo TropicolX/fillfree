@@ -21,6 +21,7 @@ import type { DraftChange } from '../../writing/draft-change';
 import type { Polish, VoiceChoice } from '../../writing/voice';
 import type { Answering, Versions } from '../../writing/write';
 import type { Beside, Turned } from './beside';
+import type { FitHere } from './fit-here';
 import type { Said } from '../../bank/entry';
 import type { Ways } from './how-you-work';
 
@@ -75,8 +76,8 @@ export interface World {
   marked: (string | null)[];
   /** The company the application at each address is for, where the tracker or posting says. */
   companies: Record<string, CompanyHere>;
-  /** The job's fit score at each address, as the Jobs page gives it, where it has one. */
-  fits: Record<string, number>;
+  /** The job's fit at each address, as the Jobs page gives it, where it has one. */
+  fits: Record<string, FitHere>;
   /** What drew them to the job at each address, where they said as they saved it. */
   whys: Record<string, Why>;
   /** Each address and page title a fit was asked for. */

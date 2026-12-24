@@ -31,6 +31,7 @@ import type { Filled } from '../onboarding/narrate';
 import type { Totals } from '../../totals/totals';
 import type { Beside, Turned } from './beside';
 import type { KeptOffer } from './cards';
+import type { FitHere } from './fit-here';
 import type { Proposed } from './proposed';
 import type { RunState } from './run-words';
 import type { Wheres } from './story';
@@ -87,10 +88,10 @@ export interface PanelServices {
    */
   companyAt?: (address: string, title: string) => Promise<CompanyHere | undefined>;
   /**
-   * The fit score of the job at an address, whose page has this title, against the profile in
-   * use, as the Jobs page gives it (`fitHere`). Left out, failing or none, the heading has no fit.
+   * The fit of the job at an address, whose page has this title, against the profile in use, as
+   * the Jobs page gives it (`fitHere`). Left out, failing or none, the panel says nothing of it.
    */
-  fitAt?: (address: string, title: string) => Promise<number | undefined>;
+  fitAt?: (address: string, title: string) => Promise<FitHere | undefined>;
   /**
    * Their cover letter for the job at an address, kept for the profile in use, as a file for a
    * form that asks for one (DESIGN 7, "Their cover letter at Fill it"). Left out, failing or
@@ -510,8 +511,8 @@ export type Seen =
       agentMode: Mode;
       /** Whether they'd had fillfree fill a form, or apply, before the page was looked at. */
       filledBefore: boolean;
-      /** The job's fit score against the profile in use, where its posting gives one. */
-      fit?: number;
+      /** The job's fit against the profile in use, where its posting gives one. */
+      fit?: FitHere;
       /**
        * The company the application is for, by the name fillfree puts in answers here, where it's
        * known: over the heading.

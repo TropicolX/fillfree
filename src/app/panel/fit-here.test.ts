@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PostingPart } from '../../boards/description';
+import type { JobFit } from '../../jobs/fit/fit';
 import type { Job } from '../../jobs/job';
 import type { KeptPosting } from '../../jobs/postings';
 import type { FitInUse } from '../feed/fit-scores';
@@ -55,17 +56,21 @@ function services({
   };
 }
 
+/** The fit's score at the address, for a page called "Harbour Pilot". */
+const scoreAt = async ({ fitAt }: ReturnType<typeof services>) =>
+  (await fitAt(ADDRESS, 'Harbour Pilot'))?.score;
+
 describe('the job’s fit at an application’s address', () => {
   it('is the feed job’s, from its kept posting, where the tracker ties the address to it', async () => {
     const tied = services({ jobId: 'j1', kept: PARTS });
     // The three main words of the feed job's title ("Senior" isn't one), not the page's two.
-    expect(await tied.fitAt(ADDRESS, 'Harbour Pilot')).toBe(3);
+    expect(await scoreAt(tied)).toBe(3);
     expect(tied.read).toEqual([]);
   });
 
   it('is from the page’s title and the posting read from its board, where there’s no feed job', async () => {
     const alone = services();
-    expect(await alone.fitAt(ADDRESS, 'Harbour Pilot')).toBe(2);
+    expect(await scoreAt(alone)).toBe(2);
     expect(alone.read).toEqual([ADDRESS]);
   });
 
@@ -77,14 +82,30 @@ describe('the job’s fit at an application’s address', () => {
       'Harbour Pilot @ Harbour Line',
       'Job Application for Harbour Pilot at Harbour Line',
     ]) {
-      expect(await fitAt(ADDRESS, title), title).toBe(2);
+      expect((await fitAt(ADDRESS, title))?.score, title).toBe(2);
     }
   });
 
   it('reads the posting from its board where the feed job has none kept', async () => {
     const unkept = services({ jobId: 'j1', kept: [] });
-    expect(await unkept.fitAt(ADDRESS, 'Harbour Pilot')).toBe(3);
+    expect(await scoreAt(unkept)).toBe(3);
     expect(unkept.read).toEqual([ADDRESS]);
+  });
+
+  it('is the whole fit, with the profile’s name where the fit has one', async () => {
+    const said: JobFit = {
+      score: 82,
+      fits: [{ kind: 'years', have: 8, asked: 5 }],
+      gaps: [{ kind: 'degree', asked: 'master' }],
+      words: ['tidal modelling'],
+    };
+    const one = services({ fit: { of: () => said } });
+    expect(await one.fitAt(ADDRESS, 'Harbour Pilot')).toEqual(said);
+    const many = services({ fit: { of: () => said, named: 'Pilotage roles' } });
+    expect(await many.fitAt(ADDRESS, 'Harbour Pilot')).toEqual({
+      ...said,
+      named: 'Pilotage roles',
+    });
   });
 
   it('is none with no profile to measure, or no posting', async () => {

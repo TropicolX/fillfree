@@ -5,13 +5,24 @@ import { SCHEMES } from './accessibility';
 import { idsOn, setUp, test } from './agent-setup';
 import { expect } from './fixtures';
 import { giveResume, putSetting, settled, storedSetting } from './onboarding-steps';
-import { beside, card, SPONSORSHIP, WHY, withNewJobs, withResume, withSearch } from './panel-page';
+import {
+  beside,
+  card,
+  SPONSORSHIP,
+  WHY,
+  withNewJobs,
+  withPilot,
+  withResume,
+  withSearch,
+} from './panel-page';
 import {
   answerBoards,
   cardIn,
   EMPLOYER_FORM,
   GREENHOUSE,
   GREENHOUSE_STORY,
+  LEVER_POSTED,
+  LEVER_POSTING,
   LINKEDIN,
   LINKEDIN_PERSON,
   openStandIn,
@@ -26,8 +37,8 @@ import { PRESSABLE_ICON, pressIcon } from './toolbar';
  * The side panel's gallery (SPEC 5, "Every screen and key state ... is screenshotted"): the
  * states it shows beside a page, at its narrowest (320) and at 480 wide, in light and dark. The
  * same walks as the panel's axe spec, from its first look to a form filled, a job saved and
- * someone added to it, the why and story cards, then the agent's run and the ask on a site
- * fillfree may not use yet. It runs only when asked, with somewhere to put the pictures:
+ * someone added to it, a job's posting, the why and story cards, then the agent's run and the ask
+ * on a site fillfree may not use yet. It runs only when asked, with somewhere to put the pictures:
  *
  *   GALLERY_DIR=<folder> pnpm exec playwright test --project=chromium e2e/panel-gallery.spec.ts
  *
@@ -191,6 +202,19 @@ for (const scheme of SCHEMES) {
       panel.getByRole('region', { name: 'Added to an application' }).getByRole('status'),
     ).toHaveText('Ama Mensah is a contact on Harbour Pilot at Practice Studio.');
     await shoot(panel, scheme, 'person-added');
+  });
+
+  test(`the side panel's gallery beside a job's posting, ${scheme}`, async ({
+    context,
+    page,
+    extensionId,
+  }) => {
+    await page.goto(`chrome-extension://${extensionId}/dashboard.html`);
+    await withPilot(page);
+    await answerBoards(context, LEVER_POSTED);
+    const { panel } = await panelIn(context, extensionId, scheme, LEVER_POSTING);
+    await expect(panel.getByRole('region', { name: 'How you fit this job' })).toBeVisible();
+    await shoot(panel, scheme, 'posting');
   });
 
   test(`the side panel's gallery of the why and story cards, ${scheme}`, async ({
