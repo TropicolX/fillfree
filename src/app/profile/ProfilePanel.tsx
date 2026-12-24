@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -232,6 +233,8 @@ function FixEditor({
       ref={form}
       className={styles['editor']}
       data-editor={field}
+      // A step into the list where "Add a role" was, and back out of it as it closes.
+      data-depth={1}
       onSubmit={(event) => {
         event.preventDefault();
         const found = checkFix(field, values);
@@ -503,10 +506,19 @@ function Fixed({ landing, added = false }: { landing: boolean; added?: boolean }
  * menu opens each one's editor in place, empty. Once one's added, its own row shows it, so this
  * row names what's still missing. Quiet, so it doesn't outshout what fillfree doubts.
  */
-function Missing({ profile, fixing }: { profile: Profile; fixing?: Fixing | undefined }) {
+function Missing({
+  profile,
+  fixing,
+  removed,
+}: {
+  profile: Profile;
+  fixing?: Fixing | undefined;
+  /** An entry just removed: its list, with none left, is one to add to, not one being added to. */
+  removed: string | undefined;
+}) {
   if (fixing === undefined) return null;
   const missing = missingOf(profile);
-  const open = fixing.open;
+  const open = fixing.open === removed ? undefined : fixing.open;
   const opened = missing.find(
     ({ field }) =>
       field === open ||
@@ -516,13 +528,15 @@ function Missing({ profile, fixing }: { profile: Profile; fixing?: Fixing | unde
     return (
       <div className={styles['row']}>
         <span className={styles['label']}>{opened.label}</span>
-        <FixEditor
-          field={open ?? opened.field}
-          fields={fixFieldsFor(open ?? opened.field) ?? []}
-          start={valuesFor(profile, open ?? opened.field)}
-          onDone={(values) => fixing.save(open ?? opened.field, values)}
-          onCancel={fixing.cancel}
-        />
+        <div className={styles['entries']} data-glide-rows>
+          <FixEditor
+            field={open ?? opened.field}
+            fields={fixFieldsFor(open ?? opened.field) ?? []}
+            start={valuesFor(profile, open ?? opened.field)}
+            onDone={(values) => fixing.save(open ?? opened.field, values)}
+            onCancel={fixing.cancel}
+          />
+        </div>
       </div>
     );
   }
@@ -533,7 +547,7 @@ function Missing({ profile, fixing }: { profile: Profile; fixing?: Fixing | unde
   return (
     <div className={styles['row']}>
       <span className={styles['label']}>Not found</span>
-      <div className={styles['entries']}>
+      <div className={styles['entries']} data-glide-rows>
         <span className={`${styles['entry'] ?? ''} ${styles['missing'] ?? ''}`}>
           <span>{`${names.charAt(0).toUpperCase()}${names.slice(1)}`}</span>
           <MenuTrigger>
@@ -620,7 +634,11 @@ function Row({
       <span className={styles['label']}>
         {count === undefined ? label : `${label}${DOT}${String(count)}`}
       </span>
-      <div className={chips ? styles['chips'] : styles['entries']}>
+      <div
+        className={chips ? styles['chips'] : styles['entries']}
+        // Chips wrap as one part; the entries of a list each move.
+        data-glide-rows={chips ? undefined : ''}
+      >
         {shown.map(({ key, parts, ...rest }) =>
           chips ? (
             <span key={key} className={styles['chip']} data-doubted={chips.doubt !== undefined}>
@@ -829,6 +847,8 @@ export function ProfilePanel({
   // or past the panel when none is left; closed unkept, back to the "fix" that opened it. A line
   // opened with "Edit" gives focus back to its "Edit" either way.
   const [open, setOpen] = useState<string>();
+  // The last entry removed: its fields are still the open ones as the profile comes in without it.
+  const [removed, setRemoved] = useState<string>();
   const panel = useRef<HTMLElement>(null);
   /** Where focus goes once the editor closes: `added` it came from "Not found", `kept` it saved. */
   interface After {
@@ -841,7 +861,9 @@ export function ProfilePanel({
   // Whether the editor open now came from "Not found"'s "Add".
   const fromMissing = useRef(false);
   const [closed, setClosed] = useState(0);
-  useEffect(() => {
+  // Before the lines set off for their places (`glideRows`), so what takes focus is brought into
+  // view where it will be, not where it's still drawn.
+  useLayoutEffect(() => {
     const after = focusAfter.current;
     if (after === undefined) return;
     focusAfter.current = undefined;
@@ -858,14 +880,19 @@ export function ProfilePanel({
           find(`[data-edit="${CSS.escape(first)}"]`) ??
           find(`[data-add="${CSS.escape(first)}"]`) ??
           find('[data-adds]'));
-    (target ?? onwards?.current)?.focus();
-  }, [closed, onwards]);
+    // Nothing to fix and nowhere on: "Not found", which names a list whose last entry just went.
+    (target ?? onwards?.current ?? find('[data-adds]'))?.focus();
+    // An entry removed is gone from the profile a render before its fields are closed, and what
+    // takes its place is on its way from then on.
+  }, [closed, onwards, profile]);
   const close = (after: After = {}) => {
     focusAfter.current = { ...after, added: fromMissing.current };
     fromMissing.current = false;
     setOpen(undefined);
     setClosed((times) => times + 1);
   };
+  /** Whether focus has yet to go where the last change left it to. */
+  const waiting = () => focusAfter.current !== undefined;
   /** Whether a field is opened with "Edit": a line, or a doubt's field that has no doubt now. */
   const edited = (field: string) => doubt(field) === undefined;
   const fixing: Fixing | undefined =
@@ -919,9 +946,14 @@ export function ProfilePanel({
                   const beside = [line?.nextElementSibling, line?.previousElementSibling]
                     .map((each) => each?.querySelector<HTMLElement>('[data-edit], [data-fix]'))
                     .find((each) => each != null);
-                  await onRemove(target);
                   const { edit, fix } = beside?.dataset ?? {};
-                  close(edit !== undefined ? { edit } : fix !== undefined ? { fix } : {});
+                  const after = edit !== undefined ? { edit } : fix !== undefined ? { fix } : {};
+                  focusAfter.current = after;
+                  setRemoved(target.field);
+                  await onRemove(target);
+                  // Focus has moved with the entry, unless it was gone already.
+                  if (waiting()) close(after);
+                  else setOpen(undefined);
                 },
               }),
         };
@@ -981,6 +1013,9 @@ export function ProfilePanel({
       aria-label="What fillfree read"
       className={`${styles['panel'] ?? ''} ${moment['up'] ?? ''}`}
       data-framed={framed}
+      data-glide-rows
+      // With an edge of its own, it opens to its new foot with what opens in it.
+      data-edged={framed ? '' : undefined}
       {...at(1)}
     >
       {contactParts.length > 0 && (
@@ -1061,7 +1096,7 @@ export function ProfilePanel({
             />
           ),
       )}
-      <Missing profile={profile} fixing={fixing} />
+      <Missing profile={profile} fixing={fixing} removed={removed} />
     </section>
   );
 }

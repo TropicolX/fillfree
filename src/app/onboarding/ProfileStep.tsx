@@ -7,6 +7,7 @@ import type { ResumeSummary } from '../../resume/summary';
 import { Highlighter } from '../../ui/components/Brand';
 import { Button } from '../../ui/components/Button';
 import { at } from '../../ui/components/moment';
+import { opensLines } from '../../ui/components/glide-rows';
 import { showToast, Toasts } from '../../ui/components/Toast';
 import moment from '../../ui/components/moment.module.css';
 import type { Removed } from '../profile/fix-profile';
@@ -40,7 +41,8 @@ export function ProfileStep({
   const looksRight = useRef<HTMLButtonElement>(null);
   const count = doubtsIn(profile, unsure).length;
   return (
-    <>
+    // The card and the buttons under it: a line that opens in the card takes them with it.
+    <div ref={opensLines} className={styles['step']} data-glide-rows>
       <ProfilePanel
         profile={profile}
         unsure={unsure}
@@ -58,7 +60,7 @@ export function ProfileStep({
           </Button>
         )}
       </div>
-    </>
+    </div>
   );
 }
 

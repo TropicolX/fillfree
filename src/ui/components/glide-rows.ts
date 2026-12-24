@@ -15,7 +15,10 @@ import { timeOf } from './moment';
  * A way in on the dashboard asks a thing at a time in one column too, and moves the same (DESIGN
  * 7, "A way in moves, and shows what it makes"). It's a part of its page, so it keeps its height
  * till its rows are in place (`keepsHeight`); and its card has an edge of its own, so though it
- * holds rows it opens to its new foot itself (`data-edged`).
+ * holds rows it opens to its new foot itself (`data-edged`), and its edge, which it draws behind
+ * them as its `::before`, comes down or up to that foot with them. A profile's lines open into their
+ * fields the same way (DESIGN 7, "A line opens into its fields"), at the slow pace, as what opens
+ * is half a window tall.
  */
 
 const HOLDS_ROWS = '[data-glide-rows]';
@@ -48,6 +51,15 @@ interface Going {
 const SHOWN = { opacity: 1, transform: 'none' };
 
 const footOf = ({ top, height }: Box) => top + height;
+
+/**
+ * How far down a row's foot is from where it was: in the row it's within, so one that only rode
+ * down with it hasn't grown, and by the column where it was in another view.
+ */
+const grownBy = (now: Place, was: Place) =>
+  now.within === was.within
+    ? now.y + now.box.height - (was.y + was.box.height)
+    : footOf(now.box) - footOf(was.box);
 
 /** Where each row in `column` is laid out, whatever is moving it now left out. */
 function placesIn(column: Element): Map<Element, Place> {
@@ -117,6 +129,26 @@ function replacedBy(now: Place, gone: readonly Gone[]): Gone | undefined {
 
 const holdsRows = (row: Element) => row.matches(HOLDS_ROWS);
 
+/** The animation bringing a row's edge to its foot, if one is. */
+const edges = new WeakMap<Element, Animation>();
+
+/**
+ * Brings an edged row's edge, its `::before`, to its new foot from where it's drawn, now the row is
+ * `by` taller: the rows under one on their way up are inside it all the way, and its corners are
+ * its own.
+ */
+function moveEdge(row: Element, by: number, timing: KeyframeAnimationOptions) {
+  const foot = () => Number.parseFloat(getComputedStyle(row, '::before').bottom) || 0;
+  const drawn = foot();
+  edges.get(row)?.cancel();
+  const rest = foot();
+  const bottom = (at: number) => ({ bottom: `${String(at)}px` });
+  edges.set(
+    row,
+    row.animate([bottom(drawn + by), bottom(rest)], { ...timing, pseudoElement: '::before' }),
+  );
+}
+
 /** A row gone, with where it was. */
 type Gone = readonly [Element, Place];
 
@@ -177,9 +209,12 @@ function moveRows(
   column: Element,
   change: Change,
   going: Map<Element, Going>,
-  settled: () => void,
+  { pace, settled }: { pace: Pace; settled: () => void },
 ) {
-  const duration = timeOf('--duration-base', 200, column);
+  const duration =
+    pace === 'slow'
+      ? timeOf('--duration-slow', 320, column)
+      : timeOf('--duration-base', 200, column);
   const easing = tokenOf(column, '--ease-out');
   const start = (row: Element, [first, last]: [Keyframe, Keyframe], fades: boolean, delay = 0) => {
     const animation = row.animate([first, last], { duration, easing, delay, fill: 'backwards' });
@@ -216,15 +251,22 @@ function moveRows(
   // Opened from another foot to its own, over the rows on their way out of its room, with a ring's
   // room on its other sides, so nothing of its own is cut but its foot.
   const ring = numberOf(column, '--focus-width', 2) + numberOf(column, '--focus-offset', 2);
-  const opening = (box: Box, was: Box | undefined): [Keyframe, Keyframe] | undefined => {
-    const by = was === undefined ? 0 : footOf(box) - footOf(was);
-    if (by <= 0.5 || !inTheWay(box)) return undefined;
+  const opening = (at: Place, was: Place | undefined): [Keyframe, Keyframe] | undefined => {
+    const by = was === undefined ? 0 : grownBy(at, was);
+    if (by <= 0.5 || !inTheWay(at.box)) return undefined;
     const cut = (px: number) => `inset(-${String(ring)}px -${String(ring)}px ${String(px)}px)`;
     return [
       { zIndex: 1, clipPath: cut(by) },
       { zIndex: 1, clipPath: cut(0) },
     ];
   };
+
+  for (const [row, at] of change.now) {
+    const before = change.was.get(row);
+    const by = before === undefined ? 0 : at.box.height - before.box.height;
+    if (row.hasAttribute('data-edged') && Math.abs(by) > 0.5)
+      moveEdge(row, by, { duration, easing });
+  }
 
   const aside = numberOf(column, ASIDE, 12);
   const arrival = numberOf(column, '--arrival-opacity', 0.4);
@@ -234,13 +276,13 @@ function moveRows(
       // has an edge of its own that would show over the rows on their way out of it.
       const held = holdsRows(row) || row.querySelector(HOLDS_ROWS) !== null;
       if (going.has(row) || (held && !row.hasAttribute('data-edged'))) continue;
-      const opened = opening(at.box, before.box);
+      const opened = opening(at, before);
       if (opened !== undefined) start(row, opened, false);
       continue;
     }
     const way = wayIn(row, at, change);
     if (way === undefined) continue;
-    const opened = opening(at.box, way.from?.box);
+    const opened = opening(at, way.from);
     // One that brings itself in, as a card does, isn't brought in twice.
     if (row.getAnimations().length > 0) {
       if (opened !== undefined) start(row, opened, false);
@@ -273,9 +315,15 @@ function moveRows(
 const TYPED_INTO =
   'textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"])';
 
+/** The keys that do something from a box: Enter keeps what's in it, Escape leaves it. */
+const PRESSES = new Set(['Enter', 'Escape']);
+
 /** Whether a key is part of typing into a box, whose growing under their hands isn't a press. */
 const isTyping = ({ target, key }: KeyboardEvent) =>
-  key !== 'Enter' && target instanceof Element && target.matches(TYPED_INTO);
+  !PRESSES.has(key) && target instanceof Element && target.matches(TYPED_INTO);
+
+/** How long rows take to move: the base duration, or the slow one for those that travel further. */
+type Pace = 'base' | 'slow';
 
 /**
  * Moves `column`'s rows at each press that changes them, until what it returns is called. One that
@@ -284,7 +332,7 @@ const isTyping = ({ target, key }: KeyboardEvent) =>
  */
 export function glideRows(
   column: HTMLElement,
-  { keepsHeight = false }: { keepsHeight?: boolean } = {},
+  { keepsHeight = false, pace = 'base' }: { keepsHeight?: boolean; pace?: Pace } = {},
 ): () => void {
   const going = new Map<Element, Going>();
   let pressed = Number.NEGATIVE_INFINITY;
@@ -309,7 +357,7 @@ export function glideRows(
     const now = shown.places;
     const gone = [...was.places].filter(([row]) => !now.has(row));
     const views = viewsIn(now, was.places, gone);
-    moveRows(column, { was: was.places, now, gone, views }, going, letGo);
+    moveRows(column, { was: was.places, now, gone, views }, going, { pace, settled: letGo });
     if (!keepsHeight || going.size === 0 || shown.height >= was.height) return;
     column.style.minHeight = `${String(was.height)}px`;
     shown.height = was.height;
@@ -336,3 +384,7 @@ export function glideRows(
     removeEventListener('keydown', press, true);
   };
 }
+
+/** The ref of a profile's column: its lines open and close at each press while it's there. */
+export const opensLines = (column: HTMLElement | null) =>
+  column === null ? undefined : glideRows(column, { keepsHeight: true, pace: 'slow' });

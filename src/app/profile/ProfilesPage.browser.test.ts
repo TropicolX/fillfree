@@ -1,7 +1,7 @@
 import { createElement, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { type Locator, page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
@@ -9,6 +9,7 @@ import { expectReportIt } from '../../errors/report-it.fixture';
 import { Profile } from '../../profiles/profile';
 import type { TakenOut } from '../../profiles/profiles-repository';
 import type { Unsure } from '../../resume/parse';
+import { withMotion } from '../../ui/browser-test-motion';
 import { UNSURE } from '../panel/WhatGoesIn';
 import { ROUTES, type Route } from '../router';
 import { Shell } from '../Shell';
@@ -679,6 +680,108 @@ describe('the Profiles page', () => {
       .toBeVisible();
     expect(document.querySelectorAll('[class*="slot"]')).toHaveLength(0);
     expect(page.getByText(/fills these in/u).elements()).toHaveLength(0);
+  });
+});
+
+describe('a line opened into its fields', () => {
+  /** With motion, its moves slow enough to be read on their way. */
+  async function slowly() {
+    await withMotion();
+    const { style } = document.documentElement;
+    style.setProperty('--duration-slow', '20000ms');
+    onTestFinished(() => {
+      style.removeProperty('--duration-slow');
+    });
+  }
+  /** The row a list's label is in, its count left out. */
+  const rowOf = (label: string) => {
+    const row = page.getByText(new RegExp(`^${label}`, 'u')).element().parentElement;
+    if (row === null) throw new Error(`No row "${label}"`);
+    return row;
+  };
+  /** Where an element's own move starts from. */
+  const startOf = (element: Element) =>
+    element
+      .getAnimations()
+      .flatMap(({ effect }) => (effect as KeyframeEffect).getKeyframes().slice(0, 1))
+      .map(({ transform, clipPath }) => transform ?? clipPath);
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+
+  it('opens where the line is as the rows under it ride down whole, and closes the same way', async () => {
+    await slowly();
+    show(services({ profile: linnea, unsure: [] }));
+    await expect.element(button('Edit contact details')).toBeVisible();
+    const before = rowOf('Contact').offsetHeight;
+
+    await userEvent.click(button('Edit contact details'));
+    await expect.element(page.getByRole('textbox', { name: 'Name' })).toHaveFocus();
+    const by = rowOf('Contact').offsetHeight - before;
+    expect(by).toBeGreaterThan(200);
+    expect(startOf(rowOf('Experience'))).toEqual([`translate(0px, -${String(by)}px)`]);
+    const [line] = rowOf('Contact').querySelectorAll('[data-entry]');
+    expect(line && startOf(line)).toEqual([expect.stringMatching(/^inset\(/u)]);
+    // The roles ride down with their row, never cut on the way.
+    for (const role of rowOf('Experience').querySelectorAll('[data-entry]'))
+      expect(startOf(role)).toEqual([]);
+
+    for (const each of document.getAnimations()) each.finish();
+    // Escape leaves it as "Cancel" does.
+    await userEvent.keyboard('{Escape}');
+    await expect.element(button('Edit contact details')).toHaveFocus();
+    expect(startOf(rowOf('Experience'))).toEqual([`translate(0px, ${String(by)}px)`]);
+  });
+
+  it('leaves the window on the next line as one is removed from the foot of its fields', async () => {
+    await slowly();
+    await page.viewport(1280, 600);
+    const kept = services({ profile: linnea, unsure: [] });
+    // Taken out of what's kept on the computer, it's gone a moment after the press.
+    const remove = async (id: string, field: string) => {
+      await new Promise((done) => setTimeout(done, 50));
+      return kept.remove(id, field);
+    };
+    show({ ...kept, remove });
+    await userEvent.click(button('Edit Deck officer, Harbour Ferries'));
+    const removes = button('Remove this role');
+    await expect.element(page.getByRole('textbox', { name: 'Role' })).toHaveFocus();
+    for (const each of document.getAnimations()) each.finish();
+    removes.element().scrollIntoView({ block: 'end' });
+    expect(scrollY).toBeGreaterThan(200);
+
+    await userEvent.click(removes);
+    const next = button('Edit Deckhand, Northwind');
+    await expect.element(next).toHaveFocus();
+    // Where it goes, not where it's still drawn on its way there.
+    for (const each of document.getAnimations()) {
+      each.pause();
+      each.currentTime = 20_000;
+    }
+    const { top, bottom } = next.element().getBoundingClientRect();
+    expect(top).toBeGreaterThanOrEqual(0);
+    expect(bottom).toBeLessThanOrEqual(innerHeight);
+  });
+
+  it('goes to “Not found” as a list’s last entry is removed, with no fields opened on the way', async () => {
+    const [first] = linnea.experience;
+    show(services({ profile: { ...linnea, experience: first ? [first] : [] }, unsure: [] }));
+    await userEvent.click(button('Edit Deck officer, Harbour Ferries'));
+    const opened: Element[] = [];
+    const watch = new MutationObserver((changes) => {
+      for (const { addedNodes } of changes)
+        for (const node of addedNodes)
+          if (node instanceof Element)
+            opened.push(
+              ...[node, ...node.querySelectorAll('*')].filter((each) => each.matches('form')),
+            );
+    });
+    watch.observe(document.body, { childList: true, subtree: true });
+    onTestFinished(() => {
+      watch.disconnect();
+    });
+
+    await userEvent.click(button('Remove this role'));
+    await expect.element(button('Add what wasn’t found')).toHaveFocus();
+    expect(opened).toEqual([]);
   });
 });
 

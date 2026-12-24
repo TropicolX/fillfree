@@ -5,6 +5,7 @@ import { ERRORS, withCode } from '../../errors/errors';
 import type { Profile } from '../../profiles/profile';
 import type { NewProfile as Made, TakenOut } from '../../profiles/profiles-repository';
 import { Skeleton } from '../../ui/components/Skeleton';
+import { opensLines } from '../../ui/components/glide-rows';
 import { showToast, Toasts } from '../../ui/components/Toast';
 import { PageBody } from '../PageHead';
 import { EmptyProfile } from './EmptyProfile';
@@ -335,7 +336,7 @@ export function ProfilesPage({
               setAsking(undefined);
             }}
           />
-          <div className={styles['profile']}>
+          <div ref={opensLines} className={styles['profile']} data-glide-rows>
             <ProfilePanel
               handle={panel}
               // Another profile shown starts with every line closed.

@@ -4,21 +4,33 @@
  */
 
 .panel {
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  padding: var(--space-1) var(--space-7);
+  padding: calc(var(--space-1) + var(--border-hairline))
+    calc(var(--space-7) + var(--border-hairline));
+}
+
+/* The card itself, behind its rows, so its foot moves with them as a line opens (`glideRows`). */
+.panel::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
   border: var(--border-hairline) solid var(--card-edge);
   border-radius: var(--radius-panel);
   background: var(--panel);
+  content: '';
 }
 
 /* On a page that's a panel itself, its rows sit on the page, in line with what's above them. */
 .panel[data-framed='false'] {
   padding: 0;
-  border: none;
-  border-radius: 0;
-  background: none;
+}
+
+.panel[data-framed='false']::before {
+  content: none;
 }
 
 /* A label and what was read under it, on the label's baseline. */
@@ -28,11 +40,11 @@
   gap: var(--space-4);
   align-items: baseline;
   padding: var(--space-4-5) 0;
-  border-bottom: var(--border-hairline) solid var(--panel-divider);
 }
 
-.row:last-child {
-  border-bottom: none;
+/* The line between two rows is the lower one's, so it moves with it as the one over it opens. */
+.row + .row {
+  border-top: var(--border-hairline) solid var(--panel-divider);
 }
 
 .label {

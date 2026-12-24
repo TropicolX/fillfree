@@ -9,6 +9,13 @@
   grid-area: 1 / 1;
 }
 
+/* The card and its buttons, as far apart as the step's column has its parts. */
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
