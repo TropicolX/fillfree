@@ -196,6 +196,8 @@
   --step-title-rise: 7px; /* added: how far a step title's highlighter rises above the title's line */
   --profile-label: 150px; /* added: the label column on onboarding's profile step */
   --chip-height: 32px; /* added: a skill on onboarding's profile step */
+  --chip-column: 180px; /* added: a tap card's chips, at least two to a row, more where they fit */
+  --chip-column-long: 150px; /* added: the same where one is a story's name or a view */
   --fix-field-min: 180px; /* added: a field in a fix on the profile step, before they wrap */
   --fixed-check: 20px; /* added: the check by a part fixed on the profile step */
   --fixed-check-mark: 12px;

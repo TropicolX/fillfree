@@ -6,7 +6,7 @@ import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import { withMotion } from '../../ui/browser-test-motion';
-import { expectJustified } from '../../ui/components/chips.fixture';
+import { expectColumns } from '../../ui/components/chips.fixture';
 import {
   expectLandsInItsLines,
   followingOf,
@@ -470,6 +470,14 @@ describe('the why card', () => {
         const { x, y, width } = chip.getBoundingClientRect();
         return { name: chip.textContent, x, y, width };
       });
+    // Untapped, the words are centred, the room for the check not seen.
+    for (const chip of chips.querySelectorAll('button')) {
+      const words = document.createRange();
+      words.selectNodeContents(chip.lastChild ?? chip);
+      const [said, box] = [words.getBoundingClientRect(), chip.getBoundingClientRect()];
+      const off = said.left + said.width / 2 - (box.left + box.width / 2);
+      expect(Math.abs(off), chip.textContent).toBeLessThan(0.1);
+    }
     const before = places();
     await tap('Growth');
     await tap('A mission I believe in');
@@ -492,7 +500,7 @@ describe('the why card', () => {
     delete document.documentElement.dataset['theme'];
   });
 
-  it('sets its chips as justified lines, each full row the card’s width', async () => {
+  it('sets its chips two to a row, in even columns', async () => {
     const host = document.createElement('div');
     host.style.width = '348px';
     document.body.append(host);
@@ -507,7 +515,7 @@ describe('the why card', () => {
     await expect.element(growth).toBeVisible();
     const chips = growth.element().parentElement;
     if (chips === null) throw new Error('No chips.');
-    expectJustified(chips);
+    expectColumns(chips, 2);
   });
 
   it('sets “Write it” at its own width, with “I’ll type it myself” beside it on its line', async () => {
@@ -654,10 +662,8 @@ describe('the why card', () => {
         return undefined;
       }
     }
-    // The height the card has in the practice panel at the reference's size: all of it fits,
-    // until one more line shows under the box.
     const host = document.createElement('div');
-    host.style.cssText = 'display: flex; flex-direction: column; width: 348px; height: 484px';
+    host.style.cssText = 'display: flex; flex-direction: column; width: 348px';
     document.body.append(host);
     root = createRoot(host);
     root.render(
@@ -674,6 +680,8 @@ describe('the why card', () => {
     );
     const say = card().getByRole('button', { name: 'Say it' });
     await expect.element(say).toBeVisible();
+    // Its own height, to the pixel: all of it fits, until one more line shows under the box.
+    host.style.height = `${String(Math.ceil(card().element().getBoundingClientRect().height))}px`;
     expect(marked()).toEqual({ above: false, below: false });
     await userEvent.click(say);
     const status = card()
