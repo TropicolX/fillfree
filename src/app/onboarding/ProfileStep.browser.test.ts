@@ -143,7 +143,13 @@ describe('the profile step', () => {
     expect(by).toBeGreaterThan(50);
     expect(moves(card.element(), '::before')).toEqual([[`${String(by)}px`, '0px']]);
     const actions = page.getByRole('button', { name: 'Looks right' }).element().parentElement;
-    expect(actions && moves(actions)).toContainEqual([`translate(0px, -${String(by)}px)`, 'none']);
+    // The growth is one height less another and the ride one place less another, so in Firefox the
+    // two differ by a few thousandths of a pixel, and never the same few.
+    const ride = moves(actions ?? document.body)
+      .map((each) => each.map(String))
+      .find(([from]) => from?.startsWith('translate(0px, '));
+    expect(ride?.[1]).toBe('none');
+    expect(Number.parseFloat(ride?.[0]?.split(', ')[1] ?? '')).toBeCloseTo(-by, 1);
   });
 
   it('draws “1 more” as quiet as the “Edit” on the line before it', async () => {
