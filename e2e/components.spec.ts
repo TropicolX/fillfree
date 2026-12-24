@@ -12,6 +12,7 @@ const ENABLED = [
   'Yes, I will require sponsorship',
   'No, I will not require sponsorship',
   'I prefer not to say',
+  'Connect your plan',
   'Set it up',
   'Go on without AI',
   'Choose one',
