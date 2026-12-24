@@ -26,14 +26,17 @@
    edge is all that says it can be tapped too (the card's own pale yellow read as unavailable). */
 .chip {
   display: inline-flex;
-  gap: var(--space-1-5);
+  gap: var(--space-1);
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
   min-width: 0;
   min-height: var(--target);
-  padding: var(--space-2) calc(var(--space-2) + (var(--icon-check) + var(--space-1-5)) / 2)
-    var(--space-2) calc(var(--space-2) - (var(--icon-check) + var(--space-1-5)) / 2);
+
+  /* At its sides, at least half the check and its gap: less, and what's left of the start side goes
+     under 0, which padding can't, and the words sit off centre. */
+  padding: var(--space-2) calc(var(--space-2) + (var(--icon-check) + var(--space-1)) / 2)
+    var(--space-2) calc(var(--space-2) - (var(--icon-check) + var(--space-1)) / 2);
   border: var(--border-control) solid var(--input-border);
 
   /* Round ends on one line, and a rounded box, not an oval, when its words wrap. */
