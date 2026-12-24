@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
@@ -124,12 +124,13 @@ const draw = (application: Application, saving: Saving) => {
 
 const asking = (at: string): Seen => ({ is: 'ask', tabId: 7, page: at });
 const state = () => page.getByRole('region', { name: /^on LinkedIn, you/ });
-/** A job kept already, in its own place under the card. */
-const keptJob = () => page.getByRole('article', { name: 'Second Officer' });
+/** The card once it's the job's: one kept already. */
+const keptJob = () => page.getByRole('region', { name: 'Second Officer' });
+const howYouFit = () => page.getByRole('region', { name: 'How you fit this job' });
 const saveButton = () => page.getByRole('button', { name: 'Save this job' });
 
 describe('saving the job open on LinkedIn', () => {
-  it('offers “Save this job” under “Read Easy Apply”, and shows the job saved in its place', async () => {
+  it('offers “Save this job” beside “Read Easy Apply”, and shows the job saved in its place', async () => {
     const { application } = beside(asking(JOB_PAGE));
     const { saving, answers, answer } = savingOf();
     draw(application, saving);
@@ -187,18 +188,17 @@ describe('saving the job open on LinkedIn', () => {
     await userEvent.keyboard('{Enter}');
     // The line that says so takes the focus "Skip" had, so the keyboard keeps its place.
     await expect.element(keptJob().getByRole('status')).toHaveFocus();
+    // The card is the job's now, with the way on beside the way to it. The sentence stays on this
+    // page, without what's done.
     await expect
       .element(keptJob())
-      .toHaveTextContent('In your applications, at SavedOpen itSecond OfficerBrightwater Ports');
+      .toMatchTextContent(
+        /^Second OfficerBrightwater PortsIn your applications, at Saved\.Open Easy.Apply on the job, then press “Read.Easy.Apply” here\.Read Easy ApplyOpen it$/,
+      );
     await expect
       .element(keptJob().getByRole('link', { name: 'Open it' }))
       .toHaveAttribute('href', `${DASHBOARD}#/applications/a1`);
     expect(saveButton().elements()).toHaveLength(0);
-    await expect
-      .element(state())
-      .toMatchTextContent(
-        /Open Easy.Apply on the job, then press “Read.Easy.Apply” here\.(?! Or save)/,
-      );
   });
 
   it('takes the job off at “Undo”, and gives “Save this job” back with the focus', async () => {
@@ -239,7 +239,7 @@ describe('saving the job open on LinkedIn', () => {
     expect(missingWords(SAVED)).toBeUndefined();
   });
 
-  it('names a job kept by its title alone where it has no company, and not at all with no title', async () => {
+  it('names a job kept by its title alone where it has no company, and LinkedIn’s own line with no title', async () => {
     const { application, see } = beside(asking(JOB_PAGE));
     const { saving } = savingOf({
       [JOB_PAGE]: { id: 'a1', title: 'Second Officer', stage: 'interviewing' },
@@ -248,14 +248,17 @@ describe('saving the job open on LinkedIn', () => {
     draw(application, saving);
     await expect
       .element(keptJob())
-      .toHaveTextContent('In your applications, at InterviewingOpen itSecond Officer');
+      .toMatchTextContent(/^Second OfficerIn your applications, at Interviewing\./);
 
     // An application begun by an answer has no listing: where it stands, and nothing to name.
     see(asking(OTHER_JOB));
     await expect
-      .element(page.getByRole('status'))
-      .toMatchTextContent(/^In your applications, at SavedOpen it$/u);
-    expect(page.getByRole('article').elements()).toHaveLength(0);
+      .element(state())
+      .toMatchTextContent(/^on LinkedIn, you start it\.In your applications, at Saved\./u);
+    await expect
+      .element(state().getByRole('link', { name: 'Open it' }))
+      .toHaveAttribute('href', `${DASHBOARD}#/applications/a2`);
+    expect(saveButton().elements()).toHaveLength(0);
   });
 
   it('says a job is in their applications already, from any list it’s open in', async () => {
@@ -264,11 +267,11 @@ describe('saving the job open on LinkedIn', () => {
     const { saving, looked } = savingOf({ [JOB_PAGE]: KEPT });
     draw(application, saving);
 
-    // By name, in a place of its own: nothing else there says which job it is.
+    // By name, as the card's headline: nothing on it is about LinkedIn.
     await expect
       .element(keptJob())
-      .toHaveTextContent('In your applications, at AppliedOpen itSecond OfficerBrightwater Ports');
-    expect(state().element().contains(keptJob().element())).toBe(false);
+      .toMatchTextContent(/^Second OfficerBrightwater PortsIn your applications, at Applied\./);
+    expect(state().elements()).toHaveLength(0);
     await expect
       .element(keptJob().getByRole('link', { name: 'Open it' }))
       .toHaveAttribute('href', `${DASHBOARD}#/applications/a1`);
@@ -278,35 +281,46 @@ describe('saving the job open on LinkedIn', () => {
     expect(document.activeElement).toBe(document.body);
   });
 
-  it('says how they fit a job kept already, under its name, and shows its score', async () => {
+  it('shows a kept job’s score beside its name, and what makes it up under the card', async () => {
     const { application } = beside(asking(JOB_PAGE));
     const { saving } = savingOf({ [JOB_PAGE]: KEPT }, { a1: fitOf(82, 'Harbour work') });
     draw(application, saving);
 
     await expect.element(keptJob()).toBeVisible();
     await expect.element(keptJob().getByText('Fit 82 of 100')).toBeVisible();
-    await expect.element(keptJob()).toMatchTextContent(/Tidal modelling, which it asks for/u);
-    await expect.element(keptJob()).toMatchTextContent(/7 years; your roles add up to 4/u);
-    await expect.element(keptJob()).toMatchTextContent(/bridge simulators/u);
+    await expect.element(howYouFit()).toMatchTextContent(/Tidal modelling, which it asks for/u);
+    await expect.element(howYouFit()).toMatchTextContent(/7 years; your roles add up to 4/u);
+    await expect.element(howYouFit()).toMatchTextContent(/bridge simulators/u);
     // Which profile it's against, where they keep more than one.
-    await expect.element(keptJob()).toMatchTextContent(/from Harbour work and the posting/u);
+    await expect.element(howYouFit()).toMatchTextContent(/from Harbour work and the posting/u);
+    expect(keptJob().element().contains(howYouFit().element())).toBe(false);
   });
 
-  it('shows a kept job whole, once its fit is worked out, and nothing of it before', async () => {
+  it('shows nothing until it’s known if the job’s kept, and its fit where it is', async () => {
     const { application } = beside(asking(JOB_PAGE));
     const { promise, resolve } = Promise.withResolvers<FitHere | undefined>();
-    const { saving } = savingOf({ [JOB_PAGE]: KEPT }, { a1: promise });
+    const { saving, looked } = savingOf({ [JOB_PAGE]: KEPT }, { a1: promise });
+    const drawn = new Set<string>();
+    const watch = new MutationObserver(() => {
+      for (const { textContent } of document.querySelectorAll('h2')) drawn.add(textContent);
+    });
+    watch.observe(document.body, { childList: true, subtree: true });
+    onTestFinished(() => {
+      watch.disconnect();
+    });
     draw(application, saving);
 
-    // Found kept, so there's nothing to save; its fit isn't known yet.
-    await expect.poll(() => saveButton().elements().length).toBe(0);
+    await expect.poll(() => looked).toEqual([JOB_PAGE]);
+    await new Promise((done) => setTimeout(done, 50));
     expect(keptJob().elements()).toHaveLength(0);
+    // Not the card for a job that isn't kept, either, only to change.
+    expect([...drawn]).toEqual([]);
 
     resolve(fitOf(41));
     await expect.element(keptJob().getByText('Fit 41 of 100')).toBeVisible();
   });
 
-  it('keeps one job’s fit off another, open next, while that one’s is worked out', async () => {
+  it('goes from one job to the next, open after it, with nothing between', async () => {
     const { application, see } = beside(asking(JOB_PAGE));
     const { promise, resolve } = Promise.withResolvers<FitHere | undefined>();
     const { saving, looked } = savingOf(
@@ -318,15 +332,56 @@ describe('saving the job open on LinkedIn', () => {
 
     see(asking(OTHER_JOB));
 
-    // Found kept, so "Save this job" goes, and nothing shows till its own fit is known.
+    // The card is the first job's, name and fit together, until the next one's are both known.
     await expect.poll(() => looked).toEqual([JOB_PAGE, OTHER_JOB]);
-    await expect.poll(() => saveButton().elements().length).toBe(0);
-    expect(page.getByRole('article').elements()).toHaveLength(0);
+    await new Promise((done) => setTimeout(done, 50));
+    await expect.element(keptJob().getByText('Fit 82 of 100')).toBeVisible();
+    const other = page.getByRole('region', { name: 'Harbour Pilot' });
+    expect(other.elements()).toHaveLength(0);
 
     resolve(undefined);
-    const other = page.getByRole('article', { name: 'Harbour Pilot' });
     await expect.element(other).toBeVisible();
-    expect(other.getByText(/^Fit \d/u).elements()).toHaveLength(0);
+    expect(page.getByText(/^Fit \d/u).elements()).toHaveLength(0);
+    expect(howYouFit().elements()).toHaveLength(0);
+  });
+
+  it('puts a strong fit on the highlighter, and a lower one not', async () => {
+    const { application, see } = beside(asking(JOB_PAGE));
+    const { saving } = savingOf(
+      { [JOB_PAGE]: KEPT, [OTHER_JOB]: { ...KEPT, id: 'a2', title: 'Harbour Pilot' } },
+      { a1: fitOf(70), a2: fitOf(69) },
+    );
+    draw(application, saving);
+    const ground = (score: number) =>
+      getComputedStyle(page.getByText(String(score), { exact: true }).element()).backgroundColor;
+    await expect.element(page.getByText('70', { exact: true })).toBeVisible();
+    const strong = ground(70);
+
+    see(asking(OTHER_JOB));
+    await expect.element(page.getByText('69', { exact: true })).toBeVisible();
+    expect(ground(69)).not.toBe(strong);
+  });
+
+  it('holds a long title beside its score, at the panel’s narrowest and widest', async () => {
+    const { application } = beside(asking(JOB_PAGE));
+    const title = 'Senior Harbour Operations and Vessel Traffic Coordination Lead';
+    const { saving } = savingOf({ [JOB_PAGE]: { ...KEPT, title } }, { a1: fitOf(82) });
+    draw(application, saving);
+    const card = page.getByRole('region', { name: title });
+    await expect.element(card).toBeVisible();
+    const element = card.element() as HTMLElement;
+    const score = card.getByText('82', { exact: true }).element();
+    for (const width of [288, 448]) {
+      element.style.width = `${String(width)}px`;
+      expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth);
+      const heading = card.getByRole('heading').element().getBoundingClientRect();
+      const at = score.getBoundingClientRect();
+      expect(heading.right).toBeLessThanOrEqual(at.left);
+      expect(at.right).toBeLessThanOrEqual(element.getBoundingClientRect().right);
+    }
+    // A size down from the headline's, so it isn't a wall of words at the narrowest.
+    const size = () => getComputedStyle(card.getByText(title).element()).fontSize;
+    expect(size()).toBe('20px');
   });
 
   it('shows a job’s score as it’s saved', async () => {

@@ -42,7 +42,7 @@ import {
 } from './run-words';
 import { FormSections, JobHead } from './JobHead';
 import { PanelFooter } from './PanelFooter';
-import { READ_EASY_APPLY } from './AskHere';
+import { READ_EASY_APPLY } from './JobHere';
 import { RunSaid } from './RunSaid';
 import { StillFilledIn } from './StillFilledIn';
 import { FinishWeek } from './FinishWeek';

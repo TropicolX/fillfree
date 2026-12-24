@@ -125,6 +125,8 @@ const draw = (at: string, linkedIn: LinkedInUse, people: AddingPeople = peopleOf
 
 const state = () => page.getByRole('region', { name: /^on LinkedIn, you/ });
 const sentence = () => state().element().querySelector('p');
+/** The card for a job not kept, once they've used it: what they can do with it, and no sentence. */
+const onceUsed = () => page.getByRole('region', { name: 'fill it, or save it.' });
 /** On someone's page, the state's head is its own (DESIGN, "On someone's LinkedIn page"). */
 const person = () => page.getByRole('region', { name: 'add this person.' });
 const settled = () =>
@@ -154,8 +156,9 @@ describe('the panel’s LinkedIn states, once used', () => {
 
     // The next page's read is left waiting: the use made here is known without it.
     see({ is: 'ask', tabId: 7, page: OTHER_JOB });
-    expect(sentence()).toBeNull();
-    await expect.element(page.getByRole('button', { name: 'Read Easy Apply' })).toBeVisible();
+    await expect
+      .element(onceUsed())
+      .toMatchTextContent(/^fill it, or save it\.Read Easy ApplySave this job$/);
   });
 
   it('on the next job’s page after a use in another window, no sentence', async () => {
@@ -165,7 +168,9 @@ describe('the panel’s LinkedIn states, once used', () => {
 
     kept.add('job');
     see({ is: 'ask', tabId: 7, page: OTHER_JOB });
-    await expect.poll(() => sentence()).toBeNull();
+    await expect
+      .element(onceUsed())
+      .toMatchTextContent(/^fill it, or save it\.Read Easy ApplySave this job$/);
   });
 
   it('on a job’s page, keeps a save as a use too', async () => {
@@ -177,11 +182,16 @@ describe('the panel’s LinkedIn states, once used', () => {
 
   it('on a job’s page once used: the line and its buttons, no sentence', async () => {
     const { use } = useOf(['job']);
-    draw(JOB_PAGE, use);
-    await expect.element(page.getByRole('button', { name: 'Read Easy Apply' })).toBeVisible();
-    await expect.element(page.getByRole('button', { name: 'Save this job' })).toBeVisible();
-    expect(sentence()).toBeNull();
-    expect(state().element().textContent).not.toContain('only when you ask');
+    const { see } = draw(JOB_PAGE, use);
+    await expect
+      .element(onceUsed())
+      .toMatchTextContent(/^fill it, or save it\.Read Easy ApplySave this job$/);
+
+    // With no job open there's nothing to save, so it doesn't say so.
+    see({ is: 'ask', tabId: 7, page: 'https://www.linkedin.com/feed/' });
+    await expect
+      .element(state())
+      .toMatchTextContent(/^on LinkedIn, you start it\.Read Easy Apply$/);
   });
 
   it('shows nothing until it knows, so the sentence never shows and goes', async () => {
@@ -189,9 +199,9 @@ describe('the panel’s LinkedIn states, once used', () => {
     draw(JOB_PAGE, use);
     await settled();
     expect(document.body.textContent).not.toContain('on LinkedIn');
+    expect(onceUsed().elements()).toHaveLength(0);
     answer();
-    await expect.element(page.getByRole('button', { name: 'Read Easy Apply' })).toBeVisible();
-    expect(sentence()).toBeNull();
+    await expect.element(onceUsed()).toBeVisible();
   });
 
   it('on someone’s page, explains itself until they’ve added someone, and keeps that they have', async () => {

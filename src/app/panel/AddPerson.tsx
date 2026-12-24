@@ -30,6 +30,7 @@ import {
 import { KeptTick, OpenIt } from './JobSaved';
 import { useExplained, type LinkedInUse } from './linkedin-use';
 import saving from './saving.module.css';
+import { Ways } from './Ways';
 
 const READ = 'Their name and headline are read only when you press, and kept on';
 const ASK = `${READ} the application you pick.`;
@@ -194,7 +195,7 @@ export function AddPerson({
             <KeptTick />
             <span>A contact on {named}.</span>
           </p>
-          <div className={styles['ways']}>
+          <Ways>
             <OpenIt id={id} variant="cta" />
             {to !== undefined && chosen !== undefined && (
               <Button
@@ -206,7 +207,7 @@ export function AddPerson({
                 Add to another application
               </Button>
             )}
-          </div>
+          </Ways>
           {failed !== undefined && <Failed error={failed} site={site} />}
         </>
       ),
@@ -323,14 +324,14 @@ function PickOne({
           />
         </div>
       </div>
-      <div className={styles['ways']} data-depth={DEPTH.picking}>
+      <Ways depth={DEPTH.picking}>
         <Button variant="cta" isPending={adding} onPress={onAdd}>
           {long ? 'Adding…' : 'Add them'}
         </Button>
         <Button variant="link" isDisabled={adding} onPress={onCancel}>
           Cancel
         </Button>
-      </div>
+      </Ways>
     </>
   );
 }
@@ -361,7 +362,7 @@ function Added({
         <KeptTick />
         <span>{children}</span>
       </p>
-      <div className={styles['ways']} data-depth={DEPTH.added}>
+      <Ways depth={DEPTH.added}>
         <OpenIt id={id} variant="cta" />
         <Button
           variant="link"
@@ -374,7 +375,7 @@ function Added({
         >
           Undo
         </Button>
-      </div>
+      </Ways>
       {stays && <Failed error={ERRORS.personNotOff} site={site} />}
     </>
   );

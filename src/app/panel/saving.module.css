@@ -1,6 +1,6 @@
 /* Saving the job open beside the panel (DESIGN.md, "Saving the job on screen"). */
 
-/* "Save this job" under the state's pill, a quieter way on, with what went wrong close under it. */
+/* "Save this job", with what went wrong close under it. */
 .offer {
   display: flex;
   flex-direction: column;
@@ -62,20 +62,6 @@
   margin: 0;
   color: var(--panel-muted);
   font: var(--type-small);
-}
-
-/* A job kept, in its own place under LinkedIn's card: its name with its score, then its fit. */
-.keptHere {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
-}
-
-/* Where it stands over its name, across the whole width: "Open it" ends that line at 320 too. */
-.keptJob {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
 }
 
 /* A job just saved, in the state's place: the line that says so, the job, and the ways on. */

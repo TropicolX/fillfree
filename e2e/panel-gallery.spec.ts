@@ -186,9 +186,17 @@ for (const scheme of SCHEMES) {
     await shoot(panel, scheme, 'job-saved');
     await panel.getByRole('button', { name: 'Skip' }).click();
     await expect(
-      panel.getByRole('article', { name: 'Harbour Pilot' }).getByText('Fit 85 of 100'),
+      panel.getByRole('region', { name: 'Harbour Pilot' }).getByText('Fit 85 of 100'),
     ).toBeVisible();
     await shoot(panel, scheme, 'job-in-applications');
+
+    // The next job, now they've used the card once.
+    await openStandIn(job, {
+      ...LINKEDIN,
+      address: 'https://www.linkedin.com/jobs/view/4100000001/',
+    });
+    await expect(panel.getByRole('region', { name: 'fill it, or save it.' })).toBeVisible();
+    await shoot(panel, scheme, 'job-next');
 
     await openStandIn(job, LINKEDIN_PERSON);
     const add = panel.getByRole('button', { name: 'Add to an application' });

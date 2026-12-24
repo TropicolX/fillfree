@@ -344,8 +344,8 @@ test.describe('saving the job open on the LinkedIn stand-in', () => {
     await panel.getByRole('button', { name: 'Skip' }).click();
     await expect(panel.getByText('In your applications')).toBeVisible();
     await expect(panel.getByRole('button', { name: 'Save this job' })).toHaveCount(0);
-    // Under its name, and no score, as there's no profile to measure.
-    const kept = panel.getByRole('article', { name: 'Harbour Pilot' });
+    // The card is the job's, with no score, as there's no profile to measure.
+    const kept = panel.getByRole('region', { name: 'Harbour Pilot' });
     await expect(kept).toContainText('Practice Studio');
     await expect(kept.getByText(/^Fit /u)).toHaveCount(0);
     // Opened again, the panel knows from the address alone.
@@ -371,11 +371,13 @@ test.describe('saving the job open on the LinkedIn stand-in', () => {
     await expect(saved.getByText('Fit 85 of 100')).toBeVisible();
 
     await panel.getByRole('button', { name: 'Skip' }).click();
-    const kept = panel.getByRole('article', { name: 'Harbour Pilot' });
+    const kept = panel.getByRole('region', { name: 'Harbour Pilot' });
+    await expect(kept.getByRole('status')).toBeFocused();
+    await expect(kept.getByRole('status')).toHaveText('In your applications, at Saved.');
     await expect(kept.getByText('Fit 85 of 100')).toBeVisible();
-    await expect(kept.getByRole('listitem').first()).toHaveText(
-      'Your roles include Deputy Harbour Pilot, its title.',
-    );
+    await expect(
+      panel.getByRole('region', { name: 'How you fit this job' }).getByRole('listitem').first(),
+    ).toHaveText('Your roles include Deputy Harbour Pilot, its title.');
     // From what was kept of it: opened again, nothing on the page is read.
     await panel.reload();
     await expect(kept.getByText('Fit 85 of 100')).toBeVisible();
