@@ -9,6 +9,7 @@ import type { AppDb } from '../../storage/db';
 import { MOST_WHY_LINE, type Stage, type Why } from '../../tracker/record';
 import { RecordsRepository } from '../../tracker/records-repository';
 import { savedFor, saveJob } from '../../tracker/saved-job';
+import type { FitHere } from './fit-here';
 
 /** A job just saved from the page beside the panel, as the panel shows it. */
 export interface SavedJob {
@@ -42,6 +43,8 @@ export type Saved = { is: 'saved'; job: SavedJob } | { is: 'failed'; error: Erro
 export interface Saving {
   /** The application kept for the job at a page's address, known from it alone. */
   keptAt: (page: string) => Promise<KeptJob | undefined>;
+  /** The fit of the job an application is for, by its ID, from what's kept of it; or none. */
+  fitOf?: (id: string) => Promise<FitHere | undefined>;
   /** What drew them to the job at a page's address, where they said as they saved it. */
   whyAt: (page: string) => Promise<Why | undefined>;
   /**

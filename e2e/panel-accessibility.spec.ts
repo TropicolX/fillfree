@@ -115,8 +115,11 @@ for (const colorScheme of SCHEMES) {
 
   test(`the side panel saving a job and adding someone to it passes axe’s WCAG 2.2 A and AA rules and the keyboard’s walk, ${colorScheme}`, async ({
     context,
+    page,
     extensionId,
   }) => {
+    await page.goto(`chrome-extension://${extensionId}/dashboard.html`);
+    await withPilot(page);
     const { panel, job } = await panelIn(context, extensionId, colorScheme, LINKEDIN);
     const save = panel.getByRole('button', { name: 'Save this job' });
     await expect(save).toBeVisible();
@@ -127,7 +130,7 @@ for (const colorScheme of SCHEMES) {
     await check(panel, `a job saved, ${colorScheme}`);
     await panel.getByRole('button', { name: 'Skip' }).click();
     await expect(
-      panel.getByRole('status').filter({ hasText: 'In your applications' }),
+      panel.getByRole('article', { name: 'Harbour Pilot' }).getByText('Fit 85 of 100'),
     ).toBeVisible();
     await check(panel, `a job in your applications, ${colorScheme}`);
 

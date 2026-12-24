@@ -4,7 +4,7 @@ import type { JobFit } from '../../jobs/fit/fit';
 import type { Job } from '../../jobs/job';
 import type { KeptPosting } from '../../jobs/postings';
 import type { FitInUse } from '../feed/fit-scores';
-import { fitHere } from './fit-here';
+import { fitHere, fitOfKept } from './fit-here';
 
 /* The job's fit at an application's address, from made-up jobs and postings. */
 
@@ -37,16 +37,24 @@ function services({
   posting?: { company: string; parts: readonly PostingPart[] } | null;
 } = {}) {
   const read: string[] = [];
+  const record = () => Promise.resolve(jobId === undefined ? undefined : { jobId });
+  const keptJobs = {
+    fitInUse: () => Promise.resolve(fit ?? undefined),
+    jobAt: (id: string) => Promise.resolve(id === JOB.id ? JOB : undefined),
+    keptAt: (id: string) =>
+      Promise.resolve(
+        kept === undefined ? undefined : ({ jobId: id, parts: kept } as unknown as KeptPosting),
+      ),
+  };
   return {
     read,
+    fitOf: fitOfKept({
+      ...keptJobs,
+      recordOf: (id) => (id === 'a1' ? record() : Promise.resolve(undefined)),
+    }),
     fitAt: fitHere({
-      fitInUse: () => Promise.resolve(fit ?? undefined),
-      recordAt: () => Promise.resolve(jobId === undefined ? undefined : { jobId }),
-      jobAt: (id) => Promise.resolve(id === JOB.id ? JOB : undefined),
-      keptAt: (id) =>
-        Promise.resolve(
-          kept === undefined ? undefined : ({ jobId: id, parts: kept } as unknown as KeptPosting),
-        ),
+      ...keptJobs,
+      recordAt: record,
       postingFor: (address) => {
         read.push(address);
         return Promise.resolve(posting ?? undefined);
@@ -115,5 +123,29 @@ describe('the job’s fit at an application’s address', () => {
     expect(await services({ posting: null }).fitAt(ADDRESS, 'Harbour Pilot')).toBeUndefined();
     const titleOnly = services({ posting: { company: 'harbourline', parts: [] } });
     expect(await titleOnly.fitAt(ADDRESS, 'Harbour Pilot')).toBeUndefined();
+  });
+});
+
+describe('the fit of a job kept already', () => {
+  it('is worked out from the job and the posting kept for its application, and nothing read', async () => {
+    const kept = services({ jobId: 'j1', kept: PARTS, fit: { ...FIT, named: 'Pilotage roles' } });
+    expect(await kept.fitOf('a1')).toEqual({
+      score: 3,
+      fits: [],
+      gaps: [],
+      words: [],
+      named: 'Pilotage roles',
+    });
+    expect(kept.read).toEqual([]);
+  });
+
+  it('is none with no posting kept, no job, no application by that ID, or no profile', async () => {
+    const unkept = services({ jobId: 'j1', kept: [] });
+    expect(await unkept.fitOf('a1')).toBeUndefined();
+    expect(unkept.read).toEqual([]);
+    expect(await services({ kept: PARTS }).fitOf('a1')).toBeUndefined();
+    expect(await services({ jobId: 'gone', kept: PARTS }).fitOf('a1')).toBeUndefined();
+    expect(await services({ jobId: 'j1', kept: PARTS }).fitOf('a2')).toBeUndefined();
+    expect(await services({ jobId: 'j1', kept: PARTS, fit: null }).fitOf('a1')).toBeUndefined();
   });
 });

@@ -172,6 +172,8 @@ for (const scheme of SCHEMES) {
     // Setup begun with a resume, as in the gallery's other states, so "Finish setting up" at the
     // panel's foot is where it is in them, and a search on the go for the panel to show.
     await withResume(page, extensionId);
+    // A pilot's profile in use, so the job has a fit to show.
+    await withPilot(page);
     await withSearch(page);
     const { panel, job } = await panelIn(context, extensionId, scheme, LINKEDIN);
     const save = panel.getByRole('button', { name: 'Save this job' });
@@ -183,7 +185,7 @@ for (const scheme of SCHEMES) {
     await shoot(panel, scheme, 'job-saved');
     await panel.getByRole('button', { name: 'Skip' }).click();
     await expect(
-      panel.getByRole('status').filter({ hasText: 'In your applications' }),
+      panel.getByRole('article', { name: 'Harbour Pilot' }).getByText('Fit 85 of 100'),
     ).toBeVisible();
     await shoot(panel, scheme, 'job-in-applications');
 

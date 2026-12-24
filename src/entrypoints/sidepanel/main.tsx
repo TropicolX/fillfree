@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { InUiLanguage } from '../../ui/InUiLanguage';
 import { fitInUse } from '../../app/feed/fit-scores';
 import { jobReads } from '../../app/job-reads';
-import { fitHere } from '../../app/panel/fit-here';
+import { fitHere, fitOfKept } from '../../app/panel/fit-here';
 import { letterHere } from '../../app/panel/letter-here';
 import { agentUseIn, formUseIn, linkedInUseIn } from '../../app/panel/linkedin-use';
 import type { TemplateId } from '../../documents/template-ids';
@@ -158,24 +158,34 @@ async function start() {
     chosenAt: (company: string) => noAiChoiceAt(settings, company),
     keep: (company: string, choice: NoAiChoice) => keepNoAiChoice(settings, company, choice),
   };
+  // What a job's fit is worked out from, as the Jobs page gives it: the profile in use, and the
+  // feed's jobs with their postings.
+  const keptJobs = {
+    fitInUse: () => fitInUse(sources, new Date()),
+    jobAt: (jobId: string) => jobs.get(jobId),
+    keptAt: (jobId: string) => getDb().postings.get(jobId),
+  };
   // The job is read in the frame its form is in, by that frame's script's name, else in the
   // page's own frame, where it shows. Their AI reads its place and pay where the page gave none,
   // its request logged; one that hasn't answered in time is let go, and the job kept without.
-  const saving = savingIn(
-    getDb(),
-    (tabId, frame) =>
-      (frame === undefined
-        ? createClient(PageContract, tabTransport(tabId, 0))
-        : createClient(PageContract, tabTransport(tabId), { to: frame }))('readPosting', {}),
-    (task) =>
-      runOnYourAi(task, {
-        connections,
-        build: (connection) => providerFor(connection, working),
-        onDevice: () => readyOnDevice(deps.languageModel),
-        log: usage,
-        signal: AbortSignal.timeout(PLACE_AND_PAY_TAKE_AT_MOST),
-      }),
-  );
+  const saving = {
+    ...savingIn(
+      getDb(),
+      (tabId, frame) =>
+        (frame === undefined
+          ? createClient(PageContract, tabTransport(tabId, 0))
+          : createClient(PageContract, tabTransport(tabId), { to: frame }))('readPosting', {}),
+      (task) =>
+        runOnYourAi(task, {
+          connections,
+          build: (connection) => providerFor(connection, working),
+          onDevice: () => readyOnDevice(deps.languageModel),
+          log: usage,
+          signal: AbortSignal.timeout(PLACE_AND_PAY_TAKE_AT_MOST),
+        }),
+    ),
+    fitOf: fitOfKept({ ...keptJobs, recordOf: (id) => records.get(id) }),
+  };
   // Someone's LinkedIn page, read in the page's own frame at the person's press (SPEC 4.10, 2.4).
   const people = addingPeople(getDb(), (tabId) =>
     createClient(PageContract, tabTransport(tabId, 0))('readPerson', {}),
@@ -442,10 +452,8 @@ async function start() {
     companyAt,
     // The job's fit, as the Jobs page gives it.
     fitAt: fitHere({
-      fitInUse: () => fitInUse(sources, new Date()),
+      ...keptJobs,
       recordAt: (address) => records.at(address),
-      jobAt: (jobId) => jobs.get(jobId),
-      keptAt: (jobId) => getDb().postings.get(jobId),
       postingFor,
       companyAt,
     }),

@@ -163,6 +163,18 @@ describe('saving the job on a page fillfree reads by itself', () => {
     expect(saveButton().elements()).toHaveLength(0);
   });
 
+  it('shows the job’s score as it’s saved, from what’s kept of it', async () => {
+    const { saving, answer } = savingOf();
+    const fit = { score: 82, fits: [], gaps: [], words: [] };
+    await beside({ ...saving, fitOf: (id) => Promise.resolve(id === 'a1' ? fit : undefined) });
+    await saveButton().click();
+    answer({ is: 'saved', job: SAVED });
+
+    await expect
+      .element(page.getByRole('region', { name: TITLE }))
+      .toMatchTextContent(/Fit 82 of 100/);
+  });
+
   it('brings the job saved in from the right, and the form back from the left at “Skip”', async () => {
     await withMotion();
     const { saving, answer } = savingOf();

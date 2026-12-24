@@ -135,6 +135,19 @@ describe('a job saved from the page’s menu, beside a page fillfree can’t see
     expect(dropped).toEqual([7]);
   });
 
+  it('shows the job’s score as it’s saved, from what’s kept of it', async () => {
+    const { menu } = pressesOf({ 7: { is: 'saved', job: SAVED } });
+    const fit = { score: 82, fits: [], gaps: [], words: [] };
+    await besideOf(ELSEWHERE, menu, {
+      ...savingOf(),
+      fitOf: (id) => Promise.resolve(id === SAVED.id ? fit : undefined),
+    });
+
+    await expect
+      .element(page.getByRole('region', { name: 'Deck Officer' }))
+      .toMatchTextContent(/Fit 82 of 100/);
+  });
+
   it('says it’s saving while the page is read, in the empty state’s place, then shows the job saved', async () => {
     const { menu, press } = pressesOf({ 7: { is: 'saving' } });
     await besideOf(ELSEWHERE, menu);
