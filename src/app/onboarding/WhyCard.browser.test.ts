@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
@@ -109,6 +109,9 @@ describe('the why card', () => {
     await expect.element(which).toBeInTheDocument();
     expect(which.getByRole('radio').elements()).toHaveLength(6);
     await expect.element(which.getByRole('radio', { name: 'Health' })).toHaveFocus();
+    // What it asks is the headline now.
+    const headline = card().getByText('Which mission?').element();
+    expect(getComputedStyle(headline).fontSize).toBe('20px');
     await expect.element(card().getByRole('button', { name: 'Growth' })).not.toBeInTheDocument();
     await expect
       .element(card().getByLabelText('In your own words (optional)'))
@@ -547,7 +550,11 @@ describe('the why card', () => {
   });
 
   /** The card in a room 300 pixels tall, less than its chips need, as a short panel gives it. */
-  function showInShortRoom() {
+  async function showInShortRoom() {
+    // Only a short window leaves the practice panel so little for its card.
+    const { innerWidth, innerHeight } = window;
+    onTestFinished(() => page.viewport(innerWidth, innerHeight));
+    await page.viewport(innerWidth, 640);
     const host = document.createElement('div');
     host.style.cssText = 'display: flex; flex-direction: column; width: 348px; height: 300px';
     document.body.append(host);
@@ -573,7 +580,7 @@ describe('the why card', () => {
   });
 
   it('in less room than it needs, keeps its question and its button and scrolls its chips, marking the edge with more past it', async () => {
-    showInShortRoom();
+    await showInShortRoom();
     const button = card().getByRole('button', { name: 'Write it' });
     await expect.element(button).toBeVisible();
     await expect.poll(marked).toEqual({ above: false, below: true });
@@ -702,7 +709,7 @@ describe('the why card', () => {
   });
 
   it('still marks the edge when the chips come back from the draft', async () => {
-    showInShortRoom();
+    await showInShortRoom();
     await tap('Growth');
     await write();
     await userEvent.click(card().getByRole('button', { name: 'Change my taps' }));
@@ -881,7 +888,7 @@ describe('the why card', () => {
   });
 
   it('in less room than it needs, the draft’s box gets shorter, and its buttons stay in the card', async () => {
-    showInShortRoom();
+    await showInShortRoom();
     await tap('Growth');
     await write();
     const draft = card().getByLabelText('The answer');

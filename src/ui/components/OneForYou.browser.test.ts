@@ -50,7 +50,7 @@ async function drawn(theme: 'light' | 'dark') {
   return seen;
 }
 
-it('draws “One for you” on cream in light and on gold in dark, its answers wells in it', async () => {
+it('draws “One for you” on cream in light and on gold in dark, its answers lifted off it', async () => {
   const light = await drawn('light');
   const dark = await drawn('dark');
 
@@ -60,9 +60,9 @@ it('draws “One for you” on cream in light and on gold in dark, its answers w
   expect(dark.title[2]).toBe('rgb(255, 228, 92)');
   expect(dark.question[2]).toBe('rgb(255, 251, 232)');
   expect(dark.caption[2]).toBe('rgb(217, 209, 168)');
-  // The panel's own well there is navy: on the card it's the card's gold, deeper.
+  // The panel's own pills there are navy: on the card they're the card's gold, a step lighter.
   expect(dark.answer.slice(0, 3)).toEqual([
-    'rgb(37, 28, 3)',
+    'rgb(77, 62, 17)',
     'rgb(184, 160, 82)',
     'rgb(255, 251, 232)',
   ]);

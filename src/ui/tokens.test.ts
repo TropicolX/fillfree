@@ -349,6 +349,12 @@ describe('contrast, WCAG 2.2 AA', () => {
     const ground = hue(dark.get('--attention') ?? '');
     expect(ground).toBeGreaterThan(40);
     expect(ground).toBeLessThan(47);
+    // A pill or a chip to press is lighter than the card, and a box to type in is the card's own
+    // ground: darker, each read as a hole.
+    expect(luminance(card.get('--lifted') ?? '')).toBeGreaterThan(
+      luminance(card.get('--attention') ?? ''),
+    );
+    expect(card.get('--panel')).toBe(card.get('--attention'));
     // What the panel draws in navy, the card draws in its gold.
     for (const [name, value] of tokens.card) expect(hue(value), name).toBeGreaterThan(40);
     expect(
