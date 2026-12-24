@@ -316,6 +316,12 @@ test('strips of the stories: started, brought in, told, and marked', async ({
     () => page.getByRole('button', { name: 'Skip this one' }).click(),
     GLIDE,
   );
+  // Back on the page, the question it covered.
+  await moment(
+    strip(page, 'stories-practice-done'),
+    () => page.getByRole('button', { name: 'Done for now' }).click(),
+    GLIDE,
+  );
 
   // A story's page: what questions it's good for, one more picked.
   await openPage(page, extensionId, 'stories', true);
@@ -324,6 +330,11 @@ test('strips of the stories: started, brought in, told, and marked', async ({
   await moment(
     strip(page, 'story-pick'),
     () => page.getByText('A mistake', { exact: true }).click(),
+    GLIDE,
+  );
+  await moment(
+    strip(page, 'story-pick-back'),
+    () => page.getByRole('link', { name: 'Back to your stories' }).click(),
     GLIDE,
   );
 });

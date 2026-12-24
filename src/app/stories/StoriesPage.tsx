@@ -137,12 +137,16 @@ export function StoriesPage({
   const [way, setWay] = useState<Way>();
   const [rounds, setRounds] = useState(0);
   const [said, setSaid] = useState('');
-  // Which common questions were covered as the last way in started, so one it covers fills in.
-  // A story opened over the page once the way has ended clears it, so coming back from the story
-  // fills nothing in again; one opened over a way still under way leaves it for that way.
+  // Which common questions were covered as the last way in started, or as a story was opened from
+  // the page, so one covered there shows it on the way back. A story opened over a way still under
+  // way leaves it for that way.
   const [coveredBefore, setCoveredBefore] = useState<readonly StoryTheme[]>();
-  if (open !== undefined && way === undefined && coveredBefore !== undefined)
-    setCoveredBefore(undefined);
+  const [wasOpen, setWasOpen] = useState(open !== undefined);
+  if (wasOpen !== (open !== undefined)) {
+    setWasOpen(!wasOpen);
+    if (!wasOpen && way === undefined)
+      setCoveredBefore(kept === undefined ? undefined : coveredOnes(kept));
+  }
   // Whether the page is back from a way in, so it comes in from the left, as the step before does
   // in the panel (DESIGN 5.4); a page opened, or back from a story, is just there.
   const [back, setBack] = useState(false);
