@@ -76,7 +76,6 @@ test('each setting kept as it’s changed says so where it was pressed, one at a
   // Choices and switches say it at the end of their own words.
   for (const [words, at] of [
     ['Review every step', 'Applying'],
-    ['Three', 'Applying'],
     ['Keep it close to how I said it', 'Applying'],
     ['Remind me when a next step is due', 'Jobs and reminders'],
     ['Send anonymous totals once a day', 'Privacy and data'],
@@ -89,6 +88,7 @@ test('each setting kept as it’s changed says so where it was pressed, one at a
   }
   // A segmented control has it beside it, on its line.
   for (const [group, option, at] of [
+    ['How many queued applications at once', 'Three', 'Applying'],
     ['Contractions', 'Write words out', 'Applying'],
     ['Words', 'Formal', 'Applying'],
     ['Theme', 'Dark', 'Look and help'],
@@ -180,11 +180,13 @@ test('what a press opens on Settings opens down, and what’s under it goes down
   ]);
   await arrive(page);
 
-  // A list shown whole. The parts are gone to with nothing slowed, and each is read before it is.
+  // A list shown whole. The parts are gone to with nothing slowed, and each is read before it is,
+  // and all the way in: slowed, its slide would go on.
   await slow(page, false);
   await part(page, 'Jobs and reminders').click();
   await expect(employers.getByRole('listitem')).toHaveCount(5);
   await slow(page);
+  await arrive(page);
   await feed.getByRole('button', { name: /^Show all/ }).click();
   await expect.poll(() => doing(employers)).toEqual(['opens']);
   expect(await doing(section('Reminders'))).toEqual(['moves']);
@@ -207,6 +209,7 @@ test('what a press opens on Settings opens down, and what’s under it goes down
   await part(page, 'Privacy and data').click();
   await expect(sites.getByRole('button', { name: /^Show all/ })).toBeVisible();
   await slow(page);
+  await arrive(page);
   await sites.getByRole('button', { name: /^Show all/ }).click();
   await expect
     .poll(() => doing(sites.getByRole('list', { name: 'Sites it came with' })))
