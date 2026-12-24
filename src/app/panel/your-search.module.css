@@ -121,6 +121,26 @@
   margin-top: var(--space-2-5);
 }
 
+/* With its fit, first in a column of its own as on the Jobs page, empty where a job has none. */
+.fitted {
+  grid-template-columns: var(--fit-bar-width) minmax(0, 1fr) auto;
+}
+
+.fitted .what,
+.fitted .detail {
+  grid-column: 2;
+}
+
+.fitted .chevron {
+  grid-column: 3;
+}
+
+.fitted .fit {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  justify-self: center;
+}
+
 /* With more than it lists, the way to the rest. */
 .more {
   margin: var(--space-2-5) 0 0;

@@ -439,17 +439,32 @@ export const feedJob = (id: string, title: string, at: number, company = 'Island
   alsoOn: [],
 });
 
+/** A feed job's posting as the refresh keeps it: what it asks for, a line each. */
+export const posting = (jobId: string, ...lines: string[]) => ({
+  jobId,
+  from: `lever|${jobId}`,
+  stamp: '0'.repeat(64),
+  parts: [{ headings: ['What you bring'], lines, items: lines.map((_, at) => at) }],
+});
+
 /**
  * Four jobs kept since the Jobs page was last looked at, for the panel away from a job (DESIGN 7,
- * "New jobs in the panel, away from a job"). From one of fillfree's pages.
+ * "New jobs in the panel, away from a job"): the first kept the best fit for Alex Rivera's resume,
+ * a product designer's, the last with no posting to measure. From one of fillfree's pages.
  */
 export async function withNewJobs(page: Page): Promise<void> {
   const now = Date.now();
   const jobs = [
-    feedJob('feed-1', 'Port Clerk', now, 'Brightwater Ports'),
+    feedJob('feed-1', 'Service Designer', now, 'Brightwater Ports'),
     feedJob('feed-2', 'Route Analyst', now + 1, 'Northwind Freight'),
     feedJob('feed-3', 'Deck Officer', now + 2, 'Harbour Ferries'),
     feedJob('feed-4', 'Dock Scheduler', now + 3),
   ];
+  const postings = [
+    posting('feed-1', 'Figma', 'Prototyping', 'User research', 'Accessibility reviews'),
+    posting('feed-2', 'Route planning', 'Prototyping', 'User research with drivers', 'Forecasting'),
+    posting('feed-3', 'Watchkeeping certificate', 'Radar navigation', 'Cargo handling'),
+  ];
+  for (const each of postings) await putRecord(page, 'fillfree', 'postings', each);
   for (const job of jobs) await putRecord(page, 'fillfree', 'jobs', job);
 }

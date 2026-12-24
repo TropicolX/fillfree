@@ -19,15 +19,31 @@ const KEPT = [
 ];
 
 describe('the new jobs in the panel', () => {
-  it('shows the three last kept, and how many more there are', () => {
+  it('shows the three last kept where there’s no fit to go by, and how many more there are', () => {
     expect(newJobsOf({ since: KEPT }, [])).toEqual({
       jobs: KEPT.slice(0, MOST_NEW),
       more: 2,
     });
   });
 
+  it('shows the three best fits, the newer of two alike, one with no fit after them', () => {
+    const fits = new Map([
+      ['j4', 40],
+      ['j3', 82],
+      ['j2', 82],
+      ['j1', 0],
+    ]);
+    const titles = (since: readonly NewJob[]) =>
+      newJobsOf({ since, fits }, [])?.jobs.map(({ title }) => title);
+    expect(titles(KEPT)).toEqual(['Route Analyst', 'Deck Officer', 'Fleet Planner']);
+    expect(titles([job('j5', 'Dock Scheduler'), job('j1', 'Port Clerk')])).toEqual([
+      'Port Clerk',
+      'Dock Scheduler',
+    ]);
+  });
+
   it('leaves out a job already in the applications, at any stage, saved too', () => {
-    const shown = newJobsOf({ since: KEPT }, [
+    const shown = newJobsOf({ since: KEPT, fits: new Map([['j4', 99]]) }, [
       { jobId: 'j4' },
       { jobId: 'j2' },
       { jobId: undefined },

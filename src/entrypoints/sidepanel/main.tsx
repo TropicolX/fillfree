@@ -12,6 +12,7 @@ import { KeptLetters } from '../../letters/kept-letters';
 import { answersOf, profileInUse } from '../../app/answers';
 import { FinishSetupInPanel } from '../../app/onboarding/FinishSetup';
 import { searchView } from '../../app/panel/search-glance';
+import { newJobFits } from '../../app/panel/new-job-fits';
 import { keptView } from '../../app/panel/new-jobs';
 import { NewJobs } from '../../app/panel/NewJobs';
 import { sendsFrom } from '../../app/panel/finish-week';
@@ -210,6 +211,13 @@ async function start() {
   const search = searchView(records, jobs, new KeptInterviews(getDb(), totals), settings);
   // The jobs kept since the Jobs page was last looked at, for the panel away from a job.
   const kept = keptView(jobs, settings);
+  // The same with their fits, which take longer to work out than the opening card should wait.
+  const fresh = keptView(jobs, settings, {
+    fitsOf: newJobFits({
+      fitInUse: keptJobs.fitInUse,
+      postingsOf: (ids) => getDb().postings.bulkGet([...ids]),
+    }),
+  });
   // The week on a finish's card, and "I sent it" for the page's application (DESIGN 7).
   const sends = sendsFrom(records, search);
   const application = createApplication({
@@ -594,7 +602,7 @@ async function start() {
                     <FinishSetupInPanel settings={settings} open={openOnboarding} alone={alone} />
                   )}
                   search={search}
-                  fresh={<NewJobs kept={kept} search={search} />}
+                  fresh={<NewJobs kept={fresh} search={search} />}
                   kept={kept}
                   application={application}
                   agent={agent}

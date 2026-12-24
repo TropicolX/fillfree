@@ -163,4 +163,76 @@ describe('new jobs in the panel, away from a job', () => {
     await expect.element(region()).toBeVisible();
     expect(rows().elements()).toHaveLength(2);
   });
+
+  describe('with fits to go by', () => {
+    const fits = (scores: Record<string, number>) => new Map(Object.entries(scores));
+    const fitted = () => page.getByRole('region', { name: 'New jobs, best fit first' });
+    const links = () => fitted().getByRole('listitem').getByRole('link');
+    /** What each row is called, in their order. */
+    const called = async (names: readonly string[]) => {
+      expect(links().elements()).toHaveLength(names.length);
+      for (const [at, name] of names.entries()) {
+        await expect.element(links().nth(at)).toHaveAccessibleName(name);
+      }
+    };
+
+    it('lists the best fits first, each score said after its words and drawn before them', async () => {
+      shown({ since: KEPT, any: true, fits: fits({ j5: 35, j3: 82, j2: 64, j1: 12 }) }, NONE);
+      await expect.element(fitted()).toBeVisible();
+      await called([
+        `Route Analyst Island Lines${DOT}Ystad, Sweden Fit 82 of 100`,
+        `Deck Officer Island Lines${DOT}Ystad, Sweden Fit 64 of 100`,
+        `Dock Scheduler Island Lines${DOT}Ystad, Sweden Fit 35 of 100`,
+      ]);
+      await expect.element(fitted().getByText('2 more on the Jobs page')).toBeVisible();
+      for (const row of fitted().getByRole('listitem').elements()) {
+        const [score, what] = [row.querySelector('div'), row.querySelector('span')];
+        if (score === null || what === null) throw new Error('No score or title.');
+        expect(score.getBoundingClientRect().right).toBeLessThan(what.getBoundingClientRect().left);
+      }
+    });
+
+    it('keeps the titles in one column where a job has no score', async () => {
+      shown({ since: KEPT.slice(0, 3), any: true, fits: fits({ j4: 82 }) }, NONE);
+      await expect.element(fitted()).toBeVisible();
+      await called([
+        'Fleet Planner Northwind Freight Fit 82 of 100',
+        `Dock Scheduler Island Lines${DOT}Ystad, Sweden`,
+        `Route Analyst Island Lines${DOT}Ystad, Sweden`,
+      ]);
+      const lefts = fitted()
+        .getByRole('listitem')
+        .elements()
+        .map((row) => Math.round(row.querySelector('span')?.getBoundingClientRect().left ?? -1));
+      expect(new Set(lefts).size).toBe(1);
+    });
+
+    it('is “New jobs” with no scores where there’s no profile to measure, or none gives enough', async () => {
+      for (const fits of [undefined, new Map<string, number>()]) {
+        const host = shown({ since: KEPT, any: true, ...(fits && { fits }) }, NONE);
+        await expect.element(page.getByRole('heading', { name: 'New jobs' })).toBeVisible();
+        expect(host.querySelector('h2')?.textContent).toBe('New jobs');
+        expect(host.querySelector('a')?.textContent).toBe(
+          `Dock Scheduler Island Lines${DOT}Ystad, Sweden`,
+        );
+        expect(host.querySelector('a div')).toBeNull();
+        root?.unmount();
+        root = undefined;
+        host.remove();
+      }
+    });
+
+    it('wraps a long title beside its score inside the row', async () => {
+      const long = 'Senior Harbour Operations and Vessel Traffic Coordination Lead';
+      shown({ since: [job('j9', long)], any: true, fits: fits({ j9: 100 }) }, NONE);
+      const what = fitted().getByText(long);
+      await expect.element(what).toBeVisible();
+      const element = what.element();
+      expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth);
+      const row = fitted().getByRole('link').element();
+      expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
+      const chevron = row.querySelector('svg')?.getBoundingClientRect();
+      expect(element.getBoundingClientRect().right).toBeLessThanOrEqual(chevron?.left ?? 0);
+    });
+  });
 });
