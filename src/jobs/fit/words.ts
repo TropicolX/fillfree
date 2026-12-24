@@ -61,6 +61,20 @@ const ALONE = `base business businesses change changes client clients continuous
 const ALONE_WORDS = wordSet(ALONE);
 
 /**
+ * Words for how well a language is spoken or written: what a posting asks there is the language,
+ * read on its own, so "Fluent Norwegian" asks for Norwegian and not for the word "fluent". Never a
+ * term alone, but kept in a phrase, as "React Native" and "conversational design" are terms.
+ */
+const SPOKEN_WORDS = wordSet(`a1 a2 b1 b2 bilingual business-level c1 c2 conversational fluency
+  fluent multilingual native native-level near-native professional speak speaker speakers speaking
+  spoken trilingual verbal written`);
+const SPOKEN_PHRASES: ReadonlySet<string> = new Set([
+  'mother tongue',
+  'native speaker',
+  'native speakers',
+]);
+
+/**
  * Numbers written as words, which count rather than name: never a term alone, as "Five years"
  * asks for years, but kept in a phrase, as "Six Sigma" and "First aid" are terms.
  */
@@ -93,9 +107,12 @@ export const isTimeSpan = (word: string): boolean => {
   );
 };
 
-/** Whether a phrase of one word says too little to be a term: "business", "systems", "five". */
-export const saysLittleAlone = (word: string): boolean =>
-  ALONE_WORDS.has(word) || isNumberWord(word);
+/** Whether a phrase says too little to be a term: "business", "five", "fluent", "native speaker". */
+export function saysLittle(words: readonly string[]): boolean {
+  const [word = '', ...more] = words;
+  if (more.length > 0) return SPOKEN_PHRASES.has(words.join(' '));
+  return ALONE_WORDS.has(word) || SPOKEN_WORDS.has(word) || isNumberWord(word);
+}
 
 /**
  * Words for who someone is rather than what they can do: a posting's "proactive" or "tenacious"

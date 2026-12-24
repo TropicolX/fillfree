@@ -199,6 +199,30 @@ describe('what a posting asks for', () => {
     expect(asked('Experience with German ports')).toEqual([]);
   });
 
+  it('takes no word for how well a language is spoken as a term, but in a phrase that names more', () => {
+    const terms = (...lines: string[]) =>
+      termsOf([part('Requirements', ...lines)])?.map(([shown]) => shown);
+    expect(
+      terms(
+        'Fluent Norwegian',
+        'Fluency in Dutch, or bilingual in French and English',
+        'Native-level German, C1 level Danish or near-native Finnish',
+        'Native speaker of Polish',
+        'Mother tongue Italian',
+        'Full professional proficiency in Spanish',
+        'You speak Swedish, written and spoken',
+        'Conversational Greek',
+      ),
+    ).toEqual([]);
+    expect(terms('React Native and conversational design')).toEqual([
+      'React Native',
+      'conversational design',
+    ]);
+    expect(terms('Strong verbal and written communication skills')).toEqual([
+      'written communication',
+    ]);
+  });
+
   it('reads the years, degree and languages only where it asks, where it says what it asks', () => {
     expect(
       asksOf(JOB, [
