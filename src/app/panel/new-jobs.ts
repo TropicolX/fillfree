@@ -3,6 +3,7 @@ import type { JobsRepository } from '../../jobs/jobs-repository';
 import { logger } from '../../lib/logger';
 import type { SettingsRepository } from '../../storage/settings';
 import type { Card } from '../applications/board';
+import { byFit } from '../feed/fit-order';
 import { live, type Live } from '../live';
 
 /*
@@ -13,6 +14,9 @@ import { live, type Live } from '../live';
 /** As many as the panel lists; the rest are a link to the Jobs page. */
 export const MOST_NEW = 3;
 
+/** The most new jobs whose fits are worked out, the newest: a first read of many boards is hundreds. */
+export const MOST_SCORED = 100;
+
 /** A job as the panel names it. */
 export type NewJob = Pick<Job, 'id' | 'title' | 'company' | 'place'>;
 
@@ -22,24 +26,33 @@ export interface Kept {
   any: boolean;
 }
 
-/** What the panel shows: the newest of those kept since the last look, and how many more there are. */
+/** What the panel shows of those kept since the last look, and how many more there are. */
 export interface NewJobs {
   jobs: readonly NewJob[];
   more: number;
 }
 
+/** The new jobs less any already in the person's applications, at whatever stage. */
+export function notApplied(
+  since: readonly NewJob[],
+  cards: readonly Pick<Card, 'jobId'>[],
+): readonly NewJob[] {
+  const applied = new Set(cards.map(({ jobId }) => jobId));
+  return since.filter(({ id }) => !applied.has(id));
+}
+
 /**
- * The new jobs as the panel shows them, leaving out any already in the person's applications,
- * at whatever stage: nothing where none is left, as they've seen the rest on the Jobs page.
+ * Of the new jobs `left`, those the panel shows: the best fits among the newest, or the newest
+ * where there's no fit to go by. Nothing where none is left, as they've seen the rest on the
+ * Jobs page.
  */
 export function newJobsOf(
-  { since }: Pick<Kept, 'since'>,
-  cards: readonly Pick<Card, 'jobId'>[],
+  left: readonly NewJob[],
+  scoreOf: (id: string) => number | undefined = () => undefined,
 ): NewJobs | undefined {
-  const applied = new Set(cards.map(({ jobId }) => jobId));
-  const left = since.filter(({ id }) => !applied.has(id));
   if (left.length === 0) return undefined;
-  return { jobs: left.slice(0, MOST_NEW), more: Math.max(0, left.length - MOST_NEW) };
+  const best = byFit(left.slice(0, MOST_SCORED), scoreOf);
+  return { jobs: best.slice(0, MOST_NEW), more: Math.max(0, left.length - MOST_NEW) };
 }
 
 /**

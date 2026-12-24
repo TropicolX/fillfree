@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures';
-import { feedJob as job, applicationRecord as record } from './panel-page';
+import { feedJob as job, applicationRecord as record, withNewJobs, withResume } from './panel-page';
 import { putRecord } from './storage';
 
 /*
@@ -7,6 +7,7 @@ import { putRecord } from './storage';
  * panel, away from a job"): on a first run, the way to the boards they come from on the opening
  * card; then the way to the Jobs page there, and the jobs kept since it was last looked at, less any
  * in the applications, each opening its job in the dashboard; gone once it has been looked at.
+ * With a resume read, the best fits come first, each with its score.
  */
 
 test('the panel away from a job lists the new jobs, each opening its own, until the Jobs page is looked at', async ({
@@ -59,4 +60,24 @@ test('the panel away from a job lists the new jobs, each opening its own, until 
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs`);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(fresh).toHaveCount(0);
+});
+
+test('with a resume read, the panel’s new jobs are the best fits first, each with its score', async ({
+  page,
+  context,
+  extensionId,
+}) => {
+  await withResume(page, extensionId);
+  await withNewJobs(page);
+  const panel = await context.newPage();
+  await panel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
+  const fresh = panel.getByRole('region', { name: 'New jobs, best fit first' });
+  await expect(fresh.getByRole('link')).toHaveCount(4);
+  const rows = fresh.getByRole('listitem').getByRole('link');
+  await expect(rows.nth(0)).toHaveAccessibleName(
+    /^Service Designer Brightwater Ports\s·\sYstad, Sweden Fit \d+ of 100$/u,
+  );
+  await expect(rows.nth(1)).toHaveAccessibleName(/^Route Analyst .* Fit \d+ of 100$/u);
+  await expect(rows.nth(2)).toHaveAccessibleName(/^Deck Officer .* Fit \d+ of 100$/u);
+  await expect(fresh.getByRole('link').last()).toHaveText('1 more on the Jobs page');
 });

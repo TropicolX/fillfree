@@ -2,7 +2,7 @@ import { browser } from 'wxt/browser';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { InUiLanguage } from '../../ui/InUiLanguage';
-import { fitInUse } from '../../app/feed/fit-scores';
+import { FitScores, fitInUse } from '../../app/feed/fit-scores';
 import { jobReads } from '../../app/job-reads';
 import { fitHere, fitOfKept } from '../../app/panel/fit-here';
 import { letterHere } from '../../app/panel/letter-here';
@@ -163,6 +163,11 @@ async function start() {
     fitInUse: () => fitInUse(sources, new Date()),
     jobAt: (jobId: string) => jobs.get(jobId),
     keptAt: (jobId: string) => getDb().postings.get(jobId),
+  };
+  // The fits of the feed's new jobs, as the Jobs page's list works them out.
+  const newScores = async () => {
+    const fit = await keptJobs.fitInUse();
+    return fit && new FitScores(fit.of, (ids) => getDb().postings.bulkGet([...ids]));
   };
   // The job is read in the frame its form is in, by that frame's script's name, else in the
   // page's own frame, where it shows. Their AI reads its place and pay where the page gave none,
@@ -594,7 +599,7 @@ async function start() {
                     <FinishSetupInPanel settings={settings} open={openOnboarding} alone={alone} />
                   )}
                   search={search}
-                  fresh={<NewJobs kept={kept} search={search} />}
+                  fresh={<NewJobs kept={kept} search={search} newScores={newScores} />}
                   kept={kept}
                   application={application}
                   agent={agent}

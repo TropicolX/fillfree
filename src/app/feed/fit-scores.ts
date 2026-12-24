@@ -73,7 +73,7 @@ export class FitScores {
   ) {}
 
   /** Works out the fit of each of these jobs not asked for before, and says so once they're in. */
-  async ask(jobs: readonly Job[]): Promise<void> {
+  async ask(jobs: readonly Pick<Job, 'id' | 'title' | 'company' | 'place'>[]): Promise<void> {
     const wanted = jobs.filter(({ id }) => !this.scores.has(id));
     if (wanted.length === 0) return;
     // Asked once: a row drawn again while its posting is read doesn't read it twice.
@@ -110,7 +110,7 @@ export class FitScores {
   }
 
   /** Of these jobs, how many have a score, and how many fit well: none until every one is in. */
-  tally(jobs: readonly Job[]): Tally | undefined {
+  tally(jobs: readonly Pick<Job, 'id'>[]): Tally | undefined {
     let scored = 0;
     let strong = 0;
     for (const { id } of jobs) {
