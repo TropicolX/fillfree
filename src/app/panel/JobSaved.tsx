@@ -10,7 +10,7 @@ import tap from '../../ui/components/tap-card.module.css';
 import { payWords } from '../feed/job-words';
 import { hrefOf } from '../router';
 import type { FitHere } from './fit-here';
-import { jobHead, type HeadCard } from './job-head';
+import { jobHeadline, type HeadCard } from './job-headline';
 import type { SavedJob, Saving } from './saving';
 import styles from './saving.module.css';
 import { useFitOf } from './use-fit-of';
@@ -83,7 +83,7 @@ export function savedCard(
   const at = [job.company, job.place].filter((part) => part !== '').join(DOT);
   const lines = [at, job.pay === undefined ? '' : payWords(job.pay)].filter((line) => line !== '');
   return {
-    ...jobHead(
+    ...jobHeadline(
       job.title,
       lines.length === 0
         ? undefined

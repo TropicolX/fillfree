@@ -3,7 +3,7 @@ import { STRONG_FIT } from '../../jobs/fit/fit';
 import { FitScore } from '../../ui/components/Progress';
 import type { EmptyState } from '../../ui/components/States';
 import type { FitHere } from './fit-here';
-import styles from './job-head.module.css';
+import styles from './job-headline.module.css';
 
 /** The longest title set at the headline's size: a longer one is a size down. */
 const MOST_AT_FULL = 24;
@@ -17,7 +17,7 @@ export type HeadCard = ComponentProps<typeof EmptyState>;
  * worked out (undefined) the score's room is kept, so the title doesn't wrap again as it comes;
  * with none to show (null) there's no room to keep.
  */
-export function jobHead(
+export function jobHeadline(
   title: string,
   lines: ReactNode,
   fit: FitHere | null | undefined,

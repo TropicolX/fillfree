@@ -10,7 +10,7 @@ import tap from '../../ui/components/tap-card.module.css';
 import type { FitHere } from './fit-here';
 import { HowYouFit } from './HowYouFit';
 import styles from './job-here.module.css';
-import { jobHead } from './job-head';
+import { jobHeadline } from './job-headline';
 import { KeptTick, OpenIt, savedCard } from './JobSaved';
 import { useExplained, type LinkedInUse } from './linkedin-use';
 import { SaveButton, Unsaved } from './SaveJobOffer';
@@ -118,7 +118,7 @@ export function JobHere({
           turns
           {...(kept.title === ''
             ? { title: YOU_START }
-            : jobHead(kept.title, kept.company, known.fit))}
+            : jobHeadline(kept.title, kept.company, known.fit))}
           after={
             <>
               <Stands job={kept} focus={save.back} />
