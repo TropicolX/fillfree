@@ -122,8 +122,9 @@ export function FinishSetup({ settings }: { settings: Settings }) {
 /**
  * "Finish setting up" in the side panel (SPEC 4.1; DESIGN 7): one row at the foot of the panel's
  * body, drawn as "Your search"'s rows are, which says the step to do next and how far setup has
- * come, and opens onboarding there; an × at its top right puts it away. Gone once onboarding is
- * done, or once it's put away; the panel leaves it out while a form is open.
+ * come, and opens onboarding there; an × at its top right puts it away. Once they've used the
+ * panel it's one line: its name, the way there, and how far. Gone once onboarding is done, or
+ * once it's put away; the panel leaves it out while a form is open.
  */
 export function FinishSetupInPanel({
   settings,
@@ -135,6 +136,7 @@ export function FinishSetupInPanel({
 }) {
   const left = useLeft(settings);
   const [hidden, setHidden] = useState<boolean>();
+  const [used, setUsed] = useState<boolean>();
   // Put away just now: the row gives way to a line with "Undo", until the panel shows another page.
   const [justHidden, setJustHidden] = useState(false);
   const [backFromUndo, setBackFromUndo] = useState(false);
@@ -148,6 +150,13 @@ export function FinishSetupInPanel({
       .catch((error: unknown) => {
         logger.error('Setup: couldn’t read whether the panel’s row was put away', error);
         setHidden(false);
+      });
+    void settings
+      .get('formUsed')
+      .then(setUsed)
+      .catch((error: unknown) => {
+        logger.error('Setup: couldn’t read whether the panel has been used', error);
+        setUsed(false);
       });
   }, [settings]);
   // The keyboard keeps its place: on the line as the row goes, so it's read out, and back on the
@@ -168,7 +177,7 @@ export function FinishSetupInPanel({
     });
   };
 
-  if (left === undefined || hidden === undefined) return null;
+  if (left === undefined || hidden === undefined || used === undefined) return null;
   if (justHidden) {
     return (
       <div className={styles['foot']}>
@@ -189,6 +198,39 @@ export function FinishSetupInPanel({
   }
   if (hidden) return null;
   const { next, done } = left;
+  const putAway = (
+    <Button
+      ref={hide}
+      className={styles['hide']}
+      aria-label="Hide Finish setting up"
+      onPress={() => {
+        keep(true);
+      }}
+    >
+      <svg viewBox="0 0 24 24" strokeWidth="2.2" aria-hidden="true">
+        <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" strokeLinecap="round" />
+      </svg>
+    </Button>
+  );
+  if (used) {
+    return (
+      <div className={styles['foot']}>
+        <div className={`${styles['box'] ?? ''} ${styles['line'] ?? ''}`}>
+          <PillButton
+            variant="link"
+            inLine
+            onPress={() => {
+              open(addressOf(next.id));
+            }}
+          >
+            Finish setting up
+          </PillButton>
+          <span className={styles['counted']}>{setupCount(done)}</span>
+          {putAway}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className={styles['foot']}>
       <div className={styles['box']}>
@@ -206,18 +248,7 @@ export function FinishSetupInPanel({
             <HowFar done={done} />
           </span>
         </Button>
-        <Button
-          ref={hide}
-          className={styles['hide']}
-          aria-label="Hide Finish setting up"
-          onPress={() => {
-            keep(true);
-          }}
-        >
-          <svg viewBox="0 0 24 24" strokeWidth="2.2" aria-hidden="true">
-            <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" strokeLinecap="round" />
-          </svg>
-        </Button>
+        {putAway}
       </div>
     </div>
   );

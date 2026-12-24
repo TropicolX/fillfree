@@ -42,13 +42,14 @@ const agentShowing = (shown: AgentShown): AgentPanel => ({
 const READY = agentShowing({ state: { is: 'ready' }, title: TITLE });
 
 /**
- * Setup left at a step, with those done, and put away from the panel or not; never begun, by
- * default, as it is after installing. What's kept is in `kept`.
+ * Setup left at a step, with those done, put away from the panel or not, by someone who has used
+ * the panel or not; never begun, by default, as it is after installing. What's kept is in `kept`.
  */
 function leftAt(
   step: string | null = null,
   done: readonly string[] = [],
   hidden: boolean | 'unreadable' = false,
+  used: boolean | 'unreadable' = false,
 ) {
   const kept: [string, unknown][] = [];
   const read = (key: string) =>
@@ -58,10 +59,13 @@ function leftAt(
         ? done
         : key === 'setupHiddenInPanel'
           ? hidden
-          : null;
+          : key === 'formUsed'
+            ? used
+            : null;
   const settings = {
     get: (key: string) =>
-      key === 'setupHiddenInPanel' && hidden === 'unreadable'
+      (key === 'setupHiddenInPanel' && hidden === 'unreadable') ||
+      (key === 'formUsed' && used === 'unreadable')
         ? Promise.reject(new Error('The store is closed.'))
         : Promise.resolve(read(key)),
     set: (key: string, value: unknown) => {
@@ -207,6 +211,46 @@ describe('what’s left of setting up, in the side panel', () => {
     expect(ring.right + out).toBeLessThanOrEqual(box.right - border);
   });
 
+  it('is one line once they’ve used the panel, that opens the step to do next, with its ×', async () => {
+    const settings = leftAt('profile', ['resume', 'ai'], false, true);
+    const { opened } = await shown(false, READY, settings);
+    const way = page.getByRole('button', { name: 'Finish setting up', exact: true });
+    await expect.element(way).toBeVisible();
+    const count = page.getByText('2 of 6 done').element().getBoundingClientRect();
+    const hide = page.getByRole('button', { name: 'Hide Finish setting up' });
+    const [name, away] = [way, hide].map((each) => each.element().getBoundingClientRect());
+    if (name === undefined || away === undefined) throw new Error('No line.');
+    // One line at the panel's narrowest: its name, how far, then the ×.
+    expect(count.left).toBeGreaterThan(name.right);
+    expect(away.left).toBeGreaterThanOrEqual(count.right);
+    expect([away.width, away.height]).toEqual([44, 44]);
+    // The × level with the words, its mark ending where the panel's content does.
+    const middle = (box: DOMRect) => box.top + box.height / 2;
+    expect(Math.abs(middle(away) - middle(count))).toBeLessThanOrEqual(2);
+    const mark = hide.element().querySelector('svg')?.getBoundingClientRect();
+    const search = page.getByText('The new jobs').element().getBoundingClientRect();
+    expect(mark?.right).toBe(search.right);
+    // No box, no bar, and the step itself is said where it opens.
+    expect(document.querySelectorAll('[data-state]')).toHaveLength(0);
+    expect(document.body.textContent).not.toContain('Check your profile');
+
+    await userEvent.click(way);
+    expect(opened).toEqual(['#/profile']);
+
+    // Put away and back, as the row is.
+    await userEvent.click(hide);
+    await expect
+      .element(page.getByRole('status').filter({ hasText: 'Hidden here.' }))
+      .toHaveFocus();
+    await userEvent.click(page.getByRole('button', { name: 'Undo' }));
+    await expect.element(hide).toHaveFocus();
+    await expect.element(way).toBeVisible();
+    expect(settings.kept).toEqual([
+      ['setupHiddenInPanel', true],
+      ['setupHiddenInPanel', false],
+    ]);
+  });
+
   it('puts away: a line with Undo where it was, read out, and kept hidden; Undo brings it back', async () => {
     const settings = leftAt('profile', ['resume', 'ai']);
     await shown(false, READY, settings);
@@ -236,6 +280,11 @@ describe('what’s left of setting up, in the side panel', () => {
 
   it('shows when whether it was put away can’t be read', async () => {
     await shown(false, READY, leftAt('profile', ['resume', 'ai'], 'unreadable'));
+    await expect.element(page.getByRole('button', { name: ROW })).toBeVisible();
+  });
+
+  it('is the row when whether the panel has been used can’t be read', async () => {
+    await shown(false, READY, leftAt('profile', ['resume', 'ai'], false, 'unreadable'));
     await expect.element(page.getByRole('button', { name: ROW })).toBeVisible();
   });
 
