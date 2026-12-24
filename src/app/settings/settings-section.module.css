@@ -1,0 +1,45 @@
+/* A section of Settings: its name and a line on what it's for, over its controls. Where there's room
+   it's a row, its name and line at the left and its controls at the right on the list's measure, so
+   what a control is for stays beside it (DESIGN 7, "Settings in parts"). */
+.section + .section {
+  padding-block-start: var(--space-8);
+  border-block-start: var(--border-hairline) solid var(--panel-divider);
+}
+
+/* Its controls, one under another, the section's width; none while they're still being read. */
+.controls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  align-items: flex-start;
+  width: 100%;
+  max-width: var(--measure-list);
+}
+
+.controls:empty {
+  display: none;
+}
+
+@container (width >= 916px) {
+  .section {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    grid-template-columns:
+      minmax(var(--rail-width), var(--measure-lead))
+      minmax(0, var(--measure-list));
+    gap: var(--space-2) var(--space-10);
+    align-items: start;
+  }
+
+  /* The name is on one line with its controls' first words, whether they're in a line of text, a row
+     of a list, a switch or a button. */
+  .name {
+    align-self: first baseline;
+  }
+
+  .controls {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+    align-self: first baseline;
+  }
+}

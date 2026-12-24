@@ -38,6 +38,7 @@ import type { SavedAnswersServices } from './settings/SavedAnswersSetting';
 import type { JobFeedServices } from './settings/JobFeed';
 import type { ModelChange } from './settings/ChangeModel';
 import type { DataServices } from './settings/YourData';
+import type { Standing } from './settings/standing';
 import { SettingsPage } from './SettingsPage';
 import type { Stocking } from './stories/WayIn';
 import { StoriesPage } from './stories/StoriesPage';
@@ -120,6 +121,8 @@ export interface PageServices {
   calendars: Calendars;
   /** The sites fillfree may use, as settings lists them, each allowed one removable. */
   sites: SitesInUse;
+  /** How each part of settings stands now, for its tile. */
+  standing: Standing;
   /** The microphone, for settings' "Microphone": where it stands, and asking for it. */
   microphone: Microphone;
   /**

@@ -1,0 +1,183 @@
+import { createElement } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
+import { page } from 'vitest/browser';
+import '../../ui/tokens.css';
+import '../../ui/base.css';
+import type { ThemePreference } from '../../ui/theme';
+import type { Live } from '../live';
+import type { SettingsPart } from '../router';
+import { ThemeProvider } from '../theme';
+import { PartTiles } from './PartTiles';
+import type { Standing } from './standing';
+
+/* Settings' parts, a tile each, on their own over how things stand. */
+
+let root: Root | undefined;
+
+afterEach(() => {
+  root?.unmount();
+  root = undefined;
+  document.body.replaceChildren();
+});
+
+/** Something kept read, and changed by hand. */
+function kept<T>(value: T): Live<T> & { say: (next: T) => void } {
+  let now = value;
+  const listeners = new Set<() => void>();
+  return {
+    value: () => now,
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    say: (next) => {
+      now = next;
+      flushSync(() => {
+        for (const each of listeners) each();
+      });
+    },
+  };
+}
+
+type Said = { [K in keyof Standing]?: ReturnType<Standing[K]['value']> };
+
+function show(
+  said: Said = {},
+  {
+    shown = 'ai',
+    theme = 'light',
+    width = 1000,
+  }: { shown?: SettingsPart; theme?: ThemePreference; width?: number } = {},
+) {
+  const standing = {
+    ai: kept(said.ai),
+    mode: kept(said.mode),
+    employers: kept(said.employers),
+    totals: kept(said.totals),
+  };
+  const host = document.createElement('div');
+  host.style.width = `${String(width)}px`;
+  host.style.containerType = 'inline-size';
+  document.body.append(host);
+  root = createRoot(host);
+  flushSync(() => {
+    root?.render(
+      createElement(ThemeProvider, {
+        initial: theme,
+        settings: { set: () => Promise.resolve() },
+        children: createElement(PartTiles, { shown, standing }),
+      }),
+    );
+  });
+  return standing;
+}
+
+const tile = (name: string) => page.getByRole('link', { name, exact: true });
+const NAMES = ['Your AI', 'Applying', 'Jobs and reminders', 'Privacy and data', 'Look and help'];
+const facts = () =>
+  NAMES.map((name) => tile(name).element().querySelector(':scope > :nth-child(2)')?.textContent);
+const boxes = () => NAMES.map((name) => tile(name).element().getBoundingClientRect());
+
+describe('Settings’ parts', () => {
+  it('has a tile for each, with how it stands now, at an address of its own', async () => {
+    show({ ai: 'Your OpenAI key', mode: 'review-every-step', employers: 1, totals: false });
+    expect(facts()).toEqual([
+      'Your OpenAI key',
+      'Asks before each step',
+      '1 employer',
+      'Anonymous totals off',
+      'Light',
+    ]);
+    expect(NAMES.map((name) => tile(name).element().getAttribute('href'))).toEqual([
+      '#/settings',
+      '#/settings/applying',
+      '#/settings/jobs',
+      '#/settings/privacy',
+      '#/settings/look',
+    ]);
+    // Its name is the part's, and how it stands is said after it.
+    await expect.element(tile('Applying')).toHaveAccessibleDescription('Asks before each step');
+    // An AI's connected, so nothing's next.
+    expect(page.getByText('Next').query()).toBeNull();
+  });
+
+  it('says the others the way they’re chosen, and follows each as it changes', () => {
+    const standing = show(
+      { ai: 'Ollama', mode: 'review-before-submit', employers: 1200, totals: true },
+      { theme: 'system' },
+    );
+    expect(facts()).toEqual([
+      'Ollama',
+      'Stops before submitting',
+      '1,200 employers',
+      'Anonymous totals on',
+      'Same as your computer',
+    ]);
+    standing.mode.say('auto-submit');
+    standing.employers.say(0);
+    standing.totals.say(false);
+    expect(facts().slice(1, 4)).toEqual([
+      'Submits for you',
+      'No employers yet',
+      'Anonymous totals off',
+    ]);
+  });
+
+  it('marks the part shown, and only that', () => {
+    show({ ai: 'Ollama' }, { shown: 'privacy' });
+    const current = NAMES.filter((name) => tile(name).element().hasAttribute('aria-current'));
+    expect(current).toEqual(['Privacy and data']);
+    const filled = (name: string) => getComputedStyle(tile(name).element()).backgroundColor;
+    expect(filled('Privacy and data')).not.toBe(filled('Applying'));
+  });
+
+  it('marks “Your AI” as next while none is connected, whichever part is shown', async () => {
+    const standing = show({ ai: null }, { shown: 'look' });
+    await expect.element(tile('Your AI')).toHaveAccessibleDescription('Not connected yet Next');
+    expect(page.getByText('Next').query()).not.toBeNull();
+    standing.ai.say('Your Gemini key');
+    expect(page.getByText('Next').query()).toBeNull();
+    await expect.element(tile('Your AI')).toHaveAccessibleDescription('Your Gemini key');
+  });
+
+  it('keeps a line’s place while it’s being read, so nothing moves as it comes', () => {
+    const standing = show();
+    expect(facts().slice(0, 4)).toEqual(['', '', '', '']);
+    // Not yet known isn't not connected.
+    expect(page.getByText('Next').query()).toBeNull();
+    const before = boxes().map(({ top, height }) => [top, height]);
+    standing.ai.say('Ollama');
+    standing.mode.say('auto-submit');
+    standing.employers.say(16);
+    standing.totals.say(true);
+    expect(boxes().map(({ top, height }) => [top, height])).toEqual(before);
+  });
+
+  it('has all five in a row where there’s room, then the first over two pairs, then one a row', async () => {
+    await page.viewport(1100, 800);
+    onTestFinished(() => page.viewport(414, 896));
+    const rows = () => {
+      const tops = boxes().map(({ top }) => Math.round(top));
+      return [...new Set(tops)].map((top) => tops.filter((each) => each === top).length);
+    };
+    const at = (width: number) => {
+      root?.unmount();
+      document.body.replaceChildren();
+      show({ ai: null, mode: 'auto-submit', employers: 16, totals: true }, { width });
+      const all = boxes();
+      const right = Math.max(...all.map((box) => box.right));
+      // No hole at the end of a row, and none of it past its edge.
+      expect(all[0]?.left).toBe(all[rows()[0] === 5 ? 0 : 1]?.left);
+      expect(right).toBeLessThanOrEqual(
+        width + (document.body.getBoundingClientRect().left || 0) + 1,
+      );
+      return rows();
+    };
+    expect(at(1000)).toEqual([5]);
+    expect(at(916)).toEqual([5]);
+    expect(at(700)).toEqual([1, 2, 2]);
+    expect(at(320)).toEqual([1, 1, 1, 1, 1]);
+  });
+});

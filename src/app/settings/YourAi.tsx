@@ -252,7 +252,7 @@ export function YourAi({
               No AI connected. fillfree still fills everything it knows and asks you the rest.
             </p>
             <div className={styles['more']}>
-              <Button variant="secondary" onPress={onConnect}>
+              <Button variant="primary" onPress={onConnect}>
                 Connect an AI
               </Button>
             </div>

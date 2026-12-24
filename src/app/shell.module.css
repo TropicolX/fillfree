@@ -144,19 +144,6 @@
   align-items: flex-start;
 }
 
-/* Its controls, one under another, the section's width; none while they're still being read. */
-.sectionControls {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  align-items: flex-start;
-  width: 100%;
-}
-
-.sectionControls:empty {
-  display: none;
-}
-
 /* Brought into view where the page opened at its section, with room above it. */
 .sectionTitle {
   margin: 0;

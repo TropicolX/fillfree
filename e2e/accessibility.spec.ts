@@ -1,6 +1,6 @@
-import { RAIL, ROUTES } from '../src/app/router';
+import { RAIL } from '../src/app/router';
 import { expectKeyboardWalk, SCHEMES, violations } from './accessibility';
-import { CALENDARS, fillDashboard, openPage, STORY } from './dashboard-content';
+import { CALENDARS, fillDashboard, openPage, SCREENS, STORY } from './dashboard-content';
 import { expect, test } from './fixtures';
 
 /*
@@ -22,9 +22,9 @@ for (const filled of [false, true]) {
     if (filled) await fillDashboard(page, context, extensionId);
     for (const colorScheme of SCHEMES) {
       await page.emulateMedia({ colorScheme });
-      for (const route of ROUTES) {
-        await openPage(page, extensionId, route, filled);
-        expect.soft(await violations(page), `${route}, ${colorScheme}`).toEqual([]);
+      for (const { name, route, part } of SCREENS) {
+        await openPage(page, extensionId, route, filled, part);
+        expect.soft(await violations(page), `${name}, ${colorScheme}`).toEqual([]);
       }
     }
   });
@@ -90,10 +90,10 @@ test('the keyboard reaches every page’s end, each stop ringed, or a link highl
   await fillDashboard(page, context, extensionId);
   for (const colorScheme of SCHEMES) {
     await page.emulateMedia({ colorScheme });
-    for (const route of ROUTES) {
-      await openPage(page, extensionId, route, true);
+    for (const { name, route, part } of SCREENS) {
+      await openPage(page, extensionId, route, true, part);
       // The skip link and the rail's pages, then at least one of the page's own.
-      await expectKeyboardWalk(page, `${route}, ${colorScheme}`, 1 + RAIL.length);
+      await expectKeyboardWalk(page, `${name}, ${colorScheme}`, 1 + RAIL.length);
     }
     // A thing's own page, its head's ways on the brand ground; an application's has a date field
     // in its next step, whose parts each take Tab.

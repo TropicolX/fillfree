@@ -1,0 +1,69 @@
+import type { Mode } from '../../agent/policy';
+import type { Connections } from '../../ai/connections';
+import { logger } from '../../lib/logger';
+import type { SettingsRepository } from '../../storage/settings';
+import type { TotalsSwitch } from '../../totals/switch';
+import { live, type Live } from '../live';
+import { connectionName } from './connection-name';
+
+/*
+ * How each part of Settings stands now, for its tile's one line (DESIGN 7, "Settings in parts"):
+ * kept read, so it changes as the setting does. Each is read on its own, so one that can't be
+ * leaves the rest, and undefined until it is.
+ */
+
+export interface Standing {
+  /** The name of the AI fillfree uses; null where none is connected. */
+  readonly ai: Live<string | null | undefined>;
+  /** How far fillfree goes with an application. */
+  readonly mode: Live<Mode | undefined>;
+  /** How many employers' boards the feed reads. */
+  readonly employers: Live<number | undefined>;
+  /** Whether the anonymous totals are sent. */
+  readonly totals: Live<boolean | undefined>;
+}
+
+/** Firefox's permission for the totals, read, and followed as it's given or taken away. */
+function followed({ read }: TotalsSwitch, watch: NonNullable<TotalsSwitch['watch']>) {
+  let on: boolean | undefined;
+  return {
+    value: () => on,
+    subscribe: (listener: () => void) => {
+      let over = false;
+      const now = (next: boolean) => {
+        if (over) return;
+        on = next;
+        listener();
+      };
+      const stop = watch(now);
+      read().then(now, (error: unknown) => {
+        logger.warn('Settings: whether the totals are on wasn’t read for its tile', error);
+      });
+      return () => {
+        over = true;
+        stop();
+      };
+    },
+  };
+}
+
+export const standingOf = ({
+  connections,
+  settings,
+  totals,
+}: {
+  connections: Pick<Connections, 'default'>;
+  settings: Pick<SettingsRepository, 'get'>;
+  totals: TotalsSwitch;
+}): Standing => ({
+  ai: live(async () => {
+    const used = await connections.default();
+    return used === undefined ? null : connectionName(used);
+  }, undefined),
+  mode: live(() => settings.get('agentMode'), undefined),
+  employers: live(async () => (await settings.get('feedEmployers')).length, undefined),
+  totals:
+    totals.watch === undefined
+      ? live(() => totals.read(), undefined)
+      : followed(totals, totals.watch),
+});

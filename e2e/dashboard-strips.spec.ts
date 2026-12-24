@@ -436,13 +436,14 @@ test('strips of the settings: every employer shown, and a switch flipped', async
   await fillDashboard(page, context, extensionId);
   // Invented employers, as many as fillfree starts with: this strip opens the whole list.
   await putRecord(page, 'fillfree', 'settings', { key: 'feedEmployers', value: EMPLOYERS });
-  await openPage(page, extensionId, 'settings', true);
+  await openPage(page, extensionId, 'settings', true, 'jobs');
   // The employers' list, not the questions fillfree hasn't asked, which folds too.
   const all = page.locator('button[aria-controls="settings-feed-employers"]');
   await all.scrollIntoViewIfNeeded();
   // From the keyboard, so the pointer isn't left over the row that comes in under it.
   await all.focus();
   await moment(strip(page, 'settings-show-all'), () => all.press('Enter'), GLIDE);
+  await openPage(page, extensionId, 'settings', true, 'privacy');
   const totals = page.getByRole('switch', { name: 'Send anonymous totals once a day' });
   await totals.scrollIntoViewIfNeeded();
   await moment(

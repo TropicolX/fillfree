@@ -11,7 +11,7 @@ import {
 import { ButtonLink } from '../../ui/components/Button';
 import { Field } from '../../ui/components/Field';
 import { useThingTitle } from '../PageHead';
-import { hrefOf, useQuery } from '../router';
+import { settingsAt, useQuery } from '../router';
 import { ThingHead, ThingPage } from '../ThingHead';
 import styles from './report-page.module.css';
 import { figure } from '../../lib/written-in';
@@ -65,7 +65,7 @@ export function ReportPage({
       named={named}
       head={
         <ThingHead
-          back={{ href: hrefOf('settings'), words: 'Back to Settings' }}
+          back={{ href: settingsAt('look'), words: 'Back to Settings' }}
           title="Report a problem"
           titleId={named}
           titleRef={titled}

@@ -3,7 +3,7 @@ import type { Job } from '../../jobs/job';
 import { Highlighter } from '../../ui/components/Brand';
 import { PageHead, type HeadProgress } from '../PageHead';
 import { WeekWords } from '../WeekWords';
-import { hrefOf } from '../router';
+import { CHANGE_FEED, hrefOf } from '../router';
 import type { FitInUse, FitScores } from './fit-scores';
 import { noneWellWords } from './head-words';
 import type { SinceWords } from './since-words';
@@ -116,7 +116,7 @@ export function JobsHead({
             {scored > 0 && (
               <>
                 {' Add employers in your field under Job feed in '}
-                <a href={hrefOf('settings')}>Settings</a>.
+                <a href={CHANGE_FEED}>Settings</a>.
               </>
             )}
           </>

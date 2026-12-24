@@ -18,6 +18,7 @@ import { NewJobs } from '../../app/panel/NewJobs';
 import { sendsFrom } from '../../app/panel/finish-week';
 import { KeptInterviews } from '../../calendars/kept-interviews';
 import { addressOf } from '../../app/onboarding/steps';
+import { settingsAt } from '../../app/router';
 import { browserLanguageModel, readyOnDevice } from '../../ai/adapters/chrome-ai';
 import { chatGptAccount } from '../../ai/chatgpt/browser-account';
 import { Connections, forWork, providerFor } from '../../ai/connections';
@@ -624,7 +625,7 @@ async function start() {
                   onAllowMicrophone={() => {
                     // Settings, at its "Microphone": the browser can ask there, as it can't here.
                     void browser.tabs.create({
-                      url: browser.runtime.getURL('/dashboard.html?focus=microphone#/settings'),
+                      url: `${browser.runtime.getURL('/dashboard.html')}?focus=microphone${settingsAt('privacy')}`,
                     });
                   }}
                 />

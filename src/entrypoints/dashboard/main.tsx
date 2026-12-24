@@ -67,6 +67,7 @@ import { fitInUse } from '../../app/feed/fit-scores';
 import { employerAt } from '../../feed/add-employer';
 import { removeSearch, restoreSearch, saveSearch } from '../../jobs/saved-searches';
 import { pagesFor } from '../../app/pages';
+import { standingOf } from '../../app/settings/standing';
 import { Shell } from '../../app/Shell';
 import { ThemeProvider } from '../../app/theme';
 import { SecretStore } from '../../secrets/secret-store';
@@ -628,6 +629,7 @@ async function start() {
     },
     sites: sitesInUse(),
     microphone: browserMicrophone(),
+    standing: standingOf({ connections, settings, totals: totalsSwitch(getDb()) }),
     ...(focus === 'microphone' || focus === 'next-steps' ? { opensAt: focus } : {}),
     version: browser.runtime.getManifest().version,
     browser: browserOf(navigator.userAgent),
