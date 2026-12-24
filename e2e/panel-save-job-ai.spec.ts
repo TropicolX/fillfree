@@ -58,11 +58,9 @@ test('their AI reads the place and pay a saved job’s page doesn’t give, in o
 
   await expect(panel.getByText('Saved to your applications.')).toBeFocused();
   const saved = panel.getByRole('region', { name: 'Harbour Pilot' });
-  await expect(saved.getByText('Rotterdam', { exact: true })).toBeVisible();
+  // The company is the one the page's title names, and their AI isn't asked for it.
+  await expect(saved.getByText(/^Practice Studio\s·\sRotterdam$/u)).toBeVisible();
   await expect(saved.getByText('€60,000 to €70,000 a year')).toBeVisible();
-  // The stand-in's page names no company of its own, and their AI isn't asked for one.
-  await expect(saved.getByText(/couldn’t find/)).toHaveText(
-    'fillfree couldn’t find its company on the page.',
-  );
+  await expect(saved.getByText(/couldn’t find/)).toHaveCount(0);
   expect(asked).toEqual(['place and pay']);
 });

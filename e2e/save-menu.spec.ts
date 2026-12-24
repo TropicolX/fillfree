@@ -41,7 +41,7 @@ test('the page menu’s reader gives back the job on the page it’s put in, and
   }, `${GREENHOUSE.origin}/*`);
 
   expect(read).toMatchObject({
-    job: { title: 'Harbour Pilot', from: 'page' },
+    job: { title: 'Harbour Pilot', company: 'Practice Studio', from: 'page' },
     address: GREENHOUSE.address,
   });
   expect(await page.content()).toBe(before);
