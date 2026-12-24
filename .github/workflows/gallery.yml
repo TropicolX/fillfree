@@ -1,0 +1,36 @@
+# The design gallery: a picture of every page, setup step and panel state in light and dark, and the
+# frames of what moves, drawn on GitHub's machine rather than locally (`pnpm gallery`). Run it by
+# hand, on any branch (Actions > Gallery > Run workflow, or `gh workflow run gallery.yml --ref
+# <branch>`), then fetch the pictures with `gh run download <run> --name gallery`. They're of
+# invented people and jobs, and are kept for a day. A pull request that changes this file runs it
+# too, so it's tried before it's merged. It isn't a check: no picture is compared with another.
+name: Gallery
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['.github/workflows/gallery.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  gallery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/browsers
+        with:
+          browsers: chromium
+      - run: pnpm gallery
+        env:
+          GALLERY_DIR: ${{ runner.temp }}/gallery
+      # Whatever was drawn, where one picture failed: the rest are still worth looking at.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: gallery
+          path: ${{ runner.temp }}/gallery
+          retention-days: 1
