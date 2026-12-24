@@ -7,8 +7,10 @@ import type { Speech } from '../../ui/components/SayIt';
 import tap from '../../ui/components/tap-card.module.css';
 import { payWords } from '../feed/job-words';
 import { hrefOf } from '../router';
-import type { SavedJob } from './saving';
+import { NamedJob } from './NamedJob';
+import type { SavedJob, Saving } from './saving';
 import styles from './saving.module.css';
+import { useFitOf } from './use-fit-of';
 import { WhyOnSave } from './WhyOnSave';
 import { DOT } from '../../lib/text';
 
@@ -66,17 +68,20 @@ export function OpenIt({
 /**
  * A job just saved from the page beside the panel, in the place of what was there: the line that
  * says so, which takes focus so it's read out, with the way to its page in the dashboard beside
- * it, as a job kept already has; the job as it was read, what its page didn't show, and what drew
- * them to it, in a card of its own. "Skip", or "Done" once they've said something, puts the
- * panel back as it was.
+ * it, as a job kept already has; the job as it was read, with its fit score, what its page didn't
+ * show, and what drew them to it, in a card of its own. "Skip", or "Done" once they've said
+ * something, puts the panel back as it was.
  */
 export function JobSaved({
   job,
+  fitOf,
   keepWhy,
   speech,
   onDone,
 }: {
   job: SavedJob;
+  /** The fit of the job an application is for, by its ID; none is shown where it's left out. */
+  fitOf?: Saving['fitOf'];
   /** Keeps what drew them to a job on its application, by its ID: whether it did. */
   keepWhy: (id: string, why: Why | undefined) => Promise<boolean>;
   speech?: Speech | undefined;
@@ -84,6 +89,7 @@ export function JobSaved({
 }) {
   const said = useRef<HTMLParagraphElement>(null);
   const heading = useId();
+  const fit = useFitOf(fitOf, job.id);
   useEffect(() => {
     said.current?.focus();
   }, []);
@@ -98,13 +104,12 @@ export function JobSaved({
         </p>
         <OpenIt id={job.id} inLine />
       </div>
-      <div className={styles['job']}>
-        <h2 id={heading} className={styles['title']}>
-          {job.title}
-        </h2>
-        {at !== '' && <p className={styles['meta']}>{at}</p>}
-        {job.pay !== undefined && <p className={styles['meta']}>{payWords(job.pay)}</p>}
-      </div>
+      <NamedJob
+        id={heading}
+        title={job.title}
+        lines={[...(at === '' ? [] : [at]), ...(job.pay === undefined ? [] : [payWords(job.pay)])]}
+        score={fit?.score}
+      />
       {missing !== undefined && <p className={styles['missing']}>{missing}</p>}
       <WhyOnSave keep={(why) => keepWhy(job.id, why)} speech={speech} onDone={onDone} />
     </section>

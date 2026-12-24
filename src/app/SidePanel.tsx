@@ -298,6 +298,7 @@ export function SidePanel({
         {fromMenu !== undefined && (
           <JobSaved
             job={fromMenu}
+            fitOf={saving?.fitOf}
             keepWhy={saved.keepWhy}
             speech={speech}
             onDone={() => {
@@ -371,6 +372,7 @@ export function SidePanel({
           saved.pressed.is === 'saved' && (
             <JobSaved
               job={saved.pressed.job}
+              fitOf={saving?.fitOf}
               keepWhy={saved.keepWhy}
               speech={speech}
               onDone={() => {

@@ -10,6 +10,7 @@ import { DashboardAddress } from '../../errors/Failure';
 import { SidePanel } from '../SidePanel';
 import type { Application, Seen } from './application';
 import { panel, settled, TITLE } from './application-world';
+import type { FitHere } from './fit-here';
 import { missingWords } from './JobSaved';
 import type { KeptJob, Saved, SavedJob, Saving } from './saving';
 
@@ -44,6 +45,15 @@ const KEPT: KeptJob = {
   stage: 'applied',
 };
 
+/** A fit of `score`, with something in each of its lists. */
+const fitOf = (score: number, named?: string): FitHere => ({
+  score,
+  fits: [{ kind: 'terms', terms: ['Tidal modelling'] }],
+  gaps: [{ kind: 'years', asked: 7, have: 4 }],
+  words: ['bridge simulators'],
+  named,
+});
+
 /** A stand-in for the panel's side of the page, seeing what it's given until told otherwise. */
 function beside(first: Seen) {
   let seen = first;
@@ -67,8 +77,14 @@ function beside(first: Seen) {
   return { application, see };
 }
 
-/** A stand-in for saving: what's kept, and each save answered when the test says. */
-function savingOf(kept: Readonly<Record<string, KeptJob>> = {}) {
+/**
+ * A stand-in for saving: what's kept at each address, the fit of each application by its ID, and
+ * each save answered when the test says.
+ */
+function savingOf(
+  kept: Readonly<Record<string, KeptJob>> = {},
+  fits: Readonly<Record<string, FitHere | Promise<FitHere | undefined>>> = {},
+) {
   const looked: string[] = [];
   const answers: ((saved: Saved) => void)[] = [];
   const saving: Saving = {
@@ -78,6 +94,7 @@ function savingOf(kept: Readonly<Record<string, KeptJob>> = {}) {
     },
     keepWhy: () => Promise.resolve(true),
     whyAt: () => Promise.resolve(undefined),
+    fitOf: (id) => Promise.resolve(fits[id]),
     save: () =>
       new Promise((answer) => {
         answers.push(answer);
@@ -107,6 +124,8 @@ const draw = (application: Application, saving: Saving) => {
 
 const asking = (at: string): Seen => ({ is: 'ask', tabId: 7, page: at });
 const state = () => page.getByRole('region', { name: /^on LinkedIn, you/ });
+/** A job kept already, in its own place under the card. */
+const keptJob = () => page.getByRole('article', { name: 'Second Officer' });
 const saveButton = () => page.getByRole('button', { name: 'Save this job' });
 
 describe('saving the job open on LinkedIn', () => {
@@ -166,16 +185,13 @@ describe('saving the job open on LinkedIn', () => {
     await expect.element(page.getByRole('button', { name: 'Skip' })).toHaveFocus();
 
     await userEvent.keyboard('{Enter}');
-    await expect.element(state()).toMatchTextContent(/In your applications/);
     // The line that says so takes the focus "Skip" had, so the keyboard keeps its place.
-    await expect.element(state().getByRole('status')).toHaveFocus();
+    await expect.element(keptJob().getByRole('status')).toHaveFocus();
     await expect
-      .element(state().getByRole('status'))
-      .toHaveTextContent(
-        'In your applications, at Saved: Second Officer at Brightwater Ports.Open it',
-      );
+      .element(keptJob())
+      .toHaveTextContent('In your applications, at SavedOpen itSecond OfficerBrightwater Ports');
     await expect
-      .element(state().getByRole('link', { name: 'Open it' }))
+      .element(keptJob().getByRole('link', { name: 'Open it' }))
       .toHaveAttribute('href', `${DASHBOARD}#/applications/a1`);
     expect(saveButton().elements()).toHaveLength(0);
     await expect
@@ -217,13 +233,15 @@ describe('saving the job open on LinkedIn', () => {
     });
     draw(application, saving);
     await expect
-      .element(state().getByRole('status'))
-      .toHaveTextContent('In your applications, at Interviewing: Second Officer.Open it');
+      .element(keptJob())
+      .toHaveTextContent('In your applications, at InterviewingOpen itSecond Officer');
 
+    // An application begun by an answer has no listing: where it stands, and nothing to name.
     see(asking(OTHER_JOB));
     await expect
-      .element(state().getByRole('status'))
+      .element(page.getByRole('status'))
       .toMatchTextContent(/^In your applications, at SavedOpen it$/u);
+    expect(page.getByRole('article').elements()).toHaveLength(0);
   });
 
   it('says a job is in their applications already, from any list it’s open in', async () => {
@@ -232,19 +250,80 @@ describe('saving the job open on LinkedIn', () => {
     const { saving, looked } = savingOf({ [JOB_PAGE]: KEPT });
     draw(application, saving);
 
-    // By name: nothing else on the brand ground says which job it is.
+    // By name, in a place of its own: nothing else there says which job it is.
     await expect
-      .element(state().getByRole('status'))
-      .toHaveTextContent(
-        'In your applications, at Applied: Second Officer at Brightwater Ports.Open it',
-      );
+      .element(keptJob())
+      .toHaveTextContent('In your applications, at AppliedOpen itSecond OfficerBrightwater Ports');
+    expect(state().element().contains(keptJob().element())).toBe(false);
     await expect
-      .element(state().getByRole('link', { name: 'Open it' }))
+      .element(keptJob().getByRole('link', { name: 'Open it' }))
       .toHaveAttribute('href', `${DASHBOARD}#/applications/a1`);
     expect(saveButton().elements()).toHaveLength(0);
     expect(looked).toEqual([JOB_PAGE]);
     // Found on a visit, it leaves the focus where it was.
     expect(document.activeElement).toBe(document.body);
+  });
+
+  it('says how they fit a job kept already, under its name, and shows its score', async () => {
+    const { application } = beside(asking(JOB_PAGE));
+    const { saving } = savingOf({ [JOB_PAGE]: KEPT }, { a1: fitOf(82, 'Harbour work') });
+    draw(application, saving);
+
+    await expect.element(keptJob()).toBeVisible();
+    await expect.element(keptJob().getByText('Fit 82 of 100')).toBeVisible();
+    await expect.element(keptJob()).toMatchTextContent(/Tidal modelling, which it asks for/u);
+    await expect.element(keptJob()).toMatchTextContent(/7 years; your roles add up to 4/u);
+    await expect.element(keptJob()).toMatchTextContent(/bridge simulators/u);
+    // Which profile it's against, where they keep more than one.
+    await expect.element(keptJob()).toMatchTextContent(/from Harbour work and the posting/u);
+  });
+
+  it('shows a kept job whole, once its fit is worked out, and nothing of it before', async () => {
+    const { application } = beside(asking(JOB_PAGE));
+    const { promise, resolve } = Promise.withResolvers<FitHere | undefined>();
+    const { saving } = savingOf({ [JOB_PAGE]: KEPT }, { a1: promise });
+    draw(application, saving);
+
+    // Found kept, so there's nothing to save; its fit isn't known yet.
+    await expect.poll(() => saveButton().elements().length).toBe(0);
+    expect(keptJob().elements()).toHaveLength(0);
+
+    resolve(fitOf(41));
+    await expect.element(keptJob().getByText('Fit 41 of 100')).toBeVisible();
+  });
+
+  it('keeps one job’s fit off another, open next, while that one’s is worked out', async () => {
+    const { application, see } = beside(asking(JOB_PAGE));
+    const { promise, resolve } = Promise.withResolvers<FitHere | undefined>();
+    const { saving, looked } = savingOf(
+      { [JOB_PAGE]: KEPT, [OTHER_JOB]: { ...KEPT, id: 'a2', title: 'Harbour Pilot' } },
+      { a1: fitOf(82), a2: promise },
+    );
+    draw(application, saving);
+    await expect.element(keptJob().getByText('Fit 82 of 100')).toBeVisible();
+
+    see(asking(OTHER_JOB));
+
+    // Found kept, so "Save this job" goes, and nothing shows till its own fit is known.
+    await expect.poll(() => looked).toEqual([JOB_PAGE, OTHER_JOB]);
+    await expect.poll(() => saveButton().elements().length).toBe(0);
+    expect(page.getByRole('article').elements()).toHaveLength(0);
+
+    resolve(undefined);
+    const other = page.getByRole('article', { name: 'Harbour Pilot' });
+    await expect.element(other).toBeVisible();
+    expect(other.getByText(/^Fit \d/u).elements()).toHaveLength(0);
+  });
+
+  it('shows a job’s score as it’s saved', async () => {
+    const { application } = beside(asking(JOB_PAGE));
+    const { saving, answer } = savingOf({}, { a1: fitOf(82) });
+    draw(application, saving);
+    await saveButton().click();
+    answer({ is: 'saved', job: SAVED });
+
+    const saved = page.getByRole('region', { name: 'Second Officer' });
+    await expect.element(saved.getByText('Fit 82 of 100')).toBeVisible();
   });
 
   it('offers nothing to save where no job is open', async () => {

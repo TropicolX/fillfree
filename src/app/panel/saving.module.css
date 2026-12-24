@@ -64,10 +64,18 @@
   font: var(--type-small);
 }
 
-/* On the brand ground, in the sentence's own type: the small type sat too small beside its link. */
-[data-surface='brand'] .kept {
-  color: var(--brand-muted);
-  font: var(--type-question);
+/* A job kept, in its own place under LinkedIn's card: its name with its score, then its fit. */
+.keptHere {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+/* Where it stands over its name, across the whole width: "Open it" ends that line at 320 too. */
+.keptJob {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
 }
 
 /* A job just saved, in the state's place: the line that says so, the job, and the ways on. */
@@ -118,12 +126,21 @@
   padding-inline: var(--space-6);
 }
 
-/* The job as it was read: its title, then where and what it pays, close under it. */
+/* A job by name, with its fit score at the end, as the panel's heading has one beside a form. */
+.named {
+  display: flex;
+  gap: var(--space-4);
+  align-items: flex-start;
+  align-self: stretch;
+  justify-content: space-between;
+}
+
+/* Its title, then where and what it pays, close under it. */
 .job {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  max-width: 100%;
+  min-width: 0;
 }
 
 /* A title can be long: it wraps, at any width. */

@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { giveResume } from './onboarding-steps';
 import { findTraces } from './page-traces';
+import { withPilot } from './panel-page';
 import { LINKEDIN, openStandIn, panelBeside, runStatus, siteSaw, type StandIn } from './sites';
 
 /*
@@ -343,6 +344,10 @@ test.describe('saving the job open on the LinkedIn stand-in', () => {
     await panel.getByRole('button', { name: 'Skip' }).click();
     await expect(panel.getByText('In your applications')).toBeVisible();
     await expect(panel.getByRole('button', { name: 'Save this job' })).toHaveCount(0);
+    // Under its name, and no score, as there's no profile to measure.
+    const kept = panel.getByRole('article', { name: 'Harbour Pilot' });
+    await expect(kept).toContainText('Practice Studio');
+    await expect(kept.getByText(/^Fit /u)).toHaveCount(0);
     // Opened again, the panel knows from the address alone.
     await panel.reload();
     await expect(panel.getByText('In your applications')).toBeVisible();
@@ -350,5 +355,29 @@ test.describe('saving the job open on the LinkedIn stand-in', () => {
     const dashboard = await context.newPage();
     await dashboard.goto(address ?? '');
     await expect(dashboard.getByRole('heading', { name: 'Harbour Pilot' })).toBeVisible();
+  });
+
+  test('says how a pilot fits the job, as it’s saved and beside it after', async ({
+    context,
+    page,
+    extensionId,
+  }) => {
+    await page.goto(`chrome-extension://${extensionId}/dashboard.html`);
+    await withPilot(page);
+    const { panel } = await panelBeside(context, extensionId, LINKEDIN);
+
+    await panel.getByRole('button', { name: 'Save this job' }).click();
+    const saved = panel.getByRole('region', { name: 'Harbour Pilot' });
+    await expect(saved.getByText('Fit 85 of 100')).toBeVisible();
+
+    await panel.getByRole('button', { name: 'Skip' }).click();
+    const kept = panel.getByRole('article', { name: 'Harbour Pilot' });
+    await expect(kept.getByText('Fit 85 of 100')).toBeVisible();
+    await expect(kept.getByRole('listitem').first()).toHaveText(
+      'Your roles include Deputy Harbour Pilot, its title.',
+    );
+    // From what was kept of it: opened again, nothing on the page is read.
+    await panel.reload();
+    await expect(kept.getByText('Fit 85 of 100')).toBeVisible();
   });
 });
