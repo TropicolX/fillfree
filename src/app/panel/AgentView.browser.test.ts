@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import { withMotion } from '../../ui/browser-test-motion';
 import type { LogEntry } from '../../ui/components/ActivityLog';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import { plan } from '../../engine/plan';
@@ -448,6 +449,21 @@ describe('the agent’s run in the side panel', () => {
     );
     await expect.element(card.getByRole('button', { name: 'Show me' })).toBeVisible();
     expect(card.getByText('Not on the page').elements()).toHaveLength(0);
+  });
+
+  it('asks once the run has been seen stopped, its head folding with the card (DESIGN 7)', async () => {
+    await withMotion();
+    const { draw } = show({ title: TITLE, state: { is: 'working', lines: [] } });
+    const card = page.getByRole('region', { name: 'One for you' });
+    const size = () =>
+      getComputedStyle(page.getByRole('heading', { name: TITLE }).element()).fontSize;
+
+    draw(ended({ why: 'asked', ask: { fields: [{ id: 'e1', words: 'Notice period' }] } }));
+    expect(card.query()).toBeNull();
+    expect(size()).toBe('26px');
+
+    await expect.element(card).toBeVisible();
+    expect(size()).toBe('14px');
   });
 
   it('keeps “Show me” level with a question’s first line, however long the question is (DESIGN 6)', async () => {

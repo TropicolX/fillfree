@@ -89,6 +89,8 @@ describe('the panel’s head while a card asks', () => {
     expect(getComputedStyle(name).fontSize).toBe('14px');
     expect(Math.abs(topOf(far.element()) - topOf(name))).toBeLessThan(3);
     expect(topOf(list().element()) - topOf(name)).toBeLessThan(before / 3);
+    const line = name.closest('header')?.getBoundingClientRect().bottom ?? Number.NaN;
+    expect(topOf(list().element()) - line).toBeCloseTo(8, 0);
     expect(topOf(card().element()) - topOf(name)).toBeLessThan(60);
 
     // Four contact details to one question: four times as wide.
@@ -132,16 +134,19 @@ describe('the panel’s head while a card asks', () => {
   it('waits till a fill has been seen finished, then makes way for its question in one go', async () => {
     await withMotion();
     const made = await beside();
-    // Each frame from the fill's end: the head's size, and whether the card is there.
-    const frames: { at: number; size: string; card: boolean }[] = [];
+    // Each frame from the fill's end: the head's size, whether the card is there, and how far the
+    // sections are faded in.
+    const frames: { at: number; size: string; card: boolean; rows: string }[] = [];
     let watching = true;
     const watch = () => {
       const title = heading().query();
-      if (title !== null) {
+      const rows = list().query()?.parentElement;
+      if (title !== null && rows !== null && rows !== undefined) {
         frames.push({
           at: performance.now(),
           size: getComputedStyle(title).fontSize,
           card: card().query() !== null,
+          rows: getComputedStyle(rows).opacity,
         });
       }
       if (watching) requestAnimationFrame(watch);
@@ -159,6 +164,8 @@ describe('the panel’s head while a card asks', () => {
     expect((frames[asked]?.at ?? 0) - ended).toBeGreaterThan(400);
     // Folded with the card, on the same frame: never one without the other.
     expect(frames.every((frame) => frame.card === (frame.size === '14px'))).toBe(true);
+    // Till then the rows are as the run left them, not faded in afresh.
+    expect(frames.slice(0, asked).every((frame) => frame.rows === '1')).toBe(true);
   });
 
   it('has “Save this job” under what fillfree did, not in the head', async () => {

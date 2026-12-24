@@ -118,7 +118,11 @@ describe('the agent’s stop for the person’s answers, on the panel’s cards'
 
     // Never the question it didn't stop on.
     await expect.element(card().getByText('Go on with the application?')).toBeVisible();
-    await expect.element(page.getByText('Your answers are in.')).toBeVisible();
+    // Its own card asks now, so the head stays folded, and the line says what the card is for.
+    const said = page.getByText('Your answers are in.').element();
+    expect(said.getBoundingClientRect().height).toBeGreaterThan(10);
+    const name = page.getByRole('heading', { level: 1 }).element();
+    expect(getComputedStyle(name).fontSize).toBe('14px');
     await expect.element(page.getByText(SPONSORSHIP)).not.toBeInTheDocument();
     await userEvent.click(card().getByRole('button', { name: 'Carry on' }));
     expect(pressed).toEqual(['carry on']);
