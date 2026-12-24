@@ -5,11 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished } from 'vit
 import { commands, page, userEvent, type Locator } from 'vitest/browser';
 import { seen, tapped } from '../../ui/components/row-ways.fixture';
 import { Job, SAVED_FROM_PAGE } from '../../jobs/job';
-import type { QueueItem } from '../../queue/item';
+import { QueueItem } from '../../queue/item';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { withMotion } from '../../ui/browser-test-motion';
 import { ShownAt } from '../../errors/Failure';
+import { setLogSink } from '../../lib/logger';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import {
   removeSearch,
@@ -25,6 +26,7 @@ import type { SettingsRepository } from '../../storage/settings';
 import type { NewJobs } from '../new-jobs';
 import type { FitInUse, PostingsOf } from './fit-scores';
 import { JobsPage, type FeedServices } from './JobsPage';
+import type { Queueing } from './QueueAction';
 import type { SavedSearchServices } from './SavedSearches';
 
 /* The feed's page, over made-up jobs and stand-ins for what it reads. */
@@ -79,18 +81,64 @@ function counting() {
   return { fresh, arrive, seen: () => seen, seenAt };
 }
 
-/** The queue as the page reads it, with what's added kept in `added`. */
-function queueOf(queued: ReadonlyMap<string, QueueItem['state']> = new Map(), fails = false) {
+/** The queue as the page reads it, kept in memory, with what's added in `added`. */
+function queueOf(
+  queued: ReadonlyMap<string, QueueItem['state']> = new Map(),
+  { fails = false, reads = true, takeOut }: QueueLike = {},
+) {
   const added: string[] = [];
-  return {
-    queued: { subscribe: () => () => undefined, value: () => queued },
-    addToQueue: (each: Job) => {
+  const listeners = new Set<() => void>();
+  let now = queued;
+  const set = (jobId: string, state?: QueueItem['state']) => {
+    const next = new Map(now);
+    if (state === undefined) next.delete(jobId);
+    else next.set(jobId, state);
+    now = next;
+    if (reads) for (const each of listeners) each();
+  };
+  const queueing: Queueing = {
+    add: (each) => {
       if (fails) return Promise.reject(new Error('The queue can’t be written to.'));
       added.push(each.title);
-      return Promise.resolve();
+      set(each.id, 'waiting');
+      return Promise.resolve(
+        QueueItem.parse({
+          id: `q-${each.id}`,
+          createdAt: 1,
+          updatedAt: 1,
+          jobId: each.id,
+          address: each.listing,
+          title: each.title,
+        }),
+      );
     },
+    takeOut:
+      takeOut ??
+      ((item) => {
+        if (item.jobId !== undefined) set(item.jobId);
+        return Promise.resolve(item);
+      }),
+  };
+  return {
+    queued: {
+      subscribe: (listener: () => void) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+      value: () => now,
+    },
+    queueing,
     added,
   };
+}
+
+/** What the stand-in queue does otherwise than keep a job and take it out again. */
+interface QueueLike {
+  /** Whether a job can't be kept in it. */
+  fails?: boolean;
+  /** Whether the page reads it again as it changes. */
+  reads?: boolean;
+  takeOut?: Queueing['takeOut'];
 }
 
 /**
@@ -164,7 +212,7 @@ function show(
           fresh: counted.fresh,
           lookUp,
           queued: queue.queued,
-          addToQueue: queue.addToQueue,
+          queueing: queue.queueing,
           searches,
           ...fit,
         }),
@@ -381,6 +429,7 @@ describe('the feed’s page', () => {
         ['j2', 'paused'],
         ['j3', 'ended'],
       ]),
+      { reads: false },
     );
     // Newest first: a board's job, one in the queue, one the queue is done with, and one whose
     // application page isn't known.
@@ -399,13 +448,15 @@ describe('the feed’s page', () => {
     );
 
     expect(queue.added).toEqual(['Fleet Planner 4']);
-    // Added but not yet read again as queued (the stand-in's read never changes), its press stays
-    // off, so a second press can't add the job twice.
+    // Added but not yet read again as queued, as the stand-in never is here, its press stays off, so
+    // a second press can't add the job twice.
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(
       rows().first().getByRole('button', { name: 'Add to queue: Fleet Planner 4' }).element(),
     ).toBeDisabled();
-    await expect.element(rows().nth(1)).toMatchTextContent(/In your queue/);
+    await expect
+      .element(rows().nth(1).getByRole('link', { name: 'In your queue: Fleet Planner 2' }))
+      .toHaveAttribute('href', '#/applications');
     for (const row of [rows().nth(2), rows().nth(3)]) {
       await expect
         .element(row.getByRole('button', { name: /^Add to queue: / }))
@@ -687,7 +738,7 @@ describe('the feed’s page', () => {
       sourceId: 'northwind/4',
       listing: 'https://job-boards.greenhouse.io/northwind/jobs/4',
     });
-    show(() => Promise.resolve([onBoard]), 0, undefined, queueOf(new Map(), true));
+    show(() => Promise.resolve([onBoard]), 0, undefined, queueOf(new Map(), { fails: true }));
 
     await userEvent.hover(rows().first());
     await userEvent.click(page.getByRole('button', { name: 'Add to queue: Fleet Planner 4' }));
@@ -696,6 +747,152 @@ describe('the feed’s page', () => {
       .element(page.getByRole('button', { name: 'Couldn’t add it. Try again: Fleet Planner 4' }))
       .toHaveTextContent('Couldn’t add it. Try again');
     await expectReportIt('E126', 'jobs');
+  });
+});
+
+describe('queueing a job from the Jobs page', () => {
+  afterEach(() => {
+    history.replaceState(null, '', `${location.pathname}${location.search}`);
+    document.documentElement.removeAttribute('style');
+  });
+
+  /** Two jobs on a board that can be queued, newest first: "Fleet Planner 2", then 1. */
+  const two = () =>
+    Promise.resolve(
+      [2, 1].map((id) =>
+        job(id, 100 + id, {
+          source: 'greenhouse',
+          sourceId: `northwind/${String(id)}`,
+          listing: `https://job-boards.greenhouse.io/northwind/jobs/${String(id)}`,
+        }),
+      ),
+    );
+  const add = (within: Locator) => within.getByRole('button', { name: /^Add to queue: / });
+  const inQueue = (within: Locator) => within.getByRole('link', { name: /^In your queue: / });
+  /** The check before the words. */
+  const check = (within: Locator) =>
+    inQueue(within).element().parentElement?.querySelector('svg[aria-hidden]');
+  const undo = () => page.getByRole('button', { name: 'Undo' });
+  /** Its way shows, and takes a press, once the pointer is on its row. */
+  const press = async (row: Locator) => {
+    await userEvent.hover(row);
+    await userEvent.click(add(row));
+  };
+
+  it('says it’s in with a check where the press was, and “Undo” takes it out again, focus along with it', async () => {
+    show(two, 0, undefined, queueOf());
+    const first = rows().first();
+    await press(first);
+
+    await expect.element(inQueue(first)).toHaveFocus();
+    await expect.element(inQueue(first)).toHaveAttribute('href', '#/applications');
+    expect(check(first)).toBeInstanceOf(SVGElement);
+    await expect.element(page.getByText('Added to your queue.')).toBeVisible();
+    // It stays as the pointer goes, where "Add to queue" would go too.
+    await userEvent.hover(page.getByText('2 jobs', { exact: true }));
+    await expect.poll(() => seen(inQueue(first).element())).toBe(1);
+    await expect.element(add(rows().nth(1))).toBeInTheDocument();
+
+    await userEvent.click(undo());
+
+    await expect.element(add(first)).toHaveFocus();
+    await expect.element(inQueue(first)).not.toBeInTheDocument();
+    await expect.element(page.getByText('Added to your queue.')).not.toBeInTheDocument();
+  });
+
+  it('pops the check only where a press just put the job in', async () => {
+    await withMotion();
+    // Slowed, to find it partway.
+    document.documentElement.style.setProperty('--moment-pop', '4000ms');
+    show(two, 0, undefined, queueOf(new Map([['j1', 'waiting']])));
+    const moving = (row: Locator) => check(row)?.getAnimations().length;
+    await expect.element(inQueue(rows().nth(1))).toBeVisible();
+    expect(moving(rows().nth(1))).toBe(0);
+
+    await press(rows().first());
+
+    await expect.element(inQueue(rows().first())).toBeInTheDocument();
+    expect(moving(rows().first())).toBe(1);
+    expect(moving(rows().nth(1))).toBe(0);
+  });
+
+  it('keeps it in the queue where fillfree started on it before “Undo”, and says so', async () => {
+    show(
+      two,
+      0,
+      undefined,
+      queueOf(new Map(), { takeOut: () => Promise.resolve('started' as const) }),
+    );
+    await press(rows().first());
+    await userEvent.click(undo());
+
+    await expect.element(page.getByText('fillfree has already started on that one.')).toBeVisible();
+    await expect.element(inQueue(rows().first())).toBeVisible();
+  });
+
+  it('says so where “Undo” couldn’t take it out, with the way to try again', async () => {
+    let fails = true;
+    const kept = queueOf();
+    const queue = {
+      ...kept,
+      queueing: {
+        ...kept.queueing,
+        takeOut: (item: QueueItem) =>
+          fails
+            ? Promise.reject(new Error('The queue can’t be written to.'))
+            : kept.queueing.takeOut(item),
+      },
+    };
+    const restore = setLogSink(() => undefined);
+    onTestFinished(restore);
+    show(two, 0, undefined, queue);
+    await press(rows().first());
+    await userEvent.click(undo());
+
+    await expect
+      .element(page.getByText(/^fillfree couldn’t take that out of your queue\. Try again\..*E189/))
+      .toBeVisible();
+    await expect.element(inQueue(rows().first())).toBeVisible();
+
+    fails = false;
+    await userEvent.click(undo());
+    await expect.element(add(rows().first())).toHaveFocus();
+  });
+
+  it('says the same on the job’s own page and beside the list, in the place of “Add to queue”', async () => {
+    history.replaceState(null, '', '#/jobs/j2');
+    show(two, 0, undefined, queueOf());
+    const article = page.getByRole('article', { name: 'Fleet Planner 2' });
+    await expect.element(article.getByText('or', { exact: true })).toBeVisible();
+    await userEvent.click(add(article));
+    await expect.element(inQueue(article)).toHaveFocus();
+    // Where it stands, not another way instead of "Apply".
+    await expect.element(article.getByText('or', { exact: true })).not.toBeInTheDocument();
+    expect(getComputedStyle(inQueue(article).element()).color).toBe(token('--brand-text'));
+    await userEvent.click(undo());
+    await expect.element(add(article)).toHaveFocus();
+
+    await page.viewport(1_600, 900);
+    try {
+      await expect.element(rows().first()).toBeVisible();
+      const place = add(article).element().getBoundingClientRect();
+      await userEvent.click(add(article));
+      await expect.element(inQueue(article)).toHaveFocus();
+      const now = inQueue(article).element().getBoundingClientRect();
+      expect(now.left).toBeCloseTo(place.left, 0);
+      expect(now.height).toBe(place.height);
+      // And its row says it's in, where its pay was, its check before the words on their line.
+      await expect.element(rows().first()).toMatchTextContent(/In your queue$/);
+      const said = rows().first().getByText('In your queue', { exact: true }).element();
+      const mark = said.querySelector('svg')?.getBoundingClientRect() ?? new DOMRect();
+      const line = said.getBoundingClientRect();
+      expect(mark.width).toBeGreaterThan(0);
+      expect(mark.top).toBeGreaterThanOrEqual(line.top);
+      expect(mark.bottom).toBeLessThanOrEqual(line.bottom);
+      expect(line.height).toBeLessThan(24);
+    } finally {
+      await page.viewport(414, 896);
+    }
   });
 });
 

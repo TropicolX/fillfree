@@ -292,7 +292,7 @@
   --rail-mark-height: 18px;
   --feed-row: 96px; /* added: a job's row in the feed, two lines of title and one of who and where */
   --feed-fit: 56px; /* added: the feed's column of fit scores, wide enough for "100" */
-  --feed-ways: 184px; /* added: its column of ways, wide enough for "Add to queue" and "Apply" */
+  --feed-ways: 200px; /* added: its column of ways, wide enough for "In your queue" and "Apply" */
   --feed-mark: 44px; /* added: a job's tile with its company's initials, in the feed */
   --card-mark: 32px; /* added: an application's tile with its company's initials, on the board */
   --fit-bar-width: 44px; /* added: the bar under a row's fit, out of 100 */

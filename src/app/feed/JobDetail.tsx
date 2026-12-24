@@ -28,7 +28,7 @@ import { FoundOn } from './FoundOn';
 import styles from './feed.module.css';
 import { payWords, postedWords, workplaceWords } from './job-words';
 import { PostingView } from './PostingView';
-import { QueueAction, queueOffered } from './QueueAction';
+import { QueueAction, queueOffered, type Queueing } from './QueueAction';
 import { SentAction } from './SentAction';
 import { DOT } from '../../lib/text';
 import { jobsAddress } from './search-address';
@@ -73,7 +73,7 @@ export function JobDetail({
   queued,
   sent,
   learned,
-  add,
+  queueing,
   atCompany,
   addressOf,
 }: {
@@ -113,7 +113,8 @@ export function JobDetail({
    * while the board's read, when what Apply does is left out, so it never shows only to go.
    */
   learned: boolean | undefined;
-  add: (job: Job) => Promise<unknown>;
+  /** Puts a job in the queue, and takes it out again. */
+  queueing: Queueing;
   /** The feed's other jobs at its company, newest first: none beside the list, which has them. */
   atCompany: readonly Job[];
   /** A job's address on the page, the list's search kept. */
@@ -184,7 +185,7 @@ export function JobDetail({
   const look = beside ? 'detail' : 'head';
   const apply = job !== 'gone' && <ApplyAction job={job} find={find} look={look} />;
   const queue = job !== 'gone' && queueOffered(job, queued) && (
-    <QueueAction job={job} queued={queued} add={add} look={look} />
+    <QueueAction job={job} queued={queued} queueing={queueing} look={look} />
   );
   const ways =
     job === 'gone' ? undefined : sent !== undefined ? (
@@ -197,13 +198,9 @@ export function JobDetail({
     ) : (
       // "In your queue", once it's in, says where it stands, so no "or" before it.
       <HeadWays
-        main={
-          <>
-            {apply}
-            {queued !== undefined && queue}
-          </>
-        }
-        others={queued === undefined && queue !== false ? queue : undefined}
+        main={apply}
+        others={queue === false ? undefined : queue}
+        or={queued === undefined}
       />
     );
   // What Apply does, where it opens a form, until they've applied from fillfree once: the others

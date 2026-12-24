@@ -12,6 +12,9 @@ import type { Lined } from './queue-view';
  * the row that takes its place, and back to the row with "Undo".
  */
 
+/** Said where fillfree starts on a job in the moment it's taken out, so it stays in the queue. */
+export const ALREADY_STARTED = 'fillfree has already started on that one.';
+
 /** Where focus goes once the queue shows the change. */
 interface Follow {
   /** Whether it does. */
@@ -81,7 +84,7 @@ export function useTakingOut({
     // Gone already, as from another tab, the page reads it gone, with nothing to put back.
     if (taken === 'gone') return;
     if (taken === 'started') {
-      showToast({ text: 'fillfree has already started on that one.' });
+      showToast({ text: ALREADY_STARTED });
       return;
     }
     const back = taken;

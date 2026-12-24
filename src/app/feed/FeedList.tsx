@@ -9,7 +9,7 @@ import { CompanyMark } from '../CompanyMark';
 import { ApplyAction } from './ApplyAction';
 import { FoundOn } from './FoundOn';
 import type { FitScores } from './fit-scores';
-import { QueueAction, queueOffered } from './QueueAction';
+import { QueueAction, QueuedMark, queueOffered, type Queueing } from './QueueAction';
 import { SentAction } from './SentAction';
 import ways from '../../ui/components/row-ways.module.css';
 import styles from './feed.module.css';
@@ -73,7 +73,7 @@ export function FeedList({
   find,
   queued,
   sent,
-  add,
+  queueing,
   scores,
   fitColumn = false,
   addressOf,
@@ -107,8 +107,8 @@ export function FeedList({
   queued: ReadonlyMap<string, QueueItem['state']>;
   /** Each job's application that has gone, by the job's ID: where it stands takes the ways' place. */
   sent: ReadonlyMap<string, Pick<Card, 'id' | 'stage'>>;
-  /** Adds a job's application to the end of the queue. */
-  add: (job: Job) => Promise<unknown>;
+  /** Puts a job in the queue, and takes it out again. */
+  queueing: Queueing;
 }) {
   const list = useRef<HTMLOListElement>(null);
   // Read once, as the list first draws: the tokens don't change under it.
@@ -203,7 +203,11 @@ export function FeedList({
                 <span>In your applications</span> <span>at {STAGE_NAMES[gone.stage]}</span>
               </Standing>
             ) : picking && inQueue !== undefined && queueOffered(job, inQueue) ? (
-              <Standing>In your queue</Standing>
+              <Standing>
+                <span className={styles['standsQueued']}>
+                  <QueuedMark /> In your queue
+                </span>
+              </Standing>
             ) : (
               <Figures job={job} readAt={readAt} />
             )}
@@ -211,7 +215,7 @@ export function FeedList({
               <div className={styles['ways']} data-glide data-fades-out>
                 {gone === undefined ? (
                   <>
-                    <QueueAction job={job} queued={inQueue} add={add} />
+                    <QueueAction job={job} queued={inQueue} queueing={queueing} />
                     <ApplyAction job={job} find={find} />
                   </>
                 ) : (

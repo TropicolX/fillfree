@@ -489,7 +489,8 @@ export const ERRORS = {
   },
   queueRemoveUnkept: {
     code: 'E189',
-    cause: 'A job couldn’t be taken out of the queue, from “Remove from queue”.',
+    cause:
+      'A job couldn’t be taken out of the queue, from “Remove from queue”, or from “Undo” as it was added.',
     words: 'fillfree couldn’t take that out of your queue. Try again.',
   },
   queueUnreturned: {

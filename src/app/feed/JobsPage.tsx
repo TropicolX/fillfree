@@ -43,6 +43,7 @@ import { JobsHead } from './JobsHead';
 import { YourSearches, type SavedSearchServices } from './SavedSearches';
 import { OrderPill } from './OrderPill';
 import { OtherBoards } from './OtherBoards';
+import type { Queueing } from './QueueAction';
 import { SaveSearch } from './SaveSearch';
 import { jobsAddress, useJobsAddress } from './search-address';
 import { SearchBar } from './SearchBar';
@@ -114,8 +115,8 @@ export interface FeedServices {
   lookUp: (job: Job) => Promise<Job>;
   /** Where each job's application stands in the agent's queue, by the job's ID, kept read. */
   queued: Live<ReadonlyMap<string, QueueItem['state']>>;
-  /** Adds a job's application to the end of the queue. */
-  addToQueue: (job: Job) => Promise<unknown>;
+  /** Puts a job's application in the queue, and takes it out again. */
+  queueing: Queueing;
   /** The searches the person saved. */
   searches: SavedSearchServices;
   /** The fit against the profile in use, read once a look: none where there's no profile. */
@@ -184,7 +185,7 @@ export function JobsPage({
   fresh,
   lookUp,
   queued,
-  addToQueue,
+  queueing,
   searches,
   fitAgainst,
   postings,
@@ -442,7 +443,7 @@ export function JobsPage({
       queued={inQueue.get(id)}
       sent={sent.get(id)}
       learned={boardRead ? sent.size > 0 : undefined}
-      add={addToQueue}
+      queueing={queueing}
       atCompany={atCompany}
       addressOf={addressOf}
     />
@@ -512,7 +513,7 @@ export function JobsPage({
         <GlideScope
           className={styles['feed']}
           ready={listed !== undefined}
-          of={[listed, beside, searching]}
+          of={[listed, beside, searching, inQueue]}
         >
           {/* The count, the filters on what it counts, and the order of what's under them
               (DESIGN 7, "Heads that step back once learned"), read in that order and drawn with
@@ -591,7 +592,7 @@ export function JobsPage({
                 find={find}
                 queued={inQueue}
                 sent={sent}
-                add={addToQueue}
+                queueing={queueing}
               />
             )}
             {beside && detail(open)}
