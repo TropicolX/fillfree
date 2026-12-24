@@ -2,6 +2,7 @@ import type { Said, StoryFields, Where } from '../../bank/entry';
 import { labelOf } from '../../bank/label';
 import type { Profile } from '../../profiles/profile';
 import { clausesOf } from '../../questions/clauses';
+import { MOST_FOLLOW_UPS } from '../../questions/gaps';
 import { kindsFor } from '../../questions/themes';
 import type { PillChoice } from '../../ui/components/pill-choices';
 import { sentence } from './how-you-work';
@@ -46,17 +47,27 @@ export type StoryStep = (typeof STORY_STEPS)[number];
 
 /**
  * The steps a card has: the check of what was heard only where there's an AI to hear the story
- * (DESIGN 6: five, or four without an AI). The bar counts only these.
+ * (DESIGN 6).
  */
 export const stepsFor = (canHear: boolean): readonly StoryStep[] =>
   canHear ? STORY_STEPS : STORY_STEPS.filter((step) => step !== 'check');
 
 /**
- * Where it is among the card's steps, "Step 2 of 4", at the end of its title line. Only the count:
- * what each step asks is said by its prompt under it.
+ * Where it is among what the card can ask, "Step 2 of 5", at the end of its title line. Each
+ * question the gaps can bring up is a step of its own, so no two questions share a number, and the
+ * last is the last (DESIGN 7, "A story's count"). `gapsLeft` is how many the gaps still ask, the
+ * one on show included: a piece told already isn't asked, so its step is passed over.
  */
-export function stepCount(step: StoryStep, steps: readonly StoryStep[] = stepsFor(false)): string {
-  return `Step ${String(steps.indexOf(step) + 1)} of ${String(steps.length)}`;
+export function stepCount(
+  step: StoryStep,
+  steps: readonly StoryStep[] = stepsFor(false),
+  gapsLeft = MOST_FOLLOW_UPS,
+): string {
+  const gaps = steps.indexOf('gaps');
+  const at = steps.indexOf(step);
+  const extra = MOST_FOLLOW_UPS - 1;
+  const passed = step === 'gaps' ? MOST_FOLLOW_UPS - gapsLeft : at > gaps ? extra : 0;
+  return `Step ${String(at + 1 + passed)} of ${String(steps.length + extra)}`;
 }
 
 /** Where a story could have happened, as the card offers it, and the place each choice names. */

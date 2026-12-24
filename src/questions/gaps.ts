@@ -127,11 +127,16 @@ export function strengthWords(has: ReadonlySet<Piece>): readonly [count: string,
   return [`${has.size} of ${of} parts.`, `${named} would make it stronger.`];
 }
 
+/** The most questions a story's gaps bring up. */
+export const MOST_FOLLOW_UPS = 2;
+
 /** The tap questions a story's gaps bring up, in the order they're asked, two at most. */
 export function followUps(words: string): Piece[] {
   const has = piecesIn(words);
   if (!has.has('situation')) return [];
-  return (['part', 'ending', 'number'] as const).filter((piece) => !has.has(piece)).slice(0, 2);
+  return (['part', 'ending', 'number'] as const)
+    .filter((piece) => !has.has(piece))
+    .slice(0, MOST_FOLLOW_UPS);
 }
 
 /** A failure story's own nudge (SPEC 4.14), for a question about something that went wrong. */

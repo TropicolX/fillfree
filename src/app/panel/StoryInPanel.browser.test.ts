@@ -133,7 +133,7 @@ describe('the story card in the side panel', () => {
       each.heard = ['3 of the crew off sick', 'rewrote the rota'];
     });
 
-    await expect.element(page.getByText('Step 1 of 5', { exact: true })).toBeVisible();
+    await expect.element(page.getByText('Step 1 of 6', { exact: true })).toBeVisible();
     await userEvent.click(page.getByRole('button', { name: 'Skip' }));
     await userEvent.click(page.getByRole('button', { name: 'Skip' }));
     await userEvent.fill(
@@ -141,7 +141,7 @@ describe('the story card in the side panel', () => {
       TOLD,
     );
     await userEvent.click(page.getByRole('button', { name: 'Next' }));
-    await expect.element(page.getByText('Step 5 of 5', { exact: true })).toBeVisible();
+    await expect.element(page.getByText('Step 6 of 6', { exact: true })).toBeVisible();
     await userEvent.click(page.getByRole('button', { name: 'Remove rewrote the rota' }));
     await userEvent.click(page.getByRole('button', { name: 'These are right' }));
 

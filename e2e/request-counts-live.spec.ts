@@ -109,7 +109,7 @@ async function tell(story: Locator) {
   await story.getByRole('textbox', { name: 'What was your part?' }).fill(PART);
   await story.getByRole('button', { name: 'Next' }).click();
   await story.getByRole('button', { name: 'Shipped on time' }).click();
-  await expect(story.getByText('Step 5 of 5', { exact: true })).toBeVisible({ timeout: 60_000 });
+  await expect(story.getByText('Step 6 of 6', { exact: true })).toBeVisible({ timeout: 60_000 });
 }
 
 test('a new story takes two requests, three where its draft trips a tell-tale, and a reused one takes one, with a real AI', async ({

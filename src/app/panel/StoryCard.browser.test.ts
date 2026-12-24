@@ -100,14 +100,14 @@ describe('the story card', () => {
     // With no menu, to measure the line without it.
     show(undefined, undefined, undefined, undefined, false);
     const line = () => page.getByText('One for you', { exact: true }).element().parentElement;
-    await expect.element(page.getByText('Step 1 of 4', { exact: true })).toBeVisible();
+    await expect.element(page.getByText('Step 1 of 5', { exact: true })).toBeVisible();
     expect(more().query()).toBeNull();
     const bare = line()?.getBoundingClientRect().height;
     root?.unmount();
     document.body.replaceChildren();
 
     show();
-    const count = page.getByText('Step 1 of 4', { exact: true });
+    const count = page.getByText('Step 1 of 5', { exact: true });
     await expect.element(count).toBeVisible();
     const title = page.getByText('One for you', { exact: true }).element().getBoundingClientRect();
     const said = count.element().getBoundingClientRect();
@@ -143,9 +143,9 @@ describe('the story card', () => {
   it('asks for a spark, where it was and what happened, keeping each as it goes', async () => {
     const { kept, closed } = show();
 
-    await expect.element(page.getByText('Step 1 of 4', { exact: true })).toBeVisible();
+    await expect.element(page.getByText('Step 1 of 5', { exact: true })).toBeVisible();
     await userEvent.click(page.getByRole('button', { name: /A plan you pushed back on/ }));
-    await expect.element(page.getByText('Step 2 of 4', { exact: true })).toBeVisible();
+    await expect.element(page.getByText('Step 2 of 5', { exact: true })).toBeVisible();
     await userEvent.click(page.getByRole('button', { name: /Volunteering/ }));
     await expect
       .element(page.getByLabelText('Tell me what happened, like you’d tell a friend.'))
@@ -207,7 +207,7 @@ describe('the story card', () => {
     );
     await userEvent.click(page.getByRole('button', { name: 'Next' }));
 
-    await expect.element(page.getByText('Step 4 of 4', { exact: true })).toBeVisible();
+    await expect.element(page.getByText('Step 4 of 5', { exact: true })).toBeVisible();
     const bar = page.getByRole('list', { name: 'What your story has' });
     // What it has and what it'll ask, the one asked now marked: no number, as it won't ask one.
     const current = () =>
@@ -226,6 +226,8 @@ describe('the story card', () => {
       .element(bar)
       .toHaveTextContent('What was going on: saidYour part: saidHow it ended: not yet');
     expect(current()).toEqual([null, null, 'step']);
+    // Each question is a step of its own, so the last one is the last (DESIGN 7).
+    await expect.element(page.getByText('Step 5 of 5', { exact: true })).toBeVisible();
     // The next question takes the keyboard, as each step does.
     await expect.element(page.getByRole('button', { name: /Shipped on time/ })).toHaveFocus();
     await userEvent.click(page.getByRole('button', { name: /Shipped on time/ }));
@@ -237,6 +239,22 @@ describe('the story card', () => {
       ending: 'Shipped on time',
     });
     expect(closed).toEqual([true]);
+  });
+
+  it('passes over the steps for what the story said already', async () => {
+    show();
+    const skip = page.getByRole('button', { name: 'Skip' });
+    await userEvent.click(skip);
+    await userEvent.click(skip);
+    await expect.element(page.getByText('Step 3 of 5', { exact: true })).toBeVisible();
+    // Their part and a number told, so how it ended is all that's left to ask.
+    await userEvent.fill(
+      page.getByLabelText('Tell me what happened, like you’d tell a friend.'),
+      'The rota was short, so I swapped 12 shifts round with the night crew.',
+    );
+    await userEvent.click(page.getByRole('button', { name: 'Next' }));
+    await expect.element(page.getByText('How did it end?', { exact: true })).toBeVisible();
+    await expect.element(page.getByText('Step 5 of 5', { exact: true })).toBeVisible();
   });
 
   it('shows what was pressed taken, then brings the next step in from the right, its card still', async () => {
@@ -260,7 +278,7 @@ describe('the story card', () => {
     (spark.element() as HTMLElement).click();
     await expect.poll(() => spark.element().hasAttribute('data-landing')).toBe(true);
     expect(kept).toEqual([]);
-    await expect.element(page.getByText('Step 1 of 4', { exact: true })).toBeVisible();
+    await expect.element(page.getByText('Step 1 of 5', { exact: true })).toBeVisible();
 
     await expect.element(page.getByText('Where was it?', { exact: true })).toBeInTheDocument();
     const step = page.getByText('Where was it?', { exact: true }).element().parentElement;
@@ -587,6 +605,10 @@ describe('the story card', () => {
     await expect.element(page.getByLabelText('What was your part?')).toBeVisible();
     expect([isPrimary('Next'), besideSkip('Next')]).toEqual([true, true]);
 
+    // Skip passes that question alone: how it ended is still asked.
+    await userEvent.click(skip);
+    await expect.element(page.getByText('How did it end?', { exact: true })).toBeVisible();
+
     // The check: "These are right", with Skip beside it.
     await userEvent.click(skip);
     await expect.element(page.getByRole('button', { name: 'These are right' })).toBeVisible();
@@ -666,7 +688,7 @@ describe('the story card', () => {
         asked.push(words);
         return heard();
       });
-      await expect.element(page.getByText('Step 1 of 5', { exact: true })).toBeVisible();
+      await expect.element(page.getByText('Step 1 of 6', { exact: true })).toBeVisible();
       await userEvent.click(page.getByRole('button', { name: 'Skip' }));
       await userEvent.click(page.getByRole('button', { name: 'Skip' }));
       await userEvent.fill(
@@ -695,7 +717,7 @@ describe('the story card', () => {
       await userEvent.click(page.getByRole('button', { name: 'Next' }));
 
       // Still telling it: asked before it's heard, its first answer taking the keyboard.
-      await expect.element(page.getByText('Step 3 of 5', { exact: true })).toBeVisible();
+      await expect.element(page.getByText('Step 3 of 6', { exact: true })).toBeVisible();
       await expect.element(page.getByText('Who’s Tunde?')).toBeVisible();
       await expect
         .element(
@@ -714,7 +736,7 @@ describe('the story card', () => {
       await userEvent.click(page.getByRole('button', { name: 'Not a person' }));
 
       // Two at most: Dr Okafor isn't asked about, and the story moves on to be heard.
-      await expect.element(page.getByText('Step 5 of 5', { exact: true })).not.toBeInTheDocument();
+      await expect.element(page.getByText('Step 6 of 6', { exact: true })).not.toBeInTheDocument();
       expect(page.getByText('Who’s Okafor?').query()).toBeNull();
       const people = [
         { name: 'Tunde', as: 'someone' },
@@ -799,7 +821,7 @@ describe('the story card', () => {
       const { kept, closed, asked } = await toTheCheck(() => Promise.resolve(HEARD));
 
       // Every piece is there, so the gaps are passed by, and the check is the last step.
-      await expect.element(page.getByText('Step 5 of 5', { exact: true })).toBeVisible();
+      await expect.element(page.getByText('Step 6 of 6', { exact: true })).toBeVisible();
       await expect.element(page.getByRole('list', { name: 'What I heard' })).toBeVisible();
       // The chips take the keyboard as they come, as each step does.
       await expect

@@ -49,9 +49,16 @@ describe('where a story could have happened', () => {
 
 describe('the story card’s count of its steps', () => {
   it('counts the steps the card has: the check only with an AI to hear the story', () => {
-    expect(stepCount('where')).toBe('Step 2 of 4');
-    expect(stepCount('check', stepsFor(true))).toBe('Step 5 of 5');
+    expect(stepCount('where')).toBe('Step 2 of 5');
+    expect(stepCount('check', stepsFor(true))).toBe('Step 6 of 6');
     expect(stepsFor(false)).not.toContain('check');
+  });
+
+  it('gives each question the gaps ask a step of its own, the last of them the last', () => {
+    expect(stepCount('tell')).toBe('Step 3 of 5');
+    expect(stepCount('gaps', stepsFor(false), 2)).toBe('Step 4 of 5');
+    expect(stepCount('gaps', stepsFor(false), 1)).toBe('Step 5 of 5');
+    expect(stepCount('gaps', stepsFor(true), 1)).toBe('Step 5 of 6');
   });
 });
 
