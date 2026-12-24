@@ -91,6 +91,22 @@ describe('undoing a fill from the side panel', () => {
     expect(world.waited.slice(-3)).toEqual([100, 100, 100]);
   });
 
+  it('shows the form afresh once, with what the undo did said on it', async () => {
+    const { app, world } = await filled();
+    world.stuck = ['e3'];
+    const shown: unknown[] = [];
+    app.subscribe(() => {
+      const { run, undone } = application(app.seen());
+      if (run.state !== 'undoing') shown.push([statusOf(run), undone]);
+    });
+
+    await app.undo();
+
+    expect(shown).toEqual([
+      ['Ready to fill 2 of 4 fields. 1 is filled already.', [{ id: 'e3', asked: 'Email' }]],
+    ]);
+  });
+
   it('takes 1.2 seconds at most, however many fields it empties', async () => {
     const made = await opened(
       Array.from({ length: 20 }, (_, at) => field(`e${String(at)}`, 'First name')),

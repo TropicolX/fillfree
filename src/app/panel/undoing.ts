@@ -75,21 +75,23 @@ export const undoing = (desk: Desk, pace: () => number) =>
       desk.put = [];
       desk.answered = [];
     });
-    // Looked at afresh either way: by now, where nothing changed beside the panel meanwhile.
-    if (stands) await desk.lookNow();
-    // Asked afresh: the look has put something new on show.
-    const after = desk.seen();
-    if (after.is === 'application') {
+    const tried = new Set(pending.map(([id]) => id));
+    /** The form as it's looked at afresh, with what the undo did said over it. */
+    const undone = (found: Applying): Applying => {
       // What it left in counts as filled in the form's lines, with what the agent's runs put in and
       // this undo didn't try: not what the person changed of either.
-      const tried = new Set(pending.map(([id]) => id));
       const stillIn = [
-        ...(after.stillIn ?? []).filter((id) => !tried.has(id)),
+        ...(found.stillIn ?? []).filter((id) => !tried.has(id)),
         ...stuck.map(({ id }) => id),
       ];
-      const run = withStill(after.run, stillIn.length, after.steps.length);
-      desk.show({ ...after, run, stillIn, undone: stuck, emptied: out.length });
-    }
+      const run = withStill(found.run, stillIn.length, found.steps.length);
+      return { ...found, run, stillIn, undone: stuck, emptied: out.length };
+    };
+    // Looked at afresh either way: by now, where nothing changed beside the panel meanwhile, with
+    // what it did there from the first, or the rows would come in once without it and again with.
+    if (stands) await desk.lookNow(undone);
+    const after = desk.seen();
+    if (after.is === 'application' && after.undone !== stuck) desk.show(undone(after));
     return true;
   };
 

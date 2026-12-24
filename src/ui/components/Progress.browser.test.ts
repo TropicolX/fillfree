@@ -97,7 +97,8 @@ describe('a form’s step rows', () => {
     const host = show(rows('current', 1));
     const arc = () => host.querySelector('circle:last-of-type');
     const ring = arc();
-    const length = () => Number.parseFloat(getComputedStyle(ring as Element).strokeDasharray);
+    if (ring === null) throw new Error('No ring.');
+    const length = () => Number.parseFloat(getComputedStyle(ring).strokeDasharray);
     expect(length()).toBe(100);
 
     flushSync(() => {
@@ -107,7 +108,7 @@ describe('a form’s step rows', () => {
     // The same ring, on its way: not a new one drawn where it's going.
     expect(arc()).toBe(ring);
     expect(length()).toBeGreaterThan(50);
-    await Promise.all((ring?.getAnimations() ?? []).map((each) => each.finished));
+    await Promise.all(ring.getAnimations().map((each) => each.finished));
     expect(length()).toBe(0);
   });
 });
