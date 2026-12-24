@@ -345,9 +345,9 @@ describe('a run from the side panel', () => {
     const seen = application(app.seen());
     expect(seen.run).toEqual({ state: 'filled', filled: 3, total: 5, yours: 2 });
     expect(seen.filled).toEqual([
-      { topic: 'first-name', from: 'profile', at: AT },
-      { topic: 'last-name', from: 'profile', at: AT },
-      { topic: 'email', from: 'profile', at: AT },
+      { topic: 'first-name', from: 'profile', at: AT, id: 'e1' },
+      { topic: 'last-name', from: 'profile', at: AT, id: 'e2' },
+      { topic: 'email', from: 'profile', at: AT, id: 'e3' },
     ]);
     expect(fields.map(({ value }) => value)).toEqual([
       'Linnea',

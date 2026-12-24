@@ -223,9 +223,10 @@ export function Steps({
           data-ring={done === undefined ? undefined : ''}
           aria-current={state === 'current' ? 'step' : undefined}
         >
-          {/* A new marker for each state, so a check that pops does so as the step is done. */}
+          {/* A new marker for each state, so a check that pops does so as the step is done; but
+              one ring until then, so its arcs go on growing, or running back, as its state turns. */}
           <span
-            key={state}
+            key={state !== 'done' && done !== undefined ? 'ring' : state}
             className={`${styles['marker'] ?? ''} ${pop && state === 'done' ? (moment['pop'] ?? '') : ''}`}
             aria-hidden="true"
           >

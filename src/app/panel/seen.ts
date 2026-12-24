@@ -646,6 +646,8 @@ export type Seen =
        * it came out.
        */
       undone: readonly LeftIn[] | null;
+      /** How many fields the last undo emptied, while `undone` says how it went. */
+      emptied?: number;
     };
 
 /** A field an undo couldn't take fillfree's answer out of: its ID and its question. */

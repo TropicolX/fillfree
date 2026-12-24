@@ -113,6 +113,7 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
     shown: [],
     breaksAt: null,
     waited: [],
+    pace: 0,
     counted: [],
     waiting: [],
     bank: [],
@@ -642,6 +643,7 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
       },
     },
     now: () => AT,
+    pace: () => world.pace,
     wait: (ms) =>
       new Promise<void>((over) => {
         world.waited.push(ms);

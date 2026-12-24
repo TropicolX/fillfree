@@ -1,3 +1,4 @@
+import type { Topic } from '../../engine/classify';
 import type { Step } from '../../engine/plan';
 import type { Assessment } from '../../questions/assessment';
 import { nameOf } from './assessment-words';
@@ -30,6 +31,11 @@ export type RunState =
       still?: number;
     }
   | { state: 'filling' }
+  /**
+   * An undo is emptying what fillfree filled, the last first: `out`, the fields emptied so far, by
+   * their IDs, and what the one in hand asks.
+   */
+  | { state: 'undoing'; out: readonly string[]; topic?: Topic }
   /** The person stopped it, with fields still to fill. */
   | { state: 'stopped'; filled: number; total: number }
   | { state: 'filled'; filled: number; total: number; yours: number };
@@ -69,6 +75,8 @@ export function statusOf(run: RunState): string {
     }
     case 'filling':
       return 'Filling the form.';
+    case 'undoing':
+      return 'Emptying what fillfree filled.';
     case 'stopped':
       return `Stopped after ${String(run.filled)} of ${String(run.total)} ${fields(run.total)}.`;
     case 'filled': {
@@ -121,6 +129,15 @@ export function finishOf(run: RunState): Finish | undefined {
       marked: 'filled.',
     },
   };
+}
+
+/** What an undo did, once it's over: how many fields it emptied, and what it left alone. */
+export function emptiedWords(emptied: number, stillIn: number): string {
+  const count = `Emptied ${String(emptied)} ${fields(emptied)}.`;
+  // What it couldn't empty is said on a card of its own, under this.
+  if (stillIn > 0) return emptied === 0 ? '' : count;
+  const did = emptied === 0 ? 'Nothing here was still as fillfree left it.' : count;
+  return `${did} What you changed or answered yourself is as it was.`;
 }
 
 /** What a field asks, as the panel names it: its own words, its group's, or that it has none. */

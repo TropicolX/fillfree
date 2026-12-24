@@ -29,7 +29,16 @@ import { WhatGoesIn } from './WhatGoesIn';
 import { withLeft, withTheirs } from './sections-left';
 import type { ApplicationActions } from './application-actions';
 import { cardNow, cardsFor } from './cards';
-import { askedBy, finishOf, leftFor, markedOf, quoted, statusOf, type RunState } from './run-words';
+import {
+  askedBy,
+  emptiedWords,
+  finishOf,
+  leftFor,
+  markedOf,
+  quoted,
+  statusOf,
+  type RunState,
+} from './run-words';
 import { jobNamed, overJob } from './job-named';
 import { PanelFooter } from './PanelFooter';
 import { READ_EASY_APPLY } from './AskHere';
@@ -138,6 +147,7 @@ function Run({
     typed,
     undoable,
     undone,
+    emptied = 0,
     changeable,
     noAi,
     told,
@@ -187,6 +197,14 @@ function Run({
       name.current?.focus({ preventScroll: true });
     }
   }, [run.state]);
+  // An undo is seen from the view's top too, and its link goes as it's pressed, so focus goes to
+  // the page's name: here from the agent's view as well, which gives way to this one.
+  const undoing = run.state === 'undoing';
+  useEffect(() => {
+    if (!undoing) return;
+    scrollTo(0, 0);
+    name.current?.focus({ preventScroll: true });
+  }, [undoing]);
 
   // What's left is the person's once fillfree has done what it can, or has nothing to do: a
   // card a question first, then the list of what's for the page.
@@ -200,17 +218,19 @@ function Run({
   const card = asks ? (again ?? cardNow(steps, aside, { resumeKept, kept, typed })) : undefined;
   const asked =
     again === undefined ? steps.find((step) => step.field.id === card?.id) : changing?.step;
-  // The steps mark where the card asks, once it does. Before a run, while it fills, or after a
-  // stop, what a run fills is "to come" in each section until it's done, and the rest the
-  // person's, as "What goes in" lists it.
+  // The steps mark where the card asks, once it does, and what an undo has in hand. Before a run,
+  // while it fills, or after a stop, what a run fills is "to come" in each section until it's done,
+  // as what an undo has emptied is, and the rest the person's, as "What goes in" lists it.
   const sections = sectionsOf(
     steps,
     phaseOf(run),
-    asked?.topic,
+    run.state === 'undoing' ? run.topic : asked?.topic,
     new Set(
-      run.state === 'ready' || run.state === 'stopped' || run.state === 'filling'
-        ? proposed.map(({ id }) => id)
-        : [],
+      run.state === 'undoing'
+        ? run.out
+        : run.state === 'ready' || run.state === 'stopped' || run.state === 'filling'
+          ? proposed.map(({ id }) => id)
+          : [],
     ),
   );
   const left = asks && card === undefined && opening === null ? leftFor(steps) : [];
@@ -226,6 +246,7 @@ function Run({
   const applying =
     onApply !== undefined &&
     run.state !== 'filling' &&
+    !undoing &&
     run.state !== 'empty' &&
     finish === undefined;
   // The line under the agent's button explains it until it's first pressed, on any form.
@@ -241,6 +262,7 @@ function Run({
     if (dealt && cardId === undefined) name.current?.focus();
   }, [dealt, cardId]);
   const entries = narrate(filled, clockTime);
+  const undid = undone === null ? '' : emptiedWords(emptied, undone.length);
   // A send by hand is said in the place of the line that there's no form; while it is, the job is
   // kept, so it isn't offered to save: kept at its form's address, it isn't found at this one.
   const sent = steps.length === 0 ? sentByHand : undefined;
@@ -426,19 +448,20 @@ function Run({
               )}
             </section>
           )}
-          {/* What an undo did, said as it happens: all out, or what's left to change by hand. */}
-          {undone !== null &&
-            (undone[0] === undefined ? (
-              <p aria-live="polite" className={styles['reading']}>
-                Took out what fillfree filled. What you changed or answered yourself is as it was.
-              </p>
-            ) : (
-              <StillFilledIn
-                left={undone}
-                {...(site === undefined ? {} : { site })}
-                onShow={onShow}
-              />
-            ))}
+          {/* What an undo did, once it's over: how much it emptied, then what's left to change by
+              hand. */}
+          {undid !== '' && (
+            <p aria-live="polite" className={styles['reading']}>
+              {undid}
+            </p>
+          )}
+          {undone !== null && undone.length > 0 && (
+            <StillFilledIn
+              left={undone}
+              {...(site === undefined ? {} : { site })}
+              onShow={onShow}
+            />
+          )}
           {(entries.length > 0 || shared !== undefined) && (
             <div className={styles['log']} data-glide="log">
               <ActivityLog

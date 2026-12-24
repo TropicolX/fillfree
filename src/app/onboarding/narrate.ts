@@ -2,8 +2,11 @@ import type { ProfileTopic, Topic } from '../../engine/classify';
 import type { LogEntry } from '../../ui/components/ActivityLog';
 import { quoted } from '../panel/run-words';
 
-/** A field fillfree filled: what it asked, where the answer came from, and when. */
-export type Filled = { topic: Topic; at: Date } &
+/**
+ * A field fillfree filled: what it asked, where the answer came from, and when; and for one an undo
+ * can empty, its ID, so the log loses it as it goes.
+ */
+export type Filled = { topic: Topic; at: Date; id?: string } &
   /** From the profile or a saved answer; "file" is the resume itself, attached. */
   (
     | { from: 'profile' | 'saved' | 'file' | 'job' }

@@ -221,7 +221,7 @@ export function createApplication({
   const { open, settle } = opening(desk);
   const { answer, attach } = answering(desk, settle);
   const { tick, untick } = ticking(desk, settle);
-  const undo = undoing(desk);
+  const undo = undoing(desk, pace);
   const undoRun = undoingRun(desk, undo);
   const search = searching(desk);
   const story = telling(desk, ai.stories, turnOffKind);
@@ -727,7 +727,10 @@ export function createApplication({
             steps: filling.steps.map((each) =>
               each.field.id === step.field.id ? done(each) : each,
             ),
-            filled: [...filling.filled, { topic: step.topic, from: 'file', at: now() }],
+            filled: [
+              ...filling.filled,
+              { topic: step.topic, from: 'file', at: now(), id: step.field.id },
+            ],
           };
           show(filling);
         },
@@ -739,7 +742,10 @@ export function createApplication({
             steps: filling.steps.map((each) =>
               each.field.id === step.field.id ? done(each) : each,
             ),
-            filled: [...filling.filled, { topic: step.topic, from: step.from, at: now() }],
+            filled: [
+              ...filling.filled,
+              { topic: step.topic, from: step.from, at: now(), id: step.field.id },
+            ],
             unsure: step.fit.sure ? filling.unsure : [...filling.unsure, step.field.id],
           };
           show(filling);
@@ -818,15 +824,16 @@ export function createApplication({
      * Takes out of the page what the runs on this visit put in, where it's still as they left
      * it: once whatever is being done there now is over.
      */
-    undo: (): Promise<void> => whenFree(undo),
+    undo: (): Promise<void> => whenFree(() => undo()),
     /**
      * Takes out what the agent's runs put into the page beside the panel, as `undo` takes out a
-     * fill's, once whatever is being done there now is over. Says whether it was done.
+     * fill's, once whatever is being done there now is over; `began` hears it begin. Says whether
+     * it was done.
      */
-    undoRun: async (run: RunPut): Promise<boolean> => {
+    undoRun: async (run: RunPut, began?: () => void): Promise<boolean> => {
       let took = false;
       await whenFree(async () => {
-        took = await undoRun(run);
+        took = await undoRun(run, began);
         // Taken out, it's counted no more: a field holding something there now is the person's.
         if (took) agentPut = undefined;
       });

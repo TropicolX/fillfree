@@ -1,18 +1,22 @@
 import type { Desk } from './desk';
 import { askedBy } from './run-words';
-import type { LeftIn } from './seen';
-import { withStill } from './start';
+import type { Applying, LeftIn } from './seen';
+import { emptied, withStill } from './start';
+
+/** The most an undo takes in all, however many fields it empties, so long as the page keeps up. */
+const MOST = 1200;
 
 /**
  * Takes out of the page what the runs on this visit put in (SPEC 5's trust item, "can stop or
  * undo it"), the last first, each only where its field still holds exactly that: a field the
- * person has changed since is theirs. An answer given on a card is theirs too, and stays. The
- * page is then looked at afresh, so the form is planned as it stands and can be filled again.
- * What couldn't be taken out is said by its question, to be changed on the page, and kept by its
- * field, to be shown there.
+ * person has changed since is theirs. An answer given on a card is theirs too, and stays. It's
+ * seen as the fill was (DESIGN 7, "An undo is the fill run backwards"): `pace` apart, each field
+ * going from its section and from the log as it empties. The page is then looked at afresh, so the
+ * form is planned as it stands and can be filled again. What couldn't be taken out is said by its
+ * question, to be changed on the page, and kept by its field, to be shown there.
  */
-export const undoing = (desk: Desk) =>
-  async function undo(): Promise<boolean> {
+export const undoing = (desk: Desk, pace: () => number) =>
+  async function undo(began?: () => void): Promise<boolean> {
     const before = desk.seen();
     if (before.is !== 'application' || desk.busy() || desk.put.length === 0) return false;
     const { empty } = desk.formIn(before.tabId, before.frame);
@@ -24,14 +28,42 @@ export const undoing = (desk: Desk) =>
       if (step !== undefined) stuck.unshift({ id, asked: askedBy(step.field) });
     };
     const pending = desk.put.toReversed();
+    const apart = Math.min(pace(), MOST / pending.length);
+    // The form as the undo leaves it, field by field: nothing else is shown until it's over.
+    const out: string[] = [];
+    let going: Applying = { ...before, undoable: false, changeable: false, undone: null };
+    const showInHand = (id: string | undefined) => {
+      const topic = before.steps.find((each) => each.field.id === id)?.topic;
+      going = {
+        ...going,
+        run: { state: 'undoing', out: [...out], ...(topic === undefined ? {} : { topic }) },
+      };
+      desk.show(going);
+    };
     const stands = await desk.alone(async () => {
+      showInHand(pending[0]?.[0]);
+      began?.();
       let reached = 0;
+      // The first is seen in hand before it goes, and each that went before the next: one the page
+      // won't let go of has nothing to be seen, and takes no time.
+      let beat = apart > 0;
       try {
         for (; reached < pending.length; reached += 1) {
           const [id, was] = pending[reached] ?? ['', ''];
+          if (beat) await desk.wait(apart);
           const result = await empty(id, was);
+          beat = apart > 0 && result.done;
           // Gone from the page, or changed by the person since: nothing of fillfree's is left there.
           if (!result.done && result.why !== 'gone' && result.why !== 'changed') stillIn(id);
+          if (result.done) {
+            out.push(id);
+            going = {
+              ...going,
+              steps: going.steps.map((step) => (step.field.id === id ? emptied(step) : step)),
+              filled: going.filled.filter((each) => each.id !== id),
+            };
+          }
+          showInHand(pending[reached + 1]?.[0] ?? id);
         }
       } catch {
         // The page stopped answering partway. What it hadn't reached is still in the form, the
@@ -56,7 +88,7 @@ export const undoing = (desk: Desk) =>
         ...stuck.map(({ id }) => id),
       ];
       const run = withStill(after.run, stillIn.length, after.steps.length);
-      desk.show({ ...after, run, stillIn, undone: stuck });
+      desk.show({ ...after, run, stillIn, undone: stuck, emptied: out.length });
     }
     return true;
   };
@@ -71,18 +103,19 @@ export interface RunPut {
 /**
  * Takes out what the agent's runs put into the page (DESIGN 7, "The agent's run has a fill's ways
  * back") as `undo` takes out a fill's: given to it as this visit's, where the panel looks at that
- * tab's form. Says whether it was: not where the panel looks at another or the undo can't start,
- * and then what this visit's fill put in is left to its own undo.
+ * tab's form. `began` hears it begin, once it's sure to be done. Says whether it was: not where the
+ * panel looks at another or the undo can't start, and then what this visit's fill put in is left to
+ * its own undo.
  */
-export const undoingRun = (desk: Desk, undo: () => Promise<boolean>) =>
-  async function undoRun(run: RunPut): Promise<boolean> {
+export const undoingRun = (desk: Desk, undo: (began?: () => void) => Promise<boolean>) =>
+  async function undoRun(run: RunPut, began?: () => void): Promise<boolean> {
     const seen = desk.seen();
     if (seen.is !== 'application' || seen.tabId !== run.tabId || seen.frame !== run.frame) {
       return false;
     }
     const before = desk.put;
     desk.put = run.put.map(([id, was]) => [id, was]);
-    const took = await undo();
+    const took = await undo(began);
     if (!took) desk.put = before;
     return took;
   };

@@ -121,6 +121,8 @@ export interface World {
   /** What the day's totals were given, each name with how many. */
   counted: [Counted, number][];
   waiting: (() => void)[];
+  /** How far apart a fill's and an undo's fields go, in milliseconds. */
+  pace: number;
   /** The answer bank as the story card's question is chosen from it, or that it can't be read. */
   bank: BankEntry[] | 'unreadable';
   /** The kinds of question the person said not to ask about again. */
