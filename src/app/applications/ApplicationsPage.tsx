@@ -187,8 +187,7 @@ export function ApplicationsPage({
         showToast({ text: withCode(ERRORS.applicationUnreturned), undo });
         return;
       }
-      // Its card takes focus, unless they've opened another meanwhile.
-      if (before.current === undefined) setReturning(id);
+      setReturning(id);
     };
     showToast({ text: 'Application deleted.', undo });
     return true;

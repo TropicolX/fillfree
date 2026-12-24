@@ -79,16 +79,16 @@ const PAGE = 'https://jobs.lever.co/brightwater/1/apply';
 /**
  * The Applications page over its own database, opened at Harbour Pilot's own page: with Fleet
  * Planner beside it on the board unless it's `alone`, and in the queue where it's `queued`,
- * started on or not. `failing` stands in for a delete or an Undo that can't be kept.
+ * started on or not. `instead` stands in for the delete or the Undo, as one that can't be kept.
  */
 async function show({
   alone = false,
   queued,
-  failing = {},
+  instead = () => ({}),
 }: {
   alone?: boolean;
   queued?: 'waiting' | 'started';
-  failing?: Partial<Deleting>;
+  instead?: (kept: Deleting) => Partial<Deleting>;
 } = {}) {
   const db = new AppDb(crypto.randomUUID());
   opened.push(db);
@@ -107,6 +107,10 @@ async function show({
       await queue.pause(item.id, 'asked');
     }
   }
+  const deleting: Deleting = {
+    delete: (each) => deleteApplication(db, each),
+    putBack: (deleted) => putBackApplication(db, deleted),
+  };
   location.hash = `#/applications/${id}`;
   const host = document.createElement('main');
   document.body.append(host);
@@ -126,11 +130,7 @@ async function show({
           actions,
           asking,
           adding: { add: unused, undo: unused },
-          deleting: {
-            delete: (each) => deleteApplication(db, each),
-            putBack: (deleted) => putBackApplication(db, deleted),
-            ...failing,
-          },
+          deleting: { ...deleting, ...instead(deleting) },
         }),
       ),
     );
@@ -172,17 +172,26 @@ describe('deleting an application from its page', () => {
   });
 
   it('never says the application isn’t here as it goes', async () => {
-    await show();
-    const seen: string[] = [];
-    const watching = new MutationObserver(() => {
-      const heading = document.querySelector('article h2, article h1')?.textContent;
-      if (heading !== undefined) seen.push(heading);
+    // The page reads it gone well before it's told the delete is kept.
+    let kept: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      kept = resolve;
     });
-    watching.observe(document.body, { childList: true, subtree: true, characterData: true });
+    const { records, id } = await show({
+      instead: ({ delete: take }) => ({
+        delete: async (each) => {
+          const taken = await take(each);
+          await held;
+          return taken;
+        },
+      }),
+    });
     await userEvent.click(deleteIt());
+    await expect.poll(() => records.get(id)).toBeUndefined();
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    await expect.element(page.getByRole('article', { name: 'Harbour Pilot' })).toBeVisible();
+    kept();
     await expect.element(yours(1)).toHaveFocus();
-    watching.disconnect();
-    expect(seen.filter((heading) => heading !== 'Harbour Pilot')).toEqual([]);
   });
 
   it('leaves the empty page once the last one goes, focus on its board, and Undo brings it back', async () => {
@@ -215,7 +224,7 @@ describe('deleting an application from its page', () => {
 
   it('stays, saying so with its code, where it can’t be deleted', async () => {
     const logged = logs();
-    const { records, id } = await show({ failing: { delete: unused } });
+    const { records, id } = await show({ instead: () => ({ delete: unused }) });
     await userEvent.click(deleteIt());
     await expect
       .element(page.getByText('fillfree couldn’t delete that application. Try again. Code E191.'))
@@ -229,7 +238,7 @@ describe('deleting an application from its page', () => {
 
   it('says where Undo can’t put it back, with its code, and Undo again', async () => {
     const logged = logs();
-    await show({ failing: { putBack: unused } });
+    await show({ instead: () => ({ putBack: unused }) });
     await userEvent.click(deleteIt());
     await expect.element(yours(1)).toHaveFocus();
     await userEvent.click(undo());
