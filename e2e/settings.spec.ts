@@ -309,7 +309,7 @@ test('Settings opens on a band: its name, where its things stay, what the AI rea
   );
   // What does leave it is said with it, the totals only while they're on.
   const leaves = head.getByText('Your AI reads only what each task needs.');
-  const counts = 'Once a day fillfree sends counts, with no name and no words of yours.';
+  const counts = 'Once a day fillfree sends counts, never your name or words.';
   await expect(leaves).toContainText(counts);
   await expect(head.getByRole('link')).toHaveCount(0);
   await expect(head.getByRole('button')).toHaveCount(0);
@@ -332,47 +332,32 @@ test('Settings is in five parts, each at its own address with a tile that says h
     .getByRole('navigation', { name: 'Parts of Settings' })
     .locator('[aria-current]');
 
-  // The part shown comes in from its tile's side, except the one the page opened on.
-  const cameIn = () =>
-    headings.first().evaluate((heading) => {
-      for (let holder = heading.parentElement; holder; holder = holder.parentElement) {
-        const { animationName } = getComputedStyle(holder);
-        if (animationName !== 'none') return animationName;
-      }
-      return 'still';
-    });
-
   // Opened at the AI, which is the one thing to do while there's none.
-  await expect(current).toHaveAccessibleName('Your AI');
-  await expect(current).toHaveAccessibleDescription('Not connected yet Next');
+  await expect(current).toHaveAccessibleName('Your AI Not connected yet Next');
   await expect(headings).toHaveText(['Your AI']);
-  expect(await cameIn()).toBe('still');
 
   // How each stands is said before it's opened.
-  await expect(part(page, 'Applying')).toHaveAccessibleDescription('Stops before submitting');
-  await expect(part(page, 'Jobs and reminders')).toHaveAccessibleDescription(/^\d+ employers$/u);
-  await expect(part(page, 'Privacy and data')).toHaveAccessibleDescription('Anonymous totals on');
+  await expect(part(page, 'Applying')).toHaveAccessibleName('Applying Stops before submitting');
+  await expect(part(page, 'Jobs and reminders')).toHaveAccessibleName(/ \d+ employers$/u);
+  await expect(part(page, 'Privacy and data')).toHaveAccessibleName(/ Anonymous totals on$/u);
 
   // One part at a time, its tile following what's changed in it.
   await part(page, 'Applying').click();
   await expect(page).toHaveURL(/#\/settings\/applying$/u);
-  await expect(current).toHaveAccessibleName('Applying');
+  await expect(current).toHaveAccessibleName(/^Applying /u);
   await expect(part(page, 'Applying')).toBeFocused();
   await expect(headings.first()).toHaveText('Applying for you');
   await expect(page.getByRole('region', { name: 'Your AI' })).toHaveCount(0);
-  await expect.poll(cameIn).toMatch(/_onward_/u);
   await page.getByText('Submit for me', { exact: true }).click();
-  await expect(part(page, 'Applying')).toHaveAccessibleDescription('Submits for you');
+  await expect(part(page, 'Applying')).toHaveAccessibleName('Applying Submits for you');
 
   // A reload keeps the part, and the browser's back goes to the one before.
   await page.reload();
   await expect(headings.first()).toHaveText('Applying for you');
   await part(page, 'Look and help').click();
   await expect(headings).toHaveText(['Appearance', 'Report a problem']);
-  await expect.poll(cameIn).toMatch(/_onward_/u);
   await page.goBack();
-  await expect(current).toHaveAccessibleName('Applying');
-  await expect.poll(cameIn).toMatch(/_back_/u);
+  await expect(current).toHaveAccessibleName(/^Applying /u);
 
   // A section's name is beside its controls, on their first line; over them in a narrower window.
   const applying = page.getByRole('region', { name: 'Applying for you' });
@@ -391,6 +376,38 @@ test('Settings is in five parts, each at its own address with a tile that says h
   await page.setViewportSize({ width: 1024, height: 900 });
   await expect.poll(async () => (await box(control)).x - (await box(name)).x).toBe(0);
   expect((await box(control)).y).toBeGreaterThan((await box(name)).y + (await box(name)).height);
+});
+
+test('another part of Settings comes in from its tile’s side, and the one it opened on is still', async ({
+  page,
+  extensionId,
+}) => {
+  await withMotion(page);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/jobs`);
+  const first = page.getByRole('main').locator('section > h2').first();
+  const cameIn = () =>
+    first.evaluate((heading) => {
+      for (let holder = heading.parentElement; holder; holder = holder.parentElement) {
+        const { animationName } = getComputedStyle(holder);
+        if (animationName !== 'none') return animationName;
+      }
+      return 'still';
+    });
+  await expect(first).toHaveText('Job feed');
+  expect(await cameIn()).toBe('still');
+
+  await part(page, 'Look and help').click();
+  await expect(first).toHaveText('Appearance');
+  expect(await cameIn()).toMatch(/onward/u);
+
+  await part(page, 'Applying').click();
+  await expect(first).toHaveText('Applying for you');
+  expect(await cameIn()).toMatch(/back/u);
+
+  // The browser's own way back goes the way its tile is, too.
+  await page.goBack();
+  await expect(first).toHaveText('Appearance');
+  expect(await cameIn()).toMatch(/onward/u);
 });
 
 test('reminders are on as installed, and turned off they stay off after a reload', async ({

@@ -1,4 +1,4 @@
-import { useId, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import type { Mode } from '../../agent/policy';
 import { figure } from '../../lib/written-in';
 import type { ThemePreference } from '../../ui/theme';
@@ -57,14 +57,12 @@ function useFacts(standing: Standing): Readonly<Record<SettingsPart, string | un
 }
 
 export function PartTiles({ shown, standing }: { shown: SettingsPart; standing: Standing }) {
-  const id = useId();
   const facts = useFacts(standing);
   const connected = useSyncExternalStore(standing.ai.subscribe, standing.ai.value);
   return (
     <nav aria-label="Parts of Settings">
       <ul className={styles['tiles']}>
         {SETTINGS_PARTS.map((part) => {
-          const [name, fact, next] = [`${id}-${part}`, `${id}-${part}-now`, `${id}-${part}-next`];
           // The one thing to do on the page while there's no AI: marked as the stories' next is.
           const toDo = part === 'ai' && connected === null;
           return (
@@ -73,20 +71,17 @@ export function PartTiles({ shown, standing }: { shown: SettingsPart; standing: 
                 href={settingsAt(part)}
                 className={styles['tile']}
                 aria-current={part === shown ? 'page' : undefined}
-                aria-labelledby={name}
-                aria-describedby={toDo ? `${fact} ${next}` : fact}
                 data-next={toDo || undefined}
               >
-                <span id={name} className={styles['name']}>
-                  {NAMES[part]}
-                </span>
-                <span id={fact} className={styles['fact']}>
-                  {facts[part]}
-                </span>
+                {/* All of what it shows is its name, so it can be asked for by any of it; the
+                    spaces are only heard, as each has a line of its own. */}
+                <span className={styles['name']}>{NAMES[part]}</span>{' '}
+                <span className={styles['fact']}>{facts[part]}</span>
                 {toDo && (
-                  <span id={next} className={styles['next']}>
-                    Next
-                  </span>
+                  <>
+                    {' '}
+                    <span className={styles['next']}>Next</span>
+                  </>
                 )}
               </a>
             </li>

@@ -7,8 +7,13 @@
   gap: var(--space-8);
 }
 
-/* The head's second sentence while it's read whether it's true: its place, and nothing said. */
-.unread {
+/* The head's second sentence, on a line of its own; while it's read whether it's true, its place is
+   held and nothing is said. */
+.counts {
+  display: block;
+}
+
+.counts[data-unread] {
   visibility: hidden;
 }
 

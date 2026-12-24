@@ -240,7 +240,13 @@ export function YourAi({
       id={`${id}-title`}
       title="Your AI"
       heading={title}
-      lead="fillfree uses one AI for what only words can answer, like what you’re looking for in your next role. Check that it works, or choose another."
+      lead={
+        <>
+          fillfree uses one AI for what only words can answer, like what you’re looking for in your
+          next role.
+          {shown?.all.length !== 0 && ' Check that it works, or choose another.'}
+        </>
+      }
     >
       {loaded === 'failed' && (
         <Failure error={ERRORS.aiRead} step="settings" className={styles['none']} />

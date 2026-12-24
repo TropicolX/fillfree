@@ -39,11 +39,10 @@ function WhatLeaves({ totals }: Pick<Standing, 'totals'>) {
   const on = useSyncExternalStore(totals.subscribe, totals.value);
   return (
     <>
-      Your AI reads only what each task needs.
+      Your AI reads only what each task needs.{' '}
       {on !== false && (
-        <span className={on === undefined ? settings['unread'] : undefined}>
-          {' '}
-          Once a day fillfree sends counts, with no name and no words of yours.
+        <span className={settings['counts']} data-unread={on === undefined || undefined}>
+          Once a day fillfree sends counts, never your name or words.
         </span>
       )}
     </>

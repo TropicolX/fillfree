@@ -111,7 +111,9 @@ test('“Restore a backup” asks first, then puts back what the backup holds, a
   await dialog.getByRole('button', { name: 'Replace everything' }).click();
   await expect(section.getByText('Restored the backup made on')).toBeVisible();
   await expect(section.getByRole('heading', { name: 'Your data' })).toBeFocused();
-  await expect(part(page, 'Look and help')).toHaveAccessibleDescription('Same as your computer');
+  await expect(part(page, 'Look and help')).toHaveAccessibleName(
+    'Look and help Same as your computer',
+  );
   await expect.poll(() => storedSetting(page, 'theme')).not.toBe('dark');
   // Said once. Another page of the dashboard and back, without loading again, and it's gone.
   const rail = page.getByRole('navigation', { name: 'fillfree' });
