@@ -106,8 +106,8 @@
   gap: var(--space-2);
 }
 
-/* Too narrow for both on one line each: one above the other. */
-@container (width < 440px) {
+/* Too narrow for each to hold its words in two lines: one above the other. */
+@container (width < 500px) {
   .answers {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -118,45 +118,9 @@
   display: flex;
 }
 
-/* An answer as a pill, the chosen one filled in --primary with --on-primary words, as a segmented
-   control's is. The other's edge is a field's, at 3:1: beside the chosen one, it's all that says
-   it can be chosen. */
+/* An answer is one of the step's numbered pills (`pills.module.css`), as wide as its column. */
 .choice {
-  display: flex;
   flex: 1;
-  align-items: center;
-  justify-content: center;
-  min-height: var(--target);
-  box-sizing: border-box;
-  padding: var(--space-2) var(--space-4);
-  border: var(--border-control) solid var(--input-border);
-
-  /* Round ends at its 44px, and a rounded box, not an oval, if its words ever wrap. */
-  border-radius: calc(var(--target) / 2);
-  color: var(--panel-text);
-  font: var(--type-button);
-  text-align: center;
-  cursor: pointer;
-  transition:
-    border-color var(--duration-quick) var(--ease-out),
-    background-color var(--duration-quick) var(--ease-out);
-}
-
-.choice[data-hovered] {
-  border-color: var(--panel-muted);
-}
-
-/* Chosen, as a picked answer on the same step is. */
-.choice[data-selected] {
-  border-color: var(--primary);
-  background: var(--primary);
-  color: var(--on-primary);
-}
-
-/* A radio's focus is on its hidden input, so the pill draws the ring itself. */
-.choice[data-focus-visible] {
-  outline: var(--focus-width) solid var(--focus);
-  outline-offset: var(--focus-offset);
 }
 
 .answer[data-invalid] .choice {

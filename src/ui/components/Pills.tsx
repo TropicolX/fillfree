@@ -8,13 +8,13 @@ import taking from './taking.module.css';
 
 /**
  * Whether a key is meant for something else: a field being typed in, or an overlay or a widget
- * with keys of its own, such as a dialog, a sheet, a menu or a list box.
+ * with keys of its own, such as a dialog, a sheet, a menu or a list box. A radio isn't typed in.
  */
 export const elsewhere = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
   (target.isContentEditable ||
     target.closest(
-      'input, textarea, select, [role="dialog"], [role="alertdialog"], [aria-modal="true"], [role="menu"], [role="listbox"], [role="grid"]',
+      'input:not([type="radio"]), textarea, select, [role="dialog"], [role="alertdialog"], [aria-modal="true"], [role="menu"], [role="listbox"], [role="grid"]',
     ) !== null);
 
 /**
