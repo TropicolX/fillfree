@@ -171,6 +171,26 @@ describe('taking a job out of the queue', () => {
     await expect.poll(() => row('Harbour Pilot'), { timeout: 4000 }).toBeUndefined();
   });
 
+  it('goes on to the right row while the ones just taken out still fade', async () => {
+    await withMotion();
+    document.documentElement.style.setProperty('--duration-quick', '30s');
+    await show(['Fleet Planner', 'Harbour Pilot', 'Dock Scheduler', 'Deckhand', 'Mate']);
+    const focused = (title: string) => expect.element(way(title)).toHaveFocus();
+
+    // One in the middle, then the first of all, then the last.
+    await press('Harbour Pilot');
+    await focused('Dock Scheduler');
+    await press('Fleet Planner');
+    await focused('Dock Scheduler');
+    await press('Mate');
+    await focused('Deckhand');
+
+    // Each still drawn on its way out.
+    expect(document.querySelectorAll('li[inert]')).toHaveLength(3);
+    await userEvent.click(undo());
+    await focused('Mate');
+  });
+
   it('fades the whole section out as its last job goes, never a blank in its place', async () => {
     await withMotion();
     document.documentElement.style.setProperty('--duration-quick', '1200ms');

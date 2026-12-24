@@ -41,9 +41,10 @@ export function useTakingOut({
     if (!now?.shows(lined)) return;
     follow.current = undefined;
     const { to } = now;
+    // Not one just taken out before it, whose row is still fading where it was.
     const ways = [
       ...(section.current?.querySelectorAll<HTMLElement>('[data-take-out] button') ?? []),
-    ];
+    ].filter((each) => each.closest('[inert]') === null);
     const way =
       'id' in to
         ? ways.find((each) => each.closest(`[data-take-out="${CSS.escape(to.id)}"]`) !== null)
