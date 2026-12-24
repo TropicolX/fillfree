@@ -11,7 +11,7 @@ import { putRecord } from './storage';
 export const BOARD = 'https://job-boards.greenhouse.io';
 const TITLE = 'Job Application for Harbour Pilot at Practice Studio';
 /** The job the panel's heading names, from that title. */
-export const JOB = 'Harbour Pilot at Practice Studio';
+export const JOB = 'Harbour Pilot';
 export const SPONSORSHIP = 'Will you now or in the future require visa sponsorship?';
 export const WHY = 'What draws you to working on the water?';
 

@@ -81,10 +81,11 @@ export interface PanelServices {
    */
   whereIs?: (address: string) => Promise<readonly string[] | undefined>;
   /**
-   * The company the application at an address is for (SPEC 4.14's company names): its job's, as
-   * the tracker knows it, else its posting's; nothing where neither is known.
+   * The company the application at an address is for (SPEC 4.14's company names), whose page has
+   * this title: its job's, as the tracker knows it, else its posting's, else the title's; nothing
+   * where none is known.
    */
-  companyAt?: (address: string) => Promise<CompanyHere | undefined>;
+  companyAt?: (address: string, title: string) => Promise<CompanyHere | undefined>;
   /**
    * The fit score of the job at an address, whose page has this title, against the profile in
    * use, as the Jobs page gives it (`fitHere`). Left out, failing or none, the heading has no fit.
@@ -422,6 +423,8 @@ export type Seen =
       /** The name the script in the form's frame answers under. */
       frame: string;
       title: string;
+      /** The job, from the page's title less the board's words and the company's name (`jobNamed`). */
+      job: string;
       /**
        * The site the page is on, as a report names it (a job board's name, or "another site"),
        * where the page's address is known: never the address itself.
@@ -511,7 +514,7 @@ export type Seen =
       fit?: number;
       /**
        * The company the application is for, by the name fillfree puts in answers here, where it's
-       * known: over the heading, and taken off the page's title under it (`jobNamed`).
+       * known: over the heading.
        */
       company?: string;
       /**

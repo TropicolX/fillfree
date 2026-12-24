@@ -83,12 +83,13 @@ describe('the agent’s run in the side panel', () => {
       ),
     );
 
-    panel.apply(7, 'Harbour Pilot', 'Lever');
+    const named = { site: 'Lever', company: 'Practice Studio', job: 'Harbour Pilot' };
+    panel.apply(7, 'Practice Studio - Harbour Pilot', 'Lever', 'Practice Studio', 'Harbour Pilot');
     await expect.poll(() => panel.shown().state.is).toBe('ended');
-    expect(panel.shown().site).toBe('Lever');
+    expect(panel.shown()).toMatchObject(named);
     panel.again();
     await expect.poll(() => tabs).toEqual([7, 7]);
-    expect(panel.shown().site).toBe('Lever');
+    expect(panel.shown()).toMatchObject(named);
     // Each run's services are on the site, so the day's totals count it there.
     expect(sites).toEqual(['Lever', 'Lever']);
   });

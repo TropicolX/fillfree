@@ -24,8 +24,10 @@ export interface PanelServices extends AgentServices {
 /** What the panel shows of the agent: where its run is, and the application it's for. */
 export interface AgentShown {
   state: AgentState;
-  /** The application's title, as the panel shows it. */
+  /** The application's title, as its page has it. */
   title: string;
+  /** The job by name, as the panel's heading has it (`jobNamed`), where the run was given it. */
+  job?: string;
   /** The site it's on, as a report names it, where the page's address was known. */
   site?: SiteName;
   /** The company the application is for, as the panel names it, where it's known. */
@@ -53,10 +55,10 @@ export interface AgentPanel {
   shown: () => AgentShown;
   subscribe: (listener: () => void) => () => void;
   /**
-   * Starts a run on the application in that tab, on that site, for that company, unless one is
-   * under way already.
+   * Starts a run on the application in that tab, on that site, for that company and job, unless
+   * one is under way already.
    */
-  apply: (tabId: number, title: string, site?: SiteName, company?: string) => void;
+  apply: (tabId: number, title: string, site?: SiteName, company?: string, job?: string) => void;
   /** Starts the last run's application again. */
   again: () => void;
   /**
@@ -98,6 +100,7 @@ interface Applied {
   title: string;
   site?: SiteName | undefined;
   company?: string | undefined;
+  job?: string | undefined;
 }
 
 /** The agent's run for the side panel, with the services for a run in a tab. */
@@ -129,7 +132,7 @@ export function agentPanel(
   const busy = () => shown.state.is === 'starting' || shown.state.is === 'working';
   const apply = (applied: Applied, approved?: Action) => {
     if (busy()) return;
-    const { tabId, title, site, company } = applied;
+    const { tabId, title, site, company, job } = applied;
     last = applied;
     const memory = remembered.get(tabId) ?? { newWords: false };
     remembered.set(tabId, memory);
@@ -153,6 +156,7 @@ export function agentPanel(
           title,
           ...(site === undefined ? {} : { site }),
           ...(company === undefined ? {} : { company }),
+          ...(job === undefined ? {} : { job }),
           tabId,
           ...filled(),
         });
@@ -167,8 +171,8 @@ export function agentPanel(
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    apply: (tabId, title, site, company) => {
-      apply({ tabId, title, site, company });
+    apply: (tabId, title, site, company, job) => {
+      apply({ tabId, title, site, company, job });
     },
     again: () => {
       if (last !== undefined) apply(last);

@@ -469,6 +469,11 @@ test('the side panel beside the job’s posting goes to its form in one press', 
   await expect(runStatus(panel)).toHaveText(
     'This page is the job’s posting. Its form is on a page of its own.',
   );
+  // "Practice Studio - Harbour Pilot" is the page's title, and its board Practice Studio's.
+  await expect(panel.getByRole('heading', { level: 1 })).toHaveText('Harbour Pilot');
+  await expect(
+    panel.getByText('On this page\u00a0· Practice Studio', { exact: true }),
+  ).toBeVisible();
 
   await panel.getByRole('button', { name: 'Go to the application' }).click();
 

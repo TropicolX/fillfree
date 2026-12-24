@@ -288,9 +288,7 @@ test('on a job’s page with no form yet, says so, and reads the application onc
     path: '/practice-studio/jobs/4100/posting',
   });
 
-  await expect(panel.getByRole('heading', { level: 1 })).toHaveText(
-    'Harbour Pilot at Practice Studio',
-  );
+  await expect(panel.getByRole('heading', { level: 1 })).toHaveText(JOB);
   await expect(runStatus(panel)).toHaveText(
     'No form on this page yet. Open the application itself and fillfree will read it.',
   );

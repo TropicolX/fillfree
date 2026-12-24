@@ -18,7 +18,7 @@ import { FormCard } from './FormCard';
 import type { Applying } from './seen';
 import { AskedFields } from './AskedFields';
 import { PanelFooter } from './PanelFooter';
-import { jobNamed, overJob } from './job-named';
+import { overJob } from './job-named';
 import { RunSaid } from './RunSaid';
 import { FinishWeek } from './FinishWeek';
 import { SENT_BY_THEM, type FinishSends } from './finish-week';
@@ -58,7 +58,7 @@ function sectionsIn(state: AgentState, steps: readonly Step[], asked: Step | und
  * agent's stop for the person's answers").
  */
 export function AgentView({
-  shown: { state, title, site: where, company },
+  shown: { state, title, job, site: where, company },
   onBack,
   onAgain,
   onConnect,
@@ -210,7 +210,7 @@ export function AgentView({
             {overJob(busy ? 'Applying' : 'On this page', company)}
           </span>
           <h1 id={heading} ref={name} tabIndex={-1} className={styles['title']}>
-            {jobNamed(title, company) || 'This application'}
+            {(job ?? title) || 'This application'}
           </h1>
         </div>
       </header>

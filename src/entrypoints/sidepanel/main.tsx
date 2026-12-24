@@ -447,6 +447,7 @@ async function start() {
       jobAt: (jobId) => jobs.get(jobId),
       keptAt: (jobId) => getDb().postings.get(jobId),
       postingFor,
+      companyAt,
     }),
     // Their cover letter for the job, attached at "Fill it" as its page's "Download PDF" makes
     // it, in their resume's template (a template that can't be read is Plain, as there).

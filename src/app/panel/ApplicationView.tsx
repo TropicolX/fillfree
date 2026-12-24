@@ -39,7 +39,7 @@ import {
   statusOf,
   type RunState,
 } from './run-words';
-import { jobNamed, overJob } from './job-named';
+import { overJob } from './job-named';
 import { PanelFooter } from './PanelFooter';
 import { READ_EASY_APPLY } from './AskHere';
 import { RunSaid } from './RunSaid';
@@ -133,6 +133,7 @@ function Run({
   const {
     tabId,
     title,
+    job,
     company,
     site,
     steps,
@@ -282,7 +283,7 @@ function Run({
           {/* The job, with the company over it, where it's known, and not in it again. */}
           <span className={styles['eyebrow']}>{overJob('On this page', company)}</span>
           <h1 id={heading} ref={name} tabIndex={-1} className={styles['title']}>
-            {jobNamed(title, company) || 'This application'}
+            {job || 'This application'}
           </h1>
           {saveJob !== undefined && sent === undefined && (
             <div className={styles['save']}>{saveJob}</div>

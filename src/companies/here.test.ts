@@ -21,6 +21,24 @@ describe('the company an application is for', () => {
     });
   });
 
+  it('is the name its page’s title gives it on its own board, where neither does', () => {
+    const title = 'Harbour Ferries - Deckhand';
+    expect(companyHere(LEVER, { title })).toEqual({
+      name: 'Harbour Ferries',
+      names: ['Harbour Ferries'],
+    });
+    // Its posting's own name for it comes first; both are its names.
+    const northwind = 'https://jobs.lever.co/northwind/abc/apply';
+    expect(
+      companyHere(northwind, { posting: 'Northwind Freight', title: 'Deckhand at Northwind' }),
+    ).toEqual({ name: 'Northwind Freight', names: ['Northwind Freight', 'Northwind'] });
+    // Another company's in the title, or a page on no board fillfree knows.
+    expect(companyHere(LEVER, { title: 'Pier Cafe - Deckhand' })).toEqual({
+      names: ['harbour-ferries'],
+    });
+    expect(companyHere('https://example.com/careers/deckhand', { title })).toBeUndefined();
+  });
+
   it('is only to find by its board’s name, where nothing writes its name', () => {
     expect(companyHere(LEVER, {})).toEqual({ names: ['harbour-ferries'] });
     expect(companyHere('https://example.com/careers/deckhand', {})).toBeUndefined();
@@ -50,6 +68,14 @@ describe('reading the company an application is for', () => {
     const { read, asked } = reader({ company: 'Coastal Crossings' });
     expect(await read(LEVER)).toMatchObject({ name: 'Coastal Crossings' });
     expect(asked).toEqual([]);
+  });
+
+  it('takes its page’s title’s name where neither its job nor its posting gives one', async () => {
+    const { read } = reader(undefined, '');
+    expect(await read(LEVER, 'Deckhand at Harbour Ferries')).toMatchObject({
+      name: 'Harbour Ferries',
+    });
+    expect(await read(LEVER)).toEqual({ names: ['harbour-ferries'] });
   });
 
   it('takes its posting’s name where its job names none, can’t be read, or isn’t known', async () => {

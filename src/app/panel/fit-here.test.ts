@@ -50,6 +50,7 @@ function services({
         read.push(address);
         return Promise.resolve(posting ?? undefined);
       },
+      companyAt: () => Promise.resolve({ names: ['Harbour Line Ltd', 'harbourline'] }),
     }),
   };
 }
@@ -66,6 +67,18 @@ describe('the job’s fit at an application’s address', () => {
     const alone = services();
     expect(await alone.fitAt(ADDRESS, 'Harbour Pilot')).toBe(2);
     expect(alone.read).toEqual([ADDRESS]);
+  });
+
+  it('leaves the company and the board’s own words out of the page’s title', async () => {
+    const { fitAt } = services();
+    // "harbour" and "pilot" alone, each way a board writes its page's title.
+    for (const title of [
+      'Harbour Line - Harbour Pilot',
+      'Harbour Pilot @ Harbour Line',
+      'Job Application for Harbour Pilot at Harbour Line',
+    ]) {
+      expect(await fitAt(ADDRESS, title), title).toBe(2);
+    }
   });
 
   it('reads the posting from its board where the feed job has none kept', async () => {

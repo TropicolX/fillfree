@@ -19,6 +19,7 @@ import { offering, type Typed } from './offering';
 import { placing } from './places';
 import { noteKeptFills } from './kept-fills';
 import { matching, type Matched } from './matching';
+import { jobNamed } from './job-named';
 import { proposedOf } from './proposed';
 import type { Applying, NoAiHere, PanelServices, Seen, ToldHere } from './seen';
 import type { NoAiChoice } from '../../companies/no-ai-choice';
@@ -436,7 +437,9 @@ export function createApplication({
       const { profile } = answered;
       const [jobIn, company, named, rule, profiles, fit, why, coverLetter] = await Promise.all([
         address === undefined ? undefined : placesOf(address),
-        address === undefined ? undefined : companyAt?.(address).catch(() => undefined),
+        address === undefined
+          ? undefined
+          : companyAt?.(address, beside.title).catch(() => undefined),
         theirs?.(address).catch(() => undefined),
         noAiRule(address, beside.fields),
         profileCount?.().catch(() => 1),
@@ -628,6 +631,7 @@ export function createApplication({
           tabId,
           frame,
           title,
+          job: jobNamed(title, company?.names),
           ...(address === undefined ? {} : { site: siteNamed(address), address }),
           steps,
           proposed: proposedOf(steps, read, desk.adds),
