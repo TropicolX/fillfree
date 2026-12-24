@@ -25,13 +25,15 @@ import { timeOf } from './moment';
 
 /**
  * Where a part is: against the nearest marked part it's `within`, else the scope, so a scroll moves
- * nothing; and its box, to tell which parts are in a new one's way.
+ * nothing; and its box, to tell which parts are in a new one's way. One marked `data-fades-out` has
+ * where it's laid out in the element it's in as well, to be drawn there once it's gone.
  */
 interface Place {
   x: number;
   y: number;
   within: Element;
   box: Box;
+  out?: { holder: Element; left: number; top: number };
 }
 
 /**
@@ -105,6 +107,9 @@ function placesIn(scope: HTMLElement, going: ReadonlyMap<Element, Going>): Map<E
         width: at.width,
         height: at.height,
       },
+      ...(part instanceof HTMLElement && part.hasAttribute('data-fades-out')
+        ? { out: { holder, left: part.offsetLeft, top: part.offsetTop } }
+        : {}),
     });
   }
   return places;
@@ -187,6 +192,40 @@ function fadeUp(
   );
 }
 
+/**
+ * Draws a part that's gone where it was, in the element it was in, as it fades out: under the
+ * parts coming over it, out of reach and out of the reading order, and marked as nothing, so it's
+ * no part of the scope again.
+ */
+function fadeOut(part: Element, { box, out }: Place, scope: Element) {
+  if (!(part instanceof HTMLElement) || out?.holder.isConnected !== true) return;
+  part.inert = true;
+  part.setAttribute('aria-hidden', 'true');
+  for (const each of [part, ...part.querySelectorAll('[data-glide]')]) {
+    each.removeAttribute('data-glide');
+  }
+  Object.assign(part.style, {
+    position: 'absolute',
+    inset: `${String(out.top)}px auto auto ${String(out.left)}px`,
+    boxSizing: 'border-box',
+    width: `${String(box.width)}px`,
+    height: `${String(box.height)}px`,
+    margin: '0',
+    zIndex: '0',
+  });
+  out.holder.prepend(part);
+  const animation = part.animate([{ opacity: 1 }, { opacity: 0 }], {
+    duration: timeOf('--duration-quick', 120, scope),
+    easing: tokenOf(scope, '--ease-out'),
+    fill: 'forwards',
+  });
+  const away = () => {
+    part.remove();
+  };
+  animation.addEventListener('finish', away);
+  animation.addEventListener('cancel', away);
+}
+
 /** A glide started on a part. */
 type Started = Going & { part: Element };
 
@@ -211,13 +250,14 @@ function glidesFor(
   // Each part in a smaller one's place, and how much taller it is.
   const grown: { part: Element; by: number }[] = [];
   const dropped: Element[] = [];
-  // Where each part that moved was: a new part there waits for it to go.
-  const left: Box[] = [];
+  // Each part that moved, and where it was: a new part there waits for it to go.
+  const left: { part: Element; box: Box }[] = [];
   for (const [part, at] of places) {
     const before = placeBefore(part, at, was, !carried);
     if (before === undefined) {
       if (carried && placeBefore(part, at, was, true) !== undefined) dropped.push(part);
-      else added.push(part);
+      // One in a part that's new too comes in with it.
+      else if (!places.has(at.within) || was.has(at.within)) added.push(part);
     } else if (!was.has(part) && !apart(before, at) && at.box.height > before.box.height + 0.5) {
       grown.push({ part, by: at.box.height - before.box.height });
     } else if (!still && apart(before, at)) {
@@ -240,15 +280,25 @@ function glidesFor(
         },
       );
       started.push({ part, animation, fades, lands });
-      left.push(before.box);
+      left.push({ part, box: before.box });
     }
   }
+  // Not for one it's in, which takes it along.
   const waitFor = (part: Element) => {
     const box = places.get(part)?.box;
-    return box !== undefined && left.some((each) => overlap(each, box)) ? room : 0;
+    const inWay = (each: { part: Element; box: Box }) =>
+      box !== undefined && overlap(each.box, box) && !each.part.contains(part);
+    return left.some(inWay) ? room : 0;
   };
   // Where each part gone was, as "None yet" where a card comes: one new there shows from the start.
   const gone = [...was].filter(([part]) => !places.has(part)).map(([, before]) => before.box);
+  if (!still) {
+    for (const [part, before] of was) {
+      // One in a part that's gone too goes with it.
+      const alone = before.within === scope || places.has(before.within);
+      if (!places.has(part) && alone) fadeOut(part, before, scope);
+    }
+  }
   const arrival = numberOf(scope, '--arrival-opacity', 0.4);
   for (const part of added) {
     const wait = waitFor(part);
@@ -311,6 +361,23 @@ export function land(part: Element) {
 
 const Settle = createContext<() => void>(() => undefined);
 
+/** Whether two lists hold the same things. */
+const same = (one: readonly unknown[], other: readonly unknown[]) =>
+  one.length === other.length && one.every((each, at) => Object.is(each, other[at]));
+
+/** Nothing told apart: any change of the page's moves its parts. */
+const ANY: readonly unknown[] = [];
+
+/** A scope as last shown. */
+interface Shown {
+  /** Where its parts were, and how tall it was. */
+  places: Map<Element, Place>;
+  height: number;
+  /** Whether its content was read then, and what it was of. */
+  ready: boolean;
+  of: readonly unknown[];
+}
+
 /**
  * Where the parts that glide are, as a box: `ready` once what it shows is read, so reading it moves
  * nothing. Its parts move at the base duration, or at the slow one for a part that travels further.
@@ -320,6 +387,7 @@ export function GlideScope({
   hidden,
   ready,
   pace = 'base',
+  of = ANY,
   children,
 }: {
   className?: string | undefined;
@@ -327,13 +395,15 @@ export function GlideScope({
   hidden?: boolean | undefined;
   ready: boolean;
   pace?: 'base' | 'slow';
+  /**
+   * What its parts are of, where they can change with none of it changing: a long list draws more
+   * rows as it scrolls. Then only a change to one of these moves them.
+   */
+  of?: readonly unknown[];
   children: ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
-  /** Where its parts were as last shown, how tall it was, and whether its content was read then. */
-  const shown = useRef<{ places: Map<Element, Place>; height: number; ready: boolean } | undefined>(
-    undefined,
-  );
+  const shown = useRef<Shown | undefined>(undefined);
   const pressed = useRef(Number.NEGATIVE_INFINITY);
   // When a pointer last dropped something carried in it: a press too, and the last one when its
   // change shows. What it carried is where it was dropped, so it lands there, not travels.
@@ -341,6 +411,7 @@ export function GlideScope({
   const gliding = useRef(new Map<Element, Going>());
   const readyNow = useRef(ready);
   const paceNow = useRef(pace);
+  const ofNow = useRef(of);
 
   useEffect(() => {
     const press = () => {
@@ -361,6 +432,7 @@ export function GlideScope({
       shown.current = drawn(scope)
         ? {
             ready: shown.current?.ready ?? readyNow.current,
+            of: shown.current?.of ?? ofNow.current,
             places: placesIn(scope, gliding.current),
             height: scope.getBoundingClientRect().height,
           }
@@ -396,8 +468,9 @@ export function GlideScope({
     const was = shown.current;
     const places = placesIn(scope, going);
     const height = scope.getBoundingClientRect().height;
-    shown.current = { places, height, ready: readyNow.current };
-    if (was?.ready === true && performance.now() - pressed.current <= AFTER_A_PRESS) {
+    shown.current = { places, height, ready: readyNow.current, of: ofNow.current };
+    const changed = was !== undefined && (ofNow.current === ANY || !same(was.of, ofNow.current));
+    if (was?.ready === true && changed && performance.now() - pressed.current <= AFTER_A_PRESS) {
       const { started, moved, landed } = glidesFor(scope, was.places, places, going, {
         carried: dropped.current === pressed.current,
         pace: paceNow.current,
@@ -440,6 +513,7 @@ export function GlideScope({
   useLayoutEffect(() => {
     readyNow.current = ready;
     paceNow.current = pace;
+    ofNow.current = of;
   });
   useLayoutEffect(settle);
 

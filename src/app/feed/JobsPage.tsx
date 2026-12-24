@@ -18,6 +18,7 @@ import { finder, isSet, type JobSearch } from '../../jobs/search';
 import { Highlighter } from '../../ui/components/Brand';
 import { BrandFields } from '../../ui/components/BrandFields';
 import { Button } from '../../ui/components/Button';
+import { GlideScope } from '../../ui/components/Glide';
 import { Skeleton } from '../../ui/components/Skeleton';
 import { NothingFound } from '../../ui/components/States';
 import { Toasts } from '../../ui/components/Toast';
@@ -506,7 +507,13 @@ export function JobsPage({
         />
       </JobsHead>
       <PageBody>
-        <div className={styles['feed']}>
+        {/* What a search changes moves, the list as one with what's in it (DESIGN 5.4, "The jobs
+            list moves with its search"). */}
+        <GlideScope
+          className={styles['feed']}
+          ready={listed !== undefined}
+          of={[listed, beside, searching]}
+        >
           {/* The count, the filters on what it counts, and the order of what's under them
               (DESIGN 7, "Heads that step back once learned"), read in that order and drawn with
               the filters first; then what to do with a search. */}
@@ -528,7 +535,7 @@ export function JobsPage({
             )}
             <VisuallyHidden role="status">{said}</VisuallyHidden>
             {(searching || waiting > 0) && (
-              <div className={styles['searched']}>
+              <div className={styles['searched']} data-glide>
                 {/* With nothing found, the state's own "Clear search" is the way. */}
                 {searching && found.length > 0 && (
                   <Button variant="link" onPress={clear}>
@@ -555,14 +562,16 @@ export function JobsPage({
             )}
           </div>
           {/* One element open or not, so the list stays as it is when a job opens beside it. */}
-          <div className={beside ? styles['beside'] : undefined}>
+          <div className={beside ? styles['beside'] : undefined} data-glide>
             {found.length === 0 ? (
-              <NothingFound
-                title="No jobs match this search."
-                action={{ label: 'Clear search', onPress: clear }}
-              >
-                Try fewer words, or fewer filters.
-              </NothingFound>
+              <div data-glide>
+                <NothingFound
+                  title="No jobs match this search."
+                  action={{ label: 'Clear search', onPress: clear }}
+                >
+                  Try fewer words, or fewer filters.
+                </NothingFound>
+              </div>
             ) : listed === undefined ? (
               <Rows
                 waiting={order === 'fit' ? 'Putting the best fits first' : 'Working out each fit'}
@@ -588,7 +597,7 @@ export function JobsPage({
             {beside && detail(open)}
           </div>
           <Toasts />
-        </div>
+        </GlideScope>
       </PageBody>
     </>
   );

@@ -79,7 +79,8 @@
 }
 
 /* A row reaches a step past the list's words on each side, so its tint under the pointer and
-   its ring have room round them; its divider keeps to the words' width. */
+   its ring have room round them; its divider keeps to the words' width. It's on the panel's own
+   ground, so one passing over another as the list changes hides its words. */
 .row {
   position: absolute;
   inset-inline: calc(var(--space-4) * -1);
@@ -90,7 +91,7 @@
   padding-inline: var(--space-4);
   border-radius: var(--radius-card);
   background: linear-gradient(var(--panel-divider), var(--panel-divider)) no-repeat bottom /
-    calc(100% - 2 * var(--space-4)) var(--border-hairline);
+    calc(100% - 2 * var(--space-4)) var(--border-hairline) var(--panel);
 }
 
 .row:hover:not(.current) {
@@ -409,6 +410,9 @@
   max-height: calc(100dvh - 2 * var(--space-6));
   margin-block-start: calc(-1 * var(--focus-room));
   padding-block: var(--focus-room);
+
+  /* On its own ground, so a row's pay on its way out of its room never shows through its words. */
+  background: var(--panel);
   padding-inline-start: var(--space-8);
   overflow-y: auto;
   overscroll-behavior: contain;

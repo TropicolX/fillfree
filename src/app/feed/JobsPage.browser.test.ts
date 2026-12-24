@@ -2702,3 +2702,150 @@ describe('the feed’s order', () => {
     await expect.poll(titles).toEqual(numbers(6, 2, 5, 4, 7, 1, 3));
   });
 });
+
+describe('the feed’s list as a press changes it', () => {
+  const tokens = document.documentElement.style;
+
+  // Slowed down, so what a press set going is still going once it's looked at.
+  beforeEach(async () => {
+    await withMotion();
+    tokens.setProperty('--duration-base', '60s');
+    tokens.setProperty('--duration-quick', '30s');
+    history.replaceState(null, '', '#/jobs');
+  });
+  afterEach(async () => {
+    tokens.removeProperty('--duration-base');
+    tokens.removeProperty('--duration-quick');
+    history.replaceState(null, '', `${location.pathname}${location.search}`);
+    await page.viewport(414, 896);
+  });
+
+  const paid = (id: number, title: string) =>
+    job(id, 100 - id, {
+      title,
+      source: 'lever',
+      sourceId: `practice/${String(id)}`,
+      listing: `https://jobs.lever.co/practice/${String(id)}`,
+      pay: { currency: 'SEK', min: 42_000, max: 48_000, per: 'month' },
+    });
+  const four = () =>
+    Promise.resolve([
+      paid(1, 'Deckhand'),
+      paid(2, 'Harbour Pilot'),
+      paid(3, 'Ferry Engineer'),
+      paid(4, 'Pilot Trainer'),
+    ]);
+
+  /** A job's row, one on its way out among them. */
+  const rowOf = (title: string) => {
+    const row = [...document.querySelectorAll('ol[aria-label="Jobs"] > li')].find((each) =>
+      each.textContent.includes(title),
+    );
+    if (row === undefined) throw new Error(`No row for ${title}`);
+    return row;
+  };
+  /** Where each animation on `element` starts from, and how long it waits. */
+  const going = (element: Element | null) =>
+    (element?.getAnimations() ?? []).map((animation) => {
+      const effect = animation.effect as KeyframeEffect;
+      const first = effect.getKeyframes()[0];
+      return {
+        transform: first?.['transform'],
+        opacity: first?.['opacity'],
+        delay: effect.getTiming().delay,
+      };
+    });
+  const from = (transform: string) => [{ transform, opacity: undefined, delay: 0 }];
+  const role = () => page.getByRole('textbox', { name: 'Role or company' });
+
+  it('glides the jobs a search still finds to their new places, over the ones it doesn’t as they fade', async () => {
+    show(four);
+    await expect.element(page.getByText('4 jobs')).toBeVisible();
+
+    await userEvent.type(role(), 'p');
+
+    // Read out and reached as the list is now, whatever is still drawn.
+    await expect.poll(() => rows().elements().length).toBe(2);
+    expect(going(rowOf('Harbour Pilot'))).toEqual(from('translate(0px, 96px)'));
+    expect(going(rowOf('Pilot Trainer'))).toEqual(from('translate(0px, 192px)'));
+    const list = page.getByRole('list', { name: 'Jobs' }).element();
+    // The list as one makes room for what to do with a search, which comes in over it.
+    const line = page.getByRole('button', { name: 'Clear search' }).element().parentElement;
+    const [{ transform: down = '' } = {}] = going(list.closest('[data-glide]'));
+    expect(String(down)).toMatch(/^translate\(0px, -\d+/);
+    expect(going(line)).toEqual([{ transform: 'translateY(4px)', opacity: '0', delay: 30_000 }]);
+    const drawn = [...list.children];
+    for (const title of ['Deckhand', 'Ferry Engineer']) {
+      const out = rowOf(title);
+      expect(going(out)).toEqual([{ transform: undefined, opacity: '1', delay: 0 }]);
+      expect(out.getAttribute('aria-hidden')).toBe('true');
+      // Whole, its ways where they were in it.
+      expect(out.querySelector('[style*="absolute"]')).toBeNull();
+      // Under the rows that stay, which are on a ground of their own.
+      expect(drawn.indexOf(out)).toBeLessThan(drawn.indexOf(rowOf('Harbour Pilot')));
+    }
+    expect(getComputedStyle(rowOf('Harbour Pilot')).backgroundColor).toBe(token('--panel'));
+
+    // Cleared, the ones back fade up in the room the others leave.
+    for (const each of document.getAnimations()) each.finish();
+    await userEvent.type(role(), '{Backspace}');
+    await expect.poll(() => rows().elements().length).toBe(4);
+    expect(going(rowOf('Harbour Pilot'))).toEqual(from('translate(0px, -96px)'));
+    expect(going(rowOf('Deckhand'))).toEqual([
+      { transform: 'translateY(4px)', opacity: '0', delay: 30_000 },
+    ]);
+  });
+
+  it('takes each row’s pay to its new end as a job opens beside the list, and its ways out where they were', async () => {
+    await page.viewport(1_920, 1_000);
+    show(four);
+    await expect.element(page.getByRole('link', { name: 'Harbour Pilot' })).toBeVisible();
+    const pay = (title: string) => {
+      const figures = page.getByText(/^SEK/).elements();
+      return figures.find((each) => rowOf(title).contains(each))?.parentElement ?? null;
+    };
+    const endOf = (element: Element | null) => element?.getBoundingClientRect().right ?? 0;
+    const was = endOf(pay('Deckhand'));
+
+    await userEvent.click(page.getByRole('link', { name: 'Harbour Pilot' }));
+    await expect.element(page.getByRole('article', { name: 'Harbour Pilot' })).toBeVisible();
+
+    // Drawn from where it was, on its way as fast as any other part's: the row has moved nothing
+    // itself.
+    const [moving] = pay('Deckhand')?.getAnimations() ?? [];
+    expect(moving?.effect?.getTiming().easing).toBe(
+      getComputedStyle(document.documentElement).getPropertyValue('--ease-out').trim(),
+    );
+    moving?.pause();
+    if (moving) moving.currentTime = 0;
+    expect(Math.abs(endOf(pay('Deckhand')) - was)).toBeLessThanOrEqual(1);
+    expect(going(rowOf('Deckhand'))).toEqual([]);
+    const apply = [...rowOf('Deckhand').querySelectorAll('a, button')].find((each) =>
+      each.textContent.startsWith('Apply'),
+    );
+    const ways = apply?.closest('[aria-hidden="true"]') ?? null;
+    expect(going(ways)).toEqual([{ transform: undefined, opacity: '1', delay: 0 }]);
+    expect(rows().first().getByRole('button').query()).toBeNull();
+    // The pane is over what's still leaving its room, on a ground of its own.
+    const pane = page.getByRole('article', { name: 'Harbour Pilot' }).element();
+    expect(getComputedStyle(pane).backgroundColor).toBe(token('--panel'));
+  });
+
+  it('draws the rows a scroll brings near at once, even just after a key press', async () => {
+    const many = Array.from({ length: 500 }, (_, at) => job(at, 5_000 - at));
+    show(() => Promise.resolve(many));
+    await expect.element(page.getByText('500 jobs')).toBeVisible();
+
+    await userEvent.keyboard('{Shift}');
+    scrollTo(0, 96 * 200);
+    await expect
+      .poll(() =>
+        rows()
+          .elements()
+          .map((each) => Number(each.getAttribute('aria-posinset'))),
+      )
+      .toContain(201);
+
+    for (const row of rows().elements()) expect(going(row)).toEqual([]);
+  });
+});

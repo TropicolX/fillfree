@@ -4,6 +4,7 @@ import type { Job } from '../../jobs/job';
 import type { QueueItem } from '../../queue/item';
 import { type Card, STAGE_NAMES } from '../applications/board';
 import { FitScore } from '../../ui/components/Progress';
+import { useGlide } from '../../ui/components/Glide';
 import { CompanyMark } from '../CompanyMark';
 import { ApplyAction } from './ApplyAction';
 import { FoundOn } from './FoundOn';
@@ -22,7 +23,8 @@ import { payShort, postedWords } from './job-words';
  * its listing there (as some sources' terms ask), and "New" on those first kept since the person
  * last looked; then what it pays and when it was posted, and its ways. Beside an open job, the
  * rows are for picking one, without their ways (DESIGN 7, "Beside an open job"). Only the rows near
- * the screen are drawn, and their fits worked out as they are.
+ * the screen are drawn, and their fits worked out as they are. What a press changes about them moves
+ * (DESIGN 5.4, "The jobs list moves with its search").
  */
 
 /** No scores, where there's no profile to measure against. */
@@ -43,7 +45,7 @@ function rowHeight(): number {
 function Figures({ job: { pay, postedAt }, readAt }: { job: Job; readAt: number }) {
   if (pay === undefined && postedAt === undefined) return null;
   return (
-    <div className={styles['figures']}>
+    <div className={styles['figures']} data-glide data-fades-out>
       {pay !== undefined && <p className={styles['pay']}>{payShort(pay)}</p>}
       {postedAt !== undefined && (
         <p className={styles['posted']}>{postedWords(postedAt, readAt)}</p>
@@ -58,7 +60,7 @@ function Figures({ job: { pay, postedAt }, readAt }: { job: Job; readAt: number 
  */
 function Standing({ children }: { children: ReactNode }) {
   return (
-    <div className={styles['figures']}>
+    <div className={styles['figures']} data-glide>
       <p className={styles['standing']}>{children}</p>
     </div>
   );
@@ -112,6 +114,7 @@ export function FeedList({
   // Read once, as the list first draws: the tokens don't change under it.
   const [height] = useState(rowHeight);
   const { from, to } = useWindowed(list, jobs.length, height);
+  useGlide();
   useEffect(() => {
     void scores?.ask(jobs.slice(from, to));
   }, [scores, jobs, from, to]);
@@ -147,6 +150,8 @@ export function FeedList({
               .join(' ')
               .trim()}
             style={{ top: index * height }}
+            data-glide
+            data-fades-out
             aria-setsize={jobs.length}
             aria-posinset={index + 1}
           >
@@ -191,31 +196,28 @@ export function FeedList({
                 </span>
               </p>
             </div>
-            {picking ? (
-              // Its ways are the pane's, a press on the row bringing it there.
-              gone !== undefined ? (
-                <Standing>
-                  <span>In your applications</span> <span>at {STAGE_NAMES[gone.stage]}</span>
-                </Standing>
-              ) : inQueue !== undefined && queueOffered(job, inQueue) ? (
-                <Standing>In your queue</Standing>
-              ) : (
-                <Figures job={job} readAt={readAt} />
-              )
+            {/* Beside an open job its ways are the pane's, a press on the row bringing it there.
+                Its pay stays the same part either way, so it goes to its new end from its old. */}
+            {picking && gone !== undefined ? (
+              <Standing>
+                <span>In your applications</span> <span>at {STAGE_NAMES[gone.stage]}</span>
+              </Standing>
+            ) : picking && inQueue !== undefined && queueOffered(job, inQueue) ? (
+              <Standing>In your queue</Standing>
             ) : (
-              <>
-                <Figures job={job} readAt={readAt} />
-                <div className={styles['ways']}>
-                  {gone === undefined ? (
-                    <>
-                      <QueueAction job={job} queued={inQueue} add={add} />
-                      <ApplyAction job={job} find={find} />
-                    </>
-                  ) : (
-                    <SentAction sent={gone} title={job.title} />
-                  )}
-                </div>
-              </>
+              <Figures job={job} readAt={readAt} />
+            )}
+            {!picking && (
+              <div className={styles['ways']} data-glide data-fades-out>
+                {gone === undefined ? (
+                  <>
+                    <QueueAction job={job} queued={inQueue} add={add} />
+                    <ApplyAction job={job} find={find} />
+                  </>
+                ) : (
+                  <SentAction sent={gone} title={job.title} />
+                )}
+              </div>
             )}
           </li>
         );
