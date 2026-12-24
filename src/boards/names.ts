@@ -62,12 +62,23 @@ const ENDINGS = /^(?:careers?|jobs?|hiring|hq|inc|team|app|io|\d+)?$/;
  * a board whose name only starts with the company's word is another company's as often as not
  * ("metabolic-labs" isn't Meta's), and the wrong job is worse than none.
  */
-export function boardNamedFor(board: string, company: string): boolean {
+export const boardNamedFor = (board: string, company: string): boolean =>
+  boardNamesFor(company).some((name) => isNamed(board, name));
+
+/**
+ * The same, by the company's whole name and not its first word alone: for words that may not be a
+ * company's, as "Northwind Analyst" isn't Northwind Freight's name for its board, `northwind`.
+ */
+export function boardNamedWhole(board: string, company: string): boolean {
+  const [whole] = boardNamesFor(company);
+  return whole !== undefined && isNamed(board, whole);
+}
+
+/** Whether a board's name is this one, a hyphen or a few endings aside. */
+function isNamed(board: string, name: string): boolean {
   const letters = board.toLowerCase().replace(/[^a-z0-9]/g, '');
-  return boardNamesFor(company).some((name) => {
-    const joined = name.replace(/-/g, '');
-    return (
-      joined.length >= 3 && letters.startsWith(joined) && ENDINGS.test(letters.slice(joined.length))
-    );
-  });
+  const joined = name.replace(/-/g, '');
+  return (
+    joined.length >= 3 && letters.startsWith(joined) && ENDINGS.test(letters.slice(joined.length))
+  );
 }

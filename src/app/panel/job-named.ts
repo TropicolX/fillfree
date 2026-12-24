@@ -1,10 +1,8 @@
+import { JOIN } from '../../companies/in-title';
 import { DOT } from '../../lib/text';
 
 /** A board's words before the job in a page's title: "Job Application for", "Application:". */
 const LEAD = /^(?:job\s+)?application(?:\s+form)?\s*(?:for\b|[:\-–—|])\s*/i;
-
-/** What joins a job and its company in a page's title: "at", "@", a dash, a bar, a dot, a colon. */
-const JOIN = String.raw`(?:\bat\b|@|[\-–—|·:,])`;
 
 const escaped = (words: string) => words.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
 

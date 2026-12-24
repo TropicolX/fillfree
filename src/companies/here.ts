@@ -1,9 +1,10 @@
 import { postingAt } from '../boards/posting';
+import { companyInTitle } from './in-title';
 import { companiesIn, namedIn, sameCompany } from './names';
 
 /** The company an application is for, as fillfree knows it (SPEC 4.14's company names). */
 export interface CompanyHere {
-  /** Its name to put in an answer: as its job, else its posting, writes it. None where neither. */
+  /** Its name to put in an answer: as its job, its posting or its page's title writes it, if any. */
   name?: string;
   /** Every name to find it by in words: that, and its board's own name for it. */
   names: readonly string[];
@@ -11,15 +12,22 @@ export interface CompanyHere {
 
 /**
  * The company the application at this address is for: its job's company where fillfree knows its
- * job, else the name its posting gives it, with its board's own name for it ("harbour-ferries")
- * to find it by too. None where none of them is known.
+ * job, else the name its posting gives it, else the one its page's title does (`companyInTitle`),
+ * with its board's own name for it ("harbour-ferries") to find it by too. None where none of them
+ * is known.
  */
 export function companyHere(
   address: string,
-  { job, posting }: { job?: string | undefined; posting?: string | undefined },
+  {
+    job,
+    posting,
+    title,
+  }: { job?: string | undefined; posting?: string | undefined; title?: string | undefined },
 ): CompanyHere | undefined {
-  const name = [job, posting].map((each) => each?.trim() ?? '').find((each) => each !== '');
   const board = postingAt(address)?.company;
+  const titled =
+    title === undefined || board === undefined ? undefined : companyInTitle(title, board);
+  const name = [job, posting, titled].map((each) => each?.trim() ?? '').find((each) => each !== '');
   const names = companiesIn([
     ...(name === undefined ? [] : [name]),
     ...(board === undefined ? [] : [board]),
@@ -31,7 +39,8 @@ export function companyHere(
 /**
  * Reads the company the application at an address is for (`companyHere`): its job's, where the
  * tracker keeps the page with a job that names one, else the name its posting gives it, read only
- * then. Each read that fails is left out, as one that finds nothing is.
+ * then, else the one in its page's `title`, where that's given. Each read that fails is left out,
+ * as one that finds nothing is.
  */
 export function companyReader({
   recordAt,
@@ -41,14 +50,14 @@ export function companyReader({
   recordAt: (address: string) => Promise<{ jobId?: string | undefined } | undefined>;
   jobAt: (jobId: string) => Promise<{ company: string } | undefined>;
   postingNamed: (address: string) => Promise<string | undefined>;
-}): (address: string) => Promise<CompanyHere | undefined> {
-  return async (address) => {
+}): (address: string, title?: string) => Promise<CompanyHere | undefined> {
+  return async (address, title) => {
     const record = await recordAt(address).catch(() => undefined);
     const jobId = record?.jobId;
     const job = jobId === undefined ? undefined : await jobAt(jobId).catch(() => undefined);
     const named = job !== undefined && job.company.trim() !== '';
     const posting = named ? undefined : await postingNamed(address).catch(() => undefined);
-    return companyHere(address, { job: job?.company, posting });
+    return companyHere(address, { job: job?.company, posting, title });
   };
 }
 

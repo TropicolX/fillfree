@@ -129,10 +129,11 @@ test('the side panel beside an employer’s page finds the form in its frame, an
   const { panel, job } = await panelBeside(context, extensionId, EMBEDDED);
 
   // Named by the form's own page, which is the board's: the panel can't see the employer's. The
-  // job, without the board's words before it.
-  await expect(panel.getByRole('heading', { level: 1 })).toHaveText(
-    'Harbour Pilot at Practice Studio',
-  );
+  // job, without the board's words before it or the company after it, which is over it.
+  await expect(panel.getByRole('heading', { level: 1 })).toHaveText('Harbour Pilot');
+  await expect(
+    panel.getByText('On this page\u00a0· Practice Studio', { exact: true }),
+  ).toBeVisible();
   await expect(runStatus(panel)).toHaveText('Ready to fill 7 of 16 fields.');
 
   await panel.getByRole('button', { name: 'Fill it' }).click();
@@ -165,7 +166,5 @@ test('the side panel reads the form an employer’s page draws in a new frame as
   await job.getByRole('tab', { name: 'Application' }).click();
 
   await expect(runStatus(panel)).toHaveText('Ready to fill 7 of 16 fields.');
-  await expect(panel.getByRole('heading', { level: 1 })).toHaveText(
-    'Harbour Pilot at Practice Studio',
-  );
+  await expect(panel.getByRole('heading', { level: 1 })).toHaveText('Harbour Pilot');
 });

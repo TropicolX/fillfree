@@ -436,7 +436,9 @@ export function createApplication({
       const { profile } = answered;
       const [jobIn, company, named, rule, profiles, fit, why, coverLetter] = await Promise.all([
         address === undefined ? undefined : placesOf(address),
-        address === undefined ? undefined : companyAt?.(address).catch(() => undefined),
+        address === undefined
+          ? undefined
+          : companyAt?.(address, beside.title).catch(() => undefined),
         theirs?.(address).catch(() => undefined),
         noAiRule(address, beside.fields),
         profileCount?.().catch(() => 1),
