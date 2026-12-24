@@ -14,7 +14,7 @@
   gap: var(--space-3);
   align-items: flex-start;
   padding: var(--space-4);
-  border: var(--border-hairline) solid var(--attention-border);
+  border: var(--border-hairline) solid var(--attention-rule);
   border-radius: var(--radius-card);
 }
 

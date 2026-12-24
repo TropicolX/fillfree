@@ -220,11 +220,11 @@ textarea.box.gives {
 }
 
 .choices[data-above] {
-  border-top-color: var(--attention-border);
+  border-top-color: var(--attention-rule);
 }
 
 .choices[data-below] {
-  border-bottom-color: var(--attention-border);
+  border-bottom-color: var(--attention-rule);
 }
 
 /* The draft's box gives up height, down to two lines, and scrolls its own words. */

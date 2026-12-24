@@ -95,7 +95,7 @@ test('hands an application over at its submit where a question it never guesses 
   // Ringed on the page while the stop stands, as nothing else is: no "Fill it" ran.
   await expect.poll(() => ringed(job)).toBe(true);
   // Skipped, both are the page's: the card to go on names them in the form's words, each with
-  // "Show me" under its words.
+  // "Show me" on its row.
   await cardIn(panel).getByRole('button', { name: 'Skip' }).click();
   await expect(cardIn(panel).getByRole('heading')).toHaveText(SPONSORSHIP);
   await cardIn(panel).getByRole('button', { name: 'Skip' }).click();

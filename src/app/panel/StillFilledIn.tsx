@@ -5,14 +5,13 @@ import { ErrorCode } from '../../errors/Failure';
 import type { SiteName } from '../../report/report';
 import card from '../../ui/components/card.module.css';
 import { AskedFields } from './AskedFields';
-import { quoted } from './run-words';
 import type { LeftIn } from './seen';
 
 /**
  * What an undo couldn't take out of the page (DESIGN 7, "An undo that left fields in"): the
  * person's to change, so said on the card of what needs them, "Still filled in" in its title's
- * place. The error's words, then each field in the form's words with "Show me", as the agent's
- * stop card has them, each ringed on the page while it shows; then the code's line.
+ * place. The error's words, then each field on its row in the form's words with "Show me", as the
+ * agent's stop card has them, each ringed on the page while it shows; then the code's line.
  */
 export function StillFilledIn({
   left,
@@ -38,12 +37,7 @@ export function StillFilledIn({
     } satisfies Ask;
   }, [left]);
   if (ask === undefined) return null;
-  const error = named(
-    NAMED_ERRORS.notTakenOut,
-    ask.fields.length === 1
-      ? `“${quoted(ask.fields[0].words)}”`
-      : `these ${String(left.length)} fields`,
-  );
+  const error = named(NAMED_ERRORS.notTakenOut, String(left.length));
   return (
     <section className={card['card']} aria-labelledby={title} data-ground="attention">
       <h3 id={title} className={card['title']}>

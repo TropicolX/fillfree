@@ -7,51 +7,62 @@
   display: flex;
   flex-direction: column;
   padding-bottom: var(--space-2-5);
-  border-bottom: var(--border-hairline) solid var(--attention-border);
+  border-bottom: var(--border-hairline) solid var(--attention-rule);
 }
 
 .asked {
   gap: var(--space-2);
 }
 
+/* A row holds its words in a 44px target, which is room enough under the last. */
+.asked:has(> .fields:last-child) {
+  padding-bottom: 0;
+}
+
+/* The first row's own room above its words stands in for most of the card's gap. */
 .fields {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  margin: 0;
+  margin: calc(-1 * var(--space-2)) 0 0;
   padding: 0;
   list-style: none;
 }
 
-/* A field: its words, then "Show me" (or that it's gone), its link's target under the words. */
+/*
+ * A field on its row: its words, and at the row's end "Show me", or that it's gone. Words that run
+ * to more lines wrap under themselves, so the ways to the page stand in one column.
+ */
 .field {
   display: flex;
-  flex-direction: column;
+  gap: var(--space-3);
   align-items: flex-start;
+  justify-content: space-between;
 }
 
-/* The form's own words, which can hold a URL or other long unbroken text: what to answer. */
+.field + .field {
+  border-top: var(--border-hairline) solid var(--attention-rule);
+}
+
+.field > :last-child {
+  flex: none;
+}
+
+/* The form's own words, which can hold a URL or other long unbroken text: what to answer. Their
+   first line is level with the way at the row's end. */
 .question {
+  min-width: 0;
+  padding-block: var(--target-line-inset);
   color: var(--panel-text);
   font: var(--type-question);
   font-weight: 600;
   overflow-wrap: anywhere;
 }
 
-/*
- * "Show me", and what's said in its place, drawn close under its own question and well clear of
- * the next: its target reaches up over the words' last line, which take no press.
- */
-.show,
-.gone {
-  margin-top: calc(-1 * var(--space-2));
-}
-
-/* Said in the place of "Show me", at a height that doesn't move what's under it. */
+/* Said in the place of "Show me", at its height, so nothing moves. */
 .gone {
   display: flex;
   align-items: center;
-  min-height: var(--target);
+  height: var(--target);
   color: var(--attention-caption);
   font: var(--type-caption-wrap);
 }

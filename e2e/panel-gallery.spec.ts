@@ -307,9 +307,7 @@ for (const scheme of SCHEMES) {
     // with the board's one list that keeps its choice named.
     await panel.getByRole('button', { name: 'Undo the fill' }).click();
     await expect(panel.getByRole('button', { name: 'Fill it' })).toBeVisible();
-    await expect(
-      panel.getByText(/^fillfree couldn’t take out what it filled in for/),
-    ).toBeVisible();
+    await expect(panel.getByText(/^fillfree couldn’t empty this field\./)).toBeVisible();
     await shoot(panel, scheme, 'agent-undone');
   });
 

@@ -79,6 +79,7 @@
   /* Colour: the "one for you" card. */
   --attention: #fff8d6;
   --attention-border: #f2dc6a;
+  --attention-rule: #f2dc6a; /* added: a line inside the card, quieter than its edge in dark */
   --attention-title: #5c4a00;
   --attention-caption: #5c5338;
 
@@ -513,6 +514,7 @@
      (DESIGN 5.1, "The card that needs you is gold in dark"). */
   --attention: #392c06;
   --attention-border: #f2dc6a;
+  --attention-rule: #5d4d15;
   --attention-title: #ffe45c;
   --attention-caption: #d9d1a8;
 
@@ -608,6 +610,7 @@
   --upcoming-ring: #c9ccdc;
   --attention: #fff8d6;
   --attention-border: #f2dc6a;
+  --attention-rule: #f2dc6a;
   --attention-title: #5c4a00;
   --attention-caption: #5c5338;
   --logo-tile: #2b3bff;
