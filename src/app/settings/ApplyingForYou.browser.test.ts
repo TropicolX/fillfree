@@ -118,14 +118,16 @@ describe('settings’ “Applying for you”', () => {
   it('shows how many the queue applies to at once, two until the person says, and keeps a new one', async () => {
     const { kept } = show();
 
+    const atOnce = page.getByRole('radiogroup', { name: 'How many queued applications at once' });
     await expect.element(choice('Two')).toBeChecked();
-    await expect
-      .element(choice('One'))
-      .toHaveAccessibleDescription('Slowest, and the gentlest on your AI’s limits.');
+    await expect.element(atOnce).toHaveAccessibleDescription('fillfree’s usual pace.');
 
     await press('Three');
 
     await expect.element(choice('Three')).toBeChecked();
+    // Only the one chosen is said, as it's chosen.
+    await expect.element(atOnce).toHaveAccessibleDescription('Quickest, where your AI keeps up.');
+    await expect.element(page.getByText('fillfree’s usual pace.')).not.toBeInTheDocument();
     expect(kept).toEqual([3]);
   });
 

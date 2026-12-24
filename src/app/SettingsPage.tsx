@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { PageServices } from './pages';
 import { reportAddress } from '../report/report';
 import { ButtonLink } from '../ui/components/Button';
@@ -6,11 +6,12 @@ import { Toasts } from '../ui/components/Toast';
 import { Whole } from '../ui/components/Whole';
 import { Highlighter } from '../ui/components/Brand';
 import { GlideScope } from '../ui/components/Glide';
+import moment from '../ui/components/moment.module.css';
 import { PageBody, PageHead } from './PageHead';
 import { AnonymousTotals } from './settings/AnonymousTotals';
 import { Appearance } from './settings/Appearance';
 import { ApplyingForYou } from './settings/ApplyingForYou';
-import { settingsPartOf, useOpen, useQuery, type SettingsPart } from './router';
+import { SETTINGS_PARTS, settingsPartOf, useOpen, useQuery, type SettingsPart } from './router';
 import { CalendarsSetting } from './settings/Calendars';
 import { HowYouWrite } from './settings/HowYouWrite';
 import { JobFeed } from './settings/JobFeed';
@@ -22,11 +23,44 @@ import { SavedScope } from './settings/Saved';
 import settings from './settings/settings-page.module.css';
 import { SavedAnswersSetting } from './settings/SavedAnswersSetting';
 import { SettingsSection } from './settings/SettingsSection';
+import type { Standing } from './settings/standing';
 import { Sites } from './settings/Sites';
 import { Usage } from './settings/Usage';
 import { YourAi } from './settings/YourAi';
 import { YourData } from './settings/YourData';
 import styles from './shell.module.css';
+
+/**
+ * What leaves the computer, under a line that says their things stay on it: what the AI reads, and
+ * the totals fillfree sends itself, while they're on. Its place is held until that's read, as a
+ * second line that came late would move the page.
+ */
+function WhatLeaves({ totals }: Pick<Standing, 'totals'>) {
+  const on = useSyncExternalStore(totals.subscribe, totals.value);
+  return (
+    <>
+      Your AI reads only what each task needs.{' '}
+      {on !== false && (
+        <span className={settings['counts']} data-unread={on === undefined || undefined}>
+          Once a day fillfree sends counts, never your name or words.
+        </span>
+      )}
+    </>
+  );
+}
+
+/**
+ * Which way the part shown came in: from the right where its tile is after the last one's, and from
+ * the left where it's before. The part the page opened on didn't come from anywhere.
+ */
+function useWay(part: SettingsPart): 'onward' | 'back' | undefined {
+  const [at, setAt] = useState<{ part: SettingsPart; way?: 'onward' | 'back' }>({ part });
+  if (at.part !== part) {
+    const after = SETTINGS_PARTS.indexOf(part) > SETTINGS_PARTS.indexOf(at.part);
+    setAt({ part, way: after ? 'onward' : 'back' });
+  }
+  return at.way;
+}
 
 /**
  * Settings, in five parts, one shown at a time, each at an address of its own (DESIGN 7, "Settings in
@@ -37,7 +71,7 @@ import styles from './shell.module.css';
  * problem, and last a line on fillfree itself: its version, its licence and the third-party
  * notices, both of which ship in the build. A tile for each part says how it stands now.
  * On a list's band (DESIGN 7, "A thing's head"): no number and no ways, its line what holds for
- * all of it, and its sentence what the AI reads.
+ * all of it, and its sentence what does leave it.
  */
 export function SettingsPage({
   connections,
@@ -66,6 +100,7 @@ export function SettingsPage({
   // the empty Jobs page's "Change them".
   const focus = new URLSearchParams(useQuery()).get('focus');
   const part = settingsPartOf(useOpen());
+  const way = useWay(part);
   const sections: Readonly<Record<SettingsPart, ReactNode>> = {
     ai: (
       <>
@@ -142,7 +177,7 @@ export function SettingsPage({
             your things stay on this <Highlighter size="step">computer.</Highlighter>
           </>
         }
-        sentence="Your AI reads only what each task needs."
+        sentence={<WhatLeaves totals={standing.totals} />}
         band
       />
       <PageBody>
@@ -152,10 +187,13 @@ export function SettingsPage({
             {/* A row that comes or goes, a list shown whole, a limit that opens under its choice:
                   what's under it moves to its new place (DESIGN 5.4). Nothing moves till a press on
                   this page, so the sections reading what they show don't, and a part of its own
-                  starts afresh: nothing of the last one is there to move from. */}
-            <GlideScope key={part} pace="slow" ready>
-              <div className={settings['sections']}>{sections[part]}</div>
-            </GlideScope>
+                  starts afresh: nothing of the last one is there to move from. It comes in whole,
+                  from its tile's side of the last one's, as the panel's steps do. */}
+            <div key={part} className={way === undefined ? undefined : moment[way]}>
+              <GlideScope pace="slow" ready>
+                <div className={settings['sections']}>{sections[part]}</div>
+              </GlideScope>
+            </div>
           </div>
           <Toasts />
         </SavedScope>

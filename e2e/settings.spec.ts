@@ -76,7 +76,6 @@ test('each setting kept as it’s changed says so where it was pressed, one at a
   // Choices and switches say it at the end of their own words.
   for (const [words, at] of [
     ['Review every step', 'Applying'],
-    ['Three', 'Applying'],
     ['Keep it close to how I said it', 'Applying'],
     ['Remind me when a next step is due', 'Jobs and reminders'],
     ['Send anonymous totals once a day', 'Privacy and data'],
@@ -89,6 +88,7 @@ test('each setting kept as it’s changed says so where it was pressed, one at a
   }
   // A segmented control has it beside it, on its line.
   for (const [group, option, at] of [
+    ['How many queued applications at once', 'Three', 'Applying'],
     ['Contractions', 'Write words out', 'Applying'],
     ['Words', 'Formal', 'Applying'],
     ['Theme', 'Dark', 'Look and help'],
@@ -180,11 +180,13 @@ test('what a press opens on Settings opens down, and what’s under it goes down
   ]);
   await arrive(page);
 
-  // A list shown whole. The parts are gone to with nothing slowed, and each is read before it is.
+  // A list shown whole. The parts are gone to with nothing slowed, and each is read before it is,
+  // and all the way in: slowed, its slide would go on.
   await slow(page, false);
   await part(page, 'Jobs and reminders').click();
   await expect(employers.getByRole('listitem')).toHaveCount(5);
   await slow(page);
+  await arrive(page);
   await feed.getByRole('button', { name: /^Show all/ }).click();
   await expect.poll(() => doing(employers)).toEqual(['opens']);
   expect(await doing(section('Reminders'))).toEqual(['moves']);
@@ -207,6 +209,7 @@ test('what a press opens on Settings opens down, and what’s under it goes down
   await part(page, 'Privacy and data').click();
   await expect(sites.getByRole('button', { name: /^Show all/ })).toBeVisible();
   await slow(page);
+  await arrive(page);
   await sites.getByRole('button', { name: /^Show all/ }).click();
   await expect
     .poll(() => doing(sites.getByRole('list', { name: 'Sites it came with' })))
@@ -307,7 +310,10 @@ test('Settings opens on a band: its name, where its things stay, what the AI rea
   expect(await marked.evaluate((word) => getComputedStyle(word).backgroundColor)).not.toBe(
     'rgba(0, 0, 0, 0)',
   );
-  await expect(head.getByText('Your AI reads only what each task needs.')).toBeVisible();
+  // What does leave it is said with it, the totals only while they're on.
+  const leaves = head.getByText('Your AI reads only what each task needs.');
+  const counts = 'Once a day fillfree sends counts, never your name or words.';
+  await expect(leaves).toContainText(counts);
   await expect(head.getByRole('link')).toHaveCount(0);
   await expect(head.getByRole('button')).toHaveCount(0);
 
@@ -331,7 +337,7 @@ test('Settings is in five parts, each at its own address with a tile that says h
 
   // Opened at the AI, which is the one thing to do while there's none.
   await expect(current).toHaveAccessibleName('Your AI Not connected yet Next');
-  await expect(headings).toHaveText(['Your AI', 'Usage']);
+  await expect(headings).toHaveText(['Your AI']);
 
   // How each stands is said before it's opened.
   await expect(part(page, 'Applying')).toHaveAccessibleName('Applying Stops before submitting');
@@ -344,7 +350,7 @@ test('Settings is in five parts, each at its own address with a tile that says h
   await expect(current).toHaveAccessibleName(/^Applying /u);
   await expect(part(page, 'Applying')).toBeFocused();
   await expect(headings.first()).toHaveText('Applying for you');
-  await expect(page.getByRole('region', { name: 'Usage' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Your AI' })).toHaveCount(0);
   await page.getByText('Submit for me', { exact: true }).click();
   await expect(part(page, 'Applying')).toHaveAccessibleName('Applying Submits for you');
 
@@ -375,6 +381,38 @@ test('Settings is in five parts, each at its own address with a tile that says h
   expect((await box(control)).y).toBeGreaterThan((await box(name)).y + (await box(name)).height);
 });
 
+test('another part of Settings comes in from its tile’s side, and the one it opened on is still', async ({
+  page,
+  extensionId,
+}) => {
+  await withMotion(page);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/jobs`);
+  const first = page.getByRole('main').locator('section > h2').first();
+  const cameIn = () =>
+    first.evaluate((heading) => {
+      for (let holder = heading.parentElement; holder; holder = holder.parentElement) {
+        const { animationName } = getComputedStyle(holder);
+        if (animationName !== 'none') return animationName;
+      }
+      return 'still';
+    });
+  await expect(first).toHaveText('Job feed');
+  expect(await cameIn()).toBe('still');
+
+  await part(page, 'Look and help').click();
+  await expect(first).toHaveText('Appearance');
+  expect(await cameIn()).toMatch(/onward/u);
+
+  await part(page, 'Applying').click();
+  await expect(first).toHaveText('Applying for you');
+  expect(await cameIn()).toMatch(/back/u);
+
+  // The browser's own way back goes the way its tile is, too.
+  await page.goBack();
+  await expect(first).toHaveText('Appearance');
+  expect(await cameIn()).toMatch(/onward/u);
+});
+
 test('reminders are on as installed, and turned off they stay off after a reload', async ({
   page,
   extensionId,
@@ -401,6 +439,9 @@ test('anonymous totals are on as installed; turned off, what wasn’t sent goes 
   const send = totals.getByRole('switch', { name: 'Send anonymous totals once a day' });
   const sent = totals.getByRole('list', { name: 'Sent in the last 30 days' }).getByRole('listitem');
   await expect(send).toBeChecked();
+  // The page's head says they're sent, for as long as they are.
+  const head = page.getByText('Your AI reads only what each task needs.');
+  await expect(head).toContainText('Once a day fillfree sends counts');
   await putRecord(page, 'fillfree', 'totals', { day: '2026-12-13', counts: { offers: 1 } });
   await putRecord(page, 'fillfree', 'sentReports', {
     sentAt: Date.now() - 60 * 60 * 1000,
@@ -411,6 +452,7 @@ test('anonymous totals are on as installed; turned off, what wasn’t sent goes 
 
   await totals.getByText('Send anonymous totals once a day').click();
   await expect(send).not.toBeChecked();
+  await expect(head).toHaveText('Your AI reads only what each task needs.');
   await expect.poll(() => storedSetting(page, 'totalsOn')).toBe(false);
   await expect.poll(() => readStore(page, 'fillfree', 'totals')).toEqual([]);
 

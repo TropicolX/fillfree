@@ -142,8 +142,10 @@ describe('Settings’ parts', () => {
     await expect.element(tile('Your AI')).toHaveAccessibleName('Your AI Your Gemini key');
   });
 
-  it('keeps a line’s place while it’s being read, so nothing moves as it comes', () => {
-    const standing = show();
+  // In a row the tiles are as tall as the tallest, whose line is there; "Your AI" has a row of its
+  // own at 700px.
+  it.each([1000, 700])('keeps a line’s place while it’s being read, %ipx wide', (width) => {
+    const standing = show({}, { width });
     expect(facts().slice(0, 4)).toEqual(['', '', '', '']);
     // Not yet known isn't not connected.
     expect(page.getByText('Next').query()).toBeNull();

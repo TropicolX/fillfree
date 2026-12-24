@@ -1,0 +1,6 @@
+/* Settings' "Saved answers": how many are answered, over the way to them. */
+.count {
+  margin: 0;
+  font: var(--type-body);
+  font-variant-numeric: tabular-nums;
+}

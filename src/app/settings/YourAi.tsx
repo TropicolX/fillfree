@@ -240,7 +240,19 @@ export function YourAi({
       id={`${id}-title`}
       title="Your AI"
       heading={title}
-      lead="fillfree uses one AI for what only words can answer, like what you’re looking for in your next role. Check that it works, or choose another."
+      lead={
+        <>
+          fillfree uses one AI for what only words can answer, like what you’re looking for in your
+          next role.
+          {/* Its place is kept while the list is read, so nothing under it moves as it comes. */}
+          {loaded !== 'failed' && shown?.all.length !== 0 && (
+            <span className={styles['toDo']} data-unread={shown === undefined || undefined}>
+              {' '}
+              Check that it works, or choose another.
+            </span>
+          )}
+        </>
+      }
     >
       {loaded === 'failed' && (
         <Failure error={ERRORS.aiRead} step="settings" className={styles['none']} />

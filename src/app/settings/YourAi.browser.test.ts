@@ -69,6 +69,27 @@ describe('settings’ “Your AI”', () => {
     expect(page.getByRole('alert').all()).toHaveLength(0);
   });
 
+  it('keeps the place of what there is to do with one until the list is read', async () => {
+    const toDo = page.getByText('Check that it works, or choose another.');
+    const lead = () => document.querySelector('p')?.getBoundingClientRect().height;
+    show([connection('ollama', 'ollama', 'llama-local')]);
+    expect(toDo.element().checkVisibility({ visibilityProperty: true })).toBe(false);
+    const held = lead();
+    await expect.element(toDo).toBeVisible();
+    expect(lead()).toBe(held);
+    unmount();
+
+    // Never seen where there's none to do it with, nor where that can't be told.
+    show([]);
+    expect(toDo.element().checkVisibility({ visibilityProperty: true })).toBe(false);
+    await expect.element(page.getByRole('button', { name: 'Connect an AI' })).toBeVisible();
+    expect(toDo.all()).toHaveLength(0);
+    unmount();
+    show([connection('ollama', 'ollama', 'llama-local')], undefined, { reads: 0 });
+    await expect.element(page.getByRole('alert')).toBeVisible();
+    expect(toDo.all()).toHaveLength(0);
+  });
+
   it('says when it couldn’t read the connections, not that there are none', async () => {
     show([connection('ollama', 'ollama', 'llama-local')], undefined, { reads: 0 });
     await expect
@@ -215,9 +236,13 @@ describe('settings’ “Your AI”', () => {
     expect(dialog.element().textContent).toContain(
       'With no AI connected, fillfree still fills everything it knows and asks you the rest.',
     );
+    // What there is to do with one is said only while there's one.
+    const toDo = page.getByText('Check that it works, or choose another.', { exact: false });
+    await expect.element(toDo).toBeInTheDocument();
     await userEvent.click(dialog.getByRole('button', { name: 'Remove' }));
     await expect.element(page.getByText('No AI connected.', { exact: false })).toBeVisible();
     expect(rows().all()).toHaveLength(0);
+    await expect.element(toDo).not.toBeInTheDocument();
   });
 
   it('the ChatGPT plan’s is “Sign out”, and says it’s signed out once OpenAI confirms it', async () => {
