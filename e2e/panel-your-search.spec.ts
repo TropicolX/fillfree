@@ -1,4 +1,5 @@
 import { expect, test } from './fixtures';
+import { putSetting } from './onboarding-steps';
 import { applicationRecord as record, daysIn } from './panel-page';
 import { putRecord } from './storage';
 
@@ -6,7 +7,7 @@ import { putRecord } from './storage';
  * The person's search under the side panel's head card, on the built extension: nothing on a first
  * run; then what's in play and the week, the next interview and the soonest step, read from what
  * fillfree keeps, counted again as the goal changes in the dashboard, each row opening its
- * application there.
+ * application there; and, once the panel has been used, the opening card itself.
  */
 
 const HOUR = 60 * 60 * 1000;
@@ -79,4 +80,13 @@ test('the panel’s quiet page shows the search, kept read, each row opening its
   await expect(await opened).toHaveURL(
     `chrome-extension://${extensionId}/dashboard.html#/applications/r1`,
   );
+
+  // Once they've used the panel, it's the opening card, with the way to a job.
+  await putSetting(page, 'formUsed', true);
+  await panel.reload();
+  await expect(search.getByText('1 of 3 sent this week', { exact: true })).toBeVisible();
+  await expect(search).toContainText('2 in play.');
+  await expect(panel.getByRole('heading', { name: 'open a job to start.' })).toHaveCount(0);
+  await expect(search.getByRole('link', { name: 'Pick your job boards' })).toBeVisible();
+  await expect(step).toBeVisible();
 });
