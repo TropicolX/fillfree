@@ -1,4 +1,4 @@
-import { useEffect, useState, type RefObject } from 'react';
+import { useLayoutEffect, useState, type RefObject } from 'react';
 
 /*
  * Which rows of a long list are near the screen, so only those are drawn (SPEC 4.3: "The feed
@@ -25,7 +25,8 @@ export function useWindowed(
   height: number,
 ): Drawn {
   const [drawn, setDrawn] = useState<Drawn>({ from: 0, to: Math.min(rows, OVERSCAN * 2) });
-  useEffect(() => {
+  // Before it's drawn, so a list that grew never shows its first rows alone.
+  useLayoutEffect(() => {
     let frame = 0;
     const measure = () => {
       frame = 0;

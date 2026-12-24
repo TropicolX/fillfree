@@ -140,6 +140,9 @@ export async function moment(strip: Strip, act: () => Promise<void>, times: read
       { timeout: 3000, polling: 'raf' },
     )
     .catch(() => undefined);
+  // And what comes of it a frame or two later still, as a menu closes and then its choice moves
+  // the page: all of it is put back to the press before the first frame's shot.
+  await drawn(page);
   const held = await page.evaluate((since) => {
     // Only what the press started: an entrance that ended and holds its last frame is listed too.
     const animations = document

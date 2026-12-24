@@ -385,6 +385,170 @@ it('moves nothing that changes long after a press', async () => {
   expect(starts(row('New'))).toEqual([]);
 });
 
+/**
+ * Rows placed by hand in a list in a scope, as a long list draws them, each fading out where it was
+ * as it goes, with a mark inside it that is a part too.
+ */
+function placed() {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const shown = createRoot(host);
+  root = shown;
+  const show = async (rows: readonly string[], of: readonly unknown[] = [rows]) => {
+    flushSync(() => {
+      shown.render(
+        createElement(GlideScope, {
+          ready: true,
+          of,
+          children: createElement(
+            'ol',
+            { style: { position: 'relative', height: '400px', margin: 0, padding: 0 } },
+            rows.map((row, at) =>
+              createElement(
+                'li',
+                {
+                  key: row,
+                  'data-glide': true,
+                  'data-fades-out': true,
+                  style: {
+                    position: 'absolute',
+                    insetInline: 0,
+                    top: `${String(at * 40)}px`,
+                    height: '40px',
+                  },
+                },
+                createElement('b', { 'data-glide': true }, row),
+              ),
+            ),
+          ),
+        }),
+      );
+    });
+    await Promise.resolve();
+  };
+  const row = (name: string) =>
+    [...host.querySelectorAll('li')].find((each) => each.textContent === name);
+  return { host, show, row };
+}
+
+it('fades out a part gone where it was, under the ones coming over it and out of reach', async () => {
+  await withMotion();
+  const { host, show, row } = placed();
+  await show(['One', 'Two', 'Three']);
+  const was = row('Two')?.getBoundingClientRect();
+
+  press();
+  await show(['One', 'Three']);
+
+  const out = row('Two');
+  expect(out?.getAnimations().map((each) => each.effect?.getTiming().duration)).toEqual([120]);
+  expect(starts(out)).toEqual([{ transform: undefined, opacity: '1' }]);
+  const { left, top, width, height } = out?.getBoundingClientRect() ?? new DOMRect();
+  expect([left, top, width, height]).toEqual([was?.left, was?.top, was?.width, was?.height]);
+  // Drawn before the rows that stay, so they pass over it.
+  expect(host.querySelector('li')).toBe(out);
+  expect(out?.inert).toBe(true);
+  expect(out?.getAttribute('aria-hidden')).toBe('true');
+  // Three has its way at once.
+  expect(delays(row('Three'))).toEqual([0]);
+
+  // A change while it's going leaves it going, and it goes for good.
+  await show(['One']);
+  expect(row('Two')?.getAnimations()).toHaveLength(1);
+  await expect.poll(() => row('Two')).toBeUndefined();
+  await expect.poll(() => row('Three')).toBeUndefined();
+  expect(row('One')?.isConnected).toBe(true);
+});
+
+it('drops a part gone at once with reduced motion', async () => {
+  const { show, row } = placed();
+  await show(['One', 'Two']);
+
+  press();
+  await show(['One']);
+
+  expect(row('Two')).toBeUndefined();
+});
+
+it('moves only with a change to what its parts are of, where it’s told that', async () => {
+  await withMotion();
+  const { show, row } = placed();
+  const jobs = ['of these'];
+  await show(['One', 'Two'], jobs);
+
+  // More rows drawn, one of them away, as the list scrolls after a key press.
+  press();
+  await show(['Two', 'Three'], jobs);
+
+  expect(starts(row('Two'))).toEqual([]);
+  expect(starts(row('Three'))).toEqual([]);
+  expect(row('One')).toBeUndefined();
+
+  // And from where they are then with the next change.
+  await show(['Three', 'Two'], ['of others']);
+
+  expect(starts(row('Two'))).toEqual([{ transform: 'translate(0px, -40px)', opacity: undefined }]);
+  expect(starts(row('Three'))).toEqual([{ transform: 'translate(0px, 40px)', opacity: undefined }]);
+});
+
+it('fades in a part in the place of one gone at once, though what they’re in moves', async () => {
+  await withMotion();
+  const host = document.createElement('div');
+  document.body.append(host);
+  const shown = createRoot(host);
+  root = shown;
+  /** A box of one part, under a line that comes with the other. */
+  const show = async (found: boolean) => {
+    flushSync(() => {
+      shown.render(
+        createElement(GlideScope, {
+          ready: true,
+          children: createElement(
+            Fragment,
+            null,
+            !found && createElement('p', { style: { height: '30px', margin: 0 } }, 'Line'),
+            createElement(
+              'div',
+              { 'data-glide': true },
+              createElement(
+                'p',
+                { key: String(found), 'data-glide': true, style: { height: '40px', margin: 0 } },
+                found ? 'Found' : 'Nothing found',
+              ),
+            ),
+          ),
+        }),
+      );
+    });
+    await Promise.resolve();
+  };
+  await show(true);
+
+  press();
+  await show(false);
+
+  const nothing = [...host.querySelectorAll('p')].find(
+    (each) => each.textContent === 'Nothing found',
+  );
+  expect(starts(nothing?.parentElement ?? undefined)).toEqual([
+    { transform: 'translate(0px, -30px)', opacity: undefined },
+  ]);
+  expect(starts(nothing)).toEqual([{ transform: 'translateY(4px)', opacity: '0.4' }]);
+  expect(delays(nothing)).toEqual([0]);
+});
+
+it('fades up a part and what’s in it as one', async () => {
+  await withMotion();
+  const { show, row } = placed();
+  await show(['One']);
+
+  press();
+  await show(['One', 'New']);
+
+  expect(starts(row('New'))).toEqual([{ transform: 'translateY(4px)', opacity: '0' }]);
+  expect(row('New')?.querySelector('b')?.getAnimations()).toEqual([]);
+});
+
 /** Two columns side by side in a slow scope, 200px wide, of rows named by their words. */
 /** Two columns of rows in a scope. */
 function board() {
