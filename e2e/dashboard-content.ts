@@ -1,6 +1,13 @@
 import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { dayOf } from '../src/app/applications/next-steps';
-import type { Route } from '../src/app/router';
+import {
+  hrefOf,
+  ROUTES,
+  SETTINGS_PARTS,
+  settingsAt,
+  type Route,
+  type SettingsPart,
+} from '../src/app/router';
 import { expect } from './fixtures';
 import { giveResume, putSetting, settled } from './onboarding-steps';
 import { putRecord } from './storage';
@@ -268,7 +275,7 @@ export async function fillDashboard(page: Page, context: BrowserContext, extensi
     await putRecord(page, 'fillfree', 'records', record);
   }
   await putRecord(page, 'fillfree', 'bank', STORY);
-  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html${settingsAt('jobs')}`);
   const calendars = page.getByRole('region', { name: 'Calendars' });
   await calendars
     .getByRole('textbox', { name: 'Private address' })
@@ -281,6 +288,16 @@ export async function fillDashboard(page: Page, context: BrowserContext, extensi
   await putSetting(page, 'dashboardVisits', { on: dayOf(now), last: now, since: LAST_LOOK });
 }
 
+/** Every page, and each of Settings' parts after the one it opens on, by the name it's called by. */
+export const SCREENS: readonly { name: string; route: Route; part?: SettingsPart }[] = [
+  ...ROUTES.map((route) => ({ name: route, route })),
+  ...SETTINGS_PARTS.slice(1).map((part) => ({
+    name: `settings-${part}`,
+    route: 'settings' as const,
+    part,
+  })),
+];
+
 /** What each page shows once its content is in, so what's read is the page, not it loading. */
 const SHOWN: Readonly<Record<Route, (page: Page) => Locator>> = {
   jobs: (page) => page.getByText('Fleet Planner', { exact: true }).first(),
@@ -289,15 +306,25 @@ const SHOWN: Readonly<Record<Route, (page: Page) => Locator>> = {
   profiles: (page) => page.getByText('Alex Rivera').first(),
   stories: (page) => page.getByText(STORY.label).first(),
   documents: (page) => page.getByRole('group', { name: /^Page 1 of \d+$/u }),
-  settings: (page) => page.getByText('Ama Mensah').first(),
+  settings: (page) => page.getByRole('link', { name: 'Jobs and reminders' }).getByText(/\d/u),
   report: (page) => page.getByRole('heading', { level: 2, name: 'Report a problem' }),
 };
 
-/** Opens a page afresh, as its address does, once what it shows has loaded and settled. */
-export async function openPage(page: Page, extensionId: string, route: Route, filled: boolean) {
+/**
+ * Opens a page afresh, as its address does, once what it shows has loaded and settled: Settings at
+ * a part of it, where one's given.
+ */
+export async function openPage(
+  page: Page,
+  extensionId: string,
+  route: Route,
+  filled: boolean,
+  part?: SettingsPart,
+) {
   // Loaded fresh, and once: opening Jobs marks its jobs seen, so a second load would find none new.
   await page.goto('about:blank');
-  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/${route}`);
+  const address = part === undefined ? hrefOf(route) : settingsAt(part);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html${address}`);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   if (filled) await expect(SHOWN[route](page)).toBeVisible();
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);

@@ -200,7 +200,7 @@ test('writes the answer as they chose in Settings: the spelling they picked, kep
   extensionId,
 }) => {
   const { panel, writings, card } = await atTheStoryCard(context, page, extensionId, async () => {
-    await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+    await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/applying`);
     const section = page.getByRole('region', { name: 'How fillfree writes as you' });
     // With nothing of theirs to tell it from, spelling waits under "Choose them myself".
     await section.getByRole('button', { name: 'Choose them myself' }).click();

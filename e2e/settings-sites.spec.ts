@@ -7,7 +7,7 @@ test('lists the sites fillfree came with, all allowed, and none the person allow
   page,
   extensionId,
 }) => {
-  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/privacy`);
   const section = page.getByRole('region', { name: 'Sites fillfree may use' });
 
   await expect(section.getByText(/^None yet\./)).toBeVisible();

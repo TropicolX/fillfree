@@ -322,7 +322,7 @@ describe('the Interviews page', () => {
       .querySelectorAll('[aria-hidden="true"][class*="slot"]');
     expect(slots).toHaveLength(6);
     const add = page.getByRole('link', { name: 'Add a calendar' });
-    await expect.element(add).toHaveAttribute('href', '#/settings?focus=calendars');
+    await expect.element(add).toHaveAttribute('href', '#/settings/jobs?focus=calendars');
     expect(add.element().getAttribute('target')).toBeNull();
   });
 
@@ -1892,7 +1892,7 @@ describe('the Interviews head', () => {
     expect(getComputedStyle(number.element()).backgroundColor).not.toBe(CLEAR);
     await expect
       .element(page.getByRole('link', { name: 'Add a calendar' }))
-      .toHaveAttribute('href', '#/settings?focus=calendars');
+      .toHaveAttribute('href', '#/settings/jobs?focus=calendars');
   });
 
   it('with none coming up, counts those done the page shows, and says what’s waiting off the board, with nothing to press', async () => {

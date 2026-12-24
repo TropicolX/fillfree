@@ -3,7 +3,7 @@ import { BrandMonth } from '../../ui/components/BrandMonth';
 import { Button, ButtonLink } from '../../ui/components/Button';
 import { readyHeadWords, readyOf } from '../applications/get-ready';
 import { HeadWays, PageHead } from '../PageHead';
-import { hrefOf } from '../router';
+import { settingsAt } from '../router';
 import {
   CALENDAR_READ,
   DONE_WHEN,
@@ -25,7 +25,7 @@ import type { Listed } from './interviews-read';
  */
 
 /** Settings, opened at its "Calendars". */
-export const ADD_CALENDAR = `${hrefOf('settings')}?focus=calendars`;
+export const ADD_CALENDAR = settingsAt('jobs', 'calendars');
 
 /** What the head is about, once the interviews are read. */
 export interface HeadRead extends Waiting {

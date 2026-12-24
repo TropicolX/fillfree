@@ -62,8 +62,26 @@ export const hrefOf = (route: Route, open?: string, part?: string): string =>
     ? `#/${route}`
     : `#/${route}/${encodeURIComponent(open)}${part === undefined ? '' : `/${part}`}`;
 
+/** Settings' parts, one shown at a time, in the order of its tiles (DESIGN 7, "Settings in parts"). */
+export const SETTINGS_PARTS = ['ai', 'applying', 'jobs', 'privacy', 'look'] as const;
+
+export type SettingsPart = (typeof SETTINGS_PARTS)[number];
+
+/**
+ * The address of a part of Settings, the first at Settings' own, opened at one of its sections
+ * where `focus` names it.
+ */
+export const settingsAt = (part: SettingsPart, focus?: 'feed' | 'calendars'): string =>
+  `${part === SETTINGS_PARTS[0] ? hrefOf('settings') : hrefOf('settings', part)}${
+    focus === undefined ? '' : `?focus=${focus}`
+  }`;
+
+/** The part of Settings an address opens (`openOf`): the first where it names none there is. */
+export const settingsPartOf = (open: string | undefined): SettingsPart =>
+  SETTINGS_PARTS.find((part) => part === open) ?? SETTINGS_PARTS[0];
+
 /** Settings, opened at its "Job feed": where the boards the Jobs page reads are picked. */
-export const CHANGE_FEED = `${hrefOf('settings')}?focus=feed`;
+export const CHANGE_FEED = settingsAt('jobs', 'feed');
 
 function subscribe(onChange: () => void): () => void {
   addEventListener('hashchange', onChange);

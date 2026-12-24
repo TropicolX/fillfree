@@ -1,9 +1,10 @@
 import type { ReactNode, RefObject } from 'react';
 import shell from '../shell.module.css';
+import styles from './settings-section.module.css';
 
 /**
- * A section of Settings: its name and a line on what it's for, then its controls. Its name takes
- * the keyboard where the section gives it a `heading` to do it with.
+ * A section of Settings: its name and a line on what it's for, then its controls, beside them where
+ * there's room. Its name takes the keyboard where the section gives it a `heading` to do it with.
  */
 export function SettingsSection({
   id,
@@ -23,10 +24,14 @@ export function SettingsSection({
   children?: ReactNode;
 }) {
   return (
-    <section data-glide className={shell['section']} aria-labelledby={id}>
+    <section
+      data-glide
+      className={`${shell['section'] ?? ''} ${styles['section'] ?? ''}`}
+      aria-labelledby={id}
+    >
       <h2
         id={id}
-        className={shell['sectionTitle']}
+        className={`${shell['sectionTitle'] ?? ''} ${styles['name'] ?? ''}`}
         {...(heading === undefined ? {} : { ref: heading, tabIndex: -1 })}
       >
         {title}
@@ -34,7 +39,7 @@ export function SettingsSection({
       {lead !== undefined && (
         <p className={[shell['sectionText'], leadClass].filter(Boolean).join(' ')}>{lead}</p>
       )}
-      <div className={shell['sectionControls']}>{children}</div>
+      <div className={styles['controls']}>{children}</div>
     </section>
   );
 }

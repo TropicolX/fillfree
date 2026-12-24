@@ -1,6 +1,7 @@
 import type { Locator, Page, Route } from '@playwright/test';
 import { expect, test, withMotion } from './fixtures';
 import { putSetting, storedSetting } from './onboarding-steps';
+import { part } from './settings-parts';
 import { answerBoards } from './sites';
 import { splitAtHyphens } from '../src/ui/components/whole.fixture';
 import { putRecord, readStore } from './storage';
@@ -10,12 +11,21 @@ import { putRecord, readStore } from './storage';
 // site allowed already the browser says yes without showing its question.
 test.use({ grantedSites: ['http://localhost/*'] });
 
+/** Settings' parts, by their tiles' names. */
+const PARTS = [
+  'Your AI',
+  'Applying',
+  'Jobs and reminders',
+  'Privacy and data',
+  'Look and help',
+] as const;
+
 test('the theme choice applies at once, survives a reload, and can follow the system again', async ({
   page,
   extensionId,
 }) => {
   await page.emulateMedia({ colorScheme: 'light' });
-  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/look`);
   const html = page.locator('html');
   const theme = page.getByRole('radiogroup', { name: 'Theme' });
   await expect(theme.getByRole('radio', { name: 'System' })).toBeChecked();
@@ -61,27 +71,29 @@ test('each setting kept as it’s changed says so where it was pressed, one at a
   extensionId,
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/applying`);
   const saved = page.locator('[aria-hidden="true"]').getByText('Saved', { exact: true });
   // Choices and switches say it at the end of their own words.
-  for (const words of [
-    'Review every step',
-    'Three',
-    'Keep it close to how I said it',
-    'Remind me when a next step is due',
-    'Send anonymous totals once a day',
-  ]) {
+  for (const [words, at] of [
+    ['Review every step', 'Applying'],
+    ['Three', 'Applying'],
+    ['Keep it close to how I said it', 'Applying'],
+    ['Remind me when a next step is due', 'Jobs and reminders'],
+    ['Send anonymous totals once a day', 'Privacy and data'],
+  ] as const) {
+    await part(page, at).click();
     const choice = page.locator('label').filter({ hasText: words });
     await choice.click();
     await expect(choice.getByText('Saved', { exact: true })).toBeVisible();
     await expect(saved).toHaveCount(1);
   }
   // A segmented control has it beside it, on its line.
-  for (const [group, option] of [
-    ['Contractions', 'Write words out'],
-    ['Words', 'Formal'],
-    ['Theme', 'Dark'],
+  for (const [group, option, at] of [
+    ['Contractions', 'Write words out', 'Applying'],
+    ['Words', 'Formal', 'Applying'],
+    ['Theme', 'Dark', 'Look and help'],
   ] as const) {
+    await part(page, at).click();
     const control = page.getByRole('radiogroup', { name: group, exact: true });
     await control.getByText(option, { exact: true }).click();
     await expect
@@ -135,7 +147,7 @@ test('what a press opens on Settings opens down, and what’s under it goes down
 }) => {
   await withMotion(page);
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/applying`);
   const section = (name: string) =>
     page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name }) });
   const [applying, writing, feed, sites, data] = [
@@ -146,8 +158,7 @@ test('what a press opens on Settings opens down, and what’s under it goes down
     section('Your data'),
   ];
   const employers = feed.getByRole('list', { name: 'Employers in your feed' });
-  await expect(employers.getByRole('listitem')).toHaveCount(5);
-  await expect(sites.getByRole('button', { name: /^Show all/ })).toBeVisible();
+  await expect(writing.getByRole('button', { name: 'Choose them myself' })).toBeVisible();
 
   await slow(page);
 
@@ -169,16 +180,14 @@ test('what a press opens on Settings opens down, and what’s under it goes down
   ]);
   await arrive(page);
 
-  // A list shown whole.
+  // A list shown whole. The parts are gone to with nothing slowed, and each is read before it is.
+  await slow(page, false);
+  await part(page, 'Jobs and reminders').click();
+  await expect(employers.getByRole('listitem')).toHaveCount(5);
+  await slow(page);
   await feed.getByRole('button', { name: /^Show all/ }).click();
   await expect.poll(() => doing(employers)).toEqual(['opens']);
   expect(await doing(section('Reminders'))).toEqual(['moves']);
-  await arrive(page);
-  await sites.getByRole('button', { name: /^Show all/ }).click();
-  await expect
-    .poll(() => doing(sites.getByRole('list', { name: 'Sites it came with' })))
-    .toEqual(['opens']);
-  expect(await doing(data)).toEqual(['moves']);
   await arrive(page);
 
   // One taken away: the rows under it close up.
@@ -192,6 +201,17 @@ test('what a press opens on Settings opens down, and what’s under it goes down
       return [await row.innerText(), await doing(row)];
     })
     .toEqual([next, ['moves']]);
+  await arrive(page);
+
+  await slow(page, false);
+  await part(page, 'Privacy and data').click();
+  await expect(sites.getByRole('button', { name: /^Show all/ })).toBeVisible();
+  await slow(page);
+  await sites.getByRole('button', { name: /^Show all/ }).click();
+  await expect
+    .poll(() => doing(sites.getByRole('list', { name: 'Sites it came with' })))
+    .toEqual(['opens']);
+  expect(await doing(data)).toEqual(['moves']);
 });
 
 test('an employer added to the feed is marked where it lands, and one removed comes back at “Undo”', async ({
@@ -211,7 +231,7 @@ test('an employer added to the feed is marked where it lands, and one removed co
     key: 'feedEmployers',
     value: [{ board: 'ashby', name: 'kelpline', company: 'Kelpline' }],
   });
-  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/jobs`);
   const rows = page.getByRole('list', { name: 'Employers in your feed' }).getByRole('listitem');
   const field = page.getByLabel('Add an employer');
   await expect(rows).toHaveCount(1);
@@ -261,10 +281,14 @@ test('no word on Settings breaks at its hyphen, at any width the dashboard takes
   await page.evaluate(() => document.fonts.ready);
 
   const split: string[] = [];
-  for (const width of [2560, 1920, 1440, 1280, 1024]) {
-    await page.setViewportSize({ width, height: 900 });
-    const words = await page.evaluate(splitAtHyphens, undefined);
-    split.push(...words.map((word) => `${word} at ${String(width)}px`));
+  for (const each of PARTS) {
+    await part(page, each).click();
+    await expect(part(page, each)).toHaveAttribute('aria-current', 'page');
+    for (const width of [2560, 1920, 1440, 1280, 1024]) {
+      await page.setViewportSize({ width, height: 900 });
+      const words = await page.evaluate(splitAtHyphens, undefined);
+      split.push(...words.map((word) => `${word} at ${String(width)}px, ${each}`));
+    }
   }
   expect(split).toEqual([]);
 });
@@ -294,60 +318,68 @@ test('Settings opens on a band: its name, where its things stay, what the AI rea
   expect(section.y).toBeGreaterThan(band.y + band.height);
 });
 
-test('“On this page” names each section, beside them from 1280px and in view as the page scrolls, and over them under it', async ({
+test('Settings is in five parts, each at its own address with a tile that says how it stands', async ({
   page,
   extensionId,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
-  const index = page.getByRole('navigation', { name: 'On this page' });
-  const ai = page.getByRole('region', { name: 'Your AI' });
+  const headings = page.getByRole('main').locator('section > h2');
+  const current = page
+    .getByRole('navigation', { name: 'Parts of Settings' })
+    .locator('[aria-current]');
+
+  // Opened at the AI, which is the one thing to do while there's none.
+  await expect(current).toHaveAccessibleName('Your AI Not connected yet Next');
+  await expect(headings).toHaveText(['Your AI', 'Usage']);
+
+  // How each stands is said before it's opened.
+  await expect(part(page, 'Applying')).toHaveAccessibleName('Applying Stops before submitting');
+  await expect(part(page, 'Jobs and reminders')).toHaveAccessibleName(/ \d+ employers$/u);
+  await expect(part(page, 'Privacy and data')).toHaveAccessibleName(/ Anonymous totals on$/u);
+
+  // One part at a time, its tile following what's changed in it.
+  await part(page, 'Applying').click();
+  await expect(page).toHaveURL(/#\/settings\/applying$/u);
+  await expect(current).toHaveAccessibleName(/^Applying /u);
+  await expect(part(page, 'Applying')).toBeFocused();
+  await expect(headings.first()).toHaveText('Applying for you');
+  await expect(page.getByRole('region', { name: 'Usage' })).toHaveCount(0);
+  await page.getByText('Submit for me', { exact: true }).click();
+  await expect(part(page, 'Applying')).toHaveAccessibleName('Applying Submits for you');
+
+  // A reload keeps the part, and the browser's back goes to the one before.
+  await page.reload();
+  await expect(headings.first()).toHaveText('Applying for you');
+  await part(page, 'Look and help').click();
+  await expect(headings).toHaveText(['Appearance', 'Report a problem']);
+  await page.goBack();
+  await expect(current).toHaveAccessibleName(/^Applying /u);
+
+  // A section's name is beside its controls, on their first line; over them in a narrower window.
+  const applying = page.getByRole('region', { name: 'Applying for you' });
+  const [name, control] = [
+    applying.getByRole('heading'),
+    applying.getByText('How far fillfree goes'),
+  ];
   const box = async (shown: Locator) => {
     const found = await shown.boundingBox();
     if (found === null) throw new Error('Not on screen');
     return found;
   };
-  await expect(index.getByRole('button', { name: 'Report a problem' })).toBeVisible();
-
-  // Every section by its heading's name, in the page's order.
-  const headings = page.getByRole('main').locator('section > h2');
-  await expect
-    .poll(async () => index.getByRole('button').allTextContents())
-    .toEqual(await headings.allTextContents());
-
-  // Beside the sections, which are at the list's measure.
-  const section = await box(ai);
-  expect(section.width).toBeLessThanOrEqual(720);
-  expect((await box(index)).x).toBeGreaterThan(section.x + section.width);
-
-  // Still at the window's top as the page scrolls.
-  await page.evaluate(() => {
-    window.scrollTo(0, 3000);
-  });
-  await expect.poll(async () => (await box(index)).y).toBeLessThan(60);
-  expect((await box(index)).y).toBeGreaterThanOrEqual(0);
-
-  // A name pressed brings its section to the top, the keyboard on its heading.
-  await index.getByRole('button', { name: 'Usage' }).click();
-  const usage = page.getByRole('heading', { name: 'Usage', level: 2 });
-  await expect(usage).toBeFocused();
-  expect((await box(usage)).y).toBeLessThan(60);
-
-  // Under 1280px, a line over the sections.
-  await page.setViewportSize({ width: 1279, height: 900 });
-  await page.evaluate(() => {
-    window.scrollTo(0, 0);
-  });
-  await expect
-    .poll(async () => (await box(ai)).y - ((await box(index)).y + (await box(index)).height))
-    .toBeGreaterThan(0);
+  const middle = ({ y, height }: { y: number; height: number }) => y + height / 2;
+  expect((await box(control)).x).toBeGreaterThan((await box(name)).x + (await box(name)).width);
+  expect(Math.abs(middle(await box(control)) - middle(await box(name)))).toBeLessThan(3);
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await expect.poll(async () => (await box(control)).x - (await box(name)).x).toBe(0);
+  expect((await box(control)).y).toBeGreaterThan((await box(name)).y + (await box(name)).height);
 });
 
 test('reminders are on as installed, and turned off they stay off after a reload', async ({
   page,
   extensionId,
 }) => {
-  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/jobs`);
   const reminders = page.getByRole('region', { name: 'Reminders' });
   const remind = reminders.getByRole('switch', { name: 'Remind me when a next step is due' });
   await expect(remind).toBeChecked();
@@ -364,7 +396,7 @@ test('anonymous totals are on as installed; turned off, what wasn’t sent goes 
   page,
   extensionId,
 }) => {
-  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/privacy`);
   const totals = page.getByRole('region', { name: 'Anonymous totals' });
   const send = totals.getByRole('switch', { name: 'Send anonymous totals once a day' });
   const sent = totals.getByRole('list', { name: 'Sent in the last 30 days' }).getByRole('listitem');
@@ -393,7 +425,7 @@ test('settings lists every report sent in the last 30 days, each field as sent, 
 }) => {
   const hour = 60 * 60 * 1000;
   const day = 24 * hour;
-  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/privacy`);
   const totals = page.getByRole('region', { name: 'Anonymous totals' });
   const sent = totals.getByRole('list', { name: 'Sent in the last 30 days' }).getByRole('listitem');
   await expect(

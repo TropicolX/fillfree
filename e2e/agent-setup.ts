@@ -87,7 +87,7 @@ export async function idsOn(serviceWorker: Worker, site: StandIn) {
  * both are kept: a page that goes on at once can cut the write short, as a queue test's did.
  */
 export async function chooseMode(page: Page, extensionId: string, mode: string, limit?: string) {
-  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/applying`);
   const section = page.getByRole('region', { name: 'Applying for you' });
   await section.getByText(mode, { exact: true }).click();
   await expect(section.getByRole('radio', { name: mode })).toBeChecked();
@@ -99,7 +99,7 @@ export async function chooseMode(page: Page, extensionId: string, mode: string, 
   // Kept: it's there in Settings opened again elsewhere, once the write is done. Reloading this
   // page instead could cut the write short.
   const again = await page.context().newPage();
-  await again.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await again.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/applying`);
   const shown = again.getByRole('region', { name: 'Applying for you' });
   await expect
     .poll(async () => {
@@ -120,7 +120,7 @@ export const API = 'https://boards-api.greenhouse.io/v1/boards/practice-studio/j
 
 /** What a backup made in Settings holds, as a person would download it. */
 export async function backUp(page: Page, extensionId: string) {
-  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/privacy`);
   const downloading = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download a backup' }).click();
   const download = await downloading;

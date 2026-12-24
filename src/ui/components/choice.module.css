@@ -58,11 +58,19 @@
 
 .track {
   position: relative;
+  display: inline-flex;
   flex: none;
+  align-items: center;
   width: var(--switch-width);
   height: var(--switch-height);
   border-radius: var(--radius-pill);
   background: var(--input-border);
+}
+
+/* A line with nothing in it, as its words' is, so what lines up with a switch lines up with its
+   words, and not with the foot of its track. */
+.track::before {
+  content: '\200b';
 }
 
 .thumb {

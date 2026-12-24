@@ -53,7 +53,7 @@ describe('report a problem', () => {
 
     // The way back over the title, as a thing's page has it.
     const back = page.getByRole('link', { name: 'Back to Settings' });
-    await expect.element(back).toHaveAttribute('href', '#/settings');
+    await expect.element(back).toHaveAttribute('href', '#/settings/look');
     expect(head.contains(back.element())).toBe(true);
     const words = back.element().querySelector('[data-words]');
     expect(words && rect(words).bottom).toBeLessThanOrEqual(rect(heading.element()).top);

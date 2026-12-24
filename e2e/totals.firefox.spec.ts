@@ -39,7 +39,7 @@ const A_DAY = JSON.stringify({ day: '2026-12-13', counts: { offers: 1 } });
 test('the switch is Firefox’s permission, given by a press and taken away in Firefox', async ({
   extension: { firefox },
 }) => {
-  const settings = await firefox.open(`${EXTENSION_ORIGIN}/dashboard.html#/settings`);
+  const settings = await firefox.open(`${EXTENSION_ORIGIN}/dashboard.html#/settings/privacy`);
   const shown = () => firefox.evaluate<boolean | null>(settings, CHECKED);
   const allowed = () =>
     firefox.evaluate<boolean>(settings, `browser.permissions.contains(${TOTALS})`);

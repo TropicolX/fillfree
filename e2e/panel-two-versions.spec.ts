@@ -205,7 +205,7 @@ test('asks which sounds more like them on the first three drafts and not after, 
   expect(await storedSetting(page, 'twoVersionsShown')).toBe(3);
 
   // Settings show each pick as theirs.
-  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/applying`);
   const section = page.getByRole('region', { name: 'How fillfree writes as you' });
   for (const each of picks) {
     const [[trait, end] = []] = Object.entries(each);

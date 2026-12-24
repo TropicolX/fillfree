@@ -99,7 +99,7 @@ describe('the panel’s opening card', () => {
       [{ since: [], any: true }, 'Find a job', '#/jobs'],
       // Why they can't be read is the Jobs page's to say.
       ['unread', 'Find a job', '#/jobs'],
-      [{ since: [], any: false }, 'Pick your job boards', '#/settings?focus=feed'],
+      [{ since: [], any: false }, 'Pick your job boards', '#/settings/jobs?focus=feed'],
     ] as const) {
       for (const used of [false, true]) {
         const host = show(kept(used), jobs);

@@ -498,7 +498,7 @@ test('opened from settings’ “Saved answers”, it asks what isn’t answered
   extensionId,
 }) => {
   // Set up before ethnicity and the rest of self-ID were asked: everything else answered or left.
-  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/applying`);
   await putSetting(page, 'workIn', []);
   await putSetting(page, 'answersAskLater', [
     'elsewhere',
@@ -527,7 +527,7 @@ test('opened from settings’ “Saved answers”, it asks what isn’t answered
     .getByRole('button', { name: 'Back to settings' })
     .click();
 
-  await expect(page).toHaveURL(/dashboard\.html#\/settings$/);
+  await expect(page).toHaveURL(/dashboard\.html#\/settings\/applying$/);
   // Each is answered or left now, so there's no count to give.
   await expect(section.getByRole('link', { name: 'See and change them' })).toBeVisible();
   await expect(section).not.toContainText('not answered yet');

@@ -152,7 +152,7 @@ describe('the Jobs page’s head', () => {
     );
     await expect
       .element(head().getByRole('link', { name: 'Settings' }))
-      .toHaveAttribute('href', '#/settings');
+      .toHaveAttribute('href', '#/settings/jobs?focus=feed');
   });
 
   it('says which were read where some have no posting and none fits well, naming the profile', async () => {

@@ -1,0 +1,103 @@
+/* Settings' parts, a tile each with one line on how it stands (DESIGN 7, "Settings in parts"): the
+   stories' cards, but links, the part shown filled as a chosen answer is. In one column a tile is a
+   row, its line at its end; two columns from room for two at --theme-min (220px) and their gap, the
+   first across both, so five leave no hole; all five in a row from 916px, as the sections are rows. */
+.tiles {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tile {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  align-items: baseline;
+  justify-content: space-between;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 100%;
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-control) solid var(--card-edge);
+  border-radius: var(--radius-card);
+  color: var(--panel-text);
+  text-decoration: none;
+}
+
+.tile:hover {
+  background: var(--row-hover);
+}
+
+/* The one to do first, as the stories' next to tell is. */
+.tile[data-next] {
+  box-shadow: inset 0 0 0 var(--highlighter-band) var(--highlighter);
+}
+
+.tile[aria-current] {
+  border-color: var(--primary);
+  background: var(--primary);
+  box-shadow: none;
+  color: var(--on-primary);
+}
+
+.name {
+  font: var(--type-card-title);
+}
+
+/* Its line's place is kept while what it says is read, so nothing moves as it comes. */
+.fact {
+  min-height: 1lh;
+  color: var(--panel-muted);
+  font: var(--type-small);
+  overflow-wrap: anywhere;
+}
+
+.tile[aria-current] .fact {
+  color: inherit;
+}
+
+/* "Next", a tab on the tile's top edge, as on the stories' cards. */
+.next {
+  position: absolute;
+  top: calc(var(--count-height) / -2);
+  right: var(--space-4);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-highlight-title);
+  background: var(--highlighter);
+  color: var(--on-highlighter);
+  font: var(--type-label);
+  line-height: var(--count-height);
+}
+
+@container (width >= 452px) {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+
+  .tiles > :first-child {
+    grid-column: span 2;
+  }
+
+  .tile {
+    flex-flow: column nowrap;
+    gap: var(--space-1);
+    align-items: stretch;
+    justify-content: flex-start;
+    padding: var(--space-4);
+  }
+}
+
+@container (width >= 916px) {
+  .tiles {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .tiles > :first-child {
+    grid-column: auto;
+  }
+}

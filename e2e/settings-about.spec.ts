@@ -9,7 +9,7 @@ test('ends with fillfree’s version, licence and source, each opening in a tab 
   extensionId,
 }) => {
   const { version } = JSON.parse(await readFile('package.json', 'utf8')) as { version: string };
-  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/look`);
   const about = page.getByText(/^fillfree \d/);
 
   await expect(about).toHaveText(

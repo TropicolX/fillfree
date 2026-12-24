@@ -19,6 +19,7 @@ import { isKeyKind } from './key-providers';
 import styles from './onboarding.module.css';
 import { ResumeStep, writingTime, type ResumeState } from './ResumeStep';
 import { SoFar, type SoFarStep } from './SoFar';
+import { settingsAt } from '../router';
 import { connectionName } from '../settings/connection-name';
 import { StepBar } from './StepBar';
 import { StepPage } from './StepPage';
@@ -518,9 +519,10 @@ export function Onboarding({
       browser.runtime.getURL(profilesShowing(into === undefined ? undefined : (readInto ?? into))),
     );
   };
-  /** Back to Settings, which opened the step for a visit. */
+  /** Back to the part of Settings that opened the step for a visit. */
   const toSettings = () => {
-    location.assign(browser.runtime.getURL('/dashboard.html#/settings'));
+    const part = settingsAt(current === 'answers' ? 'applying' : 'ai');
+    location.assign(`${browser.runtime.getURL('/dashboard.html')}${part}`);
   };
   /** On a visit to add a resume, the top bar's way out leads back where it came from. */
   const outOfVisit = forResume

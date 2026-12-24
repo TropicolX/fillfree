@@ -121,7 +121,7 @@ async function backToSetup(tab: Page, extensionId: string): Promise<void> {
 
 /** Settings' switch, pressed. */
 async function flip(tab: Page, extensionId: string, on: boolean): Promise<void> {
-  await tab.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await tab.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/privacy`);
   const toggle = tab.getByRole('switch', { name: SWITCH });
   await expect(toggle).toBeChecked({ checked: !on });
   await tab.getByText(SWITCH).click();

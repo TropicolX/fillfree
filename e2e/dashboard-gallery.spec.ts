@@ -1,9 +1,8 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
-import { ROUTES } from '../src/app/router';
 import { SCHEMES } from './accessibility';
-import { CALENDARS, fillDashboard, openPage, STORY } from './dashboard-content';
+import { CALENDARS, fillDashboard, openPage, SCREENS, STORY } from './dashboard-content';
 import { expect, test } from './fixtures';
 import { settled } from './onboarding-steps';
 
@@ -52,9 +51,9 @@ for (const scheme of SCHEMES) {
   test(`the dashboard's gallery, empty, ${scheme}`, async ({ page, extensionId }) => {
     test.setTimeout(300_000);
     const folder = await inTheme(page, scheme);
-    for (const route of ROUTES) {
-      await openPage(page, extensionId, route, false);
-      await shoot(page, folder, `${route}-empty`);
+    for (const { name, route, part } of SCREENS) {
+      await openPage(page, extensionId, route, false, part);
+      await shoot(page, folder, `${name}-empty`);
     }
   });
 }
@@ -68,9 +67,9 @@ test.describe('with content', () => {
       test.setTimeout(300_000);
       const folder = await inTheme(page, scheme);
       await fillDashboard(page, context, extensionId);
-      for (const route of ROUTES) {
-        await openPage(page, extensionId, route, true);
-        await shoot(page, folder, route);
+      for (const { name, route, part } of SCREENS) {
+        await openPage(page, extensionId, route, true, part);
+        await shoot(page, folder, name);
       }
 
       // What opens over the pages.
