@@ -1,6 +1,8 @@
-import type { JobFit } from '../../jobs/fit/fit';
+import type { FitPoint, JobFit } from '../../jobs/fit/fit';
+import { inTurn } from '../../jobs/fit/marks';
 import styles from './fit.module.css';
 import { fitWords, gapWords } from './fit-words';
+import { MarkedText } from './MarkedText';
 
 /*
  * A job's fit on its detail, against the profile in use: what fits, with a check before each;
@@ -9,7 +11,23 @@ import { fitWords, gapWords } from './fit-words';
  * and under them where it was worked out.
  */
 
-export function FitView({ fit, named }: { fit: JobFit; named?: string | undefined }) {
+/** What fits, its terms marked as the posting with it has them. */
+function MarkedPoint({ point }: { point: FitPoint }) {
+  const words = fitWords(point);
+  const terms = point.kind === 'terms' ? inTurn(words, point.terms) : [];
+  return <MarkedText text={words} marks={terms.map((run, at) => ({ ...run, drawn: at + 1 }))} />;
+}
+
+export function FitView({
+  fit,
+  named,
+  marked = false,
+}: {
+  fit: JobFit;
+  named?: string | undefined;
+  /** Whether the posting is shown with its fit marked in it, so its terms are here too. */
+  marked?: boolean;
+}) {
   return (
     <div className={styles['fit']}>
       {fit.fits.length > 0 && (
@@ -24,7 +42,13 @@ export function FitView({ fit, named }: { fit: JobFit; named?: string | undefine
                 <svg className={styles['check']} viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M5 12.5l4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
-                {fitWords(point)}
+                {marked ? (
+                  <span>
+                    <MarkedPoint point={point} />
+                  </span>
+                ) : (
+                  fitWords(point)
+                )}
               </li>
             ))}
           </ul>

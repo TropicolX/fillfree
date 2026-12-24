@@ -6,6 +6,8 @@ import { page } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import type { PostingPart } from '../../boards/description';
+import type { Mark } from '../../jobs/fit/marks';
+import { withMotion } from '../../ui/browser-test-motion';
 import { PostingView } from './PostingView';
 
 /* A job's posting on its detail, from made-up parts. */
@@ -18,12 +20,12 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-function show(parts: readonly PostingPart[]) {
+function show(parts: readonly PostingPart[], marks?: readonly Mark[]) {
   const host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
   flushSync(() => {
-    root?.render(createElement(PostingView, { parts }));
+    root?.render(createElement(PostingView, { parts, ...(marks && { marks }) }));
   });
 }
 
@@ -69,5 +71,54 @@ describe('a job’s posting', () => {
       ['UL', 'A four-day week at seaYour own cabin'],
       ['P', 'And more.'],
     ]);
+  });
+
+  const BRINGS: PostingPart[] = [
+    { headings: ['About the job'], lines: ['Plan each crossing with the crews.'] },
+    {
+      headings: ['What you bring'],
+      lines: ['5 years at sea', 'Route planning for crews', 'A calm head'],
+      items: [0, 1, 2],
+    },
+  ];
+  const MARKS: Mark[] = [
+    { part: 1, at: 0, from: 0, to: 7, has: true },
+    { part: 1, at: 1, from: 0, to: 14, has: true },
+    { part: 1, at: 1, from: 19, to: 24, has: false },
+  ];
+  const marks = () => [...document.querySelectorAll('mark')];
+
+  it('marks what its fit names where it says it, its words as they were', async () => {
+    show(BRINGS, MARKS);
+    await expect
+      .element(page.getByRole('listitem').nth(1))
+      .toHaveTextContent('Route planning for crews');
+    expect(marks().map((mark) => mark.textContent)).toEqual(['5 years', 'Route planning', 'crews']);
+    const [years, , crews] = marks().map((mark) => getComputedStyle(mark));
+    const root = getComputedStyle(document.documentElement);
+    const drawn = (token: string) => {
+      const swatch = document.createElement('i');
+      swatch.style.color = root.getPropertyValue(token);
+      document.body.append(swatch);
+      return getComputedStyle(swatch).color;
+    };
+    expect(years?.backgroundColor).toBe(drawn('--highlighter'));
+    expect(years?.color).toBe(drawn('--on-highlighter'));
+    expect(crews?.backgroundColor).toBe(drawn('--canvas'));
+  });
+
+  it('draws what they have one after another, and what they lack at once', async () => {
+    await withMotion();
+    show(BRINGS, MARKS);
+    const delays = marks().map((mark) =>
+      mark.getAnimations().map((animation) => animation.effect?.getTiming().delay),
+    );
+    expect(delays).toEqual([[100], [200], []]);
+    await expect.poll(() => marks().flatMap((mark) => mark.getAnimations())).toEqual([]);
+  });
+
+  it('marks them at once with reduced motion', () => {
+    show(BRINGS, MARKS);
+    expect(marks().flatMap((mark) => mark.getAnimations())).toEqual([]);
   });
 });
