@@ -6,6 +6,7 @@ import type { Employer } from '../../feed/employer-board';
 import { sourceName } from '../../feed/names';
 import { Button } from '../../ui/components/Button';
 import { Field } from '../../ui/components/Field';
+import { useLongWait } from '../../ui/components/long-wait';
 import ways from '../../ui/components/row-ways.module.css';
 import shell from '../shell.module.css';
 import styles from './job-feed.module.css';
@@ -63,6 +64,7 @@ export function JobFeed({
   const typing = useRef('');
   const [wrong, setWrong] = useState<string>();
   const [adding, setAdding] = useState(false);
+  const long = useLongWait(adding);
   const [unsaved, setUnsaved] = useState(false);
   const [all, setAll] = useState(false);
 
@@ -210,7 +212,7 @@ export function JobFeed({
               {...(wrong === undefined ? {} : { error: wrong })}
             />
             <Button variant="secondary" type="submit" isDisabled={adding}>
-              {adding ? 'Adding…' : 'Add'}
+              {long ? 'Adding…' : 'Add'}
             </Button>
           </form>
           {unsaved && (

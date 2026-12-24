@@ -121,6 +121,10 @@ async function show(
     );
   });
   await expect.element(way(titles[0] ?? '')).toBeInTheDocument();
+  // What the queue asks before it starts is read, so its rows are where they stay.
+  await expect
+    .element(page.getByRole('region', { name: 'Applying for you' }))
+    .toHaveAttribute('aria-busy', 'false');
   return { queue, added };
 }
 
