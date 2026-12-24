@@ -1,6 +1,7 @@
-import type { Locator, Route } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 import { expect, test, withMotion } from './fixtures';
 import { putSetting, storedSetting } from './onboarding-steps';
+import { answerBoards } from './sites';
 import { splitAtHyphens } from '../src/ui/components/whole.fixture';
 import { putRecord, readStore } from './storage';
 
@@ -109,6 +110,25 @@ const doing = (part: Locator) =>
     }),
   );
 
+/** Slows what moves, so it's read on its way; or has it at its own pace again. */
+const slow = (page: Page, slowed = true) =>
+  page.evaluate(
+    (to) => {
+      for (const token of ['--duration-quick', '--duration-base', '--duration-slow']) {
+        document.documentElement.style.setProperty(token, to);
+      }
+    },
+    slowed ? '20000ms' : '',
+  );
+
+/** Takes everything on its way to where it's going. */
+const arrive = (page: Page) =>
+  page.evaluate(() => {
+    for (const each of document.getAnimations()) {
+      if (Number.isFinite(each.effect?.getComputedTiming().endTime)) each.finish();
+    }
+  });
+
 test('what a press opens on Settings opens down, and what’s under it goes down with it', async ({
   page,
   extensionId,
@@ -129,19 +149,7 @@ test('what a press opens on Settings opens down, and what’s under it goes down
   await expect(employers.getByRole('listitem')).toHaveCount(5);
   await expect(sites.getByRole('button', { name: /^Show all/ })).toBeVisible();
 
-  // Slowed, so each is read on its way.
-  await page.evaluate(() => {
-    for (const token of ['--duration-quick', '--duration-base', '--duration-slow']) {
-      document.documentElement.style.setProperty(token, '20000ms');
-    }
-  });
-  /** Takes everything on its way to where it's going. */
-  const arrive = () =>
-    page.evaluate(() => {
-      for (const each of document.getAnimations()) {
-        if (Number.isFinite(each.effect?.getComputedTiming().endTime)) each.finish();
-      }
-    });
+  await slow(page);
 
   // The daily limit, under its choice.
   await applying.getByText('Submit for me', { exact: true }).click();
@@ -149,7 +157,7 @@ test('what a press opens on Settings opens down, and what’s under it goes down
   const pace = applying.locator('[data-glide]').filter({ hasText: 'How many queued' });
   expect(await doing(pace)).toEqual(['moves']);
   expect(await doing(writing)).toEqual(['moves']);
-  await arrive();
+  await arrive(page);
 
   // Each choice about their writing, where only those it has words for showed.
   await writing.getByRole('button', { name: 'Choose them myself' }).click();
@@ -159,19 +167,19 @@ test('what a press opens on Settings opens down, and what’s under it goes down
   expect(await doing(writing.locator('[data-opens]').filter({ hasText: 'Contractions' }))).toEqual([
     'moves',
   ]);
-  await arrive();
+  await arrive(page);
 
   // A list shown whole.
   await feed.getByRole('button', { name: /^Show all/ }).click();
   await expect.poll(() => doing(employers)).toEqual(['opens']);
   expect(await doing(section('Reminders'))).toEqual(['moves']);
-  await arrive();
+  await arrive(page);
   await sites.getByRole('button', { name: /^Show all/ }).click();
   await expect
     .poll(() => doing(sites.getByRole('list', { name: 'Sites it came with' })))
     .toEqual(['opens']);
   expect(await doing(data)).toEqual(['moves']);
-  await arrive();
+  await arrive(page);
 
   // One taken away: the rows under it close up.
   const [first, second] = [employers.locator('li').nth(0), employers.locator('li').nth(1)];
@@ -184,6 +192,64 @@ test('what a press opens on Settings opens down, and what’s under it goes down
       return [await row.innerText(), await doing(row)];
     })
     .toEqual([next, ['moves']]);
+});
+
+test('an employer added to the feed is marked where it lands, and one removed comes back at “Undo”', async ({
+  page,
+  context,
+  extensionId,
+}) => {
+  await answerBoards(context, {
+    'https://api.lever.co/v0/postings/practice-studio?mode=json': [
+      { id: 'a', text: 'Harbour Pilot', categories: { location: 'Oslo, Norway' } },
+      { id: 'b', text: 'Deck Officer', categories: { location: 'Oslo, Norway' } },
+    ],
+  });
+  await withMotion(page);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications`);
+  await putRecord(page, 'fillfree', 'settings', {
+    key: 'feedEmployers',
+    value: [{ board: 'ashby', name: 'kelpline', company: 'Kelpline' }],
+  });
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  const rows = page.getByRole('list', { name: 'Employers in your feed' }).getByRole('listitem');
+  const field = page.getByLabel('Add an employer');
+  await expect(rows).toHaveCount(1);
+
+  // Its board asked for longer than a press counts, it still comes in as the press's own.
+  await context.route(
+    'https://api.lever.co/v0/postings/practice-studio?mode=json',
+    async (route) => {
+      await new Promise((done) => setTimeout(done, 2500));
+      await route.fallback();
+    },
+  );
+  await slow(page);
+  await field.fill('jobs.lever.co/practice-studio');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  const added = rows.filter({ hasText: 'Practice Studio' });
+  await expect.poll(() => doing(rows.filter({ hasText: 'Kelpline' }))).toEqual(['moves']);
+  expect(await doing(added)).toEqual(['fades']);
+  await arrive(page);
+  await expect(added).toHaveAttribute('data-landed', '');
+  await expect(
+    page.getByText('Practice Studio added. Its 2 open jobs are coming into your feed.'),
+  ).toBeVisible();
+  await expect(field).toBeFocused();
+  await expect(added).not.toHaveAttribute('data-landed');
+  await slow(page, false);
+
+  await added.hover();
+  await added.getByRole('button', { name: /^Remove/ }).click();
+  await expect(rows).toHaveText([/^Kelpline/]);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(added).toHaveAttribute('data-landed', '');
+  await expect(rows).toHaveText([/^Practice Studio/, /^Kelpline/]);
+  await expect(added.getByRole('button', { name: /^Remove/ })).toBeFocused();
+  expect(await storedSetting(page, 'feedEmployers')).toMatchObject([
+    { name: 'kelpline' },
+    { name: 'practice-studio' },
+  ]);
 });
 
 test('no word on Settings breaks at its hyphen, at any width the dashboard takes', async ({

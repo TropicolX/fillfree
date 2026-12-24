@@ -223,29 +223,7 @@
 
 /* A pointer picks up the card anywhere on it but "Move". */
 .card {
-  position: relative;
   cursor: grab;
-}
-
-/* Landed from another column, moved or dropped, a highlighter band hugs it, as one hugs the field
-   the practice form asks about, and fades: here's where it went. A band, not a fill, as the
-   highlighter shows on a dark panel (a due card's edge): faded over a dark card, its yellow turns
-   khaki. Only opacity moves; with reduced motion nothing travels, so nothing marks it. */
-.card[data-landed]::after {
-  position: absolute;
-  inset: calc(-1 * var(--space-1) - var(--border-hairline));
-  border: var(--space-1) solid var(--highlighter);
-  border-radius: calc(var(--radius-card) + var(--space-1));
-  content: '';
-  opacity: 0;
-  pointer-events: none;
-  animation: landed var(--moment-pulse) var(--ease-out) both;
-}
-
-@keyframes landed {
-  from {
-    opacity: 1;
-  }
 }
 
 /* Moved to Offer, the search's best day: once it's glided in, the card swells a little and settles,

@@ -18,9 +18,11 @@ const shownName = (name: string) =>
     .map((word) => `${word.charAt(0).toUpperCase()}${word.slice(1)}`)
     .join(' ');
 
-/** What an address gave: the employer, or why not. */
+/** What an address gave: the employer, with how many jobs are open there, or why not. */
 export type Added =
-  { is: 'employer'; employer: Employer } | { is: 'not-a-board' } | { is: 'no-answer' };
+  | { is: 'employer'; employer: Employer; open: number }
+  | { is: 'not-a-board' }
+  | { is: 'no-answer' };
 
 /**
  * The employer whose jobs page, or one of whose jobs, is at an address on Greenhouse, Lever,
@@ -45,5 +47,7 @@ export async function employerAt(typed: string, send: typeof fetch = fetch): Pro
   });
   if (!parsed.success) return { is: 'not-a-board' };
   const listed = await listedOn(board, posting.company, send, posting.eu === true, 20_000);
-  return listed === undefined ? { is: 'no-answer' } : { is: 'employer', employer: parsed.data };
+  return listed === undefined
+    ? { is: 'no-answer' }
+    : { is: 'employer', employer: parsed.data, open: listed.length };
 }

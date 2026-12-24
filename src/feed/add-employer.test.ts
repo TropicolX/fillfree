@@ -3,14 +3,19 @@ import { employerAt } from './add-employer';
 
 /* Employers added from made-up jobs pages, over a stand-in for the boards. */
 
-/** Boards that answer these addresses, and 404 for any other. */
-function boards(answering: string[]) {
+/** Boards that answer these addresses, Lever's with this many jobs, and 404 for any other. */
+function boards(answering: string[], jobs = 0) {
+  const lever = Array.from({ length: jobs }, (_, at) => ({
+    id: `job-${String(at)}`,
+    text: 'Harbour Pilot',
+    categories: { location: 'Oslo, Norway' },
+  }));
   const send: typeof fetch = (input) => {
     const address =
       typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     return Promise.resolve(
       answering.includes(address)
-        ? new Response(JSON.stringify(address.includes('lever') ? [] : { jobs: [] }))
+        ? new Response(JSON.stringify(address.includes('lever') ? lever : { jobs: [] }))
         : new Response('Not Found', { status: 404 }),
     );
   };
@@ -29,6 +34,7 @@ describe('an employer added from its jobs page', () => {
     expect(await employerAt('jobs.lever.co/northwind-freight', send)).toEqual({
       is: 'employer',
       employer: { board: 'lever', name: 'northwind-freight', company: 'Northwind Freight' },
+      open: 0,
     });
     // One of its jobs' pages names it too.
     expect(
@@ -40,6 +46,12 @@ describe('an employer added from its jobs page', () => {
     expect(await employerAt('https://apply.workable.com/kelpline/', send)).toMatchObject({
       employer: { board: 'workable', name: 'kelpline', company: 'Kelpline' },
     });
+  });
+
+  it('comes with how many jobs its board lists', async () => {
+    const send = boards(['https://api.lever.co/v0/postings/northwind-freight?mode=json'], 14);
+
+    expect(await employerAt('jobs.lever.co/northwind-freight', send)).toMatchObject({ open: 14 });
   });
 
   it('is nothing from an address that isn’t a jobs page fillfree reads, or a board that doesn’t answer', async () => {
