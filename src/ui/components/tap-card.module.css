@@ -2,20 +2,21 @@
    person's own, then the draft. First made for onboarding's why card (SPEC 4.1, step 7); the side
    panel's tap cards (SPEC 4.14) share them, so the two read alike. */
 
-/* Set as justified lines (DESIGN 6, "Chips that wrap"): a full row's chips share the room left in
-   it, so the row reaches both edges; the last row keeps its length, as a paragraph's last line
-   does, its room taken by the space after it. That space is as wide as the gap before it is, less,
-   so it never takes a row of its own. */
+/* In even columns (DESIGN 6, "Chips in even columns"): two to a row however narrow the card, as the
+   answer pills are, and more only where each has room, so every edge lines up. */
 .chips {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(calc((100% - var(--space-2)) / 2), var(--chip-column)), 1fr)
+  );
   gap: var(--space-2);
 }
 
-.chips::after {
-  flex: 1000 0 0;
-  margin-inline-start: calc(-1 * var(--space-2));
-  content: '';
+/* Where one is long, a story's name or a view: one to a row where half the card would stack it a
+   word to a line. */
+.chips[data-long] {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--chip-column-long)), 1fr));
 }
 
 /* A chip is a pill, as the card's answers are; tapped, it fills with the colour a chosen answer
@@ -25,16 +26,18 @@
    edge is all that says it can be tapped too (the card's own pale yellow read as unavailable). */
 .chip {
   display: inline-flex;
-  flex: 1 0 auto;
   gap: var(--space-1-5);
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
+  min-width: 0;
   min-height: var(--target);
-  padding: var(--space-2) calc(var(--space-3-5) + (var(--icon-check) + var(--space-1-5)) / 2)
-    var(--space-2) calc(var(--space-3-5) - (var(--icon-check) + var(--space-1-5)) / 2);
+  padding: var(--space-2) calc(var(--space-2) + (var(--icon-check) + var(--space-1-5)) / 2)
+    var(--space-2) calc(var(--space-2) - (var(--icon-check) + var(--space-1-5)) / 2);
   border: var(--border-control) solid var(--input-border);
-  border-radius: var(--radius-pill);
+
+  /* Round ends on one line, and a rounded box, not an oval, when its words wrap. */
+  border-radius: calc(var(--target) / 2);
   background: var(--panel);
   color: var(--panel-text);
   font: var(--type-button);
@@ -51,7 +54,7 @@
 }
 
 .chip[data-selected] {
-  padding-inline: var(--space-3-5);
+  padding-inline: var(--space-2);
   border-color: var(--primary);
   background: var(--primary);
   color: var(--on-primary);

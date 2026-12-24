@@ -8,7 +8,7 @@ import '../../ui/base.css';
 import type { PlantedInstruction } from '../../ai/planted-instructions';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import { withMotion } from '../../ui/browser-test-motion';
-import { expectJustified } from '../../ui/components/chips.fixture';
+import { expectColumns } from '../../ui/components/chips.fixture';
 import {
   expectLandsInItsLines,
   followingOf,
@@ -541,16 +541,52 @@ describe('a why card’s question', () => {
       .toHaveAccessibleDescription('The pay stays out of your answer.');
   });
 
-  it('sets its chips as justified lines, each full row the card’s width', async () => {
+  it('sets its chips two to a row, in even columns, at the panel’s widest and narrowest', async () => {
     const asked = 'Why do you want to work at Berth 7 Ferries?';
     show({ question: asked, asks: whyAsks().asks, parts: boxesOf(whyParts(asked)) });
     const chips = page.getByRole('toolbar', { name: asked });
     await expect.element(chips).toBeVisible();
-    // The side panel's card at the panel's 480px.
     const host = document.body.firstElementChild;
     if (!(host instanceof HTMLElement)) throw new Error('No card.');
+    // The side panel's card at the panel's 480px, and at 320px, each chip's words on one line.
+    for (const width of ['448px', '288px']) {
+      host.style.width = width;
+      expectColumns(chips.element(), 2);
+      for (const chip of chips.element().children) {
+        expect(chip.getBoundingClientRect().height, chip.textContent).toBe(44);
+      }
+    }
+  });
+
+  it('sets a long set one to a row where the card is narrow, its words inside their chip', async () => {
+    const stories = [
+      'Redrew the night crossing’s watch rota after a storm',
+      'Ran the drills',
+      'None',
+    ];
+    const prompt = 'A story that shows it?';
+    show({
+      question: 'How well do you know SeaChart?',
+      asks: [
+        {
+          id: 'story',
+          prompt,
+          choices: stories.map((words) => ({ id: words, words })),
+          many: false,
+        },
+      ],
+    });
+    const chips = page.getByRole('radiogroup', { name: prompt });
+    await expect.element(chips).toBeVisible();
+    const host = document.body.firstElementChild;
+    if (!(host instanceof HTMLElement)) throw new Error('No card.');
+    host.style.width = '288px';
+    expectColumns(chips.element(), 1);
+    for (const chip of chips.element().children) {
+      expect(chip.scrollWidth).toBeLessThanOrEqual(chip.clientWidth);
+    }
     host.style.width = '448px';
-    expectJustified(chips.element());
+    expectColumns(chips.element(), 2);
   });
 });
 

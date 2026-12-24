@@ -6,7 +6,7 @@ import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import { withMotion } from '../../ui/browser-test-motion';
-import { expectJustified } from '../../ui/components/chips.fixture';
+import { expectColumns } from '../../ui/components/chips.fixture';
 import {
   expectLandsInItsLines,
   followingOf,
@@ -492,7 +492,7 @@ describe('the why card', () => {
     delete document.documentElement.dataset['theme'];
   });
 
-  it('sets its chips as justified lines, each full row the card’s width', async () => {
+  it('sets its chips two to a row, in even columns', async () => {
     const host = document.createElement('div');
     host.style.width = '348px';
     document.body.append(host);
@@ -507,7 +507,7 @@ describe('the why card', () => {
     await expect.element(growth).toBeVisible();
     const chips = growth.element().parentElement;
     if (chips === null) throw new Error('No chips.');
-    expectJustified(chips);
+    expectColumns(chips, 2);
   });
 
   it('sets “Write it” at its own width, with “I’ll type it myself” beside it on its line', async () => {

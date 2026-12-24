@@ -50,6 +50,9 @@ export interface TapQuestion {
   restates?: boolean;
 }
 
+/** The most letters a chip has and still sits two to a row in the panel at its narrowest. */
+const LONG_CHIP = 20;
+
 /** What was tapped, by question, as each chip's words. */
 export type Tapped = Readonly<Record<string, readonly string[]>>;
 
@@ -437,6 +440,7 @@ export function TapCard({
                     : { 'aria-label': question })}
                   {...(note === undefined ? {} : { 'aria-describedby': `${prefix}-${id}-note` })}
                   className={styles['chips']}
+                  data-long={choices.some(({ words }) => words.length > LONG_CHIP) || undefined}
                   data-asks={id}
                 >
                   {choices.map((choice) => (
