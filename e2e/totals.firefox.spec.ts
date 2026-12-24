@@ -1,3 +1,4 @@
+import { WORDS } from './firefox/bidi';
 import { EXTENSION_ORIGIN, expect, test } from './firefox/fixtures';
 
 /*
@@ -12,7 +13,7 @@ const TOTALS = "{ data_collection: ['technicalAndInteraction'] }";
 /** Whether the switch shows on, in settings; null before it's there. */
 const CHECKED = `(() => {
   const label = [...document.querySelectorAll('label')].find(
-    (each) => each.textContent.trim() === ${JSON.stringify(SWITCH)},
+    (each) => ${WORDS}(each) === ${JSON.stringify(SWITCH)},
   );
   return label?.querySelector('input')?.checked ?? null;
 })()`;
