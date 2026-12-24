@@ -15,7 +15,7 @@
     background-image: linear-gradient(
       to right,
       var(--primary) var(--taken),
-      var(--panel) var(--taken)
+      var(--lifted) var(--taken)
     );
     animation: pick-fill var(--moment-pick) var(--ease-out) backwards;
   }
