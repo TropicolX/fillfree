@@ -240,6 +240,40 @@ describe('saving the job open on LinkedIn', () => {
     expect(missingWords(SAVED)).toBeUndefined();
   });
 
+  it('sets where a saved job is and what it pays on a line each, and leaves no room for what it hasn’t', async () => {
+    const { application } = beside(asking(JOB_PAGE));
+    const { saving, answer } = savingOf();
+    draw(application, saving);
+    const save = async (job: SavedJob) => {
+      await saveButton().click();
+      answer({ is: 'saved', job: { ...job, made: {} } });
+      const saved = page.getByRole('region', { name: SAVED.title });
+      await expect.element(saved.getByRole('button', { name: 'Undo' })).toBeVisible();
+      return saved;
+    };
+    const { pay: _, ...unpaid } = SAVED;
+
+    const whole = await save(SAVED);
+    const at = whole.getByText(/^Brightwater Ports\s·\sRotterdam, Netherlands$/).element();
+    const pays = whole.getByText('€60,000 to €70,000 a year').element();
+    expect(pays.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      at.getBoundingClientRect().bottom,
+    );
+
+    root?.unmount();
+    document.body.replaceChildren();
+    draw(application, saving);
+    const placed = await save({ ...unpaid, company: '' });
+    await expect.element(placed.getByText('Rotterdam, Netherlands', { exact: true })).toBeVisible();
+
+    root?.unmount();
+    document.body.replaceChildren();
+    draw(application, saving);
+    const named = await save({ ...unpaid, company: '', place: '' });
+    const lines = [...named.element().querySelectorAll('p')].map(({ textContent }) => textContent);
+    expect(lines).not.toContain('');
+  });
+
   it('names a job kept by its title alone where it has no company, and LinkedIn’s own line with no title', async () => {
     const { application, see } = beside(asking(JOB_PAGE));
     const { saving } = savingOf({
@@ -393,7 +427,8 @@ describe('saving the job open on LinkedIn', () => {
     await saveButton().click();
     // A title that wraps beside it, and nothing under that, so its room is all that holds the card.
     const title = 'Second Officer, Harbour Ferries';
-    answer({ is: 'saved', job: { ...SAVED, title, company: '', place: '' } });
+    const { pay: _, ...unpaid } = SAVED;
+    answer({ is: 'saved', job: { ...unpaid, title, company: '', place: '' } });
     const saved = page.getByRole('region', { name: title });
     await expect.element(saved).toBeVisible();
     const size = () => {
@@ -438,34 +473,39 @@ describe('saving the job open on LinkedIn', () => {
     onTestFinished(() => {
       animate.mockRestore();
     });
-    /** Where the card's line that says what's done started from, since the last press. */
+    /** The sides the rows on the card, and those under it, came in from since the last press. */
     const cameFrom = () =>
-      animate.mock.calls.flatMap(([frames], at) => {
-        const row = animate.mock.contexts[at];
-        return row instanceof Element && row.parentElement === card && Array.isArray(frames)
-          ? [frames[0]?.['transform']]
-          : [];
-      });
+      new Set(
+        animate.mock.calls.flatMap(([frames], at) => {
+          const row = animate.mock.contexts[at];
+          const from = Array.isArray(frames) ? String(frames[0]?.['transform']) : '';
+          return row instanceof Element && from.startsWith('translateX') ? [from] : [];
+        }),
+      );
+    const { pay: _, ...unpaid } = SAVED;
 
     await saveButton().click();
     animate.mockClear();
-    answer({ is: 'saved', job: { ...SAVED, made: {} } });
+    // Its page gave no pay, so the line that says so comes and goes with the rest.
+    answer({ is: 'saved', job: { ...unpaid, made: {} } });
     await expect.element(page.getByText('Saved to your applications.')).toBeVisible();
     expect(page.getByRole('region', { name: 'Second Officer' }).element()).toBe(card);
-    await expect.poll(cameFrom).toContain('translateX(12px)');
-    expect(cameFrom()).not.toContain('translateX(-12px)');
+    await expect.poll(cameFrom).toEqual(new Set(['translateX(12px)']));
 
     animate.mockClear();
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect.element(saveButton()).toBeVisible();
     expect(state().element()).toBe(card);
-    await expect.poll(cameFrom).toContain('translateX(-12px)');
+    await expect.poll(cameFrom).toEqual(new Set(['translateX(-12px)']));
 
     await saveButton().click();
     answer({ is: 'saved', job: SAVED });
+    await expect.element(page.getByText('Saved to your applications.')).toBeVisible();
+    animate.mockClear();
     await page.getByRole('button', { name: 'Skip' }).click();
     await expect.element(keptJob().getByText('In your applications, at Saved.')).toBeVisible();
     expect(keptJob().element()).toBe(card);
+    await expect.poll(cameFrom).toEqual(new Set(['translateX(-12px)']));
   });
 
   it('offers nothing to save where no job is open', async () => {

@@ -234,19 +234,26 @@ describe('saving the job on a page fillfree reads by itself', () => {
 
   it('says a save wasn’t undone, with its code, and keeps the job saved, to try again', async () => {
     const { saving, answer } = savingOf();
-    const answers = [false, true];
-    saving.unsave = () => Promise.resolve(answers.shift() ?? false);
+    const undos: ((undone: boolean) => void)[] = [];
+    saving.unsave = () =>
+      new Promise((undone) => {
+        undos.push(undone);
+      });
     await beside(saving);
     await saveButton().click();
     answer({ is: 'saved', job: { ...SAVED, made: {} } });
     const undo = page.getByRole('button', { name: 'Undo' });
 
     await userEvent.click(undo);
+    undos.shift()?.(false);
     await expect.element(page.getByText(ERRORS.saveNotUndone.words)).toBeVisible();
     await expect.element(page.getByText(/E193/u)).toBeVisible();
     await expect.element(page.getByText('Saved to your applications.')).toBeVisible();
 
+    // Tried again, what went wrong isn't said till it has.
     await userEvent.click(undo);
+    await expect.poll(() => page.getByText(ERRORS.saveNotUndone.words).elements()).toHaveLength(0);
+    undos.shift()?.(true);
     await expect.element(saveButton()).toHaveFocus();
   });
 
