@@ -707,6 +707,28 @@ describe('a line opened into its fields', () => {
       .map(({ transform, clipPath }) => transform ?? clipPath);
   const button = (name: string) => page.getByRole('button', { name, exact: true });
 
+  it('leaves the focus in a field that took it before the first one did', async () => {
+    show(services({ profile: linnea, unsure: [] }));
+    await expect.element(button('Edit contact details')).toBeVisible();
+    // As soon as the fields are in the page, before the frame that puts the focus in the first.
+    const quick = new Promise<HTMLElement>((found) => {
+      const watch = new MutationObserver(() => {
+        const phone = page.getByRole('textbox', { name: 'Phone' }).query();
+        if (!(phone instanceof HTMLElement)) return;
+        watch.disconnect();
+        phone.focus();
+        found(phone);
+      });
+      watch.observe(document.body, { childList: true, subtree: true });
+    });
+    await userEvent.click(button('Edit contact details'));
+    const phone = await quick;
+    await new Promise((drawn) => {
+      requestAnimationFrame(() => requestAnimationFrame(drawn));
+    });
+    expect(document.activeElement).toBe(phone);
+  });
+
   it('opens where the line is as the rows under it ride down whole, and closes the same way', async () => {
     await slowly();
     show(services({ profile: linnea, unsure: [] }));
