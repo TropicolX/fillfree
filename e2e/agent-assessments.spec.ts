@@ -51,7 +51,7 @@ test('a page with each assessment stops the run with a “one for you” card, a
 
   // Each of theirs still empty at the submit, in the form's words: the timed test is a button.
   await expect(runStatus(panel)).toHaveText('It needs you for 3 questions on the page.');
-  // Each with "Show me" under its words.
+  // Each with "Show me" on its row.
   await expect(cardIn(panel).getByRole('listitem')).toHaveCount(3);
   await expect(cardIn(panel).getByRole('listitem')).toContainText([
     '“How would you design a rate limiter?”',

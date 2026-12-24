@@ -84,7 +84,7 @@ describe('the side panel’s errors on the page', () => {
     await expectReportIt('E302', 'form', 'Greenhouse');
   });
 
-  it('says what an undo couldn’t take out on a card that needs them, each field with “Show me”, then its code', async () => {
+  it('says what an undo couldn’t empty on a card that needs them, each field with “Show me”, then its code', async () => {
     const { app, world } = await besideAForm(
       [field('e1', 'First name'), field('e3', 'Email', { kind: 'email' })],
       (world) => {
@@ -100,9 +100,7 @@ describe('the side panel’s errors on the page', () => {
     const still = page.getByRole('region', { name: 'Still filled in' });
     await expect
       .element(still.getByRole('status'))
-      .toHaveTextContent(
-        'fillfree couldn’t take out what it filled in for these 2 fields. Change it on the page.',
-      );
+      .toHaveTextContent('fillfree couldn’t empty these 2 fields. Change them on the page.');
     // Each field in the form's order and words, with its way to it on the page.
     const fields = still.getByRole('listitem');
     expect(fields.elements().map((each) => each.querySelector('span')?.textContent)).toEqual([
@@ -120,7 +118,7 @@ describe('the side panel’s errors on the page', () => {
     expect(still.element().lastElementChild?.textContent).toMatch(/^Code E307/);
   });
 
-  it('names the one field an undo couldn’t take out in its words, and shows it from the card', async () => {
+  it('names the one field an undo couldn’t empty once, in its words, and shows it from the card', async () => {
     const { app, world } = await besideAForm(
       [field('e1', 'First name'), field('e3', 'Email', { kind: 'email' })],
       (world) => {
@@ -134,9 +132,9 @@ describe('the side panel’s errors on the page', () => {
     const still = page.getByRole('region', { name: 'Still filled in' });
     await expect
       .element(still.getByRole('status'))
-      .toHaveTextContent(
-        'fillfree couldn’t take out what it filled in for “Email”. Change it on the page.',
-      );
+      .toHaveTextContent('fillfree couldn’t empty this field. Change it on the page.');
+    // Named once, on its row.
+    expect(still.element().textContent.split('Email')).toHaveLength(2);
     await userEvent.click(still.getByRole('button', { name: 'Show me' }));
     expect(world.shown).toEqual(['e3']);
   });
@@ -162,7 +160,7 @@ describe('the side panel’s errors on the page', () => {
         .filter({ hasText: 'Email' })
         .getByRole('button', { name: 'Show me' }),
     );
-    await expect.element(still.getByText('It’s not on the page now.')).toBeVisible();
+    await expect.element(still.getByText('Not on the page')).toBeVisible();
     expect(still.getByRole('button', { name: 'Show me' }).elements()).toHaveLength(1);
 
     // The panel drawn again, the undo unchanged: still said gone.
@@ -170,7 +168,7 @@ describe('the side panel’s errors on the page', () => {
       root?.render(createElement(SidePanel, { application: app, onAddResume: () => undefined }));
     });
     await settled();
-    await expect.element(still.getByText('It’s not on the page now.')).toBeVisible();
+    await expect.element(still.getByText('Not on the page')).toBeVisible();
     expect(still.getByRole('button', { name: 'Show me' }).elements()).toHaveLength(1);
   });
 

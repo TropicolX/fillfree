@@ -28,8 +28,9 @@ test('an undo clears a site’s own lists, says the one left in on its own card,
 
   const still = panel.getByRole('region', { name: 'Still filled in' });
   await expect(still.getByRole('status')).toHaveText(
-    'fillfree couldn’t take out what it filled in for “Country”. Change it on the page.',
+    'fillfree couldn’t empty this field. Change it on the page.',
   );
+  await expect(still.getByRole('listitem')).toHaveText(/^“Country”Show me$/);
   await expect(still.getByText(/^Code E307/)).toBeVisible();
   // Every other list is as it came, and shut.
   await expect(chosen).toHaveCount(1);

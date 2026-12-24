@@ -717,7 +717,7 @@ export const DATA_LEFT = {
   lead: 'The rest is gone. fillfree couldn’t delete:',
 } as const;
 
-/** An error whose words name what it was about: a site, a question, or a few questions. */
+/** An error whose words name what it was about: a site, a question, or how many fields. */
 export interface NamedErrorEntry extends Pick<ErrorEntry, 'code' | 'cause'> {
   readonly words: (name: string) => string;
 }
@@ -733,8 +733,10 @@ export const NAMED_ERRORS = {
     code: 'E307',
     cause:
       'Undoing a run, fields fillfree had filled couldn’t be emptied, though the person hadn’t changed them.',
-    words: (questions) =>
-      `fillfree couldn’t take out what it filled in for ${questions}. Change it on the page.`,
+    words: (count) =>
+      count === '1'
+        ? 'fillfree couldn’t empty this field. Change it on the page.'
+        : `fillfree couldn’t empty these ${count} fields. Change them on the page.`,
   },
   siteRemoved: {
     code: 'E502',

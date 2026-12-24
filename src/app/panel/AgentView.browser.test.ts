@@ -410,7 +410,7 @@ describe('the agent’s run in the side panel', () => {
     expect(pressed).toEqual(['carry on']);
   });
 
-  it('puts “Show me” under each field, described by its words, and says so where one has gone from the page (DESIGN 6)', async () => {
+  it('puts “Show me” on each field’s row, described by its words, and says so where one has gone from the page (DESIGN 6)', async () => {
     const { pressed, draw } = show(
       ended({
         why: 'asked',
@@ -432,8 +432,9 @@ describe('the agent’s run in the side panel', () => {
     await shows.first().click();
     await shows.last().click();
 
-    // The one gone says so in its place; the other can still be shown.
-    await expect.element(card.getByText('It’s not on the page now.')).toBeVisible();
+    // The one gone says so in its place, where the keyboard now is; the other can still be shown.
+    await expect.element(card.getByText('Not on the page')).toBeVisible();
+    await expect.element(card.getByText('Not on the page')).toHaveFocus();
     expect(shows.elements()).toHaveLength(1);
     await expect.element(shows).toHaveAccessibleDescription('“Current (or most recent) company”');
     expect(pressed).toEqual(['show e1', 'show e2']);
@@ -445,7 +446,44 @@ describe('the agent’s run in the side panel', () => {
       }),
     );
     await expect.element(card.getByRole('button', { name: 'Show me' })).toBeVisible();
-    expect(card.getByText('It’s not on the page now.').elements()).toHaveLength(0);
+    expect(card.getByText('Not on the page').elements()).toHaveLength(0);
+  });
+
+  it('keeps “Show me” level with a question’s first line, however long the question is (DESIGN 6)', async () => {
+    show(
+      ended({
+        why: 'asked',
+        ask: {
+          fields: [
+            { id: 'e1', words: 'Notice period' },
+            {
+              id: 'e2',
+              words:
+                'Have you ever worked for us, or for any company in our group, as an employee, a contractor or an intern?',
+            },
+          ],
+        },
+      }),
+    );
+    const rows = page.getByRole('region', { name: 'One for you' }).getByRole('listitem');
+    await expect.element(rows.first()).toBeVisible();
+
+    const drawn = rows.elements().map((row) => {
+      const words = document.createRange();
+      words.selectNodeContents(row.querySelector('span') ?? row);
+      const way = row.querySelector('[data-words]')?.getBoundingClientRect();
+      const [line, ...more] = [...words.getClientRects()];
+      if (way === undefined || line === undefined) throw new Error('no row');
+      return { way, line, lines: more.length + 1, right: words.getBoundingClientRect().right };
+    });
+
+    for (const { way, line, right } of drawn) {
+      expect(Math.abs((way.top + way.bottom) / 2 - (line.top + line.bottom) / 2)).toBeLessThan(2);
+      expect(right).toBeLessThan(way.left);
+    }
+    expect(drawn[1]?.lines).toBeGreaterThan(2);
+    // One column down the card's side.
+    expect(drawn[0]?.way.right).toBeCloseTo(drawn[1]?.way.right ?? 0, 0);
   });
 
   it('shows its AI’s words as its AI’s, where it named no field on the page', async () => {

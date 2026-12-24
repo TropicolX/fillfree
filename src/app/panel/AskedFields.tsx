@@ -7,12 +7,20 @@ import styles from './asked-fields.module.css';
 const MOST = 5;
 
 /**
+ * "Not on the page", where "Show me" was: the press took the button away, and the keyboard's place
+ * with it, so the words take it, which has a screen reader say them.
+ */
+function takeThePlace(words: HTMLElement | null) {
+  if (words !== null && document.activeElement === document.body) words.focus();
+}
+
+/**
  * What a run stopped for the person to answer, on its card (DESIGN 6, "The agent's stop for the
- * person's answers"): each field in the page's order, quoted in the form's own words, five at
- * most with the rest counted, as every one is ringed on the page while the card shows; or, where
- * its AI named no field on the page, its words, said to be its own, so they're never taken for
- * the form's. "Show me" under a field brings it into view on the page; where it's gone from the
- * page, the card says so in its place.
+ * person's answers"), or an undo left in: each field in the page's order, one row each, quoted in
+ * the form's own words, five at most with the rest counted, as every one is ringed on the page
+ * while the card shows; or, where its AI named no field on the page, its words, said to be its
+ * own, so they're never taken for the form's. "Show me" at a row's end brings its field into view
+ * on the page; where it's gone from the page, the row says so in its place.
  */
 export function AskedFields({
   ask,
@@ -54,19 +62,24 @@ export function AskedFields({
               “{words}”
             </span>
             {goneHere.has(id) ? (
-              <span className={styles['gone']}>It’s not on the page now.</span>
-            ) : (
-              <span className={styles['show']}>
-                <Button
-                  variant="link"
-                  aria-describedby={`${named}-${String(at)}`}
-                  onPress={() => {
-                    show(id);
-                  }}
-                >
-                  Show me
-                </Button>
+              <span
+                ref={takeThePlace}
+                tabIndex={-1}
+                aria-describedby={`${named}-${String(at)}`}
+                className={styles['gone']}
+              >
+                Not on the page
               </span>
+            ) : (
+              <Button
+                variant="link"
+                aria-describedby={`${named}-${String(at)}`}
+                onPress={() => {
+                  show(id);
+                }}
+              >
+                Show me
+              </Button>
             )}
           </li>
         ))}
