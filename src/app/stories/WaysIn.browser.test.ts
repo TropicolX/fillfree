@@ -7,6 +7,7 @@ import { BankEntry, type StoryFields } from '../../bank/entry';
 import { Profile } from '../../profiles/profile';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import { withMotion } from '../../ui/browser-test-motion';
 import { examplesFor, PRACTICE_QUESTIONS, questionOn } from '../../questions/practice';
 import type { Live } from '../live';
 import type { Stocking } from './WayIn';
@@ -262,6 +263,30 @@ describe('"Interview practice"', () => {
     await expect
       .element(page.getByRole('region', { name: 'Interview practice Question 1 of 5' }))
       .toBeVisible();
+  });
+});
+
+describe('the page round a way in', () => {
+  it('gives way to it from the right, and comes back from the left, but only from a way in', async () => {
+    await withMotion();
+    const shiftOf = (part: Element | null | undefined) =>
+      (part?.getAnimations()[0]?.effect as KeyframeEffect | undefined)?.getKeyframes()[0]?.[
+        'transform'
+      ];
+    const list = () =>
+      page.getByRole('heading', { name: 'Your stories' }).element().closest('section')
+        ?.parentElement;
+    show(undefined);
+    // As it opens, it's just there.
+    expect(shiftOf(list())).toBeUndefined();
+
+    await pill().click();
+    const practice = page.getByRole('region', { name: 'Interview practice Question 1 of 5' });
+    expect(shiftOf(practice.element().parentElement)).toMatch(/^translateX\((?!-)/u);
+    for (const each of document.getAnimations()) each.finish();
+
+    await page.getByRole('button', { name: 'Done for now' }).click();
+    expect(shiftOf(list())).toMatch(/^translateX\(.*-/u);
   });
 });
 

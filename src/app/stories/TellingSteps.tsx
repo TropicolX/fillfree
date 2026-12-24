@@ -1,11 +1,15 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { useGrow } from '../../ui/grow';
 import type { StoryFields } from '../../bank/entry';
 import { Button } from '../../ui/components/Button';
+import { at as from } from '../../ui/components/moment';
+import moment from '../../ui/components/moment.module.css';
+import { TargetBar, useFilling } from '../../ui/components/Progress';
 import { SayIt, type Speech } from '../../ui/components/SayIt';
 import { StoryCheck } from '../panel/StoryCheck';
 import story from '../panel/story-card.module.css';
 import { useThingTitle } from '../PageHead';
+import { KeptThisTime } from './KeptThisTime';
 import styles from './stories.module.css';
 import { ERRORS } from '../../errors/errors';
 import { ErrorCode } from '../../errors/Failure';
@@ -30,11 +34,26 @@ const AGAIN = {
   removed: 'Nothing kept from that. Change it, or skip this one.',
 } as const;
 
-/** Where a step's telling stands: told (again, and why), read back as chips, or being kept. */
+/** Where a step's telling stands: told (again, and why), read back as chips, or not kept. */
 type Telling =
   | { step: 'tell'; again?: keyof typeof AGAIN }
-  | { step: 'check'; words: string }
-  | { step: 'keeping' | 'failed'; fields: StoryFields };
+  | { step: 'check'; words: string; heard?: readonly string[]; hears: Promise<readonly string[]> }
+  | { step: 'failed'; fields: StoryFields; tries: number };
+
+/** How far into a step each is, for it to come in from the right going on, or the left going back. */
+const DEPTH: Readonly<Record<Telling['step'], number>> = { tell: 0, check: 1, failed: 2 };
+
+/** The longest a story takes to be heard, in milliseconds, with nothing said of the wait. */
+const AT_ONCE = 120;
+
+/** What the title's row says of the last press: a story being kept, or kept. */
+type Said = 'keeping' | 'kept';
+
+const check = (
+  <svg className={styles['tick']} viewBox="0 0 24 24" strokeWidth="3" aria-hidden="true">
+    <path d="M5 12.5l4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
 
 /**
  * A way in to add a story, a step at a time (SPEC 4.14's stocking up; DESIGN 7's Stories page),
@@ -42,6 +61,10 @@ type Telling =
  * as chips (`hear`), and only "These are right" keeps a story, of the chips left. Each step can
  * be skipped, and "Done for now" ends it at any point. A way of one step says neither where it
  * is nor "Skip this one", as there's nothing to skip to: only "Cancel".
+ *
+ * Its parts are rows for `glideRows`, which `WayIn` moves at each press as the panel's are (DESIGN
+ * 5.4): a question whole, what's asked of it under that, and the links under the card. What's kept
+ * is listed beside the card as it's kept.
  */
 export function TellingSteps({
   title,
@@ -84,26 +107,18 @@ export function TellingSteps({
   const [at, setAt] = useState(0);
   const [words, setWords] = useState(steps[0]?.words ?? '');
   const [telling, setTelling] = useState<Telling>({ step: 'tell' });
-  const [kept, setKept] = useState(0);
-  const [said, setSaid] = useState('');
+  const [kept, setKept] = useState<readonly StoryFields[]>([]);
+  const [said, setSaid] = useState<Said>();
+  const busy = said === 'keeping';
+  // The telling being heard now, if one is: one at a time, and none once they've gone on from it.
+  const listening = useRef<symbol>(undefined);
   const quote = useRef<HTMLHeadingElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   useGrow(box, words);
-  // Whether this telling's check heard anything: with chips heard and none kept, they took them
-  // all off. Cleared first, as a hearing that fails says nothing, and the last one's answer isn't
-  // this one's.
-  const heardAny = useRef(false);
-  const hearing = useCallback(
-    async (said: string) => {
-      heardAny.current = false;
-      const heard = await hear(said);
-      heardAny.current = heard.length > 0;
-      return heard;
-    },
-    [hear],
-  );
   const step = steps[at];
   const one = steps.length === 1;
+  // Each one asked, told or skipped, fills its segment as they go on from it.
+  const filling = useFilling(at);
 
   // Each step takes the keyboard as it comes: the button that brought them here, or the one that
   // kept or skipped the last step, is gone.
@@ -113,161 +128,228 @@ export function TellingSteps({
 
   if (step === undefined) return null;
 
-  const onward = (keptOne: boolean) => {
-    const count = kept + (keptOne ? 1 : 0);
-    setKept(count);
-    setSaid(keptOne ? 'Kept.' : '');
+  // Read back once it's heard. Most are heard at once, so the box stays till then, and only a
+  // longer wait is said ("Reading your story back…"): said for a frame or two, it's a flicker.
+  const readBack = (told: string) => {
+    if (listening.current !== undefined) return;
+    const mine = Symbol('telling');
+    listening.current = mine;
+    // Hearing that fails has heard nothing.
+    const hears = hear(told).catch((): readonly string[] => []);
+    const waited = new Promise<undefined>((over) => {
+      setTimeout(over, AT_ONCE);
+    });
+    void Promise.race([hears, waited]).then((heard) => {
+      if (listening.current !== mine) return;
+      listening.current = undefined;
+      if (heard?.length === 0) setTelling({ step: 'tell', again: 'unheard' });
+      else setTelling({ step: 'check', words: told, hears, ...(heard && { heard }) });
+    });
+  };
+
+  const onward = (story?: StoryFields) => {
+    listening.current = undefined;
+    const now = story === undefined ? kept : [story, ...kept];
+    setKept(now);
+    setSaid(story === undefined ? undefined : 'kept');
     setWords(steps[at + 1]?.words ?? '');
     setTelling({ step: 'tell' });
-    if (at + 1 >= steps.length) onDone(count);
+    if (at + 1 >= steps.length) onDone(now.length);
     else setAt(at + 1);
   };
 
-  const keeping = (fields: StoryFields) => {
-    setTelling({ step: 'keeping', fields });
+  // What they were on stays while it's kept, which takes no time worth a step of its own.
+  const keeping = (fields: StoryFields, tries = 1) => {
+    if (busy) return;
+    setSaid('keeping');
     keep(fields).then(
       () => {
-        onward(true);
+        onward(fields);
       },
       () => {
-        setTelling({ step: 'failed', fields });
+        setSaid(undefined);
+        setTelling({ step: 'failed', fields, tries });
       },
     );
   };
 
-  const busy = telling.step === 'keeping';
   return (
-    <section className={styles['way']} aria-labelledby={heading}>
-      <div className={styles['head']}>
+    <section className={styles['way']} aria-labelledby={heading} data-glide-rows>
+      <div className={styles['head']} data-glide="way">
         <h2 id={heading} ref={titled} tabIndex={-1} className={styles['wayTitle']}>
           {title}
           {!one && (
             <span className={styles['where']}>
               {counted} {figure(at + 1)} of {figure(steps.length)}
+              <span
+                className={styles['asked']}
+                style={{ '--steps': steps.length } as CSSProperties}
+              >
+                <TargetBar
+                  done={at}
+                  of={steps.length}
+                  {...(filling === undefined ? {} : { filling })}
+                />
+              </span>
             </span>
           )}
         </h2>
         <p role="status" className={styles['said']}>
-          {said}
+          {said === 'kept' && (
+            <>
+              <span className={`${styles['saidMark'] ?? ''} ${moment['pop'] ?? ''}`}>{check}</span>
+              Kept.
+            </>
+          )}
+          {/* Only where it takes a while, as most are kept before it could be read. */}
+          {said === 'keeping' && (
+            <span className={moment['in']} {...from(3)}>
+              Keeping it…
+            </span>
+          )}
         </p>
       </div>
-      <div className={styles['card']} aria-busy={busy}>
-        <h3 ref={quote} tabIndex={-1} className={styles['line']}>
-          {step.ask}
-        </h3>
-        {step.under !== '' && <p className={styles['under']}>{step.under}</p>}
-        {/* There before it says anything, so it's heard when it does, as the chips take the
-            keyboard as they come. */}
-        {tip !== undefined && (
-          <p role="status" className={styles['tip']}>
-            {telling.step === 'check' ? (tip(telling.words) ?? '') : ''}
-          </p>
-        )}
-        {telling.step === 'tell' && (
-          <>
-            <label htmlFor={told} className={story['prompt']}>
-              {prompt}
-            </label>
-            <p className={story['hint']}>{hint}</p>
-            {telling.again !== undefined && (
-              <p role="alert" className={styles['again']}>
-                {AGAIN[telling.again]}
-              </p>
+      <div className={styles['round']} data-glide-rows>
+        <div className={styles['telling']} data-glide-rows>
+          <div className={styles['card']} aria-busy={busy} data-glide-rows data-edged>
+            <div key={at} className={styles['question']} data-glide-rows>
+              <div className={styles['question']}>
+                <h3 ref={quote} tabIndex={-1} className={styles['line']}>
+                  {step.ask}
+                </h3>
+                {step.under !== '' && <p className={styles['under']}>{step.under}</p>}
+                {/* There before it says anything, so it's heard when it does, as the chips take
+                  the keyboard as they come. */}
+                {tip !== undefined && (
+                  <p role="status" className={styles['tip']}>
+                    {telling.step === 'check' && (
+                      <span className={`${styles['tipWords'] ?? ''} ${moment['onward'] ?? ''}`}>
+                        {tip(telling.words)}
+                      </span>
+                    )}
+                  </p>
+                )}
+              </div>
+              {telling.step === 'tell' && (
+                <div
+                  key="tell"
+                  className={styles['question']}
+                  data-glide-rows
+                  data-depth={DEPTH.tell}
+                >
+                  <label htmlFor={told} className={story['prompt']}>
+                    {prompt}
+                  </label>
+                  <p className={story['hint']}>{hint}</p>
+                  {telling.again !== undefined && (
+                    <p role="alert" className={styles['again']}>
+                      {AGAIN[telling.again]}
+                    </p>
+                  )}
+                  {/* Telling it out loud is the big button, and the box under it an equal way in,
+                      as on the story card; but a box that comes full is read and changed, not
+                      told, so there "Say it" only adds to it, and isn't the big button. */}
+                  <SayIt
+                    speech={speech}
+                    prominent={step.words === undefined}
+                    value={words}
+                    onChange={setWords}
+                    onType={() => {
+                      box.current?.focus();
+                    }}
+                  />
+                  <textarea
+                    ref={box}
+                    id={told}
+                    className={story['box']}
+                    placeholder={example}
+                    value={words}
+                    onChange={(event) => {
+                      setWords(event.target.value);
+                    }}
+                  />
+                  <span>
+                    <Button
+                      variant="secondary"
+                      onPress={() => {
+                        const given = words.trim();
+                        setSaid(undefined);
+                        if (given === '') setTelling({ step: 'tell', again: 'empty' });
+                        else readBack(given);
+                      }}
+                    >
+                      Next
+                    </Button>
+                  </span>
+                </div>
+              )}
+              {telling.step === 'check' && (
+                <div key="check" className={styles['question']} data-depth={DEPTH.check}>
+                  <StoryCheck
+                    words={telling.words}
+                    hear={() => telling.hears}
+                    {...(telling.heard && { heard: telling.heard })}
+                    story={{}}
+                    onDone={({ facts = [] }) => {
+                      if (facts.length > 0) keeping(step.keeps(telling.words, facts));
+                      else {
+                        // Chips heard and none kept: they took them all off.
+                        void telling.hears.then(({ length }) => {
+                          setTelling({ step: 'tell', again: length > 0 ? 'removed' : 'unheard' });
+                        });
+                      }
+                    }}
+                  />
+                </div>
+              )}
+              {telling.step === 'failed' && (
+                <div key="failed" className={styles['question']} data-depth={DEPTH.failed}>
+                  {/* New each time it fails, so it's heard each time. */}
+                  <p key={telling.tries} role="alert" className={styles['failed']}>
+                    {ERRORS.storyKept.words}
+                  </p>
+                  <span>
+                    <Button
+                      variant="secondary"
+                      isPending={busy}
+                      onPress={() => {
+                        keeping(telling.fields, telling.tries + 1);
+                      }}
+                    >
+                      Try again
+                    </Button>
+                  </span>
+                  {/* Under its button, as an error state's code is. */}
+                  <ErrorCode error={ERRORS.storyKept} step="stories" />
+                </div>
+              )}
+            </div>
+          </div>
+          <span className={styles['onward']}>
+            {!one && (
+              <Button
+                variant="link"
+                isDisabled={busy}
+                onPress={() => {
+                  onward();
+                }}
+              >
+                Skip this one
+              </Button>
             )}
-            {/* Telling it out loud is the big button, and the box under it an equal way in, as on
-                the story card; but a box that comes full is read and changed, not told, so there
-                "Say it" only adds to it, and isn't the big button. */}
-            <SayIt
-              speech={speech}
-              prominent={step.words === undefined}
-              value={words}
-              onChange={setWords}
-              onType={() => {
-                box.current?.focus();
+            <Button
+              variant="link"
+              isDisabled={busy}
+              onPress={() => {
+                onDone(kept.length);
               }}
-            />
-            <textarea
-              ref={box}
-              id={told}
-              className={story['box']}
-              placeholder={example}
-              value={words}
-              onChange={(event) => {
-                setWords(event.target.value);
-              }}
-            />
-            <span>
-              <Button
-                variant="secondary"
-                onPress={() => {
-                  const given = words.trim();
-                  setSaid('');
-                  setTelling(
-                    given === ''
-                      ? { step: 'tell', again: 'empty' }
-                      : { step: 'check', words: given },
-                  );
-                }}
-              >
-                Next
-              </Button>
-            </span>
-          </>
-        )}
-        {telling.step === 'check' && (
-          <StoryCheck
-            words={telling.words}
-            hear={hearing}
-            story={{}}
-            onDone={({ facts = [] }) => {
-              if (facts.length > 0) keeping(step.keeps(telling.words, facts));
-              else setTelling({ step: 'tell', again: heardAny.current ? 'removed' : 'unheard' });
-            }}
-          />
-        )}
-        {telling.step === 'keeping' && <p className={story['hint']}>Keeping it…</p>}
-        {telling.step === 'failed' && (
-          <>
-            <p role="alert" className={styles['failed']}>
-              {ERRORS.storyKept.words}
-            </p>
-            <span>
-              <Button
-                variant="secondary"
-                onPress={() => {
-                  keeping(telling.fields);
-                }}
-              >
-                Try again
-              </Button>
-            </span>
-            {/* Under its button, as an error state's code is. */}
-            <ErrorCode error={ERRORS.storyKept} step="stories" />
-          </>
-        )}
+            >
+              {one ? 'Cancel' : 'Done for now'}
+            </Button>
+          </span>
+        </div>
+        {kept.length > 0 && <KeptThisTime stories={kept} />}
       </div>
-      <span className={styles['onward']}>
-        {!one && (
-          <Button
-            variant="link"
-            isDisabled={busy}
-            onPress={() => {
-              onward(false);
-            }}
-          >
-            Skip this one
-          </Button>
-        )}
-        <Button
-          variant="link"
-          isDisabled={busy}
-          onPress={() => {
-            onDone(kept);
-          }}
-        >
-          {one ? 'Cancel' : 'Done for now'}
-        </Button>
-      </span>
     </section>
   );
 }

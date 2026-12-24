@@ -111,13 +111,13 @@ export function FromWriting({
   };
 
   return (
-    <section className={styles['way']} aria-labelledby={heading}>
-      <div className={styles['head']}>
+    <section className={styles['way']} aria-labelledby={heading} data-glide-rows>
+      <div className={styles['head']} data-glide="way">
         <h2 id={heading} ref={titled} tabIndex={-1} className={styles['wayTitle']}>
           {TITLE}
         </h2>
       </div>
-      <div className={styles['card']} aria-busy={finding}>
+      <div className={styles['card']} aria-busy={finding} data-glide-rows data-edged>
         <label htmlFor={box} className={story['prompt']}>
           Paste it here
         </label>

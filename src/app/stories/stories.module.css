@@ -118,11 +118,49 @@
   gap: var(--space-2);
 }
 
+/* The page's body with no way in under way, spaced as it spaces its own parts. */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+/* Where a way in shows: a column by itself, for its parts to move in. */
+.column {
+  container-type: inline-size;
+}
+
 /* A way in to add a story, a step at a time. */
 .way {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+}
+
+/* The step, with what's been kept so far beside it where there's room for both, else under it. */
+.round {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6) var(--space-10);
+  align-items: start;
+}
+
+@container (width >= 820px) {
+  .round {
+    grid-template-columns: minmax(0, var(--measure-lead)) minmax(0, 1fr);
+  }
+
+  /* Its title level with the question's, inside the card's edge. */
+  .keptNow {
+    padding-block-start: var(--space-7);
+  }
+}
+
+.telling {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
 }
 
 /* A way's title, with what the last step did ("Kept.") in its row, so the card under it doesn't
@@ -136,9 +174,43 @@
 }
 
 .said {
+  display: flex;
+  gap: var(--space-1-5);
+  align-items: baseline;
   margin: 0;
   color: var(--panel-text);
   font: var(--type-small);
+}
+
+/* Its check, as a step that's done has one, at the small type's size. */
+.saidMark {
+  display: inline-flex;
+  align-self: center;
+  align-items: center;
+  justify-content: center;
+  width: var(--said-mark);
+  height: var(--said-mark);
+  border-radius: var(--radius-pill);
+  background: var(--done);
+  color: var(--on-done);
+}
+
+/* How far through they are, a segment a step at the common questions' size, as their count's bar
+   has it; past 15 steps one bar, no longer than 15 would be. */
+.asked {
+  --filling-from: transparent;
+  --filling-edge: var(--input-border);
+
+  flex: none;
+  width: calc(min(var(--steps), 15) * (var(--strip-segment) + var(--space-1-5)) - var(--space-1-5));
+}
+
+/* Where the row is too narrow for it and "Kept." both, the words say it alone, so that never takes
+   a line of its own and moves the card. */
+@container (width < 560px) {
+  .asked {
+    display: none;
+  }
 }
 
 /* A way in's title, leading the page in the title's size as a story's name does, where it is
@@ -153,8 +225,11 @@
   letter-spacing: var(--type-display-tracking);
 }
 
-/* Where a way in is: "Line 2 of 14", beside its title. */
+/* Where a way in is: "Line 2 of 14", beside its title, then its bar. */
 .where {
+  display: inline-flex;
+  gap: var(--space-3);
+  align-items: center;
   color: var(--panel-muted);
   font: var(--type-small);
 }
@@ -170,6 +245,13 @@
   border: var(--border-hairline) solid var(--card-edge);
   border-radius: var(--radius-panel);
   background: var(--panel);
+}
+
+/* What's in the card: a question with what's asked of it, and that alone under it. */
+.question {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
 }
 
 /* What's asked, a line quoted or a question, in a card title's size so it doesn't outrank the way's
@@ -209,6 +291,10 @@
   font: var(--type-body);
 }
 
+.tipWords {
+  display: block;
+}
+
 /* Live regions there before they say anything: while empty, they take back their gap. */
 .tip:empty,
 .looking:empty {
@@ -220,6 +306,26 @@
   margin: 0;
   color: var(--error-text);
   font: var(--type-body);
+}
+
+/* What the way has kept so far: its rows as "Your stories" has them, under its title. */
+.keptNow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.keptRow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-block: var(--space-2);
+  color: var(--panel-text);
+}
+
+.keptRow + .keptRow {
+  border-top: var(--border-hairline) solid var(--panel-divider);
 }
 
 /* Skipping a line and leaving, under the card. */

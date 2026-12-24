@@ -33,13 +33,19 @@ function view(name: string, rows: Element[], attributes: Record<string, string> 
   return made;
 }
 
-/** A column of `rows`, watched. */
-function column(...rows: Element[]) {
+/** A column of `rows`, not watched yet. */
+function drawnColumn(...rows: Element[]) {
   const made = document.createElement('div');
   made.setAttribute('data-glide-rows', '');
   made.style.width = '300px';
   made.append(...rows);
   document.body.append(made);
+  return made;
+}
+
+/** A column of `rows`, watched. */
+function column(...rows: Element[]) {
+  const made = drawnColumn(...rows);
   stop = glideRows(made);
   return made;
 }
@@ -289,6 +295,35 @@ describe('the panel’s rows', () => {
     await drawn();
 
     expect(document.getAnimations()).toEqual([]);
+  });
+
+  it('open one with an edge of its own to its new foot, though it holds rows', async () => {
+    await withMotion();
+    column(
+      view('card', [row('question', 20), row('box', 50)], { 'data-edged': '' }),
+      row('ways', 30),
+    );
+
+    press();
+    at('box').style.height = '90px';
+    await drawn();
+
+    expect(startOf('ways')).toEqual(down(-40));
+    expect(startOf('card')?.clipPath).toBe('inset(-4px -4px 40px)');
+  });
+
+  it('keep the column as tall as it was till they’re in place, where it’s asked to', async () => {
+    await withMotion();
+    const all = drawnColumn(row('card', 90), row('log', 30));
+    stop = glideRows(all, { keepsHeight: true });
+
+    press();
+    at('card').style.height = '50px';
+    await drawn();
+    expect(all.offsetHeight).toBe(120);
+
+    for (const each of at('log').getAnimations()) each.finish();
+    await expect.poll(() => all.offsetHeight).toBe(80);
   });
 
   it('are in their places at once with reduced motion', async () => {
