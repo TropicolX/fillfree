@@ -591,9 +591,12 @@ async function start() {
             <DashboardAddress.Provider value={browser.runtime.getURL('/dashboard.html')}>
               <CountedIn.Provider value={totals}>
                 <SidePanel
-                  notice={<FinishSetupInPanel settings={settings} open={openOnboarding} />}
+                  notice={(alone) => (
+                    <FinishSetupInPanel settings={settings} open={openOnboarding} alone={alone} />
+                  )}
                   search={<YourSearch view={search} />}
                   fresh={<NewJobs kept={kept} search={search} />}
+                  kept={kept}
                   application={application}
                   agent={agent}
                   onAddResume={() => {

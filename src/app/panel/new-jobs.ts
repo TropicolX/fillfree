@@ -22,25 +22,24 @@ export interface Kept {
   any: boolean;
 }
 
-/**
- * What the panel shows: a line where no job is kept at all, as on a first run, or the newest
- * of those kept since the last look and how many more there are.
- */
-export type NewJobs = { is: 'none-yet' } | { is: 'new'; jobs: readonly NewJob[]; more: number };
+/** What the panel shows: the newest of those kept since the last look, and how many more there are. */
+export interface NewJobs {
+  jobs: readonly NewJob[];
+  more: number;
+}
 
 /**
  * The new jobs as the panel shows them, leaving out any already in the person's applications,
  * at whatever stage: nothing where none is left, as they've seen the rest on the Jobs page.
  */
 export function newJobsOf(
-  { since, any }: Kept,
+  { since }: Pick<Kept, 'since'>,
   cards: readonly Pick<Card, 'jobId'>[],
 ): NewJobs | undefined {
-  if (!any) return { is: 'none-yet' };
   const applied = new Set(cards.map(({ jobId }) => jobId));
   const left = since.filter(({ id }) => !applied.has(id));
   if (left.length === 0) return undefined;
-  return { is: 'new', jobs: left.slice(0, MOST_NEW), more: Math.max(0, left.length - MOST_NEW) };
+  return { jobs: left.slice(0, MOST_NEW), more: Math.max(0, left.length - MOST_NEW) };
 }
 
 /**

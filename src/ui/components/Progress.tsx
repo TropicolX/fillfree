@@ -246,6 +246,27 @@ export function SectionBar({
 }
 
 /**
+ * A step's marker: its number while it's to come (its list counts `step`), the highlighter's while
+ * it's now, a check once done, which pops in whole with `pop`. Drawn alone: its row says its state.
+ */
+export function StepMarker({ state, pop = false }: { state: StepState; pop?: boolean }) {
+  return (
+    <span
+      className={`${styles['marker'] ?? ''} ${pop && state === 'done' ? (moment['pop'] ?? '') : ''}`}
+      data-mark={state}
+      aria-hidden="true"
+    >
+      {state === 'done' && (
+        <svg className={styles['check']} viewBox="0 0 24 24" strokeWidth="3">
+          <path d="M5 12.5l4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      )}
+      {state === 'current' && <span className={styles['dot']} />}
+    </span>
+  );
+}
+
+/**
  * The sections of a run, each saying its state in words as well as by its marker. With `pop`, for
  * a run the person is watching, a step's checked disc pops in whole as it's done (SPEC 4.1's
  * moments).
@@ -272,22 +293,13 @@ export function Steps({
         >
           {/* A new marker for each state, so a check that pops does so as the step is done; but
               one ring until then, so its arcs go on growing, or running back, as its state turns. */}
-          <span
-            key={state !== 'done' && done !== undefined ? 'ring' : state}
-            className={`${styles['marker'] ?? ''} ${pop && state === 'done' ? (moment['pop'] ?? '') : ''}`}
-            aria-hidden="true"
-          >
-            {state === 'done' && (
-              <svg className={styles['check']} viewBox="0 0 24 24" strokeWidth="3">
-                <path d="M5 12.5l4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            )}
-            {state !== 'done' && done !== undefined ? (
+          {state !== 'done' && done !== undefined ? (
+            <span key="ring" className={styles['marker']} aria-hidden="true">
               <Ring done={done} theirs={theirsShare ?? 0} />
-            ) : (
-              state === 'current' && <span className={styles['dot']} />
-            )}
-          </span>
+            </span>
+          ) : (
+            <StepMarker key={state} state={state} pop={pop} />
+          )}
           <span>
             {label}
             <span className={styles['state']}>, {STATE_WORDS[state]}</span>

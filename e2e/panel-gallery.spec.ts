@@ -116,10 +116,11 @@ for (const scheme of SCHEMES) {
     await alone.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
     await alone.goto(`chrome-extension://${extensionId}/sidepanel.html`);
     await expect(alone.getByRole('heading', { name: 'open a job to start.' })).toBeVisible();
+    await expect(alone.getByRole('region', { name: 'Finish setting up' })).toBeVisible();
     await shoot(alone, scheme, 'alone');
     // "Finish setting up" put away, the line in its place; then back, for the pictures after.
     await alone.getByRole('button', { name: 'Hide Finish setting up' }).click();
-    await expect(alone.getByText('Hidden here.')).toBeFocused();
+    await expect(alone.getByText('Setup hidden here.')).toBeFocused();
     await shoot(alone, scheme, 'alone-put-away');
     await alone.getByRole('button', { name: 'Undo' }).click();
     await expect.poll(() => storedSetting(alone, 'setupHiddenInPanel')).toBe(false);

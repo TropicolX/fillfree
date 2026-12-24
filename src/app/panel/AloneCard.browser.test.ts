@@ -10,10 +10,12 @@ import type { AgentPanel } from './agent-panel';
 import { AloneCard } from './AloneCard';
 import { field, panel, settled, TITLE } from './application-world';
 import type { Use } from './linkedin-use';
+import type { Kept } from './new-jobs';
+import { DashboardAddress } from '../../errors/Failure';
 
 /*
- * The panel's opening card beside no job (DESIGN 7, "The panel's opening card, once used"): it
- * explains itself until a form has been filled or a job saved from the panel, then it's its line.
+ * The panel's opening card beside no job (DESIGN 7, "The panel's opening card, once used"): the way
+ * to a job, and what the panel does until a form has been filled or a job saved from it.
  */
 
 let root: Root | undefined;
@@ -35,13 +37,32 @@ const kept = (used: boolean | 'reading'): Use => ({
   use: () => Promise.resolve(),
 });
 
-function show(formUse?: Use) {
+const DASHBOARD = 'chrome-extension://made-up/dashboard.html';
+
+function show(formUse?: Use, jobs?: Kept | 'unread' | 'reading') {
   const host = document.createElement('div');
   host.style.width = '448px';
   document.body.append(host);
   root = createRoot(host);
   flushSync(() => {
-    root?.render(createElement(AloneCard, { formUse, focus: false }));
+    root?.render(
+      createElement(
+        DashboardAddress,
+        { value: DASHBOARD },
+        createElement(AloneCard, {
+          formUse,
+          focus: false,
+          ...(jobs === undefined
+            ? {}
+            : {
+                kept: {
+                  subscribe: () => () => undefined,
+                  value: () => (jobs === 'reading' ? undefined : jobs),
+                },
+              }),
+        }),
+      ),
+    );
   });
   return host;
 }
@@ -65,6 +86,39 @@ describe('the panel’s opening card', () => {
 
   it('waits while the use is read, rather than show the sentence and take it away', async () => {
     const host = show(kept('reading'));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 100);
+    });
+    expect(host.childElementCount).toBe(0);
+  });
+
+  it('has the way to a job as its button: the Jobs page, or the boards where none is kept yet', async () => {
+    const job = { id: 'j1', title: 'Deck Officer', company: 'Island Lines', place: '' };
+    for (const [jobs, words, address] of [
+      [{ since: [job], any: true }, 'Find a job', '#/jobs'],
+      [{ since: [], any: true }, 'Find a job', '#/jobs'],
+      // Why they can't be read is the Jobs page's to say.
+      ['unread', 'Find a job', '#/jobs'],
+      [{ since: [], any: false }, 'Pick your job boards', '#/settings?focus=feed'],
+    ] as const) {
+      for (const used of [false, true]) {
+        const host = show(kept(used), jobs);
+        const card = page.getByRole('region', { name: 'open a job to start.' });
+        await expect.element(card.getByRole('link')).toBeVisible();
+        const way = card.getByRole('link').element();
+        expect([way.textContent, way.getAttribute('href'), way.getAttribute('target')]).toEqual([
+          words,
+          `${DASHBOARD}${address}`,
+          '_blank',
+        ]);
+        root?.unmount();
+        host.remove();
+      }
+    }
+  });
+
+  it('waits while the jobs are read, so its button never changes its words', async () => {
+    const host = show(kept(false), 'reading');
     await new Promise((resolve) => {
       setTimeout(resolve, 100);
     });

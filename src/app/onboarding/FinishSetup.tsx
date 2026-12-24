@@ -1,10 +1,11 @@
-import { Fragment, useEffect, useId, useRef, useState } from 'react';
-import { Button } from 'react-aria-components';
+import { Fragment, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Button, VisuallyHidden } from 'react-aria-components';
 import { logger } from '../../lib/logger';
 import type { SettingsRepository } from '../../storage/settings';
 import styles from './finish-setup.module.css';
 import { Button as PillButton, ButtonLink } from '../../ui/components/Button';
-import { Segments } from '../../ui/components/Progress';
+import { Segments, StepMarker } from '../../ui/components/Progress';
+import { live } from '../live';
 import {
   addressOf,
   NUMBERED_STEPS,
@@ -13,6 +14,7 @@ import {
   stepOf,
   TO_DO,
   unfinished,
+  WHAT_FOR,
   type NumberedStep,
 } from './steps';
 
@@ -25,23 +27,24 @@ interface Left {
   done: readonly string[];
 }
 
-/** What's left of setup, read once; undefined while it's read, and once onboarding is done. */
+/** What's left of setup as it's kept: nothing once onboarding is done. */
+async function leftOf(settings: Settings): Promise<Left | undefined> {
+  const [completed, saved, done] = await Promise.all([
+    settings.get('onboardingCompletedAt'),
+    settings.get('onboardingStep'),
+    settings.get('onboardingDone'),
+  ]);
+  const next = completed === null ? nextToFinish(stepOf(`#/${saved ?? ''}`), done) : undefined;
+  return next && { next, rest: unfinished(done).filter(({ id }) => id !== next.id), done };
+}
+
+/**
+ * What's left of setup, kept up to date as a step is finished in another tab; undefined while it's
+ * first read, and once onboarding is done.
+ */
 function useLeft(settings: Settings): Left | undefined {
-  const [left, setLeft] = useState<Left>();
-  useEffect(() => {
-    void Promise.all([
-      settings.get('onboardingCompletedAt'),
-      settings.get('onboardingStep'),
-      settings.get('onboardingDone'),
-    ])
-      .then(([completed, saved, done]) => {
-        const next =
-          completed === null ? nextToFinish(stepOf(`#/${saved ?? ''}`), done) : undefined;
-        setLeft(next && { next, rest: unfinished(done).filter(({ id }) => id !== next.id), done });
-      })
-      .catch(() => undefined);
-  }, [settings]);
-  return left;
+  const left = useMemo(() => live<Left | undefined>(() => leftOf(settings), undefined), [settings]);
+  return useSyncExternalStore(left.subscribe, left.value);
 }
 
 /**
@@ -120,24 +123,85 @@ export function FinishSetup({ settings }: { settings: Settings }) {
 }
 
 /**
- * "Finish setting up" in the side panel (SPEC 4.1; DESIGN 7): one row at the foot of the panel's
- * body, drawn as "Your search"'s rows are, which says the step to do next and how far setup has
- * come, and opens onboarding there; an × at its top right puts it away. Once they've used the
- * panel it's one line: its name, the way there, and how far. Gone once onboarding is done, or
- * once it's put away; the panel leaves it out while a form is open.
+ * Setup's six steps, in order: one done ticked, the one to do next on the highlighter with what
+ * it's for, the rest numbered, each not done a button that opens onboarding there. One finished
+ * while they're shown has its check pop in.
+ */
+function SetupSteps({
+  next,
+  done,
+  open,
+}: Pick<Left, 'next' | 'done'> & { open: (address: string) => void }) {
+  const [before] = useState(done);
+  return (
+    <ol className={styles['steps']}>
+      {NUMBERED_STEPS.map(({ id }) => {
+        if (done.includes(id)) {
+          return (
+            <li key={id} className={`${styles['way'] ?? ''} ${styles['done'] ?? ''}`}>
+              <StepMarker state="done" pop={!before.includes(id)} />
+              <span>
+                {TO_DO[id]}
+                <VisuallyHidden>, done</VisuallyHidden>
+              </span>
+            </li>
+          );
+        }
+        const first = id === next.id;
+        return (
+          <li key={id}>
+            <Button
+              className={styles['way'] ?? ''}
+              data-next={first || undefined}
+              onPress={() => {
+                open(addressOf(id));
+              }}
+            >
+              <StepMarker state={first ? 'current' : 'upcoming'} />
+              {/* Its words are its name, a space between its lines. */}
+              <span className={styles['words']}>
+                <span className={styles['what']}>{TO_DO[id]}</span>
+                <VisuallyHidden>, {first ? 'next' : 'to do'}</VisuallyHidden>
+                {first && (
+                  <>
+                    {' '}
+                    <span className={styles['for']}>{WHAT_FOR[id]}</span>
+                  </>
+                )}
+              </span>
+              {chevron}
+            </Button>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/**
+ * "Finish setting up" in the side panel (SPEC 4.1; DESIGN 7, "The panel away from a job has
+ * something to do"). With the panel `alone`, away from a job, it's setup's six steps, as "Your
+ * search" is drawn: its label, how far it's come, and its rows. Beside a page with something of
+ * its own to do, or once they've used the panel, it's one line at the foot: its name, the way to
+ * the step to do next, and how far. An × puts either away. Gone once onboarding is done, or once
+ * it's put away; the panel leaves it out while a form is open.
  */
 export function FinishSetupInPanel({
   settings,
   open,
+  alone,
 }: {
   settings: Pick<SettingsRepository, 'get' | 'set'>;
   /** Opens onboarding at an address (`#/ai`). */
   open: (address: string) => void;
+  /** Whether the panel is away from a job, with nothing of the page's to do. */
+  alone: boolean;
 }) {
+  const heading = useId();
   const left = useLeft(settings);
   const [hidden, setHidden] = useState<boolean>();
   const [used, setUsed] = useState<boolean>();
-  // Put away just now: the row gives way to a line with "Undo", until the panel shows another page.
+  // Put away just now: it gives way to a line with "Undo", until the panel shows another page.
   const [justHidden, setJustHidden] = useState(false);
   const [backFromUndo, setBackFromUndo] = useState(false);
   const line = useRef<HTMLParagraphElement>(null);
@@ -148,7 +212,7 @@ export function FinishSetupInPanel({
       .get('setupHiddenInPanel')
       .then(setHidden)
       .catch((error: unknown) => {
-        logger.error('Setup: couldn’t read whether the panel’s row was put away', error);
+        logger.error('Setup: couldn’t read whether the panel’s setup was put away', error);
         setHidden(false);
       });
     void settings
@@ -159,8 +223,8 @@ export function FinishSetupInPanel({
         setUsed(false);
       });
   }, [settings]);
-  // The keyboard keeps its place: on the line as the row goes, so it's read out, and back on the
-  // × once Undo brings the row back.
+  // The keyboard keeps its place: on the line as it goes, so it's read out, and back on the × once
+  // Undo brings it back.
   useEffect(() => {
     if (justHidden) line.current?.focus();
   }, [justHidden]);
@@ -173,16 +237,17 @@ export function FinishSetupInPanel({
     setJustHidden(put);
     setBackFromUndo(!put);
     settings.set('setupHiddenInPanel', put).catch((error: unknown) => {
-      logger.error('Setup: the panel’s row couldn’t be put away or back', error);
+      logger.error('Setup: the panel’s setup couldn’t be put away or back', error);
     });
   };
 
   if (left === undefined || hidden === undefined || used === undefined) return null;
+  const inSteps = alone && !used;
   if (justHidden) {
     return (
-      <div className={styles['foot']}>
+      <div className={styles[inSteps ? 'setup' : 'foot']}>
         <p role="status" ref={line} tabIndex={-1} className={styles['putAway']}>
-          Hidden here. It’s still on the Jobs page.{' '}
+          Setup hidden here. It’s still on the Jobs page.{' '}
           <PillButton
             variant="link"
             inLine
@@ -212,10 +277,10 @@ export function FinishSetupInPanel({
       </svg>
     </Button>
   );
-  if (used) {
+  if (!inSteps) {
     return (
       <div className={styles['foot']}>
-        <div className={`${styles['box'] ?? ''} ${styles['line'] ?? ''}`}>
+        <div className={`${styles['titled'] ?? ''} ${styles['line'] ?? ''}`}>
           <PillButton
             variant="link"
             inLine
@@ -232,24 +297,15 @@ export function FinishSetupInPanel({
     );
   }
   return (
-    <div className={styles['foot']}>
-      <div className={styles['box']}>
-        {/* Its words are its name, a space between each line, the segments hidden from a screen
-            reader. */}
-        <Button
-          className={styles['row']}
-          onPress={() => {
-            open(addressOf(next.id));
-          }}
-        >
-          <span className={styles['kind']}>Finish setting up</span>{' '}
-          <span className={styles['what']}>{TO_DO[next.id]}</span>{' '}
-          <span className={styles['far']}>
-            <HowFar done={done} />
-          </span>
-        </Button>
+    <section className={styles['setup']} aria-labelledby={heading}>
+      <div className={styles['titled']}>
+        <h2 id={heading} className={styles['label']}>
+          Finish setting up
+        </h2>
+        <p className={styles['far']}>{setupCount(done)}</p>
         {putAway}
       </div>
-    </div>
+      <SetupSteps next={next} done={done} open={open} />
+    </section>
   );
 }

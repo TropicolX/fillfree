@@ -19,6 +19,8 @@ import type { HandSentsBeside } from './panel/hand-sent';
 import type { MenuSavesBeside } from './panel/menu-saves';
 import type { AddingPeople } from './panel/adding-people';
 import type { LinkedInUse, Use } from './panel/linkedin-use';
+import type { Kept } from './panel/new-jobs';
+import type { Live } from './live';
 import { AloneCard } from './panel/AloneCard';
 import type { Saving } from './panel/saving';
 import { SaveJobOffer } from './panel/SaveJobOffer';
@@ -46,6 +48,7 @@ export function SidePanel({
   notice,
   search,
   fresh,
+  kept,
   application,
   agent,
   onAddResume,
@@ -61,12 +64,17 @@ export function SidePanel({
   handSent,
   sends,
 }: {
-  /** What's left of setting up, at the foot of the body while no form is open. */
-  notice?: ReactNode;
+  /**
+   * What's left of setting up, while no form is open: with the panel `alone`, away from a job, or
+   * beside a page with something of its own to do.
+   */
+  notice?: (alone: boolean) => ReactNode;
   /** The person's search, under the head card where the notice may show (`YourSearch`). */
   search?: ReactNode;
   /** New jobs, under the search while the panel is away from a job (`NewJobs`). */
   fresh?: ReactNode;
+  /** The jobs the feed has kept, for the way to one on the opening card (`keptView`). */
+  kept?: Live<Kept | 'unread' | undefined>;
   /** The panel's side of the page beside it. */
   application: Application;
   /** fillfree's agent, applying on the page beside it (SPEC 4.9); left out where it can't. */
@@ -322,7 +330,9 @@ export function SidePanel({
         {idle &&
           fromMenu === undefined &&
           pressed.save?.is !== 'saving' &&
-          seen.is === 'elsewhere' && <AloneCard formUse={formUse} focus={pressed.back} />}
+          seen.is === 'elsewhere' && (
+            <AloneCard formUse={formUse} kept={kept} focus={pressed.back} />
+          )}
         {applying.state.is === 'ready' && fromMenu === undefined && seen.is === 'ask' && (
           <AskHere
             tabId={seen.tabId}
@@ -454,14 +464,14 @@ export function SidePanel({
               {...actions}
             />
           )}
-        {/* The search, new jobs away from a job, then what's left of setup at the foot: not
+        {/* The search, new jobs away from a job, then what's left of setup: not
             while a form is open, its run or the agent's, and not while the panel first looks at
             the page, so none shows only to go. */}
         {idle && seen.is !== 'application' && seen.is !== 'looking' && (
           <>
             {search}
             {seen.is === 'elsewhere' && fresh}
-            {notice}
+            {notice?.(seen.is === 'elsewhere')}
           </>
         )}
       </main>

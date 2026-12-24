@@ -145,6 +145,17 @@ export const TO_DO: Readonly<Record<NumberedStep['id'], string>> = {
   'practice-done': 'Watch a practice run',
 };
 
+/** What each is for, said where it's the one to do next in the side panel. */
+export const WHAT_FOR: Readonly<Record<NumberedStep['id'], string>> = {
+  resume: 'Forms are filled from it.',
+  ai: 'It writes the answers that need words.',
+  profile: 'So what goes in is right.',
+  answers: 'Asked once, not on every form.',
+  pin: 'So it’s one press away on a job.',
+  practice: 'See it fill a made-up form.',
+  'practice-done': 'See it fill a made-up form.',
+};
+
 /**
  * The step "finish setting up" opens, the same in the panel and on the dashboard: the one the
  * person left, or, that one finished, the next one after it not finished, or the first one not

@@ -1,10 +1,14 @@
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it } from 'vitest';
+import { Dexie } from 'dexie';
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import { withMotion } from '../../ui/browser-test-motion';
+import { AppDb } from '../../storage/db';
+import { SettingsRepository } from '../../storage/settings';
 import { FinishSetupInPanel } from '../onboarding/FinishSetup';
 import { SidePanel } from '../SidePanel';
 import type { AgentPanel, AgentShown } from './agent-panel';
@@ -12,8 +16,9 @@ import type { Beside } from './beside';
 import { field, panel, settled, TITLE } from './application-world';
 
 /*
- * What's left of setting up, in the side panel: one row at the foot of its body while no form is
- * open, which opens onboarding at the step the person left.
+ * What's left of setting up, in the side panel while no form is open (DESIGN 7, "The panel away
+ * from a job has something to do"): away from a job, its six steps, each opening onboarding there;
+ * beside a page with something of its own to do, or once they've used the panel, one line.
  */
 
 let root: Root | undefined;
@@ -81,7 +86,10 @@ function leftAt(
 async function shown(
   form: boolean,
   agent = READY,
-  settings = leftAt('profile', ['resume', 'ai']),
+  settings: Parameters<typeof FinishSetupInPanel>[0]['settings'] = leftAt('profile', [
+    'resume',
+    'ai',
+  ]),
   beside: Beside = { is: 'elsewhere' },
 ) {
   const opened: string[] = [];
@@ -98,10 +106,12 @@ async function shown(
         agent,
         onAddResume: () => undefined,
         fresh: createElement('p', null, 'The new jobs'),
-        notice: createElement(FinishSetupInPanel, {
-          settings,
-          open: (address: string) => opened.push(address),
-        }),
+        notice: (alone: boolean) =>
+          createElement(FinishSetupInPanel, {
+            settings,
+            open: (address: string) => opened.push(address),
+            alone,
+          }),
       }),
     );
   });
@@ -110,105 +120,160 @@ async function shown(
   return { opened };
 }
 
-const ROW = 'Finish setting up Check your profile 2 of 6 done';
+const block = () => page.getByRole('region', { name: 'Finish setting up' });
 
-/** Each segment's state on the row. */
-const statesOn = (row: Element) =>
-  [...row.querySelectorAll('[data-state]')].map((each) => each.getAttribute('data-state'));
+/** Each step as it's listed: its words, the mark by it, and whether it can be pressed. */
+const steps = () =>
+  block()
+    .getByRole('listitem')
+    .elements()
+    .map((row) => [
+      row.textContent,
+      row.querySelector('[data-mark]')?.getAttribute('data-mark'),
+      row.querySelector('button') !== null,
+    ]);
 
 describe('what’s left of setting up, in the side panel', () => {
-  it('is one row at the foot of the panel saying the step to do next and how far, that opens it', async () => {
+  it('is its six steps under the opening card, those done ticked, each of the rest opening there', async () => {
     const { opened } = await shown(false);
-    const button = page.getByRole('button', { name: ROW });
-    await expect.element(button).toBeVisible();
-    const row = button.element();
-    const body = row.closest('main');
-    if (body === null) throw new Error('No body.');
+    await expect.element(block()).toBeVisible();
+    await expect.element(block().getByText('2 of 6 done', { exact: true })).toBeVisible();
+    expect(steps()).toEqual([
+      ['Add your resume, done', 'done', false],
+      ['Pick your AI, done', 'done', false],
+      ['Check your profile, next So what goes in is right.', 'current', true],
+      ['Answer the usual questions, to do', 'upcoming', true],
+      ['Pin fillfree, to do', 'upcoming', true],
+      ['Watch a practice run, to do', 'upcoming', true],
+    ]);
+    // The one to do next stands out by its weight too.
+    const weight = (words: string) =>
+      getComputedStyle(page.getByText(words, { exact: true }).element()).fontWeight;
+    expect(['Check your profile', 'Pin fillfree'].map(weight)).toEqual(['700', '400']);
 
-    // Under what the page beside it shows, the last thing in the body.
-    const empty = page.getByRole('heading', { name: 'open a job to start.' }).element();
-    expect(row.getBoundingClientRect().top).toBeGreaterThan(empty.getBoundingClientRect().bottom);
-    expect(body.lastElementChild?.contains(row)).toBe(true);
-
-    // Across the body inside its gutters: what it is, the step in bold, then the segments and the
-    // count, a line each.
-    const gutter = Number.parseFloat(getComputedStyle(body).paddingLeft);
-    expect(row.getBoundingClientRect().width).toBe(body.clientWidth - 2 * gutter);
-    const lines = ['Finish setting up', 'Check your profile', '2 of 6 done'].map((words) =>
-      page.getByText(words, { exact: true }).element().getBoundingClientRect(),
-    );
-    expect(lines.map(({ top }) => top)).toEqual(
-      [...lines.map(({ top }) => top)].sort((a, b) => a - b),
-    );
-    expect(lines[0]?.bottom).toBeLessThanOrEqual(lines[1]?.top ?? 0);
-    expect(lines[1]?.bottom).toBeLessThanOrEqual(lines[2]?.top ?? 0);
-    expect(getComputedStyle(page.getByText('Check your profile').element()).fontWeight).toBe('700');
-    // The bar counts what's done; the step to do next is the line over it, not a segment.
-    expect(statesOn(row)).toEqual(['done', 'done', 'upcoming', 'upcoming', 'upcoming', 'upcoming']);
-    // Its × at its top right, a target of its own, the words kept clear of it.
-    const hide = page
-      .getByRole('button', { name: 'Hide Finish setting up' })
-      .element()
-      .getBoundingClientRect();
-    const box = row.getBoundingClientRect();
-    expect([hide.width, hide.height, hide.top, hide.right]).toEqual([44, 44, box.top, box.right]);
-    expect(lines.every(({ right }) => right <= hide.left)).toBe(true);
-
-    await userEvent.click(button);
-    expect(opened).toEqual(['#/profile']);
+    await userEvent.click(page.getByRole('button', { name: /^Check your profile/ }));
+    await userEvent.click(page.getByRole('button', { name: /^Pin fillfree/ }));
+    expect(opened).toEqual(['#/profile', '#/pin']);
   });
 
-  it('with setup not begun, says how much there is and opens the resume, the first step', async () => {
+  it('comes straight after what’s over it, across the panel, each step a target of its own', async () => {
+    await shown(false);
+    await expect.element(block()).toBeVisible();
+    const box = block().element().getBoundingClientRect();
+    const over = page.getByText('The new jobs').element().getBoundingClientRect();
+    expect(box.top - over.bottom).toBeLessThanOrEqual(48);
+    const body = block().element().closest('main');
+    if (body === null) throw new Error('No body.');
+    const gutter = Number.parseFloat(getComputedStyle(body).paddingLeft);
+    expect(box.width).toBe(body.clientWidth - 2 * gutter);
+    for (const button of block().getByRole('list').getByRole('button').elements()) {
+      expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    }
+    // Its × a target of its own, over the rows' chevrons, the words kept clear of it.
+    const hide = page.getByRole('button', { name: 'Hide Finish setting up' }).element();
+    const target = hide.getBoundingClientRect();
+    expect([target.width, target.height]).toEqual([44, 44]);
+    const words = block().getByText('2 of 6 done').element();
+    const range = document.createRange();
+    range.selectNodeContents(words);
+    expect(range.getBoundingClientRect().right).toBeLessThanOrEqual(target.left);
+    expect(target.right).toBe(box.right);
+    const middle = (mark: Element | null | undefined) => {
+      const { left, width } = mark?.getBoundingClientRect() ?? new DOMRect();
+      return left + width / 2;
+    };
+    const chevron = page.getByRole('button', { name: /^Pin fillfree/ }).element();
+    expect(
+      Math.abs(middle(hide.querySelector('svg')) - middle(chevron.querySelector(':scope > svg'))),
+    ).toBeLessThanOrEqual(1);
+  });
+
+  it('with setup not begun, says how much there is, and starts at the resume', async () => {
     const { opened } = await shown(false, READY, leftAt());
-    const button = page.getByRole('button', {
-      name: 'Finish setting up Add your resume 6 steps, a couple of minutes',
-    });
-    await expect.element(button).toBeVisible();
-    // None done, none filled: "Add your resume" over the bar says where to start.
-    expect(statesOn(button.element())).toEqual([
-      'upcoming',
+    // On one line at the panel's narrowest.
+    const line = page.getByText('6 steps, a couple of minutes');
+    await expect.element(line).toBeVisible();
+    const count = line.element();
+    const words = document.createRange();
+    words.selectNodeContents(count);
+    expect(words.getClientRects()).toHaveLength(1);
+    expect(steps().map(([, mark]) => mark)).toEqual([
+      'current',
       'upcoming',
       'upcoming',
       'upcoming',
       'upcoming',
       'upcoming',
     ]);
-    // At the panel's narrowest, the count goes under the segments whole, never broken.
-    const count = page.getByText('6 steps, a couple of minutes').element().firstChild;
-    if (count === null) throw new Error('No count.');
-    const words = document.createRange();
-    words.selectNode(count);
-    expect(words.getClientRects()).toHaveLength(1);
-    await userEvent.click(button);
+    await userEvent.click(page.getByRole('button', { name: /^Add your resume/ }));
     expect(opened).toEqual(['#/resume']);
   });
 
-  it('left at a step since finished, opens the next one not finished', async () => {
-    const { opened } = await shown(false, READY, leftAt('ai', ['resume', 'ai', 'profile']));
-    const button = page.getByRole('button', {
-      name: 'Finish setting up Answer the usual questions 3 of 6 done',
-    });
-    await expect.element(button).toBeVisible();
-    await userEvent.click(button);
-    expect(opened).toEqual(['#/answers']);
+  it('left at a step since finished, has the next one not finished as the one to do', async () => {
+    await shown(false, READY, leftAt('ai', ['resume', 'ai', 'profile']));
+    await expect
+      .element(page.getByRole('button', { name: /^Answer the usual questions ?, next/ }))
+      .toBeVisible();
   });
 
-  it('rings its × inside the row’s box, on the keyboard, not across its border', async () => {
+  it('ticks a step as it’s finished in another tab, its check popping in, and moves on', async () => {
+    await withMotion();
+    const db = new AppDb(crypto.randomUUID());
+    onTestFinished(async () => {
+      db.close();
+      await Dexie.delete(db.name);
+    });
+    const settings = new SettingsRepository(db);
+    await settings.set('onboardingStep', 'ai');
+    await settings.set('onboardingDone', ['resume']);
+    await shown(false, READY, settings);
+    await expect.element(page.getByText('1 of 6 done', { exact: true })).toBeVisible();
+    const pops = () =>
+      [...block().element().querySelectorAll('[data-mark="done"]')].map(
+        (mark) => getComputedStyle(mark).animationName !== 'none',
+      );
+    // One done before it was shown is simply there.
+    expect(pops()).toEqual([false]);
+
+    await settings.set('onboardingDone', ['resume', 'ai']);
+    await expect.element(page.getByText('2 of 6 done', { exact: true })).toBeVisible();
+    expect(pops()).toEqual([false, true]);
+    await expect
+      .element(page.getByRole('button', { name: /^Check your profile ?, next/ }))
+      .toBeVisible();
+
+    await settings.set('onboardingCompletedAt', 1);
+    await expect.element(block()).not.toBeInTheDocument();
+  });
+
+  it('rings a step inside the group’s edge, on the keyboard, where the group would cut it', async () => {
     await shown(false);
-    const row = page.getByRole('button', { name: ROW }).element();
-    if (!(row instanceof HTMLElement)) throw new Error('No row.');
-    row.focus();
+    await expect.element(block()).toBeVisible();
+    page.getByRole('button', { name: 'Hide Finish setting up' }).element().focus();
     await userEvent.tab();
-    const hide = page.getByRole('button', { name: 'Hide Finish setting up' });
-    await expect.element(hide).toHaveFocus();
-    const style = getComputedStyle(hide.element());
+    const first = page.getByRole('button', { name: /^Check your profile/ });
+    await expect.element(first).toHaveFocus();
+    const style = getComputedStyle(first.element());
     expect(style.outlineStyle).toBe('solid');
-    const out = parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
-    const ring = hide.element().getBoundingClientRect();
-    const box = row.getBoundingClientRect();
-    const border = parseFloat(getComputedStyle(row).borderTopWidth);
-    expect(ring.top - out).toBeGreaterThanOrEqual(box.top + border);
-    expect(ring.right + out).toBeLessThanOrEqual(box.right - border);
+    expect(parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth)).toBeLessThanOrEqual(0);
+  });
+
+  it('is one line at the foot beside a page with something of its own to do, on a first run too', async () => {
+    const { opened } = await shown(false, READY, leftAt('profile', ['resume', 'ai']), {
+      is: 'ask',
+      tabId: 1,
+      page: 'https://www.linkedin.com/jobs/view/1',
+    });
+    const way = page.getByRole('button', { name: 'Finish setting up', exact: true });
+    await expect.element(way).toBeVisible();
+    await expect.element(page.getByText('2 of 6 done')).toBeVisible();
+    expect(block().elements()).toHaveLength(0);
+    // The last thing in the body, and the new jobs are for away from a job.
+    const body = way.element().closest('main');
+    expect(body?.lastElementChild?.contains(way.element())).toBe(true);
+    expect(document.body.textContent).not.toContain('The new jobs');
+    await userEvent.click(way);
+    expect(opened).toEqual(['#/profile']);
   });
 
   it('is one line once they’ve used the panel, that opens the step to do next, with its ×', async () => {
@@ -230,17 +295,17 @@ describe('what’s left of setting up, in the side panel', () => {
     const mark = hide.element().querySelector('svg')?.getBoundingClientRect();
     const search = page.getByText('The new jobs').element().getBoundingClientRect();
     expect(mark?.right).toBe(search.right);
-    // No box, no bar, and the step itself is said where it opens.
-    expect(document.querySelectorAll('[data-state]')).toHaveLength(0);
+    // No steps, and the one to do next is said where it opens.
+    expect(document.querySelectorAll('[data-mark]')).toHaveLength(0);
     expect(document.body.textContent).not.toContain('Check your profile');
 
     await userEvent.click(way);
     expect(opened).toEqual(['#/profile']);
 
-    // Put away and back, as the row is.
+    // Put away and back, as the steps are.
     await userEvent.click(hide);
     await expect
-      .element(page.getByRole('status').filter({ hasText: 'Hidden here.' }))
+      .element(page.getByRole('status').filter({ hasText: 'Setup hidden here.' }))
       .toHaveFocus();
     await userEvent.click(page.getByRole('button', { name: 'Undo' }));
     await expect.element(hide).toHaveFocus();
@@ -255,14 +320,16 @@ describe('what’s left of setting up, in the side panel', () => {
     const settings = leftAt('profile', ['resume', 'ai']);
     await shown(false, READY, settings);
     await userEvent.click(page.getByRole('button', { name: 'Hide Finish setting up' }));
-    const line = page.getByRole('status').filter({ hasText: 'Hidden here.' });
-    await expect.element(line).toHaveTextContent('Hidden here. It’s still on the Jobs page. Undo');
+    const line = page.getByRole('status').filter({ hasText: 'Setup hidden here.' });
+    await expect
+      .element(line)
+      .toHaveTextContent('Setup hidden here. It’s still on the Jobs page. Undo');
     await expect.element(line).toHaveFocus();
-    expect(page.getByRole('button', { name: ROW }).elements()).toHaveLength(0);
+    expect(block().elements()).toHaveLength(0);
     expect(settings.kept).toEqual([['setupHiddenInPanel', true]]);
 
     await userEvent.click(page.getByRole('button', { name: 'Undo' }));
-    await expect.element(page.getByRole('button', { name: ROW })).toBeVisible();
+    await expect.element(block()).toBeVisible();
     await expect
       .element(page.getByRole('button', { name: 'Hide Finish setting up' }))
       .toHaveFocus();
@@ -280,30 +347,21 @@ describe('what’s left of setting up, in the side panel', () => {
 
   it('shows when whether it was put away can’t be read', async () => {
     await shown(false, READY, leftAt('profile', ['resume', 'ai'], 'unreadable'));
-    await expect.element(page.getByRole('button', { name: ROW })).toBeVisible();
+    await expect.element(block()).toBeVisible();
   });
 
-  it('is the row when whether the panel has been used can’t be read', async () => {
+  it('is its steps when whether the panel has been used can’t be read', async () => {
     await shown(false, READY, leftAt('profile', ['resume', 'ai'], false, 'unreadable'));
-    await expect.element(page.getByRole('button', { name: ROW })).toBeVisible();
+    await expect.element(block()).toBeVisible();
   });
 
-  it('has the new jobs over it away from a job, and not beside a page it asks about', async () => {
+  it('has the new jobs over it', async () => {
     await shown(false);
-    await expect.element(page.getByRole('button', { name: ROW })).toBeVisible();
+    await expect.element(block()).toBeVisible();
     const fresh = page.getByText('The new jobs').element();
-    const row = page.getByRole('button', { name: ROW }).element();
-    expect(fresh.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    root?.unmount();
-    document.body.replaceChildren();
-
-    await shown(false, READY, leftAt('profile', ['resume', 'ai']), {
-      is: 'ask',
-      tabId: 1,
-      page: 'https://www.linkedin.com/jobs/view/1',
-    });
-    await expect.element(page.getByRole('button', { name: ROW })).toBeVisible();
-    expect(document.body.textContent).not.toContain('The new jobs');
+    expect(
+      fresh.compareDocumentPosition(block().element()) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it('isn’t there with every step finished', async () => {

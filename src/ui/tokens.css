@@ -207,7 +207,7 @@
   --fixed-check-mark: 12px;
   --step-bar-height: 76px; /* added: the bar across onboarding's steps */
   --step-segments-width: 270px; /* its six 40px segments */
-  --setup-strip-segments: 120px; /* added: the panel's "finish setting up", its six 15px segments */
+  --setup-strip-segments: 120px; /* added: the Jobs page's "finish setting up", its six 15px segments */
   --coverage-strip: 141px; /* added: Stories' common questions, seven 15px segments */
   --said-mark: 16px; /* added: the check beside "Kept.", a step's marker at the small type's size */
   --strip-segment: 15px; /* added: a segment where a bar has one for each of a round's questions */

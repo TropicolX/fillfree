@@ -121,14 +121,9 @@
   margin-top: var(--space-6);
 }
 
-/* With no job kept yet, its line; with more than it lists, the way to the rest. */
-.none,
+/* With more than it lists, the way to the rest. */
 .more {
-  margin: var(--space-1-5) 0 0;
+  margin: var(--space-2-5) 0 0;
   color: var(--panel-muted);
   font: var(--type-small);
-}
-
-.more {
-  margin-top: var(--space-2-5);
 }
