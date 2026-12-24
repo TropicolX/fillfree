@@ -34,6 +34,7 @@ import styles from './applications.module.css';
 import { QueueSection } from './QueueSection';
 import type { Lined } from './queue-view';
 import type { CardChanges } from './Interviews';
+import { useTakingOut } from './use-taking-out';
 
 /*
  * The Applications page (SPEC 4.9 and 4.11): the agent's queue as it works through it, while it
@@ -41,6 +42,9 @@ import type { CardChanges } from './Interviews';
  * every application. An application opens whole
  * in place of them, at its own address ("#/applications/<id>"), so back and bookmarks work for it.
  */
+
+/** The queue before it's read: nothing to take out. */
+const UNREAD: readonly Lined[] = [];
 
 export function ApplicationsPage({
   queue,
@@ -232,6 +236,14 @@ export function ApplicationsPage({
   const chooseFile = (files: FileList | null) => {
     imports.choose(files);
   };
+  const { section, takeOut } = useTakingOut({
+    lined: lined ?? UNREAD,
+    actions,
+    // The section's gone; the head keeps "Add an application" with or without any.
+    onEmptied: () => {
+      addButton.current?.focus();
+    },
+  });
   const opened = open !== undefined;
   // With nothing queued, whether the page is empty waits on the board.
   const loading = lined === undefined || (lined.length === 0 && cards === undefined);
@@ -295,6 +307,8 @@ export function ApplicationsPage({
                 actions={actions}
                 asking={asking}
                 allowance={allowance}
+                section={section}
+                onTakeOut={takeOut}
               />
             )}
             {typeof cards === 'object' && (

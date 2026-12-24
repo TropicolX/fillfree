@@ -293,7 +293,7 @@ export function BeforeStart({
     );
   };
   return (
-    <section className={styles['before']} aria-labelledby={heading}>
+    <section data-glide className={styles['before']} aria-labelledby={heading}>
       <h3 id={heading} className={styles['groupTitle']}>
         Before fillfree starts
         <span className={styles['count']}>{figure(open.length)}</span>

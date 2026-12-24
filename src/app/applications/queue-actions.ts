@@ -41,6 +41,10 @@ export interface QueueActions {
    * own answers, and it's theirs to finish in its tab.
    */
   chooseNoAi: (item: QueueItem, choice: NoAiChoice) => Promise<unknown>;
+  /** Takes out one fillfree hasn't started on, and returns it; else says why it's not there to take. */
+  takeOut: (item: QueueItem) => Promise<QueueItem | 'started' | 'gone'>;
+  /** Puts one taken out back where it was. */
+  putBack: (item: QueueItem) => Promise<unknown>;
 }
 
 /** Where the person said no to a site and the skip that follows wasn't kept: it still asks. */
@@ -59,7 +63,7 @@ export interface ActionsBrowser {
 }
 
 export function queueActions(
-  queue: Pick<QueueRepository, 'end' | 'carryOn' | 'chooseNoAi'>,
+  queue: Pick<QueueRepository, 'end' | 'carryOn' | 'chooseNoAi' | 'takeOut' | 'putBack'>,
   session: Pick<QueueSession, 'read'>,
   browser: ActionsBrowser,
   resume: QueueControl['resume'],
@@ -132,5 +136,7 @@ export function queueActions(
         return allowed;
       }),
     skip: (item) => skipped(item, 'skipped'),
+    takeOut: ({ id }) => queue.takeOut(id),
+    putBack: (item) => queue.putBack(item),
   };
 }

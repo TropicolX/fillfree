@@ -63,6 +63,50 @@ describe('the agent’s queue', () => {
     ]);
   });
 
+  it('takes out one not started on, and puts it back where it was, once', async () => {
+    const { queue: kept } = queue();
+    const [, second] = await kept.add([application(1), application(2), application(3)]);
+    if (second === undefined) throw new Error('Nothing was added.');
+    const titles = async () => (await kept.all()).map(({ title }) => title);
+
+    const taken = await kept.takeOut(second.id);
+
+    expect(taken).toEqual(second);
+    expect(await titles()).toEqual(['Fleet Planner 1', 'Fleet Planner 3']);
+    expect(await kept.takeOut(second.id)).toBe('gone');
+
+    await kept.putBack(second);
+    await kept.putBack(second);
+
+    expect(await titles()).toEqual(['Fleet Planner 1', 'Fleet Planner 2', 'Fleet Planner 3']);
+    expect(await kept.get(second.id)).toEqual(second);
+  });
+
+  it('leaves in the queue one that has started, though it waits again now', async () => {
+    const { queue: kept } = queue();
+    const [first] = await kept.add([application(1)]);
+    if (first === undefined) throw new Error('Nothing was added.');
+    await kept.start(first.id, { tabId: 41, windowId: 7 }, 5_000);
+
+    expect(await kept.takeOut(first.id)).toBe('started');
+    await kept.requeue(first.id);
+    expect(await kept.takeOut(first.id)).toBe('started');
+
+    expect((await kept.all()).map(({ state }) => state)).toEqual(['waiting']);
+  });
+
+  it('puts none back whose job was queued again meanwhile, so it’s applied to once', async () => {
+    const { queue: kept } = queue();
+    const [first] = await kept.add([application(1)]);
+    if (first === undefined) throw new Error('Nothing was added.');
+    await kept.takeOut(first.id);
+    const [again] = await kept.add([application(1)]);
+
+    await kept.putBack(first);
+
+    expect(await kept.all()).toEqual([again]);
+  });
+
   it('runs one in its tab, pauses it there, and ends it with its tab closed, saying how', async () => {
     const { queue: kept } = queue();
     const [first, second] = await kept.add([application(1), application(2)]);
