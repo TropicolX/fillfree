@@ -33,7 +33,7 @@ export function Tabs({ label, tabs }: { label: string; tabs: readonly TabItem[] 
         ))}
       </TabList>
       {tabs.map((tab) => (
-        <TabPanel key={tab.id} id={tab.id} className={styles['panel']}>
+        <TabPanel key={tab.id} id={tab.id}>
           {tab.content}
         </TabPanel>
       ))}
