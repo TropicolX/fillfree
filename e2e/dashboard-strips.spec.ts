@@ -365,6 +365,20 @@ test('strips of the interviews and profiles: an interview put on the board, a pa
     () => page.getByRole('button', { name: /^Edit/u }).first().click(),
     GLIDE,
   );
+  await page.getByRole('textbox', { name: 'Phone' }).fill('+1 555 0100 233');
+  await moment(
+    strip(page, 'profiles-done'),
+    () => page.getByRole('button', { name: 'Done', exact: true }).click(),
+    GLIDE,
+  );
+  // From the foot of a role's fields, as tall as the window.
+  await page
+    .getByRole('button', { name: /^Edit .*,/u })
+    .first()
+    .click();
+  const remove = page.getByRole('button', { name: 'Remove this role' });
+  await remove.scrollIntoViewIfNeeded();
+  await moment(strip(page, 'profiles-remove'), () => remove.click(), GLIDE);
 });
 
 test('strips of the documents: a template picked, and all shown', async ({

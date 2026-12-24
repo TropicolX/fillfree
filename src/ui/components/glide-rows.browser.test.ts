@@ -261,11 +261,16 @@ describe('the panel’s rows', () => {
     await drawn();
     expect(startOf('log')).toBeUndefined();
 
-    // Enter in a box sends it, as a press does.
+    // Enter in a box sends it, as a press does, and Escape leaves it.
     box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     at('card').style.height = '90px';
     await drawn();
     expect(startOf('log')).toEqual(down(-20));
+    for (const each of document.getAnimations()) each.finish();
+    box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    at('card').style.height = '60px';
+    await drawn();
+    expect(startOf('log')).toEqual(down(30));
   });
 
   it('move at a key that ticks a box or picks a choice, as at a click on it', async () => {
@@ -310,6 +315,68 @@ describe('the panel’s rows', () => {
 
     expect(startOf('ways')).toEqual(down(-40));
     expect(startOf('card')?.clipPath).toBe('inset(-4px -4px 40px)');
+  });
+
+  it('are whole as they ride down with the row they’re in', async () => {
+    await withMotion();
+    column(
+      view('contact', [row('line', 40)]),
+      view('roles', [row('one', 60), row('two', 60)]),
+      row('ways', 30),
+    );
+
+    press();
+    at('line').style.height = '70px';
+    await drawn();
+
+    expect(startOf('roles')).toEqual(down(-30));
+    expect(startOf('one')).toBeUndefined();
+    expect(startOf('two')).toBeUndefined();
+    expect(startOf('line')?.clipPath).toBe('inset(-4px -4px 30px)');
+  });
+
+  it('take the edge drawn round them to its new foot with them, down and up', async () => {
+    await withMotion();
+    const look = document.createElement('style');
+    look.textContent = `#card { position: relative }
+      #card::before { position: absolute; inset: 0; content: '' }`;
+    document.body.append(look);
+    column(
+      view('card', [row('question', 20), row('box', 50)], { 'data-edged': '' }),
+      row('ways', 30),
+    );
+    /** How far short of the card's foot its edge is drawn from. */
+    const edgeFrom = () => {
+      const moves = at('card')
+        .getAnimations({ subtree: true })
+        .map(({ effect }) => effect as KeyframeEffect)
+        .filter(({ pseudoElement }) => pseudoElement === '::before');
+      expect(moves).toHaveLength(1);
+      return moves[0]?.getKeyframes().map((each) => each['bottom']);
+    };
+
+    press();
+    at('box').style.height = '90px';
+    await drawn();
+    expect(edgeFrom()).toEqual(['40px', '0px']);
+
+    for (const each of document.getAnimations()) each.finish();
+    press();
+    at('box').style.height = '30px';
+    await drawn();
+    expect(edgeFrom()).toEqual(['-60px', '0px']);
+  });
+
+  it('take longer where what opens is tall', async () => {
+    await withMotion();
+    const all = drawnColumn(row('card', 50), row('log', 30));
+    stop = glideRows(all, { pace: 'slow' });
+
+    press();
+    at('card').style.height = '400px';
+    await drawn();
+
+    expect(at('log').getAnimations()[0]?.effect?.getTiming().duration).toBe(320);
   });
 
   it('keep the column as tall as it was till they’re in place, where it’s asked to', async () => {

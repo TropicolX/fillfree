@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
@@ -8,6 +8,7 @@ import { ShownAt } from '../../errors/Failure';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import { Profile } from '../../profiles/profile';
 import type { Unsure } from '../../resume/parse';
+import { withMotion } from '../../ui/browser-test-motion';
 import { ProfileStep } from './ProfileStep';
 
 /*
@@ -111,6 +112,38 @@ describe('the profile step', () => {
         .elements()
         .map((line) => line.textContent),
     ).toEqual(['Deck officer, Harbour Ferries', 'Deckhand, Northwind']);
+  });
+
+  it('opens the card’s own edge with a line, “Looks right” riding under it', async () => {
+    await withMotion();
+    const { style } = document.documentElement;
+    // Slow enough to be read on the way.
+    style.setProperty('--duration-slow', '20000ms');
+    onTestFinished(() => {
+      style.removeProperty('--duration-slow');
+    });
+    show(vi.fn());
+    const card = page.getByRole('region', { name: 'What fillfree read' });
+    await expect.element(card).toBeVisible();
+    const height = () => card.element().getBoundingClientRect().height;
+    const before = height();
+    /** What moves on an element itself, or on its edge, as its first and last frames have it. */
+    const moves = (element: Element, edge?: string) =>
+      element
+        .getAnimations({ subtree: true })
+        .map(({ effect }) => effect as KeyframeEffect)
+        .filter(
+          ({ target, pseudoElement }) => target === element && pseudoElement === (edge ?? null),
+        )
+        .map((each) => each.getKeyframes().map(({ transform, bottom }) => transform ?? bottom));
+
+    await userEvent.click(page.getByRole('button', { name: 'Edit contact details' }));
+    await expect.element(page.getByRole('textbox', { name: 'Name' })).toHaveFocus();
+    const by = height() - before;
+    expect(by).toBeGreaterThan(50);
+    expect(moves(card.element(), '::before')).toEqual([[`${String(by)}px`, '0px']]);
+    const actions = page.getByRole('button', { name: 'Looks right' }).element().parentElement;
+    expect(actions && moves(actions)).toContainEqual([`translate(0px, -${String(by)}px)`, 'none']);
   });
 
   it('draws “1 more” as quiet as the “Edit” on the line before it', async () => {
