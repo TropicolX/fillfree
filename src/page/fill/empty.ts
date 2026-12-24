@@ -2,7 +2,7 @@ import type { Field } from '../snapshot/fields';
 import type { ElementIds } from '../snapshot/ids';
 import { seenText } from '../snapshot/text';
 import { announce, locked, setValue } from './basics';
-import { clearList } from './lists';
+import { clearList, inputOf } from './lists';
 import { isTicked, setTicked, TICKED, ticksOf } from './tick';
 
 /**
@@ -143,7 +143,10 @@ export async function empty(field: Field, was: string, ids: ElementIds): Promise
   }
   if (field.kind === 'combobox') {
     if (!stillHolds(field, was, ids)) return { done: false, why: 'changed' };
-    if (locked(element)) return { done: false, why: 'locked' };
+    // Where a wrapper is the list, the lock is on the text field in it.
+    if (locked(element) || locked(inputOf(element) ?? element)) {
+      return { done: false, why: 'locked' };
+    }
     return (await clearList(element)) ? { done: true } : { done: false, why: 'not-yet' };
   }
   if (locked(element)) return { done: false, why: 'locked' };

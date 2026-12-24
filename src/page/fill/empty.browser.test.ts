@@ -162,9 +162,16 @@ describe('taking out what fillfree put in', () => {
     expect(kept.input.getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('leaves a list that’s locked, and a typeahead that holds its choice as words', async () => {
+  it('leaves a list that’s locked, on itself or on the text field in its wrapper, and a typeahead that holds its choice as words', async () => {
     const list = siteList('Willing to travel?', 'Yes');
     list.input.disabled = true;
+    // The older way of marking a list: the box round the text field is the combobox.
+    const wrapped = siteList('Willing to sail?', 'Yes');
+    wrapped.input.removeAttribute('role');
+    wrapped.input.disabled = true;
+    const wrapper = wrapped.root.querySelector('.control');
+    wrapper?.setAttribute('role', 'combobox');
+    wrapper?.setAttribute('aria-label', 'Willing to sail?');
     const typeahead = page(`
       <label for="town">Town</label>
       <input id="town" role="combobox" aria-expanded="false" value="Bergen">`);
@@ -174,8 +181,11 @@ describe('taking out what fillfree put in', () => {
       done: false,
       why: 'locked',
     });
+    const sail = field('Willing to sail?');
+    expect(sail.kind).toBe('combobox');
+    expect(await empty(sail, String(sail.value), ids)).toEqual({ done: false, why: 'locked' });
     expect(await empty(field('Town'), 'Bergen', ids)).toEqual({ done: false, why: 'not-yet' });
-    expect(list.keys).toEqual([]);
+    expect([...list.keys, ...wrapped.keys]).toEqual([]);
     expect(typeahead.querySelector('input')?.value).toBe('Bergen');
   });
 

@@ -99,7 +99,7 @@ function key(field: Element, name: string) {
 }
 
 /** A combobox's own text field: itself, or the one inside a wrapper that is the combobox. */
-const inputOf = (box: Element) =>
+export const inputOf = (box: Element) =>
   box instanceof HTMLInputElement ? box : box.querySelector('input');
 
 /** What a list is worked through: its own text field, or a list asked as a button, the button. */
