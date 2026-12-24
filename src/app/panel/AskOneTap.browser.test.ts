@@ -119,7 +119,7 @@ describe('one thing first on a question’s card', () => {
     // Each pill's words, after the number its key picks it by.
     expect(
       [...where.element().querySelectorAll('button')].map(
-        (each) => each.lastElementChild?.textContent,
+        (each) => each.querySelector('span > span:last-of-type')?.textContent,
       ),
     ).toEqual(['Harbour Ferries', 'School', 'Volunteering', 'A side project', 'Outside work']);
     await expect.element(page.getByRole('textbox')).not.toBeInTheDocument();

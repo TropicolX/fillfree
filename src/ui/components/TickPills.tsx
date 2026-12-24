@@ -61,14 +61,16 @@ export function TickPills({
               onToggle(id);
             }}
           >
-            <span className={styles['number']} aria-hidden="true">
-              {index + 1}
+            <span className={styles['face']}>
+              <span className={styles['number']} aria-hidden="true">
+                {index + 1}
+              </span>
+              <span className={styles['words']}>{words}</span>
+              {/* There while it's off too, unseen, so a tick pops it in (DESIGN 5.4). */}
+              <svg className={styles['check']} viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5 12.5l4.5 4.5L19 7.5" />
+              </svg>
             </span>
-            <span className={styles['words']}>{words}</span>
-            {/* There while it's off too, unseen, so a tick pops it in (DESIGN 5.4). */}
-            <svg className={styles['check']} viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M5 12.5l4.5 4.5L19 7.5" />
-            </svg>
           </ToggleButton>
         );
       })}
