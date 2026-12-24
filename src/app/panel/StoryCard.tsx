@@ -110,6 +110,8 @@ export function StoryCard({
   const [step, setStep] = useState<StoryStep | 'closed'>('spark');
   const [story, setStory] = useState<StoryDraft>({});
   const [words, setWords] = useState('');
+  // How many questions its gaps still ask, the one on show included.
+  const [gapsLeft, setGapsLeft] = useState(0);
   // Who to ask about, once they've told it and before it's heard, where there's someone to ask.
   const [who, setWho] = useState<readonly Unplaced[]>();
   const body = useRef<HTMLDivElement>(null);
@@ -150,6 +152,7 @@ export function StoryCard({
     if (steps[at] === 'check' && storyFields(next).words === '') at += 1;
     const following = steps[at];
     if (following !== undefined) {
+      if (following === 'gaps') setGapsLeft(followUps(next.words ?? '').length);
       setStep(following);
       return;
     }
@@ -230,10 +233,11 @@ export function StoryCard({
     );
   }
 
-  const count = stepCount(step, steps);
+  const count = stepCount(step, steps, gapsLeft);
   // A step's way on, where it's its only button, is the primary pill, but inside another card.
   const lead = inside === undefined ? 'primary' : 'secondary';
   // Passes the step it's on: beside the step's way on, or under its taps.
+  const skipWords = inside === undefined ? 'Skip' : 'Skip this step';
   const skip = (
     <Button
       variant="link"
@@ -245,7 +249,7 @@ export function StoryCard({
         } else onward(story);
       }}
     >
-      {inside === undefined ? 'Skip' : 'Skip this step'}
+      {skipWords}
     </Button>
   );
   const Frame = inside === undefined ? 'section' : 'div';
@@ -388,7 +392,16 @@ export function StoryCard({
           </>
         )}
         {step === 'gaps' && (
-          <StoryGaps story={story} onGive={keep} onDone={onward} lead={lead} skip={skip} />
+          <StoryGaps
+            story={story}
+            onGive={keep}
+            onNext={() => {
+              setGapsLeft((left) => left - 1);
+            }}
+            onDone={onward}
+            lead={lead}
+            skipWords={skipWords}
+          />
         )}
         {step === 'check' && hear !== undefined && (
           <StoryCheck

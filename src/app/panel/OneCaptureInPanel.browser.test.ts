@@ -95,6 +95,8 @@ describe('one new capture an application', () => {
     await userEvent.click(button('Next'));
     await expect.element(page.getByLabelText('What was your part?')).toBeVisible();
     await userEvent.click(button('Skip'));
+    await expect.element(page.getByLabelText('How did it end?')).toBeVisible();
+    await userEvent.click(button('Skip'));
 
     await expect
       .element(page.getByText('Your AI wrote this. Change anything before you fill it in.'))

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { VisuallyHidden } from 'react-aria-components';
 import { Button } from '../../ui/components/Button';
 import { Field } from '../../ui/components/Field';
@@ -55,18 +55,21 @@ const piecesOf = (story: StoryDraft): ReadonlySet<Piece> => {
 export function StoryGaps({
   story,
   onGive,
+  onNext,
   onDone,
   lead,
-  skip,
+  skipWords,
 }: {
   story: StoryDraft;
   onGive: (next: StoryDraft) => void;
+  /** One question passed or answered, with another to come. */
+  onNext: () => void;
   /** Done with the gaps, with the story as it now is. */
   onDone: (story: StoryDraft) => void;
   /** A question's way on, its only button: the primary pill, but inside another card. */
   lead: 'primary' | 'secondary';
-  /** The card's "Skip", beside each question's way on, or under its taps. */
-  skip: ReactNode;
+  /** The card's "Skip", which passes the question on show, as it passes any step. */
+  skipWords: string;
 }) {
   const asked = useId();
   const [asks] = useState(() => followUps(story.words ?? ''));
@@ -94,10 +97,23 @@ export function StoryGaps({
     if (given !== undefined) onGive(given);
     setTyped('');
     setUnit(undefined);
-    if (at + 1 < asks.length) setAt(at + 1);
-    else onDone(given ?? story);
+    if (at + 1 < asks.length) {
+      setAt(at + 1);
+      onNext();
+    } else onDone(given ?? story);
   };
 
+  // Beside each question's way on, or under its taps.
+  const skip = (
+    <Button
+      variant="link"
+      onPress={() => {
+        next();
+      }}
+    >
+      {skipWords}
+    </Button>
+  );
   return (
     <>
       <ul className={styles['pieces']} aria-label="What your story has">
