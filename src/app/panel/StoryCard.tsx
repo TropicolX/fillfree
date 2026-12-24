@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useGrow } from '../../ui/grow';
+import { Asked, ForYou } from '../../ui/components/Asked';
 import { Button } from '../../ui/components/Button';
 import card from '../../ui/components/card.module.css';
 import { MoreMenu } from '../../ui/components/Menu';
@@ -200,18 +201,19 @@ export function StoryCard({
   // it is among its steps, as a step row ends with what's left in it: one count on the card, never
   // a second bar under the form's (DESIGN 7, "The panel's working views are calm"), and then
   // `end`, the menu.
+  // Past its first step, what the step asks is the headline, and the form's question the line over
+  // it.
+  const onItsWay = step !== 'spark' && step !== 'closed';
   const heading = (count?: string, end?: ReactNode) => (
     <>
       <div className={card['head']}>
-        <p id={title} className={card['title']}>
-          One for you
-        </p>
+        <ForYou id={title} />
         {count !== undefined && <p className={styles['count']}>{count}</p>}
         {end}
       </div>
-      <h2 id={asked} ref={asking} tabIndex={-1} className={card['question']}>
+      <Asked id={asked} heading={asking} answered={onItsWay}>
         {question}
-      </h2>
+      </Asked>
     </>
   );
 
@@ -280,6 +282,7 @@ export function StoryCard({
       <div
         ref={body}
         key={step}
+        data-leads={(inside === undefined && onItsWay) || undefined}
         className={`${styles['step'] ?? ''} ${step === 'spark' ? '' : (moment['onward'] ?? '')}`.trim()}
       >
         {step === 'spark' && (

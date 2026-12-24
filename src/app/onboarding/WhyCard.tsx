@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useGrow } from '../../ui/grow';
 import { ToggleButton, ToggleButtonGroup, type Key } from 'react-aria-components';
+import { Asked, ForYou } from '../../ui/components/Asked';
 import { ChipCheck } from '../../ui/components/ChipCheck';
 import { Button } from '../../ui/components/Button';
 import { LandsOver, useDraftLanding } from '../../ui/components/DraftLanding';
@@ -140,12 +141,10 @@ export function WhyCard({
   const [choices, scrolled] = useScrolled();
   const heading = (
     <>
-      <h3 id={title} className={card['title']}>
-        One for you
-      </h3>
-      <p id={asked} className={card['question']}>
+      <ForYou as="h3" id={title} />
+      <Asked as="p" id={asked} answered={showing === 'about'}>
         {question}
-      </p>
+      </Asked>
     </>
   );
   if (saved !== undefined) {
@@ -254,9 +253,10 @@ export function WhyCard({
         <div key="about" className={`${styles['step'] ?? ''} ${moment['onward'] ?? ''}`}>
           <div {...box}>
             <div className={styles['follow']}>
-              <p id={followId} className={styles['label']}>
+              {/* What they're asked now, so it's the headline. */}
+              <Asked as="p" id={followId}>
                 {asking === 'mission' ? 'Which mission?' : 'Impact on what?'}
-              </p>
+              </Asked>
               <ToggleButtonGroup
                 selectionMode="single"
                 selectedKeys={area === null ? [] : [area]}

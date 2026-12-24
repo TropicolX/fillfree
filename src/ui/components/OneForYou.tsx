@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from 'react';
+import { Asked, ForYou } from './Asked';
 import { Button } from './Button';
 import styles from './card.module.css';
 
@@ -24,11 +25,9 @@ export function OneForYou({
   const title = useId();
   return (
     <section className={styles['card']} aria-labelledby={title} data-ground="attention">
-      <h3 id={title} className={styles['title']}>
-        One for you
-      </h3>
+      <ForYou as="h3" id={title} />
       {children}
-      <p className={styles['question']}>{question}</p>
+      <Asked as="p">{question}</Asked>
       <div className={styles['answers']}>
         {answers.map((answer) => (
           <Button

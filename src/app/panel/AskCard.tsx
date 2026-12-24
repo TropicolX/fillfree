@@ -3,6 +3,7 @@ import { FileTrigger } from 'react-aria-components';
 import { ErrorCode, ShownAt } from '../../errors/Failure';
 import type { FieldOption } from '../../page/snapshot/fields';
 import { brokenBy, rulesOf } from '../../questions/rules';
+import { Asked, ForYou } from '../../ui/components/Asked';
 import { Button } from '../../ui/components/Button';
 import card from '../../ui/components/card.module.css';
 import { useDraftLanding } from '../../ui/components/DraftLanding';
@@ -506,13 +507,11 @@ function Asking({
       aria-busy={going}
       data-ground="attention"
     >
-      <p id={title} className={card['title']}>
-        One for you
-      </p>
+      <ForYou id={title} />
       {about !== '' && <p className={styles['about']}>{about}</p>}
-      <h2 id={asked} ref={asking} tabIndex={-1} className={card['question']}>
+      <Asked id={asked} heading={asking}>
         {question}
-      </h2>
+      </Asked>
       {hint !== '' && <p className={styles['hint']}>{hint}</p>}
       {before !== '' && (
         <div className={styles['before']}>

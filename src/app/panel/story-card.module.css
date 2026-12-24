@@ -21,12 +21,24 @@
   align-self: flex-start;
 }
 
-/* What the step asks, as the why card asks its own (its field label), so the form's question
-   above stays the card's main words. */
+/* What the step asks: on the first, under the form's question, which is the card's headline, as the
+   why card asks its own (its field label). */
 .prompt {
   margin: 0;
   color: var(--status-text);
   font: var(--type-field-label);
+}
+
+/* On each after it, the headline, as it's what they answer now (DESIGN 7, "A question gets the
+   panel's room"). */
+.step[data-leads] .prompt {
+  color: var(--panel-text);
+  font: var(--type-asked);
+  letter-spacing: var(--type-asked-tracking);
+}
+
+.step[data-leads] .prompt:not(:has(+ .hint)) {
+  margin-block-end: var(--space-1-5);
 }
 
 .hint {
@@ -63,6 +75,11 @@
   flex-wrap: wrap;
   column-gap: var(--space-4);
   align-items: center;
+}
+
+/* "Skip" alone under the taps, as the question's own card has it. */
+.ways:has(> :only-child) {
+  margin-block: calc(-1 * var(--space-1-5)) calc(-1 * var(--space-2-5));
 }
 
 /* Drawn inside another card (the queue's step before it starts): laid out as the card is, with
@@ -199,7 +216,7 @@
   padding: 0 var(--space-1) 0 var(--space-3);
   border: var(--border-control) solid var(--control-border);
   border-radius: var(--radius-pill);
-  background: var(--panel);
+  background: var(--lifted);
   color: var(--panel-text);
   font: var(--type-small);
 }

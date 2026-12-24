@@ -41,7 +41,7 @@
 
   /* Round ends on one line, and a rounded box, not an oval, when its words wrap. */
   border-radius: calc(var(--target) / 2);
-  background: var(--panel);
+  background: var(--lifted);
   color: var(--panel-text);
   font: var(--type-button);
   cursor: pointer;

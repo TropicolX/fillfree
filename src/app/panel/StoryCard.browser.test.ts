@@ -174,6 +174,24 @@ describe('the story card', () => {
       .toHaveTextContent('Saved what you told me. It helps the next draft.');
   });
 
+  it('has what each step asks as its headline, the form’s question over it past the first', async () => {
+    const question = 'Tell us about a time you disagreed with a teammate.';
+    show(question);
+    const size = (words: string) => getComputedStyle(page.getByText(words).element()).fontSize;
+    await expect.element(page.getByText('Which comes to mind?')).toBeVisible();
+    expect([size(question), size('Which comes to mind?')]).toEqual(['20px', '13px']);
+    // “Skip” reaches into the card's padding, so its words sit near the foot.
+    const skip = page.getByRole('button', { name: 'Skip' }).element().getBoundingClientRect();
+    const foot = page.getByRole('region').element().getBoundingClientRect().bottom;
+    expect(foot - skip.bottom).toBeLessThan(8);
+
+    await userEvent.click(page.getByRole('button', { name: /A plan you pushed back on/ }));
+    await expect.element(page.getByText('Where was it?')).toBeVisible();
+    expect([size(question), size('Where was it?')]).toEqual(['15px', '20px']);
+    // Still the card's name, wherever it's drawn.
+    await expect.element(page.getByRole('heading', { level: 2, name: question })).toBeVisible();
+  });
+
   it('keeps no spark for “Something else”, and moves on', async () => {
     const { kept } = show();
 
