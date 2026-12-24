@@ -615,6 +615,12 @@ export const ERRORS = {
       '“Add to an application” was pressed in the side panel beside someone’s LinkedIn page, and the applications to choose from couldn’t be read on this device. Nothing was kept.',
     words: 'fillfree couldn’t read your applications. Try again.',
   },
+  personNotOff: {
+    code: 'E316',
+    cause:
+      '“Undo” was pressed in the side panel on someone just added from their LinkedIn page, and the database didn’t take the contact off the application, so they stay on it.',
+    words: 'fillfree couldn’t take them off. Try again.',
+  },
   siteUnasked: {
     code: 'E315',
     cause:

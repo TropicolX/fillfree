@@ -69,6 +69,7 @@ export function AskHere({
       <AddPerson
         key={profile}
         tabId={tabId}
+        address={profile}
         people={people}
         site={siteNamed(page)}
         linkedIn={linkedIn}

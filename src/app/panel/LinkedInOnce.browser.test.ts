@@ -60,18 +60,21 @@ const saving: Saving = {
   save: () => new Promise(() => undefined),
 };
 
-/** An application to add Ama to, and each add answered at once. */
+/** Two applications to add Ama to, and each add answered at once. */
+const FERRY = { id: 'a1', named: 'Deck Officer at Island Lines', contacts: 0 };
+const FREIGHT = { id: 'a2', named: 'Cargo Planner at Northwind Freight', contacts: 0 };
 const OPENED: Extract<Opened, { is: 'card' }> = {
   is: 'card',
   person: { name: 'Ama Mensah', headline: 'Second Officer at Island Lines' },
   address: AMA,
-  to: [{ id: 'a1', named: 'Deck Officer at Island Lines', links: [] }],
-  chosen: { id: 'a1', named: 'Deck Officer at Island Lines', links: [] },
+  to: [FERRY, FREIGHT],
+  chosen: FERRY,
 };
-const peopleOf = (any = true): AddingPeople => ({
-  any: () => Promise.resolve(any),
+const peopleOf = (to = OPENED.to): AddingPeople => ({
+  beside: () => Promise.resolve({ to }),
   open: () => Promise.resolve(OPENED),
-  add: () => Promise.resolve({ is: 'added' }),
+  add: () => Promise.resolve({ is: 'added', contactId: 'c1' }),
+  takeOff: () => Promise.resolve(true),
 });
 
 /** Their use as it's kept, each read answered when `answer` says where it's held. */
@@ -123,7 +126,7 @@ const draw = (at: string, linkedIn: LinkedInUse, people: AddingPeople = peopleOf
 const state = () => page.getByRole('region', { name: /^on LinkedIn, you/ });
 const sentence = () => state().element().querySelector('p');
 /** On someone's page, the state's head is its own (DESIGN, "On someone's LinkedIn page"). */
-const person = () => page.getByRole('region', { name: 'add them as a contact.' });
+const person = () => page.getByRole('region', { name: 'add this person.' });
 const settled = () =>
   new Promise((resolve) => {
     setTimeout(resolve, 0);
@@ -200,9 +203,7 @@ describe('the panel’s LinkedIn states, once used', () => {
 
     await userEvent.click(page.getByRole('button', { name: 'Add to an application' }));
     await userEvent.click(page.getByRole('button', { name: 'Add them' }));
-    await expect
-      .element(page.getByRole('region', { name: 'Added to an application' }))
-      .toBeVisible();
+    await expect.element(page.getByText(/^Added\. That’s your first contact on/)).toBeVisible();
     expect([...kept].sort()).toEqual(['job', 'person']);
   });
 
@@ -215,9 +216,19 @@ describe('the panel’s LinkedIn states, once used', () => {
     // With nothing to add them to, it still says why, however often they've added someone.
     root?.unmount();
     document.body.replaceChildren();
-    draw(AMA, use, peopleOf(false));
+    draw(AMA, use, peopleOf([]));
     await expect
       .element(person())
       .toMatchTextContent(/Save a job, and you can add the people you find here to it\./);
+  });
+
+  it('on someone’s page once used, with one application, says which the press adds them to', async () => {
+    const { use } = useOf(['person']);
+    draw(AMA, use, peopleOf([FERRY]));
+    await expect
+      .element(person())
+      .toMatchTextContent(
+        /^add this person\.They’d be a contact on Deck Officer at Island Lines\.Add them$/,
+      );
   });
 });

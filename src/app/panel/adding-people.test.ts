@@ -1,12 +1,12 @@
 import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ERRORS } from '../../errors/errors';
 import { setLogSink, type LogLevel } from '../../lib/logger';
 import { AppDb } from '../../storage/db';
 import { MOST_CONTACTS } from '../../tracker/record';
 import { RecordsRepository } from '../../tracker/records-repository';
-import { addingPeople, isContactOn, pageKey, type PersonRead } from './adding-people';
+import { addingPeople, besideView, pageKey, type PersonRead } from './adding-people';
 
 /* Adding a made-up person whose LinkedIn page is open beside the panel to an application. */
 
@@ -59,14 +59,14 @@ describe('the applications someone can be added to', () => {
     const opened = await people.open(7);
 
     const to = [
-      { id: port.id, named: 'Harbour Pilot', links: [] },
+      { id: port.id, named: 'Harbour Pilot', contacts: 0 },
       {
         id: freight.id,
         named: 'Cargo Planner at Northwind Freight',
         company: 'Northwind Freight',
-        links: [],
+        contacts: 0,
       },
-      { id: ferry.id, named: 'Deck Officer at Island Lines', company: 'Island Lines', links: [] },
+      { id: ferry.id, named: 'Deck Officer at Island Lines', company: 'Island Lines', contacts: 0 },
     ];
     expect(opened).toEqual({ is: 'card', person: READ.person, address: AMA, to, chosen: to[0] });
   });
@@ -87,32 +87,115 @@ describe('the applications someone can be added to', () => {
     expect(opened.is === 'card' && opened.to.map(({ id }) => id)).toEqual([port.id, ferry.id]);
   });
 
-  it('gives each one its contacts’ pages, a LinkedIn page by its own address', async () => {
+  it('says how many contacts each has, and leaves out the ones they’re on', async () => {
     const db = freshDb();
-    const { records, ferry } = await threeKept(db);
-    await records.add(ferry.id, 'contacts', {
-      name: 'Ama Mensah',
-      link: 'https://uk.linkedin.com/in/Ama-Mensah/overlay/contact-info/',
-    });
-    await records.add(ferry.id, 'contacts', { name: 'Esi Owusu', link: 'https://esi.example/' });
-    await records.add(ferry.id, 'contacts', { name: 'Ato Kwarteng' });
+    const { records, ferry, freight, port } = await threeKept(db);
+    await records.add(ferry.id, 'contacts', { name: 'Ama Mensah', link: AMA });
+    await records.add(freight.id, 'contacts', { name: 'Esi Owusu', link: 'https://esi.example/' });
+    await records.add(freight.id, 'contacts', { name: 'Ato Kwarteng' });
     const people = addingPeople(db, () => Promise.resolve(READ));
 
     const opened = await people.open(7);
 
-    const to = opened.is === 'card' ? opened.to.find(({ id }) => id === ferry.id) : undefined;
-    expect(to?.links).toEqual([AMA, 'https://esi.example/']);
-    expect(to !== undefined && isContactOn(to, AMA)).toBe(true);
+    expect(opened.is === 'card' && opened.to.map(({ id, contacts }) => [id, contacts])).toEqual([
+      [freight.id, 2],
+      [port.id, 0],
+    ]);
   });
+});
 
-  it('says whether there’s any', async () => {
+describe('what someone’s page says from its address', () => {
+  it('is nothing with no application, then where they can be added', async () => {
     const db = freshDb();
     const people = addingPeople(db, () => Promise.resolve(READ));
-    expect(await people.any()).toBe(false);
+    expect(await people.beside(AMA)).toEqual({ to: [] });
 
-    await threeKept(db);
+    const { ferry, freight, port } = await threeKept(db);
 
-    expect(await people.any()).toBe(true);
+    const { on, to } = await people.beside(AMA);
+    expect(on).toBeUndefined();
+    expect(to.map(({ id }) => id)).toEqual([port.id, freight.id, ferry.id]);
+  });
+
+  it('is where they’re a contact and who they are there, by their page however it’s written', async () => {
+    const db = freshDb();
+    const { records, ferry, freight, port } = await threeKept(db);
+    const kept = await records.add(ferry.id, 'contacts', {
+      name: 'Ama Mensah',
+      role: 'Met at the port',
+      link: 'https://uk.linkedin.com/in/Ama-Mensah/overlay/contact-info/',
+    });
+    const people = addingPeople(db, () => Promise.reject(new Error('Nothing is read.')));
+
+    const { on, to } = await people.beside(AMA);
+
+    expect(on).toEqual({
+      id: ferry.id,
+      named: 'Deck Officer at Island Lines',
+      contactId: kept?.id,
+      person: { name: 'Ama Mensah', headline: 'Met at the port' },
+    });
+    expect(to.map(({ id }) => id)).toEqual([port.id, freight.id]);
+  });
+
+  it('is the application changed last, of two they’re on', async () => {
+    const db = freshDb();
+    const { records, ferry, freight } = await threeKept(db);
+    await records.add(ferry.id, 'contacts', { name: 'Ama Mensah', link: AMA });
+    await records.add(freight.id, 'contacts', { name: 'Ama M.', link: AMA });
+    const people = addingPeople(db, () => Promise.resolve(READ));
+
+    const { on } = await people.beside(AMA);
+
+    expect(on?.id).toBe(freight.id);
+    expect(on?.person).toEqual({ name: 'Ama M.' });
+  });
+
+  it('is read again as the applications change', async () => {
+    const db = freshDb();
+    const { records, ferry } = await threeKept(db);
+    const view = besideView(
+      addingPeople(db, () => Promise.resolve(READ)),
+      AMA,
+    );
+    const stop = view.subscribe(() => undefined);
+    const now = () => {
+      const beside = view.value();
+      return typeof beside === 'object' ? beside.on?.id : beside;
+    };
+    await vi.waitFor(() => {
+      expect(view.value()).toBeTypeOf('object');
+    });
+    expect(now()).toBeUndefined();
+    await records.add(ferry.id, 'contacts', { name: 'Ama Mensah', link: AMA });
+    await vi.waitFor(() => {
+      expect(now()).toBe(ferry.id);
+    });
+    stop();
+  });
+
+  it('is “unread” while the applications can’t be, logged once', async () => {
+    const lines = logged();
+    let reads = 0;
+    const view = besideView(
+      {
+        beside: () => {
+          reads += 1;
+          return Promise.reject(new Error('Closed.'));
+        },
+      },
+      AMA,
+    );
+    const stop = view.subscribe(() => undefined);
+    await vi.waitFor(
+      () => {
+        expect(reads).toBeGreaterThan(1);
+      },
+      { timeout: 3_000 },
+    );
+    stop();
+    expect(view.value()).toBe('unread');
+    expect(lines).toEqual([['warn', 'Panel: whether someone’s a contact wasn’t read']]);
   });
 });
 
@@ -214,9 +297,11 @@ describe('adding them', () => {
     const to = opened.is === 'card' ? opened.to.find(({ id }) => id === ferry.id) : undefined;
     if (to === undefined || READ.person === undefined) throw new Error('No card');
 
-    expect(await people.add(to, { person: READ.person, address: AMA })).toEqual({ is: 'added' });
+    const added = await people.add(to, { person: READ.person, address: AMA });
 
-    expect((await records.get(ferry.id))?.contacts).toEqual([
+    const contacts = (await records.get(ferry.id))?.contacts;
+    expect(added).toEqual({ is: 'added', contactId: contacts?.[0]?.id });
+    expect(contacts).toEqual([
       {
         id: expect.any(String) as string,
         name: 'Ama Mensah',
@@ -232,7 +317,7 @@ describe('adding them', () => {
     const people = addingPeople(db, () => Promise.resolve(READ));
 
     await people.add(
-      { id: ferry.id, named: 'Deck Officer at Island Lines', links: [] },
+      { id: ferry.id, named: 'Deck Officer at Island Lines', contacts: 0 },
       { person: { name: 'Ama Mensah' }, address: AMA },
     );
 
@@ -247,7 +332,7 @@ describe('adding them', () => {
     const people = addingPeople(db, () => Promise.resolve(READ));
 
     const added = await people.add(
-      { id: ferry.id, named: 'Deck Officer at Island Lines', links: [] },
+      { id: ferry.id, named: 'Deck Officer at Island Lines', contacts: 0 },
       { person: { name: 'Ama Mensah' }, address: AMA },
     );
 
@@ -263,12 +348,44 @@ describe('adding them', () => {
     const lines = logged();
 
     const added = await people.add(
-      { id: ferry.id, named: 'Deck Officer at Island Lines', links: [] },
+      { id: ferry.id, named: 'Deck Officer at Island Lines', contacts: 0 },
       { person: { name: 'Ama Mensah' }, address: AMA },
     );
 
     expect(added).toEqual({ is: 'failed', error: ERRORS.personUnkept, gone: false });
     expect(lines).toEqual([['warn', 'Panel: E313, a contact wasn’t kept']]);
+  });
+});
+
+describe('taking them off again', () => {
+  it('takes off the contact the add made, and no other', async () => {
+    const db = freshDb();
+    const { records, ferry } = await threeKept(db);
+    await records.add(ferry.id, 'contacts', { name: 'Esi Owusu' });
+    const people = addingPeople(db, () => Promise.resolve(READ));
+    const added = await people.add(
+      { id: ferry.id, named: 'Deck Officer at Island Lines', contacts: 1 },
+      { person: { name: 'Ama Mensah' }, address: AMA },
+    );
+    if (added.is !== 'added') throw new Error('Not added');
+
+    expect(await people.takeOff(ferry.id, added.contactId)).toBe(true);
+
+    expect((await records.get(ferry.id))?.contacts.map(({ name }) => name)).toEqual(['Esi Owusu']);
+    // Gone already, they're off.
+    expect(await people.takeOff(ferry.id, added.contactId)).toBe(true);
+  });
+
+  it('says they stayed where the database failed, and logs why', async () => {
+    const db = freshDb();
+    const { ferry } = await threeKept(db);
+    const people = addingPeople(db, () => Promise.resolve(READ));
+    db.close();
+    const lines = logged();
+
+    expect(await people.takeOff(ferry.id, 'c1')).toBe(false);
+
+    expect(lines).toEqual([['warn', 'Panel: E316, a contact wasn’t taken off']]);
   });
 });
 

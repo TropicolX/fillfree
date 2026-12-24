@@ -8,7 +8,15 @@ import '../../ui/base.css';
 import { ERRORS } from '../../errors/errors';
 import { DashboardAddress } from '../../errors/Failure';
 import { SidePanel } from '../SidePanel';
-import type { AddingPeople, Added, Opened, PersonToAdd, ToAddTo } from './adding-people';
+import type {
+  AddingPeople,
+  Added,
+  Beside,
+  KnownOn,
+  Opened,
+  PersonToAdd,
+  ToAddTo,
+} from './adding-people';
 import type { Application, Seen } from './application';
 
 /* Adding a made-up person whose LinkedIn page is open beside the panel to an application. */
@@ -24,8 +32,8 @@ afterEach(() => {
 const DASHBOARD = 'chrome-extension://fillfree/dashboard.html';
 const AMA = 'https://www.linkedin.com/in/ama-mensah/';
 
-const FERRY: ToAddTo = { id: 'a1', named: 'Deck Officer at Island Lines', links: [] };
-const FREIGHT: ToAddTo = { id: 'a2', named: 'Cargo Planner at Northwind Freight', links: [] };
+const FERRY: ToAddTo = { id: 'a1', named: 'Deck Officer at Island Lines', contacts: 0 };
+const FREIGHT: ToAddTo = { id: 'a2', named: 'Cargo Planner at Northwind Freight', contacts: 2 };
 const OPENED: Extract<Opened, { is: 'card' }> = {
   is: 'card',
   person: { name: 'Ama Mensah', headline: 'Second Officer at Island Lines' },
@@ -44,14 +52,28 @@ function beside(seen: Seen) {
   } as unknown as Application;
 }
 
-/** A stand-in for adding people: each press and each add answered when the test says. */
-function peopleOf(any = true) {
+/** Her as a contact on the ferry's application, as she's kept there. */
+const ON: KnownOn = {
+  id: FERRY.id,
+  named: FERRY.named,
+  contactId: 'c1',
+  person: { name: 'Ama Mensah', headline: 'Met at the port' },
+};
+
+/**
+ * A stand-in for adding people: the page's address says what it's given, as it is now, and each
+ * press, each add and each Undo is answered when the test says.
+ */
+function peopleOf(beside: Beside | 'unread' = { to: [FERRY, FREIGHT] }) {
   const presses: number[] = [];
   const added: [ToAddTo, PersonToAdd][] = [];
+  const off: [string, string][] = [];
   let open: (opened: Opened) => void = () => undefined;
   let add: (answer: Added) => void = () => undefined;
+  let takeOff: (is: boolean) => void = () => undefined;
   const people: AddingPeople = {
-    any: () => Promise.resolve(any),
+    beside: () =>
+      beside === 'unread' ? Promise.reject(new Error('Closed.')) : Promise.resolve(beside),
     open: (tabId) => {
       presses.push(tabId);
       return new Promise((answer) => {
@@ -64,16 +86,26 @@ function peopleOf(any = true) {
         add = answer;
       });
     },
+    takeOff: (id, contactId) => {
+      off.push([id, contactId]);
+      return new Promise((answer) => {
+        takeOff = answer;
+      });
+    },
   };
   return {
     people,
     presses,
     added,
+    off,
     open: (opened: Opened) => {
       open(opened);
     },
     add: (answer: Added) => {
       add(answer);
+    },
+    takeOff: (is: boolean) => {
+      takeOff(is);
     },
   };
 }
@@ -97,11 +129,12 @@ const draw = (at: string, people: AddingPeople) => {
   });
 };
 
-const state = () => page.getByRole('region', { name: 'add them as a contact.' });
+const state = () => page.getByRole('region', { name: 'add this person.' });
 const offer = () => page.getByRole('button', { name: 'Add to an application' });
-const card = () => page.getByRole('region', { name: 'Add to an application' });
-const done = () => page.getByRole('region', { name: 'Added to an application' });
-const chosen = () => card().getByRole('button', { name: /Application/ });
+/** The card once it's hers. */
+const hers = () => page.getByRole('region', { name: 'Ama Mensah' });
+const chosen = () => hers().getByRole('button', { name: /Application/ });
+const addThem = () => page.getByRole('button', { name: 'Add them' });
 
 describe('adding someone from their LinkedIn page', () => {
   it('offers to add them in “Read Easy Apply”’s place, reading nothing until pressed', async () => {
@@ -112,72 +145,89 @@ describe('adding someone from their LinkedIn page', () => {
     await expect
       .element(state())
       .toMatchTextContent(
-        /^add them as a contact\.Their name and headline are read only when you press, and kept on the application you pick\./,
+        /^add this person\.Their name and headline are read only when you press, and kept on the application you pick\./,
       );
     expect(state().getByRole('button').elements()).toHaveLength(1);
     expect(presses).toEqual([]);
   });
 
   it('offers nothing with no application to add them to', async () => {
-    const { people } = peopleOf(false);
+    const { people } = peopleOf({ to: [] });
     draw(AMA, people);
 
     await expect
       .element(state())
       .toMatchTextContent(
-        /^add them as a contact\.Save a job, and you can add the people you find here to it\./,
+        /^add this person\.Save a job, and you can add the people you find here to it\.$/,
       );
     expect(state().getByRole('button').elements()).toHaveLength(0);
   });
 
-  it('shows who they are and the most recently changed application, and adds them there', async () => {
-    const { people, presses, added, open, add } = peopleOf();
+  it('becomes theirs at the press: who they are, which application, and the way back', async () => {
+    const { people, presses, open } = peopleOf();
     draw(AMA, people);
+    await expect.element(state()).toBeVisible();
+    const card = state().element();
     await offer().click();
     await expect.element(page.getByRole('button', { name: 'Reading…' })).toBeVisible();
     expect(presses).toEqual([7]);
 
     open(OPENED);
-    await expect.element(card().getByRole('heading')).toHaveFocus();
-    await expect.element(card()).toMatchTextContent(/Ama Mensah/);
-    await expect.element(card()).toMatchTextContent(/Second Officer at Island Lines/);
+    await expect.element(hers().getByRole('heading')).toHaveFocus();
+    // One card through all of it, not a card in another's place.
+    expect(hers().element()).toBe(card);
+    await expect.element(hers()).toMatchTextContent(/^Ama MensahSecond Officer at Island Lines/);
     await expect.element(chosen()).toMatchTextContent('Deck Officer at Island Lines');
-    expect(state().elements()).toHaveLength(0);
 
     // The keyboard goes from the heading to the application, then "Add them", "Cancel".
     await userEvent.tab();
     await expect.element(chosen()).toHaveFocus();
     await userEvent.tab();
-    await expect.element(card().getByRole('button', { name: 'Add them' })).toHaveFocus();
+    await expect.element(addThem()).toHaveFocus();
     await userEvent.tab();
-    await expect.element(card().getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    await expect.element(hers().getByRole('button', { name: 'Cancel' })).toHaveFocus();
+  });
 
-    await card().getByRole('button', { name: 'Add them' }).click();
-    const pending = card().getByRole('button', { name: 'Adding…' });
+  it('adds them there: the tick and where, the way to it, and Undo', async () => {
+    const { people, added, open, add } = peopleOf();
+    draw(AMA, people);
+    await offer().click();
+    open(OPENED);
+
+    await addThem().click();
+    const pending = hers().getByRole('button', { name: 'Adding…' });
     await expect.element(pending).toBeVisible();
     await pending.click({ force: true });
     expect(added).toEqual([[FERRY, { person: OPENED.person, address: AMA }]]);
 
-    add({ is: 'added' });
-    // Its heading says it's done, and the line where, in a contact's own words.
-    const said = done().getByRole('status');
+    add({ is: 'added', contactId: 'c1' });
+    const said = hers().getByRole('status');
     await expect
       .element(said)
-      .toMatchTextContent('Ama Mensah is a contact on Deck Officer at Island Lines.');
+      .toMatchTextContent('Added. That’s your first contact on Deck Officer at Island Lines.');
     await expect.element(said).toHaveFocus();
-    expect(card().elements()).toHaveLength(0);
     await expect
-      .element(done().getByRole('link', { name: 'Open it' }))
+      .element(hers().getByRole('link', { name: 'Open it' }))
       .toHaveAttribute('href', `${DASHBOARD}#/applications/a1`);
     expect(
-      done()
-        .getByRole('button', { name: /Application/ })
-        .elements(),
-    ).toHaveLength(0);
+      hers()
+        .getByRole('button')
+        .elements()
+        .map((button) => button.textContent),
+    ).toEqual(['Undo']);
+  });
 
-    await done().getByRole('button', { name: 'Done' }).click();
-    await expect.element(state().getByRole('heading')).toHaveFocus();
-    await expect.element(offer()).toBeVisible();
+  it('says how many contacts the application has now', async () => {
+    const { people, open, add } = peopleOf();
+    draw(AMA, people);
+    await offer().click();
+    open({ ...OPENED, chosen: FREIGHT });
+    await addThem().click();
+    add({ is: 'added', contactId: 'c3' });
+
+    await expect
+      .element(hers().getByRole('status'))
+      .toMatchTextContent('Added. That’s 3 contacts on Cargo Planner at Northwind Freight.');
   });
 
   it('adds them to another application chosen', async () => {
@@ -188,7 +238,7 @@ describe('adding someone from their LinkedIn page', () => {
 
     await chosen().click();
     await page.getByRole('option', { name: 'Cargo Planner at Northwind Freight' }).click();
-    await card().getByRole('button', { name: 'Add them' }).click();
+    await addThem().click();
 
     expect(added.map(([to]) => to)).toEqual([FREIGHT]);
   });
@@ -201,43 +251,149 @@ describe('adding someone from their LinkedIn page', () => {
     open({ ...OPENED, chosen: FREIGHT });
 
     await expect.element(chosen()).toMatchTextContent('Cargo Planner at Northwind Freight');
-    await card().getByRole('button', { name: 'Add them' }).click();
+    await addThem().click();
     expect(added.map(([to]) => to)).toEqual([FREIGHT]);
   });
 
-  it('says they’re a contact there already, over the way to them in the button’s place', async () => {
-    const { people, open } = peopleOf();
-    draw(AMA, people);
-    await offer().click();
-    const known = { ...FERRY, links: [AMA] };
-    open({ ...OPENED, to: [known, FREIGHT], chosen: known });
-
-    const already = card().getByRole('status');
-    await expect
-      .element(already)
-      .toMatchTextContent(/^Ama Mensah is a contact on Deck Officer at Island Lines\./);
-    await expect
-      .element(card().getByRole('link', { name: 'Open it' }))
-      .toHaveAttribute('href', `${DASHBOARD}#/applications/a1`);
-    expect(card().getByRole('button', { name: 'Add them' }).elements()).toHaveLength(0);
-
-    await chosen().click();
-    await page.getByRole('option', { name: 'Cargo Planner at Northwind Freight' }).click();
-    await expect.element(card().getByRole('button', { name: 'Add them' })).toBeVisible();
-    expect(card().getByRole('status').elements()).toHaveLength(0);
-  });
-
-  it('puts the state back at “Cancel”', async () => {
+  it('puts the offer back at “Cancel”', async () => {
     const { people, added, open } = peopleOf();
     draw(AMA, people);
     await offer().click();
     open(OPENED);
 
-    await card().getByRole('button', { name: 'Cancel' }).click();
+    await hers().getByRole('button', { name: 'Cancel' }).click();
 
     await expect.element(state().getByRole('heading')).toHaveFocus();
     await expect.element(offer()).toBeVisible();
     expect(added).toEqual([]);
+  });
+
+  describe('with one application to add them to', () => {
+    it('says which before the press, which adds them there with nothing to pick', async () => {
+      const { people, presses, added, open, add } = peopleOf({ to: [FERRY] });
+      draw(AMA, people);
+      await expect
+        .element(state())
+        .toMatchTextContent(
+          /^add this person\.Their name and headline are read only when you press, and kept on Deck Officer at Island Lines\.Add them$/,
+        );
+
+      await addThem().click();
+      await expect.element(page.getByRole('button', { name: 'Adding…' })).toBeVisible();
+      expect(presses).toEqual([7]);
+      open({ ...OPENED, to: [FERRY] });
+      await expect.poll(() => added).toEqual([[FERRY, { person: OPENED.person, address: AMA }]]);
+      add({ is: 'added', contactId: 'c1' });
+      await expect.element(hers().getByRole('status')).toHaveFocus();
+    });
+
+    it('asks which where there’s another by the press', async () => {
+      const { people, added, open } = peopleOf({ to: [FERRY] });
+      draw(AMA, people);
+      await addThem().click();
+      open(OPENED);
+
+      await expect.element(chosen()).toMatchTextContent('Deck Officer at Island Lines');
+      expect(added).toEqual([]);
+    });
+
+    it('says it couldn’t add them on the offer, which stays to try again', async () => {
+      const { people, open, added, add, presses } = peopleOf({ to: [FERRY] });
+      draw(AMA, people);
+      await addThem().click();
+      open({ ...OPENED, to: [FERRY] });
+      await expect.poll(() => added.length).toBe(1);
+      add({ is: 'failed', error: ERRORS.personUnkept, gone: false });
+
+      await expect
+        .element(state().getByRole('alert'))
+        .toHaveTextContent('fillfree couldn’t add them. Try again.');
+      await addThem().click();
+      expect(presses).toEqual([7, 7]);
+    });
+
+    it('puts the offer back at “Undo”', async () => {
+      const { people, off, open, added, add, takeOff } = peopleOf({ to: [FERRY] });
+      draw(AMA, people);
+      await addThem().click();
+      open({ ...OPENED, to: [FERRY] });
+      await expect.poll(() => added.length).toBe(1);
+      add({ is: 'added', contactId: 'c1' });
+      await hers().getByRole('button', { name: 'Undo' }).click();
+      expect(off).toEqual([['a1', 'c1']]);
+      takeOff(true);
+
+      await expect.element(state().getByRole('heading')).toHaveFocus();
+      await expect.element(addThem()).toBeVisible();
+    });
+  });
+
+  describe('“Undo”', () => {
+    it('takes them off and puts the pick back, the same one chosen', async () => {
+      const { people, off, open, add, takeOff } = peopleOf();
+      draw(AMA, people);
+      await offer().click();
+      open({ ...OPENED, chosen: FREIGHT });
+      await addThem().click();
+      add({ is: 'added', contactId: 'c1' });
+      await hers().getByRole('button', { name: 'Undo' }).click();
+      expect(off).toEqual([['a2', 'c1']]);
+      takeOff(true);
+
+      await expect.element(chosen()).toMatchTextContent('Cargo Planner at Northwind Freight');
+      await expect.element(hers().getByRole('heading')).toHaveFocus();
+      expect(hers().getByRole('status').elements()).toHaveLength(0);
+    });
+
+    it('says it couldn’t, and stays to try again', async () => {
+      const { people, off, open, add, takeOff } = peopleOf();
+      draw(AMA, people);
+      await offer().click();
+      open(OPENED);
+      await addThem().click();
+      add({ is: 'added', contactId: 'c1' });
+      const undo = hers().getByRole('button', { name: 'Undo' });
+      await undo.click();
+      takeOff(false);
+
+      await expect
+        .element(hers().getByRole('alert'))
+        .toHaveTextContent('fillfree couldn’t take them off. Try again.');
+      await expect.element(hers()).toMatchTextContent(/Code E316 · Report it/);
+      await undo.click();
+      expect(off).toHaveLength(2);
+      expect(hers().getByRole('alert').elements()).toHaveLength(0);
+    });
+  });
+
+  describe('someone who’s a contact already', () => {
+    it('opens on them as they’re kept, reading nothing', async () => {
+      const { people, presses } = peopleOf({ on: ON, to: [] });
+      draw(AMA, people);
+
+      await expect
+        .element(hers())
+        .toMatchTextContent(
+          /^Ama MensahMet at the portA contact on Deck Officer at Island Lines\.Open it/,
+        );
+      await expect
+        .element(hers().getByRole('link', { name: 'Open it' }))
+        .toHaveAttribute('href', `${DASHBOARD}#/applications/a1`);
+      expect(hers().getByRole('button').elements()).toHaveLength(0);
+      expect(presses).toEqual([]);
+    });
+
+    it('can be added to another application, from what’s kept of them', async () => {
+      const { people, presses, added } = peopleOf({ on: ON, to: [FREIGHT] });
+      draw(AMA, people);
+      await hers().getByRole('button', { name: 'Add to another application' }).click();
+
+      await expect.element(hers().getByRole('heading')).toHaveFocus();
+      await expect.element(chosen()).toMatchTextContent('Cargo Planner at Northwind Freight');
+      await addThem().click();
+      expect(added).toEqual([[FREIGHT, { person: ON.person, address: AMA }]]);
+      expect(presses).toEqual([]);
+    });
   });
 
   it.each([
@@ -258,16 +414,10 @@ describe('adding someone from their LinkedIn page', () => {
     expect(state().getByRole('alert').elements()).toHaveLength(0);
   });
 
-  it('says there’s nowhere to add them where none is left at the press', async () => {
-    const { people, open } = peopleOf();
+  it('offers the press, which asks again, where the applications can’t be read', async () => {
+    const { people } = peopleOf('unread');
     draw(AMA, people);
-    await offer().click();
-
-    open({ is: 'none' });
-
-    await expect.element(state()).toMatchTextContent(/Save a job, and you can add the people/);
-    await expect.element(state().getByRole('heading')).toHaveFocus();
-    expect(state().getByRole('button').elements()).toHaveLength(0);
+    await expect.element(offer()).toBeVisible();
   });
 
   it('says it couldn’t add them under the buttons, which stay to try again', async () => {
@@ -275,18 +425,18 @@ describe('adding someone from their LinkedIn page', () => {
     draw(AMA, people);
     await offer().click();
     open(OPENED);
-    await card().getByRole('button', { name: 'Add them' }).click();
+    await addThem().click();
 
     add({ is: 'failed', error: ERRORS.personUnkept, gone: false });
 
     await expect
-      .element(card().getByRole('alert'))
+      .element(hers().getByRole('alert'))
       .toHaveTextContent('fillfree couldn’t add them. Try again.');
-    await expect.element(card()).toMatchTextContent(/Code E313 · Report it/);
+    await expect.element(hers()).toMatchTextContent(/Code E313 · Report it/);
     await expect.element(chosen()).toMatchTextContent('Deck Officer at Island Lines');
-    await card().getByRole('button', { name: 'Add them' }).click();
+    await addThem().click();
     expect(added).toHaveLength(2);
-    expect(card().getByRole('alert').elements()).toHaveLength(0);
+    expect(hers().getByRole('alert').elements()).toHaveLength(0);
   });
 
   it('takes an application gone meanwhile off the list, and chooses the next', async () => {
@@ -294,7 +444,7 @@ describe('adding someone from their LinkedIn page', () => {
     draw(AMA, people);
     await offer().click();
     open(OPENED);
-    await card().getByRole('button', { name: 'Add them' }).click();
+    await addThem().click();
 
     add({ is: 'failed', error: ERRORS.personUnkept, gone: true });
 
@@ -308,7 +458,7 @@ describe('adding someone from their LinkedIn page', () => {
     draw(AMA, people);
     await offer().click();
     open(OPENED);
-    await expect.element(card()).toBeVisible();
+    await expect.element(hers()).toBeVisible();
 
     root?.render(
       createElement(
@@ -327,7 +477,7 @@ describe('adding someone from their LinkedIn page', () => {
     );
 
     await expect.element(offer()).toBeVisible();
-    expect(card().elements()).toHaveLength(0);
+    expect(hers().elements()).toHaveLength(0);
   });
 
   it('keeps “Read Easy Apply” on a job’s page', async () => {
@@ -336,5 +486,28 @@ describe('adding someone from their LinkedIn page', () => {
 
     await expect.element(page.getByRole('button', { name: 'Read Easy Apply' })).toBeVisible();
     expect(offer().elements()).toHaveLength(0);
+  });
+
+  it('holds a long name, headline and application inside the card at its narrowest', async () => {
+    const { people } = peopleOf({
+      on: {
+        ...ON,
+        named:
+          'Senior Harbour Operations and Vessel Traffic Coordination Lead at Brightwater Ports',
+        person: {
+          name: 'Venkatanarasimharajuvaripeta Oyelaran-Featherstonehaugh',
+          headline: 'Talent Partner, Marine and Offshore, at Brightwater Ports and Harbours Group',
+        },
+      },
+      to: [FREIGHT],
+    });
+    draw(AMA, people);
+    const card = page.getByRole('region', { name: /^Venkata/ });
+    await expect.element(card).toBeVisible();
+    const element = card.element() as HTMLElement;
+    for (const width of [288, 448]) {
+      element.style.width = `${String(width)}px`;
+      expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth);
+    }
   });
 });

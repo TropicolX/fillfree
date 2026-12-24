@@ -40,8 +40,8 @@ export function KeptTick() {
 }
 
 /**
- * The way to an application's page in the dashboard, in a tab of its own: link-style, or a pill
- * where it's the main way on. `inLine` where it ends a line of words, in that line's type.
+ * The way to an application's page in the dashboard, in a tab of its own: link-style, or the
+ * brand card's pill where it's the main way on. `inLine` where it ends a line of words, in that line's type.
  */
 export function OpenIt({
   id,
@@ -49,7 +49,7 @@ export function OpenIt({
   inLine = false,
 }: {
   id: string;
-  variant?: 'link' | 'secondary';
+  variant?: 'link' | 'cta';
   inLine?: boolean;
 }) {
   const dashboard = useContext(DashboardAddress);
