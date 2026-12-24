@@ -145,7 +145,7 @@ test('a second file leaves the bar’s segment done while its boxes are written 
   await expect(segment).toHaveAttribute('data-state', 'done');
   // The first read's words in the boxes: while a file is read they give way to bars, and the
   // second read's are drawn afresh, so a new one says it has landed.
-  const words = zone.locator('dd > [class*="_value_"]').first();
+  const words = zone.locator('dd > [class*="_mark_"]').first();
   const first = await words.elementHandle();
   await input.setInputFiles({
     name: 'second.pdf',
@@ -153,7 +153,7 @@ test('a second file leaves the bar’s segment done while its boxes are written 
     buffer: await readFile('src/resume/fixtures/alex-rivera.pdf'),
   });
   await page.waitForFunction((old) => {
-    const now = document.querySelector('dd > [class*="_value_"]');
+    const now = document.querySelector('dd > [class*="_mark_"]');
     return now !== null && now !== old;
   }, first);
   // The step was already done, so its segment stays so while the second file is written in.
