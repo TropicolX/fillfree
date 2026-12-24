@@ -2712,6 +2712,8 @@ describe('the feed’s list as a press changes it', () => {
     tokens.setProperty('--duration-base', '60s');
     tokens.setProperty('--duration-quick', '30s');
     history.replaceState(null, '', '#/jobs');
+    // Wide enough that what to do with a search is one line over the list, not two.
+    await page.viewport(700, 900);
   });
   afterEach(async () => {
     tokens.removeProperty('--duration-base');
@@ -2788,6 +2790,8 @@ describe('the feed’s list as a press changes it', () => {
 
     // Cleared, the ones back fade up in the room the others leave.
     for (const each of document.getAnimations()) each.finish();
+    // The ones that faded go a frame later: until then their rows are still in the list.
+    await expect.poll(() => list.childElementCount).toBe(2);
     await userEvent.type(role(), '{Backspace}');
     await expect.poll(() => rows().elements().length).toBe(4);
     expect(going(rowOf('Harbour Pilot'))).toEqual(from('translate(0px, -96px)'));
