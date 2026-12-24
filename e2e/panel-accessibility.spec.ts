@@ -206,6 +206,10 @@ for (const colorScheme of SCHEMES) {
     const told = story.card.getByLabel('Tell me what happened, like you’d tell a friend.');
     await expect(told).toBeVisible();
     await check(story.panel, `the story card, telling it, ${colorScheme}`);
+    await story.card.getByRole('button', { name: 'Back' }).click();
+    await expect(story.card.getByRole('button', { name: 'Keep it' })).toBeVisible();
+    await check(story.panel, `the story card, gone back on, ${colorScheme}`);
+    await story.card.getByRole('button', { name: 'Keep it' }).click();
     await told.fill('The crew was short on the night run and the skipper was stuck');
     await story.card.getByRole('button', { name: 'Next' }).click();
     await story.card

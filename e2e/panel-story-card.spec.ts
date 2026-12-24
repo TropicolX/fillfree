@@ -24,16 +24,19 @@ const WRITTEN =
 
 /**
  * Their Anthropic key's stand-in as the side panel asks it: the facts it hears in a story, and
- * the answer it writes from one. Gives back the body of each request to write an answer.
+ * the answer it writes from one. Gives back the body of each request to write an answer, and of
+ * each to hear a story.
  */
 async function serveAnthropic(panel: Page) {
   const writings: string[] = [];
+  const hearings: string[] = [];
   await panel.route('https://api.anthropic.com/**', async (route: Route) => {
     const body = JSON.stringify(route.request().postDataJSON());
     const format = JSON.stringify(
       (route.request().postDataJSON() as { output_config?: unknown }).output_config ?? {},
     );
     if (format.includes('"parts"')) writings.push(body);
+    if (format.includes('"facts"')) hearings.push(body);
     const answer = format.includes('"facts"')
       ? { facts: HEARD }
       : format.includes('"parts"')
@@ -41,7 +44,7 @@ async function serveAnthropic(panel: Page) {
         : {};
     await route.fulfill({ json: message([{ type: 'text', text: JSON.stringify(answer) }]) });
   });
-  return writings;
+  return { writings, hearings };
 }
 
 /**
@@ -63,11 +66,11 @@ async function atTheStoryCard(
   await putSetting(page, 'twoVersionsShown', 3);
   await before();
   const { panel, job } = await panelBeside(context, extensionId, GREENHOUSE_STORY);
-  const writings = await serveAnthropic(panel);
+  const asked = await serveAnthropic(panel);
   await panel.getByRole('button', { name: 'Fill it' }).click();
   await expect(runStatus(panel)).toHaveText(/^Filled/);
   await skipTo(panel, LED);
-  return { panel, job, writings, card: cardIn(panel) };
+  return { panel, job, ...asked, card: cardIn(panel) };
 }
 
 test.use({ grantedSites: [API_SITES.anthropic] });
@@ -99,7 +102,7 @@ test('tells a story on the story card, checks its facts, and fills in its questi
   page,
   extensionId,
 }) => {
-  const { panel, job, writings, card } = await atTheStoryCard(context, page, extensionId);
+  const { panel, job, writings, hearings, card } = await atTheStoryCard(context, page, extensionId);
 
   // Sparks for taking the lead, never the question again, and the places from the resume: each
   // with the number that picks it.
@@ -141,6 +144,18 @@ test('tells a story on the story card, checks its facts, and fills in its questi
 
   // What their AI heard, with the one it added taken out.
   await card.getByRole('button', { name: 'Remove saved the crossing' }).click();
+
+  // Back over how it ended, to change it, and on again: what was heard is as they left it, and the
+  // story isn't sent to their AI a second time.
+  await card.getByRole('button', { name: 'Back' }).click();
+  await expect(card.getByRole('button', { name: 'Shipped on time' })).toHaveAttribute(
+    'data-picked',
+  );
+  await card.getByRole('button', { name: 'Late but better' }).click();
+  await factsHeard(card);
+  await expect(card.getByRole('button', { name: 'Fix ran the handover' })).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Remove saved the crossing' })).toHaveCount(0);
+  expect(hearings).toHaveLength(1);
   await card.getByRole('button', { name: 'These are right' }).click();
 
   // The payoff: its question's card, with the answer written from the story and named by it.
@@ -152,7 +167,8 @@ test('tells a story on the story card, checks its facts, and fills in its questi
   expect(writings).toHaveLength(1);
   expect(writings[0]).toContain('crew short on the night run');
   expect(writings[0]).toContain('ran the handover');
-  expect(writings[0]).toContain('Shipped on time');
+  expect(writings[0]).toContain('Late but better');
+  expect(writings[0]).not.toContain('Shipped on time');
   expect(writings[0]).not.toContain('saved the crossing');
 
   await card.getByRole('button', { name: 'Fill it in' }).click();

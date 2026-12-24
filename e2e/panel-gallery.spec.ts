@@ -284,6 +284,13 @@ for (const scheme of SCHEMES) {
     const told = story.card.getByLabel('Tell me what happened, like you’d tell a friend.');
     await expect(told).toBeVisible();
     await shoot(story.panel, scheme, 'story-telling');
+    // A step gone back to, with what it was given.
+    await story.card.getByRole('button', { name: 'Back' }).click();
+    const parcel = story.card.getByRole('button', { name: 'Parcel' });
+    await expect(parcel).toHaveAttribute('data-picked');
+    await shoot(story.panel, scheme, 'story-back');
+    await story.card.getByRole('button', { name: 'Keep it' }).click();
+    await expect(told).toBeVisible();
     await told.fill(
       'A week before the holiday rush the driver app’s route screen kept crashing, and the lead who owned it was off sick',
     );
