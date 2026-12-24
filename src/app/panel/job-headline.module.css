@@ -1,0 +1,16 @@
+/* A job as the headline of the panel's head card (DESIGN.md, "A job on LinkedIn gets the head card,
+   and keeps it"). */
+
+/* A long title, a size down from the headline's, so it's a few lines beside its score and not a
+   wall of them. */
+.long {
+  font: var(--type-asked);
+  letter-spacing: var(--type-asked-tracking);
+}
+
+/* The score's room, its tile over its bar, kept while it's worked out. */
+.room {
+  display: block;
+  inline-size: var(--fit-tile);
+  block-size: calc(var(--fit-tile) + var(--space-2) + var(--fit-bar-height));
+}

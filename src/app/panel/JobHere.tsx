@@ -1,24 +1,24 @@
-import { useEffect, useRef, useState, type ComponentProps } from 'react';
-import { STRONG_FIT } from '../../jobs/fit/fit';
+import { useEffect, useRef, useState } from 'react';
 import { linkedInJobAddress } from '../../page/posting/linkedin-job';
 import { siteNamed } from '../../report/report';
 import { STAGE_NAMES } from '../applications/board';
 import { Highlighter } from '../../ui/components/Brand';
 import { Button } from '../../ui/components/Button';
-import { FitScore } from '../../ui/components/Progress';
 import type { Speech } from '../../ui/components/SayIt';
 import { EmptyState } from '../../ui/components/States';
 import tap from '../../ui/components/tap-card.module.css';
 import type { FitHere } from './fit-here';
 import { HowYouFit } from './HowYouFit';
 import styles from './job-here.module.css';
-import { JobSaved, KeptTick, OpenIt } from './JobSaved';
+import { jobHeadline } from './job-headline';
+import { KeptTick, OpenIt, savedCard } from './JobSaved';
 import { useExplained, type LinkedInUse } from './linkedin-use';
 import { SaveButton, Unsaved } from './SaveJobOffer';
 import type { KeptJob, Saving } from './saving';
 import { useFitOf } from './use-fit-of';
 import { useSaveJob, type SaveJob } from './use-save-job';
 import { Ways } from './Ways';
+import { WhyOnSave } from './WhyOnSave';
 
 /**
  * The button that reads LinkedIn's Easy Apply, named for the form it reads: on a job's page there's
@@ -31,9 +31,6 @@ export const READ_EASY_APPLY = 'Read Easy Apply';
 // nor the button's name a line in its middle.
 const ASK = 'Open Easy Apply on the job, then press “Read Easy Apply” here.';
 const OR_SAVE = `${ASK} Or save the job for later.`;
-
-/** The longest title set at the headline's size: a longer one is a size down. */
-const MOST_AT_FULL = 24;
 
 /** The job beside the panel as far as it's kept, with how they fit it: none of either where not. */
 interface Known {
@@ -58,8 +55,9 @@ function useKnown(save: SaveJob, fit: FitHere | null | undefined): Known | undef
 /**
  * A job on LinkedIn, on the panel's head card (DESIGN 7, "A job on LinkedIn gets the head card,
  * and keeps it"): "Read Easy Apply" and "Save this job"; or, kept already, which is known from the
- * page's address alone, the job itself, with how they fit it under the card. Saved, it takes the
- * card's place until "Skip" or "Done". With no job open there's nothing to save.
+ * page's address alone, the job itself, with how they fit it under the card; or just saved, the job
+ * as it was read, with what drew them to it under the card till "Skip" or "Done". With no job open
+ * there's nothing to save.
  */
 export function JobHere({
   tabId,
@@ -89,16 +87,14 @@ export function JobHere({
   );
   const known = useKnown(save, fit);
   const { explain, used } = useExplained(linkedIn, 'job', page);
+  // The same card in every state, so what's in it moves and it stays.
   if (save.pressed.is === 'saved') {
+    const { job } = save.pressed;
     return (
-      <JobSaved
-        job={save.pressed.job}
-        fitOf={saving?.fitOf}
-        keepWhy={save.keepWhy}
-        speech={speech}
-        undo={save.undo}
-        onDone={save.done}
-      />
+      <>
+        <EmptyState turns {...savedCard(job, fit, save.undo)} />
+        <WhyOnSave keep={(why) => save.keepWhy(job.id, why)} speech={speech} onDone={save.done} />
+      </>
     );
   }
   // Until it's known whether they've used it, nothing: the sentence would show and then go.
@@ -120,7 +116,9 @@ export function JobHere({
       <>
         <EmptyState
           turns
-          {...headOf(kept, known.fit)}
+          {...(kept.title === ''
+            ? { title: YOU_START }
+            : jobHeadline(kept.title, kept.company, known.fit))}
           after={
             <>
               <Stands job={kept} focus={save.back} />
@@ -144,21 +142,23 @@ export function JobHere({
     },
   };
   return (
-    <EmptyState
-      turns
-      title={save.offered && !explain ? FILL_OR_SAVE : YOU_START}
-      after={
-        <>
-          <Ways>
-            {read}
-            {save.offered && <SaveButton save={saves} variant="link" />}
-          </Ways>
-          <Unsaved save={save} site={siteNamed(page)} />
-        </>
-      }
-    >
-      {explain ? (save.offered ? OR_SAVE : ASK) : undefined}
-    </EmptyState>
+    <>
+      <EmptyState
+        turns
+        title={save.offered && !explain ? FILL_OR_SAVE : YOU_START}
+        after={
+          <>
+            <Ways>
+              {read}
+              {save.offered && <SaveButton save={saves} variant="link" />}
+            </Ways>
+            <Unsaved save={save} site={siteNamed(page)} />
+          </>
+        }
+      >
+        {explain ? (save.offered ? OR_SAVE : ASK) : undefined}
+      </EmptyState>
+    </>
   );
 }
 
@@ -175,24 +175,6 @@ const FILL_OR_SAVE = (
     <Highlighter size="title">fill</Highlighter> it, or save it.
   </>
 );
-
-/**
- * A kept job as the card's head: its title, its company, and its fit score at their right. An
- * application begun by an answer has no listing, so no name to show.
- */
-function headOf(
-  { title, company }: KeptJob,
-  fit: FitHere | null,
-): Pick<ComponentProps<typeof EmptyState>, 'title' | 'children' | 'aside'> {
-  if (title === '') return { title: YOU_START };
-  return {
-    title: title.length > MOST_AT_FULL ? <span className={styles['long']}>{title}</span> : title,
-    children: company,
-    ...(fit !== null && {
-      aside: <FitScore score={fit.score} strong={fit.score >= STRONG_FIT} size="head" />,
-    }),
-  };
-}
 
 /** Where a kept job stands. Back from the job just saved, it takes the focus, so it's read out. */
 function Stands({ job, focus }: { job: KeptJob; focus: boolean }) {

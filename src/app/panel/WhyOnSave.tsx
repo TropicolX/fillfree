@@ -101,7 +101,12 @@ export function WhyOnSave({
   const why = whyOf(drew, line);
   const { now, failed } = useKeptAsTheyGo(why, keep);
   return (
-    <div className={`${card['card'] ?? ''} ${styles['why'] ?? ''}`} data-ground="attention">
+    // As far in as the job just saved, so it comes from the right with it.
+    <div
+      className={`${card['card'] ?? ''} ${styles['why'] ?? ''}`}
+      data-ground="attention"
+      data-depth={1}
+    >
       {/* The question, and why it's asked now, before the chips that answer it. */}
       <div className={styles['asked']}>
         <Asked as="h3" id={asked}>
