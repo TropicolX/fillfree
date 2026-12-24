@@ -1,0 +1,42 @@
+/* What a card that asks the person says first: whose the question is, and the question as its
+   headline (DESIGN 7, "A question gets the panel's room"). */
+
+.forYou {
+  margin: 0;
+  color: var(--attention-title);
+  font: var(--type-small-strong);
+}
+
+/* A label on what's under it, near it. */
+.forYou:has(+ :is(h2, p)) {
+  margin-block-end: calc(var(--space-1) - var(--space-2-5));
+}
+
+/* The form's own words, which can hold a URL or other long unbroken text. 16px over what answers it,
+   the card's own gap and this. */
+.asked {
+  margin: 0 0 calc(var(--space-4) - var(--space-2-5));
+  color: var(--panel-text);
+  font: var(--type-asked);
+  letter-spacing: var(--type-asked-tracking);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+/* Too long to take in at a glance, so it's set to be read. */
+.asked[data-long] {
+  font: var(--type-asked-long);
+  letter-spacing: normal;
+}
+
+/* Being answered in steps, it's what the step's own question is for. */
+.asked[data-answered] {
+  margin-block-end: 0;
+  font: var(--type-question);
+  letter-spacing: normal;
+}
+
+/* A line about the question, such as the form's hint, stays with it. */
+.asked:has(+ p) {
+  margin-block-end: 0;
+}

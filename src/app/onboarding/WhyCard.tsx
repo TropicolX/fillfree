@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useGrow } from '../../ui/grow';
 import { ToggleButton, ToggleButtonGroup, type Key } from 'react-aria-components';
+import { Asked, ForYou } from '../../ui/components/Asked';
 import { ChipCheck } from '../../ui/components/ChipCheck';
 import { Button } from '../../ui/components/Button';
 import { LandsOver, useDraftLanding } from '../../ui/components/DraftLanding';
@@ -140,12 +141,10 @@ export function WhyCard({
   const [choices, scrolled] = useScrolled();
   const heading = (
     <>
-      <h3 id={title} className={card['title']}>
-        One for you
-      </h3>
-      <p id={asked} className={card['question']}>
+      <ForYou as="h3" id={title} />
+      <Asked as="p" id={asked}>
         {question}
-      </p>
+      </Asked>
     </>
   );
   if (saved !== undefined) {

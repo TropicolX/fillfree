@@ -194,6 +194,10 @@ const PAIRS: [string, string, number][] = [
   ['--accent', '--menu-hover', NON_TEXT],
   ['--focus', '--menu-hover', NON_TEXT],
   ['--panel', '--panel-text', TEXT],
+  // A pill or a chip to press: its words, the number in its ring, and its edge.
+  ['--panel-text', '--lifted', TEXT],
+  ['--panel-muted', '--lifted', TEXT],
+  ['--input-border', '--lifted', NON_TEXT],
   ['--focus-on-inverse', '--panel-text', NON_TEXT],
   // The practice run's made-up employer's page, and fillfree's marks on it.
   ['--site-text', '--site', TEXT],

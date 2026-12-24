@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { ToggleButton, ToggleButtonGroup, type Key } from 'react-aria-components';
+import { Asked } from '../../ui/components/Asked';
 import { ChipCheck } from '../../ui/components/ChipCheck';
 import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
@@ -103,9 +104,9 @@ export function WhyOnSave({
     <div className={`${card['card'] ?? ''} ${styles['why'] ?? ''}`} data-ground="attention">
       {/* The question, and why it's asked now, before the chips that answer it. */}
       <div className={styles['asked']}>
-        <h3 id={asked} className={card['question']}>
-          {DREW?.prompt}
-        </h3>
+        <Asked as="h3" id={asked}>
+          {DREW?.prompt ?? ''}
+        </Asked>
         <p id={reason} className={tap['from']}>
           For when the job’s form asks why you want it.
         </p>

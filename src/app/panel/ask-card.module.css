@@ -4,7 +4,7 @@
 
 /* What the question is part of, where the form groups it: "Home address" over "Line 2". */
 .about {
-  margin: 0;
+  margin: 0 0 calc(var(--space-1) - var(--space-2-5));
   color: var(--attention-caption);
   font: var(--type-label);
   overflow-wrap: anywhere;

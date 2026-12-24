@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { PlantedInstruction } from '../../ai/planted-instructions';
 import { ToggleButton, ToggleButtonGroup, type Key } from 'react-aria-components';
+import { Asked, ForYou } from '../../ui/components/Asked';
 import { ChipCheck } from '../../ui/components/ChipCheck';
 import { hookKey } from '../../research/ai-hooks';
 import { Button } from '../../ui/components/Button';
@@ -265,14 +266,12 @@ export function TapCard({
     inside === undefined ? (
       <>
         <div className={card['head']}>
-          <p id={title} className={card['title']}>
-            One for you
-          </p>
+          <ForYou id={title} />
           {menu}
         </div>
-        <h2 id={asked} ref={asking} tabIndex={-1} className={card['question']}>
+        <Asked id={asked} heading={asking}>
           {question}
-        </h2>
+        </Asked>
       </>
     ) : (
       <div className={card['head']}>

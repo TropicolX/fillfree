@@ -20,7 +20,7 @@
 
   /* Round ends at its 56px, and a rounded box, not an oval, when its words wrap. */
   border-radius: calc(var(--answer-height) / 2);
-  background-color: var(--panel);
+  background-color: var(--lifted);
   color: var(--panel-text);
   font: var(--type-answer);
   text-align: left;
