@@ -36,11 +36,13 @@ import {
   resumeVisit,
   shownFirst,
 } from '../../app/onboarding/steps';
+import { logger } from '../../lib/logger';
 import { saveFile } from '../../lib/save-file';
 import { documentFaces } from '../../app/documents/document-faces';
 import { allowanceToday } from '../../app/applications/allowance-today';
 import { queueActions } from '../../app/applications/queue-actions';
 import { queueControl } from '../../app/applications/queue-control';
+import { FeedNews } from '../../background/feed';
 import { QueueNews, queueSession } from '../../background/queue';
 import { createClient } from '../../messaging/protocol';
 import { runtimeTransport } from '../../messaging/transports';
@@ -626,7 +628,13 @@ async function start() {
     browser: browserOf(navigator.userAgent),
     employers: {
       read: () => settings.get('feedEmployers'),
-      keep: (list) => settings.set('feedEmployers', [...list]),
+      // The feed reads one just added now, not at its next turn, with nobody waiting on it here.
+      keep: async (list) => {
+        await settings.set('feedEmployers', [...list]);
+        createClient(FeedNews, runtimeTransport)('employersChanged', {}).catch((error: unknown) => {
+          logger.warn('Settings: the feed wasn’t told its employers changed', error);
+        });
+      },
       employerAt: (address) => employerAt(address),
     },
     feed: {
