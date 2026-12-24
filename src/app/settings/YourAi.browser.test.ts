@@ -215,9 +215,13 @@ describe('settings’ “Your AI”', () => {
     expect(dialog.element().textContent).toContain(
       'With no AI connected, fillfree still fills everything it knows and asks you the rest.',
     );
+    // What there is to do with one is said only while there's one.
+    const toDo = page.getByText('Check that it works, or choose another.', { exact: false });
+    await expect.element(toDo).toBeInTheDocument();
     await userEvent.click(dialog.getByRole('button', { name: 'Remove' }));
     await expect.element(page.getByText('No AI connected.', { exact: false })).toBeVisible();
     expect(rows().all()).toHaveLength(0);
+    await expect.element(toDo).not.toBeInTheDocument();
   });
 
   it('the ChatGPT plan’s is “Sign out”, and says it’s signed out once OpenAI confirms it', async () => {

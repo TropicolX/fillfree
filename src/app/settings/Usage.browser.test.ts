@@ -243,6 +243,8 @@ describe('settings’ “Usage”', () => {
   it('isn’t there with no AI and nothing asked of one', async () => {
     const { asked } = show([]);
     await expect.poll(() => asked.latest).toHaveLength(1);
+    // Read, and drawn with what it read.
+    await new Promise((drawn) => setTimeout(drawn, 50));
     await expect.element(section()).not.toBeInTheDocument();
   });
 
