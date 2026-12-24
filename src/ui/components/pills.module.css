@@ -10,11 +10,9 @@
 .pill {
   position: relative;
   display: flex;
-  gap: var(--space-3);
-  align-items: center;
   min-height: var(--answer-height);
   box-sizing: border-box;
-  padding: var(--space-2) var(--space-4-5) var(--space-2) var(--space-3);
+  padding: 0;
 
   /* A field's edge, at 3:1, as a chip's: beside the picked one, filled, it's all that says the
      others can be picked. */
@@ -22,12 +20,22 @@
 
   /* Round ends at its 56px, and a rounded box, not an oval, when its words wrap. */
   border-radius: calc(var(--answer-height) / 2);
-  background: var(--panel);
+  background-color: var(--panel);
   color: var(--panel-text);
   font: var(--type-answer);
   text-align: left;
   cursor: pointer;
   transition: border-color var(--duration-quick) var(--ease-out);
+}
+
+/* All of the pill inside its edge, and what's in it: what a pick's sweep is drawn on. */
+.face {
+  display: flex;
+  flex: 1;
+  gap: var(--space-3);
+  align-items: center;
+  min-width: 0;
+  padding: var(--space-2) var(--space-4-5) var(--space-2) var(--space-3);
 }
 
 .pill[data-hovered] {
@@ -43,7 +51,7 @@
 .pill[data-picked],
 .pill[data-selected] {
   border-color: var(--primary);
-  background: var(--primary);
+  background-color: var(--primary);
   color: var(--on-primary);
 }
 
@@ -66,38 +74,6 @@
   border-radius: var(--radius-pill);
   color: var(--panel-muted);
   font: var(--type-label);
-}
-
-/* The answer just picked, being saved: its fill sweeps in from the left behind its words, which
-   take the fill's colour as it passes (SPEC 4.1's small moment). With reduced motion it's filled at
-   once, as a picked answer is. */
-.pill[data-landing] {
-  isolation: isolate;
-  overflow: hidden;
-  background: var(--panel);
-  animation: pick-words var(--moment-pick) var(--ease-out) both;
-}
-
-.pill[data-landing]::before {
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background: var(--primary);
-  content: '';
-  transform-origin: left center;
-  animation: pick-fill var(--moment-pick) var(--ease-out) both;
-}
-
-@keyframes pick-fill {
-  from {
-    transform: scaleX(0);
-  }
-}
-
-@keyframes pick-words {
-  from {
-    color: var(--panel-text);
-  }
 }
 
 .pill[data-picked] .number,

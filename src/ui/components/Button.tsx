@@ -6,6 +6,7 @@ import {
   type LinkProps,
 } from 'react-aria-components';
 import styles from './button.module.css';
+import taking from './taking.module.css';
 
 /**
  * primary: the one main action in a panel (full width in its footer).
@@ -95,7 +96,7 @@ export function Button({
         styles[variant],
         destructive ? styles['destructive'] : '',
         inLine ? styles['inLine'] : '',
-        picked ? styles['picked'] : '',
+        picked ? `${styles['picked'] ?? ''} ${taking['taking'] ?? ''}` : '',
         compact ? styles['compact'] : '',
       ]
         .join(' ')
@@ -106,8 +107,16 @@ export function Button({
           <rect x="1" y="1" width="10" height="10" rx="3" />
         </svg>
       )}
-      {/* A link shows focus on its words, not round its 44px target (base.css), so they get a box. */}
-      {variant === 'link' ? <span data-words>{children}</span> : children}
+      {variant === 'answer' ? (
+        <span className={`${styles['face'] ?? ''} ${picked ? (taking['letters'] ?? '') : ''}`}>
+          {children}
+        </span>
+      ) : variant === 'link' ? (
+        // A link shows focus on its words, not round its 44px target (base.css), so they get a box.
+        <span data-words>{children}</span>
+      ) : (
+        children
+      )}
     </AriaButton>
   );
 }

@@ -13,7 +13,7 @@ function colourOf(token: string, where: Element): string {
  * taken) and its words.
  */
 export const lookOf = (answer: Element) => ({
-  fill: getComputedStyle(answer, '::before').backgroundColor,
+  fill: getComputedStyle(answer).backgroundColor,
   words: getComputedStyle(answer).color,
 });
 

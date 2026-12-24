@@ -4,6 +4,7 @@ import { at, pickTime } from './moment';
 import moment from './moment.module.css';
 import { stacked, type PillChoice } from './pill-choices';
 import styles from './pills.module.css';
+import taking from './taking.module.css';
 
 /**
  * Whether a key is meant for something else: a field being typed in, or an overlay or a widget
@@ -102,7 +103,7 @@ export function Pills({
       {choices.map(({ id, words }, index) => (
         <Button
           key={id}
-          className={styles['pill']}
+          className={`${styles['pill'] ?? ''} ${lands && taken === id ? (taking['taking'] ?? '') : ''}`}
           data-picked={taken === id || undefined}
           data-landing={(lands && taken === id) || undefined}
           // React Aria's buttons pass on only some aria attributes, and not this one.
@@ -113,20 +114,24 @@ export function Pills({
             pick(id);
           }}
         >
-          <span className={styles['number']} aria-hidden="true">
-            {index + 1}
+          <span
+            className={`${styles['face'] ?? ''} ${lands && taken === id ? (taking['letters'] ?? '') : ''}`}
+          >
+            <span className={styles['number']} aria-hidden="true">
+              {index + 1}
+            </span>
+            <span className={styles['words']}>{words}</span>
+            {taken === id && (
+              <svg
+                className={`${styles['check'] ?? ''} ${lands ? (moment['pop'] ?? '') : ''}`}
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                {...(lands ? at(2) : {})}
+              >
+                <path d="M5 12.5l4.5 4.5L19 7.5" />
+              </svg>
+            )}
           </span>
-          <span className={styles['words']}>{words}</span>
-          {taken === id && (
-            <svg
-              className={`${styles['check'] ?? ''} ${lands ? (moment['pop'] ?? '') : ''}`}
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-              {...(lands ? at(2) : {})}
-            >
-              <path d="M5 12.5l4.5 4.5L19 7.5" />
-            </svg>
-          )}
         </Button>
       ))}
     </div>

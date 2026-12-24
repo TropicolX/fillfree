@@ -128,54 +128,40 @@
   flex: 1 1 calc(50% - var(--space-1));
   min-width: fit-content;
   min-height: var(--target);
-  padding: var(--space-2-5) var(--space-4);
+  padding: 0;
   border: var(--border-control) solid var(--own-edge);
-  background: var(--own-fill);
+  background-color: var(--own-fill);
   color: var(--own-ink);
   font: var(--type-button);
   text-align: center;
   white-space: normal;
 }
 
+/* All of the answer inside its edge, and what's in it: what a pick's sweep is drawn on. */
+.face {
+  display: flex;
+  flex: 1;
+  gap: var(--space-2);
+  align-items: center;
+  align-self: stretch;
+  justify-content: center;
+  padding: var(--space-2-5) var(--space-4);
+}
+
 /*
- * The answer just pressed, going into the form: cobalt sweeps in from the left behind its words,
- * which take its colour as it passes, as a picked answer's does on "answer once" (DESIGN 7, "A pick
- * is seen taken"). It keeps its full colour while the card waits on it, its neighbours faded. With
- * reduced motion it's filled at once.
+ * The answer just pressed, going into the form: cobalt sweeps in from the left behind its words, as
+ * a picked answer's does on "answer once" (`taking.module.css`; DESIGN 7, "A pick is seen taken").
+ * It keeps its full colour while the card waits on it, its neighbours faded.
  */
 .answer.picked {
   --own-edge: var(--primary);
+  --own-fill: var(--primary);
   --own-ink: var(--on-primary);
   --own-veil: var(--primary-veil);
-
-  overflow: hidden;
-  animation: pick-words var(--moment-pick) var(--ease-out) both;
-}
-
-.answer.picked::before {
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background: var(--primary);
-  content: '';
-  transform-origin: left center;
-  animation: pick-fill var(--moment-pick) var(--ease-out) both;
 }
 
 .answer.picked[data-disabled] {
   opacity: 1;
-}
-
-@keyframes pick-fill {
-  from {
-    transform: scaleX(0);
-  }
-}
-
-@keyframes pick-words {
-  from {
-    color: var(--panel-text);
-  }
 }
 
 /* The call to action on a brand ground; the ground's data-surface="brand" turns its focus ring yellow. */

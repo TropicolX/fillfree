@@ -1,0 +1,38 @@
+/* An answer just picked, going in (SPEC 4.1's small moment; DESIGN 6, "Pill answers", and DESIGN 7,
+   "A pick is seen taken"): its fill sweeps in from the left behind its words, and each letter
+   takes its colour on the fill as the edge passes it, so none turns pale before the fill is under
+   it. The button draws the fill, and its face, all of it inside its edge, the letters' two
+   colours: one value moves both, as in `landing.module.css`, and they're two boxes for its
+   reason. With reduced motion, or the system's colours forced, it's filled at once. */
+@property --taken {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .taking {
+    background-image: linear-gradient(
+      to right,
+      var(--primary) var(--taken),
+      var(--panel) var(--taken)
+    );
+    animation: pick-fill var(--moment-pick) var(--ease-out) backwards;
+  }
+
+  .letters {
+    background: linear-gradient(
+      to right,
+      var(--on-primary) var(--taken),
+      var(--panel-text) var(--taken)
+    );
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+}
+
+@keyframes pick-fill {
+  from {
+    --taken: 0%;
+  }
+}

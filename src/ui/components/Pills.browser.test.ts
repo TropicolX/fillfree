@@ -45,7 +45,7 @@ function show(element: ReactElement) {
 /** The first pill and its words. */
 function first() {
   const pill = host?.querySelector('button');
-  const words = pill?.querySelector('span:last-of-type');
+  const words = pill?.querySelector('span > span:last-of-type');
   if (!(pill instanceof HTMLElement) || !(words instanceof HTMLElement)) throw new Error('No pill');
   return { pill, words };
 }
@@ -55,16 +55,17 @@ async function fitFirst() {
   await document.fonts.ready;
   const { pill, words } = first();
   const px = (value: string) => Number.parseFloat(value);
-  const box = getComputedStyle(pill);
-  const number = pill.querySelector('span');
+  const edge = getComputedStyle(pill);
+  const box = getComputedStyle(words.parentElement ?? pill);
+  const number = words.previousElementSibling;
   const around =
-    px(box.borderLeftWidth) +
+    px(edge.borderLeftWidth) +
     px(box.paddingLeft) +
     (number?.getBoundingClientRect().width ?? 0) +
     px(box.columnGap) +
     px(getComputedStyle(words).marginRight) +
     px(box.paddingRight) +
-    px(box.borderRightWidth);
+    px(edge.borderRightWidth);
   const width = Math.ceil(around + words.getBoundingClientRect().width) + 8;
   // Two to a row, or one in a narrow window.
   const grid = getComputedStyle(pill.parentElement ?? pill);
@@ -139,7 +140,7 @@ describe('pills that hold a pick till it’s seen', () => {
     };
     const taken = () =>
       [...(host?.querySelectorAll('button[data-picked][data-landing]') ?? [])].map(
-        (each) => each.querySelector('span:last-of-type')?.textContent,
+        (each) => each.querySelector('span > span:last-of-type')?.textContent,
       );
     return { picks, press, pressKey, taken };
   }
