@@ -96,12 +96,15 @@ const dataNote = (
 export function OpenRouterCard({
   connections,
   connected,
+  beside,
   celebrate,
   onConnected,
   say,
 }: {
   connections: Connections;
   connected: boolean;
+  /** Whether the other answer's tile is beside it, whose sizes it then takes once connected. */
+  beside: boolean;
   /** Connected just now, on this visit: the card plays the medium moment. */
   celebrate: boolean;
   onConnected: (connection: Connection) => void;
@@ -156,6 +159,7 @@ export function OpenRouterCard({
         title={TITLE}
         line={LINE}
         look="connected"
+        shape={beside ? 'tile' : 'card'}
         inUse="using its free models"
         note={dataNote}
         celebrate={celebrate}

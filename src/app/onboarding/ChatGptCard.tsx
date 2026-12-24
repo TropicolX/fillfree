@@ -89,6 +89,7 @@ export function ChatGptCard({
   connections,
   settings,
   connected,
+  beside,
   celebrate,
   onConnected,
   say,
@@ -96,6 +97,8 @@ export function ChatGptCard({
   connections: Connections;
   settings: Pick<SettingsRepository, 'get' | 'set'>;
   connected: boolean;
+  /** Whether the other answer's tile is beside it, whose sizes it then takes once connected. */
+  beside: boolean;
   /** Connected just now, on this visit: the card plays the medium moment. */
   celebrate: boolean;
   onConnected: (connection: Connection) => void;
@@ -158,6 +161,7 @@ export function ChatGptCard({
       title={TITLE}
       line={LINE}
       look="connected"
+      shape={beside ? 'tile' : 'card'}
       inUse="on your ChatGPT plan"
       celebrate={celebrate}
     />

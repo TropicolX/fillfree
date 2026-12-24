@@ -198,6 +198,7 @@ export function AiStep({
           connections={connections}
           settings={settings}
           connected={has('chatgpt')}
+          beside={!folded}
           celebrate={fresh.includes(CHATGPT_CONNECTION_ID)}
           say={setNews}
           onConnected={(connection) => {
@@ -213,6 +214,7 @@ export function AiStep({
         <OpenRouterCard
           connections={connections}
           connected={connected.some(({ id }) => id === FREE_CONNECTION_ID)}
+          beside={!folded}
           celebrate={fresh.includes(FREE_CONNECTION_ID)}
           say={setNews}
           onConnected={(connection) => {

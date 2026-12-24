@@ -11,10 +11,11 @@ import moment from './moment.module.css';
 export type ConnectLook = 'open' | 'connected' | 'unavailable' | 'quiet';
 
 /**
- * A card of its own, or a row of the list under the main ways in. Once connected, it's a card
- * either way: what's in use stands out from what isn't.
+ * A card of its own, or a row of the list under the main ways in. Once connected, a row is a card
+ * too: what's in use stands out from what isn't. A `tile` is one that's led by a question
+ * (`question`), or the one in use drawn at a tile's sizes beside it.
  */
-export type ConnectShape = 'card' | 'row';
+export type ConnectShape = 'card' | 'row' | 'tile';
 
 /**
  * One way to give fillfree an AI, as onboarding's AI step lays them out (its reference): a title,
@@ -71,7 +72,9 @@ export function ConnectCard({
     <div
       className={styles['card']}
       data-look={look}
-      data-shape={look === 'connected' ? 'card' : asks === undefined ? shape : 'tile'}
+      data-shape={
+        asks !== undefined ? 'tile' : look === 'connected' && shape === 'row' ? 'card' : shape
+      }
       data-connecting={connecting || undefined}
       role="group"
       {...(asks === undefined ? { 'aria-labelledby': id } : { 'aria-label': title })}
