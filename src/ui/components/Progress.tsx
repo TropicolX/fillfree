@@ -103,10 +103,10 @@ const SEGMENTS_MOST = 15;
 /**
  * A bar toward a target, as a head's progress and the panel's week draw it: a segment for each of
  * it, done ones filled; past 15, one bar filled to its share. `filling` is a done segment just
- * come, which fills from the left, as `Segments` has it. It only repeats the words beside it, so
- * screen readers skip it.
+ * come, or several, which fill from the left, as `Segments` has it. It only repeats the words
+ * beside it, so screen readers skip it.
  */
-export function TargetBar({ done, of, filling }: { done: number; of: number; filling?: number }) {
+export function TargetBar({ done, of, filling }: { done: number; of: number; filling?: Filling }) {
   return of <= SEGMENTS_MOST ? (
     <Segments
       states={Array.from({ length: of }, (_, index) => (index < done ? 'done' : 'upcoming'))}
@@ -136,23 +136,31 @@ export function useFilling(done: number | undefined): number | undefined {
   return filling;
 }
 
+/** The segment just done, or each of several, in turn. */
+type Filling = number | readonly number[];
+
 /**
  * The segments alone, for a bar that says where things stand in words beside them. `filling` is a
  * done segment whose step has just finished: it fills from the left over the current look it had
- * (SPEC 4.1's medium moment).
+ * (SPEC 4.1's medium moment). Several fill one after another.
  */
-export function Segments({ states, filling }: { states: readonly StepState[]; filling?: number }) {
+export function Segments({ states, filling }: { states: readonly StepState[]; filling?: Filling }) {
+  const turns = typeof filling === 'number' ? [filling] : (filling ?? []);
   return (
     <div className={styles['segments']} aria-hidden="true">
-      {states.map((state, index) =>
-        index === filling ? (
-          <span key={index} className={styles['segment']} data-state={state} data-filling="">
-            <span className={`${styles['fill'] ?? ''} ${moment['fill'] ?? ''}`} />
-          </span>
-        ) : (
+      {states.map((state, index) => {
+        const turn = turns.indexOf(index);
+        return turn === -1 ? (
           <span key={index} className={styles['segment']} data-state={state} />
-        ),
-      )}
+        ) : (
+          <span key={index} className={styles['segment']} data-state={state} data-filling="">
+            <span
+              className={`${styles['fill'] ?? ''} ${moment['fill'] ?? ''}`}
+              {...(turn > 0 && { 'data-at': turn })}
+            />
+          </span>
+        );
+      })}
     </div>
   );
 }

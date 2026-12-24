@@ -8,6 +8,7 @@ import { nextToTell } from './next-to-tell';
 import { startId } from './StoriesHead';
 import { storyRow } from './story-rows';
 import styles from './stories.module.css';
+import { Tick } from './Tick';
 import ways from '../../ui/components/row-ways.module.css';
 import { figure } from '../../lib/written-in';
 
@@ -17,16 +18,12 @@ import { figure } from '../../lib/written-in';
  * count with its own bar beside it, filled from the left, then the seven as cards. A covered one shows
  * its newest story; an open one an example of what to tell and "Tell one", which asks its interview
  * question in the page's place, as the head's ways in do; the next to tell is marked "Next", as the
- * head's pill tells it, and comes first, twice as wide, so seven cards fill their rows.
+ * head's pill tells it, and comes first, twice as wide, so seven cards fill their rows. One just
+ * covered, by a way in or on a story's own page, shows it the first time the page can: its check
+ * pops as its segment fills, one after another where there are several.
  * Only the next one's "Tell one" is always in sight; the others show on their card's hover or
  * focus, so the grid isn't a column of the same words under the head's own "Tell one about …".
  */
-
-const check = (
-  <svg className={styles['tick']} viewBox="0 0 24 24" strokeWidth="3">
-    <path d="M5 12.5l4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>
-);
 
 const counted = (count: number, one: string, many: string) =>
   `${figure(count)} ${count === 1 ? one : many}`;
@@ -52,7 +49,7 @@ export function StoryCoverage({
   kept: readonly BankEntry[];
   /** The page's own id, that each "Tell one"'s id is made from, and the title's. */
   base: string;
-  /** Which were covered before the last way in, so one it covered fills in its segment. */
+  /** Which were covered before the last way in or story opened, so one covered since shows it. */
   before?: readonly StoryTheme[] | undefined;
   /** A theme's question is to be asked, started by the control with id `from`. */
   onTell: (theme: StoryTheme, question: string, from: string) => void;
@@ -63,10 +60,10 @@ export function StoryCoverage({
     .map((each) => ({ ...each, mark: markOf(each, next) }))
     .sort((one, other) => Number(other.mark === 'next') - Number(one.mark === 'next'));
   const covered = cards.filter(({ mark }) => mark === 'covered').length;
-  // One a way in just covered: the bar's last filled segment fills in.
-  const fresh =
-    before !== undefined &&
-    cards.some(({ theme, mark }) => mark === 'covered' && !before.includes(theme));
+  // Those just covered, in the cards' order, each with a segment of the bar's last ones.
+  const fresh = cards.flatMap(({ theme, mark }) =>
+    before !== undefined && mark === 'covered' && !before.includes(theme) ? [theme] : [],
+  );
   return (
     <section className={styles['coverage']} aria-labelledby={commonId(base)}>
       <div className={styles['commonHead']}>
@@ -81,7 +78,7 @@ export function StoryCoverage({
           <TargetBar
             done={covered}
             of={cards.length}
-            {...(fresh ? { filling: covered - 1 } : {})}
+            filling={fresh.map((_, at) => covered - fresh.length + at)}
           />
         </span>
       </div>
@@ -103,7 +100,9 @@ export function StoryCoverage({
             >
               <span className={styles['themeHead']}>
                 <span className={styles['marker']} data-mark={mark} aria-hidden="true">
-                  {mark === 'covered' && check}
+                  {mark === 'covered' && (
+                    <Tick pops={fresh.includes(theme)} at={fresh.indexOf(theme)} />
+                  )}
                 </span>
                 <span id={`${tell}-name`} className={styles['themeName']}>
                   {name}

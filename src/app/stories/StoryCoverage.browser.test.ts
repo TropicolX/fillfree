@@ -7,6 +7,7 @@ import { BankEntry, type StoryFields } from '../../bank/entry';
 import { examplesFor, questionOn } from '../../questions/practice';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import { withMotion } from '../../ui/browser-test-motion';
 import { seen } from '../../ui/components/row-ways.fixture';
 import type { Live } from '../live';
 import type { StoryChanges } from './changes';
@@ -91,7 +92,10 @@ function show(bank: readonly BankEntry[]) {
           hear: () => Promise.resolve(['asked we wait an hour', 'we did']),
           keep: (fields: StoryFields) => {
             given.push(fields);
-            set([BankEntry.parse({ ...BANK[0], id: 'new', ...fields }), ...kept]);
+            set([
+              BankEntry.parse({ ...BANK[0], id: `new-${String(given.length)}`, ...fields }),
+              ...kept,
+            ]);
             return Promise.resolve();
           },
         },
@@ -115,6 +119,18 @@ const themeRow = (name: string) =>
     .getByRole('listitem')
     .filter({ hasText: name });
 const tellOne = (name: string) => themeRow(name).getByRole('button', { name: 'Tell one' });
+/** The cards whose check pops as it comes, each with how long it waits its turn. */
+const popping = () =>
+  page
+    .getByRole('region', { name: /^Common questions/ })
+    .getByRole('listitem')
+    .elements()
+    .flatMap((card) =>
+      (card.querySelector('[data-mark] svg')?.getAnimations() ?? []).map(
+        (pop) =>
+          `${card.querySelector('[data-mark] + span')?.textContent ?? ''} +${String(pop.effect?.getTiming().delay)}ms`,
+      ),
+    );
 /** The bar's segments, which screen readers skip: each one's state, and which is filling in. */
 const segments = (count: number) =>
   [...covering(count).element().querySelectorAll('[data-state]')].map((each) =>
@@ -417,5 +433,56 @@ describe('the common questions the stories cover', () => {
     await expect.element(covering(3)).toBeVisible();
     expect(given).toEqual([]);
     expect(segments(3)).not.toContain('done filling');
+  });
+
+  it('shows each question a round covered on the way back, its segment filling and its check popping in turn', async () => {
+    await withMotion();
+    show(BANK);
+    expect(popping()).toEqual([]);
+    await page.getByRole('button', { name: 'Bring one in' }).click();
+    await page.getByRole('menuitem', { name: 'Interview practice' }).click();
+    for (const question of [/disagreed/, /went wrong/]) {
+      await expect.element(page.getByRole('heading', { name: question })).toBeVisible();
+      await page.getByRole('textbox', { name: 'What happened?' }).fill(TOLD);
+      await page.getByRole('button', { name: 'Next' }).click();
+      await page.getByRole('button', { name: 'These are right' }).click();
+    }
+    await page.getByRole('button', { name: 'Done for now' }).click();
+
+    await expect.element(covering(5)).toBeVisible();
+    expect(segments(5)).toEqual([
+      'done',
+      'done',
+      'done',
+      'done filling',
+      'done filling',
+      'upcoming',
+      'upcoming',
+    ]);
+    expect(popping()).toEqual(['A disagreement +0ms', 'A mistake +100ms']);
+  });
+
+  it('shows one covered on a story’s own page the first time it can, and nothing for a story left as it was', async () => {
+    await withMotion();
+    const { set } = show(BANK);
+    const back = page.getByRole('link', { name: 'Back to your stories' });
+    await themeRow('Taking the lead').getByRole('link').click();
+    await expect.element(back).toBeVisible();
+    // Its "Good for questions about" gains one, and the bank is read again.
+    set([
+      story('s1', 'Brought the ferry in on one engine', ['lead', 'deadline']),
+      ...BANK.slice(1),
+    ]);
+    await back.click();
+
+    await expect.element(covering(4)).toBeVisible();
+    expect(segments(4)[3]).toBe('done filling');
+    expect(popping()).toEqual(['A tight deadline +0ms']);
+
+    await themeRow('Taking the lead').getByRole('link').click();
+    await back.click();
+    await expect.element(covering(4)).toBeVisible();
+    expect(segments(4)).not.toContain('done filling');
+    expect(popping()).toEqual([]);
   });
 });

@@ -1,7 +1,7 @@
 import { VisuallyHidden } from 'react-aria-components';
 import { PIECE_NAMES, PIECES, type Piece } from '../../questions/gaps';
-import moment from '../../ui/components/moment.module.css';
 import styles from './stories.module.css';
+import { Tick } from './Tick';
 
 /** How to add each part a story is missing: each is found in its words, so each is said there. */
 const HOW: Readonly<Record<Piece, string>> = {
@@ -36,15 +36,7 @@ export function PieceList({
         return (
           <li key={piece} className={styles['piece']}>
             <span className={styles['marker']} data-mark={mark} aria-hidden="true">
-              {mark === 'covered' && (
-                <svg
-                  className={`${styles['tick'] ?? ''} ${pops ? (moment['pop'] ?? '') : ''}`.trim()}
-                  viewBox="0 0 24 24"
-                  strokeWidth="3"
-                >
-                  <path d="M5 12.5l4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              )}
+              {mark === 'covered' && <Tick pops={pops} />}
             </span>
             <span className={styles['pieceWords']}>
               <span>
