@@ -199,6 +199,43 @@ describe('what a posting asks for', () => {
     expect(asked('Experience with German ports')).toEqual([]);
   });
 
+  it('takes no word for how well a language is spoken as a term, but in a phrase that names more', () => {
+    const terms = (...lines: string[]) =>
+      termsOf([part('Requirements', ...lines)])?.map(([shown]) => shown);
+    expect(
+      terms(
+        'Fluent Norwegian',
+        'Fluency in Dutch, or bilingual in French and English',
+        'Native-level German, C1 level Danish or near-native Finnish',
+        'Native speaker of Polish',
+        'Mother tongue Italian',
+        'Full professional proficiency in Spanish',
+        'You speak Swedish, written and spoken',
+        'Conversational Greek',
+        'Near-native fluency in Japanese, or fluent business Korean',
+        'Fluent speaker of Dutch, professional fluency in French',
+        'Bilingual English/Spanish',
+        'Intermediate (B1+) or upper-intermediate Turkish',
+        'A good command of English, and other languages',
+        'C1-level German, B2/C1 Danish or near-fluent Finnish',
+        'Near‑native Dutch, native‐like Greek and mother‑tongue Polish',
+      ),
+    ).toEqual([]);
+    expect(terms('React Native and conversational design')).toEqual([
+      'React Native',
+      'conversational design',
+    ]);
+    expect(terms('Native mobile apps, professional services and public speaking')).toEqual([
+      'Native mobile apps',
+      'professional services',
+      'public speaking',
+    ]);
+    expect(terms('Cloud-native systems')).toEqual(['Cloud-native systems']);
+    expect(terms('Strong verbal and written communication skills')).toEqual([
+      'written communication',
+    ]);
+  });
+
   it('reads the years, degree and languages only where it asks, where it says what it asks', () => {
     expect(
       asksOf(JOB, [

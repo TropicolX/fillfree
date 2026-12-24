@@ -6,7 +6,7 @@ import {
   isTimeSpan,
   LANGUAGES,
   placeWords,
-  saysLittleAlone,
+  saysLittle,
   SMALL_WORDS,
 } from './words';
 
@@ -295,7 +295,8 @@ export function asksOf(
     CUT_AT.has(word.replace(/(?<=\p{L}{3})[+#]+$/u, '')) ||
     places.has(word) ||
     own.has(word) ||
-    named.has(word) ||
+    // A language, or some with a slash between them ("English/Spanish").
+    word.split('/').every((part) => named.has(part)) ||
     /^[\d.,%$€£+/-]+$/.test(word) ||
     isTimeSpan(word) ||
     isAdverb(word) ||
@@ -305,7 +306,7 @@ export function asksOf(
   for (const { line, kind } of lines) {
     for (const phrase of phrasesOf(line, cut)) {
       const words = wordsOf(phrase);
-      if (words.length === 1 && saysLittleAlone(words[0] ?? '')) continue;
+      if (saysLittle(words)) continue;
       const key = keyOf(words);
       const weight = WEIGHT[kind] * (1 + 0.5 * (words.length - 1));
       const asked = kind === 'asks' || kind === 'bonus';
