@@ -297,6 +297,8 @@ interface Entry {
   fixed?: boolean;
   /** Fixed by adding it: the list had none. */
   added?: boolean;
+  /** Changed with no doubt on it. */
+  plain?: boolean;
   landing?: boolean;
 }
 
@@ -381,24 +383,18 @@ function EntryLine({ entry, fixing }: { entry: Entry; fixing?: Fixing | undefine
   // With more than one reason on a line, each starts with what it's about, so none is matched to
   // its highlight by order alone.
   const named = reasons.size > 1;
-  const fixedShown = entry.fixed === true || parts.some(({ fixed }) => fixed);
+  const changed = [entry, ...parts].filter(({ fixed }) => fixed === true);
   const editShown =
     fixing !== undefined &&
     reasons.size === 0 &&
     entry.field !== undefined &&
     fixFieldsFor(entry.field) !== undefined;
   // What follows the line's last word: "fixed" and "Edit", kept on its line, never one alone.
-  const tail = (fixedShown || editShown) && (
+  const tail = (changed.length > 0 || editShown) && (
     <span className={styles['holds']}>
       {JOINER}
-      {fixedShown && (
-        <Fixed
-          landing={entry.landing === true || parts.some(({ landing }) => landing)}
-          added={
-            (entry.fixed === true && entry.added === true) ||
-            parts.some(({ fixed, added }) => fixed === true && added === true)
-          }
-        />
+      {changed.length > 0 && (
+        <Changed landing={changed.some(({ landing }) => landing === true)} how={howOf(changed)} />
       )}
       {fixing && editShown && entry.field !== undefined && (
         <AriaButton
@@ -476,11 +472,20 @@ function EntryLine({ entry, fixing }: { entry: Entry; fixing?: Fixing | undefine
   );
 }
 
+/** How a line was changed: what fillfree hadn't found, what it wasn't sure of, or neither. */
+type How = 'Added' | 'Fixed' | 'Saved';
+
+/** How the parts of a line changed on this visit were, as one word. */
+const howOf = (changed: readonly { added?: boolean; plain?: boolean }[]): How => {
+  if (changed.some(({ added }) => added === true)) return 'Added';
+  return changed.every(({ plain }) => plain === true) ? 'Saved' : 'Fixed';
+};
+
 /**
- * What the person fixed on this visit: a check in the done colour, then "fixed", or "added" for
- * what fillfree hadn't found. As the fix lands the check pops in, and its word with it.
+ * What the person changed on this visit: a check in the done colour, then how. As the change lands
+ * the check pops in, and its word with it.
  */
-function Fixed({ landing, added = false }: { landing: boolean; added?: boolean }) {
+function Changed({ landing, how }: { landing: boolean; how: How }) {
   // In by 300 ms, as the highlight wipes away.
   const play = landing ? at(1) : {};
   return (
@@ -495,7 +500,7 @@ function Fixed({ landing, added = false }: { landing: boolean; added?: boolean }
         </svg>
       </span>
       <span className={landing ? moment['in'] : undefined} {...play}>
-        {added ? 'Added' : 'Fixed'}
+        {how}
       </span>
     </span>
   );
@@ -594,6 +599,7 @@ function Row({
     field: string;
     fixed?: boolean;
     added?: boolean;
+    plain?: boolean;
     landing?: boolean;
   };
   fixing?: Fixing | undefined;
@@ -681,9 +687,7 @@ function Row({
             </span>
           </span>
         )}
-        {chips?.fixed === true && (
-          <Fixed landing={chips.landing === true} added={chips.added === true} />
-        )}
+        {chips?.fixed === true && <Changed landing={chips.landing === true} how={howOf([chips])} />}
         {chips !== undefined && chips.doubt === undefined && fixing && (
           <AriaButton
             className={`${styles['fix'] ?? ''} ${styles['edit'] ?? ''}`}
@@ -804,6 +808,7 @@ export function ProfilePanel({
     name,
     fixed: fixedHere.has(field),
     added: addedHere.has(field),
+    plain: plainHere.has(field),
     landing: fixedHere.has(field) && landed === field,
   });
   const { contact, experience, education, skills } = profile;

@@ -64,6 +64,24 @@
   color: var(--panel-muted);
 }
 
+/* A box a change just reached: a band of the highlighter round it, as a card landing on the board
+   has. It's whole while the line's own check pops, in the other column, and fades once the eye has
+   had time to cross. An outline, as the box cuts what's outside it. */
+.value[data-landed],
+.empty[data-landed] {
+  animation: landed var(--moment-pulse) var(--ease-out) var(--moment-pop) backwards;
+}
+
+@keyframes landed {
+  from {
+    outline: var(--space-1) solid var(--highlighter);
+  }
+
+  to {
+    outline: var(--space-1) solid transparent;
+  }
+}
+
 /* A value fillfree isn't sure of: on the highlighter, as the side panel's "What goes in" has it. */
 .doubt {
   position: relative;

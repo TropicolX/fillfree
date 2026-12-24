@@ -76,7 +76,7 @@ test("a role's line counts its points, and its Edit changes, removes and adds th
 
   await expect(edit).toBeFocused();
   await expect(read(page)).toContainText('Senior Product Designer, Parcel·2021 to now·2 bullets');
-  await expect(read(page).getByText('Fixed', { exact: true })).toBeVisible();
+  await expect(read(page).getByText('Saved', { exact: true })).toBeVisible();
   expect(await storedPoints(page, id)).toEqual([
     [
       'Built the design system the web, app and email teams share',
@@ -105,7 +105,7 @@ test('removing the last point moves focus to the one before, and Escape keeps th
   await page.keyboard.press('Escape');
   await expect(edit).toBeFocused();
   await expect(read(page)).toContainText('Senior Product Designer, Parcel·2021 to now·2 bullets');
-  await expect(read(page).getByText('Fixed', { exact: true })).toHaveCount(0);
+  await expect(read(page).getByText(/^(Fixed|Saved)$/u)).toHaveCount(0);
   expect((await storedPoints(page, id))[0]).toHaveLength(2);
 });
 
