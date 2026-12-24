@@ -1,5 +1,6 @@
 import type { BrowserContext, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { part } from './settings-parts';
 import { countsToday, putRecord, readStore } from './storage';
 
 /*
@@ -200,6 +201,7 @@ test('an interview found as a calendar is added names its day on its board card'
   await page.reload();
   await expect(card).toContainText('Since ');
   await page.getByRole('link', { name: 'Settings' }).click();
+  await part(page, 'Jobs and reminders').click();
   const section = page.getByRole('region', { name: 'Calendars' });
   await section.getByRole('textbox', { name: 'Private address' }).fill(ADDRESS);
   await section.getByRole('button', { name: 'Add calendar' }).click();

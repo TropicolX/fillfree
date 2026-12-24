@@ -74,7 +74,7 @@ function show(
   return standing;
 }
 
-const tile = (name: string) => page.getByRole('link', { name, exact: true });
+const tile = (name: string) => page.getByRole('link', { name: new RegExp(`^${name}( |$)`, 'u') });
 const NAMES = ['Your AI', 'Applying', 'Jobs and reminders', 'Privacy and data', 'Look and help'];
 const facts = () =>
   NAMES.map((name) => tile(name).element().querySelector(':scope > :nth-child(2)')?.textContent);
@@ -97,8 +97,8 @@ describe('Settings’ parts', () => {
       '#/settings/privacy',
       '#/settings/look',
     ]);
-    // Its name is the part's, and how it stands is said after it.
-    await expect.element(tile('Applying')).toHaveAccessibleDescription('Asks before each step');
+    // Everything it shows is its name: the part's, and after it how it stands.
+    await expect.element(tile('Applying')).toHaveAccessibleName('Applying Asks before each step');
     // An AI's connected, so nothing's next.
     expect(page.getByText('Next').query()).toBeNull();
   });
@@ -135,11 +135,11 @@ describe('Settings’ parts', () => {
 
   it('marks “Your AI” as next while none is connected, whichever part is shown', async () => {
     const standing = show({ ai: null }, { shown: 'look' });
-    await expect.element(tile('Your AI')).toHaveAccessibleDescription('Not connected yet Next');
+    await expect.element(tile('Your AI')).toHaveAccessibleName('Your AI Not connected yet Next');
     expect(page.getByText('Next').query()).not.toBeNull();
     standing.ai.say('Your Gemini key');
     expect(page.getByText('Next').query()).toBeNull();
-    await expect.element(tile('Your AI')).toHaveAccessibleDescription('Your Gemini key');
+    await expect.element(tile('Your AI')).toHaveAccessibleName('Your AI Your Gemini key');
   });
 
   it('keeps a line’s place while it’s being read, so nothing moves as it comes', () => {
