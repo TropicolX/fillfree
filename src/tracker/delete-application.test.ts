@@ -181,38 +181,33 @@ describe('deleting an application', () => {
   it('leaves its interviews on no application, and Undo puts back each not moved since', async () => {
     const { db, records, id } = await kept();
     const { id: other } = await records.keep({ address: `${PAGE}2`, title: 'Harbour Pilot' });
-    const interviews = new KeptInterviews(db, new Totals(db));
-    await db.interviews.bulkAdd([
-      interview('found', { recordId: id }),
-      interview('chosen', { recordId: id, chosen: true, remember: 'Bring the plan' }),
-      interview('moved', { recordId: id }),
-      interview('elsewhere', { recordId: other, chosen: true }),
-    ]);
-    const before = await interviews.all();
+    const rows = {
+      chosen: interview('chosen', { recordId: id, chosen: true, remember: 'Bring the plan' }),
+      dismissed: interview('dismissed', { recordId: id, dismissed: true }),
+      elsewhere: interview('elsewhere', { recordId: other, chosen: true }),
+      found: interview('found', { recordId: id }),
+      moved: interview('moved', { recordId: id }),
+    };
+    await db.interviews.bulkAdd(Object.values(rows));
 
     const deleted = await taken(db, id);
-    const on = async () =>
-      Object.fromEntries((await interviews.all()).map(({ uid, recordId }) => [uid, recordId]));
-    expect(await on()).toEqual({
-      found: undefined,
-      chosen: undefined,
-      moved: undefined,
-      elsewhere: other,
-    });
-    await interviews.choose('moved', other);
+    expect(await db.interviews.toArray()).toEqual([
+      interview('chosen', { remember: 'Bring the plan', counted: true }),
+      interview('dismissed', { dismissed: true }),
+      rows.elsewhere,
+      interview('found', { counted: true }),
+      interview('moved', { counted: true }),
+    ]);
+    await new KeptInterviews(db, new Totals(db)).choose('moved', other);
 
     await putBackApplication(db, deleted);
-    expect(await interviews.all()).toEqual(
-      before.map((each) =>
-        each.uid === 'elsewhere'
-          ? each
-          : {
-              ...each,
-              counted: true,
-              ...(each.uid === 'moved' ? { recordId: other, chosen: true } : {}),
-            },
-      ),
-    );
+    expect(await db.interviews.toArray()).toEqual([
+      { ...rows.chosen, counted: true },
+      rows.dismissed,
+      rows.elsewhere,
+      { ...rows.found, counted: true },
+      { ...rows.moved, recordId: other, chosen: true, counted: true },
+    ]);
     // On an application before, so none is new to the day's totals.
     expect(await db.totals.toArray()).toEqual([]);
   });
