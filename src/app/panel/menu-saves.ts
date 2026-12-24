@@ -43,6 +43,7 @@ const Kept = z.object({
         place: z.string(),
         pay: Pay.exactOptional(),
         stage: z.enum(STAGES),
+        made: z.object({ jobId: z.string().exactOptional() }).exactOptional(),
       }),
     }),
     z.object({ is: z.literal('failed'), error: z.enum(UNSAVED) }),

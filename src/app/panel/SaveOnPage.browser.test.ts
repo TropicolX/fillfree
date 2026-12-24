@@ -216,6 +216,55 @@ describe('saving the job on a page fillfree reads by itself', () => {
     expectOneLine(kept.element(), 'In your applications', openIt().element());
   });
 
+  it('takes the job off at “Undo”, and gives “Save this job” back with the focus', async () => {
+    const { saving, answer } = savingOf();
+    const undone: SavedJob[] = [];
+    saving.unsave = (job) => {
+      undone.push(job);
+      return Promise.resolve(true);
+    };
+    await beside(saving);
+    await saveButton().click();
+    answer({ is: 'saved', job: { ...SAVED, made: { jobId: 'j1' } } });
+    const undo = page.getByRole('button', { name: 'Undo' });
+    await expect.element(undo).toBeVisible();
+    expectOneLine(undo.element(), 'Undo', openIt().element());
+
+    await userEvent.click(undo);
+
+    await expect.element(saveButton()).toHaveFocus();
+    expect(undone.map(({ id }) => id)).toEqual(['a1']);
+    expect(page.getByText('Saved to your applications.').elements()).toHaveLength(0);
+  });
+
+  it('says a save wasn’t undone, with its code, and keeps the job saved, to try again', async () => {
+    const { saving, answer } = savingOf();
+    const answers = [false, true];
+    saving.unsave = () => Promise.resolve(answers.shift() ?? false);
+    await beside(saving);
+    await saveButton().click();
+    answer({ is: 'saved', job: { ...SAVED, made: {} } });
+    const undo = page.getByRole('button', { name: 'Undo' });
+
+    await userEvent.click(undo);
+    await expect.element(page.getByText(ERRORS.saveNotUndone.words)).toBeVisible();
+    await expect.element(page.getByText(/E193/u)).toBeVisible();
+    await expect.element(page.getByText('Saved to your applications.')).toBeVisible();
+
+    await userEvent.click(undo);
+    await expect.element(saveButton()).toHaveFocus();
+  });
+
+  it('offers no “Undo” where the application was there before the save', async () => {
+    const { saving, answer } = savingOf();
+    await beside(saving);
+    await saveButton().click();
+    answer({ is: 'saved', job: SAVED });
+
+    await expect.element(openIt()).toBeVisible();
+    expect(page.getByRole('button', { name: 'Undo' }).elements()).toHaveLength(0);
+  });
+
   it('says a job kept already is in their applications, and where it stands', async () => {
     const { saving } = savingOf({ [ADDRESS]: 'a1' });
     await beside(saving);

@@ -86,13 +86,18 @@
   align-items: flex-start;
 }
 
-/* "Saved to your applications." with "Open it" beside it, as a job kept already says it, in the
-   line's type and on its baseline, wrapping under it where the panel is narrow. */
-.savedLine {
+/* "Saved to your applications." with "Open it" and "Undo" beside it, as a job kept already says it,
+   in the line's type and on its baseline, the two wrapping under it together where the panel is
+   narrow. */
+.savedLine,
+.savedWays {
   display: flex;
-  flex-wrap: wrap;
   gap: 0 var(--space-3);
   align-items: baseline;
+}
+
+.savedLine {
+  flex-wrap: wrap;
   font: var(--type-question);
 }
 

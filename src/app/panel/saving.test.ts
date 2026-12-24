@@ -65,6 +65,7 @@ describe('saving the job beside the panel', () => {
         place: 'Rotterdam, Netherlands',
         pay: { currency: 'EUR', min: 60_000, max: 70_000, per: 'year' },
         stage: 'saved',
+        made: { jobId: record?.jobId },
       },
     });
     expect(record?.stage).toBe('saved');
@@ -397,6 +398,47 @@ describe('keeping what drew them to a job just saved', () => {
       [
         'warn',
         'Side panel: E165, what drew them to a job wasn’t kept',
+        [expect.objectContaining({ name: 'DatabaseClosedError' })],
+      ],
+    ]);
+  });
+});
+
+describe('undoing a save', () => {
+  async function saved(db = freshDb()) {
+    const saving = savingIn(db, () => Promise.resolve({ job: JOB, address: ADDRESS }));
+    const done = await saving.save(7);
+    if (done.is !== 'saved') throw new Error('The job wasn’t saved.');
+    return { db, unsave: () => saving.unsave?.(done.job), job: done.job };
+  }
+
+  it('takes off what the save made', async () => {
+    const { db, unsave } = await saved();
+
+    expect(await unsave()).toBe(true);
+    expect(await db.records.count()).toBe(0);
+    expect(await db.jobs.count()).toBe(0);
+  });
+
+  it('takes nothing off where the application was there before the save', async () => {
+    const { db } = await saved();
+    const again = await saved(db);
+
+    expect(again.job).not.toHaveProperty('made');
+    expect(await again.unsave()).toBe(false);
+    expect(await db.records.count()).toBe(1);
+  });
+
+  it('says it wasn’t undone where the database refused it, and logs why', async () => {
+    const { db, unsave } = await saved();
+    const lines = logged();
+    db.close();
+
+    expect(await unsave()).toBe(false);
+    expect(lines).toEqual([
+      [
+        'warn',
+        'Side panel: E193, a save wasn’t undone',
         [expect.objectContaining({ name: 'DatabaseClosedError' })],
       ],
     ]);

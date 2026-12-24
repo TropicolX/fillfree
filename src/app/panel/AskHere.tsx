@@ -82,6 +82,7 @@ export function AskHere({
         fitOf={saving?.fitOf}
         keepWhy={save.keepWhy}
         speech={speech}
+        undo={save.undo}
         onDone={save.done}
       />
     );

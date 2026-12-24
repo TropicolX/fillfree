@@ -4,6 +4,7 @@ import { KeptPosting } from '../jobs/postings';
 import type { JobOnPage } from '../page/posting/job';
 import { linkedInJobAddress } from '../page/posting/linkedin-job';
 import type { AppDb } from '../storage/db';
+import { deleteApplication } from './delete-application';
 import type { ApplicationRecord } from './record';
 import { pageOf, RecordsRepository } from './records-repository';
 
@@ -31,15 +32,22 @@ async function sha256(text: string): Promise<string> {
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
+/** What a save made, for "Undo" to take off: its application, always, and maybe its job. */
+export interface Made {
+  /** Its job, where fillfree had none for it: left out, one it had already stays. */
+  jobId?: string;
+}
+
 /**
- * Keeps a job saved from a page and the application for it at Saved, and gives the application.
+ * Keeps a job saved from a page and the application for it at Saved, and gives the application,
+ * with what this save made where the application is new.
  * A job already kept from that address gets what was read now; an application already kept there
  * keeps where it stands, its own title and what it went with, and is linked to the job.
  */
 export async function saveJob(
   db: AppDb,
   { job, address }: { job: JobOnPage; address: string },
-): Promise<ApplicationRecord> {
+): Promise<{ application: ApplicationRecord; made?: Made }> {
   const page = pageOf(address);
   const sourceId = page.length <= LONGEST_NAME ? page : `sha256:${await sha256(page)}`;
   const listing: Listing = {
@@ -56,27 +64,49 @@ export async function saveJob(
   const jobs = new JobsRepository(db);
   const records = new RecordsRepository(db);
   return db.transaction('rw', db.jobs, db.postings, db.records, async () => {
+    const had = await db.jobs.count();
     const kept = await jobs.keep(listing);
+    const isNew = (await db.jobs.count()) > had;
     // Its own listing's posting, or the one from the page where the job has none: another
     // source's stays, as the feed keeps it.
-    const before = await db.postings.get(kept.id);
+    const posted = await db.postings.get(kept.id);
     const posting = KeptPosting.safeParse({ jobId: kept.id, from, stamp, parts: job.parts });
-    if (before === undefined || before.parts.length === 0 || before.from === from) {
+    if (posted === undefined || posted.parts.length === 0 || posted.from === from) {
       await db.postings.put(
         posting.success ? posting.data : { jobId: kept.id, from, stamp, parts: [] },
       );
     }
-    const application = await records.at(page);
-    return records.keep({
+    const before = await records.at(page);
+    const application = await records.keep({
       address: page,
       // A title its own page gave stays; one it never gave is the job's.
-      title:
-        application === undefined || application.title === '' ? listing.title : application.title,
+      title: before === undefined || before.title === '' ? listing.title : before.title,
       jobId: kept.id,
-      ...(application?.company === undefined && listing.company !== ''
+      ...(before?.company === undefined && listing.company !== ''
         ? { company: listing.company }
         : {}),
     });
+    return {
+      application,
+      ...(before === undefined ? { made: isNew ? { jobId: kept.id } : {} } : {}),
+    };
+  });
+}
+
+/**
+ * Takes off what a save made, as "Undo" on the job just saved does: its application, and the job
+ * with its posting where the save put it there and no other application is for it. Whether it did:
+ * not where fillfree has started on it in the queue.
+ */
+export function unsaveJob(db: AppDb, id: string, { jobId }: Made): Promise<boolean> {
+  const tables = [db.records, db.queue, db.settings, db.interviews, db.jobs, db.postings];
+  return db.transaction('rw', tables, async () => {
+    if ((await deleteApplication(db, id)) === 'started') return false;
+    if (jobId === undefined) return true;
+    if ((await db.records.filter((record) => record.jobId === jobId).count()) > 0) return true;
+    await db.jobs.delete(jobId);
+    await db.postings.delete(jobId);
+    return true;
   });
 }
 

@@ -201,6 +201,20 @@ describe('saving the job open on LinkedIn', () => {
       );
   });
 
+  it('takes the job off at “Undo”, and gives “Save this job” back with the focus', async () => {
+    const { application } = beside(asking(JOB_PAGE));
+    const { saving, answer } = savingOf();
+    draw(application, { ...saving, unsave: () => Promise.resolve(true) });
+    await saveButton().click();
+    answer({ is: 'saved', job: { ...SAVED, made: {} } });
+
+    await userEvent.click(page.getByRole('button', { name: 'Undo' }));
+
+    await expect.element(saveButton()).toHaveFocus();
+    await expect.element(state()).toBeVisible();
+    expect(keptJob().elements()).toHaveLength(0);
+  });
+
   it('names what the job’s page didn’t show, in one line', async () => {
     const { application } = beside(asking(JOB_PAGE));
     const { saving, answer } = savingOf();

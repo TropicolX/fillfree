@@ -1,7 +1,8 @@
-import { useContext, useEffect, useId, useRef } from 'react';
-import { DashboardAddress } from '../../errors/Failure';
+import { useContext, useEffect, useId, useRef, useState } from 'react';
+import { ERRORS } from '../../errors/errors';
+import { DashboardAddress, Failure } from '../../errors/Failure';
 import type { Why } from '../../tracker/record';
-import { ButtonLink } from '../../ui/components/Button';
+import { Button, ButtonLink } from '../../ui/components/Button';
 import moment from '../../ui/components/moment.module.css';
 import type { Speech } from '../../ui/components/SayIt';
 import tap from '../../ui/components/tap-card.module.css';
@@ -68,7 +69,7 @@ export function OpenIt({
 /**
  * A job just saved from the page beside the panel, in the place of what was there: the line that
  * says so, which takes focus so it's read out, with the way to its page in the dashboard beside
- * it, as a job kept already has; the job as it was read, with its fit score, what its page didn't
+ * it, as a job kept already has, and "Undo" where the save made its application; the job as it was read, with its fit score, what its page didn't
  * show, and what drew them to it, in a card of its own. "Skip", or "Done" once they've said
  * something, puts the panel back as it was.
  */
@@ -77,6 +78,7 @@ export function JobSaved({
   fitOf,
   keepWhy,
   speech,
+  undo,
   onDone,
 }: {
   job: SavedJob;
@@ -85,8 +87,11 @@ export function JobSaved({
   /** Keeps what drew them to a job on its application, by its ID: whether it did. */
   keepWhy: (id: string, why: Why | undefined) => Promise<boolean>;
   speech?: Speech | undefined;
+  /** Takes off what the save made, and puts the panel back as it was before it: whether it did. */
+  undo: () => Promise<boolean>;
   onDone: () => void;
 }) {
+  const [stays, setStays] = useState(false);
   const said = useRef<HTMLParagraphElement>(null);
   const heading = useId();
   const fit = useFitOf(fitOf, job.id);
@@ -102,8 +107,25 @@ export function JobSaved({
           <KeptTick />
           Saved to your applications.
         </p>
-        <OpenIt id={job.id} inLine />
+        <span className={styles['savedWays']}>
+          <OpenIt id={job.id} inLine />
+          {job.made !== undefined && (
+            <Button
+              variant="link"
+              inLine
+              onPress={() => {
+                setStays(false);
+                void undo().then((off) => {
+                  setStays(!off);
+                });
+              }}
+            >
+              Undo
+            </Button>
+          )}
+        </span>
       </div>
+      {stays && <Failure error={ERRORS.saveNotUndone} step="saving" />}
       <NamedJob
         id={heading}
         title={job.title}
