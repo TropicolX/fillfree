@@ -223,7 +223,6 @@ export function StoryCard({
   const telling = (): { told: StoryDraft; people: readonly Unplaced[] } => {
     const said = words.trim();
     const people = hear === undefined ? [] : unplaced([said], known);
-    if (said === (story.words ?? '')) return { told: story, people };
     // Someone placed already and still in it stays as they said; one no longer in it goes.
     const placed = story.people?.filter(({ name }) => people.some((one) => one.name === name));
     const told = withPiece(story, 'words', said === '' ? undefined : said);
