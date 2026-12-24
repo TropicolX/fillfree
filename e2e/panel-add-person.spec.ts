@@ -20,7 +20,7 @@ test('on someone’s LinkedIn page, offers nothing with no application to add th
   await expect(panel.getByRole('button', { name: 'Add to an application' })).toHaveCount(0);
 });
 
-test('adds them as a contact on the job saved, and knows them after', async ({
+test('adds them to the one application at a press, and knows them after', async ({
   context,
   extensionId,
 }) => {
@@ -29,29 +29,32 @@ test('adds them as a contact on the job saved, and knows them after', async ({
   await panel.getByRole('button', { name: 'Skip' }).click();
 
   await openStandIn(job, LINKEDIN_PERSON);
-  await panel.getByRole('button', { name: 'Add to an application' }).click();
+  await expect(panel.getByText(/and kept on Harbour Pilot at Practice Studio\.$/)).toBeVisible();
+  await panel.getByRole('button', { name: 'Add them' }).click();
 
-  const card = panel.getByRole('region', { name: 'Add to an application' });
-  await expect(card.getByRole('heading', { name: 'Add to an application' })).toBeFocused();
-  await expect(card).toContainText('Ama Mensah');
-  await expect(card).toContainText('Second Officer at Island Lines');
-  await expect(card.getByRole('button', { name: /Application/ })).toContainText(
-    'Harbour Pilot at Practice Studio',
+  const theirs = panel.getByRole('region', { name: 'Ama Mensah' });
+  const said = theirs.getByRole('status');
+  await expect(said).toHaveText(
+    'Added. That’s your first contact on Harbour Pilot at Practice Studio.',
   );
-  await card.getByRole('button', { name: 'Add them' }).click();
-
-  const added = panel.getByRole('region', { name: 'Added to an application' });
-  const said = added.getByRole('status');
-  await expect(said).toHaveText('Ama Mensah is a contact on Harbour Pilot at Practice Studio.');
   await expect(said).toBeFocused();
-  const address = await added.getByRole('link', { name: 'Open it' }).getAttribute('href');
+  await expect(theirs).toContainText('Second Officer at Island Lines');
 
-  await added.getByRole('button', { name: 'Done' }).click();
-  await panel.getByRole('button', { name: 'Add to an application' }).click();
-  await expect(card.getByRole('status')).toHaveText(
-    'Ama Mensah is a contact on Harbour Pilot at Practice Studio.',
-  );
-  await expect(card.getByRole('button', { name: 'Add them' })).toHaveCount(0);
+  // Undone, the offer is back, and nothing's kept; then added again.
+  await theirs.getByRole('button', { name: 'Undo' }).click();
+  await expect(panel.getByRole('heading', { name: 'add this person.' })).toBeFocused();
+  await panel.getByRole('button', { name: 'Add them' }).click();
+  await expect(said).toHaveText(/^Added\. That’s your first contact/);
+
+  // Their page opened again, after another: known from its address, with nowhere else to add them.
+  await openStandIn(job, LINKEDIN);
+  await expect(panel.getByRole('button', { name: 'Read Easy Apply' })).toBeVisible();
+  await openStandIn(job, LINKEDIN_PERSON);
+  await expect(
+    theirs.getByText('A contact on Harbour Pilot at Practice Studio.', { exact: true }),
+  ).toBeVisible();
+  await expect(theirs.getByRole('button')).toHaveCount(0);
+  const address = await theirs.getByRole('link', { name: 'Open it' }).getAttribute('href');
 
   const dashboard = await context.newPage();
   await dashboard.goto(address ?? '');
@@ -90,8 +93,19 @@ test('chooses the application at the company they work at now, though another ch
   await openStandIn(job, LINKEDIN_PERSON);
   await panel.getByRole('button', { name: 'Add to an application' }).click();
 
-  const card = panel.getByRole('region', { name: 'Add to an application' });
-  await expect(card.getByRole('button', { name: /Application/ })).toContainText(
+  const theirs = panel.getByRole('region', { name: 'Ama Mensah' });
+  await expect(theirs.getByRole('heading', { name: 'Ama Mensah' })).toBeFocused();
+  await expect(theirs.getByRole('button', { name: /Application/ })).toContainText(
+    'Deck Officer at Island Lines Ltd',
+  );
+  await theirs.getByRole('button', { name: 'Add them' }).click();
+  await expect(theirs.getByRole('status')).toHaveText(
+    'Added. That’s your first contact on Deck Officer at Island Lines Ltd.',
+  );
+
+  // Undone, the pick is back with the same one chosen.
+  await theirs.getByRole('button', { name: 'Undo' }).click();
+  await expect(theirs.getByRole('button', { name: /Application/ })).toContainText(
     'Deck Officer at Island Lines Ltd',
   );
 });

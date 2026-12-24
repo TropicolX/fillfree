@@ -1,51 +1,34 @@
-/* Adding someone whose LinkedIn page is open beside the panel to an application (DESIGN.md, "On
-   someone's LinkedIn page"): on the panel's ground in the state's place, as a saved job is. */
+/* Adding someone whose LinkedIn page is open beside the panel to an application (DESIGN.md, "The
+   card stays, and becomes theirs"): on the head card's brand ground in every state. */
 
-.card {
+/* Which application, its name over the box as a field's is, in the ground's words. */
+.pick {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-1-5);
+  align-self: stretch;
 }
 
-.heading {
-  margin: 0;
-  font: var(--type-card-title);
+.label {
+  color: var(--brand-text);
+  font: var(--type-field-label);
 }
 
-/* Who they are, as their page shows them: the name, then the headline close under it. Both can
-   be long, so they wrap at any width. */
-.person {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+/* The box is white with ink in it in light, and the ground lifted with white words in dark, as the
+   Jobs head's boxes are (DESIGN 5.1, the brand ground). */
+.box {
+  --panel: var(--brand-field);
+  --panel-text: var(--on-brand-field);
+  --panel-muted: var(--on-brand-field-muted);
+  --input-border: var(--brand-field-edge);
 }
 
-.name {
-  margin: 0;
-  font: var(--type-body-strong);
-  overflow-wrap: anywhere;
-}
-
-.headline {
-  margin: 0;
-  color: var(--panel-muted);
-  font: var(--type-small);
-  overflow-wrap: anywhere;
-}
-
-/* The press and the way back side by side, each at its own width, wrapping in a narrow panel. */
+/* The pill and the quieter way on side by side, in the same place in each state, wrapping in a
+   narrow panel. */
 .ways {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
+  gap: var(--space-2) var(--space-5);
   align-items: center;
-}
-
-/* A contact there already, said over the way to that application, which takes the press's place,
-   in the type a line of the card's own takes. */
-.already {
-  margin: 0;
-  color: var(--panel-text);
-  font: var(--type-question);
-  overflow-wrap: anywhere;
+  margin-top: var(--space-2);
 }

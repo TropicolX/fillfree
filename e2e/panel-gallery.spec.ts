@@ -196,15 +196,20 @@ for (const scheme of SCHEMES) {
     await shoot(panel, scheme, 'person');
 
     await add.click();
-    const adding = panel.getByRole('region', { name: 'Add to an application' });
-    await expect(adding.getByRole('button', { name: 'Add them' })).toBeVisible();
+    const theirs = panel.getByRole('region', { name: 'Ama Mensah' });
+    await expect(theirs.getByRole('button', { name: 'Add them' })).toBeVisible();
     await shoot(panel, scheme, 'person-adding');
 
-    await adding.getByRole('button', { name: 'Add them' }).click();
-    await expect(
-      panel.getByRole('region', { name: 'Added to an application' }).getByRole('status'),
-    ).toHaveText('Ama Mensah is a contact on Harbour Pilot at Practice Studio.');
+    await theirs.getByRole('button', { name: 'Add them' }).click();
+    await expect(theirs.getByRole('status')).toHaveText(/^Added\. That’s your first contact on/);
     await shoot(panel, scheme, 'person-added');
+
+    // Their page opened again, after another: a contact, known from its address.
+    await openStandIn(job, LINKEDIN);
+    await expect(panel.getByRole('button', { name: 'Read Easy Apply' })).toBeVisible();
+    await openStandIn(job, LINKEDIN_PERSON);
+    await expect(theirs.getByText(/^A contact on/)).toBeVisible();
+    await shoot(panel, scheme, 'person-known');
   });
 
   test(`the side panel's gallery beside a job's posting, ${scheme}`, async ({

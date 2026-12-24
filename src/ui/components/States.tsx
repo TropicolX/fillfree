@@ -28,6 +28,7 @@ export function EmptyState({
   action,
   after,
   focus = false,
+  turns = false,
 }: {
   /** One lowercase line, with exactly one word on a `<Highlighter size="title">`. */
   title: ReactNode;
@@ -42,22 +43,33 @@ export function EmptyState({
   after?: ReactNode;
   /**
    * Its line takes the focus, as it comes back in the place of what had it (the panel's job
-   * saved, after "Skip" or "Done"), so the keyboard keeps its place and it's read out.
+   * saved, after "Skip" or "Done"), so the keyboard keeps its place and it's read out. A card that
+   * turns into another names each, so each takes it as it comes.
    */
-  focus?: boolean;
+  focus?: boolean | string;
+  /**
+   * In a column whose presses move its rows (`glideRows`), a card that a press turns into its next
+   * state: what's new in it comes in, and its foot moves to its new place round it.
+   */
+  turns?: boolean;
 }) {
   const heading = useId();
   const line = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (focus) line.current?.focus();
+    if (focus !== false) line.current?.focus();
   }, [focus]);
   return (
-    <section className={styles['empty']} data-surface="brand" aria-labelledby={heading}>
+    <section
+      className={styles['empty']}
+      data-surface="brand"
+      aria-labelledby={heading}
+      {...(turns && { 'data-glide-rows': '', 'data-edged': '' })}
+    >
       <h2
         id={heading}
         ref={line}
         className={styles['emptyTitle']}
-        {...(focus ? { tabIndex: -1 } : {})}
+        {...(focus === false ? {} : { tabIndex: -1 })}
       >
         {title}
       </h2>

@@ -2,7 +2,7 @@ import type { BrowserContext, Page } from '@playwright/test';
 import { expectKeyboardWalk, SCHEMES, violations } from './accessibility';
 import { expect, test } from './fixtures';
 import { giveResume } from './onboarding-steps';
-import { beside, card, SPONSORSHIP, WHY, withPilot, withResume } from './panel-page';
+import { beside, card, SPONSORSHIP, WHY, withPilot, withResume, withSearch } from './panel-page';
 import {
   answerBoards,
   cardIn,
@@ -120,6 +120,8 @@ for (const colorScheme of SCHEMES) {
   }) => {
     await page.goto(`chrome-extension://${extensionId}/dashboard.html`);
     await withPilot(page);
+    // Applications of theirs already, so there's one to pick for someone.
+    await withSearch(page);
     const { panel, job } = await panelIn(context, extensionId, colorScheme, LINKEDIN);
     const save = panel.getByRole('button', { name: 'Save this job' });
     await expect(save).toBeVisible();
@@ -140,15 +142,19 @@ for (const colorScheme of SCHEMES) {
     await check(panel, `someone’s page, ${colorScheme}`);
 
     await add.click();
-    const adding = panel.getByRole('region', { name: 'Add to an application' });
-    await expect(adding.getByRole('button', { name: 'Add them' })).toBeVisible();
+    const theirs = panel.getByRole('region', { name: 'Ama Mensah' });
+    await expect(theirs.getByRole('button', { name: 'Add them' })).toBeVisible();
     await check(panel, `adding them, ${colorScheme}`);
 
-    await adding.getByRole('button', { name: 'Add them' }).click();
-    await expect(
-      panel.getByRole('region', { name: 'Added to an application' }).getByRole('status'),
-    ).toHaveText('Ama Mensah is a contact on Harbour Pilot at Practice Studio.');
+    await theirs.getByRole('button', { name: 'Add them' }).click();
+    await expect(theirs.getByRole('status')).toBeFocused();
     await check(panel, `them added, ${colorScheme}`);
+
+    await openStandIn(job, LINKEDIN);
+    await expect(panel.getByRole('button', { name: 'Read Easy Apply' })).toBeVisible();
+    await openStandIn(job, LINKEDIN_PERSON);
+    await expect(theirs.getByText(/^A contact on/)).toBeVisible();
+    await check(panel, `a contact’s page, ${colorScheme}`);
   });
 
   test(`the side panel beside a job’s posting passes axe’s WCAG 2.2 A and AA rules and the keyboard’s walk, ${colorScheme}`, async ({

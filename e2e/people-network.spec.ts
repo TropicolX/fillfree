@@ -128,12 +128,10 @@ test('adding someone from their LinkedIn page asks no one: the page beside it is
   // From the profile opening: the panel sees it, offers the press, reads it and adds them.
   const asked = watch(context);
   await openStandIn(job, LINKEDIN_PERSON);
-  await panel.getByRole('button', { name: 'Add to an application' }).click();
-  const card = panel.getByRole('region', { name: 'Add to an application' });
-  await card.getByRole('button', { name: 'Add them' }).click();
-  await expect(
-    panel.getByRole('region', { name: 'Added to an application' }).getByRole('status'),
-  ).toHaveText('Ama Mensah is a contact on Harbour Pilot at Practice Studio.');
+  await panel.getByRole('button', { name: 'Add them' }).click();
+  await expect(panel.getByRole('region', { name: 'Ama Mensah' }).getByRole('status')).toHaveText(
+    'Added. That’s your first contact on Harbour Pilot at Practice Studio.',
+  );
 
   // The one request is the test's own, opening the page.
   expect(outside(asked)).toEqual([LINKEDIN_PERSON.address]);

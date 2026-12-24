@@ -318,6 +318,16 @@ textarea.box.gives {
   color: var(--on-done);
 }
 
+/* On a brand ground: white words, and the tick on the pill's white, as cobalt can't be seen there. */
+[data-surface='brand'] .saved {
+  color: var(--brand-text);
+}
+
+[data-surface='brand'] .savedMark {
+  background: var(--brand-cta);
+  color: var(--on-brand-cta);
+}
+
 /* While the person's AI writes the draft: words, not a spinner (DESIGN 6), where the button was,
    and the way to stop waiting beside them. */
 .writing {

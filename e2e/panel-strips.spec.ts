@@ -164,10 +164,20 @@ test('strips of the panel saving a job and adding someone to it', async ({
   const add = panel.getByRole('button', { name: 'Add to an application' });
   await expect(add).toBeVisible();
   await moment(strip(panel, 'person-add'), () => add.click(), GLIDE);
-  const adding = panel.getByRole('region', { name: 'Add to an application' });
+  const adding = panel.getByRole('region', { name: 'Ama Mensah' });
   await moment(
     strip(panel, 'person-added'),
     () => adding.getByRole('button', { name: 'Add them' }).click(),
+    GLIDE,
+  );
+  await moment(
+    strip(panel, 'person-undo'),
+    () => adding.getByRole('button', { name: 'Undo' }).click(),
+    GLIDE,
+  );
+  await moment(
+    strip(panel, 'person-cancel'),
+    () => adding.getByRole('button', { name: 'Cancel' }).click(),
     GLIDE,
   );
 });
