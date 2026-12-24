@@ -1,14 +1,13 @@
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { DashboardAddress } from '../../errors/Failure';
 import { DOT } from '../../lib/text';
 import type { Card } from '../applications/board';
-import { FitScores } from '../feed/fit-scores';
 import type { Live } from '../live';
 import type { Kept, NewJob } from './new-jobs';
 import { NewJobs } from './NewJobs';
@@ -54,50 +53,8 @@ const NONE: Search = { cards: [], goal: null };
 /** A value as it's kept read, which doesn't change here. */
 const still = <T>(value: T): Live<T> => ({ subscribe: () => () => undefined, value: () => value });
 
-/** Fits as given, by job, each from a posting whose one line names its job; `hold` keeps them out. */
-const fitsOf = (scores: Record<string, number>, hold = () => Promise.resolve<unknown>(undefined)) =>
-  new FitScores(
-    ({ terms }) => {
-      const score = scores[terms[0]?.shown ?? ''];
-      return score === undefined ? undefined : { score, fits: [], gaps: [], words: [] };
-    },
-    async (ids) => {
-      await hold();
-      return ids.map((jobId) => ({
-        jobId,
-        from: `lever|${jobId}`,
-        stamp: '0'.repeat(64),
-        parts: [{ headings: ['What you bring'], lines: [jobId], items: [0] }],
-      }));
-    },
-  );
-
-/** Where `useScores` gets them, one function for the life of the block. */
-const from = (scores: FitScores | undefined) => () => Promise.resolve(scores);
-
-/** A value as it's kept read, which `set` changes. */
-const changing = <T>(first: T): Live<T> & { set: (value: T) => void } => {
-  let value = first;
-  const listeners = new Set<() => void>();
-  return {
-    subscribe: (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    value: () => value,
-    set: (next) => {
-      value = next;
-      for (const listener of listeners) listener();
-    },
-  };
-};
-
 /** The block, as wide as the panel's body at its narrowest. */
-function shown(
-  kept: Live<Kept | 'unread' | undefined> | Kept | 'unread' | undefined,
-  search: Search | 'unread' | undefined,
-  newScores?: () => Promise<FitScores | undefined>,
-) {
+function shown(kept: Kept | 'unread' | undefined, search: Search | 'unread' | undefined) {
   const host = document.createElement('div');
   host.style.width = '288px';
   document.body.append(host);
@@ -107,11 +64,7 @@ function shown(
       createElement(
         DashboardAddress.Provider,
         { value: DASHBOARD },
-        createElement(NewJobs, {
-          kept: typeof kept === 'object' && 'subscribe' in kept ? kept : still(kept),
-          search: still(search),
-          ...(newScores === undefined ? {} : { newScores }),
-        }),
+        createElement(NewJobs, { kept: still(kept), search: still(search) }),
       ),
     );
   });
@@ -212,6 +165,7 @@ describe('new jobs in the panel, away from a job', () => {
   });
 
   describe('with fits to go by', () => {
+    const fits = (scores: Record<string, number>) => new Map(Object.entries(scores));
     const fitted = () => page.getByRole('region', { name: 'New jobs, best fit first' });
     const links = () => fitted().getByRole('listitem').getByRole('link');
     /** What each row is called, in their order. */
@@ -223,7 +177,7 @@ describe('new jobs in the panel, away from a job', () => {
     };
 
     it('lists the best fits first, each score said after its words and drawn before them', async () => {
-      shown({ since: KEPT, any: true }, NONE, from(fitsOf({ j5: 35, j3: 82, j2: 64, j1: 12 })));
+      shown({ since: KEPT, any: true, fits: fits({ j5: 35, j3: 82, j2: 64, j1: 12 }) }, NONE);
       await expect.element(fitted()).toBeVisible();
       await called([
         `Route Analyst Island Lines${DOT}Ystad, Sweden Fit 82 of 100`,
@@ -239,7 +193,7 @@ describe('new jobs in the panel, away from a job', () => {
     });
 
     it('keeps the titles in one column where a job has no score', async () => {
-      shown({ since: KEPT.slice(0, 3), any: true }, NONE, from(fitsOf({ j4: 82 })));
+      shown({ since: KEPT.slice(0, 3), any: true, fits: fits({ j4: 82 }) }, NONE);
       await expect.element(fitted()).toBeVisible();
       await called([
         'Fleet Planner Northwind Freight Fit 82 of 100',
@@ -253,45 +207,9 @@ describe('new jobs in the panel, away from a job', () => {
       expect(new Set(lefts).size).toBe(1);
     });
 
-    it('waits till the fits are in, so no row changes place in front of the person', async () => {
-      const wait = Promise.withResolvers<undefined>();
-      const asked = vi.fn(() => wait.promise);
-      const host = shown({ since: KEPT, any: true }, NONE, from(fitsOf({ j1: 90 }, asked)));
-      await expect.poll(() => asked.mock.calls.length).toBe(1);
-      await new Promise((resolve) => requestAnimationFrame(resolve));
-      expect(host.textContent).toBe('');
-      wait.resolve(undefined);
-      await expect.element(fitted()).toBeVisible();
-      await called([
-        `Port Clerk Island Lines${DOT}Ystad, Sweden Fit 90 of 100`,
-        `Dock Scheduler Island Lines${DOT}Ystad, Sweden`,
-        'Fleet Planner Northwind Freight',
-      ]);
-    });
-
-    it('keeps the ones shown while the fit of one come since is worked out', async () => {
-      const hold = vi
-        .fn(() => Promise.resolve<unknown>(undefined))
-        .mockImplementationOnce(() => Promise.resolve(undefined))
-        .mockImplementation(() => new Promise(() => undefined));
-      const scores = fitsOf({ j9: 99, j3: 50 }, hold);
-      const kept = changing<Kept | 'unread' | undefined>({ since: KEPT, any: true });
-      shown(kept, NONE, from(scores));
-      await expect.element(fitted()).toBeVisible();
-      const before = [
-        `Route Analyst Island Lines${DOT}Ystad, Sweden Fit 50 of 100`,
-        `Dock Scheduler Island Lines${DOT}Ystad, Sweden`,
-        'Fleet Planner Northwind Freight',
-      ];
-      await called(before);
-      kept.set({ since: [job('j9', 'Harbour Pilot'), ...KEPT], any: true });
-      await expect.poll(() => hold.mock.calls.length).toBe(2);
-      await called(before);
-    });
-
-    it('lists the last kept with no scores where there’s no profile to measure, or it can’t be read', async () => {
-      for (const newScores of [from(undefined), () => Promise.reject(new Error('Closed.'))]) {
-        const host = shown({ since: KEPT, any: true }, NONE, newScores);
+    it('is “New jobs” with no scores where there’s no profile to measure, or none gives enough', async () => {
+      for (const fits of [undefined, new Map<string, number>()]) {
+        const host = shown({ since: KEPT, any: true, ...(fits && { fits }) }, NONE);
         await expect.element(page.getByRole('heading', { name: 'New jobs' })).toBeVisible();
         expect(host.querySelector('h2')?.textContent).toBe('New jobs');
         expect(host.querySelector('a')?.textContent).toBe(
@@ -304,23 +222,9 @@ describe('new jobs in the panel, away from a job', () => {
       }
     });
 
-    it('reads the profile as the first job comes, so one made meanwhile is measured', async () => {
-      const newScores = vi.fn(from(fitsOf({ j3: 82 })));
-      const kept = changing<Kept | 'unread' | undefined>({ since: [], any: false });
-      const host = shown(kept, NONE, newScores);
-      await new Promise((resolve) => requestAnimationFrame(resolve));
-      expect(newScores).not.toHaveBeenCalled();
-      kept.set({ since: KEPT, any: true });
-      await expect.element(fitted()).toBeVisible();
-      expect(newScores).toHaveBeenCalledOnce();
-      // Looked at on the Jobs page, none is new, and the block goes.
-      kept.set({ since: [], any: true });
-      await expect.poll(() => host.textContent).toBe('');
-    });
-
     it('wraps a long title beside its score inside the row', async () => {
       const long = 'Senior Harbour Operations and Vessel Traffic Coordination Lead';
-      shown({ since: [job('j9', long)], any: true }, NONE, from(fitsOf({ j9: 100 })));
+      shown({ since: [job('j9', long)], any: true, fits: fits({ j9: 100 }) }, NONE);
       const what = fitted().getByText(long);
       await expect.element(what).toBeVisible();
       const element = what.element();
