@@ -116,10 +116,11 @@ export function SidePanel({
   );
   useEffect(() => application.start(), [application]);
   const filling = seen.is === 'application' && seen.run.state === 'filling';
+  const undoing = seen.is === 'application' && seen.run.state === 'undoing';
   const working = applying.state.is === 'starting' || applying.state.is === 'working';
   // Once the agent's run is over, its form as the panel looks at it now, and the way to take out
   // what its runs put in, where the panel looks at the run's tab and frame (DESIGN 7, "The agent's
-  // run has a fill's ways back"). Taken out, the form's view says how that went.
+  // run has a fill's ways back"). The form's view shows that from its start, and says how it went.
   const onRunsTab = seen.is === 'application' && seen.tabId === applying.tabId;
   // The run's form, with what the run has filled there since the panel read it: another frame's
   // form isn't its.
@@ -147,8 +148,7 @@ export function SidePanel({
     runPut !== undefined && onRunsTab && seen.frame === runPut.frame
       ? () => {
           // Where it couldn't be done after all, what the runs put in is kept, to undo again.
-          void application.undoRun(runPut).then((took) => {
-            if (!took) return;
+          void application.undoRun(runPut, () => {
             agent?.tookOut();
             agent?.back();
           });
@@ -156,13 +156,13 @@ export function SidePanel({
       : undefined;
   // The job on a page fillfree reads by itself, to save. While the form fills, the offer stays
   // where it is, unpressed, so the rows under it don't move; after the fill, whether it's kept is
-  // looked up again, as filling can keep its application.
+  // looked up again, as filling can keep its application. So it does while a fill is undone.
   const saved = useSaveJob(
     saving,
     applying.state.is === 'ready' && seen.is === 'application' && seen.address !== undefined
       ? { tabId: seen.tabId, frame: seen.frame, address: seen.address }
       : undefined,
-    filling,
+    filling || undoing,
   );
   // A job saved from the page's menu in the tab beside the panel, shown while the tab shows the
   // page it was pressed on and the agent isn't at work; saved, it takes the body's place until

@@ -112,13 +112,38 @@ describe('“Undo the fill” once the agent’s run is over', () => {
 
     await page.getByRole('button', { name: 'Undo the fill' }).click();
 
-    await expect
-      .element(page.getByText('Took out what fillfree filled.', { exact: false }))
-      .toBeVisible();
+    await expect.element(page.getByText('Emptied 3 fields.', { exact: false })).toBeVisible();
     expect(made.world.emptied.map(([id]) => id)).toEqual(['e3', 'e2', 'e1']);
     expect(made.fields.map(({ value }) => value)).toEqual(['', '', '', '', '']);
     expect(done).toEqual(['took out', 'back']);
     await expect.element(page.getByRole('button', { name: 'Fill it' })).toBeVisible();
+  });
+
+  it('gives way to the form at the press, whose sections are seen running back', async () => {
+    const { made, done } = await besideRun();
+    made.world.pace = 100;
+    const rows = page.getByRole('list', { name: 'The form’s sections' });
+
+    await page.getByRole('button', { name: 'Undo the fill' }).click();
+
+    // Before anything is out: the form's view, at its top, with the section in hand current.
+    await expect.element(page.getByText('Emptying what fillfree filled.')).toBeVisible();
+    expect(done).toEqual(['took out', 'back']);
+    expect(made.world.emptied).toEqual([]);
+    await expect.element(page.getByRole('heading', { level: 1 })).toHaveFocus();
+    await expect.element(rows).toHaveTextContent('Contact details, nowQuestions, to do');
+    await expect.element(page.getByRole('button', { name: 'Fill it' })).not.toBeInTheDocument();
+
+    for (let left = 3; left > 0; left -= 1) {
+      made.world.waiting.shift()?.();
+      await settled();
+    }
+
+    await expect.element(page.getByText('Emptied 3 fields.', { exact: false })).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Fill it' })).toBeVisible();
+    await expect
+      .element(rows)
+      .toHaveTextContent('Contact details, to doQuestions, to do, 2 for you');
   });
 
   it('keeps what the run put in, and its view, where the undo couldn’t be done', async () => {

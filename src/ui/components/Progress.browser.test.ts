@@ -89,4 +89,26 @@ describe('a form’s step rows', () => {
     expect(contact && ticksIn(contact)).toEqual([['1', 'down']]);
     expect(questions && ticksIn(questions)).toEqual([['1', undefined]]);
   });
+
+  it('run a section’s ring back from where it was, as its state turns with fields still going', async () => {
+    await withMotion();
+    const rows = (state: 'current' | 'upcoming', done: number) =>
+      createElement(Steps, { steps: [{ label: 'Contact details', state, done }], pop: true });
+    const host = show(rows('current', 1));
+    const arc = () => host.querySelector('circle:last-of-type');
+    const ring = arc();
+    if (ring === null) throw new Error('No ring.');
+    const length = () => Number.parseFloat(getComputedStyle(ring).strokeDasharray);
+    expect(length()).toBe(100);
+
+    flushSync(() => {
+      root?.render(rows('upcoming', 0));
+    });
+
+    // The same ring, on its way: not a new one drawn where it's going.
+    expect(arc()).toBe(ring);
+    expect(length()).toBeGreaterThan(50);
+    await Promise.all(ring.getAnimations().map((each) => each.finished));
+    expect(length()).toBe(0);
+  });
 });

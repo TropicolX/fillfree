@@ -37,7 +37,7 @@ test('“Undo the fill” takes out what fillfree filled, leaves what’s the pe
   expect(await files()).toEqual([]);
   await expect(job.getByLabel('First Name')).toHaveValue('Al');
   await expect(job.getByLabel(SPONSORSHIP)).toHaveValue('0');
-  await expect(panel.getByText('Took out what fillfree filled.')).toBeVisible();
+  await expect(panel.getByText(/^Emptied \d+ fields\./)).toBeVisible();
   // The form as it stands is ready for a run again, with nothing left to undo.
   await expect(runStatus(panel)).toHaveText('Ready to fill 4 of 7 fields.');
   await expect(panel.getByRole('button', { name: 'Undo the fill' })).toHaveCount(0);

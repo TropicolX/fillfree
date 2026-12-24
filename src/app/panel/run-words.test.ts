@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Step } from '../../engine/plan';
 import type { Field } from '../../page/snapshot/fields';
 import type { Assessment } from '../../questions/assessment';
-import { finishOf, leftFor, markedOf, statusOf } from './run-words';
+import { emptiedWords, finishOf, leftFor, markedOf, statusOf } from './run-words';
 
 /* What the panel says about a run, and about what the run leaves for the person. */
 
@@ -263,5 +263,22 @@ describe('what a form leaves for the person', () => {
     expect(leftFor([{ field: phone, topic: 'phone', by: 'person', why: 'missing' }])).toEqual([
       { id: phone.id, label: 'Phone', why: 'Not in your profile.' },
     ]);
+  });
+});
+
+describe('what an undo says it did', () => {
+  it.each([
+    [9, 0, 'Emptied 9 fields. What you changed or answered yourself is as it was.'],
+    [1, 0, 'Emptied 1 field. What you changed or answered yourself is as it was.'],
+    [
+      0,
+      0,
+      'Nothing here was still as fillfree left it. What you changed or answered yourself is as it was.',
+    ],
+    // What it couldn't empty has a card of its own under it.
+    [9, 7, 'Emptied 9 fields.'],
+    [0, 7, ''],
+  ])('with %i emptied and %i still filled in', (emptied, stillIn, words) => {
+    expect(emptiedWords(emptied, stillIn)).toBe(words);
   });
 });

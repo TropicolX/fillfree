@@ -57,6 +57,94 @@ describe('undoing a fill from the side panel', () => {
     expect(statusOf(application(app.seen()).run)).toBe('Ready to fill 3 of 4 fields.');
   });
 
+  it('empties the fields one at a time, each going from its section and from the log', async () => {
+    const { app, world } = await filled();
+    world.pace = 100;
+    const open = () =>
+      application(app.seen())
+        .steps.filter(({ by }) => by !== 'nobody')
+        .map(({ field: { id } }) => id);
+
+    const undoing = app.undo();
+    await settled();
+    // The last one is in hand, and seen so before it goes.
+    expect(world.emptied).toEqual([]);
+    expect(application(app.seen())).toMatchObject({
+      run: { state: 'undoing', out: [], topic: 'email' },
+      undoable: false,
+    });
+    expect(statusOf(application(app.seen()).run)).toBe('Emptying what fillfree filled.');
+
+    world.waiting.shift()?.();
+    await settled();
+    const seen = application(app.seen());
+    expect(seen.run).toEqual({ state: 'undoing', out: ['e3'], topic: 'last-name' });
+    expect(seen.filled.map(({ topic }) => topic)).toEqual(['first-name', 'last-name']);
+    expect(open()).toEqual(['e3', 'e4']);
+
+    for (let left = 2; left > 0; left -= 1) {
+      world.waiting.shift()?.();
+      await settled();
+    }
+    await undoing;
+    expect(application(app.seen())).toMatchObject({ run: { state: 'ready' }, emptied: 3 });
+    expect(world.waited.slice(-3)).toEqual([100, 100, 100]);
+  });
+
+  it('shows the form afresh once, with what the undo did said on it', async () => {
+    const { app, world } = await filled();
+    world.stuck = ['e3'];
+    const shown: unknown[] = [];
+    app.subscribe(() => {
+      const { run, undone } = application(app.seen());
+      if (run.state !== 'undoing') shown.push([statusOf(run), undone]);
+    });
+
+    await app.undo();
+
+    expect(shown).toEqual([
+      ['Ready to fill 2 of 4 fields. 1 is filled already.', [{ id: 'e3', asked: 'Email' }]],
+    ]);
+  });
+
+  it('takes 1.2 seconds at most, however many fields it empties', async () => {
+    const made = await opened(
+      Array.from({ length: 20 }, (_, at) => field(`e${String(at)}`, 'First name')),
+    );
+    await made.app.fill();
+    made.world.pace = 100;
+    const undoing = made.app.undo();
+    await settled();
+    for (let left = 20; left > 0; left -= 1) {
+      made.world.waiting.shift()?.();
+      await settled();
+    }
+    await undoing;
+
+    expect(made.world.emptied).toHaveLength(20);
+    expect(made.world.waited.slice(-20)).toEqual(Array.from({ length: 20 }, () => 60));
+  });
+
+  it('keeps an answer the page won’t let go of in its section and in the log, and goes straight on', async () => {
+    const { app, world } = await filled();
+    world.stuck = ['e3'];
+    world.pace = 100;
+
+    const undoing = app.undo();
+    await settled();
+    world.waiting.shift()?.();
+    await settled();
+    // The email stays, and the last name is out in the same beat.
+    const seen = application(app.seen());
+    expect(seen.run).toEqual({ state: 'undoing', out: ['e2'], topic: 'first-name' });
+    expect(seen.filled.map(({ topic }) => topic)).toEqual(['first-name', 'email']);
+    expect(seen.steps.find((step) => step.field.id === 'e3')?.by).toBe('nobody');
+
+    world.waiting.shift()?.();
+    await undoing;
+    expect(application(app.seen())).toMatchObject({ emptied: 2, undone: [{ id: 'e3' }] });
+  });
+
   it('isn’t lost when it’s pressed while a card’s answer is still on its way: it waits, then undoes', async () => {
     const { app, world, fields } = await filled();
 
@@ -224,6 +312,18 @@ describe('undoing the agent’s run from the side panel', () => {
       undoable: false,
       undone: [],
     });
+  });
+
+  it('says it has begun as it does, before anything is out, and not where it can’t', async () => {
+    const { app, world } = await afterRun();
+    const emptied: number[] = [];
+    const began = () => emptied.push(world.emptied.length);
+
+    await app.undoRun({ ...RUN, tabId: 8 }, began);
+    expect(emptied).toEqual([]);
+
+    await app.undoRun(RUN, began);
+    expect(emptied).toEqual([0]);
   });
 
   it('takes out nothing where the panel looks at another tab or frame', async () => {

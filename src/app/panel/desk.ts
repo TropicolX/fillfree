@@ -1,6 +1,6 @@
 import type { Answers, Step } from '../../engine/plan';
 import type { FieldOption } from '../../page/snapshot/fields';
-import type { PanelServices, Seen } from './seen';
+import type { Applying, PanelServices, Seen } from './seen';
 import type { AddButton } from '../../page/fill/adds';
 
 /*
@@ -27,8 +27,11 @@ export interface Desk {
    * what's there now. Says whether what it did stands: nothing has been looked at afresh since.
    */
   alone: (work: () => Promise<void>) => Promise<boolean>;
-  /** Looks at what's beside the panel. */
-  lookNow: () => Promise<void>;
+  /**
+   * Looks at what's beside the panel. A form it finds is shown as `shown` has it, where given, so
+   * what's to be said of it is there from the first.
+   */
+  lookNow: (shown?: (found: Applying) => Applying) => Promise<void>;
 
   // What's held of this visit to the page. Each starts afresh at every look.
 

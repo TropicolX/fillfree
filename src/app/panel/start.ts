@@ -75,6 +75,9 @@ export const filledOf = (
 export const withFilled = (steps: readonly Step[], ids: readonly string[]): Step[] =>
   steps.map((step) => (step.by !== 'nobody' && ids.includes(step.field.id) ? done(step) : step));
 
+/** A step once an undo has emptied its field: open again, for the look after it to plan. */
+export const emptied = ({ field, topic }: Step): Step => ({ field, topic, by: 'model' });
+
 /** A step once its field is filled: nobody's any more. */
 export const done = ({ field, topic }: Step): Step => ({
   field,
