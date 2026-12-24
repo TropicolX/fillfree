@@ -47,7 +47,7 @@ test('says it learns from the drafts they changed, and forgets them all, with an
   page,
   extensionId,
 }) => {
-  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/applying`);
   const section = page.getByRole('region', { name: 'How fillfree writes as you' });
   await expect(section).toBeVisible();
   await putRecord(page, 'fillfree', 'bank', STORY);

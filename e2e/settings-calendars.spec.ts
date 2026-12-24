@@ -76,7 +76,7 @@ test('a calendar is added by its private address, kept apart from settings, remo
           },
     );
   });
-  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/jobs`);
   await putRecord(page, 'fillfree', 'records', APPLICATION);
   const section = page.getByRole('region', { name: 'Calendars' });
   const field = section.getByRole('textbox', { name: 'Private address' });
@@ -162,7 +162,7 @@ test('an interview found as a calendar is added shows on its application’s pag
   await context.route(`${SITE}/**`, (route) =>
     route.fulfill({ contentType: 'text/calendar; charset=utf-8', body: CALENDAR }),
   );
-  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/jobs`);
   await putRecord(page, 'fillfree', 'records', {
     ...APPLICATION,
     contacts: [
@@ -262,7 +262,7 @@ test('the Interviews page reads a calendar not read in ten minutes as it opens',
   await context.route(`${SITE}/**`, (route) =>
     route.fulfill({ contentType: 'text/calendar; charset=utf-8', body }),
   );
-  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/jobs`);
   await putRecord(page, 'fillfree', 'records', APPLICATION);
   // Written past the dashboard's database: the open page's live reads see it once it's
   // loaded again.
@@ -317,7 +317,7 @@ async function addWithAScreen(page: Page, context: BrowserContext, extensionId: 
   await context.route(`${SITE}/**`, (route) =>
     route.fulfill({ contentType: 'text/calendar; charset=utf-8', body: WITH_A_SCREEN }),
   );
-  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/jobs`);
   await putRecord(page, 'fillfree', 'records', APPLICATION);
   await page.reload();
   const section = page.getByRole('region', { name: 'Calendars' });
@@ -590,7 +590,7 @@ test('how an interview went, said on the Interviews page, is kept through later 
   await context.route(`${SITE}/**`, (route) =>
     route.fulfill({ contentType: 'text/calendar; charset=utf-8', body: PAST }),
   );
-  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/jobs`);
   await putRecord(page, 'fillfree', 'records', APPLICATION);
   await page.reload();
   const section = page.getByRole('region', { name: 'Calendars' });
@@ -629,7 +629,7 @@ test('what to remember about an interview, typed on its application’s page, is
   await context.route(`${SITE}/**`, (route) =>
     route.fulfill({ contentType: 'text/calendar; charset=utf-8', body: PAST }),
   );
-  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/jobs`);
   await putRecord(page, 'fillfree', 'records', APPLICATION);
   await page.reload();
   const section = page.getByRole('region', { name: 'Calendars' });
@@ -674,7 +674,7 @@ test('each calendar is read again at the hour’s alarm, its row saying how that
   await context.route(`${SITE}/**`, (route) =>
     route.fulfill({ ...answer, contentType: 'text/calendar; charset=utf-8' }),
   );
-  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/jobs`);
   await putRecord(page, 'fillfree', 'records', APPLICATION);
   await page.reload();
   const section = page.getByRole('region', { name: 'Calendars' });
@@ -780,7 +780,7 @@ test('a calendar whose site’s OK was taken back in the browser’s settings as
     return route.fulfill({ contentType: 'text/calendar; charset=utf-8', body: CALENDAR });
   });
   const browserSays = await standInFor(page);
-  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/jobs`);
   const section = page.getByRole('region', { name: 'Calendars' });
   await section.getByRole('textbox', { name: 'Private address' }).fill(ADDRESS);
   await section.getByRole('button', { name: 'Add calendar' }).click();

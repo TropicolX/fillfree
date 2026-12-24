@@ -623,7 +623,7 @@ describe('the feed’s page', () => {
     await expect.element(page.getByText(from, { exact: true })).toBeVisible();
     await expect
       .element(page.getByRole('link', { name: 'Change them' }))
-      .toHaveAttribute('href', '#/settings?focus=feed');
+      .toHaveAttribute('href', '#/settings/jobs?focus=feed');
     await expect
       .element(page.getByText('Your first jobs land here after the next read.', { exact: true }))
       .toBeVisible();

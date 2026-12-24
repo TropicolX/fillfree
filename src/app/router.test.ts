@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { hrefOf, openOf, partOf, queryOf, RAIL, routeOf, ROUTES } from './router';
+import {
+  hrefOf,
+  openOf,
+  partOf,
+  queryOf,
+  RAIL,
+  routeOf,
+  ROUTES,
+  SETTINGS_PARTS,
+  settingsAt,
+  settingsPartOf,
+} from './router';
 
 describe('the dashboard router', () => {
   it('reads the page from the address, and goes back the same way', () => {
@@ -29,6 +40,20 @@ describe('the dashboard router', () => {
     for (const hash of ['#/documents', '#/documents/job-1', '#/documents//letter', '#/a/b/']) {
       expect(partOf(hash)).toBeUndefined();
     }
+  });
+
+  it('has each part of Settings at an address of its own, the first at Settings’ own', () => {
+    for (const part of SETTINGS_PARTS) {
+      const href = settingsAt(part);
+      expect([routeOf(href), settingsPartOf(openOf(href))]).toEqual(['settings', part]);
+    }
+    expect(settingsAt('ai')).toBe('#/settings');
+    // One there isn't opens the first.
+    expect(settingsPartOf('nowhere')).toBe('ai');
+
+    const feed = settingsAt('jobs', 'feed');
+    expect(feed).toBe('#/settings/jobs?focus=feed');
+    expect([settingsPartOf(openOf(feed)), queryOf(feed).get('focus')]).toEqual(['jobs', 'feed']);
   });
 
   it('opens the report off the rail, and reads what its address asks after the “?”', () => {

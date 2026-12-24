@@ -22,7 +22,7 @@ test('Settings opens the report, and sending it makes no request of fillfree’s
     if (!request.url().startsWith('chrome-extension://')) away.push(request);
   });
 
-  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/look`);
   const section = page.getByRole('region', { name: 'Report a problem' });
   await expect(
     section.getByText('Something not working? Tell the person who makes fillfree.'),

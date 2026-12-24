@@ -12,7 +12,7 @@ import { lineUp, rowsOf, skipWaits, test } from './queue-steps';
 
 /** Chooses how many queued applications run at once in Settings, as a person does, and waits till it's kept. */
 async function choosePace(page: Page, extensionId: string, pace: string) {
-  const settings = `chrome-extension://${extensionId}/dashboard.html#/settings`;
+  const settings = `chrome-extension://${extensionId}/dashboard.html#/settings/applying`;
   await page.goto(settings);
   const section = page.getByRole('region', { name: 'Applying for you' });
   await section.getByText(pace, { exact: true }).click();

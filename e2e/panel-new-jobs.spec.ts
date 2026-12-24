@@ -25,7 +25,7 @@ test('the panel away from a job lists the new jobs, each opening its own, until 
   const boards = context.waitForEvent('page');
   await card.getByRole('link', { name: 'Pick your job boards' }).click();
   await expect(await boards).toHaveURL(
-    `chrome-extension://${extensionId}/dashboard.html#/settings?focus=feed`,
+    `chrome-extension://${extensionId}/dashboard.html#/settings/jobs?focus=feed`,
   );
   await expect(fresh).toHaveCount(0);
 

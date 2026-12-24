@@ -3,6 +3,7 @@ import type { FileChooser, Route } from '@playwright/test';
 import { KEY_PROVIDERS } from '../src/app/onboarding/key-providers';
 import { expect, test } from './fixtures';
 import { storedSetting } from './onboarding-steps';
+import { part } from './settings-parts';
 
 /* Settings' "Your data" (SPEC 4.13 and 2.5), in the built extension. */
 
@@ -34,7 +35,7 @@ test('“Download a backup” saves everything fillfree keeps as one file, with 
   await page.getByRole('button', { name: 'Test and connect' }).click();
   await expect(page.getByRole('heading', { name: /is connected\.$/ })).toBeVisible();
 
-  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/privacy`);
   const section = page.getByRole('region', { name: 'Your data' });
   const downloading = page.waitForEvent('download');
   await section.getByRole('button', { name: 'Download a backup' }).click();
@@ -64,7 +65,7 @@ test('“Restore a backup” asks first, then puts back what the backup holds, a
   extensionId,
 }) => {
   // A backup of settings as they start: the theme following the computer.
-  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/privacy`);
   const section = page.getByRole('region', { name: 'Your data' });
   const downloading = page.waitForEvent('download');
   await section.getByRole('button', { name: 'Download a backup' }).click();
@@ -72,9 +73,11 @@ test('“Restore a backup” asks first, then puts back what the backup holds, a
 
   // Something changes after it: the theme is set to dark, and kept.
   const theme = page.getByRole('radiogroup', { name: 'Theme' });
+  await part(page, 'Look and help').click();
   await theme.getByText('Dark', { exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect.poll(() => storedSetting(page, 'theme')).toBe('dark');
+  await part(page, 'Privacy and data').click();
 
   // Chosen as a person chooses: "Choose a backup", then the browser's own file picker. Pressing
   // it is what lets the same file be chosen twice, as after a "Cancel".
@@ -108,12 +111,14 @@ test('“Restore a backup” asks first, then puts back what the backup holds, a
   await dialog.getByRole('button', { name: 'Replace everything' }).click();
   await expect(section.getByText('Restored the backup made on')).toBeVisible();
   await expect(section.getByRole('heading', { name: 'Your data' })).toBeFocused();
-  await expect(theme.getByRole('radio', { name: 'System' })).toBeChecked();
+  await expect(part(page, 'Look and help')).toHaveAccessibleDescription('Same as your computer');
   await expect.poll(() => storedSetting(page, 'theme')).not.toBe('dark');
   // Said once. Another page of the dashboard and back, without loading again, and it's gone.
-  await page.getByRole('link', { name: 'Jobs' }).click();
+  const rail = page.getByRole('navigation', { name: 'fillfree' });
+  await rail.getByRole('link', { name: 'Jobs' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Jobs' })).toBeVisible();
-  await page.getByRole('link', { name: 'Settings' }).click();
+  await rail.getByRole('link', { name: 'Settings' }).click();
+  await part(page, 'Privacy and data').click();
   await expect(section.getByRole('button', { name: 'Choose a backup' })).toBeVisible();
   await expect(section.getByText('Restored the backup made on')).toHaveCount(0);
   // And a visit later, it's just settings again.

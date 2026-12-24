@@ -72,7 +72,7 @@ test('“Delete all my data” leaves nothing fillfree kept, and it starts again
   page,
   extensionId,
 }) => {
-  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/privacy`);
   const section = page.getByRole('region', { name: 'Your data' });
   await expect(section.getByRole('button', { name: 'Delete all my data' })).toBeVisible();
 

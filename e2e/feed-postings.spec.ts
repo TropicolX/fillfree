@@ -118,13 +118,16 @@ test('an employer added in Settings has its jobs in the feed at once, before the
   // No turn comes by itself.
   await page.evaluate(() => chrome.alarms.clear('feed-refresh'));
 
-  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/jobs`);
   await page.getByLabel('Add an employer').fill('jobs.lever.co/practice-studio');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(
     page.getByRole('list', { name: 'Employers in your feed' }).getByRole('listitem'),
   ).toHaveCount(1);
 
-  await page.getByRole('navigation').getByRole('link', { name: /^Jobs/ }).click();
+  await page
+    .getByRole('navigation', { name: 'fillfree' })
+    .getByRole('link', { name: /^Jobs/ })
+    .click();
   await expect(page.getByText('Harbour Pilot').first()).toBeVisible({ timeout: 15_000 });
 });

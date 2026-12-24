@@ -102,7 +102,7 @@ test('a next step due today is reminded by a browser notification, once, and not
   expect(await shown(page)).toEqual({});
 
   // Turned off in Settings, the day's check sends nothing, and still marks the day.
-  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/jobs`);
   await page.getByText('Remind me when a next step is due').click();
   await expect.poll(() => storedSetting(page, 'remindersOn')).toBe(false);
   await putRecord(page, 'fillfree', 'settings', { key: 'remindedOn', value: '' });

@@ -144,7 +144,7 @@ test('learns from a changed draft, a choice in Settings and “Not quite me”, 
   await first.job.close();
 
   // Settings: how fillfree writes as them, from their writing and the change, and a choice.
-  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/applying`);
   await expect(howYouWrite(page)).toBeVisible();
   // In plain words, from the resume, the story and what they filled in: "got" is theirs alone.
   await expect(row(page, 'Sentences')).toHaveAccessibleDescription(
