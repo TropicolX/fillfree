@@ -132,9 +132,17 @@ for (const colorScheme of SCHEMES) {
     await check(panel, `a job saved, ${colorScheme}`);
     await panel.getByRole('button', { name: 'Skip' }).click();
     await expect(
-      panel.getByRole('article', { name: 'Harbour Pilot' }).getByText('Fit 85 of 100'),
+      panel.getByRole('region', { name: 'Harbour Pilot' }).getByText('Fit 85 of 100'),
     ).toBeVisible();
     await check(panel, `a job in your applications, ${colorScheme}`);
+
+    // The next job, now they've used the card once.
+    await openStandIn(job, {
+      ...LINKEDIN,
+      address: 'https://www.linkedin.com/jobs/view/4100000001/',
+    });
+    await expect(panel.getByRole('region', { name: 'fill it, or save it.' })).toBeVisible();
+    await check(panel, `the next job, ${colorScheme}`);
 
     await openStandIn(job, LINKEDIN_PERSON);
     const add = panel.getByRole('button', { name: 'Add to an application' });
