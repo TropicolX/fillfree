@@ -99,23 +99,38 @@
 
 /*
  * What's still to come on this step, under what's saved: a row a question, the saved rows' size and
- * its words where theirs start, so each answer lands where its question was. Quiet words, with no
- * marker; the one the card asks now has its words on the highlighter, as the step's own key words
- * are, swept on as its card comes in.
+ * its words where theirs start, so each answer lands where its question was. Quiet words after a
+ * dot where the tick will be; the one the card asks now has its words on the highlighter, as the
+ * step's own key words are, swept on as its card comes in.
  */
 .pending {
   display: flex;
+  gap: var(--space-2-5);
   align-items: center;
   min-height: var(--target);
   box-sizing: border-box;
-  padding: var(--space-2) var(--space-4) var(--space-2)
-    calc(var(--space-3) + var(--step-marker) + var(--space-2-5));
+  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-3);
   color: var(--panel-muted);
   font: var(--type-body);
 }
 
+/* A bullet, not a ring: nothing here to tap. Drawn, not a background, so forced colours keep it. */
+.toCome {
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  width: var(--step-marker);
+}
+
+.toCome > svg {
+  width: var(--piece-mark-dot);
+  height: var(--piece-mark-dot);
+  fill: currentcolor;
+}
+
 /* The highlighter reaches out before the words, so they start where every row's words do. */
-.pending[aria-current] > span {
+.asked {
+  display: flex;
   margin-left: calc(-1 * var(--space-2));
 }
 
@@ -194,9 +209,33 @@
   clip-path: inset(50%);
 }
 
+/* The card, and where its answer goes, right under it. */
+.asking {
+  display: flex;
+  flex: 2 1 var(--answers-card-min);
+  flex-direction: column;
+  gap: var(--space-3-5);
+  min-width: 0;
+}
+
+/* As a step's foot line is, its words in line with the card's. */
+.private {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  margin: 0;
+  padding: 0 var(--space-7);
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+.private > svg {
+  flex: none;
+  height: 1lh;
+}
+
 .card {
   display: grid;
-  flex: 2 1 var(--answers-card-min);
   box-sizing: border-box;
   min-width: 0;
   padding: var(--space-7);
@@ -236,7 +275,16 @@
   overflow-wrap: anywhere;
 }
 
-/* "That's all of them." with the stamp beside it, where the step finished on this visit. */
+/* "That's all of them." and its numbers, with the stamp beside them both where the step finished
+   on this visit. */
+.finished {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4-5);
+  margin-bottom: var(--space-2);
+  container-type: inline-size;
+}
+
 .done {
   display: flex;
   gap: var(--space-4);
@@ -249,6 +297,14 @@
   --radius-stamp: var(--radius-stamp-card);
 
   flex: none;
+}
+
+/* Wide enough for the last number to clear the stamp, it takes no height of its own, so the
+   numbers come up under the title. */
+@container (width >= 440px) {
+  .doneStamp {
+    margin-bottom: calc(-1 * var(--stamp-size));
+  }
 }
 
 /* Its numbers stay in one row however narrow the card, their words wrapping under them. */

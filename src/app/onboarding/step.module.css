@@ -143,7 +143,7 @@
 .footer {
   display: flex;
   gap: var(--space-2);
-  align-items: center;
+  align-items: flex-start;
   box-sizing: border-box;
   width: 100%;
   max-width: var(--step-column);
@@ -151,6 +151,12 @@
   padding: 0 var(--space-10) var(--space-7);
   color: var(--panel-muted);
   font: var(--type-small);
+}
+
+/* Its icon whole, and level with the first line where a phone wraps the words. */
+.footer > svg {
+  flex: none;
+  height: 1lh;
 }
 
 /* In a phone-sized window the column and its footer keep the bar's 20px sides, level with the

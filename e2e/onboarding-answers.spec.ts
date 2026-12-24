@@ -113,13 +113,11 @@ test('answers each question by press or number, one card at a time, and lists wh
     ),
   ).toBeVisible();
   await expect(page.getByText(/Most take one choice/u)).toHaveCount(0);
-  // Said once, in the footer, not again in the card.
+  // Said once, under the card, not again in it.
   await expect(page.getByText('fillfree uses each one only when a form asks for it.')).toHaveCount(
     0,
   );
-  await expect(page.getByRole('contentinfo')).toHaveText(
-    /each is used only where a form asks for it\./,
-  );
+  await expect(page.getByText(/each is used only where a form asks for it\./)).toHaveCount(1);
   await expect(saved.getByRole('heading')).toHaveText('Saved · 11 of 12');
   await expect(saved.getByRole('listitem')).toHaveText([
     'Moving for a job · Open to it',
@@ -1072,6 +1070,14 @@ test('finishing the step stamps its card and counts what was saved, kept private
           .length,
     );
   expect(await stamps()).toBe(1);
+  // The numbers come right under the title, not under the stamp, which stands clear of them.
+  const heading = await card.getByRole('heading').boundingBox();
+  const last = card.getByRole('listitem').last();
+  const number = await last.locator('span').first().boundingBox();
+  const stamp = await card.locator('svg').first().boundingBox();
+  if (heading === null || number === null || stamp === null) throw new Error('Not drawn.');
+  expect(number.y - (heading.y + heading.height)).toBeLessThan(24);
+  expect(number.x + 60).toBeLessThan(stamp.x - 8);
   // Changing an answer then keeping it brings the card back as it stands: the end played once.
   const saved = page.getByRole('region', { name: /^Saved/ });
   await saved.getByRole('button', { name: 'Change Start date' }).click();
@@ -1217,6 +1223,11 @@ test('with no room beside the rows, the card comes first, its question in view, 
     return y + height;
   };
   let [list, question] = [await rows.boundingBox(), await card.boundingBox()];
+  // Where the answers go is said right under the card, over the rows.
+  const note = page.getByText('Your answers stay on this device', { exact: false });
+  const [noteTop, noteBottom] = [(await note.boundingBox())?.y, await bottomOf(note.boundingBox())];
+  expect(noteTop).toBeGreaterThan((question?.y ?? 0) + (question?.height ?? 0));
+  expect(noteBottom).toBeLessThan(list?.y ?? 0);
   // Too narrow for both side by side: the card on top, all of it in the window here, and the rows
   // under it, filling the width it does. On a phone, under the step's title, its question.
   expect(list?.y).toBeGreaterThan((question?.y ?? 0) + (question?.height ?? 0));
@@ -1230,6 +1241,10 @@ test('with no room beside the rows, the card comes first, its question in view, 
   [list, question] = [await rows.boundingBox(), await card.boundingBox()];
   expect(question?.x).toBeGreaterThan((list?.x ?? 0) + (list?.width ?? 0));
   expect(list?.width).toBe(380);
+  // The note is still the card's, beside the rows, in view.
+  const beside = await note.boundingBox();
+  expect(beside?.x).toBe(question?.x);
+  expect(await bottomOf(note.boundingBox())).toBeLessThan(900);
 });
 
 test('suggests the country the state on the resume is in, with nothing chosen', async ({
