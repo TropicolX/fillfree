@@ -262,7 +262,6 @@ export function WorkRights({
                           // React Aria's radios don't pass this attribute on.
                           inputRef={(node) => {
                             if (key !== undefined) node?.setAttribute('aria-keyshortcuts', key);
-                            else node?.removeAttribute('aria-keyshortcuts');
                           }}
                         >
                           <RadioButton
