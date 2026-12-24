@@ -490,12 +490,6 @@ export function AnswerOnce({
           ? 'fillfree never guesses these. You can change any answer here, or in Settings later.'
           : 'fillfree never guesses these. Most take one choice. Skip any, and it’ll ask when one comes up.'
       }
-      footer={
-        <>
-          {lockIcon}
-          Your answers stay on this device, and each is used only where a form asks for it.
-        </>
-      }
     >
       <div className={styles['columns']}>
         {/* The question comes first, as the step's main thing: first to a keyboard and a screen
@@ -505,133 +499,143 @@ export function AnswerOnce({
           later !== undefined &&
           workIn !== undefined &&
           fromResume !== undefined && (
-            <section ref={card} className={styles['card']} aria-labelledby="the-question">
-              {/* The card just answered, as it was picked, fading as the next comes in. It keeps
-                  the key it had, first in place as it was, so it's the same element, and its
-                  pill's fill and check play on from the press rather than over. */}
-              {landed !== undefined && (
+            <div className={styles['asking']}>
+              <section ref={card} className={styles['card']} aria-labelledby="the-question">
+                {/* The card just answered, as it was picked, fading as the next comes in. It keeps
+                    the key it had, first in place as it was, so it's the same element, and its
+                    pill's fill and check play on from the press rather than over. */}
+                {landed !== undefined && (
+                  <div
+                    key={landed.question.key}
+                    className={`${styles['face'] ?? ''} ${moment['out'] ?? ''}`}
+                    {...at(6)}
+                    inert
+                    aria-hidden="true"
+                  >
+                    {/* The countries card keeps its rows, as answered, the same way. */}
+                    {landed.question.topic === 'work' ? (
+                      <WorkRights
+                        still
+                        start={[]}
+                        question={undefined}
+                        onSave={() => undefined}
+                        onLater={() => undefined}
+                      />
+                    ) : landed.question.topic === 'more' ? (
+                      <MoreCard
+                        still
+                        picked={landed.choice}
+                        question={undefined}
+                        onPick={() => undefined}
+                        onLater={() => undefined}
+                      />
+                    ) : landed.question.topic === 'ethnicity' ? (
+                      <GroupsCard
+                        still
+                        ticked={landed.ticked}
+                        question={undefined}
+                        onAnswer={() => undefined}
+                        onLater={() => undefined}
+                        onDeclineAll={landed.declines === true ? () => undefined : undefined}
+                      />
+                    ) : (
+                      <AnswerCard
+                        still
+                        topic={landed.question.topic}
+                        face={faceOf(landed.question, listed)}
+                        choices={choicesOf(landed.question.topic, landed.question.leaveOut)}
+                        picked={landed.choice}
+                        question={undefined}
+                        onAnswer={() => undefined}
+                        onLater={
+                          landed.question.topic === 'elsewhere' ? undefined : () => undefined
+                        }
+                        onDeclineAll={landed.declines === true ? () => undefined : undefined}
+                      />
+                    )}
+                  </div>
+                )}
                 <div
-                  key={landed.question.key}
-                  className={`${styles['face'] ?? ''} ${moment['out'] ?? ''}`}
-                  {...at(6)}
-                  inert
-                  aria-hidden="true"
+                  key={key ?? 'done'}
+                  className={`${styles['face'] ?? ''} ${landed === undefined ? '' : (moment['in'] ?? '')}`}
+                  {...(landed === undefined ? {} : at(7))}
                 >
-                  {/* The countries card keeps its rows, as answered, the same way. */}
-                  {landed.question.topic === 'work' ? (
+                  {onWork ? (
                     <WorkRights
-                      still
-                      start={[]}
-                      question={undefined}
-                      onSave={() => undefined}
-                      onLater={() => undefined}
+                      start={startRows(saved, fromResume)}
+                      question={question}
+                      onSave={(rows) => void saveWork(rows)}
+                      onLater={again === 'work' ? keep : () => void workLater()}
+                      laterWords={again === 'work' ? 'Keep my answer' : undefined}
                     />
-                  ) : landed.question.topic === 'more' ? (
+                  ) : next === undefined ? (
+                    <AnswersDone
+                      heading={question}
+                      saved={shown.length}
+                      kept={kept}
+                      left={leftForForm}
+                      finishedHere={openHere && end !== 'over'}
+                      landing={landed !== undefined}
+                    >
+                      {/* The step's main action, where the eye is once every question is done. */}
+                      <div>
+                        <Button
+                          variant="primary"
+                          onPress={() => {
+                            onContinue(true);
+                          }}
+                        >
+                          {continueWords}
+                        </Button>
+                      </div>
+                    </AnswersDone>
+                  ) : onMore ? (
                     <MoreCard
-                      still
-                      picked={landed.choice}
-                      question={undefined}
-                      onPick={() => undefined}
-                      onLater={() => undefined}
+                      question={question}
+                      picked={picking?.key === MORE_CARD.key ? picking.choice : undefined}
+                      onPick={(choice) => void answerMore(choice)}
+                      onLater={() => void moreLater()}
                     />
-                  ) : landed.question.topic === 'ethnicity' ? (
+                  ) : next.topic === 'ethnicity' ? (
                     <GroupsCard
-                      still
-                      ticked={landed.ticked}
-                      question={undefined}
-                      onAnswer={() => undefined}
-                      onLater={() => undefined}
-                      onDeclineAll={landed.declines === true ? () => undefined : undefined}
+                      question={question}
+                      ticked={tickedOf(saved)}
+                      current={again === undefined ? undefined : currentOf(next.key)?.words}
+                      onAnswer={(standing) => void answer(next, standing, group !== undefined)}
+                      onLater={again === undefined ? () => void askLater(next) : keep}
+                      laterWords={again === undefined ? undefined : 'Keep my answer'}
+                      onDeclineAll={group === undefined ? undefined : () => void declineAll(group)}
                     />
                   ) : (
                     <AnswerCard
-                      still
-                      topic={landed.question.topic}
-                      face={faceOf(landed.question, listed)}
-                      choices={choicesOf(landed.question.topic, landed.question.leaveOut)}
-                      picked={landed.choice}
-                      question={undefined}
-                      onAnswer={() => undefined}
-                      onLater={landed.question.topic === 'elsewhere' ? undefined : () => undefined}
-                      onDeclineAll={landed.declines === true ? () => undefined : undefined}
+                      topic={next.topic}
+                      face={faceOf(next, listed)}
+                      choices={choicesOf(next.topic, next.leaveOut)}
+                      picked={picking?.key === next.key ? picking.choice : undefined}
+                      current={again === undefined ? undefined : currentOf(next.key)}
+                      question={question}
+                      onAnswer={(standing) => void answer(next, standing, group !== undefined)}
+                      // "Ask me each time" is everywhere else's own way to wait for a form.
+                      onLater={
+                        again !== undefined
+                          ? keep
+                          : next.topic === 'elsewhere'
+                            ? undefined
+                            : () => void askLater(next)
+                      }
+                      laterWords={again === undefined ? undefined : 'Keep my answer'}
+                      onDeclineAll={group === undefined ? undefined : () => void declineAll(group)}
                     />
                   )}
                 </div>
-              )}
-              <div
-                key={key ?? 'done'}
-                className={`${styles['face'] ?? ''} ${landed === undefined ? '' : (moment['in'] ?? '')}`}
-                {...(landed === undefined ? {} : at(7))}
-              >
-                {onWork ? (
-                  <WorkRights
-                    start={startRows(saved, fromResume)}
-                    question={question}
-                    onSave={(rows) => void saveWork(rows)}
-                    onLater={again === 'work' ? keep : () => void workLater()}
-                    laterWords={again === 'work' ? 'Keep my answer' : undefined}
-                  />
-                ) : next === undefined ? (
-                  <AnswersDone
-                    heading={question}
-                    saved={shown.length}
-                    kept={kept}
-                    left={leftForForm}
-                    finishedHere={openHere && end !== 'over'}
-                    landing={landed !== undefined}
-                  >
-                    {/* The step's main action, where the eye is once every question is done. */}
-                    <div>
-                      <Button
-                        variant="primary"
-                        onPress={() => {
-                          onContinue(true);
-                        }}
-                      >
-                        {continueWords}
-                      </Button>
-                    </div>
-                  </AnswersDone>
-                ) : onMore ? (
-                  <MoreCard
-                    question={question}
-                    picked={picking?.key === MORE_CARD.key ? picking.choice : undefined}
-                    onPick={(choice) => void answerMore(choice)}
-                    onLater={() => void moreLater()}
-                  />
-                ) : next.topic === 'ethnicity' ? (
-                  <GroupsCard
-                    question={question}
-                    ticked={tickedOf(saved)}
-                    current={again === undefined ? undefined : currentOf(next.key)?.words}
-                    onAnswer={(standing) => void answer(next, standing, group !== undefined)}
-                    onLater={again === undefined ? () => void askLater(next) : keep}
-                    laterWords={again === undefined ? undefined : 'Keep my answer'}
-                    onDeclineAll={group === undefined ? undefined : () => void declineAll(group)}
-                  />
-                ) : (
-                  <AnswerCard
-                    topic={next.topic}
-                    face={faceOf(next, listed)}
-                    choices={choicesOf(next.topic, next.leaveOut)}
-                    picked={picking?.key === next.key ? picking.choice : undefined}
-                    current={again === undefined ? undefined : currentOf(next.key)}
-                    question={question}
-                    onAnswer={(standing) => void answer(next, standing, group !== undefined)}
-                    // "Ask me each time" is everywhere else's own way to wait for a form.
-                    onLater={
-                      again !== undefined
-                        ? keep
-                        : next.topic === 'elsewhere'
-                          ? undefined
-                          : () => void askLater(next)
-                    }
-                    laterWords={again === undefined ? undefined : 'Keep my answer'}
-                    onDeclineAll={group === undefined ? undefined : () => void declineAll(group)}
-                  />
-                )}
-              </div>
-            </section>
+              </section>
+              {/* Beside the answer it's about, not at the page's foot, which the column pushes down
+                  as it grows (DESIGN 6). */}
+              <p className={styles['private']}>
+                {lockIcon}
+                Your answers stay on this device, and each is used only where a form asks for it.
+              </p>
+            </div>
           )}
         <div className={styles['saved']}>
           <SavedAnswers
@@ -658,10 +662,17 @@ export function AnswerOnce({
                     className={styles['pending']}
                     aria-current={now ? 'step' : undefined}
                   >
+                    <span className={styles['toCome']} aria-hidden="true">
+                      <svg viewBox="0 0 6 6">
+                        <circle cx="3" cy="3" r="3" />
+                      </svg>
+                    </span>
                     {now ? (
-                      <Highlighter size="label" {...(arriving ? { sweepAt: 7 as const } : {})}>
-                        {label}
-                      </Highlighter>
+                      <span className={styles['asked']}>
+                        <Highlighter size="label" {...(arriving ? { sweepAt: 7 as const } : {})}>
+                          {label}
+                        </Highlighter>
+                      </span>
                     ) : (
                       label
                     )}

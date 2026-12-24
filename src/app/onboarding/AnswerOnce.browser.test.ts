@@ -210,8 +210,10 @@ it('lists the questions as rows of one card, the one the card asks on the highli
   expect(getComputedStyle(next).borderTopWidth).toBe('1px');
   expect(getComputedStyle(next).borderTopColor).toBe(getComputedStyle(swatch).color);
   expect(next.getBoundingClientRect().top).toBe(now.getBoundingClientRect().bottom);
-  // The rest: quiet words, with no marker, starting where the row's do.
-  expect(next.children).toHaveLength(0);
+  // The rest: quiet words after a dot, no box of theirs to tap, starting where the row's do.
+  expect(next.children).toHaveLength(1);
+  expect(next.firstElementChild?.getAttribute('aria-hidden')).toBe('true');
+  expect(next.firstElementChild?.querySelector('circle')).not.toBeNull();
   /** Where a row's words start, from its edge: their first letter, not the highlighter's box. */
   const start = (row: Element) => {
     const words = document.createTreeWalker(row, NodeFilter.SHOW_TEXT).nextNode();
@@ -221,6 +223,24 @@ it('lists the questions as rows of one card, the one the card asks on the highli
     return range.getBoundingClientRect().left - row.getBoundingClientRect().left;
   };
   expect(Math.abs(start(next) - start(now))).toBeLessThanOrEqual(1);
+});
+
+it('holds each tick’s place with a dot, so an answer’s tick lands on its question’s', async () => {
+  await page.viewport(1280, 900);
+  await opened([answerTo('elsewhere')], []);
+  const middle = (element: Element | null | undefined) => {
+    if (element === null || element === undefined) throw new Error('No mark.');
+    const { left, right, top, bottom } = element.getBoundingClientRect();
+    const row = element.closest('li')?.getBoundingClientRect();
+    return { x: (left + right) / 2 - (row?.left ?? 0), y: (top + bottom) / 2 - (row?.top ?? 0) };
+  };
+  const tick = middle(document.querySelector('[aria-labelledby="saved-answers"] li svg'));
+  const dots = [...document.querySelectorAll('[aria-label="Still to answer"] li svg')];
+  expect(dots.length).toBeGreaterThan(1);
+  for (const dot of dots) {
+    expect(Math.abs(middle(dot).x - tick.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(middle(dot).y - tick.y)).toBeLessThanOrEqual(1);
+  }
 });
 
 /** The step with these answers saved and these questions left, where they can work already said. */

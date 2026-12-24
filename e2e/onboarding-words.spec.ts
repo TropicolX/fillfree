@@ -54,3 +54,35 @@ test('the resume, AI and answer once steps each say where the data goes, in one 
     await expect(page.getByText(line, { exact: true })).toBeVisible();
   }
 });
+
+test('on a phone, where that line wraps, its icon stays whole and level with the first line', async ({
+  page,
+  extensionId,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+  await giveResume(page, 'alex-rivera.pdf');
+  for (const [screen, line] of [
+    ['resume', /^It stays on this device/u],
+    ['ai', /^Your AI reads your resume once/u],
+    ['profile', /^fillfree never adds anything/u],
+    ['answers', /^Your answers stay on this device/u],
+  ] as const) {
+    await page.goto('about:blank');
+    await page.goto(`chrome-extension://${extensionId}/onboarding.html#/${screen}`);
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+    const drawn = await page.getByText(line).evaluate((element) => {
+      const icon = element.querySelector('svg')?.getBoundingClientRect();
+      const words = document.createRange();
+      words.selectNodeContents(element.lastChild ?? element);
+      const lines = [...words.getClientRects()];
+      const [first] = lines;
+      if (icon === undefined || first === undefined) throw new Error('Not drawn.');
+      const middle = ({ top, bottom }: DOMRect) => (top + bottom) / 2;
+      return { lines: lines.length, width: icon.width, off: middle(icon) - middle(first) };
+    });
+    expect(drawn.lines, screen).toBeGreaterThan(1);
+    expect(drawn.width, screen).toBe(14);
+    expect(Math.abs(drawn.off), screen).toBeLessThanOrEqual(1);
+  }
+});

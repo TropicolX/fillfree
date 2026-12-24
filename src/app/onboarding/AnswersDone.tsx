@@ -36,36 +36,38 @@ export function AnswersDone({
   const [after] = useState(landing);
   return (
     <>
-      <div className={styles['done']}>
-        <h2 id="the-question" ref={heading} tabIndex={-1} className={styles['question']}>
-          That’s all of them.
-        </h2>
-        {finishedHere && <Stamp className={styles['doneStamp']} startAt={after ? 8 : 1} />}
+      <div className={styles['finished']}>
+        <div className={styles['done']}>
+          <h2 id="the-question" ref={heading} tabIndex={-1} className={styles['question']}>
+            That’s all of them.
+          </h2>
+          {finishedHere && <Stamp className={styles['doneStamp']} startAt={after ? 8 : 1} />}
+        </div>
+        <Stats className={styles['doneStats']}>
+          <Stat
+            count={saved}
+            words={(count) => (count === 1 ? 'answer saved' : 'answers saved')}
+            startAt={after ? 8 : 1}
+            play={finishedHere}
+          />
+          {kept > 0 && (
+            <Stat
+              count={kept}
+              words={() => 'kept private'}
+              startAt={after ? 9 : 2}
+              play={finishedHere}
+            />
+          )}
+          {left > 0 && (
+            <Stat
+              count={left}
+              words={() => 'left for a form to ask'}
+              startAt={after ? 10 : 3}
+              play={finishedHere}
+            />
+          )}
+        </Stats>
       </div>
-      <Stats className={styles['doneStats']}>
-        <Stat
-          count={saved}
-          words={(count) => (count === 1 ? 'answer saved' : 'answers saved')}
-          startAt={after ? 8 : 1}
-          play={finishedHere}
-        />
-        {kept > 0 && (
-          <Stat
-            count={kept}
-            words={() => 'kept private'}
-            startAt={after ? 9 : 2}
-            play={finishedHere}
-          />
-        )}
-        {left > 0 && (
-          <Stat
-            count={left}
-            words={() => 'left for a form to ask'}
-            startAt={after ? 10 : 3}
-            play={finishedHere}
-          />
-        )}
-      </Stats>
       {children}
     </>
   );
