@@ -197,6 +197,40 @@ describe('what someone’s page says from its address', () => {
     expect(view.value()).toBe('unread');
     expect(lines).toEqual([['warn', 'Panel: whether someone’s a contact wasn’t read']]);
   });
+
+  it('is logged again where they can’t be read once they had been', async () => {
+    const lines = logged();
+    const answers = [false, true, false];
+    let reads = 0;
+    const db = freshDb();
+    const { records, ferry } = await threeKept(db);
+    const people = addingPeople(db, () => Promise.resolve(READ));
+    const view = besideView(
+      {
+        beside: async (address) => {
+          const beside = await people.beside(address);
+          const answer = answers[reads] ?? true;
+          reads += 1;
+          if (!answer) throw new Error('Closed.');
+          return beside;
+        },
+      },
+      AMA,
+    );
+    const stop = view.subscribe(() => undefined);
+    await vi.waitFor(
+      () => {
+        expect(view.value()).toBeTypeOf('object');
+      },
+      { timeout: 3_000 },
+    );
+    await records.add(ferry.id, 'contacts', { name: 'Ama Mensah', link: AMA });
+    await vi.waitFor(() => {
+      expect(reads).toBeGreaterThan(2);
+      expect(lines).toHaveLength(2);
+    });
+    stop();
+  });
 });
 
 describe('the application chosen at first', () => {

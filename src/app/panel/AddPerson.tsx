@@ -54,7 +54,8 @@ interface JustAdded {
 
 type Step =
   | { is: 'offered'; failed?: ErrorEntry; back?: true }
-  | { is: 'pressed' }
+  /** `to` as the offer had it: once they're kept, the applications are read again without it. */
+  | { is: 'pressed'; to: Beside['to'] | undefined }
   | ({ is: 'picking'; adding?: boolean; failed?: ErrorEntry } & Pick)
   /** `off` once Undo has taken them off, till the applications are read without them. */
   | ({ is: 'added'; off?: true } & JustAdded);
@@ -203,11 +204,14 @@ export function AddPerson({
     };
   };
 
-  const offered = (failed: ErrorEntry | undefined, back: boolean): Shows => {
+  const offered = (
+    to: Beside['to'] | undefined,
+    { failed, back = false }: { failed?: ErrorEntry | undefined; back?: boolean } = {},
+  ): Shows => {
     // With one there's nothing to pick, so the line says which it is and the press adds them.
     const only = to?.length === 1 ? to[0] : undefined;
     const press = async () => {
-      setStep({ is: 'pressed' });
+      setStep({ is: 'pressed', to });
       const opened = await people.open(tabId);
       if (opened.is === 'failed') setStep({ is: 'offered', failed: opened.error });
       else if (opened.is === 'none') setStep({ is: 'offered', back: true });
@@ -243,10 +247,8 @@ export function AddPerson({
   const shows = () => {
     if (step.is === 'picking') return picking(step);
     if (step.is === 'added') return justAdded(step);
-    if (on !== undefined && step.is === 'offered') return known(on);
-    return step.is === 'offered'
-      ? offered(step.failed, step.back === true)
-      : offered(undefined, false);
+    if (step.is === 'pressed') return offered(step.to);
+    return on === undefined ? offered(to, step) : known(on);
   };
   return <EmptyState turns {...shows()} />;
 }

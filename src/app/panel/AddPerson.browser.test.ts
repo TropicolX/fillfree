@@ -1,3 +1,4 @@
+import { Dexie } from 'dexie';
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
@@ -7,16 +8,19 @@ import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { ERRORS } from '../../errors/errors';
 import { DashboardAddress } from '../../errors/Failure';
+import { AppDb } from '../../storage/db';
+import { RecordsRepository } from '../../tracker/records-repository';
 import { withMotion } from '../../ui/browser-test-motion';
 import { SidePanel } from '../SidePanel';
-import type {
-  AddingPeople,
-  Added,
-  Beside,
-  KnownOn,
-  Opened,
-  PersonToAdd,
-  ToAddTo,
+import {
+  addingPeople,
+  type AddingPeople,
+  type Added,
+  type Beside,
+  type KnownOn,
+  type Opened,
+  type PersonToAdd,
+  type ToAddTo,
 } from './adding-people';
 import type { Application, Seen } from './application';
 
@@ -440,6 +444,67 @@ describe('adding someone from their LinkedIn page', () => {
     expect(hers().getByRole('alert').elements()).toHaveLength(0);
   });
 
+  it('keeps the one they chose where adding fails', async () => {
+    const { people, open, add } = peopleOf();
+    draw(AMA, people);
+    await offer().click();
+    open({ ...OPENED, chosen: FREIGHT });
+    await addThem().click();
+    add({ is: 'failed', error: ERRORS.personUnkept, gone: false });
+
+    await expect.element(hers().getByRole('alert')).toBeVisible();
+    await expect.element(chosen()).toMatchTextContent('Cargo Planner at Northwind Freight');
+  });
+
+  it('goes from the offer to “Added” and back at “Undo” with nothing between', async () => {
+    const db = new AppDb(crypto.randomUUID());
+    onTestFinished(async () => {
+      db.close();
+      await Dexie.delete(db.name);
+    });
+    await new RecordsRepository(db).create({ title: 'Deck Officer', company: 'Island Lines' });
+    const real = addingPeople(db, () => Promise.resolve({ person: OPENED.person, address: AMA }));
+    // The applications are read again with them on before the add answers, and without them only
+    // well after Undo does: the two orders a slow moment can give.
+    let on = false;
+    let lag = 0;
+    const people: AddingPeople = {
+      ...real,
+      beside: async (address) => {
+        const beside = await real.beside(address);
+        await new Promise((done) => setTimeout(done, lag));
+        on = beside.on !== undefined;
+        return beside;
+      },
+      add: async (to, them) => {
+        const added = await real.add(to, them);
+        await vi.waitUntil(() => on);
+        await new Promise((done) => setTimeout(done, 50));
+        lag = 100;
+        return added;
+      },
+    };
+    draw(AMA, people);
+    await expect.element(addThem()).toBeVisible();
+    const said = new Set<string>();
+    const watch = new MutationObserver(() => {
+      said.add(
+        /A contact on|Added\.|Save a job|read only/u.exec(document.body.textContent)?.[0] ?? '',
+      );
+    });
+    watch.observe(document.body, { childList: true, subtree: true, characterData: true });
+    onTestFinished(() => {
+      watch.disconnect();
+    });
+
+    await addThem().click();
+    await expect.element(hers().getByRole('status')).toMatchTextContent(/^Added\./);
+    await hers().getByRole('button', { name: 'Undo' }).click();
+    await expect.element(state()).toBeVisible();
+    expect(on).toBe(false);
+    expect(said).toEqual(new Set(['Added.', 'read only']));
+  });
+
   it('takes an application gone meanwhile off the list, and chooses the next', async () => {
     const { people, open, add } = peopleOf();
     draw(AMA, people);
@@ -550,7 +615,7 @@ describe('adding someone from their LinkedIn page', () => {
   });
 
   it('holds a long name, headline and application inside the card at its narrowest', async () => {
-    const { people } = peopleOf({
+    const { people, add } = peopleOf({
       on: {
         ...ON,
         named:
@@ -564,11 +629,21 @@ describe('adding someone from their LinkedIn page', () => {
     });
     draw(AMA, people);
     const card = page.getByRole('region', { name: /^Venkata/ });
+    const expectHeld = () => {
+      const element = card.element() as HTMLElement;
+      for (const width of [288, 448]) {
+        element.style.width = `${String(width)}px`;
+        expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth);
+      }
+    };
     await expect.element(card).toBeVisible();
-    const element = card.element() as HTMLElement;
-    for (const width of [288, 448]) {
-      element.style.width = `${String(width)}px`;
-      expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth);
-    }
+    expectHeld();
+
+    // And as they're added, where a shorter name's highlighter sweeps in.
+    await card.getByRole('button', { name: 'Add to another application' }).click();
+    await card.getByRole('button', { name: 'Add them' }).click();
+    add({ is: 'added', contactId: 'c9' });
+    await expect.element(card.getByRole('status')).toMatchTextContent(/^Added\./);
+    expectHeld();
   });
 });
