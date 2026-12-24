@@ -158,6 +158,27 @@ export function fixFieldsFor(field: string): FixField[] | undefined {
     : [...DEGREE, GRADE, ...DATES, pointsField(20)];
 }
 
+/** What a doubted field is called, in a word: "Name", "Place", "Role", "Dates". */
+const kindOf = (field: string): string | undefined =>
+  field === 'contact.location'
+    ? 'Place'
+    : field.endsWith('.dates')
+      ? 'Dates'
+      : fixFieldsFor(field)?.[0]?.label;
+
+/**
+ * What a doubt is about, to say before it on a line with more than one, so none is matched to its
+ * highlight by order alone: "Name", "Role and dates". Never the words themselves, which are on the
+ * highlighter over it, and nothing where the doubt says it, as "The dates were unclear" does.
+ */
+export function aboutDoubt(doubt: string, fields: readonly string[]): string | undefined {
+  const kinds = fields.flatMap((field) => kindOf(field) ?? []);
+  const says = (kind: string) => doubt.toLowerCase().includes(kind.toLowerCase());
+  if (kinds.length === 0 || kinds.every(says)) return undefined;
+  const said = kinds.map((kind, index) => (index === 0 ? kind : kind.toLowerCase()));
+  return new Intl.ListFormat('en-GB', { type: 'conjunction' }).format(said);
+}
+
 /** The role or degree a doubt names, if the profile still has it. */
 function entryOf(profile: Profile, field: string) {
   const [, list, id] = ENTRY.exec(field) ?? [];

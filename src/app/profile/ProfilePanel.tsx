@@ -24,6 +24,7 @@ import { Address } from '../../ui/components/Whole';
 import { ADDABLE_LISTS, missingOf } from './missing';
 import { preview } from './preview';
 import {
+  aboutDoubt,
   applyFix,
   checkFix,
   dateOf,
@@ -373,19 +374,19 @@ function EntryLine({ entry, fixing }: { entry: Entry; fixing?: Fixing | undefine
     );
   }
   // Each reason once, though the AI may have filled a role's title and its dates; it carries the
-  // fix of a part that has one, and the words it's about.
+  // fix of a part that has one, and the fields it's about.
   const reasons = new Map<string, string | undefined>();
-  const about = new Map<string, string>();
-  for (const { doubt, field, text } of parts) {
+  const about = new Map<string, string[]>();
+  for (const { doubt, field } of parts) {
     if (doubt === undefined) continue;
     const kept = reasons.get(doubt);
     const fixable = (name: string | undefined) => name !== undefined && Boolean(fixFieldsFor(name));
     if (!reasons.has(doubt) || (!fixable(kept) && fixable(field))) reasons.set(doubt, field);
-    about.set(doubt, about.has(doubt) ? `${about.get(doubt) ?? ''}, ${text}` : text);
+    about.set(doubt, [...(about.get(doubt) ?? []), ...(field === undefined ? [] : [field])]);
   }
-  // With more than one reason on a line, each starts with what it's about, so none is matched to
-  // its highlight by order alone.
-  const named = reasons.size > 1;
+  /** What a reason starts with, where the line has more than one and it doesn't say it itself. */
+  const subject = (doubt: string) =>
+    reasons.size > 1 ? aboutDoubt(doubt, about.get(doubt) ?? []) : undefined;
   const changed = [entry, ...parts].filter(({ fixed }) => fixed === true);
   const editShown =
     fixing !== undefined &&
@@ -453,7 +454,9 @@ function EntryLine({ entry, fixing }: { entry: Entry; fixing?: Fixing | undefine
           {[...reasons].map(([doubt, field]) => (
             <span key={doubt} className={styles['reason']}>
               <span>
-                {named && <span className={styles['about']}>{about.get(doubt)}: </span>}
+                {subject(doubt) !== undefined && (
+                  <span className={styles['about']}>{subject(doubt)}: </span>
+                )}
                 {doubt}
               </span>
               {fixing && field !== undefined && fixFieldsFor(field) && (
