@@ -154,6 +154,61 @@
   }
 }
 
+/* An answer to the step's question, led by it: a tile, the question at the size "answer once" asks
+   its own, its button at its foot. */
+.card[data-shape='tile'] {
+  gap: var(--space-4);
+  padding: var(--space-8);
+}
+
+.card[data-shape='tile'] .head {
+  gap: var(--space-3);
+}
+
+.card[data-shape='tile'] .title {
+  font: var(--type-card-question);
+  letter-spacing: var(--type-card-question-tracking);
+}
+
+.card[data-shape='tile'] :is(.line, .note) {
+  font: var(--type-question);
+}
+
+.card[data-shape='tile'] .action {
+  padding-top: var(--space-4);
+}
+
+/* The question's last words, filled in with the highlighter as their answer is pointed at, and for
+   as long as it's connecting. */
+.marked {
+  position: relative;
+  z-index: 0;
+  white-space: nowrap;
+  transition: color var(--duration-quick) var(--ease-out);
+}
+
+.marked::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 calc(-1 * var(--space-1-5)) calc(-1 * var(--space-0-5));
+  border-radius: var(--radius-highlight-title);
+  background: var(--highlighter);
+  content: '';
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform var(--duration-base) var(--ease-out);
+}
+
+.card[data-connecting] .marked,
+.card:has(> .action > :is([data-hovered], [data-focus-visible], [data-pressed])) .marked {
+  color: var(--on-highlighter);
+}
+
+.card[data-connecting] .marked::before,
+.card:has(> .action > :is([data-hovered], [data-focus-visible], [data-pressed])) .marked::before {
+  transform: none;
+}
+
 /* A way in after the main two, a row of the list under them: on the page itself, its words on the
    left and its button on the right, a hairline under it. What its button gives way to, a download
    or why it didn't connect, runs under its words. */
@@ -206,8 +261,13 @@
   grid-column: 1 / -1;
 }
 
-/* Too narrow for words and button side by side: the button goes under the words. */
+/* Too narrow for words and button side by side: the button goes under the words, and a tile gives
+   some of its room to its question, which keeps to one line at 390. */
 @container (width <= 480px) {
+  .card[data-shape='tile'] {
+    padding: var(--space-6);
+  }
+
   .card[data-shape='row'] {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -249,6 +249,17 @@ function Gallery() {
         </h2>
         <div className={styles['cardGrid']}>
           <ConnectCard
+            title="Your ChatGPT plan"
+            question={['Paying for', 'ChatGPT?']}
+            line="Use the Plus or Pro plan you already have."
+            note="What you send counts toward your plan’s limits."
+            action={
+              <Button variant="secondary" onPress={press('connect your plan')}>
+                Connect your plan
+              </Button>
+            }
+          />
+          <ConnectCard
             title="A free Gemini key"
             line="Free from Google. You copy a key from Google’s site."
             action={

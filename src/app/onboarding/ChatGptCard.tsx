@@ -19,12 +19,9 @@ import { MoreInfo } from './MoreInfo';
 const TITLE = 'Your ChatGPT plan';
 /** What it is, once it's the AI in use. */
 const LINE = 'Uses the Plus or Pro plan you already pay for.';
-/** While it's a choice, its line starts with who it's for: the step's rule, on the card it names. */
-const CHOOSING = (
-  <>
-    <strong>Paying for ChatGPT?</strong> Use the Plus or Pro plan you already have.
-  </>
-);
+/** While it's a choice, who it's for leads: the step's rule, as a question on the tile it names. */
+const QUESTION = ['Paying for', 'ChatGPT?'] as const;
+const CHOOSING = 'Use the Plus or Pro plan you already have.';
 /**
  * What sending costs, before the button that sends it, in the shape of OpenRouter's note (SPEC
  * 2.3), so the two cards' rows match: a short line, then "How this works".
@@ -167,6 +164,8 @@ export function ChatGptCard({
   ) : (
     <ConnectCard
       title={TITLE}
+      question={QUESTION}
+      connecting={phase !== 'ready'}
       line={CHOOSING}
       note={NOTE}
       action={

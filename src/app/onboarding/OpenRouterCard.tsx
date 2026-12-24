@@ -17,12 +17,9 @@ const TITLE = 'Free AI with OpenRouter';
 /** What it is, once it's the AI in use. */
 // The card's title names OpenRouter, so its line doesn't again: on one line, beside ChatGPT's.
 const LINE = 'Free models with a free account. No card needed.';
-/** While it's a choice, its line starts with who it's for: the step's rule, on the card it names. */
-const CHOOSING = (
-  <>
-    <strong>Not paying?</strong> {LINE}
-  </>
-);
+/** While it's a choice, who it's for leads: the step's rule, as a question on the tile it names. */
+const QUESTION = ['', 'Not paying?'] as const;
+const CHOOSING = 'Use OpenRouter’s free models, with a free account and no card.';
 const SIGNING_IN = 'Finish on OpenRouter’s page, in the tab fillfree opened.';
 const CHECKING = 'Signed in. Checking a free model.';
 
@@ -168,6 +165,8 @@ export function OpenRouterCard({
   return (
     <ConnectCard
       title={TITLE}
+      question={QUESTION}
+      connecting={phase !== 'ready'}
       line={CHOOSING}
       note={dataNote}
       action={
