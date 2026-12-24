@@ -1,4 +1,5 @@
 import { mayStart } from '../agent/policy';
+import { RecordNotFoundError } from '../storage/entity-repository';
 import { AT_ONCE as USUAL } from './at-once';
 import type { QueueItem } from './item';
 import type { QueueOutcome } from './queue-run';
@@ -47,7 +48,7 @@ export interface QueueSession {
 export interface RunnerDeps {
   queue: Pick<
     QueueRepository,
-    'inState' | 'start' | 'requeue' | 'later' | 'rest' | 'pause' | 'end'
+    'get' | 'inState' | 'start' | 'requeue' | 'later' | 'rest' | 'pause' | 'end'
   >;
   windows: QueueWindows;
   session: QueueSession;
@@ -231,6 +232,8 @@ export function queueRunner({
     for (const item of await queue.inState('waiting')) {
       if (running.size + held >= most) break;
       if ((item.notBefore ?? 0) > now()) continue;
+      // Taken out by the person since the queue was read, as a tab opening for another takes time.
+      if ((await queue.get(item.id)) === undefined) continue;
       // LinkedIn's jobs stay hands-on (SPEC 2.4): never opened by the queue, nor taking a turn.
       if (!mayStart(item.address).ok) {
         await queue.end(item.id, 'refused');
@@ -259,7 +262,13 @@ export function queueRunner({
       // where the page is now; any other starts afresh in a new one.
       const place = (await ownPlace(item, seen)) ?? (await openFor(item.address, windowId));
       windowId = place.windowId;
-      launch(await queue.start(item.id, place, now()), place.tabId);
+      const started = await queue.start(item.id, place, now()).catch((error: unknown) => {
+        if (error instanceof RecordNotFoundError) return undefined;
+        throw error;
+      });
+      // Taken out as its tab opened: the tab goes too.
+      if (started === undefined) await windows.close(place.tabId).catch(() => undefined);
+      else launch(started, place.tabId);
     }
     const left = (await queue.inState('waiting')).length;
     // Once nothing's waiting or under way, the queue is off: more added later waits for Start.

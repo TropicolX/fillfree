@@ -487,6 +487,16 @@ export const ERRORS = {
       'What they wrote in an interview’s “What to remember” wasn’t kept, so it stays in the box and is tried again as they leave it.',
     words: 'fillfree couldn’t save what to remember. Try again.',
   },
+  queueRemoveUnkept: {
+    code: 'E189',
+    cause: 'A job couldn’t be taken out of the queue, from “Remove from queue”.',
+    words: 'fillfree couldn’t take that out of your queue. Try again.',
+  },
+  queueUnreturned: {
+    code: 'E190',
+    cause: 'Undoing a job’s removal from the queue didn’t put it back.',
+    words: 'fillfree couldn’t put that back in your queue. Try again.',
+  },
   sharedUnchanged: {
     code: 'E188',
     cause:

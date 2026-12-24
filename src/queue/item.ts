@@ -173,3 +173,10 @@ export const QueueItem = z.object({
 });
 export type QueueItem = z.infer<typeof QueueItem>;
 export type QueueInput = Omit<z.input<typeof QueueItem>, 'id' | 'createdAt' | 'updatedAt'>;
+
+/**
+ * Whether fillfree hasn't started on an application yet: no form was opened for it, so there's
+ * nothing to lose in taking it out. One sent back to wait has been started on.
+ */
+export const unstarted = ({ state, startedAt }: Pick<QueueItem, 'state' | 'startedAt'>) =>
+  state === 'waiting' && startedAt === undefined;

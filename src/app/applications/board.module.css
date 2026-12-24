@@ -4,11 +4,14 @@
  * a column of cards on the panel's colour.
  */
 
+/* A section is on the panel's own ground, so it hides the words of one on its way out as it
+   takes that one's place. */
 .section {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
   min-width: 0;
+  background: var(--panel);
 }
 
 /*

@@ -109,6 +109,8 @@ function goingOn({
         ? Promise.reject(new Error('Settings could not be written.'))
         : Promise.resolve();
     },
+    takeOut: () => Promise.reject(new Error('Not taken out here.')),
+    putBack: () => Promise.reject(new Error('Not put back here.')),
   };
   return { actions, asked };
 }

@@ -46,6 +46,8 @@ function standIns({
           ),
     carryOn: (id: string) => Promise.resolve(did.push(`${id} carried on`)),
     chooseNoAi: (id: string, choice: string) => Promise.resolve(did.push(`${id} chose ${choice}`)),
+    takeOut: (id: string) => Promise.resolve(did.push(`${id} taken out`)),
+    putBack: ({ id }: QueueItem) => Promise.resolve(did.push(`${id} put back`)),
   };
   const session = { read: () => Promise.resolve({ windowId: 7, tabIds: [41, 43, 44] }) };
   const resume = (first: Promise<unknown>) => {
@@ -197,6 +199,15 @@ describe('the ways on with a queued application', () => {
     await actions.chooseNoAi(asking(), 'myself');
 
     expect(did).toEqual(['kept myself for Northwind', 'q1 chose myself', 'q1 chose myself']);
+  });
+
+  it('takes one out and puts it back, touching no tab', async () => {
+    const { actions, did } = standIns();
+
+    await actions.takeOut(paused(41));
+    await actions.putBack(paused(41));
+
+    expect(did).toEqual(['q1 taken out', 'q1 put back']);
   });
 
   it('goes to a tab the person moved out of the queue’s window, where it is, but leaves it open as it’s skipped', async () => {

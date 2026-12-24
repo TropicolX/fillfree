@@ -145,6 +145,52 @@ describe('the agent’s queue, run from the background', () => {
     expect(busy.at(-1)).toBe(true);
   });
 
+  it('opens nothing for one the person took out as another’s tab was opening', async () => {
+    const queue = storage();
+    const [, second] = await queue.add([application(1), application(2), application(3)]);
+    const { windows, log } = browserOf();
+    const open: QueueWindows['open'] = async (url) => {
+      await queue.takeOut(second?.id ?? '');
+      return windows.open(url);
+    };
+    const { run, started } = agent();
+    const { session } = sessionOf();
+    const runner = queueRunner({ queue, windows: { ...windows, open }, session, run });
+
+    await runner.tick();
+
+    expect(log).toEqual([
+      'window 7, tab 70: https://job-boards.greenhouse.io/northwind/jobs/1',
+      'tab 71: https://job-boards.greenhouse.io/northwind/jobs/3',
+    ]);
+    expect(started).toEqual(['Fleet Planner 1 in tab 70', 'Fleet Planner 3 in tab 71']);
+  });
+
+  it('closes the tab of one the person took out as that tab was opening, and runs the next', async () => {
+    const queue = storage();
+    const [first] = await queue.add([application(1), application(2)]);
+    const { windows, log } = browserOf();
+    const open: QueueWindows['open'] = async (url) => {
+      const place = await windows.open(url);
+      await queue.takeOut(first?.id ?? '');
+      return place;
+    };
+    const { run, started } = agent();
+    const { session } = sessionOf();
+    const runner = queueRunner({
+      queue,
+      windows: { ...windows, open },
+      session,
+      run,
+      atOnce: 1,
+    });
+
+    await runner.tick();
+
+    expect(started.map((each) => each.replace(/ in tab.*/u, ''))).toEqual(['Fleet Planner 2']);
+    expect(log).toContain('closed tab 70');
+  });
+
   it('leaves a paused one in its tab for the person, and goes on with the rest', async () => {
     const queue = storage();
     await queue.add([application(1), application(2), application(3)]);

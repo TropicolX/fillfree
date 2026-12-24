@@ -3,7 +3,7 @@ import type { NoAiChoice } from '../companies/no-ai-choice';
 import { companyKey } from '../jobs/match';
 import type { AppDb } from '../storage/db';
 import { EntityRepository, type RepositoryOptions } from '../storage/entity-repository';
-import { ANSWERS_MOST, QueueItem, type QueueInput } from './item';
+import { ANSWERS_MOST, QueueItem, unstarted, type QueueInput } from './item';
 import { NotQueueable, queueable } from './rules';
 
 /**
@@ -75,6 +75,35 @@ export class QueueRepository extends EntityRepository<QueueItem, QueueInput> {
         at += 1;
       }
       return added;
+    });
+  }
+
+  /**
+   * Takes an application out of the queue, as if it had never been added, where fillfree hasn't
+   * started on it, and returns it for `putBack`. Read and removed as one, so it never goes from
+   * under a run: where one has `started`, or it's `gone` already, nothing changes.
+   */
+  takeOut(id: string): Promise<QueueItem | 'started' | 'gone'> {
+    return this.table.db.transaction('rw', this.table, async () => {
+      const item = await this.table.get(id);
+      if (item === undefined) return 'gone';
+      if (!unstarted(item)) return 'started';
+      await this.table.delete(id);
+      return item;
+    });
+  }
+
+  /**
+   * Puts an application taken out back where it was in the order. Not where the queue is to go to
+   * its page already, as where the person added the job once more meanwhile, so it's never
+   * applied to twice.
+   */
+  putBack(item: QueueItem): Promise<void> {
+    return this.table.db.transaction('rw', this.table, async () => {
+      const there = await this.table
+        .filter(({ address, state }) => address === item.address && state !== 'ended')
+        .count();
+      if (there === 0) await this.table.add(QueueItem.parse(item));
     });
   }
 

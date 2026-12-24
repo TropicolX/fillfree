@@ -234,6 +234,18 @@ test('strips of the jobs: opened, filtered, searched and queued', async ({
     },
     GLIDE,
   );
+
+  // The one queued above, taken out again where the queue is.
+  await openPage(page, extensionId, 'applications', true);
+  const queue = page.getByRole('region', { name: 'Applying for you' });
+  await moment(
+    strip(page, 'queue-remove'),
+    async () => {
+      await queue.getByText('Product Designer', { exact: true }).hover();
+      await queue.getByRole('button', { name: 'Remove from queue: Product Designer' }).click();
+    },
+    GLIDE,
+  );
 });
 
 test('strips of the stories: started, brought in, told, and marked', async ({

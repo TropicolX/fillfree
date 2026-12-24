@@ -88,6 +88,8 @@ const actions: QueueActions = {
   allow: unused,
   sent: unused,
   chooseNoAi: unused,
+  takeOut: unused,
+  putBack: unused,
 };
 const asking: StartAsking = { asks: unused, save: unused, keep: unused, settle: unused };
 
