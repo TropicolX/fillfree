@@ -305,7 +305,7 @@ describe('a story seen whole', () => {
           'What was going on: not yetTell it in your words.' +
           'Your part: not yetSay what you did, with “I”.' +
           'How it ended: not yetSay how it turned out.' +
-          'A number: not yetAdd a figure: how many, how much or how long.' +
+          'A number: not yetAdd a figure: how many, how much or how long. Rough is fine.' +
           'Keep privatefillfree won’t use it in an answer or send it to your AI.' +
           'Used inNot used yet. When fillfree uses it in an answer, the application shows here.' +
           'Told it twice?Merge another story into this one, so an answer can draw on both.' +
@@ -698,7 +698,7 @@ describe('a story seen whole', () => {
           'Its four parts' +
             'What was going on: it has itYour part: it has it' +
             'How it ended: not yetSay how it turned out.' +
-            'A number: not yetAdd a figure: how many, how much or how long.',
+            'A number: not yetAdd a figure: how many, how much or how long. Rough is fine.',
         );
       const markers = parts()
         .getByRole('listitem')

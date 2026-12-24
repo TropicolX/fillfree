@@ -50,7 +50,6 @@ export function Practice({
       title={title}
       counted="Question"
       prompt="What happened?"
-      hint="What was going on, what you did, and how it ended."
       example={EXAMPLE}
       steps={steps}
       tip={tipFor}

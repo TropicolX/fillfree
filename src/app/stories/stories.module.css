@@ -137,7 +137,8 @@
   gap: var(--space-2);
 }
 
-/* The step, with what's been kept so far beside it where there's room for both, else under it. */
+/* The step, with what a good answer has and what's been kept so far beside it where there's room
+   for both, else what's been kept under it. */
 .round {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -145,14 +146,51 @@
   align-items: start;
 }
 
-@container (width >= 820px) {
+/* What a good answer has, then what's been kept. */
+.beside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+/* What a good answer has is said once: by the list beside the box, or, where there's no room for
+   it, by the box's hint, which is still there for screen readers beside the list. */
+.listenFor {
+  display: none;
+}
+
+/* So with nothing kept there, no room is held for it under the links. Apart from the rule over it,
+   as a list with `:has` in it is built with the weight of its heaviest for every class in it. */
+@container (width < 700px) {
+  .beside:not(:has(.keptNow)) {
+    display: none;
+  }
+}
+
+@container (width >= 700px) {
   .round {
-    grid-template-columns: minmax(0, var(--measure-lead)) minmax(0, 1fr);
+    grid-template-columns: minmax(0, var(--measure-lead)) minmax(33%, 1fr);
   }
 
   /* Its title level with the question's, inside the card's edge. */
-  .keptNow {
+  .beside {
     padding-block-start: var(--space-7);
+  }
+
+  .listenFor {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .partsHint {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 

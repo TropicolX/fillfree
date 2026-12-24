@@ -3,6 +3,7 @@ import {
   asksAboutFailure,
   followUps,
   piecesIn,
+  piecesTold,
   storyPieces,
   strengthWords,
   type Piece,
@@ -17,6 +18,12 @@ describe('a told story’s gaps, found in code', () => {
     ).toEqual(['ending', 'number', 'part', 'situation']);
     expect(has('The rota was short and the season was busy.')).toEqual(['situation']);
     expect(has('')).toEqual([]);
+  });
+
+  it('finds none as it’s told till there are words enough to tell something', () => {
+    expect([...piecesTold('')]).toEqual([]);
+    expect([...piecesTold('I ran 2')]).toEqual([]);
+    expect([...piecesTold('I ran 2 crossings')].sort()).toEqual(['number', 'part', 'situation']);
   });
 
   it('asks for their part where no “I” is in it, and how it ended where it doesn’t say', () => {

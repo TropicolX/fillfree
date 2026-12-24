@@ -48,14 +48,13 @@ export function examplesFor(question: string): string {
 
 /** What interviewers listen for that a story doesn't have yet, the first missing, as a tip. */
 const TIPS = {
-  part: 'Interviewers listen for your part. Next time, say what you did, with “I”.',
-  ending: 'Interviewers listen for how it ended. Next time, end with what came of it.',
-  number: 'A number makes it stick: how many, how long, how much. Rough is fine.',
+  part: 'Next time, say what you did, with “I”.',
+  ending: 'Next time, end with what came of it.',
+  number: 'Next time, add a number, so it sticks. Rough is fine.',
 } as const;
 
 /** A story with all four pieces. */
-const ALL_THERE =
-  'That has what interviewers listen for: what was going on, your part, how it ended, and a number.';
+const ALL_THERE = 'That has everything interviewers listen for.';
 
 /**
  * The one tip for a story told in practice: the first piece it's missing (their part, how it

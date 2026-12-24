@@ -84,6 +84,13 @@ export function piecesIn(words: string): ReadonlySet<Piece> {
   return found;
 }
 
+/** The fewest words that tell what was going on, as they're typed or said. */
+const TELLS_SOMETHING = 4;
+
+/** The pieces a story has so far, as it's told: none until a few words in, as one letter says none. */
+export const piecesTold = (words: string): ReadonlySet<Piece> =>
+  words.trim().split(/\s+/).length < TELLS_SOMETHING ? new Set() : piecesIn(words);
+
 /**
  * The pieces a kept story has: those in its words, how it ended where one is kept, and a number
  * where a fact they confirmed has one, as the story card keeps its answers to its questions.

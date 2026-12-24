@@ -45,7 +45,6 @@ export function DigBehind({
       title="From your resume"
       counted="Line"
       prompt="What’s the story behind this?"
-      hint="What was going on, what you did, and how it ended. Rough numbers are fine."
       example={EXAMPLE}
       steps={steps}
       hear={hear}
