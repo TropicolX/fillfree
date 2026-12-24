@@ -1,0 +1,53 @@
+/* The person's search in the opening card's place (DESIGN 7, "The panel away from a job has
+   something to do"): the brand card, in the Applications head's words and marks. */
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+
+  /* As the opening card's: its edge its own ground, unseen, the padding giving the hairline back. */
+  padding: calc(var(--space-6) - var(--border-hairline));
+  border: var(--border-hairline) solid var(--brand-edge);
+  border-radius: var(--radius-card);
+  background: var(--brand-ground);
+  color: var(--brand-text);
+}
+
+.label {
+  margin: 0;
+  color: var(--brand-muted);
+  font: var(--type-label);
+}
+
+.line {
+  margin: var(--space-2) 0 0;
+  font: var(--type-title);
+  letter-spacing: var(--type-display-tracking);
+  overflow-wrap: anywhere;
+}
+
+/* The week, its bar over its words: done segments in the ground's text, the rest its muted text's
+   rings, as on a page's head. */
+.week {
+  --done: var(--brand-text);
+  --input-border: var(--brand-muted);
+
+  align-self: stretch;
+  margin-top: var(--space-4);
+  color: var(--brand-muted);
+  font: var(--type-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.words {
+  margin: 0;
+}
+
+.bar + .words {
+  margin-top: var(--space-2);
+}
+
+.week + * {
+  margin-top: var(--space-5);
+}

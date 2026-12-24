@@ -23,6 +23,7 @@ import type { Kept } from './panel/new-jobs';
 import type { Live } from './live';
 import { AloneCard } from './panel/AloneCard';
 import type { Saving } from './panel/saving';
+import type { Search } from './panel/search-glance';
 import { SaveJobOffer } from './panel/SaveJobOffer';
 import { useHandSent } from './panel/use-hand-sent';
 import { useTypedOffers } from './panel/use-typed-offers';
@@ -31,6 +32,7 @@ import { useSaveJob } from './panel/use-save-job';
 import { useFinishSends, type Sends } from './panel/finish-week';
 import { withFilled } from './panel/start';
 import { WindowEdge } from './panel/WindowEdge';
+import { YourSearch } from './panel/YourSearch';
 import styles from './panel.module.css';
 import savingStyles from './panel/saving.module.css';
 
@@ -69,8 +71,11 @@ export function SidePanel({
    * beside a page with something of its own to do.
    */
   notice?: (alone: boolean) => ReactNode;
-  /** The person's search, under the head card where the notice may show (`YourSearch`). */
-  search?: ReactNode;
+  /**
+   * The person's applications and their weekly goal (`searchView`): their search is the opening
+   * card once they've used the panel, and under the head card on its other quiet pages.
+   */
+  search?: Live<Search | 'unread' | undefined>;
   /** New jobs, under the search while the panel is away from a job (`NewJobs`). */
   fresh?: ReactNode;
   /** The jobs the feed has kept, for the way to one on the opening card (`keptView`). */
@@ -264,6 +269,10 @@ export function SidePanel({
     scrollTo(0, 0);
     stop.current?.focus({ preventScroll: true });
   }, [filling, working]);
+  // Away from a job: not while a press of the page's menu saves, when its line is alone, as "open a
+  // job" would say otherwise.
+  const opening =
+    idle && fromMenu === undefined && pressed.save?.is !== 'saving' && seen.is === 'elsewhere';
   const body = useRef<HTMLElement>(null);
   useEffect(() => (body.current === null ? undefined : glideRows(body.current)), []);
   return (
@@ -325,14 +334,9 @@ export function SidePanel({
             }}
           />
         )}
-        {/* While a press of the page's menu saves, the line alone: "open a job" would say
-            otherwise. */}
-        {idle &&
-          fromMenu === undefined &&
-          pressed.save?.is !== 'saving' &&
-          seen.is === 'elsewhere' && (
-            <AloneCard formUse={formUse} kept={kept} focus={pressed.back} />
-          )}
+        {opening && (
+          <AloneCard formUse={formUse} kept={kept} search={search} focus={pressed.back} />
+        )}
         {applying.state.is === 'ready' && fromMenu === undefined && seen.is === 'ask' && (
           <AskHere
             tabId={seen.tabId}
@@ -464,12 +468,12 @@ export function SidePanel({
               {...actions}
             />
           )}
-        {/* The search, new jobs away from a job, then what's left of setup: not
-            while a form is open, its run or the agent's, and not while the panel first looks at
-            the page, so none shows only to go. */}
+        {/* The search, where the opening card hasn't it, new jobs away from a job, then what's
+            left of setup: not while a form is open, its run or the agent's, and not while the
+            panel first looks at the page, so none shows only to go. */}
         {idle && seen.is !== 'application' && seen.is !== 'looking' && (
           <>
-            {search}
+            {!opening && search !== undefined && <YourSearch view={search} />}
             {seen.is === 'elsewhere' && fresh}
             {notice?.(seen.is === 'elsewhere')}
           </>

@@ -8,15 +8,9 @@ import { HeadWays, PageHead } from '../PageHead';
 import { WeekWords } from '../WeekWords';
 import type { Card } from './board';
 import { CSV_TYPES } from './csv-table';
-import {
-  COUNTED_WORDS,
-  countedOf,
-  nextWords,
-  offerSentence,
-  offerWords,
-  type OfferWords,
-} from './head-words';
+import { COUNTED_WORDS, countedOf, nextWords, offerSentence, offerWords } from './head-words';
 import { firstDayOf, sentInWeek, weekByDay } from './weekly-goal';
+import { OfferLine } from './OfferLine';
 import type { HeadGoal } from './WeeklyGoal';
 
 /*
@@ -38,30 +32,6 @@ function useNewOffers(count: number | undefined): number {
     setHad(count);
   }
   return risen;
-}
-
-/**
- * The line where an application is at Offer (DESIGN 7, "An offer leads the Applications head"):
- * "an offer from Northwind Freight.", "2 offers, from Northwind Freight and Harbour Ferries.",
- * "3 offers.", the word on the highlighter sweeping in where one has just come.
- */
-function OfferLine({ offers, risen }: { offers: OfferWords; risen: number }) {
-  const one = offers.count === 1;
-  return (
-    <>
-      {one ? (
-        'an '
-      ) : (
-        <>
-          <Tally count={offers.count} />{' '}
-        </>
-      )}
-      <Highlighter key={risen} size="step" {...(risen > 0 ? { sweepAt: 0 } : {})}>
-        {one ? 'offer' : 'offers'}
-      </Highlighter>
-      {offers.rest}
-    </>
-  );
 }
 
 /** What the head is about: the board while it's read, none at all, or every application. */
@@ -167,7 +137,7 @@ export function ApplicationsHead({
             {COUNTED_WORDS[counted]}.
           </>
         ) : (
-          <OfferLine offers={offers} risen={risen} />
+          <OfferLine offers={offers} risen={risen} size="step" />
         )
       }
       sentence={

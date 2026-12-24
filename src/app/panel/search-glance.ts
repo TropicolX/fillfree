@@ -7,7 +7,13 @@ import type { RecordsRepository } from '../../tracker/records-repository';
 import type { Card } from '../applications/board';
 import { readCards } from '../applications/board-view';
 import { applicationWords, dueAcross } from '../applications/due-steps';
-import { COUNTED_WORDS, countedOf, weekWords } from '../applications/head-words';
+import {
+  COUNTED_WORDS,
+  countedOf,
+  offerWords,
+  weekWords,
+  type OfferWords,
+} from '../applications/head-words';
 import { soonWords, timeWords } from '../applications/interview-words';
 import { dueOf } from '../applications/next-steps';
 import { writtenIn } from '../../lib/written-in';
@@ -28,6 +34,12 @@ import { live, type Live } from '../live';
 export interface Glance {
   /** What's in play and the week: "2 in play · 2 of 10 sent this week". */
   line: string;
+  /** What it counts, as the Applications head's line says it: 2, "in play". */
+  counted: { count: number; words: string };
+  /** What leads in its place where an application is at Offer, as it leads that head. */
+  offers?: OfferWords;
+  /** How many were sent this week. */
+  sent: number;
   /** The week against the goal, where there's one, for its bar. */
   week?: { sent: number; goal: number };
   /** The next interview on an application: what it's for, and when, as Interviews says it. */
@@ -58,10 +70,14 @@ export function glanceOf(
   const week = weekWords(sent, goal, locale);
   const counts = `${count.toLocaleString(locale)} ${COUNTED_WORDS[counted]}`;
   const line = week === undefined ? counts : `${counts}${DOT}${week}`;
+  const offers = offerWords(cards);
   const interview = nextInterview(cards, now, locale);
   const step = soonestStep(cards, now, locale);
   return {
     line,
+    counted: { count, words: COUNTED_WORDS[counted] },
+    ...(offers === undefined ? {} : { offers }),
+    sent,
     ...(goal === null ? {} : { week: { sent, goal } }),
     ...(interview === undefined ? {} : { interview }),
     ...(step === undefined ? {} : { step }),
