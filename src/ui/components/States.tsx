@@ -28,6 +28,7 @@ export function EmptyState({
   action,
   after,
   focus = false,
+  turns = false,
 }: {
   /** One lowercase line, with exactly one word on a `<Highlighter size="title">`. */
   title: ReactNode;
@@ -46,6 +47,11 @@ export function EmptyState({
    * turns into another names each, so each takes it as it comes.
    */
   focus?: boolean | string;
+  /**
+   * In a column whose presses move its rows (`glideRows`), a card that a press turns into its next
+   * state: what's new in it comes in, and its foot moves to its new place round it.
+   */
+  turns?: boolean;
 }) {
   const heading = useId();
   const line = useRef<HTMLHeadingElement>(null);
@@ -53,7 +59,12 @@ export function EmptyState({
     if (focus !== false) line.current?.focus();
   }, [focus]);
   return (
-    <section className={styles['empty']} data-surface="brand" aria-labelledby={heading}>
+    <section
+      className={styles['empty']}
+      data-surface="brand"
+      aria-labelledby={heading}
+      {...(turns && { 'data-glide-rows': '', 'data-edged': '' })}
+    >
       <h2
         id={heading}
         ref={line}

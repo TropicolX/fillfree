@@ -59,6 +59,9 @@ type Step =
   /** `off` once Undo has taken them off, till the applications are read without them. */
   | ({ is: 'added'; off?: true } & JustAdded);
 
+/** How far in each step is, so one comes in from the right and goes back to the left. */
+const DEPTH = { picking: 1, added: 2 } as const;
+
 /** What the head card shows in a state. */
 type Shows = ComponentProps<typeof EmptyState>;
 
@@ -245,7 +248,7 @@ export function AddPerson({
       ? offered(step.failed, step.back === true)
       : offered(undefined, false);
   };
-  return <EmptyState {...shows()} />;
+  return <EmptyState turns {...shows()} />;
 }
 
 /**
@@ -295,7 +298,7 @@ function PickOne({
   const long = useLongWait(adding);
   return (
     <>
-      <div className={styles['pick']}>
+      <div className={styles['pick']} data-depth={DEPTH.picking}>
         <span id={label} className={styles['label']}>
           Application
         </span>
@@ -312,7 +315,7 @@ function PickOne({
           />
         </div>
       </div>
-      <div className={styles['ways']}>
+      <div className={styles['ways']} data-depth={DEPTH.picking}>
         <Button variant="cta" isPending={adding} onPress={onAdd}>
           {long ? 'Adding…' : 'Add them'}
         </Button>
@@ -346,11 +349,11 @@ function Added({
   }, []);
   return (
     <>
-      <p role="status" ref={said} tabIndex={-1} className={tap['saved']}>
+      <p role="status" ref={said} tabIndex={-1} className={tap['saved']} data-depth={DEPTH.added}>
         <KeptTick />
         <span>{children}</span>
       </p>
-      <div className={styles['ways']}>
+      <div className={styles['ways']} data-depth={DEPTH.added}>
         <OpenIt id={id} variant="cta" />
         <Button
           variant="link"

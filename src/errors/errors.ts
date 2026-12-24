@@ -594,13 +594,13 @@ export const ERRORS = {
   personUnfound: {
     code: 'E311',
     cause:
-      '“Add to an application” was pressed in the side panel beside someone’s LinkedIn page, and nothing on it read as a person: no name in its main part. Nothing was kept.',
+      '“Add to an application”, or “Add them” with one application, was pressed in the side panel beside someone’s LinkedIn page, and nothing on it read as a person: no name in its main part. Nothing was kept.',
     words: 'fillfree couldn’t find a name on this page.',
   },
   personUnread: {
     code: 'E312',
     cause:
-      '“Add to an application” was pressed in the side panel beside someone’s LinkedIn page, and the page’s script didn’t answer, or answered with an error or with something it couldn’t use. Nothing was kept.',
+      '“Add to an application”, or “Add them” with one application, was pressed in the side panel beside someone’s LinkedIn page, and the page’s script didn’t answer, or answered with an error or with something it couldn’t use. Nothing was kept.',
     words: 'fillfree couldn’t read this person’s page. Reload it and try again.',
   },
   personUnkept: {
@@ -612,7 +612,7 @@ export const ERRORS = {
   personUnlisted: {
     code: 'E314',
     cause:
-      '“Add to an application” was pressed in the side panel beside someone’s LinkedIn page, and the applications to choose from couldn’t be read on this device. Nothing was kept.',
+      '“Add to an application”, or “Add them” with one application, was pressed in the side panel beside someone’s LinkedIn page, and the applications to choose from couldn’t be read on this device. Nothing was kept.',
     words: 'fillfree couldn’t read your applications. Try again.',
   },
   personNotOff: {

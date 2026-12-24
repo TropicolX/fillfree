@@ -1,12 +1,13 @@
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { ERRORS } from '../../errors/errors';
 import { DashboardAddress } from '../../errors/Failure';
+import { withMotion } from '../../ui/browser-test-motion';
 import { SidePanel } from '../SidePanel';
 import type {
   AddingPeople,
@@ -486,6 +487,66 @@ describe('adding someone from their LinkedIn page', () => {
 
     await expect.element(page.getByRole('button', { name: 'Read Easy Apply' })).toBeVisible();
     expect(offer().elements()).toHaveLength(0);
+  });
+
+  it('comes on from the right and goes back to the left, its foot moving with it', async () => {
+    await withMotion();
+    await page.viewport(480, 900);
+    onTestFinished(() => page.viewport(414, 896));
+    const { people, open, add, takeOff } = peopleOf();
+    draw(AMA, people);
+    await expect.element(offer()).toBeVisible();
+    const card = state().element();
+    const animate = vi.spyOn(Element.prototype, 'animate');
+    onTestFinished(() => {
+      animate.mockRestore();
+    });
+    /** Where each row new to the card started from since the last press, and if its foot moved. */
+    const moved = () => {
+      const calls = animate.mock.calls.map(([frames, timing], at) => ({
+        row: animate.mock.contexts[at],
+        from: Array.isArray(frames) ? frames[0] : undefined,
+        part: typeof timing === 'object' ? timing.pseudoElement : undefined,
+      }));
+      return {
+        from: calls.flatMap(({ row, from }) =>
+          row instanceof Element && row.parentElement === card ? [from?.['transform']] : [],
+        ),
+        foot: calls.some(({ row, part }) => row === card && part === '::before'),
+      };
+    };
+
+    await offer().click();
+    animate.mockClear();
+    open(OPENED);
+    await expect.element(addThem()).toBeVisible();
+    // The box in the pill's place; the pill in the room the card makes for it.
+    await expect.poll(moved).toEqual({
+      from: ['translateX(12px)', 'translateY(4px)'],
+      foot: true,
+    });
+
+    await addThem().click();
+    animate.mockClear();
+    add({ is: 'added', contactId: 'c1' });
+    await expect.poll(moved).toEqual({
+      from: ['translateX(12px)', 'translateX(12px)'],
+      foot: true,
+    });
+
+    await hers().getByRole('button', { name: 'Undo' }).click();
+    animate.mockClear();
+    takeOff(true);
+    await expect.poll(moved).toEqual({
+      from: ['translateX(-12px)', 'translateX(-12px)'],
+      foot: true,
+    });
+
+    await expect.element(addThem()).toBeVisible();
+    animate.mockClear();
+    await hers().getByRole('button', { name: 'Cancel' }).click();
+    await expect.element(offer()).toBeVisible();
+    await expect.poll(moved).toEqual({ from: ['translateX(-12px)'], foot: true });
   });
 
   it('holds a long name, headline and application inside the card at its narrowest', async () => {

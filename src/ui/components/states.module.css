@@ -18,6 +18,26 @@
   container-type: inline-size;
 }
 
+/* One that turns into its next state draws itself behind what it holds, so its foot moves with it
+   (`glideRows`). */
+.empty[data-edged] {
+  position: relative;
+  isolation: isolate;
+  padding: var(--space-6);
+  border: 0;
+  background: none;
+}
+
+.empty[data-edged]::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border: var(--border-hairline) solid var(--brand-edge);
+  border-radius: var(--radius-card);
+  background: var(--brand-ground);
+  content: '';
+}
+
 .emptyTitle {
   margin: 0;
   font: var(--type-title);

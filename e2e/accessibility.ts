@@ -406,14 +406,20 @@ function readStop(start: boolean): Stop | null {
       // laid over what's under them.
       const inside = ring !== lit && Number.parseFloat(style.outlineOffset) < 0;
       const layers: { r: number; g: number; b: number; a: number }[] = [];
+      // A card whose foot moves draws its ground behind what it holds, over its own fill: its
+      // `::before`, as wide and as tall as it is.
+      const behindIt = (card: Element) => {
+        const { content, zIndex, inset, backgroundColor } = getComputedStyle(card, '::before');
+        return content !== 'none' && zIndex === '-1' && inset === '0px' ? [backgroundColor] : [];
+      };
       for (
         let under = inside ? ring : ring.parentElement;
-        under !== null;
+        under !== null && (layers.at(-1)?.a ?? 0) < 1;
         under = under.parentElement
       ) {
-        const fill = channels(getComputedStyle(under).backgroundColor);
-        if (fill.a > 0) layers.push(fill);
-        if (fill.a >= 1) break;
+        const fills = [...behindIt(under), getComputedStyle(under).backgroundColor].map(channels);
+        const solid = fills.findIndex(({ a }) => a >= 1);
+        layers.push(...fills.slice(0, solid < 0 ? undefined : solid + 1).filter(({ a }) => a > 0));
       }
       const { r, g, b } = layers.reduceRight(
         (below, layer) => ({
