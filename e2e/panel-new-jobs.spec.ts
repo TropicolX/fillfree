@@ -4,9 +4,9 @@ import { putRecord } from './storage';
 
 /*
  * New jobs in the side panel away from a job, on the built extension (DESIGN 7, "New jobs in the
- * panel, away from a job"): a line on a first run; then the jobs kept since the Jobs page was
- * last looked at, less any in the applications, each opening its job in the dashboard; gone once
- * the Jobs page has been looked at.
+ * panel, away from a job"): on a first run, the way to the boards they come from on the opening
+ * card; then the way to the Jobs page there, and the jobs kept since it was last looked at, less any
+ * in the applications, each opening its job in the dashboard; gone once it has been looked at.
  */
 
 test('the panel away from a job lists the new jobs, each opening its own, until the Jobs page is looked at', async ({
@@ -20,7 +20,13 @@ test('the panel away from a job lists the new jobs, each opening its own, until 
   const fresh = panel.getByRole('region', { name: 'New jobs' });
   await expect(panel.getByRole('heading', { name: 'open a job to start.' })).toBeVisible();
   // A first run: no job kept yet, and the way to the boards.
-  await expect(fresh).toContainText('No jobs yet. Pick the boards they come from');
+  const card = panel.getByRole('region', { name: 'open a job to start.' });
+  const boards = context.waitForEvent('page');
+  await card.getByRole('link', { name: 'Pick your job boards' }).click();
+  await expect(await boards).toHaveURL(
+    `chrome-extension://${extensionId}/dashboard.html#/settings?focus=feed`,
+  );
+  await expect(fresh).toHaveCount(0);
 
   const now = Date.now();
   const titles = ['Port Clerk', 'Deck Officer', 'Route Analyst', 'Fleet Planner', 'Dock Scheduler'];
@@ -36,6 +42,7 @@ test('the panel away from a job lists the new jobs, each opening its own, until 
   );
   await panel.reload();
 
+  await expect(card.getByRole('link')).toHaveText('Find a job');
   await expect(fresh.getByRole('link')).toHaveText([
     /^Dock Scheduler\s*Island Lines\s·\sYstad, Sweden$/u,
     /^Route Analyst\s*Island Lines/u,

@@ -136,20 +136,14 @@ describe('new jobs in the panel, away from a job', () => {
     ]);
   });
 
-  it('says there are no jobs yet on a first run, the way to the boards a link', async () => {
-    shown({ since: [], any: false }, NONE);
-    await expect
-      .element(region().getByRole('paragraph'))
-      .toHaveTextContent('No jobs yet. Pick the boards they come from');
-    const link = region().getByRole('link', { name: 'Pick the boards they come from' });
-    expect(link.element().getAttribute('href')).toBe(`${DASHBOARD}#/settings?focus=feed`);
-    expect(rows().elements()).toHaveLength(0);
-  });
-
-  it('isn’t there with none new, or while either is read, or where the jobs can’t be', () => {
+  it('isn’t there with none new or none kept, or while either is read, or where the jobs can’t be', () => {
     for (const [kept, search] of [
       [
         { since: [], any: true },
+        { cards: [], goal: null },
+      ],
+      [
+        { since: [], any: false },
         { cards: [], goal: null },
       ],
       [undefined, { cards: [], goal: null }],

@@ -14,6 +14,8 @@ interface Action {
 interface Way {
   label: string;
   href: string;
+  /** Opened in a tab of its own, as the side panel's ways to the dashboard are. */
+  newTab?: boolean;
 }
 
 /**
@@ -62,7 +64,11 @@ export function EmptyState({
       {children !== undefined && <p className={styles['emptyText']}>{children}</p>}
       {action !== undefined &&
         ('href' in action ? (
-          <ButtonLink variant="cta" href={action.href}>
+          <ButtonLink
+            variant="cta"
+            href={action.href}
+            {...(action.newTab === true ? { target: '_blank', rel: 'noreferrer' } : {})}
+          >
             {action.label}
           </ButtonLink>
         ) : (

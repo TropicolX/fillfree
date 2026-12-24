@@ -3,7 +3,7 @@ import { DashboardAddress } from '../../errors/Failure';
 import { DOT } from '../../lib/text';
 import { ButtonLink } from '../../ui/components/Button';
 import type { Live } from '../live';
-import { CHANGE_FEED, hrefOf } from '../router';
+import { hrefOf } from '../router';
 import { newJobsOf, type Kept } from './new-jobs';
 import type { Search } from './search-glance';
 import styles from './your-search.module.css';
@@ -41,53 +41,34 @@ export function NewJobs({
       <h2 id={heading} className={styles['label']}>
         New jobs
       </h2>
-      {shown.is === 'none-yet' ? (
-        // A first run, before the feed has kept a job: the way to the boards it reads, as the
-        // Jobs page's empty page offers them.
-        <p className={styles['none']}>
-          No jobs yet.{' '}
-          <ButtonLink
-            variant="link"
-            inLine
-            href={`${dashboard}${CHANGE_FEED}`}
-            target="_blank"
-            rel="noreferrer"
-          >
-            Pick the boards they come from
+      <ul className={styles['rows']}>
+        {shown.jobs.map(({ id, title, company, place }) => (
+          <li key={id}>
+            {/* Its words are its name, a space between its lines. */}
+            <a
+              className={`${styles['row'] ?? ''} ${styles['twoLines'] ?? ''}`}
+              data-own-focus
+              href={`${dashboard}${hrefOf('jobs', id)}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <span className={styles['what']}>{title}</span>{' '}
+              <span className={styles['detail']}>
+                {[company, place].filter((part) => part !== '').join(DOT)}
+              </span>
+              <svg className={styles['chevron']} viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M9.5 6l6 6-6 6" />
+              </svg>
+            </a>
+          </li>
+        ))}
+      </ul>
+      {shown.more > 0 && (
+        <p className={styles['more']}>
+          <ButtonLink variant="link" inLine href={jobsPage} target="_blank" rel="noreferrer">
+            {`${String(shown.more)} more on the Jobs page`}
           </ButtonLink>
         </p>
-      ) : (
-        <>
-          <ul className={styles['rows']}>
-            {shown.jobs.map(({ id, title, company, place }) => (
-              <li key={id}>
-                {/* Its words are its name, a space between its lines. */}
-                <a
-                  className={`${styles['row'] ?? ''} ${styles['twoLines'] ?? ''}`}
-                  data-own-focus
-                  href={`${dashboard}${hrefOf('jobs', id)}`}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <span className={styles['what']}>{title}</span>{' '}
-                  <span className={styles['detail']}>
-                    {[company, place].filter((part) => part !== '').join(DOT)}
-                  </span>
-                  <svg className={styles['chevron']} viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M9.5 6l6 6-6 6" />
-                  </svg>
-                </a>
-              </li>
-            ))}
-          </ul>
-          {shown.more > 0 && (
-            <p className={styles['more']}>
-              <ButtonLink variant="link" inLine href={jobsPage} target="_blank" rel="noreferrer">
-                {`${String(shown.more)} more on the Jobs page`}
-              </ButtonLink>
-            </p>
-          )}
-        </>
       )}
     </section>
   );

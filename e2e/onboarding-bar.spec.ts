@@ -191,10 +191,9 @@ test('the side panel picks up at the step the person left', async ({
 
   const panel = await context.newPage();
   await panel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
-  const finish = panel.getByRole('button', {
-    name: 'Finish setting up Check your profile 6 steps, a couple of minutes',
-  });
-  await expect(finish).toContainText('Check your profile');
+  const left = panel.getByRole('region', { name: 'Finish setting up' });
+  await expect(left).toContainText('6 steps, a couple of minutes');
+  const finish = left.getByRole('button', { name: /^Check your profile\s*, next/u });
   const opened = context.waitForEvent('page');
   await finish.click();
 
@@ -233,7 +232,7 @@ test('put away in the side panel, it stays away there and stays on the Jobs page
   const panel = await context.newPage();
   await panel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
   await panel.getByRole('button', { name: 'Hide Finish setting up' }).click();
-  await expect(panel.getByRole('status').filter({ hasText: 'Hidden here.' })).toBeFocused();
+  await expect(panel.getByRole('status').filter({ hasText: 'Setup hidden here.' })).toBeFocused();
   await expect.poll(() => storedSetting(panel, 'setupHiddenInPanel')).toBe(true);
 
   await panel.reload();
@@ -242,7 +241,7 @@ test('put away in the side panel, it stays away there and stays on the Jobs page
   await expect(page.getByRole('region', { name: 'Finish setting up' })).toBeVisible();
   // Looked at once the Jobs page has loaded, long after the panel read its settings.
   await expect(panel.getByText('Finish setting up')).toHaveCount(0);
-  await expect(panel.getByText('Hidden here.')).toHaveCount(0);
+  await expect(panel.getByText('Setup hidden here.')).toHaveCount(0);
 });
 
 test('once onboarding is done, neither the dashboard nor the side panel asks again', async ({

@@ -223,30 +223,26 @@
 /* A step to come shows its number, as a list of steps does: an empty ring above a button read as
    a choice to make. Drawn, not written, since each step says
    its state in words. */
-.step[data-state='upcoming'] .marker::before {
+.marker[data-mark='upcoming']::before {
   content: counter(step);
 }
 
-.step[data-state='done'] .marker {
+.marker[data-mark='done'] {
   border-color: var(--done);
   background: var(--done);
   color: var(--on-done);
 }
 
-.step[data-state='current'] .marker {
+.marker[data-mark='current'] {
   border-color: var(--current-ring);
   background: var(--highlighter);
 }
 
 /* A form's section: its marker is its progress, a ring drawn inside the marker's room in place of
    the marker's own ring and number (DESIGN 7, "The form's steps carry its progress"). */
-.step[data-ring]:not([data-state='done']) .marker {
+.step[data-ring] .marker:not([data-mark]) {
   border: none;
   background: none;
-}
-
-.step[data-ring][data-state='upcoming'] .marker::before {
-  content: none;
 }
 
 /* From the top, clockwise. */
