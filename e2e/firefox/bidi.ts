@@ -8,6 +8,16 @@ import type { Readable } from 'node:stream';
 export const FIREFOX_BIN =
   process.env['FIREFOX_BIN'] ?? '/Applications/Firefox.app/Contents/MacOS/firefox';
 
+/**
+ * An element's words, for script run in a page: what a screen reader would have of them, so a mark
+ * drawn beside a control and hidden from its name, as "Saved" is, isn't one of its words.
+ */
+export const WORDS = `((element) => {
+  const said = element.cloneNode(true);
+  for (const drawn of said.querySelectorAll('[aria-hidden="true"]')) drawn.remove();
+  return said.textContent.trim();
+})`;
+
 const STARTUP_TIMEOUT_MS = 20_000;
 const EXIT_TIMEOUT_MS = 5_000;
 
@@ -171,7 +181,7 @@ export class FirefoxBidi {
       context,
       `(() => {
         const pressed = [...document.querySelectorAll('button, label')].find(
-          (each) => each.textContent.trim() === ${JSON.stringify(words)},
+          (each) => ${WORDS}(each) === ${JSON.stringify(words)},
         );
         if (!pressed) throw new Error('nothing to press says ' + ${JSON.stringify(words)});
         pressed.scrollIntoView({ block: 'center' });
@@ -206,7 +216,7 @@ export class FirefoxBidi {
       context,
       `(() => {
         const button = [...document.querySelectorAll('button')].find(
-          (each) => each.textContent.trim() === ${JSON.stringify(words)},
+          (each) => ${WORDS}(each) === ${JSON.stringify(words)},
         );
         if (!button) throw new Error('no button says ' + ${JSON.stringify(words)});
         button.click();

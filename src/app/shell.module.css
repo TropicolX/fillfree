@@ -157,6 +157,13 @@
   font: var(--type-body);
 }
 
+/* A setting's control with "Saved" beside it, once it's kept. */
+.besideControl {
+  display: flex;
+  gap: var(--space-2-5);
+  align-items: center;
+}
+
 /* Settings' last line, on fillfree itself: quiet, as a page's footnote is, its links as every
    link in a line of text is. */
 .about {

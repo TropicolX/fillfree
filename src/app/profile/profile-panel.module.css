@@ -227,31 +227,9 @@
   font: var(--type-body);
 }
 
-/* A part fixed on this visit: a check in the done colour, then "fixed". */
-.fixed {
-  display: inline-flex;
-  gap: var(--space-1);
-  align-items: center;
+/* How a line was changed on this visit, after its last word. */
+.changed {
   margin-left: var(--space-2);
-  color: var(--panel-muted);
-  font: var(--type-caption);
-  vertical-align: middle;
-}
-
-.fixedCheck {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--fixed-check);
-  height: var(--fixed-check);
-  border-radius: var(--radius-pill);
-  background: var(--done);
-  color: var(--on-done);
-}
-
-.fixedCheck svg {
-  width: var(--fixed-check-mark);
-  height: var(--fixed-check-mark);
 }
 
 /* "Fix", after a doubt's reason, and "Edit", after a line: open its fields in place. The same

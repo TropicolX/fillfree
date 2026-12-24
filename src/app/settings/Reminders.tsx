@@ -4,6 +4,7 @@ import { Failure } from '../../errors/Failure';
 import { logger } from '../../lib/logger';
 import { Switch } from '../../ui/components/Choice';
 import shell from '../shell.module.css';
+import { Saved, useChanging } from './Saved';
 import styles from './reminders.module.css';
 
 /*
@@ -22,6 +23,7 @@ export interface ReminderServices {
 export function Reminders({ read, keep }: ReminderServices) {
   const [on, setOn] = useState<boolean | 'unread'>();
   const [unsaved, setUnsaved] = useState(false);
+  const changing = useChanging();
   // What's saved as far as the section knows, and the latest flip: a save that fails puts the
   // switch back to what last saved, and says so, only while its flip is still the latest.
   const kept = useRef(true);
@@ -48,9 +50,11 @@ export function Reminders({ read, keep }: ReminderServices) {
     const mine = ++latest.current;
     setOn(next);
     setUnsaved(false);
+    const saved = changing('reminders');
     keep(next).then(
       () => {
         kept.current = next;
+        saved();
       },
       (error: unknown) => {
         logger.error('Settings: reminders couldn’t be turned on or off', error);
@@ -77,6 +81,7 @@ export function Reminders({ read, keep }: ReminderServices) {
             description="A browser notification at 9:00 on the day it’s due."
           >
             Remind me when a next step is due
+            <Saved of="reminders" />
           </Switch>
           {unsaved && (
             <Failure error={ERRORS.settingSaved} step="settings" className={styles['problem']} />

@@ -19,6 +19,7 @@ import {
 } from '../../writing/voice';
 import { listed } from '../panel/how-you-work';
 import shell from '../shell.module.css';
+import { Saved, useChanging } from './Saved';
 import styles from './how-you-write.module.css';
 
 /*
@@ -136,6 +137,7 @@ export function HowYouWrite({ read, choose, setPolish, forget, putBack }: HowYou
   const [shown, setShown] = useState<HowYouWriteNow | 'unread'>();
   const [unsaved, setUnsaved] = useState(false);
   const [unforgotten, setUnforgotten] = useState(false);
+  const changing = useChanging();
   const title = useRef<HTMLHeadingElement>(null);
   // "Forget them", which takes the focus once "Undo" has drawn its line again.
   const forgetLink = useRef<HTMLButtonElement>(null);
@@ -202,9 +204,13 @@ export function HowYouWrite({ read, choose, setPolish, forget, putBack }: HowYou
     const at = (asked.current.get(setting) ?? 0) + 1;
     asked.current.set(setting, at);
     setUnsaved(false);
+    const say = changing(setting);
     saving.then(
-      // Saves settle in the order they're made, so this one is what's stored now.
-      saved,
+      () => {
+        // Saves settle in the order they're made, so this one is what's stored now.
+        saved();
+        say();
+      },
       () => {
         if (at !== asked.current.get(setting)) return;
         putBack();
@@ -345,6 +351,7 @@ export function HowYouWrite({ read, choose, setPolish, forget, putBack }: HowYou
             {POLISHES.map((each) => (
               <Radio key={each} value={each} description={POLISH_CHOICES[each].about}>
                 {POLISH_CHOICES[each].title}
+                {each === shown.polish && <Saved of="polish" />}
               </Radio>
             ))}
           </RadioGroup>
@@ -393,20 +400,24 @@ export function HowYouWrite({ read, choose, setPolish, forget, putBack }: HowYou
                   <span className={styles['label']} aria-hidden="true">
                     {label}
                   </span>
-                  <Segmented
-                    label={label}
-                    options={options}
-                    value={lit}
-                    onChange={(value) => {
-                      const option = options.find((each) => each.id === value);
-                      if (option) keep(trait, option.id as VoiceChoice[typeof trait]);
-                    }}
-                    onPressLit={() => {
-                      // What fillfree found or uses, kept as theirs, so more writing won't change it.
-                      if (mine === undefined && lit !== undefined) keep(trait, lit);
-                    }}
-                    describedBy={lineId}
-                  />
+                  <div className={shell['besideControl']}>
+                    <Segmented
+                      label={label}
+                      options={options}
+                      value={lit}
+                      onChange={(value) => {
+                        const option = options.find((each) => each.id === value);
+                        if (option) keep(trait, option.id as VoiceChoice[typeof trait]);
+                      }}
+                      onPressLit={() => {
+                        // What fillfree found or uses, kept as theirs, so more writing won't change
+                        // it.
+                        if (mine === undefined && lit !== undefined) keep(trait, lit);
+                      }}
+                      describedBy={lineId}
+                    />
+                    <Saved of={trait} />
+                  </div>
                   {line}
                 </div>
               );
