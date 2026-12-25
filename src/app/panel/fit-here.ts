@@ -5,7 +5,7 @@ import type { JobFit } from '../../jobs/fit/fit';
 import type { Job } from '../../jobs/job';
 import type { KeptPosting } from '../../jobs/postings';
 import type { FitInUse } from '../feed/fit-scores';
-import { jobNamed } from './job-named';
+import { jobNamed } from '../../companies/job-named';
 
 /*
  * A job's fit for the side panel, worked out as the Jobs page works it out for the same job,

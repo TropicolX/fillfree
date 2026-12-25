@@ -110,7 +110,7 @@ export const ApplicationRecord = z.object({
    * its posting they gave, or none. One record a page.
    */
   address: WebAddress.optional(),
-  /** The application's title, as its page gives it, or as they gave it adding it by hand. */
+  /** The job's title, as its page gives it, or as they gave it adding it by hand. */
   title: z.string().max(300),
   /** The job it's for, where fillfree knows it. */
   jobId: z.string().min(1).optional(),

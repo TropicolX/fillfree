@@ -59,6 +59,21 @@ describe('the tracker’s records', () => {
     expect(await records.at('https://jobs.lever.co/elsewhere/1/apply')).toBeUndefined();
   });
 
+  it('keeps the title and company a job was saved with, whatever its page’s are as the agent fills it', async () => {
+    const records = new RecordsRepository(freshDb());
+    const saved = { title: 'Fleet Planner, Coastal Routes', company: 'Northwind Freight' };
+    const { id } = await records.keep({ address: PAGE, ...saved });
+
+    const filled = { title: 'Fleet Planner', company: 'Northwind', by: 'agent' as const };
+    await records.keep({ address: PAGE, ...filled });
+    expect(await records.get(id)).toMatchObject({ ...saved, by: 'agent' });
+
+    const other = `${PAGE}1`;
+    await records.keep({ address: other, title: '' });
+    await records.keep({ address: other, ...filled });
+    expect(await records.at(other)).toMatchObject(filled);
+  });
+
   it('keeps where each answer came from, and an answer with none as it is', async () => {
     const records = new RecordsRepository(freshDb(), { now: () => 5 });
     const answers = [
@@ -136,9 +151,11 @@ describe('the tracker’s records', () => {
     const at = { address: `${PAGE}?utm_source=feed`, title: 'Fleet Planner at Northwind' };
 
     await records.keepAnswered(at, { question: 'Why Northwind?', answer: 'The routes.' });
+    // Named by its job, not as its page's title is.
     expect(await records.at(PAGE)).toMatchObject({
       address: PAGE,
-      title: 'Fleet Planner at Northwind',
+      title: 'Fleet Planner',
+      company: 'Northwind',
       by: 'panel',
       stage: 'saved',
       answers: [{ question: 'Why Northwind?', answer: 'The routes.' }],
@@ -342,18 +359,19 @@ describe('the tracker’s records', () => {
     expect(await records.at('https://job-boards.greenhouse.io/northwind')).toBeUndefined();
   });
 
-  it('makes one at Applied, under the page’s title, where neither is kept', async () => {
+  it('makes one at Applied, named by the job in the page’s title, where neither is kept', async () => {
     const records = new RecordsRepository(freshDb(), { now: () => 40 });
 
     const sent = await records.sentByHand({
       address: `${PAGE}?utm_source=board#top`,
-      title: '  Fleet Planner at Northwind  ',
+      title: '  Job Application for Fleet Planner at Northwind  ',
     });
 
     expect(sent.was).toBe('none');
     expect(sent.record).toMatchObject({
       address: PAGE,
-      title: 'Fleet Planner at Northwind',
+      title: 'Fleet Planner',
+      company: 'Northwind',
       stage: 'applied',
       createdAt: 40,
       sentAt: 40,

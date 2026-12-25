@@ -39,7 +39,8 @@ describe('the record the agent keeps', () => {
 
     expect(record).toEqual({
       address: PAGE,
-      title: 'Fleet Planner at Northwind',
+      title: 'Fleet Planner',
+      company: 'Northwind',
       by: 'agent',
       documents: [
         { kind: 'resume', name: 'alex-rivera.pdf' },

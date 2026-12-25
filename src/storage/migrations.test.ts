@@ -463,6 +463,44 @@ describe('AppDb', () => {
     expect(await upgraded.settings.get('theme')).toEqual({ key: 'theme', value: 'dark' });
   });
 
+  it('names an application kept from its page by its job, not one they named', async () => {
+    const name = crypto.randomUUID();
+    const v27 = new AppDb(name, MIGRATIONS.slice(0, 27));
+    const page = 'https://job-boards.greenhouse.io/practicestudio/jobs/';
+    const title = 'Job Application for Harbour Pilot at Practice Studio';
+    const kept = [
+      { id: 'panel', address: `${page}1`, title, by: 'panel' },
+      { id: 'known', address: `${page}2`, title, company: 'Practice Studio Ltd' },
+      { id: 'saved', address: `${page}3`, title: 'Harbour Pilot', company: 'Practice Studio' },
+      { id: 'hand', address: `${page}4`, title, byHand: { stage: 'applied' } },
+      { id: 'sheet', address: `${page}5`, title, imported: { stage: 'applied' } },
+      { id: 'away', title },
+      { id: 'feed', address: `${page}6`, title: `${title} Ltd`, jobId: 'job-1' },
+      { id: 'filled', address: `${page}7`, title, jobId: 'job-1' },
+    ];
+    await v27.table('jobs').put({ id: 'job-1', title: `${title} Ltd` });
+    await v27.table('records').bulkPut(kept.map((each) => ({ ...each, updatedAt: 1 })));
+    v27.close();
+
+    const upgraded = track(new AppDb(name));
+    const named = Object.fromEntries(
+      (await upgraded.records.toArray()).map((record) => [record.id, record]),
+    );
+
+    expect(upgraded.verno).toBe(LATEST);
+    const job = { title: 'Harbour Pilot', company: 'Practice Studio' };
+    expect(named['panel']).toEqual({ ...kept[0], ...job, updatedAt: 1 });
+    expect(named['known']).toMatchObject({ title: job.title, company: 'Practice Studio Ltd' });
+    expect(named['saved']).toMatchObject(job);
+    // Saved from the feed, under its job's own title, until its page's took its place.
+    expect(named['feed']).toEqual({ ...kept[6], updatedAt: 1 });
+    expect(named['filled']).toMatchObject(job);
+    for (const id of ['hand', 'sheet', 'away']) {
+      expect(named[id]?.title, id).toBe(title);
+      expect(named[id]?.company, id).toBeUndefined();
+    }
+  });
+
   it('moves saved answers into the answer bank as they were, then drops their old table', async () => {
     const name = crypto.randomUUID();
     const v4 = new AppDb(name, MIGRATIONS.slice(0, 4));

@@ -364,7 +364,7 @@ describe('the tracker’s record the run keeps', () => {
     expect(kept).toEqual([
       expect.objectContaining({
         address: `${POSTING}#app`,
-        title: 'Fleet Planner at Northwind',
+        title: 'Fleet Planner',
         by: 'agent',
         documents: [{ kind: 'resume', name: 'alex-rivera.pdf' }],
         answers: [{ question: 'First name', answer: 'Alex' }],
