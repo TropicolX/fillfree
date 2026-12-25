@@ -258,17 +258,19 @@ describe('the Interviews page', () => {
       const card = document.querySelector(`[data-interview="${uid}"]`);
       if (card === null) throw new Error(`No ${uid}.`);
       expect(card.getBoundingClientRect().width).toBeCloseTo(720, 0);
-      return { card, room: right(card) - Number.parseFloat(getComputedStyle(card).paddingRight) };
+      const { paddingRight, borderRightWidth } = getComputedStyle(card);
+      const edge = Number.parseFloat(paddingRight) + Number.parseFloat(borderRightWidth);
+      return { card, room: right(card) - edge };
     };
     // A step's link, the application to choose, and what to remember, each to the card's edge.
     const next = inside('tomorrow');
     const link = next.card.querySelector('a[href="#/stories"]');
-    expect(Math.abs(next.room - right(link))).toBeLessThanOrEqual(1);
+    expect(right(link)).toBeCloseTo(next.room, 0);
     const off = inside(SCREEN.uid);
     const choice = off.card.querySelector('button[aria-haspopup="listbox"]');
-    expect(Math.abs(off.room - right(choice))).toBeLessThanOrEqual(1);
+    expect(right(choice)).toBeCloseTo(off.room, 0);
     const past = inside('yesterday');
-    expect(Math.abs(past.room - right(past.card.querySelector('textarea')))).toBeLessThanOrEqual(1);
+    expect(right(past.card.querySelector('textarea'))).toBeCloseTo(past.room, 0);
   });
 
   it('puts today’s and tomorrow’s day on the highlighter, later ones quiet, and counts no part', async () => {
