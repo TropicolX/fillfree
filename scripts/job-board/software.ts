@@ -26,12 +26,23 @@ const ANOTHER_ROLE = new RegExp(
 );
 
 /**
- * Developers of land, people or a business, in the languages that say it with the word for a
- * programmer: "Projektentwickler", "Affärsutvecklare", "Développeur commercial".
+ * A developer or programmer in the languages of the countries it's read for: on its own, or
+ * joined to what's developed, where that's software's ("Softwareentwickler", not
+ * "Projektentwickler" or "Elektronikentwickler").
  */
+const ELSEWHERE = [
+  '(software|mjukvaru|programvare|webb?|app|anwendungs|applikations|applicatie|system|systeem' +
+    '|datenbank|database|front ?end|back ?end|full ?stack|java|php|python|sap|abap|spiele|spel' +
+    '|game|mobile|cloud|firmware|api)?' +
+    '(entwickler(in|innen)?|ontwikkelaar|utvecklare|utvikler|udvikler)',
+  'developpeu(r|se)|desarrollador(a|es)?|desenvolvedor(a|es)?|sviluppat(ore|ori|rice)',
+  'programista|programador(a|es)?|programmat(ore|ori|rice)|programmeu(r|se)|programmierer(in)?',
+].join('|');
+
+/** Developers of land, people or a business, in those languages: "Développeur commercial". */
 const DEVELOPS_ANOTHER = [
-  /\b(projekt|project|personal|geschaft|immobilien|vastgoed|gebied|organisation|verksamhet|affar|forretning|virksomhed)\w*(entwickler(in)?|ontwikkelaar|utvecklare|utvikler|udvikler)\b/,
-  /\bdeveloppeu(r|se)( se)?( \w+){0,2} (commercial|affaires|foncier|immobilier)\b/,
+  /\b(projekt|project|personal|geschafts|unternehmens|immobilien|vastgoed|organisations|affars|forretnings) (entwickler(in)?|ontwikkelaar|utvecklare|utvikler|udvikler)\b/,
+  /\b(developpeu(r|se)|desarrollador(a)?|desenvolvedor(a)?|sviluppat(ore|rice))( \w+){0,3} (commercial|commerciale|comercial|affaires|negocios?|business|foncier|immobilier|immobiliare|inmobiliari[oa]|imobiliari[oa])\b/,
 ];
 
 /** What other engineers and developers work on, wherever in the title it's said. */
@@ -45,6 +56,9 @@ const ANOTHER_FIELD = [
   'commissioning|maintenance|packaging|validation|biomedical|clinical|laboratory|lab|bioprocess',
   'cnc|cmm|plc|controls?|welding|physical|real estate|property|business(?! intelligence)|curriculum',
   'franchise|formulation|assay|combustion|test|data (hall|cent(er|re))',
+  // The same in other languages.
+  'sps|elektronik|elektro|elektrotechnik|mechanik|maschinenbau|electronique|electrique|mecanique',
+  'electronic[oa]|electric[oa]|mecanic[oa]|elettronic[oa]|meccanic[oa]|maquinas|macchine|maszyn',
 ].join('|');
 
 /** The same, but only before the role: after it, it's who the software is for. */
@@ -55,7 +69,7 @@ const says = (words: string) => new RegExp(`\\b(${words})\\b`);
 const OTHERS = says(ANOTHER_FIELD);
 const OTHERS_BEFORE = says(`${ANOTHER_FIELD}|${BEFORE_ONLY}`);
 
-const ROLE = '(engineers?|engineering|developers?|programmers?)';
+const ROLE = `(engineers?|engineering|developers?|programmers?|${ELSEWHERE})`;
 
 /** Before a role, software's own words. */
 const ITS_OWN = [
@@ -70,6 +84,9 @@ const ITS_OWN = [
 /** Its own words, then up to three more, then a role: "AI Platform Engineer". */
 const OWN_ROLE = new RegExp(`\\b(${ITS_OWN})( \\w+){0,3}? ${ROLE}\\b`);
 
+/** The other way round, as Romance languages say it: "Développeur Java". */
+const ROLE_OWN = new RegExp(`\\b(${ELSEWHERE})( \\w+){0,3}? (${ITS_OWN})\\b`);
+
 /** Titles that say it outright, whatever else is in them. */
 const SAYS_SO = [
   /\bsoftware( \w+){0,2} (engineers?|developers?|programmers?)\b/,
@@ -77,9 +94,9 @@ const SAYS_SO = [
   /\bsoftware (development|intern|internship|apprentice|trainee|graduate|lead)\b/,
   /\b(sde|swe|sdet|sre|devops|devsecops|site reliability|member of technical staff)\b/,
   /\b(qa( automation)?|test automation|automation test|automated test) (engineer|developer)s?\b/,
-  // The same in the languages of the countries it's read for, on its own or at a word's end.
-  /(entwickler|entwicklerin|softwareentwicklung|ontwikkelaar|utvecklare|utvikler|udvikler)\b/,
-  /\b(developpeu(r|se)|desarrollador(a)?|desenvolvedor(a)?|sviluppat(ore|rice)|programista|programador(a)?|programmatore)\b/,
+  // The same in the languages of the countries it's read for.
+  /\b(software|anwendungs)entwicklung\b/,
+  /\b(software ?(entwicklungs)?ingenieur(in)?|entwicklungsingenieur(in)? software)\b/,
   /\b(ingenieur( ?e)? (logiciels?|etudes et developpement)|ingenier[oa] de software|engenheir[oa] de software)\b/,
 ];
 
@@ -104,16 +121,21 @@ const AFTER = new RegExp(
 const ALONE =
   /\b(engineering (manager|lead)|(director|head|vp|vice president)( of)? engineering|developers?(?! (relations|advocate|advocacy|evangelist|community|success|partnerships?|experience|support)))\b/;
 
+/** Not a developer of something said and not software's: "Desarrollador de producto". */
+const ALONE_ELSEWHERE = new RegExp(
+  `\\b(${ELSEWHERE})\\b(?! (de|di|do|da|del|des|du|d) (?!software|logiciels?|applicati|aplica|app|sistemas?|videojuegos|jogos|giochi))`,
+);
+
 /** Whether a job is software work, by its title. */
 export function isSoftware(title: string): boolean {
   const words = plain(title);
   if (ANOTHER_ROLE.test(words) || DEVELOPS_ANOTHER.some((other) => other.test(words))) return false;
   if (MARKED_LANGUAGE.test(title) || SAYS_SO.some((pattern) => pattern.test(words))) return true;
   // Not where another field's word comes between: "Mobile Building Engineer".
-  const own = OWN_ROLE.exec(words)?.[0];
-  if (own !== undefined && !OTHERS_BEFORE.test(own)) return true;
+  const own = [OWN_ROLE, ROLE_OWN].flatMap((pattern) => pattern.exec(words)?.[0] ?? []);
+  if (own.some((said) => !OTHERS_BEFORE.test(said))) return true;
   if (OTHERS.test(words)) return false;
-  return [BEFORE, AFTER, ALONE].some((pattern) => {
+  return [BEFORE, AFTER, ALONE, ALONE_ELSEWHERE].some((pattern) => {
     const said = pattern.exec(words);
     // What's before the role, wherever it starts: "Business and Product Developer".
     return said !== null && !OTHERS_BEFORE.test(words.slice(0, said.index + said[0].length));
