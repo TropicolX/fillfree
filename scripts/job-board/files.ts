@@ -22,7 +22,14 @@ const WORTH_REWRITING = 0.15;
 /** What each employer has, by the name it's shown by. */
 function heldIn(folder: string): EmployerJobs[] {
   const held = readHeld(folder);
-  return (readKnown(folder) ?? []).map((employer) => ({
+  const known = readKnown(folder);
+  // Going on without them would take every job off the board.
+  if (known === undefined || held.size === 0) {
+    throw new Error(
+      'No employers.json or no held.json there: pnpm jobs:find and jobs:collect make them',
+    );
+  }
+  return known.map((employer) => ({
     employer: { ...employer, company: employer.company ?? employer.name },
     jobs: held.get(keyOf(employer))?.jobs ?? [],
   }));
