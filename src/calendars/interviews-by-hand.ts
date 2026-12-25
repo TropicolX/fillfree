@@ -80,9 +80,13 @@ export class InterviewsByHand {
     });
   }
 
-  /** Puts one back as it was. */
+  /** Puts one back as it was. Rejects where its application is gone meanwhile. */
   async putBack(interview: KeptInterview): Promise<void> {
-    await this.db.interviews.put(interview);
+    const { interviews, records } = this.db;
+    await this.db.transaction('rw', interviews, records, async () => {
+      await this.#onBoard(interview.recordId);
+      await interviews.put(interview);
+    });
   }
 
   /** One they added, never one a calendar has. */
@@ -91,8 +95,8 @@ export class InterviewsByHand {
     return row !== undefined && isByHand(row) ? row : undefined;
   }
 
-  async #onBoard(recordId: string): Promise<void> {
-    if ((await this.db.records.get(recordId)) === undefined)
+  async #onBoard(recordId: string | undefined): Promise<void> {
+    if (recordId === undefined || (await this.db.records.get(recordId)) === undefined)
       throw new Error('The application an interview was put on is gone.');
   }
 }

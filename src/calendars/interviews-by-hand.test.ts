@@ -104,6 +104,15 @@ describe('an interview added by hand', () => {
     expect(await db.interviews.get(uid)).toMatchObject(at(planner, 24));
   });
 
+  it('isn’t put back once its application is gone', async () => {
+    const { db, byHand, planner } = await board();
+    const taken = await byHand.delete(await byHand.add(at(planner, 24)));
+    if (taken === undefined) throw new Error('It wasn’t deleted.');
+    await db.records.delete(planner);
+    await expect(byHand.putBack(taken)).rejects.toThrow('is gone');
+    expect(await db.interviews.count()).toBe(0);
+  });
+
   it('says so where it’s gone already, and never edits or deletes one a calendar has', async () => {
     const { db, kept, byHand, planner } = await board();
     expect(await byHand.edit('gone', at(planner, 24))).toBe(false);
