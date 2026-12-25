@@ -771,7 +771,7 @@ export function createApplication({
           };
           show(filling);
         },
-        onFilled: (step, value) => {
+        onFilled: (step, value, { other }) => {
           desk.put.push([step.field.id, value]);
           if (step.kept !== undefined) keptIn.push(step);
           filling = {
@@ -781,9 +781,18 @@ export function createApplication({
             ),
             filled: [
               ...filling.filled,
-              { topic: step.topic, from: step.from, at: now(), id: step.field.id },
+              {
+                topic: step.topic,
+                from: step.from,
+                at: now(),
+                id: step.field.id,
+                ...(other === undefined ? {} : { other }),
+              },
             ],
-            unsure: step.fit.sure ? filling.unsure : [...filling.unsure, step.field.id],
+            unsure:
+              step.fit.sure && other === undefined
+                ? filling.unsure
+                : [...filling.unsure, step.field.id],
           };
           show(filling);
         },

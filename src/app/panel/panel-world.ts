@@ -46,6 +46,8 @@ export interface World {
   /** A test's own wait before each fill goes in, to look at the panel mid-run; none by default. */
   fillHeld: Promise<unknown> | null;
   gone: boolean;
+  /** Lists that don't have the person's school, by ID: the page takes their "Other". */
+  others: string[];
   /** Fields the page refuses to fill, and fields it says it filled and leaves empty, by ID. */
   refuses: string[];
   forgets: string[];

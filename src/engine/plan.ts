@@ -13,6 +13,7 @@ import {
   asksForDescription,
   asksForEnd,
   asksIfCurrent,
+  asksWhichSchool,
   entryOf,
   entryWords,
   type Entry,
@@ -21,6 +22,7 @@ import { dialFit, fit, holdsValue, type Fit } from './fit';
 import { profileValue } from './profile-values';
 import { keptWords } from './kept-words';
 import { savedFit } from './saved-fit';
+import { fitSchool } from './schools';
 import { workedHere } from './worked-here';
 import { monthsWith, yearsAsked, yearsWords } from './years';
 
@@ -147,7 +149,8 @@ function entryStep(field: Field, entry: Entry, answers: Answers): Step {
   const words =
     answers.profile === undefined ? undefined : entryWords(field, entry, answers.profile);
   if (words === undefined) return { field, topic, by: 'person', why: 'missing' };
-  const fitted = fit(field, words);
+  const which = entry.kind === 'school' && asksWhichSchool(field);
+  const fitted = which ? fitSchool(field, words) : fit(field, words);
   if (fitted === undefined) return { field, topic, by: 'person', why: 'no-fit' };
   return { field, topic, by: 'code', from: 'profile', fit: fitted };
 }
@@ -238,7 +241,11 @@ function ownStep(field: Field, answers: Answers): Step {
   const value = answers.profile === undefined ? undefined : profileValue(topic, answers.profile);
   if (value === undefined) return { field, topic, by: 'person', why: 'missing' };
   const fitted =
-    topic === 'phone-code' ? dialFit(field, value.value, value.dialFor) : fit(field, value.value);
+    topic === 'phone-code'
+      ? dialFit(field, value.value, value.dialFor)
+      : topic === 'school'
+        ? fitSchool(field, value.value)
+        : fit(field, value.value);
   if (fitted === undefined) return { field, topic, by: 'person', why: 'no-fit' };
   // A place typed into a list of the site's own goes with its parts, to be picked by them.
   const place =

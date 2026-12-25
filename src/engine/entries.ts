@@ -59,6 +59,8 @@ const JOB_PARTS: readonly (readonly [RegExp, (job: Job) => string])[] = [
   [/\b(company|employer|organi[sz]ation)\b/, (job) => job.company],
 ];
 
+/** Asks for the school itself, by name. */
+const SCHOOL_NAME = /\b(school|university|college|institution)\b/;
 /**
  * The part of a school a label asks for, and its words in the profile. The profile keeps no
  * school's place, so "School Location" is the person's to give.
@@ -68,7 +70,7 @@ const SCHOOL_PARTS: readonly (readonly [RegExp, (school: School) => string])[] =
   [TO, (school) => school.end ?? ''],
   [PLACE, () => ''],
   [/\b(field of study|major|discipline|subject)\b/, (school) => school.field],
-  [/\b(school|university|college|institution)\b/, (school) => school.institution],
+  [SCHOOL_NAME, (school) => school.institution],
   [/\b(degree|qualification)\b/, (school) => school.degree],
 ];
 
@@ -98,6 +100,12 @@ export function entryWords(field: Field, entry: Entry, profile: Profile): string
       ? partOf(asked, JOB_PARTS, profile.experience[entry.index])
       : partOf(asked, SCHOOL_PARTS, profile.education[entry.index]);
   return words === undefined || words.trim() === '' ? undefined : words;
+}
+
+/** Whether a field in a school's group asks for the school itself, by name. */
+export function asksWhichSchool(field: Field): boolean {
+  const asked = plain(field.label);
+  return SCHOOL_PARTS.find(([part]) => part.test(asked))?.[0] === SCHOOL_NAME;
 }
 
 /**

@@ -81,6 +81,7 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
     beforeFill: () => undefined,
     fillHeld: null,
     gone: false,
+    others: [],
     refuses: [],
     forgets: [],
     lists: {},
@@ -204,6 +205,10 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
     const holds = Array.isArray(target.value) ? target.value[0] : target.value;
     if (holds !== '' && holds !== undefined && holds !== false && holds !== over) {
       return Promise.resolve({ done: false, why: 'filled' });
+    }
+    if (world.others.includes(id)) {
+      target.value = 'Other';
+      return Promise.resolve({ done: true, value: 'Other', other: true });
     }
     if (fit.kind === 'text' && fit.search !== undefined) {
       world.picks.push([id, fit.text, fit.search]);
