@@ -41,6 +41,15 @@ describe('what a posting asks for', () => {
     ).toEqual([['Tidal modelling', 3, true]]);
   });
 
+  it('reads a posting whose one heading is about the company as the job’s', () => {
+    for (const heading of ['About the company', 'About us', 'Who we are & why join us']) {
+      expect(termsOf([part(heading, 'Tidal modelling')])).toEqual([
+        ['Tidal modelling', 1.5, false],
+      ]);
+    }
+    expect(termsOf([part('Benefits', 'Kayak club membership')])).toBeUndefined();
+  });
+
   it('stops a part at a notice’s own wording, not at words a job can ask for', () => {
     expect(
       termsOf([
