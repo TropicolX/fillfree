@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ask, findOnBoards, onItsBoard } from './lookup';
+import { ask, findOnBoards, listAt, listedOn, onItsBoard, readList } from './lookup';
 
 /* Made-up employers, and answers shaped as each board's public API gives them. */
 
@@ -211,6 +211,93 @@ describe('finding a listing on the employers’ boards', () => {
     expect(await findOnBoards({ company: 'The Company', title: 'Fleet Planner' }, send)).toEqual(
       [],
     );
+  });
+});
+
+describe('a job posted at several places', () => {
+  /** The places of the one job in a board's answer. */
+  const places = (...answer: Parameters<typeof readList>) => readList(...answer)?.[0]?.places;
+
+  it('has every one on Ashby, each with its country', () => {
+    const at = (location: string, country?: string) => ({
+      location,
+      ...(country !== undefined && { address: { postalAddress: { addressCountry: country } } }),
+    });
+    const job = { id: JOB, title: 'Fleet Planner' };
+    expect(
+      places('ashby', {
+        jobs: [
+          {
+            ...job,
+            ...at('Harbour House ', 'Sweden'),
+            secondaryLocations: [at('Oslo, Norway', 'Norway'), at('Columbus', 'US'), at('Remote')],
+          },
+        ],
+      }),
+    ).toEqual(['Harbour House, Sweden', 'Oslo, Norway', 'Columbus, US', 'Remote']);
+    // One place, whose country the board gives apart.
+    expect(places('ashby', { jobs: [{ ...job, ...at('Ystad', 'Sweden') }] })).toEqual([
+      'Ystad, Sweden',
+    ]);
+    // Nothing the job's own line doesn't say.
+    expect(places('ashby', { jobs: [{ ...job, ...at('Ystad, Sweden', 'Sweden') }] })).toBe(
+      undefined,
+    );
+    expect(places('ashby', { jobs: [{ ...job, ...at('Ystad') }] })).toBe(undefined);
+  });
+
+  it('has every one on Lever and on Workable', () => {
+    const lever = (allLocations: unknown) => [
+      { id: JOB, text: 'Fleet Planner', categories: { location: 'Ystad', allLocations } },
+    ];
+    expect(places('lever', lever(['Ystad', 'Oslo']))).toEqual(['Ystad', 'Oslo']);
+    expect(places('lever', lever(['Ystad']))).toBe(undefined);
+
+    const [city, country] = ['Ystad', 'Sweden'];
+    const workable = (locations: unknown) => ({
+      jobs: [{ shortcode: '7C1D2E3F4A', title: 'Fleet Planner', city, country, locations }],
+    });
+    expect(
+      places(
+        'workable',
+        workable([
+          { city, country },
+          { region: 'Oslo', country: 'Norway' },
+        ]),
+      ),
+    ).toEqual(['Ystad, Sweden', 'Oslo, Norway']);
+    expect(places('workable', workable([{ city, country }]))).toBe(undefined);
+  });
+
+  it('is still listed where its places come in a shape that isn’t known', () => {
+    const job = { id: JOB, title: 'Fleet Planner', location: 'Ystad' };
+    expect(
+      readList('ashby', { jobs: [{ ...job, address: 'Quay 4', secondaryLocations: 'Oslo' }] }),
+    ).toEqual([{ job: JOB, title: 'Fleet Planner', place: 'Ystad' }]);
+  });
+});
+
+describe('an employer’s list', () => {
+  it('is at its board’s own address, on Lever’s EU host for an employer there', () => {
+    expect(listAt('greenhouse', 'north & wind')).toBe(
+      'https://boards-api.greenhouse.io/v1/boards/north%20%26%20wind/jobs',
+    );
+    expect(listAt('lever', 'northwind')).toBe(
+      'https://api.lever.co/v0/postings/northwind?mode=json',
+    );
+    expect(listAt('lever', 'northwind', true)).toBe(
+      'https://api.eu.lever.co/v0/postings/northwind?mode=json',
+    );
+    expect(listAt('workday', 'northwind')).toBe(undefined);
+    expect(listAt('ashby', 'northwind', true)).toBe(undefined);
+  });
+
+  it('is nothing where the board has none to read, and asks for nothing', async () => {
+    const { send, asked } = boards({});
+    expect(await listedOn('workday', 'northwind', send)).toBe(undefined);
+    expect(asked).toEqual([]);
+    expect(readList('workday', { jobs: [] })).toBe(undefined);
+    expect(readList('lever', { jobs: [] })).toBe(undefined);
   });
 });
 
