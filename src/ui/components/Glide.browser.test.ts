@@ -490,6 +490,111 @@ it('waits for a part going across a new one’s place, though it’s marked to o
   expect(delays(row('Spelling'))).toEqual([120]);
 });
 
+it('opens a part in the place of one read a hair off it, as under a glide still going', async () => {
+  await withMotion();
+  const host = document.createElement('div');
+  document.body.append(host);
+  const shown = createRoot(host);
+  root = shown;
+  // What's over them grows by less than can be seen, so "Words" was a hair over where the new one is.
+  const show = async (over: number, rows: readonly string[]) => {
+    flushSync(() => {
+      shown.render(
+        createElement(GlideScope, {
+          ready: true,
+          children: createElement(
+            Fragment,
+            null,
+            createElement('div', { style: { height: `${String(over)}px` } }),
+            rows.map((row) =>
+              createElement(
+                'p',
+                {
+                  key: row,
+                  'data-glide': true,
+                  'data-opens': true,
+                  style: { height: '40px', margin: 0 },
+                },
+                row,
+              ),
+            ),
+          ),
+        }),
+      );
+    });
+    await Promise.resolve();
+  };
+  await show(40, ['Words']);
+
+  press();
+  await show(40.25, ['Sentences', 'Words']);
+
+  const first = host.querySelector('p') ?? undefined;
+  expect(first?.textContent).toBe('Sentences');
+  expect(cuts(first)).toEqual([{ foot: '40px', takes: 200 }]);
+});
+
+it('doesn’t wait for a part that only comes as far as the new one’s edge, read a hair past it', async () => {
+  await withMotion();
+  const host = document.createElement('div');
+  document.body.append(host);
+  const shown = createRoot(host);
+  root = shown;
+  // "Low" moves up, from where its foot was a hair past the head of what's new under it.
+  const show = async (space: number, low: number, rows: readonly string[]) => {
+    flushSync(() => {
+      shown.render(
+        createElement(GlideScope, {
+          ready: true,
+          children: createElement(
+            'div',
+            { style: { position: 'relative', height: '200px' } },
+            createElement(
+              'p',
+              {
+                key: 'low',
+                'data-glide': true,
+                style: {
+                  position: 'absolute',
+                  top: `${String(space)}px`,
+                  height: '40px',
+                  margin: 0,
+                },
+              },
+              'Low',
+            ),
+            rows.map((row) =>
+              createElement(
+                'p',
+                {
+                  key: row,
+                  'data-glide': true,
+                  style: {
+                    position: 'absolute',
+                    top: `${String(low)}px`,
+                    height: '40px',
+                    margin: 0,
+                  },
+                },
+                row,
+              ),
+            ),
+          ),
+        }),
+      );
+    });
+    await Promise.resolve();
+  };
+  await show(40.25, 80, []);
+
+  press();
+  await show(0, 80, ['New']);
+
+  const [low, added] = host.querySelectorAll('p');
+  expect(starts(low)).toEqual([{ transform: 'translate(0px, 40.25px)', opacity: undefined }]);
+  expect(delays(added)).toEqual([0]);
+});
+
 it('opens a part in one that has moved since, by where that one is and not where it was drawn', async () => {
   await withMotion();
   const host = document.createElement('div');
