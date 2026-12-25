@@ -133,9 +133,6 @@ export function StoriesPage({
   // The resume's lines with no story yet, which "From your resume" asks about.
   const lines =
     profile === undefined || kept === undefined ? undefined : linesOf(profile.read, kept);
-  // The stories, once the head's lines are read too: the head grows by them as they are, and would
-  // push down whatever showed under it before.
-  const listed = lines === undefined ? undefined : kept;
 
   const [way, setWay] = useState<Way>();
   const [rounds, setRounds] = useState(0);
@@ -231,9 +228,9 @@ export function StoriesPage({
         {way !== undefined && <WayIn way={way} stocking={stocking} speech={speech} onDone={done} />}
         {!alone && (
           <div className={`${styles['page'] ?? ''} ${back ? (moment['back'] ?? '') : ''}`.trim()}>
-            {listed !== undefined && (
+            {kept !== undefined && (
               <StoryCoverage
-                kept={listed}
+                kept={kept}
                 base={base}
                 before={coveredBefore}
                 onTell={(theme, question, from) => {
@@ -244,11 +241,11 @@ export function StoriesPage({
             <section className={styles['kept']} aria-labelledby={heading}>
               <h2 id={heading} ref={yours} tabIndex={-1} className={styles['title']}>
                 Your stories
-                {listed !== undefined && listed.length > 0 && (
-                  <span className={styles['count']}>{figure(listed.length)}</span>
+                {kept !== undefined && kept.length > 0 && (
+                  <span className={styles['count']}>{figure(kept.length)}</span>
                 )}
               </h2>
-              {listed === undefined ? (
+              {kept === undefined ? (
                 <div
                   className={styles['loading']}
                   aria-busy="true"
@@ -257,13 +254,13 @@ export function StoriesPage({
                   <Skeleton type="body" width="long" />
                   <Skeleton type="small" width="medium" />
                 </div>
-              ) : listed.length === 0 ? (
+              ) : kept.length === 0 ? (
                 <p className={styles['none']}>
                   None yet. Stories you keep above, or in the side panel, show up here.
                 </p>
               ) : (
                 <ul ref={list} className={styles['list']}>
-                  {listed.map((entry) => {
+                  {kept.map((entry) => {
                     const { id, title, meta, on } = storyRow(entry);
                     return (
                       <li key={id}>

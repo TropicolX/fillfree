@@ -161,22 +161,6 @@ describe('the Stories page', () => {
     await expect.element(page.getByLabelText('Loading your stories')).not.toBeInTheDocument();
     await expect.element(page.getByText(/None yet\. Stories you keep/)).toBeVisible();
   });
-
-  it('shows no stories till the resume the head counts from is read too, so nothing moves under it', async () => {
-    const resume = Promise.withResolvers<undefined>();
-    show(stories([story('s1', { label: 'Crossed in fog' })]).read, NONE_KNOWN, SAVED, {
-      ...NO_RESUME,
-      profile: () => resume.promise,
-    });
-    const loading = page.getByLabelText('Loading your stories');
-    const row = page.getByRole('link', { name: /Crossed in fog/ });
-    await expect.element(loading).toBeVisible();
-    await expect.element(row).not.toBeInTheDocument();
-
-    resume.resolve(undefined);
-    await expect.element(row).toBeVisible();
-    await expect.element(loading).not.toBeInTheDocument();
-  });
 });
 
 describe('a story seen whole', () => {
