@@ -18,6 +18,8 @@ export interface Listed extends Facts {
    * list says more than `place` does.
    */
   places?: readonly string[];
+  /** The employer's offices it's filed under, where the list gives them: Greenhouse's, in full. */
+  offices?: readonly string[];
   /** Its posting's markup, where the board's list gives it with the job: Lever's and Ashby's do. */
   posting?: readonly Markup[];
   /** When the board last changed its posting, where the list says and gives no posting. */
@@ -67,6 +69,11 @@ const line = (...parts: (string | null | undefined)[]) =>
 const placesOf = (place: string, places: readonly string[]): Pick<Listed, 'places'> => {
   const each = [...new Set(places.filter((one) => one !== ''))];
   return each.length === 0 || (each.length === 1 && each[0] === place) ? {} : { places: each };
+};
+
+const officesOf = (offices: readonly string[]): Pick<Listed, 'offices'> => {
+  const named = offices.filter((office) => office !== '');
+  return named.length === 0 ? {} : { offices: named };
 };
 
 /** Pay in a board's own shape, or nothing where it's in another: never the job left out for it. */
@@ -139,6 +146,11 @@ const Greenhouse = z.object({
       location: z.object({ name: z.string().nullish() }).nullish(),
       first_published: z.unknown().optional(),
       updated_at: z.string().nullish().catch(undefined),
+      // Only where the list is asked for with its postings: `?content=true`.
+      offices: z
+        .array(z.object({ name: z.string().nullish(), location: z.string().nullish() }))
+        .nullish()
+        .catch(undefined),
     }),
   ),
 });
@@ -238,6 +250,7 @@ const BOARDS: readonly {
         job: String(job.id),
         title: job.title,
         place: line(job.location?.name),
+        ...officesOf((job.offices ?? []).map(({ name, location }) => line(location) || line(name))),
         ...factsOf({ postedAt: momentOf(job.first_published) }),
         ...(typeof job.updated_at === 'string' && { revised: job.updated_at }),
       })),
