@@ -1,14 +1,15 @@
 import { listAt, readList, type Listed } from '../../src/boards/lookup';
 import { shownName } from '../../src/feed/add-employer';
 import type { Employer } from '../../src/feed/employer-board';
-import { factsOf, type Facts } from '../../src/jobs/facts';
-import { asksOf, type PostingAsks } from '../../src/jobs/fit/asks';
-import { supportIn, type Support } from '../../src/jobs/support';
+import type { BoardJob, Where } from '../../src/job-board/job';
+import { factsOf } from '../../src/jobs/facts';
+import { asksOf } from '../../src/jobs/fit/asks';
+import { supportIn } from '../../src/jobs/support';
 import type { Answer, Ask } from './ask';
 import { namedInList } from './company';
 import { readPosting } from './posting';
 import { isSoftware } from './software';
-import { whereIn, type Where } from './where';
+import { whereIn } from './where';
 
 /*
  * The employers' boards read into the jobs the job board's files hold: each employer's software
@@ -18,17 +19,6 @@ import { whereIn, type Where } from './where';
 
 /** An employer as its board has it: which board, and its name there. */
 export type OnBoard = Pick<Employer, 'board' | 'name' | 'eu'>;
-
-/** A software job. Its page is its employer's board's, by the names both go by there. */
-export interface BoardJob extends Facts, Where, Support {
-  /** The board's own name for it. */
-  job: string;
-  title: string;
-  /** Each place it's posted at, in its employer's words. */
-  places: readonly string[];
-  /** What its posting asks, where its board's list gives the posting: all but Workable's do. */
-  asks?: PostingAsks;
-}
 
 /** What an employer's board held when it was last read. */
 export interface Held {

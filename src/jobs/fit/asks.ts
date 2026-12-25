@@ -271,7 +271,7 @@ const TITLE_LEVEL =
   /^(senior|sr|snr|junior|jr|lead|principal|staff|head|intern|graduate|associate|entry|mid|level|i|ii|iii|iv)$/;
 
 /** A title's main words: before a comma, a dash or a bracket, less its level. */
-function titleWords(title: string): string[] {
+export function titleWords(title: string): string[] {
   const [main = ''] = title.split(/,|\s[-–—|]\s|\(/);
   return wordsOf(main)
     .filter((word) => !TITLE_LEVEL.test(word) && !SMALL_WORDS.has(word))

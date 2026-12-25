@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { BoardJob, Held } from './collect';
+import type { BoardJob } from '../../src/job-board/job';
+import type { Held } from './collect';
 import { dueNow } from './due';
 
 const HOUR = 60 * 60 * 1000;

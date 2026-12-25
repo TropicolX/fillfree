@@ -1,0 +1,37 @@
+import type { Employer } from '../feed/employer-board';
+import type { Facts } from '../jobs/facts';
+import type { PostingAsks } from '../jobs/fit/asks';
+import type { Support } from '../jobs/support';
+
+/*
+ * A job on the job board (SPEC 4.3b): software jobs from employers' own boards, collected
+ * by `scripts/job-board` and put in files the extension downloads.
+ */
+
+/** A part of the world a job can be done from, where its employer names no country. */
+export type Region = 'EU' | 'europe' | 'emea' | 'apac' | 'latam' | 'africa' | 'anywhere';
+
+export interface Where {
+  /** The countries' codes, in the order they're named. */
+  countries: string[];
+  regions: Region[];
+  /** Whether it can be done from home. */
+  remote: boolean;
+}
+
+/** A software job. Its page is its employer's board's, by the names both go by there. */
+export interface BoardJob extends Facts, Where, Support {
+  /** The board's own name for it. */
+  job: string;
+  title: string;
+  /** Each place it's posted at, in its employer's words. */
+  places: readonly string[];
+  /** What its posting asks, where its board's list gives the posting: all but Workable's do. */
+  asks?: PostingAsks;
+}
+
+/** An employer, and the jobs its board has. */
+export interface EmployerJobs {
+  employer: Employer;
+  jobs: readonly BoardJob[];
+}

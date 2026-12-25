@@ -1,0 +1,202 @@
+import { z } from 'zod';
+import type { DegreeLevel } from '../engine/degrees';
+import { Employer } from '../feed/employer-board';
+import { PER, type Pay } from '../jobs/facts';
+import { keyOf, titleWords, wordsOf, type PostingAsks, type Term } from '../jobs/fit/asks';
+import type { BoardJob, EmployerJobs, Region } from './job';
+
+/*
+ * The job board's jobs as a file: written by the collector, and read by the extension. A country
+ * can have tens of thousands of jobs, each with up to 30 terms, so a job is a short list of values
+ * in a set order, and its employer and its terms are numbers into lists of their own, each said
+ * once. What follows from the rest is left out and worked out as it's read: a term's key, and the
+ * title's words.
+ */
+
+/** The layout below. One that changes gets the next number, and a file with another isn't read. */
+const VERSION = 1;
+
+const HOUR = 60 * 60 * 1000;
+/** A term's weight is in quarters. */
+const QUARTERS = 4;
+
+const WORKPLACES = ['remote', 'hybrid', 'onsite'] as const;
+const VISAS = ['yes', 'no'] as const;
+const DEGREES: readonly DegreeLevel[] = ['associate', 'bachelor', 'master', 'doctorate'];
+
+/** A value's place in its list, from 1: 0 is for none. */
+const placeOf = <T>(list: readonly T[], value: T | undefined): number =>
+  value === undefined ? 0 : list.indexOf(value) + 1;
+
+/** A job's values, each 0 where its employer doesn't say. */
+const Row = z.tuple([
+  /** Its employer's place in the file's. */
+  z.number(),
+  /** The board's own name for it. */
+  z.string(),
+  z.string(),
+  /** Its places in its employer's words: one, or a list. */
+  z.union([z.string(), z.array(z.string())]),
+  /** Its countries' codes, and its regions, a space apart. */
+  z.string(),
+  z.string(),
+  /** 1 where it can be done from home. */
+  z.number(),
+  /** The hour it was posted, counted from 1970. */
+  z.number(),
+  /** Its place in `WORKPLACES`. */
+  z.number(),
+  /** The currency, the least and the most, and its span's place in `PER`. */
+  z.union([z.literal(0), z.tuple([z.string(), z.number(), z.number(), z.number()])]),
+  /** Its place in `VISAS`. */
+  z.number(),
+  /** 1 where it helps with moving. */
+  z.number(),
+  /** The years it asks for and one more, as some ask for none; its degree's place in `DEGREES`. */
+  z.number(),
+  z.number(),
+  /** The languages it asks for. */
+  z.array(z.string()),
+  /**
+   * Its terms, the heaviest first, two numbers each: the words' place in the file's, and the weight
+   * in quarters, less than 0 where it isn't asked for. 0 where its posting couldn't be read.
+   */
+  z.union([z.literal(0), z.array(z.number())]),
+]);
+type Row = z.infer<typeof Row>;
+
+export const BoardFile = z.object({
+  version: z.literal(VERSION),
+  employers: z.array(Employer),
+  /** Every term's words, as postings write them. */
+  words: z.array(z.string()),
+  jobs: z.array(Row),
+});
+export type BoardFile = z.infer<typeof BoardFile>;
+
+/** Puts employers' jobs in a file. The same jobs in the same order make the same file. */
+export function packed(held: readonly EmployerJobs[]): BoardFile {
+  const words = new Map<string, number>();
+  const wordsAt = (shown: string) => {
+    const at = words.get(shown) ?? words.size;
+    words.set(shown, at);
+    return at;
+  };
+  const rowOf = (employer: number, one: BoardJob): Row => {
+    const { places, pay, asks } = one;
+    const [only = ''] = places;
+    return [
+      employer,
+      one.job,
+      one.title,
+      places.length > 1 ? [...places] : only,
+      one.countries.join(' '),
+      one.regions.join(' '),
+      Number(one.remote),
+      Math.floor((one.postedAt ?? 0) / HOUR),
+      placeOf(WORKPLACES, one.workplace),
+      pay === undefined ? 0 : [pay.currency, pay.min ?? 0, pay.max ?? 0, placeOf(PER, pay.per)],
+      placeOf(VISAS, one.visa),
+      Number(one.relocation ?? false),
+      asks?.years === undefined ? 0 : asks.years + 1,
+      placeOf(DEGREES, asks?.degree),
+      [...(asks?.languages ?? [])],
+      asks === undefined
+        ? 0
+        : asks.terms.flatMap(({ shown, weight, asked }) => [
+            wordsAt(shown),
+            weight * QUARTERS * (asked ? 1 : -1),
+          ]),
+    ];
+  };
+  return {
+    version: VERSION,
+    employers: held.map(({ employer }) => employer),
+    jobs: held.flatMap(({ jobs }, at) => jobs.map((one) => rowOf(at, one))),
+    words: [...words.keys()],
+  };
+}
+
+const spaced = (list: string): string[] => (list === '' ? [] : list.split(' '));
+
+function payOf([currency, min, max, per]: [string, number, number, number]): Pay | undefined {
+  const span = PER[per - 1];
+  if (span === undefined) return undefined;
+  return { currency, per: span, ...(min > 0 && { min }), ...(max > 0 && { max }) };
+}
+
+/**
+ * What each of a file's jobs asks, by its place in the file, apart from the rest of the job: terms
+ * take the most room of all. A term's key is worked out once, however many jobs ask for it.
+ */
+export function asksIn({ words, jobs }: BoardFile): (at: number) => PostingAsks | undefined {
+  const keys = new Map<string, string>();
+  const keyFor = (shown: string) => {
+    const key = keys.get(shown) ?? keyOf(wordsOf(shown));
+    keys.set(shown, key);
+    return key;
+  };
+  const termsOf = (numbers: readonly number[]) => {
+    const terms: Term[] = [];
+    for (let at = 0; at + 1 < numbers.length; at += 2) {
+      const shown = words[numbers[at] ?? -1];
+      const weight = numbers[at + 1] ?? 0;
+      if (shown === undefined) continue;
+      terms.push({
+        key: keyFor(shown),
+        shown,
+        weight: Math.abs(weight) / QUARTERS,
+        asked: weight > 0,
+      });
+    }
+    return terms;
+  };
+  return (at) => {
+    const row = jobs[at];
+    if (row === undefined || row[15] === 0) return undefined;
+    const degree = DEGREES[row[13] - 1];
+    return {
+      title: titleWords(row[2]),
+      terms: termsOf(row[15]),
+      ...(row[12] > 0 && { years: row[12] - 1 }),
+      ...(degree !== undefined && { degree }),
+      languages: row[14],
+    };
+  };
+}
+
+/** A job in a file: whose it is, and its place there, by which `asksIn` says what it asks. */
+export interface FiledJob extends Omit<BoardJob, 'asks'> {
+  employer: Employer;
+  at: number;
+}
+
+/** A file's jobs, in its order. */
+export function jobsIn({ employers, jobs }: BoardFile): FiledJob[] {
+  return jobs.flatMap((row, at) => {
+    const [of, job, title, places, countries, regions, remote, posted, work, paid, visas, moves] =
+      row;
+    const employer = employers[of];
+    if (employer === undefined) return [];
+    const workplace = WORKPLACES[work - 1];
+    const pay = paid === 0 ? undefined : payOf(paid);
+    const visa = VISAS[visas - 1];
+    return [
+      {
+        employer,
+        at,
+        job,
+        title,
+        places: typeof places === 'string' ? (places === '' ? [] : [places]) : places,
+        countries: spaced(countries),
+        regions: spaced(regions) as Region[],
+        remote: remote === 1,
+        ...(posted > 0 && { postedAt: posted * HOUR }),
+        ...(workplace !== undefined && { workplace }),
+        ...(pay !== undefined && { pay }),
+        ...(visa !== undefined && { visa }),
+        ...(moves === 1 && { relocation: true as const }),
+      },
+    ];
+  });
+}
