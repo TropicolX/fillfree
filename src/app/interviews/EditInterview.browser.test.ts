@@ -125,24 +125,17 @@ describe('“Edit”', () => {
       .toEqual([{ recordId: 'a1', start, end: start + 50 * 60_000, place: '12 Quay Street' }]);
   });
 
-  it('waits for its new time to be read before focus goes to its “Edit”, as its card moves with that', async () => {
-    const beside = added('beside', PILOT, {
-      start: at(15, 10) + 15 * 60_000,
-      end: at(15, 11) + 15 * 60_000,
-    });
-    const { readLater } = showByHand([PLANNER, PILOT], { listed: [FIRST, beside] });
+  it('waits for its card to be under “Past” before focus goes to its “Edit”, where that’s read late', async () => {
+    const { readLater } = showByHand([PLANNER], { listed: [FIRST, SECOND] });
     await editOf('first').click();
-    // Half an hour on, and half as long: only when it starts is new.
-    await field('Time').fill('10:30');
-    await pick(/How long/).click();
-    await page.getByRole('option', { name: '30 minutes' }).click();
+    await field('Day').fill('2026-12-11');
     const read = readLater();
     await save().click();
     await expect.poll(() => dialog().elements()).toHaveLength(0);
-    expect(uids()).toEqual(['first', 'beside']);
+    expect(uids()).toEqual(['first', 'second']);
 
     read();
-    await expect.poll(uids).toEqual(['beside', 'first']);
+    await expect.poll(uids).toEqual(['second', 'first']);
     await expect.element(editOf('first')).toHaveFocus();
   });
 

@@ -439,22 +439,15 @@ export function InterviewsPage({
   };
 
   /**
-   * "Edit the interview", saved: focus goes back to its "Edit", wherever its card is now; where it
-   * was gone instead, as deleted in another tab, to the page's first heading.
+   * "Edit the interview", saved: focus goes back to its "Edit", once its card is in the part its new
+   * end has it in; where it was gone instead, as deleted in another tab, to the page's first heading.
    */
-  const edited = (uid: string, given: GivenInterview) => {
+  const edited = (uid: string, { end }: GivenInterview) => {
     setEditOpen(false);
     follow.current = {
       shows: ({ listed }) => {
         const shown = listed.find(({ interview }) => interview.uid === uid)?.interview;
-        const { recordId, start, end, place } = given;
-        return (
-          shown === undefined ||
-          (shown.recordId === recordId &&
-            shown.start === start &&
-            shown.end === end &&
-            shown.place === place)
-        );
+        return shown === undefined || shown.end === end;
       },
       to: () => on(uid, EDIT) ?? heading(),
     };
