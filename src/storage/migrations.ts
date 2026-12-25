@@ -210,15 +210,20 @@ export const MIGRATIONS: readonly Migration[] = [
   {
     // An application kept from its page is named by its job, where it had the page's whole title,
     // "Job Application for Harbour Pilot at Practice Studio", and no company. One they added or
-    // imported has the title they gave it.
+    // imported has the title they gave it, and one saved from the feed has its job's own.
     version: 28,
     stores: {},
     upgrade: async (tx) => {
+      const jobs = new Map<unknown, unknown>();
+      await tx.table('jobs').each((job: { id: unknown; title: unknown }) => {
+        jobs.set(job.id, job.title);
+      });
       await tx
         .table('records')
         .toCollection()
         .modify(
           (record: {
+            jobId?: unknown;
             address?: unknown;
             title?: unknown;
             company?: unknown;
@@ -228,6 +233,7 @@ export const MIGRATIONS: readonly Migration[] = [
             const { address, title } = record;
             if (typeof address !== 'string' || typeof title !== 'string') return;
             if (record.byHand !== undefined || record.imported !== undefined) return;
+            if (record.jobId !== undefined && jobs.get(record.jobId) === title) return;
             const named = jobOfTitle(title, address);
             record.title = named.title;
             if (named.company !== undefined) record.company ??= named.company;
