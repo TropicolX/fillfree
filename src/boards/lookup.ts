@@ -13,6 +13,11 @@ export interface Listed extends Facts {
   job: string;
   title: string;
   place: string;
+  /**
+   * Every place it's posted at, each with its country where the board gives that apart, where the
+   * list says more than `place` does.
+   */
+  places?: readonly string[];
   /** Its posting's markup, where the board's list gives it with the job: Lever's and Ashby's do. */
   posting?: readonly Markup[];
   /** When the board last changed its posting, where the list says and gives no posting. */
@@ -58,15 +63,34 @@ const postingOf = (pieces: readonly Markup[]): Pick<Listed, 'posting'> =>
 const line = (...parts: (string | null | undefined)[]) =>
   parts.filter((part) => typeof part === 'string' && part.trim() !== '').join(', ');
 
+/** Every place a job is posted at, where that says more than its one line does. */
+const placesOf = (place: string, places: readonly string[]): Pick<Listed, 'places'> => {
+  const each = [...new Set(places.filter((one) => one !== ''))];
+  return each.length === 0 || (each.length === 1 && each[0] === place) ? {} : { places: each };
+};
+
 /** Pay in a board's own shape, or nothing where it's in another: never the job left out for it. */
 const PayParts = <T extends z.ZodRawShape>(shape: T) => z.object(shape).nullish().catch(undefined);
 
+const AshbyPlace = z.object({
+  location: z.string().nullish(),
+  address: z
+    .object({ postalAddress: z.object({ addressCountry: z.string().nullish() }).nullish() })
+    .nullish()
+    .catch(undefined),
+});
+/** An Ashby place with its country, which its own words often leave out: "Ystad", "Harbour HQ". */
+const ashbyPlace = ({ location, address }: z.infer<typeof AshbyPlace>) => {
+  const words = location?.trim() ?? '';
+  const country = address?.postalAddress?.addressCountry?.trim() ?? '';
+  return ` ${plain(words)}`.endsWith(` ${plain(country)}`) ? words : line(words, country);
+};
 const Ashby = z.object({
   jobs: z.array(
-    z.object({
+    AshbyPlace.extend({
       id: z.string(),
       title: z.string(),
-      location: z.string().nullish(),
+      secondaryLocations: z.array(AshbyPlace).nullish().catch(undefined),
       isListed: z.boolean().optional(),
       descriptionHtml: MarkupPart,
       publishedAt: z.unknown().optional(),
@@ -90,7 +114,12 @@ const Lever = z.array(
   z.object({
     id: z.string(),
     text: z.string(),
-    categories: z.object({ location: z.string().nullish() }).nullish(),
+    categories: z
+      .object({
+        location: z.string().nullish(),
+        allLocations: z.array(z.string()).nullish().catch(undefined),
+      })
+      .nullish(),
     ...LeverMarkup,
     createdAt: z.unknown().optional(),
     workplaceType: z.unknown().optional(),
@@ -113,6 +142,11 @@ const Greenhouse = z.object({
     }),
   ),
 });
+const WorkablePlace = z.object({
+  city: z.string().nullish(),
+  region: z.string().nullish(),
+  country: z.string().nullish(),
+});
 const Workable = z.object({
   jobs: z.array(
     z.object({
@@ -121,6 +155,7 @@ const Workable = z.object({
       city: z.string().nullish(),
       state: z.string().nullish(),
       country: z.string().nullish(),
+      locations: z.array(WorkablePlace).nullish().catch(undefined),
       published_on: z.unknown().optional(),
       telecommuting: z.unknown().optional(),
     }),
@@ -165,6 +200,7 @@ const BOARDS: readonly {
           job: job.id,
           title: job.title,
           place: line(job.location),
+          ...placesOf(line(job.location), [job, ...(job.secondaryLocations ?? [])].map(ashbyPlace)),
           ...factsOf({
             postedAt: momentOf(job.publishedAt),
             workplace:
@@ -182,6 +218,7 @@ const BOARDS: readonly {
         job: job.id,
         title: job.text,
         place: line(job.categories?.location),
+        ...placesOf(line(job.categories?.location), job.categories?.allLocations ?? []),
         ...factsOf({
           postedAt: momentOf(job.createdAt),
           workplace: workplaceOf(job.workplaceType),
@@ -213,6 +250,10 @@ const BOARDS: readonly {
         job: job.shortcode,
         title: job.title,
         place: line(job.city, job.state, job.country),
+        ...placesOf(
+          line(job.city, job.state, job.country),
+          (job.locations ?? []).map(({ city, region, country }) => line(city, region, country)),
+        ),
         // Not working from home isn't said to be on site: it may be hybrid.
         ...factsOf({
           postedAt: momentOf(job.published_on),
@@ -247,10 +288,24 @@ export async function ask(address: string, send: typeof fetch, wait = ASK_WAIT):
 }
 
 /**
- * Every job an employer's own board lists, by the employer's name there. Nothing where the board
- * doesn't answer, answers in a shape it doesn't know, or is one fillfree reads no list of
- * (Workday's). Lever's EU instance answers on its own host; Greenhouse's EU boards aren't
- * measured, so aren't asked.
+ * Where a board lists an employer's jobs, by the employer's name there. Nothing for a board
+ * fillfree reads no list of (Workday's). Lever's EU instance answers on its own host; Greenhouse's
+ * EU boards aren't measured, so aren't asked.
+ */
+export function listAt(board: Board, company: string, eu = false): string | undefined {
+  const list = BOARDS.find((each) => each.board === board);
+  if (list === undefined || (eu && board !== 'lever')) return undefined;
+  const address = list.at(encodeURIComponent(company));
+  return eu ? address.replace('//api.lever.co/', '//api.eu.lever.co/') : address;
+}
+
+/** The jobs in a board's answer at `listAt`, or nothing where it's in a shape it doesn't know. */
+export const readList = (board: Board, answer: unknown): Listed[] | undefined =>
+  BOARDS.find((each) => each.board === board)?.read(answer);
+
+/**
+ * Every job an employer's own board lists. Nothing where the board doesn't answer, or answers
+ * with something else (`listAt`, `readList`).
  */
 export async function listedOn(
   board: Board,
@@ -259,11 +314,8 @@ export async function listedOn(
   eu = false,
   wait = ASK_WAIT,
 ): Promise<Listed[] | undefined> {
-  const list = BOARDS.find((each) => each.board === board);
-  if (list === undefined || (eu && board !== 'lever')) return undefined;
-  const address = list.at(encodeURIComponent(company));
-  const at = eu ? address.replace('//api.lever.co/', '//api.eu.lever.co/') : address;
-  return list.read(await ask(at, send, wait));
+  const at = listAt(board, company, eu);
+  return at === undefined ? undefined : readList(board, await ask(at, send, wait));
 }
 
 /**

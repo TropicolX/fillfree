@@ -98,6 +98,8 @@ const BOARDS = {
           id: '7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f',
           title: 'Fleet Planner',
           location: 'Ystad, Sweden',
+          // Its other places aren't the feed's: a job there has one line for its place.
+          secondaryLocations: [{ location: 'Oslo, Norway' }],
           isListed: true,
           jobUrl: 'https://jobs.ashbyhq.com/northwind-freight/7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f',
           publishedAt: '2026-11-29T08:41:19.683+00:00',
