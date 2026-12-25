@@ -29,11 +29,9 @@
 }
 
 /* A line: the stage's name, whose cards are put away on it, and "Show"; opened, its cards under
-   that. The list is as big as the well, so a card can be let go anywhere on it, its line too. What
-   stands over what in it is its own, so one on its way back to a column is drawn over the well. */
+   that. The list is as big as the well, so a card can be let go anywhere on it, its line too. */
 .end {
   position: relative;
-  isolation: isolate;
   display: grid;
   padding: var(--space-2);
   border-radius: var(--radius-card);
