@@ -352,7 +352,7 @@ export const PROFILE_ASKED: readonly Asked<ProfileTopic>[] = [
   // Of their own work, not one they looked after: "what size portfolio have you managed?".
   ['portfolio', [/\bportfolio\b(?!.*\bmanag)/]],
   ['website', [/\b(website|web site|personal site|homepage|url)\b/]],
-  ['phone', [/\b(phone|mobile|telephone)\b/, /\bcell\b(?! [a-z])/]],
+  ['phone', [/\b(phone|mobile|telephone)\b/, /\bcell\b(?! (?!(phone|number|no)\b)[a-z])/]],
   // The whole name, before its parts: "First and Last Name" in one box asks for both, and read
   // as the last name it took only that (a real Ashby form).
   [

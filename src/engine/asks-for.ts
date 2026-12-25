@@ -34,10 +34,17 @@ const WANTED =
 
 /** A date or a mark that goes with a degree, or a place's licence: not the degree nor the place. */
 const OF_A_STUDY =
-  /\bwhen\b|\b(what|which) (year|month|date)\b|\b(grades?|gpa|class|classification)\b/;
+  /\bwhen (are|did|do|have|is|was|were|will)\b|\b(what|which) (year|month|date)\b|\b(grades?|gpa|class|classification)\b/;
 const OF_A_PLACE = /\blicen[sc]/;
 
-/** Whether a question with a profile field's words asks for something else about it. */
-export const asksElse = (topic: ProfileTopic, asked: string): boolean =>
-  (PLACES.has(topic) && (WANTED.test(asked) || OF_A_PLACE.test(asked))) ||
-  (STUDIES.has(topic) && (WANTED.test(asked) || OF_A_STUDY.test(asked)));
+/**
+ * Whether a question with a profile field's words asks for something else about it. Not read from
+ * an aside, which says how to answer: "Degree (a master's is preferred)" asks for the degree.
+ */
+export function asksElse(topic: ProfileTopic, asked: string): boolean {
+  const words = asked.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ');
+  return (
+    (PLACES.has(topic) && (WANTED.test(words) || OF_A_PLACE.test(words))) ||
+    (STUDIES.has(topic) && (WANTED.test(words) || OF_A_STUDY.test(words)))
+  );
+}

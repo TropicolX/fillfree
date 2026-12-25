@@ -347,6 +347,9 @@ describe('classifying a field', () => {
     for (const label of wanted) {
       expect([label, topicOf(label, { kind: 'combobox' })]).toEqual([label, 'unknown']);
     }
+    // An aside says how to answer, not what's asked.
+    expect(topicOf('Degree (a master’s is preferred)')).toBe('degree');
+    expect(topicOf('City [we prefer people near the harbour]')).toBe('city');
     // What is so, not what they'd like.
     expect(topicOf('Discipline', { kind: 'combobox' })).toBe('field-of-study');
     expect(topicOf('What is your discipline?')).toBe('field-of-study');
@@ -387,6 +390,8 @@ describe('classifying a field', () => {
       ['Which major did you take?', 'field-of-study'],
       ['Major (if any)', 'field-of-study'],
       ['Cell', 'phone'],
+      ['Cell number', 'phone'],
+      ['Cell no.', 'phone'],
     ];
     for (const [label, topic] of asked) expect([label, topicOf(label)]).toEqual([label, topic]);
   });
@@ -403,6 +408,11 @@ describe('classifying a field', () => {
     for (const label of others) {
       expect([label, topicOf(label, { kind: 'combobox' })]).toEqual([label, 'unknown']);
     }
+  });
+
+  it('still reads a school or a degree where “when” only says to leave it out', () => {
+    expect(topicOf('University (when applicable)')).toBe('school');
+    expect(topicOf('When applicable, please list your university')).toBe('school');
   });
 
   it('reads a whole address as the address, not the city or the postcode in it', () => {
