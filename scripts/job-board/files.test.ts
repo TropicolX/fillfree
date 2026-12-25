@@ -1,0 +1,135 @@
+import { createHash } from 'node:crypto';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { Changes, withChanges } from '../../src/job-board/changes';
+import { BoardFile, jobsIn } from '../../src/job-board/file';
+import type { BoardJob } from '../../src/job-board/job';
+import { BoardIndex } from '../../src/job-board/places';
+import { writeFiles } from './files';
+
+const NOW = Date.parse('2027-03-01T09:00:00Z');
+const EMPLOYERS = [
+  { board: 'ashby', name: 'northwind', company: 'Northwind Freight' },
+  { board: 'lever', name: 'harbour', goneSince: 1 },
+];
+const job = (id: string, over: Partial<BoardJob> = {}): BoardJob => ({
+  job: id,
+  title: 'Software Engineer',
+  places: [],
+  countries: [],
+  regions: [],
+  remote: false,
+  ...over,
+});
+const inSweden = (id: string, title = 'Software Engineer') => job(id, { title, countries: ['SE'] });
+/** Jobs with names as hard to shrink as real ones, so that one more is a small change to many. */
+const many = (count: number) =>
+  Array.from({ length: count }, (_, at) =>
+    inSweden(createHash('sha256').update(String(at)).digest('hex')),
+  );
+
+let folder = '';
+beforeEach(() => {
+  folder = mkdtempSync(join(tmpdir(), 'job-board-'));
+  writeFileSync(join(folder, 'employers.json'), JSON.stringify(EMPLOYERS));
+});
+afterEach(() => {
+  rmSync(folder, { recursive: true });
+});
+
+/** Writes the files of what the two employers' boards hold. */
+function filesOf(northwind: BoardJob[], harbour: BoardJob[] = [], now = NOW) {
+  const held = {
+    'ashby:northwind': { readAt: NOW, jobs: northwind },
+    'lever:harbour': { readAt: NOW, jobs: harbour },
+  };
+  writeFileSync(join(folder, 'held.json'), JSON.stringify(held));
+  return writeFiles(folder, now);
+}
+const at = (name = '') => join(folder, 'files', '1', name);
+const index = () => BoardIndex.parse(JSON.parse(readFileSync(at('index.json'), 'utf8')));
+const open = (name: string): unknown => JSON.parse(gunzipSync(readFileSync(at(name))).toString());
+/** A place's jobs, as someone who fetched its files would have them. */
+function jobsOf(place: string) {
+  const { file = '', changes } = index().places[place] ?? {};
+  const whole = BoardFile.parse(open(file));
+  const now = changes === undefined ? whole : withChanges(whole, Changes.parse(open(changes)));
+  return jobsIn(now).map((one) => [one.employer.company, one.job]);
+}
+
+describe('the board’s files', () => {
+  it('have each job in the file of every place it’s in, and say how many each has', () => {
+    const said = filesOf(
+      [job('1', { countries: ['SE', 'GB'], regions: ['EU'] }), job('2')],
+      [inSweden('3')],
+    );
+    expect(said).toBe('4 places, 4 written whole');
+    expect(index()).toMatchObject({
+      at: NOW,
+      places: { SE: { jobs: 2 }, GB: { jobs: 1 }, EU: { jobs: 1 }, unsaid: { jobs: 1 } },
+    });
+    // An employer whose own name isn't known goes by its board's name for it.
+    expect(jobsOf('SE')).toEqual([
+      ['Northwind Freight', '1'],
+      ['harbour', '3'],
+    ]);
+    expect(jobsOf('GB')).toEqual([['Northwind Freight', '1']]);
+    expect(jobsOf('unsaid')).toEqual([['Northwind Freight', '2']]);
+  });
+
+  it('are the same ones, by the same names, where nothing has changed', () => {
+    filesOf(many(3));
+    const { places } = index();
+    expect(filesOf(many(3), [], NOW + 1)).toBe('1 places, 0 written whole');
+    expect(index()).toEqual({ at: NOW + 1, places });
+    expect(readdirSync(at())).toHaveLength(2);
+  });
+
+  it('keep a file whose jobs changed a little, with its changes beside it', () => {
+    const was = many(200);
+    filesOf(was);
+    const file = index().places['SE']?.file;
+    const now = [...was.slice(1), inSweden('new')];
+    expect(filesOf(now)).toBe('1 places, 0 written whole');
+    expect(index().places['SE']).toMatchObject({ jobs: 200, file });
+    expect(jobsOf('SE')).toEqual(now.map((one) => ['Northwind Freight', one.job]));
+
+    // The next changes are since the file, not since the last ones, whose file is let go in time.
+    const [, , ...left] = now;
+    const [first] = readdirSync(at()).filter((name) => name.includes('changes'));
+    filesOf(left);
+    expect(jobsOf('SE')).toHaveLength(198);
+    expect(readdirSync(at())).toContain(first);
+    filesOf(left);
+    expect(readdirSync(at())).not.toContain(first);
+  });
+
+  it('are written again where more has changed than is worth keeping apart', () => {
+    filesOf(many(20));
+    const file = index().places['SE']?.file ?? '';
+    expect(filesOf(many(40))).toBe('1 places, 1 written whole');
+    expect(index().places['SE']).toMatchObject({ jobs: 40 });
+    expect(index().places['SE']?.changes).toBeUndefined();
+    expect(index().places['SE']?.file).not.toBe(file);
+    expect(jobsOf('SE')).toHaveLength(40);
+    // The last index's is there for whoever is about to fetch it, and nothing it didn't name.
+    expect(readdirSync(at()).filter((name) => name !== 'index.json')).toHaveLength(2);
+    expect(readdirSync(at())).toContain(file);
+  });
+
+  it('have no place whose jobs are all gone', () => {
+    filesOf([inSweden('1'), job('2', { countries: ['GB'] })]);
+    filesOf([inSweden('1')]);
+    expect(Object.keys(index().places)).toEqual(['SE']);
+  });
+
+  it('are written whole where the last ones are lost', () => {
+    filesOf(many(200));
+    rmSync(at(index().places['SE']?.file));
+    expect(filesOf([...many(200), inSweden('new')])).toBe('1 places, 1 written whole');
+    expect(jobsOf('SE')).toHaveLength(201);
+  });
+});
