@@ -88,7 +88,9 @@ const GERMAN: Wordings = {
     word(
       '((dein|ihr)(e[mnrs]?)?( (aktuelle[nrs]?|derzeitige[nrs]?|jetzige[nrs]?|gewünschte[nrs]?|erwartete[nrs]?))?|^\\P{L}*(aktuelle[nrs]?|derzeitige[nrs]?|jetzige[nrs]?|gewünschte[nrs]?|erwartete[nrs]?)) (einkommens?|kompensation|lohn(e?s)?)',
     ),
-    word('(wie ?viel|was) (\\p{L}+ ){0,4}(verdienen|verdienst)'),
+    word(
+      '(wie ?viel|was) ((möchte(n|st)|wollen|willst|würde(n|st)) (du|sie) ((gerne?|mindestens|ungefähr|hier) ){0,2}verdienen|verdienst du|verdienen sie)',
+    ),
   ],
   relocation: [part('umzug|umziehen|umzuziehen|wohnortwechsel')],
   'start-date': [
@@ -230,7 +232,7 @@ const SPANISH: Wordings = {
     word(
       'salario|sueldo|(?<!(políticas?|sistemas?|estructuras?|planes?|gestión|estrategia|responsable|técnic[oa]|analista) (de |de la )?)(remuneración|retribución)(?! (y beneficios|flexible))|(tu|su)( \\p{L}+)? (remuneración|retribución)|(expectativas?|pretensiones)( \\p{L}+){0,4} (remuneración|retribución)|^\\P{L}*(remuneración|retribución)|(tus|sus) ingresos|(tu|su) (renta|compensaci[oó]n|nivel de (ingresos|compensaci[oó]n))|(tu|su) ingreso (mensual|anual|actual|deseado|esperado|neto|bruto)|^\\P{L}*(ingresos (actuales|deseados|esperados)|ingreso (actual|deseado|esperado)|compensaci[oó]n (esperada|deseada|actual))|pretensiones salariales|expectativas? salarial(es)?',
     ),
-    word('cuánto (\\S+ ){0,3}(ganar|ganas|gana)'),
+    word('cuánto (?!tiempo )(\\S+ ){0,3}(ganar|ganas|gana)'),
   ],
   relocation: [word('reubicar(te|se)?|reubicación|mudar(te|se)|trasladar(te|se)|traslado')],
   'start-date': [
@@ -295,7 +297,9 @@ const DUTCH: Wordings = {
     word(
       '((jouw|uw)( (huidige|gewenste))?|je (huidige|gewenste)|^\\P{L}*(huidige|gewenste)) (inkomen|inkomsten|loon|beloning|vergoeding)|(jouw|uw) niveau van (inkomen|beloning|vergoeding)',
     ),
-    word('(hoeveel|wat) (\\p{L}+ ){0,4}verdien(en|t)?'),
+    word(
+      '(hoeveel|wat) ((wilt?|zou) (je|jij|u) ((graag|willen|minimaal|minstens|ongeveer|hier) ){0,3}verdienen|verdien (je|jij)|verdient u)',
+    ),
   ],
   relocation: [word('verhuizen|verhuizing|verhuisbereid|relocatie')],
   'start-date': [
@@ -357,7 +361,7 @@ const PORTUGUESE: Wordings = {
     word(
       'salário|(?<!(política|estrutura|pesquisa|tabela|gestão|massa|administração) )salarial|(?<!(políticas?|estruturas?|gestão|estratégia|sistemas?|analista|planos?) (de |da )?)remuneração(?! e benefícios)|(teu|tua|seu|sua)( \\p{L}+)? remuneração|(expectativas?|pretensões|pretensão)( \\p{L}+){0,4} remuneração|^\\P{L}*remuneração|(teu|tua|seu|sua) (nível de )?(rendimentos?|renda|compensação)|(teus|seus) rendimentos|^\\P{L}*(rendimentos?|renda|compensação) (atual|atuais|esperada?|pretendida?)|ordenado (atual|bruto|líquido|mensal|anual|pretendido)',
     ),
-    word('quanto (\\S+ ){0,3}(ganhar|ganha|ganhas)'),
+    word('quanto (?!tempo )(\\S+ ){0,3}(ganhar|ganha|ganhas)'),
   ],
   relocation: [
     word('mudar-se|se mudar|mudança de (cidade|residência)|realocação|relocação|relocar'),
@@ -422,7 +426,7 @@ const ITALIAN: Wordings = {
     word(
       'stipendio|(?<!(politiche|politica|sistemi|sistema|struttura|strutture|gestione|strategia|piani|piano) (di |della )?)(retribuzione|remunerazione)(?! e benefit)|(tuo|tua|suo|sua)( \\p{L}+)? (retribuzione|remunerazione)|(aspettative|richieste?)( \\p{L}+){0,4} (retribuzione|remunerazione)|^\\P{L}*(retribuzione|remunerazione)|ral|(?<!in )compenso|(?<!(^|[,;:.!?…–—-])\\s*|(?<!\\p{L})(ma|e|ed|però|eppure|tuttavia)\\s+)in compenso|(tuo|suo) (livello di )?reddito|(tuoi|suoi) redditi|^\\P{L}*reddito attuale|aspettative economiche|richiesta economica',
     ),
-    word('quanto (\\S+ ){0,3}(guadagnare|guadagni|guadagna)'),
+    word('quanto (?!tempo )(\\S+ ){0,3}(guadagnare|guadagni|guadagna)'),
   ],
   relocation: [word('trasferirsi|trasferirti|trasferimento|ricollocazione')],
   'start-date': [
@@ -486,7 +490,7 @@ const SWEDISH: Wordings = {
       '(?<!(arbetat|arbetar|jobbat|jobbar|erfarenhet|kunskaper?|ansvar) (med|av|inom|för) )(lön(en)?|ersättning(en)?)(?! (och|&) (personal|hr|ekonomi|redovisning|administration|förmåner)(?!\\p{L}))|(din|dina)( \\p{L}+)? (lön|ersättning)|^\\P{L}*((önskade?|nuvarande|förväntade?|aktuella?) )?(lön|ersättning)|(lön|ersättning)( \\p{L}+){0,3} (förväntar|önskar|begär) du|(förväntningar|förväntan|krav|önskemål)( \\p{L}+){0,4} (lön|ersättning)|arvode|((din|dina)( (förväntade|nuvarande|önskade))?|^\\P{L}*(förväntade|nuvarande|önskade)) (inkomst(er)?|kompensation)|har du för inkomst',
     ),
     part('löneanspråk|lönekrav|löneförväntning|lönenivå|månadslön|timlön'),
-    word('hur mycket (\\p{L}+ ){0,4}tjänar?'),
+    word('hur mycket (?!tid )(\\p{L}+ ){0,4}tjänar?'),
   ],
   relocation: [word('flytta|flyttning(en)?|omlokalisering(en)?')],
   'start-date': [
@@ -550,7 +554,7 @@ const NORWEGIAN: Wordings = {
       '(?<!(jobbet|jobber|arbeidet|arbeider|erfaring|kompetanse|kunnskap|ansvar) (med|innen|i|for) )lønn(en|a)?(?! (og|&) (personal|hr|regnskap|økonomi|administrasjon)(?!\\p{L}))|godtgjørelse(n|r|ne)?|((din|dine)( (forventede?|nåværende|ønskede?))?|^\\P{L}*(forventede?|nåværende|ønskede?)) (inntekt(er)?|kompensasjon)|(inntekt(en|a|ene)|kompensasjonen) (din|di|dine)|hvor (høy|stor) inntekt har du',
     ),
     part('lønnskrav|lønnsforventning|lønnsønske|lønnsnivå|timelønn|månedslønn|årslønn'),
-    word('hvor mye (\\p{L}+ ){0,4}tjener?'),
+    word('hvor mye (?!tid )(\\p{L}+ ){0,4}tjener?'),
   ],
   relocation: [word('flytte|flytting(en)?|relokalisering(en)?')],
   'start-date': [
@@ -616,7 +620,7 @@ const DANISH: Wordings = {
       '(?<!(arbejdet|arbejder|erfaring|kendskab|kompetencer?|ansvar) (med|inden for|i|for) )løn(?! (og|&) (personale|hr|regnskab|økonomi|administration)(?!\\p{L}))|vederlag(et)?|aflønning(en)?|((din|dine)( (forventede|nuværende|ønskede))?|^\\P{L}*(forventede|nuværende|ønskede)) (indkomst(er)?|kompensation)',
     ),
     part('lønønske|lønforventning|lønkrav|lønniveau|timeløn|månedsløn|årsløn'),
-    word('hvor meget (\\p{L}+ ){0,4}tjener?'),
+    word('hvor meget (?!tid )(\\p{L}+ ){0,4}tjener?'),
   ],
   relocation: [word('flytte|flytning(en)?|relokering(en)?')],
   'start-date': [

@@ -138,6 +138,15 @@ const askedIn = <T extends Topic>(table: readonly Asked<T>[], words: string): T 
  */
 const LEAVE_THEIR_JOB = String.raw`(leave|quit)(?=\s*([?.!,;:*(]|$)| (your|the|my) ((current|last|previous|present) )?(job|role|position|employer|company|team|work)\b)`;
 
+/** The person asked, up to the verb: "do you", "would you ideally like to", "are you looking to". */
+const ASKED_OF_YOU = (() => {
+  const how = String.raw`( (currently|now|typically|usually|actually|ideally|really))?`;
+  const want = String.raw`( (want|like|expect|hope|need|wish|prefer|hoping|looking|expecting) to)?`;
+  return `(do|did|would|will|are|were) you${how}${want}${how}`;
+})();
+/** After "earn": not something that isn't money, as "the trust of…", "a degree", "from this course". */
+const NOT_MONEY = String.raw`(?! (the|their|our|your|trust|respect|customers|clients|an?(?! (year|month|week|day|hour)\b)|from (this|the|our) (course|class|degree|training|program(me)?))\b)`;
+
 /**
  * How each never-guessed question is asked, checked before anything else, so a profile word in one
  * ("phone number for your background check") can't hide it. In English; other languages follow
@@ -234,9 +243,14 @@ export const NEVER_GUESSED_ASKED: readonly Asked<NeverGuessed>[] = [
       /\b(pay expectations?|expected pay|desired pay|pay range|hourly rate|day rate|ctc)\b/,
       // Pay asked with a verb and no word for it: "How much do you earn now?", "What would you like
       // to be paid?". Not what's earned or made that isn't money ("to earn our customers' trust",
-      // "how much did you make use of…").
-      /\bhow much (do|did|would|will|are|were) you( \w+){0,4} (earn|earning|make|making|paid)\b(?! (use|time|of|an?|the|sure)\b)/,
-      /\byou( \w+)? (want|like|expect|hope|need|wish|prefer|looking|hoping|expecting) to (be paid|get paid|earn)\b(?! (the|their|our|your|an?|trust|respect|customers|clients)\b)/,
+      // "which certifications…", "how much do you like making music?").
+      new RegExp(
+        String.raw`\bhow much ${ASKED_OF_YOU}( (be|get|being|getting))? (earn|paid)\b${NOT_MONEY}`,
+      ),
+      new RegExp(
+        String.raw`\bhow much ${ASKED_OF_YOU} (earning|make|making)(?=\s*([?.,;:(]|$)| (now|today|currently|per|in|at|from|as|an? (year|month|week|day|hour))\b)`,
+      ),
+      new RegExp(String.raw`\bwhat ${ASKED_OF_YOU} (be paid|get paid|earn)\b${NOT_MONEY}`),
       // Income, earnings and wages are finance's, a company's and HR's too ("fixed income",
       // "annual earnings", "wage and hour"): pay after "your", or where the label starts with
       // them and a word of pay ("Current earnings", "Wage expectations"), as a company's income

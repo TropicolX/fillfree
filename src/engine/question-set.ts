@@ -261,6 +261,8 @@ const WORDINGS: readonly SetQuestion[] = [
     // Pay asked with a verb, and no word for it.
     'How much would you like to be paid?',
     'How much do you currently earn?',
+    'How much are you making now?',
+    'How much do you make a year?',
     'How much are you paid now?',
     'What would you like to be paid, and why?',
     'What are you looking to earn?',
@@ -388,6 +390,10 @@ const WORDINGS: readonly SetQuestion[] = [
     'question',
     'How do you hope to earn customers’ trust?',
     'How much did you make use of tests?',
+    'How much do you enjoy making decisions?',
+    'How much do you like making music?',
+    'Which certifications are you hoping to earn?',
+    'What do you expect to earn from this course?',
   ),
   // Income, earnings and wages that are finance's or HR's aren't pay.
   ...of(

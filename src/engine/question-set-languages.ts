@@ -143,6 +143,8 @@ const GERMAN: readonly SetQuestion[] = [
     'Wie sind Sie mit Kritik umgegangen, die Sie über uns gehört haben?',
     'Was haben Sie von Ihrem letzten Team gelernt?',
   ),
+  // Deserved, or time saved, isn't pay.
+  ...of('longText', 'question', 'Wie viel Aufmerksamkeit verdienen diese Themen?'),
 ];
 
 const FRENCH: readonly SetQuestion[] = [
@@ -333,6 +335,8 @@ const SPANISH: readonly SetQuestion[] = [
     '¿En qué año fue tu ingreso a la universidad?',
     '¿Cuál fue tu fecha de ingreso en tu último empleo?',
   ),
+  // Deserved, or time saved, isn't pay.
+  ...of('longText', 'question', '¿Cuánto tiempo se puede ganar con las pruebas?'),
 ];
 
 const DUTCH: readonly SetQuestion[] = [
@@ -416,6 +420,13 @@ const DUTCH: readonly SetQuestion[] = [
     'Hoe heb je je laatste baan gevonden?',
     'Hoe ben je tot de keuze gekomen om bij ons te solliciteren?',
     'Hoe ben je bij je huidige werkgever terechtgekomen?',
+  ),
+  // Deserved, or time saved, isn't pay.
+  ...of(
+    'longText',
+    'question',
+    'Wat verdient volgens jou de voorkeur?',
+    'Hoeveel aandacht verdient dit onderwerp?',
   ),
 ];
 
@@ -503,6 +514,8 @@ const PORTUGUESE: readonly SetQuestion[] = [
     // A verb that also means knowing something keeps to us or the job.
     'Como tomou conhecimento das normas de segurança no trabalho?',
   ),
+  // Deserved, or time saved, isn't pay.
+  ...of('longText', 'question', 'Quanto tempo se pode ganhar com os testes?'),
 ];
 
 const ITALIAN: readonly SetQuestion[] = [
@@ -587,6 +600,8 @@ const ITALIAN: readonly SetQuestion[] = [
     'Come hai trovato l’esperienza di lavorare con noi?',
     'Come hai saputo gestire un cliente difficile?',
   ),
+  // Deserved, or time saved, isn't pay.
+  ...of('longText', 'question', 'Quanto tempo si può guadagnare con i test?'),
 ];
 
 const SWEDISH: readonly SetQuestion[] = [
@@ -769,6 +784,8 @@ const SWEDISH: readonly SetQuestion[] = [
     // A verb that also means knowing something keeps to us or the job.
     'Hur fick du kännedom om agila arbetssätt?',
   ),
+  // Deserved, or time saved, isn't pay.
+  ...of('longText', 'question', 'Hur mycket tid kan man tjäna på det?'),
 ];
 
 const NORWEGIAN: readonly SetQuestion[] = [
@@ -968,6 +985,8 @@ const NORWEGIAN: readonly SetQuestion[] = [
     'Fortell om oppstarten av et prosjekt du ledet.',
     'Hvordan ble du kjent med Kubernetes?',
   ),
+  // Deserved, or time saved, isn't pay.
+  ...of('longText', 'question', 'Hvor mye tid kan man tjene på det?'),
 ];
 
 const DANISH: readonly SetQuestion[] = [
@@ -1141,6 +1160,8 @@ const DANISH: readonly SetQuestion[] = [
     'Hvordan fik du kendskab til Python?',
     'Hvordan fik du øje på fejlen i systemet?',
   ),
+  // Deserved, or time saved, isn't pay.
+  ...of('longText', 'question', 'Hvor meget tid kan man tjene på det?'),
 ];
 
 /**
