@@ -397,7 +397,8 @@ function glidesFor(
     );
     return inWay ? room : 0;
   };
-  // Where each part gone was, as "None yet" where a card comes: one new there shows from the start.
+  // Where each part gone was, or one now hidden, as "None yet" where a card comes: one new there
+  // shows from the start.
   const gone = [...was].filter(([part]) => !places.has(part)).map(([, before]) => before);
   // One new past where an opening part's foot was comes in with it.
   const comesWith = (part: Element) => {
@@ -431,12 +432,13 @@ function glidesFor(
     for (const [part, before] of was) {
       // One in a part that's gone too goes with it; and one whose place another takes at once goes
       // at once, or its words would show through the other's. One in another part isn't there yet
-      // where that part is on its way, so only one beside it takes its place.
+      // where that part is on its way, so only one beside it takes its place. One only hidden is
+      // still the page's, and is left to it.
       const alone = inNoOther(before) || places.has(before.within);
       const taken = arrivals.some(
         ({ over }) => over?.within === before.within && overlap(over.box, before.box),
       );
-      if (!places.has(part) && alone && !taken) fadeOut(part, before, scope);
+      if (!part.isConnected && alone && !taken) fadeOut(part, before, scope);
     }
   }
   const arrival = numberOf(scope, '--arrival-opacity', 0.4);
