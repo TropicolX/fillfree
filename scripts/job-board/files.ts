@@ -1,13 +1,15 @@
 // Writes the files the extension downloads (`src/job-board`) from what a collection holds.
 //
-// Run: pnpm jobs:files <folder>
+// Run: pnpm jobs:files <folder> [--fewer]
 // From the folder's `held.json` and `employers.json`, it writes `files/` beside them: what's to be
 // hosted, each place's file and the index of them all. A place whose jobs have changed a little
 // keeps the file it had, with one of the changes beside it, so it needs the last `files/` too.
+// Where more than a fifth of the jobs are gone it writes nothing, unless `--fewer` says that's right.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { changesSince } from '../../src/job-board/changes';
 import { BoardFile, LAYOUT, packed } from '../../src/job-board/file';
@@ -68,8 +70,11 @@ function byPlace(employers: readonly EmployerJobs[]): Map<string, EmployerJobs[]
 const countOf = (employers: readonly EmployerJobs[]) =>
   employers.reduce((count, { jobs }) => count + jobs.length, 0);
 
-/** Writes a folder's files, and says how it went. Where too many jobs are gone, it's an error. */
-export function writeFiles(folder: string, now = Date.now()): string {
+/**
+ * Writes a folder's files, and says how it went. Where too many jobs are gone it's an error, unless
+ * having `fewer` is said to be right.
+ */
+export function writeFiles(folder: string, now = Date.now(), { fewer = false } = {}): string {
   // Under its layout's number, so the next layout's can be beside it for as long as it's read.
   const to = join(folder, 'files', String(LAYOUT));
   mkdirSync(to, { recursive: true });
@@ -79,7 +84,7 @@ export function writeFiles(folder: string, now = Date.now()): string {
     : undefined;
   const employers = heldIn(folder);
   const total = countOf(employers);
-  if (last !== undefined && total < last.jobs * STILL_THERE) {
+  if (!fewer && last !== undefined && total < last.jobs * STILL_THERE) {
     const fell = `${String(total)} jobs, where there were ${String(last.jobs)}`;
     throw new Error(`${fell}: the last files are left as they are`);
   }
@@ -131,10 +136,14 @@ export function writeFiles(folder: string, now = Date.now()): string {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [folder] = process.argv.slice(2);
+  const { positionals, values } = parseArgs({
+    allowPositionals: true,
+    options: { fewer: { type: 'boolean' } },
+  });
+  const [folder] = positionals;
   if (folder === undefined) {
     console.error('Which folder? It holds held.json and employers.json, and gets files/.');
     process.exit(2);
   }
-  console.log(writeFiles(folder));
+  console.log(writeFiles(folder, Date.now(), values));
 }

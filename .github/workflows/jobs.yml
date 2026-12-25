@@ -12,8 +12,8 @@ on:
     - cron: '23 */4 * * *'
   workflow_dispatch:
     inputs:
-      afresh:
-        description: Write every file anew, however many of the last ones' jobs are gone
+      fewer:
+        description: Write the files even where more than a fifth of the jobs are gone
         type: boolean
         default: false
 
@@ -49,10 +49,8 @@ jobs:
       # Short of the job's own limit, which would leave no time to keep what was found.
       - run: pnpm jobs:collect jobs
         timeout-minutes: 300
-      # Files with a fifth of the jobs gone aren't written, unless whoever runs this says they're right.
-      - if: inputs.afresh
-        run: rm -rf jobs/files
-      - run: pnpm jobs:files jobs
+      # Not where too many of the jobs are gone, unless whoever runs this says that's right.
+      - run: pnpm jobs:files jobs ${{ inputs.fewer && '--fewer' || '' }}
       # Where one of these fails too: each writes its files whole or not at all, and the crawls are read
       # by then. Never where the last run's couldn't be fetched, as this folder would replace it.
       - if: ${{ !cancelled() && steps.last.outcome == 'success' }}
