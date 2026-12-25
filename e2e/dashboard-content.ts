@@ -308,15 +308,19 @@ const A_MONTH_ON = [
   ['Slipway Lead', 'Pebble Street', 'withdrawn', 10],
 ] as const;
 
+/** The one of these gone quiet that has someone to write to. */
+export const QUIET = { id: 'month-5', title: 'Dock Scheduler' };
+
 /** The board a month into a search, over what `fillDashboard` put there: most of what's sent ended. */
 export async function aMonthOn(page: Page) {
   for (const [at, [title, company, stage, days]] of A_MONTH_ON.entries()) {
     const came = Date.now() - days * DAY;
+    const id = `month-${String(at)}`;
     await putRecord(
       page,
       'fillfree',
       'records',
-      application(`month-${String(at)}`, {
+      application(id, {
         title,
         company,
         stage,
@@ -324,6 +328,16 @@ export async function aMonthOn(page: Page) {
         updatedAt: came,
         ...(stage === 'saved' ? {} : { sentAt: came - (stage === 'applied' ? 0 : 7 * DAY) }),
         ...(stage === 'saved' || stage === 'applied' ? {} : { moves: [{ to: stage, at: came }] }),
+        ...(id === QUIET.id && {
+          contacts: [
+            {
+              id: 'contact-1',
+              name: 'Kofi Boateng',
+              role: 'Recruiter',
+              email: 'kofi.boateng@gullwing.example',
+            },
+          ],
+        }),
       }),
     );
   }

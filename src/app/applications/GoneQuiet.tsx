@@ -114,7 +114,14 @@ function Block({
     wasOpen.current = open;
   }, [open]);
   return (
-    <div ref={block} data-glide data-noting={open || undefined} className={styles['quiet']}>
+    // It opens down to a note with what's under it, so nothing goes over the note's words.
+    <div
+      ref={block}
+      data-glide
+      data-opens
+      data-noting={open || undefined}
+      className={styles['quiet']}
+    >
       <p className={styles['quietSince']}>{quietWords(company, since, now)}</p>
       {open ? (
         note

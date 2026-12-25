@@ -2,7 +2,15 @@ import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { SCHEMES } from './accessibility';
-import { aMonthOn, CALENDARS, fillDashboard, openPage, SCREENS, STORY } from './dashboard-content';
+import {
+  aMonthOn,
+  CALENDARS,
+  fillDashboard,
+  openPage,
+  QUIET,
+  SCREENS,
+  STORY,
+} from './dashboard-content';
 import { expect, test } from './fixtures';
 import { settled } from './onboarding-steps';
 
@@ -143,6 +151,11 @@ test.describe('with content', () => {
       await page.setViewportSize({ width: WIDTHS[0], height: 900 });
       await page.getByRole('button', { name: /^Show Rejected/u }).click();
       await shoot(page, folder, 'applications-month-ended', { whole: false });
+
+      // One of them gone quiet, on its page: what to do about it.
+      await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications/${QUIET.id}`);
+      await expect(page.getByRole('article', { name: QUIET.title })).toBeVisible();
+      await shoot(page, folder, 'application-quiet');
     });
   }
 });
