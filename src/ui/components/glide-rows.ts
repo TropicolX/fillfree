@@ -1,4 +1,4 @@
-import { AFTER_A_PRESS, numberOf, offsetOf, overlap, tokenOf, type Box } from './glide-read';
+import { AFTER_A_PRESS, HAIR, numberOf, offsetOf, overlap, tokenOf, type Box } from './glide-read';
 import { timeOf } from './moment';
 
 /*
@@ -102,7 +102,7 @@ function movedFrom(before: Place, now: Place): { x: number; y: number } {
   else if (before.within !== now.within)
     by = { x: before.box.left - now.box.left, y: before.box.top - now.box.top };
   // A place read under a glide comes back a hair off the one it was read at.
-  return { x: Math.abs(by.x) > 0.5 ? by.x : 0, y: Math.abs(by.y) > 0.5 ? by.y : 0 };
+  return { x: Math.abs(by.x) > HAIR ? by.x : 0, y: Math.abs(by.y) > HAIR ? by.y : 0 };
 }
 
 /** How many steps into the panel a row is (`data-depth`): one less than what it replaces goes back. */
@@ -258,7 +258,7 @@ function moveRows(
   const ring = numberOf(column, '--focus-width', 2) + numberOf(column, '--focus-offset', 2);
   const opening = (at: Place, was: Place | undefined): [Keyframe, Keyframe] | undefined => {
     const by = was === undefined ? 0 : grownBy(at, was);
-    if (by <= 0.5 || !inTheWay(at.box)) return undefined;
+    if (by <= HAIR || !inTheWay(at.box)) return undefined;
     const cut = (px: number) => `inset(-${String(ring)}px -${String(ring)}px ${String(px)}px)`;
     return [
       { zIndex: 1, clipPath: cut(by) },
@@ -269,7 +269,7 @@ function moveRows(
   for (const [row, at] of change.now) {
     const before = change.was.get(row);
     const by = before === undefined ? 0 : at.box.height - before.box.height;
-    if (isEdged(row) && Math.abs(by) > 0.5) moveEdge(row, by, { duration, easing });
+    if (isEdged(row) && Math.abs(by) > HAIR) moveEdge(row, by, { duration, easing });
   }
 
   const aside = numberOf(column, ASIDE, 12);

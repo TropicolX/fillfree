@@ -12,6 +12,7 @@ import {
   AFTER_A_PRESS,
   around,
   cutOf,
+  HAIR,
   numberOf,
   offsetOf,
   overlap,
@@ -68,12 +69,9 @@ interface Going {
   opens?: boolean;
 }
 
-/**
- * Whether two places differ by what can be seen: a place read under a glide going comes back a
- * hair off the one it was read at.
- */
+/** Whether two places differ by what can be seen. */
 const apart = (one: Place, other: Place) =>
-  Math.abs(one.x - other.x) > 0.5 || Math.abs(one.y - other.y) > 0.5;
+  Math.abs(one.x - other.x) > HAIR || Math.abs(one.y - other.y) > HAIR;
 
 /**
  * The name a part is marked with, as `data-glide="<name>"`, if it has one: a part shown in the
@@ -339,7 +337,7 @@ function glidesFor(
       !still &&
       before?.spans === true &&
       at.spans &&
-      Math.abs(at.box.width - before.box.width) > 0.5
+      Math.abs(at.box.width - before.box.width) > HAIR
     ) {
       span(part, before.box.width, at.box.width, move, scope);
     }
@@ -359,8 +357,8 @@ function glidesFor(
       const now = going.get(part);
       const drawn = before.box.height - (now?.opens === true ? cutOf(part) : 0);
       if (now?.opens === true) now.animation.cancel();
-      if (at.box.height > drawn + 0.5) opened.set(part, at.box.height - drawn);
-    } else if (!was.has(part) && !apart(before, at) && at.box.height > before.box.height + 0.5) {
+      if (at.box.height > drawn + HAIR) opened.set(part, at.box.height - drawn);
+    } else if (!was.has(part) && !apart(before, at) && at.box.height > before.box.height + HAIR) {
       grown.push({ part, by: at.box.height - before.box.height });
     } else if (!still && apart(before, at)) {
       // One gliding already goes on from where it's drawn, faded in as far as it is; one whose
@@ -406,15 +404,15 @@ function glidesFor(
     const list = at === undefined ? undefined : places.get(at.within)?.box;
     const by = at === undefined ? undefined : opened.get(at.within);
     if (at === undefined || list === undefined || by === undefined) return false;
-    return at.box.top > list.top + list.height - by - 0.5;
+    return at.box.top > list.top + list.height - by - HAIR;
   };
   // One marked to open does, unless a part over it goes to under it, across it: it fades in after.
   const crossed = ({ frame, box }: Place) =>
     left.some(
       ({ from, to, ...each }) =>
         each.frame === frame &&
-        from.top < box.top &&
-        to.top > box.top &&
+        from.top < box.top - HAIR &&
+        to.top > box.top + HAIR &&
         overlap(around(from, to), box),
     );
   for (const part of added) {
@@ -646,7 +644,7 @@ export function GlideScope({
     if (was?.ready === true && changed && performance.now() - pressed.current <= AFTER_A_PRESS) {
       // Shorter now, it's as tall as it was while its glides go, so its frames are read there.
       const held = Math.max(keep, was.height);
-      if (held > height + 0.5) scope.style.minHeight = `${String(held)}px`;
+      if (held > height + HAIR) scope.style.minHeight = `${String(held)}px`;
       const { started, moved, landed } = glidesFor(scope, was.places, places, going, {
         carried: dropped.current === pressed.current,
         pace: paceNow.current,
@@ -671,7 +669,7 @@ export function GlideScope({
     }
     // Shorter now, it keeps its height until its parts are in place, so none is cut off on its
     // way.
-    scope.style.minHeight = going.size > 0 && keep > height + 0.5 ? `${String(keep)}px` : '';
+    scope.style.minHeight = going.size > 0 && keep > height + HAIR ? `${String(keep)}px` : '';
   }, []);
 
   /**
