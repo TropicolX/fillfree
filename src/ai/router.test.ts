@@ -56,6 +56,18 @@ describe('route', () => {
     expect(chosen(route({ inputTokens: 10_000 }, connected, 'free'))).toBe('free');
   });
 
+  it('gives a task that wants the best to the default, and to Chrome’s built-in AI last', () => {
+    const nano = connection('nano', 'chrome-ai', CHROME_AI);
+    const connected = [nano, connection('free', 'gemini'), connection('mine', 'anthropic')];
+    const needs = { best: true, structured: true, inputTokens: 5_000 };
+
+    expect(chosen(route(needs, connected, 'mine'))).toBe('mine');
+    expect(chosen(route(needs, connected))).toBe('free');
+    expect(chosen(route(needs, [nano]))).toBe('nano');
+    // Theirs to choose: where Chrome's built-in AI is their default, it reads it.
+    expect(chosen(route(needs, connected, 'nano'))).toBe('nano');
+  });
+
   it('gives a light task to a light model, such as Chrome’s built-in AI', () => {
     const connected = [connection('nano', 'chrome-ai', CHROME_AI), connection('free', 'gemini')];
     expect(chosen(route({ strong: false }, connected, 'nano'))).toBe('nano');

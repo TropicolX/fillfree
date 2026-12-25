@@ -56,7 +56,7 @@ describe('the sample questions, sorted by kind', () => {
     // Their AI, as a script: for each question it's asked about, in the set's order, its kind.
     const provider = scriptedProvider(
       SAMPLE_QUESTIONS.filter(({ asked }) => costs(asked)).map(({ kind }) => ({
-        value: { kind, taps: TAPS },
+        value: { kind, after: '', taps: TAPS, more: '' },
       })),
       { id: 'nano', ref: { kind: 'chrome-ai' } },
     );

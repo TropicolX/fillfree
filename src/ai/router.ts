@@ -6,6 +6,11 @@ import { isFree, isSpent, type Spent } from './spent';
 export interface Needs {
   /** Tailoring, cover letters, Ask AI and the agent need a strong model; light tasks don't. */
   strong?: boolean;
+  /**
+   * Any model can do it, but it's only as good as the one that does: Chrome's built-in AI takes it
+   * only where there's no other, or it's the default they chose.
+   */
+  best?: boolean;
   /** The answer must come back in a given JSON shape. */
   structured?: boolean;
   /** A rough count of the prompt's tokens, so a small model isn't handed a long resume. */
@@ -60,7 +65,7 @@ export function route(
     ],
     ['too-large', ({ capabilities }) => (needs.inputTokens ?? 0) <= capabilities.contextTokens],
   ];
-  let candidates = preferenceOrder(connected, defaultId, needs.strong !== true);
+  let candidates = preferenceOrder(connected, defaultId, needs);
   for (const [reason, meets] of checks) {
     candidates = candidates.filter(meets);
     if (candidates.length === 0) return { ok: false, reason };
@@ -78,16 +83,19 @@ export function route(
 
 /**
  * The default first, then SPEC 2.3's order; connections of the same kind keep the user's order. For
- * a light task, Chrome's built-in AI goes before them all.
+ * a light task, Chrome's built-in AI goes before them all; for one that wants the best, after
+ * them all, unless it's the default.
  */
 function preferenceOrder(
   connected: readonly Provider[],
   defaultId: string | undefined,
-  light: boolean,
+  { strong = false, best = false }: Needs,
 ): Provider[] {
   const rank = (provider: Provider) => {
-    if (light && provider.ref.kind === 'chrome-ai') return -2;
-    return provider.id === defaultId ? -1 : PROVIDER_KINDS.indexOf(provider.ref.kind);
+    const { kind } = provider.ref;
+    if (kind === 'chrome-ai' && !strong && !best) return -2;
+    if (provider.id === defaultId) return -1;
+    return kind === 'chrome-ai' && best ? PROVIDER_KINDS.length : PROVIDER_KINDS.indexOf(kind);
   };
   return [...connected].sort((a, b) => rank(a) - rank(b));
 }
