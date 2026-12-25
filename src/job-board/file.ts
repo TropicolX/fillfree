@@ -165,12 +165,15 @@ export function asksIn({ words, jobs }: BoardFile): (at: number) => PostingAsks 
   };
 }
 
-/** A file's jobs, in its order, with whose each is. What each asks is `asksIn`'s to say. */
-export function jobsIn({
-  employers,
-  jobs,
-}: BoardFile): (Omit<BoardJob, 'asks'> & { employer: Employer })[] {
-  return jobs.flatMap((row) => {
+/** A job in a file: whose it is, and its place there, by which `asksIn` says what it asks. */
+export interface FiledJob extends Omit<BoardJob, 'asks'> {
+  employer: Employer;
+  at: number;
+}
+
+/** A file's jobs, in its order. */
+export function jobsIn({ employers, jobs }: BoardFile): FiledJob[] {
+  return jobs.flatMap((row, at) => {
     const [of, job, title, places, countries, regions, remote, posted, work, paid, visas, moves] =
       row;
     const employer = employers[of];
@@ -181,6 +184,7 @@ export function jobsIn({
     return [
       {
         employer,
+        at,
         job,
         title,
         places: typeof places === 'string' ? (places === '' ? [] : [places]) : places,

@@ -51,7 +51,7 @@ const FULL: BoardJob = {
 /** Employers' jobs once they've been in a file and back. */
 function through(held: readonly EmployerJobs[]) {
   const file = BoardFile.parse(JSON.parse(JSON.stringify(packed(held))));
-  return jobsIn(file).map((job, at) => {
+  return jobsIn(file).map(({ at, ...job }) => {
     const read = asksIn(file)(at);
     return read === undefined ? job : { ...job, asks: read };
   });
@@ -107,6 +107,18 @@ describe('a file of the board’s jobs', () => {
 
   it('isn’t read where its layout is another', () => {
     expect(BoardFile.safeParse({ ...packed([]), version: 2 }).success).toBe(false);
+  });
+
+  it('says what a job asks by its place in the file, after one that’s left out', () => {
+    const { employers, jobs, ...rest } = packed([
+      { employer: NORTHWIND, jobs: [PLAIN] },
+      { employer: HARBOUR, jobs: [FULL] },
+    ]);
+    // Only the first row's employer is there, and its row comes second.
+    const file = { ...rest, employers: employers.slice(0, 1), jobs: jobs.toReversed() };
+    expect(jobsIn(file).map(({ job, at }) => [job, at])).toEqual([[PLAIN.job, 1]]);
+    expect(asksIn(file)(1)).toBeUndefined();
+    expect(asksIn(file)(0)).toEqual(asks);
   });
 
   it('leaves out what it can’t make sense of, and keeps the rest', () => {
