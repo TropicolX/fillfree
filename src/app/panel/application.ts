@@ -164,6 +164,8 @@ export function createApplication({
   // The latest look is the only one that counts: an older one that answers late is dropped.
   let looks = 0;
   let running = false;
+  // How many things have been done on the page: a look can miss one that began and ended in its wait.
+  let worked = 0;
   // Asked afresh each time: a run can start while a look waits on the page.
   const busy = () => running;
   let stopping = false;
@@ -364,6 +366,7 @@ export function createApplication({
       cut = true;
     } finally {
       running = false;
+      worked += 1;
       over();
     }
     if (!changedMeanwhile) return true;
@@ -377,9 +380,10 @@ export function createApplication({
 
   /**
    * Looks at what's beside the panel; `sooner` is how many of its own looks came just before.
-   * One a run or an answer overtook is made again once it's over, unless `overtaken` says what
-   * to do in its place. Made `again` so, what was done at the form stands where it's the same
-   * form (`standing`); any other look begins it afresh. A form it finds is shown as `shown` has it.
+   * One a run or an answer overtook, on its way still or over already, is made again once it's
+   * over, unless `overtaken` says what to do in its place. Made `again` so, what was done at the
+   * form stands where it's the same form (`standing`); any other look begins it afresh. A form it
+   * finds is shown as `shown` has it.
    */
   async function lookNow({
     sooner = 0,
@@ -399,14 +403,21 @@ export function createApplication({
       return;
     }
     const mine = ++looks;
+    const workedBefore = worked;
     /**
      * Whether this look's answer is still wanted: it's the latest, and no run began while it
-     * waited. One a run overtook says nothing over the run, a failure included.
+     * waited. One a run overtook says nothing over the run, a failure included. Where the run is
+     * over already, nothing is left to make the look again after it, so it's made here.
      */
     const wanted = () => {
       if (mine !== looks) return false;
-      if (busy()) overtaken();
-      return !busy();
+      if (!busy() && worked === workedBefore) return true;
+      overtaken();
+      if (!busy() && changedMeanwhile) {
+        changedMeanwhile = false;
+        void lookNow({ again: true, shown });
+      }
+      return false;
     };
     try {
       const [beside, answered, earlier, theirAi, mode, before] = await Promise.all([

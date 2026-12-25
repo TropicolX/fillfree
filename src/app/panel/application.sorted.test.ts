@@ -310,6 +310,25 @@ describe('a question whose wording doesn’t say its kind', () => {
     expect(application(app.seen()).story).toMatchObject({ id: 'e5' });
   });
 
+  it('keeps a run that began and ended while the look its sort asked for was reading the page', async () => {
+    const { app, world } = await looked(form(), STORY, { held: true });
+    const reading = Promise.withResolvers<typeof world.beside>();
+    world.pending.push(reading.promise);
+    world.sortsHeld?.forEach((go) => {
+      go();
+    });
+    await settled();
+    await app.fill();
+    reading.resolve(world.beside);
+    await settled();
+    await settled();
+
+    const seen = application(app.seen());
+    expect(seen.run).toMatchObject({ state: 'filled', filled: 1 });
+    expect(seen.undoable).toBe(true);
+    expect(seen.story).toMatchObject({ id: 'e5' });
+  });
+
   it('keeps a sort for its application where another one’s card is on screen when it comes', async () => {
     const { app, world } = await looked(form(), STORY, { held: true });
     const first = world.beside;
