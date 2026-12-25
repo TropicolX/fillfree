@@ -222,9 +222,11 @@ describe('the Applications head', () => {
   it('counts those sent so far where none is in play, then those saved, never none', async () => {
     show([{ ...card('a5', LAST_WEEK), stage: 'rejected' }, card('a4', undefined)]);
     await expect.element(head().getByText('1 sent so far.')).toBeVisible();
-    expect(words().slice(0, 2)).toEqual([
+    // Said once, by its line: the week doesn't say how many again.
+    expect(words().slice(0, 3)).toEqual([
       '1 sent so far.',
       'Sent by fillfree or by you, none in play now.',
+      'None sent yet this week',
     ]);
     root?.unmount();
     document.body.replaceChildren();

@@ -35,6 +35,8 @@ const sent = (id: string, at: number): Card => ({
 });
 const THIS_WEEK = sent('a1', NOW);
 const LAST_WEEK = sent('a2', weekOf(NOW, firstDayOf()).from - 2 * 24 * 60 * 60 * 1000);
+/** One saved to apply to, which hasn't gone. */
+const SAVED: Card = { ...sent('a0', NOW), stage: 'saved', day: { sent: false, at: NOW } };
 
 type Read = readonly Card[] | 'unread' | undefined;
 
@@ -81,7 +83,7 @@ const week = () => page.getByRole('status');
 
 describe('the week the Jobs head counts', () => {
   it('counts the week’s sent applications against the goal once read, and again', async () => {
-    const { board, change } = boardOf([THIS_WEEK, LAST_WEEK]);
+    const { board, change } = boardOf([THIS_WEEK, LAST_WEEK, SAVED]);
     let give: (goal: number) => void = () => undefined;
     show(
       board,

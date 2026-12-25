@@ -51,6 +51,8 @@ it('goes on from the search’s total where that’s said before it', () => {
   expect(host.textContent).toBe('2 this week');
   show(2, 10, 14);
   expect(host.textContent).toBe('2 of 10 this week');
+  show(1, null, 1);
+  expect(host.textContent).toBe('this week');
   // Nothing sent ever, so nothing's said before it.
   show(0, null, 0);
   expect(host.textContent).toBe('None sent yet this week');

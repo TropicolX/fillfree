@@ -10,6 +10,7 @@ import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { withMotion } from '../../ui/browser-test-motion';
 import { ShownAt } from '../../errors/Failure';
+import { PageFrameContext, type PageFrame } from '../PageHead';
 import { setLogSink } from '../../lib/logger';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import {
@@ -194,6 +195,7 @@ function show(
   queue = queueOf(),
   searches = savedOf().searches,
   fit = NO_FIT,
+  frame?: PageFrame,
 ) {
   const counted = counting();
   const host = document.createElement('div');
@@ -206,16 +208,20 @@ function show(
       createElement(
         ShownAt.Provider,
         { value: { step: 'jobs' } },
-        createElement(JobsPage, {
-          jobs,
-          seenAt: () => Promise.resolve(seenAt),
-          fresh: counted.fresh,
-          lookUp,
-          queued: queue.queued,
-          queueing: queue.queueing,
-          searches,
-          ...fit,
-        }),
+        createElement(
+          PageFrameContext.Provider,
+          { value: frame },
+          createElement(JobsPage, {
+            jobs,
+            seenAt: () => Promise.resolve(seenAt),
+            fresh: counted.fresh,
+            lookUp,
+            queued: queue.queued,
+            queueing: queue.queueing,
+            searches,
+            ...fit,
+          }),
+        ),
       ),
     );
   });
@@ -609,6 +615,24 @@ describe('the feed’s page', () => {
       .element(page.getByRole('alert'))
       .toHaveTextContent('fillfree couldn’t read your jobs. Reload the page to try again.');
     await expectReportIt('E125', 'jobs');
+  });
+
+  it('tells what’s over the page whether there are any jobs yet', async () => {
+    const frame: PageFrame = {
+      heading: null,
+      title: () => () => undefined,
+      notice: (empty) => createElement('p', null, empty ? 'Every step' : 'One line'),
+    };
+    const shownWith = (jobs: Job[]) =>
+      show(() => Promise.resolve(jobs), 0, undefined, undefined, undefined, undefined, frame);
+    shownWith([]);
+    await expect.element(page.getByText('Every step')).toBeVisible();
+    root?.unmount();
+    document.body.replaceChildren();
+
+    shownWith([job(1, 100)]);
+    await expect.element(rows().first()).toBeVisible();
+    await expect.element(page.getByText('One line')).toBeVisible();
   });
 
   it('draws the feed to come: what it reads, a way to change that, and its rows', async () => {

@@ -88,6 +88,7 @@ describe('the Applications head’s words', () => {
     expect(said(1, 1, null)).toBe('this week');
     expect(said(14, 0, 10)).toBe('0 of 10 this week');
     expect(said(14, 2, 10)).toBe('2 of 10 this week');
+    expect(said(14, 10, 10)).toBe('10 of 10 this week, goal met');
     expect(said(14, 11, 10)).toBe('11 of 10 this week, goal met');
   });
 
