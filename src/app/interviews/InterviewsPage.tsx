@@ -140,6 +140,8 @@ export function InterviewsPage({
    * opens by itself, and which it is now.
    */
   const [readyOpen, setReadyOpen] = useState<ReadonlyMap<string, boolean>>(() => new Map());
+  /** The one that opened by itself, until they start on it or put it away. */
+  const [byItself, setByItself] = useState<string | undefined>(undefined);
   /**
    * The interview whose "Which application?" is open, from its "Change application" or its "Choose
    * an application".
@@ -174,9 +176,10 @@ export function InterviewsPage({
           `[data-interview="${CSS.escape(uid)}"] ${selector}`,
         );
 
-  /** A card's "Get ready" opened or closed. */
+  /** A card's "Get ready" opened or closed by them, or started on: it's theirs from then. */
   const readyChange = (uid: string, open: boolean) => {
-    setReadyOpen((was) => new Map(was).set(uid, open));
+    setByItself((was) => (was === uid ? undefined : was));
+    setReadyOpen((was) => (was.get(uid) === open ? was : new Map(was).set(uid, open)));
   };
 
   const current = now();
@@ -449,9 +452,15 @@ export function InterviewsPage({
 
   const next = coming[0];
   // The next one's steps show by themselves, once: finished, or put away, they stay as they are.
+  // One that opened so and they haven't started on makes way as a sooner one is found, or added.
   if (next !== undefined && !readyOpen.has(next.interview.uid)) {
+    const { uid } = next.interview;
     const { done, of } = readyOf(next.interview);
-    readyChange(next.interview.uid, done < of);
+    setReadyOpen((was) => {
+      const now = new Map(was).set(uid, done < of);
+      return byItself === undefined ? now : now.set(byItself, false);
+    });
+    setByItself(done < of ? uid : undefined);
   }
   /**
    * "Get ready for it", "Look it over": the next one's checklist is open, focus on the first step

@@ -119,7 +119,10 @@ export function InterviewCard({
    * for it"); else the card keeps it, closed each visit.
    */
   readyOpen?: boolean;
-  /** Its "Get ready" opened or closed from its own toggle, where `readyOpen` is the page's. */
+  /**
+   * Its "Get ready" opened or closed from its own toggle, or started on while it's open, where
+   * `readyOpen` is the page's.
+   */
   onReadyOpen?: (open: boolean) => void;
 }) {
   const { uid, start, end, title, place, call, people } = interview;
@@ -182,7 +185,16 @@ export function InterviewCard({
           {more}
         </div>
       )}
-      {open && readying !== undefined && <GetReady id={steps} steps={given} ready={readying} />}
+      {open && readying !== undefined && (
+        <GetReady
+          id={steps}
+          steps={given}
+          ready={readying}
+          onWork={() => {
+            setOpen(true);
+          }}
+        />
+      )}
     </li>
   );
 }

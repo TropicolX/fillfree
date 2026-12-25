@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   type KeptInterview,
   type KeptInterviews,
@@ -91,11 +91,14 @@ export function GetReady({
   id,
   steps,
   ready,
+  onWork,
 }: {
   /** Its list's id, which its toggle controls. */
   id: string;
   steps: readonly ReadyStep[];
   ready: Ready;
+  /** Told as they start on it: focus comes to a step, a link in one, or "Add a step". */
+  onWork: () => void;
 }) {
   const [failed, setFailed] = useState<ErrorEntry | undefined>(undefined);
   const [words, setWords] = useState('');
@@ -103,6 +106,14 @@ export function GetReady({
   const [editing, setEditing] = useState<OwnDraft | undefined>(undefined);
   const part = useRef<HTMLDivElement>(null);
   const follow = useRef<Follow | undefined>(undefined);
+  // Heard here, not as a handler on the element: a plain box takes none (jsx-a11y).
+  useEffect(() => {
+    const element = part.current;
+    element?.addEventListener('focusin', onWork);
+    return () => {
+      element?.removeEventListener('focusin', onWork);
+    };
+  }, [onWork]);
 
   const boxOf = (step: string) =>
     part.current?.querySelector<HTMLElement>(`[data-step="${CSS.escape(step)}"] input`);
