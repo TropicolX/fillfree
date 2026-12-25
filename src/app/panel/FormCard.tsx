@@ -32,6 +32,7 @@ export function FormCard({
     tellable,
     resumable,
     oneTaps,
+    ownTaps,
     storyOffer,
     drafts,
   },
@@ -68,6 +69,9 @@ export function FormCard({
   onResume,
   onAnswerOneTap,
   onTypeOneTap,
+  onReadCard,
+  onWriteTapped,
+  onUntap,
   onReadSite,
   onSearchWeb,
   onKeepOffer,
@@ -213,6 +217,16 @@ export function FormCard({
               onAnswerOneTap={(answer) => onAnswerOneTap(card.id, answer)}
               onTypeOneTap={() => {
                 onTypeOneTap(card.id);
+              }}
+              ownTaps={again === undefined ? ownTaps[card.id] : undefined}
+              onReadCard={() => {
+                onReadCard(card.id);
+              }}
+              onWriteTapped={(tapped, words) => {
+                onWriteTapped(card.id, tapped, words);
+              }}
+              onUntap={() => {
+                onUntap(card.id);
               }}
               onPickVersion={(at) => {
                 onPickVersion(card.id, at);

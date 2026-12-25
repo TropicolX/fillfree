@@ -28,7 +28,7 @@ export type Sorted =
       kind: QuestionKind;
       asked: true;
       taps: readonly string[];
-      /** What it's likely after, to follow "They’re likely after". Left out where none was given. */
+      /** What they likely want to know, to follow those words. Left out where none was given. */
       after?: string;
       /** The one question whose answer would make theirs strong: "What did you use them for?" */
       more?: string;
@@ -58,8 +58,8 @@ const SYSTEM =
   'use, how well, or a test of them), about-you (who they are), sensitive (the right to work, ' +
   'sponsorship, pay, start date, health, identity, a record) or factual (a plain fact about them). ' +
   '"after" is what the employer most likely wants to learn from the answer, for this job, in ' +
-  'fifteen words at most that follow "They’re likely after", spoken to the applicant, such as ' +
-  '"which charts you’ve used, and what for". ' +
+  'fifteen words at most that follow "They likely want to know", spoken to the applicant, such as ' +
+  '"which charts you’ve used, and what for": start it with which, whether, how, what or why. ' +
   '"taps" are short answers the applicant could tap, each a few words. For a-time-when, two to ' +
   'four, each a moment the story could be about, such as "A launch that slipped". For ' +
   'how-you-work, two to four, each something they could use it for, such as "Planning a route". ' +
@@ -163,7 +163,7 @@ export async function sortQuestion(
     .catch(() => undefined);
   if (sorted === undefined) return undefined;
   if (sorted.kind === 'sensitive') return { kind: 'sensitive', asked: true, taps: [] };
-  const after = saidOf(sorted.after, LONGEST_AFTER)?.replace(/[.!…]+$/, '');
+  const after = clauseOf(saidOf(sorted.after, LONGEST_AFTER));
   const more = saidOf(sorted.more, LONGEST_MORE);
   return {
     kind: sorted.kind,
@@ -186,6 +186,15 @@ export const isOwnCardKind = (kind: QuestionKind): boolean =>
 /** The most characters of what a question is after, and of the question more. */
 const LONGEST_AFTER = 120;
 const LONGEST_MORE = 80;
+
+/** What follows "They likely want to know": "Whether you’ve run one." is "whether you’ve run one". */
+function clauseOf(said: string | undefined): string | undefined {
+  const clause = said?.replace(/[.!?…]+$/, '');
+  return clause !== undefined &&
+    /^(?:which|whether|how|what|why|where|when|who|if|that)\b/i.test(clause)
+    ? clause.charAt(0).toLowerCase() + clause.slice(1)
+    : undefined;
+}
 
 /** A line the model wrote for the card, as it's shown: curly apostrophes, and none that runs long. */
 function saidOf(line: string, longest: number): string | undefined {

@@ -74,6 +74,12 @@ export interface ApplicationActions {
   onTypeOneTap: (id: string) => void;
   /** What the person's AI hears in a story, for the story card's check of the facts. */
   onHearStory: (words: string, told: readonly Said[]) => Promise<readonly string[]>;
+  /** Has their AI read an optional question as its card shows, for its taps. */
+  onReadCard: (id: string) => void;
+  /** "Write it" under a question's taps: its draft from what they tapped and typed. */
+  onWriteTapped: (id: string, tapped: readonly string[], words: string) => void;
+  /** "Change what I tapped" under that draft: the taps again, in its place. */
+  onUntap: (id: string) => void;
   /** Writes the draft of a question the bank covers, as its card shows it. */
   onWriteDraft: (id: string) => void;
   /** "Use another story": the draft from the next story, with this one's box as they left it. */

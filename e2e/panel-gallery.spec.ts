@@ -1,14 +1,16 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { BrowserContext, Page } from '@playwright/test';
+import type { BrowserContext, Page, Route } from '@playwright/test';
 import { API_SITES } from '../src/ai/sites';
 import { SCHEMES } from './accessibility';
 import { idsOn, setUp, test } from './agent-setup';
+import { connectAnthropic, message } from './anthropic-stand-in';
 import { expect } from './fixtures';
 import { giveResume, putSetting, settled, storedSetting } from './onboarding-steps';
 import {
   beside,
   card,
+  CHARTS,
   SPONSORSHIP,
   WHY,
   withNewJobs,
@@ -39,8 +41,9 @@ import { PRESSABLE_ICON, pressIcon } from './toolbar';
  * The side panel's gallery (SPEC 5, "Every screen and key state ... is screenshotted"): the
  * states it shows beside a page, at its narrowest (320) and at 480 wide, in light and dark. The
  * same walks as the panel's axe spec, from its first look to a form filled, a job saved and
- * someone added to it, a job's posting, the why and story cards, then the agent's run and the ask
- * on a site fillfree may not use yet. It runs only when asked, with somewhere to put the pictures:
+ * someone added to it, a job's posting, the why and story cards, a question's own card with taps,
+ * then the agent's run and the ask on a site fillfree may not use yet. It runs only when asked,
+ * with somewhere to put the pictures:
  *
  *   GALLERY_DIR=<folder> pnpm exec playwright test --project=chromium e2e/panel-gallery.spec.ts
  *
@@ -57,6 +60,17 @@ const WIDTHS = [320, 480] as const;
 test.skip(OUT === undefined, 'Run with GALLERY_DIR set, to keep the pictures.');
 
 type Scheme = (typeof SCHEMES)[number];
+
+/** What their AI's stand-in reads a question about charts as, and the answer it writes. */
+const READ = {
+  kind: 'skill-check',
+  after: 'which charts you’ve used, and what for',
+  taps: ['Radar plotting', 'Tidal modelling', 'Tidewater', 'Kelpscript', 'Seamark', 'Paper charts'],
+  more: 'What did you use them for?',
+};
+const WROTE = {
+  parts: ['I’ve worked with Tidewater and radar plotting, for planning the night crossings.'],
+} as const;
 
 /**
  * Pictures of the panel as a person sees it now, at each width, the pointer out of the way: the
@@ -333,6 +347,64 @@ for (const scheme of SCHEMES) {
       answers();
       await expect(card.getByRole('textbox', { name: LED })).not.toHaveValue('');
       await shoot(panel, scheme, 'story-ai-written');
+    });
+
+    test(`the side panel's gallery of the taps on a question's own card, ${scheme}`, async ({
+      context,
+      page,
+      extensionId,
+    }) => {
+      await connectAnthropic(page, extensionId);
+      await withPilot(page);
+      // Their AI's stand-in, which answers each request only once it's told to, or refuses it.
+      const waiting: ((ok: boolean) => void)[] = [];
+      const answers = async (ok = true) => {
+        await expect.poll(() => waiting.length).toBe(1);
+        waiting.pop()?.(ok);
+      };
+      const { panel } = await beside(context, extensionId, {
+        path: '/practice-studio/jobs/4100/charts',
+        before: async (opened) => {
+          await opened.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+          await opened.route('https://api.anthropic.com/**', async (route: Route) => {
+            const sent = JSON.stringify(route.request().postDataJSON());
+            const value = sent.includes('question_sort') || sent.includes('"taps"') ? READ : WROTE;
+            const ok = await new Promise<boolean>((resolve) => waiting.push(resolve));
+            await route.fulfill(
+              ok
+                ? { json: message([{ type: 'text', text: JSON.stringify(value) }]) }
+                : {
+                    status: 400,
+                    json: { type: 'error', error: { type: 'invalid_request_error', message: '' } },
+                  },
+            );
+          });
+        },
+      });
+      await panel.getByRole('button', { name: 'Fill it' }).click();
+      const asking = card(panel);
+      await expect(asking.getByRole('heading')).toHaveText(CHARTS);
+      await expect(asking.getByText('Working out what they’re after…')).toBeVisible();
+      await shoot(panel, scheme, 'taps-reading');
+      await answers();
+      await expect(asking.getByRole('toolbar', { name: 'On your resume' })).toBeVisible();
+      await shoot(panel, scheme, 'taps');
+      for (const tap of ['Radar plotting', 'Tidewater']) {
+        await asking.getByRole('button', { name: tap }).click();
+      }
+      await asking.getByRole('textbox').fill('planning the night crossings');
+      await shoot(panel, scheme, 'taps-tapped');
+      const write = asking.getByRole('button', { name: 'Write it' });
+      await write.click();
+      await expect(asking.getByRole('button', { name: 'Writing it…' })).toBeVisible();
+      await shoot(panel, scheme, 'taps-writing');
+      await answers(false);
+      await expect(asking.getByRole('alert')).toBeVisible();
+      await shoot(panel, scheme, 'taps-failed');
+      await write.click();
+      await answers();
+      await expect(asking.getByRole('textbox', { name: CHARTS })).toHaveValue(WROTE.parts[0]);
+      await shoot(panel, scheme, 'taps-written');
     });
   });
 

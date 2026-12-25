@@ -1,0 +1,48 @@
+/* The taps on a question's own card (DESIGN 6, "Taps on a question's own card"), between the
+   question and its box. */
+
+.taps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2-5);
+}
+
+/* What they likely want to know, and what to do about it: the line under the question. */
+.after {
+  margin: 0;
+  color: var(--attention-caption);
+  font: var(--type-caption-wrap);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+}
+
+/* Whose taps these are, and what the box under them asks. */
+.label {
+  margin: 0;
+  color: var(--status-text);
+  font: var(--type-field-label);
+}
+
+/* Both groups' chips are on one grid: a group of one keeps a column's width, over the next group's
+   first, where a tap card's would stretch across the card. */
+.group .even {
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(calc((100% - var(--space-2)) / 2), var(--chip-column)), 1fr)
+  );
+}
+
+.group .even[data-long] {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--chip-column-long)), 1fr));
+}
+
+/* What went wrong with writing from them, or that there's nothing to write from, over the button. */
+.error {
+  margin: 0;
+  color: var(--error-text);
+  font: var(--type-small);
+}

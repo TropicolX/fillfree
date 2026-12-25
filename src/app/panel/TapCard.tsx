@@ -52,7 +52,7 @@ export interface TapQuestion {
 }
 
 /** The most letters a chip has and still sits two to a row in the panel at its narrowest. */
-const LONG_CHIP = 20;
+export const LONG_CHIP = 20;
 
 /** What was tapped, by question, as each chip's words. */
 export type Tapped = Readonly<Record<string, readonly string[]>>;
