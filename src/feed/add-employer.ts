@@ -36,8 +36,6 @@ export async function employerAt(typed: string, send: typeof fetch = fetch): Pro
   if (posting === undefined || !FEED_BOARDS.has(posting.board) || posting.company === undefined) {
     return { is: 'not-a-board' };
   }
-  // Greenhouse's EU boards aren't measured, so the feed reads none.
-  if (posting.eu === true && posting.board !== 'lever') return { is: 'not-a-board' };
   const board = posting.board as FeedBoard;
   const parsed = Employer.safeParse({
     board,

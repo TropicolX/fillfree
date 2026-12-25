@@ -210,11 +210,12 @@ describe('collect', () => {
   });
 
   it('asks nothing of a board that has no such list, and reads the rest', async () => {
-    const ask = answering({ [at.northwind]: list({ jobs: [] }) });
-    const now = await collect([{ ...HARBOUR, eu: true }, NORTHWIND], new Map(), ask, NOW);
+    const ask = answering({ [at.harbour]: list({ jobs: [] }) });
+    // Ashby has no EU instance.
+    const now = await collect([{ ...NORTHWIND, eu: true }, HARBOUR], new Map(), ask, NOW);
 
-    expect(ask.mock.calls).toEqual([[at.northwind]]);
-    expect([...now.failed]).toEqual([['greenhouse.eu:harbour', 'no list to ask for']]);
-    expect([...now.held.keys()]).toEqual(['ashby:northwind']);
+    expect(ask.mock.calls).toEqual([[at.harbour]]);
+    expect([...now.failed]).toEqual([['ashby.eu:northwind', 'no list to ask for']]);
+    expect([...now.held.keys()]).toEqual(['greenhouse:harbour']);
   });
 });

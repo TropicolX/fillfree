@@ -264,6 +264,17 @@ describe('an employer’s own board, as a source of the feed', () => {
     );
   });
 
+  it('links to Greenhouse’s EU pages for an employer there, whose list is with all the others', async () => {
+    const list = 'https://boards-api.greenhouse.io/v1/boards/northwind-freight/jobs';
+    const { send } = network({ [list]: { jobs: [{ id: 4417702, title: 'Fleet Planner' }] } });
+
+    const [only] = await employerBoard({ board: 'greenhouse', ...NORTHWIND, eu: true }).jobs(send);
+
+    expect(only?.listing).toBe(
+      'https://job-boards.eu.greenhouse.io/northwind-freight/jobs/4417702',
+    );
+  });
+
   it('keeps a job whose date, way of working, pay or posting is in a shape it doesn’t know, without them', async () => {
     const [ashby] = BOARDS.ashby.answer.jobs;
     const [lever] = BOARDS.lever.answer;

@@ -72,6 +72,17 @@ describe('a posting’s words, from its board', () => {
     ]);
   });
 
+  it('reads Greenhouse’s EU postings where it reads all its others', async () => {
+    const send = boards({
+      [`https://boards-api.greenhouse.io/v1/boards/coastal-crossings/jobs/${JOB}`]: {
+        content: escaped('<p>Night ferries.</p>'),
+      },
+    });
+    expect(await postingParts(posting('greenhouse', { eu: true }), send)).toEqual([
+      { headings: [], lines: ['Night ferries.'] },
+    ]);
+  });
+
   it('reads Lever’s description, each list under its own title, and its closing part', async () => {
     const send = boards({
       [`https://api.eu.lever.co/v0/postings/coastal-crossings/${JOB}`]: {
@@ -115,7 +126,7 @@ describe('a posting’s words, from its board', () => {
     });
     expect(await postingParts(posting('greenhouse'), odd)).toBeUndefined();
     expect(await postingParts(posting('ashby'), odd)).toBeUndefined();
-    // Asked of no board at all: Workday's and Workable's aren't measured, nor Greenhouse's EU ones.
+    // Asked of no board at all: Workday's and Workable's aren't measured.
     const asked: string[] = [];
     const never: typeof fetch = (input) => {
       asked.push(addressOf(input));
@@ -124,7 +135,6 @@ describe('a posting’s words, from its board', () => {
     for (const each of [
       posting('workday'),
       posting('workable'),
-      posting('greenhouse', { eu: true }),
       { board: 'lever', company: 'coastal-crossings', applying: false } satisfies Posting,
     ]) {
       expect(await postingParts(each, never)).toBeUndefined();
