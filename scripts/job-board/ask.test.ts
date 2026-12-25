@@ -1,0 +1,192 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { boardAsker, type Pace } from './ask';
+
+const HOST = 'boards.example';
+const at = (name: string) => `https://${HOST}/${name}/jobs`;
+const START = new Date('2027-03-01T09:00:00Z').getTime();
+
+beforeEach(() => vi.useFakeTimers({ now: START }));
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+/** A host that answers each request in turn with the next of these, then with the last again. */
+function host(...answers: (() => Response)[]) {
+  const asked: { name: string; after: number }[] = [];
+  const send = vi.fn((address: string | URL | Request) => {
+    const [, name = ''] = new URL(new Request(address).url).pathname.split('/');
+    asked.push({ name, after: Date.now() - START });
+    const answer = answers[Math.min(asked.length, answers.length) - 1];
+    return answer === undefined ? Promise.reject(new TypeError('none')) : Promise.resolve(answer());
+  });
+  return { send, asked, times: () => asked.map(({ after }) => after) };
+}
+const list = () => Response.json({ jobs: [] });
+const status = (code: number, headers?: Record<string, string>) => () =>
+  new Response('', { status: code, ...(headers && { headers }) });
+const NO_ANSWER = () => {
+  throw new TypeError('fetch failed');
+};
+
+/** Asks for every one of these at once, and gives what came of each. */
+async function askAll(send: typeof fetch, names: string[], pace: Pace = { gap: 100, atOnce: 1 }) {
+  const ask = boardAsker(send, { [HOST]: pace });
+  const answers = Promise.all(names.map((name) => ask(at(name))));
+  await vi.runAllTimersAsync();
+  return answers;
+}
+
+describe('boardAsker', () => {
+  it('gives a board’s list', async () => {
+    const { send } = host(list);
+    expect(await askAll(send, ['harbour'])).toEqual([{ kind: 'answered', data: { jobs: [] } }]);
+  });
+
+  it('says who asks, and nothing of whom for', async () => {
+    const { send } = host(list);
+    await askAll(send, ['harbour']);
+    expect(send).toHaveBeenCalledWith(
+      at('harbour'),
+      expect.objectContaining({
+        headers: { accept: 'application/json', 'user-agent': 'job-board-collector/1.0' },
+      }),
+    );
+  });
+
+  it.each([404, 410])('tells an employer that’s gone (%i), asking once', async (code) => {
+    const { send, asked } = host(status(code));
+    expect(await askAll(send, ['harbour'])).toEqual([{ kind: 'gone' }]);
+    expect(asked).toHaveLength(1);
+  });
+
+  it('doesn’t ask again where it’s refused', async () => {
+    const { send, asked } = host(status(403));
+    expect(await askAll(send, ['harbour'])).toEqual([{ kind: 'failed', why: 'HTTP 403' }]);
+    expect(asked).toHaveLength(1);
+  });
+
+  it.each([
+    ['the host is failing', status(500)],
+    ['there’s no connection', NO_ANSWER],
+    ['the answer isn’t a list', () => new Response('<html>')],
+  ])('asks again, after longer each time, where %s', async (_, answer) => {
+    const { send, times } = host(answer, answer, answer, list);
+    expect(await askAll(send, ['harbour'])).toEqual([{ kind: 'answered', data: { jobs: [] } }]);
+    expect(times()).toEqual([0, 2000, 12_000, 42_000]);
+  });
+
+  it('gives up on a list after four tries, and says why', async () => {
+    const { send, asked } = host(status(500));
+    expect(await askAll(send, ['harbour'])).toEqual([{ kind: 'failed', why: 'HTTP 500' }]);
+    expect(asked).toHaveLength(4);
+  });
+});
+
+describe('a host’s pace', () => {
+  it('leaves the gap between two requests', async () => {
+    const { send, times } = host(list);
+    await askAll(send, ['a', 'b', 'c']);
+    expect(times()).toEqual([0, 100, 200]);
+  });
+
+  it('has no more under way at once than it can take', async () => {
+    let running = 0;
+    let most = 0;
+    const slow = vi.fn(async () => {
+      running += 1;
+      most = Math.max(most, running);
+      await new Promise((done) => setTimeout(done, 1000));
+      running -= 1;
+      return list();
+    });
+    const answers = await askAll(slow, ['a', 'b', 'c', 'd', 'e'], { gap: 10, atOnce: 2 });
+    expect(answers.map(({ kind }) => kind)).toEqual(Array(5).fill('answered'));
+    expect(most).toBe(2);
+  });
+
+  it('is its own: a slow host doesn’t hold up another', async () => {
+    const { send, asked } = host(list);
+    const ask = boardAsker(send, { [HOST]: { gap: 5000, atOnce: 1 } });
+    const answers = [at('a'), at('b'), 'https://other.example/c/jobs'].map(ask);
+    await vi.runAllTimersAsync();
+    await Promise.all(answers);
+    expect(asked).toEqual([
+      { name: 'a', after: 0 },
+      { name: 'c', after: 0 },
+      { name: 'b', after: 5000 },
+    ]);
+  });
+
+  it('is a careful one where it isn’t known', async () => {
+    const { send, times } = host(list);
+    const ask = boardAsker(send, {});
+    const answers = [at('a'), at('b')].map(ask);
+    await vi.runAllTimersAsync();
+    await Promise.all(answers);
+    expect(times()).toEqual([0, 2000]);
+  });
+});
+
+describe('a busy host', () => {
+  it.each([
+    ['in seconds', '20'],
+    ['as a date', new Date(START + 20_000).toUTCString()],
+  ])('is left alone by every request for as long as it says, %s', async (_, said) => {
+    const { send, asked } = host(status(429, { 'retry-after': said }), list);
+    const answers = await askAll(send, ['a', 'b']);
+    expect(answers.map(({ kind }) => kind)).toEqual(['answered', 'answered']);
+    expect(asked).toEqual([
+      { name: 'a', after: 0 },
+      { name: 'b', after: 20_000 },
+      { name: 'a', after: 20_100 },
+    ]);
+  });
+
+  it('isn’t asked sooner for what another request was told', async () => {
+    const { send, times } = host(
+      status(429, { 'retry-after': '60' }),
+      status(429, { 'retry-after': '1' }),
+      list,
+    );
+    await askAll(send, ['a', 'b'], { gap: 0, atOnce: 2 });
+    expect(times()).toEqual([0, 0, 60_000, 60_000]);
+  });
+
+  it('is waited for two minutes at most', async () => {
+    const { send, times } = host(status(503, { 'retry-after': '86400' }), list);
+    await askAll(send, ['a']);
+    expect(times()).toEqual([0, 120_000]);
+  });
+
+  it('is left for longer each time where it doesn’t say', async () => {
+    const unclear = status(429, { 'retry-after': 'later' });
+    const { send, times } = host(status(429), unclear, status(429), list);
+    await askAll(send, ['a', 'b']);
+    expect(times()).toEqual([0, 2000, 12_000, 42_000, 42_100]);
+  });
+
+  it('is left alone for good once it goes on not answering', async () => {
+    const { send, asked } = host(status(429));
+    const answers = await askAll(
+      send,
+      Array.from({ length: 100 }, (_, index) => `employer-${String(index)}`),
+    );
+    expect(asked).toHaveLength(12);
+    expect(new Set(answers.map(({ kind }) => kind))).toEqual(new Set(['failed']));
+  });
+
+  it.each([
+    ['answers', list],
+    ['says they’re gone', status(404)],
+  ])('isn’t given up on where it fails for some and %s for others', async (_, answer) => {
+    const refused = status(403);
+    const { send, asked } = host(
+      ...Array.from({ length: 30 }, (_each, index) => (index % 3 === 0 ? answer : refused)),
+    );
+    await askAll(
+      send,
+      Array.from({ length: 30 }, (_each, index) => `employer-${String(index)}`),
+    );
+    expect(asked).toHaveLength(30);
+  });
+});
