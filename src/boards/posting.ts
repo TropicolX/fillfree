@@ -167,6 +167,15 @@ export function formAway(address: string): string | undefined {
 }
 
 /**
+ * Whether an address on a board is a job's application form itself, so a page there with no
+ * question on it yet is still drawing them. Not the page a board moves to once it's sent.
+ */
+export function formAt(address: string): boolean {
+  const posting = postingAt(address);
+  return posting?.job !== undefined && posting.applying && !thanksAt(address);
+}
+
+/**
  * The address of a posting's application form on its board, made from its parts, so a listing
  * leads to the form whatever address it was found at. Nothing for a front page, or for Workday,
  * whose addresses hold a site and a place that a posting's parts don't.

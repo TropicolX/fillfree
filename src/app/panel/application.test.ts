@@ -165,6 +165,58 @@ describe('the side panel beside a page', () => {
     expect(world).toMatchObject({ looks: 3, waited: [600, 600], waiting: [] });
   });
 
+  it('looks again by itself while a page loads, for as long as that takes, then at its form', async () => {
+    const { app, world } = panel();
+    const pass = async () => {
+      world.waiting.shift()?.();
+      await settled();
+    };
+    const blank: Beside = { is: 'application', tabId: 7, frame: 'board', title: TITLE, fields: [] };
+    world.beside = { is: 'loading', tabId: 7 };
+    app.start();
+    await settled();
+    for (let each = 0; each < 20; each++) await pass();
+    expect(app.seen()).toEqual({ is: 'loading', tabId: 7 });
+    expect(world.looks).toBe(21);
+
+    // The page's script is there: its form has as many looks as on any page.
+    world.beside = blank;
+    await pass();
+    for (let each = 0; each < 8; each++) await pass();
+    expect(application(app.seen()).steps).toEqual([]);
+    expect(world).toMatchObject({ looks: 27, waiting: [] });
+  });
+
+  it('says a form is still coming only at a form’s own address, and until its last look', async () => {
+    const { app, world } = panel();
+    const pass = async () => {
+      world.waiting.shift()?.();
+      await settled();
+    };
+    const at = (address: string): Beside => ({
+      is: 'application',
+      tabId: 7,
+      frame: 'board',
+      title: TITLE,
+      fields: [],
+      address,
+    });
+    world.beside = at('https://jobs.lever.co/practice-studio/1/apply');
+    app.start();
+    await settled();
+    expect(application(app.seen()).coming).toBe(true);
+    for (let each = 0; each < 4; each++) await pass();
+    expect(application(app.seen()).coming).toBe(true);
+    await pass();
+    expect(application(app.seen()).coming).toBeUndefined();
+
+    // Its posting holds no form, so none is waited for.
+    world.beside = at('https://jobs.lever.co/practice-studio/1');
+    world.changed();
+    await settled();
+    expect(application(app.seen()).coming).toBeUndefined();
+  });
+
   it('stops looking after a few tries at a page that stays without a form', async () => {
     const { app, world } = panel([]);
 

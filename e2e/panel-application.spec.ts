@@ -11,6 +11,21 @@ import { answerBoards, GREENHOUSE, panelBeside, runStatus } from './sites';
  * site, and nothing is ever submitted.
  */
 
+/** A page that draws its form a moment after it loads, as a board built in the browser does. */
+const SLOW_FORM = `<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>Job Application for ${JOB} at Practice Studio</title></head>
+  <body>
+    <div id="form"></div>
+    <script>
+      setTimeout(() => {
+        document.getElementById('form').innerHTML =
+          '<label for="first_name">First Name</label><input id="first_name" />';
+      }, 1200);
+    </script>
+  </body>
+</html>`;
+
 test('beside an application, says what it can fill, fills it on “Fill it”, then asks what’s left, a card a question', async ({
   context,
   page,
@@ -296,6 +311,50 @@ test('on a job’s page with no form yet, says so, and reads the application onc
   // They follow the page's own link to the application: the panel reads it without being asked.
   await job.getByRole('link', { name: 'Apply' }).click();
   await expect(runStatus(panel)).toHaveText('Ready to fill 5 of 7 fields.');
+});
+
+test('while a job’s page loads, waits for it, then for its form, and says nothing else', async ({
+  context,
+  page,
+  extensionId,
+}) => {
+  await withResume(page, extensionId);
+  const { panel, job } = await beside(context, extensionId);
+  await expect(runStatus(panel)).toHaveText('Ready to fill 5 of 7 fields.');
+  // Everything the panel says from here on, as it says it.
+  await panel.evaluate(() => {
+    const said: string[] = [];
+    (window as unknown as { said: string[] }).said = said;
+    new MutationObserver(() => {
+      const now = document.querySelector('main')?.innerText.trim() ?? '';
+      if (now !== '' && said.at(-1) !== now) said.push(now);
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  });
+
+  // A page slow to come, whose form is drawn after it has.
+  const address = `${BOARD}/practice-studio/jobs/4300`;
+  const answer = Promise.withResolvers<undefined>();
+  await context.route(address, async (route) => {
+    await answer.promise;
+    await route.fulfill({ contentType: 'text/html; charset=utf-8', body: SLOW_FORM });
+  });
+  await job.evaluate((to) => {
+    const link = document.createElement('a');
+    link.href = to;
+    link.target = '_blank';
+    link.textContent = 'The next job';
+    document.body.append(link);
+  }, address);
+  await job.getByRole('link', { name: 'The next job' }).click();
+  await expect(panel.getByText('Waiting for this page to load…')).toBeVisible();
+  answer.resolve(undefined);
+
+  await expect(panel.getByText('Waiting for the form to load…')).toBeVisible();
+  await expect(runStatus(panel)).toHaveText('Ready to fill 1 of 1 field.');
+  const said = await panel.evaluate(() => (window as unknown as { said: string[] }).said);
+  expect(said.filter((words) => /can’t read|No form on this page|open a job/.test(words))).toEqual(
+    [],
+  );
 });
 
 test('a page that was open before fillfree says so, and “Load it again” gets it read', async ({
