@@ -572,6 +572,25 @@ describe('the feed’s page', () => {
     expect(seenAt).toEqual([100, 300]);
   });
 
+  it('brings in the first jobs of all by itself, as they’re kept', async () => {
+    let kept: Job[] = [];
+    const { arrive, seenAt } = show(() => Promise.resolve(kept));
+    await expect.element(page.getByText('no jobs yet.', { exact: true })).toBeVisible();
+
+    kept = [job(2, 200), job(1, 100)];
+    arrive(2);
+    await expect.element(page.getByText('2 jobs')).toBeVisible();
+    expect(seenAt).toEqual([0, 200]);
+    // Every one is, so none says it's new.
+    await expect.element(rows().first()).toMatchTextContent(/^NFFleet Planner 2/);
+
+    // What comes after those waits for their word, as there's a list under them now.
+    kept = [job(3, 300), ...kept];
+    arrive(1);
+    await expect.element(page.getByRole('button', { name: 'Show 1 new job' })).toBeVisible();
+    await expect.element(rows()).toHaveLength(2);
+  });
+
   it('draws only the rows near the screen of a long list, and the rest as it scrolls', async () => {
     const many = Array.from({ length: 5_000 }, (_, at) => job(at, 5_000 - at));
     show(() => Promise.resolve(many));
@@ -2951,6 +2970,23 @@ describe('the feed’s order', () => {
     open();
     await expect.element(order()).toHaveTextContent('Newest first');
     expect(titles()).toEqual(numbers(1, 3, 4));
+  });
+
+  it('puts the best fits first among the first jobs of all, come while it’s open', async () => {
+    let kept: Job[] = [];
+    const { arrive } = show(
+      () => Promise.resolve(kept),
+      0,
+      undefined,
+      undefined,
+      undefined,
+      fitting(),
+    );
+    await expect.element(page.getByText('no jobs yet.', { exact: true })).toBeVisible();
+    kept = five();
+    arrive(5);
+    await expect.element(order()).toHaveTextContent('Best fit first');
+    await expect.poll(titles).toEqual(numbers(2, 5, 4, 1, 3));
   });
 
   it('keeps the order it opened with when a job that fits well is shown', async () => {

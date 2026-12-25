@@ -59,7 +59,8 @@ import { figure } from '../../lib/written-in';
 /*
  * The feed's page (SPEC 4.3): every job fillfree keeps, newest first or best fit first. It's
  * read once as the page opens, and again only at the person's word, so the list never moves
- * under them while the background's refresh keeps more: "Show 3 new jobs" brings those in.
+ * under them while the background's refresh keeps more: "Show 3 new jobs" brings those in. The
+ * first of all, with no list yet to move, come in by themselves.
  * Opening it is looking at the feed, so the rail's count goes, and what's new since the last
  * look says so.
  * Over the list, its search: the list shows what it finds, and the count line how many of all.
@@ -101,6 +102,16 @@ function useSaidOnceSettled(words: string, search: JobSearch): string {
     };
   }, [words, search]);
   return said;
+}
+
+/**
+ * Shows the jobs that come while none is listed, `come` of them, with no word from the person: there's
+ * nothing yet for them to move.
+ */
+function useFirstShown(come: number, show: () => Promise<void>): void {
+  useEffect(() => {
+    if (come > 0) void show();
+  }, [come, show]);
 }
 
 /** What the feed's page reads, each a stand-in in tests. */
@@ -382,13 +393,14 @@ export function JobsPage({
     };
   }, [scores, all]);
 
-  const showNew = async () => {
-    if (shown.is !== 'shown') return;
+  const showNew = useCallback(async () => {
     const all = await jobs().catch(() => undefined);
     if (all === undefined) return;
-    fresh.seen(all[0]?.createdAt ?? shown.since);
-    setShown({ ...shown, jobs: all, readAt: Date.now() });
-  };
+    fresh.seen(all[0]?.createdAt ?? lastLook);
+    setShown((now) => (now.is === 'shown' ? { ...now, jobs: all, readAt: Date.now() } : now));
+  }, [jobs, fresh, lastLook]);
+
+  useFirstShown(shown.is === 'shown' && all.length === 0 ? waiting : 0, showNew);
 
   const toFirstField = () => {
     bar.current?.querySelector('input')?.focus();
