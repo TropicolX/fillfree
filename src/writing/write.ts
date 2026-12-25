@@ -19,7 +19,7 @@ import {
 import { figuresGiven } from './given';
 import { heldBack } from '../questions/facts';
 import { isFromResume } from './from-resume';
-import { FROM_TAPS_WORDS, isFromTaps } from './from-taps';
+import { fromTapsWords, isFromTaps } from './from-taps';
 import { keptIn, namesIn, peopleIn, saidByRole } from './people';
 import { timingOf, type Jobs, type Timing } from './tense';
 import type { Polish } from './voice';
@@ -566,7 +566,7 @@ function taskOf(
     entry.shelf === 'why' && entry.words !== '' && withoutPay(entry.taps).length > 0
       ? TAPPED_WORDS
       : undefined,
-    isFromTaps(entry) ? FROM_TAPS_WORDS : undefined,
+    isFromTaps(entry) ? fromTapsWords(entry) : undefined,
     ticked.length === 0 ? undefined : TICKED_WORDS,
     versions !== undefined
       ? `Write it twice, each version ${String(TWO_MOST_WORDS)} words at most in all. They differ only in how they sound. The first: ${versions[0]} The second: ${versions[1]} Everything else is the same in both: the story, its facts and their order, and the rest of how they write.`

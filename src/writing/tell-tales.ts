@@ -26,7 +26,11 @@ export type TellTale =
    * A sentence that names fillfree, or the chips they tapped on its cards, which the employer
    * never sees: "I tapped the people as the reason".
    */
-  | 'fillfree named';
+  | 'fillfree named'
+  /** An answer from taps that sets one above the rest: "the one I actually use" (`from-taps.ts`). */
+  | 'one set apart'
+  /** An answer from taps that says there's more they didn't say: "I haven't said how I used it". */
+  | 'more left unsaid';
 
 /** A sentence of a draft: its words, and where they sit (`end` is just past the last of them). */
 export interface Sentence {
