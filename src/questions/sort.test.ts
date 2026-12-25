@@ -178,7 +178,7 @@ describe('sorting a question', () => {
   it('says what it’s after and asks one question more, only where each reads as one', async () => {
     const { ask } = theirAi([
       saying({ after: " which charts  you've used. ", more: "What's the hardest you've drawn?" }),
-      saying({ after: 'a'.repeat(121), more: 'Tell them more' }),
+      saying({ after: `which ${'a'.repeat(115)}`, more: 'Tell them more' }),
       saying({ after: ' ', more: `${'a'.repeat(80)}?` }),
     ]);
 
@@ -192,6 +192,17 @@ describe('sorting a question', () => {
     const none = { kind: 'skill-check', asked: true, taps: [] };
     expect(await sortQuestion('Mentoring', ask)).toEqual(none);
     expect(await sortQuestion('Mentoring', ask)).toEqual(none);
+  });
+
+  it('keeps what they want to know only as a clause its card’s line can end with', async () => {
+    const after = ['Whether you’ve run one?', 'How you’d draw one.', 'proof you can draw one', 'a'];
+    const { ask } = theirAi(after.map((said) => saying({ after: said })));
+    const kept = [];
+    while (kept.length < after.length) {
+      const sorted = await sortQuestion('Mentoring', ask);
+      kept.push(sorted?.asked === true ? sorted.after : 'none sent');
+    }
+    expect(kept).toEqual(['whether you’ve run one', 'how you’d draw one', undefined, undefined]);
   });
 
   it('sends the question marked as text from the form', async () => {

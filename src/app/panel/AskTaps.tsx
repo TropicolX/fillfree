@@ -16,7 +16,7 @@ const groupsOf = ({ onResume, others }: TapsRead) =>
 
 /**
  * What the person can tap on a question's own card (DESIGN 6, "Taps on a question's own card"):
- * what the question is likely after, then the taps their AI gave, those their resume shows first.
+ * what they likely want to know, then the taps their AI gave, those their resume shows first.
  * Several can be tapped, and none is tapped for them.
  */
 export function AskTaps({
@@ -42,7 +42,7 @@ export function AskTaps({
   return (
     <div ref={ref} className={`${styles['taps'] ?? ''} ${late ? (moment['in'] ?? '') : ''}`.trim()}>
       <p id={line} className={styles['after']}>
-        {taps.after === undefined ? '' : `They’re likely after ${taps.after}. `}
+        {taps.after === undefined ? '' : `They likely want to know ${taps.after}. `}
         Tap what’s true for you.
       </p>
       {groupsOf(taps).map(({ name, taps: group }, at) => {

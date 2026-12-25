@@ -101,7 +101,7 @@ const button = (name: string) => page.getByRole('button', { name, exact: true })
 const box = () => page.getByRole('textbox');
 const line = () =>
   page.getByText(
-    'They’re likely after which charts you’ve used, and what for. Tap what’s true for you.',
+    'They likely want to know which charts you’ve used, and what for. Tap what’s true for you.',
   );
 const chips = (group: string) =>
   [

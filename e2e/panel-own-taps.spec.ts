@@ -60,7 +60,9 @@ test('offers taps for what they’ve used, and writes the answer from the ones t
   await expect(theirs.getByRole('button')).toHaveText(['Radar plotting']);
   const others = asking.getByRole('toolbar', { name: 'Others they may look for' });
   await expect(others.getByRole('button')).toHaveText(['Tidewater', 'Kelpscript', 'Seamark']);
-  await expect(asking.getByText(/^They’re likely after which charts you’ve used/)).toBeVisible();
+  await expect(
+    asking.getByText(/^They likely want to know which charts you’ve used/),
+  ).toBeVisible();
   await expect(asking.getByRole('button', { pressed: true })).toHaveCount(0);
   expect(await violations(panel)).toEqual([]);
 
