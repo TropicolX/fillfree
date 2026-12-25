@@ -77,7 +77,7 @@ async function board(
     return createElement(
       Fragment,
       null,
-      createElement(BoardSection, { cards, now: Date.now(), moving }),
+      cards !== undefined && createElement(BoardSection, { cards, now: Date.now(), moving }),
       createElement(Toasts),
     );
   }
