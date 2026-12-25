@@ -109,6 +109,22 @@ describe('whereIn', () => {
     expect(countries('Remote (US, EU)')).toEqual(['US']);
   });
 
+  it.each([
+    ['Remote (except Canada)', [], []],
+    ['Remote, Europe (no US)', [], ['europe']],
+    ['Remote (UK, not EU)', ['GB'], []],
+    ['Remote - Europe excluding the UK or Spain', [], ['europe']],
+    ['Remote (outside the US); Lisbon', ['PT'], []],
+    ['Remote (not the US), Cardiff', ['GB'], []],
+    ['Anywhere except Germany', [], ['anywhere']],
+    // What isn't a place ruled out.
+    ['Not remote, Oslo', ['NO'], []],
+    ['Fjordvik, NO', ['NO'], []],
+    ['No. 4 Quay Street, Cardiff', ['GB'], []],
+  ])('leaves out what’s ruled out in “%s”', (words, countriesLeft, regions) => {
+    expect(whereIn(words)).toMatchObject({ countries: countriesLeft, regions });
+  });
+
   it('says a small part of the world country by country', () => {
     expect(countries('Remote - DACH')).toEqual(['DE', 'AT', 'CH']);
     expect(countries('Nordics')).toEqual(['SE', 'NO', 'DK', 'FI']);

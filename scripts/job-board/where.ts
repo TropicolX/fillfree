@@ -24,6 +24,13 @@ const REMOTE = /\b(remote|anywhere|work from home|home[- ]?(based|office)|wfh|di
 const NOT_REMOTE =
   /\b(no|not|non)[- ](fully[- ])?remote\b|\bremote( work)?( is)? ?(not|isn['’]t) (possible|available|allowed|offered|an option)\b(?! in)/i;
 
+/**
+ * Where it's said not to be, to the end of the brackets or the place: "(except Canada)", "Europe,
+ * not the UK or Spain". "NO" is Norway, and "No. 4" a house's number.
+ */
+const RULED_OUT =
+  /\b([Ee]xcept|[Ee]xclud(es|ing)|[Ee]xcl|[Oo]ther than|[Oo]utside|[Nn]ot|NOT|[Nn]o(?!\.))\b[^()[\];|\n]*/g;
+
 /** Parts of the world, and the smaller ones said country by country. */
 const REGIONS: readonly (readonly [RegExp, Region])[] = [
   [/\bEU\b|\beuropean (union|economic area)\b/i, 'EU'],
@@ -134,22 +141,26 @@ function countriesOf(place: string): string[] {
 }
 
 /** Where one of a job's places is. "Anywhere" is the whole world only where nowhere is named. */
-function placeIn(place: string): Where {
+function placeIn(place: string): Pick<Where, 'countries' | 'regions'> {
   const groups = GROUPS.flatMap(([pattern, codes]) => (pattern.test(place) ? codes : []));
   const countries = [...countriesOf(place), ...groups];
   const regions = REGIONS.flatMap(([pattern, region]) => (pattern.test(place) ? [region] : []));
   if (/\banywhere\b/i.test(place) && countries.length + regions.length === 0) {
     regions.push('anywhere');
   }
-  return { countries, regions, remote: REMOTE.test(place) && !NOT_REMOTE.test(place) };
+  return { countries, regions };
 }
 
 /** Where a job is, from its board's words for it. */
 export function whereIn(words: string): Where {
-  const places = words.split(BETWEEN_PLACES).map(placeIn);
+  // "Not remote, Oslo" rules out only the first of them.
+  const named = words.replace(new RegExp(NOT_REMOTE, 'gi'), ' ').replace(RULED_OUT, ' ');
+  const places = named.split(BETWEEN_PLACES).map(placeIn);
   return {
     countries: [...new Set(places.flatMap(({ countries }) => countries))],
     regions: [...new Set(places.flatMap(({ regions }) => regions))],
-    remote: places.some(({ remote }) => remote),
+    remote: words
+      .split(BETWEEN_PLACES)
+      .some((place) => REMOTE.test(place) && !NOT_REMOTE.test(place)),
   };
 }
