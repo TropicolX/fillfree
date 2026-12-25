@@ -617,22 +617,42 @@ describe('the feed’s page', () => {
     await expectReportIt('E125', 'jobs');
   });
 
-  it('tells what’s over the page whether there are any jobs yet', async () => {
+  it('tells what’s over the page whether there are any jobs yet, once they’re read', async () => {
+    const told: boolean[] = [];
     const frame: PageFrame = {
       heading: null,
       title: () => () => undefined,
-      notice: (empty) => createElement('p', null, empty ? 'Every step' : 'One line'),
+      notice: (empty) => {
+        told.push(empty);
+        return createElement('p', null, empty ? 'Every step' : 'One line');
+      },
     };
-    const shownWith = (jobs: Job[]) =>
-      show(() => Promise.resolve(jobs), 0, undefined, undefined, undefined, undefined, frame);
-    shownWith([]);
+    const reading = (read: Promise<Job[]>) =>
+      show(() => read, 0, undefined, undefined, undefined, undefined, frame);
+    let found: (jobs: Job[]) => void = () => undefined;
+    const waiting = () =>
+      new Promise<Job[]>((resolve) => {
+        found = resolve;
+      });
+
+    reading(waiting());
+    await expect.element(page.getByLabelText('Loading your jobs')).toBeVisible();
+    expect(told).toEqual([]);
+    found([]);
     await expect.element(page.getByText('Every step')).toBeVisible();
+    // Never as a line first, which would open into the steps as the page is read.
+    expect(new Set(told)).toEqual(new Set([true]));
     root?.unmount();
     document.body.replaceChildren();
+    told.length = 0;
 
-    shownWith([job(1, 100)]);
+    reading(waiting());
+    await expect.element(page.getByLabelText('Loading your jobs')).toBeVisible();
+    expect(told).toEqual([]);
+    found([job(1, 100)]);
     await expect.element(rows().first()).toBeVisible();
     await expect.element(page.getByText('One line')).toBeVisible();
+    expect(new Set(told)).toEqual(new Set([false]));
   });
 
   it('draws the feed to come: what it reads, a way to change that, and its rows', async () => {
