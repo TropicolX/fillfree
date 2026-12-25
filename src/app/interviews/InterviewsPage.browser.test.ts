@@ -2159,6 +2159,9 @@ describe('the weeks beside the list', () => {
     const muted = getComputedStyle(box.querySelector('ul') ?? box).color;
     expect(getComputedStyle(day('10') ?? box).color).toBe(muted);
     expect(getComputedStyle(day('15') ?? box).color).not.toBe(muted);
+    // One done is over too, in its own mark's colour.
+    expect(day('11')?.hasAttribute('data-over')).toBe(true);
+    expect(getComputedStyle(day('11') ?? box).color).toBe('rgb(255, 255, 255)');
 
     // Beside the list from its top, a clear space between them, the list the wider of the two.
     const list = part('Coming up').element().parentElement?.getBoundingClientRect();

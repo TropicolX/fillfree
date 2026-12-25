@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { weeksOf } from './weeks';
 
 /* The weeks beside the Interviews list, over made-up interviews. */
@@ -8,6 +8,13 @@ const NOW = new Date(2026, 11, 12, 14, 0).getTime();
 const at = (month: number, day: number, hour = 10) => new Date(2026, month, day, hour).getTime();
 const MONDAY = 1;
 const SUNDAY = 7;
+
+const zone = process.env['TZ'];
+
+afterEach(() => {
+  if (zone === undefined) delete process.env['TZ'];
+  else process.env['TZ'] = zone;
+});
 
 const day = (date: Date | undefined) =>
   date === undefined ? undefined : [date.getFullYear(), date.getMonth() + 1, date.getDate()];
@@ -19,6 +26,8 @@ describe('the weeks beside the interviews', () => {
     expect(day(fromMonday?.first)).toEqual([2026, 12, 7]);
     expect(day(fromMonday?.last)).toEqual([2026, 12, 20]);
     expect(fromMonday?.days).toHaveLength(14);
+    // Two still where the last one is tomorrow, in this one.
+    expect(weeksOf([{ at: at(11, 13), mark: 'coming' }], NOW, MONDAY)?.days).toHaveLength(14);
     const fromSunday = weeksOf(coming, NOW, SUNDAY);
     expect(day(fromSunday?.first)).toEqual([2026, 12, 6]);
     expect(day(fromSunday?.last)).toEqual([2026, 12, 19]);
@@ -52,11 +61,13 @@ describe('the weeks beside the interviews', () => {
     );
     expect(far?.days).toHaveLength(42);
 
-    // Every day is there once, though the clocks change among them.
+    // Every day is there once, though the clocks go forward among them.
+    process.env['TZ'] = 'Europe/Stockholm';
     const march = new Date(2026, 2, 20, 9).getTime();
     const dates = weeksOf([{ at: at(3, 6), mark: 'coming' }], march, MONDAY)?.days ?? [];
     expect(dates).toHaveLength(28);
     expect(new Set(dates.map(({ date }) => date.toDateString())).size).toBe(28);
+    expect(dates.at(21)?.mark).toBe('coming');
   });
 
   it('mark each day by what’s on it, what needs them over what’s to come over what’s done, and say which marks they have', () => {

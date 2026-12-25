@@ -64,8 +64,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Over, with nothing on it: quiet, so what's left of the week stands out. */
-.day[data-over]:not([data-mark]) {
+/* Over: quiet, so what's left of the week stands out, but in its mark's own colour where it has
+   one, below. */
+.day[data-over] {
   color: var(--panel-muted);
 }
 

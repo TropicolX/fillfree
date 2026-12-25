@@ -64,7 +64,7 @@ export function weeksOf(
     const there = shown.get(key);
     if (there === undefined || RANK[mark] > RANK[there]) shown.set(key, mark);
   }
-  const lastAt = Math.max(now, ...marked.flatMap(({ at, mark }) => (mark === 'done' ? [] : at)));
+  const lastAt = Math.max(now, ...marked.map(({ at }) => at));
   // Rounded, as a day the clocks change on is an hour short or long.
   const ahead = Math.round((dayAfter(new Date(lastAt), 0).getTime() - first.getTime()) / DAY);
   const count = Math.min(WEEKS_MOST, Math.max(WEEKS_LEAST, Math.floor(ahead / 7) + 1));
