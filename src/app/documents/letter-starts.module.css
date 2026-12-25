@@ -1,0 +1,56 @@
+/* The lines a letter with no words can start with, on its sheet under the empty box, as slips laid
+   on the page: their words start where the letter's do. */
+.starts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-block: var(--space-1) var(--space-3);
+}
+
+.lead {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0 calc(-1 * var(--space-4));
+  padding: 0;
+  list-style: none;
+}
+
+.start {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 100%;
+  padding: var(--space-3) calc(var(--space-4) - var(--border-hairline));
+  border: var(--border-hairline) solid transparent;
+  border-radius: var(--radius-input);
+  background: var(--canvas);
+  color: var(--panel-text);
+  font: var(--type-row);
+  text-align: start;
+  cursor: pointer;
+  transition:
+    border-color var(--duration-quick) var(--ease-out),
+    background-color var(--duration-quick) var(--ease-out);
+}
+
+.start:hover {
+  border-color: var(--input-border);
+  background: var(--document-paper);
+}
+
+.words {
+  text-wrap: wrap;
+  text-wrap: pretty;
+}
+
+.from {
+  color: var(--panel-muted);
+  font: var(--type-small);
+}

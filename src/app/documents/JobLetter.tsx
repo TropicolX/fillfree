@@ -24,6 +24,7 @@ import { JobFigure, JobGone, jobFacts } from './JobHeader';
 import editor from './letter-editor.module.css';
 import type { Words } from './LetterEditor';
 import {
+  KEPT_AS_YOU_TYPE,
   letterSetOf,
   NO_PROFILE,
   UNWRITABLE,
@@ -266,27 +267,31 @@ function LetterPage({
       : {
           title: page.job.title,
           facts: <p>{jobFacts(page.job)}</p>,
-          ...(shown !== undefined && {
-            figure: (
-              <JobFigure
-                count={count}
-                of={wordsAfter(count)}
-                set={
-                  set === undefined
-                    ? undefined
-                    : letterSetOf(TEMPLATES[shown.template].name, set.pages, count)
-                }
-              />
-            ),
-            ...(count > 0 &&
-              set !== undefined && {
+          // Its figure and its files come with its first word, as there's nothing to count before:
+          // till then what's kept is said where they'll be, so nothing under it moves.
+          ...(shown !== undefined &&
+            count === 0 && { ways: <p className={styles['keeps']}>{KEPT_AS_YOU_TYPE}</p> }),
+          ...(shown !== undefined &&
+            count > 0 && {
+              figure: (
+                <JobFigure
+                  count={count}
+                  of={wordsAfter(count)}
+                  set={
+                    set === undefined
+                      ? undefined
+                      : letterSetOf(TEMPLATES[shown.template].name, set.pages, count)
+                  }
+                />
+              ),
+              ...(set !== undefined && {
                 ways: (
                   <FileWays
                     file={letterFile(set, shown.profile, shown.here.letter.job.company, save)}
                   />
                 ),
               }),
-          }),
+            }),
         };
   return (
     <ThingPage
@@ -353,9 +358,9 @@ function LetterShown({
       letters={letters}
       onWords={onWords}
       onGone={onGone}
-      printed={
+      beside={
+        // What there is to say first, nearest the letter; then the sheet, once it has words.
         <div className={styles['beside']}>
-          <LetterSheet set={set} count={count} />
           {fit !== undefined && (
             <section className={styles['resume']} aria-labelledby="this-jobs-fit">
               <h2 id="this-jobs-fit" className={styles['heading']}>
@@ -364,6 +369,7 @@ function LetterShown({
               <FitView fit={fit} named={names.length > 1 ? profile.name : undefined} />
             </section>
           )}
+          {count > 0 && <LetterSheet set={set} />}
         </div>
       }
       select={

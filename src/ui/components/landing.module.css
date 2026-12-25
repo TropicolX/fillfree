@@ -150,6 +150,7 @@ div.strokes {
 div.over {
   position: absolute;
   box-sizing: border-box;
+  margin: 0;
   overflow: hidden;
   border-color: transparent;
   background: none;
@@ -164,6 +165,12 @@ div.over {
 .over > span {
   margin-inline: 0;
   padding-block: 0;
+}
+
+/* A line that was there before, as wide as a mark, so the marks under it start where its words do. */
+.over > .there {
+  padding-inline: var(--space-1);
+  white-space: pre;
 }
 
 /* The box under it: its caret shows once the draft is written, the drawn one being its until then. */

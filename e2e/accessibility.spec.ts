@@ -66,6 +66,8 @@ test('what opens over the pages passes axe’s WCAG 2.2 A and AA rules, in light
     await page.goto(`chrome-extension://${extensionId}/dashboard.html#/documents/job-1/letter`);
     await page.reload();
     await expect(page.getByRole('article', { name: 'Fleet Planner' })).toBeVisible();
+    // Empty, with a line of theirs to start it with.
+    await expect(page.getByRole('group', { name: /^Or start with a line/u })).toBeVisible();
     expect.soft(await violations(page), `a job’s cover letter, ${colorScheme}`).toEqual([]);
 
     await page.goto(`chrome-extension://${extensionId}/dashboard.html#/documents/job-1`);
