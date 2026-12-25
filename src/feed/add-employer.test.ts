@@ -28,7 +28,7 @@ describe('an employer added from its jobs page', () => {
       'https://api.lever.co/v0/postings/northwind-freight?mode=json',
       'https://boards-api.greenhouse.io/v1/boards/pike-and-harrow/jobs',
       'https://api.eu.lever.co/v0/postings/tidewater?mode=json',
-      'https://apply.workable.com/api/v1/widget/accounts/kelpline',
+      'https://apply.workable.com/api/v1/widget/accounts/kelpline?details=true',
     ]);
 
     expect(await employerAt('jobs.lever.co/northwind-freight', send)).toEqual({

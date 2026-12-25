@@ -50,7 +50,7 @@ describe('finding a listing on the employers’ boards', () => {
       'https://api.ashbyhq.com/posting-api/job-board/northwindfreight?includeCompensation=true',
       'https://api.lever.co/v0/postings/northwindfreight?mode=json',
       'https://boards-api.greenhouse.io/v1/boards/northwindfreight/jobs',
-      'https://apply.workable.com/api/v1/widget/accounts/northwindfreight',
+      'https://apply.workable.com/api/v1/widget/accounts/northwindfreight?details=true',
       'https://api.ashbyhq.com/posting-api/job-board/northwind-freight?includeCompensation=true',
       'https://api.lever.co/v0/postings/northwind-freight?mode=json',
     ]);
@@ -145,7 +145,7 @@ describe('finding a listing on the employers’ boards', () => {
       },
     ]);
     expect(
-      await found('https://apply.workable.com/api/v1/widget/accounts/brightwater', {
+      await found('https://apply.workable.com/api/v1/widget/accounts/brightwater?details=true', {
         name: 'Brightwater',
         jobs: [
           {

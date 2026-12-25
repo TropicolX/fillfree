@@ -174,6 +174,7 @@ const Workable = z.object({
       locations: z.array(WorkablePlace).nullish().catch(undefined),
       published_on: z.unknown().optional(),
       telecommuting: z.unknown().optional(),
+      description: MarkupPart,
     }),
   ),
 });
@@ -282,7 +283,8 @@ const BOARDS: readonly {
   },
   {
     board: 'workable',
-    at: (name) => `https://apply.workable.com/api/v1/widget/accounts/${name}`,
+    // Its postings only come when asked for.
+    at: (name) => `https://apply.workable.com/api/v1/widget/accounts/${name}?details=true`,
     read: (answer) =>
       workableJobs(answer)?.map((job) => ({
         job: job.shortcode,
@@ -294,6 +296,7 @@ const BOARDS: readonly {
           postedAt: momentOf(job.published_on),
           workplace: job.telecommuting === true ? 'remote' : undefined,
         }),
+        ...postingOf([{ markup: job.description ?? '' }]),
       })),
   },
 ];

@@ -26,7 +26,7 @@ export interface BoardJob extends Facts, Where, Support {
   title: string;
   /** Each place it's posted at, in its employer's words. */
   places: readonly string[];
-  /** What its posting asks, where its board's list gives the posting: all but Workable's do. */
+  /** What its posting asks, where it says anything that can be read. */
   asks?: PostingAsks;
 }
 

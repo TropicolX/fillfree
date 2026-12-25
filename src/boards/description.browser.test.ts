@@ -117,16 +117,36 @@ describe('a posting’s words, from its board', () => {
     ]);
   });
 
+  it('reads Workable’s from its board’s list with its postings, by the job’s code', async () => {
+    const send = boards({
+      'https://apply.workable.com/api/v1/widget/accounts/coastal-crossings?details=true': {
+        jobs: [
+          { shortcode: 'A1B2C3D4E5', description: '<p>Another job.</p>' },
+          { shortcode: JOB, description: '<h3>What you’ll do</h3><p>Night ferries.</p>' },
+          { shortcode: 'F6G7H8I9J0', description: null },
+        ],
+      },
+    });
+    expect(await postingParts(posting('workable'), send)).toEqual([
+      { headings: ['What you’ll do'], lines: ['Night ferries.'] },
+    ]);
+    expect(await postingParts({ ...posting('workable'), job: 'F6G7H8I9J0' }, send)).toEqual([]);
+  });
+
   it('is nothing where the board doesn’t answer, doesn’t know the shape, or isn’t read', async () => {
     const nothing = boards({});
     expect(await postingParts(posting('greenhouse'), nothing)).toBeUndefined();
     const odd = boards({
       [`https://boards-api.greenhouse.io/v1/boards/coastal-crossings/jobs/${JOB}`]: { jobs: [] },
       'https://api.ashbyhq.com/posting-api/job-board/coastal-crossings': { jobs: [] },
+      'https://apply.workable.com/api/v1/widget/accounts/coastal-crossings?details=true': {
+        jobs: [],
+      },
     });
     expect(await postingParts(posting('greenhouse'), odd)).toBeUndefined();
     expect(await postingParts(posting('ashby'), odd)).toBeUndefined();
-    // Asked of no board at all: Workday's and Workable's aren't measured.
+    expect(await postingParts(posting('workable'), odd)).toBeUndefined();
+    // Asked of no board at all: Workday's aren't measured.
     const asked: string[] = [];
     const never: typeof fetch = (input) => {
       asked.push(addressOf(input));
@@ -134,7 +154,6 @@ describe('a posting’s words, from its board', () => {
     };
     for (const each of [
       posting('workday'),
-      posting('workable'),
       { board: 'lever', company: 'coastal-crossings', applying: false } satisfies Posting,
     ]) {
       expect(await postingParts(each, never)).toBeUndefined();
@@ -155,13 +174,16 @@ describe('a posting’s words, from its board', () => {
       'https://api.ashbyhq.com/posting-api/job-board/coastal-crossings': {
         jobs: [{ id: JOB, descriptionHtml: '<p>Night ferries.</p>' }],
       },
+      'https://apply.workable.com/api/v1/widget/accounts/coastal-crossings?details=true': {
+        jobs: [{ shortcode: JOB, description: '<p>Day ferries.</p>' }],
+      },
     });
     const given: Markup[][] = [];
     const parse = (pieces: readonly Markup[]) => {
       given.push([...pieces]);
       return [];
     };
-    for (const board of ['greenhouse', 'lever', 'ashby'] as const) {
+    for (const board of ['greenhouse', 'lever', 'ashby', 'workable'] as const) {
       expect(await postingParts(posting(board), send, parse)).toEqual([]);
     }
     expect(given).toEqual([
@@ -172,6 +194,7 @@ describe('a posting’s words, from its board', () => {
         { markup: '<p>Every harbour town.</p>' },
       ],
       [{ markup: '<p>Night ferries.</p>' }],
+      [{ markup: '<p>Day ferries.</p>' }],
     ]);
   });
 });

@@ -12,7 +12,7 @@ const ASKED = [
   'https://api.lever.co/v0/postings/practice-studio?mode=json',
   'https://api.eu.lever.co/v0/postings/practice-studio?mode=json',
   'https://api.ashbyhq.com/posting-api/job-board/practice-studio?includeCompensation=true',
-  'https://apply.workable.com/api/v1/widget/accounts/practice-studio',
+  'https://apply.workable.com/api/v1/widget/accounts/practice-studio?details=true',
   'https://hacker-news.firebaseio.com/v0/jobstories.json',
   'https://hn.algolia.com/api/v1/search_by_date?tags=story,author_whoishiring&hitsPerPage=10',
   'https://remoteok.com/api',
@@ -35,7 +35,7 @@ test('a test can still answer any board’s API, Workable’s among them', async
   context,
   serviceWorker,
 }) => {
-  const workable = 'https://apply.workable.com/api/v1/widget/accounts/practice-studio';
+  const workable = 'https://apply.workable.com/api/v1/widget/accounts/practice-studio?details=true';
   await answerBoards(context, { [workable]: { name: 'Practice Studio', jobs: [] } });
 
   const status = await serviceWorker.evaluate(

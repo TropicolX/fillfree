@@ -88,6 +88,9 @@ const LeverPosting = z.object({
 const AshbyBoard = z.object({
   jobs: z.array(z.object({ id: z.string(), descriptionHtml: z.string().nullish() })),
 });
+const WorkableBoard = z.object({
+  jobs: z.array(z.object({ shortcode: z.string(), description: z.string().nullish() })),
+});
 
 /** Elements whose words a line runs on from: anything else is laid out inline. */
 const BLOCK =
@@ -259,10 +262,10 @@ export const partsHere = (pieces: readonly Markup[]): PostingPart[] =>
 
 /**
  * A posting's words in parts, as its employer's board gives them: Greenhouse's content, Lever's
- * description with each of its lists under its own title and its closing part, Ashby's
- * description. Nothing where the board doesn't answer, answers in a shape it doesn't know, hasn't
- * the job, or is one fillfree reads no posting from: Workday's and Workable's aren't measured.
- * Its markup is read where `parse` reads it: here, unless there's no parser here, as in Chrome's
+ * description with each of its lists under its own title and its closing part, Ashby's and
+ * Workable's description. Nothing where the board doesn't answer, answers in a shape it doesn't
+ * know, hasn't the job, or is one fillfree reads no posting from: Workday's aren't measured. Its
+ * markup is read where `parse` reads it: here, unless there's no parser here, as in Chrome's
  * background.
  */
 export async function postingParts(
@@ -293,7 +296,13 @@ export async function postingParts(
       const found = answer?.jobs.find((each) => each.id === job);
       return found === undefined ? undefined : parse([{ markup: found.descriptionHtml ?? '' }]);
     }
-    case 'workable':
+    case 'workable': {
+      const at = `https://apply.workable.com/api/v1/widget/accounts/${company}?details=true`;
+      const answer = WorkableBoard.safeParse(await ask(at, send)).data;
+      // Its list has a job again for each place it's in, with the same words.
+      const found = answer?.jobs.find((each) => each.shortcode === job);
+      return found === undefined ? undefined : parse([{ markup: found.description ?? '' }]);
+    }
     case 'workday':
       return undefined;
   }
