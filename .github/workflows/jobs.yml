@@ -23,12 +23,16 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
       - uses: ./.github/actions/setup
+      # By its artifact, which only a run that finished has, and which is gone after a month: then
+      # this one starts afresh.
       - name: Take up what the last run left
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir jobs
-          last=$(gh run list --workflow jobs.yml --branch main --status success --limit 1 --json databaseId --jq '.[].databaseId')
+          last=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=jobs&per_page=100" --jq '
+            [.artifacts[] | select((.expired | not) and .workflow_run.head_branch == "main")]
+            | max_by(.created_at).workflow_run.id // empty')
           if [ -n "$last" ]; then gh run download "$last" --name jobs --dir jobs; fi
       # The employers already known can still be read on a day the crawls can't.
       - run: pnpm jobs:find jobs
