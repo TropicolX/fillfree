@@ -1,7 +1,7 @@
 import { Skeleton } from '../../ui/components/Skeleton';
 import type { OpenedFor } from '../opened-for';
 import head from './job-head.module.css';
-import { overJob } from './job-named';
+import { OpenedHead } from './OpenedPage';
 import styles from './application.module.css';
 
 /**
@@ -19,10 +19,7 @@ export function PageLoading({ job }: { job?: OpenedFor | undefined }) {
           <Skeleton type="title" width="long" />
         </div>
       ) : (
-        <header className={head['named']}>
-          <span className={head['eyebrow']}>{overJob('Opening', job.company)}</span>
-          <h1 className={head['title']}>{job.title}</h1>
-        </header>
+        <OpenedHead doing="Opening" job={job} />
       )}
       <p role="status" className={styles['status']}>
         Waiting for this page to load…

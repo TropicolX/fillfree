@@ -860,7 +860,7 @@ export function createApplication({
           (seen.is === 'application' &&
             seen.tabId === turned.tabId &&
             (seen.frame === turned.frame || seen.steps.length === 0)) ||
-          (seen.is === 'elsewhere' && seen.tabId === turned.tabId);
+          ((seen.is === 'elsewhere' || seen.is === 'opened') && seen.tabId === turned.tabId);
         if (shown) void lookNow();
       });
     },

@@ -397,7 +397,7 @@ describe('looking at the tab beside the panel', () => {
     expect(await other).toEqual({ is: 'elsewhere', tabId: 7 });
   });
 
-  it('names the job a loading tab was opened for, whatever its page is, until it has loaded', async () => {
+  it('names the job a tab was opened for, while it loads and where it has no form to read', async () => {
     const job = { title: 'Harbour Pilot', company: 'Practice Studio', address: APPLICATION };
     const asked: number[] = [];
     const at = (tab: { url?: string; status: string }, openedFor?: Look['openedFor']) =>
@@ -425,7 +425,9 @@ describe('looking at the tab beside the panel', () => {
     expect(asked).toEqual([7, 7]);
 
     expect(await at({ url: APPLICATION, status: 'complete' })).toEqual({ is: 'unread', tabId: 7 });
-    expect(await at({ status: 'complete' })).toEqual({ is: 'elsewhere', tabId: 7 });
+    expect(await at({ status: 'complete' })).toEqual({ is: 'opened', tabId: 7, job, hidden: true });
+    const seen = { url: 'https://careers.example/jobs/1', status: 'complete' };
+    expect(await at(seen)).toEqual({ is: 'opened', tabId: 7, job, hidden: false });
 
     // Opened for no job, or what was kept can't be read: as it was.
     const none = () => Promise.resolve(undefined);
@@ -436,7 +438,23 @@ describe('looking at the tab beside the panel', () => {
         tabId: 7,
       });
       expect(await at({ status: 'loading' }, openedFor)).toEqual({ is: 'elsewhere', tabId: 7 });
+      expect(await at({ status: 'complete' }, openedFor)).toEqual({ is: 'elsewhere', tabId: 7 });
     }
+  });
+
+  it('says a site they allowed has no form yet, beside the job its page was opened for', async () => {
+    const job = { title: 'Harbour Pilot', company: 'Practice Studio', address: APPLICATION };
+    const address = 'https://careers.example/jobs/1';
+    const look = lookBeside({
+      tabs: { query: () => Promise.resolve([{ id: 7, url: address, status: 'complete' }]) },
+      read: (_tabId, notTo) =>
+        notTo.length === 0
+          ? Promise.resolve({ frame: 'top', title: 'Careers', fields: [], address })
+          : Promise.reject(nobody()),
+      wait: () => Promise.resolve(),
+      openedFor: () => Promise.resolve(job),
+    });
+    expect(await look).toEqual({ is: 'opened', tabId: 7, job, hidden: false });
   });
 
   it('doesn’t ask again when a script answered and it went wrong', async () => {

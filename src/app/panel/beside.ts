@@ -29,6 +29,11 @@ export type Beside =
    */
   | { is: 'loading'; tabId: number; job?: OpenedFor }
   /**
+   * A page in a tab opened to apply for a job, loaded, with no form on it that fillfree reads.
+   * `hidden` where the browser keeps its address from fillfree, as on a site it isn't allowed on.
+   */
+  | { is: 'opened'; tabId: number; job: OpenedFor; hidden: boolean }
+  /**
    * An application page with none of fillfree's script on it to answer: one that was open before
    * fillfree was installed or updated. Loading it again puts the script there.
    */
@@ -258,6 +263,13 @@ export async function lookBeside({
   if (url !== undefined && askFirst && !asked(tab.id, pageOf(url))) {
     return { is: 'ask', tabId: tab.id, page: pageOf(url) };
   }
+  const tabId = tab.id;
+  // Not knowing the job is no reason to say nothing of the page.
+  const jobHere = () => openedFor(tabId).catch(() => undefined);
+  const noForm = async (hidden: boolean): Promise<Beside> => {
+    const job = await jobHere();
+    return job === undefined ? { is: 'elsewhere', tabId } : { is: 'opened', tabId, job, hidden };
+  };
   const itsOwnPage = askFirst || (url !== undefined && isApplicationPage(url));
   const asks = itsOwnPage ? tries : Math.min(tries, 2);
   let putTried = false;
@@ -273,7 +285,7 @@ export async function lookBeside({
     // script went in: the script there tells the panel when a form comes. A board's page with
     // none is its application, which says to open the form.
     if (form?.fields.length === 0 && takesPageScript(form.address ?? '')) {
-      return { is: 'elsewhere', tabId: tab.id };
+      return noForm(false);
     }
     if (form !== undefined) {
       // A form whose buttons can't be read is still read and filled; it just adds nothing.
@@ -294,15 +306,14 @@ export async function lookBeside({
     }
     if (attempt >= asks) {
       if (tab.status === 'loading') {
-        // Not knowing the job is no reason to say nothing of the page.
-        const job = await openedFor(tab.id).catch(() => undefined);
+        const job = await jobHere();
         if (job !== undefined) return { is: 'loading', tabId: tab.id, job };
         if (itsOwnPage) return { is: 'loading', tabId: tab.id };
       }
       if (itsOwnPage) return { is: 'unread', tabId: tab.id };
       const address = url === undefined ? undefined : await toAllow(tab.id);
       return address === undefined
-        ? { is: 'elsewhere', tabId: tab.id }
+        ? noForm(url === undefined)
         : { is: 'allow', tabId: tab.id, address };
     }
     await wait(BETWEEN_TRIES);
