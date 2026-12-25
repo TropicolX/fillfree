@@ -5,13 +5,12 @@ import { Failure, ShownAt } from '../../errors/Failure';
 import type { Stage } from '../../tracker/record';
 import { Button } from '../../ui/components/Button';
 import { GlideScope } from '../../ui/components/Glide';
-import { Loading, Skeleton } from '../../ui/components/Skeleton';
 import { showToast } from '../../ui/components/Toast';
-import { type Card, columnsOf, ENDS, ROAD, STAGE_NAMES } from './board';
+import { type Card, columnsOf, ENDS, ROAD } from './board';
 import styles from './board.module.css';
 import { moveCard, type Moving, type Settled } from './board-moves';
 import { isSlim, widthsOf } from './board-widths';
-import { EndedLoading, EndedStages } from './EndedStages';
+import { EndedStages } from './EndedStages';
 import { StageColumn } from './StageColumn';
 import { type More, useSideways } from './use-sideways';
 import { figure } from '../../lib/written-in';
@@ -37,8 +36,8 @@ export function BoardSection({
   titleRef,
   welcome = false,
 }: {
-  /** Every application as its card; nothing until they're read, "unread" where they can't be. */
-  cards: readonly Card[] | 'unread' | undefined;
+  /** Every application as its card, or "unread" where they can't be read. */
+  cards: readonly Card[] | 'unread';
   now: number;
   moving: Moving;
   /**
@@ -136,7 +135,6 @@ export function BoardSection({
           {typeof cards === 'object' && more !== undefined && <Ways more={more} board={board} />}
         </div>
       </div>
-      {cards === undefined && <BoardLoading />}
       {cards === 'unread' && <Failure error={ERRORS.applicationsUnread} {...shown} />}
       {typeof cards === 'object' && (
         <GlideScope className={styles['stages']} ready pace="slow">
@@ -237,52 +235,3 @@ const WELCOMES: Partial<Record<Stage, string>> = {
   saved: 'Jobs you save land here.',
   applied: 'Send one with fillfree and it moves here by itself.',
 };
-
-/** The stages whose wells hold a card's shape while the board is read. */
-const FILLED_WHILE_LOADING = new Set<Stage>(['saved', 'applied']);
-
-/**
- * The five heads, their segments empty, over their wells, and two cards' shapes in each of the
- * first two, the others slim until there's a card for them, over the two ended stages' wells.
- */
-function BoardLoading() {
-  return (
-    <Loading label="Loading your applications">
-      <div className={styles['stages']}>
-        <div
-          className={styles['board']}
-          style={widthsOf(ROAD.map((stage) => !FILLED_WHILE_LOADING.has(stage)))}
-        >
-          <div className={styles['track']}>
-            {ROAD.map((stage) => {
-              const filled = FILLED_WHILE_LOADING.has(stage);
-              return (
-                <div key={stage} className={styles['column']} data-slim={!filled || undefined}>
-                  <p className={styles['columnTitle']}>
-                    <span className={styles['segment']} />
-                    <span className={styles['name']}>{STAGE_NAMES[stage]}</span>
-                  </p>
-                  <div className={styles['well']}>
-                    <span className={styles['ground']} />
-                    {filled && (
-                      <div className={styles['cards']}>
-                        {[0, 1].map((each) => (
-                          <div key={each} className={styles['card']}>
-                            <Skeleton type="body" width="long" />
-                            <Skeleton type="small" width="medium" />
-                            <Skeleton type="small" width="short" />
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-        <EndedLoading stages={ENDS} />
-      </div>
-    </Loading>
-  );
-}

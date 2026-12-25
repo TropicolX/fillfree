@@ -149,21 +149,3 @@ function Companies({ cards }: { cards: readonly Card[] }) {
     </span>
   );
 }
-
-/** The ended stages' wells while the board is read: their names. */
-export function EndedLoading({ stages }: { stages: readonly Stage[] }) {
-  return (
-    <div className={styles['ends']}>
-      {stages.map((stage) => (
-        <div key={stage} className={styles['end']}>
-          <span className={styles['ground']} />
-          <div className={styles['endHead']}>
-            <p className={styles['endName']} data-none>
-              {STAGE_NAMES[stage]}
-            </p>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
