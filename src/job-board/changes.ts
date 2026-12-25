@@ -3,7 +3,7 @@ import { BoardFile, packed } from './file';
 import type { EmployerJobs } from './job';
 
 /*
- * What has changed in a file of the board's jobs since it was written. A country's file is
+ * What has changed in a file of the board's jobs since it was written. A big country's file can be
  * megabytes, and every few hours a few of its jobs come and go: so it's left as it is for a while,
  * with a small file of its changes beside it, and only that one is fetched again.
  */
