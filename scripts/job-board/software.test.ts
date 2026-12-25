@@ -76,6 +76,8 @@ const OTHER_WORK = {
     'Test Engineer',
     'Data Center Engineer',
     'Mobile Building Engineer',
+    'Product Engineer, Battery Packs',
+    'Engineering Manager, Electrical',
   ],
   'sells it or supports it': [
     'Sales Engineer, Platform',
