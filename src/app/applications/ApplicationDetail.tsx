@@ -160,6 +160,7 @@ export function ApplicationDetail({
         <div className={styles['detail']}>
           <ApplicationParts
             record={reading?.record}
+            of={reading && cardOf(reading.record, reading.job)}
             now={now}
             changes={changes}
             interviews={interviewsKept}

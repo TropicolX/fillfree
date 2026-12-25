@@ -58,11 +58,14 @@ export function NextSteps({
   steps,
   changes,
   now,
+  coming = false,
 }: {
   id: string;
   steps: readonly Step[];
   changes: Pick<ApplicationChanges, 'add' | 'replace' | 'take' | 'giveBack'>;
   now: number;
+  /** Whether an interview's coming, which is what's next where there's no step. */
+  coming?: boolean;
 }) {
   const shown = useContext(ShownAt);
   // Each step ticked a moment ago, as it was: shown in its place among what's left, ticked.
@@ -392,9 +395,11 @@ export function NextSteps({
   return (
     <div ref={part} className={styles['steps']}>
       {todo.length === 0 && !lost ? (
-        <p data-glide className={styles['none']}>
-          Nothing next yet.
-        </p>
+        !coming && (
+          <p data-glide className={styles['none']}>
+            Nothing next yet.
+          </p>
+        )
       ) : (
         <ul className={styles['stepList']}>
           {todo.map((step) => row(step, todo))}

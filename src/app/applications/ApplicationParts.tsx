@@ -10,6 +10,7 @@ import { DOCUMENT_NAMES, historyOf, sentWords } from './application-parts';
 import { paragraphs } from './answer-words';
 import { Contacts } from './Contacts';
 import { FindPeople } from './FindPeople';
+import type { Card } from './board';
 import { type CardChanges, type CardsHere, Interviews } from './Interviews';
 import { NextSteps } from './NextSteps';
 import { Notes } from './Notes';
@@ -19,8 +20,9 @@ import type { Site } from '../../research/site';
 import styles from './application.module.css';
 
 /*
- * An application's page under its head: what's left to do, first as it's what they come for; its
- * interviews, where their calendars have any; what the person wrote about it; what it told them
+ * An application's page under its head: what's next, first as it's what they come for: an interview
+ * coming, its steps showing, then what's left to do; with none coming, what's left to do, then its
+ * interviews, where it has any; what the person wrote about it; what it told them
  * when it was sent, for the person to read before an interview; then who they're talking to and
  * what happened to it, beside the rest from 1280px (DESIGN 7, "Use the width").
  */
@@ -28,6 +30,7 @@ import styles from './application.module.css';
 /** Its parts, or a skeleton row in each while it's read. */
 export function ApplicationParts({
   record,
+  of,
   now,
   changes,
   interviews,
@@ -39,6 +42,8 @@ export function ApplicationParts({
   onDelete,
 }: {
   record: ApplicationRecord | undefined;
+  /** What it's called and who it's for, as its head says. */
+  of: Pick<Card, 'title' | 'company'> | undefined;
   now: number;
   changes: ApplicationChanges;
   /** The interviews found in their calendars for it. */
@@ -72,21 +77,38 @@ export function ApplicationParts({
   }, [opened, read]);
   const here: CardsHere | undefined =
     interviewChanges === undefined ? undefined : { told: toTold, changes: interviewChanges };
+  const coming = interviews.some(({ end }) => end > now);
+  const steps = (
+    <Part key="steps" title="Next steps">
+      {record === undefined ? (
+        <Held />
+      ) : (
+        <NextSteps
+          id={record.id}
+          steps={record.steps}
+          changes={changes}
+          now={now}
+          coming={coming}
+        />
+      )}
+    </Part>
+  );
+  const meetings = record !== undefined && of !== undefined && interviews.length > 0 && (
+    <Part key="interviews" title="Interviews">
+      <Interviews
+        interviews={interviews}
+        of={of}
+        contacts={record.contacts}
+        now={now}
+        here={here}
+      />
+    </Part>
+  );
   return (
     <GlideScope className={styles['parts']} ready={record !== undefined}>
       <div className={styles['partsMain']}>
-        <Part title="Next steps">
-          {record === undefined ? (
-            <Held />
-          ) : (
-            <NextSteps id={record.id} steps={record.steps} changes={changes} now={now} />
-          )}
-        </Part>
-        {record !== undefined && interviews.length > 0 && (
-          <Part title="Interviews">
-            <Interviews interviews={interviews} contacts={record.contacts} now={now} here={here} />
-          </Part>
-        )}
+        {/* By key, so each keeps what's written in it as the order turns. */}
+        {coming ? [meetings, steps] : [steps, meetings]}
         <Part title="Notes">
           {(named) =>
             record === undefined ? (

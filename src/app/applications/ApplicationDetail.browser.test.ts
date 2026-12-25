@@ -23,6 +23,7 @@ import { type Card, cardOf } from './board';
 import type { Moving } from './board-moves';
 import type { WritingToThem } from './writing-to-them';
 import type { PostingPeople, SiteLook } from './people-reads';
+import { readySteps } from './get-ready';
 import { timeWords } from './interview-words';
 import type { CardChanges } from './Interviews';
 import type { Found } from './posting-people';
@@ -1250,7 +1251,7 @@ describe('an application’s interviews on its page', () => {
       .elements()
       .map((each) => each.textContent);
 
-  it('shows them after its next steps, coming up first, the soonest first, then past, each with its call last', async () => {
+  it('shows them first with one coming, coming up first, the soonest first, then past, each with its call last', async () => {
     location.hash = '#/applications/a1';
     show({ records: withAma, interviews: () => fixed([SCREEN, PANEL, TOMORROW]) });
 
@@ -1261,10 +1262,10 @@ describe('an application’s interviews on its page', () => {
           .elements()
           .map((each) => each.querySelector('h3')?.textContent),
       )
-      .toEqual(['Next steps', 'Interviews', 'Notes', 'What you told them', 'Contacts', 'History']);
+      .toEqual(['Interviews', 'Next steps', 'Notes', 'What you told them', 'Contacts', 'History']);
+    // The first one's own title only says the page's again, so it isn't there.
     expect(cards()).toEqual([
       `Tomorrow ${timeWords(TOMORROW.start, TOMORROW.end, NOW)}` +
-        'Northwind Freight: Fleet Planner interview' +
         'Northwind House, 4 Quay Street' +
         'With Ama Mensah and 1 other' +
         'Join the call',
@@ -1322,16 +1323,74 @@ describe('an application’s interviews on its page', () => {
       .toHaveAttribute('href', 'https://meet.example/on-now');
   });
 
-  it('has no part where none were found, and shows one as a calendar’s read finds it', async () => {
+  it('has no part where none were found; one over shows after the next steps, and one coming before them, a step half written kept', async () => {
     location.hash = '#/applications/a1';
     const found = changing<readonly KeptInterview[]>([]);
     show({ records: withAma, interviews: () => found.live });
+    const parts = () =>
+      detail('Fleet Planner')
+        .getByRole('region')
+        .elements()
+        .slice(0, 3)
+        .map((each) => each.querySelector('h3')?.textContent);
 
     await expect.element(part('Notes')).toBeVisible();
     expect(part('Interviews').elements()).toHaveLength(0);
+    await expect.element(part('Next steps').getByText('Nothing next yet.')).toBeVisible();
     found.set([SCREEN]);
 
     await expect.element(part('Interviews').getByText('Phone screen')).toBeVisible();
+    expect(parts()).toEqual(['Next steps', 'Interviews', 'Notes']);
+    await expect.element(part('Next steps').getByText('Nothing next yet.')).toBeVisible();
+
+    const step = part('Next steps').getByRole('textbox', { name: 'Add a next step' });
+    await step.fill('Ask about the night shift');
+    found.set([SCREEN, TOMORROW]);
+
+    // The interview is what's next now.
+    await expect.poll(parts).toEqual(['Interviews', 'Next steps', 'Notes']);
+    expect(page.getByText('Nothing next yet.').elements()).toHaveLength(0);
+    await expect.element(step).toHaveValue('Ask about the night shift');
+    await expect.element(step).toHaveFocus();
+  });
+
+  it('shows the next one’s “Get ready” steps as the page opens, and only those, unless they’re all done', async () => {
+    location.hash = '#/applications/a1';
+    const changes: CardChanges = {
+      tick: unused,
+      addStep: unused,
+      editStep: unused,
+      deleteStep: unused,
+      restoreStep: unused,
+      rate: unused,
+      remember: unused,
+    };
+    const toggles = () =>
+      part('Interviews')
+        .getByRole('button', { name: /^Get ready/ })
+        .elements()
+        .map((each) => each.getAttribute('aria-expanded'));
+    show({
+      records: withAma,
+      interviews: () => fixed([PANEL, SCREEN, TOMORROW]),
+      interviewChanges: changes,
+    });
+    await expect.poll(toggles).toEqual(['true', 'false']);
+    // One they put away stays away, and one they open opens.
+    const toggle = part('Interviews').getByRole('button', { name: /^Get ready/ });
+    await toggle.first().click();
+    await toggle.last().click();
+    await expect.poll(toggles).toEqual(['false', 'true']);
+
+    root?.unmount();
+    document.body.replaceChildren();
+    const ready = readySteps(true).map(({ id }) => id);
+    show({
+      records: withAma,
+      interviews: () => fixed([{ ...TOMORROW, ready }]),
+      interviewChanges: changes,
+    });
+    await expect.poll(toggles).toEqual(['false']);
   });
 
   it('keeps a long title and place inside the page’s column', async () => {
@@ -1379,8 +1438,7 @@ describe('an application’s interviews on its page', () => {
       },
     });
 
-    const card = part('Interviews').getByRole('listitem').filter({ hasText: 'Fleet Planner' });
-    await card.getByRole('button', { name: /^Get ready/ }).click();
+    const card = part('Interviews').getByRole('listitem').filter({ hasText: 'Northwind House' });
     const past = part('Interviews').getByRole('listitem').filter({ hasText: 'Phone screen' });
     expect(past.getByRole('button').elements()).toHaveLength(0);
     // On its own page, a button: there's no page to go to.
@@ -1431,8 +1489,7 @@ describe('an application’s interviews on its page', () => {
       },
     });
 
-    const card = part('Interviews').getByRole('listitem').filter({ hasText: 'Fleet Planner' });
-    await card.getByRole('button', { name: /^Get ready/ }).click();
+    const card = part('Interviews').getByRole('listitem').filter({ hasText: 'Northwind House' });
     await userEvent.fill(card.getByRole('textbox', { name: 'Add a step' }), 'Print the portfolio');
     await userEvent.keyboard('{Enter}');
 
@@ -1485,9 +1542,13 @@ describe('an application’s interviews on its page', () => {
     // Kept at once as they leave the box.
     await userEvent.tab();
     expect(remember).toHaveBeenCalledWith('first', 'Ask about the night rota. They plan in Excel.');
-    const tomorrow = part('Interviews').getByRole('listitem').filter({ hasText: 'Fleet Planner' });
+    const tomorrow = part('Interviews')
+      .getByRole('listitem')
+      .filter({ hasText: 'Northwind House' });
     expect(tomorrow.getByRole('radiogroup').elements()).toHaveLength(0);
-    expect(tomorrow.getByRole('textbox').elements()).toHaveLength(0);
+    expect(
+      tomorrow.getByRole('textbox', { name: 'What to remember (optional)' }).elements(),
+    ).toHaveLength(0);
     expect(
       part('History')
         .getByRole('listitem')

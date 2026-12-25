@@ -18,6 +18,7 @@ import {
   webAddress,
   withWords,
 } from './interview-words';
+import { useReadyOpen } from './use-ready-open';
 import styles from './application.module.css';
 
 /*
@@ -50,29 +51,39 @@ export interface CardsHere {
 
 export function Interviews({
   interviews,
+  of,
   contacts,
   now,
   here,
 }: {
   interviews: readonly KeptInterview[];
+  /** The application, as its page's head names it. */
+  of: Pick<Card, 'title' | 'company'>;
   /** The application's contacts, who name the people in each. */
   contacts: readonly Contact[];
   now: number;
   /** Where its cards offer "Get ready" and "How did it go?". */
   here?: CardsHere | undefined;
 }) {
+  const shown = shownOrder(interviews, now);
+  const { readyOpen, readyChange } = useReadyOpen(shown.find(({ end }) => end > now));
   return (
     <ul className={styles['interviews']}>
-      {shownOrder(interviews, now).map((interview) => (
+      {shown.map((interview) => (
         <InterviewCard
           key={interview.uid}
           interview={interview}
+          of={of}
           contacts={contacts}
           now={now}
           {...(here !== undefined && {
             ready: readyFor(interview, here.told, here.changes),
             afterIt: here.changes,
           })}
+          readyOpen={readyOpen.get(interview.uid) === true}
+          onReadyOpen={(open) => {
+            readyChange(interview.uid, open);
+          }}
         />
       ))}
     </ul>
@@ -91,6 +102,7 @@ export function InterviewCard({
   contacts,
   now,
   application,
+  of = application,
   choice,
   more,
   ready,
@@ -103,6 +115,8 @@ export function InterviewCard({
   now: number;
   /** The application it's on, named under when it is, as a link to its page, off that page. */
   application?: Pick<Card, 'id' | 'title' | 'company'>;
+  /** The application its card or page has named already, for the event's title to add to. */
+  of?: Pick<Card, 'title' | 'company'> | undefined;
   /** The application to put it on ("Which application?"), above "Join the call". */
   choice?: ReactNode;
   /**
@@ -167,7 +181,7 @@ export function InterviewCard({
           <span data-words>{applicationWords(application)}</span>
         </a>
       )}
-      {title.trim() !== '' && (application === undefined || titleAdds(title, application)) && (
+      {title.trim() !== '' && (of === undefined || titleAdds(title, of)) && (
         <p className={styles['interviewTitle']}>{title}</p>
       )}
       {where !== '' && <p className={styles['body']}>{where}</p>}
