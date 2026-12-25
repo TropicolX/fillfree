@@ -385,6 +385,65 @@ test('an event whose title says it’s an interview, on no application, shows un
   await expect(off).toHaveCount(0);
 });
 
+test('an interview added by hand, with no calendar, is on its application, and stays there as a calendar’s added and read', async ({
+  page,
+  context,
+  extensionId,
+}) => {
+  await context.route(`${SITE}/**`, (route) =>
+    route.fulfill({ contentType: 'text/calendar; charset=utf-8', body: CALENDAR }),
+  );
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/interviews`);
+  await putRecord(page, 'fillfree', 'records', APPLICATION);
+  await page.reload();
+  await page.getByRole('button', { name: 'Add an interview' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add an interview' });
+  const which = dialog.getByRole('button', { name: /Which application\?/u });
+  await expect(which).toBeFocused();
+  await which.click();
+  await page.getByRole('option', { name: 'Deck Officer · Harbourline' }).click();
+  // Nine days on, as the browser has the day.
+  const day = await page.evaluate(
+    (at) => {
+      const on = new Date(at);
+      const two = (of: number) => String(of).padStart(2, '0');
+      return `${String(on.getFullYear())}-${two(on.getMonth() + 1)}-${two(on.getDate())}`;
+    },
+    IN_A_WEEK + 2 * 86_400_000,
+  );
+  await dialog.getByLabel('Day', { exact: true }).fill(day);
+  await dialog.getByLabel('Time', { exact: true }).fill('10:00');
+  await dialog.getByRole('textbox', { name: 'Where (optional)' }).fill('12 Quay Street');
+  await dialog.getByRole('button', { name: 'Add interview' }).click();
+
+  await expect(page.getByRole('region', { name: 'notifications' })).toContainText(
+    'Interview added.',
+  );
+  const coming = cardsIn(page, 'Coming up');
+  await expect(coming).toHaveCount(1);
+  await expect(coming).toContainText('12 Quay Street');
+  await expect(coming.getByRole('link', { name: 'Deck Officer · Harbourline' })).toBeFocused();
+  // Counted as one found is.
+  await expect.poll(async () => (await countsToday(page))['interviews']).toBe(1);
+
+  // The calendar's own comes beside it, and neither its first read nor a later one takes it off.
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await part(page, 'Jobs and reminders').click();
+  const section = page.getByRole('region', { name: 'Calendars' });
+  await section.getByRole('textbox', { name: 'Private address' }).fill(ADDRESS);
+  await section.getByRole('button', { name: 'Add calendar' }).click();
+  await expect(section.getByRole('status')).toHaveText('Added. 1 interview found.');
+  await page.getByRole('link', { name: 'Interviews' }).click();
+  await expect(coming).toHaveCount(2);
+  await readAgainAsItOpens(page);
+  await expect(coming).toHaveCount(2);
+  await expect(coming.nth(1)).toContainText('12 Quay Street');
+
+  // On its application's page too.
+  await coming.nth(1).getByRole('link', { name: 'Deck Officer · Harbourline' }).click();
+  await expect(page.getByRole('article', { name: 'Deck Officer' })).toContainText('12 Quay Street');
+});
+
 test('an event off the board added to the applications is on one at Interviewing, through later reads, and on the board', async ({
   page,
   context,

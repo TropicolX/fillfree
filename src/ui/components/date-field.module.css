@@ -22,6 +22,11 @@
   cursor: not-allowed;
 }
 
+.fills {
+  flex: 1;
+  min-inline-size: 0;
+}
+
 .message {
   margin: 0;
 }

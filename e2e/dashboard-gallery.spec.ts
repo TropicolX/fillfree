@@ -94,6 +94,11 @@ test.describe('with content', () => {
       await shoot(page, folder, 'interviews-add');
       await page.keyboard.press('Escape');
       await expect(page.getByRole('dialog')).toBeHidden();
+      await page.getByRole('button', { name: 'Add an interview' }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await shoot(page, folder, 'interviews-by-hand');
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toBeHidden();
 
       await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications/record-1`);
       await page.reload();

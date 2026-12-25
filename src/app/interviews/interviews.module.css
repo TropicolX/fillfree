@@ -12,6 +12,13 @@
   max-width: var(--measure-list);
 }
 
+/* "Add an interview": its day and its time side by side, an error under each. */
+.when {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 144px), 1fr));
+  gap: var(--space-3);
+}
+
 /* The weeks beside the list (DESIGN 7, "What's next leads: Interviews and an application"): from
    1280px, the list as wide as there's room for up to its own measure, and the weeks at its right;
    under it, or with no weeks, the list alone. */

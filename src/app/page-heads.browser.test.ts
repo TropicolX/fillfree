@@ -58,6 +58,7 @@ const interviews = (empty: boolean) =>
     shown: { coming: empty ? 0 : 1, done: 0, next: undefined, empty, ...waiting },
     now: NOW,
     onReady: nothing,
+    onAdd: nothing,
   });
 const profiles = (shown: Parameters<typeof ProfilesHead>[0]['shown']) =>
   createElement(ProfilesHead, { shown, onCheck: nothing, onNew: nothing, onAdd: nothing });
@@ -74,12 +75,12 @@ const HEADS: [string, 'band' | 'full', ReactElement][] = [
   [
     'Interviews, read',
     'band',
-    createElement(InterviewsHead, { shown: 'loading', now: NOW, onReady: nothing }),
+    createElement(InterviewsHead, { shown: 'loading', now: NOW, onReady: nothing, onAdd: nothing }),
   ],
   [
     'Interviews, unread',
     'band',
-    createElement(InterviewsHead, { shown: 'unread', now: NOW, onReady: nothing }),
+    createElement(InterviewsHead, { shown: 'unread', now: NOW, onReady: nothing, onAdd: nothing }),
   ],
   ['Interviews, empty', 'full', interviews(true)],
   ['Interviews, with one', 'band', interviews(false)],

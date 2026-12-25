@@ -14,6 +14,7 @@ import { shownOrder } from '../applications/Interviews';
 import type { Live } from '../live';
 import { PageBody } from '../PageHead';
 import { hrefOf } from '../router';
+import { type AddedInterview, AddInterview, type AddingInterview } from './AddInterview';
 import { EmptyInterviews } from './EmptyInterviews';
 import { startFrom } from './from-title';
 import { PAST_DAYS } from './head-words';
@@ -101,6 +102,7 @@ export function InterviewsPage({
   readCalendars,
   changes,
   adding,
+  byHand,
   now = Date.now,
 }: {
   /**
@@ -116,6 +118,8 @@ export function InterviewsPage({
   changes: InterviewChanges;
   /** Adds the application one's for, where it isn't on the board. */
   adding: Adding;
+  /** Adds an interview they have in no calendar here. */
+  byHand: AddingInterview;
   now?: () => number;
 }) {
   // Read afresh each visit, as an application's page is: a card shown from the last visit's read
@@ -144,6 +148,8 @@ export function InterviewsPage({
   /** The interview "Add an application" is open for, or was last, as it says so till it's gone. */
   const [addFor, setAddFor] = useState<KeptInterview | undefined>(undefined);
   const [addOpen, setAddOpen] = useState(false);
+  /** Whether "Add an interview" is open. */
+  const [byHandOpen, setByHandOpen] = useState(false);
 
   // Gone while it was open, as a read took it off: it isn't to open again by itself.
   if (
@@ -177,7 +183,12 @@ export function InterviewsPage({
   if (read === undefined)
     return (
       <>
-        <InterviewsHead shown="loading" now={current} onReady={() => undefined} />
+        <InterviewsHead
+          shown="loading"
+          now={current}
+          onReady={() => undefined}
+          onAdd={() => undefined}
+        />
         <PageBody>
           <div className={styles['loading']} aria-busy="true" aria-label="Loading your interviews">
             <Skeleton type="body" width="long" />
@@ -189,7 +200,12 @@ export function InterviewsPage({
   if (read === 'unread')
     return (
       <>
-        <InterviewsHead shown="unread" now={current} onReady={() => undefined} />
+        <InterviewsHead
+          shown="unread"
+          now={current}
+          onReady={() => undefined}
+          onAdd={() => undefined}
+        />
         <PageBody>
           <Failure error={ERRORS.interviewsUnread} step="interviews" />
         </PageBody>
@@ -290,6 +306,37 @@ export function InterviewsPage({
       }
     };
     showToast({ text: `Added ${applicationWords(record)} to your applications.`, undo });
+  };
+
+  /**
+   * "Add an interview", added: focus goes to its application's link on its card, with a toast whose
+   * "Undo" takes it off, and the application with it where that was added for it, focus back on
+   * "Add an interview", the head's last button.
+   */
+  const addedByHand = ({ uid, application }: AddedInterview) => {
+    setByHandOpen(false);
+    follow.current = { shows: (shown) => listedOn(shown.listed, uid), to: () => on(uid, OPEN) };
+    const undo = async () => {
+      follow.current = {
+        shows: (shown) => !listedOn(shown.listed, uid),
+        to: () => [...(whole.current?.querySelectorAll<HTMLElement>('header button') ?? [])].at(-1),
+      };
+      try {
+        await byHand.delete(uid);
+        if (application !== undefined) await adding.undo(application.id);
+      } catch (error) {
+        logger.error('Interviews: an interview added by hand couldn’t be taken off', error);
+        follow.current = undefined;
+        showToast({ text: withCode(ERRORS.interviewStillAdded), undo });
+      }
+    };
+    showToast({
+      text:
+        application === undefined
+          ? 'Interview added.'
+          : `Added the interview and ${applicationWords(application)}.`,
+      undo,
+    });
   };
 
   /**
@@ -440,6 +487,9 @@ export function InterviewsPage({
         }}
         now={current}
         onReady={ready}
+        onAdd={() => {
+          setByHandOpen(true);
+        }}
       />
       <PageBody>
         {empty ? (
@@ -483,6 +533,17 @@ export function InterviewsPage({
           now={now}
         />
       )}
+      <AddInterview
+        isOpen={byHandOpen}
+        applications={read.applications}
+        add={(interview) => byHand.add(interview)}
+        adding={adding}
+        onAdded={addedByHand}
+        onClose={() => {
+          setByHandOpen(false);
+        }}
+        now={now}
+      />
       <Toasts />
     </div>
   );

@@ -53,6 +53,17 @@ test('what opens over the pages passes axe’s WCAG 2.2 A and AA rules, in light
     await page.keyboard.press('Escape');
     await expect(page.getByRole('menu')).toBeHidden();
 
+    // With every field it can have, and what's wrong under each that's needed.
+    await openPage(page, extensionId, 'interviews', true);
+    await page.getByRole('button', { name: 'Add an interview' }).click();
+    await page.getByRole('button', { name: /Which application\?/u }).click();
+    await page.getByRole('option', { name: 'A job that’s not on your board' }).click();
+    await page.getByRole('button', { name: 'Add interview', exact: true }).click();
+    await expect(page.getByText('Enter the time it starts.')).toBeVisible();
+    expect.soft(await violations(page), `“Add an interview”, ${colorScheme}`).toEqual([]);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toBeHidden();
+
     await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications/record-1`);
     await page.reload();
     await expect(page.getByRole('article', { name: 'Fleet Planner' })).toBeVisible();

@@ -7,6 +7,7 @@ import type { SitesInUse } from '../permissions/sites-in-use';
 import type { AllowanceToday } from './applications/allowance-words';
 import { ApplicationsPage, type Deleting } from './applications/ApplicationsPage';
 import type { InterviewsRead } from './interviews/interviews-read';
+import type { AddingInterview } from './interviews/AddInterview';
 import { type InterviewChanges, InterviewsPage } from './interviews/InterviewsPage';
 import type { StartAsking } from './applications/BeforeStart';
 import type { QueueActions } from './applications/queue-actions';
@@ -151,6 +152,8 @@ export interface PageServices {
   readCalendars: () => void;
   /** What's changed under the Interviews page's "Not on your board". */
   interviewChanges: InterviewChanges;
+  /** Adding an interview by hand on the Interviews page, and Undo. */
+  interviewsByHand: AddingInterview;
   /** Moving an application on the board, and putting it back with "Undo". */
   boardMoves: Moving;
   /** What's changed on an application's own page (SPEC 4.11). */
@@ -233,6 +236,7 @@ export const pagesFor = (services: PageServices): Readonly<Record<Route, ReactNo
       readCalendars={services.readCalendars}
       changes={services.interviewChanges}
       adding={services.adding}
+      byHand={services.interviewsByHand}
     />
   ),
   profiles: <ProfilesPage {...services.profile} />,

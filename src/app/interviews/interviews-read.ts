@@ -29,7 +29,7 @@ export interface InterviewsRead {
   unplaced: readonly KeptInterview[];
   /**
    * The applications past Saved, the most recently changed first, to put an interview on ("Which
-   * application?", "Change application"); none while there are no interviews.
+   * application?", "Change application", "Add an interview").
    */
   applications: readonly Named[];
   /** How many calendars they've added. */
@@ -61,12 +61,11 @@ export async function readInterviews({
     const read = ApplicationRecord.safeParse(row);
     return read.success ? [read.data] : [];
   });
-  const offering = interviews.length > 0;
   const on = new Set(interviews.flatMap(({ recordId }) => recordId ?? []));
   const named = new Map(
     await Promise.all(
       onBoard
-        .filter(({ id, stage }) => on.has(id) || (offering && stage !== 'saved'))
+        .filter(({ id, stage }) => on.has(id) || stage !== 'saved')
         .map(async (record) => {
           const job = record.jobId === undefined ? undefined : await jobs.get(record.jobId);
           const { title, company } = cardOf(record, job);
@@ -83,11 +82,9 @@ export async function readInterviews({
     const its = interview.recordId === undefined ? undefined : named.get(interview.recordId);
     return its === undefined ? [] : [{ interview, ...its }];
   });
-  const applications = offering
-    ? onBoard.flatMap(({ id, stage }) =>
-        stage === 'saved' ? [] : (named.get(id)?.application ?? []),
-      )
-    : [];
+  const applications = onBoard.flatMap(({ id, stage }) =>
+    stage === 'saved' ? [] : (named.get(id)?.application ?? []),
+  );
   return { listed, unplaced, applications, calendars: added.length };
 }
 
