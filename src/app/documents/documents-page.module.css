@@ -80,8 +80,8 @@
   }
 }
 
-/* A job's letter the same way from 1280px: the editor and what's over it, then beside it the
-   how they fit the job and the letter as it prints. The editor keeps the lead's measure to write in.
+/* A job's letter the same way from 1280px: the editor and what's over it, then beside it how they
+   fit the job and the letter as it prints. The editor keeps the lead's measure to write in.
    The sheet is a thumbnail, 224px wide, as it's there for its shape and its pages: its words are
    beside it. */
 .beside {
@@ -103,16 +103,13 @@
     align-items: start;
   }
 
-  /* How they fit in a part three template cards wide, with the sheet or without, so nothing moves
-     as the sheet comes with the first word: beside it where the column has room for both, at
-     1920px, and under it at 1280px. */
+  /* How they fit across the column, or in one of its two equal parts where it has room for both, at
+     1920px: the sheet's part is there before the sheet, so nothing moves as it comes with the
+     letter's first word. */
   .beside {
-    flex-flow: row wrap;
-    align-items: flex-start;
-  }
-
-  .beside > .resume {
-    flex: 0 1 calc(var(--thumbnail-width) * 3);
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(calc(var(--thumbnail-width) * 3), 1fr));
+    align-items: start;
   }
 
   .beside .sheets {

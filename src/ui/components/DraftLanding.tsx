@@ -205,7 +205,7 @@ function Over({
             if (!lands(index)) {
               return (
                 <Fragment key={index}>
-                  {line.words}
+                  {line.words !== '' && <span className={styles['there']}>{line.words}</span>}
                   {line.after}
                   {line.wraps && <br />}
                 </Fragment>

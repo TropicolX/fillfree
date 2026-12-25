@@ -39,9 +39,23 @@ function boxStarts(box: HTMLTextAreaElement) {
   return { starts, lineHeight };
 }
 
-/** For a browser test: the marks a draft is written in with over its box, one a line. */
+/**
+ * For a browser test: the marks a draft is written in with over its box, one a line, its words in
+ * a span of their own. A line that was there before has none.
+ */
 export const marksOf = (over: Element) =>
-  [...over.children].filter((child) => child instanceof HTMLSpanElement);
+  [...over.children].filter(
+    (child): child is HTMLSpanElement =>
+      child instanceof HTMLSpanElement && child.firstElementChild !== null,
+  );
+
+/** For a browser test: where the words of each line drawn over a draft's box start. */
+export const wordStartsOf = (over: Element) =>
+  [...over.querySelectorAll('span:not(:has(span))')].map((words) => {
+    const range = document.createRange();
+    range.selectNodeContents(words);
+    return range.getBoundingClientRect().left;
+  });
 
 /**
  * For a browser test: the draft written in over its box breaks its lines where the box does, each

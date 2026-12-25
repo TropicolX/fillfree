@@ -25,7 +25,12 @@ import { tailorings } from './tailorings';
 import shell from '../shell.module.css';
 import buttons from '../../ui/components/button.module.css';
 import { withMotion } from '../../ui/browser-test-motion';
-import { marksOf, overOf, writtenSlowly } from '../../ui/components/draft-landing.fixture';
+import {
+  marksOf,
+  overOf,
+  wordStartsOf,
+  writtenSlowly,
+} from '../../ui/components/draft-landing.fixture';
 
 /*
  * A job's cover letter page, as someone about to apply reads and changes their letter: an invented
@@ -681,6 +686,14 @@ describe('a job’s cover letter page', () => {
         .map((mark) => mark.textContent)
         .join(' '),
     ).toBe(MOVED);
+    // Every line starts where the box's own do, so none moves as the box takes over.
+    const own = getComputedStyle(then.box);
+    const inset = parseFloat(own.borderLeftWidth) + parseFloat(own.paddingLeft);
+    const lineStarts = wordStartsOf(then.over);
+    expect(lineStarts.length).toBeGreaterThan(1);
+    for (const start of lineStarts) {
+      expect(start).toBeCloseTo(then.box.getBoundingClientRect().left + inset, 0);
+    }
     // The line there before stays in the letter's own ink.
     const sheet = then.box.closest('[data-theme="light"]');
     if (sheet === null) throw new Error('No sheet.');

@@ -167,6 +167,12 @@ div.over {
   padding-block: 0;
 }
 
+/* A line that was there before, as wide as a mark, so the marks under it start where its words do. */
+.over > .there {
+  padding-inline: var(--space-1);
+  white-space: pre;
+}
+
 /* The box under it: its caret shows once the draft is written, the drawn one being its until then. */
 textarea.under {
   color: transparent;
