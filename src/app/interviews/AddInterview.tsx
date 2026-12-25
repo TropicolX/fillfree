@@ -110,8 +110,18 @@ function Add({
     setGiven((was) => ({ ...was, ...part }));
   };
 
+  // The application added for an interview that couldn't be kept, until it's taken off again.
+  const left = useRef<string>(undefined);
+  const takeOff = async () => {
+    // One they've chosen since is theirs to keep.
+    if (left.current !== undefined && left.current !== given.application)
+      await undoApplication(left.current);
+    left.current = undefined;
+  };
   /** Adds it to the application chosen, or to one added for it, which goes again if it can't be. */
   const keep = async (): Promise<AddedInterview> => {
+    // One still there from the last try would be on the board twice.
+    await takeOff();
     if (given.application !== ELSEWHERE)
       return { uid: await add(interviewOf(given, given.application)) };
     const result = await addApplication(applicationOf(given));
@@ -121,7 +131,10 @@ function Add({
     try {
       return { uid: await add(interviewOf(given, application.id)), application };
     } catch (error) {
-      await undoApplication(application.id);
+      left.current = application.id;
+      await takeOff().catch((stays: unknown) => {
+        logger.error('Interviews: an application added for one that wasn’t kept stays', stays);
+      });
       throw error;
     }
   };
