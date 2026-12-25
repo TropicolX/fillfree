@@ -649,7 +649,12 @@ describe('a board’s posting whose form is a page of its own (DESIGN 7)', () =>
   });
 
   it('keeps the line for any other page with no form, and its “Read the page again”', async () => {
-    await noFormAt(`${POSTING}/apply`);
+    const { world } = await noFormAt(`${POSTING}/apply`);
+    // At a form's own address, once the panel has looked its last for one still being drawn.
+    while (world.waiting.length > 0) {
+      world.waiting.shift()?.();
+      await settled();
+    }
 
     await expect
       .element(page.getByRole('status').filter({ hasText: 'No form on this page yet.' }))
