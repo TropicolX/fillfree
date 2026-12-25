@@ -24,13 +24,13 @@ export interface BoardJob extends Facts, Where, Support {
   /** The board's own name for it. */
   job: string;
   title: string;
-  /** Each place it's posted at, in its employer's words. */
-  places: readonly string[];
   /**
    * When it was first read from its board. The files with it are written later, so it's new to
    * whoever last had an index from before then, however long ago it was posted.
    */
   foundAt?: number;
+  /** Each place it's posted at, in its employer's words. */
+  places: readonly string[];
   /** What its posting asks, where its board's list gives the posting: all but Workable's do. */
   asks?: PostingAsks;
 }
