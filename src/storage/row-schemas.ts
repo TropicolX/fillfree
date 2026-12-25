@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { UsageEntry } from '../ai/usage-log';
 import { BankEntry } from '../bank/entry';
 import { KeptFile } from '../files/kept-file';
+import { KeptBoard } from '../job-board/kept';
 import { Job } from '../jobs/job';
 import { KeptRead } from '../jobs/fit/kept-reads';
 import { KeptPosting } from '../jobs/postings';
@@ -40,6 +41,7 @@ export const ROW_SCHEMAS: Readonly<Record<string, z.ZodType>> = {
   files: KeptFile,
   jobs: Job,
   postings: KeptPosting,
+  board: KeptBoard,
   reads: KeptRead,
   tailorings: KeptTailoring,
   letters: KeptLetter,

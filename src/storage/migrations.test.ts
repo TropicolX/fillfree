@@ -239,6 +239,7 @@ describe('AppDb', () => {
     await db.open();
     expect(db.tables.map((table) => table.name).sort()).toEqual([
       'bank',
+      'board',
       'changes',
       'countedOnce',
       'files',

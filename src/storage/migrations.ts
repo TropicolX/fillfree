@@ -241,6 +241,8 @@ export const MIGRATIONS: readonly Migration[] = [
         );
     },
   },
+  // The job board's files for the places the person chose (SPEC 4.3b), and their index, by name.
+  { version: 29, stores: { board: 'name' } },
 ];
 
 /** Declares every version on `db`, oldest first. Call it in the constructor, before the db opens. */

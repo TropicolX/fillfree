@@ -54,14 +54,15 @@ export async function readBackup(file: Blob): Promise<ExportFile> {
 
 /**
  * Tables a backup leaves out, as fillfree fetches them again: each job's posting comes back with
- * the feed's next refresh, and their AI's closer reads and the resumes tailored to a job go with
- * the postings they're of. A restore empties them with the rest. The postings of jobs saved from
- * a page are kept, as nothing fetches them again. The day's totals, what they've counted once and
- * the reports this browser sent are its own, not the person's, so they never go with a backup to
- * another.
+ * the feed's next refresh and the job board's files with its own, and their AI's closer reads and
+ * the resumes tailored to a job go with the postings they're of. A restore empties them with the
+ * rest. The postings of jobs saved from a page are kept, as nothing fetches them again. The day's
+ * totals, what they've counted once and the reports this browser sent are its own, not the
+ * person's, so they never go with a backup to another.
  */
 const NOT_BACKED_UP: ReadonlySet<string> = new Set([
   'postings',
+  'board',
   'reads',
   'tailorings',
   'totals',
