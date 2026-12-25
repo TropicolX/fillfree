@@ -1,7 +1,7 @@
 import type { BankRepository } from '../../bank/repository';
 import type { ProfilesRepository } from '../../profiles/profiles-repository';
 import { asksOf, type PostingAsks } from '../../jobs/fit/asks';
-import { fitter, STRONG_FIT, type JobFit } from '../../jobs/fit/fit';
+import { fitter, STRONG_FIT, type FitPoint, type JobFit } from '../../jobs/fit/fit';
 import type { Job } from '../../jobs/job';
 import type { KeptPosting } from '../../jobs/postings';
 import { logger } from '../../lib/logger';
@@ -62,6 +62,8 @@ export interface Tally {
 export class FitScores {
   /** Each job asked for, by its id: its score, or null where it has none or isn't in yet. */
   private readonly scores = new Map<string, number | null>();
+  /** What fits of each job that fits well, for the one drawn as the best to say why. */
+  private readonly why = new Map<string, readonly FitPoint[]>();
   /** The jobs asked for whose postings are still being read. */
   private readonly pending = new Set<string>();
   private readonly listeners = new Set<() => void>();
@@ -88,8 +90,11 @@ export class FitScores {
       try {
         const parts = postings[at]?.parts ?? [];
         const asks = parts.length === 0 ? undefined : asksOf(job, parts);
-        const score = asks === undefined ? undefined : this.fit(asks)?.score;
-        if (score !== undefined) this.scores.set(job.id, score);
+        const fit = asks === undefined ? undefined : this.fit(asks);
+        if (fit !== undefined) {
+          this.scores.set(job.id, fit.score);
+          if (fit.score >= STRONG_FIT) this.why.set(job.id, fit.fits);
+        }
       } catch (error) {
         logger.warn('Jobs: a job’s fit wasn’t worked out', error);
       }
@@ -126,6 +131,11 @@ export class FitScores {
   /** A job's fit score, where it has one worked out. */
   of(id: string): number | undefined {
     return this.scores.get(id) ?? undefined;
+  }
+
+  /** What fits of a job that fits well, the strongest first: none for one that doesn't. */
+  whyOf(id: string): readonly FitPoint[] {
+    return this.why.get(id) ?? [];
   }
 
   /** For `useSyncExternalStore`: told each time more scores are in. */

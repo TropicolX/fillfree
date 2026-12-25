@@ -45,6 +45,13 @@ export function fitWords(point: FitPoint): string {
   }
 }
 
+/**
+ * The one thing to say of why a job fits, on its card in the list (DESIGN 7, "The best job set as
+ * the best job"): the words it asks for that they have, else the strongest thing that fits.
+ */
+export const whyFits = (fits: readonly FitPoint[]): FitPoint | undefined =>
+  fits.find(({ kind }) => kind === 'terms') ?? fits[0];
+
 /** What it asks for that the profile doesn't show, as a sentence: "A master's degree." */
 export function gapWords(gap: Gap): string {
   switch (gap.kind) {
