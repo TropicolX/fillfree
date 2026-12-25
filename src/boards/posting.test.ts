@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applicationOf, formAway, postingAt, thanksAt } from './posting';
+import { applicationOf, formAt, formAway, postingAt, thanksAt } from './posting';
 
 /* Made-up employers and jobs, at addresses shaped as each board's are. */
 
@@ -221,6 +221,31 @@ describe('a posting whose form is a page of its own', () => {
     expect(formAway('https://boards.greenhouse.io/northwindfreight/jobs/4417702')).toBeUndefined();
     expect(formAway('https://jobs.lever.co/brightwater')).toBeUndefined();
     expect(formAway('https://careers.example.com/jobs/4417702')).toBeUndefined();
+  });
+});
+
+describe('a job’s own form', () => {
+  it('is a form’s page on each board, and Greenhouse’s posting, which holds its form', () => {
+    for (const address of [
+      `https://jobs.lever.co/brightwater/${JOB}/apply`,
+      `https://jobs.ashbyhq.com/Kalmar%20Maritime/${JOB}/application`,
+      'https://apply.workable.com/parcel-studio/j/7C1D2E3F4A/apply/',
+      'https://job-boards.greenhouse.io/northwindfreight/jobs/4417702',
+    ]) {
+      expect(formAt(address), address).toBe(true);
+    }
+  });
+
+  it('isn’t a posting with its form elsewhere, the page after a send, a front page or another site', () => {
+    for (const address of [
+      `https://jobs.lever.co/brightwater/${JOB}`,
+      `https://jobs.lever.co/brightwater/${JOB}/thanks`,
+      'https://job-boards.greenhouse.io/northwindfreight/jobs/4417702/confirmation',
+      'https://job-boards.greenhouse.io/northwindfreight',
+      'https://careers.example.com/jobs/4417702',
+    ]) {
+      expect(formAt(address), address).toBe(false);
+    }
   });
 });
 

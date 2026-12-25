@@ -38,7 +38,7 @@ interface Frame {
  * default puts in nothing.
  */
 function looking(
-  tab: { id?: number; url?: string } | undefined,
+  tab: { id?: number; url?: string; pendingUrl?: string; status?: string } | undefined,
   frames: (attempt: number) => Frame[] = () => [{ frame: 'top', ...PAGE }],
   putIn: (tabId: number) => Promise<boolean> = () => Promise.resolve(false),
   toAllow: (tabId: number) => Promise<string | undefined> = () => Promise.resolve(undefined),
@@ -369,6 +369,24 @@ describe('looking at the tab beside the panel', () => {
 
     expect(await look).toEqual({ is: 'unread', tabId: 7 });
     expect(seen).toEqual({ asked: [[], [], []], waited: [150, 150] });
+  });
+
+  it('while the tab is still loading, an application page nobody answers on is loading, not unread', async () => {
+    const loading = { id: 7, pendingUrl: APPLICATION, status: 'loading' };
+    const { look } = looking(loading, () => []);
+    expect(await look).toEqual({ is: 'loading', tabId: 7 });
+
+    // Its script is there before the page has all come: it's read then.
+    const { look: early } = looking(loading);
+    expect(await early).toMatchObject({ is: 'application', tabId: 7 });
+
+    // Loaded, with still nobody there.
+    const { look: loaded } = looking({ id: 7, url: APPLICATION, status: 'complete' }, () => []);
+    expect(await loaded).toEqual({ is: 'unread', tabId: 7 });
+
+    // A page that isn't an application's says nothing of its loading.
+    const { look: other } = looking({ id: 7, status: 'loading' }, () => []);
+    expect(await other).toEqual({ is: 'elsewhere', tabId: 7 });
   });
 
   it('doesn’t ask again when a script answered and it went wrong', async () => {

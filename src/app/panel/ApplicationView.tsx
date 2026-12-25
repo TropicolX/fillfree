@@ -95,7 +95,7 @@ export function ApplicationView({
   seen,
   ...actions
 }: ApplicationActions & {
-  seen: Exclude<Seen, { is: 'looking' | 'elsewhere' | 'ask' | 'allow' }>;
+  seen: Exclude<Seen, { is: 'looking' | 'loading' | 'elsewhere' | 'ask' | 'allow' }>;
 }) {
   if (seen.is === 'unread') {
     return (
@@ -103,8 +103,7 @@ export function ApplicationView({
         title="fillfree can’t read this page yet."
         action={{ label: 'Load it again', onPress: actions.onReload }}
       >
-        It was open before fillfree was installed or updated. Load it again and fillfree can read
-        it. Anything typed into it will be cleared.
+        Load it again and fillfree can read it. Anything typed into it will be cleared.
       </ErrorState>
     );
   }
@@ -139,6 +138,7 @@ function Run({
     company,
     site,
     steps,
+    coming,
     proposed,
     run,
     filled,
@@ -313,7 +313,9 @@ function Run({
               it's read out as it changes; it takes no focus, as the person is on the page. */}
           <p role="status" className={sent === undefined ? styles['status'] : keptLine['saved']}>
             {sent === undefined ? (
-              easyApply ? (
+              coming === true ? (
+                'Waiting for the form to load…'
+              ) : easyApply ? (
                 'Nothing to fill here. Open Easy\u00a0Apply if it’s closed, then read it here.'
               ) : formElsewhere ? (
                 'This page is the job’s posting. Its form is on a page of its own.'
@@ -333,7 +335,7 @@ function Run({
             <Button variant="primary" onPress={onGoToForm}>
               Go to the application
             </Button>
-          ) : sent === undefined ? (
+          ) : sent === undefined && coming === true ? null : sent === undefined ? (
             <Button variant="secondary" onPress={onAgain}>
               {easyApply ? READ_EASY_APPLY : 'Read the page again'}
             </Button>
@@ -357,7 +359,7 @@ function Run({
             />
           )}
           {/* With no form to fill, what they're deciding is whether to apply. */}
-          {sent === undefined && fit !== undefined && <HowYouFit fit={fit} />}
+          {sent === undefined && coming !== true && fit !== undefined && <HowYouFit fit={fit} />}
         </>
       ) : (
         <>

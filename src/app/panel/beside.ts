@@ -22,6 +22,8 @@ export type Beside =
    * the tab named, where there's one showing.
    */
   | { is: 'elsewhere'; tabId?: number }
+  /** An application page the tab is still loading, with no script of fillfree's on it yet. */
+  | { is: 'loading'; tabId: number }
   /**
    * An application page with none of fillfree's script on it to answer: one that was open before
    * fillfree was installed or updated. Loading it again puts the script there.
@@ -65,6 +67,8 @@ interface Tab {
   url?: string;
   /** Where a tab still loading is going, before its address is there (Chrome's alone). */
   pendingUrl?: string;
+  /** Whether it's still loading its page: "loading", then "complete". */
+  status?: string;
   active?: boolean;
   windowId?: number;
 }
@@ -222,7 +226,7 @@ export const formOf = (frames: readonly FrameRead[]): FrameRead | undefined =>
  * The browser puts fillfree's script in a page once the page has settled, which can be a moment
  * after the tab says it has loaded, so when no script answers the tab is asked again: three
  * times in all for an application page, before it counts as one opened before fillfree was
- * there; twice for any other, which most often just has no form on it. On a site the person
+ * there, or as loading while its tab says it is; twice for any other, which most often just has no form on it. On a site the person
  * allowed, nothing put the script in: it goes in as the first ask finds nobody, and the page is
  * read again at once. A page there with no form is elsewhere. Beside a form on a site the person
  * hasn't allowed, which the browser shows fillfree for a press of its icon, the panel asks.
@@ -282,7 +286,9 @@ export async function lookBeside({
       if (await putIn(tab.id)) continue;
     }
     if (attempt >= asks) {
-      if (itsOwnPage) return { is: 'unread', tabId: tab.id };
+      if (itsOwnPage) {
+        return { is: tab.status === 'loading' ? 'loading' : 'unread', tabId: tab.id };
+      }
       const address = url === undefined ? undefined : await toAllow(tab.id);
       return address === undefined
         ? { is: 'elsewhere', tabId: tab.id }
