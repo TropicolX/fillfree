@@ -7,6 +7,7 @@ import {
   interviewWords,
   isQuiet,
   offersInterviewing,
+  quietSince,
   sentByJob,
   sinceWords,
   stepNote,
@@ -161,6 +162,16 @@ describe('an application’s card', () => {
 });
 
 describe('an application gone quiet', () => {
+  it('says when there was last word of it: the day it came there, or its last interview’s end if later', () => {
+    const since = (interviews: Card['interviews'] = []) =>
+      quietSince({ stage: 'interviewing', came: at(3), interviews }, now);
+    const interview = (day: number) => ({ start: at(day, 10), end: at(day, 11) });
+    expect(since()).toBe(at(3));
+    expect(since([interview(8), interview(5)])).toBe(at(8, 11));
+    expect(since([interview(2)])).toBe(at(3));
+    expect(since([interview(20)])).toBeUndefined();
+  });
+
   const now = new Date(2026, 11, 25, 9).getTime();
   const at = (day: number, hour = 15) => new Date(2026, 11, day, hour).getTime();
   const quiet = (stage: Card['stage'], came: number, interviews?: Card['interviews']) =>

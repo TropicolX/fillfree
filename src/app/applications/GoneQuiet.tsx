@@ -107,8 +107,8 @@ function Block({
     wasOpen.current = open;
   }, [open]);
   return (
-    <div ref={block} data-glide className={styles['quiet']}>
-      <p className={styles['body']}>{quietWords(company, since, now)}</p>
+    <div ref={block} data-glide data-noting={open || undefined} className={styles['quiet']}>
+      <p className={styles['quietSince']}>{quietWords(company, since, now)}</p>
       {open ? (
         note
       ) : (
