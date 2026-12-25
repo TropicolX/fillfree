@@ -8,6 +8,7 @@ import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { ShownAt } from '../../errors/Failure';
 import { ApplicationRecord, type Contact, type Stage, type Step } from '../../tracker/record';
+import { withMotion } from '../../ui/browser-test-motion';
 import { Toasts } from '../../ui/components/Toast';
 import type { Live } from '../live';
 import { shortDay } from '../short-day';
@@ -251,6 +252,27 @@ describe('an application gone quiet, on its page', () => {
     await userEvent.click(steps().getByRole('button', { name: 'Cancel' }));
     await expect.element(note()).not.toBeInTheDocument();
     await expect.element(write()).toHaveFocus();
+  });
+
+  it('opens down to its note with what’s under it, so nothing is drawn over the note', async () => {
+    await withMotion();
+    show({ over: { contacts: [AMA] } });
+    await expect.element(write()).toBeVisible();
+
+    await userEvent.click(write());
+    await expect.element(note()).toBeVisible();
+
+    const card = quiet().element().closest('[data-glide]');
+    await expect
+      .poll(
+        () =>
+          (card?.getAnimations() ?? [])
+            .flatMap((each) =>
+              each.effect instanceof KeyframeEffect ? each.effect.getKeyframes() : [],
+            )
+            .filter((frame) => frame['clipPath'] !== undefined).length,
+      )
+      .toBe(2);
   });
 
   it('closes a note as its contact, or their email, goes, leaving the keyboard where it is', async () => {
