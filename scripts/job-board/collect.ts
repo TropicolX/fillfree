@@ -33,19 +33,21 @@ const namesSomewhere = ({ countries, regions }: Where) => countries.length + reg
 const whereAre = (places: readonly string[]) => whereIn(places.join('\n'));
 
 /**
- * Where a job is: its places, in its employer's words, and what they say. Where they name nowhere
- * ("Hybrid", "Remote"), it's where the offices it's filed under are; and those are shown for its
- * places, unless it can be done from home.
+ * Where a job is: its places, in its employer's words, and the countries its list gives for them, or
+ * else what they say. Where they name nowhere ("Hybrid", "Remote"), it's where the offices it's
+ * filed under are; and those are shown for its places, unless it can be done from home.
  */
 function whereOf({
   place,
   places,
+  countries: given,
   offices = [],
   workplace,
 }: Listed): Where & Pick<BoardJob, 'places'> {
   const said = places ?? (place === '' ? [] : [place]);
   const where = whereAre(said);
   const remote = where.remote || workplace === 'remote';
+  if (given !== undefined) return { countries: [...given], regions: [], remote, places: said };
   if (namesSomewhere(where)) return { ...where, remote, places: said };
   const { countries, regions } = whereAre(offices);
   return { countries, regions, remote, places: remote || offices.length === 0 ? said : offices };
@@ -88,12 +90,13 @@ export interface Collected {
   failed: ReadonlyMap<string, string>;
 }
 
-/** An employer's software jobs, or why there are none to give. */
+/** What an employer's board lists, and what the employer is called, or why there's none to give. */
 async function read(
   { board, name, eu, company }: OnBoard & { company?: string | undefined },
   ask: Ask,
 ): Promise<
-  { jobs: BoardJob[]; company: string | undefined } | Exclude<Answer, { kind: 'answered' }>
+  | { listed: Listed[]; company: string; said: string | undefined }
+  | Exclude<Answer, { kind: 'answered' }>
 > {
   const at = listAt(board, name, eu === true);
   if (at === undefined) return { kind: 'failed', why: 'no list to ask for' };
@@ -103,7 +106,7 @@ async function read(
   const listed = readList(board, answer.data);
   if (listed === undefined) return { kind: 'failed', why: 'a list in another shape' };
   const said = namedInList(answer.data);
-  return { jobs: softwareJobs(listed, said ?? company ?? shownName(name)), company: said };
+  return { listed, company: said ?? company ?? shownName(name), said };
 }
 
 /** A board's jobs as they are now, each with when it was first read there. */
@@ -114,6 +117,14 @@ function sinceFound(jobs: readonly BoardJob[], last: Held | undefined, now: numb
     return foundAt === undefined ? one : { ...one, foundAt };
   });
 }
+
+/** What a board holds now, from the jobs it lists and what it held the last time. */
+export const heldNow = (
+  listed: readonly Listed[],
+  company: string,
+  last: Held | undefined,
+  now: number,
+): Held => ({ readAt: now, jobs: sinceFound(softwareJobs(listed, company), last, now) });
 
 /** Reads each employer's board, keeping what it held before where it can't be read. */
 export async function collect(
@@ -130,9 +141,9 @@ export async function collect(
   const gone: string[] = [];
   const failed = new Map<string, string>();
   for (const { key, came } of answers) {
-    if ('jobs' in came) {
-      held.set(key, { readAt: now, jobs: sinceFound(came.jobs, before.get(key), now) });
-      if (came.company !== undefined) companies.set(key, came.company);
+    if ('listed' in came) {
+      held.set(key, heldNow(came.listed, came.company, before.get(key), now));
+      if (came.said !== undefined) companies.set(key, came.said);
     } else if (came.kind === 'gone') gone.push(key);
     else {
       failed.set(key, came.why);
@@ -142,3 +153,11 @@ export async function collect(
   }
   return { held, companies, gone, failed };
 }
+
+/** What came of reading two lots of boards, as of one. */
+export const together = (one: Collected, other: Collected): Collected => ({
+  held: new Map([...one.held, ...other.held]),
+  companies: new Map([...one.companies, ...other.companies]),
+  gone: [...one.gone, ...other.gone],
+  failed: new Map([...one.failed, ...other.failed]),
+});

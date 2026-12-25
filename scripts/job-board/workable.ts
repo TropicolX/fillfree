@@ -1,0 +1,152 @@
+import type { Listed } from '../../src/boards/lookup';
+import { postingAt } from '../../src/boards/posting';
+import { Employer } from '../../src/feed/employer-board';
+import { factsOf, momentOf } from '../../src/jobs/facts';
+import { ASKED_BY, type Ask } from './ask';
+import { keyOf, type Held } from './collect';
+import { namedInList } from './company';
+import { isSoftware } from './software';
+
+/*
+ * Workable's feed: every job on its own job board, in one file it makes for other boards to read.
+ * It's written again every hour, and may be fetched no more often than that. Employer by employer,
+ * its boards stop answering after a few hundred, and there are thousands. An employer can keep its
+ * jobs out of it, so the boards of those that aren't in it are still asked.
+ */
+const FEED = 'https://www.workable.com/boards/workable.xml';
+/** How long it has to come whole, in milliseconds: it's more than a hundred megabytes. */
+const LONGEST = 10 * 60 * 1000;
+
+/** The feed as it comes, a piece at a time. */
+export type Feed = () => Promise<AsyncIterable<string>>;
+
+/** An employer in the feed, by its own name, and its software jobs. */
+interface InFeed {
+  company: string;
+  jobs: Listed[];
+}
+
+/** The same, once it's known by its board's name too. */
+export interface Fed {
+  employer: Employer;
+  jobs: Listed[];
+}
+
+/** Asks for the feed, which Workable gives only compressed. */
+export async function workableFeed(send: typeof fetch = fetch): Promise<AsyncIterable<string>> {
+  const answer = await send(FEED, {
+    headers: { 'accept-encoding': 'gzip', 'user-agent': ASKED_BY },
+    signal: AbortSignal.timeout(LONGEST),
+  });
+  if (!answer.ok || answer.body === null) throw new Error(`HTTP ${String(answer.status)}`);
+  return answer.body.pipeThrough(new TextDecoderStream());
+}
+
+/** Each job's part of the feed. One cut short is an error: the jobs not in it would look closed. */
+async function* partsOf(feed: AsyncIterable<string>): AsyncGenerator<string> {
+  let rest = '';
+  for await (const piece of feed) {
+    const parts = (rest + piece).split('</job>');
+    rest = parts.pop() ?? '';
+    yield* parts;
+  }
+  if (!rest.includes('</source>')) throw new Error('it was cut short');
+}
+
+/** What a job's part says under a name, or nothing. */
+const said = (part: string, name: string): string =>
+  new RegExp(`<${name}>\\s*<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>`).exec(part)?.[1]?.trim() ?? '';
+
+/** What each of its employers' keys starts with. */
+const OURS = 'workable:';
+
+/** Countries' names, by their codes. */
+const COUNTRIES = new Intl.DisplayNames('en', { type: 'region' });
+
+/** Reads the feed for its software jobs, by employer: a job in several places is in it for each. */
+async function employersIn(feed: AsyncIterable<string>): Promise<InFeed[]> {
+  const employers = new Map<string, { company: string; jobs: Map<string, Listed> }>();
+  let read = 0;
+  for await (const part of partsOf(feed)) {
+    const title = said(part, 'title');
+    const job = said(part, 'referencenumber');
+    const company = namedInList({ name: said(part, 'company') });
+    if (title === '' || job === '' || company === undefined) continue;
+    read += 1;
+    if (!isSoftware(title)) continue;
+    const code = said(part, 'country');
+    const country = /^[A-Z]{2}$/.test(code) ? [code] : [];
+    const names = country.map((one) => COUNTRIES.of(one) ?? one);
+    const place = [said(part, 'city'), said(part, 'state'), ...names]
+      .filter((one) => one !== '')
+      .join(', ');
+    // Two employers can go by one name, and each has a site of its own.
+    const key = `${company}\n${said(part, 'website')}`;
+    const employer = employers.get(key) ?? { company, jobs: new Map<string, Listed>() };
+    employers.set(key, employer);
+    const before = employer.jobs.get(job);
+    const countries = [...new Set([...(before?.countries ?? []), ...country])];
+    employer.jobs.set(job, {
+      job,
+      title,
+      place: before?.place ?? place,
+      places: [...new Set([...(before?.places ?? []), place])].filter((one) => one !== ''),
+      ...(countries.length > 0 && { countries }),
+      ...factsOf({
+        postedAt: momentOf(said(part, 'date')),
+        workplace: said(part, 'remote') === 'true' ? 'remote' : undefined,
+      }),
+      posting: [{ markup: said(part, 'description') }],
+    });
+  }
+  if (read === 0) throw new Error('it had no job in it that could be read');
+  return [...employers.values()].map(({ company, jobs }) => ({
+    company,
+    jobs: [...jobs.values()],
+  }));
+}
+
+/** When an employer's newest job was posted. */
+const newestOf = ({ jobs }: InFeed) => Math.max(...jobs.map(({ postedAt = 0 }) => postedAt));
+
+/**
+ * The employers in Workable's feed with software jobs, by key (`keyOf`). The feed doesn't give the
+ * name an employer's board goes by, but a job's short address leads to it, so it's asked for once,
+ * by the employer's newest job: after that, the jobs held under it tell whose they are. Where it
+ * can't be had this time, the employer is left out until it can.
+ */
+export async function fromWorkable(
+  feed: Feed,
+  before: ReadonlyMap<string, Held>,
+  ask: Ask,
+): Promise<Map<string, Fed>> {
+  const known = new Map<string, string>();
+  for (const [key, { jobs }] of before) {
+    if (!key.startsWith(OURS)) continue;
+    for (const { job } of jobs) known.set(job, key.slice(OURS.length));
+  }
+  const nameOf = async ({ jobs }: InFeed): Promise<string | undefined> => {
+    const held = jobs.find(({ job }) => known.has(job));
+    if (held !== undefined) return known.get(held.job);
+    const [newest] = jobs.toSorted((a, b) => (b.postedAt ?? 0) - (a.postedAt ?? 0));
+    if (newest === undefined) return undefined;
+    const led = await ask(`https://apply.workable.com/j/${newest.job}`, 'lead');
+    if (led.kind !== 'answered' || typeof led.data !== 'string') return undefined;
+    return Employer.shape.name.safeParse(postingAt(led.data)?.company).data;
+  };
+  // Whoever posted last is asked for first, as the rest may have to wait for another run.
+  const employers = (await employersIn(await feed())).sort((a, b) => newestOf(b) - newestOf(a));
+  const names = await Promise.all(employers.map(nameOf));
+  const fed = new Map<string, Fed>();
+  employers.forEach(({ company, jobs }, at) => {
+    const name = names[at];
+    if (name === undefined) return;
+    const employer: Employer = { board: 'workable', name, company };
+    const same = fed.get(keyOf(employer));
+    fed.set(
+      keyOf(employer),
+      same ? { ...same, jobs: [...same.jobs, ...jobs] } : { employer, jobs },
+    );
+  });
+  return fed;
+}

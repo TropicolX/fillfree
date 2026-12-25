@@ -5,7 +5,7 @@
  * is told from a board that didn't answer, since only the first has no jobs to show.
  */
 
-/** What came of asking a board: a list's data, or a page's HTML. */
+/** What came of asking a board: a list's data, a page's HTML, or where an address leads. */
 export type Answer =
   | { kind: 'answered'; data: unknown }
   /** The board has no such employer, or no longer. */
@@ -13,8 +13,14 @@ export type Answer =
   /** It didn't answer, or not with a list, however often it was asked. */
   | { kind: 'failed'; why: string };
 
-/** Asks a board for an employer's list, or for a page of its own. */
-export type Ask = (address: string, what?: 'list' | 'page') => Promise<Answer>;
+/** An employer's list, a page of its own, or where one of its addresses leads. */
+export type Asked = 'list' | 'page' | 'lead';
+
+/** Asks a board for one of those. */
+export type Ask = (address: string, what?: Asked) => Promise<Answer>;
+
+/** Who the boards are told is asking. */
+export const ASKED_BY = 'job-board-collector/1.0';
 
 /** How a host is asked: the least time between two requests, in milliseconds, and how many at once. */
 export interface Pace {
@@ -115,13 +121,16 @@ function askedToWait(answer: Response): number | undefined {
   return Number.isNaN(ms) ? undefined : Math.min(ms, LONGEST_WAIT);
 }
 
-async function once(address: string, what: 'list' | 'page', send: typeof fetch): Promise<Try> {
+async function once(address: string, what: Asked, send: typeof fetch): Promise<Try> {
   const accept = what === 'list' ? 'application/json' : 'text/html';
   try {
     const answer = await send(address, {
-      headers: { accept, 'user-agent': 'job-board-collector/1.0' },
+      headers: { accept, 'user-agent': ASKED_BY },
+      ...(what === 'lead' && { redirect: 'manual' }),
       signal: AbortSignal.timeout(ANSWER_WAIT),
     });
+    const lead = answer.headers.get('location');
+    if (lead !== null) return { kind: 'answered', data: new URL(lead, address).href };
     if (answer.ok) {
       const data: unknown = await (what === 'list' ? answer.json() : answer.text());
       return { kind: 'answered', data };
