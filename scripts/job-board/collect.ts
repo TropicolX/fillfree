@@ -88,12 +88,13 @@ export interface Collected {
   failed: ReadonlyMap<string, string>;
 }
 
-/** An employer's software jobs, or why there are none to give. */
+/** What an employer's board lists, and what the employer is called, or why there's none to give. */
 async function read(
   { board, name, eu, company }: OnBoard & { company?: string | undefined },
   ask: Ask,
 ): Promise<
-  { jobs: BoardJob[]; company: string | undefined } | Exclude<Answer, { kind: 'answered' }>
+  | { listed: Listed[]; company: string; said: string | undefined }
+  | Exclude<Answer, { kind: 'answered' }>
 > {
   const at = listAt(board, name, eu === true);
   if (at === undefined) return { kind: 'failed', why: 'no list to ask for' };
@@ -103,7 +104,7 @@ async function read(
   const listed = readList(board, answer.data);
   if (listed === undefined) return { kind: 'failed', why: 'a list in another shape' };
   const said = namedInList(answer.data);
-  return { jobs: softwareJobs(listed, said ?? company ?? shownName(name)), company: said };
+  return { listed, company: said ?? company ?? shownName(name), said };
 }
 
 /** A board's jobs as they are now, each with when it was first read there. */
@@ -114,6 +115,14 @@ function sinceFound(jobs: readonly BoardJob[], last: Held | undefined, now: numb
     return foundAt === undefined ? one : { ...one, foundAt };
   });
 }
+
+/** What a board holds now, from the jobs it lists and what it held the last time. */
+export const heldNow = (
+  listed: readonly Listed[],
+  company: string,
+  last: Held | undefined,
+  now: number,
+): Held => ({ readAt: now, jobs: sinceFound(softwareJobs(listed, company), last, now) });
 
 /** Reads each employer's board, keeping what it held before where it can't be read. */
 export async function collect(
@@ -130,9 +139,9 @@ export async function collect(
   const gone: string[] = [];
   const failed = new Map<string, string>();
   for (const { key, came } of answers) {
-    if ('jobs' in came) {
-      held.set(key, { readAt: now, jobs: sinceFound(came.jobs, before.get(key), now) });
-      if (came.company !== undefined) companies.set(key, came.company);
+    if ('listed' in came) {
+      held.set(key, heldNow(came.listed, came.company, before.get(key), now));
+      if (came.said !== undefined) companies.set(key, came.said);
     } else if (came.kind === 'gone') gone.push(key);
     else {
       failed.set(key, came.why);

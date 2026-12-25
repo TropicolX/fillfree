@@ -3,8 +3,9 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { Answer } from './ask';
-import { run } from './run';
+import type { Answer, Ask } from './ask';
+import { run as runWith } from './run';
+import type { Feed } from './workable';
 
 const NOW = Date.parse('2027-03-01T09:00:00Z');
 const EMPLOYERS = ['northwind', 'harbour', 'brightwater'].map((name) => ({
@@ -12,6 +13,10 @@ const EMPLOYERS = ['northwind', 'harbour', 'brightwater'].map((name) => ({
   name,
   company: name,
 }));
+
+/** Workable's feed, on a day it can't be had. */
+const NO_FEED: Feed = () => Promise.reject(new Error('HTTP 429'));
+const run = (to: string, ask: Ask, now: number, feed = NO_FEED) => runWith(to, ask, now, feed);
 
 let folder = '';
 beforeEach(() => {
@@ -48,6 +53,7 @@ describe('a run', () => {
     expect(said.split('\n')).toEqual([
       '3 employers, 0 left for later: 1 with a board, 1 gone (1 taken out), ' +
         '1 that couldn’t be read (0 kept from before)',
+      'Workable’s feed couldn’t be read: HTTP 429',
       '2 software jobs',
       '  HTTP 503: 1, such as ashby:harbour',
     ]);
@@ -101,6 +107,61 @@ describe('a run', () => {
     expect(JSON.parse(readFileSync(at, 'utf8'))).toEqual([
       { board: 'ashby', name: 'northwind', company: 'Northwind Freight' },
     ]);
+  });
+
+  it('takes Workable’s employers from its feed, and asks the boards of the rest', async () => {
+    const at = join(folder, 'employers.json');
+    const onWorkable = (name: string) => ({ board: 'workable', name });
+    writeFileSync(at, JSON.stringify([onWorkable('northwind'), onWorkable('harbour')]));
+    /** The feed with these employers' jobs, each by its ID. */
+    const feedOf =
+      (jobs: Record<string, string>): Feed =>
+      () => {
+        const parts = Object.entries(jobs).map(
+          ([job, company]) =>
+            `<job><title><![CDATA[Software Engineer]]></title><referencenumber><![CDATA[${job}]]>` +
+            `</referencenumber><company><![CDATA[${company}]]></company></job>`,
+        );
+        const feed = new Blob([`<source>${parts.join('')}</source>`]).stream();
+        return Promise.resolve(feed.pipeThrough(new TextDecoderStream()));
+      };
+    const asked: string[] = [];
+    const boards: Ask = (address, what) => {
+      asked.push(address.replace('https://apply.workable.com', ''));
+      const name = address.endsWith('AAA1') ? 'northwind' : 'brightwater';
+      const data = what === 'lead' ? `https://apply.workable.com/${name}/j/1` : { jobs: [] };
+      return Promise.resolve({ kind: 'answered', data });
+    };
+
+    const both = feedOf({ AAA1: 'Northwind Freight', BBB1: 'Brightwater' });
+    expect(await run(folder, boards, NOW, both)).toContain(
+      '2 in Workable’s feed, 1 of them new\n2 software jobs',
+    );
+    expect(asked).toEqual(['/j/AAA1', '/j/BBB1', '/api/v1/widget/accounts/harbour?details=true']);
+    expect(JSON.parse(readFileSync(at, 'utf8'))).toEqual([
+      { ...onWorkable('northwind'), company: 'Northwind Freight' },
+      onWorkable('harbour'),
+      { ...onWorkable('brightwater'), company: 'Brightwater' },
+    ]);
+    const jobOf = (job: string, foundAt: number): unknown[] => [
+      expect.objectContaining({ job, foundAt }),
+    ];
+    expect(held()).toEqual({
+      'workable:harbour': { readAt: NOW, jobs: [] },
+      'workable:northwind': { readAt: NOW, jobs: jobOf('AAA1', NOW) },
+      'workable:brightwater': { readAt: NOW, jobs: jobOf('BBB1', NOW) },
+    });
+
+    // One no longer in it may only have left it, so its own board is asked.
+    asked.length = 0;
+    expect(await run(folder, boards, NOW + 1000, feedOf({ AAA1: 'Northwind Freight' }))).toContain(
+      '3 employers, 1 left for later: 1 with a board',
+    );
+    expect(asked).toEqual(['/api/v1/widget/accounts/brightwater?details=true']);
+    expect(held()).toMatchObject({
+      'workable:northwind': { readAt: NOW + 1000, jobs: jobOf('AAA1', NOW) },
+      'workable:brightwater': { readAt: NOW + 1000, jobs: [] },
+    });
   });
 
   it('leaves a board with no software jobs for a day, and keeps it as it was', async () => {
@@ -160,9 +221,12 @@ describe('pnpm jobs:collect', () => {
       scripts: Record<string, string>;
     };
     const [node = '', ...args] = (scripts['jobs:collect'] ?? '').split(' ');
+    // With no network, so nobody is asked for anything.
+    const offline = "globalThis.fetch = () => Promise.reject(new TypeError('offline'))";
+    args.unshift('--import', `data:text/javascript,${encodeURIComponent(offline)}`);
     expect(node).toBe('node');
     const said = execFileSync(process.execPath, [...args, folder], { cwd: root, encoding: 'utf8' });
-    expect(said).toContain('0 software jobs');
+    expect(said).toContain('Workable’s feed couldn’t be read: offline\n0 software jobs');
     expect(held()).toEqual({});
   });
 });

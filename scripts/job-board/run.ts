@@ -5,34 +5,67 @@
 // hold is written to `held.json` beside it, by `keyOf`, and read back the next time, for the boards
 // that can't be read then. Employers whose boards are gone are taken out of `employers.json`.
 // It asks for three hours at most, those with jobs first (`due.ts`): the rest wait for the next run.
+// Workable's employers come from its feed (`workable.ts`), new ones too, and only the boards of those
+// not in it are asked.
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { boardAsker } from './ask';
-import { collect, keyOf } from './collect';
+import { boardAsker, type Ask } from './ask';
+import { collect, heldNow, keyOf } from './collect';
 import { dueNow } from './due';
 import { readHeld, readKnown, stillKnown, withNames, writeKnown, writeWhole } from './known';
+import { fromWorkable, workableFeed, type Fed, type Feed } from './workable';
 
 /** How long a run goes on asking: what it has read is written only once it's done. */
 const LONGEST = 3 * 60 * 60 * 1000;
 
 /** Reads the boards of a folder's employers, writes what they hold, and says how it went. */
-export async function run(folder: string, ask = boardAsker(), now = Date.now()): Promise<string> {
+export async function run(
+  folder: string,
+  ask: Ask = boardAsker(),
+  now = Date.now(),
+  feed: Feed = workableFeed,
+): Promise<string> {
   const to = join(folder, 'held.json');
-  const employers = readKnown(folder);
+  const known = readKnown(folder);
   // Going on with none would empty what's held.
-  if (employers === undefined) throw new Error('No employers.json there: pnpm jobs:find makes it');
+  if (known === undefined) throw new Error('No employers.json there: pnpm jobs:find makes it');
   // One that's no longer among them wouldn't be read again, and its jobs would never close.
-  const listed = new Set(employers.map(keyOf));
+  const listed = new Set(known.map(keyOf));
   const before = new Map([...readHeld(folder)].filter(([key]) => listed.has(key)));
-  const due = dueNow(employers, before, now);
+
+  // Without it, its employers' boards are asked as any other's are.
+  let unread: string | undefined;
+  const fed = await fromWorkable(feed, before, ask).catch((error: unknown) => {
+    unread = error instanceof Error ? error.message : 'unknown';
+    return new Map<string, Fed>();
+  });
+  const fresh = [...fed.values()].filter(({ employer }) => !listed.has(keyOf(employer)));
+  const employers = [...known, ...fresh.map(({ employer }) => employer)];
+  const due = dueNow(
+    employers.filter((employer) => !fed.has(keyOf(employer))),
+    before,
+    now,
+  );
   const collected = await collect(due, before, ask, now);
   const { gone, failed } = collected;
   const asked = new Set(due.map(keyOf));
-  const left = [...before].filter(([key]) => !asked.has(key));
-  const held = new Map([...left, ...collected.held]);
+  const left = [...before].filter(([key]) => !asked.has(key) && !fed.has(key));
+  const fromFeed = [...fed].map(
+    ([key, { employer, jobs }]) =>
+      [key, heldNow(jobs, employer.company, before.get(key), now)] as const,
+  );
+  const held = new Map([...left, ...collected.held, ...fromFeed]);
   writeWhole(to, Object.fromEntries(held));
-  const known = await withNames(stillKnown(employers, collected, before, now), collected, ask);
-  writeKnown(folder, known);
+  const companies = new Map([
+    ...collected.companies,
+    ...[...fed].map(([key, { employer }]) => [key, employer.company] as const),
+  ]);
+  const still = await withNames(
+    stillKnown(employers, collected, before, now),
+    { held, companies },
+    ask,
+  );
+  writeKnown(folder, still);
 
   const jobs = [...held.values()].flatMap((board) => board.jobs);
   const kept = [...failed.keys()].filter((key) => held.has(key)).length;
@@ -40,8 +73,11 @@ export async function run(folder: string, ask = boardAsker(), now = Date.now()):
   return [
     `${String(employers.length)} employers, ${String(left.length)} left for later: ` +
       `${String(collected.held.size)} with a board, ` +
-      `${String(gone.length)} gone (${String(employers.length - known.length)} taken out), ` +
+      `${String(gone.length)} gone (${String(employers.length - still.length)} taken out), ` +
       `${String(failed.size)} that couldn’t be read (${String(kept)} kept from before)`,
+    unread === undefined
+      ? `${String(fed.size)} in Workable’s feed, ${String(fresh.length)} of them new`
+      : `Workable’s feed couldn’t be read: ${unread}`,
     `${String(jobs.length)} software jobs`,
     ...[...reasons].map(
       ([why, keys]) => `  ${why}: ${String(keys.length)}, such as ${keys.slice(0, 3).join(', ')}`,

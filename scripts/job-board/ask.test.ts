@@ -53,6 +53,18 @@ describe('boardAsker', () => {
     );
   });
 
+  it('says where an address leads, and goes no further', async () => {
+    const { send } = host(status(301, { location: '/harbour/jobs/1' }));
+    expect(await boardAsker(send)(at('short'), 'lead')).toEqual({
+      kind: 'answered',
+      data: `https://${HOST}/harbour/jobs/1`,
+    });
+    expect(send).toHaveBeenCalledExactlyOnceWith(
+      at('short'),
+      expect.objectContaining({ redirect: 'manual' }),
+    );
+  });
+
   it('gives a page as it’s written', async () => {
     const send = vi.fn(() => Promise.resolve(new Response('<title>Harbour</title>')));
     expect(await boardAsker(send)(at('harbour'), 'page')).toEqual({
