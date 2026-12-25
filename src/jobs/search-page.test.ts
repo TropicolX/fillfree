@@ -71,6 +71,7 @@ const greenhouse = (...jobs: [number, string][]) => ({
 });
 const page = (url: string) => ({ url, title: '' });
 const POSTING = 'https://job-boards.greenhouse.io/northwind-careers/jobs/4417702';
+const FORM = 'https://job-boards.greenhouse.io/embed/job_app?for=northwind-careers&token=4417702';
 const NORTHWIND = 'https://boards-api.greenhouse.io/v1/boards/northwind-careers/jobs';
 const at = () => 5_000;
 
@@ -87,7 +88,7 @@ describe('a job’s page, found with the person’s AI’s web search', () => {
         job: '4417702',
         applying: true,
       },
-      address: POSTING,
+      address: FORM,
       from: 'search',
       at: 5_000,
     });
@@ -122,7 +123,7 @@ describe('a job’s page, found with the person’s AI’s web search', () => {
 
     expect(await searchedPage(listing(), ai, send, at)).toMatchObject({
       state: 'found',
-      address: POSTING,
+      address: FORM,
     });
   });
 
