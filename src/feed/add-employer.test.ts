@@ -51,6 +51,18 @@ describe('an employer added from its jobs page', () => {
     });
   });
 
+  it('can have a name with a space on its board, as some do on Ashby', async () => {
+    const send = boards([
+      'https://api.ashbyhq.com/posting-api/job-board/northwind%20freight?includeCompensation=true',
+    ]);
+
+    expect(await employerAt('https://jobs.ashbyhq.com/northwind%20freight', send)).toEqual({
+      is: 'employer',
+      employer: { board: 'ashby', name: 'northwind freight', company: 'Northwind Freight' },
+      open: 0,
+    });
+  });
+
   it('comes with how many jobs its board lists', async () => {
     const send = boards(['https://api.lever.co/v0/postings/northwind-freight?mode=json'], 14);
 
@@ -67,6 +79,7 @@ describe('an employer added from its jobs page', () => {
       { is: 'not-a-board' },
     );
     expect(await employerAt('not an address at all', send)).toEqual({ is: 'not-a-board' });
+    expect(await employerAt('https://jobs.ashbyhq.com/%20', send)).toEqual({ is: 'not-a-board' });
     expect(await employerAt('https://jobs.ashbyhq.com/nobody-here', send)).toEqual({
       is: 'no-answer',
     });

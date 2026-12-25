@@ -264,6 +264,20 @@ describe('an employer’s own board, as a source of the feed', () => {
     );
   });
 
+  it('links to the pages of an employer whose name has a space', async () => {
+    const list =
+      'https://api.ashbyhq.com/posting-api/job-board/northwind%20freight?includeCompensation=true';
+    const { send } = network({ [list]: { jobs: [{ id: 'fp-1', title: 'Fleet Planner' }] } });
+
+    const [only] = await employerBoard({
+      board: 'ashby',
+      ...NORTHWIND,
+      name: 'northwind freight',
+    }).jobs(send);
+
+    expect(only?.listing).toBe('https://jobs.ashbyhq.com/northwind%20freight/fp-1');
+  });
+
   it('links to Greenhouse’s EU pages for an employer there, whose list is with all the others', async () => {
     const list = 'https://boards-api.greenhouse.io/v1/boards/northwind-freight/jobs';
     const { send } = network({ [list]: { jobs: [{ id: 4417702, title: 'Fleet Planner' }] } });

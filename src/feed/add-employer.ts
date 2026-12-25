@@ -13,7 +13,7 @@ const FEED_BOARDS = new Set<string>(['greenhouse', 'lever', 'ashby', 'workable']
 /** An employer's name in a board's address, as words: `northwind-freight` is "Northwind Freight". */
 const shownName = (name: string) =>
   name
-    .split(/[-_.]+/)
+    .split(/[-_.\s]+/)
     .filter((word) => word !== '')
     .map((word) => `${word.charAt(0).toUpperCase()}${word.slice(1)}`)
     .join(' ');
