@@ -56,18 +56,19 @@ export async function boardIndex(db: AppDb): Promise<BoardIndex | undefined> {
 /**
  * Brings the files kept up to what's hosted, for the places the person chose: asks for the ones that
  * aren't here, and lets go of the ones no longer named. A place whose files can't be had keeps those
- * it had, and is asked for again the next time.
+ * it had, and is asked for again the next time. Gives whether every place's could be had.
  */
 export async function refreshBoard(
   db: AppDb,
   places: readonly string[],
   send: typeof fetch = fetch,
-): Promise<void> {
+): Promise<boolean> {
   // The index keeps its name, so the browser asks whether its copy is still right.
   const index = BoardIndex.parse(await (await ask(send, INDEX, 'no-cache')).json());
   const before = await boardIndex(db);
   const here = new Set(await db.board.toCollection().primaryKeys());
   const came: KeptBoard[] = [];
+  let all = true;
   for (const place of places) {
     try {
       const [whole, changes] = await Promise.all(
@@ -86,6 +87,7 @@ export async function refreshBoard(
       }
     } catch (error) {
       logger.warn('Job board: a place’s files couldn’t be had', place, error);
+      all = false;
       const had = before?.places[place];
       if (had !== undefined) index.places[place] = had;
     }
@@ -94,11 +96,12 @@ export async function refreshBoard(
   const named = new Set([INDEX, ...places.flatMap((place) => filesOf(index, place))]);
   const gone = [...here].filter((name) => !named.has(name));
   // Whoever is showing them would read them all again.
-  if (index.at === before?.at && came.length === 0 && gone.length === 0) return;
+  if (index.at === before?.at && came.length === 0 && gone.length === 0) return all;
   await db.transaction('rw', db.board, async () => {
     await db.board.bulkDelete(gone);
     await db.board.bulkPut([...came, { name: INDEX, index }]);
   });
+  return all;
 }
 
 /** A place's jobs as they were at the last refresh. Nothing where its files aren't here yet. */

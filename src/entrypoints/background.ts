@@ -169,7 +169,7 @@ export default defineBackground(() => {
     chosen: () => settings.get('boardPlaces'),
     refresh: (places) => refreshBoard(getDb(), places),
   });
-  listen(BoardNews, { boardWanted: async () => ({ reached: await wantBoard() }) });
+  listen(BoardNews, { boardWanted: async () => ({ came: await wantBoard() }) });
   // The calendars, read every hour for interviews (SPEC 4.12).
   const reading = calendars({
     settings,
