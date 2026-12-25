@@ -301,14 +301,19 @@ describe('the tracker’s board', () => {
     }
   });
 
-  /** Each stage's column on the board, as wide and tall as it is. */
-  const columnsOf = (board: Locator) =>
+  /** The columns of the board, Saved to Offer: the two after them are the ended stages' wells. */
+  const wellsOf = (board: Locator) =>
     board
       .getByRole('heading', { level: 3 })
       .elements()
-      .map((heading) => heading.parentElement?.getBoundingClientRect() ?? new DOMRect());
+      .slice(0, 5)
+      .map((heading) => heading.parentElement ?? document.body);
 
-  it('gives its room to the stages with cards, the rest slim, all seven on one screen', async () => {
+  /** Each column, as wide and tall as it is. */
+  const columnsOf = (board: Locator) =>
+    wellsOf(board).map((column) => column.getBoundingClientRect());
+
+  it('gives its room to the stages with cards, the rest slim, all five on one screen', async () => {
     await page.viewport(1280, 768);
     onTestFinished(() => page.viewport(414, 896));
     show(BOARD);
@@ -316,11 +321,11 @@ describe('the tracker’s board', () => {
     await expect.element(board).toBeVisible();
 
     const [saved, applied, screening, ...none] = columnsOf(board).map(({ width }) => width);
-    // Saved, Applied and Screening have cards, one width for all, and the four with none have less.
+    // Saved, Applied and Screening have cards, one width for all, and the two with none have less.
     expect(saved).toBeGreaterThan(182);
     expect(applied).toBeCloseTo(saved ?? 0, 0);
     expect(screening).toBeCloseTo(saved ?? 0, 0);
-    expect(none).toHaveLength(4);
+    expect(none).toHaveLength(2);
     for (const width of none) {
       expect(width).toBeGreaterThanOrEqual(84);
       expect((saved ?? 0) / width).toBeCloseTo(2.3, 1);
@@ -328,6 +333,21 @@ describe('the tracker’s board', () => {
     const row = scrollerOf(board.getByRole('heading', { level: 3 }).first().element());
     expect(row.scrollWidth).toBe(row.clientWidth);
     expect(board.element().querySelectorAll('[data-way]')).toHaveLength(0);
+  });
+
+  it('has room for a card at every stage from Saved to Offer in a window 1280px wide', async () => {
+    // As wide as the page's panel is there, past the dashboard's rail: 966px inside its inset.
+    await page.viewport(1100, 768);
+    onTestFinished(() => page.viewport(414, 896));
+    show(FULL);
+    const board = page.getByRole('region', { name: 'Your applications 8' });
+    await expect.element(board).toBeVisible();
+    board.element().style.width = '966px';
+    const row = scrollerOf(board.getByRole('heading', { level: 3 }).first().element());
+    await expect.poll(() => row.dataset['more']).toBeUndefined();
+    const widths = columnsOf(board).map(({ width }) => width);
+    expect(new Set(widths.map(Math.round)).size).toBe(1);
+    expect(widths[0]).toBeGreaterThanOrEqual(182);
   });
 
   it('draws a stage with nothing at it as its name and its well, on the others’ line', async () => {
@@ -347,8 +367,9 @@ describe('the tracker’s board', () => {
     const wells = board
       .getByRole('grid')
       .elements()
+      .slice(0, 5)
       .map((grid) => grid.parentElement?.getBoundingClientRect());
-    expect(wells).toHaveLength(7);
+    expect(wells).toHaveLength(5);
     expect(new Set(wells.map((well) => well?.top)).size).toBe(1);
     expect(new Set(wells.map((well) => well?.bottom)).size).toBe(1);
   });
@@ -357,7 +378,7 @@ describe('the tracker’s board', () => {
     await page.viewport(1024, 768);
     onTestFinished(() => page.viewport(414, 896));
     show([
-      ...FULL.filter(({ stage }) => stage !== 'withdrawn'),
+      ...FULL.filter(({ stage }) => stage !== 'interviewing'),
       card('9', `Senior ${'Logistics Operations '.repeat(4)}Planner`, {
         stage: 'offer',
         company: 'Northwind Freight International Shipping and Container Logistics Group',
@@ -367,7 +388,8 @@ describe('the tracker’s board', () => {
     const board = page.getByRole('region', { name: 'Your applications 8' });
     await expect.element(board).toBeVisible();
     const columns = columnsOf(board);
-    expect(columns.map(({ width }) => width)).toEqual([182, 182, 182, 182, 182, 182, 84]);
+    board.element().style.width = '700px';
+    expect(columnsOf(board).map(({ width }) => width)).toEqual([182, 182, 182, 84, 182]);
     expect(new Set(columns.map(({ height }) => height)).size).toBe(1);
     // A long title wraps in its card, the card inside its well.
     const offer = board.getByRole('grid', { name: 'Offer 2' }).getByRole('row').first().element();
@@ -398,7 +420,8 @@ describe('the tracker’s board', () => {
       'Rejected 1',
       'Withdrawn 0',
     ]);
-    const parts = heads.map((head) => {
+    // The two it can end at are off the road, so they have none.
+    const parts = heads.slice(0, 5).map((head) => {
       const segment = head.firstElementChild ?? head;
       const filled = segment.firstElementChild ?? segment;
       return { head, segment, filled, width: segment.getBoundingClientRect().width };
@@ -412,15 +435,11 @@ describe('the tracker’s board', () => {
     }
     // All of it with one card as with twenty-seven, and none of it with none.
     expect(parts.map(({ filled, width }) => filled.getBoundingClientRect().width / width)).toEqual([
-      1, 1, 0, 0, 0, 1, 0,
+      1, 1, 0, 0, 0,
     ]);
-    // On the way in the done colour, at an end in the muted ink, as the track draws them.
-    const [saved, , , , , rejected] = parts;
+    const [saved] = parts;
     expect(getComputedStyle(saved?.filled ?? document.body).backgroundColor).toBe(
       'rgb(43, 59, 255)',
-    );
-    expect(getComputedStyle(rejected?.filled ?? document.body).backgroundColor).toBe(
-      'rgb(91, 95, 122)',
     );
     // On the panel, over its well, not in it.
     const well = board.getByRole('grid', { name: 'Saved 1' }).element().parentElement;
@@ -434,15 +453,12 @@ describe('the tracker’s board', () => {
   });
 
   it('runs on to the panel’s edges, and fades out on a side with more past it, until all of it shows', async () => {
-    await page.viewport(1024, 768);
+    await page.viewport(900, 768);
     onTestFinished(() => page.viewport(414, 896));
     show(FULL);
     const region = page.getByRole('region', { name: 'Your applications 8' });
     await expect.element(region).toBeVisible();
-    const wells = region
-      .getByRole('heading', { level: 3 })
-      .elements()
-      .map((heading) => heading.parentElement ?? document.body);
+    const wells = wellsOf(region);
     const board = scrollerOf(wells[0] ?? document.body);
     // The page's panel, round it.
     const panel = board.closest(`.${pageHead['body'] ?? ''}`) ?? document.body;
@@ -467,18 +483,17 @@ describe('the tracker’s board', () => {
     // Scrolled to its end, its last column stops where the panel's words do.
     const inset = parseFloat(getComputedStyle(board).paddingRight);
     expect(wells.at(-1)?.getBoundingClientRect().right).toBeCloseTo(box.right - inset, 0);
-    // A card cut at the end edge, taking focus, comes into view clear of the fade there: in a
-    // narrower page, as at 1024px the five stages to Offer are whole.
-    region.element().style.width = '800px';
+    // A card cut at the end edge, taking focus, comes into view clear of the fade there.
+    region.element().style.width = '400px';
     board.scrollLeft = 0;
     await expect.poll(() => board.dataset['more']).toBe('end');
-    const offer = region.getByRole('grid', { name: 'Offer 1' }).getByRole('row').element();
+    const cut = region.getByRole('grid', { name: 'Screening 1' }).getByRole('row').element();
     const narrow = board.getBoundingClientRect();
-    expect(offer.getBoundingClientRect().right).toBeGreaterThan(narrow.right);
-    offer.focus();
+    expect(cut.getBoundingClientRect().right).toBeGreaterThan(narrow.right);
+    cut.focus();
     const reach = parseFloat(getComputedStyle(board).scrollPaddingInlineEnd);
     await expect
-      .poll(() => board.getBoundingClientRect().right - offer.getBoundingClientRect().right)
+      .poll(() => board.getBoundingClientRect().right - cut.getBoundingClientRect().right)
       .toBeGreaterThanOrEqual(reach - 1);
     await expect.poll(() => board.dataset['more']).toBe('both');
 
@@ -492,15 +507,12 @@ describe('the tracker’s board', () => {
   });
 
   it('shows its ways on at its heading line’s end while it runs past an edge, a page of whole columns at a press', async () => {
-    await page.viewport(1024, 768);
+    await page.viewport(700, 768);
     try {
       show([...BOARD, card('5', 'Cargo Lead', { stage: 'offer' })]);
       const region = page.getByRole('region', { name: 'Your applications 5' });
       await expect.element(region).toBeVisible();
-      const wells = region
-        .getByRole('heading', { level: 3 })
-        .elements()
-        .map((heading) => heading.parentElement ?? document.body);
+      const wells = wellsOf(region);
       const board = scrollerOf(wells[0] ?? document.body);
       const onward = (way: string) =>
         region.element().querySelector<HTMLElement>(`[data-way="${way}"]`);
@@ -565,8 +577,8 @@ describe('the tracker’s board', () => {
       show([...BOARD, card('5', 'Cargo Lead', { stage: 'offer' })]);
       const region = page.getByRole('region', { name: 'Your applications 5' });
       await expect.element(region).toBeVisible();
-      const wells = region.getByRole('heading', { level: 3 }).elements();
-      const well = wells[0]?.parentElement ?? document.body;
+      const wells = wellsOf(region);
+      const well = wells[0] ?? document.body;
       const board = scrollerOf(well);
       const fade = parseFloat(getComputedStyle(board).scrollPaddingInlineStart);
       // The narrow case itself: less than a column between the fades.
@@ -633,7 +645,7 @@ describe('the tracker’s board', () => {
       .not.toBeInTheDocument();
   });
 
-  it('is drawn as it will be on an empty page: seven columns, and what lands in two', async () => {
+  it('is drawn as it will be on an empty page: its seven stages, and what lands in two', async () => {
     show([]);
     const board = page.getByRole('region', { name: 'Your applications 0' });
     await expect.element(board).toBeVisible();
@@ -659,7 +671,7 @@ describe('the tracker’s board', () => {
     await expect
       .element(board.getByText('Send one with fillfree and it moves here by itself.'))
       .toBeVisible();
-    // The two with something to say have the room, on one screen with the five to come.
+    // The two with something to say have the room, on one screen with the three to come.
     const [saved, applied, ...rest] = columnsOf(board).map(({ width }) => width);
     expect(applied).toBeCloseTo(saved ?? 0, 0);
     expect(rest.every((width) => width < (saved ?? 0) / 2)).toBe(true);
@@ -677,7 +689,7 @@ describe('the tracker’s board', () => {
     expect(document.querySelectorAll('[class*="slot"]')).toHaveLength(0);
   });
 
-  it('holds the seven wells while it’s read, and says where it can’t be', async () => {
+  it('holds its seven wells while it’s read, and says where it can’t be', async () => {
     try {
       await page.viewport(1024, 768);
       show(undefined, [sent]);

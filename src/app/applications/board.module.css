@@ -243,6 +243,11 @@
   cursor: grab;
 }
 
+/* One brought into view by focus is clear of the ended stages' wells pinned over the columns' foot. */
+.track .card {
+  scroll-margin-block-end: var(--board-ends-height);
+}
+
 /* Moved to Offer, the search's best day: once it's glided in, the card swells a little and settles,
    as a check pops (DESIGN 7, "A move to Offer"). Never held, so it takes no transform while the
    glide is moving the card; with reduced motion it's still. */

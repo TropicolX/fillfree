@@ -642,6 +642,9 @@ export function GlideScope({
     shown.current = { places, height, ready: readyNow.current, of: ofNow.current };
     const changed = was !== undefined && (ofNow.current === ANY || !same(was.of, ofNow.current));
     if (was?.ready === true && changed && performance.now() - pressed.current <= AFTER_A_PRESS) {
+      // Shorter now, it's as tall as it was while its glides go, so its frames are read there.
+      const held = Math.max(keep, was.height);
+      if (held > height + 0.5) scope.style.minHeight = `${String(held)}px`;
       const { started, moved, landed } = glidesFor(scope, was.places, places, going, {
         carried: dropped.current === pressed.current,
         pace: paceNow.current,
@@ -662,11 +665,11 @@ export function GlideScope({
       for (const [part, { animation }] of going) {
         if (animation.playState === 'idle') going.delete(part);
       }
-      if (moved) keep = Math.max(keep, was.height);
+      if (moved) keep = held;
     }
     // Shorter now, it keeps its height until its parts are in place, so none is cut off on its
     // way.
-    if (going.size > 0 && keep > height + 0.5) scope.style.minHeight = `${String(keep)}px`;
+    scope.style.minHeight = going.size > 0 && keep > height + 0.5 ? `${String(keep)}px` : '';
   }, []);
 
   /**
