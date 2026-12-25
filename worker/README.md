@@ -1,6 +1,6 @@
 # fillfree's totals Worker
 
-The one server fillfree has: a Cloudflare Worker that takes an install's anonymous report, adds it to the day's totals in a D1 database, and serves the running totals for anyone to read. It keeps nothing else. No report and no IP address is stored, it reads no request header but the body's type, and it logs nothing.
+The one server fillfree has, the [job board's files](#the-job-boards-files) aside: a Cloudflare Worker that takes an install's anonymous report, adds it to the day's totals in a D1 database, and serves the running totals for anyone to read. It keeps nothing else. No report and no IP address is stored, it reads no request header but the body's type, and it logs nothing.
 
 ## A report
 
@@ -75,3 +75,16 @@ pnpm exec wrangler deploy
 ```
 
 The fold's cron trigger is in `wrangler.jsonc`, so `wrangler deploy` sets it. The zone has a rate-limiting rule on `POST /report`, set in Cloudflare rather than here.
+
+## The job board's files
+
+A second Worker, set up in `jobs/wrangler.jsonc`, serves the job board's files at `jobs.fillfree.app`. It has no code, only the files as they were written, so nothing in it could keep or log who asks for one.
+
+`pnpm jobs:files <folder>` writes them in the folder's `files/`, from what `pnpm jobs:collect <folder>` found. To see them served, and to put them up, from this folder:
+
+```sh
+pnpm exec wrangler dev --local --config jobs/wrangler.jsonc --assets <folder>/files
+pnpm exec wrangler deploy --config jobs/wrangler.jsonc --assets <folder>/files
+```
+
+A deploy takes down every file that isn't in the folder, so it has to be the whole of `files/`.

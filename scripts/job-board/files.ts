@@ -16,6 +16,17 @@ import { BoardIndex, placesOf } from '../../src/job-board/places';
 import { keyOf } from './collect';
 import { readHeld, readKnown, writeWhole } from './known';
 
+/**
+ * How they're hosted (`worker/jobs/`), as Cloudflare reads it. Any page can ask for them, so the
+ * extension needs no permission to. A place's file is named by what's in it, so whoever has it needn't
+ * ask again, while the index is asked about each time.
+ */
+const HEADERS = `/*
+  Access-Control-Allow-Origin: *
+/*.gz
+  Cache-Control: public, max-age=31536000, immutable
+`;
+
 /** Changes past this share of their file's size aren't kept beside it: it's written again. */
 const WORTH_REWRITING = 0.15;
 
@@ -96,6 +107,7 @@ export function writeFiles(folder: string, now = Date.now()): string {
   }
   const jobs = countOf(employers);
   writeWhole(index, { at: now, jobs, places } satisfies BoardIndex);
+  writeFileSync(join(folder, 'files', '_headers'), HEADERS);
 
   // The last index's stay: someone may have fetched it a moment ago, and be about to ask for them.
   const named = new Set(
