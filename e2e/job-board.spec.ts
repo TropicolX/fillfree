@@ -1,6 +1,7 @@
 import { violations } from './accessibility';
 import { hostBoard, madeUp } from './board-files';
 import { expect, test } from './fixtures';
+import { putSetting, settled } from './onboarding-steps';
 
 test('software jobs come to the Jobs page once countries are chosen in Settings', async ({
   context,
@@ -34,4 +35,40 @@ test('software jobs come to the Jobs page once countries are chosen in Settings'
   await page.reload();
   await expect(page.getByText('20 of 55 jobs')).toBeVisible();
   expect(asked).toHaveLength(before);
+});
+
+test('the countries are named over the jobs, and changed there', async ({
+  context,
+  page,
+  extensionId,
+}) => {
+  const files = {
+    SE: madeUp(30, 'Ystad, Sweden', { countries: ['SE'] }),
+    DE: madeUp(20, 'Kiel, Germany', { countries: ['DE'] }),
+  };
+  let up = true;
+  await hostBoard(context, files, {
+    until: (name) => Promise.resolve(up || !name.startsWith('DE') ? undefined : 'fails'),
+  });
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs`);
+  await putSetting(page, 'boardPlaces', ['SE']);
+  await page.reload();
+  const jobs = page.getByText('30 jobs', { exact: true });
+  await expect(jobs).toBeVisible();
+
+  // One more, which can't be had yet: the list stays, and says so.
+  up = false;
+  await page.getByRole('button', { name: 'Sweden', exact: true }).click();
+  await page.getByRole('option', { name: /^Germany/ }).click();
+  expect(await violations(page)).toEqual([]);
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByText('Code E611 · Report it')).toBeVisible();
+  await expect(jobs).toBeVisible();
+  await settled(page);
+  expect(await violations(page)).toEqual([]);
+
+  up = true;
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByText('50 jobs', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sweden and Germany' })).toBeVisible();
 });
