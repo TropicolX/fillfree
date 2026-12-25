@@ -159,7 +159,11 @@ describe('the Interviews page’s interviews', () => {
     await vi.waitFor(() => {
       expect(view.value()).toMatchObject({ listed: [], unplaced: [] });
     });
-    expect(offered()).toEqual([]);
+    // Offered with no interviews too, as "Add an interview" asks which one it's for.
+    expect(offered()).toEqual([
+      { id: pilot, title: 'Harbour Pilot' },
+      { id: deck, title: 'Deck Officer' },
+    ]);
     // One on an application in Saved, as one they chose before moving it back: named for its
     // interview, still not offered.
     await kept.keep(

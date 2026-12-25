@@ -16,6 +16,7 @@ import { timeWords } from '../applications/interview-words';
 import { KEEP_AFTER } from '../applications/use-kept-as-typed';
 import type { Live } from '../live';
 import shell from '../shell.module.css';
+import type { AddingInterview } from './AddInterview';
 import type { InterviewsRead, Listed, Named } from './interviews-read';
 import { type InterviewChanges, InterviewsPage } from './InterviewsPage';
 
@@ -176,6 +177,12 @@ const NONE_ADDED: Adding = {
   undo: () => Promise.reject(new Error('Nothing is added here.')),
 };
 
+/** Adding an interview by hand, for the tests that add none. */
+const NONE_BY_HAND: AddingInterview = {
+  add: () => Promise.reject(new Error('No interview is added here.')),
+  delete: () => Promise.reject(new Error('No interview is added here.')),
+};
+
 /** The page over a read, or over what makes one for each visit. */
 function show(
   interviews: Live<Read> | (() => Live<Read>),
@@ -183,7 +190,13 @@ function show(
     readCalendars,
     changes = UNUSED,
     adding = NONE_ADDED,
-  }: { readCalendars?: () => void; changes?: InterviewChanges; adding?: Adding } = {},
+    byHand = NONE_BY_HAND,
+  }: {
+    readCalendars?: () => void;
+    changes?: InterviewChanges;
+    adding?: Adding;
+    byHand?: AddingInterview;
+  } = {},
 ) {
   const host = document.createElement('main');
   host.className = shell['headed'] ?? '';
@@ -195,6 +208,7 @@ function show(
         interviews: typeof interviews === 'function' ? interviews : () => interviews,
         changes,
         adding,
+        byHand,
         now: () => NOW,
         ...(readCalendars !== undefined && { readCalendars }),
       }),
@@ -385,7 +399,7 @@ describe('the Interviews page', () => {
     await expect.element(page.getByText(EMPTY)).toBeVisible();
     expect(headText()).toBe(
       `Interviews${EMPTY}` +
-        'Add your calendar’s private link, and interviews show up here.' +
+        'Add your calendar’s private link and interviews show up here, or add one yourself.' +
         'Add a calendar',
     );
     expect(page.getByRole('region').elements()).toHaveLength(1);
@@ -2212,7 +2226,7 @@ describe('the Interviews head', () => {
     expect(headText()).toBe(
       'Interviews' +
         '1 done.' +
-        'In the last 30 days. Add your calendar’s private link, and interviews show up here.' +
+        'In the last 30 days. Add your calendar’s private link and interviews show up here, or add one yourself.' +
         'Add a calendar',
     );
   });
