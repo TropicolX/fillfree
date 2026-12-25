@@ -242,6 +242,7 @@ export function PageBody({
   one,
   hidden = false,
   empty = false,
+  reading = false,
 }: {
   children?: ReactNode;
   /** The page's name, as the rail says it. */
@@ -251,6 +252,8 @@ export function PageBody({
   hidden?: boolean;
   /** Whether the page has nothing on it yet, for the notice to say more. */
   empty?: boolean;
+  /** While what's on the page is read: the notice waits to know whether it's empty. */
+  reading?: boolean;
 }) {
   const frame = useContext(PageFrameContext);
   const name = plain ?? one;
@@ -265,7 +268,7 @@ export function PageBody({
           {name}
         </h1>
       )}
-      {one === undefined && frame?.notice?.(empty)}
+      {one === undefined && !reading && frame?.notice?.(empty)}
       {children}
     </div>
   );

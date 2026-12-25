@@ -414,7 +414,7 @@ export function JobsPage({
     return (
       <>
         <PageHead title="Jobs" counting band />
-        <PageBody>
+        <PageBody reading>
           <Rows waiting="Loading your jobs" />
         </PageBody>
       </>
