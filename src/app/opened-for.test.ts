@@ -93,6 +93,7 @@ describe('the job a tab was opened for', () => {
 
   it('is the tab’s for a quarter of an hour, as pages nobody can read say nothing of moving on', async () => {
     const { tabs, press, opens, pass } = world();
+    pass(60_000);
     press(3, PILOT);
     opens({ id: 8, openerTabId: 3 });
     pass(15 * 60_000);
