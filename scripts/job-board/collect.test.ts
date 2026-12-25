@@ -145,6 +145,7 @@ describe('collect', () => {
           {
             id: 7,
             title: 'Software Engineer',
+            company_name: 'Harbour Ferries',
             location: { name: 'Hybrid' },
             offices: [{ name: 'Oslo', location: 'Oslo, Norway' }],
           },
@@ -153,7 +154,7 @@ describe('collect', () => {
       [at.brightwater]: list([{ id: 'b', text: 'Software Engineer' }]),
     });
     const all = [NORTHWIND, HARBOUR, BRIGHTWATER];
-    const { held: now, gone, failed } = await collect(all, new Map(), ask, NOW);
+    const { held: now, companies, gone, failed } = await collect(all, new Map(), ask, NOW);
 
     expect([...now].map(([key, { readAt, jobs }]) => [key, readAt, jobs[0]?.countries])).toEqual([
       ['ashby:northwind', NOW, ['SE']],
@@ -162,6 +163,8 @@ describe('collect', () => {
     ]);
     expect(all.map(keyOf)).toEqual([...now.keys()]);
     expect({ gone, failed: [...failed] }).toEqual({ gone: [], failed: [] });
+    // The other two's lists don't say.
+    expect([...companies]).toEqual([['greenhouse:harbour', 'Harbour Ferries']]);
   });
 
   it('gives them in the order the employers came in, whichever board answers first', async () => {

@@ -88,6 +88,21 @@ describe('a run', () => {
     expect(JSON.parse(readFileSync(at, 'utf8'))).toEqual([]);
   });
 
+  it('keeps what an employer’s page calls it with the employers', async () => {
+    const at = join(folder, 'employers.json');
+    writeFileSync(at, JSON.stringify([{ board: 'ashby', name: 'northwind' }]));
+    const boards = answering({ northwind: list('1') });
+    const titled: Answer = { kind: 'answered', data: '<title>Northwind Freight Jobs</title>' };
+    await run(
+      folder,
+      (address, what) => (what === 'page' ? Promise.resolve(titled) : boards(address)),
+      NOW,
+    );
+    expect(JSON.parse(readFileSync(at, 'utf8'))).toEqual([
+      { board: 'ashby', name: 'northwind', company: 'Northwind Freight' },
+    ]);
+  });
+
   it('stops where there’s no list of employers, and leaves what’s held as it is', async () => {
     await run(folder, answering({ northwind: list('1') }), NOW);
     rmSync(join(folder, 'employers.json'));

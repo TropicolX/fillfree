@@ -1,7 +1,8 @@
 import { listAt, readList, type Listed } from '../../src/boards/lookup';
 import type { Employer } from '../../src/feed/employer-board';
 import { factsOf, type Facts } from '../../src/jobs/facts';
-import type { Answer } from './ask';
+import type { Answer, Ask } from './ask';
+import { namedInList } from './company';
 import { isSoftware } from './software';
 import { whereIn, type Where } from './where';
 
@@ -71,6 +72,8 @@ export const keyOf = ({ board, name, eu }: OnBoard) =>
 export interface Collected {
   /** By each employer's key (`keyOf`): one that's gone isn't there. */
   held: ReadonlyMap<string, Held>;
+  /** What an employer is called, by its key, where its board's list says. */
+  companies: ReadonlyMap<string, string>;
   /** The keys of the employers their boards no longer have. */
   gone: readonly string[];
   /** The keys of the boards that couldn't be read, and why. */
@@ -80,8 +83,10 @@ export interface Collected {
 /** An employer's software jobs, or why there are none to give. */
 async function read(
   { board, name, eu }: OnBoard,
-  ask: (address: string) => Promise<Answer>,
-): Promise<{ jobs: BoardJob[] } | Exclude<Answer, { kind: 'answered' }>> {
+  ask: Ask,
+): Promise<
+  { jobs: BoardJob[]; company: string | undefined } | Exclude<Answer, { kind: 'answered' }>
+> {
   const at = listAt(board, name, eu === true);
   if (at === undefined) return { kind: 'failed', why: 'no list to ask for' };
   // Greenhouse gives a job's offices only with its posting.
@@ -90,30 +95,33 @@ async function read(
   const listed = readList(board, answer.data);
   return listed === undefined
     ? { kind: 'failed', why: 'a list in another shape' }
-    : { jobs: softwareJobs(listed) };
+    : { jobs: softwareJobs(listed), company: namedInList(answer.data) };
 }
 
 /** Reads each employer's board, keeping what it held before where it can't be read. */
 export async function collect(
   employers: readonly OnBoard[],
   before: ReadonlyMap<string, Held>,
-  ask: (address: string) => Promise<Answer>,
+  ask: Ask,
   now = Date.now(),
 ): Promise<Collected> {
   const answers = await Promise.all(
     employers.map(async (employer) => ({ key: keyOf(employer), came: await read(employer, ask) })),
   );
   const held = new Map<string, Held>();
+  const companies = new Map<string, string>();
   const gone: string[] = [];
   const failed = new Map<string, string>();
   for (const { key, came } of answers) {
-    if ('jobs' in came) held.set(key, { readAt: now, jobs: came.jobs });
-    else if (came.kind === 'gone') gone.push(key);
+    if ('jobs' in came) {
+      held.set(key, { readAt: now, jobs: came.jobs });
+      if (came.company !== undefined) companies.set(key, came.company);
+    } else if (came.kind === 'gone') gone.push(key);
     else {
       failed.set(key, came.why);
       const last = before.get(key);
       if (last !== undefined && now - last.readAt <= KEPT_FOR) held.set(key, last);
     }
   }
-  return { held, gone, failed };
+  return { held, companies, gone, failed };
 }

@@ -5,13 +5,16 @@
  * is told from a board that didn't answer, since only the first has no jobs to show.
  */
 
-/** What came of asking for an employer's list. */
+/** What came of asking a board: a list's data, or a page's HTML. */
 export type Answer =
   | { kind: 'answered'; data: unknown }
   /** The board has no such employer, or no longer. */
   | { kind: 'gone' }
   /** It didn't answer, or not with a list, however often it was asked. */
   | { kind: 'failed'; why: string };
+
+/** Asks a board for an employer's list, or for a page of its own. */
+export type Ask = (address: string, what?: 'list' | 'page') => Promise<Answer>;
 
 /** How a host is asked: the least time between two requests, in milliseconds, and how many at once. */
 export interface Pace {
@@ -29,6 +32,9 @@ const PACES: Readonly<Record<string, Pace>> = {
   'apply.workable.com': { gap: 1500, atOnce: 1 },
   'boards-api.greenhouse.io': { gap: 200, atOnce: 4 },
   'api.ashbyhq.com': { gap: 250, atOnce: 4 },
+  'jobs.lever.co': { gap: 1000, atOnce: 2 },
+  'jobs.eu.lever.co': { gap: 1000, atOnce: 2 },
+  'jobs.ashbyhq.com': { gap: 500, atOnce: 2 },
 };
 /** Any other host's, until its own is known. */
 const CAREFUL: Pace = { gap: 2000, atOnce: 1 };
@@ -106,13 +112,17 @@ function askedToWait(answer: Response): number | undefined {
   return Number.isNaN(ms) ? undefined : Math.min(ms, LONGEST_WAIT);
 }
 
-async function once(address: string, send: typeof fetch): Promise<Try> {
+async function once(address: string, what: 'list' | 'page', send: typeof fetch): Promise<Try> {
+  const accept = what === 'list' ? 'application/json' : 'text/html';
   try {
     const answer = await send(address, {
-      headers: { accept: 'application/json', 'user-agent': 'job-board-collector/1.0' },
+      headers: { accept, 'user-agent': 'job-board-collector/1.0' },
       signal: AbortSignal.timeout(ANSWER_WAIT),
     });
-    if (answer.ok) return { kind: 'answered', data: (await answer.json()) as unknown };
+    if (answer.ok) {
+      const data: unknown = await (what === 'list' ? answer.json() : answer.text());
+      return { kind: 'answered', data };
+    }
     if (answer.status === 404 || answer.status === 410) return { kind: 'gone' };
     const why = `HTTP ${String(answer.status)}`;
     const busy = answer.status === 429 || answer.status === 503;
@@ -132,7 +142,7 @@ async function once(address: string, send: typeof fetch): Promise<Try> {
 export function boardAsker(
   send: typeof fetch = fetch,
   paces: Readonly<Record<string, Pace>> = PACES,
-): (address: string) => Promise<Answer> {
+): Ask {
   const hosts = new Map<string, Host>();
   const hostOf = (address: string) => {
     const { hostname } = new URL(address);
@@ -141,10 +151,10 @@ export function boardAsker(
     return host;
   };
 
-  return async (address) => {
+  return async (address, what = 'list') => {
     const host = hostOf(address);
     for (let tries = 0; ; tries += 1) {
-      const tried = await host.turn(() => once(address, send));
+      const tried = await host.turn(() => once(address, what, send));
       if (tried.kind !== 'again') return tried;
       const wait = WAITS[tries];
       if (wait === undefined) return { kind: 'failed', why: tried.why };

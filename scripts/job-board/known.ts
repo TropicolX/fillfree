@@ -2,7 +2,9 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { Employer } from '../../src/feed/employer-board';
+import type { Ask } from './ask';
 import { keyOf, type Collected, type Held } from './collect';
+import { namedOnPage, pageNaming } from './company';
 
 /*
  * The employers the collector knows of, kept in a folder's `employers.json`: found in crawls of the
@@ -60,3 +62,26 @@ export function stillKnown(
     return since === undefined || now - since > GONE_FOR ? [] : [{ ...employer, goneSince: since }];
   });
 }
+
+/**
+ * The employers with what each is called: as its list says now, or as it was known, or as its page
+ * says. A page is asked for once, and only where there are jobs to show under the name.
+ */
+export const withNames = (
+  known: readonly Known[],
+  { held, companies }: Pick<Collected, 'held' | 'companies'>,
+  ask: Ask,
+): Promise<Known[]> =>
+  Promise.all(
+    known.map(async (employer) => {
+      const key = keyOf(employer);
+      const said = companies.get(key) ?? employer.company;
+      if (said !== undefined) return { ...employer, company: said };
+      const page = pageNaming(employer);
+      if (page === undefined || (held.get(key)?.jobs ?? []).length === 0) return employer;
+      const answer = await ask(page, 'page');
+      if (answer.kind !== 'answered' || typeof answer.data !== 'string') return employer;
+      const company = namedOnPage(employer.board, answer.data);
+      return company === undefined ? employer : { ...employer, company };
+    }),
+  );

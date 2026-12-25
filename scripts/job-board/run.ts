@@ -9,7 +9,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { boardAsker } from './ask';
 import { collect, type Held } from './collect';
-import { readKnown, stillKnown, writeKnown, writeWhole } from './known';
+import { readKnown, stillKnown, withNames, writeKnown, writeWhole } from './known';
 
 /** Reads the boards of a folder's employers, writes what they hold, and says how it went. */
 export async function run(folder: string, ask = boardAsker(), now = Date.now()): Promise<string> {
@@ -23,7 +23,7 @@ export async function run(folder: string, ask = boardAsker(), now = Date.now()):
   const collected = await collect(employers, before, ask, now);
   const { held, gone, failed } = collected;
   writeWhole(to, Object.fromEntries(held));
-  const known = stillKnown(employers, collected, before, now);
+  const known = await withNames(stillKnown(employers, collected, before, now), collected, ask);
   writeKnown(folder, known);
 
   const jobs = [...held.values()].flatMap((board) => board.jobs);

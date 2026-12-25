@@ -53,6 +53,20 @@ describe('boardAsker', () => {
     );
   });
 
+  it('gives a page as it’s written', async () => {
+    const send = vi.fn(() => Promise.resolve(new Response('<title>Harbour</title>')));
+    expect(await boardAsker(send)(at('harbour'), 'page')).toEqual({
+      kind: 'answered',
+      data: '<title>Harbour</title>',
+    });
+    expect(send).toHaveBeenCalledWith(
+      at('harbour'),
+      expect.objectContaining({
+        headers: { accept: 'text/html', 'user-agent': 'job-board-collector/1.0' },
+      }),
+    );
+  });
+
   it.each([404, 410])('tells an employer that’s gone (%i), asking once', async (code) => {
     const { send, asked } = host(status(code));
     expect(await askAll(send, ['harbour'])).toEqual([{ kind: 'gone' }]);
@@ -107,7 +121,7 @@ describe('a host’s pace', () => {
   it('is its own: a slow host doesn’t hold up another', async () => {
     const { send, asked } = host(list);
     const ask = boardAsker(send, { [HOST]: { gap: 5000, atOnce: 1 } });
-    const answers = [at('a'), at('b'), 'https://other.example/c/jobs'].map(ask);
+    const answers = [at('a'), at('b'), 'https://other.example/c/jobs'].map((one) => ask(one));
     await vi.runAllTimersAsync();
     await Promise.all(answers);
     expect(asked).toEqual([
@@ -120,7 +134,7 @@ describe('a host’s pace', () => {
   it('is a careful one where it isn’t known', async () => {
     const { send, times } = host(list);
     const ask = boardAsker(send, {});
-    const answers = [at('a'), at('b')].map(ask);
+    const answers = [at('a'), at('b')].map((one) => ask(one));
     await vi.runAllTimersAsync();
     await Promise.all(answers);
     expect(times()).toEqual([0, 2000]);
