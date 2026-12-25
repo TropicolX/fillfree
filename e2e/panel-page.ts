@@ -222,6 +222,26 @@ export const HOW = `<!doctype html>
   </body>
 </html>`;
 
+export const CHARTS = 'Which charting packages have you worked with?';
+
+/** An application asking what they've used, which its own card offers taps for, and one more. */
+export const USED_CHARTS = `<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>${TITLE}</title></head>
+  <body>
+    <form>
+      <label for="first_name">First Name*</label>
+      <input id="first_name" type="text" aria-required="true" />
+      <label for="question_1">${CHARTS}*</label>
+      <textarea id="question_1" aria-required="true"></textarea>
+      <label for="question_2">${SPONSORSHIP}</label>
+      <select id="question_2">
+        <option value="">Select...</option><option value="1">Yes</option><option value="0">No</option>
+      </select>
+    </form>
+  </body>
+</html>`;
+
 /**
  * SPEC 2.4's wider list of questions fillfree never guesses, one each, in words forms ask them
  * in: the ones answered yes or no as lists, the ones that ask for an account as boxes to write in.
@@ -263,6 +283,7 @@ const PAGES: Readonly<Partial<Record<string, string>>> = {
   posting: POSTING,
   opinion: OPINION,
   how: HOW,
+  charts: USED_CHARTS,
   never: NEVER_ASKED,
   questions: QUESTIONS_ONLY,
   boxes: BOXES,
