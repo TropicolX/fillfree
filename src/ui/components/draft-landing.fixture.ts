@@ -54,6 +54,9 @@ export function expectLandsInItsLines(box: HTMLTextAreaElement, over: Element) {
   marks.forEach((mark, index) => {
     expect(mark.getClientRects()).toHaveLength(1);
     expect(mark.getBoundingClientRect().top - top).toBeCloseTo(index * lineHeight, 0);
+    // Clear of the line over it, whose letters' tails it would cover.
+    const over = marks[index - 1]?.getBoundingClientRect().bottom ?? -Infinity;
+    expect(mark.getBoundingClientRect().top).toBeGreaterThan(over - 0.5);
   });
   expect(over.textContent).toBe(box.value);
 }
