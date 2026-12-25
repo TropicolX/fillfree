@@ -15,7 +15,8 @@ const JOB = JSON.stringify({
   listing: 'https://news.ycombinator.com/item?id=1',
   application: {
     state: 'found',
-    posting: { board: 'lever', company: 'practice-studio', job: '1', applying: true },
+    // A board whose form's address isn't made from its posting, so "Apply" goes to the one kept.
+    posting: { board: 'workday', company: 'practice-studio', job: '1', applying: true },
     address: `${FIXTURE_ORIGIN}/`,
     from: 'lookup',
     at: 1,

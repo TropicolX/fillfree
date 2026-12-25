@@ -8,7 +8,11 @@ import { Application, LONGEST_WORDS, MOST_CHOICES, type Job, type Listing } from
  * whose employer's page hasn't been found yet: a board's listing is never where it's applied to.
  */
 export function whereToApply(job: Job): string | undefined {
-  if (job.application.state === 'found') return job.application.address;
+  if (job.application.state === 'found') {
+    // Made afresh, as one kept a while ago can be the posting, where the form's own is better.
+    const { posting, address } = job.application;
+    return applicationOf(posting) ?? address;
+  }
   const own = postingAt(job.listing);
   if (own?.job === undefined) return undefined;
   return applicationOf(own) ?? job.listing;
