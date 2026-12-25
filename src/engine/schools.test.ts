@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { Field, FieldOption } from '../page/snapshot/fields';
-import { fitSchool, mayBeListed, otherAmong, schoolAmong, schoolSearches } from './schools';
+import {
+  fitSchool,
+  mayBeListed,
+  nearSchools,
+  nearSearches,
+  otherAmong,
+  schoolAmong,
+  schoolSearches,
+} from './schools';
 
 /** The school a list has for one, in the list's words. */
 function found(school: string, choices: readonly string[]) {
@@ -120,6 +128,40 @@ describe('whether a list may have the school after all', () => {
     expect(mayBeListed([], 'NIT Fjordside')).toBe(true);
     expect(mayBeListed([], 'UNIVERSITY OF SALTMARSH')).toBe(false);
     expect(mayBeListed([], 'Northbay Institute of Technology (NIT)')).toBe(false);
+  });
+});
+
+describe('the schools a list has that could be theirs', () => {
+  it('are searched for by the word that tells theirs best, and by its city’s own name', () => {
+    expect(nearSearches('The University of Saltmarsh, Sweden')).toEqual(['saltmarsh']);
+    expect(nearSearches('Harbour Academy of Munich')).toEqual(['harbour', 'München']);
+    expect(nearSearches('NIT')).toEqual(['nit']);
+  });
+
+  it('are those with its telling words, each once, the ones that begin with its name first', () => {
+    expect(
+      nearSchools(
+        [
+          'New Saltmarsh University',
+          'Saltmarsh College',
+          'University of Saltmarsh, Northbay',
+          'University of Saltmarsh, Northbay',
+          'University of Saltmarsh - Fjordside',
+          'Other',
+        ],
+        'University of Saltmarsh',
+      ),
+    ).toEqual([
+      'University of Saltmarsh, Northbay',
+      'University of Saltmarsh - Fjordside',
+      'New Saltmarsh University',
+    ]);
+  });
+
+  it('have the letters theirs is written in, where the list gives them', () => {
+    const listed = ['Northbay Institute of Technology (NIT)', 'Nitra College'];
+    expect(nearSchools(listed, 'N.I.T.')).toEqual([]);
+    expect(nearSchools(listed, 'NIT')).toEqual(['Northbay Institute of Technology (NIT)']);
   });
 });
 

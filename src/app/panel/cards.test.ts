@@ -36,6 +36,38 @@ const choice = (label: string, more: Partial<FieldOption> = {}): FieldOption => 
 });
 const yours = (asked: Field): Step => ({ field: asked, topic: 'unknown', by: 'model' });
 
+/** A list tried with what the profile says, still to do after a run. */
+const tried = (words: string, more: Partial<Field> = {}, school = false): Step => ({
+  field: field('Asked', { kind: 'combobox', ...more }),
+  topic: school ? 'school' : 'field-of-study',
+  by: 'code',
+  from: 'profile',
+  fit: { kind: 'text', text: words, sure: true, ...(school ? { school: true } : {}) },
+});
+
+describe('the card for a list that didn’t have what the profile says', () => {
+  it('has the list opened for its choices, then searched where it shows none', () => {
+    const step = tried('Nautical Science');
+    expect(cardsFor([step])[0]).toMatchObject({
+      ask: { with: 'opening' },
+      why: expect.stringContaining('What your profile has doesn’t fit this field.') as string,
+    });
+    expect(cardsFor([step], { typed: [step.field.id] })[0]?.ask).toEqual({ with: 'search' });
+  });
+
+  it('searches a list of schools, which shows only its first when opened', () => {
+    expect(cardsFor([tried('Saltmarsh University', {}, true)])[0]?.ask).toEqual({
+      with: 'search',
+      school: 'Saltmarsh University',
+    });
+  });
+
+  it('isn’t dealt for a list that takes several, or for a box the page refused', () => {
+    expect(cardsFor([tried('Nautical Science', { limits: { multiple: true } })])).toEqual([]);
+    expect(cardsFor([tried('Linnea', { kind: 'text' })])).toEqual([]);
+  });
+});
+
 describe('the cards for what a form leaves', () => {
   it('asks each question the panel can take an answer to, in the form’s order, with why', () => {
     const steps: Step[] = [

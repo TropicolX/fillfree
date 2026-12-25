@@ -225,12 +225,12 @@ export function createApplication({
     write,
     two,
   });
-  const { open, settle } = opening(desk);
+  const { search, searchSchool } = searching(desk);
+  const { open, settle } = opening(desk, searchSchool);
   const { answer, attach } = answering(desk, settle);
   const { tick, untick } = ticking(desk, settle);
   const undo = undoing(desk, pace);
   const undoRun = undoingRun(desk, undo);
-  const search = searching(desk);
   const story = telling(desk, ai.stories, turnOffKind);
   const offer = offering(desk, ai.stories);
   const typed = keepingTyped(desk, kept, left.on);

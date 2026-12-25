@@ -1,4 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
+import { otherAmong } from '../../engine/schools';
 import { MOST_SEARCHED } from '../../page/contract';
 import type { FieldOption } from '../../page/snapshot/fields';
 import { Button } from '../../ui/components/Button';
@@ -7,6 +8,9 @@ import { Field } from '../../ui/components/Field';
 import { SEARCH_FIRST } from './cards';
 import { quoted } from './run-words';
 import styles from './ask-card.module.css';
+
+/** The most of what a search found that a card shows: past it, more words find theirs sooner. */
+const MOST_FOUND = 10;
 
 interface AskSearchProps {
   /** The ID of the card's question, which names the box. */
@@ -17,6 +21,8 @@ interface AskSearchProps {
   skip: ReactNode;
   /** What was answered the last time a form asked this, where fillfree kept it. */
   last?: string;
+  /** Their school, where the list is one of schools that didn't have it by its name. */
+  school?: string;
   /** What the last search of this box found: the words searched, and what the box listed. */
   found?: { words: string; options: readonly FieldOption[] };
   /** Searches the box on the page for these words. */
@@ -45,6 +51,7 @@ export function AskSearch({
   going,
   skip,
   last,
+  school,
   found,
   onSearch,
   taken,
@@ -65,7 +72,13 @@ export function AskSearch({
       </>
     );
   }
-  const many = found?.options.length ?? 0;
+  const labels = found?.options.map(({ label }) => label) ?? [];
+  // A list of schools' "Other" is offered under what's found, and isn't one of them.
+  const other = school === undefined ? undefined : otherAmong(labels);
+  const many = labels.length - (other === undefined ? 0 : 1);
+  const shown = (found?.options ?? []).flatMap((choice, place) =>
+    place < MOST_FOUND || place === other ? [{ choice, place }] : [],
+  );
   // Under the box: what searching does, until it's done; then what it found.
   const said =
     found === undefined
@@ -73,8 +86,10 @@ export function AskSearch({
         ? 'fillfree types this into the form’s own box to search it.'
         : 'What you answered last time is in the box. Search for it, or change it first.'
       : many === 0
-        ? `Nothing found for “${quoted(found.words)}”. Try other words.`
-        : `Found ${String(many)}. Pick yours, or search again.`;
+        ? `Nothing found for “${quoted(found.words)}”. Try other words${other === undefined ? '' : `, or pick “${labels[other] ?? ''}”`}.`
+        : many > MOST_FOUND
+          ? `Found ${String(many)}, and these are the first ${String(MOST_FOUND)}. Type more of it to find yours.`
+          : `Found ${String(many)}. Pick yours, or search again.`;
 
   return (
     <>
@@ -109,22 +124,22 @@ export function AskSearch({
           Search
         </Button>
       </form>
-      {many > 0 && (
+      {shown.length > 0 && (
         <div
           role="group"
           aria-label={`What the form found for “${found?.words ?? ''}”`}
           className={card['answers']}
           data-stacked
         >
-          {found?.options.map((choice, index) => (
+          {shown.map(({ choice, place }) => (
             <Button
               // A form may word two results alike, so each is told apart by its place.
-              key={index}
+              key={place}
               variant="answer"
               isDisabled={going}
-              picked={taken === index}
+              picked={taken === place}
               onPress={() => {
-                onPick(choice, index);
+                onPick(choice, place);
               }}
             >
               {choice.label}

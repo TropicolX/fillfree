@@ -59,6 +59,15 @@ export type CodeStep = Extract<Step, { by: 'code' }>;
 
 const isCodeStep = (step: Step): step is CodeStep => step.by === 'code';
 
+/**
+ * Whether a step types what the profile has into a list that shows its choices only once it's
+ * opened or searched. One of these still to do after a run was tried, and its list didn't have it.
+ */
+export const triesList = (
+  step: Step,
+): step is CodeStep & { fit: Extract<CodeStep['fit'], { kind: 'text' }> } =>
+  isCodeStep(step) && step.field.kind === 'combobox' && step.fit.kind === 'text';
+
 /** The steps of a plan that code fills (SPEC 2.3), in the form's order. */
 export const codeSteps = (steps: readonly Step[]): CodeStep[] => steps.filter(isCodeStep);
 

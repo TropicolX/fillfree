@@ -143,6 +143,51 @@ describe('the card that searches a box', () => {
     await expect.element(card().getByRole('group')).not.toBeInTheDocument();
   });
 
+  it('shows the first ten of many, and says so', async () => {
+    const many = Array.from({ length: 12 }, (_, at) => place(`Port ${String(at + 1)}`));
+    show(asking(), { words: 'Port', options: many });
+
+    await expect
+      .element(
+        card().getByText('Found 12, and these are the first 10. Type more of it to find yours.'),
+      )
+      .toBeVisible();
+    expect(card().getByRole('group').getByRole('button').elements()).toHaveLength(10);
+  });
+
+  it('offers a school’s near names with the list’s “Other” last, and says why it asks', async () => {
+    const school = asking({ ask: { with: 'search', school: 'University of Saltmarsh' } });
+    const near = ['University of Saltmarsh, Northbay', 'New Saltmarsh University', 'Other'];
+    const { onAnswer } = show(school, { words: 'saltmarsh', options: near.map(place) });
+
+    await expect
+      .element(card().getByText('“University of Saltmarsh” isn’t in this list by that name.'))
+      .toBeVisible();
+    await expect.element(card().getByRole('textbox', { name: PORT })).toHaveValue('saltmarsh');
+    // "Other" isn't something it found.
+    await expect.element(card().getByText('Found 2. Pick yours, or search again.')).toBeVisible();
+
+    await press('Other');
+
+    expect(onAnswer).toHaveBeenCalledExactlyOnceWith(place('Other'));
+  });
+
+  it('keeps “Other” in sight under many schools, and offers it where none was found', async () => {
+    const school = asking({ ask: { with: 'search', school: 'University of Saltmarsh' } });
+    const many = Array.from({ length: 12 }, (_, at) => place(`Saltmarsh ${String(at + 1)}`));
+    show(school, { words: 'saltmarsh', options: [...many, place('Other')] });
+    await expect.element(card().getByRole('button', { name: 'Other' })).toBeVisible();
+    expect(card().getByRole('group').getByRole('button').elements()).toHaveLength(11);
+
+    root?.unmount();
+    document.body.replaceChildren();
+    show(school, { words: 'saltmarsh', options: [place('Other')] });
+    await expect
+      .element(card().getByText('Nothing found for “saltmarsh”. Try other words, or pick “Other”.'))
+      .toBeVisible();
+    await expect.element(card().getByRole('button', { name: 'Other' })).toBeVisible();
+  });
+
   it('starts with what was answered last time, to search for as it is or change first', async () => {
     const { onSearch } = show(asking({ last: { words: 'Dover' } }));
     await expect.element(card().getByRole('textbox', { name: PORT })).toHaveValue('Dover');

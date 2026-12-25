@@ -1,6 +1,7 @@
 import { expect, test } from './fixtures';
 import { giveResume } from './onboarding-steps';
 import {
+  cardIn,
   GREENHOUSE,
   GREENHOUSE_EDUCATION,
   openStandIn,
@@ -8,6 +9,7 @@ import {
   runStatus,
   siteSaw,
 } from './sites';
+import { putRecord, readStore } from './storage';
 
 /*
  * The stand-in's second Greenhouse posting, with a place search and an education section, as
@@ -88,4 +90,44 @@ test('a run waits for the place search and chooses the town by its parts, the re
   await expect(panel.getByText('Chose “Other”, as your school isn’t in the list')).toBeVisible();
   // Every list it worked in is left shut.
   await expect(job.getByRole('listbox')).toHaveCount(0);
+});
+
+test('a school the list only has a near name for is asked in the panel, with those names and “Other”, and so is a discipline it doesn’t have', async ({
+  context,
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+  await giveResume(page, 'alex-rivera.pdf');
+  // The resume's school, by a name the list has another way round.
+  const [id] = (await readStore(page, 'fillfree', 'profiles')) as string[];
+  const profile = (await readStore(page, 'fillfree', 'profiles', id)) as {
+    education: { institution: string }[];
+  };
+  for (const each of profile.education) each.institution = 'University of Saltmarsh';
+  await putRecord(page, 'fillfree', 'profiles', profile);
+  const { panel, job } = await panelBeside(context, extensionId, GREENHOUSE_EDUCATION);
+  await panel.getByRole('button', { name: 'Fill it' }).click();
+  await expect(runStatus(panel)).toHaveText('Filled 9 of 20 fields. 11 left for you.', {
+    timeout: 15_000,
+  });
+
+  await expect(cardIn(panel).getByRole('heading', { name: 'Cover Letter' })).toBeVisible();
+  await cardIn(panel).getByRole('button', { name: 'Skip' }).click();
+  const near = cardIn(panel).getByRole('group', { name: 'What the form found for “saltmarsh”' });
+  await expect(near.getByRole('button')).toHaveText(['Saltmarsh University', 'Other']);
+  await expect(job.getByRole('listbox')).toHaveCount(0);
+  await near.getByRole('button', { name: 'Saltmarsh University' }).click();
+
+  const studied = cardIn(panel).getByRole('group', { name: 'Discipline' });
+  await expect(studied.getByRole('button')).toHaveCount(7);
+  await studied.getByRole('button', { name: 'Graphic Design' }).click();
+  await expect(runStatus(panel)).toHaveText('Filled 11 of 20 fields. 9 left for you.');
+
+  const saw = await siteSaw(job);
+  expect(saw.state).toMatchObject({
+    'school--0': 'Saltmarsh University',
+    'discipline--0': 'Graphic Design',
+  });
+  expect(saw.submissions).toBe(0);
 });
