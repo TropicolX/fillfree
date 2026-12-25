@@ -1,12 +1,21 @@
-# The job board's collector (`scripts/job-board/`): finds employers in new crawls of the web, then
-# reads their boards for the software jobs they have. Run it by hand, on any branch (Actions > Jobs >
-# Run workflow, or `gh workflow run jobs.yml --ref <branch>`), then fetch what it found with
-# `gh run download <run> --name jobs`. A run on main starts from what the last one there left, so it
-# asks no employer that's known to be gone, and keeps the jobs of a board that can't be read today.
+# The job board's collector (`scripts/job-board/`): finds employers in new crawls of the web, reads
+# their boards for the software jobs they have, and writes the files the extension will download. It
+# runs every four hours, and by hand on any branch (Actions > Jobs > Run workflow, or `gh workflow run
+# jobs.yml --ref <branch>`). Fetch what a run found with `gh run download <run> --name jobs`. A run
+# starts from what the last one on main left, so it asks no employer that's known to be gone, keeps
+# the jobs of a board that can't be read today, and writes only what has changed.
 name: Jobs
 
 on:
+  schedule:
+    # Not on the hour, when GitHub has the most to start.
+    - cron: '23 */4 * * *'
   workflow_dispatch:
+    inputs:
+      afresh:
+        description: Write every file anew, however many of the last ones' jobs are gone
+        type: boolean
+        default: false
 
 permissions:
   actions: read
@@ -40,7 +49,11 @@ jobs:
       # Short of the job's own limit, which would leave no time to keep what was found.
       - run: pnpm jobs:collect jobs
         timeout-minutes: 300
-      # Where collecting fails too: its files are written whole or not at all, and the crawls are read
+      # Files with a fifth of the jobs gone aren't written, unless whoever runs this says they're right.
+      - if: inputs.afresh
+        run: rm -rf jobs/files
+      - run: pnpm jobs:files jobs
+      # Where one of these fails too: each writes its files whole or not at all, and the crawls are read
       # by then. Never where the last run's couldn't be fetched, as this folder would replace it.
       - if: ${{ !cancelled() && steps.last.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
