@@ -247,6 +247,27 @@ describe('sorting a question', () => {
     }
   });
 
+  it('reads a fact asked in an open box too, for its taps, but not where they found the job', async () => {
+    const fact = 'Do you have experience with radar? Tell us about it.';
+    const { provider, ask } = theirAi([
+      saying({ kind: 'factual', taps: ['Coastal radar', 'Weather radar'] }),
+    ]);
+    const open = (question: string) => sortQuestion(question, ask, undefined, { open: true });
+
+    expect(await sortQuestion(fact, ask)).toEqual({ kind: 'factual', asked: false });
+    expect(await open(fact)).toEqual({
+      kind: 'factual',
+      asked: true,
+      taps: ['Coastal radar', 'Weather radar'],
+    });
+    expect(await open('How did you hear about us?')).toEqual({ kind: 'factual', asked: false });
+    expect(await open('Why do you want to work at Northwind?')).toEqual({
+      kind: 'why',
+      asked: false,
+    });
+    expect(provider.requests).toHaveLength(1);
+  });
+
   it('gives nothing where the request fails, so the card asks in its general way', async () => {
     const { provider, ask } = theirAi([{ error: new ProviderError('unavailable', 'Not ready.') }]);
 

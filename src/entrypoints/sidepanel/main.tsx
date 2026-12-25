@@ -320,6 +320,8 @@ async function start() {
             signal: AbortSignal.timeout(HEARING_TAKES_AT_MOST),
           }),
         () => askedFor(application),
+        // The panel asks only of open questions, in a box of several lines.
+        { open: true },
       ),
     // A form's questions matched to those of answers kept before, in one request logged against
     // the application, for their cards to offer (DESIGN 7, "Earlier answers to a question asked

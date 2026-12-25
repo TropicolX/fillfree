@@ -340,15 +340,19 @@ describe('a question whose wording doesn’t say its kind', () => {
     expect(application(app.seen()).story).toMatchObject({ id: 'e5', question: UNCLEAR });
   });
 
-  it('isn’t sorted where the application has its card on another question', async () => {
+  it('is read where the application has its card on another question, and never takes it', async () => {
     const { app, world } = await looked(
       form(field('e6', PRIORITISE, { kind: 'longText', required: true })),
       STORY,
     );
     await settled();
 
-    expect(world.sortsAsked).toEqual([]);
-    expect(application(app.seen()).tap).toMatchObject({ id: 'e6', question: PRIORITISE });
+    expect(world.sortsAsked).toEqual([UNCLEAR]);
+    const seen = application(app.seen());
+    expect(seen.tap).toMatchObject({ id: 'e6', question: PRIORITISE });
+    expect(seen.story).toBeNull();
+    // Its own card offers the way in for its kind, as it does for one its wording sorts.
+    expect(seen.tellable).toEqual({ e5: 'story', e6: 'taps' });
   });
 
   it('never swaps a card on screen for one their AI sorted later', async () => {
@@ -390,15 +394,150 @@ describe('a question whose wording doesn’t say its kind', () => {
     }
   });
 
-  it('isn’t sorted without an AI, nor where the form doesn’t require it', async () => {
-    const none = await looked(form(), STORY, { ai: false });
-    const optional = await looked(
-      [field('e1', 'First name'), field('e5', UNCLEAR, { kind: 'longText' })],
-      STORY,
+  it('isn’t sorted without an AI', async () => {
+    const { app, world } = await looked(form(), STORY, { ai: false });
+    await settled();
+
+    expect(world.sortsAsked).toEqual([]);
+    expect(application(app.seen()).ownTaps).toEqual({});
+  });
+});
+
+/* DESIGN 6, "Taps on a question's own card": what a question's own card can offer to tap. */
+
+const CHARTS = 'Which charting packages have you worked with?';
+const KNOWN: Sorted = {
+  kind: 'skill-check',
+  asked: true,
+  taps: ['Tidewater', 'Chart plotter', 'Kelpscript'],
+  after: 'which charts you’ve used, and what for',
+  more: 'What did you use them for?',
+};
+const PLOTTER: Answers = {
+  ...PERSON,
+  profile: Profile.parse({ ...PERSON.profile, skills: [{ id: 'k1', name: 'Chart plotter' }] }),
+};
+const READ = {
+  is: 'read',
+  onResume: ['Chart plotter'],
+  others: ['Tidewater', 'Kelpscript'],
+  after: 'which charts you’ve used, and what for',
+  more: 'What did you use them for?',
+};
+
+describe('the taps for a question’s own card', () => {
+  it('are read as the application is looked at, those the resume shows apart from the rest', async () => {
+    const { app } = await looked(asking(CHARTS), KNOWN, { question: CHARTS, answers: PLOTTER });
+    await settled();
+
+    const seen = application(app.seen());
+    expect(seen.ownTaps).toEqual({ e5: READ });
+    expect([seen.story, seen.tap]).toEqual([null, null]);
+  });
+
+  it('come to the card on screen, which stays as it is', async () => {
+    const { app, world } = await looked(asking(CHARTS), KNOWN, {
+      question: CHARTS,
+      answers: PLOTTER,
+      held: true,
+    });
+    await app.fill();
+    const before = application(app.seen());
+    expect(cardNow(before.steps, before.aside)?.id).toBe('e5');
+    expect(before.ownTaps).toEqual({ e5: { is: 'reading' } });
+
+    world.sortsHeld?.forEach((go) => {
+      go();
+    });
+    await settled();
+    await settled();
+    const after = application(app.seen());
+    expect(after.ownTaps).toEqual({ e5: READ });
+    expect(after.run).toEqual(before.run);
+    expect(cardNow(after.steps, after.aside)?.id).toBe('e5');
+  });
+
+  it('give the card on screen its kind’s own way in, where it’s one of a capture card’s', async () => {
+    const { app, world } = await looked(form(), STORY, { held: true });
+    await app.fill();
+    world.sortsHeld?.forEach((go) => {
+      go();
+    });
+    await settled();
+
+    const seen = application(app.seen());
+    expect(seen.story).toBeNull();
+    expect(seen.ownTaps).toEqual({});
+    expect(seen.tellable).toEqual({ e5: 'story' });
+  });
+
+  it('are read for an optional question only as its card shows, and once', async () => {
+    const { app, world } = await looked(
+      [field('e1', 'First name'), field('e5', CHARTS, { kind: 'longText' })],
+      KNOWN,
+      { question: CHARTS, answers: PLOTTER },
+    );
+    await settled();
+    expect(world.sortsAsked).toEqual([]);
+    expect(application(app.seen()).ownTaps).toEqual({ e5: { is: 'unread' } });
+
+    app.readCard('e5');
+    app.readCard('e5');
+    await settled();
+    await settled();
+    expect(world.sortsAsked).toEqual([CHARTS]);
+    expect(application(app.seen()).ownTaps).toEqual({ e5: READ });
+  });
+
+  it('are read for a fact asked in a box of several lines, but not in a line', async () => {
+    const question = 'Do you have experience with radar? Tell us about it.';
+    const { app, world } = await looked(
+      asking(question, field('e6', 'Are you based in Bergen?', { required: true })),
+      { ...KNOWN, kind: 'factual' },
+      { question, answers: PLOTTER },
     );
     await settled();
 
-    expect(none.world.sortsAsked).toEqual([]);
-    expect(optional.world.sortsAsked).toEqual([]);
+    expect(world.sortsAsked).toEqual([question]);
+    expect(application(app.seen()).ownTaps).toEqual({ e5: READ });
+  });
+
+  it('are never read for where they found the job, or a question fillfree never guesses', async () => {
+    const { app, world } = await looked(
+      asking(
+        'How did you hear about us?',
+        field('e6', 'What are your salary expectations?', { kind: 'longText', required: true }),
+      ),
+      undefined,
+    );
+    await settled();
+
+    expect(world.sortsAsked).toEqual([]);
+    expect(application(app.seen()).ownTaps).toEqual({});
+  });
+
+  it('are none where nothing came, or none were given', async () => {
+    for (const said of [
+      'fails',
+      { kind: 'sensitive', asked: true, taps: [] },
+      { ...KNOWN, taps: [] },
+    ] as const) {
+      const { app, world } = await looked(asking(CHARTS), said, { question: CHARTS });
+      await settled();
+      expect(world.sortsAsked).toEqual([CHARTS]);
+      expect(application(app.seen()).ownTaps).toEqual({});
+    }
+  });
+
+  it('are none for a question an earlier form’s answer is offered on', async () => {
+    const { app, world } = await looked(asking(CHARTS), KNOWN, {
+      question: CHARTS,
+      before: (each) => {
+        each.earlier = [[CHARTS, 'Tidewater, for six years.']];
+      },
+    });
+    await settled();
+    expect(world.sortsAsked).toEqual([]);
+    expect(application(app.seen()).ownTaps).toEqual({});
   });
 });

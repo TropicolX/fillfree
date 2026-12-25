@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { buildMessages, type PageText } from '../ai/prompt';
 import type { Task } from '../ai/run-task';
+import { asksHowHeard } from './heard';
 import { kindFromWording, QUESTION_KINDS, type QuestionKind } from './kinds';
 
 /**
@@ -115,19 +116,31 @@ export function sortTask(question: string, about: SortFor = {}): Task<ModelSort>
 }
 
 /**
+ * Whether their AI reads a question asked in a box of several lines: one whose wording doesn't say
+ * its kind, and a fact ("Do you have experience with radar? Tell us about it."), whose box would
+ * have nothing to tap. Not where they found the job: fillfree answers that from where it found it.
+ */
+export function isSorted(question: string): boolean {
+  const kind = kindFromWording(question);
+  return kind === undefined || (kind === 'factual' && !asksHowHeard(question.toLowerCase()));
+}
+
+/**
  * A question's kind (SPEC 4.14, "Sorting each question"): from its wording, with no request; or
  * else from the person's AI, in the one request that also suggests its taps (`ask` runs it), read
  * with the job and their resume where they're known (`about`, asked only then). Nothing where
  * that request fails: the card asks in its general way. A question the model calls sensitive is
- * kept as one, and offered nothing: no answer is ever suggested for it (SPEC 2.4).
+ * kept as one, and offered nothing: no answer is ever suggested for it (SPEC 2.4). `open` is for a
+ * question asked in a box of several lines, where a fact is read too (`isSorted`).
  */
 export async function sortQuestion(
   question: string,
   ask: (task: Task<ModelSort>) => Promise<ModelSort>,
   about: () => Promise<SortFor> = () => Promise.resolve({}),
+  { open = false }: { open?: boolean } = {},
 ): Promise<Sorted | undefined> {
   const kind = kindFromWording(question);
-  if (kind !== undefined) return { kind, asked: false };
+  if (kind !== undefined && !(open && isSorted(question))) return { kind, asked: false };
   const known = await about().catch((): SortFor => ({}));
   const sorted = await ask(sortTask(question, known)).catch(() => undefined);
   if (sorted === undefined) return undefined;
@@ -137,14 +150,15 @@ export async function sortQuestion(
   return {
     kind: sorted.kind,
     asked: true,
-    taps: tapsKept(sorted.taps, OWN_CARD.includes(sorted.kind) ? MOST_ON_ITS_CARD : MOST_TAPS),
+    taps: tapsKept(sorted.taps, isOwnCardKind(sorted.kind) ? MOST_ON_ITS_CARD : MOST_TAPS),
     ...(after === undefined ? {} : { after }),
     ...(more?.endsWith('?') === true ? { more } : {}),
   };
 }
 
 /** The kinds whose taps go on the question's own card, as answers, rather than on a capture card. */
-const OWN_CARD: readonly QuestionKind[] = ['skill-check', 'factual'];
+export const isOwnCardKind = (kind: QuestionKind): boolean =>
+  kind === 'skill-check' || kind === 'factual';
 
 /** The most characters of what a question is after, and of the question more. */
 const LONGEST_AFTER = 120;
