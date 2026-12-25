@@ -261,47 +261,55 @@ export const partsHere = (pieces: readonly Markup[]): PostingPart[] =>
   );
 
 /**
- * A posting's words in parts, as its employer's board gives them: Greenhouse's content, Lever's
- * description with each of its lists under its own title and its closing part, Ashby's and
- * Workable's description. Nothing where the board doesn't answer, answers in a shape it doesn't
- * know, hasn't the job, or is one fillfree reads no posting from: Workday's aren't measured. Its
- * markup is read where `parse` reads it: here, unless there's no parser here, as in Chrome's
- * background.
+ * A posting's words in parts, as its employer's board gives them (`postingMarkup`). Its markup is
+ * read where `parse` reads it: here, unless there's no parser here, as in Chrome's background.
  */
 export async function postingParts(
   posting: Posting,
   send: typeof fetch = fetch,
   parse: (pieces: readonly Markup[]) => PostingPart[] | Promise<PostingPart[]> = partsHere,
 ): Promise<PostingPart[] | undefined> {
+  const pieces = await postingMarkup(posting, send);
+  return pieces === undefined ? undefined : parse(pieces);
+}
+
+/**
+ * A posting's markup, as its employer's board gives it: Greenhouse's content, Lever's description
+ * with each of its lists under its own title and its closing part, Ashby's and Workable's
+ * description. Nothing where the board doesn't answer, answers in a shape it doesn't know, hasn't
+ * the job, or is one fillfree reads no posting from: Workday's aren't measured.
+ */
+export async function postingMarkup(
+  posting: Posting,
+  send: typeof fetch = fetch,
+): Promise<readonly Markup[] | undefined> {
   const { board, job } = posting;
   if (posting.company === undefined || job === undefined) return undefined;
   const company = encodeURIComponent(posting.company);
   const id = encodeURIComponent(job);
   switch (board) {
-    case 'greenhouse': {
-      const pieces = await greenhouseMarkup(posting.company, job, send);
-      return pieces === undefined ? undefined : parse(pieces);
-    }
+    case 'greenhouse':
+      return greenhouseMarkup(posting.company, job, send);
     case 'lever': {
       const host = posting.eu === true ? 'api.eu.lever.co' : 'api.lever.co';
       const answer = LeverPosting.safeParse(
         await ask(`https://${host}/v0/postings/${company}/${id}`, send),
       ).data;
-      return answer === undefined ? undefined : parse(leverPieces(answer));
+      return answer && leverPieces(answer);
     }
     case 'ashby': {
       const answer = AshbyBoard.safeParse(
         await ask(`https://api.ashbyhq.com/posting-api/job-board/${company}`, send),
       ).data;
       const found = answer?.jobs.find((each) => each.id === job);
-      return found === undefined ? undefined : parse([{ markup: found.descriptionHtml ?? '' }]);
+      return found && [{ markup: found.descriptionHtml ?? '' }];
     }
     case 'workable': {
       const at = `https://apply.workable.com/api/v1/widget/accounts/${company}?details=true`;
       const answer = WorkableBoard.safeParse(await ask(at, send)).data;
       // Its list has a job again for each place it's in, with the same words.
       const found = answer?.jobs.find((each) => each.shortcode === job);
-      return found === undefined ? undefined : parse([{ markup: found.description ?? '' }]);
+      return found && [{ markup: found.description ?? '' }];
     }
     case 'workday':
       return undefined;

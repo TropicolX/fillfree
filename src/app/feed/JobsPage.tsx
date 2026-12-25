@@ -48,7 +48,7 @@ import { OrderPill } from './OrderPill';
 import { OtherBoards } from './OtherBoards';
 import type { Queueing } from './QueueAction';
 import { SaveSearch } from './SaveSearch';
-import { jobsAddress, useJobsAddress } from './search-address';
+import { jobsAddress, openInstead, useJobsAddress } from './search-address';
 import { SearchBar } from './SearchBar';
 import { isWide, useWide } from './wide';
 import { useSent } from './use-sent';
@@ -445,6 +445,26 @@ export function JobsPage({
   const waiting = kept + onBoard;
   useFirstShown(shown.is === 'shown' && all.length === 0 ? waiting : 0, showNew);
 
+  // A job on the board opened: kept, with its posting from its employer's board. Where it's one the
+  // feed kept from elsewhere, that one is opened in its place.
+  const postingOf = useCallback(
+    async (job: Job) => {
+      const opened = await jobBoard?.open(job);
+      if (opened !== undefined && opened.id !== job.id) {
+        setShown((now) =>
+          now.is === 'shown' ? { ...now, jobs: now.jobs.filter((each) => each !== job) } : now,
+        );
+        openInstead(opened.id);
+      }
+      return opened?.posting;
+    },
+    [jobBoard],
+  );
+  const ofBoard = useMemo(
+    () => jobBoard && { asks: jobBoard.asks, posting: postingOf },
+    [jobBoard, postingOf],
+  );
+
   const toFirstField = () => {
     bar.current?.querySelector('input')?.focus();
   };
@@ -492,6 +512,7 @@ export function JobsPage({
       letters={letters}
       resumeVisit={resumeVisit}
       postings={postings}
+      board={ofBoard}
       readAt={shown.readAt}
       back={jobsAddress(search, undefined, chosen)}
       beside={beside}

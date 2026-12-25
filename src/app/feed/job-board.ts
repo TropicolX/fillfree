@@ -1,8 +1,12 @@
+import { partsHere, postingMarkup } from '../../boards/description';
+import { postingAt } from '../../boards/posting';
 import type { BoardFile } from '../../job-board/file';
 import { boardFile, boardIndex } from '../../job-board/kept';
 import { isOnBoard, listedOnBoard, newestFirst } from '../../job-board/listed';
 import { placesFor, type BoardIndex } from '../../job-board/places';
 import type { Job } from '../../jobs/job';
+import { JobsRepository } from '../../jobs/jobs-repository';
+import { postingKeeper, type KeptPosting } from '../../jobs/postings';
 import { logger } from '../../lib/logger';
 import type { AppDb } from '../../storage/db';
 import type { SettingsRepository } from '../../storage/settings';
@@ -11,7 +15,9 @@ import type { BoardAsks } from './fit-scores';
 
 /*
  * The job board as the Jobs page has it (DESIGN 7, "The job board on the Jobs page"): the jobs in
- * the countries they chose, from the files the background keeps, among the ones the feed kept.
+ * the countries they chose, from the files the background keeps, among the ones the feed kept. A
+ * job is kept as the feed's are once it's opened or queued, with its posting read from its
+ * employer's own board, so everything made for a job is made for it too.
  */
 
 /** What they chose, and what the board has: as the index says, once the background has asked. */
@@ -71,6 +77,12 @@ export interface JobBoard {
   newBeside: (listed: ReadonlySet<string>) => Promise<number>;
   /** They've looked at the board as it was written at a moment. */
   seen: (at: number) => void;
+  /**
+   * Keeps a job on the board, as it's opened, and reads its posting from its employer's board: the
+   * id it's kept by, which is another where it's a job kept already, and its posting as kept. None
+   * where the board couldn't be read.
+   */
+  open: (job: Job) => Promise<{ id: string; posting: KeptPosting | undefined }>;
 }
 
 /** A place's file, and whether it's come: one that can't be read is asked for again another day. */
@@ -86,7 +98,13 @@ const fileOf = (
     },
   );
 
-export function jobBoard(db: AppDb, settings: Pick<SettingsRepository, 'get' | 'set'>): JobBoard {
+export function jobBoard(
+  db: AppDb,
+  settings: Pick<SettingsRepository, 'get' | 'set'>,
+  send: typeof fetch = fetch,
+): JobBoard {
+  const jobs = new JobsRepository(db);
+  const keepPosting = postingKeeper(db, (pieces) => Promise.resolve(partsHere(pieces)));
   let asksNow: BoardAsks = () => undefined;
   /** What the files kept hold, in the places chosen, beside the jobs the feed kept. */
   const board = async (places: readonly string[], kept: readonly Job[]) => {
@@ -131,6 +149,14 @@ export function jobBoard(db: AppDb, settings: Pick<SettingsRepository, 'get' | '
     },
     seen(at) {
       void settings.set('boardSeenAt', at).catch(() => undefined);
+    },
+    async open(job) {
+      const kept = await jobs.keepFromBoard(job);
+      const posting = postingAt(job.listing);
+      if (posting !== undefined) {
+        await keepPosting(kept, job, { fetch: () => postingMarkup(posting, send) });
+      }
+      return { id: kept.id, posting: await db.postings.get(kept.id) };
     },
   };
 }

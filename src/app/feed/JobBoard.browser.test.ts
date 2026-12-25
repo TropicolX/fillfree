@@ -5,6 +5,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import { ShownAt } from '../../errors/Failure';
+import { expectReportIt } from '../../errors/report-it.fixture';
 import { packed } from '../../job-board/file';
 import type { BoardJob, EmployerJobs } from '../../job-board/job';
 import { asksOf } from '../../jobs/fit/asks';
@@ -15,7 +16,7 @@ import { AppDb } from '../../storage/db';
 import { SettingsRepository } from '../../storage/settings';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
-import { jobBoard } from './job-board';
+import { jobBoard, type JobBoard } from './job-board';
 import { JobsPage } from './JobsPage';
 
 /* The job board's jobs on the Jobs page (DESIGN 7), from files as the background keeps them. */
@@ -24,8 +25,13 @@ const HOUR = 3_600_000;
 /** Now, to the hour, as a file says when its jobs were posted. */
 const NOW = Math.floor(Date.now() / HOUR) * HOUR;
 const NORTHWIND = { board: 'lever', name: 'northwind', company: 'Northwind Freight' } as const;
+const POSTING = 'https://api.lever.co/v0/postings/northwind/';
 
-/** What each job's posting says it asks for, as it's read. */
+/** What each job's posting says it asks for, as its employer's board has it and as it's read. */
+const POSTED = {
+  description: '<div>We sail every night.</div>',
+  lists: [{ text: 'Requirements', content: '<div>Tidal modelling</div><div>Route planning</div>' }],
+};
 const PARTS = [{ headings: ['Requirements'], lines: ['Tidal modelling', 'Route planning'] }];
 
 /** Someone who has both of what every job here asks for. */
@@ -71,12 +77,21 @@ const NONE_SAVED: never[] = [];
 let db: AppDb;
 let settings: SettingsRepository;
 let root: Root | undefined;
+/** Each posting an employer's board answers with, by its address: none is a board that can't. */
+let postings: Map<string, unknown>;
+/** What the boards were asked for. */
+let asked: string[];
+/** What a board's answer waits for. */
+let held: Promise<void> | undefined;
 /** How often the page read the job board, and up to when it said the feed was looked at. */
 let reads: number;
 let lookedAt: number | undefined;
 beforeEach(() => {
   db = new AppDb(crypto.randomUUID());
   settings = new SettingsRepository(db);
+  postings = new Map();
+  asked = [];
+  held = undefined;
   reads = 0;
   lookedAt = undefined;
   history.replaceState(null, '', '#/jobs');
@@ -142,9 +157,17 @@ async function keepFirst() {
   return new JobsRepository(db).keepFromBoard(first);
 }
 
-function show() {
+const send: typeof fetch = async (input) => {
+  const address = input instanceof Request ? input.url : input.toString();
+  asked.push(address);
+  await held;
+  const answer = postings.get(address);
+  return answer === undefined ? new Response(null, { status: 404 }) : Response.json(answer);
+};
+
+function show(over: Partial<JobBoard> = {}) {
   const jobs = new JobsRepository(db);
-  const board = jobBoard(db, settings);
+  const board = jobBoard(db, settings, send);
   const host = document.createElement('div');
   document.body.append(host);
   const shown = createRoot(host);
@@ -163,6 +186,7 @@ function show() {
               reads += 1;
               return board.read(kept);
             },
+            ...over,
           },
           seenAt: () => settings.get('feedSeenAt'),
           fresh: {
@@ -196,6 +220,8 @@ const titles = () =>
     .elements()
     .map((row) => row.querySelector('a')?.textContent);
 
+const open = (title: string) => list().getByRole('link', { name: title, exact: true }).click();
+
 describe('the job board on the Jobs page', () => {
   it('lists the jobs in the countries they chose among the feed’s, each with its fit', async () => {
     await settings.set('boardPlaces', ['SE']);
@@ -221,6 +247,13 @@ describe('the job board on the Jobs page', () => {
     expect(reads).toBe(1);
     expect(list().getByText('New', { exact: true }).elements()).toHaveLength(1);
     await expect.element(row(1).getByText('New', { exact: true })).toBeVisible();
+
+    // One from the feed has the posting the feed kept, and no board is asked for it.
+    await open('Fleet Planner');
+    await expect
+      .element(page.getByText('Its board gave only the title, so there’s no fit to work out.'))
+      .toBeVisible();
+    expect(asked).toEqual([]);
   });
 
   it('lists none before they’ve chosen a country', async () => {
@@ -231,6 +264,110 @@ describe('the job board on the Jobs page', () => {
       .toBeVisible();
     // So they've not looked at it either: the first they choose won't all be new.
     expect(await settings.get('boardSeenAt')).toBe(0);
+  });
+
+  it('opens one with its posting from its employer’s board, and keeps it', async () => {
+    await settings.set('boardPlaces', ['SE']);
+    await kept(2000, { SE: [job('1'), job('2')] });
+    postings.set(`${POSTING}1`, POSTED);
+    show();
+    await open('Software Engineer 1');
+
+    await expect.element(page.getByText('We sail every night.')).toBeVisible();
+    expect(location.hash).toBe('#/jobs/board%7Clever%7Cnorthwind%2F1');
+    expect(await db.jobs.get('board|lever|northwind/1')).toMatchObject({
+      title: 'Software Engineer 1',
+      createdAt: NOW - HOUR,
+    });
+    expect(asked).toEqual([`${POSTING}1`]);
+  });
+
+  it('says its fit while its posting is asked for, and asks again where it can’t be had', async () => {
+    await settings.set('boardPlaces', ['SE']);
+    await kept(2000, { SE: [job('1')] });
+    let answer: (() => void) | undefined;
+    held = new Promise((resolve) => {
+      answer = resolve;
+    });
+    show();
+    await open('Software Engineer 1');
+
+    await expect.element(page.getByText('Getting its posting')).toBeInTheDocument();
+    await expect
+      .element(page.getByText(fitFrom('Software Engineer 1')).first())
+      .toBeInTheDocument();
+    answer?.();
+    await expect
+      .element(page.getByText('fillfree couldn’t get the posting from the employer’s board.'))
+      .toBeVisible();
+    await expectReportIt('E610', 'jobs');
+
+    postings.set(`${POSTING}1`, POSTED);
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect.element(page.getByText('We sail every night.')).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+  });
+
+  it('shows one opened before as it was, then as its board has it now', async () => {
+    await settings.set('boardPlaces', ['SE']);
+    await kept(2000, { SE: [job('1')] });
+    postings.set(`${POSTING}1`, POSTED);
+    show();
+    await open('Software Engineer 1');
+    await expect.element(page.getByText('We sail every night.')).toBeVisible();
+    root?.unmount();
+
+    postings.set(`${POSTING}1`, { ...POSTED, description: '<div>We sail every day.</div>' });
+    let answer: (() => void) | undefined;
+    held = new Promise((resolve) => {
+      answer = resolve;
+    });
+    show();
+    await expect.element(page.getByText('We sail every night.')).toBeVisible();
+    answer?.();
+    await expect.element(page.getByText('We sail every day.')).toBeVisible();
+    root?.unmount();
+
+    // And where the board can't be read, what's kept stays.
+    postings.clear();
+    asked = [];
+    show();
+    await expect.element(page.getByText('We sail every day.')).toBeVisible();
+    await expect.poll(() => asked).toHaveLength(1);
+    await expect.element(page.getByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+    root?.unmount();
+    let tried = 0;
+    show({
+      open: () => {
+        tried += 1;
+        return Promise.reject(new Error('No room to keep it.'));
+      },
+    });
+    await expect.element(page.getByText('We sail every day.')).toBeVisible();
+    await expect.poll(() => tried).toBe(1);
+    await expect.element(page.getByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+  });
+
+  it('opens the one the feed kept, where it’s the same job from another board', async () => {
+    await settings.set('boardPlaces', ['SE']);
+    await kept(2000, { SE: [job('1')] });
+    const mine = await new JobsRepository(db).keep({
+      source: 'remote-ok',
+      sourceId: '9',
+      title: 'Software Engineer 1',
+      company: 'Northwind Freight',
+      place: 'Ystad, Sweden',
+      listing: 'https://remoteok.com/remote-jobs/9',
+    });
+    postings.set(`${POSTING}1`, POSTED);
+    history.replaceState(null, '', '#/jobs/board%7Clever%7Cnorthwind%2F1');
+    show();
+
+    await expect.poll(() => location.hash).toBe(`#/jobs/${mine.id}`);
+    await expect.element(page.getByText('We sail every night.')).toBeVisible();
+    expect(await db.jobs.count()).toBe(1);
+    location.hash = '#/jobs';
+    await expect.element(page.getByText('1 job', { exact: true })).toBeVisible();
   });
 
   it('shows the jobs in a country they’ve just chosen at once, as its file comes', async () => {

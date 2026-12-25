@@ -771,6 +771,12 @@ export const ERRORS = {
       'A calendar read every hour now shares only when its owner is busy, so no event has a title to find an interview by.',
     words: 'It now shares only when you’re busy. Publish it with titles and locations.',
   },
+  postingUnreached: {
+    code: 'E610',
+    cause:
+      'A job on the job board was opened, and its employer’s own board didn’t give its posting: it couldn’t be reached, or the job has just closed there.',
+    words: 'fillfree couldn’t get the posting from the employer’s board.',
+  },
 } as const satisfies Readonly<Record<string, ErrorEntry>>;
 
 /** The title and the line before the list, in the dialog `ERRORS.dataLeft` ends. */
