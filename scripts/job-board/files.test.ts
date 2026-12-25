@@ -41,13 +41,18 @@ afterEach(() => {
 });
 
 /** Writes the files of what the two employers' boards hold. */
-function filesOf(northwind: BoardJob[], harbour: BoardJob[] = [], now = NOW) {
+function filesOf(
+  northwind: BoardJob[],
+  harbour: BoardJob[] = [],
+  now = NOW,
+  how?: Parameters<typeof writeFiles>[2],
+) {
   const held = {
     'ashby:northwind': { readAt: NOW, jobs: northwind },
     'lever:harbour': { readAt: NOW, jobs: harbour },
   };
   writeFileSync(join(folder, 'held.json'), JSON.stringify(held));
-  return writeFiles(folder, now);
+  return writeFiles(folder, now, how);
 }
 const at = (name = '') => join(folder, 'files', '1', name);
 const index = () => BoardIndex.parse(JSON.parse(readFileSync(at('index.json'), 'utf8')));
@@ -150,6 +155,16 @@ describe('the board’s files', () => {
     expect(jobsOf('SE')).toHaveLength(10);
     filesOf(many(8));
     expect(jobsOf('SE')).toHaveLength(8);
+  });
+
+  it('are written with far fewer jobs where that’s said to be right, beside the last ones', () => {
+    filesOf(many(10));
+    const { file = '' } = index().places['SE'] ?? {};
+    filesOf(many(3), [], NOW + 1, { fewer: true });
+    expect(index().jobs).toBe(3);
+    expect(jobsOf('SE')).toHaveLength(3);
+    // Whoever has the last index can still fetch what it names.
+    expect(readdirSync(at())).toContain(file);
   });
 
   it.each(['employers.json', 'held.json'])('are left as they are without %s', (name) => {
