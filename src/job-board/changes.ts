@@ -26,24 +26,40 @@ const saidIn = ({ employers, words, jobs }: BoardFile): string[] =>
     return JSON.stringify([board, name, company, eu, ...row, said]);
   });
 
+/**
+ * The places of the jobs in one file that aren't in another. A job listed twice is matched twice, so
+ * a file has it as many times as its board does.
+ */
+function placesNotIn(said: readonly string[], others: readonly string[]): Set<number> {
+  const left = new Map<string, number>();
+  for (const one of others) left.set(one, (left.get(one) ?? 0) + 1);
+  return new Set(
+    said.flatMap((one, place) => {
+      const count = left.get(one) ?? 0;
+      if (count === 0) return [place];
+      left.set(one, count - 1);
+      return [];
+    }),
+  );
+}
+
 /** What has changed since `file` was written, from the jobs employers have now. */
 export function changesSince(file: BoardFile, now: readonly EmployerJobs[]): Changes {
   const before = saidIn(file);
   const after = saidIn(packed(now));
-  const were = new Set(before);
-  const are = new Set(after);
+  const isNew = placesNotIn(after, before);
   let at = -1;
   const added = now
     .map(({ employer, jobs }) => ({
       employer,
       jobs: jobs.filter(() => {
         at += 1;
-        return !were.has(after[at] ?? '');
+        return isNew.has(at);
       }),
     }))
     .filter(({ jobs }) => jobs.length > 0);
   return {
-    gone: before.flatMap((said, place) => (are.has(said) ? [] : [place])),
+    gone: [...placesNotIn(before, after)],
     added: packed(added),
   };
 }

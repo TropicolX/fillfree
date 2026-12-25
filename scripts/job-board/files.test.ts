@@ -66,9 +66,10 @@ describe('the board’s files', () => {
       [job('1', { countries: ['SE', 'GB'], regions: ['EU'] }), job('2')],
       [inSweden('3')],
     );
-    expect(said).toBe('4 places, 4 written whole');
+    expect(said).toBe('3 jobs in 4 places, 4 written whole');
     expect(index()).toMatchObject({
       at: NOW,
+      jobs: 3,
       places: { SE: { jobs: 2 }, GB: { jobs: 1 }, EU: { jobs: 1 }, unsaid: { jobs: 1 } },
     });
     // An employer whose own name isn't known goes by its board's name for it.
@@ -83,8 +84,8 @@ describe('the board’s files', () => {
   it('are the same ones, by the same names, where nothing has changed', () => {
     filesOf(many(3));
     const { places } = index();
-    expect(filesOf(many(3), [], NOW + 1)).toBe('1 places, 0 written whole');
-    expect(index()).toEqual({ at: NOW + 1, places });
+    expect(filesOf(many(3), [], NOW + 1)).toBe('3 jobs in 1 places, 0 written whole');
+    expect(index()).toEqual({ at: NOW + 1, jobs: 3, places });
     expect(readdirSync(at())).toHaveLength(2);
   });
 
@@ -93,7 +94,7 @@ describe('the board’s files', () => {
     filesOf(was);
     const file = index().places['SE']?.file;
     const now = [...was.slice(1), inSweden('new')];
-    expect(filesOf(now)).toBe('1 places, 0 written whole');
+    expect(filesOf(now)).toBe('200 jobs in 1 places, 0 written whole');
     expect(index().places['SE']).toMatchObject({ jobs: 200, file });
     expect(jobsOf('SE')).toEqual(now.map((one) => ['Northwind Freight', one.job]));
 
@@ -110,7 +111,7 @@ describe('the board’s files', () => {
   it('are written again where more has changed than is worth keeping apart', () => {
     filesOf(many(20));
     const file = index().places['SE']?.file ?? '';
-    expect(filesOf(many(40))).toBe('1 places, 1 written whole');
+    expect(filesOf(many(40))).toBe('40 jobs in 1 places, 1 written whole');
     expect(index().places['SE']).toMatchObject({ jobs: 40 });
     expect(index().places['SE']?.changes).toBeUndefined();
     expect(index().places['SE']?.file).not.toBe(file);
@@ -142,7 +143,7 @@ describe('the board’s files', () => {
   it('are written whole where the last ones are lost', () => {
     filesOf(many(200));
     rmSync(at(index().places['SE']?.file));
-    expect(filesOf([...many(200), inSweden('new')])).toBe('1 places, 1 written whole');
+    expect(filesOf([...many(200), inSweden('new')])).toBe('201 jobs in 1 places, 1 written whole');
     expect(jobsOf('SE')).toHaveLength(201);
   });
 });
