@@ -37,6 +37,7 @@ import {
   shownFirst,
 } from '../../app/onboarding/steps';
 import { logger } from '../../lib/logger';
+import { openPanel } from '../../lib/panels';
 import { saveFile } from '../../lib/save-file';
 import { documentFaces } from '../../app/documents/document-faces';
 import { allowanceToday } from '../../app/applications/allowance-today';
@@ -56,6 +57,7 @@ import { applicationsCsv } from '../../app/applications/applications-csv';
 import { boardView } from '../../app/applications/board-view';
 import { queueView } from '../../app/applications/queue-view';
 import { live } from '../../app/live';
+import { PanelBeside } from '../../app/panel-beside';
 import { newJobs } from '../../app/new-jobs';
 import { keepVisits } from '../../app/visits';
 import { waitingView } from '../../app/waiting';
@@ -574,8 +576,9 @@ async function start() {
             (tab) => tab.windowId,
             () => undefined,
           ),
-        // The person's own press: their window comes forward, its tab showing.
+        // The person's own press: their window comes forward, its tab showing, the panel beside it.
         show: async ({ windowId, tabId }) => {
+          openPanel(tabId, 'Go to it');
           await browser.tabs.update(tabId, { active: true });
           await browser.windows.update(windowId, { focused: true });
         },
@@ -786,6 +789,14 @@ async function start() {
       setAtOnce: (atOnce) => settings.set('queueAtOnce', atOnce),
     },
   });
+  // This tab, asked for as the page opens: a press can't wait for it (`panel-beside.ts`).
+  let here: number | undefined;
+  void browser.tabs.getCurrent().then((tab) => {
+    here = tab?.id;
+  });
+  const panelBeside = () => {
+    if (here !== undefined) openPanel(here, 'Apply');
+  };
   // The errors shown here, in the day's totals (SPEC 2.9).
   const totals = new Totals(getDb());
   const root = document.getElementById('root');
@@ -795,13 +806,15 @@ async function start() {
         <InUiLanguage>
           <ThemeProvider initial={theme} settings={settings}>
             <CountedIn.Provider value={totals}>
-              <Shell
-                pages={pages}
-                notice={(empty) => <FinishSetup settings={settings} line={!empty} />}
-                fresh={fresh}
-                waiting={waiting}
-                ask={ask}
-              />
+              <PanelBeside.Provider value={panelBeside}>
+                <Shell
+                  pages={pages}
+                  notice={(empty) => <FinishSetup settings={settings} line={!empty} />}
+                  fresh={fresh}
+                  waiting={waiting}
+                  ask={ask}
+                />
+              </PanelBeside.Provider>
             </CountedIn.Provider>
           </ThemeProvider>
         </InUiLanguage>

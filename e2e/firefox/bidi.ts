@@ -171,7 +171,7 @@ export class FirefoxBidi {
   }
 
   /**
-   * Brings the tab to the front and presses the button, or the switch's or box's label, with
+   * Brings the tab to the front and presses the button, the link, or the switch's or box's label, with
    * exactly these words, with a real pointer, so the page counts it as the person's input (as a
    * browser's permission request needs).
    */
@@ -180,7 +180,7 @@ export class FirefoxBidi {
     const { x, y } = await this.evaluate<{ x: number; y: number }>(
       context,
       `(() => {
-        const pressed = [...document.querySelectorAll('button, label')].find(
+        const pressed = [...document.querySelectorAll('a, button, label')].find(
           (each) => ${WORDS}(each) === ${JSON.stringify(words)},
         );
         if (!pressed) throw new Error('nothing to press says ' + ${JSON.stringify(words)});
