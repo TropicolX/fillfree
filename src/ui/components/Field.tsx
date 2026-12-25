@@ -10,6 +10,7 @@ import {
 } from 'react-aria-components';
 import { grow, useGrow } from '../grow';
 import { LandsOver, type Landing } from './DraftLanding';
+import { Strokes } from './Strokes';
 import { LineBox } from './LineBox';
 import styles from './field.module.css';
 
@@ -47,6 +48,8 @@ export interface FieldProps extends Omit<TextFieldProps, 'className' | 'style' |
    * written in over the box. Given or left out for good, as the box is drawn anew where it changes.
    */
   landing?: Landing;
+  /** Whether a draft is on its way into the box, with nothing in it: with `landing`. */
+  awaits?: boolean;
   /** A button beside the box, such as "Add", so an error under them doesn't move it. */
   action?: ReactNode;
 }
@@ -62,6 +65,7 @@ export function Field({
   start,
   end,
   landing,
+  awaits = false,
   action,
   ...props
 }: FieldProps) {
@@ -87,7 +91,10 @@ export function Field({
     <Input className={look} placeholder={placeholder} />
   );
   const over = landing !== undefined && (
-    <LandsOver landing={landing} box={area} words={words} look={look} />
+    <>
+      <LandsOver landing={landing} box={area} words={words} look={look} />
+      <Strokes awaits={awaits} landing={landing} look={look} />
+    </>
   );
   return (
     // Only an error from outside sets isInvalid: a false here would switch React Aria's own

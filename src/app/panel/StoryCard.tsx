@@ -60,7 +60,7 @@ type Picks = Partial<Record<'spark' | 'where' | 'ending' | 'number', string>>;
 
 /** Where the card is, the place it came from, and what was heard before where that's the check. */
 interface Walk {
-  place: Place | 'closed';
+  place: Place;
   from?: Place;
   heard?: readonly string[];
 }
@@ -101,7 +101,10 @@ export function StoryCard({
   wheres: { choices: readonly PillChoice[]; whereOf: (id: string) => Where | undefined };
   /** Keeps the story so far: called after each step with all of it. */
   onKeep: (story: StoryDraft) => void;
-  /** The card is done with: `kept` says whether anything was. */
+  /**
+   * The card is done with: `kept` says whether anything was. The step it ended on stays on show,
+   * past pressing, while what it was told is saved, for the question's own card to take its place.
+   */
   onClose: (kept: boolean) => void;
   /**
    * "I'll type it myself": the card is left before its last step, what it was given kept. Left
@@ -141,6 +144,9 @@ export function StoryCard({
   const prompt = useId();
   const told = useId();
   const [{ place, from, heard }, setWalk] = useState<Walk>({ place: 'spark' });
+  // Done with: the step it ended on stays as it is until what comes next takes its place.
+  const [done, setDone] = useState(false);
+  const isDone = useRef(false);
   const [story, setStory] = useState<StoryDraft>({});
   const [words, setWords] = useState('');
   const [picks, setPicks] = useState<Picks>({});
@@ -162,7 +168,7 @@ export function StoryCard({
   // Each question takes the keyboard as it comes, once the person has moved on from the first: on
   // what they gave it, where they've been here before.
   const been = from !== undefined;
-  const wentBack = from !== undefined && place !== 'closed' && isBefore(place, from);
+  const wentBack = from !== undefined && isBefore(place, from);
   useEffect(() => {
     if (!been) return;
     const first = (which: string) => body.current?.querySelector<HTMLElement>(which);
@@ -195,9 +201,15 @@ export function StoryCard({
     const known = at === 'check' ? heardIn(next) : undefined;
     setWalk({
       place: at,
-      ...(place === 'closed' ? {} : { from: place }),
+      from: place,
       ...(known === undefined ? {} : { heard: known }),
     });
+  };
+
+  /** The card's work is over: nothing in it is pressed again, nor heard from. */
+  const finish = () => {
+    isDone.current = true;
+    setDone(true);
   };
 
   /** Keeps what this question was given, if anything, and moves to the next one asked, or closes. */
@@ -207,15 +219,17 @@ export function StoryCard({
       past = place,
       unit,
       people,
-    }: { past?: Place | 'closed'; unit?: string | undefined; people?: readonly Unplaced[] } = {},
+    }: { past?: Place; unit?: string | undefined; people?: readonly Unplaced[] } = {},
   ) => {
+    // A check still being heard as they skipped it has nothing more to say.
+    if (isDone.current) return;
     if (next !== latest.current) keep(next);
-    const at = past === 'closed' ? undefined : placeAfter(past, askedAt(next, unit, people));
+    const at = placeAfter(past, askedAt(next, unit, people));
     if (at !== undefined) {
       goTo(next, at);
       return;
     }
-    setWalk({ place: 'closed' });
+    finish();
     onClose(kept(next));
   };
 
@@ -284,7 +298,7 @@ export function StoryCard({
       place === 'tell' && words.trim() !== '' ? telling() : { told: latest.current, people: asks };
     const next = someone(told, people);
     if (next !== latest.current) keep(next);
-    setWalk({ place: 'closed' });
+    finish();
     onType?.();
   };
 
@@ -313,7 +327,7 @@ export function StoryCard({
   // `end`, the menu.
   // Past its first step, what the step asks is the headline, and the form's question the line over
   // it.
-  const onItsWay = place !== 'spark' && place !== 'closed';
+  const onItsWay = place !== 'spark';
   const heading = (count?: string, end?: ReactNode) => (
     <>
       <div className={card['head']}>
@@ -327,23 +341,7 @@ export function StoryCard({
     </>
   );
 
-  if (place === 'closed') {
-    if (inside !== undefined) return null;
-    return (
-      <section
-        className={card['card']}
-        aria-labelledby={`${title} ${asked}`}
-        data-ground="attention"
-      >
-        {heading()}
-        <p role="status" className={styles['closed']}>
-          {kept(story)
-            ? 'Saved what you told me. It helps the next draft.'
-            : 'Nothing saved. You can answer it on the form.'}
-        </p>
-      </section>
-    );
-  }
+  if (done && inside !== undefined) return null;
 
   const count = countAt(place, story, hear !== undefined);
   // A step's way on, where it's its only button, is the primary pill, but inside another card.
@@ -407,6 +405,7 @@ export function StoryCard({
             className: card['card'],
             'aria-labelledby': `${title} ${asked}`,
             'data-ground': 'attention',
+            inert: done,
           }
         : { className: styles['inside'] })}
     >

@@ -10,6 +10,7 @@ import { withMotion } from '../../ui/browser-test-motion';
 import {
   expectLandsInItsLines,
   lastLineWritten,
+  marksOf,
   overOf,
   writtenSlowly,
 } from '../../ui/components/draft-landing.fixture';
@@ -168,6 +169,77 @@ describe('the draft on a question’s card', () => {
     await userEvent.fill(box(), `${WRITTEN} Nobody missed a crossing.`);
     await fillIn().click();
     expect(onAnswer).toHaveBeenCalledExactlyOnceWith(`${WRITTEN} Nobody missed a crossing.`);
+  });
+
+  it('has strokes of the highlighter in the empty box while it’s written', async () => {
+    const { render } = show(draft({ state: 'waiting', words: '' }));
+    await expect.element(box()).toHaveValue('');
+    const strokes = () => box().element().parentElement?.querySelector('[data-strokes]') ?? null;
+    const lines = [...(strokes()?.children ?? [])].map((line) => line.getBoundingClientRect());
+    expect(lines).toHaveLength(4);
+    const area = box().element().getBoundingClientRect();
+    const type = getComputedStyle(box().element());
+    const left = area.left + parseFloat(type.borderLeftWidth) + parseFloat(type.paddingLeft);
+    for (const line of lines) {
+      expect(line.left).toBeCloseTo(left, 0);
+      expect(line.right).toBeLessThan(area.right);
+      expect(line.bottom).toBeLessThan(area.bottom);
+      expect(line.height).toBeGreaterThan(0);
+    }
+    // Only seen: the card's line says it's being written.
+    expect(strokes()?.getAttribute('aria-hidden')).toBe('true');
+
+    render(draft({ state: 'writing', words: '' }));
+    expect(strokes()).not.toBeNull();
+    // With reduced motion it's there at once, and they're gone.
+    render(draft());
+    await expect.element(box()).toHaveValue(WRITTEN);
+    expect(strokes()).toBeNull();
+  });
+
+  it('has no strokes over words of theirs, nor where no draft is on its way', async () => {
+    const strokes = () => document.querySelector('[data-strokes]');
+    const { render } = show(undefined);
+    await expect.element(box()).toBeVisible();
+    expect(strokes()).toBeNull();
+    await userEvent.fill(box(), 'I rebuilt the rota.');
+    render(draft({ state: 'writing', words: '' }));
+    await expect.element(page.getByRole('status')).toHaveTextContent('Writing it from your story…');
+    expect(strokes()).toBeNull();
+    render(draft({ state: 'failed', words: '' }));
+    await userEvent.clear(box());
+    expect(strokes()).toBeNull();
+  });
+
+  it('has its strokes where its lines come, and go as it’s written over them', async () => {
+    await withMotion();
+    writtenSlowly();
+    const { render } = show(draft({ state: 'writing', words: '' }));
+    const strokes = () => document.querySelector('[data-strokes]');
+    await expect.poll(() => strokes()?.getAttribute('data-strokes')).toBe('waiting');
+    const middles = (lines: Iterable<Element> = []) =>
+      [...lines].map((line) => {
+        const { top, bottom } = line.getBoundingClientRect();
+        // In the box, which the longer line over it moves down.
+        return (top + bottom) / 2 - box().element().getBoundingClientRect().top;
+      });
+    const waited = middles(strokes()?.children);
+    // Longer than its strokes are many.
+    const long = `${WRITTEN} ${WRITTEN} ${WRITTEN}`;
+    render(draft({ words: long }));
+    await expect.element(box()).toHaveValue(long);
+    const over = overOf(box().element());
+    const written = middles(over === null ? [] : marksOf(over));
+    expect(waited).toHaveLength(4);
+    waited.forEach((middle, at) => {
+      expect(Math.abs(middle - (written[at] ?? NaN))).toBeLessThanOrEqual(1);
+    });
+    expect(strokes()?.getAttribute('data-strokes')).toBe('going');
+    await Promise.all((strokes()?.getAnimations() ?? []).map(({ finished }) => finished));
+    const gone = strokes();
+    if (gone !== null) expect(getComputedStyle(gone).opacity).toBe('0');
+    await lastLineWritten(box().element() as HTMLTextAreaElement);
+    await expect.poll(strokes).toBeNull();
   });
 
   it('writes the draft in over its box a line at a time, and is ready once its last line is', async () => {
@@ -345,7 +417,11 @@ describe('the draft on a question’s card', () => {
     };
     show(draft({ state: 'own', words: TOLD, from: first, covers: ['helping someone'] }));
     await expect.element(box()).toHaveValue(TOLD);
-    await expect.element(page.getByText('It also covers: helping someone.')).toBeVisible();
+    await expect
+      .element(
+        page.getByText('Saved to your stories. It also fits questions about helping someone.'),
+      )
+      .toBeVisible();
     await expect.element(page.getByText(/^From your story/)).not.toBeInTheDocument();
   });
 
@@ -395,18 +471,28 @@ describe('the draft on a question’s card', () => {
     const covers = ['a tight deadline', 'taking the lead'];
     const { render } = show(draft({ state: 'writing', words: '', covers }));
     await expect.element(page.getByText('Writing it from your story…')).toBeVisible();
-    expect(document.body.textContent).not.toContain('It also covers');
+    expect(document.body.textContent).not.toContain('Saved to your stories');
 
     render(draft({ covers }));
     const from = page.getByText('From your story: Swapped the ferry rota.');
-    const also = page.getByText('It also covers: a tight deadline and taking the lead.');
+    const also = page.getByText(
+      'Saved to your stories. It also fits questions about a tight deadline and taking the lead.',
+    );
     await expect.element(also).toBeVisible();
     // Under where it's from, on a line of its own.
     expect(from.element().nextElementSibling).toBe(also.element());
 
     // Their own words, without an AI, have it too; one theme is said alone.
     render(draft({ state: 'own', words: 'The rota was short.', covers: ['helping someone'] }));
-    await expect.element(page.getByText('It also covers: helping someone.')).toBeVisible();
+    await expect
+      .element(
+        page.getByText('Saved to your stories. It also fits questions about helping someone.'),
+      )
+      .toBeVisible();
+
+    // On the question's own theme alone, it's still kept.
+    render(draft({ covers: [] }));
+    await expect.element(page.getByText('Saved to your stories.', { exact: true })).toBeVisible();
   });
 });
 

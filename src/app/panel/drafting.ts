@@ -443,11 +443,10 @@ export function drafting(
       const kept = now?.entries.find(({ id }) => id === told.id);
       if (kept === undefined || kept.shelf === 'answers' || kept.private) return;
       const look = looks.get(JSON.stringify([told.tabId, told.title]));
-      const covers = coveredBesides(kept.questionKinds, told.question);
       const withAi = look?.canWrite === true && write !== undefined;
       const draft: Draft = {
         ...fresh(told.cardId, kept, withAi),
-        ...(covers.length === 0 ? {} : { covers }),
+        covers: coveredBesides(kept.questionKinds, told.question),
       };
       // The story just told is the one it's drafted from: the next look finds any others.
       held.set(at, {

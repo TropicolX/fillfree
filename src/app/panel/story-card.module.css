@@ -47,6 +47,38 @@
   font: var(--type-body);
 }
 
+/* Their story while their AI reads it (DESIGN 7, "A story's waits show the story"): as they told it,
+   each line on the highlighter once the one before it is, at the pace a draft is written in, and no
+   longer than one takes. Each mark reaches a little past its words, which keep to the card's. */
+.told {
+  --pace: min(var(--moment-letter), var(--moment-write) / var(--letters, 1));
+
+  margin: 0;
+  color: var(--panel-text);
+  font: var(--type-body);
+  line-height: 1.65;
+  text-wrap: wrap;
+  text-wrap: pretty;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.told > span {
+  --swept-for: calc(var(--pace) * var(--line-letters, 0));
+  --swept-ease: linear;
+  --swept-at: calc(var(--duration-base) + var(--pace) * var(--line-from, 0));
+
+  margin-inline: calc(var(--space-1) * -1);
+  padding: calc(var(--space-0-5) / 2) var(--space-1);
+  border-radius: var(--radius-mark);
+  white-space: pre;
+}
+
+/* Moved by a new width once it's been gone over: its marks go with its words. */
+.told[data-over] > span {
+  animation: none;
+}
+
 /* The told story's box, the card's width, as tall as the story (`grow`) up to most of the window,
    past which it scrolls; it can still be dragged, as the panel's other text areas can. */
 .box {
@@ -91,12 +123,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2-5);
-}
-
-.closed {
-  margin: 0;
-  color: var(--panel-text);
-  font: var(--type-body);
 }
 
 /* What the story has (DESIGN 6): SPEC 4.14's strength bar, drawn as a checklist so it doesn't read

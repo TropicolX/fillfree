@@ -480,12 +480,19 @@ function Asking({
         : draft !== undefined && !writing
           ? draftFrom(draft)
           : '';
-  // On the story card's payoff, what else the story covers, on a line of its own: the reward for
-  // telling it (DESIGN 6).
+  // On the story card's payoff, that the story is kept and what else it's good for, on a line of its
+  // own: the reward for telling it (DESIGN 7, "A story's waits show the story").
   const covers =
-    draft?.covers !== undefined && draft.covers.length > 0 && !writing
-      ? `It also covers: ${new Intl.ListFormat('en-GB', { type: 'conjunction' }).format(draft.covers)}.`
-      : '';
+    draft?.covers === undefined || writing
+      ? ''
+      : [
+          'Saved to your stories.',
+          ...(draft.covers.length === 0
+            ? []
+            : [
+                `It also fits questions about ${new Intl.ListFormat('en-GB', { type: 'conjunction' }).format(draft.covers)}.`,
+              ]),
+        ].join(' ');
   // What a pick or a "Not quite me" reason taught fillfree, once it's kept (DESIGN 6). It's said by
   // a region on the card from when it shows two, or the link, as one that comes with its words
   // isn't said.
@@ -689,7 +696,7 @@ function Asking({
                     isDisabled={going}
                     isReadOnly={writing || toning}
                     end={trigger}
-                    {...(lands ? { landing } : {})}
+                    {...(lands ? { landing, awaits: writing && nothing } : {})}
                     {...(broken !== undefined
                       ? {
                           help: `${broken.why.charAt(0).toUpperCase()}${broken.why.slice(1)}. Change it before you fill it in.`,

@@ -117,13 +117,13 @@ describe('the story card’s payoff', () => {
     expect(made.world.writings).toEqual([]);
   });
 
-  it('says nothing else it covers where the story is on the question’s theme alone', async () => {
+  it('has nothing else it covers where the story is on the question’s theme alone', async () => {
     const made = await asking();
     await made.app.keepStory({ spark: 'You took charge when no one else did', words: TOLD });
     await made.app.closeStory();
 
     expect(draftOf(made)).toMatchObject({ state: 'waiting', from: { id: 'story-1' } });
-    expect(draftOf(made)).not.toHaveProperty('covers');
+    expect(draftOf(made)).toHaveProperty('covers', []);
   });
 
   it('starts no draft on the question while the card is open, a fresh look finding the story too', async () => {

@@ -80,7 +80,11 @@ describe('the story card’s payoff in the side panel', () => {
     for (const go of world.writingsHeld ?? []) go();
     await expect.element(box).toHaveValue(WRITTEN);
     await expect.element(page.getByText('From your story: 3 of the crew off sick.')).toBeVisible();
-    await expect.element(page.getByText('It also covers: helping someone.')).toBeVisible();
+    await expect
+      .element(
+        page.getByText('Saved to your stories. It also fits questions about helping someone.'),
+      )
+      .toBeVisible();
 
     await userEvent.click(page.getByRole('button', { name: 'Fill it in' }));
     await expect.poll(() => fields.find(({ id }) => id === 'e5')?.value).toBe(WRITTEN);
@@ -99,7 +103,11 @@ describe('the story card’s payoff in the side panel', () => {
     await expect.element(page.getByRole('textbox', { name: LED })).toHaveValue(TOLD);
     // Named by its first clause, the story has no line under the box to say it again: the one
     // over the box says it's theirs.
-    await expect.element(page.getByText('It also covers: helping someone.')).toBeVisible();
+    await expect
+      .element(
+        page.getByText('Saved to your stories. It also fits questions about helping someone.'),
+      )
+      .toBeVisible();
     await expect.element(page.getByText(/^From your story/)).not.toBeInTheDocument();
     expect(world.writings).toEqual([]);
   });
