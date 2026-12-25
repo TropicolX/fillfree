@@ -95,15 +95,18 @@ function linesOf(profile: Profile): Line[] {
 }
 
 /**
- * Each line of the resume with where it's from, and when it was over, for an answer from more than
- * one (`fromTaps`): "Deck officer at Harbour Ferries, now: Rebuilt the crew rota."
+ * The lines of the resume whose own words `keep` says to, each with where it's from, and when it
+ * was over, for an answer from more than one (`fromTaps`): "Deck officer at Harbour Ferries, now:
+ * Rebuilt the crew rota."
  */
-export const datedLines = (profile: Profile): string[] =>
-  linesOf(profile).map(({ words, name, when, now }) => {
-    const end = when?.end ?? undefined;
-    const until = now ? ', now' : end === undefined ? '' : `, until ${end}`;
-    return `${name}${until}: ${words}`;
-  });
+export const datedLines = (profile: Profile, keep: (words: string) => boolean): string[] =>
+  linesOf(profile)
+    .filter(({ words }) => keep(words))
+    .map(({ words, name, when, now }) => {
+      const end = when?.end ?? undefined;
+      const until = now ? ', now' : end === undefined ? '' : `, until ${end}`;
+      return `${name}${until}: ${words}`;
+    });
 
 /**
  * The line of the resume a question's draft is written from, as an entry: the one that shares

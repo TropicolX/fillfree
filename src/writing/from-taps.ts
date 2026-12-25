@@ -34,9 +34,9 @@ export function fromTaps(
   profile: Profile | undefined,
 ): Told {
   const names = tapped.map((tap) => compared(flat(tap)));
-  const lines = (profile === undefined ? [] : datedLines(profile))
-    .filter((line) => names.some((name) => within(compared(flat(line)), name)))
-    .slice(0, MOST_LINES);
+  // A line that names one itself: a job's title that does says nothing of the lines under it.
+  const naming = (line: string) => names.some((name) => within(compared(flat(line)), name));
+  const lines = profile === undefined ? [] : datedLines(profile, naming).slice(0, MOST_LINES);
   return BankEntry.parse({
     id: `${TAPPED}${tapped.join(', ')}`,
     createdAt: 0,

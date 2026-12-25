@@ -74,6 +74,12 @@ describe('an answer from what they tapped', () => {
     expect(fromTaps(['Tidewater'], '', undefined).words).toBe('');
   });
 
+  it('takes no line for a tap that only its job’s title, its company or its project names', () => {
+    for (const tap of ['Deckhand', 'Coastal Crossings', 'Pilot guide']) {
+      expect(fromTaps([tap], '', RESUME).words).toBe('');
+    }
+  });
+
   it('takes three lines of the resume at most', () => {
     const [job] = RESUME.experience;
     const many = Profile.parse({
