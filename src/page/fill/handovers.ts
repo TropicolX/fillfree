@@ -30,7 +30,7 @@ const WENT =
 /** The same, as a sentence of its own says it: whose application, and that it went. */
 const WENT_IN_FULL =
   /\b(thanks? (you )?for (applying|(submitting )?your application)|your application (has been|was|is) (successfully )?(submitted|received|sent)|we('ve| have)? (successfully )?received your application)\b/i;
-/** Words that make a sentence about what's still to come: "Once your application has been…". */
+/** Words that, before it, make it about what's still to come: "Once your application has been…". */
 const TO_COME = /\b(once|when|whenever|after|if|until|till|unless|before|as soon as)\b/i;
 /** Round what a page is about: a sign-up in a site's footer asks nothing of the application. */
 const ROUND = 'nav, header, footer, [role="navigation"], [role="banner"], [role="contentinfo"]';
@@ -120,11 +120,22 @@ export function blockerOf(page: Document): Blocker | undefined {
   return undefined;
 }
 
-/** A sentence as it's matched: its apostrophes straight. */
-const plainly = (words: string) => words.replaceAll('’', "'");
+/**
+ * Whether a sentence of these words says the application went, as `went` reads it: of what's done,
+ * not of what's to come ("What happens once your application is submitted?"). Words after it
+ * change nothing: "Thanks for applying, we'll write if there's a match".
+ */
+const saysIt = (went: RegExp, words: string): boolean =>
+  words
+    .replaceAll('’', "'")
+    .split(/\n+|(?<=[.!?])\s+/)
+    .some((sentence) => {
+      const found = went.exec(sentence);
+      return found !== null && !TO_COME.test(sentence.slice(0, found.index));
+    });
 
 /** Whether these words, as a heading or an announcement has them, say the application went. */
-export const saysWent = (words: string) => WENT.test(plainly(words));
+export const saysWent = (words: string) => saysIt(WENT, words);
 
 /**
  * Whether a page is the one that thanks the person once the application is in: by its address,
@@ -142,10 +153,7 @@ export function isThanks(page: Document, address = page.location.href): boolean 
       seen(element),
   );
   if (asks) return false;
-  return page.body.innerText
-    .split(/\n+|(?<=[.!?])\s+/)
-    .map(plainly)
-    .some((sentence) => WENT_IN_FULL.test(sentence) && !TO_COME.test(sentence));
+  return saysIt(WENT_IN_FULL, page.body.innerText);
 }
 
 /**

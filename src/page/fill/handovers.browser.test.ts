@@ -138,6 +138,9 @@ describe('whether the application went', () => {
     );
     expect(sentOf(document)).toBe('sent');
 
+    page(`<h1>Thanks for applying, we’ll write if there’s a match</h1>`);
+    expect(sentOf(document)).toBe('sent');
+
     page(`<h1>All done</h1><p>We’ve received your application</p>`);
     expect(sentOf(document)).toBe('sent');
 
@@ -183,6 +186,15 @@ describe('whether the application went', () => {
     page(`<h1>How we hire</h1><p>Once your application has been received, we’ll be in touch.</p>
       <p>As soon as we’ve received your application, a person reads it.</p>`);
     expect(sentOf(document)).toBe('unknown');
+
+    // Nor a heading about what's to come, over the form it's still to be sent from.
+    for (const heading of [
+      'What happens once your application is submitted?',
+      'After we’ve received your application',
+    ]) {
+      page(`<h3>${heading}</h3><form><input aria-label="Email"><button>Submit</button></form>`);
+      expect(sentOf(document), heading).toBe('unknown');
+    }
 
     page(`<h1>One moment</h1><p hidden>Your application has been received.</p>`);
     expect(sentOf(document)).toBe('unknown');
