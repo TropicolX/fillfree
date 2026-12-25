@@ -37,7 +37,7 @@ import {
   shownFirst,
 } from '../../app/onboarding/steps';
 import { logger } from '../../lib/logger';
-import { openPanel } from '../../lib/panels';
+import { openPanel, panels } from '../../lib/panels';
 import { saveFile } from '../../lib/save-file';
 import { documentFaces } from '../../app/documents/document-faces';
 import { allowanceToday } from '../../app/applications/allowance-today';
@@ -577,8 +577,10 @@ async function start() {
             () => undefined,
           ),
         // The person's own press: their window comes forward, its tab showing, the panel beside it.
+        // Not in Firefox: it opens its sidebar only while a press is handled, which finding the tab
+        // outlasts, and only in the window that was pressed in.
         show: async ({ windowId, tabId }) => {
-          openPanel(tabId, 'Go to it');
+          if (panels.sidePanel) openPanel(tabId, 'Go to it');
           await browser.tabs.update(tabId, { active: true });
           await browser.windows.update(windowId, { focused: true });
         },
