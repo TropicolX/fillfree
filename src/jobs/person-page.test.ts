@@ -49,7 +49,8 @@ describe('the words of a search for a job’s page', () => {
   it('are its title and company as phrases, on the boards fillfree fills forms on', () => {
     expect(pageSearchWords({ title: 'Fleet "Lead" Planner', company: 'Northwind Freight' })).toBe(
       '"Fleet Lead Planner" "Northwind Freight" (site:job-boards.greenhouse.io OR ' +
-        'site:boards.greenhouse.io OR site:jobs.lever.co OR site:jobs.eu.lever.co OR ' +
+        'site:boards.greenhouse.io OR site:job-boards.eu.greenhouse.io OR ' +
+        'site:boards.eu.greenhouse.io OR site:jobs.lever.co OR site:jobs.eu.lever.co OR ' +
         'site:jobs.ashbyhq.com OR site:apply.workable.com OR site:myworkdayjobs.com)',
     );
     expect(pageSearchWords({ title: 'Fleet Planner', company: ' ' })).toMatch(

@@ -5,12 +5,13 @@ import { Application, type Job, type Listing } from './job';
 
 /**
  * The boards fillfree fills forms on, by the hosts their postings are on (SPEC 2.7), where a
- * posting found there can be confirmed on its board (`recognisedPage`): Lever's EU host is, and
- * Greenhouse's EU boards, not measured, aren't asked.
+ * posting found there can be confirmed on its board (`recognisedPage`).
  */
 const BOARD_HOSTS = [
   'job-boards.greenhouse.io',
   'boards.greenhouse.io',
+  'job-boards.eu.greenhouse.io',
+  'boards.eu.greenhouse.io',
   'jobs.lever.co',
   'jobs.eu.lever.co',
   'jobs.ashbyhq.com',
