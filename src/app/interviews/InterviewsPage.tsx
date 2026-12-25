@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import type { GivenInterview, InterviewsByHand } from '../../calendars/interviews-by-hand';
 import type { KeptInterview, KeptInterviews } from '../../calendars/kept-interviews';
 import { ERRORS, type ErrorEntry, withCode } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
@@ -14,7 +15,8 @@ import { useReadyOpen } from '../applications/use-ready-open';
 import type { Live } from '../live';
 import { PageBody } from '../PageHead';
 import { hrefOf } from '../router';
-import { type AddedInterview, AddInterview, type AddingInterview } from './AddInterview';
+import { type AddedInterview, AddInterview } from './AddInterview';
+import { EditInterview } from './EditInterview';
 import { EmptyInterviews } from './EmptyInterviews';
 import { startFrom } from './from-title';
 import { PAST_DAYS } from './head-words';
@@ -60,6 +62,9 @@ export type InterviewChanges = Pick<
   | 'remember'
 >;
 
+/** What's changed of an interview of their own: added, edited, deleted and put back. */
+export type ByHandChanges = Pick<InterviewsByHand, 'add' | 'edit' | 'delete' | 'putBack'>;
+
 /** A change to a card, for focus to follow once the page shows it. */
 interface Follow {
   /** Whether what's shown has the change yet. */
@@ -77,6 +82,9 @@ const CHOOSE = 'button[aria-label^="Choose an application"]';
 const DISMISS = 'button[aria-label^="Not an interview"]';
 const OPEN = `a[href^="${hrefOf('applications')}/"]`;
 const CHANGE = 'button[aria-label^="Change application"]';
+/** On one they added, its "Edit" and its "Delete". */
+const EDIT = 'button[aria-label^="Edit the interview"]';
+const DELETE = 'button[aria-label^="Delete the interview"]';
 /** A step of a card's "Get ready", and one that's left. */
 const STEP = 'input[type="checkbox"]';
 const LEFT = `${STEP}:not(:checked)`;
@@ -118,8 +126,8 @@ export function InterviewsPage({
   changes: InterviewChanges;
   /** Adds the application one's for, where it isn't on the board. */
   adding: Adding;
-  /** Adds an interview they have in no calendar here. */
-  byHand: AddingInterview;
+  /** Changes interviews they have in no calendar here. */
+  byHand: ByHandChanges;
   now?: () => number;
 }) {
   // Read afresh each visit, as an application's page is: a card shown from the last visit's read
@@ -145,6 +153,9 @@ export function InterviewsPage({
   const [addOpen, setAddOpen] = useState(false);
   /** Whether "Add an interview" is open. */
   const [byHandOpen, setByHandOpen] = useState(false);
+  /** The interview "Edit the interview" is open for, or was last, as it says so till it's gone. */
+  const [editing, setEditing] = useState<Listed | undefined>(undefined);
+  const [editOpen, setEditOpen] = useState(false);
 
   // Gone while it was open, as a read took it off: it isn't to open again by itself.
   if (
@@ -168,6 +179,11 @@ export function InterviewsPage({
       : page.current?.querySelector<HTMLElement>(
           `[data-interview="${CSS.escape(uid)}"] ${selector}`,
         );
+
+  /** The page's first heading, or the head's where there's nothing under it. */
+  const heading = () =>
+    page.current?.querySelector<HTMLElement>('h2') ??
+    whole.current?.querySelector<HTMLElement>('h1');
 
   const current = now();
   const coming = (typeof read === 'object' ? read.listed : [])
@@ -224,10 +240,7 @@ export function InterviewsPage({
     return {
       shows: (shown) => !has(shown.unplaced, uid),
       to: () =>
-        (where === undefined ? undefined : on(uid, where)) ??
-        on(instead, control) ??
-        page.current?.querySelector<HTMLElement>('h2') ??
-        whole.current?.querySelector<HTMLElement>('h1'),
+        (where === undefined ? undefined : on(uid, where)) ?? on(instead, control) ?? heading(),
     };
   };
   /** Focus as "Undo" puts a card back: to the control that took it off. */
@@ -417,6 +430,62 @@ export function InterviewsPage({
     showToast({ text: `Moved to ${applicationWords(application)}.`, undo });
   };
 
+  /**
+   * "Edit the interview", saved: focus goes back to its "Edit", once its card is in the part its new
+   * end has it in; where it was gone instead, as deleted in another tab, to the page's first heading.
+   */
+  const edited = (uid: string, { end }: GivenInterview) => {
+    setEditOpen(false);
+    follow.current = {
+      shows: ({ listed }) => {
+        const shown = listed.find(({ interview }) => interview.uid === uid)?.interview;
+        return shown === undefined || shown.end === end;
+      },
+      to: () => on(uid, EDIT) ?? heading(),
+    };
+  };
+
+  /**
+   * "Delete", on one they added: it goes, with a toast whose "Undo" puts it back with its steps and
+   * what they wrote. Where it can't be put back, the toast says so, and its "Undo" tries again.
+   */
+  const remove = async (interview: KeptInterview) => {
+    const { uid } = interview;
+    const beside = (interview.end > current ? coming : past).map((each) => each.interview);
+    const instead = placeOf(uid, beside);
+    follow.current = {
+      shows: (shown) => !listedOn(shown.listed, uid),
+      to: () => on(instead, DELETE) ?? on(instead, OPEN) ?? heading(),
+    };
+    let deleted: KeptInterview | undefined;
+    try {
+      deleted = await byHand.delete(uid);
+    } catch (error) {
+      logger.error('Interviews: an interview added by hand couldn’t be deleted', error);
+      follow.current = undefined;
+      setFailed({ uid, error: ERRORS.interviewUndeleted });
+      return;
+    }
+    setFailed(undefined);
+    // Gone already, as from another tab: there's nothing to put back.
+    if (deleted === undefined) return;
+    const taken = deleted;
+    const undo = async () => {
+      follow.current = {
+        shows: (shown) => listedOn(shown.listed, uid),
+        to: () => on(uid, DELETE),
+      };
+      try {
+        await byHand.putBack(taken);
+      } catch (error) {
+        logger.error('Interviews: a deleted interview couldn’t be put back', error);
+        follow.current = undefined;
+        showToast({ text: withCode(ERRORS.interviewStillDeleted), undo });
+      }
+    };
+    showToast({ text: 'Interview deleted.', undo });
+  };
+
   /** What's to be said under a part, where the card that failed is in it. */
   const failedIn = (uids: readonly string[]) =>
     failed !== undefined && uids.includes(failed.uid) ? failed.error : undefined;
@@ -433,6 +502,11 @@ export function InterviewsPage({
       }}
       onMove={(each, application) => void move(each, application)}
       onClose={close}
+      onEdit={(each) => {
+        setEditing(each);
+        setEditOpen(true);
+      }}
+      onDelete={({ interview }) => void remove(interview)}
       changes={changes}
       readyOpen={readyOpen}
       onReadyOpen={readyChange}
@@ -530,6 +604,21 @@ export function InterviewsPage({
         }}
         now={now}
       />
+      {editing !== undefined && (
+        <EditInterview
+          isOpen={editOpen}
+          listed={editing}
+          applications={read.applications}
+          edit={(uid, given) => byHand.edit(uid, given)}
+          onSaved={(given) => {
+            edited(editing.interview.uid, given);
+          }}
+          onClose={() => {
+            setEditOpen(false);
+          }}
+          now={now}
+        />
+      )}
       <Toasts />
     </div>
   );

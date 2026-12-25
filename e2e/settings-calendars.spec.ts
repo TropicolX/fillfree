@@ -39,8 +39,11 @@ const CALENDAR = [
   '',
 ].join('\r\n');
 
-/** The interviews in a part of the Interviews page, the steps to get ready in one being none. */
-const cardsIn = (page: Page, name: 'Coming up' | 'Past') =>
+/**
+ * The interviews in a part of the Interviews page, or in an application's "Interviews", the steps
+ * to get ready in one being none.
+ */
+const cardsIn = (page: Page, name: 'Coming up' | 'Past' | 'Interviews') =>
   page.getByRole('region', { name }).locator('[data-interview]');
 
 /** An application past Saved at the calendar's company. */
@@ -180,10 +183,11 @@ test('an interview found as a calendar is added shows on its application’s pag
   await expect(section.getByRole('status')).toHaveText('Added. 1 interview found.');
 
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications/record-1`);
-  const card = page.getByRole('region', { name: 'Interviews' }).getByRole('listitem');
+  const card = cardsIn(page, 'Interviews');
   await expect(card).toHaveCount(1);
   await expect(card).toContainText('In 7 days ');
-  await expect(card).toContainText('Deck officer interview, Harbourline');
+  // The page's head says who it's for and what it is already.
+  await expect(card).not.toContainText('Deck officer interview');
   await expect(card).toContainText('With Ato Kwarteng');
   await expect(card.getByRole('link', { name: 'Join the call' })).toHaveAttribute(
     'href',
@@ -444,6 +448,51 @@ test('an interview added by hand, with no calendar, is on its application, and s
   await expect(page.getByRole('article', { name: 'Deck Officer' })).toContainText('12 Quay Street');
 });
 
+test('an interview added by hand is edited with its steps kept, and deleted and put back whole', async ({
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/interviews`);
+  await putRecord(page, 'fillfree', 'records', APPLICATION);
+  await putRecord(page, 'fillfree', 'interviews', {
+    uid: 'by-hand-1',
+    calendarId: 'by-hand',
+    recordId: APPLICATION.id,
+    title: '',
+    start: IN_A_WEEK,
+    end: IN_A_WEEK + 45 * 60_000,
+    place: '12 Quay Street',
+    people: [],
+    foundAt: 1,
+  });
+  await page.reload();
+  const card = cardsIn(page, 'Coming up');
+  await expect(card).toHaveCount(1);
+  await card.getByText('Read the posting again').click();
+  await expect(card).toContainText('Get ready, 1 of 5 done');
+
+  await card.getByRole('button', { name: /^Edit the interview/u }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit the interview' });
+  await dialog.getByRole('textbox', { name: 'Where (optional)' }).fill('Pier 4');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(card).toContainText('Pier 4');
+  await expect(card).toContainText('Get ready, 1 of 5 done');
+  await expect(card.getByRole('button', { name: /^Edit the interview/u })).toBeFocused();
+
+  await card.getByRole('button', { name: /^Delete the interview/u }).click();
+  await expect(card).toHaveCount(0);
+  await expect(page.getByText('no interviews yet.')).toBeVisible();
+  const toasts = page.getByRole('region', { name: 'notifications' });
+  await expect(toasts).toContainText('Interview deleted.');
+  await toasts.getByRole('button', { name: 'Undo' }).click();
+  await expect(card).toContainText('Pier 4');
+  await expect(card).toContainText('Get ready, 1 of 5 done');
+  await expect(card.getByRole('button', { name: /^Delete the interview/u })).toBeFocused();
+  await page.reload();
+  await expect(card).toContainText('Pier 4');
+});
+
 test('an event off the board added to the applications is on one at Interviewing, through later reads, and on the board', async ({
   page,
   context,
@@ -509,7 +558,7 @@ test('an event off the board put on an application in “Which application?” s
   await expect(coming).toHaveCount(2);
   await expect(off).toHaveCount(0);
   await coming.nth(1).getByRole('link', { name: 'Deck Officer · Harbourline' }).click();
-  const theirs = page.getByRole('region', { name: 'Interviews' }).getByRole('listitem');
+  const theirs = cardsIn(page, 'Interviews');
   await expect(theirs).toHaveCount(2);
   await expect(theirs.nth(1)).toContainText('Phone screen');
 });
@@ -556,7 +605,7 @@ test('an interview moved to another application in “Change application” stay
   await readAgainAsItOpens(page);
   await expect(steward).toBeVisible();
   await steward.click();
-  const theirs = page.getByRole('region', { name: 'Interviews' }).getByRole('listitem');
+  const theirs = cardsIn(page, 'Interviews');
   await expect(theirs).toHaveCount(1);
   await expect(theirs).toContainText('Deck officer interview, Harbourline');
 });
@@ -588,7 +637,7 @@ test('a step of “Get ready” ticked on the Interviews page is kept through la
 
   await expect(page).toHaveURL(/#\/applications\/record-1\?focus=told$/u);
   await expect(page.getByRole('heading', { level: 3, name: 'What you told them' })).toBeFocused();
-  const theirs = page.getByRole('region', { name: 'Interviews' }).getByRole('listitem');
+  const theirs = cardsIn(page, 'Interviews');
   await expect(theirs.getByRole('button', { name: /^Get ready/ })).toHaveText(
     'Get ready, 1 of 6 done',
   );
@@ -616,8 +665,8 @@ test('a step of their own added to “Get ready” is kept through later reads, 
   await readAgainAsItOpens(page);
   await expect(card.getByRole('checkbox', { name: 'Print the portfolio' })).toBeChecked();
   await card.getByRole('link', { name: 'Deck Officer · Harbourline' }).click();
-  const theirs = page.getByRole('region', { name: 'Interviews' }).getByRole('listitem');
-  await theirs.getByRole('button', { name: /^Get ready/ }).click();
+  // Its steps show with no press, as it's the next one there.
+  const theirs = cardsIn(page, 'Interviews');
   await expect(theirs.getByRole('checkbox', { name: 'Print the portfolio' })).toBeChecked();
 });
 
@@ -694,7 +743,7 @@ test('how an interview went, said on the Interviews page, is kept through later 
   await expect(card.getByRole('button', { name: 'Change how it went' })).toBeVisible();
   await expect(card).toContainText('Went wellChange');
   await card.getByRole('link', { name: 'Deck Officer · Harbourline' }).click();
-  const theirs = page.getByRole('region', { name: 'Interviews' }).getByRole('listitem');
+  const theirs = cardsIn(page, 'Interviews');
   await theirs.getByRole('button', { name: 'Change how it went' }).click();
   await expect(theirs.getByRole('radio', { name: 'Went well', exact: true })).toBeFocused();
   await page.keyboard.press('ArrowRight');
