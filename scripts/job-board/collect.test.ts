@@ -69,7 +69,9 @@ describe('softwareJobs', () => {
             postedAt: NOW,
             workplace: 'hybrid',
             pay,
-            posting: [{ markup: '<h2>Requirements</h2><p>5 years of Kotlin at Northwind</p>' }],
+            posting: [
+              { markup: '<h2>Requirements</h2><p>5 years of Kotlin at Northwind, Ystad</p>' },
+            ],
             revised: '2027-02-01',
           },
         ],
@@ -88,7 +90,7 @@ describe('softwareJobs', () => {
         pay,
         asks: {
           title: ['software', 'engineer'],
-          // Never the company's own name.
+          // Never the company's own name, nor its place's.
           terms: [{ key: 'kotlin', shown: 'Kotlin', weight: 2, asked: true }],
           years: 5,
           languages: [],
