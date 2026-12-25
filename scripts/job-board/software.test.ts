@@ -48,6 +48,8 @@ const SOFTWARE = {
     'Director of Engineering',
     'VP Engineering',
     'Web Developer',
+    'Programmer Analyst',
+    'Computer Programmer',
     'Business Intelligence Developer',
   ],
   'says it in another language': [
@@ -85,6 +87,9 @@ const OTHER_WORK = {
     'Mobile Building Engineer',
     'Product Engineer, Battery Packs',
     'Engineering Manager, Electrical',
+    'CNC Programmer',
+    'NC Programmer',
+    'AV Programmer',
     'Programista CNC',
     'Programador CNC',
     'Programmatore PLC',

@@ -119,7 +119,7 @@ const AFTER = new RegExp(
 
 /** A role that's software's where nothing says it's another's. */
 const ALONE =
-  /\b(engineering (manager|lead)|(director|head|vp|vice president)( of)? engineering|developers?(?! (relations|advocate|advocacy|evangelist|community|success|partnerships?|experience|support)))\b/;
+  /\b(engineering (manager|lead)|(director|head|vp|vice president)( of)? engineering|(?<!\b(nc|cad ?cam|machine|av|lighting) )programmers?|developers?(?! (relations|advocate|advocacy|evangelist|community|success|partnerships?|experience|support)))\b/;
 
 /** Not a developer of something said and not software's: "Desarrollador de producto". */
 const ALONE_ELSEWHERE = new RegExp(
