@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_CAPABILITIES } from '../ai/connections';
 import { ProviderError } from '../ai/errors';
+import type { Provider } from '../ai/provider';
 import { runTask, type Task } from '../ai/run-task';
 import { scriptedProvider, type ScriptStep } from '../ai/scripted-provider';
 import { sortQuestion, sortTask, type ModelSort } from './sort';
@@ -7,14 +9,15 @@ import { sortQuestion, sortTask, type ModelSort } from './sort';
 /** The person's AI, as a script, and how a page asks it for a task. */
 function theirAi(steps: ScriptStep[]) {
   const provider = scriptedProvider(steps, { id: 'nano', ref: { kind: 'chrome-ai' } });
-  const ask = (task: Task<ModelSort>) =>
-    runTask(task, {
-      connected: [provider],
-      log: { record: () => Promise.resolve() },
-      retry: { sleep: () => Promise.resolve(), random: () => 0 },
-    });
-  return { provider, ask };
+  return { provider, ask: asking(provider) };
 }
+
+const asking = (provider: Provider) => (task: Task<ModelSort>) =>
+  runTask(task, {
+    connected: [provider],
+    log: { record: () => Promise.resolve() },
+    retry: { sleep: () => Promise.resolve(), random: () => 0 },
+  });
 
 const MENTORING: ModelSort = {
   kind: 'a-time-when',
@@ -104,6 +107,41 @@ describe('sorting a question', () => {
     // 6,000 characters of each at most, counted at two and a half a token.
     const more = (long.needs.inputTokens ?? 0) - (bare.needs.inputTokens ?? 0);
     expect(more).toBe(4800);
+  });
+
+  it('sends an AI too small for it all the start of each, as Chrome’s built-in one', async () => {
+    const small = scriptedProvider([{ value: MENTORING }], {
+      id: 'nano',
+      ref: { kind: 'chrome-ai' },
+      capabilities: DEFAULT_CAPABILITIES['chrome-ai'],
+    });
+    const about = {
+      job: 'Harbour Pilot',
+      posting: `Bring ferries in. ${'p'.repeat(50_000)}`,
+      resume: `Skills: Radar plotting ${'r'.repeat(50_000)}`,
+    };
+    const sorted = await sortQuestion('Mentoring', asking(small), () => Promise.resolve(about));
+
+    expect(sorted).toMatchObject({ kind: 'a-time-when' });
+    // The whole of it goes to none of theirs, so one request is made.
+    expect(small.requests).toHaveLength(1);
+    const sent = small.requests[0]?.messages[1]?.content ?? '';
+    expect(sent).toContain('Bring ferries in.');
+    expect(sent).toContain('Skills: Radar plotting');
+    expect(sent.length).toBeLessThan(6_000);
+  });
+
+  it('is asked again shorter where the AI says it’s too long, and only then', async () => {
+    const long = { posting: 'p'.repeat(5_000) };
+    const { provider, ask } = theirAi([
+      { error: new ProviderError('too-large', 'Too long.') },
+      { value: MENTORING },
+    ]);
+    expect(await sortQuestion('Mentoring', ask, () => Promise.resolve(long))).toMatchObject({
+      kind: 'a-time-when',
+    });
+    const [first, second] = provider.requests.map(({ messages }) => messages[1]?.content.length);
+    expect(second).toBeLessThan(Number(first));
   });
 
   it('looks up the job only where a request is made, and asks without it where that fails', async () => {
