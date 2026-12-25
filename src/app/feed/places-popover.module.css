@@ -26,7 +26,7 @@
   box-sizing: border-box;
   flex: 0 1 var(--list-height);
   width: 100%;
-  min-height: var(--target);
+  min-height: calc(2 * var(--target));
   overflow: auto;
   overscroll-behavior: contain;
   /* stylelint-disable-next-line declaration-property-value-disallowed-list -- focus is on an option, which shows the ring */
