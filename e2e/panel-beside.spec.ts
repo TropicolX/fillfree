@@ -78,7 +78,7 @@ test('names the job “Apply” was pressed for, while its page is still on its 
     await sent;
     await route.fulfill({
       contentType: 'text/html; charset=utf-8',
-      body: '<title>Harbour Pilot</title><form><label>Full name <input></label></form>',
+      body: '<title>Practice Studio - Harbour Pilot</title><form><label>Full name <input></label></form>',
     });
   });
   await putRecord(page, 'fillfree', 'jobs', job);
