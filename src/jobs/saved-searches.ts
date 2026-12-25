@@ -114,11 +114,11 @@ export function nameFor(search: JobSearch): string {
 export function newFor(
   saved: SavedSearch,
   jobs: readonly Job[],
-  since: number,
+  isNew: (job: Job) => boolean,
   now: number,
 ): number {
   const fits = finder(searchOf(saved), now);
-  return jobs.filter((job) => job.createdAt > since && fits(job)).length;
+  return jobs.filter((job) => isNew(job) && fits(job)).length;
 }
 
 /** Where the saved searches are kept. */

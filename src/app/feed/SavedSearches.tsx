@@ -39,7 +39,7 @@ export function YourSearches({
   saved,
   inUse,
   jobs,
-  since,
+  isNew,
   now,
   focus,
   onFocus,
@@ -50,8 +50,8 @@ export function YourSearches({
   saved: readonly SavedSearch[];
   inUse: string | undefined;
   jobs: readonly Job[];
-  /** The person's last look before this one. */
-  since: number;
+  /** Whether a job came since the person's last look before this one. */
+  isNew: (job: Job) => boolean;
   /** When the jobs were read, for "Posted". */
   now: number;
   /** One to focus once it's shown, by its ID. */
@@ -62,8 +62,8 @@ export function YourSearches({
   onEmptied: () => void;
 }) {
   const newIn = useMemo(
-    () => new Map(saved.map((each) => [each.id, newFor(each, jobs, since, now)])),
-    [saved, jobs, since, now],
+    () => new Map(saved.map((each) => [each.id, newFor(each, jobs, isNew, now)])),
+    [saved, jobs, isNew, now],
   );
   if (saved.length === 0) return null;
   const remove = async (gone: SavedSearch) => {

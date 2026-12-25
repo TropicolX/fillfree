@@ -94,7 +94,7 @@ function Standing({ children }: { children: ReactNode }) {
 
 export function FeedList({
   jobs,
-  since,
+  isNew,
   readAt,
   find,
   queued,
@@ -110,8 +110,8 @@ export function FeedList({
   onFocused,
 }: {
   jobs: readonly Job[];
-  /** The person's last look: the jobs kept after it say "New". None do where it's undefined. */
-  since?: number | undefined;
+  /** Whether a job came since the person's last look, and so says "New". None do without it. */
+  isNew?: ((job: Job) => boolean) | undefined;
   /** When the jobs were read, that each one's age is counted back from. */
   readAt: number;
   /** Where each job's detail is, its title a link there. */
@@ -210,9 +210,7 @@ export function FeedList({
             {/* The best job's words glide as its why comes and goes under them. */}
             <div className={styles['job']} data-glide={isBest || undefined}>
               <p className={styles['title']}>
-                {since !== undefined && job.createdAt > since && (
-                  <span className={styles['new']}>New</span>
-                )}
+                {isNew?.(job) === true && <span className={styles['new']}>New</span>}
                 <a
                   href={addressOf(job.id)}
                   className={styles['open']}

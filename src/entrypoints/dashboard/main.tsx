@@ -63,6 +63,7 @@ import { railAsk } from '../../asks/rail-ask';
 import { letters } from '../../app/documents/letters';
 import { tailorings } from '../../app/documents/tailorings';
 import { closerReads } from '../../app/feed/closer-reads';
+import { jobBoard } from '../../app/feed/job-board';
 import { fitInUse } from '../../app/feed/fit-scores';
 import { employerAt } from '../../feed/add-employer';
 import { removeSearch, restoreSearch, saveSearch } from '../../jobs/saved-searches';
@@ -72,6 +73,7 @@ import { Shell } from '../../app/Shell';
 import { ThemeProvider } from '../../app/theme';
 import { SecretStore } from '../../secrets/secret-store';
 import { applicationFor, whereToApply } from '../../jobs/employer-page';
+import { foundOnBoard } from '../../jobs/job';
 import { JobsRepository } from '../../jobs/jobs-repository';
 import { countryOfProfile } from '../../jobs/other-boards';
 import { postingHooks } from '../../research/hooks';
@@ -648,6 +650,7 @@ async function start() {
     },
     feed: {
       jobs: () => jobs.newestFirst(),
+      jobBoard: jobBoard(getDb(), settings),
       seenAt: () => settings.get('feedSeenAt'),
       fresh,
       cameSince: async () => {
@@ -678,7 +681,9 @@ async function start() {
           const address = whereToApply(job);
           if (address === undefined)
             throw new Error('This job’s application page isn’t known yet.');
-          const [item] = await queue.add([{ jobId: job.id, address, title: job.title }]);
+          // The queue looks its job up as it's applied to, so one on the job board is kept first.
+          const { id } = foundOnBoard(job) ? await jobs.keepFromBoard(job) : job;
+          const [item] = await queue.add([{ jobId: id, address, title: job.title }]);
           if (item === undefined) throw new Error('The queue kept nothing.');
           return item;
         },

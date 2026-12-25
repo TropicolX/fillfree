@@ -11,7 +11,8 @@ import { VisuallyHidden } from 'react-aria-components';
 import { flushSync } from 'react-dom';
 import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
-import type { Job } from '../../jobs/job';
+import { isOnBoard } from '../../job-board/listed';
+import { foundOnBoard, type Job } from '../../jobs/job';
 import { savedAs, searchOf } from '../../jobs/saved-searches';
 import { takesWords } from '../../jobs/other-boards';
 import { finder, isSet, type JobSearch } from '../../jobs/search';
@@ -36,6 +37,8 @@ import styles from './feed.module.css';
 import { FeedList } from './FeedList';
 import { useBestJob, useFitOrder, type JobsOrder } from './fit-order';
 import { FitScores, type FitInUse, type PostingsOf } from './fit-scores';
+import { cameToBoard, feedAlone, type EveryJob, type JobBoard } from './job-board';
+import { useBoardNews } from './use-board-news';
 import { JobFilters } from './JobFilters';
 import { useTally } from './use-tally';
 import { JobDetail } from './JobDetail';
@@ -54,6 +57,7 @@ import { sinceWords, type CameSince, type SinceWords } from './since-words';
 import { atCompanyOf } from './at-company';
 import type { Card } from '../applications/board';
 import type { GoalServices } from '../applications/WeeklyGoal';
+import { logger } from '../../lib/logger';
 import { figure } from '../../lib/written-in';
 
 /*
@@ -116,8 +120,10 @@ function useFirstShown(come: number, show: () => Promise<void>): void {
 
 /** What the feed's page reads, each a stand-in in tests. */
 export interface FeedServices {
-  /** Every job, the newest first. */
+  /** Every job the feed kept, the newest first. */
   jobs: () => Promise<Job[]>;
+  /** The job board's jobs, in the countries they chose, listed with the feed's. */
+  jobBoard?: JobBoard | undefined;
   /** When the person last looked at the feed, before this look. */
   seenAt: () => Promise<number>;
   /** The jobs kept since the person last looked, and a way to say they have. */
@@ -167,6 +173,8 @@ type Shown =
   | {
       is: 'shown';
       jobs: Job[];
+      /** The same, with what else is known of the ones on the job board. */
+      every: EveryJob;
       since: number;
       readAt: number;
       fit?: FitInUse | undefined;
@@ -192,6 +200,7 @@ function Rows({ waiting }: { waiting: string }) {
 
 export function JobsPage({
   jobs,
+  jobBoard,
   seenAt,
   fresh,
   lookUp,
@@ -212,7 +221,7 @@ export function JobsPage({
 }: FeedServices) {
   const week = useWeek(board, weeklyGoal);
   const [shown, setShown] = useState<Shown>({ is: 'loading' });
-  const waiting = useSyncExternalStore(fresh.subscribe, fresh.count);
+  const kept = useSyncExternalStore(fresh.subscribe, fresh.count);
   const inQueue = useSyncExternalStore(queued.subscribe, queued.value);
   const { sent, read: boardRead } = useSent(board);
   const { search, order: chosen, setSearch, setOrder } = useJobsAddress();
@@ -250,17 +259,22 @@ export function JobsPage({
   // "New" only where it tells one job from another: where every job read is new, as on a first
   // look, no row says it.
   const lastLook = shown.is === 'shown' ? shown.since : 0;
-  const newSince = useMemo(
-    () => (all.some(({ createdAt }) => createdAt <= lastLook) ? lastLook : undefined),
-    [all, lastLook],
+  const lastBoard = shown.is === 'shown' ? shown.every.seenAt : 0;
+  const isNew = useCallback(
+    (job: Job) =>
+      isOnBoard(job) ? cameToBoard(job, lastBoard) : job.createdAt > lastLook && !foundOnBoard(job),
+    [lastLook, lastBoard],
   );
+  const tellsApart = useMemo(() => all.some((job) => !isNew(job)), [all, isNew]);
   const countLine = searching
     ? `${figure(found.length)} of ${jobsCount(all.length)}`
     : jobsCount(all.length);
   // How many of those listed are new, beside the count, as their rows say "New" (DESIGN 7, "New
   // jobs, counted").
-  const newCount =
-    newSince === undefined ? 0 : found.filter(({ createdAt }) => createdAt > newSince).length;
+  const newCount = useMemo(
+    () => (tellsApart ? found.filter(isNew).length : 0),
+    [tellsApart, found, isNew],
+  );
   const said = useSaidOnceSettled(
     searching && found.length === 0 ? 'No jobs match this search.' : countLine,
     search,
@@ -275,7 +289,10 @@ export function JobsPage({
   const wide = useWide();
   // Beside the list it's one of the jobs in it, so a search that doesn't find it puts it away, and
   // one that finds it again brings it back: the address keeps it. One gone from the feed says so.
-  const openJob = open === undefined ? undefined : all.find(({ id }) => id === open);
+  const openJob =
+    open === undefined || shown.is !== 'shown'
+      ? undefined
+      : [...all, ...shown.every.unlisted].find(({ id }) => id === open);
   const beside = wide && open !== undefined && (openJob === undefined || fits(openJob));
   // Its company's other jobs, where the job takes the list's place: beside it, the list has them.
   const atCompany = useMemo(
@@ -344,6 +361,24 @@ export function JobsPage({
     }
   }, [open, shown.is, wide, beside]);
 
+  // Every job, and that they've been seen as they were read, not after: one kept in between is still
+  // new, and comes in with "Show new jobs".
+  const readEvery = useCallback(
+    async (since: number): Promise<EveryJob> => {
+      const kept = await jobs();
+      // The feed's are still listed where the board's can't be read.
+      const every =
+        (await jobBoard?.read(kept).catch((error: unknown) => {
+          logger.warn('Jobs: the job board couldn’t be read', error);
+          return undefined;
+        })) ?? feedAlone(kept);
+      fresh.seen(kept.find((job) => !foundOnBoard(job))?.createdAt ?? since);
+      if (every.at !== undefined && every.places.length > 0) jobBoard?.seen(every.at);
+      return every;
+    },
+    [jobs, jobBoard, fresh],
+  );
+
   useEffect(() => {
     const gone = new AbortController();
     void (async () => {
@@ -351,21 +386,19 @@ export function JobsPage({
         // What's new is new since the look before this one, so that's read before this look.
         const since = await seenAt();
         // A profile that can't be read leaves the list without fits, not without jobs.
-        const [all, fit, country, came] = await Promise.all([
-          jobs(),
+        const [every, fit, country, came] = await Promise.all([
+          readEvery(since),
           fitAgainst().catch(() => undefined),
           homeCountry?.().catch(() => undefined),
           cameSince?.().catch(() => undefined),
         ]);
-        // Seen as the jobs were read, not after: one kept in between is still new, and comes in
-        // with "Show new jobs".
-        fresh.seen(all[0]?.createdAt ?? since);
-        const scores = fit && new FitScores(fit.of, postings);
+        const scores = fit && new FitScores(fit.of, postings, jobBoard?.asks);
         if (!gone.signal.aborted) {
           const readAt = Date.now();
           setShown({
             is: 'shown',
-            jobs: all,
+            jobs: every.jobs,
+            every,
             since,
             readAt,
             fit,
@@ -381,7 +414,7 @@ export function JobsPage({
     return () => {
       gone.abort();
     };
-  }, [jobs, seenAt, fresh, fitAgainst, postings, homeCountry, cameSince]);
+  }, [readEvery, seenAt, jobBoard, fitAgainst, postings, homeCountry, cameSince]);
 
   // Every job's fit, for the head's count, after the rows on screen have asked for theirs.
   useEffect(() => {
@@ -394,12 +427,22 @@ export function JobsPage({
   }, [scores, all]);
 
   const showNew = useCallback(async () => {
-    const all = await jobs().catch(() => undefined);
-    if (all === undefined) return;
-    fresh.seen(all[0]?.createdAt ?? lastLook);
-    setShown((now) => (now.is === 'shown' ? { ...now, jobs: all, readAt: Date.now() } : now));
-  }, [jobs, fresh, lastLook]);
-
+    const every = await readEvery(lastLook).catch(() => undefined);
+    if (every === undefined) return;
+    // What came since they last looked is still what came since then.
+    setShown((now) =>
+      now.is === 'shown'
+        ? {
+            ...now,
+            jobs: every.jobs,
+            every: { ...every, seenAt: now.every.seenAt },
+            readAt: Date.now(),
+          }
+        : now,
+    );
+  }, [readEvery, lastLook]);
+  const onBoard = useBoardNews(jobBoard, shown.is === 'shown' ? shown.every : undefined, showNew);
+  const waiting = kept + onBoard;
   useFirstShown(shown.is === 'shown' && all.length === 0 ? waiting : 0, showNew);
 
   const toFirstField = () => {
@@ -442,7 +485,7 @@ export function JobsPage({
   const detail = (id: string) => (
     <JobDetail
       key={id}
-      job={shown.jobs.find((each) => each.id === id) ?? 'gone'}
+      job={openJob ?? 'gone'}
       fit={shown.fit}
       reads={reads}
       tailorings={tailorings}
@@ -508,7 +551,7 @@ export function JobsPage({
               saved={saved}
               inUse={inUse?.id}
               jobs={shown.jobs}
-              since={shown.since}
+              isNew={isNew}
               now={shown.readAt}
               focus={focusSaved}
               onFocus={setFocusSaved}
@@ -595,7 +638,7 @@ export function JobsPage({
             ) : (
               <FeedList
                 jobs={listed}
-                since={newSince}
+                isNew={tellsApart ? isNew : undefined}
                 readAt={shown.readAt}
                 scores={shown.scores}
                 best={best}
