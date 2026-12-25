@@ -132,8 +132,8 @@ describe('the board’s files in the browser', () => {
     const site = hosting();
     const all = { SE: { jobs: 1, file: 'SE-1' }, GB: { jobs: 1, file: 'GB-1' } };
     site.put(all, { 'SE-1': packed(held('1')), 'GB-1': packed(held('2')) });
-    await refreshBoard(db, ['SE'], site.send);
-    await refreshBoard(db, ['SE', 'GB'], site.send);
+    expect(await refreshBoard(db, ['SE'], site.send)).toBe(true);
+    expect(await refreshBoard(db, ['SE', 'GB'], site.send)).toBe(true);
     expect(site.asked).toEqual(['index.json', 'SE-1', 'index.json', 'GB-1']);
     expect(await jobsOf('GB')).toEqual(['2']);
     await refreshBoard(db, ['GB'], site.send);
@@ -161,7 +161,7 @@ describe('the board’s files in the browser', () => {
       ...(broken && { 'SE-2': broken }),
       'GB-2': packed(held('2', '3')),
     });
-    await refreshBoard(db, ['SE', 'GB'], site.send);
+    expect(await refreshBoard(db, ['SE', 'GB'], site.send)).toBe(false);
     expect(await jobsOf('SE')).toEqual(['1']);
     expect((await boardIndex(db))?.places['SE']?.jobs).toBe(1);
     expect(await jobsOf('GB')).toEqual(['2', '3']);
@@ -181,7 +181,9 @@ describe('the board’s files in the browser', () => {
       { SE: { jobs: 1, file: 'SE-1', changes: 'SE-changes-1' } },
       { 'SE-1': packed(held('1')), ...(broken && { 'SE-changes-1': broken }) },
     );
-    await refreshBoard(db, ['SE'], site.send);
+    expect(await refreshBoard(db, ['SE'], site.send)).toBe(false);
+    // Still, however often it's asked for.
+    expect(await refreshBoard(db, ['SE'], site.send)).toBe(false);
     expect(await jobsOf('SE')).toBeUndefined();
     expect(await names()).toEqual(['index.json']);
   });

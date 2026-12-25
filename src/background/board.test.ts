@@ -25,15 +25,17 @@ beforeEach(() => {
   setLogSink((level, message) => logged.push(`${level}: ${message}`));
 });
 
+const every = () => Promise.resolve(true);
+
 /** The board started for the countries chosen, with the places each refresh was for. */
-function started(chosen: readonly string[] | null, fails = false) {
+function started(chosen: readonly string[] | null, comes: () => Promise<boolean> = every) {
   const { api, created, ring } = alarms();
   const refreshed: (readonly string[])[] = [];
   const wanted = startBoard(api, {
     chosen: () => Promise.resolve(chosen),
     refresh: (places) => {
       refreshed.push(places);
-      return fails ? Promise.reject(new Error('index.json answered 503')) : Promise.resolve();
+      return comes();
     },
   });
   return { created, ring, refreshed, wanted };
@@ -62,8 +64,14 @@ describe('the job board in the background', () => {
     expect(refreshed).toEqual([[]]);
   });
 
+  it('says where a country’s files couldn’t be had', async () => {
+    const { wanted } = started(['SE'], () => Promise.resolve(false));
+    expect(await wanted()).toBe(false);
+  });
+
   it('says where it couldn’t be reached, and why in the log', async () => {
-    const { ring, wanted } = started(['SE'], true);
+    const down = () => Promise.reject(new Error('index.json answered 503'));
+    const { ring, wanted } = started(['SE'], down);
     expect(await wanted()).toBe(false);
     await ring(BOARD_ALARM);
     expect(logged).toEqual([

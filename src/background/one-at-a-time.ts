@@ -3,9 +3,9 @@
  * however many asked, so what changed since that run began is seen. Each asker gets the run that
  * does.
  */
-export function oneAtATime(work: () => Promise<unknown>): () => Promise<unknown> {
-  let now: Promise<unknown> | undefined;
-  let next: Promise<unknown> | undefined;
+export function oneAtATime<Came>(work: () => Promise<Came>): () => Promise<Came> {
+  let now: Promise<Came> | undefined;
+  let next: Promise<Came> | undefined;
   const run = () => {
     now = work().finally(() => {
       now = undefined;
