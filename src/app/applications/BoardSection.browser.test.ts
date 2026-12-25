@@ -508,8 +508,10 @@ describe('the tracker’s board', () => {
     expect(fade()).toBe('none');
     // Nor does it cut what's on its way out of it, as it does while it scrolls.
     expect(getComputedStyle(board).overflowY).toBe('visible');
-    region.element().style.width = '400px';
-    await expect.poll(() => getComputedStyle(board).overflowX).toBe('auto');
+    // Past its inset by a little, it scrolls again, and only sideways, whatever leaves it.
+    region.element().style.width = `${String(all - inset - 6)}px`;
+    await expect.poll(() => board.dataset['more']).toBe('end');
+    expect(getComputedStyle(board).overflow).toBe('auto hidden');
   });
 
   it('scrolls once a stage’s first card leaves its columns no room, the page never', async () => {
@@ -522,7 +524,13 @@ describe('the tracker’s board', () => {
     const board = scrollerOf(wellsOf(region)[0] ?? document.body);
     // Just the room its columns need as they are.
     region.element().style.width = `${String(3 * 182 + 2 * 84 + 4 * 8)}px`;
-    await expect.poll(() => board.dataset['fits']).toBe('');
+    // It's read as it is now before the change, not after it.
+    for (let frame = 0; frame < 2; frame += 1) {
+      await new Promise((resolve) => {
+        requestAnimationFrame(resolve);
+      });
+    }
+    expect(board.dataset['fits']).toBe('');
 
     put(FULL);
     const html = document.documentElement;

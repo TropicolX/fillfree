@@ -377,6 +377,9 @@ describe('what’s ended, along the board’s foot', () => {
     }
     const mark = back()?.querySelector('[data-size="card"]')?.getBoundingClientRect();
     expect(mark?.top).toBeGreaterThan(well.getBoundingClientRect().top);
+    // The well's line lets a pointer through to its list: here what's drawn over the rest is found.
+    const line = well.querySelector('h3')?.parentElement;
+    if (line) line.style.pointerEvents = 'auto';
     const drawn = document.elementFromPoint(
       (mark?.left ?? 0) + (mark?.width ?? 0) / 2,
       (mark?.top ?? 0) + (mark?.height ?? 0) / 2,
