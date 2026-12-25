@@ -201,6 +201,40 @@ describe('where a job is applied to, without looking anything up', () => {
         }),
       ),
     ).toBe('https://jobs.ashbyhq.com/northwind/a1/application');
+    // Kept while the posting's address was the one gone to.
+    expect(
+      whereToApply(
+        job({
+          application: {
+            state: 'found',
+            posting: { board: 'greenhouse', company: 'northwind', job: '7', applying: true },
+            address: 'https://job-boards.greenhouse.io/northwind/jobs/7',
+            from: 'lookup',
+            at: 1,
+          },
+        }),
+      ),
+    ).toBe('https://job-boards.greenhouse.io/embed/job_app?for=northwind&token=7');
+    // No form's address can be made for Workday, so it's the page that was found.
+    const workday = 'https://northwind.wd3.myworkdayjobs.com/careers/job/Ystad/Fleet-Planner_R-7';
+    expect(
+      whereToApply(
+        job({
+          application: {
+            state: 'found',
+            posting: {
+              board: 'workday',
+              company: 'northwind',
+              job: 'Fleet-Planner_R-7',
+              applying: false,
+            },
+            address: workday,
+            from: 'listing',
+            at: 1,
+          },
+        }),
+      ),
+    ).toBe(workday);
     expect(whereToApply(job({ listing: 'https://jobs.lever.co/northwind/b2' }))).toBe(
       'https://jobs.lever.co/northwind/b2/apply',
     );

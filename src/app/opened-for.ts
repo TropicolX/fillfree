@@ -12,12 +12,22 @@ import { sessionChanges, type MenuSaveStorage, type SessionChanges } from './pan
 const OpenedFor = z.object({ title: z.string(), company: z.string(), address: z.string() });
 export type OpenedFor = z.infer<typeof OpenedFor>;
 
+/** A job as it's kept, with when it was. */
+const Kept = z.object({ job: OpenedFor, at: z.number() });
+
+/**
+ * How long a tab is its job's, in milliseconds, while none of its pages has been read: a quarter
+ * of an hour. The pages on the way to a form come soon after the press, and the browser keeps
+ * the addresses of most from fillfree, so it can't see that the tab has gone on to something else.
+ */
+const LASTS = 15 * 60_000;
+
 const NAMED = 'openedFor ';
 const keyOf = (tabId: number) => `${NAMED}${String(tabId)}`;
 
 export interface OpenedTabs {
   keep: (tabId: number, job: OpenedFor) => Promise<void>;
-  /** The job a tab was opened for, if one was. */
+  /** The job a tab was opened for, if one was, and not long ago. */
   of: (tabId: number) => Promise<OpenedFor | undefined>;
   /** Forgets a tab's job, once its page has been read: the next page there can be any other. */
   forget: (tabId: number) => Promise<void>;
@@ -25,13 +35,18 @@ export interface OpenedTabs {
   watch: (heard: (tabId: number) => void) => () => void;
 }
 
-export function openedTabsIn(area: MenuSaveStorage, changes: SessionChanges): OpenedTabs {
+export function openedTabsIn(
+  area: MenuSaveStorage,
+  changes: SessionChanges,
+  now: () => number = Date.now,
+): OpenedTabs {
   return {
     keep: (tabId, { title, company, address }) =>
-      area.set({ [keyOf(tabId)]: { title, company, address } }),
+      area.set({ [keyOf(tabId)]: { job: { title, company, address }, at: now() } }),
     of: async (tabId) => {
       const key = keyOf(tabId);
-      return OpenedFor.safeParse((await area.get(key))[key]).data;
+      const kept = Kept.safeParse((await area.get(key))[key]).data;
+      return kept === undefined || now() - kept.at > LASTS ? undefined : kept.job;
     },
     forget: (tabId) => area.remove(keyOf(tabId)),
     watch: (heard) =>

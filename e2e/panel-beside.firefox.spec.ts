@@ -15,7 +15,8 @@ const JOB = JSON.stringify({
   listing: 'https://news.ycombinator.com/item?id=1',
   application: {
     state: 'found',
-    posting: { board: 'lever', company: 'practice-studio', job: '1', applying: true },
+    // A board whose form's address isn't made from its posting, so "Apply" goes to the one kept.
+    posting: { board: 'workday', company: 'practice-studio', job: '1', applying: true },
     address: `${FIXTURE_ORIGIN}/`,
     from: 'lookup',
     at: 1,
@@ -59,8 +60,11 @@ test('“Apply” opens the sidebar with the job’s page', async ({ extension: 
   await expect
     .poll(async () =>
       Object.values(
-        await firefox.evaluate<Record<string, unknown>>(jobs, 'browser.storage.session.get(null)'),
-      ),
+        await firefox.evaluate<Record<string, { job?: unknown } | undefined>>(
+          jobs,
+          'browser.storage.session.get(null)',
+        ),
+      ).map((kept) => kept?.job),
     )
     .toContainEqual({
       title: 'Harbour Pilot',

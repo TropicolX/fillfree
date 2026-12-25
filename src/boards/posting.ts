@@ -187,8 +187,10 @@ export function formAt(address: string): boolean {
 
 /**
  * The address of a posting's application form on its board, made from its parts, so a listing
- * leads to the form whatever address it was found at. Nothing for a front page, or for Workday,
- * whose addresses hold a site and a place that a posting's parts don't.
+ * leads to the form whatever address it was found at. Greenhouse's is the one an employer's own
+ * page holds in a frame: the same page as the posting's, but it stays there, where a posting can
+ * move to the employer's own site, which fillfree may not see. Nothing for a front page, or for
+ * Workday, whose addresses hold a site and a place that a posting's parts don't.
  */
 export function applicationOf(posting: Posting): string | undefined {
   const { board, job } = posting;
@@ -198,7 +200,9 @@ export function applicationOf(posting: Posting): string | undefined {
   if (posting.company === undefined) return undefined;
   const company = encodeURIComponent(posting.company);
   const eu = posting.eu === true ? '.eu' : '';
-  if (board === 'greenhouse') return `https://job-boards${eu}.greenhouse.io/${company}/jobs/${job}`;
+  if (board === 'greenhouse') {
+    return `https://job-boards${eu}.greenhouse.io/embed/job_app?for=${company}&token=${job}`;
+  }
   if (board === 'lever') return `https://jobs${eu}.lever.co/${company}/${job}/apply`;
   if (board === 'ashby') return `https://jobs.ashbyhq.com/${company}/${job}/application`;
   return undefined;
