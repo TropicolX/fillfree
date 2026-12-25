@@ -22,12 +22,18 @@ export function offsetOf(part: Element): { x: number; y: number; opacity: number
   return { x: e, y: f, opacity: Number(style.opacity) };
 }
 
-/** Whether two boxes share any of their area. */
+/**
+ * The most two places differ by with nothing to see: one read under a glide going comes back a hair
+ * off the one it was read at.
+ */
+export const HAIR = 0.5;
+
+/** Whether two boxes share any of their area, by more than a hair: two edge to edge don't. */
 export const overlap = (one: Box, other: Box) =>
-  one.left < other.left + other.width &&
-  other.left < one.left + one.width &&
-  one.top < other.top + other.height &&
-  other.top < one.top + one.height;
+  one.left + HAIR < other.left + other.width &&
+  other.left + HAIR < one.left + one.width &&
+  one.top + HAIR < other.top + other.height &&
+  other.top + HAIR < one.top + one.height;
 
 /** The box round two others, and so round what goes from one to the other. */
 export function around(one: Box, other: Box): Box {
