@@ -1,3 +1,4 @@
+import { isByHand } from '../calendars/interviews-by-hand';
 import type { KeptInterview } from '../calendars/kept-interviews';
 import { unstarted, type QueueItem } from '../queue/item';
 import { QueueRepository } from '../queue/queue-repository';
@@ -9,8 +10,9 @@ import { heldOver, sameApplication, sentByAgent, sentOf } from './records-reposi
 /*
  * Deleting an application, and putting it back whole (DESIGN 7, "An application's page"). A job
  * waiting in the queue for it goes and comes back with it, so nothing is sent for a job they
- * deleted; one fillfree sent still counts toward its daily cap (SPEC 4.9); and its interviews, still
- * in the person's calendar, stay on the Interviews page, on no application.
+ * deleted; one fillfree sent still counts toward its daily cap (SPEC 4.9); its interviews, still in
+ * the person's calendar, stay on the Interviews page, on no application; and those they added to it
+ * themselves, which are nowhere else, go and come back with it.
  */
 
 /** How long a deleted send is kept: past the end of the day it was sent on, on any clock. */
@@ -23,6 +25,8 @@ export interface Deleted {
   queued: readonly QueueItem[];
   /** The interviews that were on it, and whether the person put each there. */
   interviews: readonly Pick<KeptInterview, 'uid' | 'chosen'>[];
+  /** Those the person added to it themselves. */
+  byHand: readonly KeptInterview[];
 }
 
 /** Whether a queued job is the application's: by the job, or by its page on the board. */
@@ -48,6 +52,9 @@ export function deleteApplication(
     if (!queued.every(unstarted)) return 'started';
     await db.queue.bulkDelete(queued.map((item) => item.id));
     await db.records.delete(id);
+    const on = await db.interviews.where('recordId').equals(id).toArray();
+    const byHand = on.filter(isByHand);
+    await db.interviews.bulkDelete(byHand.map(({ uid }) => uid));
     const interviews: Pick<KeptInterview, 'uid' | 'chosen'>[] = [];
     await db.interviews
       .where('recordId')
@@ -66,7 +73,7 @@ export function deleteApplication(
         sentAt,
       ]);
     }
-    return { record, queued, interviews };
+    return { record, queued, interviews, byHand };
   });
 }
 
@@ -78,7 +85,7 @@ export function deleteApplication(
  */
 export function putBackApplication(
   db: AppDb,
-  { record, queued, interviews }: Deleted,
+  { record, queued, interviews, byHand }: Deleted,
 ): Promise<void> {
   return db.transaction('rw', db.records, db.queue, db.settings, db.interviews, async () => {
     if ((await db.records.get(record.id)) !== undefined) return;
@@ -98,6 +105,7 @@ export function putBackApplication(
       if (row !== undefined && row.recordId === undefined)
         await db.interviews.update(uid, { recordId: record.id, chosen });
     }
+    await db.interviews.bulkPut(byHand);
     if (sentByAgent(record)) {
       // Counted by its record again, so once.
       await new SettingsRepository(db).update('deletedSends', (kept) => {

@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
 import { afterEach, describe, expect, it } from 'vitest';
+import { BY_HAND } from '../calendars/interviews-by-hand';
 import { KeptInterviews, type KeptInterview } from '../calendars/kept-interviews';
 import { QueueRepository } from '../queue/queue-repository';
 import { AppDb } from '../storage/db';
@@ -210,6 +211,22 @@ describe('deleting an application', () => {
     ]);
     // On an application before, so none is new to the day's totals.
     expect(await db.totals.toArray()).toEqual([]);
+  });
+
+  it('takes along the interviews they added to it themselves, and Undo puts them back whole', async () => {
+    const { db, id } = await kept();
+    const theirs = interview('theirs', {
+      recordId: id,
+      calendarId: BY_HAND,
+      ready: ['posting'],
+      counted: true,
+    });
+    await db.interviews.add(theirs);
+
+    const deleted = await taken(db, id);
+    expect(await db.interviews.toArray()).toEqual([]);
+    await putBackApplication(db, deleted);
+    expect(await db.interviews.toArray()).toEqual([theirs]);
   });
 
   it('brings along an interview put on the one made for its page since', async () => {

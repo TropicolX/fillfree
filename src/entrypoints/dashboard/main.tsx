@@ -78,6 +78,7 @@ import { postingHooks } from '../../research/hooks';
 import { keepNoAiChoice } from '../../companies/no-ai-choice';
 import { calendars } from '../../calendars/calendars';
 import { finding } from '../../calendars/find';
+import { isByHand } from '../../calendars/interviews-by-hand';
 import { KeptInterviews } from '../../calendars/kept-interviews';
 import { createSiteAccess } from '../../permissions/access';
 import { sitesInUse } from '../../permissions/sites-in-use';
@@ -656,7 +657,9 @@ async function start() {
           new RecordsRepository(getDb()).sentByAgentSince(since),
           new KeptInterviews(getDb()).all(),
         ]);
-        const met = interviews.filter(({ foundAt }) => foundAt > since).length;
+        const met = interviews.filter(
+          (interview) => interview.foundAt > since && !isByHand(interview),
+        ).length;
         return { since, jobs: found, sent, interviews: met };
       },
       lookUp: async (job) => jobs.applyAt(job.id, await applicationFor(job)),
