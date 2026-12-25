@@ -23,6 +23,7 @@ import { SavedScope } from './settings/Saved';
 import settings from './settings/settings-page.module.css';
 import { SavedAnswersSetting } from './settings/SavedAnswersSetting';
 import { SettingsSection } from './settings/SettingsSection';
+import { SoftwareJobs } from './settings/SoftwareJobs';
 import type { Standing } from './settings/standing';
 import { Sites } from './settings/Sites';
 import { Usage } from './settings/Usage';
@@ -86,6 +87,7 @@ export function SettingsPage({
   notAsked,
   savedAnswers,
   voice,
+  feed,
   employers,
   reminders,
   totals,
@@ -125,6 +127,7 @@ export function SettingsPage({
     ),
     jobs: (
       <>
+        {feed.jobBoard !== undefined && <SoftwareJobs board={feed.jobBoard} />}
         <JobFeed {...employers} opened={focus === 'feed'} />
         <Reminders {...reminders} />
         <CalendarsSetting {...calendars} opened={focus === 'calendars'} />

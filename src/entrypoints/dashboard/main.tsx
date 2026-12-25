@@ -43,6 +43,7 @@ import { documentFaces } from '../../app/documents/document-faces';
 import { allowanceToday } from '../../app/applications/allowance-today';
 import { queueActions } from '../../app/applications/queue-actions';
 import { queueControl } from '../../app/applications/queue-control';
+import { BoardNews } from '../../background/board';
 import { FeedNews } from '../../background/feed';
 import { QueueNews, queueSession } from '../../background/queue';
 import { createClient } from '../../messaging/protocol';
@@ -655,7 +656,9 @@ async function start() {
     },
     feed: {
       jobs: () => jobs.newestFirst(),
-      jobBoard: jobBoard(getDb(), settings),
+      jobBoard: jobBoard(getDb(), settings, {
+        ask: async () => (await createClient(BoardNews, runtimeTransport)('boardWanted', {})).came,
+      }),
       seenAt: () => settings.get('feedSeenAt'),
       fresh,
       cameSince: async () => {

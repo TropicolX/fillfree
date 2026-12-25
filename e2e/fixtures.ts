@@ -28,6 +28,9 @@ export const BOARD_APIS =
 export const FEED_APIS =
   /^https:\/\/(hacker-news\.firebaseio\.com|hn\.algolia\.com|remoteok\.com)\//;
 
+/** Where the job board's files are hosted, which the Jobs page's card has the background ask for. */
+export const JOB_BOARD = /^https:\/\/jobs\.fillfree\.app\//;
+
 /** The production Chrome build; `pnpm e2e` builds it before the tests run. */
 export const EXTENSION_PATH = resolve(import.meta.dirname, '../.output/chrome-mv3');
 
@@ -118,9 +121,9 @@ export const test = base.extend<ExtensionFixtures>({
       );
       if (!keepFirstRunTab) await (await firstRunTab(context))?.close();
       // The job boards' public APIs, which the side panel asks where a job is, and the feed's
-      // other sources: nothing reaches the real ones. A test that wants an answer routes it
-      // after this (`answerBoards`).
-      for (const apis of [BOARD_APIS, FEED_APIS]) {
+      // other sources and the job board's files: nothing reaches the real ones. A test that wants
+      // an answer routes it after this (`answerBoards`, `hostBoard`).
+      for (const apis of [BOARD_APIS, FEED_APIS, JOB_BOARD]) {
         await context.route(apis, (route) =>
           route.fulfill({ status: 404, contentType: 'text/plain', body: 'Not Found' }),
         );

@@ -50,6 +50,11 @@ export interface FieldProps extends Omit<TextFieldProps, 'className' | 'style' |
   landing?: Landing;
   /** Whether a draft is on its way into the box, with nothing in it: with `landing`. */
   awaits?: boolean;
+  /**
+   * It finds in the list under it (`Autocomplete`), whose options the arrow keys move through from
+   * here: to a screen reader, the two are one control.
+   */
+  finds?: boolean;
   /** A button beside the box, such as "Add", so an error under them doesn't move it. */
   action?: ReactNode;
 }
@@ -66,6 +71,7 @@ export function Field({
   end,
   landing,
   awaits = false,
+  finds = false,
   action,
   ...props
 }: FieldProps) {
@@ -88,7 +94,11 @@ export function Field({
   ) : grows ? (
     <LineBox box={area} words={words} className={look} placeholder={placeholder} />
   ) : (
-    <Input className={look} placeholder={placeholder} />
+    <Input
+      className={look}
+      placeholder={placeholder}
+      {...(finds && { role: 'combobox', 'aria-expanded': true })}
+    />
   );
   const over = landing !== undefined && (
     <>

@@ -19,6 +19,25 @@ import styles from './choice.module.css';
 type Plain<T> = Omit<T, 'className' | 'style' | 'children'> & { children: ReactNode };
 
 /**
+ * A checkbox's box, for the eye only: filled and checked with the checkbox it's in, or where it's
+ * told to (`isSelected`), as in a list whose rows are ticked.
+ */
+export function ChoiceBox({ isSelected = false }: { isSelected?: boolean }) {
+  return (
+    <span className={styles['box']} data-ticked={isSelected || undefined} aria-hidden="true">
+      <svg className={styles['check']} viewBox="0 0 24 24" strokeWidth="3">
+        <path
+          d="M5 12.5l4.5 4.5L19 7.5"
+          pathLength={1}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </span>
+  );
+}
+
+/**
  * A checkbox: the box fills with the done colour and a check when on. Where its words may run to
  * more than a line (`long`), the box stays level with the first; a line under them says more,
  * where that needs saying, as a radio's does.
@@ -36,16 +55,7 @@ export function Checkbox({
       {...(description === undefined ? {} : { className: styles['field'] })}
     >
       <CheckboxButton className={`${styles['choice'] ?? ''} ${long ? (styles['long'] ?? '') : ''}`}>
-        <span className={styles['box']} aria-hidden="true">
-          <svg className={styles['check']} viewBox="0 0 24 24" strokeWidth="3">
-            <path
-              d="M5 12.5l4.5 4.5L19 7.5"
-              pathLength={1}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </span>
+        <ChoiceBox />
         {children}
       </CheckboxButton>
       {description !== undefined && (

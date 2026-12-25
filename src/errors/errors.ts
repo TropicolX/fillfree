@@ -777,6 +777,12 @@ export const ERRORS = {
       'A job on the job board was opened, and its employer’s own board didn’t give its posting: it couldn’t be reached, or the job has just closed there.',
     words: 'fillfree couldn’t get the posting from the employer’s board.',
   },
+  boardUnreached: {
+    code: 'E611',
+    cause:
+      'The job board’s files couldn’t be downloaded: its index, or a country’s jobs. There’s no connection, or its host is down.',
+    words: 'The job board couldn’t be reached. Check your connection, then try again.',
+  },
 } as const satisfies Readonly<Record<string, ErrorEntry>>;
 
 /** The title and the line before the list, in the dialog `ERRORS.dataLeft` ends. */

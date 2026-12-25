@@ -69,6 +69,13 @@ export const cameToBoard = (job: Job, seenAt: number): boolean =>
 export interface JobBoard {
   /** What they chose and what there is, kept read: nothing until it's first read. */
   now: Live<BoardNow | undefined>;
+  /** Keeps the countries they chose: none is no job board. */
+  choose: (places: readonly string[]) => Promise<void>;
+  /**
+   * Has the background get what isn't here, the index and the chosen countries' files: whether all
+   * of it came.
+   */
+  ask: () => Promise<boolean>;
   /** Every job, with the ones the feed kept. */
   read: (kept: readonly Job[]) => Promise<EveryJob>;
   /** What each job on the board asks, by its id, as the files had it when they were last `read`. */
@@ -101,7 +108,14 @@ const fileOf = (
 export function jobBoard(
   db: AppDb,
   settings: Pick<SettingsRepository, 'get' | 'set'>,
-  send: typeof fetch = fetch,
+  {
+    ask,
+    send = fetch,
+  }: {
+    /** Asks the background for the files. */
+    ask: () => Promise<boolean>;
+    send?: typeof fetch;
+  },
 ): JobBoard {
   const jobs = new JobsRepository(db);
   const keepPosting = postingKeeper(db, (pieces) => Promise.resolve(partsHere(pieces)));
@@ -124,6 +138,12 @@ export function jobBoard(
       async () => ({ places: await settings.get('boardPlaces'), index: await boardIndex(db) }),
       undefined,
     ),
+    choose: (places) => settings.set('boardPlaces', [...places]),
+    ask: () =>
+      ask().catch((error: unknown) => {
+        logger.warn('Jobs: the background wasn’t asked for the job board', error);
+        return false;
+      }),
     async read(kept) {
       const [places, index, seenAt] = await Promise.all([
         chosen(),

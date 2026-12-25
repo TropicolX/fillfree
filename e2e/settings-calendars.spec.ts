@@ -1,4 +1,5 @@
 import type { BrowserContext, Page } from '@playwright/test';
+import { hostBoard } from './board-files';
 import { expect, test } from './fixtures';
 import { part } from './settings-parts';
 import { countsToday, putRecord, readStore } from './storage';
@@ -84,6 +85,8 @@ test('a calendar is added by its private address, kept apart from settings, remo
           },
     );
   });
+  // Settings has its countries to choose, so only the calendar's own errors are counted.
+  await hostBoard(context, {});
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/jobs`);
   await putRecord(page, 'fillfree', 'records', APPLICATION);
   const section = page.getByRole('region', { name: 'Calendars' });

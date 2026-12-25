@@ -8,6 +8,7 @@ import {
   type Route,
   type SettingsPart,
 } from '../src/app/router';
+import { hostBoard } from './board-files';
 import { expect } from './fixtures';
 import { giveResume, putSetting, settled } from './onboarding-steps';
 import { putRecord } from './storage';
@@ -210,6 +211,8 @@ export async function fillDashboard(page: Page, context: BrowserContext, extensi
   await context.route(`${CALENDARS}/**`, (route) =>
     route.fulfill({ contentType: 'text/calendar; charset=utf-8', body: CALENDAR }),
   );
+  // The countries there are to choose, for Settings' "Software jobs".
+  await hostBoard(context, {});
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
   await giveResume(page);
   await putRecord(
