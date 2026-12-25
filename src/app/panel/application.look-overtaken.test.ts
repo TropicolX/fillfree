@@ -66,6 +66,37 @@ describe('a look a run overtook, made again', () => {
     expect(application(app.seen())).toMatchObject({ run: { state: 'ready' }, undoable: false });
   });
 
+  it('keeps a run that began and ended before the look had read the page', async () => {
+    const { app, fields, look } = await lookingAgain();
+    const lands = look();
+    await app.fill();
+    lands();
+    await settled();
+    await settled();
+
+    expect(application(app.seen())).toMatchObject({
+      run: { state: 'filled', filled: 3, total: 5, yours: 2 },
+      undoable: true,
+    });
+    await app.undo();
+    expect(fields.map(({ value }) => value)).toEqual(['', '', '', '', '']);
+  });
+
+  it('shows the form’s next page where it came with such a run', async () => {
+    const { app, world, look } = await lookingAgain();
+    const lands = look();
+    await app.fill();
+    world.beside = at([field('p1', 'Phone'), field('p2', WHY)]);
+    lands();
+    await settled();
+    await settled();
+
+    const seen = application(app.seen());
+    expect(seen.steps.map((step) => step.field.id)).toEqual(['p1', 'p2']);
+    expect(seen).toMatchObject({ filled: [], undoable: false });
+    expect(seen.run.state).not.toBe('filled');
+  });
+
   it('keeps it where the page gave itself another title meanwhile', async () => {
     const { app, world, fields, look } = await lookingAgain();
     const lands = look();
