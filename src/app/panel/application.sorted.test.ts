@@ -529,6 +529,22 @@ describe('the taps for a question’s own card', () => {
     }
   });
 
+  it('are never read for a question the last look has an earlier answer for', async () => {
+    const { app, world } = await looked(
+      [field('e1', 'First name'), field('e5', CHARTS, { kind: 'longText' })],
+      KNOWN,
+      { question: CHARTS },
+    );
+    expect(application(app.seen()).ownTaps).toEqual({ e5: { is: 'unread' } });
+
+    world.earlier = [[CHARTS, 'Tidewater, for six years.']];
+    world.changed();
+    await settled();
+    app.readCard('e5');
+    await settled();
+    expect(world.sortsAsked).toEqual([]);
+  });
+
   it('are none for a question an earlier form’s answer is offered on', async () => {
     const { app, world } = await looked(asking(CHARTS), KNOWN, {
       question: CHARTS,
