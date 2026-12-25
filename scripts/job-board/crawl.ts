@@ -1,6 +1,7 @@
 import { gunzipSync } from 'node:zlib';
 import { postingAt } from '../../src/boards/posting';
 import type { Employer } from '../../src/feed/employer-board';
+import { keyOf } from './collect';
 
 /*
  * The employers with a board, found in Common Crawl's index of the public web: no board lists its
@@ -107,7 +108,10 @@ export async function employersIn(crawl: string, send: typeof fetch = fetch): Pr
       const { url, status } = JSON.parse(line.replace(/^\S+ \S+ /, '')) as Record<string, string>;
       // A page that wasn't there names nobody.
       const employer = /^[23]/.test(status ?? '') ? employerOf(url ?? '') : undefined;
-      if (employer !== undefined) found.set(`${employer.board}:${employer.name}`, employer);
+      if (employer === undefined) continue;
+      // One of Greenhouse's EU employers has pages on its main site too.
+      const key = keyOf(employer);
+      if (employer.eu === true || !found.has(key)) found.set(key, employer);
     }
   }
   return [...found.values()];

@@ -78,6 +78,23 @@ describe('employersIn', () => {
     ]);
   });
 
+  it('tells Lever’s EU employers from its others, and takes Greenhouse’s for one', async () => {
+    const { send } = index([
+      row('https://jobs.eu.lever.co/northwind'),
+      row('https://jobs.lever.co/northwind'),
+      row('https://job-boards.eu.greenhouse.io/northwind'),
+      row('https://job-boards.greenhouse.io/northwind'),
+      row('https://boards.greenhouse.io/harbour'),
+      row('https://boards.eu.greenhouse.io/harbour'),
+    ]);
+    expect(await employersIn(CRAWL, send)).toEqual([
+      { board: 'lever', name: 'northwind', eu: true },
+      { board: 'lever', name: 'northwind' },
+      { board: 'greenhouse', name: 'northwind', eu: true },
+      { board: 'greenhouse', name: 'harbour', eu: true },
+    ]);
+  });
+
   it('leaves out pages that weren’t there, and pages that name nobody', async () => {
     const { send } = index([
       row('https://jobs.ashbyhq.com/gone', '404'),

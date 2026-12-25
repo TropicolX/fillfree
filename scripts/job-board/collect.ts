@@ -57,9 +57,12 @@ export const softwareJobs = (listed: readonly Listed[]): BoardJob[] =>
     .filter(({ title }) => isSoftware(title))
     .map((one) => ({ job: one.job, title: one.title, ...whereOf(one), ...factsOf(one) }));
 
-/** An employer's own key among all of them. */
-export const keyOf = ({ board, name, eu }: Employer) =>
-  `${board}${eu === true ? '.eu' : ''}:${name}`;
+/**
+ * An employer's own key among all of them. A name on Lever's EU instance can be another employer's
+ * on its main one; Greenhouse's EU employers are among all its others.
+ */
+export const keyOf = ({ board, name, eu }: Pick<Employer, 'board' | 'name' | 'eu'>) =>
+  `${board}${eu === true && board !== 'greenhouse' ? '.eu' : ''}:${name}`;
 
 /** What came of reading the boards, each part in the order the employers came in. */
 export interface Collected {
