@@ -233,7 +233,7 @@
   --head-fields-right: 45px;
   --head-bar-width: 240px; /* added: a head's progress bar, beside its words */
   --week-letter: 20px; /* added: a day's letter under a head's week, today's on the highlighter */
-  --month-day: 32px; /* added: a day's circle in the months beside Interviews' list */
+  --month-day: 32px; /* added: a day's circle in the weeks beside Interviews' list */
   --head-band-words: 320px; /* added: the least a band's words take before its ways go under them */
   --deck-behind-opacity: 0.4; /* added: the furthest story field in the Stories head's deck */
   --deck-between-opacity: 0.7; /* added: the story field between it and the front one */
