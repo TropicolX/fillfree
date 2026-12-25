@@ -454,7 +454,8 @@ export function JobsPage({
         setShown((now) =>
           now.is === 'shown' ? { ...now, jobs: now.jobs.filter((each) => each !== job) } : now,
         );
-        openInstead(opened.id);
+        // Unless they've gone elsewhere while its employer's board was asked.
+        if (openOf(location.hash) === job.id) openInstead(opened.id);
       }
       return opened?.posting;
     },

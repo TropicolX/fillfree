@@ -150,6 +150,17 @@ const fromFeed = (at: number) =>
     listing: 'https://jobs.lever.co/harbour-ferries/9',
   });
 
+/** The first job, as the feed keeps it from another board. */
+const keepSame = () =>
+  new JobsRepository(db).keep({
+    source: 'remote-ok',
+    sourceId: '9',
+    title: 'Software Engineer 1',
+    company: 'Northwind Freight',
+    place: 'Ystad, Sweden',
+    listing: 'https://remoteok.com/remote-jobs/9',
+  });
+
 /** Keeps the newest job on the board, as it is once it's opened. */
 async function keepFirst() {
   const [first] = (await jobBoard(db, settings).read([])).jobs;
@@ -351,14 +362,7 @@ describe('the job board on the Jobs page', () => {
   it('opens the one the feed kept, where it’s the same job from another board', async () => {
     await settings.set('boardPlaces', ['SE']);
     await kept(2000, { SE: [job('1')] });
-    const mine = await new JobsRepository(db).keep({
-      source: 'remote-ok',
-      sourceId: '9',
-      title: 'Software Engineer 1',
-      company: 'Northwind Freight',
-      place: 'Ystad, Sweden',
-      listing: 'https://remoteok.com/remote-jobs/9',
-    });
+    const mine = await keepSame();
     postings.set(`${POSTING}1`, POSTED);
     history.replaceState(null, '', '#/jobs/board%7Clever%7Cnorthwind%2F1');
     show();
@@ -368,6 +372,29 @@ describe('the job board on the Jobs page', () => {
     expect(await db.jobs.count()).toBe(1);
     location.hash = '#/jobs';
     await expect.element(page.getByText('1 job', { exact: true })).toBeVisible();
+  });
+
+  it('stays with another opened while that one’s board was asked', async () => {
+    await settings.set('boardPlaces', ['SE']);
+    await kept(2000, { SE: [job('1'), job('2')] });
+    await keepSame();
+    postings.set(`${POSTING}1`, POSTED);
+    let answer: (() => void) | undefined;
+    held = new Promise((resolve) => {
+      answer = resolve;
+    });
+    history.replaceState(null, '', '#/jobs/board%7Clever%7Cnorthwind%2F1');
+    show();
+    await expect.poll(() => asked).toEqual([`${POSTING}1`]);
+
+    const second = '#/jobs/board%7Clever%7Cnorthwind%2F2';
+    location.hash = second;
+    await expect.element(page.getByRole('heading', { name: 'Software Engineer 2' })).toBeVisible();
+    answer?.();
+    // Once the first is read, the list has it once, as the feed's.
+    await expect.poll(() => db.postings.count()).toBe(1);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(location.hash).toBe(second);
   });
 
   it('shows the jobs in a country they’ve just chosen at once, as its file comes', async () => {
