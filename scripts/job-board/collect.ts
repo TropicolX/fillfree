@@ -1,14 +1,17 @@
 import { listAt, readList, type Listed } from '../../src/boards/lookup';
+import { shownName } from '../../src/feed/add-employer';
 import type { Employer } from '../../src/feed/employer-board';
 import { factsOf, type Facts } from '../../src/jobs/facts';
+import { asksOf, type PostingAsks } from '../../src/jobs/fit/asks';
 import type { Answer, Ask } from './ask';
 import { namedInList } from './company';
+import { readPosting } from './posting';
 import { isSoftware } from './software';
 import { whereIn, type Where } from './where';
 
 /*
  * The employers' boards read into the jobs the job board's files hold: each employer's software
- * jobs, with where each is worked out. A board that doesn't answer keeps what it held the last
+ * jobs, with where each is and what its posting asks worked out. A board that doesn't answer keeps what it held the last
  * time, so one bad hour doesn't empty it.
  */
 
@@ -22,6 +25,8 @@ export interface BoardJob extends Facts, Where {
   title: string;
   /** Each place it's posted at, in its employer's words. */
   places: readonly string[];
+  /** What its posting asks, where its board's list gives the posting: all but Workable's do. */
+  asks?: PostingAsks;
 }
 
 /** What an employer's board held when it was last read. */
@@ -55,11 +60,15 @@ function whereOf({
   return { countries, regions, remote, places: remote || offices.length === 0 ? said : offices };
 }
 
-/** The software jobs among those a board lists. */
-export const softwareJobs = (listed: readonly Listed[]): BoardJob[] =>
+/** The software jobs among those a company's board lists. */
+export const softwareJobs = (listed: readonly Listed[], company: string): BoardJob[] =>
   listed
     .filter(({ title }) => isSoftware(title))
-    .map((one) => ({ job: one.job, title: one.title, ...whereOf(one), ...factsOf(one) }));
+    .map((one) => {
+      const { job, title, place, posting = [] } = one;
+      const asks = asksOf({ title, company, place }, readPosting(posting));
+      return { job, title, ...whereOf(one), ...factsOf(one), ...(asks && { asks }) };
+    });
 
 /**
  * An employer's own key among all of them. A name on Lever's EU instance can be another employer's
@@ -82,25 +91,25 @@ export interface Collected {
 
 /** An employer's software jobs, or why there are none to give. */
 async function read(
-  { board, name, eu }: OnBoard,
+  { board, name, eu, company }: OnBoard & { company?: string | undefined },
   ask: Ask,
 ): Promise<
   { jobs: BoardJob[]; company: string | undefined } | Exclude<Answer, { kind: 'answered' }>
 > {
   const at = listAt(board, name, eu === true);
   if (at === undefined) return { kind: 'failed', why: 'no list to ask for' };
-  // Greenhouse gives a job's offices only with its posting.
+  // Greenhouse gives a job's posting and its offices only when asked.
   const answer = await ask(board === 'greenhouse' ? `${at}?content=true` : at);
   if (answer.kind !== 'answered') return answer;
   const listed = readList(board, answer.data);
-  return listed === undefined
-    ? { kind: 'failed', why: 'a list in another shape' }
-    : { jobs: softwareJobs(listed), company: namedInList(answer.data) };
+  if (listed === undefined) return { kind: 'failed', why: 'a list in another shape' };
+  const said = namedInList(answer.data);
+  return { jobs: softwareJobs(listed, said ?? company ?? shownName(name)), company: said };
 }
 
 /** Reads each employer's board, keeping what it held before where it can't be read. */
 export async function collect(
-  employers: readonly OnBoard[],
+  employers: readonly (OnBoard & { company?: string | undefined })[],
   before: ReadonlyMap<string, Held>,
   ask: Ask,
   now = Date.now(),
