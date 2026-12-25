@@ -16,9 +16,13 @@ export function placesOf({ countries, regions }: Where): string[] {
   return places.length === 0 ? [NOWHERE_SAID] : places;
 }
 
-/** The countries each part of the world takes in, by their codes. "Anywhere" is all of them. */
-const EU = 'AT BE BG CY CZ DE DK EE ES FI FR GR HR HU IE IT LT LU LV MT NL PL PT RO SE SI SK';
-const EUROPE = `${EU} AD AL AX BA BY CH FO GB GG GI IM IS JE LI MC MD ME MK NO RS RU SJ SM TR UA VA XK`;
+/**
+ * The countries each part of the world takes in, by their codes. "Anywhere" is all of them. The EU is
+ * the EEA with it, as the collector reads a job open to either as the EU's.
+ */
+const EU =
+  'AT BE BG CY CZ DE DK EE ES FI FR GR HR HU IE IS IT LI LT LU LV MT NL NO PL PT RO SE SI SK';
+const EUROPE = `${EU} AD AL AX BA BY CH FO GB GG GI IM JE MC MD ME MK RS RU SJ SM TR UA VA XK`;
 const AFRICA =
   'AO BF BI BJ BW CD CF CG CI CM CV DJ DZ EG EH ER ET GA GH GM GN GQ GW KE KM LR LS LY MA MG ML ' +
   'MR MU MW MZ NA NE NG RE RW SC SD SH SL SN SO SS ST SZ TD TG TN TZ UG YT ZA ZM ZW';

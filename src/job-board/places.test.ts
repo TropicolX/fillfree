@@ -5,6 +5,7 @@ import { placesFor } from './places';
 describe('the places whose files come with the countries chosen', () => {
   it.each([
     ['Sweden', ['SE'], ['SE', 'EU', 'europe', 'emea', 'anywhere']],
+    ['Norway', ['NO'], ['NO', 'EU', 'europe', 'emea', 'anywhere']],
     ['the United Kingdom', ['GB'], ['GB', 'europe', 'emea', 'anywhere']],
     ['Australia and New Zealand', ['AU', 'NZ'], ['AU', 'NZ', 'apac', 'anywhere']],
     ['Kenya', ['KE'], ['KE', 'emea', 'africa', 'anywhere']],
@@ -19,7 +20,9 @@ describe('the places whose files come with the countries chosen', () => {
 
   it('take in every country of the EU and EEA, each by a code it has', () => {
     const members = REGIONS['EU']?.members ?? [];
-    expect(members.length).toBeGreaterThan(26);
+    expect(members).toHaveLength(30);
+    const inEU = COUNTRY_CODES.filter((code) => placesFor([code]).includes('EU'));
+    expect(inEU).toEqual(members.toSorted());
     for (const code of members) expect(placesFor([code])).toContain('europe');
     const without = COUNTRY_CODES.filter((code) => placesFor([code]).length === 2);
     // None of the world's bigger places is left with only the jobs open to anyone but these two.
