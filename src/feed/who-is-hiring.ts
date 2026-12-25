@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ask } from '../boards/lookup';
 import { factsOf, secondsOf, type Workplace } from '../jobs/facts';
+import { plainWords } from './plain-words';
 import { saysWhere } from './says-where';
 import { EVERY_20_MINUTES, listingOf, type Source } from './source';
 
@@ -29,34 +30,6 @@ const Thread = z.object({
       .loose(),
   ),
 });
-
-/** The HTML entities Hacker News writes posts with. */
-const ENTITIES: Readonly<Record<string, string>> = {
-  amp: '&',
-  lt: '<',
-  gt: '>',
-  quot: '"',
-  apos: "'",
-  nbsp: ' ',
-};
-
-/** A post's HTML as plain words: no tags, its entities as the characters they stand for. */
-function wordsOf(html: string): string {
-  return html
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, name: string) => {
-      if (name.startsWith('#')) {
-        const point = /^#x/i.test(name)
-          ? Number.parseInt(name.slice(2), 16)
-          : Number.parseInt(name.slice(1), 10);
-        // Past the last character there is, it's left as written: anyone writes these posts.
-        return point <= 0x10ffff ? String.fromCodePoint(point) : whole;
-      }
-      return ENTITIES[name.toLowerCase()] ?? whole;
-    })
-    .replace(/\s+/g, ' ')
-    .trim();
-}
 
 /** A part of a post's first line that says how it's worked, or what it pays: never the job. */
 const NOT_THE_JOB =
@@ -109,7 +82,7 @@ export function postedJob(
   html: string,
 ): { company: string; title: string; place: string; workplace?: Workplace } | undefined {
   const [first = ''] = html.split(/<p>/i);
-  const parts = wordsOf(first)
+  const parts = plainWords(first)
     .split('|')
     .map((part) => part.trim())
     .filter((part) => part !== '');
