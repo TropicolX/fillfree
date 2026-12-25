@@ -10,8 +10,8 @@ import { focusOnceReachable } from '../../ui/focus-once-reachable';
 import type { ApplicationRecord } from '../../tracker/record';
 import { AddApplication, type Adding } from '../applications/AddApplication';
 import { applicationWords } from '../applications/due-steps';
-import { readyOf } from '../applications/get-ready';
 import { shownOrder } from '../applications/Interviews';
+import { useReadyOpen } from '../applications/use-ready-open';
 import type { Live } from '../live';
 import { PageBody } from '../PageHead';
 import { hrefOf } from '../router';
@@ -144,13 +144,6 @@ export function InterviewsPage({
   /** A choice, a move or a dismissal that wasn't kept, said under the card's part. */
   const [failed, setFailed] = useState<{ uid: string; error: ErrorEntry } | undefined>(undefined);
   /**
-   * The cards whose "Get ready" has been opened or closed this visit, by hand or as the next one's
-   * opens by itself, and which it is now.
-   */
-  const [readyOpen, setReadyOpen] = useState<ReadonlyMap<string, boolean>>(() => new Map());
-  /** The last one that was next, whose steps show by themselves, until they start on it. */
-  const [byItself, setByItself] = useState<string | undefined>(undefined);
-  /**
    * The interview whose "Which application?" is open, from its "Change application" or its "Choose
    * an application".
    */
@@ -192,13 +185,12 @@ export function InterviewsPage({
     page.current?.querySelector<HTMLElement>('h2') ??
     whole.current?.querySelector<HTMLElement>('h1');
 
-  /** A card's "Get ready" opened or closed by them, or started on: it's theirs from then. */
-  const readyChange = (uid: string, open: boolean) => {
-    setByItself((was) => (was === uid ? undefined : was));
-    setReadyOpen((was) => new Map(was).set(uid, open));
-  };
-
   const current = now();
+  const coming = (typeof read === 'object' ? read.listed : [])
+    .filter(({ interview }) => interview.end > current)
+    .sort((one, other) => one.interview.start - other.interview.start);
+  const next = coming[0];
+  const { readyOpen, readyChange } = useReadyOpen(next?.interview);
   if (read === undefined)
     return (
       <>
@@ -230,9 +222,6 @@ export function InterviewsPage({
         </PageBody>
       </>
     );
-  const coming = read.listed
-    .filter(({ interview }) => interview.end > current)
-    .sort((one, other) => one.interview.start - other.interview.start);
   const past = read.listed
     .filter(({ interview: { end } }) => end <= current && end > current - PAST)
     .sort((one, other) => other.interview.start - one.interview.start);
@@ -524,20 +513,6 @@ export function InterviewsPage({
     />
   );
 
-  const next = coming[0];
-  // The next one's steps show by themselves, once: finished, or put away, they stay as they are.
-  // One that opened so and they haven't started on makes way as a sooner one is found, or added, and
-  // opens again if it's next again.
-  if (next !== undefined && !readyOpen.has(next.interview.uid)) {
-    const { uid } = next.interview;
-    const { done, of } = readyOf(next.interview);
-    setReadyOpen((was) => {
-      const changed = new Map(was);
-      if (byItself !== undefined) changed.delete(byItself);
-      return changed.set(uid, done < of);
-    });
-    setByItself(uid);
-  }
   /**
    * "Get ready for it", "Look it over": the next one's checklist is open, focus on the first step
    * left, or on its first where none is.
