@@ -60,11 +60,12 @@ describe('the list of countries', () => {
       'Where they don’t say12 jobs',
     ]);
     await expect.element(find()).toHaveFocus();
-    const top = find().element().getBoundingClientRect().top;
+    const list = page.getByRole('listbox', { name: 'Countries' });
+    const { height } = list.element().getBoundingClientRect();
     await find().fill('cote');
     expect(found()).toEqual(['Côte d’Ivoire1 job']);
-    // The panel's as tall, so the field stays put where it opened upwards.
-    expect(find().element().getBoundingClientRect().top).toBeCloseTo(top);
+    // As tall as it was, so the field stays put where the panel opened upwards.
+    expect(list.element().getBoundingClientRect().height).toBeCloseTo(height);
     await find().fill('atlantis');
     await expect
       .element(page.getByText('No country by that name has software jobs right now.'))
@@ -73,6 +74,13 @@ describe('the list of countries', () => {
 
   it('is what they ticked, by the keyboard too, however it’s closed', async () => {
     await userEvent.keyboard('united k{Enter}');
+    // One just ticked stays where it is in the list.
+    await find().fill('');
+    expect(found().slice(0, 3)).toEqual([
+      'Sweden260 jobs',
+      'United States21,480 jobs',
+      'United Kingdom2,720 jobs',
+    ]);
     await expect
       .element(page.getByRole('option', { name: /^United Kingdom/ }))
       .toHaveAttribute('aria-selected', 'true');

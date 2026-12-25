@@ -61,7 +61,11 @@ function show(at: BoardNow, ask: () => Promise<boolean> = () => Promise.resolve(
 
 describe('Settings’ “Software jobs”', () => {
   it('turns them on in the countries they choose, and off with none', async () => {
-    show({ places: [], index: INDEX });
+    let asked = 0;
+    show({ places: [], index: INDEX }, () => {
+      asked += 1;
+      return Promise.resolve(true);
+    });
     await page.getByRole('button', { name: 'Choose countries' }).click();
     await page.getByRole('option', { name: /^Germany/ }).click();
     await page.getByRole('option', { name: /^Sweden/ }).click();
@@ -74,6 +78,13 @@ describe('Settings’ “Software jobs”', () => {
     await page.getByRole('button', { name: 'Done' }).click();
     await expect.element(page.getByRole('button', { name: 'Choose countries' })).toBeVisible();
     expect(chosen).toEqual([['DE', 'SE'], []]);
+    // The files are asked for as soon as they're chosen, not when the Jobs page is opened.
+    expect(asked).toBe(2);
+  });
+
+  it('names every one of them', async () => {
+    show({ places: ['SE', 'DE', 'NO', 'FI'], index: INDEX });
+    await expect.element(page.getByText('Sweden, Germany, Norway and Finland')).toBeVisible();
   });
 
   it('says where the countries couldn’t be had, and tries again', async () => {
@@ -89,6 +100,7 @@ describe('Settings’ “Software jobs”', () => {
     await expectReportIt('E611', 'settings');
     comes = true;
     await page.getByRole('button', { name: 'Try again' }).click();
+    await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
     await page.getByRole('button', { name: 'Choose countries' }).click();
     await expect.element(page.getByRole('option', { name: /^Sweden/ })).toBeVisible();
   });
