@@ -15,7 +15,7 @@
 /* "Add an interview": its day and its time side by side, an error under each. */
 .when {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 144px), 1fr));
   gap: var(--space-3);
 }
 

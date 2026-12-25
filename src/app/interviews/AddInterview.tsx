@@ -55,8 +55,8 @@ interface AddInterviewProps {
   /** The applications it can be for, in the order they're offered. */
   applications: readonly Named[];
   add: AddingInterview['add'];
-  /** Adds the application too, for a job that's not on the board. */
-  addApplication: Adding['add'];
+  /** Adds the application too, for a job that's not on the board, and takes it off again. */
+  adding: Adding;
   /** Told what was added, once it's kept. */
   onAdded: (added: AddedInterview) => void;
   onClose: () => void;
@@ -86,7 +86,7 @@ export function AddInterview({ isOpen, ...rest }: AddInterviewProps & { isOpen: 
 function Add({
   applications,
   add,
-  addApplication,
+  adding: { add: addApplication, undo: undoApplication },
   onAdded,
   onClose,
   now = Date.now,
@@ -96,10 +96,8 @@ function Add({
   const [given, setGiven] = useState<Given>({ ...BLANK, application: asks ? '' : ELSEWHERE });
   // What's wrong is said once "Add interview" turns it back, not while it's filled.
   const [checked, setChecked] = useState(false);
-  const [adding, setAdding] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  /** The application added for it, where the interview then wasn't: tried again, it's on this one. */
-  const [made, setMade] = useState<ApplicationRecord>();
   const shape = useRef<HTMLFormElement>(null);
   const at = useContext(ShownAt);
   const { first, last } = daysFor(now());
@@ -112,17 +110,23 @@ function Add({
     setGiven((was) => ({ ...was, ...part }));
   };
 
-  /** Its application: the one chosen, or the one added for it, kept in case the interview isn't. */
-  const itsApplication = async (): Promise<ApplicationRecord | string> => {
-    if (given.application !== ELSEWHERE) return given.application;
-    if (made !== undefined) return made;
+  /** Adds it to the application chosen, or to one added for it, which goes again if it can't be. */
+  const keep = async (): Promise<AddedInterview> => {
+    if (given.application !== ELSEWHERE)
+      return { uid: await add(interviewOf(given, given.application)) };
     const result = await addApplication(applicationOf(given));
-    const record = 'already' in result ? result.already : result.added;
-    setMade(record);
-    return record;
+    // One on the board already isn't "Undo"'s to take off.
+    if ('already' in result) return { uid: await add(interviewOf(given, result.already.id)) };
+    const application = result.added;
+    try {
+      return { uid: await add(interviewOf(given, application.id)), application };
+    } catch (error) {
+      await undoApplication(application.id);
+      throw error;
+    }
   };
   const submit = async () => {
-    if (adding) return;
+    if (busy) return;
     setChecked(true);
     const wrong = FIELDS.find((field) => problems[field] !== undefined);
     if (wrong !== undefined) {
@@ -131,18 +135,14 @@ function Add({
         ?.focus();
       return;
     }
-    setAdding(true);
+    setBusy(true);
     setFailed(false);
     try {
-      const application = await itsApplication();
-      const uid = await add(
-        interviewOf(given, typeof application === 'string' ? application : application.id),
-      );
-      onAdded({ uid, ...(typeof application === 'string' ? {} : { application }) });
+      onAdded(await keep());
     } catch (error) {
       logger.error('Interviews: an interview added by hand wasn’t kept', error);
       setFailed(true);
-      setAdding(false);
+      setBusy(false);
     }
   };
   return (
@@ -210,6 +210,7 @@ function Add({
             }}
             min={first}
             max={last}
+            fills
             {...shown('day')}
           />
         </div>
@@ -220,6 +221,7 @@ function Add({
             onChange={(time) => {
               change({ time });
             }}
+            fills
             {...shown('time')}
           />
         </div>
@@ -243,7 +245,7 @@ function Add({
       />
       {failed && <Failure error={ERRORS.interviewUnadded} className={form['problem']} {...at} />}
       <OverlayActions>
-        <Button type="submit" variant="primary" isDisabled={adding}>
+        <Button type="submit" variant="primary" isDisabled={busy}>
           Add interview
         </Button>
         <Button variant="link" onPress={onClose}>

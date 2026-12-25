@@ -220,6 +220,8 @@ const part = (name: string) => page.getByRole('region', { name });
 /** The head's words, its heading's first. */
 const headText = () => document.querySelector('header')?.textContent;
 const EMPTY = 'no interviews yet.';
+/** The head's way to add one by hand. */
+const addOne = () => page.getByRole('button', { name: 'Add an interview' });
 /** What each card in a part says, a step in its "Get ready" being no card. */
 const cards = (name: string) =>
   [...part(name).element().querySelectorAll('[data-interview]')].map((each) => each.textContent);
@@ -400,15 +402,15 @@ describe('the Interviews page', () => {
     expect(headText()).toBe(
       `Interviews${EMPTY}` +
         'Add your calendar’s private link and interviews show up here, or add one yourself.' +
-        'Add a calendar',
+        'Add a calendarorAdd an interview',
     );
     expect(page.getByRole('region').elements()).toHaveLength(1);
     await expect
       .element(part('Coming up'))
       .toHaveTextContent(
         'Coming up' +
-          'An interview in your calendar with a company on your board lands here, with a way to ' +
-          'get ready for it.',
+          'An interview you add, or one in your calendar with a company on your board, lands here ' +
+          'with a way to get ready for it.',
       );
     // A card's slot, its five lines in it, hidden from screen readers.
     const slots = part('Coming up')
@@ -420,17 +422,20 @@ describe('the Interviews page', () => {
     expect(add.element().getAttribute('target')).toBeNull();
   });
 
-  it('with a calendar and none in the last 30 days, says how they come, with nothing to press', async () => {
+  it('with a calendar and none in the last 30 days, says how they come, with “Add an interview” to press', async () => {
     show(fixed({ listed: [LONG_AGO], unplaced: [], applications: [], calendars: 2 }));
 
     await expect.element(page.getByText(EMPTY)).toBeVisible();
     expect(headText()).toBe(
       `Interviews${EMPTY}` +
         'Every hour, fillfree reads your calendar. Interviews with companies on your board show ' +
-        'up here.',
+        'up here.' +
+        'Add an interview',
     );
     expect(page.getByRole('link').elements()).toHaveLength(0);
-    expect(page.getByRole('button').elements()).toHaveLength(0);
+    expect(page.getByRole('button').elements()).toEqual([addOne().element()]);
+    // The one thing to press there, so it's no quiet link.
+    expect(addOne().element().querySelector('[data-words]')).toBeNull();
   });
 
   it('shows them as a calendar’s read finds them, after their first read', async () => {
@@ -2195,15 +2200,14 @@ describe('the Interviews head', () => {
         '0 of 6 done to get ready' +
         'Get ready for it' +
         'or' +
-        'Add a calendar',
+        'Add an interview',
     );
     expect(getComputedStyle(number.element()).backgroundColor).not.toBe(CLEAR);
-    await expect
-      .element(page.getByRole('link', { name: 'Add a calendar' }))
-      .toHaveAttribute('href', '#/settings/jobs?focus=calendars');
+    // Quiet, as a link's words are.
+    expect(addOne().element().querySelector('[data-words]')).not.toBeNull();
   });
 
-  it('with none coming up, counts those done the page shows, and says what’s waiting off the board, with nothing to press', async () => {
+  it('with none coming up, counts those done the page shows, and says what’s waiting off the board, “Add an interview” quiet beside it', async () => {
     show(fixed({ listed: [YESTERDAY], unplaced: [ONSITE], applications: [], calendars: 1 }));
 
     // Yesterday's on the board and the onsite off it, both over: two done, not none.
@@ -2213,10 +2217,12 @@ describe('the Interviews head', () => {
       'Interviews' +
         '2 done.' +
         'In the last 30 days. ' +
-        '1 in your calendar isn’t on your board. Add it, or choose its application.',
+        '1 in your calendar isn’t on your board. Add it, or choose its application.' +
+        'Add an interview',
     );
     expect(getComputedStyle(number.element()).backgroundColor).not.toBe(CLEAR);
-    expect(document.querySelector('header')?.querySelectorAll('a, button')).toHaveLength(0);
+    // Quiet, as a link's words are.
+    expect(addOne().element().querySelector('[data-words]')).not.toBeNull();
   });
 
   it('with none coming up and no calendar, counts those done and asks for one', async () => {
@@ -2226,8 +2232,9 @@ describe('the Interviews head', () => {
     expect(headText()).toBe(
       'Interviews' +
         '1 done.' +
-        'In the last 30 days. Add your calendar’s private link and interviews show up here, or add one yourself.' +
-        'Add a calendar',
+        'In the last 30 days. Add your calendar’s private link and interviews show up here, or ' +
+        'add one yourself.' +
+        'Add a calendarorAdd an interview',
     );
   });
 

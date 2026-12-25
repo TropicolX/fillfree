@@ -12,6 +12,8 @@ interface PickedProps {
   focusOnShow?: boolean;
   /** Out of reach for now, in a field's unavailable look. */
   disabled?: boolean;
+  /** As wide as its room, as a text field is, rather than as what it holds. */
+  fills?: boolean;
   /** A button beside the input, such as "Save", so an error under them doesn't move it. */
   action?: ReactNode;
 }
@@ -43,6 +45,7 @@ function Picked({
   error,
   focusOnShow = false,
   disabled = false,
+  fills = false,
   action,
 }: PickedProps & Days & { type: 'date' | 'time' }) {
   const id = useId();
@@ -60,7 +63,9 @@ function Picked({
           ref={input}
           id={id}
           type={type}
-          className={`${field['input'] ?? ''} ${styles['date'] ?? ''}`}
+          className={[field['input'], styles['date'], fills && styles['fills']]
+            .filter(Boolean)
+            .join(' ')}
           value={value}
           disabled={disabled}
           min={min}

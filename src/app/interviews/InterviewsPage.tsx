@@ -310,17 +310,23 @@ export function InterviewsPage({
 
   /**
    * "Add an interview", added: focus goes to its application's link on its card, with a toast whose
-   * "Undo" takes it off, and the application with it where that was added for it.
+   * "Undo" takes it off, and the application with it where that was added for it, focus back on
+   * "Add an interview", the head's last button.
    */
   const addedByHand = ({ uid, application }: AddedInterview) => {
     setByHandOpen(false);
     follow.current = { shows: (shown) => listedOn(shown.listed, uid), to: () => on(uid, OPEN) };
     const undo = async () => {
+      follow.current = {
+        shows: (shown) => !listedOn(shown.listed, uid),
+        to: () => [...(whole.current?.querySelectorAll<HTMLElement>('header button') ?? [])].at(-1),
+      };
       try {
         await byHand.delete(uid);
         if (application !== undefined) await adding.undo(application.id);
       } catch (error) {
         logger.error('Interviews: an interview added by hand couldn’t be taken off', error);
+        follow.current = undefined;
         showToast({ text: withCode(ERRORS.interviewStillAdded), undo });
       }
     };
@@ -531,7 +537,7 @@ export function InterviewsPage({
         isOpen={byHandOpen}
         applications={read.applications}
         add={(interview) => byHand.add(interview)}
-        addApplication={adding.add}
+        adding={adding}
         onAdded={addedByHand}
         onClose={() => {
           setByHandOpen(false);
