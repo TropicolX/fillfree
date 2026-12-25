@@ -36,6 +36,15 @@ export interface InterviewsRead {
   calendars: number;
 }
 
+/**
+ * The applications an interview on `application` can be on, in the order they're offered: the one
+ * it's on first where it's not among them, as a Saved one isn't.
+ */
+export const offeredFor = (application: Named, applications: readonly Named[]): readonly Named[] =>
+  applications.some(({ id }) => id === application.id)
+    ? applications
+    : [application, ...applications];
+
 export interface InterviewsReadDeps {
   kept: Pick<KeptInterviews, 'all'>;
   records: Pick<RecordsRepository, 'list'>;

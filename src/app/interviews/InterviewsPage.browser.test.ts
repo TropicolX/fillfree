@@ -16,9 +16,8 @@ import { timeWords } from '../applications/interview-words';
 import { KEEP_AFTER } from '../applications/use-kept-as-typed';
 import type { Live } from '../live';
 import shell from '../shell.module.css';
-import type { AddingInterview } from './AddInterview';
 import type { InterviewsRead, Listed, Named } from './interviews-read';
-import { type InterviewChanges, InterviewsPage } from './InterviewsPage';
+import { type ByHandChanges, type InterviewChanges, InterviewsPage } from './InterviewsPage';
 
 /* The Interviews page, over made-up interviews. */
 
@@ -177,10 +176,13 @@ const NONE_ADDED: Adding = {
   undo: () => Promise.reject(new Error('Nothing is added here.')),
 };
 
-/** Adding an interview by hand, for the tests that add none. */
-const NONE_BY_HAND: AddingInterview = {
-  add: () => Promise.reject(new Error('No interview is added here.')),
-  delete: () => Promise.reject(new Error('No interview is added here.')),
+const noneByHand = () => Promise.reject(new Error('No interview is changed by hand here.'));
+/** What changes interviews added by hand, for the tests that have none. */
+const NONE_BY_HAND: ByHandChanges = {
+  add: noneByHand,
+  edit: noneByHand,
+  delete: noneByHand,
+  putBack: noneByHand,
 };
 
 /** The page over a read, or over what makes one for each visit. */
@@ -195,7 +197,7 @@ function show(
     readCalendars?: () => void;
     changes?: InterviewChanges;
     adding?: Adding;
-    byHand?: AddingInterview;
+    byHand?: ByHandChanges;
   } = {},
 ) {
   const host = document.createElement('main');

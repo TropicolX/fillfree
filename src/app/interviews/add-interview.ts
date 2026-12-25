@@ -15,6 +15,10 @@ export const ELSEWHERE = 'elsewhere';
 /** How long one can take, in minutes, as they're offered. */
 export const LENGTHS = [15, 30, 45, 60, 90, 120, 180, 240] as const;
 
+/** Those offered for one that takes `minutes`, that among them. */
+export const lengthsWith = (minutes: number): readonly number[] =>
+  [...new Set([...LENGTHS, minutes])].sort((one, other) => one - other);
+
 /** As long as an interview keeps where it is. */
 export const LONGEST_PLACE = 2000;
 
@@ -43,6 +47,23 @@ export const BLANK: Given = {
   place: '',
 };
 
+/** What the dialog's fields hold for one they added, on the application it's on. */
+export function givenOf(
+  { start, end, place }: Pick<GivenInterview, 'start' | 'end' | 'place'>,
+  application: string,
+): Given {
+  const at = new Date(start);
+  const two = (part: number) => String(part).padStart(2, '0');
+  return {
+    ...BLANK,
+    application,
+    day: dayOf(start),
+    time: `${two(at.getHours())}:${two(at.getMinutes())}`,
+    minutes: Math.round((end - start) / 60_000),
+    place,
+  };
+}
+
 /** What's wrong with each field, in its words; none where it can be added. */
 export interface Problems {
   application?: string;
@@ -70,27 +91,30 @@ const dayFrom = (now: number, days: number, years = 0) => {
 
 /**
  * The days it can be on: as far back as the page shows one that's over, and a year on, past which
- * it's a slip.
+ * it's a slip; and the day it was on, where that's outside them.
  */
-export const daysFor = (now: number): { first: string; last: string } => ({
-  first: dayFrom(now, 1 - PAST_DAYS),
-  last: dayFrom(now, 0, 1),
-});
+export function daysFor(now: number, was = ''): { first: string; last: string } {
+  const [first, last] = [dayFrom(now, 1 - PAST_DAYS), dayFrom(now, 0, 1)];
+  return { first: was !== '' && was < first ? was : first, last: was > last ? was : last };
+}
 
-/** What's wrong with what was given, field by field. */
+/** What's wrong with what was given, field by field, for one that was on the day `was`. */
 export function problemsOf(
   { application, title, day, time }: Pick<Given, 'application' | 'title' | 'day' | 'time'>,
   now: number,
+  was = '',
 ): Problems {
   const { first, last } = daysFor(now);
   const dayProblem =
     day === ''
       ? 'Enter the day it’s on.'
-      : day < first
-        ? `Pick a day in the last ${String(PAST_DAYS)} days, or later.`
-        : day > last
-          ? 'Pick a day in the next year.'
-          : undefined;
+      : day === was
+        ? undefined
+        : day < first
+          ? `Pick a day in the last ${String(PAST_DAYS)} days, or later.`
+          : day > last
+            ? 'Pick a day in the next year.'
+            : undefined;
   return {
     ...(application === '' ? { application: 'Choose an application.' } : {}),
     ...(application === ELSEWHERE && title.trim() === ''

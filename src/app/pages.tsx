@@ -7,8 +7,11 @@ import type { SitesInUse } from '../permissions/sites-in-use';
 import type { AllowanceToday } from './applications/allowance-words';
 import { ApplicationsPage, type Deleting } from './applications/ApplicationsPage';
 import type { InterviewsRead } from './interviews/interviews-read';
-import type { AddingInterview } from './interviews/AddInterview';
-import { type InterviewChanges, InterviewsPage } from './interviews/InterviewsPage';
+import {
+  type ByHandChanges,
+  type InterviewChanges,
+  InterviewsPage,
+} from './interviews/InterviewsPage';
 import type { StartAsking } from './applications/BeforeStart';
 import type { QueueActions } from './applications/queue-actions';
 import type { Adding } from './applications/AddApplication';
@@ -153,7 +156,7 @@ export interface PageServices {
   /** What's changed under the Interviews page's "Not on your board". */
   interviewChanges: InterviewChanges;
   /** Adding an interview by hand on the Interviews page, and Undo. */
-  interviewsByHand: AddingInterview;
+  interviewsByHand: ByHandChanges;
   /** Moving an application on the board, and putting it back with "Undo". */
   boardMoves: Moving;
   /** What's changed on an application's own page (SPEC 4.11). */
