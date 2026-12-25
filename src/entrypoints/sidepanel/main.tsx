@@ -54,7 +54,7 @@ import { createSiteAccess } from '../../permissions/access';
 import { SecretStore } from '../../secrets/secret-store';
 import { RecordsRepository } from '../../tracker/records-repository';
 import { toldTo } from '../../tracker/told';
-import { formIn, lookBeside, ringLine, watchBeside } from '../../app/panel/beside';
+import { formIn, lookBeside, ringLine, watchBeside, watchOpened } from '../../app/panel/beside';
 import { holdRings } from '../../app/panel/rings';
 import { SidePanel } from '../../app/SidePanel';
 import { DashboardAddress } from '../../errors/Failure';
@@ -229,13 +229,7 @@ async function start() {
   const application = createApplication({
     look: (at, asked) => lookBeside({ at, asked, opened }),
     watch: (changed) => {
-      const stops = [
-        watchBeside(changed),
-        // The panel can open and look before the tab's job is kept. No frame, as nothing's read.
-        opened.watch((tabId) => {
-          changed({ tabId, frame: '' });
-        }),
-      ];
+      const stops = [watchBeside(changed), watchOpened(changed, opened)];
       return () => {
         for (const stop of stops) stop();
       };
