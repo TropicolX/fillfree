@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest';
+import { whereIn } from './where';
+
+const countries = (words: string) => whereIn(words).countries;
+
+describe('whereIn', () => {
+  it.each([
+    ['Germany', ['DE']],
+    ['Berlin, Germany', ['DE']],
+    ['UK - London', ['GB']],
+    ['Leeds, England, United Kingdom', ['GB']],
+    ['Montreal (Province of Quebec, Canada)', ['CA']],
+    ['Remote - US', ['US']],
+    ['Remote, U.S.', ['US']],
+    ['Leuven (BE)', ['BE']],
+    ['DE-Berlin-Tower', ['DE']],
+    ['Romania-Timisoara Office', ['RO']],
+    ['Pune, IND', ['IN']],
+    ['Deutschland', ['DE']],
+    ['Québec', ['CA']],
+    ['China - Hong Kong', ['CN', 'HK']],
+  ])('reads the country in “%s”', (words, expected) => {
+    expect(countries(words)).toEqual(expected);
+  });
+
+  it.each([
+    ['Austin, Texas', ['US']],
+    ['Portland, OR', ['US']],
+    ['Boston MA', ['US']],
+    ['Vancouver, BC', ['CA']],
+    ['Perth, WA', ['AU']],
+    ['Sydney, New South Wales', ['AU']],
+    ['Washington, D.C.', ['US']],
+    ['Texas', ['US']],
+    ['220 Ferry Street, New York, NY 10001', ['US']],
+  ])('reads the country from the state in “%s”', (words, expected) => {
+    expect(countries(words)).toEqual(expected);
+  });
+
+  it.each([
+    // A town's name that's a country's, or another country's town or state.
+    ['Lebanon, PA', ['US']],
+    ['Panama City, Florida', ['US']],
+    ['Paris, Texas', ['US']],
+    ['Vienna, VA', ['US']],
+    ['Victoria, Texas', ['US']],
+    ['Ontario, California', ['US']],
+    ['Brisbane, CA', ['US']],
+    // A state's code or name that's a country's.
+    ['San Francisco, CA', ['US']],
+    ['Toronto, CA', ['CA']],
+    ['Toronto, Ontario, CA', ['CA']],
+    ['Wilmington, DE', ['US']],
+    ['Berlin, DE', ['DE']],
+    ['Bengaluru, IN', ['IN']],
+    ['Atlanta, Georgia', ['US']],
+    ['Tbilisi, Georgia', ['GE']],
+    // India's Tamil Nadu, not Tennessee.
+    ['Chennai, TN', ['IN']],
+  ])('isn’t misled by a name two places share in “%s”', (words, expected) => {
+    expect(countries(words)).toEqual(expected);
+  });
+
+  it.each([
+    ['München', ['DE']],
+    ['NYC Head Office', ['US']],
+    ['San Francisco Bay Area', ['US']],
+    ['12 Quai du Port, 13002 Marseille', ['FR']],
+    ['SF / NYC', ['US']],
+    ['London, New York', ['GB', 'US']],
+    ['Amsterdam; Paris; London', ['NL', 'FR', 'GB']],
+    ['Chicago, IL or Toronto, ON', ['US', 'CA']],
+    ['Dublin, Ireland | Lisbon', ['IE', 'PT']],
+  ])('knows the towns in “%s”', (words, expected) => {
+    expect(countries(words)).toEqual(expected);
+  });
+
+  it('takes the country said over what a town’s name would say', () => {
+    expect(countries('London, Canada')).toEqual(['CA']);
+    expect(countries('London, Ontario')).toEqual(['CA']);
+  });
+
+  it.each([
+    ['Remote - EMEA', ['emea']],
+    ['Remote, Europe', ['europe']],
+    ['European Union', ['EU']],
+    ['Remote (US, EU)', ['EU']],
+    ['LatAm', ['latam']],
+    ['APAC - Remote', ['apac']],
+    ['Anywhere', ['anywhere']],
+    ['Remote (Global)', ['anywhere']],
+    ['Cape Town, South Africa', []],
+    ['South America', ['latam']],
+  ])('reads the part of the world in “%s”', (words, expected) => {
+    expect(whereIn(words).regions).toEqual(expected);
+  });
+
+  it('says a small part of the world country by country', () => {
+    expect(countries('Remote - DACH')).toEqual(['DE', 'AT', 'CH']);
+    expect(countries('Nordics')).toEqual(['SE', 'NO', 'DK', 'FI']);
+    expect(countries('ANZ Remote')).toEqual(['AU', 'NZ']);
+    expect(countries('North America')).toEqual(['US', 'CA']);
+  });
+
+  it('says whether it can be done from home', () => {
+    const remote = ['Remote', 'Remote - Poland', 'Ohio-Remote', 'Anywhere', 'Work from home'];
+    expect(remote.filter((words) => !whereIn(words).remote)).toEqual([]);
+    const office = ['Oslo', 'Hybrid - Oslo', 'Oslo HQ', 'Oslo (Onsite)'];
+    expect(office.filter((words) => whereIn(words).remote)).toEqual([]);
+  });
+
+  it.each(['', 'Remote', 'HQ', 'Multiple Locations', 'Harbour House', 'CA', 'Read AI'])(
+    'names no country in “%s”',
+    (words) => {
+      expect(countries(words)).toEqual([]);
+    },
+  );
+});
