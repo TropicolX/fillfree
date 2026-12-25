@@ -20,15 +20,29 @@ const NAMES = [
   'CSSStyleRule',
   'CSSGroupingRule',
 ];
-const { window } = new JSDOM();
-const PAGE = Object.fromEntries(NAMES.map((name) => [name, window[name] as unknown]));
+
+/** A window keeps every page it has read, about 0.4 MB each, so a long run takes a new one. */
+const READ_BY_ONE = 100;
+
+let read = 0;
+let page = newPage();
+
+function newPage(): Record<string, unknown> {
+  const { window } = new JSDOM();
+  return Object.fromEntries(NAMES.map((name) => [name, window[name] as unknown]));
+}
 
 /**
  * A posting's markup in parts. A page's parser is here only while it reads: other code asks
  * whether there is one, to know what it runs in.
  */
 export function readPosting(pieces: readonly Markup[]): PostingPart[] {
-  Object.assign(globalThis, PAGE);
+  if (read === READ_BY_ONE) {
+    page = newPage();
+    read = 0;
+  }
+  read += 1;
+  Object.assign(globalThis, page);
   try {
     return partsHere(pieces);
   } finally {
