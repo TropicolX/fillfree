@@ -18,7 +18,7 @@ export function placesOf({ countries, regions }: Where): string[] {
 
 /** What there is to fetch: the one file whose name stays the same. */
 export const BoardIndex = z.object({
-  /** When the boards were read, in milliseconds. */
+  /** When these were written, in milliseconds. */
   at: z.number(),
   places: z.record(
     z.string(),

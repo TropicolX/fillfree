@@ -23,7 +23,7 @@ const WORTH_REWRITING = 0.15;
 function byPlace(folder: string): Map<string, EmployerJobs[]> {
   const held = readHeld(folder);
   const places = new Map<string, EmployerJobs[]>();
-  for (const { goneSince: _, ...employer } of readKnown(folder) ?? []) {
+  for (const employer of readKnown(folder) ?? []) {
     const own = new Map<string, BoardJob[]>();
     for (const job of held.get(keyOf(employer))?.jobs ?? []) {
       for (const place of placesOf(job)) own.set(place, [...(own.get(place) ?? []), job]);

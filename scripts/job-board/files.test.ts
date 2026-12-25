@@ -13,7 +13,7 @@ import { writeFiles } from './files';
 const NOW = Date.parse('2027-03-01T09:00:00Z');
 const EMPLOYERS = [
   { board: 'ashby', name: 'northwind', company: 'Northwind Freight' },
-  { board: 'lever', name: 'harbour', goneSince: 1 },
+  { board: 'lever', name: 'harbour' },
 ];
 const job = (id: string, over: Partial<BoardJob> = {}): BoardJob => ({
   job: id,
@@ -98,7 +98,7 @@ describe('the board’s files', () => {
     expect(jobsOf('SE')).toEqual(now.map((one) => ['Northwind Freight', one.job]));
 
     // The next changes are since the file, not since the last ones, whose file is let go in time.
-    const [, , ...left] = now;
+    const left = was.slice(2);
     const [first] = readdirSync(at()).filter((name) => name.includes('changes'));
     filesOf(left);
     expect(jobsOf('SE')).toHaveLength(198);
