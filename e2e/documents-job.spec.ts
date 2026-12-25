@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures';
 import { putSetting } from './onboarding-steps';
-import { putRecord } from './storage';
+import { putRecord, readStore } from './storage';
 
 /*
  * The Documents page for a job in the built dashboard, with no AI connected: its address opens it,
@@ -103,6 +103,13 @@ test('a job’s page leads with what it asks, and keeps a change switched off', 
   await expect(page.getByText('1 of 2 in use')).toBeVisible();
   await expect(resume).toContainText('Radar navigation, Tidal modelling');
 
+  // Shown before it's kept: read from the store first, as the reload could cut the write short.
+  await expect
+    .poll(async () => {
+      const [key] = (await readStore(page, 'fillfree', 'tailorings')) as string[];
+      return ((await readStore(page, 'fillfree', 'tailorings', key)) as { on: boolean[] }).on;
+    })
+    .toContain(false);
   await page.reload();
   await expect(page.getByText('1 of 2 in use')).toBeVisible();
   await expect(resume).toContainText('Radar navigation, Tidal modelling');
