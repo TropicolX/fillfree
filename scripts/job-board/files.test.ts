@@ -152,6 +152,15 @@ describe('the board’s files', () => {
     expect(jobsOf('SE')).toHaveLength(8);
   });
 
+  it.each(['employers.json', 'held.json'])('are left as they are without %s', (name) => {
+    filesOf(many(3));
+    const before = readdirSync(at());
+    rmSync(join(folder, name));
+    expect(() => writeFiles(folder, NOW + 1)).toThrow('jobs:find and jobs:collect make them');
+    expect(readdirSync(at())).toEqual(before);
+    expect(index().at).toBe(NOW);
+  });
+
   it('are written whole where the last ones are lost', () => {
     filesOf(many(200));
     rmSync(at(index().places['SE']?.file));
