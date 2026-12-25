@@ -64,7 +64,7 @@ export const Employer = z.object({
 export type Employer = z.infer<typeof Employer>;
 
 /** A job's own page on its employer's board, as the board's addresses have it. */
-function pageOf({ board, name, eu }: Employer, job: string): string {
+export function pageOf({ board, name, eu }: Employer, job: string): string {
   const company = encodeURIComponent(name);
   const id = encodeURIComponent(job);
   switch (board) {

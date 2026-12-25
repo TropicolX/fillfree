@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { BankEntry } from '../../bank/entry';
 import { Job } from '../../jobs/job';
 import type { KeptPosting } from '../../jobs/postings';
@@ -90,6 +90,26 @@ describe('the list’s fit scores', () => {
     expect(scores.whyOf('c')).toEqual([]);
   });
 
+  it('takes what a job on the board asks from its file, and asks for no posting of it', async () => {
+    const asked: string[][] = [];
+    const term = { key: 'sonar', shown: 'Sonar', weight: 1, asked: true };
+    const scores = new FitScores(
+      fit,
+      (ids) => {
+        asked.push([...ids]);
+        return Promise.resolve(ids.map((id) => posting(id, 'Tidal modelling', 'Sonar mapping')));
+      },
+      (id) => (id === 'b1' ? { title: [], terms: [term], languages: [] } : undefined),
+    );
+    const onBoard = (id: string) => ({ ...job(id), where: {} }) as unknown as Job;
+    await scores.ask([onBoard('b1'), job('a'), onBoard('b2')]);
+
+    expect(asked).toEqual([['a']]);
+    // The second's file doesn't say what it asks.
+    expect(['b1', 'a', 'b2'].map((id) => scores.of(id))).toEqual([10, 20, undefined]);
+    expect(scores.tally([onBoard('b1'), job('a'), onBoard('b2')])?.scored).toBe(2);
+  });
+
   it('gives no score to a posting kept with no parts', async () => {
     const none: KeptPosting = { ...posting('a', 'Tidal modelling'), parts: [] };
     const scores = new FitScores(fit, () => Promise.resolve([none]));
@@ -159,6 +179,34 @@ describe('every job’s fit, for the page’s count', () => {
     open();
     await all;
     expect(scores.tally(jobs)).toEqual({ scored: 2, strong: 1 });
+  });
+
+  it('lets the page draw as it goes, and says how far it is five times a second at most', async () => {
+    const onBoard = many(2000).map((each) => ({ ...each, where: {} }) as unknown as Job);
+    let reads = 0;
+    const scores = new FitScores(
+      tidal,
+      () => {
+        reads += 1;
+        return Promise.resolve([]);
+      },
+      () => ({ title: [], terms: [], languages: [] }),
+    );
+    // Every look at the clock finds 13 ms gone: a hundred jobs take longer than a frame.
+    let clock = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => (clock += 13));
+    let drawn = 0;
+    const drawing = setInterval(() => {
+      drawn += 1;
+    });
+    await scores.askAll(onBoard);
+    clearInterval(drawing);
+
+    expect(scores.tally(onBoard)).toEqual({ scored: 2000, strong: 0 });
+    expect(reads).toBe(0);
+    expect(drawn).toBeGreaterThan(5);
+    // Twenty hundreds in 520 ms: twice on the way, and once they're all in.
+    expect(scores.version()).toBe(3);
   });
 
   it('stops once its signal is', async () => {
