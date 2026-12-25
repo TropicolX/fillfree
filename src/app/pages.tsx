@@ -232,6 +232,7 @@ export const pagesFor = (services: PageServices): Readonly<Record<Route, ReactNo
       interviews={services.allInterviews}
       readCalendars={services.readCalendars}
       changes={services.interviewChanges}
+      adding={services.adding}
     />
   ),
   profiles: <ProfilesPage {...services.profile} />,

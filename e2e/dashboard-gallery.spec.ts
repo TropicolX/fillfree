@@ -88,6 +88,13 @@ test.describe('with content', () => {
       await shoot(page, folder, 'applications-move');
       await page.keyboard.press('Escape');
 
+      await openPage(page, extensionId, 'interviews', true);
+      await page.getByRole('button', { name: /^Add it to your applications/u }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await shoot(page, folder, 'interviews-add');
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toBeHidden();
+
       await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications/record-1`);
       await page.reload();
       await expect(page.getByRole('article', { name: 'Fleet Planner' })).toBeVisible();

@@ -3,6 +3,7 @@ import {
   alreadyWords,
   byHandOf,
   type Given,
+  givenAt,
   linkOf,
   problemsOf,
   sentAtOn,
@@ -46,6 +47,37 @@ describe('an application added by hand', () => {
     });
     // Saved asks no day, whatever's in its field.
     expect(problemsOf({ ...GIVEN, stage: 'saved', day: '2027-01-01' }, NOW)).toEqual({});
+  });
+
+  it('starts at Applied today, or with what something of theirs says, the day then left out and not asked for', () => {
+    expect(givenAt(undefined, '2026-12-16')).toEqual({
+      title: '',
+      company: '',
+      link: '',
+      stage: 'applied',
+      day: '2026-12-16',
+    });
+    const start = givenAt(
+      { lead: 'For the interview.', company: 'Island Lines', stage: 'interviewing' },
+      '2026-12-16',
+    );
+    expect(start).toEqual({
+      title: '',
+      company: 'Island Lines',
+      link: '',
+      stage: 'interviewing',
+      day: '',
+    });
+    const given = { ...start, title: 'Deck Officer' };
+    expect(problemsOf(given, NOW, { dayOptional: true })).toEqual({});
+    expect(problemsOf({ ...given, day: '2026-12-17' }, NOW, { dayOptional: true })).toEqual({
+      day: 'Pick today or a day before.',
+    });
+    expect(byHandOf(given, NOW)).toEqual({
+      title: 'Deck Officer',
+      company: 'Island Lines',
+      stage: 'interviewing',
+    });
   });
 
   it('keeps today’s sending as now, and another day’s at its midday', () => {

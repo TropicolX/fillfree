@@ -6,6 +6,8 @@ import { logger } from '../../lib/logger';
 import { Skeleton } from '../../ui/components/Skeleton';
 import { showToast, Toasts } from '../../ui/components/Toast';
 import { focusOnceReachable } from '../../ui/focus-once-reachable';
+import type { ApplicationRecord } from '../../tracker/record';
+import { AddApplication, type Adding } from '../applications/AddApplication';
 import { applicationWords } from '../applications/due-steps';
 import { readyOf } from '../applications/get-ready';
 import { shownOrder } from '../applications/Interviews';
@@ -13,6 +15,7 @@ import type { Live } from '../live';
 import { PageBody } from '../PageHead';
 import { hrefOf } from '../router';
 import { EmptyInterviews } from './EmptyInterviews';
+import { startFrom } from './from-title';
 import { PAST_DAYS } from './head-words';
 import type { InterviewsRead, Listed, Named } from './interviews-read';
 import { InterviewsHead } from './InterviewsHead';
@@ -65,10 +68,11 @@ interface Follow {
 }
 
 /**
- * A card's "Which application?", its "Not an interview", its application's link, and its "Change
- * application".
+ * A card's "Add it to your applications", its "Choose an application", its "Not an interview", its
+ * application's link, and its "Change application".
  */
-const CHOOSE = 'button[aria-haspopup="listbox"]';
+const ADD = 'button[aria-label^="Add it to your applications"]';
+const CHOOSE = 'button[aria-label^="Choose an application"]';
 const DISMISS = 'button[aria-label^="Not an interview"]';
 const OPEN = `a[href^="${hrefOf('applications')}/"]`;
 const CHANGE = 'button[aria-label^="Change application"]';
@@ -96,6 +100,7 @@ export function InterviewsPage({
   interviews,
   readCalendars,
   changes,
+  adding,
   now = Date.now,
 }: {
   /**
@@ -109,6 +114,8 @@ export function InterviewsPage({
    */
   readCalendars?: () => void;
   changes: InterviewChanges;
+  /** Adds the application one's for, where it isn't on the board. */
+  adding: Adding;
   now?: () => number;
 }) {
   // Read afresh each visit, as an application's page is: a card shown from the last visit's read
@@ -129,11 +136,22 @@ export function InterviewsPage({
    * opens by itself, and which it is now.
    */
   const [readyOpen, setReadyOpen] = useState<ReadonlyMap<string, boolean>>(() => new Map());
-  /** The interview whose "Which application?" is open, from its "Change application". */
+  /**
+   * The interview whose "Which application?" is open, from its "Change application" or its "Choose
+   * an application".
+   */
   const [changing, setChanging] = useState<string | undefined>(undefined);
+  /** The interview "Add an application" is open for, or was last, as it says so till it's gone. */
+  const [addFor, setAddFor] = useState<KeptInterview | undefined>(undefined);
+  const [addOpen, setAddOpen] = useState(false);
 
   // Gone while it was open, as a read took it off: it isn't to open again by itself.
-  if (changing !== undefined && typeof read === 'object' && !listedOn(read.listed, changing))
+  if (
+    changing !== undefined &&
+    typeof read === 'object' &&
+    !listedOn(read.listed, changing) &&
+    !(has(read.unplaced, changing) && read.applications.length > 0)
+  )
     setChanging(undefined);
 
   useLayoutEffect(() => {
@@ -243,6 +261,38 @@ export function InterviewsPage({
   };
 
   /**
+   * "Add it to your applications", added: the interview goes on it, as one chosen does, with a
+   * toast whose "Undo" takes both back. Added and not put on it, that's said under the part, where
+   * it can be chosen now.
+   */
+  const added = async (interview: KeptInterview, record: ApplicationRecord) => {
+    setAddOpen(false);
+    const { uid } = interview;
+    follow.current = leaving(uid, ADD, OPEN);
+    let error: ErrorEntry | undefined;
+    try {
+      await changes.choose(uid, record.id);
+    } catch (cause) {
+      logger.error('Interviews: an event couldn’t be put on the application added for it', cause);
+      follow.current = undefined;
+      error = ERRORS.interviewUnplaced;
+    }
+    setFailed(error === undefined ? undefined : { uid, error });
+    const undo = async () => {
+      follow.current = back(uid, ADD);
+      try {
+        await changes.unchoose(uid);
+        await adding.undo(record.id);
+      } catch (cause) {
+        logger.error('Interviews: an application added for an event couldn’t be taken off', cause);
+        follow.current = undefined;
+        showToast({ text: withCode(ERRORS.addUndone), undo });
+      }
+    };
+    showToast({ text: `Added ${applicationWords(record)} to your applications.`, undo });
+  };
+
+  /**
    * "Not an interview": it goes, with a toast whose "Undo" gives it back. Where it can't be given
    * back, the toast says so, and its "Undo" tries again.
    */
@@ -274,14 +324,14 @@ export function InterviewsPage({
     showToast({ text: 'Dismissed.', undo });
   };
 
-  /** "Change application": its "Which application?" opens, its list open. */
-  const open = ({ interview }: Listed) => {
-    setChanging(interview.uid);
+  /** "Change application", "Choose an application": its "Which application?" opens, its list open. */
+  const open = ({ uid }: KeptInterview) => {
+    setChanging(uid);
   };
 
   /**
-   * Its list closed: the field goes. The list gives the focus back to "Change application", which
-   * opened it, and a move takes it on to the application's link.
+   * Its list closed: the field goes. The list gives the focus back to what opened it, and a move or
+   * a choice takes it on to the application's link.
    */
   const close = () => {
     setChanging(undefined);
@@ -339,7 +389,9 @@ export function InterviewsPage({
       now={current}
       changing={changing}
       failed={failedIn(listed.map(({ interview }) => interview.uid))}
-      onOpen={open}
+      onOpen={({ interview }) => {
+        open(interview);
+      }}
       onMove={(each, application) => void move(each, application)}
       onClose={close}
       changes={changes}
@@ -402,8 +454,15 @@ export function InterviewsPage({
                   interviews={unplaced}
                   applications={read.applications}
                   now={current}
+                  choosing={changing}
                   failed={failedIn(unplaced.map(({ uid }) => uid))}
+                  onAdd={(interview) => {
+                    setAddFor(interview);
+                    setAddOpen(true);
+                  }}
+                  onOpen={open}
                   onChoose={(interview, application) => void choose(interview, application)}
+                  onClose={close}
                   onDismiss={(interview) => void dismiss(interview)}
                 />
               )}
@@ -412,6 +471,18 @@ export function InterviewsPage({
           </div>
         )}
       </PageBody>
+      {addFor !== undefined && (
+        <AddApplication
+          isOpen={addOpen}
+          add={adding.add}
+          start={startFrom(addFor, current)}
+          onAdded={(record) => void added(addFor, record)}
+          onClose={() => {
+            setAddOpen(false);
+          }}
+          now={now}
+        />
+      )}
       <Toasts />
     </div>
   );

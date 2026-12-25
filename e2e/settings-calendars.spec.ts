@@ -385,6 +385,43 @@ test('an event whose title says it’s an interview, on no application, shows un
   await expect(off).toHaveCount(0);
 });
 
+test('an event off the board added to the applications is on one at Interviewing, through later reads, and on the board', async ({
+  page,
+  context,
+  extensionId,
+}) => {
+  await addWithAScreen(page, context, extensionId);
+  await page.getByRole('link', { name: 'Interviews' }).click();
+  const off = page.getByRole('region', { name: 'Not on your board' });
+  const coming = cardsIn(page, 'Coming up');
+
+  await off.getByRole('button', { name: /^Add it to your applications/u }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add an application' });
+  await expect(dialog).toContainText('For the interview on ');
+  await expect(dialog.getByRole('textbox', { name: 'Job title' })).toBeFocused();
+  await page.keyboard.type('Dock Scheduler');
+  await dialog.getByRole('textbox', { name: 'Company (optional)' }).fill('Brightwater Ports');
+  await dialog.getByRole('button', { name: 'Add application' }).click();
+  await expect(page.getByRole('region', { name: 'notifications' })).toContainText(
+    'Added Dock Scheduler · Brightwater Ports to your applications.',
+  );
+  await expect(off).toHaveCount(0);
+  await expect(coming).toHaveCount(2);
+  const link = coming.nth(1).getByRole('link', { name: 'Dock Scheduler · Brightwater Ports' });
+  await expect(link).toBeFocused();
+
+  // Read again, eleven minutes on, it's still on the one they added.
+  await readAgainAsItOpens(page);
+  await expect(off).toHaveCount(0);
+  await expect(link).toBeVisible();
+  await page.getByRole('link', { name: 'Applications' }).click();
+  await expect(
+    page
+      .getByRole('grid', { name: /^Interviewing/u })
+      .getByRole('link', { name: 'Dock Scheduler' }),
+  ).toBeVisible();
+});
+
 test('an event off the board put on an application in “Which application?” stays on it through later reads, and shows on its page', async ({
   page,
   context,
@@ -395,7 +432,7 @@ test('an event off the board put on an application in “Which application?” s
   const off = page.getByRole('region', { name: 'Not on your board' });
   const coming = cardsIn(page, 'Coming up');
 
-  await off.getByRole('button', { name: /Which application\?/ }).click();
+  await off.getByRole('button', { name: /^Choose an application/u }).click();
   await page.getByRole('option', { name: 'Deck Officer · Harbourline' }).click();
   await expect(page.getByRole('region', { name: 'notifications' })).toContainText(
     'Added to Deck Officer · Harbourline.',

@@ -100,10 +100,10 @@ describe('the Interviews head’s sentence', () => {
 
   it('with none on an application, says how many in the calendar aren’t on the board', () => {
     expect(headSentence(undefined, waiting(1, 1), NOW)).toBe(
-      '1 in your calendar isn’t on your board. Say which application it’s for.',
+      '1 in your calendar isn’t on your board. Add it, or choose its application.',
     );
     expect(headSentence(undefined, waiting(3, 0), NOW)).toBe(
-      '3 in your calendar aren’t on your board. Say which application each is for.',
+      '3 in your calendar aren’t on your board. Add each, or choose its application.',
     );
   });
 

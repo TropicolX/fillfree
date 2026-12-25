@@ -13,7 +13,7 @@ const dateOf = (weekday: number) => new Date(2024, 0, weekday);
 const KEY: readonly { mark: DayMark; words: string }[] = [
   { mark: 'done', words: 'Done' },
   { mark: 'coming', words: 'Coming up' },
-  { mark: 'needs', words: 'Say which application' },
+  { mark: 'needs', words: 'Not on your board' },
 ];
 
 /** A day of theirs, never with its year: they're six weeks at most. */

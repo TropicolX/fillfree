@@ -692,6 +692,12 @@
   font: var(--type-button);
 }
 
+/* Led by an outlined button ("Add it to your applications"), whose edge shows: a little apart from
+   the lines above it, as the card's other controls are, and inside the card's padding. */
+.interviewActions:has(> .addIt) {
+  margin-block: var(--space-2) 0;
+}
+
 .interviewWhen {
   margin: 0;
   font: var(--type-body-strong);
