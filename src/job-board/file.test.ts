@@ -1,0 +1,120 @@
+import { describe, expect, it } from 'vitest';
+import { asksOf } from '../jobs/fit/asks';
+import { asksIn, BoardFile, jobsIn, packed } from './file';
+import type { BoardJob, EmployerJobs } from './job';
+
+const NORTHWIND = { board: 'ashby' as const, name: 'northwind', company: 'Northwind Freight' };
+const HARBOUR = {
+  board: 'lever' as const,
+  name: 'Harbour Ferries',
+  company: 'Harbour Ferries',
+  eu: true as const,
+};
+
+/** A job that says nothing but its title and that its posting couldn't be read. */
+const PLAIN: BoardJob = {
+  job: '1',
+  title: 'Software Engineer',
+  places: [],
+  countries: [],
+  regions: [],
+  remote: false,
+};
+const asks = asksOf({ title: 'Senior Software Engineer', company: 'Harbour', place: 'Ystad' }, [
+  {
+    headings: ['What you’ll bring'],
+    lines: [
+      'Route-planning and GraphQL',
+      '5 years of experience',
+      'A Master’s degree',
+      'Fluent Danish',
+    ],
+  },
+  { headings: ['The job'], lines: ['Sonar, GraphQL and tidal models'] },
+]);
+/** One that says everything. */
+const FULL: BoardJob = {
+  job: 'b7a0',
+  title: 'Senior Software Engineer',
+  places: ['Ystad, Sweden', 'Remote - UK'],
+  countries: ['SE', 'GB'],
+  regions: ['EU', 'emea'],
+  remote: true,
+  postedAt: Date.parse('2027-03-01T09:00:00Z'),
+  workplace: 'hybrid',
+  pay: { currency: 'SEK', min: 45_000, max: 60_000.5, per: 'month' },
+  visa: 'yes',
+  relocation: true,
+  ...(asks && { asks }),
+};
+
+/** Employers' jobs once they've been in a file and back. */
+function through(held: readonly EmployerJobs[]) {
+  const file = BoardFile.parse(JSON.parse(JSON.stringify(packed(held))));
+  return jobsIn(file).map((job, at) => {
+    const read = asksIn(file)(at);
+    return read === undefined ? job : { ...job, asks: read };
+  });
+}
+const alone = (job: BoardJob) => through([{ employer: NORTHWIND, jobs: [job] }]);
+
+describe('a file of the board’s jobs', () => {
+  it('gives each job back as it was, with whose it is', () => {
+    expect(asks).toMatchObject({ years: 5, degree: 'master', languages: ['Danish'] });
+    expect(
+      through([
+        { employer: NORTHWIND, jobs: [PLAIN, FULL] },
+        { employer: HARBOUR, jobs: [{ ...PLAIN, job: '2' }] },
+      ]),
+    ).toEqual([
+      { ...PLAIN, employer: NORTHWIND },
+      { ...FULL, employer: NORTHWIND },
+      { ...PLAIN, job: '2', employer: HARBOUR },
+    ]);
+  });
+
+  it.each<[string, Partial<BoardJob>]>([
+    ['refuses a visa', { visa: 'no' }],
+    ['is one place alone', { places: ['Ystad'] }],
+    ['is done from home', { workplace: 'remote' }],
+    ['is done on site', { workplace: 'onsite' }],
+    ['pays at least', { pay: { currency: 'EUR', min: 30, per: 'hour' } }],
+    ['pays at most', { pay: { currency: 'GBP', max: 90_000, per: 'year' } }],
+    ['asks for nothing its posting says', { asks: { title: [], terms: [], languages: [] } }],
+    ['asks for no years', { asks: { title: [], terms: [], years: 0, languages: [] } }],
+  ])('keeps one that %s', (_, said) => {
+    const [read] = alone({ ...PLAIN, ...said });
+    // The title's words are worked out from the title.
+    const expected = said.asks && { ...said.asks, title: ['software', 'engineer'] };
+    expect(read).toEqual({
+      ...PLAIN,
+      ...said,
+      ...(expected && { asks: expected }),
+      employer: NORTHWIND,
+    });
+  });
+
+  it('keeps when it was posted to the hour', () => {
+    const [read] = alone({ ...PLAIN, postedAt: Date.parse('2027-03-01T09:59:59Z') });
+    expect(read?.postedAt).toBe(Date.parse('2027-03-01T09:00:00Z'));
+  });
+
+  it('says words that several jobs ask for once', () => {
+    const file = packed([{ employer: NORTHWIND, jobs: [FULL, { ...FULL, job: '2' }] }]);
+    expect(file.words).toEqual(asks?.terms.map(({ shown }) => shown));
+    expect(asksIn(file)(1)).toEqual(asks);
+  });
+
+  it('isn’t read where its layout is another', () => {
+    expect(BoardFile.safeParse({ ...packed([]), version: 2 }).success).toBe(false);
+  });
+
+  it('leaves out what it can’t make sense of, and keeps the rest', () => {
+    const file = packed([{ employer: NORTHWIND, jobs: [FULL, PLAIN] }]);
+    expect(jobsIn({ ...file, employers: [] })).toEqual([]);
+    expect(asksIn({ ...file, words: file.words.slice(0, 2) })(0)?.terms).toEqual(
+      asks?.terms.slice(0, 2),
+    );
+    expect(asksIn(file)(5)).toBeUndefined();
+  });
+});

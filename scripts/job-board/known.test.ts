@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Answer, Ask } from './ask';
-import type { BoardJob, Held } from './collect';
+import type { BoardJob } from '../../src/job-board/job';
+import type { Held } from './collect';
 import { stillKnown, withNames, type Known } from './known';
 
 const NOW = Date.parse('2027-03-01T09:00:00Z');

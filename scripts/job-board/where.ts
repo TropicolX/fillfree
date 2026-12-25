@@ -1,23 +1,13 @@
 import { COUNTRY_CODES, countriesIn, countryCodeOf } from '../../src/bank/standing';
 import { countryOfState, namesState } from '../../src/bank/states';
 import { plain } from '../../src/engine/fit';
+import type { Region, Where } from '../../src/job-board/job';
 import { countriesOfTownsIn, countryOfTown } from './towns';
 
 /*
  * Where a job is, from the line its employer's board gives ("London, UK", "Remote - US",
  * "San Francisco, CA | New York City, NY"): the countries, for the person to choose their jobs by.
  */
-
-/** A part of the world a job can be done from, where its employer names no country. */
-export type Region = 'EU' | 'europe' | 'emea' | 'apac' | 'latam' | 'africa' | 'anywhere';
-
-export interface Where {
-  /** The countries' codes, in the order they're named. */
-  countries: string[];
-  regions: Region[];
-  /** Whether it can be done from home. */
-  remote: boolean;
-}
 
 const REMOTE = /\b(remote|anywhere|work from home|home[- ]?(based|office)|wfh|distributed)\b/i;
 /** Where it's said not to be: "Onsite, no remote". */
