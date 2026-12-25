@@ -3,6 +3,7 @@ import type { Ending } from '../../agent/loop';
 import { mayStart } from '../../agent/policy';
 import { heldOn, PRESSED } from '../../tracker/held';
 import type { RecordAtPage } from '../../tracker/record';
+import { namedFrom } from '../../tracker/records-repository';
 
 /*
  * The tracker's record of an application the agent worked on (SPEC 4.9, 2.4): from
@@ -30,8 +31,8 @@ export const standsForForm = ({ address, elements, blocker }: Reading) =>
 
 /**
  * The record of the application, as the form held it when last read: each question that held
- * an answer, whoever put it in, and the resume and cover letter attached as its documents. A box
- * left unticked isn't an answer, and a password is never kept. Sent, it stands as applied, from
+ * an answer, whoever put it in, and the resume and cover letter attached as its documents, named
+ * from the page's title (`namedFrom`). A box left unticked isn't an answer, and a password is never kept. Sent, it stands as applied, from
  * when it went.
  */
 export function recordOf(
@@ -43,7 +44,7 @@ export function recordOf(
   const sent = ending?.why === 'sent';
   return {
     address: seen.address,
-    title: title.trim().slice(0, 300),
+    ...namedFrom(title, seen.address),
     by: 'agent',
     ...heldOn(seen.elements),
     ...(sent ? { stage: 'applied' as const, sentAt: now(), sentBy: 'agent' as const } : {}),

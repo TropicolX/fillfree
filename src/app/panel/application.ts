@@ -19,7 +19,7 @@ import { offering, type Typed } from './offering';
 import { placing } from './places';
 import { noteKeptFills } from './kept-fills';
 import { matching, type Matched } from './matching';
-import { jobNamed } from './job-named';
+import { jobNamed } from '../../companies/job-named';
 import { proposedOf } from './proposed';
 import type { Applying, NoAiHere, PanelServices, Seen, ToldHere } from './seen';
 import type { NoAiChoice } from '../../companies/no-ai-choice';

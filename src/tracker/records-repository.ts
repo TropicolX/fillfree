@@ -1,4 +1,5 @@
 import { postingAt, type Posting } from '../boards/posting';
+import { jobOfTitle } from '../companies/job-named';
 import { matchOf } from '../jobs/match';
 import type { AppDb } from '../storage/db';
 import { EntityRepository, type RepositoryOptions } from '../storage/entity-repository';
@@ -251,6 +252,19 @@ export function keptIn(already: KeptAlready, applications: readonly Named[]): bo
   });
 }
 
+/** The longest a job's title, or its company's name, is kept. */
+const LONGEST_NAME = 300;
+
+/** An application's title and company, from its page's title and address, as they're kept. */
+export function namedFrom(title: string, address: string): { title: string; company?: string } {
+  const named = jobOfTitle(title, address);
+  const company = named.company?.slice(0, LONGEST_NAME);
+  return {
+    title: named.title.slice(0, LONGEST_NAME),
+    ...(company === undefined ? {} : { company }),
+  };
+}
+
 /** Whether two addresses are the same job on one board, whichever of its pages each is. */
 const sameJob = (one: Posting, other: Posting | undefined) =>
   other?.board === one.board &&
@@ -274,8 +288,8 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
 
   /**
    * Keeps what's known of the application at a page: a new record, or the one already kept for
-   * it, with what's known now in place of what was, but the page it was kept at. Where it stands
-   * and when it was sent stay as they were unless they're said.
+   * it, with what's known now in place of what was, but the page it was kept at and the job's
+   * title it has. Where it stands and when it was sent stay as they were unless they're said.
    */
   async keep(input: RecordAtPage): Promise<ApplicationRecord> {
     // A key passed as nothing says nothing: it never puts a kept value back to its default.
@@ -292,6 +306,7 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
               ...current,
               ...said,
               address: current.address ?? address,
+              title: current.title === '' ? said.title : current.title,
             }));
       return { before: kept, after: await this.marked(kept, after) };
     });
@@ -302,7 +317,8 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
   /**
    * Keeps an answer filled in with fillfree's side panel in the record of its application (SPEC
    * 4.11: "applications made through the extension are added automatically"): a new record,
-   * filled by the panel, where none is kept for it; else the one kept, with this answer in place of
+   * filled by the panel and named from its page's title (`jobOfTitle`), where none is kept for
+   * it; else the one kept, with this answer in place of
    * one to the same question, or after the rest. Nothing else on it changes. Who filled it stays,
    * so an application the agent sent still counts toward its daily cap; one saved before anything
    * was filled is now the panel's.
@@ -315,7 +331,12 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
     return this.table.db.transaction('rw', this.table, async () => {
       const kept = await this.keptFor(page);
       if (kept === undefined) {
-        return this.create({ address: page, title, by: 'panel', answers: [answered] });
+        return this.create({
+          address: page,
+          ...namedFrom(title, page),
+          by: 'panel',
+          answers: [answered],
+        });
       }
       return this.update(kept.id, (current) => {
         const same = ({ question }: Answered) => question === answered.question;
@@ -379,7 +400,7 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
    * The person sent the application at a page themselves, and the page said it went (SPEC 4.11):
    * it stands as applied, from now, sent by them. The record is the one at that page; else the
    * one for the same job on its board, saved at its posting, whose address isn't its form's on
-   * Lever, Ashby and Workday; else a new one, under the page's title. A stage that says it was
+   * Lever, Ashby and Workday; else a new one, named from the page's title (`jobOfTitle`). A stage that says it was
    * sent stays. It keeps what the form held at the send (SPEC 2.4: "what you told them"), over
    * what was kept. One already sent, by fillfree or by them, stays as it was.
    */
@@ -394,7 +415,7 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
       const kept = await this.keptFor(page);
       const at = this.now();
       if (kept === undefined) {
-        const input = { address: page, title: title.trim().slice(0, 300), documents, answers };
+        const input = { address: page, ...namedFrom(title, page), documents, answers };
         const sent = { stage: 'applied' as const, sentAt: at, sentBy: 'person' as const };
         const record = await this.marked(undefined, await this.createAt({ ...input, ...sent }, at));
         return { sent: { record, was: 'none' as const } };

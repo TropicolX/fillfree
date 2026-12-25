@@ -1,4 +1,5 @@
 import type { Dexie, Version } from 'dexie';
+import { jobOfTitle } from '../companies/job-named';
 import { listedKey } from '../jobs/job';
 import { matchOf } from '../jobs/match';
 import { invariant } from '../lib/invariant';
@@ -206,6 +207,34 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 26, stores: { countedOnce: 'name' } },
   // The reports of the totals this browser sent (SPEC 2.9), by when, kept 30 days for settings.
   { version: 27, stores: { sentReports: 'sentAt' } },
+  {
+    // An application kept from its page is named by its job, where it had the page's whole title,
+    // "Job Application for Harbour Pilot at Practice Studio", and no company. One they added or
+    // imported has the title they gave it.
+    version: 28,
+    stores: {},
+    upgrade: async (tx) => {
+      await tx
+        .table('records')
+        .toCollection()
+        .modify(
+          (record: {
+            address?: unknown;
+            title?: unknown;
+            company?: unknown;
+            byHand?: unknown;
+            imported?: unknown;
+          }) => {
+            const { address, title } = record;
+            if (typeof address !== 'string' || typeof title !== 'string') return;
+            if (record.byHand !== undefined || record.imported !== undefined) return;
+            const named = jobOfTitle(title, address);
+            record.title = named.title;
+            if (named.company !== undefined) record.company ??= named.company;
+          },
+        );
+    },
+  },
 ];
 
 /** Declares every version on `db`, oldest first. Call it in the constructor, before the db opens. */
