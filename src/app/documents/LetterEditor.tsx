@@ -8,14 +8,18 @@ import {
   type ReactNode,
   type Ref,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { ERRORS, withCode } from '../../errors/errors';
 import type { Frame } from '../../letters/frame';
 import type { KeptLetter } from '../../letters/kept-letters';
 import { logger } from '../../lib/logger';
+import { type Landing, LandsOver, useDraftLanding } from '../../ui/components/DraftLanding';
 import { showToast } from '../../ui/components/Toast';
 import { useGrow } from '../../ui/grow';
+import type { Start } from './letter-starts';
 import { paragraphName } from './letter-words';
 import type { Letters } from './letters';
+import { LetterStarts } from './LetterStarts';
 import styles from './letter-editor.module.css';
 
 /*
@@ -24,7 +28,8 @@ import styles from './letter-editor.module.css';
  * kept half a second after they stop, and at once as they leave the page or it's hidden; where it
  * can't be, they're told once, and their words stay for the visit. While their AI writes it, it
  * can't be changed, and a line says so in the paragraphs' place; a paragraph it writes again
- * can't be changed while it does, and the rest can.
+ * can't be changed while it does, and the rest can. One with no words offers lines of theirs to
+ * start with, and one they press is written in as a draft lands.
  */
 
 /** How long after the last key their words are kept, in milliseconds. */
@@ -61,6 +66,7 @@ export function LetterEditor({
   writing = false,
   rewriting,
   under,
+  starts = [],
   onType,
   onWords,
   ref,
@@ -73,6 +79,8 @@ export function LetterEditor({
   rewriting?: ReadonlySet<number>;
   /** What's under a paragraph, given its words as they are. */
   under?: (at: number, words: string) => ReactNode;
+  /** The lines it can start with, while it has no words. */
+  starts?: readonly Start[];
   /** Called as they type, each time, with the paragraph's place where it's in one. */
   onType?: (at?: number) => void;
   /** Called with the words as they're shown: as it starts, and each time they change. */
@@ -169,6 +177,19 @@ export function LetterEditor({
     change({ frame: { ...frame, [part]: value }, words });
   };
   const own = letter.paragraphs.every(({ from }) => from === undefined);
+  const landing = useDraftLanding();
+  /** One box of theirs with nothing in it, and lines to start it with. */
+  const starting = own && words.length === 1 && words[0]?.trim() === '' && starts.length > 0;
+  const start = ({ words: line }: Start) => {
+    // In the box before it's focused, as its button goes with it.
+    flushSync(() => {
+      landing.start();
+      change({ frame, words: [line] }, 0);
+    });
+    const box = sheet.current?.querySelector<HTMLTextAreaElement>('textarea[data-paragraph]');
+    box?.focus();
+    box?.setSelectionRange(line.length, line.length);
+  };
 
   return (
     <div ref={sheet} className={styles['letter']} data-theme="light" aria-busy={writing}>
@@ -217,7 +238,8 @@ export function LetterEditor({
                 paragraph
                 still={rewriting?.has(at) === true}
                 lines
-                rows={own && words.length === 1 ? 8 : 1}
+                rows={own && words.length === 1 && !starting ? 8 : 1}
+                landing={landing}
                 placeholder={own ? 'Write your letter here.' : undefined}
                 most={WORDS_MOST}
                 value={paragraph}
@@ -228,6 +250,7 @@ export function LetterEditor({
               {under?.(at, paragraph)}
             </div>
           ))}
+          {starting && <LetterStarts starts={starts} onStart={start} />}
         </div>
       )}
       <div className={styles['close']}>
@@ -265,6 +288,7 @@ function Part({
   paragraph = false,
   still = false,
   rows = 1,
+  landing,
   placeholder,
   most = LINE_MOST,
 }: {
@@ -277,29 +301,36 @@ function Part({
   /** Shown, not changed, as while their AI writes the letter. */
   still?: boolean;
   rows?: number;
+  /** How a line they started with lands in it. */
+  landing?: Landing;
   placeholder?: string | undefined;
   most?: number;
 }) {
   const box = useRef<HTMLTextAreaElement>(null);
   useGrow(box, value);
   return (
-    <textarea
-      ref={box}
-      className={styles['part']}
-      aria-label={name}
-      data-paragraph={paragraph || undefined}
-      readOnly={still}
-      rows={rows}
-      placeholder={placeholder}
-      maxLength={most}
-      value={value}
-      onKeyDown={(event: KeyboardEvent<HTMLTextAreaElement>) => {
-        if (!lines && event.key === 'Enter') event.preventDefault();
-      }}
-      onChange={(event) => {
-        const typed = event.target.value;
-        onChange(lines ? typed : typed.replace(/\s*\n\s*/g, ' '));
-      }}
-    />
+    <>
+      <textarea
+        ref={box}
+        className={`${styles['part'] ?? ''} ${landing?.under ?? ''}`}
+        aria-label={name}
+        data-paragraph={paragraph || undefined}
+        readOnly={still}
+        rows={rows}
+        placeholder={placeholder}
+        maxLength={most}
+        value={value}
+        onKeyDown={(event: KeyboardEvent<HTMLTextAreaElement>) => {
+          if (!lines && event.key === 'Enter') event.preventDefault();
+        }}
+        onChange={(event) => {
+          const typed = event.target.value;
+          onChange(lines ? typed : typed.replace(/\s*\n\s*/g, ' '));
+        }}
+      />
+      {landing !== undefined && (
+        <LandsOver landing={landing} box={box} words={value} look={styles['part']} />
+      )}
+    </>
   );
 }

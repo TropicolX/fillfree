@@ -265,7 +265,6 @@ export function LetterView({
   };
 
   const written = isWritten(letter);
-  const under = isUnder(written, changed);
   const asking = {
     written,
     changed,
@@ -277,6 +276,7 @@ export function LetterView({
     onUndo: putBack,
   };
   const ask = running === undefined && <LetterAsk {...asking} />;
+  const under = isUnder(asking);
   const anyAgain = letter.paragraphs.some(({ from }) => from !== undefined);
   return (
     <>
@@ -296,6 +296,7 @@ export function LetterView({
             edit={letters.edit}
             writing={running !== undefined}
             rewriting={paragraphs.rewriting}
+            starts={here.starts}
             under={(at, words) => {
               const paragraph = letter.paragraphs[at];
               return (

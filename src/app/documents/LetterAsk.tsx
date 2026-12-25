@@ -64,8 +64,17 @@ export interface Asking {
   onUndo: () => void;
 }
 
-/** Whether what there is to say goes under the letter: once it's written, and still holds. */
-export const isUnder = (written: boolean, changed: boolean): boolean => written && !changed;
+/**
+ * Whether what there is to say goes under the letter: once it's written, and still holds; and
+ * where their AI can't write it, as a letter they write themself doesn't start with why.
+ */
+export const isUnder = ({
+  written,
+  changed,
+  offer,
+  step,
+}: Pick<Asking, 'written' | 'changed' | 'offer' | 'step'>): boolean =>
+  written ? !changed : offer === undefined && step.step === 'settled';
 
 /** Whether there's nothing to say as the letter is: nothing to press and nothing to put right. */
 const quiet = ({ written, changed, offer, why, nothing, undo }: Asking): boolean =>
@@ -73,7 +82,7 @@ const quiet = ({ written, changed, offer, why, nothing, undo }: Asking): boolean
 
 export function LetterAsk(asking: Asking) {
   const said = useId();
-  const { step, written, changed, onWrite } = asking;
+  const { step, written, onWrite } = asking;
   // Where a press left the keyboard with nothing, as its button went, the step's own way on.
   const again = useRef<HTMLButtonElement>(null);
   const away = useRef<HTMLAnchorElement>(null);
@@ -147,7 +156,7 @@ export function LetterAsk(asking: Asking) {
   } else {
     shown = <Settled {...asking} said={said} />;
   }
-  return <div className={isUnder(written, changed) ? styles['again'] : ask['ask']}>{shown}</div>;
+  return <div className={isUnder(asking) ? styles['again'] : ask['ask']}>{shown}</div>;
 }
 
 /** A failure's way on: another try at its price, the provider's own page, or settings. */

@@ -2,6 +2,7 @@ import type { Offer } from '../../ai/offer';
 import type { NoRoute } from '../../ai/router';
 import type { Page } from '../../documents/pages';
 import type { KeptLetter } from '../../letters/kept-letters';
+import type { StartFrom } from './letter-starts';
 import { centsOf, payWords } from '../feed/read-words';
 import { paperNameOf, summaryOf, type FileKind } from './resume-words';
 import { DOT } from '../../lib/text';
@@ -28,6 +29,27 @@ export const leadWords = (letter: KeptLetter): string =>
   isWritten(letter)
     ? 'Change any word. What you change is kept, and teaches fillfree how you write.'
     : 'What you write here is kept with this job as you type.';
+
+/** Under the empty letter, over the lines it can start with. */
+export const START_WITH = 'Or start with a line of yours.';
+/** After it, where a line has words the posting asks for. */
+export const START_MARKED = 'What this job asks for is highlighted.';
+
+/** What a line to start with is from, under it. */
+export function startFromWords(from: StartFrom): string {
+  switch (from.of) {
+    case 'job':
+      return from.name === '' ? 'From your job' : `From your job at ${from.name}`;
+    case 'project':
+      return `From your project ${from.name}`;
+    case 'story':
+      return from.name === '' ? 'From your story' : `From your story “${from.name}”`;
+    case 'wants':
+      return 'What you want next';
+    case 'why':
+      return 'What drew you to this job';
+  }
+}
 
 export const NOTHING_TO_WRITE_FROM =
   'Your profile doesn’t say enough about work like this for a letter yet.';

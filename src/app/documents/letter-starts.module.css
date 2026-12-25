@@ -1,0 +1,27 @@
+/* The lines a letter with no words can start with, on its sheet under the empty box. */
+.starts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.lead {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.start {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 100%;
+}

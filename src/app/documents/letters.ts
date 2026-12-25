@@ -37,6 +37,7 @@ import type { Profile } from '../../profiles/profile';
 import type { NewDraftChange } from '../../writing/draft-change';
 import type { Ask } from '../../writing/rewrite';
 import type { Changed } from '../../writing/write';
+import { startsOf, type Start } from './letter-starts';
 import { hasWords } from './letter-words';
 
 /*
@@ -63,6 +64,8 @@ export interface LetterHere {
   why?: NoRoute;
   /** Where the profile says nothing a letter could be written from. */
   nothing?: true;
+  /** Lines it can start with while it has no words, from what they've told fillfree. */
+  starts: readonly Start[];
   /** The letter their AI is writing now, where it's being asked for. */
   writing?: Promise<KeptLetter>;
   /** The paragraphs being written again now, by where they are. */
@@ -376,6 +379,7 @@ export function letters({
         letter,
         kept: found !== undefined,
         changed: found?.changed ?? false,
+        starts: startsOf(read.of, jobId),
         ...whole,
         ...(again === undefined ? {} : { again }),
         ...(asking === undefined ? {} : { writing: asking }),
