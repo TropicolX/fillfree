@@ -5,6 +5,7 @@ import {
   cardOf,
   columnsOf,
   interviewWords,
+  isQuiet,
   offersInterviewing,
   sentByJob,
   sinceWords,
@@ -156,6 +157,35 @@ describe('an application’s card', () => {
     expect(cardOf(record({ stage: 'applied', sentAt: 200 })).came).toBe(200);
     expect(cardOf(record({ sentAt: 200 })).came).toBe(100);
     expect(cardOf(record({ stage: 'withdrawn' })).came).toBe(100);
+  });
+});
+
+describe('an application gone quiet', () => {
+  const now = new Date(2026, 11, 25, 9).getTime();
+  const at = (day: number, hour = 15) => new Date(2026, 11, day, hour).getTime();
+  const quiet = (stage: Card['stage'], came: number, interviews?: Card['interviews']) =>
+    isQuiet({ stage, came, ...(interviews && { interviews }) }, now);
+
+  it('has been two weeks or more, by the day, where the next word is theirs', () => {
+    // Late on the 11th is under 14 whole days by the clock, and two weeks by the day.
+    expect(quiet('applied', at(11, 23))).toBe(true);
+    expect(quiet('applied', at(12, 0))).toBe(false);
+    expect(quiet('screening', at(1))).toBe(true);
+    expect(quiet('interviewing', at(1))).toBe(true);
+  });
+
+  it('is never one that waits on the person, nor one that’s ended', () => {
+    expect(
+      (['saved', 'offer', 'rejected', 'withdrawn'] as const).map((stage) => quiet(stage, at(1))),
+    ).toEqual([false, false, false, false]);
+  });
+
+  it('isn’t one with an interview coming, or over for less than two weeks', () => {
+    const interview = (day: number) => ({ start: at(day, 10), end: at(day, 11) });
+    expect(quiet('applied', at(1), [interview(30)])).toBe(false);
+    expect(quiet('interviewing', at(1), [interview(5), interview(18)])).toBe(false);
+    expect(quiet('interviewing', at(1), [interview(5), interview(11)])).toBe(true);
+    expect(quiet('interviewing', at(20), [interview(5)])).toBe(false);
   });
 });
 

@@ -454,6 +454,67 @@ describe('the tracker’s board', () => {
     );
   });
 
+  it('has those gone quiet at a column’s foot, under a rule and what they are', async () => {
+    const old = (id: string, title: string, days: number, over: Partial<Card> = {}) =>
+      card(id, title, {
+        day: { sent: true, at: NOW - days * DAY },
+        came: NOW - days * DAY,
+        ...over,
+      });
+    show([
+      old('1', 'Fleet Planner', 2),
+      // Older than the quiet ones, but its interview is coming.
+      old('2', 'Deck Officer', 30, { interviews: [{ start: NOW + DAY, end: NOW + 2 * DAY }] }),
+      old('3', 'Harbour Pilot', 14),
+      old('4', 'Fleet Analyst', 20),
+      old('5', 'Crew Planner', 15, { stage: 'screening' }),
+      old('6', 'Route Planner', 40, { stage: 'saved' }),
+      old('7', 'Port Agent', 40, { stage: 'offer' }),
+    ]);
+    const board = page.getByRole('region', { name: 'Your applications 7' });
+    await expect.element(board).toBeVisible();
+    const inOrder = (name: string) =>
+      board
+        .getByRole('grid', { name })
+        .getByRole('row')
+        .elements()
+        .map((row) => row.querySelector('a')?.textContent ?? row.textContent);
+    const line = 'Quiet for 2 weeks or more';
+    expect(inOrder('Applied 4')).toEqual([
+      'Fleet Planner',
+      'Deck Officer',
+      line,
+      'Harbour Pilot',
+      'Fleet Analyst',
+    ]);
+    // What waits on the person is never quiet.
+    expect(inOrder('Saved 1')).toEqual(['Route Planner']);
+    expect(inOrder('Offer 1')).toEqual(['Port Agent']);
+    // The quiet ones are a group of the list by that name, for a screen reader.
+    const applied = board.getByRole('grid', { name: 'Applied 4' });
+    const group = applied.getByRole('rowgroup', { name: line });
+    expect(group.getByRole('link').elements()).toHaveLength(2);
+    // Ruled off from the cards over it; at the top of its column there's nothing to rule off.
+    const rule = (grid: string) => {
+      const over = board
+        .getByRole('grid', { name: grid })
+        .getByRole('row')
+        .filter({ hasText: line });
+      return getComputedStyle(over.element()).borderBlockStartWidth;
+    };
+    expect(rule('Applied 4')).toBe('1px');
+    expect(inOrder('Screening 1')).toEqual([line, 'Crew Planner']);
+    expect(rule('Screening 1')).toBe('0px');
+
+    // The arrow keys go past the line, from card to card.
+    const rows = applied.getByRole('row').elements();
+    (rows[1] as HTMLElement).focus();
+    await userEvent.keyboard('{ArrowDown}');
+    await expect.poll(() => document.activeElement).toBe(rows[3]);
+    await userEvent.keyboard('{ArrowUp}');
+    await expect.poll(() => document.activeElement).toBe(rows[1]);
+  });
+
   it('runs on to the panel’s edges, and fades out on a side with more past it, until all of it shows', async () => {
     await page.viewport(900, 768);
     onTestFinished(() => page.viewport(414, 896));

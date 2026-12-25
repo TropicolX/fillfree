@@ -270,6 +270,26 @@ describe('what’s ended, along the board’s foot', () => {
     expect(tilesIn('Rejected 1')).toEqual(['AL']);
   });
 
+  it('gives a quiet one back among the quiet, with focus, its line gone while there was none', async () => {
+    const quiet = cards(2, 'applied').map((each, at) =>
+      at === 0 ? each : { ...each, came: NOW - 20 * DAY },
+    );
+    await show([...quiet, ...cards(1, 'rejected')]);
+    const line = page.getByText('Quiet for 2 weeks or more');
+    await expect.element(line).toBeVisible();
+    await pressInRow(page.getByRole('button', { name: 'Move: Fleet Planner 2' }), 'row');
+    await page.getByRole('menuitem', { name: 'Rejected' }).click();
+    await expect.element(showRejected(2)).toHaveFocus();
+    expect(line.elements()).toEqual([]);
+
+    await page.getByRole('button', { name: 'Undo' }).click();
+    const back = page
+      .getByRole('rowgroup', { name: 'Quiet for 2 weeks or more' })
+      .getByRole('row')
+      .filter({ hasText: 'Fleet Planner 2' });
+    await expect.element(back).toHaveFocus();
+  });
+
   it('puts focus on a card moved to it, not on its button, while it’s open', async () => {
     await show([...cards(1, 'applied'), ...cards(1, 'rejected')]);
     await showRejected(1).click();
