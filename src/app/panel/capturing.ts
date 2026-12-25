@@ -1,13 +1,11 @@
 import { isNeverGuessed } from '../../engine/classify';
 import type { Answers, Step } from '../../engine/plan';
-import type { QuestionKind } from '../../questions/kind-names';
-import { kindFromWording } from '../../questions/kinds';
-import type { Sorted } from '../../questions/sort';
+import { profileText } from '../../jobs/fit/profile-text';
 import type { Why } from '../../tracker/record';
 import { capturable, captureFor, type Capture, type CaptureKind } from './capture';
 import { cardsFor, type Card, type KeptOffer } from './cards';
-import { applicationAt } from './drafts';
 import type { Applying, PanelServices } from './seen';
+import { sorting } from './sorting';
 import { wantsOf } from './tap-facts';
 import type { tapping } from './tapping';
 import type { telling } from './telling';
@@ -27,10 +25,11 @@ interface Where {
  * The capture card a look shows, story or tap, on the application's one capture question (SPEC
  * 4.14). It's chosen at the application's first look and kept for the panel's life by where it
  * is, so a later look never opens a second. While none is chosen, each question it could
- * be on whose wording doesn't say its kind is sorted by their AI, once (`sort`), and its cards dealt
- * again once one comes back with a kind that has a card, for it to take (DESIGN 6, "A question
+ * be on whose wording doesn't say its kind is sorted by their AI, once (`sorting`), and its cards
+ * dealt again once one comes back with a kind that has a card, for it to take (DESIGN 6, "A question
  * whose wording doesn't say its kind"). Not where its own card is on screen by then: the person
- * may be writing in it, and a card is never swapped under them. Its `kindsAt` gives each
+ * may be writing in it, and a card is never swapped under them. Once one is chosen, the other open
+ * questions are still read, for what their own cards offer (`ownTaps`). Its `kindsAt` gives each
  * question's kind at an application, the sort's where it was sorted, for its draft too, and its
  * `tell` the capture card the person asks for on a question's own card.
  */
@@ -38,7 +37,7 @@ export function capturing(
   story: ReturnType<typeof telling>,
   tap: ReturnType<typeof tapping>,
   { stories, taps, sort }: Pick<PanelServices, 'stories' | 'taps' | 'sort'>,
-  /** Their AI has sorted a question at a form, which a capture card may take. */
+  /** Their AI has read a question at a form, for its cards to be dealt again. */
   again: (where: { tabId: number; title: string }) => void = () => undefined,
   /** The question whose card the panel shows now at an application, by its field's ID. */
   shown: (tabId: number, title: string) => string | undefined = () => undefined,
@@ -55,11 +54,8 @@ export function capturing(
       asking: Awaited<ReturnType<typeof story.asking>>;
     }
   >();
-  // What their AI said of each question it was asked to sort, by where it was asked: none while
-  // it's asked, and null where the request failed, so no question is asked twice.
-  const sorted = new Map<string, Sorted | null | undefined>();
-  const sortedAt = (tabId: number, title: string, question: string) =>
-    JSON.stringify([tabId, title, question]);
+  const sorts = sorting(sort, again, shown);
+  const { kindsAt } = sorts;
   const canShow: readonly CaptureKind[] = [
     ...(stories === undefined ? [] : (['a-time-when'] as const)),
     ...(taps === undefined
@@ -68,25 +64,15 @@ export function capturing(
   ];
 
   /**
-   * The kind of each question at an application: its wording's, or where it doesn't say, their
-   * AI's, where it sorted it there.
-   */
-  const kindsAt =
-    ({ tabId, title }: { tabId: number; title: string }) =>
-    (question: string): QuestionKind | undefined =>
-      kindFromWording(question) ?? sorted.get(sortedAt(tabId, title, question))?.kind;
-
-  /**
    * Each question whose capture card the person may ask for on its own card (DESIGN 6, "Other
    * ways to answer"): any open question of a kind whose card can be shown, optional ones too, but
    * never one whose field fillfree never guesses (SPEC 2.4), which its own card asks.
    */
   const tellableIn = (where: { tabId: number; title: string }, steps: readonly Step[]) => {
-    const kindOf = kindsAt(where);
     return cardsFor(steps).flatMap((card): Capture[] => {
       const step = steps.find(({ field }) => field.id === card.id);
       if (step !== undefined && isNeverGuessed(step.topic)) return [];
-      const capture = capturable(card, kindOf(card.question), canShow);
+      const capture = capturable(card, sorts.kindOnCard(where, card.question), canShow);
       return capture === undefined ? [] : [capture];
     });
   };
@@ -99,12 +85,7 @@ export function capturing(
     read: Answers,
     asking: Awaited<ReturnType<typeof story.asking>>,
   ): Pick<Applying, 'story' | 'tap'> {
-    // Their AI's taps for it, where it sorted it: none where its wording says its kind.
-    const said =
-      chosen === undefined
-        ? undefined
-        : sorted.get(sortedAt(where.tabId, where.title, chosen.question));
-    const taps = said?.asked === true ? said.taps : [];
+    const taps = chosen === undefined ? [] : sorts.tapsFor(where, chosen.question);
     return {
       story:
         card !== undefined && chosen?.kind === 'a-time-when'
@@ -136,7 +117,7 @@ export function capturing(
      * as the match came, by their cards' IDs.
      */
     held: readonly string[] = [],
-  ): Pick<Applying, 'story' | 'tap' | 'tellable'> {
+  ): Pick<Applying, 'story' | 'tap' | 'tellable' | 'ownTaps'> {
     const cards = cardsFor(steps);
     // A question an earlier form asked has what they answered then offered on its own card, so it
     // never gets a capture card in its place: it has an answer of theirs already. Nor does one
@@ -174,28 +155,17 @@ export function capturing(
             kindsAt(where),
           ));
     if (chosen !== undefined) captured.set(at, chosen);
-    // Where no card is chosen, the questions that could have one and whose wording doesn't say
-    // their kind go to their AI, where it can be asked: never while it's held (SPEC 2.4).
-    if (chosen === undefined && sort !== undefined && asking?.canHear === true) {
-      for (const { id, question, ask } of required) {
-        const key = sortedAt(where.tabId, where.title, question);
-        if (ask.with !== 'words' || ask.lines !== 'several') continue;
-        if (kindFromWording(question) !== undefined || sorted.has(key)) continue;
-        sorted.set(key, undefined);
-        void sort(question, applicationAt(where.address, where.title))
-          .catch(() => undefined)
-          .then((said) => {
-            // A sort that comes while the question's own card is on screen is set aside.
-            const onScreen = shown(where.tabId, where.title) === id;
-            sorted.set(key, onScreen ? null : (said ?? null));
-            const card = said !== undefined && (canShow as readonly string[]).includes(said.kind);
-            if (card && !onScreen && !captured.has(at)) again(where);
-          });
-      }
-    }
+    const ownTaps = sorts.look(
+      where,
+      steps,
+      cards.filter(({ id }) => !answered.has(id)),
+      read.profile === undefined ? '' : profileText(read.profile, new Date()),
+      asking?.canHear === true,
+    );
     const card = cards.find(({ question }) => question === chosen?.question);
     return {
       ...cardOf(where, card, chosen, read, asking),
+      ownTaps,
       tellable: Object.fromEntries(
         tellableIn(where, steps).map(({ id, kind }) => [
           id,
@@ -229,5 +199,12 @@ export function capturing(
     return cardOf(last.where, card, capture, last.read, last.asking);
   }
 
-  return Object.assign(capturesOf, { kindsAt, tell });
+  return Object.assign(capturesOf, {
+    kindsAt,
+    tell,
+    /** What their AI has said of an application's questions so far, as one string. */
+    heardAt: sorts.stateAt,
+    /** Reads an optional question as its own card shows. */
+    readCard: sorts.readCard,
+  });
 }

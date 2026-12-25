@@ -61,7 +61,10 @@ const LOOKS_FOR_A_FORM = 5;
 const BETWEEN_LOOKS = 600;
 
 /** What a look deals on an application's cards. */
-type Dealt = Pick<Applying, 'kept' | 'story' | 'tap' | 'tellable' | 'drafts' | 'oneTaps'>;
+type Dealt = Pick<
+  Applying,
+  'kept' | 'story' | 'tap' | 'tellable' | 'ownTaps' | 'drafts' | 'oneTaps'
+>;
 
 /**
  * The answers kept before as their cards offer them: each with this company's name in place of
@@ -599,9 +602,8 @@ export function createApplication({
       };
       const like = likes.look(where, steps, earlier, asking?.canHear === true);
       // What the cards are dealt from that their AI may say more of later: what it matched, and
-      // each question's kind, its sort's where it sorted it.
-      const saidOf = (matched: Matched) =>
-        JSON.stringify([matched, cardsFor(steps).map(({ question }) => kindOf(question) ?? null)]);
+      // what it said of each question it read.
+      const saidOf = (matched: Matched) => JSON.stringify([matched, capturesOf.heardAt(where)]);
       let dealtWith = saidOf(like);
       dealAgain = (at) => {
         if (at.tabId !== tabId || at.title !== title) return undefined;
@@ -939,6 +941,10 @@ export function createApplication({
     hearStory: story.hear,
     /** Writes the draft of a question the bank covers, once its card shows. */
     writeDraft: draft.write,
+    /** Has their AI read an optional question, once its card shows (`ownTaps`). */
+    readCard: (id: string): void => {
+      if (seen.is === 'application') capturesOf.readCard(seen, id);
+    },
     /**
      * A tap on a question's one tap question (DESIGN 6, "One thing first"): kept on its entry,
      * and then the question's draft, or the entry's next missing piece.

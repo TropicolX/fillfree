@@ -45,6 +45,22 @@ import type { Typed } from './offering';
 import type { Ways } from './how-you-work';
 
 /** The kinds of question a tap card asks. */
+/**
+ * What a question's own card can offer to tap (DESIGN 6, "Taps on a question's own card"): an
+ * optional question's is read as its card shows; then the taps their AI gave, those their resume
+ * shows apart from the rest, with what the question is likely after and the one question more.
+ */
+export type OwnTaps =
+  | { is: 'unread' }
+  | { is: 'reading' }
+  | {
+      is: 'read';
+      onResume: readonly string[];
+      others: readonly string[];
+      after?: string;
+      more?: string;
+    };
+
 export type TapKind = 'how-you-work' | 'about-you' | 'opinion' | 'skill-check' | 'why';
 
 /**
@@ -293,12 +309,13 @@ export interface PanelServices {
    */
   ways?: (question: string, application?: UsageApplication) => Promise<Ways>;
   /**
-   * The kind of a question whose wording doesn't say it, and its taps, from their AI in one request
-   * (SPEC 4.14; `sortQuestion`): nothing where there's no AI, it's held, or the request fails, and
-   * the question then has no capture card. Left out, none is ever sorted. Its request is logged
-   * against the application, as the views' is.
+   * The kind of an open question whose wording doesn't say it, or asks a fact, and its taps, from
+   * their AI in one request (SPEC 4.14; `sortQuestion`): nothing where there's no AI or the request
+   * fails, and its own card then asks it with an empty box, and `held` where their AI is held, so
+   * it can be read once it's let go. Left out, none is ever sorted. Its request is logged against
+   * the application, as the views' is.
    */
-  sort?: (question: string, application?: UsageApplication) => Promise<Sorted | undefined>;
+  sort?: (question: string, application?: UsageApplication) => Promise<Sorted | 'held' | undefined>;
   /**
    * Each of a form's questions that a question of an answer kept before asks the same as, to that
    * question, from their AI in one request, questions only (`matchKept`; DESIGN 7, "Earlier
@@ -560,6 +577,12 @@ export type Seen =
        * the others. None where the panel can't show the card.
        */
       tellable: Readonly<Record<string, 'story' | 'taps'>>;
+      /**
+       * The open questions whose own card can offer taps from their AI (DESIGN 6, "Taps on a
+       * question's own card"), by field ID, with what it said. None for one that has a capture
+       * card's kind, or that nothing came for.
+       */
+      ownTaps: Readonly<Record<string, OwnTaps>>;
       /**
        * The questions a draft may be written for from the resume (DESIGN 6, "Other ways to
        * answer"), by field ID: with their AI writing here, of a kind a resume speaks to, where a

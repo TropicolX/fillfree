@@ -90,7 +90,7 @@ describe('holding their AI (SPEC 2.4)', () => {
       heard: [],
       views: [],
       ways: { does: [], uses: [] },
-      sorted: undefined,
+      sorted: 'held',
       matched: [],
       site: undefined,
       siteRead: { read: false },

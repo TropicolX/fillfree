@@ -271,6 +271,39 @@ describe('an employer that asks for no AI, on the panel (SPEC 2.4)', () => {
     expect(application(made.app.seen()).story).toMatchObject({ id: 'e5' });
   });
 
+  it('reads an optional question as its card shows only while their AI isn’t held, and once it’s let go', async () => {
+    const CHARTS = 'Which charting packages have you worked with?';
+    const made = await looked({
+      posting: RULE,
+      chose: 'their-ai',
+      form: [field('e1', 'First name'), field('e5', CHARTS, { kind: 'longText' })],
+      set: (world) => {
+        world.sorts[CHARTS] = { kind: 'skill-check', asked: true, taps: ['Tidewater', 'Seamark'] };
+      },
+    });
+    const taps = () => application(made.app.seen()).ownTaps;
+    expect(taps()).toEqual({ e5: { is: 'unread' } });
+
+    // Its card shows as their AI is held, before the look that follows, and again after it.
+    const writing = made.app.chooseNoAi('myself');
+    made.app.readCard('e5');
+    await writing;
+    await settled();
+    made.app.readCard('e5');
+    await settled();
+    expect(made.world.sortsAsked).toEqual([]);
+    expect(taps()).toEqual({});
+
+    await made.app.chooseNoAi('their-ai');
+    await settled();
+    expect(taps()).toEqual({ e5: { is: 'unread' } });
+    made.app.readCard('e5');
+    await settled();
+    await settled();
+    expect(made.world.sortsAsked).toEqual([CHARTS]);
+    expect(taps()).toEqual({ e5: { is: 'read', onResume: [], others: ['Tidewater', 'Seamark'] } });
+  });
+
   it('asks for an opinion card’s views once they choose their AI, and offers them no more once they write their own', async () => {
     const { app, world } = await looked({
       posting: RULE,
