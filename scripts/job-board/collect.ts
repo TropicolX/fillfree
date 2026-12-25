@@ -106,6 +106,15 @@ async function read(
   return { jobs: softwareJobs(listed, said ?? company ?? shownName(name)), company: said };
 }
 
+/** A board's jobs as they are now, each with when it was first read there. */
+function sinceFound(jobs: readonly BoardJob[], last: Held | undefined, now: number): BoardJob[] {
+  const before = new Map(last?.jobs.map(({ job, foundAt }) => [job, foundAt]));
+  return jobs.map((one) => {
+    const foundAt = before.has(one.job) ? before.get(one.job) : now;
+    return foundAt === undefined ? one : { ...one, foundAt };
+  });
+}
+
 /** Reads each employer's board, keeping what it held before where it can't be read. */
 export async function collect(
   employers: readonly (OnBoard & { company?: string | undefined })[],
@@ -122,7 +131,7 @@ export async function collect(
   const failed = new Map<string, string>();
   for (const { key, came } of answers) {
     if ('jobs' in came) {
-      held.set(key, { readAt: now, jobs: came.jobs });
+      held.set(key, { readAt: now, jobs: sinceFound(came.jobs, before.get(key), now) });
       if (came.company !== undefined) companies.set(key, came.company);
     } else if (came.kind === 'gone') gone.push(key);
     else {

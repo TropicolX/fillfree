@@ -259,6 +259,29 @@ describe('collect', () => {
     expect(now.failed.size).toBe(0);
   });
 
+  it('keeps when each job was first read, as long as its board lists it', async () => {
+    const ask = (...ids: string[]) =>
+      answering({ [at.northwind]: list({ jobs: ids.map((id) => engineer(id, '')) }) });
+    const found = ({ held: now }: { held: ReadonlyMap<string, Held> }) =>
+      now.get('ashby:northwind')?.jobs.map(({ job, foundAt }) => [job, foundAt]);
+
+    const first = await collect([NORTHWIND], new Map(), ask('1', '2'), NOW);
+    expect(found(first)).toEqual([
+      ['1', NOW],
+      ['2', NOW],
+    ]);
+    const second = await collect([NORTHWIND], first.held, ask('2', '3'), NOW + HOUR);
+    expect(found(second)).toEqual([
+      ['2', NOW],
+      ['3', NOW + HOUR],
+    ]);
+    // One that was there before this was kept isn't new, and nothing says when it came.
+    const old = new Map([['ashby:northwind', held(NOW)]]);
+    expect(found(await collect([NORTHWIND], old, ask('old'), NOW + HOUR))).toEqual([
+      ['old', undefined],
+    ]);
+  });
+
   it('asks nothing of a board that has no such list, and reads the rest', async () => {
     const ask = answering({ [at.harbour]: list({ jobs: [] }) });
     // Ashby has no EU instance.

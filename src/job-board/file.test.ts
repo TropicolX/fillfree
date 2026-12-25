@@ -41,6 +41,7 @@ const FULL: BoardJob = {
   regions: ['EU', 'emea'],
   remote: true,
   postedAt: Date.parse('2027-03-01T09:00:00Z'),
+  foundAt: Date.parse('2027-03-01T10:23:07.123Z'),
   workplace: 'hybrid',
   pay: { currency: 'SEK', min: 45_000, max: 60_000.5, per: 'month' },
   visa: 'yes',
