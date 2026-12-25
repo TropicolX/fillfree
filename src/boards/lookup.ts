@@ -289,12 +289,12 @@ export async function ask(address: string, send: typeof fetch, wait = ASK_WAIT):
 
 /**
  * Where a board lists an employer's jobs, by the employer's name there. Nothing for a board
- * fillfree reads no list of (Workday's). Lever's EU instance answers on its own host; Greenhouse's
- * EU boards aren't measured, so aren't asked.
+ * fillfree reads no list of (Workday's). Lever's EU instance answers on its own host, and
+ * Greenhouse's EU employers on the one all its employers do.
  */
 export function listAt(board: Board, company: string, eu = false): string | undefined {
   const list = BOARDS.find((each) => each.board === board);
-  if (list === undefined || (eu && board !== 'lever')) return undefined;
+  if (list === undefined || (eu && board !== 'lever' && board !== 'greenhouse')) return undefined;
   const address = list.at(encodeURIComponent(company));
   return eu ? address.replace('//api.lever.co/', '//api.eu.lever.co/') : address;
 }

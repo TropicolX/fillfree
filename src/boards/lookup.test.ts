@@ -288,6 +288,9 @@ describe('an employer’s list', () => {
     expect(listAt('lever', 'northwind', true)).toBe(
       'https://api.eu.lever.co/v0/postings/northwind?mode=json',
     );
+    expect(listAt('greenhouse', 'northwind', true)).toBe(
+      'https://boards-api.greenhouse.io/v1/boards/northwind/jobs',
+    );
     expect(listAt('workday', 'northwind')).toBe(undefined);
     expect(listAt('ashby', 'northwind', true)).toBe(undefined);
   });
@@ -354,13 +357,6 @@ describe('a posting, as its own board lists it', () => {
     expect(
       await onItsBoard(
         { board: 'workday', company: 'northwind', job: 'R-1', applying: false },
-        send,
-      ),
-    ).toBeUndefined();
-    // Greenhouse's EU boards aren't measured.
-    expect(
-      await onItsBoard(
-        { board: 'greenhouse', company: 'northwind', job: '1', applying: true, eu: true },
         send,
       ),
     ).toBeUndefined();

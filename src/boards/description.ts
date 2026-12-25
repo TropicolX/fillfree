@@ -261,9 +261,9 @@ export const partsHere = (pieces: readonly Markup[]): PostingPart[] =>
  * A posting's words in parts, as its employer's board gives them: Greenhouse's content, Lever's
  * description with each of its lists under its own title and its closing part, Ashby's
  * description. Nothing where the board doesn't answer, answers in a shape it doesn't know, hasn't
- * the job, or is one fillfree reads no posting from: Workday's and Workable's aren't measured,
- * nor Greenhouse's EU boards, as `listedOn` has it. Its markup is read where `parse` reads it:
- * here, unless there's no parser here, as in Chrome's background.
+ * the job, or is one fillfree reads no posting from: Workday's and Workable's aren't measured.
+ * Its markup is read where `parse` reads it: here, unless there's no parser here, as in Chrome's
+ * background.
  */
 export async function postingParts(
   posting: Posting,
@@ -276,7 +276,6 @@ export async function postingParts(
   const id = encodeURIComponent(job);
   switch (board) {
     case 'greenhouse': {
-      if (posting.eu === true) return undefined;
       const pieces = await greenhouseMarkup(posting.company, job, send);
       return pieces === undefined ? undefined : parse(pieces);
     }

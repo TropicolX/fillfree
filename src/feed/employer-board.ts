@@ -58,7 +58,7 @@ export const Employer = z.object({
   name: z.string().regex(/^[\w.-]{1,100}$/),
   /** The employer's name as the feed shows it: "Northwind Freight". */
   company: z.string().min(1).max(300),
-  /** On Lever's EU instance, which answers on hosts of its own. */
+  /** On Lever's or Greenhouse's EU instance, whose pages are on hosts of their own. */
   eu: z.literal(true).optional(),
 }) satisfies z.ZodType<{ board: FeedBoard }>;
 export type Employer = z.infer<typeof Employer>;
@@ -69,7 +69,7 @@ function pageOf({ board, name, eu }: Employer, job: string): string {
   const id = encodeURIComponent(job);
   switch (board) {
     case 'greenhouse':
-      return `https://job-boards.greenhouse.io/${company}/jobs/${id}`;
+      return `https://job-boards${eu === true ? '.eu' : ''}.greenhouse.io/${company}/jobs/${id}`;
     case 'lever':
       return `https://jobs${eu === true ? '.eu' : ''}.lever.co/${company}/${id}`;
     case 'ashby':

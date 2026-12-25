@@ -43,6 +43,9 @@ describe('an employer added from its jobs page', () => {
     expect(await employerAt(' https://jobs.eu.lever.co/tidewater ', send)).toMatchObject({
       employer: { board: 'lever', name: 'tidewater', eu: true },
     });
+    expect(await employerAt('job-boards.eu.greenhouse.io/pike-and-harrow', send)).toMatchObject({
+      employer: { board: 'greenhouse', name: 'pike-and-harrow', eu: true },
+    });
     expect(await employerAt('https://apply.workable.com/kelpline/', send)).toMatchObject({
       employer: { board: 'workable', name: 'kelpline', company: 'Kelpline' },
     });
@@ -64,10 +67,6 @@ describe('an employer added from its jobs page', () => {
       { is: 'not-a-board' },
     );
     expect(await employerAt('not an address at all', send)).toEqual({ is: 'not-a-board' });
-    // Greenhouse's EU boards aren't measured, so the feed reads none: no use trying again.
-    expect(await employerAt('https://job-boards.eu.greenhouse.io/northwind', send)).toEqual({
-      is: 'not-a-board',
-    });
     expect(await employerAt('https://jobs.ashbyhq.com/nobody-here', send)).toEqual({
       is: 'no-answer',
     });
