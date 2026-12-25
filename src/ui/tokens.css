@@ -307,8 +307,8 @@
   --fit-bar-width: 44px; /* added: the bar under a row's fit, out of 100 */
   --fit-bar-height: 4px;
   --fit-tile: 72px; /* added: a job's fit on its head, a tile over its bar */
-  --board-column-width: 220px; /* added: a stage's column on the tracker's board */
   --board-column-min: 182px; /* added: a stage's column at its narrowest, its cards' day and Move on one line */
+  --board-column-slim: 84px; /* added: a stage's column with nothing in it, its name on one line */
   --icon-grip: 16px; /* added: the grip a board card is picked up by from the keyboard */
   --icon-grip-height: 24px; /* added: the grip's height, beside Move */
   --card-carried-opacity: 0.4; /* added: a board card while it's dragged */

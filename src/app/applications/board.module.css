@@ -8,6 +8,7 @@
    takes that one's place. */
 .section {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: var(--space-4);
   min-width: 0;
@@ -50,17 +51,15 @@
   --board-inset: var(--body-inset, var(--focus-room));
   --board-fade: calc(var(--board-inset) + var(--space-4));
 
-  /* A fifth of the room less the four gaps and the fade's reach past the inset, so the five stages
-     from Saved to Offer are whole at 1280 (DESIGN 7, "The board", the columns); never narrower than
-     a card's day and Move need on one line, where the board scrolls; never wider than 220px. */
-  --board-column: clamp(
-    var(--board-column-min),
-    calc((100cqi - 4 * var(--space-2) - var(--space-4)) / 5),
-    var(--board-column-width)
-  );
+  /* The room goes to the stages with cards (DESIGN 7, "The board on one screen"), so the seven are
+     on one screen until many have some; one is never narrower than a card's day and Move need on
+     one line, nor one with none than its name, where the board scrolls. */
+  --wide: minmax(var(--board-column-min), 23fr);
+  --slim: minmax(var(--board-column-slim), 10fr);
 
   display: flex;
-  gap: var(--space-2);
+  flex: 1;
+  min-width: 0;
   margin: calc(-1 * var(--focus-room)) calc(-1 * var(--board-inset));
   padding: var(--focus-room) var(--board-inset);
   overflow-x: auto;
@@ -68,18 +67,15 @@
   scroll-padding-inline: var(--board-fade);
 }
 
-/* The board's box, kept from growing its section to its columns' width, and what its columns
-   measure their room against. */
-.sideways {
-  min-width: 0;
-  container-type: inline-size;
-}
-
-/* Its columns, in a row inside its scroll, where a card moved between them travels. */
+/* Its columns, in a row inside its scroll, where a card moved between them travels: across all its
+   room, or as wide as they need at their narrowest. */
 .track {
-  display: flex;
+  display: grid;
   flex: none;
+  grid-template-columns: var(--columns);
   gap: var(--space-2);
+  width: 100%;
+  min-width: min-content;
 }
 
 /* A mask reads only how opaque it is: `currentcolor` stands for opaque, whatever it is. */
@@ -102,16 +98,15 @@
 }
 
 /*
- * As tall as the tallest, so a well with nothing in it still has room for a card. Placed, so what
+ * As tall as the board, so a card can be let go anywhere down it. Placed, so what
  * React Aria hides in it while a card is carried is inside the board's scroll, not the page's.
  */
 .column {
   position: relative;
   display: flex;
-  flex: none;
   flex-direction: column;
   gap: var(--space-3);
-  width: var(--board-column);
+  min-width: 0;
 }
 
 /* Its segment, then its name, as the stage track puts a stage's (DESIGN 7, "The board", the
@@ -122,7 +117,19 @@
   gap: var(--space-2);
   margin: 0;
   font: var(--type-body-strong);
+  white-space: nowrap;
   scroll-margin-inline: var(--focus-room);
+}
+
+/* As tall with a count as without, so every well starts on one line. */
+.name {
+  line-height: var(--count-height);
+}
+
+/* A stage with nothing at it, quieter than those with cards. */
+.column[data-slim] .columnTitle {
+  color: var(--panel-muted);
+  font: var(--type-small-strong);
 }
 
 /* The track's tint, as a stage still to come is on an application's page. */
@@ -133,41 +140,46 @@
   background: var(--upcoming-segment);
 }
 
-/* The column's share of every application, from the left, moving with a card as it travels, at
-   its pace and easing; with reduced motion at once. One with any is at least a round dot. */
-.share {
+/* Whole where there's an application at the stage, filling from the left with the first to come,
+   at its pace and easing; with reduced motion at once. */
+.filled {
   position: absolute;
   inset-block: 0;
   inset-inline-start: 0;
-  width: var(--share);
-  min-width: 0;
+  width: 0;
   border-radius: inherit;
   background: var(--done);
-  transition-duration: var(--duration-slow);
-  transition-property: width, min-width;
-  transition-timing-function: var(--ease-in-out);
+  transition: width var(--duration-slow) var(--ease-in-out);
 }
 
-.share[data-held] {
-  min-width: var(--segment-height);
+.filled[data-held] {
+  width: 100%;
 }
 
 /* Rejected or Withdrawn: an end and not an alarm, in the muted ink, as the track draws one. */
-.segment[data-end] .share {
+.segment[data-end] .filled {
   background: var(--panel-muted);
 }
 
-/* The well under the head, the rest of the column. */
+/* The well under the head, the rest of the column. What it's drawn on is a part of its own, as it
+   goes from edge to edge while the cards over it go from place to place. */
 .well {
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
   padding: var(--space-2);
   border-radius: var(--radius-card);
+}
+
+.ground {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
   background: var(--canvas);
 }
 
-/* A column with no cards says so, quietly, where a card would be. */
+/* What lands in a stage on an empty board, where a card would be. */
 .none {
   margin: 0;
   padding: var(--space-1);
@@ -187,8 +199,9 @@
   block-size: calc(var(--space-14) + var(--space-7));
 }
 
-/* The rest of the well, all of it a place to drop a card. */
+/* The rest of the well, all of it a place to drop a card. Placed, so it's over the ground. */
 .cards {
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -266,7 +279,6 @@
 
 /* The card as it's carried, lifted off the page. */
 .preview {
-  width: calc(var(--board-column) - 2 * var(--space-2));
   box-shadow: var(--panel-shadow);
 }
 

@@ -18,6 +18,7 @@ const SET_AT_RUN_TIME: Readonly<Record<string, string>> = {
   '--pinned-height':
     'PanelFooter, on the panel’s footer while it’s pinned, as tall as it is with its fade',
   '--share': 'Progress, on a target’s bar past 15, as far as it fills',
+  '--columns': 'BoardSection, on the board, each stage’s column wide or slim (`widthsOf`)',
   '--fields': 'SectionBar, on a section’s part of the bar, how many fields it has',
   '--done-to': 'SectionBar, on a section’s part, as far as its filled fields run',
   '--theirs-to': 'SectionBar, on a section’s part, as far as the person’s fields run',

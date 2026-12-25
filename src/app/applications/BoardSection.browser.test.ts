@@ -1,8 +1,8 @@
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it } from 'vitest';
-import { page, userEvent } from 'vitest/browser';
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
+import { type Locator, page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { ShownAt } from '../../errors/Failure';
@@ -150,6 +150,15 @@ const BOARD = [
   }),
 ];
 
+/** A card at every stage. */
+const FULL = [
+  ...BOARD,
+  card('5', 'Cargo Lead', { stage: 'offer' }),
+  card('6', 'Harbour Master', { stage: 'interviewing' }),
+  card('7', 'Deck Officer', { stage: 'rejected' }),
+  card('8', 'Cabin Crew', { stage: 'withdrawn' }),
+];
+
 describe('the tracker’s board', () => {
   it('puts each application in its stage’s column, the last to come first, by its job and day', async () => {
     show(BOARD);
@@ -191,7 +200,7 @@ describe('the tracker’s board', () => {
       .toHaveTextContent(
         `NFRoute AnalystNorthwind FreightSince ${spaced(shortDay(NOW - 2 * DAY, NOW))}Move`,
       );
-    // A stage with nothing at it is its well and its "0", and no card: it says "None yet".
+    // A stage with nothing at it is its well, and no card: heard as "0", and "None yet".
     const offer = board.getByRole('grid', { name: 'Offer 0' });
     expect(offer.getByRole('link').elements()).toHaveLength(0);
     await expect.element(offer).toMatchTextContent('None yet');
@@ -292,54 +301,98 @@ describe('the tracker’s board', () => {
     }
   });
 
-  it('sets each stage in a well of its own, as tall as the tallest, wider than the page scrolled', async () => {
+  /** Each stage's column on the board, as wide and tall as it is. */
+  const columnsOf = (board: Locator) =>
+    board
+      .getByRole('heading', { level: 3 })
+      .elements()
+      .map((heading) => heading.parentElement?.getBoundingClientRect() ?? new DOMRect());
+
+  it('gives its room to the stages with cards, the rest slim, all seven on one screen', async () => {
+    await page.viewport(1280, 768);
+    onTestFinished(() => page.viewport(414, 896));
+    show(BOARD);
+    const board = page.getByRole('region', { name: 'Your applications 4' });
+    await expect.element(board).toBeVisible();
+
+    const [saved, applied, screening, ...none] = columnsOf(board).map(({ width }) => width);
+    // Saved, Applied and Screening have cards, one width for all, and the four with none have less.
+    expect(saved).toBeGreaterThan(182);
+    expect(applied).toBeCloseTo(saved ?? 0, 0);
+    expect(screening).toBeCloseTo(saved ?? 0, 0);
+    expect(none).toHaveLength(4);
+    for (const width of none) {
+      expect(width).toBeGreaterThanOrEqual(84);
+      expect((saved ?? 0) / width).toBeCloseTo(2.3, 1);
+    }
+    const row = scrollerOf(board.getByRole('heading', { level: 3 }).first().element());
+    expect(row.scrollWidth).toBe(row.clientWidth);
+    expect(board.element().querySelectorAll('[data-way]')).toHaveLength(0);
+  });
+
+  it('draws a stage with nothing at it as its name and its well, on the others’ line', async () => {
+    show(BOARD);
+    const board = page.getByRole('region', { name: 'Your applications 4' });
+    await expect.element(board).toBeVisible();
+    const headOf = (name: string) => board.getByRole('heading', { name }).element();
+    const colour = (name: string) => getComputedStyle(headOf(name)).color;
+    expect(colour('Offer 0')).toBe('rgb(91, 95, 122)');
+    expect(colour('Saved 1')).toBe('rgb(14, 15, 26)');
+    // No count drawn beside it, nor "None yet" in its well: both are only heard.
+    expect(headOf('Offer 0').querySelector('[class*="chip"]')).toBeNull();
+    expect(headOf('Saved 1').querySelector('[class*="chip"]')).not.toBeNull();
+    const none = board.getByRole('grid', { name: 'Offer 0' }).getByText('None yet').element();
+    expect(none.getBoundingClientRect().width).toBeLessThanOrEqual(1);
+    // Its well starts where the others do, and is as tall.
+    const wells = board
+      .getByRole('grid')
+      .elements()
+      .map((grid) => grid.parentElement?.getBoundingClientRect());
+    expect(wells).toHaveLength(7);
+    expect(new Set(wells.map((well) => well?.top)).size).toBe(1);
+    expect(new Set(wells.map((well) => well?.bottom)).size).toBe(1);
+  });
+
+  it('is never narrower than its cards and names need, where it scrolls and the page doesn’t', async () => {
     await page.viewport(1024, 768);
+    onTestFinished(() => page.viewport(414, 896));
     show([
-      ...BOARD,
-      card('5', `Senior ${'Logistics Operations '.repeat(4)}Planner`, {
+      ...FULL.filter(({ stage }) => stage !== 'withdrawn'),
+      card('9', `Senior ${'Logistics Operations '.repeat(4)}Planner`, {
         stage: 'offer',
         company: 'Northwind Freight International Shipping and Container Logistics Group',
       }),
     ]);
 
-    const board = page.getByRole('region', { name: 'Your applications 5' });
+    const board = page.getByRole('region', { name: 'Your applications 8' });
     await expect.element(board).toBeVisible();
-    const wells = board
-      .getByRole('heading', { level: 3 })
-      .elements()
-      .map((heading) => heading.parentElement?.getBoundingClientRect());
-    // One width for all, a fifth of the room within its bounds: at 1024px, its narrowest.
-    const widths = new Set(wells.map((well) => well?.width));
-    expect(widths.size).toBe(1);
-    const [width = 0] = widths;
-    expect(width).toBe(182);
-    expect(new Set(wells.map((well) => well?.height)).size).toBe(1);
+    const columns = columnsOf(board);
+    expect(columns.map(({ width }) => width)).toEqual([182, 182, 182, 182, 182, 182, 84]);
+    expect(new Set(columns.map(({ height }) => height)).size).toBe(1);
     // A long title wraps in its card, the card inside its well.
-    const offer = board.getByRole('grid', { name: 'Offer 1' }).getByRole('row').element();
-    expect(offer.getBoundingClientRect().width).toBe(width - 2 * 8);
+    const offer = board.getByRole('grid', { name: 'Offer 2' }).getByRole('row').first().element();
+    expect(offer.getBoundingClientRect().width).toBe(182 - 2 * 8);
     expect(offer.scrollWidth).toBe(offer.clientWidth);
-    // The seven don't fit at 1024px: the board scrolls sideways, and the page doesn't.
     const row = scrollerOf(board.getByRole('heading', { level: 3 }).first().element());
     expect(row.scrollWidth).toBeGreaterThan(row.clientWidth);
     expect(document.documentElement.scrollWidth).toBe(document.documentElement.clientWidth);
   });
 
-  it('heads each column with its segment of the stage track, filled by its share of them all', async () => {
+  it('heads each column with its segment of the stage track, whole where it has any', async () => {
     show([
       card('1', 'Harbour Pilot', { stage: 'saved' }),
       ...Array.from({ length: 27 }, (_, index) => card(`a${String(index)}`, 'Fleet Planner')),
-      card('2', 'Route Analyst', { stage: 'screening' }),
       card('3', 'Cargo Lead', { stage: 'rejected' }),
     ]);
 
-    const board = page.getByRole('region', { name: 'Your applications 30' });
+    const board = page.getByRole('region', { name: 'Your applications 29' });
     await expect.element(board).toBeVisible();
     const heads = board.getByRole('heading', { level: 3 }).elements();
     // The names read as before: the segment says nothing.
     expect(heads.map((head) => head.textContent)).toEqual([
       'Saved 1',
       'Applied 27',
-      'Screening 1',
+      'Screening 0',
       'Interviewing 0',
       'Offer 0',
       'Rejected 1',
@@ -347,10 +400,9 @@ describe('the tracker’s board', () => {
     ]);
     const parts = heads.map((head) => {
       const segment = head.firstElementChild ?? head;
-      const share = segment.firstElementChild ?? segment;
-      return { head, segment, share, width: segment.getBoundingClientRect().width };
+      const filled = segment.firstElementChild ?? segment;
+      return { head, segment, filled, width: segment.getBoundingClientRect().width };
     });
-    const [saved, applied, , interviewing, , rejected] = parts;
     for (const { head, segment, width } of parts) {
       expect(segment.getAttribute('aria-hidden')).toBe('true');
       // The column's width, over its name, as the track's segment is over its stage's.
@@ -358,23 +410,23 @@ describe('the tracker’s board', () => {
       expect(segment.getBoundingClientRect().height).toBe(10);
       expect(getComputedStyle(segment).backgroundColor).toBe('rgb(232, 234, 243)');
     }
-    const shareOf = (part: (typeof parts)[number] | undefined) =>
-      part?.share.getBoundingClientRect().width;
-    expect(shareOf(applied)).toBeCloseTo(((applied?.width ?? 0) * 27) / 30, 0);
-    // One of thirty is less than the segment is tall: still a round dot, not nothing.
-    expect(((saved?.width ?? 0) * 1) / 30).toBeLessThan(10);
-    expect(shareOf(saved)).toBe(10);
-    expect(shareOf(interviewing)).toBe(0);
+    // All of it with one card as with twenty-seven, and none of it with none.
+    expect(parts.map(({ filled, width }) => filled.getBoundingClientRect().width / width)).toEqual([
+      1, 1, 0, 0, 0, 1, 0,
+    ]);
     // On the way in the done colour, at an end in the muted ink, as the track draws them.
-    expect(getComputedStyle(saved?.share ?? document.body).backgroundColor).toBe(
+    const [saved, , , , , rejected] = parts;
+    expect(getComputedStyle(saved?.filled ?? document.body).backgroundColor).toBe(
       'rgb(43, 59, 255)',
     );
-    expect(getComputedStyle(rejected?.share ?? document.body).backgroundColor).toBe(
+    expect(getComputedStyle(rejected?.filled ?? document.body).backgroundColor).toBe(
       'rgb(91, 95, 122)',
     );
     // On the panel, over its well, not in it.
     const well = board.getByRole('grid', { name: 'Saved 1' }).element().parentElement;
-    expect(getComputedStyle(well ?? document.body).backgroundColor).toBe('rgb(244, 245, 250)');
+    const ground = well?.querySelector('[class*="ground"]') ?? document.body;
+    expect(getComputedStyle(ground).backgroundColor).toBe('rgb(244, 245, 250)');
+    expect(ground.getBoundingClientRect()).toEqual(well?.getBoundingClientRect());
     expect(getComputedStyle(saved?.head ?? document.body).backgroundColor).toBe('rgba(0, 0, 0, 0)');
     expect(saved?.head.getBoundingClientRect().bottom).toBeLessThan(
       well?.getBoundingClientRect().top ?? 0,
@@ -383,8 +435,9 @@ describe('the tracker’s board', () => {
 
   it('runs on to the panel’s edges, and fades out on a side with more past it, until all of it shows', async () => {
     await page.viewport(1024, 768);
-    show([...BOARD, card('5', 'Cargo Lead', { stage: 'offer' })]);
-    const region = page.getByRole('region', { name: 'Your applications 5' });
+    onTestFinished(() => page.viewport(414, 896));
+    show(FULL);
+    const region = page.getByRole('region', { name: 'Your applications 8' });
     await expect.element(region).toBeVisible();
     const wells = region
       .getByRole('heading', { level: 3 })
@@ -426,12 +479,10 @@ describe('the tracker’s board', () => {
       .toBeGreaterThanOrEqual(reach - 1);
     await expect.poll(() => board.dataset['more']).toBe('both');
 
-    // Its columns only reaching into its inset, all of them show: no fade. Wide enough for that,
-    // each column is its widest.
-    const widest = parseFloat(getComputedStyle(board).getPropertyValue('--board-column-width'));
-    const columns = widest * wells.length;
-    const gaps = parseFloat(getComputedStyle(board).columnGap) * (wells.length - 1);
-    region.element().style.width = `${String(columns + gaps - 10)}px`;
+    // Its columns only reaching into its inset, all of them show: no fade.
+    const ends = wells.map((well) => well.getBoundingClientRect());
+    const all = (ends.at(-1)?.right ?? 0) - (ends[0]?.left ?? 0);
+    region.element().style.width = `${String(all - 10)}px`;
     board.scrollLeft = 0;
     await expect.poll(() => board.dataset['more']).toBeUndefined();
     expect(fade()).toBe('none');
@@ -601,7 +652,10 @@ describe('the tracker’s board', () => {
     await expect
       .element(board.getByText('Send one with fillfree and it moves here by itself.'))
       .toBeVisible();
-    expect(board.getByText('None yet').elements()).toHaveLength(5);
+    // The two with something to say have the room, on one screen with the five to come.
+    const [saved, applied, ...rest] = columnsOf(board).map(({ width }) => width);
+    expect(applied).toBeCloseTo(saved ?? 0, 0);
+    expect(rest.every((width) => width < (saved ?? 0) / 2)).toBe(true);
     // A card's slot over each of the two, hidden from screen readers, and nothing to download.
     const slots = board.element().querySelectorAll('[aria-hidden="true"][class*="slot"]');
     expect(slots).toHaveLength(2);
@@ -622,14 +676,14 @@ describe('the tracker’s board', () => {
       show(undefined, [sent]);
       await expect.element(page.getByRole('status')).toHaveTextContent('Loading your applications');
       await expect.element(page.getByText('Interviewing')).toBeInTheDocument();
-      // As wide as the board's wells will be once it's read, so nothing moves as it arrives.
+      // As a board with cards at Saved and Applied is, the first two an application comes to.
       const loading = page
         .getByText('Interviewing')
         .element()
         .parentElement?.getBoundingClientRect();
       root?.unmount();
       document.body.replaceChildren();
-      show([...BOARD]);
+      show(BOARD.slice(0, 3));
       const read = page
         .getByRole('heading', { level: 3, name: /^Interviewing/ })
         .element()

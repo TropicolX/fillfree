@@ -2,7 +2,7 @@ import { Dexie } from 'dexie';
 import { createElement, Fragment, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
@@ -206,9 +206,16 @@ describe('moving a card on the board', () => {
     await expect.element(cardIn('Saved 1', 'Harbour Pilot')).toHaveFocus();
   });
 
-  it('changes both columns’ counts and shares as the card sets off, to land with it', async () => {
+  it('changes both columns’ counts, and fills or empties their segments, as the card sets off', async () => {
     await withMotion();
-    const { pilot } = await board();
+    const { pilot, records } = await board();
+    // Another at Saved, so its count goes down by one and stays.
+    await records.keep({
+      address: 'https://jobs.lever.co/harbourline/3/apply',
+      title: 'Deck Officer',
+      by: 'panel',
+    });
+    await expect.element(page.getByRole('heading', { name: 'Saved 2' })).toBeVisible();
     // Each frame from the press on: whether the card is on its way, and how each count is moving.
     const frames: { travelling: boolean; applied?: string | null; saved?: string | null }[] = [];
     let watching = true;
@@ -251,33 +258,82 @@ describe('moving a card on the board', () => {
         frames.findIndex((frame) => frame.travelling),
       ),
     ).not.toContainEqual(expect.objectContaining({ applied: 'up' }));
-    // The shares move at the card's pace and easing, so they land with it.
-    const share = page.getByRole('heading', { name: 'Applied 2' }).element()
+    // The segments fill at the card's pace and easing, so they're whole as it lands.
+    const filled = page.getByRole('heading', { name: 'Applied 2' }).element()
       .firstElementChild?.firstElementChild;
-    const style = share && getComputedStyle(share);
+    const style = filled && getComputedStyle(filled);
     expect([style?.transitionDuration, style?.transitionTimingFunction]).toEqual([
       '0.32s',
       'cubic-bezier(0.65, 0, 0.35, 1)',
     ]);
   });
 
-  it('moves the heads’ shares with the card', async () => {
+  it('opens a stage to its first card and closes one that gives up its last', async () => {
     await board();
-    /** How much of its head's segment a column's share fills. */
-    const filled = (name: string) => {
+    /** How wide a stage's column is, and how much of its segment is filled. */
+    const drawn = (name: string) => {
       const segment = page.getByRole('heading', { name }).element().firstElementChild;
-      const share = segment?.firstElementChild;
-      return (share?.getBoundingClientRect().width ?? NaN) / (segment?.clientWidth ?? NaN);
+      const width = segment?.getBoundingClientRect().width ?? NaN;
+      const filled = segment?.firstElementChild?.getBoundingClientRect().width ?? NaN;
+      return { width, filled: filled / width };
     };
-    expect(filled('Saved 1')).toBeCloseTo(0.5, 2);
-    expect(filled('Applied 1')).toBeCloseTo(0.5, 2);
+    expect(drawn('Saved 1')).toEqual({ width: 182, filled: 1 });
+    expect(drawn('Screening 0')).toEqual({ width: 84, filled: 0 });
 
     await pressInRow(page.getByRole('button', { name: 'Move: Harbour Pilot' }), 'row');
-    await page.getByRole('menuitem', { name: 'Applied' }).click();
+    await page.getByRole('menuitem', { name: 'Screening' }).click();
 
-    await expect.element(page.getByRole('heading', { name: 'Applied 2' })).toBeVisible();
-    expect(filled('Applied 2')).toBeCloseTo(1, 2);
-    expect(filled('Saved 0')).toBe(0);
+    await expect.element(page.getByRole('heading', { name: 'Screening 1' })).toBeVisible();
+    expect(drawn('Screening 1')).toEqual({ width: 182, filled: 1 });
+    expect(drawn('Saved 0')).toEqual({ width: 84, filled: 0 });
+  });
+
+  it('takes the wells, segments and cards from their old edges to their new ones as a card moves', async () => {
+    await withMotion();
+    await board();
+    /** The first margin each part of a kind is drawn with on its way, by the part's own column. */
+    const from = (part: string) =>
+      page
+        .getByRole('heading', { level: 3 })
+        .elements()
+        .map((heading) => {
+          const drawn = heading.parentElement?.querySelector(`[class*="${part}"]`);
+          return drawn
+            ?.getAnimations()
+            .map(
+              (each) =>
+                (each.effect as KeyframeEffect).getKeyframes().at(0)?.['marginInlineEnd'] ??
+                (each.effect as KeyframeEffect).getKeyframes().at(0)?.['marginRight'],
+            )
+            .find((margin) => margin !== undefined);
+        });
+    await pressInRow(page.getByRole('button', { name: 'Move: Harbour Pilot' }), 'row');
+    await page.getByRole('menuitem', { name: 'Screening' }).click();
+    await expect.poll(() => from('ground').some((margin) => margin !== undefined)).toBe(true);
+
+    // Saved closes from 182px to 84px, Screening opens from 84px; the rest are as wide as they were.
+    const none = undefined;
+    const moved = ['-98px', none, '98px', none, none, none, none];
+    expect(from('ground')).toEqual(moved);
+    expect(from('segment')).toEqual(moved);
+  });
+
+  it('carries a copy as wide as the card it’s picked up from', async () => {
+    await board();
+    const card = cardIn('Saved 1', 'Harbour Pilot').element();
+    const carried = vi.spyOn(DataTransfer.prototype, 'setDragImage');
+    onTestFinished(() => {
+      carried.mockRestore();
+    });
+    const { width } = card.getBoundingClientRect();
+    let copy: number | undefined;
+    carried.mockImplementation((image) => {
+      copy = image.getBoundingClientRect().width;
+    });
+    card.dispatchEvent(
+      new DragEvent('dragstart', { bubbles: true, dataTransfer: new DataTransfer() }),
+    );
+    expect(copy).toBeCloseTo(width, 0);
   });
 
   it('opens its menu under the card, lined up with the end of its link, not the window’s edge', async () => {

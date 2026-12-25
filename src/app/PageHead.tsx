@@ -243,6 +243,7 @@ export function PageBody({
   hidden = false,
   empty = false,
   reading = false,
+  fills = false,
 }: {
   children?: ReactNode;
   /** The page's name, as the rail says it. */
@@ -254,11 +255,13 @@ export function PageBody({
   empty?: boolean;
   /** While what's on the page is read: the notice waits to know whether it's empty. */
   reading?: boolean;
+  /** Whether it and the last thing in it reach down to the window's foot. */
+  fills?: boolean;
 }) {
   const frame = useContext(PageFrameContext);
   const name = plain ?? one;
   return (
-    <div className={styles['body']} hidden={hidden}>
+    <div className={styles['body']} hidden={hidden} data-fills={fills || undefined}>
       {name !== undefined && (
         <h1
           ref={frame?.heading}

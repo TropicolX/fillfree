@@ -302,6 +302,12 @@
   background: var(--panel);
 }
 
+/* What it holds reaches the window's foot, where it's shorter than the window. */
+.body[data-fills],
+.body[data-fills] > :last-child {
+  flex: 1;
+}
+
 /* Nothing in it, as when the head is the page's empty state and no notice is due; or kept while a
    thing's page shows in its place. */
 .body:empty,

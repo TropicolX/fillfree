@@ -1123,6 +1123,111 @@ function nested() {
   return { show, row, section: () => host.querySelector('section') ?? undefined };
 }
 
+/** Two parts side by side in 300px, the first as wide as it's told, each marked to span or not. */
+function pair(spans = true) {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const shown = createRoot(host);
+  root = shown;
+  const show = async (width: number) => {
+    flushSync(() => {
+      shown.render(
+        createElement(GlideScope, {
+          ready: true,
+          children: createElement(
+            'div',
+            {
+              style: { display: 'grid', gridTemplateColumns: `${String(width)}px 1fr`, width: 300 },
+            },
+            ['a', 'b'].map((name) =>
+              createElement(
+                'p',
+                { key: name, 'data-glide': true, ...(spans && { 'data-spans': true }) },
+                name,
+              ),
+            ),
+          ),
+        }),
+      );
+    });
+    await Promise.resolve();
+  };
+  const part = (at: number) => host.querySelectorAll('p')[at] ?? document.body;
+  /** What takes a part's end to its place, by the margin it starts from. */
+  const spansOf = (at: number) =>
+    part(at)
+      .getAnimations()
+      .flatMap((animation) => {
+        const [first] = (animation.effect as KeyframeEffect).getKeyframes();
+        const margin = first?.['marginInlineEnd'] ?? first?.['marginRight'];
+        return margin === undefined ? [] : [{ animation, margin }];
+      });
+  const margins = () => [0, 1].map((at) => spansOf(at).map(({ margin }) => margin));
+  return { show, part, spansOf, margins };
+}
+
+it('takes a part’s end from where it was to where it is, where it’s marked to span', async () => {
+  await withMotion();
+  const { show, part, margins } = pair();
+  await show(100);
+
+  press();
+  await show(180);
+
+  // Drawn as they were as they set off: the first 100px of its 180, the second past its 120.
+  expect(margins()).toEqual([['80px'], ['-80px']]);
+  expect(part(0).getBoundingClientRect().width).toBeCloseTo(100, 0);
+  expect(part(1).getBoundingClientRect().width).toBeCloseTo(200, 0);
+  // Its own way to its place goes with it.
+  expect(
+    starts(part(1)).some(({ transform }) => String(transform).startsWith('translate(-80px')),
+  ).toBe(true);
+  await Promise.all(
+    part(0)
+      .getAnimations()
+      .map((each) => each.finished),
+  );
+  expect(part(0).getBoundingClientRect().width).toBe(180);
+});
+
+it('takes a part’s end on from where it’s drawn, changed again on its way', async () => {
+  await withMotion();
+  const { show, part, spansOf, margins } = pair();
+  await show(100);
+  press();
+  await show(180);
+  for (const { animation } of spansOf(0)) {
+    animation.pause();
+    animation.currentTime = 40;
+  }
+  const drawn = part(0).getBoundingClientRect().width;
+  expect(drawn).toBeGreaterThan(100);
+  expect(drawn).toBeLessThan(180);
+
+  press();
+  await show(140);
+
+  const [[margin] = []] = margins();
+  expect(margins()[0]).toHaveLength(1);
+  expect(Number.parseFloat(String(margin))).toBeCloseTo(140 - drawn, 0);
+});
+
+it('leaves a part’s end where it is with reduced motion, and where it isn’t marked to span', async () => {
+  const still = pair();
+  await still.show(100);
+  press();
+  await still.show(180);
+  expect(still.margins()).toEqual([[], []]);
+  root?.unmount();
+
+  await withMotion();
+  const unmarked = pair(false);
+  await unmarked.show(100);
+  press();
+  await unmarked.show(180);
+  expect(unmarked.margins()).toEqual([[], []]);
+});
+
 it('leaves a part inside a scope of its own to that scope, and moves that part’s scope whole', async () => {
   await withMotion();
   const { show, row, section } = nested();
