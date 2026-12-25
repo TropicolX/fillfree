@@ -401,7 +401,7 @@ describe('the Interviews page', () => {
     await expect.element(page.getByText(EMPTY)).toBeVisible();
     expect(headText()).toBe(
       `Interviews${EMPTY}` +
-        'Add your calendar’s private link and interviews show up here, or add one yourself.' +
+        'Add your calendar’s private link to see its interviews here, or add one yourself.' +
         'Add a calendarorAdd an interview',
     );
     expect(page.getByRole('region').elements()).toHaveLength(1);
@@ -2232,7 +2232,7 @@ describe('the Interviews head', () => {
     expect(headText()).toBe(
       'Interviews' +
         '1 done.' +
-        'In the last 30 days. Add your calendar’s private link and interviews show up here, or ' +
+        'In the last 30 days. Add your calendar’s private link to see its interviews here, or ' +
         'add one yourself.' +
         'Add a calendarorAdd an interview',
     );

@@ -248,6 +248,10 @@ describe('“Add an interview”', () => {
     await opener().click();
     expect(dialog().getByLabelText('Job title', { exact: true }).elements()).toHaveLength(0);
     await fill(ELSEWHERE);
+    // Said before it's done.
+    await expect
+      .element(dialog().getByText('This job goes on your board too, at Interviewing.'))
+      .toBeVisible();
     await field('Job title').fill('Deck Officer');
     await field('Company (optional)').fill('Island Lines');
     await userEvent.keyboard('{Enter}');

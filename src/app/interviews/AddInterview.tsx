@@ -192,6 +192,7 @@ function Add({
           </div>
           <Field
             label="Company (optional)"
+            help="This job goes on your board too, at Interviewing."
             value={given.company}
             onChange={(company) => {
               change({ company });
