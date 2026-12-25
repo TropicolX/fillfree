@@ -57,6 +57,8 @@ const BONUS =
 /** Headings over what isn't the job: the company, its pay and benefits, its legal notices. */
 const OTHER =
   /\b(about (us|the company|the team)|who we are(?! (looking|seeking|hiring))|our (mission|values|culture|commitment|story)|benefits?|perks?|we offer|take care|compensation|pay|salary|equal|inclusion|belonging|diversity|accommodations?|location|how to apply|interview|privacy|eeo|life at|why (join|work)|disclosure|notices?|referral)\b/;
+/** Headings over the company, which some postings put over the job too, as the only one. */
+const COMPANY = /\b(about (us|the company)|who we are)\b/;
 
 /**
  * A line where a posting's notices start, by a notice's own wording: nothing after it in its part
@@ -99,15 +101,15 @@ export const keyOf = (words: readonly string[]): string =>
     .map(stem)
     .join(' ');
 
-/** How a part counts, by the heading nearest its words. */
-function kindOf(headings: readonly string[]): Kind {
+/** How a part counts, by the heading nearest its words, and whether it's all the posting has. */
+function kindOf(headings: readonly string[], alone: boolean): Kind {
   const words = wordsOf((headings.at(-1) ?? '').replaceAll('’', "'"));
   const nearest = words.join(' ');
   if (nearest === '') return 'role';
   // A part for one country, as benefits and notices are given country by country.
   if (words.every((word) => placeWords(wordsOf).has(word))) return 'other';
   if (BONUS.test(nearest)) return 'bonus';
-  if (OTHER.test(nearest)) return 'other';
+  if (OTHER.test(nearest)) return alone && COMPANY.test(nearest) ? 'role' : 'other';
   return ASKS.test(nearest) ? 'asks' : 'role';
 }
 
@@ -123,7 +125,7 @@ export interface PostingLine {
 /** A posting's lines that say what the job is, in its order. */
 export function linesOf(parts: readonly PostingPart[]): PostingLine[] {
   return parts.flatMap(({ headings, lines }, part) => {
-    const kind = kindOf(headings);
+    const kind = kindOf(headings, parts.length === 1);
     if (kind === 'other') return [];
     const ends = lines.findIndex((line) => NOTICE.test(line));
     return (ends === -1 ? lines : lines.slice(0, ends))
