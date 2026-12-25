@@ -179,6 +179,18 @@ describe('a busy host', () => {
     expect(times()).toEqual([0, 2000, 12_000, 42_000, 42_100]);
   });
 
+  it('isn’t asked past the time it has', async () => {
+    const { send, times } = host(list);
+    const ask = boardAsker(send, { [HOST]: { gap: 100, atOnce: 1 } }, START + 200);
+    const answers = Promise.all(['a', 'b', 'c', 'd'].map((name) => ask(at(name))));
+    await vi.runAllTimersAsync();
+    expect(times()).toEqual([0, 100]);
+    expect((await answers).slice(2)).toEqual([
+      { kind: 'failed', why: 'out of time' },
+      { kind: 'failed', why: 'out of time' },
+    ]);
+  });
+
   it('is left alone for good once it goes on not answering', async () => {
     const { send, asked } = host(status(429));
     const answers = await askAll(
