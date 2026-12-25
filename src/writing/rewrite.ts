@@ -5,7 +5,7 @@ import { numbersIn } from '../questions/facts';
 import { languageOf, type Language } from '../questions/language';
 import { claiming, claimsIn, claimsOf } from './claims';
 import { OPENING_WORDS, opensLike, withOpening } from './openings';
-import { isFromTaps, leavesUnsaid, namesAll, setsApart } from './from-taps';
+import { isFromTaps, leavesUnsaid, setsApart } from './from-taps';
 import { leftAsNow } from './still-there';
 import {
   alsoTripped,
@@ -182,7 +182,8 @@ const wordsOf = (rewrite: string): string => rewrite.trim().replace(LIST_MARKER,
 
 /**
  * Whether a rewrite can stand for the sentence it replaces. `avoid` holds how their answers opened
- * elsewhere, where it's the answer's first sentence.
+ * elsewhere, where it's the answer's first sentence, and `taps` what they tapped, where the answer
+ * is written from taps.
  */
 function stands(
   rewrite: string,
@@ -191,6 +192,7 @@ function stands(
   avoid: readonly string[],
   language: Language | undefined,
   asked: string,
+  taps: readonly string[],
 ): boolean {
   const words = wordsOf(rewrite);
   // In the answer's own language: one that reads as another isn't taken, whatever the request
@@ -224,7 +226,7 @@ function stands(
   // A claim beyond theirs is gone, whoever the rewrite says made it.
   if (why.includes('a stronger claim') && claimsIn(words, theirs).length > 0) return false;
   // Nor does it still set one apart, or say something's unsaid.
-  if (why.includes('one set apart') && setsApart(words, theirs)) return false;
+  if (why.includes('one set apart') && setsApart(words, taps, theirs)) return false;
   if (why.includes('more left unsaid') && leavesUnsaid(words)) return false;
   return tellTalesIn(words, theirs, asked).length === 0;
 }
@@ -232,8 +234,9 @@ function stands(
 /**
  * The draft with each tripped sentence replaced by its rewrite where code takes it, mended where
  * it doesn't, and every other character as it was. `theirs` is what they gave the request,
- * `openings` how their answers to questions like it opened at other applications, and `asked` the
- * employer's words, the question and its hint.
+ * `openings` how their answers to questions like it opened at other applications, `asked` the
+ * employer's words, the question and its hint, and `taps` what they tapped, where that's what the
+ * answer is written from.
  */
 export function withRewrites(
   draft: string,
@@ -242,6 +245,7 @@ export function withRewrites(
   theirs = '',
   openings: readonly string[] = [],
   asked = '',
+  taps: readonly string[] = [],
 ): string {
   const first = sentencesOf(draft)[0]?.start;
   const language = languageOf(draft);
@@ -251,7 +255,8 @@ export function withRewrites(
     tripped.map((sentence, at) => {
       const rewrite = into?.[at];
       const avoid = sentence.start === first ? openings : [];
-      return rewrite !== undefined && stands(rewrite, sentence, theirs, avoid, language, asked)
+      return rewrite !== undefined &&
+        stands(rewrite, sentence, theirs, avoid, language, asked, taps)
         ? wordsOf(rewrite)
         : mended(sentence.words, sentence.why);
     }),
@@ -288,9 +293,7 @@ function withTapsTripped(
 ): Tripped[] {
   const { entry } = answering;
   const sentences = sentencesOf(draft);
-  const apart = sentences.filter(
-    ({ words }) => setsApart(words, entry.words) && !namesAll(words, entry.taps),
-  );
+  const apart = sentences.filter(({ words }) => setsApart(words, entry.taps, entry.words));
   return alsoTripped(
     alsoTripped(tripped, apart, 'one set apart'),
     sentences.filter(({ words }) => leavesUnsaid(words)),
@@ -321,8 +324,9 @@ export async function withoutTellTales(
     ({ words }) => !own.includes(evened(words)),
   );
   const left = alsoTripped(claimed, leftAsNow(draft, answering), 'a job left, told as now');
-  const tripped = isFromTaps(answering.entry) ? withTapsTripped(left, draft, answering) : left;
+  const taps = isFromTaps(answering.entry) ? answering.entry.taps : [];
+  const tripped = taps.length > 0 ? withTapsTripped(left, draft, answering) : left;
   if (tripped.length === 0) return draft;
   const rewrites = await ask(rewriteTask(draft, tripped, theirs)).catch(() => undefined);
-  return withRewrites(draft, tripped, rewrites?.sentences, theirs, openings, asked);
+  return withRewrites(draft, tripped, rewrites?.sentences, theirs, openings, asked, taps);
 }

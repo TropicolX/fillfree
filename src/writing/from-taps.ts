@@ -30,24 +30,64 @@ export const FROM_TAPS_WORDS =
 /** Whether some words name a tap, or a line of the resume does, as a word of its own. */
 const names = (words: string, tap: string) => within(compared(flat(words)), compared(flat(tap)));
 
-/** Whether a sentence names all they tapped, so "the ones I know best" sets none apart. */
-export const namesAll = (sentence: string, taps: readonly string[]): boolean =>
-  taps.every((tap) => names(sentence, tap));
-
 /** Words that set one thing above others: "the one I actually use", "I work most with". */
 const APART =
   /\b(?:the (?:only |main )?ones? (?:that |which )?I|most|mostly|mainly|best|actually)\b/gi;
 
-/** Whether a sentence sets one thing above others in words `theirs` don't have: they never did. */
-export const setsApart = (sentence: string, theirs: string): boolean =>
-  (sentence.match(APART) ?? []).some((words) => !names(theirs, words));
+/** Where a sentence turns from what it said, so each side is read alone. */
+const TURNS = /;|\b(?:but|though|although|while|whereas)\b/i;
 
-/** "I haven't said much about how I used it", "I don't have anything specific to share". */
-const UNSAID =
-  /\b(?:haven['’]t|have not|don['’]t|do not|nothing)\b[^.!?]*\b(?:said|told|mentioned|(?:to|can) (?:say|tell|share|add|point to))\b/i;
+/** A sentence's parts, split where it turns and at its commas, but for those of a list of taps. */
+function partsOf(sentence: string, taps: readonly string[]): string[] {
+  const endsOnOne = (part: string) =>
+    taps.some((tap) => compared(part).trimEnd().endsWith(compared(tap)));
+  const startsOnOne = (part: string) =>
+    taps.some((tap) =>
+      compared(part)
+        .replace(/^\s*(?:(?:and|or)\s+)?/, '')
+        .startsWith(compared(tap)),
+    );
+  return sentence.split(TURNS).flatMap((side) =>
+    side.split(',').reduce<string[]>((parts, part) => {
+      const last = parts.at(-1);
+      return last !== undefined && endsOnOne(last) && startsOnOne(part)
+        ? [...parts.slice(0, -1), `${last},${part}`]
+        : [...parts, part];
+    }, []),
+  );
+}
+
+/**
+ * Whether a sentence sets one of their taps above the others, in words `theirs` don't have, as they
+ * never did: "the one I actually use is Tidewater". Not where it's said of them all: "the ones I
+ * know best are Tidewater and Kelpscript".
+ */
+export function setsApart(sentence: string, taps: readonly string[], theirs: string): boolean {
+  const namesAll = (words: string) => taps.every((tap) => names(words, tap));
+  const namesSome = (words: string) => taps.some((tap) => names(words, tap));
+  return partsOf(sentence, taps).some((part) =>
+    [...part.matchAll(APART)]
+      .filter(([words]) => !names(theirs, words))
+      .some(({ 0: words, index }) => {
+        const after = part.slice(index + words.length);
+        return !namesAll(part) || (namesSome(after) && !namesAll(after));
+      }),
+  );
+}
+
+/**
+ * "I haven't said much about how I used it", "I don't have anything specific to share", "nothing more
+ * to add": the person speaking, of what they've said here.
+ */
+const UNSAID: readonly RegExp[] = [
+  /\bI (?:haven['’]t|have not|didn['’]t|did not) (?:really |actually )?(?:said|say|mentioned|mention|told you|tell you)\b/i,
+  /\bI (?:don['’]t|do not) (?:really |actually )?have (?:much|anything|more|a lot)\b[^.!?]*\bto (?:say|tell|share|add)\b/i,
+  /\bnothing (?:much |more |else |specific )*to (?:say|tell|share|add)\b/i,
+];
 
 /** Whether a sentence tells the employer there's something they haven't said. */
-export const leavesUnsaid = (sentence: string): boolean => UNSAID.test(sentence);
+export const leavesUnsaid = (sentence: string): boolean =>
+  UNSAID.some((pattern) => pattern.test(sentence));
 
 /**
  * The taps nothing is said of, neither in what they typed nor on their resume, which an answer can

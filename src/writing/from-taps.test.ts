@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Profile } from '../profiles/profile';
-import { FROM_TAPS_WORDS, fromTaps, isFromTaps, onlyNamed } from './from-taps';
+import { FROM_TAPS_WORDS, fromTaps, isFromTaps, onlyNamed, setsApart } from './from-taps';
 import { fromResume, isFromResume } from './from-resume';
 import { asksFit, writeTask, type Answering } from './write';
 import { scriptedProvider } from '../ai/scripted-provider';
@@ -139,9 +139,9 @@ describe('what an answer from their taps adds of its own', () => {
   const NAMED = 'I’ve worked with Tidewater and Kelpscript.';
 
   /** The answer their AI wrote from the two, once checked, and what it was asked to rewrite. */
-  async function told(second: string, rewrite: string, words = '') {
+  async function told(second: string, rewrite: string, words = '', first = NAMED) {
     const provider = scriptedProvider([
-      { value: { parts: [`${NAMED} ${second}`] } },
+      { value: { parts: [`${first} ${second}`] } },
       { value: { sentences: [rewrite] } },
     ]);
     const ask: Ask = async (task) => (await task.run(provider)).value;
@@ -164,6 +164,30 @@ describe('what an answer from their taps adds of its own', () => {
     expect(answer).toBe(`${NAMED} ${plain}`);
   });
 
+  it.each([
+    'I’ve worked with Tidewater and Kelpscript, though the one I actually use is Tidewater.',
+    'I’ve worked with Kelpscript and Tidewater, and I use Tidewater most.',
+    'I’ve worked with Kelpscript and Tidewater, mostly Tidewater.',
+  ])('names them all in its first sentence and sets one apart there: %s', async (first) => {
+    const drawn = 'I drew the winter channel in Tidewater.';
+    const { answer, rewrote } = await told(drawn, NAMED, '', first);
+
+    expect(rewrote).toContain('sets one of the things they named above the others');
+    expect(answer).toBe(`${NAMED} ${drawn}`);
+  });
+
+  it('takes a list of them as one, whatever its commas', () => {
+    const taps = ['Tidewater', 'Kelpscript', 'Seamark'];
+    for (const words of [
+      'The ones I know best are Tidewater, Kelpscript, and Seamark.',
+      'Tidewater, Kelpscript and Seamark are what I use most, for the winter channel.',
+    ])
+      expect(setsApart(words, taps, ''), words).toBe(false);
+    expect(setsApart('I use Tidewater, Kelpscript and, most of all, Seamark.', taps, '')).toBe(
+      true,
+    );
+  });
+
   it('keeps the sentence where its rewrite sets one apart still', async () => {
     const apart = 'I work mostly in Tidewater, for the winter channel.';
     const { answer } = await told(apart, 'Tidewater is what I use most, for the winter channel.');
@@ -179,6 +203,14 @@ describe('what an answer from their taps adds of its own', () => {
 
     expect(rewrote).toContain('there’s something they haven’t said');
     expect(answer).toBe(`${NAMED} ${plain}`);
+  });
+
+  it.each([
+    'I don’t wait to tell the crew when the tide turns in Tidewater.',
+    'I never sail a route I don’t have notes to add to in Kelpscript.',
+    'Nothing goes out until the harbour master is told.',
+  ])('leaves a sentence of their work that only sounds like it: %s', async (work) => {
+    expect(await told(work, '')).toEqual({ answer: `${NAMED} ${work}`, rewrote: undefined });
   });
 
   it('is left as it is where they said so themselves, or where it’s said of them all', async () => {
