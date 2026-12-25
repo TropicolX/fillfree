@@ -163,7 +163,7 @@ const WORDINGS: readonly SetQuestion[] = [
   ),
   ...text('email', 'E-mail address', 'Email address', 'What is your email address?'),
   ...of('email', 'email', 'Contact'),
-  ...text('phone', 'Phone number', 'Mobile number', 'Telephone', 'Cell phone'),
+  ...text('phone', 'Phone number', 'Mobile number', 'Telephone', 'Cell phone', 'Cell'),
   ...of('tel', 'phone', 'Number to reach you on'),
   ...text('city', 'Town', 'City of residence'),
   ...text('region', 'State', 'Province', 'County', 'State/Province', 'Region'),
@@ -178,7 +178,7 @@ const WORDINGS: readonly SetQuestion[] = [
   ...of('combobox', 'location', 'Location'),
   // With a postcode in the same line it's more than the place, and is read as the city.
   ...text('city', 'City, State, Zip'),
-  ...text('address', 'Address', 'Street address', 'Home address'),
+  ...text('address', 'Address', 'Street address', 'Home address', 'What is your address?'),
   ...text('linkedin', 'LinkedIn'),
   ...text('github', 'GitHub', 'Github profile'),
   ...text('portfolio', 'Portfolio', 'Link to your portfolio'),

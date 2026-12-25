@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Field } from '../page/snapshot/fields';
-import { classify, isPrivate } from './classify';
+import { classify, isPrivate, type Topic } from './classify';
 
 const field = (label: string, more: Partial<Field> = {}): Field => ({
   id: 'e1',
@@ -327,6 +327,85 @@ describe('classifying a field', () => {
     expect(topicOf('State of residence')).toBe('region');
   });
 
+  it('reads no profile field where a question asks what they’d like, or applied for', () => {
+    const wanted = [
+      'Discipline of interest',
+      'Which engineering discipline interests you most?',
+      'Preferred discipline',
+      'Which discipline would you like to work in?',
+      'Which discipline are you applying for?',
+      'What degree are you interested in?',
+      'Preferred city',
+      'Which city would you like to be based in?',
+      'Which country would you prefer to work from?',
+      'Which state are you applying to work in?',
+    ];
+    for (const label of wanted) {
+      expect([label, topicOf(label, { kind: 'combobox' })]).toEqual([label, 'unknown']);
+    }
+    // What is so, not what they'd like.
+    expect(topicOf('Discipline', { kind: 'combobox' })).toBe('field-of-study');
+    expect(topicOf('What is your discipline?')).toBe('field-of-study');
+    expect(topicOf('Which country are you applying from?')).toBe('country');
+    // A name or a way to reach them that they prefer is theirs all the same.
+    expect(topicOf('Preferred first name')).toBe('first-name');
+    expect(topicOf('What is your preferred email address?')).toBe('email');
+    expect(topicOf('Preferred phone number', { kind: 'tel' })).toBe('phone');
+  });
+
+  it('reads no profile field where a question only has its words in passing', () => {
+    const passing = [
+      'By choosing yes I agree to be sent text messages about this job at the phone number given above',
+      'This job is open to people who live within an hour of Saltmarsh, Northbay or Kestrel Bay City. Do you?',
+      'If so, describe your work with vaccine delivery, gene therapy, or other cell engineering',
+      'I confirm that everything I have sent with this form, my portfolio included, is true',
+      'The cold store is kept at 35 degree temperatures all day. Is that fine with you?',
+      'If yes, please explain. [please state N/A if it does not apply]',
+      'Cell culture experience',
+      'Which major retailers have you looked after?',
+      'What size portfolio have you managed?',
+      'To what degree do you enjoy working alone?',
+      'Which option best describes your post-graduation plans?',
+    ];
+    for (const label of passing) {
+      expect([label, topicOf(label, { kind: 'combobox' })]).toEqual([label, 'unknown']);
+    }
+    // Asked for in a longer question, the field is still read.
+    const asked: [string, Topic][] = [
+      ['This is a remote job. Please give us your current city and postal town.', 'city'],
+      ['If you live further away, please provide the city that you live in today.', 'city'],
+      ['If we should send you a parcel, what is your phone number?', 'phone'],
+      ['Please add a link to your LinkedIn profile, if you have one', 'linkedin'],
+      ['Se tiver, indique por favor o link do seu LinkedIn', 'linkedin'],
+      ['Name of the university where you studied', 'school'],
+      ['What is the highest academic degree you have completed?', 'degree'],
+      ['Which major did you take?', 'field-of-study'],
+      ['Major (if any)', 'field-of-study'],
+      ['Cell', 'phone'],
+    ];
+    for (const [label, topic] of asked) expect([label, topicOf(label)]).toEqual([label, topic]);
+  });
+
+  it('reads a degree’s date or marks, and a place’s licence, as neither', () => {
+    const others = [
+      'What year did you receive your degree?',
+      'Degree classification',
+      'What was the average grade of your degree?',
+      'Grade at university',
+      'What state is your licence from?',
+    ];
+    for (const label of others) {
+      expect([label, topicOf(label, { kind: 'combobox' })]).toEqual([label, 'unknown']);
+    }
+  });
+
+  it('reads a whole address as the address, not the city or the postcode in it', () => {
+    expect(topicOf('Home address (street, city, postcode)')).toBe('address');
+    expect(topicOf('Please give your full address, with city, state and zip code')).toBe('address');
+    expect(topicOf('What is your address? Put the city on a line of its own.')).toBe('address');
+    expect(topicOf('City, State, Zip')).toBe('city');
+  });
+
   it('reads a graduate degree or school as one, and graduation only with a date', () => {
     expect(topicOf('Graduate degree', { kind: 'select' })).toBe('degree');
     expect(topicOf('Graduate school')).toBe('school');
@@ -348,6 +427,9 @@ describe('classifying a field', () => {
     expect(topicOf('Email', { kind: 'email', group: 'Reference 1' })).toBe('unknown');
     expect(topicOf('Manager’s phone number', { kind: 'tel' })).toBe('unknown');
     expect(topicOf('Who referred you?')).toBe('unknown');
+    expect(topicOf('First and last name of the colleague who told you')).toBe('unknown');
+    expect(topicOf('If you know a colleague here, their first and last name')).toBe('unknown');
+    expect(topicOf('First and last name of the referring colleague')).toBe('unknown');
     expect(topicOf('Name', { group: 'Emergency contact', limits: { autocomplete: 'name' } })).toBe(
       'unknown',
     );
