@@ -18,12 +18,15 @@
 }
 
 /* As wide as the field, a row's fill lining up with its box. It's as tall with one found as with
-   them all, so the field doesn't move under what's being typed where the panel opened upwards. */
+   them all, so the field doesn't move under what's being typed where the panel opened upwards. It
+   holds its rows' hidden words, which are placed, so they scroll with it: held by the panel, they
+   made it as tall as every row, with a scrollbar of its own beside the list's. */
 .list {
+  position: relative;
   box-sizing: border-box;
   flex: 0 1 var(--list-height);
   width: 100%;
-  min-height: calc(2 * var(--target));
+  min-height: var(--target);
   overflow: auto;
   overscroll-behavior: contain;
   /* stylelint-disable-next-line declaration-property-value-disallowed-list -- focus is on an option, which shows the ring */

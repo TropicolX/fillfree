@@ -21,20 +21,26 @@ const INDEX: BoardIndex = {
 
 let root: Root;
 let chose: (readonly string[])[];
-beforeEach(async () => {
-  chose = [];
+
+/** Draws the button and opens its panel, on the countries given. */
+async function open(index: BoardIndex) {
   const host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
   root.render(
     createElement(PlacesPopover, {
-      index: INDEX,
+      index,
       chosen: ['SE'],
       onChoose: (places) => chose.push(places),
       children: createElement(Button, { variant: 'secondary', children: 'Countries' }),
     }),
   );
   await page.getByRole('button', { name: 'Countries' }).click();
+}
+
+beforeEach(async () => {
+  chose = [];
+  await open(INDEX);
 });
 afterEach(() => {
   root.unmount();
@@ -48,7 +54,37 @@ const found = () =>
     .elements()
     .map((option) => option.textContent);
 
+/** How far each box round the list, and the list, can scroll, by what it is. */
+const scrolls = () => {
+  const list = page.getByRole('listbox', { name: 'Countries' }).element();
+  const room = (box: Element) => box.scrollHeight - box.clientHeight;
+  let around = 0;
+  for (let box = list.parentElement; box !== null; box = box.parentElement) {
+    if (getComputedStyle(box).overflowY === 'auto') around = Math.max(around, room(box));
+  }
+  return { list: room(list), around };
+};
+
 describe('the list of countries', () => {
+  it('is all that scrolls, with more than fit, in a short window too', async () => {
+    const many = ['AR', 'AT', 'AU', 'BE', 'BR', 'CA', 'CH', 'CL', 'CZ', 'DK', 'ES', 'FI', 'FR'];
+    const places = [...many, 'GR', 'IE', 'IN', 'IT', 'JP', 'MX', 'NL', 'NO', 'NZ', 'PL', 'PT'];
+    for (const height of [896, 420]) {
+      root.unmount();
+      document.body.innerHTML = '';
+      await page.viewport(414, height);
+      await open({
+        at: 2000,
+        jobs: places.length,
+        places: Object.fromEntries(places.map((place) => [place, { jobs: 1, file: place }])),
+      });
+      const { list, around } = scrolls();
+      expect(list, String(height)).toBeGreaterThan(500);
+      expect(around, String(height)).toBe(0);
+    }
+    await page.viewport(414, 896);
+  });
+
   it('has theirs first and the most jobs next, and finds one by its name', async () => {
     // The ones that don't say are last, and what's wider than a country isn't a choice.
     expect(found()).toEqual([
