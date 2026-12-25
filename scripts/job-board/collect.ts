@@ -153,3 +153,11 @@ export async function collect(
   }
   return { held, companies, gone, failed };
 }
+
+/** What came of reading two lots of boards, as of one. */
+export const together = (one: Collected, other: Collected): Collected => ({
+  held: new Map([...one.held, ...other.held]),
+  companies: new Map([...one.companies, ...other.companies]),
+  gone: [...one.gone, ...other.gone],
+  failed: new Map([...one.failed, ...other.failed]),
+});

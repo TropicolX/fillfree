@@ -43,6 +43,19 @@ const held = () =>
     { readAt: number; jobs: { job: string }[] }
   >;
 
+/** Workable's feed with these employers' jobs, each by its ID. */
+const feedOf =
+  (jobs: Record<string, string>): Feed =>
+  () => {
+    const parts = Object.entries(jobs).map(
+      ([job, company]) =>
+        `<job><title><![CDATA[Software Engineer]]></title><referencenumber><![CDATA[${job}]]>` +
+        `</referencenumber><company><![CDATA[${company}]]></company></job>`,
+    );
+    const feed = new Blob([`<source>${parts.join('')}</source>`]).stream();
+    return Promise.resolve(feed.pipeThrough(new TextDecoderStream()));
+  };
+
 describe('a run', () => {
   it('writes what each board holds beside its employers, and says how it went', async () => {
     const said = await run(folder, answering({ northwind: list('1', '2'), harbour: busy }), NOW);
@@ -113,18 +126,6 @@ describe('a run', () => {
     const at = join(folder, 'employers.json');
     const onWorkable = (name: string) => ({ board: 'workable', name });
     writeFileSync(at, JSON.stringify([onWorkable('northwind'), onWorkable('harbour')]));
-    /** The feed with these employers' jobs, each by its ID. */
-    const feedOf =
-      (jobs: Record<string, string>): Feed =>
-      () => {
-        const parts = Object.entries(jobs).map(
-          ([job, company]) =>
-            `<job><title><![CDATA[Software Engineer]]></title><referencenumber><![CDATA[${job}]]>` +
-            `</referencenumber><company><![CDATA[${company}]]></company></job>`,
-        );
-        const feed = new Blob([`<source>${parts.join('')}</source>`]).stream();
-        return Promise.resolve(feed.pipeThrough(new TextDecoderStream()));
-      };
     const asked: string[] = [];
     const boards: Ask = (address, what) => {
       asked.push(address.replace('https://apply.workable.com', ''));
@@ -162,6 +163,23 @@ describe('a run', () => {
       'workable:northwind': { readAt: NOW + 1000, jobs: jobOf('AAA1', NOW) },
       'workable:brightwater': { readAt: NOW + 1000, jobs: [] },
     });
+  });
+
+  it('asks the other boards while it finds whose jobs are in the feed', async () => {
+    let boardAsked = (): void => undefined;
+    const board = new Promise<void>((resolve) => {
+      boardAsked = resolve;
+    });
+    const ask: Ask = async (address, what) => {
+      if (what !== 'lead') {
+        boardAsked();
+        return list('1');
+      }
+      await board;
+      return { kind: 'answered', data: 'https://apply.workable.com/kelpline/j/AAA1' };
+    };
+    const said = await run(folder, ask, NOW, feedOf({ AAA1: 'Kelpline' }));
+    expect(said).toContain('1 in Workable’s feed, 1 of them new\n4 software jobs');
   });
 
   it('leaves a board with no software jobs for a day, and keeps it as it was', async () => {

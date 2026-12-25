@@ -10,7 +10,7 @@
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { boardAsker, type Ask } from './ask';
-import { collect, heldNow, keyOf } from './collect';
+import { collect, heldNow, keyOf, together } from './collect';
 import { dueNow } from './due';
 import { readHeld, readKnown, stillKnown, withNames, writeKnown, writeWhole } from './known';
 import { fromWorkable, workableFeed, type Fed, type Feed } from './workable';
@@ -33,22 +33,31 @@ export async function run(
   const listed = new Set(known.map(keyOf));
   const before = new Map([...readHeld(folder)].filter(([key]) => listed.has(key)));
 
-  // Without it, its employers' boards are asked as any other's are.
-  let unread: string | undefined;
-  const fed = await fromWorkable(feed, before, ask).catch((error: unknown) => {
-    unread = error instanceof Error ? error.message : 'unknown';
-    return new Map<string, Fed>();
-  });
-  const fresh = [...fed.values()].filter(({ employer }) => !listed.has(keyOf(employer)));
-  const employers = [...known, ...fresh.map(({ employer }) => employer)];
-  const due = dueNow(
-    employers.filter((employer) => !fed.has(keyOf(employer))),
+  // The other boards needn't wait while Workable is asked whose jobs are in its feed. Without the
+  // feed, its employers' boards are asked as any other's are.
+  const others = dueNow(
+    known.filter(({ board }) => board !== 'workable'),
     before,
     now,
   );
-  const collected = await collect(due, before, ask, now);
+  let unread: string | undefined;
+  const [fed, elsewhere] = await Promise.all([
+    fromWorkable(feed, before, ask).catch((error: unknown) => {
+      unread = error instanceof Error ? error.message : 'unknown';
+      return new Map<string, Fed>();
+    }),
+    collect(others, before, ask, now),
+  ]);
+  const fresh = [...fed.values()].filter(({ employer }) => !listed.has(keyOf(employer)));
+  const employers = [...known, ...fresh.map(({ employer }) => employer)];
+  const unfed = dueNow(
+    known.filter((employer) => employer.board === 'workable' && !fed.has(keyOf(employer))),
+    before,
+    now,
+  );
+  const collected = together(elsewhere, await collect(unfed, before, ask, now));
   const { gone, failed } = collected;
-  const asked = new Set(due.map(keyOf));
+  const asked = new Set([...others, ...unfed].map(keyOf));
   const left = [...before].filter(([key]) => !asked.has(key) && !fed.has(key));
   const fromFeed = [...fed].map(
     ([key, { employer, jobs }]) =>
