@@ -66,7 +66,8 @@ export function Interviews({
   here?: CardsHere | undefined;
 }) {
   const shown = shownOrder(interviews, now);
-  const { readyOpen, readyChange } = useReadyOpen(shown.find(({ end }) => end > now));
+  // The first is the next one, where one's coming; one that's over has no steps to open.
+  const { readyOpen, readyChange } = useReadyOpen(shown[0]);
   return (
     <ul className={styles['interviews']}>
       {shown.map((interview) => (
