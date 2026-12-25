@@ -266,6 +266,7 @@ const WORDINGS: readonly SetQuestion[] = [
     'How much are you paid now?',
     'What would you like to be paid, and why?',
     'What are you looking to earn?',
+    'What do you hope to earn from this role?',
   ),
   ...of('choice', 'relocation', 'Are you willing to relocate?', 'Would you be open to move?'),
   // Whether they've worked at a company, as a choice; which one is the plan's to check.
@@ -394,6 +395,8 @@ const WORDINGS: readonly SetQuestion[] = [
     'How much do you like making music?',
     'Which certifications are you hoping to earn?',
     'What do you expect to earn from this course?',
+    'What do you hope to earn from this certification?',
+    'What do you want to earn from these projects?',
   ),
   // Income, earnings and wages that are finance's or HR's aren't pay.
   ...of(

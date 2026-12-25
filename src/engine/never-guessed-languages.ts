@@ -164,7 +164,8 @@ const FRENCH: Wordings = {
     word(
       'salaire|(?<!(politiques?|systèmes?|structures?|responsable|chargée?|gestion|stratégie) (de |de la |des )?)rémunération(?! et avantages)|(votre|vos|ta|ton|tes)( \\p{L}+)? rémunération|(attentes|prétentions|souhaits)( \\p{L}+){0,4} rémunération|^\\P{L}*rémunération|rétribution|prétentions? salariales?|tjm|taux journalier|(vos|votre|tes|ton) (niveau de )?revenus?|^\\P{L}*revenus? (actuels?|souhaités?)',
     ),
-    word('combien (?!de )(\\S+ ){0,3}(gagner|gagnez|gagnes)'),
+    // Not "combien de" or "combien d’heures", time saved: "combien d’argent" is pay.
+    word("combien (?!de |d['’](?!argent))(\\S+ ){0,3}(gagner|gagnez|gagnes)"),
   ],
   relocation: [word('déménager|déménagement|relocalisation|mobilité géographique')],
   'start-date': [

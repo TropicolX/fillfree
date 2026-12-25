@@ -180,6 +180,7 @@ const FRENCH: readonly SetQuestion[] = [
   ...text(
     'salary',
     'Combien souhaitez-vous gagner ?',
+    'Combien d’argent souhaitez-vous gagner ?',
     'Combien gagnez-vous actuellement ?',
     'Quelles sont vos prétentions salariales ?',
     'Quelle est votre rétribution souhaitée ?',
@@ -211,6 +212,9 @@ const FRENCH: readonly SetQuestion[] = [
   ...of(
     'longText',
     'question',
+    // Time saved isn't pay.
+    'Combien d’heures pouvez-vous gagner ?',
+    "Combien d'heures pensez-vous gagner avec cet outil ?",
     // Revenue, and income by a period or a level, aren't pay.
     "Avez-vous de l'expérience en gestion des revenus ?",
     'Avez-vous augmenté les revenus mensuels récurrents ?',

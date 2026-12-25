@@ -144,8 +144,11 @@ const ASKED_OF_YOU = (() => {
   const want = String.raw`( (want|like|expect|hope|need|wish|prefer|hoping|looking|expecting) to)?`;
   return `(do|did|would|will|are|were) you${how}${want}${how}`;
 })();
-/** After "earn": not something that isn't money, as "the trust of…", "a degree", "from this course". */
-const NOT_MONEY = String.raw`(?! (the|their|our|your|trust|respect|customers|clients|an?(?! (year|month|week|day|hour)\b)|from (this|the|our) (course|class|degree|training|program(me)?))\b)`;
+/**
+ * After "earn": not something that isn't money, as "the trust of…", "a degree", or "from this
+ * course" or from anything else but the job.
+ */
+const NOT_MONEY = String.raw`(?! (the|their|our|your|trust|respect|customers|clients|an?(?! (year|month|week|day|hour)\b)|from (this|the|our|these) (?!(role|job|position|work|contract)\b)\w+)\b)`;
 
 /**
  * How each never-guessed question is asked, checked before anything else, so a profile word in one
