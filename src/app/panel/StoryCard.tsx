@@ -378,22 +378,25 @@ export function StoryCard({
   const foot = (on?: ReactNode) => (
     <div className={styles['ways']} data-links={on === undefined || undefined}>
       {on}
-      {before !== undefined && (
-        <Button
-          variant="link"
-          onPress={() => {
-            goTo(story, before);
-          }}
-        >
-          Back
-        </Button>
-      )}
-      {/* An answer in its box is kept with its way on: "Keep it" beside that would say it twice. */}
-      {!(given && on !== undefined) && (
-        <Button variant="link" onPress={pass}>
-          {given ? 'Keep it' : inside === undefined ? 'Skip' : 'Skip this step'}
-        </Button>
-      )}
+      {/* Together where there's no room beside its way on, never one of them alone on a line. */}
+      <div className={styles['past']}>
+        {before !== undefined && (
+          <Button
+            variant="link"
+            onPress={() => {
+              goTo(story, before);
+            }}
+          >
+            Back
+          </Button>
+        )}
+        {/* An answer in its box is kept with its way on: "Keep it" beside that would say it twice. */}
+        {!(given && on !== undefined) && (
+          <Button variant="link" onPress={pass}>
+            {given ? 'Keep it' : inside === undefined ? 'Skip' : 'Skip this step'}
+          </Button>
+        )}
+      </div>
     </div>
   );
   const way = from === undefined ? undefined : wentBack ? 'back' : 'onward';

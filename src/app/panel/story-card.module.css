@@ -109,6 +109,16 @@
   align-items: center;
 }
 
+.past {
+  display: flex;
+  column-gap: var(--space-4);
+}
+
+/* A line under the chips is theirs, so the way on stands off it. */
+.hint + .ways {
+  margin-top: var(--space-2);
+}
+
 /* Links alone under the taps, as the question's own card has its "Skip". */
 .ways[data-links] {
   margin-block: calc(-1 * var(--space-1-5)) calc(-1 * var(--space-2-5));

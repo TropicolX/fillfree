@@ -626,9 +626,14 @@ describe('the story card', () => {
         .getByRole('button', { name, exact: true })
         .element()
         .classList.contains(buttons['primary'] ?? '');
+    const middle = (button: Element) => {
+      const { top, bottom } = button.getBoundingClientRect();
+      return (top + bottom) / 2;
+    };
     const besideSkip = (name: string) =>
-      page.getByRole('button', { name, exact: true }).element().parentElement ===
-      skip.element().parentElement;
+      Math.abs(
+        middle(page.getByRole('button', { name, exact: true }).element()) - middle(skip.element()),
+      ) < 1;
     await userEvent.click(skip);
     await userEvent.click(skip);
     // Said with "we" alone, so it asks for their part.
@@ -1204,6 +1209,17 @@ describe('the story card', () => {
         await sees('What I heard');
         expect(sent).toHaveLength(1);
         expect(closed).toEqual([]);
+      });
+
+      it('keeps “Back” and “Skip” on one line where they don’t fit beside its way on', async () => {
+        heard();
+        (document.body.lastElementChild as HTMLElement).style.width = '288px';
+        await tellIt(CREW.replace(' with Tunde and Kemi', ''));
+        await sees('What I heard');
+        const top = (name: string) =>
+          page.getByRole('button', { name, exact: true }).element().getBoundingClientRect().top;
+        expect(top('Back')).toBe(top('Skip'));
+        expect(top('Back')).toBeGreaterThan(top('These are right') + 40);
       });
 
       it('ends once where they skip the check while the story’s still being read', async () => {
