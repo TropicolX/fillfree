@@ -1,0 +1,154 @@
+/*
+ * How the collector asks the employers' boards for their lists: thousands of requests a run, to a
+ * handful of hosts, each at a pace it can take. A host that says it's busy is waited for, and one
+ * that goes on not answering is left alone until the next run. An employer that's no longer there
+ * is told from a board that didn't answer, since only the first has no jobs to show.
+ */
+
+/** What came of asking for an employer's list. */
+export type Answer =
+  | { kind: 'answered'; data: unknown }
+  /** The board has no such employer, or no longer. */
+  | { kind: 'gone' }
+  /** It didn't answer, or not with a list, however often it was asked. */
+  | { kind: 'failed'; why: string };
+
+/** How a host is asked: the least time between two requests, in milliseconds, and how many at once. */
+export interface Pace {
+  gap: number;
+  atOnce: number;
+}
+
+/**
+ * Lever's robots.txt asks for a second between requests, and its EU host is given the same.
+ * The others say nothing of a pace, so theirs is a guess on the slow side.
+ */
+const PACES: Readonly<Record<string, Pace>> = {
+  'api.lever.co': { gap: 1000, atOnce: 2 },
+  'api.eu.lever.co': { gap: 1000, atOnce: 2 },
+  'apply.workable.com': { gap: 1500, atOnce: 1 },
+  'boards-api.greenhouse.io': { gap: 200, atOnce: 4 },
+  'api.ashbyhq.com': { gap: 250, atOnce: 4 },
+};
+/** Any other host's, until its own is known. */
+const CAREFUL: Pace = { gap: 2000, atOnce: 1 };
+
+/** How long a request has to answer, in milliseconds: the longest lists are megabytes. */
+const ANSWER_WAIT = 30_000;
+/** How long to wait before asking again, the first time, the second and the third. */
+const WAITS = [2000, 10_000, 30_000] as const;
+/** The longest a host is waited for on its own word. */
+const LONGEST_WAIT = 120_000;
+/** How many requests in a row can go unanswered before a host is left alone for the run. */
+const ENOUGH = 12;
+
+const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
+/** One request's answer, or why it's worth asking again; `busy` where the whole host is. */
+type Try = Answer | { kind: 'again'; why: string; busy: boolean; wait?: number | undefined };
+
+/** One host: its turns, handed out at its pace, for as long as it's worth asking. */
+class Host {
+  #pace: Pace;
+  /** When it can next be asked. */
+  #next = 0;
+  #running = 0;
+  #waiting: (() => void)[] = [];
+  #unansweredInARow = 0;
+
+  constructor(pace: Pace) {
+    this.#pace = pace;
+  }
+
+  /** Runs a request in its turn, or fails it where the host has been given up on. */
+  async turn(request: () => Promise<Try>): Promise<Try> {
+    if (this.#running < this.#pace.atOnce) this.#running += 1;
+    // The one that finishes hands its place over.
+    else await new Promise<void>((go) => this.#waiting.push(go));
+    try {
+      // Another's turn, or a rest, can put the time off again while this one waits.
+      while (this.#next > Date.now()) await sleep(this.#next - Date.now());
+      if (this.#givenUp) return { kind: 'failed', why: 'the host stopped answering' };
+      this.#next = Date.now() + this.#pace.gap;
+      const tried = await request();
+      this.#note(tried);
+      return tried;
+    } finally {
+      const go = this.#waiting.shift();
+      if (go === undefined) this.#running -= 1;
+      else go();
+    }
+  }
+
+  get #givenUp(): boolean {
+    return this.#unansweredInARow >= ENOUGH;
+  }
+
+  /** Counts what goes unanswered, and leaves a busy host alone: longer each time in a row. */
+  #note(tried: Try): void {
+    if (tried.kind === 'answered' || tried.kind === 'gone') {
+      this.#unansweredInARow = 0;
+      return;
+    }
+    const wait = WAITS[Math.min(this.#unansweredInARow, WAITS.length - 1)] ?? 0;
+    this.#unansweredInARow += 1;
+    if (tried.kind === 'again' && tried.busy) {
+      this.#next = Math.max(this.#next, Date.now() + (tried.wait ?? wait));
+    }
+  }
+}
+
+/** How long a busy host asks to be left, from its `Retry-After`: seconds, or a date. */
+function askedToWait(answer: Response): number | undefined {
+  const said = answer.headers.get('retry-after');
+  if (said === null) return undefined;
+  const ms = /^\d+$/.test(said) ? Number(said) * 1000 : Date.parse(said) - Date.now();
+  return Number.isNaN(ms) ? undefined : Math.min(ms, LONGEST_WAIT);
+}
+
+async function once(address: string, send: typeof fetch): Promise<Try> {
+  try {
+    const answer = await send(address, {
+      headers: { accept: 'application/json', 'user-agent': 'job-board-collector/1.0' },
+      signal: AbortSignal.timeout(ANSWER_WAIT),
+    });
+    if (answer.ok) return { kind: 'answered', data: (await answer.json()) as unknown };
+    if (answer.status === 404 || answer.status === 410) return { kind: 'gone' };
+    const why = `HTTP ${String(answer.status)}`;
+    const busy = answer.status === 429 || answer.status === 503;
+    if (busy) return { kind: 'again', why, busy, wait: askedToWait(answer) };
+    // Any other refusal is its answer: asking again won't change it.
+    return answer.status >= 500 ? { kind: 'again', why, busy } : { kind: 'failed', why };
+  } catch (error) {
+    // No connection, no answer in time, or one that isn't JSON.
+    return { kind: 'again', why: error instanceof Error ? error.name : 'unknown', busy: false };
+  }
+}
+
+/**
+ * Asks boards for their lists, each host at its own pace. Ask for as many as there are at once:
+ * each waits its turn.
+ */
+export function boardAsker(
+  send: typeof fetch = fetch,
+  paces: Readonly<Record<string, Pace>> = PACES,
+): (address: string) => Promise<Answer> {
+  const hosts = new Map<string, Host>();
+  const hostOf = (address: string) => {
+    const { hostname } = new URL(address);
+    const host = hosts.get(hostname) ?? new Host(paces[hostname] ?? CAREFUL);
+    hosts.set(hostname, host);
+    return host;
+  };
+
+  return async (address) => {
+    const host = hostOf(address);
+    for (let tries = 0; ; tries += 1) {
+      const tried = await host.turn(() => once(address, send));
+      if (tried.kind !== 'again') return tried;
+      const wait = WAITS[tries];
+      if (wait === undefined) return { kind: 'failed', why: tried.why };
+      await sleep(wait);
+    }
+  };
+}
