@@ -53,15 +53,14 @@
 }
 
 /* About seven options, then it scrolls, sooner where the window has less room. The cap is the
-   list's, never its popover's `maxHeight`: with that given, React Aria keeps the height it first
-   measured, before the options are in, and a list near the window's foot stayed a strip. */
+   list's, never its popover's `maxHeight`: given that, React Aria keeps the height it measured
+   before the options were in, and a list that opens by itself, or whose matches grow, stayed a
+   strip under its field. */
 .list {
   display: flex;
   flex-direction: column;
-  min-height: 0;
   max-height: calc(var(--list-height) - 2 * var(--border-hairline));
   overflow: auto;
-  box-sizing: border-box;
   padding: var(--space-1-5);
   /* stylelint-disable-next-line declaration-property-value-disallowed-list -- focus is on an option, which shows the ring */
   outline: none;

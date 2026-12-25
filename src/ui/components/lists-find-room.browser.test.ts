@@ -114,27 +114,37 @@ describe('a floating list', () => {
     await expectWhole(field.element(), 'over');
   });
 
-  it('is at most 320px tall, or the room there is, and scrolls to its last', async () => {
+  it('is at most 320px tall, or the room there is, the list alone scrolling, to its last', async () => {
+    const floating = () => listbox().element().closest('[data-trigger]') ?? document.body;
+    const toItsLast = async () => {
+      expect(floating().scrollHeight).toBe(floating().clientHeight);
+      const list = listbox().element();
+      expect(list.scrollHeight).toBeGreaterThan(list.clientHeight);
+      await userEvent.keyboard('{End}');
+      const last = page.getByRole('option', { name: 'Port 20' });
+      await expect.element(last).toHaveFocus();
+      expect(box(last.element()).bottom).toBeLessThanOrEqual(box(floating()).bottom);
+      await userEvent.keyboard('{Escape}');
+      root?.unmount();
+      document.body.replaceChildren();
+    };
     show(20, createElement(Select, { label: 'Port', options: MANY }));
     await pressed().click();
-    const floating = () => listbox().element().closest('[data-trigger]') ?? document.body;
     await expect.poll(() => box(floating()).height).toBeCloseTo(320, 0);
-    await userEvent.keyboard('{End}');
-    const last = page.getByRole('option', { name: 'Port 20' });
-    await expect.element(last).toHaveFocus();
-    expect(box(last.element()).bottom).toBeLessThanOrEqual(box(floating()).bottom);
-    await userEvent.keyboard('{Escape}');
+    await toItsLast();
 
-    root?.unmount();
-    document.body.replaceChildren();
     await page.viewport(414, 400);
-    show(180, createElement(Select, { label: 'Port', options: MANY }));
-    await pressed().click();
-    await expect.poll(() => box(floating()).height).toBeGreaterThan(100);
-    expect(box(floating()).top).toBeGreaterThanOrEqual(0);
-    expect(box(floating()).bottom).toBeLessThanOrEqual(400);
-    await userEvent.keyboard('{End}');
-    await expect.element(last).toHaveFocus();
-    expect(box(last.element()).bottom).toBeLessThanOrEqual(box(floating()).bottom);
+    const pill = { any: 'Any port', options: MANY, value: undefined, onChange: () => undefined };
+    for (const field of [
+      createElement(Select, { label: 'Port', options: MANY }),
+      createElement(FilterPill, { name: 'Port', ...pill }),
+    ]) {
+      show(180, field);
+      await pressed().click();
+      await expect.poll(() => box(floating()).height).toBeGreaterThan(100);
+      expect(box(floating()).top).toBeGreaterThanOrEqual(0);
+      expect(box(floating()).bottom).toBeLessThanOrEqual(400);
+      await toItsLast();
+    }
   });
 });
