@@ -300,6 +300,9 @@ describe('classifying a field', () => {
     const unknown = [
       ['Address line 2', {}],
       ['Address 2', {}],
+      ['Home address line 2', {}],
+      ['Mailing address (line 2)', {}],
+      ['Residential address, line 3', {}],
       ['Street', { limits: { autocomplete: 'address-line2' } }],
       ['Area code', {}],
       ['Phone extension', { kind: 'tel' }],

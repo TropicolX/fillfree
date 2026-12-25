@@ -531,7 +531,7 @@ const NOT_ASKING_FOR =
  * words is still a question.
  */
 const NOT_THE_VALUE =
-  /\b(country|dial(l?ing)?|area)\s+(phone\s+)?code\b|\bphone\s+(country\s+)?code\b|\b(phone|device|number)\s+type\b|\btype\s+of\s+(phone|device|number)\b|\bext(ension)?\b|\baddress\s*(line\s*)?[23]\b|\b(previous|former|prior|past|maiden|alternate|alternative|secondary|second|middle)\b|\bnick ?names?\b|\bbirth\b|\bhigh school\b|\bpassword\b/;
+  /\b(country|dial(l?ing)?|area)\s+(phone\s+)?code\b|\bphone\s+(country\s+)?code\b|\b(phone|device|number)\s+type\b|\btype\s+of\s+(phone|device|number)\b|\bext(ension)?\b|\baddress[^a-z0-9]*(line\s*)?[23]\b|\b(previous|former|prior|past|maiden|alternate|alternative|secondary|second|middle)\b|\bnick ?names?\b|\bbirth\b|\bhigh school\b|\bpassword\b/;
 
 /** A phone's country calling code: "Phone country code", "Country code", "Dialling code". */
 const DIAL_CODE =
