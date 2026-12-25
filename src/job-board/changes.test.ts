@@ -73,6 +73,19 @@ describe('the changes since a file was written', () => {
     expect(jobsIn(now)[1]?.title).toBe('Backend Engineer');
   });
 
+  it.each([
+    [2, 1],
+    [1, 2],
+    [2, 2],
+    [2, 0],
+  ])('leave as many of a job its board lists %i times as it now does, %i', (was, is) => {
+    const times = (count: number) =>
+      at(NORTHWIND, ...Array.from({ length: count }, () => job('1')));
+    const { now } = after([times(was), at(HARBOUR, job('3'))], [times(is), at(HARBOUR, job('3'))]);
+    expect(jobsIn(now).filter((one) => one.job === '1')).toHaveLength(is);
+    expect(now.jobs).toHaveLength(is + 1);
+  });
+
   it.each<[string, EmployerJobs]>([
     ['a term', at(NORTHWIND, job('1', { asks: asking('Tides') }))],
     [
