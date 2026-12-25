@@ -144,12 +144,12 @@ function Over({
     const under = box.current;
     const drawn = over.current;
     const frame = drawn?.offsetParent;
-    const mark = drawn?.firstElementChild;
-    if (under === null || drawn === null || !(frame instanceof HTMLElement) || mark == null) return;
-    // How far a line's mark reaches past its words, from the whole draft drawn as one: its lines,
-    // drawn in its place, reach as far.
-    const bleed = parseFloat(getComputedStyle(mark).paddingLeft);
+    if (under === null || drawn === null || !(frame instanceof HTMLElement)) return;
     const place = () => {
+      // How far a line's mark reaches past its words: nothing while the lines are found, the draft
+      // there with no mark on it, as a browser may not count a mark's edge where a line is full.
+      const mark = drawn.firstElementChild;
+      const bleed = mark === null ? 0 : parseFloat(getComputedStyle(mark).paddingLeft);
       // Where the box lies inside the frame's border, to the fraction of a pixel it's drawn at.
       const at = under.getBoundingClientRect();
       const inside = frame.getBoundingClientRect();
@@ -184,7 +184,7 @@ function Over({
     return () => {
       watch.disconnect();
     };
-  }, [box]);
+  }, [box, lines]);
   // A key, a press anywhere or a scroll of the box finishes the writing: the box has the draft. A key
   // does so before the browser acts on it, so Tab finds what follows the box there to take focus.
   useEffect(() => {
@@ -206,9 +206,9 @@ function Over({
   useLayoutEffect(() => {
     if (words !== drafted.current) done();
   }, [words, done]);
-  // Found from the whole draft drawn as one, before it's shown.
+  // Found from the draft drawn as the box draws it, before it's shown.
   useLayoutEffect(() => {
-    const text = over.current?.firstElementChild?.firstChild;
+    const text = over.current?.firstChild;
     const under = box.current;
     if (lines !== undefined || !(text instanceof Text) || under === null) return;
     brokenAt.current = under.clientWidth;
@@ -232,36 +232,32 @@ function Over({
       className={`${look} ${lands['over'] ?? ''}`}
       style={{ '--letters': String(letters) } as CSSProperties}
     >
-      {lines === undefined ? (
-        <span key="whole" className={lands['landing']}>
-          {words}
-        </span>
-      ) : (
-        lines.map((line, index) => {
-          const before = from;
-          from += line.words.length;
-          return (
-            <Fragment key={index}>
-              {line.words !== '' && (
-                <span
-                  className={mark}
-                  style={
-                    {
-                      '--line-from': String(before),
-                      '--line-letters': String(line.words.length),
-                    } as CSSProperties
-                  }
-                  onAnimationEnd={index === last ? ended : undefined}
-                >
-                  <span className={lands['ink']}>{line.words}</span>
-                </span>
-              )}
-              {line.after}
-              {line.wraps && <br />}
-            </Fragment>
-          );
-        })
-      )}
+      {lines === undefined
+        ? words
+        : lines.map((line, index) => {
+            const before = from;
+            from += line.words.length;
+            return (
+              <Fragment key={index}>
+                {line.words !== '' && (
+                  <span
+                    className={mark}
+                    style={
+                      {
+                        '--line-from': String(before),
+                        '--line-letters': String(line.words.length),
+                      } as CSSProperties
+                    }
+                    onAnimationEnd={index === last ? ended : undefined}
+                  >
+                    <span className={lands['ink']}>{line.words}</span>
+                  </span>
+                )}
+                {line.after}
+                {line.wraps && <br />}
+              </Fragment>
+            );
+          })}
     </div>
   );
 }

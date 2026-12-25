@@ -118,8 +118,10 @@ div.over {
   resize: none;
 }
 
+/* No taller than its line, or it would cover the tails of the letters on the one over it. */
 .over > span {
   margin-inline: 0;
+  padding-block: 0;
 }
 
 /* The box under it: its caret shows once the draft is written, the drawn one being its until then. */
