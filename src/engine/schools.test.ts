@@ -107,6 +107,10 @@ describe('whether a list may have the school after all', () => {
     ['Saltmarsh University', 'Fjordside University'],
     ['Northbay Institute of Technology', 'Fjordside Institute of Technology'],
     ['Saltmarsh University', 'Other'],
+    // What a list opens on, before anything is chosen.
+    ['Saltmarsh University', ''],
+    ['Saltmarsh University', '--'],
+    ['Saltmarsh University', 'Select your school'],
   ])('it doesn’t have %s, going by %s', (school, shown) => {
     expect(mayBeListed([shown], school)).toBe(false);
   });
@@ -184,7 +188,7 @@ describe('a school’s name in a field', () => {
 
   it('is “Other” where a whole list doesn’t have it, for them to check', () => {
     expect(
-      fitSchool(field('select', ['Fjordside University', 'Other']), 'Saltmarsh University'),
+      fitSchool(field('select', ['', 'Fjordside University', 'Other']), 'Saltmarsh University'),
     ).toEqual({
       kind: 'option',
       option: option('Other'),

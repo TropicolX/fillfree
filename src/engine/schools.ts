@@ -1,6 +1,6 @@
 import { countryCodeOf } from '../bank/standing';
 import type { Field } from '../page/snapshot/fields';
-import { fit, isPlaceholder, OPTION_KINDS, plain, type Fit } from './fit';
+import { fit, OPTION_KINDS, plain, type Fit } from './fit';
 
 /*
  * A school by its name, as a form's list may write it: "Northbay Institute of Technology (NIT)"
@@ -175,6 +175,8 @@ function couldBe(choice: string, school: string): boolean {
         !kindsOfOne.some((kind) => kindsOfOther.includes(kind));
       if (differ) return false;
       const [a, b] = [tellingWords(one), tellingWords(other)];
+      // A list's blank first choice has no words, and is no school.
+      if (a.length === 0) return false;
       return a.every((word) => b.includes(word)) || b.every((word) => a.includes(word));
     }),
   );
@@ -233,16 +235,15 @@ export function fitSchool(field: Field, school: string): Fit | undefined {
   if (field.locked || school.trim() === '' || !OPTION_KINDS.has(field.kind)) {
     return fit(field, school);
   }
-  const options = field.options.filter((option) => !isPlaceholder(option));
-  const labels = options.map(({ label }) => label);
+  const labels = field.options.map(({ label }) => label);
   const same = schoolAmong(labels, school);
-  const chosen = same === undefined ? undefined : options[same];
+  const chosen = same === undefined ? undefined : field.options[same];
   if (chosen !== undefined) return { kind: 'option', option: chosen, sure: true };
   if (field.kind === 'combobox') {
     return { kind: 'text', text: school.trim(), sure: true, school: true };
   }
   const at = mayBeListed(labels, school) ? undefined : otherAmong(labels);
-  const other = at === undefined ? undefined : options[at];
+  const other = at === undefined ? undefined : field.options[at];
   return other === undefined
     ? undefined
     : { kind: 'option', option: other, sure: false, other: true };

@@ -188,6 +188,19 @@ describe('a school in a searched list', () => {
   });
 });
 
+describe('a school in a list whose wrapper is the combobox', () => {
+  it('is left alone where the box inside is locked', async () => {
+    const root = document.createElement('div');
+    root.innerHTML = `
+      <span id="asks">School</span>
+      <div role="combobox" aria-labelledby="asks" aria-expanded="false"><input readonly></div>`;
+    document.body.append(root);
+    const { result, took } = await choose(root, 'University of Ystad');
+    expect(result).toEqual({ done: false, why: 'locked' });
+    expect(took).toBe(0);
+  });
+});
+
 describe('a school in a list asked as a button', () => {
   /** Shows all its choices once it's pressed. */
   function button(choices: readonly string[]) {
