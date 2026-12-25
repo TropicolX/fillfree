@@ -23,9 +23,9 @@ function words() {
   document.body.append(host);
   const shown = createRoot(host);
   root = shown;
-  const show = (sent: number, goal: number | null) => {
+  const show = (sent: number, goal: number | null, total?: number) => {
     flushSync(() => {
-      shown.render(createElement(WeekWords, { sent, goal }));
+      shown.render(createElement(WeekWords, { sent, goal, ...(total && { total }) }));
     });
   };
   return { host, show };
@@ -41,6 +41,21 @@ it('says the week every week: with none sent, that none has gone yet', () => {
   expect(host.textContent).toBe('0 of 10 sent this week');
   show(10, 10);
   expect(host.textContent).toBe('Goal met: 10 of 10 sent this week');
+});
+
+it('goes on from the search’s total where that’s said before it', () => {
+  const { host, show } = words();
+  show(0, null, 14);
+  expect(host.textContent).toBe('none yet this week');
+  show(2, null, 14);
+  expect(host.textContent).toBe('2 this week');
+  show(2, 10, 14);
+  expect(host.textContent).toBe('2 of 10 this week');
+  show(1, null, 1);
+  expect(host.textContent).toBe('this week');
+  // Nothing sent ever, so nothing's said before it.
+  show(0, null, 0);
+  expect(host.textContent).toBe('None sent yet this week');
 });
 
 it('moves its count as one more goes or one is undone, the words staying', async () => {

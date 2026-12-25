@@ -8,7 +8,14 @@ import { HeadWays, PageHead } from '../PageHead';
 import { WeekWords } from '../WeekWords';
 import type { Card } from './board';
 import { CSV_TYPES } from './csv-table';
-import { COUNTED_WORDS, countedOf, nextWords, offerSentence, offerWords } from './head-words';
+import {
+  COUNTED_WORDS,
+  countedOf,
+  nextWords,
+  offerSentence,
+  offerWords,
+  sentSoFar,
+} from './head-words';
 import { firstDayOf, sentInWeek, weekByDay } from './weekly-goal';
 import { OfferLine } from './OfferLine';
 import type { HeadGoal } from './WeeklyGoal';
@@ -125,6 +132,8 @@ export function ApplicationsHead({
   const sent = sentInWeek(shown, now, firstDay);
   const days = weekByDay(shown, now, firstDay);
   const { counted, count } = countedOf(shown);
+  // Its own line says how many were ever sent where none is in play.
+  const total = counted === 'sent' ? 0 : sentSoFar(shown);
   return (
     <PageHead
       title="Applications"
@@ -146,7 +155,8 @@ export function ApplicationsHead({
           : offerSentence(shown, now, offers.more)
       }
       progress={{
-        words: <WeekWords sent={sent} goal={set} />,
+        words: <WeekWords sent={sent} goal={set} total={total} />,
+        total,
         bar: set === null ? undefined : { done: sent, of: set },
         days,
         link: goal?.link,

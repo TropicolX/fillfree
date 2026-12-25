@@ -35,6 +35,8 @@ const sent = (id: string, at: number): Card => ({
 });
 const THIS_WEEK = sent('a1', NOW);
 const LAST_WEEK = sent('a2', weekOf(NOW, firstDayOf()).from - 2 * 24 * 60 * 60 * 1000);
+/** One saved to apply to, which hasn't gone. */
+const SAVED: Card = { ...sent('a0', NOW), stage: 'saved', day: { sent: false, at: NOW } };
 
 type Read = readonly Card[] | 'unread' | undefined;
 
@@ -62,7 +64,9 @@ function Week({ board, goals }: { board: Live<Read>; goals: GoalServices }) {
   return createElement(
     'output',
     { 'data-days': JSON.stringify(counted?.days ?? null) },
-    counted === undefined ? 'none' : JSON.stringify({ sent: counted.sent, goal: counted.goal }),
+    counted === undefined
+      ? 'none'
+      : JSON.stringify({ sent: counted.sent, total: counted.total, goal: counted.goal }),
   );
 }
 
@@ -79,7 +83,7 @@ const week = () => page.getByRole('status');
 
 describe('the week the Jobs head counts', () => {
   it('counts the week’s sent applications against the goal once read, and again', async () => {
-    const { board, change } = boardOf([THIS_WEEK, LAST_WEEK]);
+    const { board, change } = boardOf([THIS_WEEK, LAST_WEEK, SAVED]);
     let give: (goal: number) => void = () => undefined;
     show(
       board,
@@ -91,9 +95,9 @@ describe('the week the Jobs head counts', () => {
     expect(week().element().textContent).toBe('none');
 
     give(3);
-    await expect.element(week()).toHaveTextContent('{"sent":1,"goal":3}');
+    await expect.element(week()).toHaveTextContent('{"sent":1,"total":2,"goal":3}');
     change([THIS_WEEK, LAST_WEEK, sent('a3', NOW)]);
-    await expect.element(week()).toHaveTextContent('{"sent":2,"goal":3}');
+    await expect.element(week()).toHaveTextContent('{"sent":2,"total":3,"goal":3}');
   });
 
   it('counts nothing until the applications are read, or where they can’t be', async () => {
@@ -112,12 +116,12 @@ describe('the week the Jobs head counts', () => {
     expect(week().element().textContent).toBe('none');
 
     change([THIS_WEEK]);
-    await expect.element(week()).toHaveTextContent('{"sent":1,"goal":3}');
+    await expect.element(week()).toHaveTextContent('{"sent":1,"total":1,"goal":3}');
   });
 
   it('counts the week day by day too, from its first day, for the head to draw', async () => {
     show(boardOf([THIS_WEEK, LAST_WEEK]).board, () => Promise.resolve(null));
-    await expect.element(week()).toHaveTextContent('{"sent":1,"goal":null}');
+    await expect.element(week()).toHaveTextContent('{"sent":1,"total":2,"goal":null}');
     const firstDay = firstDayOf();
     // As 1 (Monday) to 7 (Sunday), where `getDay` has Sunday as 0.
     const weekday = new Date(NOW).getDay() || 7;
@@ -134,7 +138,7 @@ describe('the week the Jobs head counts', () => {
     restore = setLogSink((level, message) => logged.push({ level, message }));
     for (const read of [() => Promise.resolve(null), () => Promise.reject(new Error('closed'))]) {
       show(boardOf([THIS_WEEK, LAST_WEEK]).board, read);
-      await expect.element(week()).toHaveTextContent('{"sent":1,"goal":null}');
+      await expect.element(week()).toHaveTextContent('{"sent":1,"total":2,"goal":null}');
       root?.unmount();
       document.body.replaceChildren();
     }

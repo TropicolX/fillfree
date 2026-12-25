@@ -58,6 +58,26 @@
   text-underline-offset: var(--link-underline-offset);
 }
 
+/* The same in one line, over a page with something on it: the step to do next at its end, and the
+   others, once they're asked for, under it. */
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-5);
+
+  /* Round the button at its end, and the same once it's open. */
+  border-radius: calc(var(--target) / 2 + var(--space-2));
+  background: var(--canvas);
+}
+
+.strip > .then {
+  flex: 1 0 100%;
+  padding-block-end: var(--space-2);
+}
+
 .chevron {
   flex: none;
   width: var(--space-4);

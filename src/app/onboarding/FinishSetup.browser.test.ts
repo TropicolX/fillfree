@@ -38,13 +38,13 @@ const leftAt = (step: string | null, done: readonly string[], completed: number 
   }) as unknown as Settings;
 
 /** The box, as wide as the Jobs page's list at 1280, or as `width` says. */
-function shown(settings: Settings, width = 966) {
+function shown(settings: Settings, width = 966, line = false) {
   const host = document.createElement('div');
   host.style.width = `${String(width)}px`;
   document.body.append(host);
   root = createRoot(host);
   flushSync(() => {
-    root?.render(createElement(FinishSetup, { settings }));
+    root?.render(createElement(FinishSetup, { settings, line }));
   });
 }
 
@@ -109,6 +109,45 @@ describe('“Finish setting up” on the dashboard', () => {
     );
     const box = region().element();
     expect(box.scrollWidth).toBe(box.clientWidth);
+  });
+
+  it('is one line over a page with something on it, the others a press away', async () => {
+    shown(leftAt('profile', ['resume', 'ai']), 966, true);
+    await expect.element(region().getByText('2 of 6 done')).toBeVisible();
+    const next = region().getByRole('link', { name: 'Check your profile' });
+    expect(stepsLinked()).toEqual([['Check your profile', '#/profile']]);
+    const box = () => region().element().getBoundingClientRect();
+    // The button and the space round it, and no more.
+    expect(box().height).toBe(60);
+    expect(box().right - next.element().getBoundingClientRect().right).toBeCloseTo(8, 2);
+
+    const rest = region().getByRole('button', { name: /the rest$/u });
+    await expect.element(rest).toHaveTextContent('Show the rest');
+    await expect.element(rest).toHaveAttribute('aria-expanded', 'false');
+    await rest.click();
+    await expect.element(rest).toHaveTextContent('Hide the rest');
+    await expect.element(rest).toHaveAttribute('aria-expanded', 'true');
+    expect(stepsLinked()).toEqual([
+      ['Check your profile', '#/profile'],
+      ['Answer once', '#/answers'],
+      ['Pin it', '#/pin'],
+      ['Practice run', '#/practice'],
+    ]);
+    const then = region().getByText(/^Then/u).element();
+    expect(rest.element().getAttribute('aria-controls')).toBe(then.id);
+    expect(then.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      next.element().getBoundingClientRect().bottom,
+    );
+    await rest.click();
+    expect(stepsLinked()).toHaveLength(1);
+    expect(box().height).toBe(60);
+  });
+
+  it('as a line has nothing to show with one step left, and keeps to a narrow page', async () => {
+    shown(leftAt('ai', ['resume', 'ai', 'profile', 'answers', 'practice']), 320, true);
+    await expect.element(region().getByText('5 of 6 done')).toBeVisible();
+    expect(region().getByRole('button').elements()).toHaveLength(0);
+    expect(region().element().scrollWidth).toBe(region().element().clientWidth);
   });
 
   it('isn’t there once onboarding is done', async () => {

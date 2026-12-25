@@ -77,6 +77,9 @@ test('what opens over the pages passes axe’s WCAG 2.2 A and AA rules, in light
     expect.soft(await violations(page), `a job’s resume, ${colorScheme}`).toEqual([]);
 
     await openPage(page, extensionId, 'jobs', true);
+    await page.getByRole('button', { name: 'Show the rest' }).click();
+    await expect(page.getByRole('button', { name: 'Hide the rest' })).toBeVisible();
+    expect.soft(await violations(page), `the setup left, ${colorScheme}`).toEqual([]);
     await page.getByText('Dock Scheduler', { exact: true }).first().click();
     await expect(page.getByRole('article', { name: 'Dock Scheduler' })).toBeVisible();
     expect.soft(await violations(page), `a job’s detail, ${colorScheme}`).toEqual([]);

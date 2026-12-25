@@ -72,7 +72,7 @@ test('the panel’s quiet page shows the search, kept read, each row opening its
   await head.getByRole('button', { name: 'Set a weekly goal' }).click();
   await page.keyboard.type('3');
   await page.keyboard.press('Enter');
-  await expect(head.getByText('1 of 3 sent this week')).toBeVisible();
+  await expect(head.getByText('1 of 3 this week')).toBeVisible();
   await expect(search.getByText(/^2 in play\s·\s1 of 3 sent this week$/u)).toBeVisible();
 
   const opened = context.waitForEvent('page');

@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 import { page } from 'vitest/browser';
 import '../ui/fonts.css';
 import '../ui/tokens.css';
@@ -18,7 +18,7 @@ import brand from '../ui/components/brand-fields.module.css';
 import { withMotion } from '../ui/browser-test-motion';
 import { Button } from '../ui/components/Button';
 import styles from './page-head.module.css';
-import { HeadWays, PageHead } from './PageHead';
+import { HeadWays, PageBody, PageFrameContext, PageHead } from './PageHead';
 
 /* A working page's head: the full head and the band, and its ways to start as the head draws them. */
 
@@ -212,20 +212,23 @@ describe('a head’s picture', () => {
   );
 });
 
+type Progress = Parameters<typeof PageHead>[0]['progress'];
+type More = Partial<Parameters<typeof PageHead>[0]>;
+
 /** A band's head with the week's progress: its words, and its days or its goal's bar. */
-function weekHead(progress: Parameters<typeof PageHead>[0]['progress']) {
+function weekHead(progress: Progress, more: More = {}) {
   const host = document.createElement('div');
   host.style.width = '1024px';
   document.body.append(host);
   root = createRoot(host);
-  weekAgain(progress);
+  weekAgain(progress, more);
   return host;
 }
 
 /** The same head drawn again with the week as it is now. */
-function weekAgain(progress: Parameters<typeof PageHead>[0]['progress']) {
+function weekAgain(progress: Progress, more: More = {}) {
   flushSync(() => {
-    root?.render(createElement(PageHead, { title: 'Applications', progress, band: true }));
+    root?.render(createElement(PageHead, { title: 'Applications', progress, band: true, ...more }));
   });
 }
 
@@ -347,5 +350,86 @@ describe('a head’s week', () => {
       ['', 'upcoming', false],
       ['', 'upcoming', false],
     ]);
+  });
+});
+
+describe('where a head’s week goes', () => {
+  const WEEK = {
+    words: '1 of 3 this week',
+    total: 14,
+    bar: { done: 1, of: 3 },
+  };
+  const SEARCH = { search: createElement('input', { 'aria-label': 'Search' }) };
+  const boxOf = (host: HTMLElement, name: string) => {
+    const found = host.querySelector(`.${styles[name] ?? ''}`);
+    if (found === null) throw new Error(`No ${name}.`);
+    return found.getBoundingClientRect();
+  };
+
+  it('is at the band’s end over a search, where another page has its ways', async () => {
+    onTestFinished(() => page.viewport(414, 896));
+    await page.viewport(1280, 900);
+    const host = weekHead(WEEK, { ...SEARCH, line: '3 fit you well.' });
+    await expect.element(page.getByText('3 fit you well.')).toBeVisible();
+    expect(boxOf(host, 'progress').left).toBeGreaterThan(boxOf(host, 'says').right);
+    // Then the search, across the band under both.
+    expect(boxOf(host, 'search').top).toBeGreaterThan(boxOf(host, 'progress').bottom);
+    expect(boxOf(host, 'search').width).toBeGreaterThan(boxOf(host, 'says').width);
+  });
+
+  it('is under the head’s words with no search, or where the band’s end has its ways', async () => {
+    onTestFinished(() => page.viewport(414, 896));
+    await page.viewport(1280, 900);
+    const ways = {
+      children: createElement(Button, { variant: 'cta', children: 'Add an application' }),
+    };
+    for (const more of [{}, ways, { ...SEARCH, ...ways }]) {
+      const host = weekHead(WEEK, { ...more, line: '3 in play.' });
+      await expect.element(page.getByText('3 in play.')).toBeVisible();
+      expect(boxOf(host, 'progress').top).toBeGreaterThan(boxOf(host, 'line').bottom);
+      expect(boxOf(host, 'progress').left).toBeCloseTo(boxOf(host, 'line').left, 0);
+      // Its bar first, then what it says, though that's read first.
+      expect(boxOf(host, 'progressWords').left).toBeGreaterThan(boxOf(host, 'bar').right);
+      root?.unmount();
+      document.body.replaceChildren();
+    }
+  });
+
+  it('says how many were ever sent only once one has', async () => {
+    const host = weekHead({ ...WEEK, total: 14 });
+    await expect.element(page.getByText('1 of 3 this week')).toBeVisible();
+    expect(host.textContent).toContain('14 sent so far, 1 of 3 this week');
+    weekAgain({ ...WEEK, words: 'None sent yet this week', total: 0 });
+    expect(host.textContent).toContain('None sent yet this week');
+    expect(host.textContent).not.toContain('so far');
+  });
+});
+
+describe('a page’s body', () => {
+  it('tells the notice at its top whether the page has anything on it yet', async () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    root = createRoot(host);
+    const show = (empty?: boolean) => {
+      flushSync(() => {
+        root?.render(
+          createElement(
+            PageFrameContext.Provider,
+            {
+              value: {
+                heading: null,
+                title: () => () => undefined,
+                notice: (nothing) => (nothing ? 'All six steps' : 'One line'),
+              },
+            },
+            createElement(PageBody, empty === undefined ? null : { empty }, ' over the page'),
+          ),
+        );
+      });
+    };
+    show(true);
+    await expect.element(page.getByText('All six steps over the page')).toBeVisible();
+    show();
+    await expect.element(page.getByText('One line over the page')).toBeVisible();
   });
 });

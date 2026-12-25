@@ -411,7 +411,7 @@ export function JobsPage({
     return (
       <>
         <PageHead title="Jobs" counting band />
-        <PageBody>
+        <PageBody reading>
           <Rows waiting="Loading your jobs" />
         </PageBody>
       </>
@@ -469,7 +469,7 @@ export function JobsPage({
           sentence="Every 20 minutes, fillfree fills this from the job boards you pick."
           picture={<BrandFields still />}
         />
-        <PageBody>
+        <PageBody empty>
           <EmptyFeed employers={employers} />
         </PageBody>
       </>

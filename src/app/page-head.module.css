@@ -85,6 +85,14 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The words, and any link about them under them, after the bar though they're read first. */
+.beside {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  order: 1;
+}
+
 .progressWords {
   margin: 0;
 }
@@ -212,6 +220,63 @@
   flex: 0 1 auto;
   align-self: center;
   margin-block-start: 0;
+}
+
+/* The week at the band's end, where the band has no ways: a line of its own under what the head
+   says, until there's room beside it. */
+.head[data-band] .progress[data-at-end] {
+  flex: 1 0 100%;
+  margin-block-start: calc(var(--space-2) - var(--space-5));
+}
+
+/* With room, a column as wide as its bar: how many were ever sent as a job's page draws its figure,
+   the bar, then the week. Its words' parts are the column's own, the comma between them only read. */
+@media (width >= 1200px) {
+  .head[data-band] .progress[data-at-end] {
+    position: relative;
+    flex: 0 0 var(--head-bar-width);
+    flex-flow: column nowrap;
+    gap: var(--space-1-5);
+    align-items: stretch;
+    align-self: center;
+    margin-block-start: 0;
+  }
+
+  .progress[data-at-end] :is(.beside, .progressWords) {
+    display: contents;
+  }
+
+  .progress[data-at-end] .bar {
+    flex: none;
+    order: 1;
+  }
+
+  .progress[data-at-end] .total {
+    color: var(--brand-text);
+    font: var(--type-step-lead);
+  }
+
+  .progress[data-at-end] .totalCount {
+    font: var(--type-head-band);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: var(--type-step-tracking);
+  }
+
+  .progress[data-at-end] .then {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+
+  .progress[data-at-end] .now {
+    order: 2;
+  }
+
+  .progress[data-at-end] .now::first-letter {
+    text-transform: uppercase;
+  }
 }
 
 /* A search is too wide for the band's end: it goes under the words, across the band. */

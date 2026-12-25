@@ -72,7 +72,8 @@ export function JobsHead({
   const from = `from ${boardsCount}`;
   const yours = fit?.named === undefined ? 'your profile' : `your ${fit.named} profile`;
   const progress: HeadProgress | undefined = week && {
-    words: <WeekWords sent={week.sent} goal={week.goal} />,
+    words: <WeekWords {...week} />,
+    total: week.total,
     bar: week.goal === null ? undefined : { done: week.sent, of: week.goal },
     days: week.days,
   };

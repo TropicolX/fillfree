@@ -45,6 +45,10 @@ const COUNTED_SENTENCE: Record<Counted, string> = {
   withdrawn: 'Withdrawn before they were sent.',
 };
 
+/** How many have been sent: a day they went, or a stage that says they did. */
+export const sentSoFar = (cards: readonly Pick<Card, 'stage' | 'day'>[]): number =>
+  cards.filter(({ stage, day }) => day.sent || SENT.has(stage)).length;
+
 /**
  * What the line counts, and how many: the applications in play, else those sent (a day they went,
  * or a stage that says they did, as the tracker counts them), else those saved, else those
@@ -56,7 +60,7 @@ export function countedOf(cards: readonly Pick<Card, 'stage' | 'day'>[]): {
 } {
   const play = cards.filter(({ stage }) => OPEN.has(stage)).length;
   if (play > 0) return { counted: 'play', count: play };
-  const sent = cards.filter(({ stage, day }) => day.sent || SENT.has(stage)).length;
+  const sent = sentSoFar(cards);
   if (sent > 0) return { counted: 'sent', count: sent };
   const saved = cards.filter(({ stage }) => stage === 'saved').length;
   if (saved > 0) return { counted: 'saved', count: saved };
@@ -158,6 +162,26 @@ export function weekWords(
 
 /** Said where none is sent yet, on a head that says the week every week. */
 export const NONE_SENT = 'None sent yet this week';
+
+/**
+ * The week after the search's total ("14 sent so far, 2 this week"; DESIGN 7, "The week with the
+ * search's total"), as the words before its count and after it: "none yet this week", "2 of 10
+ * this week", "10 of 10 this week, goal met"; and where every one went this week, that they did.
+ */
+export function weekAfterTotal(
+  total: number,
+  sent: number,
+  goal: number | null,
+  locale = writtenIn(),
+): WeekParts | string {
+  if (goal !== null) {
+    const met = sent >= goal ? ', goal met' : '';
+    return { before: '', sent, after: ` of ${goal.toLocaleString(locale)} this week${met}` };
+  }
+  if (sent === 0) return 'none yet this week';
+  if (sent === total) return total === 1 ? 'this week' : 'all this week';
+  return { before: '', sent, after: ' this week' };
+}
 
 /** A step's words to fit the sentence: cut at a word with "…", and with no stop of their own. */
 function stepWords(words: string): string {

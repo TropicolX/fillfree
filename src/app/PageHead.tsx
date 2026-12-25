@@ -8,6 +8,7 @@ import {
 } from 'react';
 import type { WeekDays as Week } from './applications/weekly-goal';
 import { TargetBar, useFilling } from '../ui/components/Progress';
+import { Tally } from '../ui/components/Tally';
 import styles from './page-head.module.css';
 import { WeekDays } from './WeekDays';
 
@@ -33,8 +34,11 @@ export interface PageFrame {
    * with the thing"); what it returns takes it back.
    */
   title: (element: HTMLHeadingElement) => () => void;
-  /** What the dashboard shows at the top of the page's body, where something is due. */
-  notice?: ReactNode;
+  /**
+   * What the dashboard shows at the top of the page's body, where something is due, given whether
+   * the page is `empty`, with nothing on it yet.
+   */
+  notice?: ((empty: boolean) => ReactNode) | undefined;
 }
 
 export const PageFrameContext = createContext<PageFrame | undefined>(undefined);
@@ -68,6 +72,11 @@ export function useThingTitle(own?: Ref<HTMLHeadingElement>): RefCallback<HTMLHe
 export interface HeadProgress {
   /** What's done, in words: "2 of 10 sent this week", its count drawn to move where it can. */
   words: ReactNode;
+  /**
+   * How many were ever sent, said before the words, which go on from it: "14 sent so far, none yet
+   * this week"; none, and nothing's said of it.
+   */
+  total?: number | undefined;
   /** Its bar, where there's a target: how many are done, of how many. */
   bar?: { done: number; of: number } | undefined;
   /** The week day by day, drawn in the bar's place where there's no target. */
@@ -122,6 +131,46 @@ export function PageHead({
   const days = progress?.days;
   const todayDone = days === undefined ? undefined : Number((days.sent[days.today] ?? 0) > 0);
   const todayFills = useFilling(todayDone) !== undefined;
+  // Over a search, at the band's end, where another page has its ways (DESIGN 7, "The week with the
+  // search's total").
+  const atEnd = band && search !== undefined && children === undefined;
+  const far =
+    progress !== undefined &&
+    (progress.form ?? (
+      <div className={styles['progress']} data-at-end={atEnd || undefined}>
+        <div className={styles['beside']}>
+          <p className={styles['progressWords']}>
+            {progress.total !== undefined && progress.total > 0 && (
+              <>
+                <span className={styles['total']}>
+                  <span className={styles['totalCount']}>
+                    <Tally count={progress.total} />
+                  </span>{' '}
+                  sent so far
+                </span>
+                <span className={styles['then']}>, </span>
+              </>
+            )}
+            <span className={styles['now']}>{progress.words}</span>
+          </p>
+          {progress.link}
+        </div>
+        {progress.bar !== undefined ? (
+          <div className={styles['bar']}>
+            <TargetBar {...progress.bar} {...(filling === undefined ? {} : { filling })} />
+          </div>
+        ) : (
+          progress.days !== undefined && (
+            <div className={styles['bar']}>
+              <WeekDays
+                {...progress.days}
+                {...(todayFills ? { filling: progress.days.today } : {})}
+              />
+            </div>
+          )
+        )}
+      </div>
+    ));
   return (
     <header className={styles['head']} data-surface="brand" data-band={band || undefined}>
       <div className={styles['words']}>
@@ -136,28 +185,9 @@ export function PageHead({
           )}
           {sentence !== undefined && <p className={styles['sentence']}>{sentence}</p>}
           {standing !== undefined && <p className={styles['standing']}>{standing}</p>}
-          {progress !== undefined &&
-            (progress.form ?? (
-              <div className={styles['progress']}>
-                {progress.bar !== undefined ? (
-                  <div className={styles['bar']}>
-                    <TargetBar {...progress.bar} {...(filling === undefined ? {} : { filling })} />
-                  </div>
-                ) : (
-                  progress.days !== undefined && (
-                    <div className={styles['bar']}>
-                      <WeekDays
-                        {...progress.days}
-                        {...(todayFills ? { filling: progress.days.today } : {})}
-                      />
-                    </div>
-                  )
-                )}
-                <p className={styles['progressWords']}>{progress.words}</p>
-                {progress.link}
-              </div>
-            ))}
+          {!atEnd && far}
         </div>
+        {atEnd && far}
         {children !== undefined && <div className={styles['action']}>{children}</div>}
         {search !== undefined && <div className={styles['search']}>{search}</div>}
       </div>
@@ -211,6 +241,8 @@ export function PageBody({
   plain,
   one,
   hidden = false,
+  empty = false,
+  reading = false,
 }: {
   children?: ReactNode;
   /** The page's name, as the rail says it. */
@@ -218,6 +250,10 @@ export function PageBody({
   /** The page's name, as the rail says it, said and not drawn. */
   one?: string;
   hidden?: boolean;
+  /** Whether the page has nothing on it yet, for the notice to say more. */
+  empty?: boolean;
+  /** While what's on the page is read: the notice waits to know whether it's empty. */
+  reading?: boolean;
 }) {
   const frame = useContext(PageFrameContext);
   const name = plain ?? one;
@@ -232,7 +268,7 @@ export function PageBody({
           {name}
         </h1>
       )}
-      {one === undefined && frame?.notice}
+      {one === undefined && !reading && frame?.notice?.(empty)}
       {children}
     </div>
   );

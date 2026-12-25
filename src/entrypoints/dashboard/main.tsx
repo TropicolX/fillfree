@@ -788,7 +788,7 @@ async function start() {
             <CountedIn.Provider value={totals}>
               <Shell
                 pages={pages}
-                notice={<FinishSetup settings={settings} />}
+                notice={(empty) => <FinishSetup settings={settings} line={!empty} />}
                 fresh={fresh}
                 waiting={waiting}
                 ask={ask}
