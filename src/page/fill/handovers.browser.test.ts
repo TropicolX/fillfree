@@ -125,6 +125,37 @@ describe('whether the application went', () => {
     expect(sentOf(document)).toBe('sent');
   });
 
+  it('went where a sentence says so under a heading in the employer’s own words, the form gone', () => {
+    // As a board's own page is built, with a heading that only thanks them for their interest.
+    page(`<main><h1>Thank you for your interest in Northwind Freight!</h1>
+      <p>Your application has been received. <span>If we see a match, we’ll be in touch.</span></p>
+      <a href="#jobs">View more jobs</a></main>
+      <footer><form><input type="email" aria-label="Email"><button>Send me news</button></form></footer>`);
+    expect(sentOf(document)).toBe('sent');
+
+    page(
+      `<h2>Success</h2><div>Your application was successfully submitted. Goodbye for now.</div>`,
+    );
+    expect(sentOf(document)).toBe('sent');
+
+    page(`<h1>Thanks for applying, we’ll write if there’s a match</h1>`);
+    expect(sentOf(document)).toBe('sent');
+
+    page(`<h1>All done</h1><p>We’ve received your application</p>`);
+    expect(sentOf(document)).toBe('sent');
+
+    page(`<h1>All done</h1><p>Thank you for submitting your application to Northwind.</p>`);
+    expect(sentOf(document)).toBe('sent');
+  });
+
+  it('went where the board has moved to the page it thanks them on, whatever that page says', () => {
+    page(`<h1>Bedankt voor je interesse in Northwind!</h1><form><input aria-label="Email"></form>`);
+    const job = 'https://job-boards.greenhouse.io/northwindfreight/jobs/4417702';
+
+    expect(sentOf(document, `${job}/confirmation`)).toBe('sent');
+    expect(sentOf(document, job)).toBe('unknown');
+  });
+
   it('didn’t where the form is back with a question marked wrong or an alert', () => {
     page(`<form><input aria-label="Email" aria-invalid="true"><button>Submit</button></form>`);
     expect(sentOf(document)).toBe('not-sent');
@@ -137,12 +168,42 @@ describe('whether the application went', () => {
     page(`<form><input aria-label="Email"><button>Submit</button></form><div role="alert"></div>`);
     expect(sentOf(document)).toBe('unknown');
 
+    // A last step whose one control is Submit, in a footer or a header of the form's own.
+    for (const row of ['footer', 'header']) {
+      page(`<p>Thank you for applying to Northwind. Check your answers before you send them.</p>
+        <form><${row}><button>Submit application</button></${row}></form>`);
+      expect(sentOf(document), row).toBe('unknown');
+    }
+
     // A form's own paragraph can say it; only a heading or an announcement counts.
     page(`<form><p>Once your application has been submitted, we'll be in touch.</p>
       <input aria-label="Email"></form><h1 hidden>Application submitted</h1>`);
     expect(sentOf(document)).toBe('unknown');
 
     page(`<h1>Thank you for your interest in Northwind</h1><p>Apply below.</p>`);
+    expect(sentOf(document)).toBe('unknown');
+
+    // A sentence counts only with nothing left to fill in or send, and only of what's done.
+    page(`<p>Your application has been received.</p><input aria-label="Phone">`);
+    expect(sentOf(document)).toBe('unknown');
+
+    page(`<p>Thank you for applying. Check your answers.</p><button>Submit application</button>`);
+    expect(sentOf(document)).toBe('unknown');
+
+    page(`<h1>How we hire</h1><p>Once your application has been received, we’ll be in touch.</p>
+      <p>As soon as we’ve received your application, a person reads it.</p>`);
+    expect(sentOf(document)).toBe('unknown');
+
+    // Nor a heading about what's to come, over the form it's still to be sent from.
+    for (const heading of [
+      'What happens once your application is submitted?',
+      'After we’ve received your application',
+    ]) {
+      page(`<h3>${heading}</h3><form><input aria-label="Email"><button>Submit</button></form>`);
+      expect(sentOf(document), heading).toBe('unknown');
+    }
+
+    page(`<h1>One moment</h1><p hidden>Your application has been received.</p>`);
     expect(sentOf(document)).toBe('unknown');
   });
 });

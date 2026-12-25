@@ -1,4 +1,7 @@
+import { thanksAt } from '../../boards/posting';
+import { isControl } from '../snapshot/controls';
 import { rendered } from '../snapshot/rendered';
+import { sendingPress } from './actions';
 
 /*
  * What a page puts in the way that only the person gets past, and whether an application went
@@ -21,9 +24,18 @@ const CHECK_FRAMES = [
 /** The least a check's frame is drawn, each way, when a person has something to do in it. */
 const DRAWN = 40;
 
-/** Words a page says only once the application went. */
+/** Words a heading or an announcement says only once the application went. */
 const WENT =
-  /\b(thanks? (you )?for (applying|your application)|application (has been |was )?(submitted|received|sent)|we('ve| have) received your application)\b/i;
+  /\b(thanks? (you )?for (applying|(submitting )?your application)|application (has been |was |is )?(successfully )?(submitted|received|sent)|we('ve| have)? (successfully )?received your application)\b/i;
+/** The same, as a sentence of its own says it: whose application, and that it went. */
+const WENT_IN_FULL =
+  /\b(thanks? (you )?for (applying|(submitting )?your application)|your application (has been|was|is) (successfully )?(submitted|received|sent)|we('ve| have)? (successfully )?received your application)\b/i;
+/** Words that, before it, make it about what's still to come: "Once your application has been…". */
+const TO_COME = /\b(once|when|whenever|after|if|until|till|unless|before|as soon as)\b/i;
+/** Round what a page is about: a sign-up in a site's footer asks nothing of the application. */
+const ROUND = 'nav, [role="navigation"], [role="banner"], [role="contentinfo"]';
+/** What a header or a footer in it is part of, not the site's own: a form's row of buttons, say. */
+const PART = 'main, article, aside, section, form, dialog, [role="dialog"]';
 /** Words a page asks with when an email must be verified first. */
 const VERIFY =
   /\b((verify|confirm) your email|check your (email|inbox)|we('ve)? sent (you )?(a|an|the) (code|link|email))\b/i;
@@ -111,13 +123,53 @@ export function blockerOf(page: Document): Blocker | undefined {
 }
 
 /**
- * Whether the application went, as the page shows it after its submit was pressed: words that
- * say so ('sent'); the form back with a question marked wrong or an alert ('not-sent'); or
- * nothing that says ('unknown').
+ * Whether a sentence of these words says the application went, as `went` reads it: of what's done,
+ * not of what's to come ("What happens once your application is submitted?"). Words after it
+ * change nothing: "Thanks for applying, we'll write if there's a match".
  */
-export function sentOf(page: Document): Sent {
-  const words = said(page);
-  if (words.some((each) => WENT.test(each))) return 'sent';
+const saysIt = (went: RegExp, words: string): boolean =>
+  words
+    .replaceAll('’', "'")
+    .split(/\n+|(?<=[.!?])\s+/)
+    .some((sentence) => {
+      const found = went.exec(sentence);
+      return found !== null && !TO_COME.test(sentence.slice(0, found.index));
+    });
+
+/** Whether these words, as a heading or an announcement has them, say the application went. */
+export const saysWent = (words: string) => saysIt(WENT, words);
+
+/** Whether an element is round what the page is about, in the site's navigation, header or footer. */
+function isRound(element: Element): boolean {
+  if (element.closest(ROUND) !== null) return true;
+  const end = element.closest('header, footer');
+  return end !== null && end.closest(PART) === null;
+}
+
+/**
+ * Whether a page is the one that thanks the person once the application is in: by its address,
+ * where the board moves there (`thanksAt`); else by a sentence anywhere on it that says so, once
+ * there's nothing left to fill in or send. The employer writes the words, so they can be under a
+ * heading that says only "Thank you for your interest in Northwind!". A form's own words can say
+ * it of what's to come, so a page with a form on it is never read this way.
+ */
+function isThanks(page: Document, address: string): boolean {
+  if (thanksAt(address)) return true;
+  const asks = all(page).some(
+    (element) =>
+      (isControl(element) || sendingPress(element)) && !isRound(element) && seen(element),
+  );
+  if (asks) return false;
+  return saysIt(WENT_IN_FULL, page.body.innerText);
+}
+
+/**
+ * Whether the application went, as the page shows it after its submit was pressed: a heading or an
+ * announcement that says so, or the page that thanks the person for it ('sent'); the form back with
+ * a question marked wrong or an alert ('not-sent'); or nothing that says ('unknown').
+ */
+export function sentOf(page: Document, address = page.location.href): Sent {
+  if (said(page).some(saysWent) || isThanks(page, address)) return 'sent';
   const back = all(page).some(
     (each) =>
       seen(each) &&
