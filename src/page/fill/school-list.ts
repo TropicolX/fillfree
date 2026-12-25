@@ -41,7 +41,7 @@ async function shownFor(
   words: string,
   wanted: (labels: readonly string[]) => number | undefined,
 ): Promise<Element[]> {
-  const answered = typeWords(input, words);
+  const answered = await typeWords(box, input, words);
   const more = waitFor(box, input, siteListOf(input)?.wait ?? LIST_WAIT);
   let looked = false;
   for (;;) {

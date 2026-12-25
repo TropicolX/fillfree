@@ -7,7 +7,7 @@ import type { Fit } from '../../engine/fit';
 import { snapshotOf, type Field } from '../snapshot/fields';
 import { ElementIds } from '../snapshot/ids';
 import { fill as fillIn } from './fill';
-import { listChoices as choicesIn } from './lists';
+import { listChoices as choicesIn, lookUp as lookUpIn } from './lists';
 
 /* Lists and typeaheads on a real page, filled and read the way the page's own code will notice. */
 
@@ -49,6 +49,7 @@ async function onTheClock<T>(work: Promise<T>): Promise<T> {
 
 const fill = (...args: Parameters<typeof fillIn>) => onTheClock(fillIn(...args));
 const listChoices = (...args: Parameters<typeof choicesIn>) => onTheClock(choicesIn(...args));
+const lookUp = (...args: Parameters<typeof lookUpIn>) => onTheClock(lookUpIn(...args));
 
 /** The page read, and one of its fields by what it asks. */
 function read(root: Element) {
@@ -220,11 +221,18 @@ describe('filling a typeahead', () => {
    * typed and shown that many milliseconds later, "Loading..." till then, as Greenhouse's
    * education lists fetch theirs. With `opensOnKeyUp`, as those lists do too, measured: a key
    * coming up opens it, and an Escape sent as a script sends one doesn't shut it; only leaving
-   * the field does.
+   * the field does. With `searchesOpen`, as they do as well: words typed while it's shut open it and
+   * are never searched for.
    */
   function besideList(
     choices: readonly string[],
-    { ignoring = false, label = 'Country of residence', loading = 0, opensOnKeyUp = false } = {},
+    {
+      ignoring = false,
+      label = 'Country of residence',
+      loading = 0,
+      opensOnKeyUp = false,
+      searchesOpen = false,
+    } = {},
   ) {
     const root = page(`
       <div class="field">
@@ -242,6 +250,7 @@ describe('filling a typeahead', () => {
     if (input === null || shown === null || box === null) throw new Error('no list');
     let asked = 0;
     input.addEventListener('input', () => {
+      const wasShut = input.getAttribute('aria-expanded') !== 'true';
       box.querySelector('[role="listbox"]')?.remove();
       const menu = document.createElement('div');
       menu.id = 'where-list';
@@ -270,6 +279,10 @@ describe('filling a typeahead', () => {
       input.setAttribute('aria-expanded', 'true');
       if (loading === 0) {
         draw();
+        return;
+      }
+      if (searchesOpen && wasShut && typed !== '') {
+        menu.innerHTML = NO_OPTIONS;
         return;
       }
       menu.innerHTML = LOADING;
@@ -413,6 +426,21 @@ describe('filling a typeahead', () => {
       done: true,
       value: 'Sweden',
     });
+  });
+
+  it('types again into a list that says it has nothing without looking, as it was shut', async () => {
+    const list = { loading: 300, searchesOpen: true };
+    const root = besideList(['Norway', 'Sweden', 'Switzerland'], list);
+    const { ids, field } = read(root);
+    const where = field('Country of residence');
+
+    // Asked twice, as a card's search is after a run that shut it, then filled.
+    for (const words of ['Sw', 'swi']) {
+      expect((await lookUp(where, words, ids)).map(({ label }) => label)).toEqual(
+        words === 'Sw' ? ['Sweden', 'Switzerland'] : ['Switzerland'],
+      );
+    }
+    expect(await fill(where, text('Norway'), ids)).toEqual({ done: true, value: 'Norway' });
   });
 
   it('gives up on a list still looking after five seconds, and shuts it', async () => {
