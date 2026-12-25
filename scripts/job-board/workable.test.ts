@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Ask } from './ask';
 import type { Held } from './collect';
+import { megabytes, memoryHeld } from './memory.fixture';
 import { fromWorkable, workableFeed, type Feed } from './workable';
 
 /** A job as the feed writes it, each part in a CDATA section. */
@@ -56,7 +57,11 @@ describe('fromWorkable', () => {
     const ask = leading({ AAA1: 'northwind-1', BBB1: 'harbour' });
     const fed = await fromWorkable(
       feedOf(
-        {},
+        {
+          description:
+            '<h2>Requirements</h2><p>5 years of Kotlin at Northwind Freight</p>' +
+            '<h2>Benefits</h2><p>Visa sponsorship</p>',
+        },
         { referencenumber: 'AAA2', title: 'Deckhand' },
         {
           referencenumber: 'BBB1',
@@ -82,11 +87,18 @@ describe('fromWorkable', () => {
             {
               job: 'AAA1',
               title: 'Software Engineer',
-              place: 'Ystad, Skåne, Sweden',
               places: ['Ystad, Skåne, Sweden'],
               countries: ['SE'],
+              regions: [],
+              remote: false,
               postedAt: Date.parse('2027-03-01T09:00:00Z'),
-              posting: [{ markup: '<p>We sail every night.</p>' }],
+              visa: 'yes',
+              asks: {
+                title: ['software', 'engineer'],
+                terms: [{ key: 'kotlin', shown: 'Kotlin', weight: 2, asked: true }],
+                years: 5,
+                languages: [],
+              },
             },
           ],
         },
@@ -98,9 +110,9 @@ describe('fromWorkable', () => {
           jobs: [
             expect.objectContaining({
               job: 'BBB1',
-              place: 'United Kingdom',
+              places: ['United Kingdom'],
               countries: ['GB'],
-              workplace: 'remote',
+              remote: true,
             }) as unknown,
           ],
         },
@@ -114,16 +126,24 @@ describe('fromWorkable', () => {
 
   it('has a job in several places once, with each of them', async () => {
     const fed = await fromWorkable(
-      feedOf({}, { city: 'Lund' }, { city: 'Lund' }, { city: '', state: '', country: 'NO' }),
+      feedOf(
+        { description: '<p>We offer visa sponsorship.</p>' },
+        { city: 'Lund', date: 'Wed, 03 Mar 2027 09:00:00 UTC' },
+        { city: 'Lund' },
+        { city: '', state: '', country: 'NO', remote: 'true' },
+      ),
       NONE,
       leading({ AAA1: 'northwind' }),
     );
     expect(fed.get('workable:northwind')?.jobs).toMatchObject([
       {
         job: 'AAA1',
-        place: 'Ystad, Skåne, Sweden',
         places: ['Ystad, Skåne, Sweden', 'Lund, Skåne, Sweden', 'Norway'],
         countries: ['SE', 'NO'],
+        remote: true,
+        // Each place is posted on its own day: it's as new as the newest.
+        postedAt: Date.parse('2027-03-03T09:00:00Z'),
+        visa: 'yes',
       },
     ]);
   });
@@ -135,8 +155,7 @@ describe('fromWorkable', () => {
       leading({ AAA1: 'northwind' }),
     );
     const [job] = fed.get('workable:northwind')?.jobs ?? [];
-    expect(job).toMatchObject({ place: '', places: [] });
-    expect(job).not.toHaveProperty('countries');
+    expect(job).toMatchObject({ places: [], countries: [], regions: [] });
   });
 
   it('knows an employer again by the jobs held for it, and asks for no other', async () => {
@@ -203,6 +222,31 @@ describe('fromWorkable', () => {
       ['workable:northwind', ['AAA1', 'CCC1']],
       ['workable:northwind-2', ['BBB1']],
     ]);
+  });
+
+  it('keeps the jobs, and lets go of the feed they came in', async () => {
+    async function* long() {
+      for (let at = 0; at < 30; at += 1) {
+        yield part({ referencenumber: `AAA${String(at)}`, postalcode: megabytes(2) });
+        // What's read in one turn is let go only after it.
+        await new Promise(setImmediate);
+      }
+      yield '</source>';
+    }
+    const before = memoryHeld();
+    let held = Infinity;
+    const ask = vi.fn<Ask>(() => {
+      held = memoryHeld() - before;
+      return Promise.resolve({
+        kind: 'answered',
+        data: 'https://apply.workable.com/northwind/j/AAA0',
+      });
+    });
+    const fed = await fromWorkable(() => Promise.resolve(long()), NONE, ask);
+    expect(fed.get('workable:northwind')?.jobs).toHaveLength(30);
+    expect(ask).toHaveBeenCalledOnce();
+    // Of the sixty it came in.
+    expect(held).toBeLessThan(25);
   });
 
   it('is an error where the feed is cut short, or has no job that can be read', async () => {

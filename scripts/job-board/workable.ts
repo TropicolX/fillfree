@@ -1,9 +1,10 @@
 import type { Listed } from '../../src/boards/lookup';
 import { postingAt } from '../../src/boards/posting';
 import { Employer } from '../../src/feed/employer-board';
+import type { BoardJob } from '../../src/job-board/job';
 import { factsOf, momentOf } from '../../src/jobs/facts';
 import { ASKED_BY, type Ask } from './ask';
-import { keyOf, type Held } from './collect';
+import { keyOf, workedOut, type Held } from './collect';
 import { namedInList } from './company';
 import { isSoftware } from './software';
 
@@ -23,13 +24,13 @@ export type Feed = () => Promise<AsyncIterable<string>>;
 /** An employer in the feed, by its own name, and its software jobs. */
 interface InFeed {
   company: string;
-  jobs: Listed[];
+  jobs: BoardJob[];
 }
 
 /** The same, once it's known by its board's name too. */
 export interface Fed {
   employer: Employer;
-  jobs: Listed[];
+  jobs: BoardJob[];
 }
 
 /** Asks for the feed, which Workable gives only compressed. */
@@ -63,9 +64,22 @@ const OURS = 'workable:';
 /** Countries' names, by their codes. */
 const COUNTRIES = new Intl.DisplayNames('en', { type: 'region' });
 
-/** Reads the feed for its software jobs, by employer: a job in several places is in it for each. */
+/** A job with another of its places, from another of its parts: as new as the newest of them. */
+const alsoAt = (one: BoardJob, other: BoardJob): BoardJob => ({
+  ...one,
+  ...((other.postedAt ?? 0) > (one.postedAt ?? 0) && { postedAt: other.postedAt }),
+  places: [...new Set([...one.places, ...other.places])],
+  countries: [...new Set([...one.countries, ...other.countries])],
+  regions: [...new Set([...one.regions, ...other.regions])],
+  remote: one.remote || other.remote,
+});
+
+/**
+ * Reads the feed for its software jobs, by employer: a job in several places is in it for each. Each
+ * is worked out as it comes, as all their postings together would fill the memory (`collect`).
+ */
 async function employersIn(feed: AsyncIterable<string>): Promise<InFeed[]> {
-  const employers = new Map<string, { company: string; jobs: Map<string, Listed> }>();
+  const employers = new Map<string, { company: string; jobs: Map<string, BoardJob> }>();
   let read = 0;
   for await (const part of partsOf(feed)) {
     const title = said(part, 'title');
@@ -82,22 +96,27 @@ async function employersIn(feed: AsyncIterable<string>): Promise<InFeed[]> {
       .join(', ');
     // Two employers can go by one name, and each has a site of its own.
     const key = `${company}\n${said(part, 'website')}`;
-    const employer = employers.get(key) ?? { company, jobs: new Map<string, Listed>() };
+    const employer = employers.get(key) ?? {
+      company: structuredClone(company),
+      jobs: new Map<string, BoardJob>(),
+    };
     employers.set(key, employer);
     const before = employer.jobs.get(job);
-    const countries = [...new Set([...(before?.countries ?? []), ...country])];
-    employer.jobs.set(job, {
+    const listed: Listed = {
       job,
       title,
-      place: before?.place ?? place,
-      places: [...new Set([...(before?.places ?? []), place])].filter((one) => one !== ''),
-      ...(countries.length > 0 && { countries }),
+      place,
+      ...(country.length > 0 && { countries: country }),
       ...factsOf({
         postedAt: momentOf(said(part, 'date')),
         workplace: said(part, 'remote') === 'true' ? 'remote' : undefined,
       }),
-      posting: [{ markup: said(part, 'description') }],
-    });
+      // The same in each of its parts.
+      ...(before === undefined && { posting: [{ markup: said(part, 'description') }] }),
+    };
+    // Copied out: words cut from the feed keep the whole piece they came in.
+    const found = structuredClone(workedOut(listed, company));
+    employer.jobs.set(job, before === undefined ? found : alsoAt(before, found));
   }
   if (read === 0) throw new Error('it had no job in it that could be read');
   return [...employers.values()].map(({ company, jobs }) => ({
