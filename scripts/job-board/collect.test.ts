@@ -164,6 +164,17 @@ describe('collect', () => {
     expect({ gone, failed: [...failed] }).toEqual({ gone: [], failed: [] });
   });
 
+  it('gives them in the order the employers came in, whichever board answers first', async () => {
+    const waits = [30, 20, 10];
+    const ask = vi.fn(async (address: string): Promise<Answer> => {
+      await new Promise((done) => setTimeout(done, waits.shift()));
+      return address === at.brightwater ? list([]) : list({ jobs: [] });
+    });
+    const all = [NORTHWIND, HARBOUR, BRIGHTWATER];
+    const now = await collect(all, new Map(), ask, NOW);
+    expect([...now.held.keys()]).toEqual(all.map(keyOf));
+  });
+
   it('keeps what a board held where it can’t be read, for three days', async () => {
     const recent = held(NOW - 72 * HOUR);
     const before = new Map([

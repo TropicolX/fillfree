@@ -61,7 +61,7 @@ export const softwareJobs = (listed: readonly Listed[]): BoardJob[] =>
 export const keyOf = ({ board, name, eu }: Employer) =>
   `${board}${eu === true ? '.eu' : ''}:${name}`;
 
-/** What came of reading the boards. */
+/** What came of reading the boards, each part in the order the employers came in. */
 export interface Collected {
   /** By each employer's key (`keyOf`): one that's gone isn't there. */
   held: ReadonlyMap<string, Held>;
@@ -71,6 +71,22 @@ export interface Collected {
   failed: ReadonlyMap<string, string>;
 }
 
+/** An employer's software jobs, or why there are none to give. */
+async function read(
+  { board, name, eu }: Employer,
+  ask: (address: string) => Promise<Answer>,
+): Promise<{ jobs: BoardJob[] } | Exclude<Answer, { kind: 'answered' }>> {
+  const at = listAt(board, name, eu === true);
+  if (at === undefined) return { kind: 'failed', why: 'no list to ask for' };
+  // Greenhouse gives a job's offices only with its posting.
+  const answer = await ask(board === 'greenhouse' ? `${at}?content=true` : at);
+  if (answer.kind !== 'answered') return answer;
+  const listed = readList(board, answer.data);
+  return listed === undefined
+    ? { kind: 'failed', why: 'a list in another shape' }
+    : { jobs: softwareJobs(listed) };
+}
+
 /** Reads each employer's board, keeping what it held before where it can't be read. */
 export async function collect(
   employers: readonly Employer[],
@@ -78,32 +94,20 @@ export async function collect(
   ask: (address: string) => Promise<Answer>,
   now = Date.now(),
 ): Promise<Collected> {
+  const answers = await Promise.all(
+    employers.map(async (employer) => ({ key: keyOf(employer), came: await read(employer, ask) })),
+  );
   const held = new Map<string, Held>();
   const gone: string[] = [];
   const failed = new Map<string, string>();
-  await Promise.all(
-    employers.map(async (employer) => {
-      const { board, name, eu } = employer;
-      const key = keyOf(employer);
-      const at = listAt(board, name, eu === true);
-      const answer: Answer =
-        at === undefined
-          ? { kind: 'failed', why: 'no list to ask for' }
-          : // Greenhouse gives a job's offices only with its posting.
-            await ask(board === 'greenhouse' ? `${at}?content=true` : at);
-      if (answer.kind === 'gone') {
-        gone.push(key);
-        return;
-      }
-      const listed = answer.kind === 'answered' ? readList(board, answer.data) : undefined;
-      if (listed !== undefined) {
-        held.set(key, { readAt: now, jobs: softwareJobs(listed) });
-        return;
-      }
-      failed.set(key, answer.kind === 'failed' ? answer.why : 'a list in another shape');
+  for (const { key, came } of answers) {
+    if ('jobs' in came) held.set(key, { readAt: now, jobs: came.jobs });
+    else if (came.kind === 'gone') gone.push(key);
+    else {
+      failed.set(key, came.why);
       const last = before.get(key);
       if (last !== undefined && now - last.readAt <= KEPT_FOR) held.set(key, last);
-    }),
-  );
+    }
+  }
   return { held, gone, failed };
 }
