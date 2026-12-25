@@ -64,17 +64,24 @@ describe('employersIn', () => {
     ]);
   });
 
-  it('keeps a name as it’s written on Lever, which tells “Harbour” from “harbour”', async () => {
-    const pages = ['Harbour', 'harbour'].map((name) => row(`https://jobs.lever.co/${name}`));
-    const { send } = index([
-      ...pages,
-      row('https://jobs.ashbyhq.com/Harbour'),
-      row('https://jobs.ashbyhq.com/harbour'),
-    ]);
+  it('keeps a name as it’s written on the boards that tell “Harbour” from “harbour”', async () => {
+    const hosts = [
+      'jobs.lever.co',
+      'jobs.ashbyhq.com',
+      'apply.workable.com',
+      'job-boards.greenhouse.io',
+    ];
+    const { send } = index(
+      [BEFORE],
+      hosts.flatMap((host) => ['Harbour', 'harbour'].map((name) => row(`https://${host}/${name}`))),
+    );
     expect(await employersIn(CRAWL, send)).toEqual([
       { board: 'lever', name: 'Harbour' },
       { board: 'lever', name: 'harbour' },
       { board: 'ashby', name: 'harbour' },
+      { board: 'workable', name: 'Harbour' },
+      { board: 'workable', name: 'harbour' },
+      { board: 'greenhouse', name: 'harbour' },
     ]);
   });
 
