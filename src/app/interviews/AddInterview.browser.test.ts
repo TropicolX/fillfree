@@ -69,6 +69,8 @@ function show(
   } = {},
 ) {
   const failing = { ...fail };
+  /** What the next change waits for, where the test holds it. */
+  let held = Promise.resolve();
   const board = [...applications];
   const interviews: Listed[] = [];
   const done: string[] = [];
@@ -88,17 +90,18 @@ function show(
     },
     value: () => value,
   };
-  const change = <T>(name: keyof typeof fail | 'undo', of: string, make: () => T) => {
+  const change = async <T>(name: keyof typeof fail | 'undo', of: string, make: () => T) => {
+    await held;
     const left = name === 'undo' ? 0 : (failing[name] ?? 0);
     if (left > 0 && name !== 'undo') {
       failing[name] = left - 1;
-      return Promise.reject(new Error(`The database closed (${name}).`));
+      throw new Error(`The database closed (${name}).`);
     }
     const made = make();
     done.push(`${name} ${of}`);
     value = read();
     for (const each of listeners) each();
-    return Promise.resolve(made);
+    return made;
   };
   const record = (named: Named, stage: string) =>
     ApplicationRecord.parse({
@@ -177,7 +180,15 @@ function show(
       ),
     );
   });
-  return { done, given };
+  /** Holds every change from here until the way given back is called. */
+  const hold = () => {
+    let release: () => void = () => undefined;
+    held = new Promise((resolve) => {
+      release = resolve;
+    });
+    return release;
+  };
+  return { done, given, hold };
 }
 
 const dialog = () => page.getByRole('dialog', { name: 'Add an interview' });
@@ -339,6 +350,25 @@ describe('“Add an interview”', () => {
       'addApplication Deck Officer, no company, interviewing',
       'add made',
     ]);
+  });
+
+  it('is sent once however often it’s asked while it’s being added, what went wrong before gone', async () => {
+    const { done, hold } = show([PLANNER], { fail: { add: 1 } });
+    await opener().click();
+    await fill('Fleet Planner\u00a0· Northwind Freight');
+    await submit().click();
+    const problem = dialog().getByText('fillfree couldn’t add it. Try again.');
+    await expect.element(problem).toBeVisible();
+
+    const release = hold();
+    await submit().click();
+    await expect.element(submit()).toBeDisabled();
+    expect(problem.elements()).toHaveLength(0);
+    await field('Where (optional)').click();
+    await userEvent.keyboard('{Enter}');
+    release();
+    await expect.element(toasts().getByText('Interview added.')).toBeVisible();
+    expect(done).toEqual(['add a1']);
   });
 
   it('is on the one on the board already where the job’s there, which “Undo” leaves', async () => {

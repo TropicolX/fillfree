@@ -126,7 +126,6 @@ function Add({
     }
   };
   const submit = async () => {
-    if (busy) return;
     setChecked(true);
     const wrong = FIELDS.find((field) => problems[field] !== undefined);
     if (wrong !== undefined) {
