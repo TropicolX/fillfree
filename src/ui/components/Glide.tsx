@@ -270,11 +270,9 @@ function fadeOut(part: Element, { box, out }: Place, scope: Element) {
   }
   Object.assign(part.style, {
     position: 'absolute',
-    inset: 'auto',
     boxSizing: 'border-box',
     width: `${String(box.width)}px`,
     height: `${String(box.height)}px`,
-    margin: '0',
     zIndex: '0',
   });
   out.holder.prepend(part);

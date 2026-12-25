@@ -974,6 +974,25 @@ it('fades out a part gone though what comes there is in a part still on its way'
   expect(starts(second)).toEqual([{ transform: 'translate(0px, 40px)', opacity: undefined }]);
 });
 
+it('fades out a part gone at its place, though it was last read on its way there', async () => {
+  await withMotion();
+  const { show, row } = placed();
+  await show(['One', 'Two', 'Three']);
+  press();
+  await show(['Two', 'Three']);
+  const [glide] = row('Two')?.getAnimations() ?? [];
+  glide?.pause();
+  if (glide) glide.currentTime = 40;
+  // Another change reads it part of the way from the second row's place to the first's.
+  await show(['Two', 'Three', 'Four']);
+  expect(row('Two')?.getBoundingClientRect().top).toBeGreaterThan(1);
+
+  await show(['Three', 'Four']);
+
+  expect(row('Two')?.inert).toBe(true);
+  expect(row('Two')?.getBoundingClientRect().top).toBeCloseTo(0, 0);
+});
+
 it('fades out a part gone where it was in what it’s in, though that’s still on its way', async () => {
   await withMotion();
   const host = document.createElement('div');
