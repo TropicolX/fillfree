@@ -1618,14 +1618,22 @@ describe('“Get ready”', () => {
     await expect.element(own).toHaveValue('Iron a shirt');
     await expect.element(own).toHaveFocus();
 
-    // One they opened themselves stays too, and one they put away stays away.
+    // One they opened stays too, though the one that opened by itself still makes way.
     find = await start();
-    await tomorrow().click();
     await later().click();
     find();
     await expect.element(sooner()).toHaveAttribute('aria-expanded', 'true');
     await expect.element(tomorrow()).toHaveAttribute('aria-expanded', 'false');
     await expect.element(later()).toHaveAttribute('aria-expanded', 'true');
+
+    // One they put away stays away, next again or not.
+    find = await start();
+    await tomorrow().click();
+    find();
+    await expect.element(sooner()).toHaveAttribute('aria-expanded', 'true');
+    find([]);
+    await expect.element(sooner()).not.toBeInTheDocument();
+    await expect.element(tomorrow()).toHaveAttribute('aria-expanded', 'false');
 
     // Put away and opened again, it's theirs.
     find = await start();
