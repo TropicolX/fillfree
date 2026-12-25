@@ -1569,6 +1569,83 @@ describe('“Get ready”', () => {
       .toHaveAttribute('aria-expanded', 'false');
   });
 
+  it('folds the one it opened by itself as a sooner one is found, but not one they’ve started on, opened or put away', async () => {
+    const tonight: Listed = {
+      ...LATER,
+      interview: interview('tonight', {
+        recordId: 'a2',
+        title: 'Harbour tour',
+        start: at(12, 19),
+        end: at(12, 20),
+      }),
+    };
+    const read = (listed: readonly Listed[]): InterviewsRead => ({
+      listed,
+      unplaced: [],
+      applications: [],
+      calendars: 1,
+    });
+    const tomorrow = () => readyOf('Coming up', 'Fleet Planner');
+    const later = () => readyOf('Coming up', 'Pilotage assessment');
+    const sooner = () => readyOf('Coming up', 'Harbour tour');
+    const start = async () => {
+      root?.unmount();
+      document.body.replaceChildren();
+      const found = changing(read([TOMORROW, LATER]));
+      show(found.live);
+      await expect.element(tomorrow()).toHaveAttribute('aria-expanded', 'true');
+      return (also = [tonight]) => {
+        found.set(read([TOMORROW, LATER, ...also]));
+      };
+    };
+
+    // Nothing done with it: only the next one's steps show, its own again once it's next again.
+    let find = await start();
+    find();
+    await expect.element(sooner()).toHaveAttribute('aria-expanded', 'true');
+    await expect.element(tomorrow()).toHaveAttribute('aria-expanded', 'false');
+    find([]);
+    await expect.element(tomorrow()).toHaveAttribute('aria-expanded', 'true');
+    find();
+    await expect.element(sooner()).toHaveAttribute('aria-expanded', 'true');
+    await expect.element(tomorrow()).toHaveAttribute('aria-expanded', 'false');
+
+    // A step being written on it stays, with what's written.
+    find = await start();
+    const own = onCard('Coming up', 'Fleet Planner').getByRole('textbox', { name: 'Add a step' });
+    await own.fill('Iron a shirt');
+    find();
+    await expect.element(sooner()).toHaveAttribute('aria-expanded', 'true');
+    await expect.element(tomorrow()).toHaveAttribute('aria-expanded', 'true');
+    await expect.element(own).toHaveValue('Iron a shirt');
+    await expect.element(own).toHaveFocus();
+
+    // One they opened stays too, though the one that opened by itself still makes way.
+    find = await start();
+    await later().click();
+    find();
+    await expect.element(sooner()).toHaveAttribute('aria-expanded', 'true');
+    await expect.element(tomorrow()).toHaveAttribute('aria-expanded', 'false');
+    await expect.element(later()).toHaveAttribute('aria-expanded', 'true');
+
+    // One they put away stays away, next again or not.
+    find = await start();
+    await tomorrow().click();
+    find();
+    await expect.element(sooner()).toHaveAttribute('aria-expanded', 'true');
+    find([]);
+    await expect.element(sooner()).not.toBeInTheDocument();
+    await expect.element(tomorrow()).toHaveAttribute('aria-expanded', 'false');
+
+    // Put away and opened again, it's theirs.
+    find = await start();
+    await tomorrow().click();
+    await tomorrow().click();
+    find();
+    await expect.element(sooner()).toHaveAttribute('aria-expanded', 'true');
+    await expect.element(tomorrow()).toHaveAttribute('aria-expanded', 'true');
+  });
+
   it('ticks a step as it’s kept, the toggle counting it, and unticks it', async () => {
     const store = readying([TOMORROW]);
     show(store.live, { changes: store.changes });

@@ -394,7 +394,7 @@ test('strips of the stories: started, brought in, told, and marked', async ({
   );
 });
 
-test('strips of the interviews and profiles: an interview put on the board, a part edited', async ({
+test('strips of the interviews and profiles: an interview put on the board, one added, a part edited', async ({
   page,
   context,
   extensionId,
@@ -411,6 +411,20 @@ test('strips of the interviews and profiles: an interview put on the board, a pa
   await moment(
     strip(page, 'interviews-choose-pick'),
     () => page.getByRole('option', { name: /^Fleet Planner/u }).click(),
+    GLIDE,
+  );
+  // One sooner than the next, whose steps make way for its own.
+  await page.getByRole('button', { name: 'Add an interview' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add an interview' });
+  await dialog.getByRole('button', { name: /Which application\?/u }).click();
+  await page.getByRole('option', { name: /^Fleet Planner/u }).click();
+  await dialog
+    .getByLabel('Day', { exact: true })
+    .fill(new Date(Date.now() + 2 * DAY).toLocaleDateString('sv-SE'));
+  await dialog.getByLabel('Time', { exact: true }).fill('10:00');
+  await moment(
+    strip(page, 'interviews-add-sooner'),
+    () => dialog.getByRole('button', { name: 'Add interview' }).click(),
     GLIDE,
   );
 
