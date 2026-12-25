@@ -144,7 +144,8 @@ export function FeedList({
   const [{ row: height, more }] = useState(heights);
   const bestAt = best === undefined ? -1 : jobs.findIndex(({ id }) => id === best);
   const taller = bestAt === -1 ? 0 : more;
-  const { from, to } = useWindowed(list, jobs.length, height, taller);
+  // As if each were a row: the card is under a row taller, less than what's drawn past the screen.
+  const { from, to } = useWindowed(list, jobs.length, height);
   useGlide();
   useEffect(() => {
     void scores?.ask(jobs.slice(from, to));

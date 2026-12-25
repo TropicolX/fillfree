@@ -18,15 +18,11 @@ export interface Drawn {
   to: number;
 }
 
-/**
- * The rows of a list `rows` long, each `height` tall, near the screen as it scrolls. One of them,
- * wherever it is, may be `more` taller: less than a row, so what's drawn past the screen covers it.
- */
+/** The rows of a list `rows` long, each `height` tall, near the screen as it scrolls. */
 export function useWindowed(
   list: RefObject<HTMLElement | null>,
   rows: number,
   height: number,
-  more = 0,
 ): Drawn {
   const [drawn, setDrawn] = useState<Drawn>({ from: 0, to: Math.min(rows, OVERSCAN * 2) });
   // Before it's drawn, so a list that grew never shows its first rows alone.
@@ -35,7 +31,7 @@ export function useWindowed(
     const measure = () => {
       frame = 0;
       const top = list.current?.getBoundingClientRect().top ?? 0;
-      const from = Math.max(0, Math.floor((-top - more) / height) - OVERSCAN);
+      const from = Math.max(0, Math.floor(-top / height) - OVERSCAN);
       const to = Math.min(rows, Math.ceil((innerHeight - top) / height) + OVERSCAN);
       setDrawn((now) => (now.from === from && now.to === to ? now : { from, to }));
     };
@@ -50,6 +46,6 @@ export function useWindowed(
       removeEventListener('resize', soon);
       cancelAnimationFrame(frame);
     };
-  }, [list, rows, height, more]);
+  }, [list, rows, height]);
   return drawn;
 }

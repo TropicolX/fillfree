@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fitWords, gapWords, heldWords } from './fit-words';
+import { fitWords, gapWords, heldWords, whyFits } from './fit-words';
 
 describe('a fit in words', () => {
   it('says where the title is in the profile', () => {
@@ -42,6 +42,15 @@ describe('a fit in words', () => {
     expect(fitWords({ kind: 'language', language: 'Norwegian' })).toBe(
       'Norwegian, which it asks for.',
     );
+  });
+
+  it('gives one thing for why: the words it asks for, else the strongest that fits', () => {
+    const title = { kind: 'title', title: 'Fleet Planner', from: 'role' } as const;
+    const terms = { kind: 'terms', terms: ['AIS'] } as const;
+    const years = { kind: 'years', have: 8, asked: 5 } as const;
+    expect(whyFits([title, terms, years])).toBe(terms);
+    expect(whyFits([title, years])).toBe(title);
+    expect(whyFits([])).toBeUndefined();
   });
 
   it('says what it asks for that the profile doesn’t show', () => {

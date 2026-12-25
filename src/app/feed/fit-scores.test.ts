@@ -70,6 +70,26 @@ describe('the list’s fit scores', () => {
     expect([told, scores.version()]).toEqual([2, 2]);
   });
 
+  it('keeps what fits of a job that fits well, and of no other', async () => {
+    const fits = [{ kind: 'terms', terms: ['Tidal modelling'] }] as const;
+    const lines = new Map([
+      ['a', 70],
+      ['b', 69],
+    ]);
+    let next = 0;
+    const scores = new FitScores(
+      () => {
+        next += 1;
+        return { score: lines.get(next === 1 ? 'a' : 'b') ?? 0, fits, gaps: [], words: [] };
+      },
+      (ids) => Promise.resolve(ids.map((id) => posting(id, 'Tidal modelling'))),
+    );
+    await scores.ask([job('a'), job('b')]);
+    expect(scores.whyOf('a')).toEqual(fits);
+    expect(scores.whyOf('b')).toEqual([]);
+    expect(scores.whyOf('c')).toEqual([]);
+  });
+
   it('gives no score to a posting kept with no parts', async () => {
     const none: KeptPosting = { ...posting('a', 'Tidal modelling'), parts: [] };
     const scores = new FitScores(fit, () => Promise.resolve([none]));

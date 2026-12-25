@@ -27,6 +27,8 @@ import type { SettingsRepository } from '../../storage/settings';
 import type { NewJobs } from '../new-jobs';
 import type { FitInUse, PostingsOf } from './fit-scores';
 import { JobsPage, type FeedServices } from './JobsPage';
+import type { JobFit } from '../../jobs/fit/fit';
+import { lineOf, wordsIn } from '../../ui/browser-test-baseline';
 import type { Queueing } from './QueueAction';
 import type { SavedSearchServices } from './SavedSearches';
 
@@ -2837,7 +2839,11 @@ describe('the feed’s order', () => {
         of: (asks) => {
           const said = JSON.stringify(asks).toLowerCase();
           const line = [...SCORED.keys()].find((each) => said.includes(each.toLowerCase()));
-          return { score: SCORED.get(line ?? '') ?? 0, fits: [], gaps: [], words: [] };
+          const fits: JobFit['fits'] = [
+            { kind: 'title', title: 'Fleet Planner', from: 'role' },
+            ...(line === undefined ? [] : [{ kind: 'terms' as const, terms: [line] }]),
+          ];
+          return { score: SCORED.get(line ?? '') ?? 0, fits, gaps: [], words: [] };
         },
       }),
     postings: async (ids: readonly string[]) => {
@@ -3018,6 +3024,227 @@ describe('the feed’s order', () => {
     await userEvent.click(page.getByRole('button', { name: 'Show 2 new jobs' }));
 
     await expect.poll(titles).toEqual(numbers(6, 2, 5, 4, 7, 1, 3));
+  });
+
+  /** Every row as drawn: the job's number, how far down the list it starts and how tall it is. */
+  const drawn = () => {
+    const from = page.getByRole('list', { name: 'Jobs' }).element().getBoundingClientRect().top;
+    return rows()
+      .elements()
+      .map((row) => {
+        const { top, height } = row.getBoundingClientRect();
+        // A row's first link is its title.
+        return [row.querySelector('a')?.textContent, top - from, height];
+      });
+  };
+  const BEST = 144;
+  const ROW = 96;
+  const shownWith = (services: typeof NO_FIT, jobs = five()) =>
+    show(() => Promise.resolve(jobs), 0, undefined, undefined, undefined, services);
+  /** The jobs with these numbers on a board fillfree applies to, so each has "Apply". */
+  const applied = (jobs: Job[]) =>
+    jobs.map((each) => ({
+      ...each,
+      source: 'greenhouse' as const,
+      sourceId: `northwind/${each.id}`,
+      listing: `https://job-boards.greenhouse.io/northwind/jobs/${each.id.slice(1)}`,
+    }));
+  /** The applications as the page reads them, each a job's that has gone, and a way to add one. */
+  const boardOf = (...ids: string[]) => {
+    const card = (id: string): Card => ({
+      id: `a-${id}`,
+      jobId: id,
+      stage: 'applied',
+      title: 'Fleet Planner',
+      day: { sent: true, at: 1 },
+      came: 1,
+      due: [],
+    });
+    let cards: readonly Card[] | undefined = ids.map(card);
+    const heard = new Set<() => void>();
+    const put = (now: readonly Card[] | undefined) => {
+      cards = now;
+      for (const each of heard) each();
+    };
+    return {
+      board: {
+        subscribe: (listener: () => void) => {
+          heard.add(listener);
+          return () => heard.delete(listener);
+        },
+        value: () => cards,
+      },
+      unread: () => {
+        put(undefined);
+      },
+      send: (...more: string[]) => {
+        put([...(cards ?? []), ...more.map(card)]);
+      },
+    };
+  };
+
+  it('draws the best job on a taller card that says why it fits, its “Apply” the one filled button', async () => {
+    onTestFinished(() => page.viewport(414, 896));
+    await page.viewport(1_280, 900);
+    shownWith(fitting(), applied(five()));
+    await expect.element(rows()).toHaveLength(5);
+    // The rows under it start past the gap it leaves, and the list ends with the last.
+    expect(drawn()).toEqual([
+      [numbers(2)[0], 0, BEST],
+      [numbers(5)[0], BEST + 8, ROW],
+      [numbers(4)[0], BEST + 8 + ROW, ROW],
+      [numbers(1)[0], BEST + 8 + 2 * ROW, ROW],
+      [numbers(3)[0], BEST + 8 + 3 * ROW, ROW],
+    ]);
+    const list = page.getByRole('list', { name: 'Jobs' }).element();
+    expect(list.getBoundingClientRect().height).toBe(BEST + 8 + 4 * ROW);
+
+    // The words it asks for that they have, marked; no other row says why, however well it fits.
+    const best = rows().first();
+    await expect.element(best.getByText('Tidal modelling, which it asks for.')).toBeVisible();
+    expect([...list.querySelectorAll('mark')].map((mark) => mark.textContent)).toEqual([
+      'Tidal modelling',
+    ]);
+    const ground = (at: number) =>
+      getComputedStyle(
+        rows()
+          .nth(at)
+          .getByRole('link', { name: /^Apply/ })
+          .element(),
+      ).backgroundColor;
+    expect(ground(0)).toBe(token('--accent'));
+    expect(ground(1)).not.toBe(ground(0));
+    // "Add to queue" is there without the pointer, its words level with the button's.
+    const add = best.getByRole('button', { name: /^Add to queue/ }).element();
+    const apply = best.getByRole('link', { name: /^Apply/ }).element();
+    expect(seen(add)).toBe(1);
+    expect(
+      seen(
+        rows()
+          .nth(1)
+          .getByRole('button', { name: /^Add to queue/ })
+          .element(),
+      ),
+    ).toBe(0);
+    const baseline = (way: Element, words: string) => lineOf(wordsIn(way, words)).baseline;
+    expect(baseline(add, 'Add')).toBeCloseTo(baseline(apply, 'Apply'), 0);
+  });
+
+  it('has no best job newest first, nor where none fits well', async () => {
+    history.replaceState(null, '', '#/jobs?order=newest');
+    shownWith(fitting());
+    await expect.element(rows()).toHaveLength(5);
+    expect(drawn().map(([, , height]) => height)).toEqual([ROW, ROW, ROW, ROW, ROW]);
+    root?.unmount();
+    document.body.replaceChildren();
+
+    history.replaceState(null, '', '#/jobs?order=fit');
+    shownWith(
+      fitting(),
+      five().filter(({ id }) => id !== 'j2' && id !== 'j5'),
+    );
+    await expect.element(rows()).toHaveLength(3);
+    expect(drawn().map(([, , height]) => height)).toEqual([ROW, ROW, ROW]);
+  });
+
+  it('passes over a job already sent, and keeps the card as its own is sent', async () => {
+    const { board, send } = boardOf('j2');
+    shownWith({ ...fitting(), board }, applied(five()));
+    await expect.element(rows()).toHaveLength(5);
+    const card = [
+      [numbers(2)[0], 0, ROW],
+      [numbers(5)[0], ROW, BEST],
+      [numbers(4)[0], ROW + BEST + 8, ROW],
+    ];
+    expect(drawn().slice(0, 3)).toEqual(card);
+
+    send('j5');
+    await expect.element(rows().nth(1).getByText('In your applications')).toBeVisible();
+    expect(drawn().slice(0, 3)).toEqual(card);
+  });
+
+  it('holds the rows until it’s known which have been sent, so none grows once shown', async () => {
+    const { board, unread, send } = boardOf();
+    unread();
+    shownWith({ ...fitting(), board });
+    await expect.element(order()).toHaveTextContent('Best fit first');
+    await expect
+      .element(page.getByLabelText('Putting the best fits first'))
+      .toHaveAttribute('aria-busy', 'true');
+    send('j2');
+    await expect.element(rows()).toHaveLength(5);
+    expect(drawn().map(([, , height]) => height)).toEqual([ROW, BEST, ROW, ROW, ROW]);
+  });
+
+  it('gives each search its own best job', async () => {
+    shownWith(fitting());
+    await expect.element(rows()).toHaveLength(5);
+    await page.getByRole('textbox', { name: 'Role or company' }).fill('Planner 5');
+    await expect.element(rows()).toHaveLength(1);
+    expect(drawn()).toEqual([[numbers(5)[0], 0, BEST]]);
+    await page.getByRole('textbox', { name: 'Role or company' }).fill('Harbour');
+    await expect.element(rows()).toHaveLength(2);
+    expect(drawn().map(([, , height]) => height)).toEqual([ROW, ROW]);
+  });
+
+  it('keeps its height beside an open job, the ground and the why the open job’s', async () => {
+    onTestFinished(() => page.viewport(414, 896));
+    await page.viewport(1_440, 900);
+    shownWith(fitting());
+    await expect.element(rows()).toHaveLength(5);
+    const before = drawn();
+    const ground = () => getComputedStyle(rows().first().element()).backgroundColor;
+    expect(ground()).toBe(token('--canvas'));
+    await rows()
+      .nth(2)
+      .getByRole('link', { name: numbers(4)[0] })
+      .click();
+    await expect.element(page.getByRole('article')).toBeVisible();
+    expect(drawn()).toEqual(before);
+    expect(ground()).not.toBe(token('--canvas'));
+    expect(getComputedStyle(rows().nth(2).element()).backgroundColor).toBe(token('--canvas'));
+    expect(rows().first().getByText('which it asks for').elements()).toEqual([]);
+  });
+
+  it('keeps a long title and a long why inside its card at 1024px', async () => {
+    onTestFinished(() => page.viewport(414, 896));
+    await page.viewport(784, 768);
+    const long = fitting();
+    shownWith(
+      {
+        ...long,
+        fitAgainst: () =>
+          Promise.resolve<FitInUse>({
+            of: () => ({
+              score: 100,
+              fits: [
+                {
+                  kind: 'terms',
+                  terms: [
+                    'Harbour traffic scheduling',
+                    'Vessel stability calculations',
+                    'Dangerous goods documentation',
+                  ],
+                },
+              ],
+              gaps: [],
+              words: [],
+            }),
+          }),
+      },
+      applied([job(2, 400, { title: 'Senior Fleet and Harbour Operations Planner, North Sea' })]),
+    );
+    await expect.element(rows()).toHaveLength(1);
+    const card = rows().first().element();
+    const box = card.getBoundingClientRect();
+    expect(box.height).toBe(BEST);
+    for (const inside of card.querySelectorAll('p, a, button')) {
+      const { top, bottom, left, right } = inside.getBoundingClientRect();
+      expect(top).toBeGreaterThanOrEqual(box.top);
+      expect(bottom).toBeLessThanOrEqual(box.bottom);
+      expect(left).toBeGreaterThanOrEqual(box.left);
+      expect(right).toBeLessThanOrEqual(box.right);
+    }
   });
 });
 
