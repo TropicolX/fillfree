@@ -13,7 +13,7 @@ import styles from './feed.module.css';
  * looked for at the person's press, on the employers' boards, and kept with the job. Where it's
  * not there, or could be any of several, the listing is where the person goes on from, with the
  * side panel beside it. In a row it's the row's one quiet button, at its end; on the job's detail,
- * where it's the page's way on, it's the primary button.
+ * where it's the page's way on, and on the best job's card, it's the primary button.
  */
 export function ApplyAction({
   job,
@@ -23,16 +23,16 @@ export function ApplyAction({
   job: Job;
   /** Looks for the job's own page on the employers' boards, and keeps what's found. */
   find: (job: Job) => Promise<unknown>;
-  look?: 'row' | 'detail' | 'head';
+  look?: 'row' | 'best' | 'detail' | 'head';
 }) {
   const [finding, setFinding] = useState(false);
   const long = useLongWait(finding);
   const [failed, setFailed] = useState(false);
   const shown = useContext(ShownAt);
   const address = whereToApply(job);
-  // On the job's head, the brand ground's white pill; on its detail beside the list, its one
-  // primary button; in a row, the row's one quiet button.
-  const variant = look === 'head' ? 'cta' : look === 'detail' ? 'primary' : 'secondary';
+  // On the job's head, the brand ground's white pill; on its detail beside the list and on the best
+  // job's card, the one primary button; in a row, the row's one quiet button.
+  const variant = look === 'head' ? 'cta' : look === 'row' ? 'secondary' : 'primary';
   const goTo = (href: string, label: string, words: string) => (
     <ButtonLink variant={variant} href={href} target="_blank" rel="noreferrer" aria-label={label}>
       {words}

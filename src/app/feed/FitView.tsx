@@ -12,7 +12,7 @@ import { MarkedText } from './MarkedText';
  */
 
 /** What fits, its terms marked as the posting with it has them. */
-function MarkedPoint({ point }: { point: FitPoint }) {
+export function MarkedPoint({ point }: { point: FitPoint }) {
   const words = fitWords(point);
   const terms = point.kind === 'terms' ? inTurn(words, point.terms) : [];
   return <MarkedText text={words} marks={terms.map((run, at) => ({ ...run, drawn: at + 1 }))} />;

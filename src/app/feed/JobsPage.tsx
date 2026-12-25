@@ -34,7 +34,7 @@ import { EmptyFeed } from './EmptyFeed';
 import type { CloserReads } from './closer-reads';
 import styles from './feed.module.css';
 import { FeedList } from './FeedList';
-import { useFitOrder, type JobsOrder } from './fit-order';
+import { useBestJob, useFitOrder, type JobsOrder } from './fit-order';
 import { FitScores, type FitInUse, type PostingsOf } from './fit-scores';
 import { JobFilters } from './JobFilters';
 import { useTally } from './use-tally';
@@ -229,10 +229,13 @@ export function JobsPage({
   const order: JobsOrder | undefined = chosen ?? own ?? worked;
   // Best fit first only where there's a profile to measure; none while the fits come in.
   const byFit = order === 'fit' && scores !== undefined;
-  const best = useFitOrder(all, found, byFit ? scores : undefined);
+  const inFitOrder = useFitOrder(all, found, byFit ? scores : undefined);
   // The rows keep a column for the fits while they come in, and go without once none has one.
   const fitColumn = scores !== undefined && tally?.scored !== 0;
-  const listed = order === undefined ? undefined : byFit ? best : found;
+  // In fit order it waits for what's been sent too, as the best of them is one that hasn't.
+  const fitted = boardRead ? inFitOrder : undefined;
+  const listed = order === undefined ? undefined : byFit ? fitted : found;
+  const best = useBestJob(byFit ? listed : undefined, scores, sent);
   // "New" only where it tells one job from another: where every job read is new, as on a first
   // look, no row says it.
   const lastLook = shown.is === 'shown' ? shown.since : 0;
@@ -583,6 +586,7 @@ export function JobsPage({
                 since={newSince}
                 readAt={shown.readAt}
                 scores={shown.scores}
+                best={best}
                 fitColumn={fitColumn}
                 addressOf={addressOf}
                 current={open}

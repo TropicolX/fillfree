@@ -56,6 +56,21 @@
   --fill: var(--panel-muted);
 }
 
+/* The best job's card: the number at the size it has alone, over a bar as wide as it. */
+.fitBest {
+  gap: var(--space-2);
+  align-items: stretch;
+}
+
+.fitBest .fitNumber {
+  padding-inline: var(--space-2);
+  text-align: center;
+}
+
+.fitBest .fitBar {
+  inline-size: auto;
+}
+
 /* On a thing's head, on the brand ground (DESIGN 7, "A thing's head"): the number at the band's
    size in a tile, on the highlighter for a strong fit and white under that, with the ink's number
    on both, and its bar under it as wide as the tile: filled in the ground's text, the rest a ring

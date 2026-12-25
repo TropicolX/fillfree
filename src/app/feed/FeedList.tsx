@@ -5,10 +5,13 @@ import type { QueueItem } from '../../queue/item';
 import { type Card, STAGE_NAMES } from '../applications/board';
 import { FitScore } from '../../ui/components/Progress';
 import { useGlide } from '../../ui/components/Glide';
+import type { FitPoint } from '../../jobs/fit/fit';
 import { CompanyMark } from '../CompanyMark';
 import { ApplyAction } from './ApplyAction';
 import { FoundOn } from './FoundOn';
 import type { FitScores } from './fit-scores';
+import { whyFits } from './fit-words';
+import { MarkedPoint } from './FitView';
 import { QueueAction, QueuedMark, queueOffered, type Queueing } from './QueueAction';
 import { SentAction } from './SentAction';
 import ways from '../../ui/components/row-ways.module.css';
@@ -23,19 +26,42 @@ import { payShort, postedWords } from './job-words';
  * its listing there (as some sources' terms ask), and "New" on those first kept since the person
  * last looked; then what it pays and when it was posted, and its ways. Beside an open job, the
  * rows are for picking one, without their ways (DESIGN 7, "Beside an open job"). Only the rows near
- * the screen are drawn, and their fits worked out as they are. What a press changes about them moves
+ * the screen are drawn, and their fits worked out as they are. The best of them has a taller card
+ * (DESIGN 7, "The best job set as the best job"). What a press changes about them moves
  * (DESIGN 5.4, "The jobs list moves with its search").
  */
 
 /** No scores, where there's no profile to measure against. */
 const NO_SCORES = () => () => undefined;
 
-/** A row's height, in pixels, as the tokens set it, so the list can tell where each row is. */
-function rowHeight(): number {
-  const set = Number.parseFloat(
-    getComputedStyle(document.documentElement).getPropertyValue('--feed-row'),
+/**
+ * A row's height, in pixels, as the tokens set it, so the list can tell where each row is, and how
+ * much more the best job's card takes, with the gap under it.
+ */
+function heights(): { row: number; more: number } {
+  const style = getComputedStyle(document.documentElement);
+  const read = (token: string, otherwise: number) => {
+    const set = Number.parseFloat(style.getPropertyValue(token));
+    return Number.isFinite(set) && set > 0 ? set : otherwise;
+  };
+  const row = read('--feed-row', 96);
+  return { row, more: read('--feed-best', 144) + read('--space-2', 8) - row };
+}
+
+/** Why the best job fits, in one line on its card, with a check before it as its page has. */
+function Why({ fits }: { fits: readonly FitPoint[] }) {
+  const point = whyFits(fits);
+  if (point === undefined) return null;
+  return (
+    <p className={styles['why']}>
+      <svg className={styles['whyMark']} viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M5 12.5l4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      <span>
+        <MarkedPoint point={point} />
+      </span>
+    </p>
   );
-  return Number.isFinite(set) && set > 0 ? set : 96;
 }
 
 /**
@@ -75,6 +101,7 @@ export function FeedList({
   sent,
   queueing,
   scores,
+  best,
   fitColumn = false,
   addressOf,
   current,
@@ -99,6 +126,8 @@ export function FeedList({
   onFocused?: () => void;
   /** Each job's fit against the profile in use; none where there's no profile to measure. */
   scores?: FitScores | undefined;
+  /** The job drawn as the best of them, on a card of its own, if any (`useBestJob`). */
+  best?: string | undefined;
   /** Whether the rows keep a column for the fits: not once every job is worked out and none has one. */
   fitColumn?: boolean;
   /** Looks for a job's own page on the employers' boards, and keeps what's found. */
@@ -112,7 +141,10 @@ export function FeedList({
 }) {
   const list = useRef<HTMLOListElement>(null);
   // Read once, as the list first draws: the tokens don't change under it.
-  const [height] = useState(rowHeight);
+  const [{ row: height, more }] = useState(heights);
+  const bestAt = best === undefined ? -1 : jobs.findIndex(({ id }) => id === best);
+  const taller = bestAt === -1 ? 0 : more;
+  // As if each were a row: the card is under a row taller, less than what's drawn past the screen.
   const { from, to } = useWindowed(list, jobs.length, height);
   useGlide();
   useEffect(() => {
@@ -136,20 +168,27 @@ export function FeedList({
       ref={list}
       className={`${styles['list'] ?? ''} ${picking ? (styles['picking'] ?? '') : ''}`.trim()}
       aria-label="Jobs"
-      style={{ height: jobs.length * height }}
+      style={{ height: jobs.length * height + taller }}
     >
       {jobs.slice(from, to).map((job, at) => {
         const index = from + at;
         const score = scores?.of(job.id);
         const gone = sent.get(job.id);
         const inQueue = queued.get(job.id);
+        const isBest = index === bestAt;
+        const look = isBest ? 'best' : 'row';
         return (
           <li
             key={job.id}
-            className={[styles['row'], ways['row'], job.id === current ? styles['current'] : '']
-              .join(' ')
-              .trim()}
-            style={{ top: index * height }}
+            className={[
+              styles['row'],
+              ways['row'],
+              isBest && styles['best'],
+              job.id === current && styles['current'],
+            ]
+              .filter(Boolean)
+              .join(' ')}
+            style={{ top: index * height + (bestAt !== -1 && index > bestAt ? more : 0) }}
             data-glide
             data-fades-out
             aria-setsize={jobs.length}
@@ -162,13 +201,14 @@ export function FeedList({
                     score={score}
                     strong={score >= STRONG_FIT}
                     weak={score < WEAK_FIT}
-                    size="row"
+                    size={look}
                   />
                 )}
               </div>
             )}
             <CompanyMark company={job.company} />
-            <div className={styles['job']}>
+            {/* The best job's words glide as its why comes and goes under them. */}
+            <div className={styles['job']} data-glide={isBest || undefined}>
               <p className={styles['title']}>
                 {since !== undefined && job.createdAt > since && (
                   <span className={styles['new']}>New</span>
@@ -195,6 +235,8 @@ export function FeedList({
                   <FoundOn job={job} />
                 </span>
               </p>
+              {/* Beside an open job, the pane says all that fits. */}
+              {isBest && !picking && <Why fits={scores?.whyOf(job.id) ?? []} />}
             </div>
             {/* Beside an open job its ways are the pane's, a press on the row bringing it there.
                 Its pay stays the same part either way, so it goes to its new end from its old. */}
@@ -215,8 +257,8 @@ export function FeedList({
               <div className={styles['ways']} data-glide data-fades-out>
                 {gone === undefined ? (
                   <>
-                    <QueueAction job={job} queued={inQueue} queueing={queueing} />
-                    <ApplyAction job={job} find={find} />
+                    <QueueAction job={job} queued={inQueue} queueing={queueing} look={look} />
+                    <ApplyAction job={job} find={find} look={look} />
                   </>
                 ) : (
                   <SentAction sent={gone} title={job.title} />

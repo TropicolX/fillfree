@@ -22,8 +22,8 @@ export interface Step {
 /**
  * The fit score, 0 to 100: on the highlighter where it's a strong fit, and in ink with no fill
  * under that, as a weak fit on the brand's yellow would read as good news. Alone it has "Fit"
- * under it. A list's row has it smaller, muted where it's weak, over a bar of it out of 100. A
- * thing's head has it in a tile over its bar, the tile on the highlighter where it's a strong fit
+ * under it. A list's row has it smaller, muted where it's weak, over a bar of it out of 100, and the
+ * best job's card at the size it has alone, over its bar. A thing's head has it in a tile over its bar, the tile on the highlighter where it's a strong fit
  * and white under that (DESIGN 7, "A thing's head").
  * Said as "Fit 82 of 100".
  */
@@ -38,13 +38,17 @@ export function FitScore({
   strong: boolean;
   /** Whether it's a weak fit, muted. */
   weak?: boolean;
-  /** Alone with "Fit" under it, in a list's row over its bar, or a tile over its bar on a head. */
-  size?: 'alone' | 'row' | 'head';
+  /**
+   * Alone with "Fit" under it; over its bar, in a list's row and larger on its best job's card; or a
+   * tile over its bar on a head.
+   */
+  size?: 'alone' | 'row' | 'best' | 'head';
 }) {
   const shown = Math.round(score);
   const className = [
     styles['fit'],
     size === 'row' && styles['fitRow'],
+    size === 'best' && styles['fitBest'],
     size === 'head' && styles['fitHead'],
     strong && styles['strong'],
     weak && styles['weak'],

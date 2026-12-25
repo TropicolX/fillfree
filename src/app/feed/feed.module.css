@@ -104,6 +104,18 @@
   outline-offset: calc(var(--focus-width) * -1);
 }
 
+/* The best job's card, in the list's order: taller, on the canvas with no divider, the gap under it
+   past its height (DESIGN 7, "The best job set as the best job"). Beside an open job the canvas is
+   the open one's, so it's a taller row. */
+.best {
+  height: var(--feed-best);
+}
+
+.list:not(.picking) > .best,
+.list:not(.picking) > .best:hover {
+  background: var(--canvas);
+}
+
 /* The fit, first, in a column of its own, so the eye runs down the numbers: empty where a job
    has none. */
 .fit {
@@ -152,6 +164,37 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow-wrap: anywhere;
+}
+
+.best .title {
+  font: var(--type-title);
+  letter-spacing: var(--type-display-tracking);
+}
+
+/* Why the best job fits, after a check: its words wrap to two lines at most, as the title does. */
+.why {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  margin-block-start: var(--space-2);
+  font: var(--type-body-wrap);
+}
+
+.why > span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.whyMark {
+  flex: none;
+  width: var(--icon-state);
+  height: var(--icon-state);
+  margin-top: var(--icon-state-first-line);
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.2;
 }
 
 /* A row's "New", and the count's, in one look. */
@@ -291,6 +334,11 @@
   .ways {
     min-width: var(--feed-ways);
   }
+}
+
+/* Its button is the taller, so their words are level. */
+.best .ways {
+  align-items: baseline;
 }
 
 /* A way on, and where it failed, its code under it. */

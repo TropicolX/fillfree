@@ -51,7 +51,7 @@ export function QueuedMark({ pops = false }: { pops?: boolean }) {
  * with a toast and "Undo" as it goes in (DESIGN 7, "A job goes into the queue"). Adding starts
  * nothing: the person starts the queue on the Applications page, which "In your queue" goes to. A
  * job the queue is done with offers neither, so it's never applied to twice by the queue. In a row
- * it's a link before "Apply"; on the job's detail beside the list, a secondary button beside it; on
+ * it's a link before "Apply", on the best job's card always there; on the job's detail beside the list, a secondary button beside it; on
  * its head, a link after the white pill and "or".
  */
 export function QueueAction({
@@ -64,7 +64,7 @@ export function QueueAction({
   /** Where the job's application stands in the queue, if it's there. */
   queued: QueueItem['state'] | undefined;
   queueing: Queueing;
-  look?: 'row' | 'detail' | 'head';
+  look?: 'row' | 'best' | 'detail' | 'head';
 }) {
   const way = useRef<HTMLDivElement>(null);
   const [adding, setAdding] = useState(false);

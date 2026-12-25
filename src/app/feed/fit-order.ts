@@ -1,4 +1,5 @@
 import { useMemo, useState, useSyncExternalStore } from 'react';
+import { STRONG_FIT } from '../../jobs/fit/fit';
 import type { Job } from '../../jobs/job';
 import type { FitScores } from './fit-scores';
 
@@ -54,4 +55,24 @@ export function useFitOrder(
     const shown = new Map(found.map((job) => [job.id, job]));
     return current.flatMap((id) => shown.get(id) ?? []);
   }, [current, found]);
+}
+
+/**
+ * The job drawn as the best of those `listed` best fit first (DESIGN 7, "The best job set as the
+ * best job"): the first that fits well and hasn't been sent, if any. Picked as the list is put in
+ * order and held till it's another list, so a job sent from its card keeps it.
+ */
+export function useBestJob(
+  listed: readonly Job[] | undefined,
+  scores: FitScores | undefined,
+  sent: ReadonlyMap<string, unknown>,
+): string | undefined {
+  const [held, setHeld] = useState<{ of: readonly Job[]; id: string | undefined }>();
+  if (listed === undefined || scores === undefined) return undefined;
+  if (held?.of === listed) return held.id;
+  // In fit order, so the first that hasn't gone is the best of them, or none fits well.
+  const first = listed.find(({ id }) => !sent.has(id));
+  const id = first && (scores.of(first.id) ?? 0) >= STRONG_FIT ? first.id : undefined;
+  setHeld({ of: listed, id });
+  return id;
 }
