@@ -34,6 +34,12 @@ export const ENDS: readonly Stage[] = ['rejected', 'withdrawn'];
 /** The road: every other stage, in order, a column of the board each. */
 export const ROAD: readonly Stage[] = STAGES.filter((stage) => !ENDS.includes(stage));
 
+/** The stages where the next word is the employer's: Saved waits on the person, as an offer does. */
+const THEIR_WORD: readonly Stage[] = ['applied', 'screening', 'interviewing'];
+
+/** How many days with nothing heard before an application has gone quiet: two weeks. */
+const QUIET_AFTER = 14;
+
 /** An application on the board. */
 export interface Card {
   id: string;
@@ -157,6 +163,22 @@ export function interviewWords(
   if (next === Infinity) return undefined;
   // `shortDay` leaves the year out where the day is in the year of the `now` it's given.
   return `Interview on ${shortDay(next, next - now < NO_YEAR_AHEAD ? next : now, locale)}`;
+}
+
+/**
+ * Whether it's gone quiet (DESIGN 7, "Gone quiet"): the next word is theirs, and there's been none
+ * for two weeks or more, by the days its card says. An interview is word of them until it's as long
+ * over, so one coming, or one last week, keeps it from quiet.
+ */
+export function isQuiet(
+  { stage, came, interviews = [] }: Pick<Card, 'stage' | 'came' | 'interviews'>,
+  now: number,
+): boolean {
+  if (!THEIR_WORD.includes(stage)) return false;
+  const heard = Math.max(came, ...interviews.map(({ end }) => end));
+  const since = new Date(now);
+  since.setDate(since.getDate() - QUIET_AFTER);
+  return dayOf(heard) <= dayOf(since.getTime());
 }
 
 /**
