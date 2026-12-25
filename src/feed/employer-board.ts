@@ -54,8 +54,8 @@ const NAMES: Readonly<Record<FeedBoard, string>> = {
 /** An employer whose board the feed reads: the board, its name there, and its name to show. */
 export const Employer = z.object({
   board: z.enum(['greenhouse', 'lever', 'ashby', 'workable']),
-  /** The employer's name in the board's addresses: `northwind-freight`. */
-  name: z.string().regex(/^[\w.-]{1,100}$/),
+  /** The employer's name in the board's addresses: `northwind-freight`, or `Northwind Freight`. */
+  name: z.string().regex(/^[^/]{1,100}$/),
   /** The employer's name as the feed shows it: "Northwind Freight". */
   company: z.string().min(1).max(300),
   /** On Lever's or Greenhouse's EU instance, whose pages are on hosts of their own. */
