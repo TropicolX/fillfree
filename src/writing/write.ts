@@ -19,6 +19,7 @@ import {
 import { figuresGiven } from './given';
 import { heldBack } from '../questions/facts';
 import { isFromResume } from './from-resume';
+import { FROM_TAPS_WORDS, isFromTaps } from './from-taps';
 import { keptIn, namesIn, peopleIn, saidByRole } from './people';
 import { timingOf, type Jobs, type Timing } from './tense';
 import type { Polish } from './voice';
@@ -139,11 +140,12 @@ export const typedOnCard = (words: string): Told =>
  * note about them or how they work on any question, as nothing in code says what a note answers:
  * one drafted for a question it doesn't answer can leave a gap in brackets for them to fill. A
  * line of their resume always, as code picks it by the words it shares. Not an entry known to
- * answer it, their own answer said again in a tone, nor a why, which is kept for this very job's
- * why.
+ * answer it, what they tapped as their answer, their own answer said again in a tone, nor a why,
+ * which is kept for this very job's why.
  */
 export const asksFit = ({ question, entry, answersIt = false, tone }: Answering): boolean =>
   !answersIt &&
+  !isFromTaps(entry) &&
   tone === undefined &&
   (isFromResume(entry) ||
     (entry.shelf === 'stories'
@@ -564,6 +566,7 @@ function taskOf(
     entry.shelf === 'why' && entry.words !== '' && withoutPay(entry.taps).length > 0
       ? TAPPED_WORDS
       : undefined,
+    isFromTaps(entry) ? FROM_TAPS_WORDS : undefined,
     ticked.length === 0 ? undefined : TICKED_WORDS,
     versions !== undefined
       ? `Write it twice, each version ${String(TWO_MOST_WORDS)} words at most in all. They differ only in how they sound. The first: ${versions[0]} The second: ${versions[1]} Everything else is the same in both: the story, its facts and their order, and the rest of how they write.`

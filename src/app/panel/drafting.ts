@@ -8,6 +8,7 @@ import { taughtBy, type NotQuite, type Rewritten } from '../../writing/not-quite
 import { voiceLines, type VoiceChoice } from '../../writing/voice';
 import type { Checked } from '../../writing/checked';
 import { isFromResume } from '../../writing/from-resume';
+import { isFromTaps } from '../../writing/from-taps';
 import {
   fromProfile,
   typedOnCard,
@@ -48,6 +49,12 @@ import { voicing } from './voice-now';
 
 /** At most this many entries are written from on a question their AI says one doesn't answer. */
 const MOST_TRIED = 2;
+
+/**
+ * Whether a draft was asked for with a press on its question's card, from the resume or from what
+ * they tapped: its entry isn't in the bank, and one that doesn't come leaves the box as it was.
+ */
+const isPressed = (entry: Pick<Told, 'id'>): boolean => isFromResume(entry) || isFromTaps(entry);
 
 /** What a request gives where their AI says the story doesn't answer the question. */
 const NOT_AN_ANSWER = 'not an answer';
@@ -385,10 +392,10 @@ export function drafting(
           // The stories to swap between are the bank's as it is now: one told or deleted since
           // is in or out. The same question may come back under another field ID, after the page
           // drew it again.
-          // A draft from the resume is never swapped from: it's there as the bank had nothing.
-          const resumed = isFromResume(known.entry);
-          known.stories = resumed ? [] : storiesOf(known.entry, fit);
-          known.notes = resumed ? [] : notesOf(known.entry, fit);
+          // A draft they pressed for is never swapped from: it's there as the bank had nothing.
+          const pressed = isPressed(known.entry);
+          known.stories = pressed ? [] : storiesOf(known.entry, fit);
+          known.notes = pressed ? [] : notesOf(known.entry, fit);
           known.draft = { ...known.draft, id: card.id };
           return [known];
         }
@@ -526,9 +533,10 @@ export function drafting(
       one.stop = stop;
       change(one, { ...one.draft, state: 'writing' });
       const now = await read().catch(() => undefined);
-      // A line of the resume isn't in the bank: it's written from as the press took it.
-      const resumed = isFromResume(one.entry);
-      const kept = resumed ? one.entry : now?.entries.find(({ id }) => id === one.entry.id);
+      // A line of the resume isn't in the bank, nor what they tapped: it's written from as the
+      // press took it.
+      const pressed = isPressed(one.entry);
+      const kept = pressed ? one.entry : now?.entries.find(({ id }) => id === one.entry.id);
       const entry = kept === undefined || kept.shelf === 'answers' ? undefined : kept;
       if (entry !== undefined) one.entry = entry;
       // How they write, with what they chose of it in Settings over that.
@@ -553,9 +561,9 @@ export function drafting(
               ...(one.answers.has(entry.id) ? { answersIt: true } : {}),
               ...fromProfile(looks.get(JSON.stringify([one.tabId, one.title]))),
             };
-      // A draft written again for "Not quite me" is never two versions, nor one from the resume.
+      // A draft written again for "Not quite me" is never two versions, nor one they pressed for.
       const between =
-        !sends || asking === undefined || again !== undefined || resumed
+        !sends || asking === undefined || again !== undefined || pressed
           ? undefined
           : betweenOf(two !== undefined, one, found, now, asking);
       // Where two versions differ in a trait, its line leaves how they write: the two say it.
@@ -574,10 +582,10 @@ export function drafting(
       // is mended rather than given up.
       const wrote = stop.signal.aborted ? undefined : came;
       delete one.stop;
-      // A draft from the resume that doesn't come leaves the box as it was, saying why (DESIGN 6,
+      // A draft they pressed for that doesn't come leaves the box as it was, saying why (DESIGN 6,
       // "Other ways to answer"): their AI said the line doesn't answer it, or didn't answer, when
       // another press asks again. One let go, as its card is skipped, is as though never asked.
-      if (resumed && (wrote === undefined || wrote === NOT_AN_ANSWER)) {
+      if (pressed && (wrote === undefined || wrote === NOT_AN_ANSWER)) {
         if (stop.signal.aborted) {
           if (held.get(placeOf(one.tabId, one.title, one.question)) === one) forget(one);
         } else {
@@ -610,20 +618,21 @@ export function drafting(
     },
 
     /**
-     * "Draft from my resume for now" (DESIGN 6, "Other ways to answer"): the question shown now,
-     * which has no draft from the bank, drafted from `entry`, the line of their resume that best
-     * answers it (`fromResume`), its one request as its card shows it waiting. Pressed again after
-     * one that failed, it asks again. Nothing where their AI doesn't write at the application.
+     * A draft they press for on the card of the question shown now, which has none from the bank,
+     * from `entry`: the line of their resume that best answers it (`fromResume`; "Draft from my
+     * resume for now", DESIGN 6, "Other ways to answer"), or what they tapped (`fromTaps`; "Write
+     * it", DESIGN 6, "Taps on a question's own card"). Its one request is made as its card shows it
+     * waiting. Pressed again after one that failed, it asks again. Nothing where their AI doesn't
+     * write at the application.
      */
-    resume: (card: Card, kind: QuestionKind, entry: Told): void => {
+    press: (card: Card, kind: QuestionKind, entry: Told): void => {
       const seen = desk.seen();
       if (seen.is !== 'application' || write === undefined) return;
       const look = looks.get(JSON.stringify([seen.tabId, seen.title]));
       if (look?.canWrite !== true) return;
       const at = placeOf(seen.tabId, seen.title, card.question);
       const known = held.get(at);
-      const again =
-        known !== undefined && isFromResume(known.entry) && known.draft.state === 'failed';
+      const again = known !== undefined && isPressed(known.entry) && known.draft.state === 'failed';
       if (known !== undefined && shows(known.draft) && !again) return;
       byCard.set(placeOf(seen.tabId, seen.title, card.id), at);
       const one: Held = {
@@ -646,6 +655,18 @@ export function drafting(
         ...seen,
         drafts: [...seen.drafts.filter(({ id }) => id !== card.id), one.draft],
       });
+    },
+
+    /**
+     * "Change what I tapped" (DESIGN 6, "Taps on a question's own card"): the draft written from
+     * their taps is dropped, its request let go where it's on its way, for the card to show the
+     * taps again.
+     */
+    untap: (id: string): void => {
+      const one = shown(id);
+      if (one === undefined || !isFromTaps(one.entry)) return;
+      one.stop?.abort();
+      forget(one);
     },
 
     /**
@@ -726,6 +747,9 @@ export function drafting(
       // Nothing untrue stays one press from the form, and a rewrite says so while it waits. What
       // was in the box when they swapped back to it goes too: it's the draft they gave the reason on.
       const { box: _left, ...draft } = one.draft;
+      // What's untrue in an answer from taps is in what they tapped or typed: the card shows it
+      // again for them to put right.
+      if (untrue && isFromTaps(one.entry)) forget(one);
       change(one, {
         ...draft,
         ...(untrue
@@ -799,13 +823,13 @@ export function drafting(
      * last to settle, and keeping never holds up the fill. What they filled in is kept in its
      * application's record too (SPEC 4.11), so a draft at another application opens otherwise,
      * and the entry it was written from notes that application as one that used it (SPEC 4.14):
-     * not a line of the resume, which isn't the bank's, nor where nothing was filled in.
+     * not one they pressed for, whose entry isn't the bank's, nor where nothing was filled in.
      */
     filled: (id: string, words: string): void => {
       const one = shown(id);
       if (one === undefined) return;
       if (one.application !== undefined) {
-        const from = isFromResume(one.entry) || words.trim() === '' ? undefined : one.entry.id;
+        const from = isPressed(one.entry) || words.trim() === '' ? undefined : one.entry.id;
         records
           ?.keep(one.application, { question: one.question, answer: words }, from)
           .catch(() => undefined);
