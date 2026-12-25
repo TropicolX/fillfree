@@ -31,7 +31,7 @@ it('waits for the page, then for its form, with nothing to press till it’s kno
       createElement(SidePanel, {
         application: app,
         onAddResume: () => undefined,
-        notice: () => 'Finish setting up',
+        notice: () => createElement('p', null, 'Finish setting up'),
       }),
     );
   });
