@@ -755,7 +755,10 @@ describe('the feed’s page', () => {
     // On the employer's own board: its form, with nothing looked up.
     await expect
       .element(page.getByRole('link', { name: 'Apply: Deck Hand' }))
-      .toHaveAttribute('href', 'https://job-boards.greenhouse.io/northwind/jobs/1');
+      .toHaveAttribute(
+        'href',
+        'https://job-boards.greenhouse.io/embed/job_app?for=northwind&token=1',
+      );
     // A board's listing is never where it's applied to: it's looked for, at the press.
     await userEvent.click(page.getByRole('button', { name: 'Find where to apply: Harbour Pilot' }));
     await expect

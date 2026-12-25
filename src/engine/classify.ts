@@ -1,6 +1,7 @@
 import type { Field, FieldKind } from '../page/snapshot/fields';
 import { asksHowHeard } from '../questions/heard';
 import { languageOf } from '../questions/language';
+import { askedFor, asksElse } from './asks-for';
 import { NEVER_GUESSED_WORDINGS } from './never-guessed-languages';
 import { yearsAsked } from './years';
 
@@ -339,14 +340,19 @@ export function askedInAnotherLanguage(field: Field): boolean {
   return (languageOf([field.label, field.group, field.hint].join(' ')) ?? 'en') !== 'en';
 }
 
+/** A major that was studied, not a word for a big one: "major retailers", "a major challenge". */
+const MAJOR =
+  /\bmajor\b(?! (?!(and|are|at|did|do|field|from|if|in|is|of|or|subject|was|were|you)\b)[a-z])/;
+
 /** How each profile field is asked, in order: email before address, a city before a name. */
 export const PROFILE_ASKED: readonly Asked<ProfileTopic>[] = [
   ['email', [/\be-?mail\b/]],
   ['linkedin', [/\blinked ?in\b/]],
   ['github', [/\bgit ?hub\b/]],
-  ['portfolio', [/\bportfolio\b/]],
+  // Of their own work, not one they looked after: "what size portfolio have you managed?".
+  ['portfolio', [/\bportfolio\b(?!.*\bmanag)/]],
   ['website', [/\b(website|web site|personal site|homepage|url)\b/]],
-  ['phone', [/\b(phone|mobile|telephone|cell)\b/]],
+  ['phone', [/\b(phone|mobile|telephone)\b/, /\bcell\b(?! (?!(phone|number|no)\b)[a-z])/]],
   // The whole name, before its parts: "First and Last Name" in one box asks for both, and read
   // as the last name it took only that (a real Ashby form).
   [
@@ -360,6 +366,8 @@ export const PROFILE_ASKED: readonly Asked<ProfileTopic>[] = [
   ],
   ['first-name', [/\b(first|given|fore) ?name\b/]],
   ['last-name', [/\b(last|family|sur) ?name\b/]],
+  // A whole address in one box, though the city and the postcode it takes in are named after it.
+  ['address', [/\b(full|complete|home|mailing|residential) address\b/, /\bwhat is your address\b/]],
   ['postal-code', [/\b(zip|postal|post) ?code\b/, /\bpostcode\b/]],
   // Where they are, asked in one line, and before the city, since "City, State" asks for both.
   // Only their own place: "Preferred location" and "Office location" ask which of the employer's.
@@ -381,7 +389,7 @@ export const PROFILE_ASKED: readonly Asked<ProfileTopic>[] = [
     'region',
     [
       /\b(province|region|county)\b/,
-      /\bstate\b(?!\s+(your|the|why|how|what|any|if|whether|briefly|clearly)\b)/,
+      /(?<!\bplease )\bstate\b(?!\s+(your|the|why|how|what|any|if|whether|briefly|clearly)\b)/,
     ],
   ],
   // Not its second or third line.
@@ -392,15 +400,25 @@ export const PROFILE_ASKED: readonly Asked<ProfileTopic>[] = [
   ['latest-title', [/\b(most recent|latest) (job |role )?(title|position|role)\b/]],
   ['current-company', [/\b(current|present) (company|employer|organi[sz]ation)\b/]],
   ['current-title', [/\b(current|present) (job |role )?(title|position|role)\b/]],
-  ['field-of-study', [/\b(field of study|major|discipline|area of study)\b/]],
+  ['field-of-study', [/\b(field of study|discipline|area of study)\b/, MAJOR]],
   // Only with a date's words: "graduate degree" is a degree.
   [
     'graduation-date',
-    [/\bgraduation\b/, /\bgraduat(ed|e|ing) (on|in|date|year|when)\b/, /\bwhen did you graduate\b/],
+    [
+      /(?<!\bpost-)\bgraduation\b/,
+      /\bgraduat(ed|e|ing) (on|in|date|year|when)\b/,
+      /\bwhen did you graduate\b/,
+    ],
   ],
-  ['degree', [/\bdegree\b/, /\bqualification\b/]],
+  ['degree', [/(?<!\bto (what|which|some|a) )\bdegree\b(?! of\b)/, /\bqualification\b/]],
   ['school', [/\b(school|university|college|institution)\b/]],
 ];
+
+/** The same, only where a question asks for the field, not where it has the words in passing. */
+const PROFILE_ASKED_FOR: readonly Asked<ProfileTopic>[] = PROFILE_ASKED.map(([topic, wordings]) => [
+  topic,
+  wordings.map(askedFor),
+]);
 
 /** The autocomplete tokens a page can set (HTML's autofill names), and what each asks for. */
 const TOKENS: Readonly<Record<string, Topic>> = {
@@ -513,7 +531,7 @@ const NOT_ASKING_FOR =
  * words is still a question.
  */
 const NOT_THE_VALUE =
-  /\b(country|dial(l?ing)?|area)\s+(phone\s+)?code\b|\bphone\s+(country\s+)?code\b|\b(phone|device|number)\s+type\b|\btype\s+of\s+(phone|device|number)\b|\bext(ension)?\b|\baddress\s*(line\s*)?[23]\b|\b(previous|former|prior|past|maiden|alternate|alternative|secondary|second|middle)\b|\bnick ?names?\b|\bbirth\b|\bhigh school\b|\bpassword\b/;
+  /\b(country|dial(l?ing)?|area)\s+(phone\s+)?code\b|\bphone\s+(country\s+)?code\b|\b(phone|device|number)\s+type\b|\btype\s+of\s+(phone|device|number)\b|\bext(ension)?\b|\baddress[^a-z0-9]*(line\s*)?[23]\b|\b(previous|former|prior|past|maiden|alternate|alternative|secondary|second|middle)\b|\bnick ?names?\b|\bbirth\b|\bhigh school\b|\bpassword\b/;
 
 /** A phone's country calling code: "Phone country code", "Country code", "Dialling code". */
 const DIAL_CODE =
@@ -590,10 +608,11 @@ const WORKED_KINDS: ReadonlySet<FieldKind> = new Set(['select', 'choice', 'combo
 
 /**
  * A field about someone other than the person applying: an emergency contact, a reference, a
- * manager, whoever referred them. The person's own details never go in one.
+ * manager, whoever referred them, a colleague they know there ("please give their full name"). The
+ * person's own details never go in one.
  */
 const SOMEONE_ELSE =
-  /\b(emergency|references?|referees?|referr(al|er|ed)|next of kin|supervisor|manager|spouse|partner|parent|guardian|recruiter)\b/;
+  /\b(emergency|references?|referees?|referr(al|er|ed|ing)|next of kin|supervisor|manager|spouse|partner|parent|guardian|recruiter|their( [a-z]+){0,4} name|name of the( [a-z]+)? (employee|associate|colleague|person))\b/;
 
 /**
  * What a field asks for. The never-guessed questions are checked first, by what the field and its
@@ -633,12 +652,12 @@ function fileAsked(words: string): Topic | undefined {
  * on a condition.
  */
 function profileAsked(asked: string): ProfileTopic | undefined {
-  return (
-    askedIn(PROFILE_ASKED, asked) ??
+  const topic =
+    askedIn(PROFILE_ASKED_FOR, asked) ??
     (asked.includes('(')
-      ? askedIn(PROFILE_ASKED, asked.replace(/\s*[()]\s*/g, ' ').trim())
-      : undefined)
-  );
+      ? askedIn(PROFILE_ASKED_FOR, asked.replace(/\s*[()]\s*/g, ' ').trim())
+      : undefined);
+  return topic !== undefined && asksElse(topic, asked) ? undefined : topic;
 }
 
 function topicOf(field: Field, asked: string, context: string): Topic {

@@ -203,11 +203,13 @@ describe('where a posting is applied to', () => {
       return posting === undefined ? undefined : applicationOf(posting);
     };
 
-    expect(at('https://boards.greenhouse.io/northwindfreight/jobs/4417702?gh_src=abc')).toBe(
-      'https://job-boards.greenhouse.io/northwindfreight/jobs/4417702',
-    );
+    // Not the posting, which can move to the employer's own site.
+    const form =
+      'https://job-boards.greenhouse.io/embed/job_app?for=northwindfreight&token=4417702';
+    expect(at('https://boards.greenhouse.io/northwindfreight/jobs/4417702?gh_src=abc')).toBe(form);
+    expect(at(form)).toBe(form);
     expect(at('https://job-boards.eu.greenhouse.io/northwindfreight/jobs/4417702')).toBe(
-      'https://job-boards.eu.greenhouse.io/northwindfreight/jobs/4417702',
+      'https://job-boards.eu.greenhouse.io/embed/job_app?for=northwindfreight&token=4417702',
     );
     expect(at(`https://jobs.lever.co/brightwater/${JOB}`)).toBe(
       `https://jobs.lever.co/brightwater/${JOB}/apply`,
