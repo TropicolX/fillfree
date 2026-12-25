@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import type { KeptInterview } from '../../calendars/kept-interviews';
 import '../../ui/tokens.css';
@@ -239,6 +239,36 @@ describe('the Interviews page', () => {
         'How did it go?Went wellNot sureWent badly' +
         'What to remember (optional)Saved as you type.',
     ]);
+  });
+
+  it('fills a card’s width with what’s in it, on the widest list there is', async () => {
+    await page.viewport(1200, 900);
+    onTestFinished(() => page.viewport(414, 896));
+    show(
+      fixed({
+        listed: [TOMORROW, YESTERDAY],
+        unplaced: [SCREEN],
+        applications: [PLANNER, PILOT],
+        calendars: 1,
+      }),
+    );
+    await expect.element(part('Coming up')).toBeVisible();
+    const right = (each: Element | null) => each?.getBoundingClientRect().right ?? 0;
+    const inside = (uid: string) => {
+      const card = document.querySelector(`[data-interview="${uid}"]`);
+      if (card === null) throw new Error(`No ${uid}.`);
+      expect(card.getBoundingClientRect().width).toBeCloseTo(720, 0);
+      return { card, room: right(card) - Number.parseFloat(getComputedStyle(card).paddingRight) };
+    };
+    // A step's link, the application to choose, and what to remember, each to the card's edge.
+    const next = inside('tomorrow');
+    const link = next.card.querySelector('a[href="#/stories"]');
+    expect(Math.abs(next.room - right(link))).toBeLessThanOrEqual(1);
+    const off = inside(SCREEN.uid);
+    const choice = off.card.querySelector('button[aria-haspopup="listbox"]');
+    expect(Math.abs(off.room - right(choice))).toBeLessThanOrEqual(1);
+    const past = inside('yesterday');
+    expect(Math.abs(past.room - right(past.card.querySelector('textarea')))).toBeLessThanOrEqual(1);
   });
 
   it('puts today’s and tomorrow’s day on the highlighter, later ones quiet, and counts no part', async () => {
