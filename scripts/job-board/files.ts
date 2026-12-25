@@ -82,7 +82,7 @@ export function writeFiles(folder: string, now = Date.now()): string {
     const bytes = gzipSync(JSON.stringify(data), { level: 9 });
     const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 12);
     const file = `${name}-${hash}.json.gz`;
-    if (!existsSync(join(to, file))) writeFileSync(join(to, file), bytes);
+    writeFileSync(join(to, file), bytes);
     return { file, size: bytes.length };
   };
 
