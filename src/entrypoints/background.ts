@@ -31,6 +31,7 @@ import { JobsRepository } from '../jobs/jobs-repository';
 import { PLACE_AND_PAY_TAKE_AT_MOST } from '../jobs/place-and-pay';
 import { postingKeeper } from '../jobs/postings';
 import { logger } from '../lib/logger';
+import { openPanel, panels } from '../lib/panels';
 import { createClient } from '../messaging/protocol';
 import { listen, runtimeTransport } from '../messaging/transports';
 import { IconNews, iconPress } from '../background/icon-press';
@@ -54,18 +55,6 @@ import { sendTotals, totalsAddress } from '../totals/send';
 import { forgetAsFirefoxRemoves } from '../totals/switch';
 import { Totals } from '../totals/totals';
 import { RecordsRepository } from '../tracker/records-repository';
-
-/**
- * Chrome and Edge have a side panel; Firefox has a sidebar instead. WXT's types are Chrome's, so
- * each browser's API is described here as it may or may not be.
- */
-const panels = browser as unknown as {
-  sidePanel?: {
-    setPanelBehavior(options: { openPanelOnActionClick: boolean }): Promise<void>;
-    open(options: { tabId: number } | { windowId: number }): Promise<void>;
-  };
-  sidebarAction?: { toggle(): Promise<void>; open(): Promise<void> };
-};
 
 export default defineBackground(() => {
   // The toolbar icon opens fillfree's side panel, or Firefox's sidebar.
@@ -118,12 +107,7 @@ export default defineBackground(() => {
   browser.contextMenus.onClicked.addListener(
     saveFromMenu({
       open: (tabId) => {
-        const opened = panels.sidePanel
-          ? panels.sidePanel.open({ tabId })
-          : panels.sidebarAction?.open();
-        opened?.catch((error: unknown) => {
-          logger.warn('Save menu: the side panel didn’t open', error);
-        });
+        openPanel(tabId, 'Save menu');
       },
       save: (tabId, frameId) =>
         saveRead(
