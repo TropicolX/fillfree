@@ -134,10 +134,13 @@ export function postingAt(address: string): Posting | undefined {
   );
 }
 
-/** Whether two postings are the same job on one board, whichever of its pages each is. */
+/**
+ * Whether two postings are the same job on one board, whichever of its pages each is. Where one
+ * names no employer, as Workable's short address doesn't, the job's own ID says it.
+ */
 export const sameJob = (one: Posting, other: Posting | undefined): boolean =>
   other?.board === one.board &&
-  other.company === one.company &&
+  (one.company === undefined || other.company === undefined || other.company === one.company) &&
   other.job === one.job &&
   other.eu === one.eu;
 
