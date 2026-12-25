@@ -169,7 +169,7 @@ function show({
       ),
     );
   });
-  return { moving, booked };
+  return { moving, booked, keep };
 }
 
 const steps = () => page.getByRole('region', { name: 'Next steps' });
@@ -249,6 +249,23 @@ describe('an application gone quiet, on its page', () => {
     await userEvent.click(steps().getByRole('button', { name: 'Cancel' }));
     await expect.element(note()).not.toBeInTheDocument();
     await expect.element(write()).toHaveFocus();
+  });
+
+  it('closes a note as its contact goes, leaving the keyboard where it is', async () => {
+    const LINA: Contact = { id: 'c3', name: 'Lina Holm', email: 'lina.holm@northwind.example' };
+    const { keep } = show({ over: { contacts: [AMA, LINA] } });
+    await userEvent.click(write());
+    await expect.element(note()).toHaveFocus();
+    const field = steps().getByRole('textbox', { name: 'Add a next step' });
+    await userEvent.click(field);
+
+    flushSync(() => {
+      keep({ contacts: [LINA] });
+    });
+
+    await expect.element(steps().getByRole('button', { name: 'Write to Lina Holm' })).toBeVisible();
+    await expect.element(note()).not.toBeInTheDocument();
+    await expect.element(field).toHaveFocus();
   });
 
   it('keeps a note open as they add a step, and goes with it, the keyboard on the part’s title', async () => {

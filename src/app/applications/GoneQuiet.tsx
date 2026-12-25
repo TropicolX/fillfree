@@ -100,10 +100,13 @@ function Block({
       if (element?.contains(document.activeElement) === true) gone.current();
     };
   }, []);
+  // Closed from inside, the note takes the keyboard with it; closed as its contact is deleted, in
+  // another part of the page, it doesn't.
   const open = note !== false;
   const wasOpen = useRef(false);
   useEffect(() => {
-    if (wasOpen.current && !open) opener.current?.focus();
+    if (wasOpen.current && !open && document.activeElement === document.body)
+      opener.current?.focus();
     wasOpen.current = open;
   }, [open]);
   return (
