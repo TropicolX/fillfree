@@ -8,7 +8,8 @@ const INDEXES = `https://data.commoncrawl.org/cc-index/collections/${CRAWL}/inde
 /** An address's line in the index: the host from the end, the time, then what the crawl saw. */
 function row(url: string, status = '200') {
   const { hostname, pathname, search } = new URL(url);
-  const key = `${hostname.split('.').reverse().join(',')})${pathname.toLowerCase()}${search}`;
+  const path = decodeURI(pathname).toLowerCase();
+  const key = `${hostname.split('.').reverse().join(',')})${path}${search}`;
   return `${key} 20270301090000 ${JSON.stringify({ url, status, mime: 'text/html' })}`;
 }
 
@@ -89,7 +90,6 @@ describe('employersIn', () => {
 
   it('reads an address with a “{” in it', async () => {
     const { send } = index([row('https://jobs.ashbyhq.com/northwind/{job}')]);
-    // The address as the crawl kept it.
     expect(await employersIn(CRAWL, send)).toEqual([{ board: 'ashby', name: 'northwind' }]);
   });
 
