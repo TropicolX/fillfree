@@ -95,7 +95,7 @@ async function read(
   const listed = readList(board, answer.data);
   return listed === undefined
     ? { kind: 'failed', why: 'a list in another shape' }
-    : { jobs: softwareJobs(listed), company: namedInList(board, answer.data) };
+    : { jobs: softwareJobs(listed), company: namedInList(answer.data) };
 }
 
 /** Reads each employer's board, keeping what it held before where it can't be read. */

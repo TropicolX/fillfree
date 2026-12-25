@@ -23,11 +23,10 @@ function cleaned(name: string): string | undefined {
   return first === '' || first.length > 100 ? undefined : first;
 }
 
-/** What an employer is called in its board's list, on the boards that say. */
-export function namedInList(board: OnBoard['board'], data: unknown): string | undefined {
-  if (board !== 'greenhouse' && board !== 'workable') return undefined;
+/** What an employer is called in its board's list, where the list says. */
+export function namedInList(data: unknown): string | undefined {
   const { name, jobs } = Whose.safeParse(data).data ?? {};
-  return cleaned((board === 'workable' ? name : jobs?.[0]?.company_name) ?? '');
+  return cleaned(jobs?.[0]?.company_name ?? name ?? '');
 }
 
 /** The page whose title names an employer, on the boards whose list doesn't. */
@@ -40,5 +39,5 @@ export function pageNaming({ board, name, eu }: OnBoard): string | undefined {
 /** What that page calls it: Ashby's title is "Northwind Jobs", and Lever's "Northwind". */
 export function namedOnPage(board: OnBoard['board'], page: string): string | undefined {
   const title = plainWords(/<title[^>]*>([^<]*)</i.exec(page)?.[1] ?? '');
-  return cleaned(board === 'ashby' ? title.replace(/\s*\bJobs$/, '') : title);
+  return cleaned(board === 'ashby' ? title.replace(/\s*Jobs$/, '') : title);
 }

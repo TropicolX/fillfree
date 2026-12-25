@@ -5,13 +5,13 @@ describe('namedInList', () => {
   const greenhouse = (company: unknown) => ({ jobs: [{ id: 1, company_name: company }] });
 
   it('is on each of Greenhouse’s jobs, and once on Workable', () => {
-    expect(namedInList('greenhouse', greenhouse('Harbour Ferries'))).toBe('Harbour Ferries');
-    expect(namedInList('workable', { name: 'Kelpline', jobs: [] })).toBe('Kelpline');
+    expect(namedInList(greenhouse('Harbour Ferries'))).toBe('Harbour Ferries');
+    expect(namedInList({ name: 'Kelpline', jobs: [{ title: 'Skipper' }] })).toBe('Kelpline');
   });
 
   it('is on neither Ashby’s nor Lever’s', () => {
-    expect(namedInList('ashby', { name: 'ignored', jobs: [] })).toBeUndefined();
-    expect(namedInList('lever', [])).toBeUndefined();
+    expect(namedInList({ apiVersion: '1', jobs: [{ title: 'Skipper' }] })).toBeUndefined();
+    expect(namedInList([{ text: 'Skipper' }])).toBeUndefined();
   });
 
   it.each([
@@ -19,14 +19,15 @@ describe('namedInList', () => {
     ['Harbour Ferries - Careers', 'Harbour Ferries'],
     ['Harbour Ferries | Ystad – Internal', 'Harbour Ferries'],
     ['Pike-Harrow', 'Pike-Harrow'],
+    ['H'.repeat(100), 'H'.repeat(100)],
   ])('takes “%s” for %s', (said, company) => {
-    expect(namedInList('greenhouse', greenhouse(said))).toBe(company);
+    expect(namedInList(greenhouse(said))).toBe(company);
   });
 
   it.each([[greenhouse(null)], [greenhouse('  ')], [greenhouse('H'.repeat(101))], [{ jobs: [] }]])(
     'is nothing where there’s no name to go by',
     (data) => {
-      expect(namedInList('greenhouse', data)).toBeUndefined();
+      expect(namedInList(data)).toBeUndefined();
     },
   );
 });
@@ -36,8 +37,8 @@ describe('pageNaming', () => {
     expect(pageNaming({ board: 'ashby', name: 'northwind freight' })).toBe(
       'https://jobs.ashbyhq.com/northwind%20freight',
     );
-    expect(pageNaming({ board: 'lever', name: 'Brightwater' })).toBe(
-      'https://jobs.lever.co/Brightwater',
+    expect(pageNaming({ board: 'lever', name: 'Bright water' })).toBe(
+      'https://jobs.lever.co/Bright%20water',
     );
     expect(pageNaming({ board: 'lever', name: 'brightwater', eu: true })).toBe(
       'https://jobs.eu.lever.co/brightwater',
