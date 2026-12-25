@@ -43,10 +43,10 @@ describe('the changes since a file was written', () => {
   it('are none where every job is as it was, whatever order they come in', () => {
     const was = [
       at(NORTHWIND, job('1', { asks: asking('Sonar') }), job('2')),
-      at(HARBOUR, job('3')),
+      at(HARBOUR, job('3'), job('3')),
     ];
     const { changes } = after(was, [
-      at(HARBOUR, job('3')),
+      at(HARBOUR, job('3'), job('3')),
       at(NORTHWIND, job('2'), job('1', { asks: asking('Sonar') })),
     ]);
     expect(changes).toEqual({ gone: [], added: packed([]) });
