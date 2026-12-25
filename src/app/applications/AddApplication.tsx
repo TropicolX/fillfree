@@ -14,9 +14,11 @@ import {
   asksDay,
   byHandOf,
   type Given,
+  givenAt,
   LONGEST,
   problemsOf,
   type Problems,
+  type Start,
 } from './add-application';
 import { STAGE_NAMES } from './board';
 import { dayOf } from './next-steps';
@@ -38,7 +40,8 @@ const FIELDS: readonly (keyof Problems)[] = ['title', 'link', 'day'];
 /**
  * "Add an application" (SPEC 4.11; DESIGN 7, "Adding an application by hand"): its title, company,
  * link, stage and the day they applied, checked as "Add application" is pressed. A press on the
- * scrim leaves it open, as what's typed would go with it; Escape and "Cancel" close it.
+ * scrim leaves it open, as what's typed would go with it; Escape and "Cancel" close it. Opened from
+ * something of theirs, as an interview, it starts with what that says (`start`).
  */
 export function AddApplication({
   isOpen,
@@ -46,6 +49,8 @@ export function AddApplication({
 }: {
   isOpen: boolean;
   add: Adding['add'];
+  /** What it starts with, where it's for something of theirs. */
+  start?: Start | undefined;
   /** Told the record added, once it's kept. */
   onAdded: (record: ApplicationRecord) => void;
   onClose: () => void;
@@ -67,23 +72,19 @@ export function AddApplication({
 
 function Add({
   add,
+  start,
   onAdded,
   onClose,
   now = Date.now,
 }: {
   add: Adding['add'];
+  start?: Start | undefined;
   onAdded: (record: ApplicationRecord) => void;
   onClose: () => void;
   now?: () => number;
 }) {
   const [today] = useState(() => dayOf(now()));
-  const [given, setGiven] = useState<Given>({
-    title: '',
-    company: '',
-    link: '',
-    stage: 'applied',
-    day: today,
-  });
+  const [given, setGiven] = useState<Given>(() => givenAt(start, today));
   // What's wrong is said once "Add application" turns it back, not while it's typed.
   const [checked, setChecked] = useState(false);
   // The link of a job already kept, and where that one stands.
@@ -92,7 +93,8 @@ function Add({
   const [failed, setFailed] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const at = useContext(ShownAt);
-  const problems = problemsOf(given, now());
+  const dayOptional = start !== undefined;
+  const problems = problemsOf(given, now(), { dayOptional });
   const linkProblem =
     problems.link ?? (already?.link === given.link ? alreadyWords(already.stage) : undefined);
   const shown = (problem: string | undefined) =>
@@ -138,6 +140,7 @@ function Add({
         void submit();
       }}
     >
+      {start !== undefined && <p className={styles['lead']}>{start.lead}</p>}
       <div data-field="title">
         <Field
           label="Job title"
@@ -187,7 +190,7 @@ function Add({
       {asksDay(given.stage) && (
         <div data-field="day">
           <DateField
-            label="Applied on"
+            label={dayOptional ? 'Applied on (optional)' : 'Applied on'}
             value={given.day}
             onChange={(day) => {
               change({ day });

@@ -75,8 +75,8 @@ export function headSentence(
     return `Next: ${application.title}${company === '' ? '' : ` at ${company}`}. ${when}.${more}`;
   }
   if (unplaced === 1)
-    return '1 in your calendar isn’t on your board. Say which application it’s for.';
+    return '1 in your calendar isn’t on your board. Add it, or choose its application.';
   if (unplaced > 1)
-    return `${unplaced.toLocaleString(locale)} in your calendar aren’t on your board. Say which application each is for.`;
+    return `${unplaced.toLocaleString(locale)} in your calendar aren’t on your board. Add each, or choose its application.`;
   return calendars === 0 ? NO_CALENDAR : CALENDAR_READ;
 }

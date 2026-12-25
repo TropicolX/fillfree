@@ -9,7 +9,9 @@ import '../../ui/base.css';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import { setLogSink, type LogLevel } from '../../lib/logger';
 import { contrast } from '../../ui/browser-test-contrast';
-import type { Contact } from '../../tracker/record';
+import { ApplicationRecord, type Contact } from '../../tracker/record';
+import type { ByHand } from '../../tracker/records-repository';
+import type { Adding } from '../applications/AddApplication';
 import { timeWords } from '../applications/interview-words';
 import { KEEP_AFTER } from '../applications/use-kept-as-typed';
 import type { Live } from '../live';
@@ -141,6 +143,18 @@ const LONG_AGO: Listed = {
   contacts: [AMA],
 };
 
+/** What every record holds, under what one says. */
+const RECORD = {
+  createdAt: NOW,
+  updatedAt: NOW,
+  moves: [],
+  documents: [],
+  answers: [],
+  notes: '',
+  steps: [],
+  contacts: [],
+};
+
 /** Changes that keep nothing, for the tests that change nothing off the board. */
 const UNUSED: InterviewChanges = {
   choose: () => Promise.resolve(true),
@@ -156,13 +170,20 @@ const UNUSED: InterviewChanges = {
   remember: () => Promise.resolve(true),
 };
 
+/** Adding an application, for the tests that add none. */
+const NONE_ADDED: Adding = {
+  add: () => Promise.reject(new Error('Nothing is added here.')),
+  undo: () => Promise.reject(new Error('Nothing is added here.')),
+};
+
 /** The page over a read, or over what makes one for each visit. */
 function show(
   interviews: Live<Read> | (() => Live<Read>),
   {
     readCalendars,
     changes = UNUSED,
-  }: { readCalendars?: () => void; changes?: InterviewChanges } = {},
+    adding = NONE_ADDED,
+  }: { readCalendars?: () => void; changes?: InterviewChanges; adding?: Adding } = {},
 ) {
   const host = document.createElement('main');
   host.className = shell['headed'] ?? '';
@@ -173,6 +194,7 @@ function show(
       createElement(InterviewsPage, {
         interviews: typeof interviews === 'function' ? interviews : () => interviews,
         changes,
+        adding,
         now: () => NOW,
         ...(readCalendars !== undefined && { readCalendars }),
       }),
@@ -266,11 +288,31 @@ describe('the Interviews page', () => {
     const next = inside('tomorrow');
     const link = next.card.querySelector('a[href="#/stories"]');
     expect(right(link)).toBeCloseTo(next.room, 0);
+    await chooseFor('Phone screen').click();
     const off = inside(SCREEN.uid);
     const choice = off.card.querySelector('button[aria-haspopup="listbox"]');
     expect(right(choice)).toBeCloseTo(off.room, 0);
     const past = inside('yesterday');
     expect(right(past.card.querySelector('textarea'))).toBeCloseTo(past.room, 0);
+  });
+
+  it('keeps the outlined “Add it to your applications” inside its card’s padding, and apart from the lines above it', async () => {
+    show(fixed({ listed: [], unplaced: [SCREEN], applications: [PLANNER], calendars: 1 }));
+    await expect.element(addFor('Phone screen')).toBeVisible();
+    const card = document.querySelector(`[data-interview="${SCREEN.uid}"]`);
+    const button = addFor('Phone screen').element().getBoundingClientRect();
+    if (card === null) throw new Error('No card.');
+    const lines = [...card.querySelectorAll('p')].map((each) => each.getBoundingClientRect());
+    const last = chooseFor('Phone screen').element().getBoundingClientRect();
+    const foot = notOne('Phone screen').element().getBoundingClientRect();
+    const { paddingBottom, borderBottomWidth } = getComputedStyle(card);
+    const inner =
+      card.getBoundingClientRect().bottom -
+      Number.parseFloat(paddingBottom) -
+      Number.parseFloat(borderBottomWidth);
+    // On a narrow card its links wrap under it, theirs the last row.
+    expect(Math.max(button.bottom, last.bottom, foot.bottom)).toBeCloseTo(inner, 0);
+    expect(button.top - Math.max(...lines.map((each) => each.bottom))).toBeGreaterThanOrEqual(8);
   });
 
   it('puts today’s and tomorrow’s day on the highlighter, later ones quiet, and counts no part', async () => {
@@ -485,12 +527,13 @@ function offTheBoard(
   }: {
     listed?: readonly Listed[];
     applications?: readonly Named[];
-    fail?: Partial<Record<keyof InterviewChanges, number>>;
+    fail?: Partial<Record<keyof InterviewChanges | keyof Adding, number>>;
   } = {},
 ) {
   const failing = { ...fail };
   const gone = new Set<string>();
   const on = new Map<string, Named>();
+  const board = [...applications];
   const read = (): InterviewsRead => ({
     listed: [
       ...listed,
@@ -502,13 +545,13 @@ function offTheBoard(
       }),
     ],
     unplaced: unplaced.filter(({ uid }) => !gone.has(uid) && !on.has(uid)),
-    applications: [...applications],
+    applications: [...board],
     calendars: 1,
   });
   const found = changing(read());
   const done: string[] = [];
   /** Fails where it's to, else makes the change, notes it, and shows the store's read again. */
-  const change = <T>(name: keyof InterviewChanges, uid: string, make: () => T) => {
+  const change = <T>(name: keyof InterviewChanges | keyof Adding, uid: string, make: () => T) => {
     const left = failing[name] ?? 0;
     if (left > 0) {
       failing[name] = left - 1;
@@ -522,7 +565,7 @@ function offTheBoard(
   const changes: InterviewChanges = {
     choose: (uid, recordId) =>
       change('choose', uid, () => {
-        const application = applications.find(({ id }) => id === recordId);
+        const application = board.find(({ id }) => id === recordId);
         if (application !== undefined) on.set(uid, application);
         return true;
       }),
@@ -552,7 +595,26 @@ function offTheBoard(
     gone.add(uid);
     found.set(read());
   };
-  return { live: found.live, changes, done, cancel };
+  /** What was given to add one, as the record keeps it. */
+  const given: ByHand[] = [];
+  const adding: Adding = {
+    add: (byHand) =>
+      change('add', byHand.title, () => {
+        given.push(byHand);
+        const { title, company } = byHand;
+        const named = { id: 'added', title, ...(company === undefined ? {} : { company }) };
+        board.unshift(named);
+        return { added: ApplicationRecord.parse({ ...RECORD, ...byHand, ...named }) };
+      }),
+    undo: (id) =>
+      change('undo', id, () => {
+        board.splice(
+          board.findIndex((each) => each.id === id),
+          1,
+        );
+      }),
+  };
+  return { live: found.live, changes, adding, given, done, cancel };
 }
 
 const toasts = () => page.getByRole('region', { name: 'notifications' });
@@ -582,14 +644,14 @@ describe('“Not on your board”', () => {
         'Phone screen' +
         'With 2 people' +
         'Join the call' +
-        'Not an interview',
+        'Add it to your applicationsNot an interview',
       `In\u00a06\u00a0days ${timeWords(PANEL.start, PANEL.end, NOW)}` +
         'Panel interview' +
         'Harbourline offices' +
-        'Not an interview',
+        'Add it to your applicationsNot an interview',
       `${timeWords(ONSITE.start, ONSITE.end, NOW)}Onsite day` +
         'With 1 person' +
-        'Not an interview',
+        'Add it to your applicationsNot an interview',
     ]);
     expect(
       part('Not on your board').getByRole('link', { name: 'Join the call' }).elements(),
@@ -725,11 +787,148 @@ const HARBOUR: Named = PILOT;
 /** A card off the board, by its event's title. */
 const offCard = (title: string) =>
   part('Not on your board').getByRole('listitem').filter({ hasText: title });
-const whichOf = (title: string) =>
-  offCard(title).getByRole('button', { name: /Which application\?/ });
+const which = () => page.getByRole('button', { name: /Which application\?/ });
+const chooseFor = (title: string) =>
+  page.getByRole('button', { name: `Choose an application: ${title}`, exact: true });
+const addFor = (title: string) =>
+  page.getByRole('button', { name: `Add it to your applications: ${title}`, exact: true });
 
-describe('“Which application?”', () => {
-  it('offers the applications past Saved in the order read, and isn’t there with none to offer', async () => {
+describe('“Add it to your applications”', () => {
+  const PORTS = off('ports', {
+    title: 'Deck Officer interview, Brightwater Ports',
+    start: at(15, 11),
+    end: at(15, 11, 30),
+  });
+  const dialog = () => page.getByRole('dialog', { name: 'Add an application' });
+  const field = (name: string) => dialog().getByRole('textbox', { name });
+  const addIt = () => dialog().getByRole('button', { name: 'Add application' }).click();
+
+  it('opens “Add an application” for the interview at Interviewing, with what its title names, on an empty board too', async () => {
+    const store = offTheBoard([PORTS, SCREEN]);
+    show(store.live, { changes: store.changes, adding: store.adding });
+
+    await addFor('Deck Officer interview, Brightwater Ports').click();
+    await expect.element(field('Job title')).toHaveFocus();
+    await expect.element(field('Job title')).toHaveValue('Deck Officer');
+    await expect.element(field('Company (optional)')).toHaveValue('Brightwater Ports');
+    await expect
+      .element(dialog().getByRole('button', { name: /Stage/ }))
+      .toMatchTextContent(/Interviewing/u);
+    await expect
+      .element(
+        dialog().getByText(`For the interview on ${timeWords(PORTS.start, PORTS.end, NOW)}.`),
+      )
+      .toBeVisible();
+    await expect.element(dialog().getByLabelText('Applied on (optional)')).toHaveValue('');
+
+    // Closed, nothing's added, focus back on what opened it; and the next starts from its own.
+    await userEvent.keyboard('{Escape}');
+    await expect.element(dialog()).not.toBeInTheDocument();
+    await expect.element(addFor('Deck Officer interview, Brightwater Ports')).toHaveFocus();
+    expect(store.done).toEqual([]);
+    await addFor('Phone screen').click();
+    await expect.element(field('Job title')).toHaveValue('');
+    await expect.element(field('Company (optional)')).toHaveValue('');
+  });
+
+  it('adds it and puts the interview on it, focus on its link, and “Undo” takes both back', async () => {
+    const store = offTheBoard([PORTS, SCREEN]);
+    show(store.live, { changes: store.changes, adding: store.adding });
+
+    await addFor('Deck Officer interview, Brightwater Ports').click();
+    await userEvent.fill(field('Job title'), 'Second Officer');
+    await addIt();
+    await expect
+      .element(toasts())
+      .toHaveTextContent('Added Second Officer · Brightwater Ports to your applications.Undo');
+    // With no day given, none's said: they applied some day before it.
+    expect(store.given).toEqual([
+      { title: 'Second Officer', company: 'Brightwater Ports', stage: 'interviewing' },
+    ]);
+    expect(store.done).toEqual(['add Second Officer', 'choose ports']);
+    await expect.element(dialog()).not.toBeInTheDocument();
+    await expect
+      .element(part('Coming up').getByRole('link', { name: 'Second Officer · Brightwater Ports' }))
+      .toHaveFocus();
+    await expect
+      .element(offCard('Deck Officer interview, Brightwater Ports'))
+      .not.toBeInTheDocument();
+
+    await toasts().getByRole('button', { name: 'Undo' }).click();
+    await expect.element(addFor('Deck Officer interview, Brightwater Ports')).toHaveFocus();
+    // Off it before it goes, so it's never on an application that isn't there.
+    expect(store.done.slice(2)).toEqual(['unchoose ports', 'undo added']);
+    expect(part('Coming up').elements()).toHaveLength(0);
+  });
+
+  it('says so in the dialog where it can’t be added, what’s given staying', async () => {
+    const store = offTheBoard([PORTS], { fail: { add: 1 } });
+    show(store.live, { changes: store.changes, adding: store.adding });
+
+    await addFor('Deck Officer interview, Brightwater Ports').click();
+    await addIt();
+    await expect
+      .element(dialog().getByRole('alert'))
+      .toMatchTextContent(/fillfree couldn’t add it/u);
+    await expect.element(field('Job title')).toHaveValue('Deck Officer');
+    expect(store.done).toEqual([]);
+    await addIt();
+    await expect.element(dialog()).not.toBeInTheDocument();
+    expect(store.done).toEqual(['add Deck Officer', 'choose ports']);
+  });
+
+  it('added, and not put on it, says so under the part, where it can be chosen now', async () => {
+    const store = offTheBoard([PORTS], { fail: { choose: 1 } });
+    show(store.live, { changes: store.changes, adding: store.adding });
+
+    await addFor('Deck Officer interview, Brightwater Ports').click();
+    await addIt();
+    await expect
+      .element(part('Not on your board').getByRole('alert'))
+      .toHaveTextContent('fillfree couldn’t add it to that application. Try again.');
+    await expect
+      .element(toasts())
+      .toHaveTextContent('Added Deck Officer · Brightwater Ports to your applications.Undo');
+    expect(logged).toContainEqual({
+      level: 'error',
+      message: 'Interviews: an event couldn’t be put on the application added for it',
+      cause: 'The database closed (choose).',
+    });
+    await expect.element(dialog()).not.toBeInTheDocument();
+    await chooseFor('Deck Officer interview, Brightwater Ports').click();
+    await page.getByRole('option', { name: 'Deck Officer · Brightwater Ports' }).click();
+    await expect
+      .element(part('Coming up').getByRole('link', { name: 'Deck Officer · Brightwater Ports' }))
+      .toHaveFocus();
+    expect(part('Not on your board').elements()).toHaveLength(0);
+  });
+
+  it('says so in a toast where “Undo” can’t take it off, and “Undo” tries again', async () => {
+    const store = offTheBoard([PORTS], { fail: { undo: 1 } });
+    show(store.live, { changes: store.changes, adding: store.adding });
+
+    await addFor('Deck Officer interview, Brightwater Ports').click();
+    await addIt();
+    await toasts().getByRole('button', { name: 'Undo' }).click();
+    await expect
+      .element(toasts())
+      .toHaveTextContent('fillfree couldn’t undo adding it. Try again. Code E168.Undo');
+    expect(logged).toContainEqual({
+      level: 'error',
+      message: 'Interviews: an application added for an event couldn’t be taken off',
+      cause: 'The database closed (undo).',
+    });
+    await toasts().getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(() => store.done.at(-1)).toBe('undo added');
+    await expect
+      .element(chooseFor('Deck Officer interview, Brightwater Ports'))
+      .not.toBeInTheDocument();
+    await expect.element(addFor('Deck Officer interview, Brightwater Ports')).toHaveFocus();
+  });
+});
+
+describe('“Choose an application”', () => {
+  it('opens “Which application?” on its card, its list open with the applications past Saved in the order read, and isn’t there with none to offer', async () => {
     const found = changing({
       listed: [],
       unplaced: [SCREEN],
@@ -738,17 +937,20 @@ describe('“Which application?”', () => {
     });
     show(found.live);
 
-    await whichOf('Phone screen').click();
+    await chooseFor('Phone screen').click();
     expect(
       page
         .getByRole('option')
         .elements()
         .map((each) => each.textContent),
     ).toEqual(['Harbour Pilot', 'Fleet Planner\u00a0· Northwind Freight']);
+    // Closed without one chosen, the field goes, and focus is back on what opened it.
     await userEvent.keyboard('{Escape}');
+    await expect.element(which()).not.toBeInTheDocument();
+    await expect.element(chooseFor('Phone screen')).toHaveFocus();
     found.set({ listed: [], unplaced: [SCREEN], applications: [], calendars: 1 });
 
-    await expect.element(whichOf('Phone screen')).not.toBeInTheDocument();
+    await expect.element(chooseFor('Phone screen')).not.toBeInTheDocument();
     await expect.element(notOne('Phone screen')).toBeVisible();
   });
 
@@ -756,7 +958,7 @@ describe('“Which application?”', () => {
     const store = offTheBoard([SCREEN, PANEL], { applications: [HARBOUR, FLEET] });
     show(store.live, { changes: store.changes });
 
-    await whichOf('Phone screen').click();
+    await chooseFor('Phone screen').click();
     await page.getByRole('option', { name: 'Fleet Planner · Northwind Freight' }).click();
     expect(store.done).toEqual(['choose screen']);
     await expect
@@ -771,7 +973,7 @@ describe('“Which application?”', () => {
     await toasts().getByRole('button', { name: 'Undo' }).click();
     expect(store.done).toEqual(['choose screen', 'unchoose screen']);
     await expect.element(toasts()).not.toBeInTheDocument();
-    await expect.element(whichOf('Phone screen')).toHaveFocus();
+    await expect.element(chooseFor('Phone screen')).toHaveFocus();
     expect(part('Coming up').elements()).toHaveLength(0);
   });
 
@@ -779,14 +981,12 @@ describe('“Which application?”', () => {
     const store = offTheBoard([SCREEN, PANEL], { applications: [FLEET], fail: { choose: 1 } });
     show(store.live, { changes: store.changes });
 
-    await whichOf('Phone screen').click();
+    await chooseFor('Phone screen').click();
     await page.getByRole('option', { name: 'Fleet Planner · Northwind Freight' }).click();
     await expect
       .element(part('Not on your board').getByRole('alert'))
       .toHaveTextContent('fillfree couldn’t add it to that application. Try again.');
     await expectReportIt('E176', 'interviews');
-    // Nothing shows as chosen, as nothing was.
-    await expect.element(whichOf('Phone screen')).toHaveTextContent('Choose one');
     expect(store.done).toEqual([]);
     expect(logged).toContainEqual({
       level: 'error',
@@ -794,7 +994,7 @@ describe('“Which application?”', () => {
       cause: 'The database closed (choose).',
     });
 
-    await whichOf('Phone screen').click();
+    await chooseFor('Phone screen').click();
     await page.getByRole('option', { name: 'Fleet Planner · Northwind Freight' }).click();
     await expect
       .element(toasts())
@@ -816,10 +1016,10 @@ describe('“Which application?”', () => {
     });
     show(found.live, { changes: { ...UNUSED, choose } });
 
-    await whichOf('Phone screen').click();
+    await chooseFor('Phone screen').click();
     await page.getByRole('option', { name: 'Fleet Planner · Northwind Freight' }).click();
 
-    await expect.element(whichOf('Panel interview')).toHaveFocus();
+    await expect.element(chooseFor('Panel interview')).toHaveFocus();
     expect(choose).toHaveBeenCalledWith('screen', 'a1');
     expect(toasts().elements()).toHaveLength(0);
   });
@@ -828,7 +1028,7 @@ describe('“Which application?”', () => {
     const store = offTheBoard([SCREEN], { applications: [FLEET], fail: { unchoose: 1 } });
     show(store.live, { changes: store.changes });
 
-    await whichOf('Phone screen').click();
+    await chooseFor('Phone screen').click();
     await page.getByRole('option', { name: 'Fleet Planner · Northwind Freight' }).click();
     await toasts().getByRole('button', { name: 'Undo' }).click();
     await expect
@@ -845,7 +1045,7 @@ describe('“Which application?”', () => {
 
     await toasts().getByRole('button', { name: 'Undo' }).click();
     expect(store.done).toEqual(['choose screen', 'unchoose screen']);
-    await expect.element(whichOf('Phone screen')).toHaveFocus();
+    await expect.element(chooseFor('Phone screen')).toHaveFocus();
   });
 });
 
@@ -913,7 +1113,6 @@ function onTheBoard(
 
 const changeOf = (title: string) =>
   page.getByRole('button', { name: `Change application: ${title}`, exact: true });
-const which = () => page.getByRole('button', { name: /Which application\?/ });
 const options = () =>
   page
     .getByRole('option')
@@ -1994,7 +2193,7 @@ describe('the Interviews head', () => {
       'Interviews' +
         '2 done.' +
         'In the last 30 days. ' +
-        '1 in your calendar isn’t on your board. Say which application it’s for.',
+        '1 in your calendar isn’t on your board. Add it, or choose its application.',
     );
     expect(getComputedStyle(number.element()).backgroundColor).not.toBe(CLEAR);
     expect(document.querySelector('header')?.querySelectorAll('a, button')).toHaveLength(0);
@@ -2153,7 +2352,7 @@ describe('the weeks beside the list', () => {
     expect(fill('11')).toBe('rgb(43, 59, 255)');
     expect(fill('14')).toBe('rgb(255, 228, 92)');
     expect(fill('13')).toBe('rgba(0, 0, 0, 0)');
-    expect(key).toEqual(['Done', 'Coming up', 'Say which application']);
+    expect(key).toEqual(['Done', 'Coming up', 'Not on your board']);
 
     // What's over is quiet, what's left isn't.
     const muted = getComputedStyle(box.querySelector('ul') ?? box).color;

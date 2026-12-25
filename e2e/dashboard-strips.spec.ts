@@ -405,7 +405,7 @@ test('strips of the interviews and profiles: an interview put on the board, a pa
   await openPage(page, extensionId, 'interviews', true);
   await moment(
     strip(page, 'interviews-choose-open'),
-    () => page.getByRole('button', { name: /Choose one/u }).click(),
+    () => page.getByRole('button', { name: /^Choose an application/u }).click(),
     GLIDE,
   );
   await moment(

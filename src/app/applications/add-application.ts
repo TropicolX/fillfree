@@ -54,11 +54,36 @@ export interface Problems {
   day?: string;
 }
 
-/** What's wrong with what was given, field by field. */
-export function problemsOf({ title, link, stage, day }: Given, now: number): Problems {
+/**
+ * What the dialog starts with where something of theirs says some of it, as an interview in their
+ * calendar does: what it's for, said over the fields, and what fills them. They applied some day
+ * before it, which nothing here knows, so the day is left empty and isn't asked for.
+ */
+export interface Start {
+  lead: string;
+  title?: string;
+  company?: string;
+  stage: Stage;
+}
+
+/** The fields as the dialog opens: today's application, or what `start` says of an earlier one. */
+export const givenAt = (start: Start | undefined, today: string): Given => ({
+  title: start?.title ?? '',
+  company: start?.company ?? '',
+  link: '',
+  stage: start?.stage ?? 'applied',
+  day: start === undefined ? today : '',
+});
+
+/** What's wrong with what was given, field by field; the day may be left out where it says so. */
+export function problemsOf(
+  { title, link, stage, day }: Given,
+  now: number,
+  { dayOptional = false }: { dayOptional?: boolean } = {},
+): Problems {
   const wrongDay = (): string | undefined => {
     if (!asksDay(stage)) return undefined;
-    if (day === '') return 'Enter the day you applied.';
+    if (day === '') return dayOptional ? undefined : 'Enter the day you applied.';
     return day > dayOf(now) ? 'Pick today or a day before.' : undefined;
   };
   const dayProblem = wrongDay();
