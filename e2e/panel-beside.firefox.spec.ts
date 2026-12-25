@@ -15,7 +15,7 @@ const JOB = JSON.stringify({
   listing: 'https://news.ycombinator.com/item?id=1',
   application: {
     state: 'found',
-    posting: { board: 'lever', company: 'practice-studio', job: '1' },
+    posting: { board: 'lever', company: 'practice-studio', job: '1', applying: true },
     address: `${FIXTURE_ORIGIN}/`,
     from: 'lookup',
     at: 1,
