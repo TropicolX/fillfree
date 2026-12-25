@@ -112,6 +112,15 @@ describe('employersIn', () => {
     expect(await employersIn(CRAWL, send)).toEqual([]);
   });
 
+  it('leaves out names no employer could have', async () => {
+    const { send } = index([
+      row('https://boards.greenhouse.io/north%2Fwind'),
+      row(`https://boards.greenhouse.io/embed/job_board?for=${'n'.repeat(101)}`),
+      row('https://boards.greenhouse.io/northwind'),
+    ]);
+    expect(await employersIn(CRAWL, send)).toEqual([{ board: 'greenhouse', name: 'northwind' }]);
+  });
+
   it('reads an address with a “{” in it', async () => {
     const { send } = index([row('https://jobs.ashbyhq.com/northwind/{job}')]);
     expect(await employersIn(CRAWL, send)).toEqual([{ board: 'ashby', name: 'northwind' }]);
