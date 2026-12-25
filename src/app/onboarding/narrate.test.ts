@@ -75,6 +75,20 @@ describe('the side panel’s log of a run', () => {
     ).toEqual(['Filled your email', 'Said where you found the job', 'Filled your phone']);
   });
 
+  it('says on a line of its own that a list didn’t have their school, and what it chose', () => {
+    expect(
+      lines([
+        fromProfile('email'),
+        { topic: 'school', from: 'profile', at: at(2), other: 'Other' },
+        fromProfile('degree'),
+      ]),
+    ).toEqual([
+      'Filled your email',
+      'Chose “Other”, as your school isn’t in the list',
+      'Filled your degree',
+    ]);
+  });
+
   it('gives each saved answer its own line, between the fields around it', () => {
     expect(
       lines([fromProfile('email'), fromSaved('visa-sponsorship'), fromProfile('phone')]),

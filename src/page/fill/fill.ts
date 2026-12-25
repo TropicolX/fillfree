@@ -4,6 +4,7 @@ import type { ElementIds } from '../snapshot/ids';
 import { seenText } from '../snapshot/text';
 import { announce, CHOICE_WAIT, later, locked, setValue, type FillResult } from './basics';
 import { chooseInList, typeAhead } from './lists';
+import { chooseSchool } from './school-list';
 
 /**
  * A rich-text editor filled as typing fills it: it takes focus and what's in it is
@@ -131,6 +132,9 @@ export async function fill(field: Field, fitted: Fit, ids: ElementIds): Promise<
   if (element === undefined) return { done: false, why: 'gone' };
   if (fitted.kind === 'text') {
     if (locked(element)) return { done: false, why: 'locked' };
+    if (field.kind === 'combobox' && fitted.school === true) {
+      return chooseSchool(element, fitted.text);
+    }
     return field.kind === 'combobox'
       ? typeAhead(element, fitted.text, fitted.place, fitted.search)
       : typeInto(element, fitted.text);

@@ -321,14 +321,17 @@
 
       <!-- On one posting only (job 4200): each employer's form is its own. -->
       <div class="education--container" data-posting="4200">
-        <div class="field" data-select="school--0" data-loads>
+        <!-- Measured: 2,466 schools, the first 100 shown till it's searched, "Other" not among them. -->
+        <div class="field" data-select="school--0" data-loads data-shows="3">
           <label id="school--0-label" for="school--0">School</label>
           <script type="application/json">
             [
               "Fjordside University",
               "Kestrel Bay College",
-              "Northbay Institute of Technology",
-              "Saltmarsh University"
+              "Northbay Institute of Technology (NIT)",
+              "Otherton Brothers University",
+              "Saltmarsh University",
+              "Other"
             ]
           </script>
         </div>
@@ -737,6 +740,8 @@
           const loads = 'loads' in field.dataset;
           const loading = Number(field.dataset.loads) || 300;
           const searchOnly = 'searchOnly' in field.dataset;
+          // The most it shows at once, where it has more than it shows.
+          const shows = Number(field.dataset.shows) || Infinity;
           let asked = 0;
           /** A notice in the menu, as react-select draws one on the real page. */
           const notice = (kind, words) =>
@@ -752,7 +757,7 @@
           const matching = () => {
             const words = input.value.trim().toLowerCase();
             if (searchOnly && words === '') return [];
-            return options.filter((option) => option.toLowerCase().includes(words));
+            return options.filter((option) => option.toLowerCase().includes(words)).slice(0, shows);
           };
           function draw() {
             if (menu === null) return;

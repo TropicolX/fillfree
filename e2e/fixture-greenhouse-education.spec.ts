@@ -55,7 +55,7 @@ test('the place search shows nothing for no words, and answers words a moment la
   await expect(page.getByRole('option')).toHaveCount(3);
 });
 
-test('a run waits for the place search and chooses the town by its parts, the resume’s degree by its level, and leaves the school and discipline the lists don’t have', async ({
+test('a run waits for the place search and chooses the town by its parts, the resume’s degree by its level and “Other” for the school the list doesn’t have, and leaves the discipline', async ({
   context,
   page,
   extensionId,
@@ -69,20 +69,23 @@ test('a run waits for the place search and chooses the town by its parts, the re
 
   await panel.getByRole('button', { name: 'Fill it' }).click();
   // Each list waits for what its words find, the place search longer, so this run is longer.
-  await expect(runStatus(panel)).toHaveText('Filled 9 of 20 fields. 11 left for you.', {
+  await expect(runStatus(panel)).toHaveText('Filled 10 of 20 fields. 10 left for you.', {
     timeout: 15_000,
   });
 
   // "Portland, OR" is the Portland in Oregon. "B.A. Design, Example State University": the
-  // list's own words for the degree, and no school or discipline of the resume's.
+  // list's own words for the degree, "Other" for the school, which it only shows once it's searched
+  // for, and no discipline of the resume's.
   const saw = await siteSaw(job);
   expect(saw.state).toMatchObject({
     'candidate-location': 'Portland, Oregon, United States',
-    'school--0': '',
+    'school--0': 'Other',
     'degree--0': "Bachelor's",
     'discipline--0': '',
   });
   expect(saw.submissions).toBe(0);
+  await panel.getByRole('button', { name: 'Show all' }).click();
+  await expect(panel.getByText('Chose “Other”, as your school isn’t in the list')).toBeVisible();
   // Every list it worked in is left shut.
   await expect(job.getByRole('listbox')).toHaveCount(0);
 });

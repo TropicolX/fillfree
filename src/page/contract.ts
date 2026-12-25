@@ -102,15 +102,21 @@ const FitSchema = z.discriminatedUnion('kind', [
     sure: z.boolean(),
     place: z.object({ city: z.string(), region: z.string(), country: z.string() }).optional(),
     search: z.string().min(1).max(MOST_SEARCHED).optional(),
+    school: z.literal(true).optional(),
   }),
-  z.object({ kind: z.literal('option'), option: FieldOption, sure: z.boolean() }),
+  z.object({
+    kind: z.literal('option'),
+    option: FieldOption,
+    sure: z.boolean(),
+    other: z.literal(true).optional(),
+  }),
   z.object({ kind: z.literal('tick'), sure: z.boolean() }),
   z.object({ kind: z.literal('ticks'), options: z.array(FieldOption).min(1), sure: z.boolean() }),
 ]) satisfies z.ZodType<Fit>;
 
 /** What happened to a fill (`FillResult`, in fill/fill.ts). */
 const FillResultSchema = z.discriminatedUnion('done', [
-  z.object({ done: z.literal(true), value: z.string() }),
+  z.object({ done: z.literal(true), value: z.string(), other: z.literal(true).optional() }),
   z.object({
     done: z.literal(false),
     why: z.enum(['gone', 'locked', 'filled', 'refused', 'not-yet']),

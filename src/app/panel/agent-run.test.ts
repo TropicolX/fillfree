@@ -107,6 +107,22 @@ describe('the agent’s run in the panel', () => {
     ]);
   });
 
+  it('says a list didn’t have their school, and what was chosen in its place', async () => {
+    const page = application();
+    page.codeFirst = (_, told) => {
+      told?.({ topic: 'school', from: 'profile', other: 'Other' });
+      return Promise.resolve(1);
+    };
+    const model = scriptedProvider([step({ action: 'stop', reason: 'Up to the submit button.' })]);
+    const { given, states, changed } = services(model, page);
+
+    await agentRun(given, GOAL, changed).start();
+
+    expect(linesOf(states.at(-1))).toEqual([
+      `Chose “Other”, as your school isn’t in the list @${T}`,
+    ]);
+  });
+
   it('tells what code fills as a fill does, a group at a time as it goes in, each page’s apart', async () => {
     const page = application();
     const pages: CodeFill[][] = [

@@ -9,11 +9,20 @@ import type { Place } from './place';
  * the person is carry the place's parts too, for a list of a site's own places: it's searched by
  * the town, and the place picked from it by its parts (`placeAmong`). Words a person picked
  * from what a typeahead offered for their search carry the search too: it's typed, and only
- * the option that says exactly those words is taken.
+ * the option that says exactly those words is taken. A school's name says that's what it is
+ * (`school`), for a list of schools to be searched for it (`schools.ts`), and an option taken for one
+ * the list doesn't have says so (`other`).
  */
 export type Fit =
-  | { kind: 'text'; text: string; sure: boolean; place?: Place; search?: string }
-  | { kind: 'option'; option: FieldOption; sure: boolean }
+  | {
+      kind: 'text';
+      text: string;
+      sure: boolean;
+      place?: Place;
+      search?: string;
+      school?: true;
+    }
+  | { kind: 'option'; option: FieldOption; sure: boolean; other?: true }
   /** A lone box ticked: a job's "I currently work here", for the job the profile has no end for. */
   | { kind: 'tick'; sure: boolean }
   /** A group's boxes ticked, each named: a saved self-ID answer in "tick all that apply". */

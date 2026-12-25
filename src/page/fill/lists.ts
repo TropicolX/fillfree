@@ -17,7 +17,7 @@ import { announce, CHOICE_WAIT, later, leave, locked, setValue, type FillResult 
  */
 
 /** How long a list may take to show its options once typed into, as a person would wait. */
-const LIST_WAIT = 1500;
+export const LIST_WAIT = 1500;
 /** How long a list may take to open and show its options once asked to. */
 const OPEN_WAIT = 600;
 /**
@@ -35,7 +35,11 @@ const LOOKING_WAIT = 5000;
  * words away, and one that took it keeps it. Nothing is ever cleared after a press, so a choice
  * the list took is never wiped.
  */
-async function pressAndRead(box: Element, input: HTMLElement, option: Element): Promise<string> {
+export async function pressAndRead(
+  box: Element,
+  input: HTMLElement,
+  option: Element,
+): Promise<string> {
   const open = () => [box, input].some((each) => each.getAttribute('aria-expanded') === 'true');
   const holds = () =>
     input instanceof HTMLInputElement
@@ -119,7 +123,7 @@ function optionsShown(box: Element, input: Element): Element[] {
  * some, or none when it shows none in time: a list that only looks things up as the person
  * types has nothing to show yet.
  */
-async function openList(box: Element, input: HTMLElement): Promise<Element[]> {
+export async function openList(box: Element, input: HTMLElement): Promise<Element[]> {
   input.focus();
   if (input instanceof HTMLInputElement) key(input, 'ArrowDown');
   else if (optionsShown(box, input).length === 0) press(input);
@@ -135,7 +139,7 @@ async function openList(box: Element, input: HTMLElement): Promise<Element[]> {
  * Whether a list says it's still looking its choices up: ARIA's `aria-busy`, or react-select's
  * loading notice (its `--loading` class), which Greenhouse's lists show while their search is out.
  */
-function looking(box: Element, input: Element): boolean {
+export function looking(box: Element, input: Element): boolean {
   const list = listOf(input) ?? listOf(box);
   if (list === null) return false;
   return (
@@ -148,7 +152,7 @@ function looking(box: Element, input: Element): boolean {
  * A wait for what a list shows: `ms` from now, and on while the list says it's still looking, up
  * to `LOOKING_WAIT` in all. Says whether there's still time.
  */
-function waitFor(box: Element, input: Element, ms: number): () => boolean {
+export function waitFor(box: Element, input: Element, ms: number): () => boolean {
   const started = Date.now();
   return () => {
     const spent = Date.now() - started;
@@ -162,7 +166,7 @@ function waitFor(box: Element, input: Element, ms: number): () => boolean {
  * sends one, and open again as its key comes up, "Loading..." before their options show;
  * leaving the field shuts them.
  */
-async function shutList(box: Element, input: HTMLElement) {
+export async function shutList(box: Element, input: HTMLElement) {
   key(input, 'Escape');
   await later(25);
   const open = [box, input].some((each) => each.getAttribute('aria-expanded') === 'true');
@@ -239,7 +243,7 @@ export async function chooseInList(box: Element, label: string): Promise<FillRes
  * has answered these words, where the box has one: watched from before the words go in, so
  * what it still shows from an earlier lookup isn't taken for its answer to these.
  */
-function typeWords(input: HTMLInputElement, typed: string): (() => boolean) | undefined {
+export function typeWords(input: HTMLInputElement, typed: string): (() => boolean) | undefined {
   input.focus();
   const answered = siteListOf(input)?.watch();
   const last = typed.at(-1) ?? '';
@@ -254,7 +258,7 @@ function typeWords(input: HTMLInputElement, typed: string): (() => boolean) | un
  * What a typeahead offers now: its site's own list's results, or the options of the list ARIA
  * names, the input's or in ARIA 1.1's pattern its wrapper's.
  */
-function offered(box: Element, input: HTMLInputElement): Element[] {
+export function offered(box: Element, input: HTMLInputElement): Element[] {
   const own = siteListOf(input);
   if (own !== undefined) return own.results();
   const list = listOf(input) ?? listOf(box);

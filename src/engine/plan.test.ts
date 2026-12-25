@@ -743,3 +743,31 @@ describe('planning a form', () => {
     });
   });
 });
+
+describe('a list that asks for the school', () => {
+  const profile = profileOf({ education: [{ id: 's1', institution: 'Saltmarsh University' }] });
+  const planned = (more: Partial<Field>) => plan([field('School', more)], answers({ profile }))[0];
+
+  it('is searched for it where it only shows some of its choices', () => {
+    expect(planned({ kind: 'combobox', options: options('Fjordside University') })).toMatchObject({
+      by: 'code',
+      fit: { kind: 'text', text: 'Saltmarsh University', school: true },
+    });
+  });
+
+  it('gets its “Other” where it shows them all and doesn’t have the school', () => {
+    const choices = options('Fjordside University', 'Other');
+    expect(planned({ kind: 'select', options: choices })).toMatchObject({
+      by: 'code',
+      fit: { kind: 'option', option: { label: 'Other' }, sure: false, other: true },
+    });
+  });
+
+  it('is the person’s where one of them could be the school', () => {
+    const choices = options('University of Saltmarsh', 'Other');
+    expect(planned({ kind: 'select', options: choices })).toMatchObject({
+      by: 'person',
+      why: 'no-fit',
+    });
+  });
+});

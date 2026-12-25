@@ -9,7 +9,11 @@ import { quoted } from '../panel/run-words';
 export type Filled = { topic: Topic; at: Date; id?: string } &
   /** From the profile or a saved answer; "file" is the resume itself, attached. */
   (
-    | { from: 'profile' | 'saved' | 'file' | 'job' }
+    | {
+        from: 'profile' | 'saved' | 'file' | 'job';
+        /** The choice taken, in the list's words, where a form's list doesn't have their school. */
+        other?: string;
+      }
     /**
      * The person's own answer to a card in the panel, with the question as the form words it;
      * `ticked` where the answer was a box ticked, which the log says in that word.
@@ -120,6 +124,11 @@ export function narrate(filled: readonly Filled[], time: (at: Date) => string): 
     }
     if (from === 'job') {
       lines.push({ words: [], text: 'Said where you found the job', at });
+      continue;
+    }
+    if (each.other !== undefined) {
+      const text = `Chose “${each.other}”, as your school isn’t in the list`;
+      lines.push({ words: [], text, at });
       continue;
     }
     if (topic === 'worked-here') {
