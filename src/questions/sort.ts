@@ -1,6 +1,7 @@
 import { z } from 'zod';
+import { ProviderError } from '../ai/errors';
 import { buildMessages, type PageText } from '../ai/prompt';
-import type { Task } from '../ai/run-task';
+import { NoRouteError, type Task } from '../ai/run-task';
 import { asksHowHeard } from './heard';
 import { kindFromWording, QUESTION_KINDS, type QuestionKind } from './kinds';
 
@@ -72,22 +73,32 @@ const SYSTEM =
   '"more" is one short question to the applicant for the one detail that would make the answer ' +
   'strong, ten words at most, such as "What did you use them for?".';
 
-/** The most characters sent of a posting and of a resume: a longer one is cut there. */
-const MOST_POSTING = 6_000;
-const MOST_RESUME = 6_000;
+/**
+ * The most characters sent of a posting and of a resume, each: a longer one is cut there. An AI
+ * that can't take that much, as Chrome's built-in one, is sent the start of each.
+ */
+const MOST_SENT = 6_000;
+const MOST_SENT_SMALL = 2_500;
 /** What the request takes besides them, in tokens: its instructions and the answer's shape. */
 const OVERHEAD_TOKENS = 700;
 
 const cut = (text: string | undefined, most: number) => (text ?? '').trim().slice(0, most);
 
-/** The one request for a question code couldn't sort: its kind and its taps (SPEC 4.14). */
-export function sortTask(question: string, about: SortFor = {}): Task<ModelSort> {
+/**
+ * The one request for a question code couldn't sort: its kind and its taps (SPEC 4.14), with at
+ * most `most` characters of the posting and of the resume.
+ */
+export function sortTask(
+  question: string,
+  about: SortFor = {},
+  most: number = MOST_SENT,
+): Task<ModelSort> {
   const job = [cut(about.job, 300), cut(about.company, 300)].filter((part) => part !== '');
   const pages: PageText[] = [
     { source: 'a question on an application form', text: question },
     { source: 'the job', text: job.join(', at ') },
-    { source: 'job posting', text: cut(about.posting, MOST_POSTING) },
-    { source: 'the applicant’s resume', text: cut(about.resume, MOST_RESUME) },
+    { source: 'job posting', text: cut(about.posting, most) },
+    { source: 'the applicant’s resume', text: cut(about.resume, most) },
   ].filter(({ text }) => text !== '');
   const sent = pages.reduce((sum, { text }) => sum + text.length, 0);
   return {
@@ -142,7 +153,12 @@ export async function sortQuestion(
   const kind = kindFromWording(question);
   if (kind !== undefined && !(open && isSorted(question))) return { kind, asked: false };
   const known = await about().catch((): SortFor => ({}));
-  const sorted = await ask(sortTask(question, known)).catch(() => undefined);
+  const sorted = await ask(sortTask(question, known))
+    .catch((error: unknown) => {
+      if (!isTooLong(error)) throw error;
+      return ask(sortTask(question, known, MOST_SENT_SMALL));
+    })
+    .catch(() => undefined);
   if (sorted === undefined) return undefined;
   if (sorted.kind === 'sensitive') return { kind: 'sensitive', asked: true, taps: [] };
   const after = saidOf(sorted.after, LONGEST_AFTER)?.replace(/[.!…]+$/, '');
@@ -155,6 +171,11 @@ export async function sortQuestion(
     ...(more?.endsWith('?') === true ? { more } : {}),
   };
 }
+
+/** Whether a request was more than any AI of theirs takes, by its known size or as it was sent. */
+const isTooLong = (error: unknown): boolean =>
+  (error instanceof NoRouteError && error.reason === 'too-large') ||
+  (error instanceof ProviderError && error.kind === 'too-large');
 
 /** The kinds whose taps go on the question's own card, as answers, rather than on a capture card. */
 export const isOwnCardKind = (kind: QuestionKind): boolean =>
