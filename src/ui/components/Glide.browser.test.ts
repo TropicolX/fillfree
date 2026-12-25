@@ -753,6 +753,58 @@ it('fades out a part gone where it was, under the ones coming over it and out of
   expect(row('One')?.isConnected).toBe(true);
 });
 
+it('leaves a part that’s only hidden to the page, and fades it in as it’s shown again', async () => {
+  await withMotion();
+  const host = document.createElement('div');
+  document.body.append(host);
+  const shown = createRoot(host);
+  root = shown;
+  const show = async (figures: 'drawn' | 'hidden' | 'gone') => {
+    flushSync(() => {
+      shown.render(
+        createElement(GlideScope, {
+          ready: true,
+          children: [
+            createElement('p', { key: 'one', 'data-glide': true }, 'One'),
+            figures !== 'gone' &&
+              createElement(
+                'p',
+                {
+                  key: 'figures',
+                  'data-glide': true,
+                  'data-fades-out': true,
+                  style: { display: figures === 'hidden' ? 'none' : 'block' },
+                },
+                'Figures',
+              ),
+          ],
+        }),
+      );
+    });
+    await Promise.resolve();
+  };
+  await show('drawn');
+  const figures = host.querySelectorAll('p')[1];
+
+  // Hidden, as a list too narrow for it does, it's still the page's.
+  press();
+  await show('hidden');
+  expect(figures?.getAnimations()).toEqual([]);
+  expect(figures?.inert).toBe(false);
+  expect(host.querySelectorAll('p')[1]).toBe(figures);
+
+  press();
+  await show('drawn');
+  expect(starts(figures)).toEqual([{ transform: 'translateY(4px)', opacity: '0' }]);
+  for (const each of document.getAnimations()) each.finish();
+
+  // And it's the page's to take away.
+  press();
+  await show('gone');
+  expect(starts(figures)).toEqual([{ transform: undefined, opacity: '1' }]);
+  await expect.poll(() => host.textContent).toBe('One');
+});
+
 it('drops a part gone at once where another takes its place, so their words never mix', async () => {
   await withMotion();
   const { show, row } = placed();
@@ -1226,6 +1278,176 @@ it('leaves a part’s end where it is with reduced motion, and where it isn’t 
   press();
   await unmarked.show(180);
   expect(unmarked.margins()).toEqual([[], []]);
+});
+
+/**
+ * Two boxes 100px wide side by side, each scrolling a frame of rows, 40px tall, by name: 200px wide
+ * in the first, which they span, and 32px in the second, where "Hidden" isn't drawn.
+ */
+function frames() {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const shown = createRoot(host);
+  root = shown;
+  const show = async (...boxes: readonly (readonly string[])[]) => {
+    flushSync(() => {
+      shown.render(
+        createElement(GlideScope, {
+          ready: true,
+          children: createElement(
+            'div',
+            { style: { display: 'flex' } },
+            boxes.map((rows, at) =>
+              createElement(
+                'section',
+                { key: at, style: { width: 100, height: 100, overflow: 'auto' } },
+                createElement(
+                  'div',
+                  { 'data-glide-frame': true, style: { width: 300, height: 400 } },
+                  rows.map((row) =>
+                    createElement(
+                      'p',
+                      {
+                        key: row,
+                        'data-glide': row,
+                        ...(at === 0 && { 'data-spans': true }),
+                        style: {
+                          height: '40px',
+                          margin: 0,
+                          width: at === 0 ? 200 : 32,
+                          ...(at === 1 && row === 'Hidden' && { display: 'none' }),
+                        },
+                      },
+                      row,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        }),
+      );
+    });
+    await Promise.resolve();
+  };
+  const row = (name: string) =>
+    [...host.querySelectorAll('p')].find((each) => each.textContent === name);
+  const box = (at: number) => host.querySelectorAll('section')[at] ?? host;
+  return { show, row, box };
+}
+
+it('moves nothing for a frame scrolled since, only what its change moved in it', async () => {
+  await withMotion();
+  const { show, row, box } = frames();
+  await show(['One', 'Two'], ['Other']);
+  box(0).scrollTo(30, 20);
+
+  press();
+  await show(['Two'], ['Other']);
+
+  expect(starts(row('Two'))).toEqual([{ transform: 'translate(0px, 40px)', opacity: undefined }]);
+  expect(starts(row('Other'))).toEqual([]);
+});
+
+it('takes a part to another frame from where it was drawn, however far each is scrolled', async () => {
+  await withMotion();
+  const { show, row, box } = frames();
+  await show(['One', 'Two'], ['Other']);
+  box(0).scrollTo(30, 20);
+  const from = row('Two')?.getBoundingClientRect();
+
+  press();
+  await show(['One'], ['Two', 'Other']);
+
+  // Its first frame: 200px wide where it was and 32px here, it goes there at its own width.
+  const [glide, ...others] = row('Two')?.getAnimations() ?? [];
+  expect(others).toEqual([]);
+  glide?.pause();
+  if (glide !== undefined) glide.currentTime = 0;
+  const at = row('Two')?.getBoundingClientRect();
+  expect([at?.left, at?.top, at?.width]).toEqual([from?.left, from?.top, 32]);
+  // What was there makes its room.
+  expect(starts(row('Other'))).toEqual([
+    { transform: 'translate(0px, -40px)', opacity: undefined },
+  ]);
+});
+
+it('fades up a part at once, from nothing, for what moved or went in another frame', async () => {
+  await withMotion();
+  const { show, row } = frames();
+  await show(['One', 'Two'], []);
+  press();
+  await show(['Two'], ['New']);
+  // As far down its own frame as "One" was in the other, and where "Two" goes in that.
+  expect(starts(row('Two'))).toEqual([{ transform: 'translate(0px, 40px)', opacity: undefined }]);
+  expect(starts(row('New'))).toEqual([{ transform: 'translateY(4px)', opacity: '0' }]);
+  expect(row('New')?.getAnimations()[0]?.effect?.getTiming().delay).toBe(0);
+});
+
+it('takes a part to a frame at its scope’s foot from where it was drawn, though the scope is shorter now', async () => {
+  await withMotion();
+  const host = document.createElement('div');
+  // The frame keeps to the scope's foot, wherever that is.
+  const style = document.createElement('style');
+  style.textContent = '.zz-column { display: flex; flex-direction: column; }';
+  document.body.append(style, host);
+  const shown = createRoot(host);
+  root = shown;
+  const rowsOf = (rows: readonly string[]) =>
+    rows.map((row) =>
+      createElement('p', { key: row, 'data-glide': row, style: { height: 40, margin: 0 } }, row),
+    );
+  const show = async (rows: readonly string[], atFoot: readonly string[]) => {
+    flushSync(() => {
+      shown.render(
+        createElement(GlideScope, {
+          ready: true,
+          className: 'zz-column',
+          children: [
+            createElement('div', { key: 'rows' }, rowsOf(rows)),
+            createElement(
+              'div',
+              { key: 'foot', 'data-glide-frame': true, style: { height: 40, marginTop: 'auto' } },
+              rowsOf(atFoot),
+            ),
+          ],
+        }),
+      );
+    });
+    await Promise.resolve();
+  };
+  const three = () => [...host.querySelectorAll('p')].find((each) => each.textContent === 'Three');
+  await show(['One', 'Two', 'Three'], []);
+  const from = three()?.getBoundingClientRect().top ?? NaN;
+
+  press();
+  await show(['One', 'Two'], ['Three']);
+
+  const [glide] = three()?.getAnimations() ?? [];
+  glide?.pause();
+  if (glide !== undefined) glide.currentTime = 0;
+  expect(three()?.getBoundingClientRect().top).toBeCloseTo(from, 0);
+  // Its place is 40px under where it was: the scope is held as tall as it was.
+  expect(starts(three())).toEqual([{ transform: 'translate(0px, -40px)', opacity: undefined }]);
+});
+
+it('comes back to its frame at once at its own width, from a narrower part', async () => {
+  await withMotion();
+  const { show, row } = frames();
+  await show(['One'], ['Two']);
+  press();
+  await show(['One', 'Two'], []);
+  expect(row('Two')?.getAnimations()).toHaveLength(1);
+  expect(row('Two')?.getBoundingClientRect().width).toBe(200);
+});
+
+it('takes a part that wasn’t drawn as new, not from the window’s corner', async () => {
+  await withMotion();
+  const { show, row } = frames();
+  await show(['One'], ['Hidden']);
+  press();
+  await show(['One', 'Hidden'], []);
+  expect(starts(row('Hidden'))).toEqual([{ transform: 'translateY(4px)', opacity: '0' }]);
 });
 
 it('leaves a part inside a scope of its own to that scope, and moves that part’s scope whole', async () => {
