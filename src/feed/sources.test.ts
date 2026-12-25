@@ -142,7 +142,7 @@ const BOARDS = {
     },
   },
   workable: {
-    at: 'https://apply.workable.com/api/v1/widget/accounts/northwind-freight',
+    at: 'https://apply.workable.com/api/v1/widget/accounts/northwind-freight?details=true',
     answer: {
       name: 'Northwind Freight',
       jobs: [
@@ -155,6 +155,7 @@ const BOARDS = {
           url: 'https://apply.workable.com/j/A1B2C3D4E5',
           published_on: '2026-11-26',
           telecommuting: true,
+          description: '<p><strong>Requirements</strong></p><ul><li>Tidal modelling</li></ul>',
         },
         { shortcode: 'F6G7H8I9J0', title: '' },
       ],
@@ -162,7 +163,11 @@ const BOARDS = {
     page: 'https://apply.workable.com/northwind-freight/j/A1B2C3D4E5/',
     job: 'A1B2C3D4E5',
     facts: { postedAt: Date.UTC(2026, 10, 26), workplace: 'remote' },
-    posting: {},
+    posting: {
+      posting: [
+        { markup: '<p><strong>Requirements</strong></p><ul><li>Tidal modelling</li></ul>' },
+      ],
+    },
   },
 } as const;
 
