@@ -2,6 +2,7 @@ import { postingAt } from '../boards/posting';
 import type { AppDb } from '../storage/db';
 import { EntityRepository, type RepositoryOptions } from '../storage/entity-repository';
 import {
+  foundOnBoard,
   Job,
   listedKey,
   MOST_LISTINGS,
@@ -36,6 +37,25 @@ export class JobsRepository extends EntityRepository<Job, JobInput> {
    * page.
    */
   keep(listing: Listing): Promise<Job> {
+    return this.keepOr(listing, () => this.create(listing));
+  }
+
+  /**
+   * Keeps a job on the job board, as they open it or queue it, by the ID and in the place it has
+   * there; or gives the job it's kept as already, by the rules above.
+   */
+  keepFromBoard(job: Job): Promise<Job> {
+    const { source, sourceId, title, company, place, listing, postedAt, workplace, pay } = job;
+    const said = {
+      ...{ source, sourceId, title, company, place, listing },
+      ...(postedAt !== undefined && { postedAt }),
+      ...(workplace !== undefined && { workplace }),
+      ...(pay !== undefined && { pay }),
+    };
+    return this.keepOr(said, () => this.createAt(said, job.createdAt, job.id));
+  }
+
+  private keepOr(listing: Listing, create: () => Promise<Job>): Promise<Job> {
     return this.table.db.transaction('rw', this.table, async () => {
       const kept = await this.table.where('listed').equals(listedKey(listing)).first();
       if (kept !== undefined) return this.update(kept.id, (job) => seenAgain(job, listing));
@@ -53,7 +73,7 @@ export class JobsRepository extends EntityRepository<Job, JobInput> {
       // than the wrong one.
       const [same] = fits;
       return same === undefined || fits.length > 1
-        ? this.create(listing)
+        ? create()
         : this.update(same.id, (job) => joined(job, listing));
     });
   }
@@ -65,12 +85,20 @@ export class JobsRepository extends EntityRepository<Job, JobInput> {
 
   /** The jobs first kept after a moment, the last kept first: the feed's new ones, as listed. */
   keptSince(at: number): Promise<Job[]> {
-    return this.table.where('createdAt').above(at).reverse().toArray();
+    return this.foundSince(at).reverse().toArray();
   }
 
   /** How many jobs were first kept after a moment: the feed's new ones since the person looked. */
   newSince(at: number): Promise<number> {
-    return this.table.where('createdAt').above(at).count();
+    return this.foundSince(at).count();
+  }
+
+  /** The jobs the feed kept after a moment. One kept from the board is there as they opened it. */
+  private foundSince(at: number) {
+    return this.table
+      .where('createdAt')
+      .above(at)
+      .and((job) => !foundOnBoard(job));
   }
 
   /** Records where a job is applied to, as far as it's known now. */
