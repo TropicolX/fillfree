@@ -341,7 +341,7 @@ export function SidePanel({
         {opening && (
           <AloneCard formUse={formUse} kept={kept} search={search} focus={pressed.back} />
         )}
-        {idle && fromMenu === undefined && seen.is === 'loading' && <PageLoading />}
+        {idle && fromMenu === undefined && seen.is === 'loading' && <PageLoading job={seen.job} />}
         {applying.state.is === 'ready' && fromMenu === undefined && seen.is === 'ask' && (
           <AskHere
             tabId={seen.tabId}

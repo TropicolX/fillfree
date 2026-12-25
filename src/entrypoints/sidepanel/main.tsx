@@ -10,6 +10,7 @@ import { agentUseIn, formUseIn, linkedInUseIn } from '../../app/panel/linkedin-u
 import type { TemplateId } from '../../documents/template-ids';
 import { KeptLetters } from '../../letters/kept-letters';
 import { answersOf, profileInUse } from '../../app/answers';
+import { sessionOpenedTabs } from '../../app/opened-for';
 import { askedForIn } from '../../app/panel/asked-for';
 import { FinishSetupInPanel } from '../../app/onboarding/FinishSetup';
 import { searchView } from '../../app/panel/search-glance';
@@ -223,9 +224,22 @@ async function start() {
   });
   // The week on a finish's card, and "I sent it" for the page's application (DESIGN 7).
   const sends = sendsFrom(records, search);
+  // The jobs "Apply" opened tabs for, to name one while its page loads.
+  const opened = sessionOpenedTabs();
   const application = createApplication({
-    look: (at, asked) => lookBeside({ at, asked }),
-    watch: (changed) => watchBeside(changed),
+    look: (at, asked) => lookBeside({ at, asked, openedFor: opened.of }),
+    watch: (changed) => {
+      const stops = [
+        watchBeside(changed),
+        // The panel can open and look before the tab's job is kept. No frame, as nothing's read.
+        opened.watch((tabId) => {
+          changed({ tabId, frame: '' });
+        }),
+      ];
+      return () => {
+        for (const stop of stops) stop();
+      };
+    },
     answers: () => answersOf(sources),
     profileCount: () => sources.profiles.count(),
     formIn: (tabId, frame) => formIn(tabId, frame),

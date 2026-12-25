@@ -58,6 +58,7 @@ import { applicationsCsv } from '../../app/applications/applications-csv';
 import { boardView } from '../../app/applications/board-view';
 import { queueView } from '../../app/applications/queue-view';
 import { live } from '../../app/live';
+import { keepOpened, sessionOpenedTabs, type OpenedFor } from '../../app/opened-for';
 import { PanelBeside } from '../../app/panel-beside';
 import { newJobs } from '../../app/new-jobs';
 import { keepVisits } from '../../app/visits';
@@ -799,8 +800,11 @@ async function start() {
   void browser.tabs.getCurrent().then((tab) => {
     here = tab?.id;
   });
-  const panelBeside = () => {
-    if (here !== undefined) openPanel(here, 'Apply');
+  const opening = keepOpened(sessionOpenedTabs(), browser.tabs.onCreated);
+  const panelBeside = (job: OpenedFor) => {
+    if (here === undefined) return;
+    openPanel(here, 'Apply');
+    opening(here, job);
   };
   // The errors shown here, in the day's totals (SPEC 2.9).
   const totals = new Totals(getDb());

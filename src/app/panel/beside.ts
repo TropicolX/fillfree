@@ -7,6 +7,7 @@ import type { AddButton } from '../../page/fill/adds';
 import type { Field } from '../../page/snapshot/fields';
 import { isApplicationPage, isAskFirstPage, takesPageScript } from '../../permissions/hosts';
 import { formToAllowIn, putPageScriptIn } from './page-script';
+import type { OpenedFor } from '../opened-for';
 import type { RingLine } from './rings';
 
 /*
@@ -22,8 +23,11 @@ export type Beside =
    * the tab named, where there's one showing.
    */
   | { is: 'elsewhere'; tabId?: number }
-  /** An application page the tab is still loading, with no script of fillfree's on it yet. */
-  | { is: 'loading'; tabId: number }
+  /**
+   * An application page the tab is still loading, with no script of fillfree's on it yet; or any
+   * page still loading in a tab opened to apply for a job. `job` is that job.
+   */
+  | { is: 'loading'; tabId: number; job?: OpenedFor }
   /**
    * An application page with none of fillfree's script on it to answer: one that was open before
    * fillfree was installed or updated. Loading it again puts the script there.
@@ -160,6 +164,8 @@ export interface Look {
   asked?: (tabId: number, page: string) => boolean;
   /** Puts fillfree's script into the tab, where it may, and says whether it did. */
   putIn?: (tabId: number) => Promise<boolean>;
+  /** The job the tab was opened for by a press of "Apply", if it was. */
+  openedFor?: (tabId: number) => Promise<OpenedFor | undefined>;
   /** The address of the tab's page, where it holds a form on a site to allow (`formToAllowIn`). */
   toAllow?: (tabId: number) => Promise<string | undefined>;
 }
@@ -240,6 +246,7 @@ export async function lookBeside({
   adds = addsIn,
   asked = () => false,
   putIn = putPageScriptIn,
+  openedFor = () => Promise.resolve(undefined),
   toAllow = formToAllowIn,
 }: Look = {}): Promise<Beside> {
   const [tab] = await tabs.query({ active: true, currentWindow: true });
@@ -286,9 +293,13 @@ export async function lookBeside({
       if (await putIn(tab.id)) continue;
     }
     if (attempt >= asks) {
-      if (itsOwnPage) {
-        return { is: tab.status === 'loading' ? 'loading' : 'unread', tabId: tab.id };
+      if (tab.status === 'loading') {
+        // Not knowing the job is no reason to say nothing of the page.
+        const job = await openedFor(tab.id).catch(() => undefined);
+        if (job !== undefined) return { is: 'loading', tabId: tab.id, job };
+        if (itsOwnPage) return { is: 'loading', tabId: tab.id };
       }
+      if (itsOwnPage) return { is: 'unread', tabId: tab.id };
       const address = url === undefined ? undefined : await toAllow(tab.id);
       return address === undefined
         ? { is: 'elsewhere', tabId: tab.id }
