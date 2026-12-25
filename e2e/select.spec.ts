@@ -69,9 +69,12 @@ for (const theme of ['light', 'dark'] as const) {
 
     const panel = list.locator('..');
     expect(Math.round((await panel.boundingBox())?.height ?? 0)).toBeLessThanOrEqual(320);
-    expect(await panel.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(
+    // The list scrolls inside its panel, to its last option.
+    expect(await list.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(
       true,
     );
+    await page.keyboard.press('End');
+    await expect(list.getByRole('option').last()).toBeInViewport({ ratio: 1 });
   });
 
   test(`a select with an error says so beside it, with an icon, ${theme}`, async ({
