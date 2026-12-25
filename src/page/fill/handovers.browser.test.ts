@@ -168,6 +168,13 @@ describe('whether the application went', () => {
     page(`<form><input aria-label="Email"><button>Submit</button></form><div role="alert"></div>`);
     expect(sentOf(document)).toBe('unknown');
 
+    // A last step whose one control is Submit, in a footer or a header of the form's own.
+    for (const row of ['footer', 'header']) {
+      page(`<p>Thank you for applying to Northwind. Check your answers before you send them.</p>
+        <form><${row}><button>Submit application</button></${row}></form>`);
+      expect(sentOf(document), row).toBe('unknown');
+    }
+
     // A form's own paragraph can say it; only a heading or an announcement counts.
     page(`<form><p>Once your application has been submitted, we'll be in touch.</p>
       <input aria-label="Email"></form><h1 hidden>Application submitted</h1>`);

@@ -33,7 +33,9 @@ const WENT_IN_FULL =
 /** Words that, before it, make it about what's still to come: "Once your application has been…". */
 const TO_COME = /\b(once|when|whenever|after|if|until|till|unless|before|as soon as)\b/i;
 /** Round what a page is about: a sign-up in a site's footer asks nothing of the application. */
-const ROUND = 'nav, header, footer, [role="navigation"], [role="banner"], [role="contentinfo"]';
+const ROUND = 'nav, [role="navigation"], [role="banner"], [role="contentinfo"]';
+/** What a header or a footer in it is part of, not the site's own: a form's row of buttons, say. */
+const PART = 'main, article, aside, section, form, dialog, [role="dialog"]';
 /** Words a page asks with when an email must be verified first. */
 const VERIFY =
   /\b((verify|confirm) your email|check your (email|inbox)|we('ve)? sent (you )?(a|an|the) (code|link|email))\b/i;
@@ -137,6 +139,13 @@ const saysIt = (went: RegExp, words: string): boolean =>
 /** Whether these words, as a heading or an announcement has them, say the application went. */
 export const saysWent = (words: string) => saysIt(WENT, words);
 
+/** Whether an element is round what the page is about, in the site's navigation, header or footer. */
+function isRound(element: Element): boolean {
+  if (element.closest(ROUND) !== null) return true;
+  const end = element.closest('header, footer');
+  return end !== null && end.closest(PART) === null;
+}
+
 /**
  * Whether a page is the one that thanks the person once the application is in: by its address,
  * where the board moves there (`thanksAt`); else by a sentence anywhere on it that says so, once
@@ -148,9 +157,7 @@ function isThanks(page: Document, address: string): boolean {
   if (thanksAt(address)) return true;
   const asks = all(page).some(
     (element) =>
-      (isControl(element) || sendingPress(element)) &&
-      element.closest(ROUND) === null &&
-      seen(element),
+      (isControl(element) || sendingPress(element)) && !isRound(element) && seen(element),
   );
   if (asks) return false;
   return saysIt(WENT_IN_FULL, page.body.innerText);
