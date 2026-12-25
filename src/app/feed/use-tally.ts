@@ -12,7 +12,8 @@ const NOT_COUNTED = () => 0;
 export function useTally(scores: FitScores | undefined, jobs: readonly Job[]): Tally | undefined {
   useSyncExternalStore(scores?.subscribe ?? NO_SCORES, scores?.version ?? NOT_COUNTED);
   const [kept, setKept] = useState<Tally>();
-  const now = scores?.tally(jobs);
+  // No jobs is no count to hold on to: the first that come are counted as on opening the page.
+  const now = jobs.length === 0 ? undefined : scores?.tally(jobs);
   if (now !== undefined && (now.scored !== kept?.scored || now.strong !== kept.strong)) {
     setKept(now);
   }
