@@ -16,8 +16,9 @@ export const PAST_DAYS = 30;
 export const CALENDAR_READ =
   'Every hour, fillfree reads your calendar. Interviews with companies on your board show up here.';
 
-/** What a calendar gives, said where there's none and nothing else to say. */
-export const NO_CALENDAR = 'Add your calendar’s private link, and interviews show up here.';
+/** What a calendar gives, and the way without one, said where there's nothing else to say. */
+export const NO_CALENDAR =
+  'Add your calendar’s private link and interviews show up here, or add one yourself.';
 
 /**
  * The line: how many are coming up ("2 coming up."), else how many the page shows from the last

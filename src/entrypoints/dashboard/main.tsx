@@ -78,7 +78,7 @@ import { postingHooks } from '../../research/hooks';
 import { keepNoAiChoice } from '../../companies/no-ai-choice';
 import { calendars } from '../../calendars/calendars';
 import { finding } from '../../calendars/find';
-import { isByHand } from '../../calendars/interviews-by-hand';
+import { InterviewsByHand, isByHand } from '../../calendars/interviews-by-hand';
 import { KeptInterviews } from '../../calendars/kept-interviews';
 import { createSiteAccess } from '../../permissions/access';
 import { sitesInUse } from '../../permissions/sites-in-use';
@@ -378,6 +378,7 @@ async function start() {
       }),
     readCalendars: readAsItOpens(calendarsHere),
     interviewChanges: new KeptInterviews(getDb()),
+    interviewsByHand: new InterviewsByHand(getDb()),
     boardMoves: new RecordsRepository(getDb()),
     applicationChanges: new RecordsRepository(getDb()),
     // The stories kept, newest first, read again as more are kept (in the side panel too).

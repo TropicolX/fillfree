@@ -25,8 +25,8 @@ export function EmptyInterviews() {
           </span>
         </Slot>
         <p className={styles['next']}>
-          An interview in your calendar with a company on your board lands here, with a way to get
-          ready for it.
+          An interview you add, or one in your calendar with a company on your board, lands here
+          with a way to get ready for it.
         </p>
       </section>
     </div>
