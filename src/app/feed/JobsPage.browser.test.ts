@@ -3132,9 +3132,13 @@ describe('the feed’s order', () => {
 
   it('has no best job newest first, nor where none fits well', async () => {
     history.replaceState(null, '', '#/jobs?order=newest');
-    shownWith(fitting());
-    await expect.element(rows()).toHaveLength(5);
-    expect(drawn().map(([, , height]) => height)).toEqual([ROW, ROW, ROW, ROW, ROW]);
+    // The newest fits well, and is a row like the others: each a row's height, one under another.
+    shownWith(
+      fitting(),
+      five().filter(({ id }) => id !== 'j1'),
+    );
+    await expect.element(rows()).toHaveLength(4);
+    expect(drawn()).toEqual([2, 3, 4, 5].map((id, at) => [numbers(id)[0], at * ROW, ROW]));
     root?.unmount();
     document.body.replaceChildren();
 
@@ -3144,7 +3148,7 @@ describe('the feed’s order', () => {
       five().filter(({ id }) => id !== 'j2' && id !== 'j5'),
     );
     await expect.element(rows()).toHaveLength(3);
-    expect(drawn().map(([, , height]) => height)).toEqual([ROW, ROW, ROW]);
+    expect(drawn()).toEqual([4, 1, 3].map((id, at) => [numbers(id)[0], at * ROW, ROW]));
   });
 
   it('passes over a job already sent, and keeps the card as its own is sent', async () => {
@@ -3193,6 +3197,7 @@ describe('the feed’s order', () => {
     shownWith(fitting());
     await expect.element(rows()).toHaveLength(5);
     const before = drawn();
+    expect(rows().first().element().querySelector('mark')).not.toBeNull();
     const ground = () => getComputedStyle(rows().first().element()).backgroundColor;
     expect(ground()).toBe(token('--canvas'));
     await rows()
@@ -3203,7 +3208,7 @@ describe('the feed’s order', () => {
     expect(drawn()).toEqual(before);
     expect(ground()).not.toBe(token('--canvas'));
     expect(getComputedStyle(rows().nth(2).element()).backgroundColor).toBe(token('--canvas'));
-    expect(rows().first().getByText('which it asks for').elements()).toEqual([]);
+    expect(rows().first().element().querySelector('mark')).toBeNull();
   });
 
   it('keeps a long title and a long why inside its card at 1024px', async () => {
