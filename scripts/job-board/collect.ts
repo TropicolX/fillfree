@@ -33,19 +33,21 @@ const namesSomewhere = ({ countries, regions }: Where) => countries.length + reg
 const whereAre = (places: readonly string[]) => whereIn(places.join('\n'));
 
 /**
- * Where a job is: its places, in its employer's words, and what they say. Where they name nowhere
- * ("Hybrid", "Remote"), it's where the offices it's filed under are; and those are shown for its
- * places, unless it can be done from home.
+ * Where a job is: its places, in its employer's words, and the countries its list gives for them, or
+ * else what they say. Where they name nowhere ("Hybrid", "Remote"), it's where the offices it's
+ * filed under are; and those are shown for its places, unless it can be done from home.
  */
 function whereOf({
   place,
   places,
+  countries: given,
   offices = [],
   workplace,
 }: Listed): Where & Pick<BoardJob, 'places'> {
   const said = places ?? (place === '' ? [] : [place]);
   const where = whereAre(said);
   const remote = where.remote || workplace === 'remote';
+  if (given !== undefined) return { countries: [...given], regions: [], remote, places: said };
   if (namesSomewhere(where)) return { ...where, remote, places: said };
   const { countries, regions } = whereAre(offices);
   return { countries, regions, remote, places: remote || offices.length === 0 ? said : offices };

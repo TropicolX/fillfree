@@ -153,6 +153,16 @@ describe('softwareJobs', () => {
     });
   });
 
+  it('is in the countries its list gives, whatever its words could be read as', () => {
+    // "BE" is Berlin's own code here, and Belgium's elsewhere.
+    expect(where({ place: 'Berlin, BE, Germany', countries: ['DE'] })).toEqual({
+      places: ['Berlin, BE, Germany'],
+      countries: ['DE'],
+      regions: [],
+      remote: false,
+    });
+  });
+
   it('keeps its employer’s words where nothing says where it is', () => {
     expect(where({ place: 'Hybrid' })?.places).toEqual(['Hybrid']);
     expect(where({})?.places).toEqual([]);

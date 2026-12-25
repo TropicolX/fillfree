@@ -60,12 +60,8 @@ const said = (part: string, name: string): string =>
 /** What each of its employers' keys starts with. */
 const OURS = 'workable:';
 
+/** Countries' names, by their codes. */
 const COUNTRIES = new Intl.DisplayNames('en', { type: 'region' });
-/** A country's name, which the feed gives as its code. */
-const countryIn = (part: string) => {
-  const code = said(part, 'country');
-  return /^[A-Z]{2}$/.test(code) ? (COUNTRIES.of(code) ?? code) : code;
-};
 
 /** Reads the feed for its software jobs, by employer: a job in several places is in it for each. */
 async function employersIn(feed: AsyncIterable<string>): Promise<InFeed[]> {
@@ -78,7 +74,10 @@ async function employersIn(feed: AsyncIterable<string>): Promise<InFeed[]> {
     if (title === '' || job === '' || company === undefined) continue;
     read += 1;
     if (!isSoftware(title)) continue;
-    const place = [said(part, 'city'), said(part, 'state'), countryIn(part)]
+    const code = said(part, 'country');
+    const country = /^[A-Z]{2}$/.test(code) ? [code] : [];
+    const names = country.map((one) => COUNTRIES.of(one) ?? one);
+    const place = [said(part, 'city'), said(part, 'state'), ...names]
       .filter((one) => one !== '')
       .join(', ');
     // Two employers can go by one name, and each has a site of its own.
@@ -86,11 +85,13 @@ async function employersIn(feed: AsyncIterable<string>): Promise<InFeed[]> {
     const employer = employers.get(key) ?? { company, jobs: new Map<string, Listed>() };
     employers.set(key, employer);
     const before = employer.jobs.get(job);
+    const countries = [...new Set([...(before?.countries ?? []), ...country])];
     employer.jobs.set(job, {
       job,
       title,
       place: before?.place ?? place,
       places: [...new Set([...(before?.places ?? []), place])].filter((one) => one !== ''),
+      ...(countries.length > 0 && { countries }),
       ...factsOf({
         postedAt: momentOf(said(part, 'date')),
         workplace: said(part, 'remote') === 'true' ? 'remote' : undefined,

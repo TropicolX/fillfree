@@ -84,6 +84,7 @@ describe('fromWorkable', () => {
               title: 'Software Engineer',
               place: 'Ystad, Skåne, Sweden',
               places: ['Ystad, Skåne, Sweden'],
+              countries: ['SE'],
               postedAt: Date.parse('2027-03-01T09:00:00Z'),
               posting: [{ markup: '<p>We sail every night.</p>' }],
             },
@@ -98,6 +99,7 @@ describe('fromWorkable', () => {
             expect.objectContaining({
               job: 'BBB1',
               place: 'United Kingdom',
+              countries: ['GB'],
               workplace: 'remote',
             }) as unknown,
           ],
@@ -121,8 +123,20 @@ describe('fromWorkable', () => {
         job: 'AAA1',
         place: 'Ystad, Skåne, Sweden',
         places: ['Ystad, Skåne, Sweden', 'Lund, Skåne, Sweden', 'Norway'],
+        countries: ['SE', 'NO'],
       },
     ]);
+  });
+
+  it('says no country where the feed gives none', async () => {
+    const fed = await fromWorkable(
+      feedOf({ city: '', state: '', country: '' }),
+      NONE,
+      leading({ AAA1: 'northwind' }),
+    );
+    const [job] = fed.get('workable:northwind')?.jobs ?? [];
+    expect(job).toMatchObject({ place: '', places: [] });
+    expect(job).not.toHaveProperty('countries');
   });
 
   it('knows an employer again by the jobs held for it, and asks for no other', async () => {

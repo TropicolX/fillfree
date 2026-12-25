@@ -18,6 +18,8 @@ export interface Listed extends Facts {
    * list says more than `place` does.
    */
   places?: readonly string[];
+  /** The codes of the countries those are in, where the list gives them. */
+  countries?: readonly string[];
   /** The employer's offices it's filed under, where the list gives them: Greenhouse's, in full. */
   offices?: readonly string[];
   /**
