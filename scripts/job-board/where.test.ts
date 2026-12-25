@@ -124,7 +124,7 @@ describe('whereIn', () => {
     expect(office.filter((words) => whereIn(words).remote)).toEqual([]);
     // From one of its places and not another, or not from one state.
     expect(whereIn('Oslo (no remote); Remote - Sweden').remote).toBe(true);
-    expect(whereIn('Remote (not available in Ohio)').remote).toBe(true);
+    expect(whereIn('Remote not available in Ohio').remote).toBe(true);
   });
 
   it.each(['', 'Remote', 'HQ', 'Multiple Locations', 'Harbour House', 'CA', 'Read AI'])(
