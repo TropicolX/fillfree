@@ -276,8 +276,8 @@ function fadeOut(part: Element, { box, out }: Place, scope: Element) {
     zIndex: '0',
   });
   out.holder.prepend(part);
-  // From where it falls in there, as an inset is from the nearest thing up the page that's placed
-  // or, only for as long as it does, moves.
+  // Moved from where it falls in there. An inset wouldn't do: it's measured from another element
+  // while what holds the part glides than once that has stopped.
   const falls = laidOut(part, out.holder);
   part.style.translate = `${String(out.left - falls.left)}px ${String(out.top - falls.top)}px`;
   const animation = part.animate([{ opacity: 1 }, { opacity: 0 }], {
