@@ -42,6 +42,16 @@ export const writeKnown = (folder: string, known: readonly Known[]): void => {
 };
 
 /**
+ * What a folder's last run held, by `keyOf`, or nothing where there hasn't been one. Written by
+ * these scripts alone. One that can't be read is an error: going on would lose it.
+ */
+export const readHeld = (folder: string): Map<string, Held> => {
+  const from = join(folder, 'held.json');
+  if (!existsSync(from)) return new Map();
+  return new Map(Object.entries(JSON.parse(readFileSync(from, 'utf8')) as Record<string, Held>));
+};
+
+/**
  * The employers still worth asking for, after a run. One that's gone is out at once where its board
  * was never there, as many a crawl saw have long closed theirs, and after a month where it was.
  */

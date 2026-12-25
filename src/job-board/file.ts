@@ -14,7 +14,7 @@ import type { BoardJob, EmployerJobs, Region } from './job';
  */
 
 /** The layout below. One that changes gets the next number, and a file with another isn't read. */
-const VERSION = 1;
+export const LAYOUT = 1;
 
 const HOUR = 60 * 60 * 1000;
 /** A term's weight is in quarters. */
@@ -66,7 +66,7 @@ const Row = z.tuple([
 type Row = z.infer<typeof Row>;
 
 export const BoardFile = z.object({
-  version: z.literal(VERSION),
+  version: z.literal(LAYOUT),
   employers: z.array(Employer),
   /** Every term's words, as postings write them. */
   words: z.array(z.string()),
@@ -110,7 +110,7 @@ export function packed(held: readonly EmployerJobs[]): BoardFile {
     ];
   };
   return {
-    version: VERSION,
+    version: LAYOUT,
     employers: held.map(({ employer }) => employer),
     jobs: held.flatMap(({ jobs }, at) => jobs.map((one) => rowOf(at, one))),
     words: [...words.keys()],

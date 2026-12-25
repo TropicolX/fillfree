@@ -5,13 +5,12 @@
 // hold is written to `held.json` beside it, by `keyOf`, and read back the next time, for the boards
 // that can't be read then. Employers whose boards are gone are taken out of `employers.json`.
 // It asks for three hours at most, those with jobs first (`due.ts`): the rest wait for the next run.
-import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { boardAsker } from './ask';
-import { collect, keyOf, type Held } from './collect';
+import { collect, keyOf } from './collect';
 import { dueNow } from './due';
-import { readKnown, stillKnown, withNames, writeKnown, writeWhole } from './known';
+import { readHeld, readKnown, stillKnown, withNames, writeKnown, writeWhole } from './known';
 
 /** How long a run goes on asking: what it has read is written only once it's done. */
 const LONGEST = 3 * 60 * 60 * 1000;
@@ -22,11 +21,9 @@ export async function run(folder: string, ask = boardAsker(), now = Date.now()):
   const employers = readKnown(folder);
   // Going on with none would empty what's held.
   if (employers === undefined) throw new Error('No employers.json there: pnpm jobs:find makes it');
-  // Written by this script alone. One that can't be read stops the run: going on would lose it.
-  const last = existsSync(to) ? (JSON.parse(readFileSync(to, 'utf8')) as Record<string, Held>) : {};
   // One that's no longer among them wouldn't be read again, and its jobs would never close.
   const listed = new Set(employers.map(keyOf));
-  const before = new Map(Object.entries(last).filter(([key]) => listed.has(key)));
+  const before = new Map([...readHeld(folder)].filter(([key]) => listed.has(key)));
   const due = dueNow(employers, before, now);
   const collected = await collect(due, before, ask, now);
   const { gone, failed } = collected;
