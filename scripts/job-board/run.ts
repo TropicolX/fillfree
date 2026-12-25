@@ -60,8 +60,7 @@ export async function run(
   const asked = new Set([...others, ...unfed].map(keyOf));
   const left = [...before].filter(([key]) => !asked.has(key) && !fed.has(key));
   const fromFeed = [...fed].map(
-    ([key, { employer, jobs }]) =>
-      [key, heldNow(jobs, employer.company, before.get(key), now)] as const,
+    ([key, { jobs }]) => [key, heldNow(jobs, before.get(key), now)] as const,
   );
   const held = new Map([...left, ...collected.held, ...fromFeed]);
   writeWhole(to, Object.fromEntries(held));

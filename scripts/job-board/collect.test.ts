@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Employer } from '../../src/feed/employer-board';
-import type { Answer } from './ask';
+import type { Answer, Ask } from './ask';
 import { collect, keyOf, softwareJobs, type Held } from './collect';
+import { megabytes, memoryHeld } from './memory.fixture';
 
 const NOW = Date.parse('2027-03-01T09:00:00Z');
 const HOUR = 60 * 60 * 1000;
@@ -290,6 +291,29 @@ describe('collect', () => {
     expect(found(await collect([NORTHWIND], old, ask('old'), NOW + HOUR))).toEqual([
       ['old', undefined],
     ]);
+  });
+
+  it('lets go of a list once it’s worked out, whatever is still to answer', async () => {
+    let answerLast: () => void = () => undefined;
+    const last = new Promise<void>((resolve) => {
+      answerLast = resolve;
+    });
+    const many = Array.from({ length: 60 }, (_, at) => ({ ...NORTHWIND, name: `n${String(at)}` }));
+    let answered = 0;
+    const ask: Ask = async (address) => {
+      if (address.includes('/n59?')) await last;
+      answered += 1;
+      const pilot = { id: '1', title: 'Harbour Pilot', descriptionHtml: megabytes(1) };
+      return list({ jobs: [{ ...pilot, location: 'Ystad, Sweden' }] });
+    };
+    const before = memoryHeld();
+    const reading = collect(many, new Map(), ask, NOW);
+    await vi.waitUntil(() => answered === 59);
+    await new Promise(setImmediate);
+    // Of the fifty-nine it's been given.
+    expect(memoryHeld() - before).toBeLessThan(20);
+    answerLast();
+    expect((await reading).held.size).toBe(60);
   });
 
   it('asks nothing of a board that has no such list, and reads the rest', async () => {
