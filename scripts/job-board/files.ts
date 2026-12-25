@@ -1,13 +1,15 @@
 // Writes the files the extension downloads (`src/job-board`) from what a collection holds.
 //
-// Run: pnpm jobs:files <folder>
+// Run: pnpm jobs:files <folder> [--fewer]
 // From the folder's `held.json` and `employers.json`, it writes `files/` beside them: what's to be
 // hosted, each place's file and the index of them all. A place whose jobs have changed a little
 // keeps the file it had, with one of the changes beside it, so it needs the last `files/` too.
+// Where more than a fifth of the jobs are gone it writes nothing, unless `--fewer` says that's right.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { changesSince } from '../../src/job-board/changes';
 import { BoardFile, LAYOUT, packed } from '../../src/job-board/file';
@@ -29,6 +31,9 @@ const HEADERS = `/*
 
 /** Changes past this share of their file's size aren't kept beside it: it's written again. */
 const WORTH_REWRITING = 0.15;
+
+/** The share of the last files' jobs there have to be for a fall to be the market's, and no fault. */
+const STILL_THERE = 0.8;
 
 /** What each employer has, by the name it's shown by. */
 function heldIn(folder: string): EmployerJobs[] {
@@ -65,15 +70,25 @@ function byPlace(employers: readonly EmployerJobs[]): Map<string, EmployerJobs[]
 const countOf = (employers: readonly EmployerJobs[]) =>
   employers.reduce((count, { jobs }) => count + jobs.length, 0);
 
-/** Writes a folder's files, and says how it went. */
-export function writeFiles(folder: string, now = Date.now()): string {
+/**
+ * Writes a folder's files, and says how it went. Where too many jobs are gone it's an error, unless
+ * having `fewer` is said to be right.
+ */
+export function writeFiles(folder: string, now = Date.now(), { fewer = false } = {}): string {
   // Under its layout's number, so the next layout's can be beside it for as long as it's read.
   const to = join(folder, 'files', String(LAYOUT));
   mkdirSync(to, { recursive: true });
   const index = join(to, 'index.json');
   const last = existsSync(index)
-    ? BoardIndex.parse(JSON.parse(readFileSync(index, 'utf8'))).places
-    : {};
+    ? BoardIndex.parse(JSON.parse(readFileSync(index, 'utf8')))
+    : undefined;
+  const employers = heldIn(folder);
+  const total = countOf(employers);
+  if (!fewer && last !== undefined && total < last.jobs * STILL_THERE) {
+    const fell = `${String(total)} jobs, where there were ${String(last.jobs)}`;
+    throw new Error(`${fell}: the last files are left as they are`);
+  }
+
   /** Writes a file by what's in it, so one that's the same has the same name, and gives both. */
   const write = (name: string, data: unknown) => {
     const bytes = gzipSync(JSON.stringify(data), { level: 9 });
@@ -83,12 +98,11 @@ export function writeFiles(folder: string, now = Date.now()): string {
     return { file, size: bytes.length };
   };
 
-  const employers = heldIn(folder);
   const places: BoardIndex['places'] = {};
   let rewritten = 0;
   for (const [place, held] of [...byPlace(employers)].sort(([a], [b]) => a.localeCompare(b))) {
     const jobs = countOf(held);
-    const kept = last[place]?.file;
+    const kept = last?.places[place]?.file;
     if (kept !== undefined && existsSync(join(to, kept))) {
       const bytes = readFileSync(join(to, kept));
       const changes = changesSince(BoardFile.parse(JSON.parse(gunzipSync(bytes).toString())), held);
@@ -105,29 +119,31 @@ export function writeFiles(folder: string, now = Date.now()): string {
     places[place] = { jobs, file: write(place, packed(held)).file };
     rewritten += 1;
   }
-  const jobs = countOf(employers);
-  writeWhole(index, { at: now, jobs, places } satisfies BoardIndex);
+  writeWhole(index, { at: now, jobs: total, places } satisfies BoardIndex);
   writeFileSync(join(folder, 'files', '_headers'), HEADERS);
 
   // The last index's stay: someone may have fetched it a moment ago, and be about to ask for them.
   const named = new Set(
-    [...Object.values(places), ...Object.values(last)].flatMap(({ file, changes }) => [
-      file,
-      changes,
-    ]),
+    [...Object.values(places), ...Object.values(last?.places ?? {})].flatMap(
+      ({ file, changes }) => [file, changes],
+    ),
   );
   for (const file of readdirSync(to)) {
     if (file.endsWith('.gz') && !named.has(file)) rmSync(join(to, file));
   }
   const count = Object.keys(places).length;
-  return `${String(jobs)} jobs in ${String(count)} places, ${String(rewritten)} written whole`;
+  return `${String(total)} jobs in ${String(count)} places, ${String(rewritten)} written whole`;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [folder] = process.argv.slice(2);
+  const { positionals, values } = parseArgs({
+    allowPositionals: true,
+    options: { fewer: { type: 'boolean' } },
+  });
+  const [folder] = positionals;
   if (folder === undefined) {
     console.error('Which folder? It holds held.json and employers.json, and gets files/.');
     process.exit(2);
   }
-  console.log(writeFiles(folder));
+  console.log(writeFiles(folder, Date.now(), values));
 }
