@@ -236,14 +236,27 @@ export async function chooseInList(box: Element, label: string): Promise<FillRes
   return value === '' ? { done: false, why: 'refused' } : { done: true, value };
 }
 
+/** Whether a list says it has nothing, in react-select's notice for it, as Greenhouse's do. */
+const saysNone = (box: Element, input: Element): boolean =>
+  (listOf(input) ?? listOf(box))?.querySelector('[class*="__menu-notice--no-options"]') != null;
+
 /**
  * Types words into a typeahead's box as a person does: it takes focus, and a key goes down
  * before the words change and comes up after. Some lists look nothing up for words that arrive
  * with no key (Lever's location box does none). Gives a way to ask whether a site's own list
  * has answered these words, where the box has one: watched from before the words go in, so
  * what it still shows from an earlier lookup isn't taken for its answer to these.
+ *
+ * Greenhouse's lists look up only what's typed while they're open, once they've been opened before,
+ * as a person's press opens one first. Words typed into one that's shut open it, and it says it has
+ * nothing without having looked: they're typed again, now it's open.
  */
-export function typeWords(input: HTMLInputElement, typed: string): (() => boolean) | undefined {
+export async function typeWords(
+  box: Element,
+  input: HTMLInputElement,
+  typed: string,
+): Promise<(() => boolean) | undefined> {
+  const shut = ![box, input].some((each) => each.getAttribute('aria-expanded') === 'true');
   input.focus();
   const answered = siteListOf(input)?.watch();
   const last = typed.at(-1) ?? '';
@@ -251,7 +264,16 @@ export function typeWords(input: HTMLInputElement, typed: string): (() => boolea
   setValue(input, typed);
   announce(input);
   input.dispatchEvent(new KeyboardEvent('keyup', { key: last, bubbles: true }));
-  return answered;
+  if (!shut || answered !== undefined) return answered;
+  await later(25);
+  if (saysNone(box, input)) {
+    setValue(input, '');
+    announce(input);
+    await later(25);
+    setValue(input, typed);
+    announce(input);
+  }
+  return undefined;
 }
 
 /**
@@ -299,7 +321,7 @@ export async function typeAhead(
       : country === undefined
         ? text
         : (new Intl.DisplayNames('en', { type: 'region' }).of(country) ?? text));
-  const answered = typeWords(input, typed);
+  const answered = await typeWords(box, input, typed);
   const more = waitFor(box, input, siteListOf(input)?.wait ?? LIST_WAIT);
   for (;;) {
     const options = offered(box, input);
@@ -406,7 +428,7 @@ export async function lookUp(field: Field, words: string, ids: ElementIds): Prom
   const box = ids.elementOf(field.id);
   const input = box === undefined ? null : inputOf(box);
   if (box === undefined || input === null || locked(input)) return [];
-  const answered = typeWords(input, words.trim());
+  const answered = await typeWords(box, input, words.trim());
   const more = waitFor(box, input, siteListOf(input)?.wait ?? LIST_WAIT);
   let shown: string[] = [];
   let since = Date.now();
