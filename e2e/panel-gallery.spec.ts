@@ -1,6 +1,7 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { BrowserContext, Page } from '@playwright/test';
+import { API_SITES } from '../src/ai/sites';
 import { SCHEMES } from './accessibility';
 import { idsOn, setUp, test } from './agent-setup';
 import { expect } from './fixtures';
@@ -31,6 +32,7 @@ import {
   skipTo,
   type StandIn,
 } from './sites';
+import { LED, toldToItsEnd, withTheirAi } from './story-with-ai';
 import { PRESSABLE_ICON, pressIcon } from './toolbar';
 
 /*
@@ -51,7 +53,6 @@ import { PRESSABLE_ICON, pressIcon } from './toolbar';
 
 const OUT = process.env['GALLERY_DIR'];
 const WIDTHS = [320, 480] as const;
-const LED = 'Tell us about a time you took the lead on a crossing.';
 
 test.skip(OUT === undefined, 'Run with GALLERY_DIR set, to keep the pictures.');
 
@@ -307,6 +308,32 @@ for (const scheme of SCHEMES) {
     await story.card.getByRole('button', { name: 'Shipped on time' }).click();
     await expect(story.card.getByRole('textbox', { name: LED })).not.toHaveValue('');
     await shoot(story.panel, scheme, 'story-answer');
+  });
+
+  test.describe('with their AI', () => {
+    test.use({ grantedSites: [API_SITES.anthropic] });
+
+    test(`the side panel's gallery of a story while their AI works on it, ${scheme}`, async ({
+      context,
+      page,
+      extensionId,
+    }) => {
+      await withTheirAi(context, page, extensionId);
+      const { panel } = await panelIn(context, extensionId, scheme, GREENHOUSE_STORY);
+      const { card, answers } = await toldToItsEnd(panel);
+      await card.getByRole('button', { name: 'Shipped on time' }).click();
+      await expect(card.getByText('Reading your story back…')).toBeVisible();
+      await shoot(panel, scheme, 'story-ai-reading');
+      answers();
+      await expect(card.getByRole('list', { name: 'What I heard' })).toBeVisible();
+      await shoot(panel, scheme, 'story-ai-heard');
+      await card.getByRole('button', { name: 'These are right' }).click();
+      await expect(card.getByText('Writing it from your story…')).toBeVisible();
+      await shoot(panel, scheme, 'story-ai-writing');
+      answers();
+      await expect(card.getByRole('textbox', { name: LED })).not.toHaveValue('');
+      await shoot(panel, scheme, 'story-ai-written');
+    });
   });
 
   test(`the side panel's gallery of the agent's run, ${scheme}`, async ({
