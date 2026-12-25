@@ -3131,13 +3131,16 @@ describe('the feed’s order', () => {
   });
 
   it('has no best job newest first, nor where none fits well', async () => {
-    history.replaceState(null, '', '#/jobs?order=newest');
-    // The newest fits well, and is a row like the others: each a row's height, one under another.
     shownWith(
       fitting(),
       five().filter(({ id }) => id !== 'j1'),
     );
     await expect.element(rows()).toHaveLength(4);
+    expect(drawn()[0]).toEqual([numbers(2)[0], 0, BEST]);
+    await order().click();
+    await page.getByRole('option', { name: 'Newest first' }).click();
+    await expect.element(order()).toHaveTextContent('Newest first');
+    // The newest fits well, and is a row like the others: each a row's height, one under another.
     expect(drawn()).toEqual([2, 3, 4, 5].map((id, at) => [numbers(id)[0], at * ROW, ROW]));
     root?.unmount();
     document.body.replaceChildren();
