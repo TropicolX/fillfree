@@ -95,6 +95,8 @@ describe('softwareJobs', () => {
       regions: [],
       remote: true,
     });
+    // Each on its own, not as one address.
+    expect(where({ places: ['Paris', 'Texas'] })).toMatchObject({ countries: ['FR', 'US'] });
   });
 
   it('can be done from home where the board says so and the place doesn’t', () => {
