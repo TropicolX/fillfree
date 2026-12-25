@@ -10,6 +10,7 @@ import { agentUseIn, formUseIn, linkedInUseIn } from '../../app/panel/linkedin-u
 import type { TemplateId } from '../../documents/template-ids';
 import { KeptLetters } from '../../letters/kept-letters';
 import { answersOf, profileInUse } from '../../app/answers';
+import { askedForIn } from '../../app/panel/asked-for';
 import { FinishSetupInPanel } from '../../app/onboarding/FinishSetup';
 import { searchView } from '../../app/panel/search-glance';
 import { newJobFits } from '../../app/panel/new-job-fits';
@@ -148,6 +149,7 @@ async function start() {
     recordAt: (address) => records.at(address),
     jobAt: (jobId) => jobs.get(jobId),
   });
+  const askedFor = askedForIn({ postingFor, companyAt, inUse: () => profileInUse(sources) });
   // Whose names count where an answer is checked before it's put in (SPEC 4.14), but the
   // application at an address.
   const theirsAt = (address: string | undefined) =>
@@ -302,19 +304,22 @@ async function start() {
           signal: AbortSignal.timeout(HEARING_TAKES_AT_MOST),
         }),
       ),
-    // The kind of a question its wording doesn't say, and its taps, in one request logged against
-    // the application, for its capture card (SPEC 4.14).
+    // The kind of a question its wording doesn't say, and its taps, read with the job and their
+    // resume, in one request logged against the application (SPEC 4.14).
     sort: (question, application) =>
-      sortQuestion(question, (task) =>
-        runOnYourAi(task, {
-          connections,
-          build: (connection) => providerFor(connection, working),
-          onDevice: () => readyOnDevice(deps.languageModel),
-          log: usage,
-          ...(application === undefined ? {} : { application }),
-          // Its question's own card asks it meanwhile, so it never waits on this.
-          signal: AbortSignal.timeout(HEARING_TAKES_AT_MOST),
-        }),
+      sortQuestion(
+        question,
+        (task) =>
+          runOnYourAi(task, {
+            connections,
+            build: (connection) => providerFor(connection, working),
+            onDevice: () => readyOnDevice(deps.languageModel),
+            log: usage,
+            ...(application === undefined ? {} : { application }),
+            // Its question's own card asks it meanwhile, so it never waits on this.
+            signal: AbortSignal.timeout(HEARING_TAKES_AT_MOST),
+          }),
+        () => askedFor(application),
       ),
     // A form's questions matched to those of answers kept before, in one request logged against
     // the application, for their cards to offer (DESIGN 7, "Earlier answers to a question asked

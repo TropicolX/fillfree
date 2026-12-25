@@ -18,8 +18,15 @@ function theirAi(steps: ScriptStep[]) {
 
 const MENTORING: ModelSort = {
   kind: 'a-time-when',
+  after: 'how you bring someone new up to speed',
   taps: ['Someone I brought up to speed', 'A junior I paired with', 'Something else'],
+  more: 'Who was it, and what changed for them?',
 };
+
+/** What their AI says of a question, with nothing said of it but what a test gives. */
+const saying = (said: Partial<ModelSort>): ScriptStep => ({
+  value: { kind: 'skill-check', after: '', taps: [], more: '', ...said },
+});
 
 describe('sorting a question', () => {
   it('sorts the clearly worded ones with no request, and each unclear one in one', async () => {
@@ -51,13 +58,102 @@ describe('sorting a question', () => {
       kind: 'a-time-when',
       asked: true,
       taps: ['Someone I brought up to speed', 'A junior I paired with'],
+      after: 'how you bring someone new up to speed',
+      more: 'Who was it, and what changed for them?',
     });
   });
 
-  it('is a light task, with its answer in a fixed shape', () => {
-    const task = sortTask('Mentoring');
-    expect(task.needs.strong).toBeUndefined();
-    expect(task.needs.structured).toBe(true);
+  it('goes to their best AI, though any can do it, with its answer in a fixed shape', () => {
+    const { needs } = sortTask('Mentoring');
+    expect(needs).toMatchObject({ best: true, structured: true });
+    expect(needs.strong).toBeUndefined();
+  });
+
+  it('is read with the job, its posting and their resume, each marked as what it is', async () => {
+    const { provider, ask } = theirAi([{ value: MENTORING }]);
+    await sortQuestion('Mentoring', ask, () =>
+      Promise.resolve({
+        job: 'Harbour Pilot',
+        company: 'Northwind Freight',
+        posting: 'You bring new deckhands on.',
+        resume: 'Deck Officer, Harbour Ferries',
+      }),
+    );
+
+    const [system, user] = provider.requests[0]?.messages ?? [];
+    for (const [source, text] of [
+      ['a question on an application form', 'Mentoring'],
+      ['the job', 'Harbour Pilot, at Northwind Freight'],
+      ['job posting', 'You bring new deckhands on.'],
+      ['the applicant’s resume', 'Deck Officer, Harbour Ferries'],
+    ]) {
+      expect(user?.content).toContain(
+        `<page_content source="${String(source)}">\n${String(text)}\n</page_content>`,
+      );
+      expect(system?.content).not.toContain(text);
+    }
+  });
+
+  it('leaves out what isn’t known, and cuts a long posting and resume', () => {
+    const bare = sortTask('Mentoring', { job: 'Harbour Pilot', posting: ' ' });
+    const long = sortTask('Mentoring', {
+      job: 'Harbour Pilot',
+      posting: 'p'.repeat(50_000),
+      resume: 'r'.repeat(50_000),
+    });
+    // 6,000 characters of each at most, counted at two and a half a token.
+    const more = (long.needs.inputTokens ?? 0) - (bare.needs.inputTokens ?? 0);
+    expect(more).toBe(4800);
+  });
+
+  it('looks up the job only where a request is made, and asks without it where that fails', async () => {
+    const { provider, ask } = theirAi([{ value: MENTORING }]);
+    let looked = 0;
+    const about = () => {
+      looked += 1;
+      return Promise.reject(new Error('The posting can’t be read.'));
+    };
+
+    await sortQuestion('Why do you want to work at Northwind?', ask, about);
+    expect(looked).toBe(0);
+    expect(await sortQuestion('Mentoring', ask, about)).toMatchObject({ kind: 'a-time-when' });
+    expect(looked).toBe(1);
+    expect(provider.requests[0]?.messages[1]?.content).not.toContain('source="the job"');
+  });
+
+  it('offers up to eight taps on a question’s own card, and four on a capture card', async () => {
+    const taps = Array.from({ length: 10 }, (_, at) => `Chart ${String(at)}`);
+    const { ask } = theirAi([
+      saying({ kind: 'skill-check', taps }),
+      saying({ kind: 'factual', taps }),
+      saying({ kind: 'how-you-work', taps }),
+    ]);
+
+    const kept = [];
+    for (let at = 0; at < 3; at += 1) {
+      const sorted = await sortQuestion('Mentoring', ask);
+      kept.push(sorted?.asked === true ? sorted.taps.length : undefined);
+    }
+    expect(kept).toEqual([8, 8, 4]);
+  });
+
+  it('says what it’s after and asks one question more, only where each reads as one', async () => {
+    const { ask } = theirAi([
+      saying({ after: " which charts  you've used. ", more: "What's the hardest you've drawn?" }),
+      saying({ after: 'a'.repeat(121), more: 'Tell them more' }),
+      saying({ after: ' ', more: `${'a'.repeat(80)}?` }),
+    ]);
+
+    expect(await sortQuestion('Mentoring', ask)).toEqual({
+      kind: 'skill-check',
+      asked: true,
+      taps: [],
+      after: 'which charts you’ve used',
+      more: 'What’s the hardest you’ve drawn?',
+    });
+    const none = { kind: 'skill-check', asked: true, taps: [] };
+    expect(await sortQuestion('Mentoring', ask)).toEqual(none);
+    expect(await sortQuestion('Mentoring', ask)).toEqual(none);
   });
 
   it('sends the question marked as text from the form', async () => {
@@ -72,7 +168,14 @@ describe('sorting a question', () => {
   });
 
   it('offers no taps for a question the model calls sensitive, and keeps it as one', async () => {
-    const { ask } = theirAi([{ value: { kind: 'sensitive', taps: ['Yes', 'No'] } }]);
+    const { ask } = theirAi([
+      saying({
+        kind: 'sensitive',
+        after: 'whether you can work here',
+        taps: ['Yes', 'No'],
+        more: 'Where from?',
+      }),
+    ]);
 
     expect(await sortQuestion('Your situation, in a word', ask)).toEqual({
       kind: 'sensitive',
@@ -83,19 +186,17 @@ describe('sorting a question', () => {
 
   it('keeps the kind where the taps run long, and keeps only the taps a card can offer', async () => {
     const { ask } = theirAi([
-      {
-        value: {
-          kind: 'how-you-work',
-          taps: [
-            '  Pairing first  ',
-            '',
-            'A written plan, shared before anything is built, with every step and who owns it',
-            'Small steps',
-            'Asking early',
-            'Rubber-duck it',
-          ],
-        },
-      },
+      saying({
+        kind: 'how-you-work',
+        taps: [
+          '  Pairing first  ',
+          '',
+          'A written plan, shared before anything is built, with every step and who owns it',
+          'Small steps',
+          'Asking early',
+          'Rubber-duck it',
+        ],
+      }),
     ]);
 
     expect(await sortQuestion('Mentoring', ask)).toEqual({
@@ -107,19 +208,17 @@ describe('sorting a question', () => {
 
   it('drops a tap said twice or saying what a card ends its list with, and offers none of one', async () => {
     const { ask } = theirAi([
-      {
-        value: {
-          kind: 'a-time-when',
-          taps: [
-            'A late crossing',
-            'a late crossing.',
-            'Something else',
-            'Not really!',
-            'A new deckhand',
-          ],
-        },
-      },
-      { value: { kind: 'how-you-work', taps: ['Planning a route', 'Not really'] } },
+      saying({
+        kind: 'a-time-when',
+        taps: [
+          'A late crossing',
+          'a late crossing.',
+          'Something else',
+          'Not really!',
+          'A new deckhand',
+        ],
+      }),
+      saying({ kind: 'how-you-work', taps: ['Planning a route', 'Not really'] }),
     ]);
 
     expect(await sortQuestion('Mentoring', ask)).toEqual({
@@ -134,13 +233,18 @@ describe('sorting a question', () => {
     });
   });
 
-  it('asks for taps that fit where cards offer them: moments for a story, uses for a tool', async () => {
+  it('asks for taps that fit where cards offer them: moments, uses, or answers that could be true', async () => {
     const { provider, ask } = theirAi([{ value: MENTORING }]);
     await sortQuestion('Mentoring', ask);
 
     const system = provider.requests[0]?.messages[0]?.content ?? '';
-    expect(system).toContain('For a-time-when, each is a moment the story could be about');
-    expect(system).toContain('For how-you-work, each is something they could use it for');
+    for (const each of [
+      'For a-time-when, two to four, each a moment the story could be about',
+      'For how-you-work, two to four, each something they could use it for',
+      'For skill-check and factual, four to eight, each an answer that could be true',
+    ]) {
+      expect(system).toContain(each);
+    }
   });
 
   it('gives nothing where the request fails, so the card asks in its general way', async () => {
