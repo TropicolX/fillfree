@@ -351,6 +351,13 @@
   opacity: var(--disabled-opacity);
 }
 
+/* One gone quiet: since when, and what to do about it, or the note in its place. */
+.quiet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
 /* The people on it, a row each, with "Add a contact" or its form under them. */
 .contacts {
   display: flex;

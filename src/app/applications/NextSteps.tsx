@@ -11,6 +11,7 @@ import { showToast } from '../../ui/components/Toast';
 import { focusOnceReachable } from '../../ui/focus-once-reachable';
 import { useGlide } from '../../ui/components/Glide';
 import type { ApplicationChanges } from './application-changes';
+import { GoneQuiet, type Quiet } from './GoneQuiet';
 import { useHeld } from './held';
 import { listOf, WORDS_MOST } from './next-steps';
 import { StepEdit, StepRow, type StepDraft } from './StepRow';
@@ -59,6 +60,7 @@ export function NextSteps({
   changes,
   now,
   coming = false,
+  quiet,
 }: {
   id: string;
   steps: readonly Step[];
@@ -66,6 +68,8 @@ export function NextSteps({
   now: number;
   /** Whether an interview's coming, which is what's next where there's no step. */
   coming?: boolean;
+  /** Where it's gone quiet, what to do about it, which is what's next where there's no step. */
+  quiet?: Quiet | undefined;
 }) {
   const shown = useContext(ShownAt);
   // Each step ticked a moment ago, as it was: shown in its place among what's left, ticked.
@@ -392,10 +396,13 @@ export function NextSteps({
       />
     );
 
+  const idle = todo.length === 0 && !lost;
   return (
     <div ref={part} className={styles['steps']}>
-      {todo.length === 0 && !lost ? (
-        !coming && (
+      {quiet !== undefined && <GoneQuiet id={id} quiet={quiet} now={now} idle={idle} />}
+      {idle ? (
+        !coming &&
+        quiet === undefined && (
           <p data-glide className={styles['none']}>
             Nothing next yet.
           </p>

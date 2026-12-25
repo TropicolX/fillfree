@@ -89,7 +89,7 @@ export function ApplicationsPage({
   /** Each application on its own page, kept read by its id (`applicationView`). */
   application: (id: string) => Live<Reading>;
   /** Each application's interviews on its page, kept read by its id (`interviewsView`). */
-  interviews?: ((id: string) => Live<readonly KeptInterview[]>) | undefined;
+  interviews?: ((id: string) => Live<readonly KeptInterview[] | undefined>) | undefined;
   /** What changes an interview's card on an application's page ("Get ready", "How did it go?"). */
   interviewChanges?: CardChanges | undefined;
   /** Moving an application on the board, and putting it back with "Undo". */

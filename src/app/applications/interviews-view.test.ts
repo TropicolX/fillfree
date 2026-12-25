@@ -43,7 +43,7 @@ describe('an application’s interviews as its page reads them', () => {
     const view = interviewsView(kept)('record-1');
     const stop = view.subscribe(() => undefined);
     await vi.waitFor(() => {
-      expect(view.value().map(({ uid }) => uid)).toEqual(['one']);
+      expect(view.value()?.map(({ uid }) => uid)).toEqual(['one']);
     });
 
     await kept.keep(
@@ -55,7 +55,7 @@ describe('an application’s interviews as its page reads them', () => {
     );
 
     await vi.waitFor(() => {
-      expect(view.value().map(({ uid }) => uid)).toEqual(['one', 'two']);
+      expect(view.value()?.map(({ uid }) => uid)).toEqual(['one', 'two']);
     });
     stop();
   });

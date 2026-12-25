@@ -10,7 +10,7 @@ import { DOCUMENT_NAMES, historyOf, sentWords } from './application-parts';
 import { paragraphs } from './answer-words';
 import { Contacts } from './Contacts';
 import { FindPeople } from './FindPeople';
-import type { Card } from './board';
+import { cameAt, type Card, quietSince } from './board';
 import { type CardChanges, type CardsHere, Interviews } from './Interviews';
 import { NextSteps } from './NextSteps';
 import { Notes } from './Notes';
@@ -21,8 +21,8 @@ import styles from './application.module.css';
 
 /*
  * An application's page under its head: what's next, first as it's what they come for: an interview
- * coming, its steps showing, then what's left to do; with none coming, what's left to do, then its
- * interviews, where it has any; what the person wrote about it; what it told them
+ * coming, its steps showing, then what's left to do; with none coming, what's left to do, or what to
+ * do about one gone quiet, then its interviews, where it has any; what the person wrote about it; what it told them
  * when it was sent, for the person to read before an interview; then who they're talking to and
  * what happened to it, beside the rest from 1280px (DESIGN 7, "Use the width").
  */
@@ -39,6 +39,7 @@ export function ApplicationParts({
   writing,
   interviewChanges,
   opened,
+  onReject,
   onDelete,
 }: {
   record: ApplicationRecord | undefined;
@@ -61,9 +62,12 @@ export function ApplicationParts({
   look?: ((site: Site) => Promise<SiteLook>) | undefined;
   /** Writing to someone on it, from their row. */
   writing?: WritingToThem | undefined;
+  /** Moves it to Rejected, as "Move" does. */
+  onReject: () => void;
   /** Takes the whole application off the board, with "Undo" after. */
   onDelete?: (() => void) | undefined;
 }) {
+  const next = useRef<HTMLHeadingElement>(null);
   const told = useRef<HTMLHeadingElement>(null);
   const toTold = () => {
     told.current?.scrollIntoView({ block: 'start' });
@@ -78,8 +82,10 @@ export function ApplicationParts({
   const here: CardsHere | undefined =
     interviewChanges === undefined ? undefined : { told: toTold, changes: interviewChanges };
   const coming = interviews.some(({ end }) => end > now);
+  const since =
+    record && quietSince({ stage: record.stage, came: cameAt(record), interviews }, now);
   const steps = (
-    <Part key="steps" title="Next steps">
+    <Part key="steps" title="Next steps" heading={next}>
       {record === undefined ? (
         <Held />
       ) : (
@@ -89,6 +95,20 @@ export function ApplicationParts({
           changes={changes}
           now={now}
           coming={coming}
+          quiet={
+            since === undefined
+              ? undefined
+              : {
+                  since,
+                  company: of?.company,
+                  contacts: record.contacts,
+                  writing,
+                  onReject,
+                  onGone: () => {
+                    next.current?.focus();
+                  },
+                }
+          }
         />
       )}
     </Part>

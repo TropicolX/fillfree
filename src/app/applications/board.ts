@@ -166,20 +166,25 @@ export function interviewWords(
 }
 
 /**
- * Whether it's gone quiet (DESIGN 7, "Gone quiet"): the next word is theirs, and there's been none
- * for two weeks or more, by the days its card says. An interview is word of them until it's as long
- * over, so one coming, or one last week, keeps it from quiet.
+ * When there was last word of one gone quiet (DESIGN 7, "Gone quiet"); nothing for one that hasn't:
+ * the next word is theirs, and there's been none for two weeks or more, by the days its card says.
+ * An interview is word of them until it's as long over, so one coming, or one last week, keeps it
+ * from quiet.
  */
-export function isQuiet(
+export function quietSince(
   { stage, came, interviews = [] }: Pick<Card, 'stage' | 'came' | 'interviews'>,
   now: number,
-): boolean {
-  if (!THEIR_WORD.includes(stage)) return false;
+): number | undefined {
+  if (!THEIR_WORD.includes(stage)) return undefined;
   const heard = Math.max(came, ...interviews.map(({ end }) => end));
   const since = new Date(now);
   since.setDate(since.getDate() - QUIET_AFTER);
-  return dayOf(heard) <= dayOf(since.getTime());
+  return dayOf(heard) <= dayOf(since.getTime()) ? heard : undefined;
 }
+
+/** Whether it's gone quiet. */
+export const isQuiet = (card: Parameters<typeof quietSince>[0], now: number): boolean =>
+  quietSince(card, now) !== undefined;
 
 /**
  * Whether its card offers "Move to Interviewing": an interview's coming on it and it's short of
