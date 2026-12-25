@@ -219,6 +219,7 @@ const FRENCH: readonly SetQuestion[] = [
     'Combien gagnez-vous de temps avec cet outil ?',
     // Nor is what a company gains.
     'Combien l’entreprise peut-elle gagner avec ce changement ?',
+    'Combien pensez-vous gagner avec cet outil ?',
     // Revenue, and income by a period or a level, aren't pay.
     "Avez-vous de l'expérience en gestion des revenus ?",
     'Avez-vous augmenté les revenus mensuels récurrents ?',
@@ -281,6 +282,7 @@ const SPANISH: readonly SetQuestion[] = [
     '¿Cuánto ganas actualmente?',
     '¿Cuánto espera ganar al año?',
     '¿Cuánto gana actualmente?',
+    '¿Cuánto quieres ganar en este puesto?',
     '¿Cuáles son tus expectativas salariales?',
     '¿Cuáles son tus ingresos actuales?',
     'Ingresos actuales',
@@ -355,6 +357,7 @@ const SPANISH: readonly SetQuestion[] = [
     '¿Cuánto puede ganar la empresa con esta herramienta?',
     '¿Cuánto espera ganar la empresa con esta herramienta?',
     '¿Cuánto gana la empresa con esta herramienta?',
+    '¿Cuánto espera ganar un ingeniero en Madrid?',
   ),
 ];
 
@@ -543,6 +546,7 @@ const PORTUGUESE: readonly SetQuestion[] = [
     'Quanto a empresa pode ganhar com isso?',
     'Quanto espera ganhar a empresa com isso?',
     'Quanto ganha a empresa com isso?',
+    'Quanto quer ganhar um gerente?',
   ),
 ];
 
@@ -638,6 +642,7 @@ const ITALIAN: readonly SetQuestion[] = [
     'Quanto si può guadagnare in efficienza?',
     'Quanto spera di guadagnare la squadra con i test?',
     'Quanto guadagna la squadra con i test?',
+    'Quanto spera di guadagnare un cliente?',
   ),
 ];
 
