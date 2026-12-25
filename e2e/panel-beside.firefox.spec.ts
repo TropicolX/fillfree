@@ -12,9 +12,14 @@ const JOB = JSON.stringify({
   title: 'Harbour Pilot',
   company: 'Practice Studio',
   place: 'Ystad, Sweden',
-  listing: `${FIXTURE_ORIGIN}/`,
-  // Looked for on the boards and not there, so the way on is its listing.
-  application: { state: 'missing', at: 1 },
+  listing: 'https://news.ycombinator.com/item?id=1',
+  application: {
+    state: 'found',
+    posting: { board: 'lever', company: 'practice-studio', job: '1' },
+    address: `${FIXTURE_ORIGIN}/`,
+    from: 'lookup',
+    at: 1,
+  },
   alsoOn: [],
 });
 
@@ -29,9 +34,7 @@ const keep = `new Promise((resolve, reject) => {
   };
 })`;
 
-test('“Open the listing” opens the sidebar with the job’s page', async ({
-  extension: { firefox },
-}) => {
+test('“Apply” opens the sidebar with the job’s page', async ({ extension: { firefox } }) => {
   const first = await firefox.open(`${EXTENSION_ORIGIN}/dashboard.html#/settings`);
   await expect
     .poll(() => firefox.evaluate<number>(first, "document.querySelectorAll('h1').length"))
@@ -42,10 +45,10 @@ test('“Open the listing” opens the sidebar with the job’s page', async ({
   const sidebar = () => firefox.evaluate<boolean>(jobs, 'browser.sidebarAction.isOpen({})');
   await expect
     .poll(() => firefox.evaluate<string>(jobs, 'document.body.innerText'))
-    .toContain('Open the listing');
+    .toContain('Apply');
   expect(await sidebar()).toBe(false);
 
-  await firefox.press(jobs, 'Open the listing');
+  await firefox.press(jobs, 'Apply');
 
   await expect.poll(sidebar).toBe(true);
   await expect

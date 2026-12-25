@@ -6,7 +6,7 @@ import type { Job } from '../../jobs/job';
 import { PanelBeside } from '../panel-beside';
 import { ApplyAction } from './ApplyAction';
 
-/* A press that leads to where a job's applied to opens the side panel, once, as it's made. */
+/* A press that leads to a job's form opens the side panel, once, as it's made. */
 
 const JOB: Job = {
   id: 'job-1',
@@ -48,16 +48,19 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-it.each<[string, Partial<Job>]>([
-  ['Apply', KNOWN],
-  ['Open the listing', { application: { state: 'missing', at: 1 } }],
-])('“%s” opens the panel once, by mouse or by keyboard', async (words, job) => {
-  show(job);
-  const way = page.getByRole('link', { name: `${words}: Harbour Pilot` });
-  await way.click();
+it('“Apply” opens the panel once, by mouse or by keyboard', async () => {
+  show(KNOWN);
+  await page.getByRole('link', { name: 'Apply: Harbour Pilot' }).click();
   expect(openPanel).toHaveBeenCalledTimes(1);
   await userEvent.keyboard('{Enter}');
   expect(openPanel).toHaveBeenCalledTimes(2);
+});
+
+it('“Open the listing” opens no panel, as there’s no form there to fill', async () => {
+  show({ application: { state: 'missing', at: 1 } });
+  await page.getByRole('link', { name: 'Open the listing: Harbour Pilot' }).click();
+  await userEvent.keyboard('{Enter}');
+  expect(openPanel).not.toHaveBeenCalled();
 });
 
 it('opens no panel while it’s only looking for where to apply', async () => {
