@@ -90,6 +90,25 @@ describe('a job saved from its page', () => {
     expect((await only(db.records.toArray())).address).toBe(ADDRESS);
   });
 
+  it('is the application its form began, where it’s saved from another of its job’s pages', async () => {
+    const db = freshDb();
+    const posting = 'https://jobs.lever.co/practice-studio/5d2e8f40-aa13-4b6e-9c3f-0e7d1b2a4c58';
+    const records = new RecordsRepository(db);
+    const begun = await records.keepAnswered(
+      { address: `${posting}/apply`, title: 'Harbour Pilot' },
+      { question: 'Why us?', answer: 'The harbour.' },
+    );
+
+    const { application, made } = await saveJob(db, { job: JOB, address: posting });
+
+    expect(application).toMatchObject({ id: begun.id, address: `${posting}/apply` });
+    expect(application.jobId).toBeDefined();
+    // Nothing it made is theirs to undo: the application was there already.
+    expect(made).toBeUndefined();
+    expect(await savedFor(db, `${posting}/thanks`)).toEqual(application);
+    expect(await records.list()).toHaveLength(1);
+  });
+
   it('links an application already kept at its address, which keeps where it stands, its title and company, and who filled it', async () => {
     const db = freshDb();
     const records = new RecordsRepository(db);
