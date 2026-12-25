@@ -122,6 +122,8 @@
 
 /* A filter's floating list or panel: the menu's panel, as wide as what it holds. */
 .popover {
+  display: flex;
+  flex-direction: column;
   box-sizing: border-box;
   width: max-content;
   min-width: var(--trigger-width);

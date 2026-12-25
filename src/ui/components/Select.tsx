@@ -13,12 +13,6 @@ import { FieldMessage } from './Field';
 import field from './field.module.css';
 import styles from './select.module.css';
 
-/**
- * About seven options, then the list scrolls (DESIGN.md section 6). React Aria sets the popover's
- * height inline, so the cap goes to it as a prop; CSS can't override an inline style.
- */
-export const LIST_HEIGHT = 320;
-
 export interface Option {
   id: string;
   label: string;
@@ -83,7 +77,7 @@ export function Select({
             </Text>
           )}
           <FieldMessage error={error} />
-          <Popover className={styles['popover']} placement="bottom start" maxHeight={LIST_HEIGHT}>
+          <Popover className={styles['popover']} placement="bottom start">
             <ListBox className={styles['list']} items={options}>
               {(option) => (
                 <ListBoxItem id={option.id} className={styles['item']} textValue={option.label}>
