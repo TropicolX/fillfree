@@ -11,6 +11,9 @@ import { whereIn, type Where } from './where';
  * time, so one bad hour doesn't empty it.
  */
 
+/** An employer as its board has it: which board, and its name there. */
+export type OnBoard = Pick<Employer, 'board' | 'name' | 'eu'>;
+
 /** A software job. Its page is its employer's board's, by the names both go by there. */
 export interface BoardJob extends Facts, Where {
   /** The board's own name for it. */
@@ -61,7 +64,7 @@ export const softwareJobs = (listed: readonly Listed[]): BoardJob[] =>
  * An employer's own key among all of them. A name on Lever's EU instance can be another employer's
  * on its main one; Greenhouse's EU employers are among all its others.
  */
-export const keyOf = ({ board, name, eu }: Pick<Employer, 'board' | 'name' | 'eu'>) =>
+export const keyOf = ({ board, name, eu }: OnBoard) =>
   `${board}${eu === true && board !== 'greenhouse' ? '.eu' : ''}:${name}`;
 
 /** What came of reading the boards, each part in the order the employers came in. */
@@ -76,7 +79,7 @@ export interface Collected {
 
 /** An employer's software jobs, or why there are none to give. */
 async function read(
-  { board, name, eu }: Employer,
+  { board, name, eu }: OnBoard,
   ask: (address: string) => Promise<Answer>,
 ): Promise<{ jobs: BoardJob[] } | Exclude<Answer, { kind: 'answered' }>> {
   const at = listAt(board, name, eu === true);
@@ -92,7 +95,7 @@ async function read(
 
 /** Reads each employer's board, keeping what it held before where it can't be read. */
 export async function collect(
-  employers: readonly Employer[],
+  employers: readonly OnBoard[],
   before: ReadonlyMap<string, Held>,
   ask: (address: string) => Promise<Answer>,
   now = Date.now(),

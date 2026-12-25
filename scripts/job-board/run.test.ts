@@ -46,7 +46,8 @@ describe('a run', () => {
       Object.entries(held()).map(([key, { jobs }]) => [key, jobs.map(({ job }) => job)]),
     ).toEqual([['ashby:northwind', ['1', '2']]]);
     expect(said.split('\n')).toEqual([
-      '3 employers: 1 with a board, 1 gone, 1 that couldn’t be read (0 kept from before)',
+      '3 employers: 1 with a board, 1 gone (1 taken out), ' +
+        '1 that couldn’t be read (0 kept from before)',
       '2 software jobs',
       '  HTTP 503: 1, such as ashby:harbour',
     ]);
@@ -62,6 +63,21 @@ describe('a run', () => {
       'ashby:harbour': { readAt: NOW + 1000, jobs: [{ job: '3' }] },
     });
     expect(said).toContain('1 that couldn’t be read (1 kept from before)');
+  });
+
+  it('takes out the employers whose boards are gone, for the next one', async () => {
+    const said = await run(folder, answering({ northwind: list('1'), harbour: busy }), NOW);
+
+    const left = JSON.parse(readFileSync(join(folder, 'employers.json'), 'utf8')) as unknown;
+    expect(left).toEqual(EMPLOYERS.slice(0, 2));
+    expect(said).toContain('1 gone (1 taken out)');
+  });
+
+  it('stops where there’s no list of employers, and leaves what’s held as it is', async () => {
+    await run(folder, answering({ northwind: list('1') }), NOW);
+    rmSync(join(folder, 'employers.json'));
+    await expect(run(folder, answering({}), NOW)).rejects.toThrow('No employers.json');
+    expect(Object.keys(held())).toEqual(['ashby:northwind']);
   });
 
   it('stops where the last one’s file can’t be read, and leaves it as it is', async () => {

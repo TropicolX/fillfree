@@ -1,7 +1,6 @@
 import { gunzipSync } from 'node:zlib';
 import { postingAt } from '../../src/boards/posting';
-import type { Employer } from '../../src/feed/employer-board';
-import { keyOf } from './collect';
+import { keyOf, type OnBoard } from './collect';
 
 /*
  * The employers with a board, found in Common Crawl's index of the public web: no board lists its
@@ -28,9 +27,6 @@ const HOSTS = [
 ];
 /** After every address of a host. */
 const END = '\x7f';
-
-/** An employer as an address names it: its board, and its name there. */
-export type Found = Pick<Employer, 'board' | 'name' | 'eu'>;
 
 /** A block of the index: the file it's in, and where. */
 interface Block {
@@ -86,7 +82,7 @@ async function blocksOf(crawl: string, send: typeof fetch): Promise<Block[]> {
 }
 
 /** The employer an address on a board is of, where the feed reads that board. */
-function employerOf(address: string): Found | undefined {
+function employerOf(address: string): OnBoard | undefined {
   const { board, company, eu } = postingAt(address.replace(/^http:/, 'https:')) ?? {};
   if (board === undefined || board === 'workday' || company === undefined) return undefined;
   // Only Lever tells "Harbour" from "harbour".
@@ -95,8 +91,8 @@ function employerOf(address: string): Found | undefined {
 }
 
 /** The employers a crawl saw pages of, each once. */
-export async function employersIn(crawl: string, send: typeof fetch = fetch): Promise<Found[]> {
-  const found = new Map<string, Found>();
+export async function employersIn(crawl: string, send: typeof fetch = fetch): Promise<OnBoard[]> {
+  const found = new Map<string, OnBoard>();
   for (const { file, from, length } of await blocksOf(crawl, send)) {
     const range = `bytes=${String(from)}-${String(from + length - 1)}`;
     const block = await got(`${indexOf(crawl)}/${file}`, send, range);
