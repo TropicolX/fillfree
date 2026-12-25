@@ -47,9 +47,9 @@ export function fromTitle(words: string): FromTitle {
     }
     (own === rest.trim() ? plain : beside).push(own);
   }
-  // Its own part names the company before a word beside "interview" does, and before who it's
-  // with, who may be a person; of two such parts the job comes first.
-  const company = plain.at(-1) ?? withWhom ?? (forWhat === undefined ? beside.pop() : undefined);
+  // Its own part names the company before who it's with does, who may be a person, and before a
+  // word beside "interview"; of two such parts the job comes first.
+  const company = plain.at(-1) ?? withWhom ?? beside.pop();
   const title = forWhat ?? beside[0] ?? (plain.length > 1 ? plain[0] : undefined);
   return {
     ...(title === undefined ? {} : { title: title.slice(0, LONGEST.title) }),

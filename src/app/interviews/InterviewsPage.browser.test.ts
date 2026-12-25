@@ -948,10 +948,16 @@ describe('“Choose an application”', () => {
     await userEvent.keyboard('{Escape}');
     await expect.element(which()).not.toBeInTheDocument();
     await expect.element(chooseFor('Phone screen')).toHaveFocus();
+    // With none left to offer while it's open, it goes with its link, and doesn't open by itself
+    // where there's one again.
+    await chooseFor('Phone screen').click();
     found.set({ listed: [], unplaced: [SCREEN], applications: [], calendars: 1 });
-
     await expect.element(chooseFor('Phone screen')).not.toBeInTheDocument();
+    await expect.element(which()).not.toBeInTheDocument();
     await expect.element(notOne('Phone screen')).toBeVisible();
+    found.set({ listed: [], unplaced: [SCREEN], applications: [FLEET], calendars: 1 });
+    await expect.element(chooseFor('Phone screen')).toBeVisible();
+    await expect.element(which()).not.toBeInTheDocument();
   });
 
   it('puts it on the one chosen, where it moves with focus on its application’s link, and “Undo” takes it off', async () => {

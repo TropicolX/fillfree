@@ -24,6 +24,9 @@ describe('the application an interview’s title names', () => {
       'Brightwater Ports: Deck Officer interview',
       'Interview for Deck Officer at Brightwater Ports',
       'Interview for the Deck Officer role with Brightwater Ports',
+      'Brightwater Ports interview for Deck Officer',
+      // What it's for, over a name beside "interview".
+      'Brightwater Ports: Ama Mensah interview for Deck Officer',
       'Deck Officer, Brightwater Ports: interview',
       'Deck Officer @ Brightwater Ports (video interview)',
     ])
@@ -45,11 +48,13 @@ describe('the application an interview’s title names', () => {
   it('keeps a name’s own marks and words, whole', () => {
     expect(fromTitle('Interview with Harbour-Line')).toEqual({ company: 'Harbour-Line' });
     expect(fromTitle('Interview: Screenwright')).toEqual({ company: 'Screenwright' });
+    expect(fromTitle('Interview: Seacall Marine')).toEqual({ company: 'Seacall Marine' });
     expect(fromTitle('Interview, Forth & Atlow')).toEqual({ company: 'Forth & Atlow' });
     expect(fromTitle('Interview, Ytre Havn Rederi AS')).toEqual({ company: 'Ytre Havn Rederi AS' });
   });
 
   it('is never longer than an application keeps', () => {
     expect(fromTitle(`Interview, ${'a'.repeat(400)}`).company).toHaveLength(300);
+    expect(fromTitle(`Interview for ${'a'.repeat(400)}`).title).toHaveLength(300);
   });
 });
