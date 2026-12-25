@@ -67,9 +67,12 @@ export class EntityRepository<T extends Entity, C = NewEntity<T>> {
     return this.createAt(input, this.now());
   }
 
-  /** Creates a record as made at a given moment, for a repository that orders what it adds. */
-  protected async createAt(input: C, at: number): Promise<T> {
-    const record = this.schema.parse({ ...input, id: this.newId(), createdAt: at, updatedAt: at });
+  /**
+   * Creates a record as made at a given moment, for a repository that orders what it adds, and by a
+   * given ID, for one that knew it before it was kept.
+   */
+  protected async createAt(input: C, at: number, id = this.newId()): Promise<T> {
+    const record = this.schema.parse({ ...input, id, createdAt: at, updatedAt: at });
     await this.table.add(record);
     return record;
   }

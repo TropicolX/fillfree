@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AppDb } from '../storage/db';
-import { Job, type Application } from './job';
+import { boardId, Job, type Application } from './job';
 import { JobsRepository } from './jobs-repository';
 import { matchOf } from './match';
 
@@ -229,6 +229,66 @@ describe('the jobs fillfree keeps', () => {
       const all = await jobs.list();
       expect(all).toHaveLength(3);
       expect(all.every(({ alsoOn }) => alsoOn.length === 0)).toBe(true);
+    });
+  });
+
+  describe('a job from the job board, as it’s opened', () => {
+    const SAID = {
+      source: 'lever',
+      sourceId: 'northwind-freight/a1',
+      title: 'Fleet Planner',
+      company: 'Northwind Freight',
+      place: 'Ystad, Sweden',
+      listing: 'https://jobs.lever.co/northwind-freight/a1',
+      postedAt: 500,
+      workplace: 'hybrid',
+      pay: { currency: 'SEK', min: 42_000, per: 'month' },
+    } as const;
+    /** As the page lists it: with more than a job kept has, and no words to match it by. */
+    const ON_BOARD = {
+      ...Job.parse({
+        ...SAID,
+        id: boardId('lever|northwind-freight/a1'),
+        createdAt: 500,
+        updatedAt: 500,
+      }),
+      match: '',
+      where: { countries: ['SE'], regions: [], remote: false },
+      visa: 'yes',
+    };
+
+    it('is kept by the ID it’s listed by, at its place, and is no news', async () => {
+      const jobs = new JobsRepository(freshDb(), { now: () => 9_000 });
+      const kept = await jobs.keepFromBoard(ON_BOARD);
+
+      expect(kept).toEqual({
+        ...SAID,
+        id: 'board|lever|northwind-freight/a1',
+        createdAt: 500,
+        updatedAt: 500,
+        application: { state: 'unknown' },
+        alsoOn: [],
+        match: matchOf(SAID),
+        listed: ['lever|northwind-freight/a1'],
+      });
+      expect(await jobs.list()).toEqual([kept]);
+      expect(await jobs.newSince(0)).toBe(0);
+      expect(await jobs.keptSince(0)).toEqual([]);
+      // Opened again, it's the same one.
+      expect((await jobs.keepFromBoard(ON_BOARD)).id).toBe(kept.id);
+      expect(await jobs.list()).toHaveLength(1);
+    });
+
+    it('is the job it’s kept as already, where the feed found it first', async () => {
+      const jobs = new JobsRepository(freshDb(), { newId: () => 'mine' });
+      await jobs.keep(LISTING);
+      expect(await jobs.keepFromBoard(ON_BOARD)).toMatchObject({
+        id: 'mine',
+        listing: SAID.listing,
+        alsoOn: [{ source: 'remote-harbour' }],
+      });
+      expect(await jobs.newSince(0)).toBe(1);
+      expect(await jobs.list()).toHaveLength(1);
     });
   });
 
