@@ -117,10 +117,15 @@ describe('whereIn', () => {
     ['Remote (outside the US); Lisbon', ['PT'], []],
     ['Remote (not the US), Cardiff', ['GB'], []],
     ['Anywhere except Germany', [], ['anywhere']],
+    ['Remote - Europe, not the UK, Spain', [], ['europe']],
+    ['Remote, excluding Texas, Florida', [], []],
     // What isn't a place ruled out.
     ['Not remote, Oslo', ['NO'], []],
+    ['No sponsorship, Remote - US', ['US'], []],
+    ['No agencies - Cardiff', ['GB'], []],
+    ['Remote, not Spain, Italy, no agencies, Lisbon', ['PT'], []],
     ['Fjordvik, NO', ['NO'], []],
-    ['No. 4 Quay Street, Cardiff', ['GB'], []],
+    ['No. 4 London Road, London', ['GB'], []],
   ])('leaves out what’s ruled out in “%s”', (words, countriesLeft, regions) => {
     expect(whereIn(words)).toMatchObject({ countries: countriesLeft, regions });
   });

@@ -25,11 +25,11 @@ const NOT_REMOTE =
   /\b(no|not|non)[- ](fully[- ])?remote\b|\bremote( work)?( is)? ?(not|isn['’]t) (possible|available|allowed|offered|an option)\b(?! in)/i;
 
 /**
- * Where it's said not to be, to the end of the brackets or the place: "(except Canada)", "Europe,
- * not the UK or Spain". "NO" is Norway, and "No. 4" a house's number.
+ * Words that rule out what comes after them, to the end of the brackets or the place: "(except
+ * Canada)", "Europe, not the UK". "NO" is Norway, and "No. 4" a house's number.
  */
 const RULED_OUT =
-  /\b([Ee]xcept|[Ee]xclud(es|ing)|[Ee]xcl|[Oo]ther than|[Oo]utside|[Nn]ot|NOT|[Nn]o(?!\.))\b[^()[\];|\n]*/g;
+  /\b(?:[Ee]xcept|[Ee]xclud(?:es|ing)|[Ee]xcl|[Oo]ther than|[Oo]utside|[Nn]ot|NOT|[Nn]o(?!\.))\b([^()[\];|\n]*)/g;
 
 /** Parts of the world, and the smaller ones said country by country. */
 const REGIONS: readonly (readonly [RegExp, Region])[] = [
@@ -151,11 +151,26 @@ function placeIn(place: string): Pick<Where, 'countries' | 'regions'> {
   return { countries, regions };
 }
 
+/**
+ * What's left of a line's words after "no" or "except": without the places they rule out, up to
+ * the first thing that isn't one. "Not the UK, Spain" leaves nothing, and "No sponsorship, Remote -
+ * US" all of it.
+ */
+function notRuledOut(after: string): string {
+  const pieces = after.split(/(?=,|\s[-–—]\s)/);
+  const kept = pieces.findIndex((piece) => {
+    const { countries, regions } = placeIn(piece);
+    return countries.length + regions.length === 0;
+  });
+  return kept === -1 ? '' : pieces.slice(kept).join('');
+}
+
 /** Where a job is, from its board's words for it. */
 export function whereIn(words: string): Where {
-  // "Not remote, Oslo" rules out only the first of them.
-  const named = words.replace(new RegExp(NOT_REMOTE, 'gi'), ' ').replace(RULED_OUT, ' ');
-  const places = named.split(BETWEEN_PLACES).map(placeIn);
+  const places = words
+    .replace(RULED_OUT, (_, after: string) => notRuledOut(after))
+    .split(BETWEEN_PLACES)
+    .map(placeIn);
   return {
     countries: [...new Set(places.flatMap(({ countries }) => countries))],
     regions: [...new Set(places.flatMap(({ regions }) => regions))],
