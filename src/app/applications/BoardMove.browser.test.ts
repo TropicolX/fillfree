@@ -2,7 +2,7 @@ import { Dexie } from 'dexie';
 import { createElement, Fragment, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
@@ -206,9 +206,16 @@ describe('moving a card on the board', () => {
     await expect.element(cardIn('Saved 1', 'Harbour Pilot')).toHaveFocus();
   });
 
-  it('changes both columns’ counts and shares as the card sets off, to land with it', async () => {
+  it('changes both columns’ counts, and fills or empties their segments, as the card sets off', async () => {
     await withMotion();
-    const { pilot } = await board();
+    const { pilot, records } = await board();
+    // Another at Saved, so its count goes down by one and stays.
+    await records.keep({
+      address: 'https://jobs.lever.co/harbourline/3/apply',
+      title: 'Deck Officer',
+      by: 'panel',
+    });
+    await expect.element(page.getByRole('heading', { name: 'Saved 2' })).toBeVisible();
     // Each frame from the press on: whether the card is on its way, and how each count is moving.
     const frames: { travelling: boolean; applied?: string | null; saved?: string | null }[] = [];
     let watching = true;
@@ -251,33 +258,111 @@ describe('moving a card on the board', () => {
         frames.findIndex((frame) => frame.travelling),
       ),
     ).not.toContainEqual(expect.objectContaining({ applied: 'up' }));
-    // The shares move at the card's pace and easing, so they land with it.
-    const share = page.getByRole('heading', { name: 'Applied 2' }).element()
+    // The segments fill at the card's pace and easing, so they're whole as it lands.
+    const filled = page.getByRole('heading', { name: 'Applied 2' }).element()
       .firstElementChild?.firstElementChild;
-    const style = share && getComputedStyle(share);
+    const style = filled && getComputedStyle(filled);
     expect([style?.transitionDuration, style?.transitionTimingFunction]).toEqual([
       '0.32s',
       'cubic-bezier(0.65, 0, 0.35, 1)',
     ]);
   });
 
-  it('moves the heads’ shares with the card', async () => {
+  it('opens a stage to its first card and closes one that gives up its last', async () => {
     await board();
-    /** How much of its head's segment a column's share fills. */
-    const filled = (name: string) => {
+    /** How wide a stage's column is, and how much of its segment is filled. */
+    const drawn = (name: string) => {
       const segment = page.getByRole('heading', { name }).element().firstElementChild;
-      const share = segment?.firstElementChild;
-      return (share?.getBoundingClientRect().width ?? NaN) / (segment?.clientWidth ?? NaN);
+      const width = segment?.getBoundingClientRect().width ?? NaN;
+      const filled = segment?.firstElementChild?.getBoundingClientRect().width ?? NaN;
+      return { width, filled: filled / width };
     };
-    expect(filled('Saved 1')).toBeCloseTo(0.5, 2);
-    expect(filled('Applied 1')).toBeCloseTo(0.5, 2);
+    expect(drawn('Saved 1')).toEqual({ width: 182, filled: 1 });
+    expect(drawn('Screening 0')).toEqual({ width: 84, filled: 0 });
 
     await pressInRow(page.getByRole('button', { name: 'Move: Harbour Pilot' }), 'row');
-    await page.getByRole('menuitem', { name: 'Applied' }).click();
+    await page.getByRole('menuitem', { name: 'Screening' }).click();
 
-    await expect.element(page.getByRole('heading', { name: 'Applied 2' })).toBeVisible();
-    expect(filled('Applied 2')).toBeCloseTo(1, 2);
-    expect(filled('Saved 0')).toBe(0);
+    await expect.element(page.getByRole('heading', { name: 'Screening 1' })).toBeVisible();
+    expect(drawn('Screening 1')).toEqual({ width: 182, filled: 1 });
+    expect(drawn('Saved 0')).toEqual({ width: 84, filled: 0 });
+  });
+
+  /** The first frame of what `part` is on its way by: the margin after it, and whether it moves. */
+  const firstOf = (part: Element | null | undefined) => {
+    const frames = (part?.getAnimations() ?? []).flatMap((each) =>
+      (each.effect as KeyframeEffect).getKeyframes().slice(0, 1),
+    );
+    const margin = frames.map((frame) => frame['marginInlineEnd'] ?? frame['marginRight']);
+    return {
+      margin: Number.parseFloat(String(margin.find((each) => each !== undefined) ?? 0)),
+      moves: frames.some((frame) => frame['transform'] !== undefined),
+    };
+  };
+
+  /** `firstOf` the first part of a kind in each column. */
+  const firsts = (part: string) =>
+    page
+      .getByRole('heading', { level: 3 })
+      .elements()
+      .map((heading) => firstOf(heading.parentElement?.querySelector(part)));
+
+  it('takes the wells and segments from their old edges to their new ones as a card moves', async () => {
+    await withMotion();
+    await board();
+    await pressInRow(page.getByRole('button', { name: 'Move: Harbour Pilot' }), 'row');
+    await page.getByRole('menuitem', { name: 'Screening' }).click();
+    await expect
+      .poll(() => firsts('[class*="ground"]').some(({ margin }) => margin !== 0))
+      .toBe(true);
+
+    // Saved closes from 182px to 84px and Screening opens from 84px; the rest are as they were.
+    const moved = [-98, 0, 98, 0, 0, 0, 0];
+    expect(firsts('[class*="ground"]').map(({ margin }) => margin)).toEqual(moved);
+    expect(firsts('[class*="segment"]').map(({ margin }) => margin)).toEqual(moved);
+  });
+
+  it('takes the names along, and the cards to their new width, where the room is shared again', async () => {
+    await page.viewport(1280, 800);
+    onTestFinished(() => page.viewport(414, 896));
+    await withMotion();
+    await board();
+    const wide = cardIn('Applied 1', 'Fleet Planner').element().getBoundingClientRect().width;
+    await pressInRow(page.getByRole('button', { name: 'Move: Harbour Pilot' }), 'row');
+    await page.getByRole('menuitem', { name: 'Applied' }).click();
+    await expect.poll(() => firsts('h3').some(({ moves }) => moves)).toBe(true);
+
+    // One stage with cards where there were two, so it and every slim one has more room. Saved's
+    // name stays where it is, and each of the others goes to its place.
+    expect(firsts('h3').map(({ moves }) => moves)).toEqual([
+      false,
+      ...Array<boolean>(6).fill(true),
+    ]);
+    // By its row alone, as its column's count is on its way from one to two.
+    const card = page.getByRole('row').filter({ hasText: 'Fleet Planner' }).element();
+    const { margin } = firstOf(card);
+    await Promise.all(card.getAnimations().map((each) => each.finished));
+    const { width } = card.getBoundingClientRect();
+    expect(width).toBeGreaterThan(wide + 20);
+    expect(margin).toBeCloseTo(width - wide, 0);
+  });
+
+  it('carries a copy as wide as the card it’s picked up from', async () => {
+    await board();
+    const card = cardIn('Saved 1', 'Harbour Pilot').element();
+    const carried = vi.spyOn(DataTransfer.prototype, 'setDragImage');
+    onTestFinished(() => {
+      carried.mockRestore();
+    });
+    const { width } = card.getBoundingClientRect();
+    let copy: number | undefined;
+    carried.mockImplementation((image) => {
+      copy = image.getBoundingClientRect().width;
+    });
+    card.dispatchEvent(
+      new DragEvent('dragstart', { bubbles: true, dataTransfer: new DataTransfer() }),
+    );
+    expect(copy).toBeCloseTo(width, 0);
   });
 
   it('opens its menu under the card, lined up with the end of its link, not the window’s edge', async () => {

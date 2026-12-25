@@ -15,6 +15,7 @@ import {
   numberOf,
   offsetOf,
   overlap,
+  shortOf,
   tokenOf,
   type Box,
 } from './glide-read';
@@ -28,7 +29,9 @@ import { timeOf } from './moment';
  * way have made its room: from nothing into room that was empty, and from `--arrival-opacity` where
  * a part gone was drawn, so no frame shows neither. One that takes another part's place under its
  * name, as a card in another column, is marked where it lands. One marked `data-opens`, new or
- * grown taller, is there at once instead and opens down with what's under it: a list shown whole. A
+ * grown taller, is there at once instead and opens down with what's under it: a list shown whole. One
+ * marked `data-spans` that's wider or narrower than it was, as a board's column with its first card,
+ * has its end go from where it was to where it is as it glides. A
  * glide still going when the page changes again carries on, or goes on from where it's drawn. Only
  * a change soon after a press moves, and only once the page's own content is read: a page opening,
  * or reading what it shows, is still.
@@ -123,7 +126,8 @@ function placesIn(scope: HTMLElement, going: ReadonlyMap<Element, Going>): Map<E
       box: {
         left: at.left - origin.left - all.x,
         top: at.top - origin.top - all.y,
-        width: at.width,
+        // One on its way to its width is laid out as wide as it will be.
+        width: at.width + (part.hasAttribute('data-spans') ? shortOf(part) : 0),
         height: at.height,
       },
       ...(part instanceof HTMLElement && part.hasAttribute('data-fades-out')
@@ -245,6 +249,23 @@ function fadeOut(part: Element, { box, out }: Place, scope: Element) {
   animation.addEventListener('cancel', away);
 }
 
+/** The parts on their way to a width, by what takes each there. */
+const spanning = new WeakMap<Element, Animation>();
+
+/**
+ * Takes the end of `part`, laid out `width` wide where it was `before`, from where it's drawn to its
+ * place, by a margin after it, so what's in it keeps to its own end all the way.
+ */
+function span(part: Element, before: number, width: number, duration: number, scope: Element) {
+  const drawn = before - shortOf(part);
+  spanning.get(part)?.cancel();
+  const animation = part.animate(
+    [{ marginInlineEnd: `${String(width - drawn)}px` }, { marginInlineEnd: '0px' }],
+    { duration, easing: tokenOf(scope, '--ease-out') },
+  );
+  spanning.set(part, animation);
+}
+
 /** A glide started on a part. */
 type Started = Going & { part: Element };
 
@@ -277,6 +298,14 @@ function glidesFor(
   const opens = (part: Element) => !still && part.hasAttribute('data-opens');
   for (const [part, at] of places) {
     const before = placeBefore(part, at, was, !carried);
+    if (
+      !still &&
+      before !== undefined &&
+      part.hasAttribute('data-spans') &&
+      Math.abs(at.box.width - before.box.width) > 0.5
+    ) {
+      span(part, before.box.width, at.box.width, move, scope);
+    }
     if (before === undefined) {
       if (carried && placeBefore(part, at, was, true) !== undefined) dropped.push(part);
       // One in a part that's new too comes in with it.

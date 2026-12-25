@@ -1,5 +1,5 @@
-import { type CSSProperties, useCallback, useEffect, useId, useRef } from 'react';
-import { GridList, isTextDropItem, useDragAndDrop } from 'react-aria-components';
+import { useCallback, useEffect, useId, useRef } from 'react';
+import { GridList, isTextDropItem, useDragAndDrop, VisuallyHidden } from 'react-aria-components';
 import type { Stage } from '../../tracker/record';
 import { CountChip } from '../../ui/components/CountChip';
 import { Slot } from '../../ui/components/Slot';
@@ -12,7 +12,8 @@ import type { Settled } from './board-moves';
  * A stage's column on the tracker's board: its head, a segment of the stage track over its name
  * (DESIGN 7, "The board", the columns), and under it a well of its cards, each one that can be
  * picked up and dropped on another column, by pointer or keyboard, as React Aria's drag and drop
- * has it.
+ * has it. One with nothing at it is slim: its name, and a well to drop a card in (DESIGN 7, "The
+ * board on one screen").
  */
 
 /** What a card carries while it's dragged: its application's id. */
@@ -20,7 +21,7 @@ export const CARD_TYPE = 'application/x-fillfree-card';
 
 export function StageColumn({
   column: { stage, cards },
-  total,
+  slim,
   now,
   onMove,
   settled,
@@ -29,8 +30,8 @@ export function StageColumn({
   welcome,
 }: {
   column: Column;
-  /** Every application on the board, which its head's segment shows its share of. */
-  total: number;
+  /** Whether it's drawn slim: its name, and a well to drop a card in. */
+  slim: boolean;
   now: number;
   onMove: (id: string, to: Stage) => void;
   settled: Settled | undefined;
@@ -86,21 +87,29 @@ export function StageColumn({
     },
     renderDragPreview: (items) => {
       const card = cards.find(({ id }) => id === items[0]?.[CARD_TYPE]);
-      return <div className={styles['preview']}>{card && <CardFace card={card} now={now} />}</div>;
+      // As wide as the cards it's picked up from.
+      const width = column.current?.querySelector('[role="row"]')?.getBoundingClientRect().width;
+      return (
+        <div className={styles['preview']} style={{ width }}>
+          {card && <CardFace card={card} now={now} />}
+        </div>
+      );
     },
   });
-  // A card sent here, or away, is counted as it sets off, the count and the share moving with it
+  // A card sent here, or away, is counted as it sets off, the count and the segment moving with it
   // as it travels (DESIGN 7, "Progress moves where it's seen").
   const count = cards.length;
   return (
-    <div ref={column} className={styles['column']}>
-      <h3 id={heading} ref={title} className={styles['columnTitle']}>
-        <StageShare stage={stage} count={count} total={total} />
-        <span>
-          {STAGE_NAMES[stage]} <CountChip count={count} />
+    <div ref={column} className={styles['column']} data-slim={slim || undefined}>
+      <h3 data-glide id={heading} ref={title} className={styles['columnTitle']}>
+        <StageSegment stage={stage} held={count > 0} />
+        <span className={styles['name']}>
+          {STAGE_NAMES[stage]}{' '}
+          {count === 0 ? <VisuallyHidden>0</VisuallyHidden> : <CountChip count={count} />}
         </span>
       </h3>
       <div className={styles['well']}>
+        <span data-glide data-spans className={styles['ground']} aria-hidden="true" />
         <GridList
           aria-labelledby={heading}
           items={cards}
@@ -111,9 +120,8 @@ export function StageColumn({
           className={styles['cards']}
           renderEmptyState={() =>
             welcome === undefined ? (
-              <p data-glide className={styles['none']}>
-                None yet
-              </p>
+              // Its well says it to anyone who sees it.
+              <VisuallyHidden>None yet</VisuallyHidden>
             ) : (
               <div data-glide className={styles['welcome']}>
                 <Slot className={styles['cardSlot']} />
@@ -142,24 +150,20 @@ export function StageColumn({
 const ENDS = new Set<Stage>(['rejected', 'withdrawn']);
 
 /**
- * A column's segment of the stage track: the track's tint, filled from the left with the column's
- * share of every application on the board, never less than a round dot where it holds any. In the
- * done colour on the way, in the muted ink at an end, as the track draws them. Its count says it in
- * words, so screen readers skip it.
+ * A column's segment of the stage track: whole where the column has any application (`held`), the
+ * track's tint where it has none. In the done colour on the way, in the muted ink at an end, as
+ * the track draws them. Its count says it in words, so screen readers skip it.
  */
-function StageShare({ stage, count, total }: { stage: Stage; count: number; total: number }) {
-  const share = total === 0 ? 0 : Math.min(1, count / total);
+function StageSegment({ stage, held }: { stage: Stage; held: boolean }) {
   return (
     <span
+      data-glide
+      data-spans
       className={styles['segment']}
       aria-hidden="true"
       {...(ENDS.has(stage) && { 'data-end': '' })}
     >
-      <span
-        className={styles['share']}
-        {...(count > 0 && { 'data-held': '' })}
-        style={{ '--share': `${String(share * 100)}%` } as CSSProperties}
-      />
+      <span className={styles['filled']} {...(held && { 'data-held': '' })} />
     </span>
   );
 }

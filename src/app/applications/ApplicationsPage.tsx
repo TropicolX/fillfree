@@ -336,7 +336,8 @@ export function ApplicationsPage({
           {...(importing === undefined ? {} : { onImport: chooseFile, importButton })}
         />
       )}
-      <PageBody hidden={opened}>
+      {/* The board's columns reach the window's foot, so a card can be dropped anywhere down them. */}
+      <PageBody hidden={opened} fills={typeof cards === 'object'}>
         {loading ? (
           !opened && (
             <div

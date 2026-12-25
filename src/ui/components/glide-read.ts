@@ -49,6 +49,10 @@ export function cutOf(part: Element): number {
   return Number.parseFloat(foot ?? '') || 0;
 }
 
+/** How far short of its end a part on its way to a width is drawn, or past it, below nothing. */
+export const shortOf = (part: Element) =>
+  Number.parseFloat(getComputedStyle(part).marginInlineEnd) || 0;
+
 /** A design token's value, as `scope` has it. */
 export const tokenOf = (scope: Element, name: string) =>
   getComputedStyle(scope).getPropertyValue(name).trim();

@@ -43,6 +43,7 @@ export function BoardCard({
     <GridListItem
       id={card.id}
       data-glide={card.id}
+      data-spans
       textValue={card.title}
       className={[styles['card'], landed['lands'], ways['row'], due && styles['due']]
         .filter(Boolean)

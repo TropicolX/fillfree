@@ -91,6 +91,51 @@ test('the board shows each application in its stage, by its job where the feed h
   ).toBe(true);
 });
 
+test('the board reaches the window’s foot, all seven stages on screen, and is as tall as its cards past it', async ({
+  page,
+  extensionId,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications`);
+  const kept = (count: number) =>
+    Promise.all(
+      Array.from({ length: count }, (_, at) =>
+        putRecord(
+          page,
+          'fillfree',
+          'records',
+          record(`r${String(at)}`, {
+            title: `Harbour Pilot ${String(at + 1)}`,
+            stage: at % 2 === 0 ? 'applied' : 'interviewing',
+            sentAt: Date.now() - at * DAY,
+          }),
+        ),
+      ),
+    );
+  await kept(3);
+  await page.reload();
+  const board = page.getByRole('region', { name: 'Your applications 3' });
+  await expect(board.getByRole('grid', { name: 'Applied 2' })).toBeVisible();
+  const boxOf = async (name: string) =>
+    (await page.getByRole('grid', { name }).boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
+  // The panel ends 16px short of the window, and the wells 28px short of the panel's edge.
+  for (const name of ['Applied 2', 'Withdrawn 0']) {
+    const well = await boxOf(name);
+    expect(well.y + well.height).toBeGreaterThan(900 - 16 - 28 - 16);
+    expect(well.y + well.height).toBeLessThan(900 - 16 - 28);
+    expect(well.x + well.width).toBeLessThan(1280);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(900);
+
+  await kept(30);
+  await page.reload();
+  const long = page.getByRole('grid', { name: 'Applied 15' });
+  await expect(long).toBeVisible();
+  // Past the window's foot, the page scrolls, and an empty stage is still as tall as the rest.
+  expect((await boxOf('Applied 15')).height).toBeGreaterThan(900);
+  expect((await boxOf('Withdrawn 0')).height).toBe((await boxOf('Applied 15')).height);
+});
+
 test('a card moved from its menu stays moved, and Undo puts it back', async ({
   page,
   extensionId,
@@ -925,31 +970,37 @@ const inSight = (page: Page, name: string) =>
     );
   });
 
+/** An application at each of the five stages from Saved to Offer, so the board runs past its edge. */
+async function fromSavedToOffer(page: Page) {
+  for (const stage of ['saved', 'applied', 'screening', 'interviewing', 'offer']) {
+    const sent = stage === 'saved' ? {} : { sentAt: Date.now() - DAY, sentBy: 'agent' };
+    const at = record(`r-${stage}`, { title: 'Harbour Pilot', stage, ...sent });
+    await putRecord(page, 'fillfree', 'records', at);
+  }
+}
+
 test('Tab to an empty column past the board’s edge brings it into sight', async ({
   page,
   extensionId,
 }) => {
   await page.setViewportSize({ width: 1024, height: 640 });
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications`);
-  const sentAt = Date.now() - DAY;
-  await putRecord(
-    page,
-    'fillfree',
-    'records',
-    record('r2', { title: 'Harbour Pilot', stage: 'screening', sentAt, sentBy: 'agent' }),
-  );
+  await fromSavedToOffer(page);
   await page.reload();
-  expect(await inSight(page, 'Interviewing 0')).toBe(false);
+  expect(await inSight(page, 'Withdrawn 0')).toBe(false);
 
-  await page.getByRole('grid', { name: 'Screening 1' }).getByRole('row').focus();
+  await page.getByRole('grid', { name: 'Offer 1' }).getByRole('row').focus();
   // Past the card's title, its grip and its Move, to the column after.
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
 
-  await expect(page.getByRole('grid', { name: 'Interviewing 0' })).toBeFocused();
-  await expect.poll(() => inSight(page, 'Interviewing 0')).toBe(true);
+  for (const name of ['Rejected 0', 'Withdrawn 0']) {
+    await expect(page.getByRole('grid', { name })).toBeFocused();
+    await expect.poll(() => inSight(page, name)).toBe(true);
+    await page.keyboard.press('Tab');
+  }
 });
 
 test('a card carried from the keyboard brings each column it would drop in into sight', async ({
@@ -958,17 +1009,18 @@ test('a card carried from the keyboard brings each column it would drop in into 
 }) => {
   await page.setViewportSize({ width: 1024, height: 640 });
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications`);
-  await putRecord(page, 'fillfree', 'records', record('r2', { title: 'Harbour Pilot' }));
+  await fromSavedToOffer(page);
   await page.reload();
   const board = page.getByRole('region', { name: /^Your applications/ });
+  expect(await inSight(page, 'Withdrawn 0')).toBe(false);
 
   await board.getByRole('grid', { name: 'Saved 1' }).getByRole('row').focus();
   // Past its title, to its grip.
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Enter');
-  await expect(board.getByRole('grid', { name: 'Applied 0' })).toHaveAttribute('data-drop-target');
-  for (const name of ['Screening 0', 'Interviewing 0', 'Offer 0', 'Rejected 0', 'Withdrawn 0']) {
+  await expect(board.getByRole('grid', { name: 'Applied 1' })).toHaveAttribute('data-drop-target');
+  for (const name of ['Screening 1', 'Interviewing 1', 'Offer 1', 'Rejected 0', 'Withdrawn 0']) {
     await page.keyboard.press('Tab');
     await expect(board.getByRole('grid', { name })).toHaveAttribute('data-drop-target');
     await expect.poll(() => inSight(page, name)).toBe(true);

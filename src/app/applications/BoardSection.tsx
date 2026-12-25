@@ -10,6 +10,7 @@ import { showToast } from '../../ui/components/Toast';
 import { type Card, columnsOf, STAGE_NAMES } from './board';
 import styles from './board.module.css';
 import { moveCard, type Moving, type Settled } from './board-moves';
+import { isSlim, widthsOf } from './board-widths';
 import { StageColumn } from './StageColumn';
 import { type More, useSideways } from './use-sideways';
 import { figure } from '../../lib/written-in';
@@ -107,6 +108,13 @@ export function BoardSection({
       },
     });
   };
+  const columns =
+    typeof cards === 'object'
+      ? columnsOf(cards).map((column) => {
+          const lands = welcome ? WELCOMES[column.stage] : undefined;
+          return { column, lands, slim: isSlim(column, lands) };
+        })
+      : [];
   return (
     <section data-glide className={styles['section']} aria-labelledby={heading}>
       <div className={styles['head']}>
@@ -128,25 +136,28 @@ export function BoardSection({
       {cards === undefined && <BoardLoading />}
       {cards === 'unread' && <Failure error={ERRORS.applicationsUnread} {...shown} />}
       {typeof cards === 'object' && (
-        <div className={styles['sideways']}>
-          <div ref={sideways} className={styles['board']} data-more={more}>
-            {/* Inside the scroll, so a card's place is read against what scrolls with it. */}
-            <GlideScope className={styles['track']} ready pace="slow">
-              {columnsOf(cards).map((column) => (
-                <StageColumn
-                  key={column.stage}
-                  column={column}
-                  total={cards.length}
-                  now={now}
-                  onMove={onMove}
-                  settled={focusOn}
-                  onFocused={focused}
-                  offered={offered === undefined ? undefined : { id: offered, onDone: popDone }}
-                  welcome={welcome ? WELCOMES[column.stage] : undefined}
-                />
-              ))}
-            </GlideScope>
-          </div>
+        <div
+          ref={sideways}
+          className={styles['board']}
+          data-more={more}
+          style={widthsOf(columns.map(({ slim }) => slim))}
+        >
+          {/* Inside the scroll, so a card's place is read against what scrolls with it. */}
+          <GlideScope className={styles['track']} ready pace="slow">
+            {columns.map(({ column, lands, slim }) => (
+              <StageColumn
+                key={column.stage}
+                column={column}
+                slim={slim}
+                now={now}
+                onMove={onMove}
+                settled={focusOn}
+                onFocused={focused}
+                offered={offered === undefined ? undefined : { id: offered, onDone: popDone }}
+                welcome={lands}
+              />
+            ))}
+          </GlideScope>
         </div>
       )}
     </section>
@@ -228,35 +239,41 @@ const FILLED_WHILE_LOADING = new Set<Stage>(['saved', 'applied']);
 
 /**
  * The seven heads, their segments empty, over their wells, and two cards' shapes in each of the
- * first two wells.
+ * first two, the others slim until there's a card for them.
  */
 function BoardLoading() {
   return (
     <Loading label="Loading your applications">
-      {/* In the same box the board is, so its wells are the width the board's will be. */}
-      <div className={styles['sideways']}>
-        <div className={styles['board']}>
-          {STAGES.map((stage) => (
-            <div key={stage} className={styles['column']}>
-              <p className={styles['columnTitle']}>
-                <span className={styles['segment']} />
-                <span>{STAGE_NAMES[stage]}</span>
-              </p>
-              <div className={styles['well']}>
-                {FILLED_WHILE_LOADING.has(stage) && (
-                  <div className={styles['cards']}>
-                    {[0, 1].map((each) => (
-                      <div key={each} className={styles['card']}>
-                        <Skeleton type="body" width="long" />
-                        <Skeleton type="small" width="medium" />
-                        <Skeleton type="small" width="short" />
-                      </div>
-                    ))}
-                  </div>
-                )}
+      <div
+        className={styles['board']}
+        style={widthsOf(STAGES.map((stage) => !FILLED_WHILE_LOADING.has(stage)))}
+      >
+        <div className={styles['track']}>
+          {STAGES.map((stage) => {
+            const filled = FILLED_WHILE_LOADING.has(stage);
+            return (
+              <div key={stage} className={styles['column']} data-slim={!filled || undefined}>
+                <p className={styles['columnTitle']}>
+                  <span className={styles['segment']} />
+                  <span className={styles['name']}>{STAGE_NAMES[stage]}</span>
+                </p>
+                <div className={styles['well']}>
+                  <span className={styles['ground']} />
+                  {filled && (
+                    <div className={styles['cards']}>
+                      {[0, 1].map((each) => (
+                        <div key={each} className={styles['card']}>
+                          <Skeleton type="body" width="long" />
+                          <Skeleton type="small" width="medium" />
+                          <Skeleton type="small" width="short" />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </Loading>
