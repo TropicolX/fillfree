@@ -1592,13 +1592,18 @@ describe('“Get ready”', () => {
       const found = changing(read([TOMORROW, LATER]));
       show(found.live);
       await expect.element(tomorrow()).toHaveAttribute('aria-expanded', 'true');
-      return () => {
-        found.set(read([TOMORROW, LATER, tonight]));
+      return (also = [tonight]) => {
+        found.set(read([TOMORROW, LATER, ...also]));
       };
     };
 
-    // Nothing done with it: only the next one's steps show.
+    // Nothing done with it: only the next one's steps show, its own again once it's next again.
     let find = await start();
+    find();
+    await expect.element(sooner()).toHaveAttribute('aria-expanded', 'true');
+    await expect.element(tomorrow()).toHaveAttribute('aria-expanded', 'false');
+    find([]);
+    await expect.element(tomorrow()).toHaveAttribute('aria-expanded', 'true');
     find();
     await expect.element(sooner()).toHaveAttribute('aria-expanded', 'true');
     await expect.element(tomorrow()).toHaveAttribute('aria-expanded', 'false');
