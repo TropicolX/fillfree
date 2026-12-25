@@ -59,8 +59,11 @@ test('“Apply” opens the sidebar with the job’s page', async ({ extension: 
   await expect
     .poll(async () =>
       Object.values(
-        await firefox.evaluate<Record<string, unknown>>(jobs, 'browser.storage.session.get(null)'),
-      ),
+        await firefox.evaluate<Record<string, { job?: unknown } | undefined>>(
+          jobs,
+          'browser.storage.session.get(null)',
+        ),
+      ).map((kept) => kept?.job),
     )
     .toContainEqual({
       title: 'Harbour Pilot',

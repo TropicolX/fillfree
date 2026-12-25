@@ -11,6 +11,7 @@ const PILOT: OpenedFor = {
 const PLANNER: OpenedFor = { ...PILOT, title: 'Fleet Planner' };
 
 function world() {
+  let time = 0;
   const kept: Record<string, unknown> = {};
   const listeners = new Set<(keys: readonly string[]) => void>();
   const tabs = openedTabsIn(
@@ -30,9 +31,9 @@ function world() {
       listeners.add(heard);
       return () => listeners.delete(heard);
     },
+    () => time,
   );
   let made: (tab: { id?: number; openerTabId?: number }) => void = () => undefined;
-  let time = 0;
   const press = keepOpened(
     tabs,
     {
@@ -90,6 +91,16 @@ describe('the job a tab was opened for', () => {
     expect(Object.keys(kept)).toEqual(['openedFor 9']);
   });
 
+  it('is the tab’s for a quarter of an hour, as pages nobody can read say nothing of moving on', async () => {
+    const { tabs, press, opens, pass } = world();
+    press(3, PILOT);
+    opens({ id: 8, openerTabId: 3 });
+    pass(15 * 60_000);
+    expect(await tabs.of(8)).toEqual(PILOT);
+    pass(1);
+    expect(await tabs.of(8)).toBeUndefined();
+  });
+
   it('isn’t another tab’s: one opened from elsewhere, by hand, or by the next link', async () => {
     const { tabs, press, opens } = world();
     press(3, PILOT);
@@ -118,7 +129,7 @@ describe('the job a tab was opened for', () => {
 
   it('is nothing where what’s kept isn’t a job, and hears of no other kind of change', async () => {
     const { kept, tabs } = world();
-    kept['openedFor 7'] = { title: 'Harbour Pilot' };
+    kept['openedFor 7'] = { job: { title: 'Harbour Pilot' }, at: 0 };
     expect(await tabs.of(7)).toBeUndefined();
 
     const heard: number[] = [];
