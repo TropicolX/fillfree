@@ -92,6 +92,11 @@ describe('whereIn', () => {
     ['LatAm', ['latam']],
     ['APAC - Remote', ['apac']],
     ['Anywhere', ['anywhere']],
+    ['Remote - Anywhere in the world', ['anywhere']],
+    ['Oslo, or anywhere', ['anywhere']],
+    ['Anywhere in the US', []],
+    ['Anywhere within Spain', []],
+    ['Anywhere in Europe', ['europe']],
     ['Remote (Global)', ['anywhere']],
     ['Cape Town, South Africa', []],
     ['South America', ['latam']],
@@ -115,7 +120,11 @@ describe('whereIn', () => {
     const remote = ['Remote', 'Remote - Poland', 'Ohio-Remote', 'Anywhere', 'Work from home'];
     expect(remote.filter((words) => !whereIn(words).remote)).toEqual([]);
     const office = ['Oslo', 'Hybrid - Oslo', 'Oslo HQ', 'Oslo (Onsite)'];
+    office.push('Onsite - no remote', 'Non-remote', 'Oslo, remote not possible');
     expect(office.filter((words) => whereIn(words).remote)).toEqual([]);
+    // From one of its places and not another, or not from one state.
+    expect(whereIn('Oslo (no remote); Remote - Sweden').remote).toBe(true);
+    expect(whereIn('Remote (not available in Ohio)').remote).toBe(true);
   });
 
   it.each(['', 'Remote', 'HQ', 'Multiple Locations', 'Harbour House', 'CA', 'Read AI'])(

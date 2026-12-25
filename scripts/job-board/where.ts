@@ -20,6 +20,9 @@ export interface Where {
 }
 
 const REMOTE = /\b(remote|anywhere|work from home|home[- ]?(based|office)|wfh|distributed)\b/i;
+/** Where it's said not to be: "Onsite, no remote". */
+const NOT_REMOTE =
+  /\b(no|not|non)[- ](fully[- ])?remote\b|\bremote( work)?( is)? ?(not|isn['’]t) (possible|available|allowed|offered|an option)\b(?! in)/i;
 
 /** Parts of the world, and the smaller ones said country by country. */
 const REGIONS: readonly (readonly [RegExp, Region])[] = [
@@ -29,7 +32,7 @@ const REGIONS: readonly (readonly [RegExp, Region])[] = [
   [/\b(apac|apj|asia([- ]pacific)?)\b/i, 'apac'],
   [/\b(latam|latin america|south america)\b/i, 'latam'],
   [/\b(?<!south )africa\b/i, 'africa'],
-  [/\b(anywhere(?! in)|worldwide|global(ly)?)\b/i, 'anywhere'],
+  [/\b(worldwide|global(ly)?)\b/i, 'anywhere'],
 ];
 const GROUPS: readonly (readonly [RegExp, readonly string[]])[] = [
   [/\bdach\b/i, ['DE', 'AT', 'CH']],
@@ -130,13 +133,23 @@ function countriesOf(place: string): string[] {
   return parts.flatMap((part) => countryOfTown(part) ?? countriesOfTownsIn(part));
 }
 
+/** Where one of a job's places is. "Anywhere" is the whole world only where nowhere is named. */
+function placeIn(place: string): Where {
+  const groups = GROUPS.flatMap(([pattern, codes]) => (pattern.test(place) ? codes : []));
+  const countries = [...countriesOf(place), ...groups];
+  const regions = REGIONS.flatMap(([pattern, region]) => (pattern.test(place) ? [region] : []));
+  if (/\banywhere\b/i.test(place) && countries.length + regions.length === 0) {
+    regions.push('anywhere');
+  }
+  return { countries, regions, remote: REMOTE.test(place) && !NOT_REMOTE.test(place) };
+}
+
 /** Where a job is, from its board's words for it. */
 export function whereIn(words: string): Where {
-  const countries = words.split(BETWEEN_PLACES).flatMap(countriesOf);
-  const groups = GROUPS.flatMap(([pattern, codes]) => (pattern.test(words) ? codes : []));
+  const places = words.split(BETWEEN_PLACES).map(placeIn);
   return {
-    countries: [...new Set([...countries, ...groups])],
-    regions: REGIONS.flatMap(([pattern, region]) => (pattern.test(words) ? [region] : [])),
-    remote: REMOTE.test(words),
+    countries: [...new Set(places.flatMap(({ countries }) => countries))],
+    regions: [...new Set(places.flatMap(({ regions }) => regions))],
+    remote: places.some(({ remote }) => remote),
   };
 }
