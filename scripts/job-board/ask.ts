@@ -56,14 +56,16 @@ type Try = Answer | { kind: 'again'; why: string; busy: boolean; wait?: number |
 /** One host: its turns, handed out at its pace, for as long as it's worth asking. */
 class Host {
   #pace: Pace;
+  #until: number;
   /** When it can next be asked. */
   #next = 0;
   #running = 0;
   #waiting: (() => void)[] = [];
   #unansweredInARow = 0;
 
-  constructor(pace: Pace) {
+  constructor(pace: Pace, until: number) {
     this.#pace = pace;
+    this.#until = until;
   }
 
   /** Runs a request in its turn, or fails it where the host has been given up on. */
@@ -75,6 +77,7 @@ class Host {
       // Another's turn, or a rest, can put the time off again while this one waits.
       while (this.#next > Date.now()) await sleep(this.#next - Date.now());
       if (this.#givenUp) return { kind: 'failed', why: 'the host stopped answering' };
+      if (Date.now() >= this.#until) return { kind: 'failed', why: 'out of time' };
       this.#next = Date.now() + this.#pace.gap;
       const tried = await request();
       this.#note(tried);
@@ -137,16 +140,17 @@ async function once(address: string, what: 'list' | 'page', send: typeof fetch):
 
 /**
  * Asks boards for their lists, each host at its own pace. Ask for as many as there are at once:
- * each waits its turn.
+ * each waits its turn. None is asked past `until`, a time in milliseconds.
  */
 export function boardAsker(
   send: typeof fetch = fetch,
   paces: Readonly<Record<string, Pace>> = PACES,
+  until = Infinity,
 ): Ask {
   const hosts = new Map<string, Host>();
   const hostOf = (address: string) => {
     const { hostname } = new URL(address);
-    const host = hosts.get(hostname) ?? new Host(paces[hostname] ?? CAREFUL);
+    const host = hosts.get(hostname) ?? new Host(paces[hostname] ?? CAREFUL, until);
     hosts.set(hostname, host);
     return host;
   };
