@@ -30,7 +30,10 @@ export interface EveryJob {
    * at their address.
    */
   unlisted: readonly Job[];
-  /** The countries they chose, and of those, the ones whose files aren't here yet. */
+  /**
+   * The countries they chose, and of those, the ones whose files haven't come yet. One whose file is
+   * here and can't be read isn't still to come.
+   */
   places: readonly string[];
   coming: readonly string[];
   /** When the board's files were written: none where there are none here. */
@@ -62,21 +65,42 @@ export interface JobBoard {
   now: Live<BoardNow | undefined>;
   /** Every job, with the ones the feed kept. */
   read: (kept: readonly Job[]) => Promise<EveryJob>;
-  /** What each job on the board asks, by its id, as the files last read have it. */
+  /** What each job on the board asks, by its id, as the files had it when they were last `read`. */
   asks: BoardAsks;
+  /** How many jobs the board has now that aren't among the ones listed, by their ids. */
+  newBeside: (listed: ReadonlySet<string>) => Promise<number>;
   /** They've looked at the board as it was written at a moment. */
   seen: (at: number) => void;
 }
 
-/** A place's file, or that it isn't here: one that can't be read is asked for again another day. */
-const fileOf = (db: AppDb, place: string): Promise<BoardFile | undefined> =>
-  boardFile(db, place).catch((error: unknown) => {
-    logger.warn('Jobs: a place’s file on the job board couldn’t be read', place, error);
-    return undefined;
-  });
+/** A place's file, and whether it's come: one that can't be read is asked for again another day. */
+const fileOf = (
+  db: AppDb,
+  place: string,
+): Promise<{ place: string; came: boolean; file?: BoardFile | undefined }> =>
+  boardFile(db, place).then(
+    (file) => ({ place, came: file !== undefined, file }),
+    (error: unknown) => {
+      logger.warn('Jobs: a place’s file on the job board couldn’t be read', place, error);
+      return { place, came: true };
+    },
+  );
 
 export function jobBoard(db: AppDb, settings: Pick<SettingsRepository, 'get' | 'set'>): JobBoard {
   let asksNow: BoardAsks = () => undefined;
+  /** What the files kept hold, in the places chosen, beside the jobs the feed kept. */
+  const board = async (places: readonly string[], kept: readonly Job[]) => {
+    const files = await Promise.all(placesFor(places).map((place) => fileOf(db, place)));
+    const coming = new Set(files.filter(({ came }) => !came).map(({ place }) => place));
+    return {
+      ...listedOnBoard(
+        files.map(({ file }) => file),
+        kept,
+      ),
+      coming,
+    };
+  };
+  const chosen = () => settings.get('boardPlaces').then((places) => places ?? []);
   return {
     now: live<BoardNow | undefined>(
       async () => ({ places: await settings.get('boardPlaces'), index: await boardIndex(db) }),
@@ -84,27 +108,27 @@ export function jobBoard(db: AppDb, settings: Pick<SettingsRepository, 'get' | '
     ),
     async read(kept) {
       const [places, index, seenAt] = await Promise.all([
-        settings.get('boardPlaces').then((chosen) => chosen ?? []),
+        chosen(),
         boardIndex(db),
         settings.get('boardSeenAt'),
       ]);
-      const files = new Map(
-        await Promise.all(
-          placesFor(places).map(async (place) => [place, await fileOf(db, place)] as const),
-        ),
-      );
-      const { jobs: onBoard, unlisted, asks } = listedOnBoard([...files.values()], kept);
+      const { jobs: onBoard, unlisted, asks, coming } = await board(places, kept);
       asksNow = asks;
       return {
         jobs: newestFirst([...kept.filter((job) => !unlisted.has(job)), ...onBoard]),
         unlisted: [...unlisted],
         places,
-        coming: places.filter((place) => files.get(place) === undefined),
+        coming: places.filter((place) => coming.has(place)),
         at: index?.at,
         seenAt,
       };
     },
     asks: (id) => asksNow(id),
+    async newBeside(listed) {
+      // With none of the feed's: those are counted apart, and one kept already is no news.
+      const { jobs } = await board(await chosen(), []);
+      return jobs.filter(({ id }) => !listed.has(id)).length;
+    },
     seen(at) {
       void settings.set('boardSeenAt', at).catch(() => undefined);
     },

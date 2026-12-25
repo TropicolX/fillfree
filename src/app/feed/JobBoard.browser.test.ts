@@ -206,12 +206,14 @@ describe('the job board on the Jobs page', () => {
 
     // Those open to all of the EU come with Sweden's; Germany's own don't.
     await expect.element(page.getByText('4 jobs')).toBeVisible();
-    expect(titles()).toEqual([
-      'Software Engineer 1',
-      'Fleet Planner',
-      'Software Engineer 3',
-      'Software Engineer 5',
-    ]);
+    await expect
+      .poll(titles)
+      .toEqual([
+        'Software Engineer 1',
+        'Fleet Planner',
+        'Software Engineer 3',
+        'Software Engineer 5',
+      ]);
     await expect.element(list().getByText('Northwind Freight').first()).toBeVisible();
     // The same as from its posting, with none read.
     await expect.element(row(0).getByText(fitFrom('Software Engineer 1'))).toBeInTheDocument();
@@ -243,7 +245,7 @@ describe('the job board on the Jobs page', () => {
     await expect.element(page.getByText('2 jobs')).toBeVisible();
     await settings.set('boardPlaces', ['DE']);
     await expect.element(page.getByText('1 job', { exact: true })).toBeVisible();
-    expect(titles()).toEqual(['Software Engineer 2']);
+    await expect.poll(titles).toEqual(['Software Engineer 2']);
 
     // One chosen in another's place, whose file is on its way: looked for again once it's come.
     reads = 0;
@@ -255,7 +257,7 @@ describe('the job board on the Jobs page', () => {
     expect(reads).toBe(1);
     await kept(2000, places, ['NO']);
     await expect.element(page.getByText('1 job', { exact: true })).toBeVisible();
-    expect(titles()).toEqual(['Software Engineer 3']);
+    await expect.poll(titles).toEqual(['Software Engineer 3']);
   });
 
   it('keeps what a refresh brings until they ask for it, then says which are new', async () => {
@@ -274,7 +276,7 @@ describe('the job board on the Jobs page', () => {
     await kept(3000, { SE: [fresh, job('2')] });
     const ways = page.getByRole('button', { name: 'Show 1 new job' });
     await expect.element(ways).toBeVisible();
-    expect(titles()).toEqual(['Software Engineer 2']);
+    await expect.poll(titles).toEqual(['Software Engineer 2']);
 
     await ways.click();
     await expect.element(page.getByText('2 jobs')).toBeVisible();
@@ -299,7 +301,9 @@ describe('the job board on the Jobs page', () => {
     show();
 
     await expect.element(page.getByText('3 jobs')).toBeVisible();
-    expect(titles()).toEqual(['Software Engineer 1', 'Software Engineer 2', 'Fleet Planner']);
+    await expect
+      .poll(titles)
+      .toEqual(['Software Engineer 1', 'Software Engineer 2', 'Fleet Planner']);
     expect(row(0).getByText('New', { exact: true }).elements()).toEqual([]);
     // The feed was looked at up to its own last one, posted before it.
     expect(lookedAt).toBe(createdAt);
@@ -316,7 +320,7 @@ describe('the job board on the Jobs page', () => {
     await expect.element(page.getByRole('heading', { name: 'Software Engineer 1' })).toBeVisible();
     location.hash = '#/jobs';
     await expect.element(page.getByText('1 job', { exact: true })).toBeVisible();
-    expect(titles()).toEqual(['Software Engineer 2']);
+    await expect.poll(titles).toEqual(['Software Engineer 2']);
   });
 
   it('lists the feed’s where a place’s file can’t be read', async () => {
@@ -326,6 +330,28 @@ describe('the job board on the Jobs page', () => {
     await fromFeed(NOW);
     show();
     await expect.element(page.getByText('1 job', { exact: true })).toBeVisible();
+    await expect.poll(titles).toEqual(['Fleet Planner']);
+
+    // What a refresh brings still waits for their word.
+    await kept(3000, { SE: [job('1')], EU: [job('2')] });
+    await db.board.put({ name: 'SE-3000', bytes: new Uint8Array([1, 2, 3]) });
+    await expect.element(page.getByRole('button', { name: 'Show 1 new job' })).toBeVisible();
     expect(titles()).toEqual(['Fleet Planner']);
+  });
+});
+
+describe('jobBoard', () => {
+  it('says what the jobs as they were read ask for, while a refresh’s are counted', async () => {
+    await settings.set('boardPlaces', ['SE']);
+    await kept(2000, { SE: [job('1'), job('2')] });
+    const board = jobBoard(db, settings);
+    const { jobs } = await board.read([]);
+    const [first] = jobs.map(({ id }) => id);
+
+    await kept(3000, { SE: [job('2'), job('3'), job('4')] });
+    expect(await board.newBeside(new Set(jobs.map(({ id }) => id)))).toBe(2);
+    expect(board.asks(first ?? '')).toEqual(job('1').asks);
+    await board.read([]);
+    expect(board.asks(first ?? '')).toBeUndefined();
   });
 });

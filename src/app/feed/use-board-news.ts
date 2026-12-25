@@ -34,11 +34,8 @@ export function useBoardNews(
     }
     if (now.index?.at === shown.at) return;
     let live = true;
-    const listed = new Set(shown.jobs.map(({ id }) => id));
-    // Read with none of the feed's: those are counted apart, and one kept already is no news.
-    board.read([]).then(
-      ({ jobs }) => {
-        const count = jobs.filter(({ id }) => !listed.has(id)).length;
+    board.newBeside(new Set(shown.jobs.map(({ id }) => id))).then(
+      (count) => {
         if (live) setNews({ on: shown, count });
       },
       (error: unknown) => {
