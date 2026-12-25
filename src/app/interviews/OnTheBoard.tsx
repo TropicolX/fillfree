@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { isByHand } from '../../calendars/interviews-by-hand';
 import type { ErrorEntry } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
 import { Button } from '../../ui/components/Button';
@@ -7,14 +8,16 @@ import parts from '../applications/application.module.css';
 import { applicationWords } from '../applications/due-steps';
 import { readyFor } from '../applications/GetReady';
 import { type CardChanges, InterviewCard } from '../applications/Interviews';
+import { timeWords } from '../applications/interview-words';
 import { hrefOf } from '../router';
-import type { Listed, Named } from './interviews-read';
+import { type Listed, type Named, offeredFor } from './interviews-read';
 
 /*
  * "Coming up" or "Past" on the Interviews page (DESIGN 7, "The Interviews page"): interviews on
  * applications, each naming its own, with "Change application" where there's another to move it
  * to. Its "Which application?" is there only while its list is open: the list closed without
- * another chosen, the field goes.
+ * another chosen, the field goes. One they added themselves has "Edit" and "Delete" in its place,
+ * as "Edit" asks which application too.
  */
 
 export function OnTheBoard({
@@ -27,6 +30,8 @@ export function OnTheBoard({
   onOpen,
   onMove,
   onClose,
+  onEdit,
+  onDelete,
   changes,
   readyOpen,
   onReadyOpen,
@@ -45,6 +50,9 @@ export function OnTheBoard({
   onMove: (listed: Listed, application: Named) => void;
   /** Its list closed, after a move or without one. */
   onClose: () => void;
+  /** "Edit" and "Delete", on one they added themselves. */
+  onEdit: (listed: Listed) => void;
+  onDelete: (listed: Listed) => void;
   /** What changes a card: its "Get ready", and how it went. */
   changes: CardChanges;
   /** The cards whose "Get ready" is open, by their interviews' ids. */
@@ -61,10 +69,7 @@ export function OnTheBoard({
       <ul className={parts['interviews']}>
         {listed.map((each) => {
           const { interview, application, contacts } = each;
-          // The one it's on is offered first where it's not among them, as a Saved one isn't.
-          const offered = applications.some(({ id }) => id === application.id)
-            ? applications
-            : [application, ...applications];
+          const offered = offeredFor(application, applications);
           // Said with what it's for, as every card has the same words.
           const what = interview.title.trim() || applicationWords(application);
           return (
@@ -105,7 +110,17 @@ export function OnTheBoard({
                 )
               }
               more={
-                offered.length > 1 ? (
+                isByHand(interview) ? (
+                  <ByHand
+                    what={`${what}, ${timeWords(interview.start, interview.end, now)}`}
+                    onEdit={() => {
+                      onEdit(each);
+                    }}
+                    onDelete={() => {
+                      onDelete(each);
+                    }}
+                  />
+                ) : offered.length > 1 ? (
                   <Button
                     variant="link"
                     aria-label={`Change application: ${what}`}
@@ -125,5 +140,30 @@ export function OnTheBoard({
         <Failure error={failed} step="interviews" className={parts['problem']} />
       )}
     </section>
+  );
+}
+
+/**
+ * What one they added offers. Two can be for one application, as a first and a second round are, so
+ * each is said with when it is too; and its steps have an "Edit" and a "Delete" of their own.
+ */
+function ByHand({
+  what,
+  onEdit,
+  onDelete,
+}: {
+  what: string;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  return (
+    <>
+      <Button variant="link" aria-label={`Edit the interview: ${what}`} onPress={onEdit}>
+        Edit
+      </Button>
+      <Button variant="link" aria-label={`Delete the interview: ${what}`} onPress={onDelete}>
+        Delete
+      </Button>
+    </>
   );
 }

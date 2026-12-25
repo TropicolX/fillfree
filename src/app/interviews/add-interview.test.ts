@@ -4,8 +4,10 @@ import {
   BLANK,
   daysFor,
   ELSEWHERE,
+  givenOf,
   interviewOf,
   LENGTHS,
+  lengthsWith,
   lengthWords,
   problemsOf,
 } from './add-interview';
@@ -81,5 +83,43 @@ describe('an interview added by hand', () => {
       '3 hours',
       '4 hours',
     ]);
+  });
+});
+
+describe('an interview of theirs, to edit', () => {
+  const HELD = {
+    start: new Date(2026, 11, 15, 9, 5).getTime(),
+    end: new Date(2026, 11, 15, 9, 55).getTime(),
+    place: '12 Quay Street',
+  };
+
+  it('fills the fields with what it holds, and is the same given back as it is', () => {
+    const given = givenOf(HELD, 'a1');
+    expect(given).toEqual({
+      application: 'a1',
+      title: '',
+      company: '',
+      day: '2026-12-15',
+      time: '09:05',
+      minutes: 50,
+      place: '12 Quay Street',
+    });
+    expect(interviewOf(given, 'a1')).toEqual({ recordId: 'a1', ...HELD });
+  });
+
+  it('has its own length among those offered, in order', () => {
+    expect(lengthsWith(60)).toEqual(LENGTHS);
+    expect(lengthsWith(50)).toEqual([15, 30, 45, 50, 60, 90, 120, 180, 240]);
+  });
+
+  it('can stay on the day it was on, however long ago or far off, and move only to one that’s taken', () => {
+    const on = (day: string, was: string) => problemsOf({ ...FILLED, day }, NOW, was).day;
+    expect(on('2026-10-01', '2026-10-01')).toBeUndefined();
+    expect(on('2028-01-01', '2028-01-01')).toBeUndefined();
+    expect(on('2026-10-02', '2026-10-01')).toBe('Pick a day in the last 30 days, or later.');
+    // What the browser's own picker offers has it too.
+    expect(daysFor(NOW, '2026-10-01')).toEqual({ first: '2026-10-01', last: '2027-12-12' });
+    expect(daysFor(NOW, '2028-01-01')).toEqual({ first: '2026-11-13', last: '2028-01-01' });
+    expect(daysFor(NOW, '2026-12-15')).toEqual(daysFor(NOW));
   });
 });

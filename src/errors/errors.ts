@@ -457,6 +457,23 @@ export const ERRORS = {
       'Undoing an interview added by hand didn’t take it off, or not the application added with it.',
     words: 'fillfree couldn’t undo adding that interview. Try again.',
   },
+  interviewUnsaved: {
+    code: 'E196',
+    cause:
+      '“Save” was pressed in “Edit the interview”, and what was changed wasn’t kept, so the dialog stays open with it.',
+    words: 'fillfree couldn’t save that interview. Try again.',
+  },
+  interviewUndeleted: {
+    code: 'E197',
+    cause: 'An interview added by hand wasn’t deleted, so it stays on the Interviews page.',
+    words: 'fillfree couldn’t delete that interview. Try again.',
+  },
+  interviewStillDeleted: {
+    code: 'E198',
+    cause:
+      'Undoing the delete of an interview added by hand didn’t put it back, or its application was gone.',
+    words: 'fillfree couldn’t put that interview back. Try again.',
+  },
   interviewReadyUnsaved: {
     code: 'E180',
     cause:

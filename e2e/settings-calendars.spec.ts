@@ -444,6 +444,51 @@ test('an interview added by hand, with no calendar, is on its application, and s
   await expect(page.getByRole('article', { name: 'Deck Officer' })).toContainText('12 Quay Street');
 });
 
+test('an interview added by hand is edited with its steps kept, and deleted and put back whole', async ({
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/interviews`);
+  await putRecord(page, 'fillfree', 'records', APPLICATION);
+  await putRecord(page, 'fillfree', 'interviews', {
+    uid: 'by-hand-1',
+    calendarId: 'by-hand',
+    recordId: APPLICATION.id,
+    title: '',
+    start: IN_A_WEEK,
+    end: IN_A_WEEK + 45 * 60_000,
+    place: '12 Quay Street',
+    people: [],
+    foundAt: 1,
+  });
+  await page.reload();
+  const card = cardsIn(page, 'Coming up');
+  await expect(card).toHaveCount(1);
+  await card.getByText('Read the posting again').click();
+  await expect(card).toContainText('Get ready, 1 of 5 done');
+
+  await card.getByRole('button', { name: /^Edit the interview/u }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit the interview' });
+  await dialog.getByRole('textbox', { name: 'Where (optional)' }).fill('Pier 4');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(card).toContainText('Pier 4');
+  await expect(card).toContainText('Get ready, 1 of 5 done');
+  await expect(card.getByRole('button', { name: /^Edit the interview/u })).toBeFocused();
+
+  await card.getByRole('button', { name: /^Delete the interview/u }).click();
+  await expect(card).toHaveCount(0);
+  await expect(page.getByText('no interviews yet.')).toBeVisible();
+  const toasts = page.getByRole('region', { name: 'notifications' });
+  await expect(toasts).toContainText('Interview deleted.');
+  await toasts.getByRole('button', { name: 'Undo' }).click();
+  await expect(card).toContainText('Pier 4');
+  await expect(card).toContainText('Get ready, 1 of 5 done');
+  await expect(card.getByRole('button', { name: /^Delete the interview/u })).toBeFocused();
+  await page.reload();
+  await expect(card).toContainText('Pier 4');
+});
+
 test('an event off the board added to the applications is on one at Interviewing, through later reads, and on the board', async ({
   page,
   context,
