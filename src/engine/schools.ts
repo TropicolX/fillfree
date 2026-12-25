@@ -156,12 +156,16 @@ function tellingWords(name: string): string[] {
   return telling.length > 0 ? telling : words;
 }
 
+/** The letters in brackets after a name, as compared: "nit". */
+const lettersOf = (name: string) => plain(/\(([^()]+)\)/.exec(name)?.[1] ?? '');
+
 /**
  * Whether a list's choice could be the school though its name isn't the same: one has all the words
  * that tell the other from the rest ("Saltmarsh University" and "University of Saltmarsh"), and
  * they don't call themselves differently, as a college and a university do.
  */
 function couldBe(choice: string, school: string): boolean {
+  if (lettersOf(choice) !== '' && lettersOf(choice) === plain(school)) return true;
   return namesOf(choice).some((one) =>
     namesOf(school).some((other) => {
       const [kindsOfOne, kindsOfOther] = [one, other].map((name) =>
@@ -182,6 +186,10 @@ function couldBe(choice: string, school: string): boolean {
   );
 }
 
+/** The cities in a name, as their own schools write them. */
+const citiesIn = (name: string): string[] =>
+  name.split(/[\s,]+/).flatMap((word) => CITIES[plain(word)] ?? []);
+
 /**
  * What to search a list for, to find a school, one after another: its name as written, without what
  * lists leave out, its second name, then the words that tell it from others, the longest first. A
@@ -192,8 +200,13 @@ export function schoolSearches(school: string): string[] {
   const [own = school, second] = namesOf(school);
   const telling = tellingWords(own).filter((word) => word.length > 2);
   const longest = telling.toSorted((one, other) => other.length - one.length).slice(0, 2);
-  const cities = own.split(/[\s,]+/).flatMap((word) => CITIES[plain(word)] ?? []);
-  const searches = [school.trim(), own.replace(/^the\s+/i, ''), second, ...cities, ...longest];
+  const searches = [
+    school.trim(),
+    own.replace(/^the\s+/i, ''),
+    second,
+    ...citiesIn(own),
+    ...longest,
+  ];
   const seen = new Set<string>();
   return searches.flatMap((words) => {
     if (words === undefined || words === '' || seen.has(words.toLowerCase())) return [];
@@ -208,6 +221,21 @@ export function schoolSearches(school: string): string[] {
  */
 export const mayBeListed = (shown: readonly string[], school: string): boolean =>
   namesOf(school).every(hasShort) || shown.some((choice) => couldBe(choice, school));
+
+/** What to search a list for, to show the choices that could be a school. */
+export function nearSearches(school: string): string[] {
+  const [own = school] = namesOf(school);
+  const [longest = own] = tellingWords(own).toSorted((one, other) => other.length - one.length);
+  return [longest, ...citiesIn(own)];
+}
+
+/** The choices that could be a school, each once, those that begin with its name first. */
+export function nearSchools(choices: readonly string[], school: string): string[] {
+  const [own = school] = namesOf(school);
+  const near = [...new Set(choices)].filter((choice) => couldBe(choice, school));
+  const begins = (choice: string) => plain(choice).startsWith(plain(own));
+  return [...near.filter(begins), ...near.filter((choice) => !begins(choice))];
+}
 
 const OTHER = /^others?$/;
 const NOT_LISTED =

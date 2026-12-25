@@ -4,7 +4,7 @@ import { isDelicate } from '../../engine/classify';
 import { asksToChoose, fit, holdsValue, isPlaceholder, type Fit } from '../../engine/fit';
 import { keptWords } from '../../engine/kept-words';
 import type { Step } from '../../engine/plan';
-import { stepsLeft } from '../../engine/run';
+import { stepsLeft, triesList } from '../../engine/run';
 import type { FieldOption } from '../../page/snapshot/fields';
 import type { Tone } from '../../writing/write';
 import { askedBy, whyLeft } from './run-words';
@@ -34,9 +34,10 @@ export type Ask =
   | { with: 'opening' }
   /**
    * A box that lists only what's typed into it, as Ashby's location box: the person's words are
-   * searched in it, and they pick from what it lists.
+   * searched in it, and they pick from what it lists. A list of schools without theirs by its
+   * name (`school`) is one too: opened, it shows only the first of its thousands.
    */
-  | { with: 'search' }
+  | { with: 'search'; school?: string }
   /** A file to choose, where the form asks for one, of the kinds it says it takes if it says. */
   | { with: 'file'; accept?: string }
   /**
@@ -133,7 +134,8 @@ const WORDS: Partial<Record<Step['field']['kind'], WordsType>> = {
 /**
  * How the panel can take a step's answer, or nothing where it can't and the question stays
  * on the page: a time, a week or a date with a time (which nothing fits), a list that takes
- * several choices at once, and a field fillfree tried and the page refused.
+ * several choices at once, and a field fillfree tried and the page refused. A list that didn't
+ * have what their profile says is asked: they can see what it has.
  */
 export function askFor(step: Step, typed: boolean): Ask | undefined {
   const { field } = step;
@@ -145,7 +147,7 @@ export function askFor(step: Step, typed: boolean): Ask | undefined {
       ? { with: 'file', ...(accept === undefined ? {} : { accept }) }
       : undefined;
   }
-  if (step.by !== 'person' && step.by !== 'model') return undefined;
+  if (step.by !== 'person' && step.by !== 'model' && !triesList(step)) return undefined;
   // An assessment is done on the page, by them: nothing of the panel's goes in (SPEC 2.4).
   if (step.by === 'person' && step.why === 'assessment') return undefined;
   // A box or a switch, ticked from its card where it isn't yet.
@@ -164,6 +166,9 @@ export function askFor(step: Step, typed: boolean): Ask | undefined {
   if (['select', 'choice', 'listbox', 'combobox'].includes(field.kind)) {
     // "Pick all that apply" asked as a list: one choice from a card would drop the others.
     if (field.limits.multiple === true) return undefined;
+    if (triesList(step) && step.fit.school === true) {
+      return { with: 'search', school: step.fit.text };
+    }
     const choices = field.options.filter((option) => !isPlaceholder(option));
     if (choices.length === 0) {
       // Only a custom list keeps its choices off the page, and only an empty one is opened, or

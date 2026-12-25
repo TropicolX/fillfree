@@ -2,7 +2,7 @@ import type { Topic } from '../../engine/classify';
 import type { Step } from '../../engine/plan';
 import type { Assessment } from '../../questions/assessment';
 import { nameOf } from './assessment-words';
-import { stepsLeft } from '../../engine/run';
+import { stepsLeft, triesList } from '../../engine/run';
 import { ERRORS } from '../../errors/errors';
 
 /*
@@ -175,6 +175,9 @@ const whatItIs = (assessment: Assessment) => {
 /** Why an assessment is theirs: fillfree doesn't do them (SPEC 2.4). */
 const NEVER_DONE = 'fillfree never does these for you.';
 
+/** Why a field that takes only some answers is theirs: theirs isn't one. */
+const NO_FIT = 'What your profile has doesn’t fit this field.';
+
 /** Why a step is left for the person, as a short sentence under its question. */
 export function whyLeft(step: Step): string {
   switch (step.by) {
@@ -191,16 +194,15 @@ export function whyLeft(step: Step): string {
       if (step.topic === 'years') {
         return step.why === 'missing' ? 'Your profile doesn’t say how long.' : 'Yours to answer.';
       }
-      return step.why === 'missing'
-        ? 'Not in your profile.'
-        : 'What your profile has doesn’t fit this field.';
+      return step.why === 'missing' ? 'Not in your profile.' : NO_FIT;
     case 'upload':
       return 'A file to attach.';
     case 'model':
       return 'Yours to answer.';
-    // Planned for code and still there after a run: the page didn't take it.
+    // Planned for code and still there after a run: the page didn't take it, or a list didn't
+    // have it.
     case 'code':
-      return ERRORS.fillRefused.words;
+      return triesList(step) ? NO_FIT : ERRORS.fillRefused.words;
     case 'nobody':
       return '';
   }
@@ -216,5 +218,5 @@ export const leftFor = (steps: readonly Step[]): Left[] =>
     id: step.field.id,
     label: askedBy(step.field),
     why: whyLeft(step),
-    ...(step.by === 'code' ? { code: ERRORS.fillRefused.code } : {}),
+    ...(step.by === 'code' && !triesList(step) ? { code: ERRORS.fillRefused.code } : {}),
   }));
