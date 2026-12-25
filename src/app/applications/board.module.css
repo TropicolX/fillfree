@@ -235,6 +235,28 @@
   outline-color: transparent;
 }
 
+/* Those gone quiet, at the column's foot under a rule and what they are. */
+.quiet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.quietName {
+  margin-block-start: var(--space-1);
+  padding: var(--space-2) var(--space-1) 0;
+  border-block-start: var(--border-hairline) solid var(--card-edge);
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+/* With none over them there's nothing to rule them off from. */
+.quiet:first-child > .quietName {
+  margin-block-start: 0;
+  padding-block-start: var(--space-1);
+  border-block-start: 0;
+}
+
 .card,
 .preview {
   box-sizing: border-box;

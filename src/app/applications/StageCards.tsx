@@ -1,15 +1,23 @@
 import { type ReactNode, useEffect, useRef } from 'react';
-import { GridList, isTextDropItem, useDragAndDrop } from 'react-aria-components';
+import {
+  Collection,
+  GridList,
+  GridListHeader,
+  GridListSection,
+  isTextDropItem,
+  useDragAndDrop,
+} from 'react-aria-components';
 import type { Stage } from '../../tracker/record';
-import type { Card } from './board';
+import { type Card, isQuiet } from './board';
 import { BoardCard, CardFace } from './BoardCard';
 import styles from './board.module.css';
 import type { Settled } from './board-moves';
 
 /*
  * The cards at a stage of the tracker's board, each one that can be picked up and dropped on another
- * stage, by pointer or keyboard, as React Aria's drag and drop has it: down a column, or in an ended
- * stage's well, where they can be put away and a card dropped all the same.
+ * stage, by pointer or keyboard, as React Aria's drag and drop has it: down a column, those gone
+ * quiet together at its foot (DESIGN 7, "Gone quiet"), or in an ended stage's well, where they can
+ * be put away and a card dropped all the same.
  */
 
 /** What a card carries while it's dragged: its application's id. */
@@ -95,7 +103,9 @@ export function StageCards({
     renderDragPreview: (items) => {
       const card = cards.find(({ id }) => id === items[0]?.[CARD_TYPE]);
       // As wide as the cards it's picked up from.
-      const width = list.current?.querySelector('[role="row"]')?.getBoundingClientRect().width;
+      const width = list.current
+        ?.querySelector(`.${styles['card'] ?? ''}`)
+        ?.getBoundingClientRect().width;
       return (
         <div className={styles['preview']} style={{ width }}>
           {card && <CardFace card={card} now={now} />}
@@ -103,19 +113,12 @@ export function StageCards({
       );
     },
   });
-  return (
-    <GridList
-      ref={list}
-      aria-labelledby={heading}
-      items={cards}
-      layout={layout}
-      // React Aria keeps each card as it rendered it until these change: the card to focus.
-      dependencies={[settled?.id, settled?.stage, offered?.id]}
-      dragAndDropHooks={dragAndDropHooks}
-      keyboardNavigationBehavior="tab"
-      className={[styles['cards'], className].filter(Boolean).join(' ')}
-      renderEmptyState={() => empty}
-    >
+  // The last to come are first, so the quiet ones are its last.
+  const quiet = cards.filter((card) => isQuiet(card, now));
+  const heard = cards.filter((card) => !quiet.includes(card));
+  const listed = (some: readonly Card[]) => (
+    // React Aria keeps each card as it rendered it until these change: the card to focus.
+    <Collection items={some} dependencies={[settled?.id, settled?.stage, offered?.id]}>
       {(card) => (
         <BoardCard
           card={card}
@@ -125,6 +128,27 @@ export function StageCards({
           onFocused={onFocused}
           offered={stage === 'offer' && offered?.id === card.id ? offered : undefined}
         />
+      )}
+    </Collection>
+  );
+  return (
+    <GridList
+      ref={list}
+      aria-labelledby={heading}
+      layout={layout}
+      dragAndDropHooks={dragAndDropHooks}
+      keyboardNavigationBehavior="tab"
+      className={[styles['cards'], className].filter(Boolean).join(' ')}
+      renderEmptyState={() => empty}
+    >
+      {listed(heard)}
+      {quiet.length > 0 && (
+        <GridListSection className={styles['quiet'] ?? ''}>
+          <GridListHeader data-glide className={styles['quietName'] ?? ''}>
+            Quiet for 2 weeks or more
+          </GridListHeader>
+          {listed(quiet)}
+        </GridListSection>
       )}
     </GridList>
   );
