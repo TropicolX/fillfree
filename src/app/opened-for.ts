@@ -19,14 +19,13 @@ export interface OpenedTabs {
   keep: (tabId: number, job: OpenedFor) => Promise<void>;
   /** The job a tab was opened for, if one was. */
   of: (tabId: number) => Promise<OpenedFor | undefined>;
+  /** Forgets a tab's job, once its page has been read: the next page there can be any other. */
+  forget: (tabId: number) => Promise<void>;
   /** Calls `heard` with a tab once its job is kept, as the panel can look at it before. */
   watch: (heard: (tabId: number) => void) => () => void;
 }
 
-export function openedTabsIn(
-  area: Pick<MenuSaveStorage, 'get' | 'set'>,
-  changes: SessionChanges,
-): OpenedTabs {
+export function openedTabsIn(area: MenuSaveStorage, changes: SessionChanges): OpenedTabs {
   return {
     keep: (tabId, { title, company, address }) =>
       area.set({ [keyOf(tabId)]: { title, company, address } }),
@@ -34,6 +33,7 @@ export function openedTabsIn(
       const key = keyOf(tabId);
       return OpenedFor.safeParse((await area.get(key))[key]).data;
     },
+    forget: (tabId) => area.remove(keyOf(tabId)),
     watch: (heard) =>
       changes((keys) => {
         for (const key of keys) {

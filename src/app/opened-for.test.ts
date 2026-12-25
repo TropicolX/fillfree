@@ -21,6 +21,10 @@ function world() {
         for (const heard of listeners) heard(Object.keys(items));
         return Promise.resolve();
       },
+      remove: (key) => {
+        Reflect.deleteProperty(kept, key);
+        return Promise.resolve();
+      },
     },
     (heard) => {
       listeners.add(heard);
@@ -73,6 +77,19 @@ describe('the job a tab was opened for', () => {
     expect(await tabs.of(8)).toEqual(PILOT);
   });
 
+  it('is forgotten for the one tab when asked', async () => {
+    const { kept, tabs, press, opens } = world();
+    press(3, PILOT);
+    opens({ id: 8, openerTabId: 3 });
+    press(3, PLANNER);
+    opens({ id: 9, openerTabId: 3 });
+
+    await tabs.forget(8);
+    expect(await tabs.of(8)).toBeUndefined();
+    expect(await tabs.of(9)).toEqual(PLANNER);
+    expect(Object.keys(kept)).toEqual(['openedFor 9']);
+  });
+
   it('isn’t another tab’s: one opened from elsewhere, by hand, or by the next link', async () => {
     const { tabs, press, opens } = world();
     press(3, PILOT);
@@ -106,7 +123,11 @@ describe('the job a tab was opened for', () => {
 
     const heard: number[] = [];
     const all = openedTabsIn(
-      { get: () => Promise.resolve({}), set: () => Promise.resolve() },
+      {
+        get: () => Promise.resolve({}),
+        set: () => Promise.resolve(),
+        remove: () => Promise.resolve(),
+      },
       (hears) => {
         hears(['menuSave 7', 'openedFor 9']);
         return () => undefined;

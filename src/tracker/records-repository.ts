@@ -1,4 +1,4 @@
-import { postingAt, type Posting } from '../boards/posting';
+import { postingAt, sameJob } from '../boards/posting';
 import { jobOfTitle } from '../companies/job-named';
 import { matchOf } from '../jobs/match';
 import type { AppDb } from '../storage/db';
@@ -264,13 +264,6 @@ export function namedFrom(title: string, address: string): { title: string; comp
     ...(company === undefined ? {} : { company }),
   };
 }
-
-/** Whether two addresses are the same job on one board, whichever of its pages each is. */
-const sameJob = (one: Posting, other: Posting | undefined) =>
-  other?.board === one.board &&
-  other.company === one.company &&
-  other.job === one.job &&
-  other.eu === one.eu;
 
 /**
  * The tracker's records, one an application, however often it's filled and whichever of its job's

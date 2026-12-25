@@ -1,15 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { MessageError } from '../../messaging/protocol';
 import type { Field } from '../../page/snapshot/fields';
-import {
-  formIn,
-  lookBeside,
-  watchBeside,
-  type Look,
-  type Tabs,
-  type Turned,
-  type Turns,
-} from './beside';
+import type { OpenedFor } from '../opened-for';
+import { formIn, lookBeside, watchBeside, type Tabs, type Turned, type Turns } from './beside';
 
 /* Which tab the side panel is beside, and which frame of it holds a form fillfree reads. */
 
@@ -400,19 +393,22 @@ describe('looking at the tab beside the panel', () => {
   it('names the job a loading tab was opened for, whatever its page is, until it has loaded', async () => {
     const job = { title: 'Harbour Pilot', company: 'Practice Studio', address: APPLICATION };
     const asked: number[] = [];
-    const at = (tab: { url?: string; status: string }, openedFor?: Look['openedFor']) =>
+    const at = (tab: { url?: string; status: string }, of?: () => Promise<OpenedFor | undefined>) =>
       lookBeside({
         tabs: { query: () => Promise.resolve([{ id: 7, ...tab }]) },
         read: () => Promise.reject(new MessageError('NoReceiver', 'Nobody.')),
         wait: () => Promise.resolve(),
         putIn: () => Promise.resolve(false),
         toAllow: () => Promise.resolve(undefined),
-        openedFor:
-          openedFor ??
-          ((tabId) => {
-            asked.push(tabId);
-            return Promise.resolve(job);
-          }),
+        opened: {
+          of:
+            of ??
+            ((tabId) => {
+              asked.push(tabId);
+              return Promise.resolve(job);
+            }),
+          forget: () => Promise.reject(new Error('Nothing was read.')),
+        },
       });
 
     expect(await at({ url: APPLICATION, status: 'loading' })).toEqual({
@@ -430,13 +426,64 @@ describe('looking at the tab beside the panel', () => {
     // Opened for no job, or what was kept can't be read: as it was.
     const none = () => Promise.resolve(undefined);
     const unread = () => Promise.reject(new Error('No storage.'));
-    for (const openedFor of [none, unread]) {
-      expect(await at({ url: APPLICATION, status: 'loading' }, openedFor)).toEqual({
+    for (const of of [none, unread]) {
+      expect(await at({ url: APPLICATION, status: 'loading' }, of)).toEqual({
         is: 'loading',
         tabId: 7,
       });
-      expect(await at({ status: 'loading' }, openedFor)).toEqual({ is: 'elsewhere', tabId: 7 });
+      expect(await at({ status: 'loading' }, of)).toEqual({ is: 'elsewhere', tabId: 7 });
     }
+  });
+
+  it('doesn’t name the job over a page the tab goes on to', async () => {
+    let kept: OpenedFor | undefined;
+    const at = (tab: { url?: string; status: string }, fields?: Field[]) => {
+      let answered = false;
+      return lookBeside({
+        tabs: { query: () => Promise.resolve([{ id: 7, ...tab }]) },
+        read: () => {
+          if (fields === undefined || answered) {
+            return Promise.reject(new MessageError('NoReceiver', 'Nobody.'));
+          }
+          answered = true;
+          return Promise.resolve({ frame: 'top', title: 'Harbour Pilot', fields });
+        },
+        adds: () => Promise.resolve([]),
+        wait: () => Promise.resolve(),
+        putIn: () => Promise.resolve(false),
+        toAllow: () => Promise.resolve(undefined),
+        opened: {
+          of: () => Promise.resolve(kept),
+          forget: (tabId) => {
+            expect(tabId).toBe(7);
+            kept = undefined;
+            // Not forgetting is no reason to say nothing of the page.
+            return Promise.reject(new Error('No storage.'));
+          },
+        },
+      });
+    };
+    const job = { title: 'Harbour Pilot', company: 'Practice Studio', address: APPLICATION };
+    const named = { is: 'loading', tabId: 7, job };
+    const another = 'https://jobs.lever.co/practice-studio/2/apply';
+
+    // Another job's page, before the first was read.
+    kept = job;
+    expect(await at({ url: another, status: 'loading' })).toEqual({ is: 'loading', tabId: 7 });
+    // The same job's other page, one that names no job, and one a job kept elsewhere leads to.
+    const listing = APPLICATION.replace('/apply', '');
+    expect(await at({ url: listing, status: 'loading' })).toEqual(named);
+    expect(await at({ url: 'https://example.com/careers', status: 'loading' })).toEqual(named);
+    kept = { ...job, address: 'https://example.com/careers/1' };
+    expect(await at({ url: another, status: 'loading' })).toMatchObject({ job: kept });
+
+    // Its page was read, so what loads in the tab after can be anything.
+    kept = job;
+    expect(await at({ url: APPLICATION, status: 'complete' }, [])).toMatchObject({
+      is: 'application',
+    });
+    expect(await at({ url: APPLICATION, status: 'loading' })).toEqual({ is: 'loading', tabId: 7 });
+    expect(await at({ status: 'loading' })).toEqual({ is: 'elsewhere', tabId: 7 });
   });
 
   it('doesn’t ask again when a script answered and it went wrong', async () => {

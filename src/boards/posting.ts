@@ -134,6 +134,13 @@ export function postingAt(address: string): Posting | undefined {
   );
 }
 
+/** Whether two postings are the same job on one board, whichever of its pages each is. */
+export const sameJob = (one: Posting, other: Posting | undefined): boolean =>
+  other?.board === one.board &&
+  other.company === one.company &&
+  other.job === one.job &&
+  other.eu === one.eu;
+
 /**
  * Whether an address is the page a board moves to once an application is in: Greenhouse's
  * `/confirmation`, after the job or after the form an employer's own page holds in a frame, and
