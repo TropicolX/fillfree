@@ -182,6 +182,7 @@ const FRENCH: readonly SetQuestion[] = [
     'Combien souhaitez-vous gagner ?',
     'Combien d’argent souhaitez-vous gagner ?',
     'Combien gagnez-vous actuellement ?',
+    'Combien est-ce que tu veux gagner ?',
     'Quelles sont vos prétentions salariales ?',
     'Quelle est votre rétribution souhaitée ?',
     'Votre rémunération et avantages actuels',
@@ -215,6 +216,9 @@ const FRENCH: readonly SetQuestion[] = [
     // Time saved isn't pay.
     'Combien d’heures pouvez-vous gagner ?',
     "Combien d'heures pensez-vous gagner avec cet outil ?",
+    'Combien gagnez-vous de temps avec cet outil ?',
+    // Nor is what a company gains.
+    'Combien l’entreprise peut-elle gagner avec ce changement ?',
     // Revenue, and income by a period or a level, aren't pay.
     "Avez-vous de l'expérience en gestion des revenus ?",
     'Avez-vous augmenté les revenus mensuels récurrents ?',
@@ -275,6 +279,8 @@ const SPANISH: readonly SetQuestion[] = [
     'salary',
     '¿Cuánto te gustaría ganar?',
     '¿Cuánto ganas actualmente?',
+    '¿Cuánto espera ganar al año?',
+    '¿Cuánto gana actualmente?',
     '¿Cuáles son tus expectativas salariales?',
     '¿Cuáles son tus ingresos actuales?',
     'Ingresos actuales',
@@ -340,7 +346,16 @@ const SPANISH: readonly SetQuestion[] = [
     '¿Cuál fue tu fecha de ingreso en tu último empleo?',
   ),
   // Deserved, or time saved, isn't pay.
-  ...of('longText', 'question', '¿Cuánto tiempo se puede ganar con las pruebas?'),
+  ...of(
+    'longText',
+    'question',
+    '¿Cuánto tiempo se puede ganar con las pruebas?',
+    // Nor is what a company gains, or anyone at all.
+    '¿Cuánto se puede ganar en productividad?',
+    '¿Cuánto puede ganar la empresa con esta herramienta?',
+    '¿Cuánto espera ganar la empresa con esta herramienta?',
+    '¿Cuánto gana la empresa con esta herramienta?',
+  ),
 ];
 
 const DUTCH: readonly SetQuestion[] = [
@@ -462,6 +477,7 @@ const PORTUGUESE: readonly SetQuestion[] = [
     'salary',
     'Quanto gostaria de ganhar?',
     'Quanto ganha atualmente?',
+    'Quanto você espera ganhar por mês?',
     'Qual é a sua pretensão salarial?',
     'Rendimento atual',
     'Compensação esperada',
@@ -519,7 +535,15 @@ const PORTUGUESE: readonly SetQuestion[] = [
     'Como tomou conhecimento das normas de segurança no trabalho?',
   ),
   // Deserved, or time saved, isn't pay.
-  ...of('longText', 'question', 'Quanto tempo se pode ganhar com os testes?'),
+  ...of(
+    'longText',
+    'question',
+    'Quanto tempo se pode ganhar com os testes?',
+    // Nor is what a company gains.
+    'Quanto a empresa pode ganhar com isso?',
+    'Quanto espera ganhar a empresa com isso?',
+    'Quanto ganha a empresa com isso?',
+  ),
 ];
 
 const ITALIAN: readonly SetQuestion[] = [
@@ -546,6 +570,7 @@ const ITALIAN: readonly SetQuestion[] = [
     'salary',
     'Quanto vorresti guadagnare?',
     'Quanto guadagni attualmente?',
+    'Quanto si aspetta di guadagnare?',
     'Qual è la tua RAL attuale?',
     'Qual è il tuo reddito attuale?',
     'Qual è il tuo reddito annuo?',
@@ -605,7 +630,15 @@ const ITALIAN: readonly SetQuestion[] = [
     'Come hai saputo gestire un cliente difficile?',
   ),
   // Deserved, or time saved, isn't pay.
-  ...of('longText', 'question', 'Quanto tempo si può guadagnare con i test?'),
+  ...of(
+    'longText',
+    'question',
+    'Quanto tempo si può guadagnare con i test?',
+    // Nor is what a company gains, or anyone at all.
+    'Quanto si può guadagnare in efficienza?',
+    'Quanto spera di guadagnare la squadra con i test?',
+    'Quanto guadagna la squadra con i test?',
+  ),
 ];
 
 const SWEDISH: readonly SetQuestion[] = [
@@ -638,6 +671,7 @@ const SWEDISH: readonly SetQuestion[] = [
     'salary',
     'Hur mycket vill du tjäna?',
     'Hur mycket tjänar du idag?',
+    'Hur mycket skulle du vilja tjäna?',
     'Vad har du för löneanspråk?',
     'Vad är din förväntade kompensation?',
     'Vilket arvode begär du?',
@@ -789,7 +823,15 @@ const SWEDISH: readonly SetQuestion[] = [
     'Hur fick du kännedom om agila arbetssätt?',
   ),
   // Deserved, or time saved, isn't pay.
-  ...of('longText', 'question', 'Hur mycket tid kan man tjäna på det?'),
+  ...of(
+    'longText',
+    'question',
+    'Hur mycket tid kan man tjäna på det?',
+    // Nor is what's gained by something, or by a company.
+    'Hur mycket kan man tjäna på det?',
+    'Hur mycket kan företaget tjäna på AI?',
+    'Hur mycket tjänar ni på det?',
+  ),
 ];
 
 const NORWEGIAN: readonly SetQuestion[] = [
@@ -816,6 +858,7 @@ const NORWEGIAN: readonly SetQuestion[] = [
     'salary',
     'Hvor mye ønsker du å tjene?',
     'Hvor mye tjener du i dag?',
+    'Hvor mye forventer du å tjene?',
     'Hva er ditt lønnskrav?',
     'Hva er din forventede kompensasjon?',
     'Hvilken godtgjørelse forventer du?',
@@ -990,7 +1033,14 @@ const NORWEGIAN: readonly SetQuestion[] = [
     'Hvordan ble du kjent med Kubernetes?',
   ),
   // Deserved, or time saved, isn't pay.
-  ...of('longText', 'question', 'Hvor mye tid kan man tjene på det?'),
+  ...of(
+    'longText',
+    'question',
+    'Hvor mye tid kan man tjene på det?',
+    // Nor is what's gained by something, or by a company.
+    'Hvor mye kan bedriften tjene på dette?',
+    'Hvor mye tjener dere på det?',
+  ),
 ];
 
 const DANISH: readonly SetQuestion[] = [
@@ -1017,6 +1067,7 @@ const DANISH: readonly SetQuestion[] = [
     'salary',
     'Hvor meget vil du gerne tjene?',
     'Hvor meget tjener du i dag?',
+    'Hvor meget forventer du at tjene?',
     'Hvad er din lønforventning?',
     'Hvad er din forventede kompensation?',
     'Hvilket vederlag forventer du?',
@@ -1165,7 +1216,14 @@ const DANISH: readonly SetQuestion[] = [
     'Hvordan fik du øje på fejlen i systemet?',
   ),
   // Deserved, or time saved, isn't pay.
-  ...of('longText', 'question', 'Hvor meget tid kan man tjene på det?'),
+  ...of(
+    'longText',
+    'question',
+    'Hvor meget tid kan man tjene på det?',
+    // Nor is what's gained by something, or by a company.
+    'Hvor meget kan virksomheden tjene på det?',
+    'Hvor meget tjener I på det?',
+  ),
 ];
 
 /**
