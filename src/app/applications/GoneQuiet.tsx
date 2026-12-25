@@ -99,8 +99,9 @@ function Block({
   const opener = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     const element = block.current;
+    const heading = title.current;
     return () => {
-      if (element?.contains(document.activeElement) === true) title.current?.focus();
+      if (element?.contains(document.activeElement) === true) heading?.focus();
     };
   }, [title]);
   // Closed from inside, the note takes the keyboard with it; closed as its contact is deleted, in
