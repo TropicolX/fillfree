@@ -390,6 +390,12 @@ function Asking({
     if (held === 0) go();
     else hold.current = setTimeout(go, held);
   };
+  /** What's in the box, as it is, unless the form can't take it. */
+  const fillWords = () => {
+    const why = problemWith(words);
+    if (why === undefined) answer(words);
+    else setProblem(why);
+  };
   const fillIn = (event: { preventDefault: () => void }) => {
     event.preventDefault();
     if (ask.with === 'list') {
@@ -413,9 +419,7 @@ function Asking({
       if (taps.offered === undefined) focusBox();
       return;
     }
-    const why = problemWith(words);
-    if (why === undefined) answer(words);
-    else setProblem(why);
+    fillWords();
   };
   // Two versions, or one piece an entry lacks, stand in the box's place: their own presses are
   // the way on, and nothing is filled in from the card until one is made.
@@ -502,6 +506,25 @@ function Asking({
     !taps.written || onUntap === undefined ? undefined : (
       <Button variant="link" isDisabled={going || landingNow} onPress={onUntap}>
         Change what I tapped
+      </Button>
+    );
+  // Where their AI didn't write from their taps, the way on without it: "Write it" asks it again
+  // for as long as any is tapped, and what they've typed can stand as the answer.
+  const typedLink =
+    !taps.failed || !writes ? undefined : (
+      <Button
+        variant="link"
+        isDisabled={going}
+        onPress={() => {
+          if (!nothing) {
+            fillWords();
+            return;
+          }
+          setProblem(ANSWER_FIRST);
+          focusBox();
+        }}
+      >
+        Fill in what I typed
       </Button>
     );
   // A delicate question's tone (DESIGN 6), beside "Skip": "Back to my words" once it's written.
@@ -887,6 +910,7 @@ function Asking({
             tellLink === undefined &&
             typeLink === undefined &&
             untapLink === undefined &&
+            typedLink === undefined &&
             resumeLink === undefined &&
             toneLink === undefined ? (
               skip
@@ -898,6 +922,7 @@ function Asking({
                 {!leads && tellLink}
                 {typeLink}
                 {untapLink}
+                {typedLink}
                 {resumeLink}
                 {toneLink}
                 {skip}

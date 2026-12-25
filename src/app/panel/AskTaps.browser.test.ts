@@ -252,6 +252,24 @@ describe('the taps on a question’s own card', () => {
     await expect.element(box()).toHaveValue(TYPED);
   });
 
+  it('leave what’s typed to be filled in without them where their AI didn’t answer', async () => {
+    const { onAnswer, onWriteTapped, render } = show({ own: READ });
+    await button('Tidewater').click();
+    await expect.element(button('Fill in what I typed')).not.toBeInTheDocument();
+    await button('Write it').click();
+    render({ own: READ, draft: from(['Tidewater'], 'failed') });
+
+    await button('Fill in what I typed').click();
+    await expect.element(page.getByText('Write your answer first.')).toBeVisible();
+    await expect.element(box()).toHaveFocus();
+    expect(onAnswer).not.toHaveBeenCalled();
+    await userEvent.keyboard('Tidewater, for the night crossings.');
+    await expect.element(page.getByText('Write your answer first.')).not.toBeInTheDocument();
+    await button('Fill in what I typed').click();
+    expect(onAnswer).toHaveBeenCalledExactlyOnceWith('Tidewater, for the night crossings.');
+    expect(onWriteTapped).toHaveBeenCalledOnce();
+  });
+
   it('are read for as the card shows, the box there meanwhile, and come over it', async () => {
     const { onReadCard, render } = show({ own: { is: 'unread' } });
     await expect.element(page.getByText('Working out what they’re after…')).toBeVisible();
