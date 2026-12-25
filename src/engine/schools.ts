@@ -165,7 +165,7 @@ const lettersOf = (name: string) => plain(/\(([^()]+)\)/.exec(name)?.[1] ?? '');
  * they don't call themselves differently, as a college and a university do.
  */
 function couldBe(choice: string, school: string): boolean {
-  if (lettersOf(choice) !== '' && lettersOf(choice) === plain(school)) return true;
+  if (lettersOf(choice) === plain(school)) return true;
   return namesOf(choice).some((one) =>
     namesOf(school).some((other) => {
       const [kindsOfOne, kindsOfOther] = [one, other].map((name) =>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Answers } from '../../engine/plan';
 import { Profile } from '../../profiles/profile';
-import { AT, PERSON, application, field, opened } from './application-world';
+import { AT, PERSON, application, field, opened, settled } from './application-world';
 import { cardNow } from './cards';
 
 /* A form whose list of schools doesn't have the person's. */
@@ -52,23 +52,40 @@ const LISTED = [
 
 /** The panel once a run has tried a list of schools that has two theirs could be. */
 async function tried(listed: string[] = LISTED) {
+  const shifts = ['Day', 'Night'].map((label) => ({ label, value: label, chosen: false }));
   const made = await opened(
-    [field('e1', 'Email', { kind: 'email' }), field('e2', 'School', { kind: 'combobox' })],
+    [
+      field('e1', 'Email', { kind: 'email' }),
+      field('e2', 'School', { kind: 'combobox' }),
+      field('e3', 'Which shift suits you?', { kind: 'select', options: shifts }),
+    ],
     STUDENT,
   );
+  // The questions a list is being read for, as the panel shows them.
+  const reading: string[] = [];
+  made.app.subscribe(() => {
+    const seen = made.app.seen();
+    if (seen.is === 'application' && seen.opening !== null) reading.push(seen.opening);
+  });
   made.world.refuses = ['e2'];
   made.world.typeahead['e2'] = listed;
   await made.app.fill();
   made.world.refuses = [];
   const seen = () => application(made.app.seen());
-  return { ...made, seen, labels: () => seen().found?.options.map(({ label }) => label) };
+  return {
+    ...made,
+    seen,
+    reading,
+    shifts,
+    labels: () => seen().found?.options.map(({ label }) => label),
+  };
 }
 
 describe('a school a form’s list has only near names for', () => {
   it('is asked with those names, and the list’s “Other” last', async () => {
-    const { seen, labels, world, fields } = await tried();
+    const { seen, labels, reading, world, fields } = await tried();
 
-    expect(seen().run).toEqual({ state: 'filled', filled: 1, total: 2, yours: 1 });
+    expect(seen().run).toEqual({ state: 'filled', filled: 1, total: 3, yours: 2 });
     expect(cardNow(seen().steps, seen().aside)).toMatchObject({
       id: 'e2',
       ask: { with: 'search', school: 'University of Saltmarsh' },
@@ -79,6 +96,8 @@ describe('a school a form’s list has only near names for', () => {
       'New Saltmarsh University',
       'Other',
     ]);
+    // Its card waited for them.
+    expect(reading).toEqual(['e2']);
     expect(seen().opening).toBeNull();
     // Searched, never opened: open, it shows only the first of its schools. And nothing's filled.
     expect(world.opened).toEqual([]);
@@ -98,7 +117,23 @@ describe('a school a form’s list has only near names for', () => {
 
     expect(world.picks).toEqual([['e2', 'Other', 'Other']]);
     expect(fields[1]?.value).toBe('Other');
-    expect(seen().run).toMatchObject({ filled: 2, yours: 0 });
+    expect(seen().run).toMatchObject({ filled: 2, yours: 1 });
+  });
+
+  it('isn’t searched for again as another question is skipped, nor is its search another’s', async () => {
+    const { app, seen, shifts, world, fields } = await tried();
+
+    app.skip('e3');
+    await settled();
+    app.askAgain();
+    await settled();
+    const [day] = shifts;
+    if (day === undefined) throw new Error('no shift');
+    await app.answer('e3', day);
+
+    expect(world.searched).toHaveLength(2);
+    expect(world.picks).toEqual([]);
+    expect(fields[2]?.value).toBe('Day');
   });
 
   it('can be searched for in other words, with “Other” still there', async () => {
