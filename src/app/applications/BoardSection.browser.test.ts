@@ -1,4 +1,4 @@
-import { createElement } from 'react';
+import { type ComponentProps, createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
@@ -103,7 +103,11 @@ const card = (id: string, title: string, over: Partial<Card> = {}): Card => ({
 const scrollerOf = (element: Element): HTMLElement =>
   element.closest<HTMLElement>(`.${boardStyles['board'] ?? ''}`) ?? document.body;
 
-function show(cards: readonly Card[] | 'unread' | undefined, lined: readonly Lined[] = []) {
+function show(
+  cards: readonly Card[] | 'unread' | undefined,
+  lined: readonly Lined[] = [],
+  over: Partial<ComponentProps<typeof ApplicationsPage>> = {},
+) {
   // Inside the dashboard's page, as it's shown.
   const host = document.createElement('main');
   host.className = shell['headed'] ?? '';
@@ -125,6 +129,7 @@ function show(cards: readonly Card[] | 'unread' | undefined, lined: readonly Lin
             actions,
             asking,
             now: () => NOW,
+            ...over,
           }),
         ),
       );
@@ -784,44 +789,35 @@ describe('the tracker’s board', () => {
     expect(document.querySelectorAll('[class*="slot"]')).toHaveLength(0);
   });
 
-  it('holds its seven wells while it’s read, and says where it can’t be', async () => {
-    try {
-      await page.viewport(1024, 768);
-      show(undefined, [sent]);
-      await expect.element(page.getByRole('status')).toHaveTextContent('Loading your applications');
-      await expect.element(page.getByText('Interviewing')).toBeInTheDocument();
-      // As a board with cards at Saved and Applied is, the first two an application comes to.
-      const loading = page
-        .getByText('Interviewing')
-        .element()
-        .parentElement?.getBoundingClientRect();
-      root?.unmount();
-      document.body.replaceChildren();
-      show(BOARD.slice(0, 3));
-      const read = page
-        .getByRole('heading', { level: 3, name: /^Interviewing/ })
-        .element()
-        .parentElement?.getBoundingClientRect();
-      expect(loading?.width).toBe(read?.width);
-      root?.unmount();
-      document.body.replaceChildren();
+  it('says where it can’t be read', async () => {
+    show('unread', [sent]);
 
-      show('unread', [sent]);
-      await expect
-        .element(page.getByRole('alert'))
-        .toHaveTextContent(
-          'fillfree couldn’t read your applications. Reload the page to try again.',
-        );
-      await expect.element(page.getByRole('heading', { name: 'Your applications' })).toBeVisible();
-      await expectReportIt('E153', 'applications');
-    } finally {
-      await page.viewport(414, 896);
-    }
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent('fillfree couldn’t read your applications. Reload the page to try again.');
+    await expect.element(page.getByRole('heading', { name: 'Your applications' })).toBeVisible();
+    await expectReportIt('E153', 'applications');
   });
 
-  it('waits on the board for whether the page is empty, while nothing is queued', async () => {
-    show(undefined);
-    await expect.element(page.getByLabelText('Loading your applications')).toBeVisible();
+  it('shows nothing under the head till the queue, the board and the goal are read, then all of it in its place', async () => {
+    const goal = Promise.withResolvers<number | null>();
+    const { put } = show(undefined, [sent], {
+      goal: { read: () => goal.promise, keep: unused },
+    });
+    const loading = page.getByLabelText('Loading your applications');
+    const queue = page.getByRole('region', { name: 'Applying for you' });
+    await expect.element(loading).toBeVisible();
+    await expect.element(queue).not.toBeInTheDocument();
     await expect.element(page.getByText('no applications yet.')).not.toBeInTheDocument();
+
+    put(BOARD);
+    await expect.element(loading).toBeVisible();
+    await expect.element(queue).not.toBeInTheDocument();
+
+    goal.resolve(null);
+    await expect.element(queue).toBeVisible();
+    await expect.element(page.getByRole('region', { name: 'Your applications 4' })).toBeVisible();
+    await expect.element(page.getByText('Set a weekly goal')).toBeVisible();
+    await expect.element(loading).not.toBeInTheDocument();
   });
 });

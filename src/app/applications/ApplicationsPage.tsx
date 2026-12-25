@@ -304,8 +304,9 @@ export function ApplicationsPage({
     },
   });
   const opened = open !== undefined;
-  // With nothing queued, whether the page is empty waits on the board.
-  const loading = lined === undefined || (lined.length === 0 && cards === undefined);
+  // All it shows is read first, the head's goal too: the head grows by its lines as it's read, and
+  // would push down whatever showed under it before.
+  const loading = lined === undefined || cards === undefined || headGoal.goal === undefined;
   const empty = !loading && lined.length === 0 && typeof cards === 'object' && cards.length === 0;
   return (
     <>
@@ -329,7 +330,7 @@ export function ApplicationsPage({
         />
       ) : (
         <ApplicationsHead
-          shown={loading ? 'loading' : empty ? 'empty' : (cards ?? 'loading')}
+          shown={loading ? 'loading' : empty ? 'empty' : cards}
           now={current}
           goal={headGoal}
           {...(adding === undefined ? {} : { onAdd: openAdd, addButton })}
