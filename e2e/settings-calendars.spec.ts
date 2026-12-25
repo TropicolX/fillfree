@@ -39,6 +39,10 @@ const CALENDAR = [
   '',
 ].join('\r\n');
 
+/** The interviews in a part of the Interviews page, the steps to get ready in one being none. */
+const cardsIn = (page: Page, name: 'Coming up' | 'Past') =>
+  page.getByRole('region', { name }).locator('[data-interview]');
+
 /** An application past Saved at the calendar's company. */
 const APPLICATION = {
   id: 'record-1',
@@ -246,10 +250,11 @@ test('the Interviews page asks for a calendar, opens Settings at it, and lists w
   await expect(section.getByRole('status')).toHaveText('Added. 1 interview found.');
 
   await page.getByRole('link', { name: 'Interviews' }).click();
-  const card = page.getByRole('region', { name: 'Coming up' }).getByRole('listitem');
+  const card = cardsIn(page, 'Coming up');
   await expect(card).toHaveCount(1);
   await expect(card).toContainText('In 7 days ');
-  await expect(card).toContainText('Deck officer interview, Harbourline');
+  // Its own title says nothing its application's name doesn't.
+  await expect(card).not.toContainText('Deck officer interview');
   await card.getByRole('link', { name: 'Deck Officer · Harbourline' }).click();
   await expect(page.getByRole('article', { name: 'Deck Officer' })).toBeVisible();
   expect(new URL(page.url()).hash).toBe('#/applications/record-1');
@@ -280,7 +285,7 @@ test('the Interviews page reads a calendar not read in ten minutes as it opens',
     `DTEND:${utc(moved + 45 * 60_000)}`,
   );
   const interviews = page.getByRole('link', { name: 'Interviews' });
-  const card = page.getByRole('region', { name: 'Coming up' }).getByRole('listitem');
+  const card = cardsIn(page, 'Coming up');
 
   // Read just now, as it was added: left as it is.
   await interviews.click();
@@ -363,9 +368,7 @@ test('an event whose title says it’s an interview, on no application, shows un
   await expect(off.getByRole('listitem')).toHaveCount(1);
   await expect(off.getByRole('listitem')).toContainText('In 8 days ');
   await expect(off.getByRole('listitem')).toContainText('Phone screen');
-  await expect(page.getByRole('region', { name: 'Coming up' }).getByRole('listitem')).toHaveCount(
-    1,
-  );
+  await expect(cardsIn(page, 'Coming up')).toHaveCount(1);
 
   const toasts = page.getByRole('region', { name: 'notifications' });
   await off.getByRole('button', { name: 'Not an interview' }).click();
@@ -390,7 +393,7 @@ test('an event off the board put on an application in “Which application?” s
   await addWithAScreen(page, context, extensionId);
   await page.getByRole('link', { name: 'Interviews' }).click();
   const off = page.getByRole('region', { name: 'Not on your board' });
-  const coming = page.getByRole('region', { name: 'Coming up' }).getByRole('listitem');
+  const coming = cardsIn(page, 'Coming up');
 
   await off.getByRole('button', { name: /Which application\?/ }).click();
   await page.getByRole('option', { name: 'Deck Officer · Harbourline' }).click();
@@ -434,7 +437,7 @@ test('an interview moved to another application in “Change application” stay
   await putRecord(page, 'fillfree', 'records', STEWARD);
   await page.reload();
   await page.getByRole('link', { name: 'Interviews' }).click();
-  const coming = page.getByRole('region', { name: 'Coming up' }).getByRole('listitem');
+  const coming = cardsIn(page, 'Coming up');
   const toasts = page.getByRole('region', { name: 'notifications' });
   const change = coming.getByRole('button', {
     name: 'Change application: Deck officer interview, Harbourline',
@@ -469,17 +472,13 @@ test('a step of “Get ready” ticked on the Interviews page is kept through la
 }) => {
   await addWithAScreen(page, context, extensionId);
   await page.getByRole('link', { name: 'Interviews' }).click();
-  const card = page
-    .getByRole('region', { name: 'Coming up' })
-    .getByRole('listitem')
-    .filter({ hasText: 'Deck officer interview' });
+  const card = cardsIn(page, 'Coming up').filter({ hasText: 'Deck Officer' });
   const ready = card.getByRole('button', { name: /^Get ready/ });
 
   // The head counts the next one's steps from none, and each as it's ticked.
   const head = page.locator('main header').first();
   await expect(head.getByText('0 of 6 done to get ready')).toBeVisible();
   await expect(ready).toHaveText('Get ready, 0 of 6 done');
-  await ready.click();
   await expect(card.getByRole('checkbox')).toHaveCount(6);
   await card.getByText('Read the posting again').click();
   await expect(ready).toHaveText('Get ready, 1 of 6 done');
@@ -488,7 +487,6 @@ test('a step of “Get ready” ticked on the Interviews page is kept through la
   // Read again, eleven minutes on, the tick is still there.
   await readAgainAsItOpens(page);
   await expect(ready).toHaveText('Get ready, 1 of 6 done');
-  await ready.click();
   await expect(card.getByRole('checkbox', { name: 'Read the posting again' })).toBeChecked();
   await card.getByRole('link', { name: 'What you told them' }).click();
 
@@ -507,13 +505,9 @@ test('a step of their own added to “Get ready” is kept through later reads, 
 }) => {
   await addWithAScreen(page, context, extensionId);
   await page.getByRole('link', { name: 'Interviews' }).click();
-  const card = page
-    .getByRole('region', { name: 'Coming up' })
-    .getByRole('listitem')
-    .filter({ hasText: 'Deck officer interview' });
+  const card = cardsIn(page, 'Coming up').filter({ hasText: 'Deck Officer' });
   const ready = card.getByRole('button', { name: /^Get ready/ });
 
-  await ready.click();
   const field = card.getByRole('textbox', { name: 'Add a step' });
   await field.fill('Print the portfolio');
   await field.press('Enter');
@@ -524,7 +518,6 @@ test('a step of their own added to “Get ready” is kept through later reads, 
 
   // Read again, eleven minutes on, it's still there, still ticked.
   await readAgainAsItOpens(page);
-  await ready.click();
   await expect(card.getByRole('checkbox', { name: 'Print the portfolio' })).toBeChecked();
   await card.getByRole('link', { name: 'Deck Officer · Harbourline' }).click();
   const theirs = page.getByRole('region', { name: 'Interviews' }).getByRole('listitem');
@@ -539,11 +532,7 @@ test('a step of their own in “Get ready” edited, and another deleted and put
 }) => {
   await addWithAScreen(page, context, extensionId);
   await page.getByRole('link', { name: 'Interviews' }).click();
-  const card = page
-    .getByRole('region', { name: 'Coming up' })
-    .getByRole('listitem')
-    .filter({ hasText: 'Deck officer interview' });
-  await card.getByRole('button', { name: /^Get ready/ }).click();
+  const card = cardsIn(page, 'Coming up').filter({ hasText: 'Deck Officer' });
   const adding = card.getByRole('textbox', { name: 'Add a step' });
   for (const words of ['Print the portfolio', 'Iron a shirt', 'Book a taxi']) {
     await adding.fill(words);
@@ -568,7 +557,6 @@ test('a step of their own in “Get ready” edited, and another deleted and put
 
   // Read again, eleven minutes on, they're as they were left, in their order, the tick kept.
   await readAgainAsItOpens(page);
-  await card.getByRole('button', { name: /^Get ready/ }).click();
   const theirs = card.getByRole('checkbox');
   await expect(theirs).toHaveCount(9);
   await expect(theirs.nth(6)).toHaveAccessibleName('Print two portfolios');
@@ -600,10 +588,7 @@ test('how an interview went, said on the Interviews page, is kept through later 
   await section.getByRole('button', { name: 'Add calendar' }).click();
   await expect(section.getByRole('status')).toHaveText('Added. 1 interview found.');
   await page.getByRole('link', { name: 'Interviews' }).click();
-  const card = page
-    .getByRole('region', { name: 'Past' })
-    .getByRole('listitem')
-    .filter({ hasText: 'Deck officer interview' });
+  const card = cardsIn(page, 'Past').filter({ hasText: 'Deck Officer' });
 
   await card.getByText('Went well', { exact: true }).click();
   await expect(card.getByRole('radio', { name: 'Went well', exact: true })).toBeChecked();

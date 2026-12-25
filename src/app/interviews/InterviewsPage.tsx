@@ -7,6 +7,7 @@ import { Skeleton } from '../../ui/components/Skeleton';
 import { showToast, Toasts } from '../../ui/components/Toast';
 import { focusOnceReachable } from '../../ui/focus-once-reachable';
 import { applicationWords } from '../applications/due-steps';
+import { readyOf } from '../applications/get-ready';
 import { shownOrder } from '../applications/Interviews';
 import type { Live } from '../live';
 import { PageBody } from '../PageHead';
@@ -23,7 +24,8 @@ import { OnTheBoard } from './OnTheBoard';
 
 /*
  * The Interviews page (SPEC 4.12; DESIGN 7, "Interviews"): its head, how many are coming up and
- * the next one, then every interview found in their calendars, "Coming up", soonest first, then
+ * the next one, then every interview found in their calendars, "Coming up", soonest first, the
+ * next one's "Get ready" open until its steps are done or they close it, then
  * "Past", the last 30 days', latest first, each card naming its application, which "Change
  * application" changes; then "Not on your board", those whose titles say they're interviews but
  * that name no application. A heading with nothing under it isn't shown; with nothing at all, the
@@ -70,6 +72,9 @@ const CHOOSE = 'button[aria-haspopup="listbox"]';
 const DISMISS = 'button[aria-label^="Not an interview"]';
 const OPEN = `a[href^="${hrefOf('applications')}/"]`;
 const CHANGE = 'button[aria-label^="Change application"]';
+/** A step of a card's "Get ready", and one that's left. */
+const STEP = 'input[type="checkbox"]';
+const LEFT = `${STEP}:not(:checked)`;
 
 /** The card that takes a card's place in its list, where it leaves it. */
 const placeOf = (uid: string, from: readonly KeptInterview[]) => {
@@ -119,8 +124,11 @@ export function InterviewsPage({
   const follow = useRef<Follow | undefined>(undefined);
   /** A choice, a move or a dismissal that wasn't kept, said under the card's part. */
   const [failed, setFailed] = useState<{ uid: string; error: ErrorEntry } | undefined>(undefined);
-  /** The cards whose "Get ready" is open, closed each visit. */
-  const [readyOpen, setReadyOpen] = useState<ReadonlySet<string>>(() => new Set());
+  /**
+   * The cards whose "Get ready" has been opened or closed this visit, by hand or as the next one's
+   * opens by itself, and which it is now.
+   */
+  const [readyOpen, setReadyOpen] = useState<ReadonlyMap<string, boolean>>(() => new Map());
   /** The interview whose "Which application?" is open, from its "Change application". */
   const [changing, setChanging] = useState<string | undefined>(undefined);
 
@@ -144,12 +152,7 @@ export function InterviewsPage({
 
   /** A card's "Get ready" opened or closed. */
   const readyChange = (uid: string, open: boolean) => {
-    setReadyOpen((was) => {
-      const kept = new Set(was);
-      if (open) kept.add(uid);
-      else kept.delete(uid);
-      return kept;
-    });
+    setReadyOpen((was) => new Map(was).set(uid, open));
   };
 
   const current = now();
@@ -346,11 +349,19 @@ export function InterviewsPage({
   );
 
   const next = coming[0];
-  /** "Get ready for it", "Look it over": the next one's checklist opens, focus on its first box. */
+  // The next one's steps show by themselves, once: finished, or put away, they stay as they are.
+  if (next !== undefined && !readyOpen.has(next.interview.uid)) {
+    const { done, of } = readyOf(next.interview);
+    readyChange(next.interview.uid, done < of);
+  }
+  /**
+   * "Get ready for it", "Look it over": the next one's checklist is open, focus on the first step
+   * left, or on its first where none is.
+   */
   const ready = () => {
     if (next === undefined) return;
     const { uid } = next.interview;
-    follow.current = { shows: () => true, to: () => on(uid, 'input[type="checkbox"]') };
+    follow.current = { shows: () => true, to: () => on(uid, LEFT) ?? on(uid, STEP) };
     readyChange(uid, true);
   };
   const empty = coming.length === 0 && past.length === 0 && unplaced.length === 0;

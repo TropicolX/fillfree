@@ -630,22 +630,19 @@
   margin-block-end: var(--log-link-overhang);
 }
 
-/* Off the board, "Which application?" as wide as the card, but no wider than a page's
-   lead runs, a little apart from the lines above it. */
+/* Off the board, "Which application?" as wide as the card, a little apart from the lines above
+   it. */
 .interviewChoice {
   align-self: stretch;
-  max-width: var(--measure-lead);
   margin-block-start: var(--space-2);
 }
 
-/* "Get ready" open under its card's row: as wide as the card, but no wider than a page's lead
-   runs. */
+/* "Get ready" open under its card's row, as wide as the card. */
 .ready {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   align-self: stretch;
-  max-width: var(--measure-lead);
 }
 
 /* Once it's over, "How did it go?" over its segmented control, labelled as a field is, a little
@@ -672,9 +669,9 @@
   font: var(--type-body);
 }
 
-/* "What to remember" under how it went: as wide as the card, but no wider than a page's lead
-   runs, a little apart from the choice above it. Empty, its box is two lines tall, so it doesn't
-   outweigh the choice on every card past; it grows as they write. */
+/* "What to remember" under how it went: as wide as the card, a little apart from the choice above
+   it. Empty, its box is two lines tall, so it doesn't outweigh the choice on every card past; it
+   grows as they write. */
 .remember {
   --textarea-min-height: calc(2lh + 2 * var(--space-2-5) + 2 * var(--border-control));
 
@@ -682,7 +679,6 @@
   flex-direction: column;
   gap: var(--space-1-5);
   align-self: stretch;
-  max-width: var(--measure-lead);
   margin-block-start: var(--space-2);
 }
 

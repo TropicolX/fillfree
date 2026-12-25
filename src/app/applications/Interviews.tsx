@@ -14,6 +14,7 @@ import {
   isNext,
   soonWords,
   timeWords,
+  titleAdds,
   webAddress,
   withWords,
 } from './interview-words';
@@ -79,7 +80,8 @@ export function Interviews({
 }
 
 /**
- * When, how soon and the event's own title; where it is and who's in it; then the call to join,
+ * When, how soon and the event's own title, but where it says nothing its application's name
+ * doesn't; where it is and who's in it; then the call to join,
  * last as it's the card's one thing to press, until it's over, with "Get ready" after it, opening
  * its steps under the card; once it's over, "How did it go?" in their place. A place that's a web
  * address is their call's.
@@ -162,7 +164,9 @@ export function InterviewCard({
           <span data-words>{applicationWords(application)}</span>
         </a>
       )}
-      {title.trim() !== '' && <p className={styles['interviewTitle']}>{title}</p>}
+      {title.trim() !== '' && (application === undefined || titleAdds(title, application)) && (
+        <p className={styles['interviewTitle']}>{title}</p>
+      )}
       {where !== '' && <p className={styles['body']}>{where}</p>}
       {who !== '' && <p className={styles['body']}>{who}</p>}
       {over && afterIt !== undefined && (
