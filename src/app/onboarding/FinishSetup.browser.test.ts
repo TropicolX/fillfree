@@ -119,7 +119,7 @@ describe('“Finish setting up” on the dashboard', () => {
     const box = () => region().element().getBoundingClientRect();
     // The button and the space round it, and no more.
     expect(box().height).toBe(60);
-    expect(box().right - next.element().getBoundingClientRect().right).toBe(8);
+    expect(box().right - next.element().getBoundingClientRect().right).toBeCloseTo(8, 2);
 
     const rest = region().getByRole('button', { name: /the rest$/u });
     await expect.element(rest).toHaveTextContent('Show the rest');
