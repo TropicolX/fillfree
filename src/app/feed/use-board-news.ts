@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { logger } from '../../lib/logger';
+import { samePlaces } from './board-places';
 import type { BoardNow, EveryJob, JobBoard } from './job-board';
 
-const NO_BOARD = { subscribe: () => () => undefined, value: () => undefined };
+/** The board's place where the page has none: nothing to read. */
+export const NO_BOARD = { subscribe: () => () => undefined, value: () => undefined };
 
 /** Whether what the page read is still what they chose, with every file it was waiting for. */
 const asChosen = ({ places, coming }: EveryJob, now: BoardNow) =>
-  coming.length === 0 &&
-  places.length === (now.places ?? []).length &&
-  places.every((place, at) => place === now.places?.[at]);
+  coming.length === 0 && samePlaces(places, now.places ?? []);
 
 /**
  * What comes to the job board while the page is open. The countries they've just chosen are shown at

@@ -38,6 +38,7 @@ import { FeedList } from './FeedList';
 import { useBestJob, useFitOrder, type JobsOrder } from './fit-order';
 import { FitScores, type FitInUse, type PostingsOf } from './fit-scores';
 import { cameToBoard, feedAlone, type EveryJob, type JobBoard } from './job-board';
+import { useBoardChoice } from './use-board-choice';
 import { useBoardNews } from './use-board-news';
 import { JobFilters } from './JobFilters';
 import { useTally } from './use-tally';
@@ -443,6 +444,7 @@ export function JobsPage({
   }, [readEvery, lastLook]);
   const onBoard = useBoardNews(jobBoard, shown.is === 'shown' ? shown.every : undefined, showNew);
   const waiting = kept + onBoard;
+  const choice = useBoardChoice(jobBoard, shown.is === 'shown' ? shown.every : undefined);
   useFirstShown(shown.is === 'shown' && all.length === 0 ? waiting : 0, showNew);
 
   // A job on the board opened: kept, with its posting from its employer's board. Where it's one the
@@ -550,6 +552,7 @@ export function JobsPage({
           picture={<BrandFields still />}
         />
         <PageBody empty>
+          {choice.coming}
           <EmptyFeed employers={employers} />
         </PageBody>
       </>
@@ -564,6 +567,7 @@ export function JobsPage({
         resumeVisit={resumeVisit}
         week={week}
         since={shown.came}
+        countries={choice.countries}
       >
         <SearchBar
           ref={bar}
@@ -593,8 +597,9 @@ export function JobsPage({
         <GlideScope
           className={styles['feed']}
           ready={listed !== undefined}
-          of={[listed, beside, searching, inQueue]}
+          of={[listed, beside, searching, inQueue, choice.coming === undefined]}
         >
+          {choice.coming}
           {/* The count, the filters on what it counts, and the order of what's under them
               (DESIGN 7, "Heads that step back once learned"), read in that order and drawn with
               the filters first; then what to do with a search. */}

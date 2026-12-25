@@ -1,0 +1,13 @@
+/* Over the list, while the countries they've just added come, or where they couldn't. */
+.coming {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-body);
+}
+
+.unreached {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-5);
+  align-items: center;
+}
