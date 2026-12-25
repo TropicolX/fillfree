@@ -2,7 +2,7 @@ import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { SCHEMES } from './accessibility';
-import { CALENDARS, fillDashboard, openPage, SCREENS, STORY } from './dashboard-content';
+import { aMonthOn, CALENDARS, fillDashboard, openPage, SCREENS, STORY } from './dashboard-content';
 import { expect, test } from './fixtures';
 import { settled } from './onboarding-steps';
 
@@ -23,15 +23,18 @@ const WIDTHS = [1280, 1920] as const;
 
 test.skip(OUT === undefined, 'Run with GALLERY_DIR set, to keep the pictures.');
 
-/** Pictures of what's showing now, at each width, the pointer out of the way. */
-async function shoot(page: Page, folder: string, name: string) {
+/**
+ * Pictures of what's showing now, at each width, the pointer out of the way: the whole page, or,
+ * where something's pinned in the window over a longer one, only what the window shows.
+ */
+async function shoot(page: Page, folder: string, name: string, { whole = true } = {}) {
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 900 });
     await page.mouse.move(width - 4, 896);
     await settled(page);
     await page.screenshot({
       path: join(folder, `${name}-${String(width)}.png`),
-      fullPage: true,
+      fullPage: whole,
       animations: 'disabled',
     });
   }
@@ -102,6 +105,15 @@ test.describe('with content', () => {
         .click();
       await expect(page.getByRole('link', { name: 'Back to your stories' })).toBeVisible();
       await shoot(page, folder, 'story');
+
+      // The board a month on, what's ended along its foot, then opened.
+      await aMonthOn(page);
+      await openPage(page, extensionId, 'applications', true);
+      await shoot(page, folder, 'applications-month', { whole: false });
+      // At the first width, as it's brought into view for the window it's opened in.
+      await page.setViewportSize({ width: WIDTHS[0], height: 900 });
+      await page.getByRole('button', { name: /^Show Rejected/u }).click();
+      await shoot(page, folder, 'applications-month-ended', { whole: false });
     });
   }
 });

@@ -2,24 +2,26 @@ import { type Ref, useCallback, useContext, useId, useRef, useState } from 'reac
 import { Button as AriaButton } from 'react-aria-components';
 import { ERRORS } from '../../errors/errors';
 import { Failure, ShownAt } from '../../errors/Failure';
-import { STAGES, type Stage } from '../../tracker/record';
+import type { Stage } from '../../tracker/record';
 import { Button } from '../../ui/components/Button';
 import { GlideScope } from '../../ui/components/Glide';
 import { Loading, Skeleton } from '../../ui/components/Skeleton';
 import { showToast } from '../../ui/components/Toast';
-import { type Card, columnsOf, STAGE_NAMES } from './board';
+import { type Card, columnsOf, ENDS, ROAD, STAGE_NAMES } from './board';
 import styles from './board.module.css';
 import { moveCard, type Moving, type Settled } from './board-moves';
 import { isSlim, widthsOf } from './board-widths';
+import { EndedLoading, EndedStages } from './EndedStages';
 import { StageColumn } from './StageColumn';
 import { type More, useSideways } from './use-sideways';
 import { figure } from '../../lib/written-in';
 
 /*
  * "Your applications" on the Applications page (SPEC 4.11): "Download CSV" at the end of its
- * heading's line, and the ways on while the board runs past an edge, then the tracker's board, a
- * column for each of SPEC's seven stages, each application a card in the one it stands at.
- * Adding, importing and the weekly goal are in the page's head.
+ * heading's line, and the ways on while the board runs past an edge, then the tracker's board, each
+ * application a card at the one of SPEC's seven stages it stands at: a column for each from Saved to
+ * Offer, and under them the two it can end at. Adding, importing and the weekly goal are in the
+ * page's head.
  */
 
 /** How long Undo waits for its card to show back in place, in milliseconds. */
@@ -108,13 +110,14 @@ export function BoardSection({
       },
     });
   };
-  const columns =
-    typeof cards === 'object'
-      ? columnsOf(cards).map((column) => {
-          const lands = welcome ? WELCOMES[column.stage] : undefined;
-          return { column, lands, slim: isSlim(column, lands) };
-        })
-      : [];
+  const stages = typeof cards === 'object' ? columnsOf(cards) : [];
+  const road = stages
+    .filter(({ stage }) => ROAD.includes(stage))
+    .map((column) => {
+      const lands = welcome ? WELCOMES[column.stage] : undefined;
+      return { column, lands, slim: isSlim(column, lands) };
+    });
+  const onBoard = { now, onMove, settled: focusOn, onFocused: focused };
   return (
     <section data-glide className={styles['section']} aria-labelledby={heading}>
       <div className={styles['head']}>
@@ -136,29 +139,30 @@ export function BoardSection({
       {cards === undefined && <BoardLoading />}
       {cards === 'unread' && <Failure error={ERRORS.applicationsUnread} {...shown} />}
       {typeof cards === 'object' && (
-        <div
-          ref={sideways}
-          className={styles['board']}
-          data-more={more}
-          style={widthsOf(columns.map(({ slim }) => slim))}
-        >
-          {/* Inside the scroll, so a card's place is read against what scrolls with it. */}
-          <GlideScope className={styles['track']} ready pace="slow">
-            {columns.map(({ column, lands, slim }) => (
-              <StageColumn
-                key={column.stage}
-                column={column}
-                slim={slim}
-                now={now}
-                onMove={onMove}
-                settled={focusOn}
-                onFocused={focused}
-                offered={offered === undefined ? undefined : { id: offered, onDone: popDone }}
-                welcome={lands}
-              />
-            ))}
-          </GlideScope>
-        </div>
+        <GlideScope className={styles['stages']} ready pace="slow">
+          <div
+            ref={sideways}
+            className={styles['board']}
+            data-more={more}
+            data-fits={board !== null && more === undefined ? '' : undefined}
+            style={widthsOf(road.map(({ slim }) => slim))}
+          >
+            {/* A frame inside the scroll, so a card's place is read against what scrolls with it. */}
+            <div data-glide-frame className={styles['track']}>
+              {road.map(({ column, lands, slim }) => (
+                <StageColumn
+                  key={column.stage}
+                  {...onBoard}
+                  column={column}
+                  slim={slim}
+                  offered={offered === undefined ? undefined : { id: offered, onDone: popDone }}
+                  welcome={lands}
+                />
+              ))}
+            </div>
+          </div>
+          <EndedStages {...onBoard} columns={stages.filter(({ stage }) => ENDS.includes(stage))} />
+        </GlideScope>
       )}
     </section>
   );
@@ -238,43 +242,46 @@ const WELCOMES: Partial<Record<Stage, string>> = {
 const FILLED_WHILE_LOADING = new Set<Stage>(['saved', 'applied']);
 
 /**
- * The seven heads, their segments empty, over their wells, and two cards' shapes in each of the
- * first two, the others slim until there's a card for them.
+ * The five heads, their segments empty, over their wells, and two cards' shapes in each of the
+ * first two, the others slim until there's a card for them, over the two ended stages' wells.
  */
 function BoardLoading() {
   return (
     <Loading label="Loading your applications">
-      <div
-        className={styles['board']}
-        style={widthsOf(STAGES.map((stage) => !FILLED_WHILE_LOADING.has(stage)))}
-      >
-        <div className={styles['track']}>
-          {STAGES.map((stage) => {
-            const filled = FILLED_WHILE_LOADING.has(stage);
-            return (
-              <div key={stage} className={styles['column']} data-slim={!filled || undefined}>
-                <p className={styles['columnTitle']}>
-                  <span className={styles['segment']} />
-                  <span className={styles['name']}>{STAGE_NAMES[stage]}</span>
-                </p>
-                <div className={styles['well']}>
-                  <span className={styles['ground']} />
-                  {filled && (
-                    <div className={styles['cards']}>
-                      {[0, 1].map((each) => (
-                        <div key={each} className={styles['card']}>
-                          <Skeleton type="body" width="long" />
-                          <Skeleton type="small" width="medium" />
-                          <Skeleton type="small" width="short" />
-                        </div>
-                      ))}
-                    </div>
-                  )}
+      <div className={styles['stages']}>
+        <div
+          className={styles['board']}
+          style={widthsOf(ROAD.map((stage) => !FILLED_WHILE_LOADING.has(stage)))}
+        >
+          <div className={styles['track']}>
+            {ROAD.map((stage) => {
+              const filled = FILLED_WHILE_LOADING.has(stage);
+              return (
+                <div key={stage} className={styles['column']} data-slim={!filled || undefined}>
+                  <p className={styles['columnTitle']}>
+                    <span className={styles['segment']} />
+                    <span className={styles['name']}>{STAGE_NAMES[stage]}</span>
+                  </p>
+                  <div className={styles['well']}>
+                    <span className={styles['ground']} />
+                    {filled && (
+                      <div className={styles['cards']}>
+                        {[0, 1].map((each) => (
+                          <div key={each} className={styles['card']}>
+                            <Skeleton type="body" width="long" />
+                            <Skeleton type="small" width="medium" />
+                            <Skeleton type="small" width="short" />
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
+        <EndedLoading stages={ENDS} />
       </div>
     </Loading>
   );

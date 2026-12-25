@@ -300,11 +300,12 @@ describe('moving a card on the board', () => {
     };
   };
 
-  /** `firstOf` the first part of a kind in each column. */
+  /** `firstOf` the first part of a kind in each column, Saved to Offer. */
   const firsts = (part: string) =>
     page
       .getByRole('heading', { level: 3 })
       .elements()
+      .slice(0, 5)
       .map((heading) => firstOf(heading.parentElement?.querySelector(part)));
 
   it('takes the wells and segments from their old edges to their new ones as a card moves', async () => {
@@ -317,7 +318,7 @@ describe('moving a card on the board', () => {
       .toBe(true);
 
     // Saved closes from 182px to 84px and Screening opens from 84px; the rest are as they were.
-    const moved = [-98, 0, 98, 0, 0, 0, 0];
+    const moved = [-98, 0, 98, 0, 0];
     expect(firsts('[class*="ground"]').map(({ margin }) => margin)).toEqual(moved);
     expect(firsts('[class*="segment"]').map(({ margin }) => margin)).toEqual(moved);
   });
@@ -336,7 +337,7 @@ describe('moving a card on the board', () => {
     // name stays where it is, and each of the others goes to its place.
     expect(firsts('h3').map(({ moves }) => moves)).toEqual([
       false,
-      ...Array<boolean>(6).fill(true),
+      ...Array<boolean>(4).fill(true),
     ]);
     // By its row alone, as its column's count is on its way from one to two.
     const card = page.getByRole('row').filter({ hasText: 'Fleet Planner' }).element();

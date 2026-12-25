@@ -75,15 +75,18 @@ test('the board shows each application in its stage, by its job where the feed h
   await expect(board.getByRole('grid', { name: 'Saved 1' })).toContainText('Harbour Pilot');
   await expect(board.getByRole('heading', { name: 'Withdrawn 0' })).toBeVisible();
 
-  // The seven are wider than the page at 1024px: the board scrolls sideways, the page doesn't.
-  const sideways = await board.evaluate((section) => {
-    let row = section.querySelector('h3')?.parentElement;
-    while (row !== null && row !== undefined && getComputedStyle(row).overflowX !== 'auto') {
-      row = row.parentElement;
-    }
-    return row !== null && row !== undefined && row.scrollWidth > row.clientWidth;
-  });
-  expect(sideways).toBe(true);
+  // Its stages are wider than the page at 700px: the board scrolls sideways, the page doesn't.
+  await page.setViewportSize({ width: 700, height: 768 });
+  const sideways = () =>
+    board.evaluate((section) => {
+      let row = section.querySelector('h3')?.parentElement;
+      while (row !== null && row !== undefined && getComputedStyle(row).overflowX !== 'auto') {
+        row = row.parentElement;
+      }
+      return row !== null && row !== undefined && row.scrollWidth > row.clientWidth;
+    });
+  // Once it has seen how wide it is now.
+  await expect.poll(sideways).toBe(true);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
@@ -119,12 +122,15 @@ test('the board reaches the window’s foot, all seven stages on screen, and is 
   const boxOf = async (name: string) =>
     (await page.getByRole('grid', { name }).boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
   // The panel ends 16px short of the window, and the wells 28px short of the panel's edge.
-  for (const name of ['Applied 2', 'Withdrawn 0']) {
+  for (const name of ['Rejected 0', 'Withdrawn 0']) {
     const well = await boxOf(name);
     expect(well.y + well.height).toBeGreaterThan(900 - 16 - 28 - 16);
     expect(well.y + well.height).toBeLessThan(900 - 16 - 28);
     expect(well.x + well.width).toBeLessThan(1280);
   }
+  const [offer, rejected] = [await boxOf('Offer 0'), await boxOf('Rejected 0')];
+  expect(rejected.y - offer.y - offer.height).toBeCloseTo(8 + 2 * 8, 0);
+  expect(offer.x + offer.width).toBeLessThan(1280);
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(900);
 
   await kept(30);
@@ -133,7 +139,65 @@ test('the board reaches the window’s foot, all seven stages on screen, and is 
   await expect(long).toBeVisible();
   // Past the window's foot, the page scrolls, and an empty stage is still as tall as the rest.
   expect((await boxOf('Applied 15')).height).toBeGreaterThan(900);
-  expect((await boxOf('Withdrawn 0')).height).toBe((await boxOf('Applied 15')).height);
+  expect((await boxOf('Offer 0')).height).toBe((await boxOf('Applied 15')).height);
+  // The two it can end at stay at the window's foot over it.
+  const pinned = await boxOf('Withdrawn 0');
+  expect(pinned.y + pinned.height).toBe(900 - 16 - 8);
+});
+
+test('a card far down a long board is dropped on “Rejected” at the window’s foot, even on its “Show”', async ({
+  page,
+  extensionId,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications`);
+  for (let at = 0; at < 12; at += 1) {
+    const stage = at < 11 ? 'applied' : 'rejected';
+    const sentAt = Date.now() - (at + 1) * DAY;
+    await putRecord(
+      page,
+      'fillfree',
+      'records',
+      record(`r${String(at)}`, { title: `Harbour Pilot ${String(at + 1)}`, stage, sentAt }),
+    );
+  }
+  await page.reload();
+  const board = page.getByRole('region', { name: /^Your applications/ });
+  const card = board
+    .getByRole('grid', { name: 'Applied 11' })
+    .getByRole('row')
+    .filter({ hasText: 'Harbour Pilot 6' });
+  await page.mouse.move(600, 500);
+  await page.mouse.wheel(0, 400);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(400);
+  await card.hover();
+  await page.mouse.down();
+  const show = page.getByRole('button', { name: 'Show Rejected, 1 application' });
+  const on = (await show.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
+  // Nothing scrolled to reach it.
+  expect(on.y).toBeLessThan(800);
+  await page.mouse.move(on.x + on.width / 2, on.y + on.height / 2, { steps: 8 });
+  await expect(board.getByRole('grid', { name: 'Rejected 1' })).toHaveAttribute('data-drop-target');
+  await page.mouse.up();
+
+  await expect(page.getByText('Moved to Rejected.')).toBeVisible();
+  const after = page.getByRole('button', { name: 'Show Rejected, 2 applications' });
+  await expect(after).toBeFocused();
+  expect(await page.evaluate(() => window.scrollY)).toBe(400);
+  // The toast stands over the wells, not on them.
+  const toast = (await page.getByRole('alertdialog').boundingBox()) ?? { y: 800, height: 0 };
+  const well = (await board.getByRole('grid', { name: 'Rejected 2' }).boundingBox()) ?? { y: 0 };
+  expect(toast.y + toast.height).toBeLessThan(well.y - 8);
+
+  await after.press('Enter');
+  const rows = board.getByRole('grid', { name: 'Rejected 2' }).getByRole('row');
+  await expect(rows).toHaveText([/Harbour Pilot 6/u, /Harbour Pilot 12/u]);
+  await expect(rows.last()).toBeInViewport({ ratio: 1 });
+  // From there a card goes back by its own menu, as from any column.
+  await rows.last().hover();
+  await page.getByRole('button', { name: 'Move: Harbour Pilot 12' }).click();
+  await page.getByRole('menuitem', { name: 'Screening' }).click();
+  await expect(board.getByRole('grid', { name: 'Screening 1' })).toContainText('Harbour Pilot 12');
 });
 
 test('a card moved from its menu stays moved, and Undo puts it back', async ({
@@ -970,9 +1034,12 @@ const inSight = (page: Page, name: string) =>
     );
   });
 
-/** An application at each of the five stages from Saved to Offer, so the board runs past its edge. */
-async function fromSavedToOffer(page: Page) {
-  for (const stage of ['saved', 'applied', 'screening', 'interviewing', 'offer']) {
+/** An application at each of the stages, all five from Saved to Offer unless it's told which. */
+async function fromSavedToOffer(
+  page: Page,
+  stages = ['saved', 'applied', 'screening', 'interviewing', 'offer'],
+) {
+  for (const stage of stages) {
     const sent = stage === 'saved' ? {} : { sentAt: Date.now() - DAY, sentBy: 'agent' };
     const at = record(`r-${stage}`, { title: 'Harbour Pilot', stage, ...sent });
     await putRecord(page, 'fillfree', 'records', at);
@@ -983,20 +1050,20 @@ test('Tab to an empty column past the board’s edge brings it into sight', asyn
   page,
   extensionId,
 }) => {
-  await page.setViewportSize({ width: 1024, height: 640 });
+  await page.setViewportSize({ width: 800, height: 640 });
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications`);
-  await fromSavedToOffer(page);
+  await fromSavedToOffer(page, ['saved', 'applied', 'screening']);
   await page.reload();
-  expect(await inSight(page, 'Withdrawn 0')).toBe(false);
+  expect(await inSight(page, 'Offer 0')).toBe(false);
 
-  await page.getByRole('grid', { name: 'Offer 1' }).getByRole('row').focus();
+  await page.getByRole('grid', { name: 'Screening 1' }).getByRole('row').focus();
   // Past the card's title, its grip and its Move, to the column after.
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
 
-  for (const name of ['Rejected 0', 'Withdrawn 0']) {
+  for (const name of ['Interviewing 0', 'Offer 0']) {
     await expect(page.getByRole('grid', { name })).toBeFocused();
     await expect.poll(() => inSight(page, name)).toBe(true);
     await page.keyboard.press('Tab');
@@ -1007,12 +1074,12 @@ test('a card carried from the keyboard brings each column it would drop in into 
   page,
   extensionId,
 }) => {
-  await page.setViewportSize({ width: 1024, height: 640 });
+  await page.setViewportSize({ width: 800, height: 640 });
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications`);
   await fromSavedToOffer(page);
   await page.reload();
   const board = page.getByRole('region', { name: /^Your applications/ });
-  expect(await inSight(page, 'Withdrawn 0')).toBe(false);
+  expect(await inSight(page, 'Offer 1')).toBe(false);
 
   await board.getByRole('grid', { name: 'Saved 1' }).getByRole('row').focus();
   // Past its title, to its grip.
@@ -1023,7 +1090,8 @@ test('a card carried from the keyboard brings each column it would drop in into 
   for (const name of ['Screening 1', 'Interviewing 1', 'Offer 1', 'Rejected 0', 'Withdrawn 0']) {
     await page.keyboard.press('Tab');
     await expect(board.getByRole('grid', { name })).toHaveAttribute('data-drop-target');
-    await expect.poll(() => inSight(page, name)).toBe(true);
+    if (name.endsWith('0')) await expect(board.getByRole('grid', { name })).toBeInViewport();
+    else await expect.poll(() => inSight(page, name)).toBe(true);
   }
   await page.keyboard.press('Escape');
 });
