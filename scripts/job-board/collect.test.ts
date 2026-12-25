@@ -45,7 +45,7 @@ const held = (readAt: number): Held => ({
 describe('softwareJobs', () => {
   const [title, job] = ['Software Engineer', '7'];
   const where = (listed: Partial<Parameters<typeof softwareJobs>[0][number]>) =>
-    softwareJobs([{ job, title, place: '', ...listed }]).map(
+    softwareJobs([{ job, title, place: '', ...listed }], 'Northwind').map(
       ({ places, countries, regions, remote }) => ({ places, countries, regions, remote }),
     )[0];
 
@@ -54,24 +54,27 @@ describe('softwareJobs', () => {
       { job: '1', title: 'Software Engineer', place: 'Ystad, Sweden' },
       { job: '2', title: 'Harbour Pilot', place: 'Ystad, Sweden' },
     ];
-    expect(softwareJobs(jobs).map((one) => one.job)).toEqual(['1']);
+    expect(softwareJobs(jobs, 'Northwind').map((one) => one.job)).toEqual(['1']);
   });
 
-  it('keeps what the board says of it, and none of its posting', () => {
+  it('keeps what the board says of it, and what its posting asks', () => {
     const pay = { currency: 'SEK', min: 40_000, per: 'month' as const };
     expect(
-      softwareJobs([
-        {
-          job,
-          title,
-          place: 'Ystad, Sweden',
-          postedAt: NOW,
-          workplace: 'hybrid',
-          pay,
-          posting: [{ markup: '<p>Plan the fleet.</p>' }],
-          revised: '2027-02-01',
-        },
-      ]),
+      softwareJobs(
+        [
+          {
+            job,
+            title,
+            place: 'Ystad, Sweden',
+            postedAt: NOW,
+            workplace: 'hybrid',
+            pay,
+            posting: [{ markup: '<h2>Requirements</h2><p>5 years of Kotlin at Northwind</p>' }],
+            revised: '2027-02-01',
+          },
+        ],
+        'Northwind',
+      ),
     ).toEqual([
       {
         job,
@@ -83,8 +86,20 @@ describe('softwareJobs', () => {
         postedAt: NOW,
         workplace: 'hybrid',
         pay,
+        asks: {
+          title: ['software', 'engineer'],
+          // Never the company's own name.
+          terms: [{ key: 'kotlin', shown: 'Kotlin', weight: 2, asked: true }],
+          years: 5,
+          languages: [],
+        },
       },
     ]);
+  });
+
+  it('says nothing of what it asks where the board gives no posting', () => {
+    const jobs = softwareJobs([{ job, title, place: 'Ystad, Sweden' }], 'Northwind');
+    expect(jobs[0]).not.toHaveProperty('asks');
   });
 
   it('is where any of its places is', () => {
@@ -165,6 +180,30 @@ describe('collect', () => {
     expect({ gone, failed: [...failed] }).toEqual({ gone: [], failed: [] });
     // The other two's lists don't say.
     expect([...companies]).toEqual([['greenhouse:harbour', 'Harbour Ferries']]);
+  });
+
+  it('leaves an employer’s own name out of what its jobs ask, by what it’s known as', async () => {
+    const posting = '<h2>Requirements</h2><p>Kotlin, Northwind, Pilotage, Tidewater</p>';
+    const asked = async (employer: Parameters<typeof collect>[0][number], more: object = {}) => {
+      const job = { ...engineer('n', ''), descriptionHtml: posting, content: posting, ...more };
+      const address = employer.board === 'ashby' ? at.northwind : at.harbour;
+      const ask = answering({ [address]: list({ jobs: [job] }) });
+      const { held: now } = await collect([employer], new Map(), ask, NOW);
+      return [...now.values()][0]?.jobs[0]?.asks?.terms.map(({ shown }) => shown);
+    };
+    // As its list says, else as it was known, else by its name on the board.
+    const greenhouse = { id: 7, location: null, company_name: 'Tidewater' };
+    expect(await asked(HARBOUR, greenhouse)).toEqual(['Kotlin', 'Northwind', 'Pilotage']);
+    expect(await asked({ ...NORTHWIND, company: 'Pilotage' })).toEqual([
+      'Kotlin',
+      'Northwind',
+      'Tidewater',
+    ]);
+    expect(await asked({ board: 'ashby', name: 'northwind' })).toEqual([
+      'Kotlin',
+      'Pilotage',
+      'Tidewater',
+    ]);
   });
 
   it('gives them in the order the employers came in, whichever board answers first', async () => {

@@ -20,9 +20,12 @@ export interface Listed extends Facts {
   places?: readonly string[];
   /** The employer's offices it's filed under, where the list gives them: Greenhouse's, in full. */
   offices?: readonly string[];
-  /** Its posting's markup, where the board's list gives it with the job: Lever's and Ashby's do. */
+  /**
+   * Its posting's markup, where the board's list gives it with the job: Lever's and Ashby's do,
+   * and Greenhouse's in full.
+   */
   posting?: readonly Markup[];
-  /** When the board last changed its posting, where the list says and gives no posting. */
+  /** When the board last changed its posting, where the list says. */
   revised?: string;
 }
 
@@ -146,7 +149,8 @@ const Greenhouse = z.object({
       location: z.object({ name: z.string().nullish() }).nullish(),
       first_published: z.unknown().optional(),
       updated_at: z.string().nullish().catch(undefined),
-      // Only where the list is asked for with its postings: `?content=true`.
+      // These two only where the list is asked for with its postings: `?content=true`.
+      content: MarkupPart,
       offices: z
         .array(z.object({ name: z.string().nullish(), location: z.string().nullish() }))
         .nullish()
@@ -253,6 +257,7 @@ const BOARDS: readonly {
         ...officesOf((job.offices ?? []).map(({ name, location }) => line(location) || line(name))),
         ...factsOf({ postedAt: momentOf(job.first_published) }),
         ...(typeof job.updated_at === 'string' && { revised: job.updated_at }),
+        ...postingOf([{ markup: job.content ?? '', escaped: true }]),
       })),
   },
   {

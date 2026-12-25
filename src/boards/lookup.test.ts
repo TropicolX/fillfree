@@ -269,6 +269,19 @@ describe('a job posted at several places', () => {
     expect(places('workable', workable([{ city, country }]))).toBe(undefined);
   });
 
+  it('has its posting from Greenhouse, where its list is given with them', () => {
+    const job = { id: 7, title: 'Fleet Planner', updated_at: '2027-02-20T09:00:00Z' };
+    const [given, not] =
+      readList('greenhouse', {
+        jobs: [{ ...job, content: '&lt;p&gt;Plan the fleet.&lt;/p&gt;' }, job],
+      }) ?? [];
+    expect(given).toEqual({
+      ...not,
+      posting: [{ markup: '&lt;p&gt;Plan the fleet.&lt;/p&gt;', escaped: true }],
+    });
+    expect(not).not.toHaveProperty('posting');
+  });
+
   it('has its offices from Greenhouse, where its list is given with them', () => {
     const job = { id: 7, title: 'Fleet Planner', location: { name: 'Hybrid' } };
     const offices = (given: unknown) =>

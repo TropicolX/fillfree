@@ -11,7 +11,7 @@ import { Employer, type FeedBoard } from './employer-board';
 const FEED_BOARDS = new Set<string>(['greenhouse', 'lever', 'ashby', 'workable']);
 
 /** An employer's name in a board's address, as words: `northwind-freight` is "Northwind Freight". */
-const shownName = (name: string) =>
+export const shownName = (name: string) =>
   name
     .split(/[-_.\s]+/)
     .filter((word) => word !== '')
