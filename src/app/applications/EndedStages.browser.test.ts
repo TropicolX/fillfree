@@ -1,7 +1,7 @@
 import { createElement, Fragment, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
@@ -348,24 +348,35 @@ describe('what’s ended, along the board’s foot', () => {
     await expect.element(showRejected(1)).toHaveFocus();
   });
 
-  /** The first keyframes of what `part` is on its way by. */
-  const firstOf = (part: Element | null | undefined) =>
-    (part?.getAnimations() ?? []).flatMap((each) =>
-      (each.effect as KeyframeEffect).getKeyframes().slice(0, 1),
-    );
+  /**
+   * Every glide made from now on, by the part it's on, kept as it's made: one that's over has left
+   * `getAnimations`, and on a slow run a press can take twice as long as the glide it starts (702ms
+   * in Firefox, against 320ms).
+   */
+  const keepGlides = () => {
+    const animate = vi.spyOn(Element.prototype, 'animate');
+    return (part: Element | null | undefined) =>
+      animate.mock.results.flatMap((made, at) =>
+        made.type === 'return' && animate.mock.contexts[at] === part ? [made.value] : [],
+      );
+  };
+  const framesOf = (glide: Animation | undefined) =>
+    (glide?.effect as KeyframeEffect | undefined)?.getKeyframes() ?? [];
 
   it('takes a card into its company’s tile from where the card’s own was, and marks it there', async () => {
     await withMotion();
-    await show([...cards(1, 'applied'), ...cards(1, 'rejected')]);
+    // The saved one keeps the board its height once the other's gone.
+    await show([...cards(1, 'saved'), ...cards(1, 'applied'), ...cards(1, 'rejected')]);
     // Held from before, as its name is odd while its count is on its way from one to two.
     const well = wellOf('Rejected 1');
+    const glidesOf = keepGlides();
     const tile = () => well.querySelector('[data-glide="applied0"]');
     const applied = page.getByRole('grid', { name: 'Applied 1' }).getByRole('row');
     const from = applied.element().querySelector('[data-size="card"]')?.getBoundingClientRect();
     await pressInRow(page.getByRole('button', { name: 'Move: Fleet Planner 1' }), 'row');
     await page.getByRole('menuitem', { name: 'Rejected' }).click();
-    await expect.poll(() => tile()?.getAnimations().length).toBeGreaterThan(0);
-    const glide = tile()?.getAnimations()[0];
+    await expect.poll(() => glidesOf(tile()).length).toBeGreaterThan(0);
+    const [glide] = glidesOf(tile());
     glide?.pause();
     if (glide !== undefined) glide.currentTime = 0;
     const at = tile()?.querySelector('[data-size="card"]')?.getBoundingClientRect();
@@ -385,13 +396,14 @@ describe('what’s ended, along the board’s foot', () => {
     const undo = page.getByRole('button', { name: 'Undo' });
     await expect.element(undo).toBeVisible();
     await Promise.all(document.getAnimations().map((each) => each.finished.catch(() => undefined)));
+    const glidesOf = keepGlides();
     await undo.click();
     const back = () =>
       [...document.querySelectorAll('[role="row"]')].find((each) =>
         each.textContent.includes('Fleet Planner 1'),
       );
-    await expect.poll(() => back()?.getAnimations().length).toBeGreaterThan(0);
-    for (const each of back()?.getAnimations() ?? []) {
+    await expect.poll(() => glidesOf(back()).length).toBeGreaterThan(0);
+    for (const each of glidesOf(back())) {
       each.pause();
       each.currentTime = 0;
     }
@@ -411,9 +423,10 @@ describe('what’s ended, along the board’s foot', () => {
     await withMotion();
     await show([...cards(1, 'applied'), ...cards(8, 'rejected')], { height: 600 });
     const well = wellOf('Rejected 8');
+    const glidesOf = keepGlides();
     await showRejected(8).click();
-    await expect.poll(() => well.getAnimations().length).toBe(1);
-    await Promise.all(well.getAnimations().map((each) => each.finished));
+    await expect.poll(() => glidesOf(well).length).toBe(1);
+    await glidesOf(well)[0]?.finished;
     await expect.poll(() => document.documentElement.scrollTop).toBeGreaterThan(0);
     expect(well.getBoundingClientRect().bottom).toBeLessThanOrEqual(600);
   });
@@ -422,46 +435,48 @@ describe('what’s ended, along the board’s foot', () => {
     await withMotion();
     await show([...cards(1, 'applied'), ...cards(8, 'rejected')], { height: 900 });
     const well = wellOf('Rejected 8');
+    const glidesOf = keepGlides();
     await showRejected(8).click();
-    await expect.poll(() => well.getAnimations().length).toBe(1);
-    const [opening] = well.getAnimations();
+    await expect.poll(() => glidesOf(well).length).toBe(1);
+    const [opening] = glidesOf(well);
     opening?.pause();
     if (opening !== undefined) opening.currentTime = 160;
     const half = well.getBoundingClientRect().height;
     expect(half).toBeGreaterThan(61);
 
     (page.getByRole('button', { name: 'Hide Rejected' }).element() as HTMLElement).click();
-    await expect.poll(() => well.getAnimations()[0]).not.toBe(opening);
-    expect(well.getAnimations()).toHaveLength(1);
-    const ways = (well.getAnimations()[0]?.effect as KeyframeEffect).getKeyframes();
-    expect(ways.map((each) => Math.round(parseFloat(String(each['height']))))).toEqual([
-      Math.round(half),
-      60,
-    ]);
+    await expect.poll(() => glidesOf(well).length).toBe(2);
+    expect(opening?.playState).toBe('idle');
+    expect(
+      framesOf(glidesOf(well)[1]).map((each) => Math.round(parseFloat(String(each['height'])))),
+    ).toEqual([Math.round(half), 60]);
   });
 
   it('opens by its height, its cards from their companies, the columns over it giving way', async () => {
     await withMotion();
     await show([...cards(1, 'applied'), ...cards(8, 'rejected')], { height: 900 });
     const well = wellOf('Rejected 8');
+    const glidesOf = keepGlides();
     await showRejected(8).click();
-    await expect.poll(() => well.getAnimations().length).toBe(1);
-    const [first] = firstOf(well);
-    expect(first?.['height']).toBe('60px');
+    await expect.poll(() => glidesOf(well).length).toBe(1);
+    expect(framesOf(glidesOf(well)[0])[0]?.['height']).toBe('60px');
     const rows = page.getByRole('grid', { name: 'Rejected 8' }).getByRole('row').elements();
     // The six with a tile go from it to their places; the two with none come in after.
     const moves = rows.map((row) =>
-      firstOf(row).some((frame) => String(frame['transform']).startsWith('translate(')),
+      glidesOf(row).some((glide) =>
+        String(framesOf(glide)[0]?.['transform']).startsWith('translate('),
+      ),
     );
     expect(moves).toEqual([true, true, true, true, true, true, false, false]);
-    await Promise.all(well.getAnimations().map((each) => each.finished));
+    await glidesOf(well)[0]?.finished;
     const open = well.getBoundingClientRect().height;
     expect(open).toBeGreaterThan(300);
 
     await page.getByRole('button', { name: 'Hide Rejected' }).click();
-    await expect.poll(() => well.getAnimations().length).toBe(1);
-    expect(parseFloat(String(firstOf(well)[0]?.['height']))).toBeCloseTo(open, 0);
-    await Promise.all(well.getAnimations().map((each) => each.finished));
+    await expect.poll(() => glidesOf(well).length).toBe(2);
+    const closing = glidesOf(well)[1];
+    expect(parseFloat(String(framesOf(closing)[0]?.['height']))).toBeCloseTo(open, 0);
+    await closing?.finished;
     expect(well.getBoundingClientRect().height).toBe(60);
   });
 });
