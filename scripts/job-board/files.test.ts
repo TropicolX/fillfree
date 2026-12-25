@@ -120,6 +120,19 @@ describe('the board’s files', () => {
     expect(readdirSync(at())).toContain(file);
   });
 
+  it('can be asked for by any page, and kept for good by the names that change with them', () => {
+    filesOf(many(1));
+    expect(readFileSync(join(folder, 'files', '_headers'), 'utf8')).toBe(
+      [
+        '/*',
+        '  Access-Control-Allow-Origin: *',
+        '/*.gz',
+        '  Cache-Control: public, max-age=31536000, immutable',
+        '',
+      ].join('\n'),
+    );
+  });
+
   it('have no place whose jobs are all gone', () => {
     filesOf([inSweden('1'), job('2', { countries: ['GB'] })]);
     filesOf([inSweden('1')]);
