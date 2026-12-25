@@ -11,6 +11,7 @@ import { sessionMenuSaves } from '../app/panel/menu-saves';
 import { saveRead } from '../app/panel/saving';
 import { keepAwake, type PowerApi } from '../background/awake';
 import { startCalendarReads } from '../background/calendar-reads';
+import { BoardNews, startBoard } from '../background/board';
 import { FeedNews, startFeed } from '../background/feed';
 import { openOnboardingOnInstall } from '../background/first-run';
 import { handSends } from '../background/hand-sends';
@@ -25,6 +26,7 @@ import { queueServices } from '../background/queue-services';
 import { heldNotice, pauseNotice } from '../app/applications/queue-notices';
 import { feedSources } from '../feed/feed';
 import { refresh } from '../feed/refresh';
+import { refreshBoard } from '../job-board/kept';
 import { JobsRepository } from '../jobs/jobs-repository';
 import { PLACE_AND_PAY_TAKE_AT_MOST } from '../jobs/place-and-pay';
 import { postingKeeper } from '../jobs/postings';
@@ -162,6 +164,12 @@ export default defineBackground(() => {
       return undefined;
     },
   });
+  // The job board's files, for the countries the person chose (SPEC 4.3b).
+  const wantBoard = startBoard(browser.alarms, {
+    chosen: () => settings.get('boardPlaces'),
+    refresh: (places) => refreshBoard(getDb(), places),
+  });
+  listen(BoardNews, { boardWanted: async () => ({ reached: await wantBoard() }) });
   // The calendars, read every hour for interviews (SPEC 4.12).
   const reading = calendars({
     settings,
