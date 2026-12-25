@@ -77,14 +77,16 @@ test('the board shows each application in its stage, by its job where the feed h
 
   // Its stages are wider than the page at 700px: the board scrolls sideways, the page doesn't.
   await page.setViewportSize({ width: 700, height: 768 });
-  const sideways = await board.evaluate((section) => {
-    let row = section.querySelector('h3')?.parentElement;
-    while (row !== null && row !== undefined && getComputedStyle(row).overflowX !== 'auto') {
-      row = row.parentElement;
-    }
-    return row !== null && row !== undefined && row.scrollWidth > row.clientWidth;
-  });
-  expect(sideways).toBe(true);
+  const sideways = () =>
+    board.evaluate((section) => {
+      let row = section.querySelector('h3')?.parentElement;
+      while (row !== null && row !== undefined && getComputedStyle(row).overflowX !== 'auto') {
+        row = row.parentElement;
+      }
+      return row !== null && row !== undefined && row.scrollWidth > row.clientWidth;
+    });
+  // Once it has seen how wide it is now.
+  await expect.poll(sideways).toBe(true);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,

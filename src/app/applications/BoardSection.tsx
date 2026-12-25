@@ -20,7 +20,8 @@ import { figure } from '../../lib/written-in';
  * "Your applications" on the Applications page (SPEC 4.11): "Download CSV" at the end of its
  * heading's line, and the ways on while the board runs past an edge, then the tracker's board, each
  * application a card at the one of SPEC's seven stages it stands at: a column for each from Saved to
- * Offer, and under them the two it can end at. Adding, importing and the weekly goal are in the page's head.
+ * Offer, and under them the two it can end at. Adding, importing and the weekly goal are in the
+ * page's head.
  */
 
 /** How long Undo waits for its card to show back in place, in milliseconds. */

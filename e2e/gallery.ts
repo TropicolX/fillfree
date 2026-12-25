@@ -37,23 +37,23 @@ export function contrast(a: string, b: string): number {
  * wider inside, what's in it is cut off there to be scrolled to, and it may run over its parents'
  * padding to the panel's edges: none of that spills. The scroll itself still mustn't poke out of
  * `root`, its parents are let off only as far as it runs past them, and what's in it still
- * mustn't be wider inside than itself.
+ * mustn't be wider inside than itself. Where all of it fits it scrolls nothing, only cutting at its
+ * sides: it runs over the same, and then it mustn't be wider inside than itself either.
  */
 export async function spills(root: Locator, sideways?: Locator): Promise<string[]> {
   const holder = sideways === undefined ? null : await sideways.elementHandle();
   return root.evaluate((container, part) => {
     const edge = container.getBoundingClientRect();
-    const scrolls =
-      part === null
-        ? []
-        : [part, ...part.querySelectorAll('*')].filter((each) =>
-            ['auto', 'scroll'].includes(getComputedStyle(each).overflowX),
-          );
-    // How far the scrolls in an element run past its padding's right edge.
+    const within = part === null ? [] : [part, ...part.querySelectorAll('*')];
+    const having = (...ways: string[]) =>
+      within.filter((each) => ways.includes(getComputedStyle(each).overflowX));
+    const scrolls = having('auto', 'scroll');
+    const cuts = having('auto', 'scroll', 'clip');
+    // How far those in an element run past its padding's right edge.
     const runOver = (element: Element) => {
       const { left } = element.getBoundingClientRect();
       const inner = left + element.clientLeft + element.clientWidth;
-      const past = scrolls
+      const past = cuts
         .filter((each) => each !== element && element.contains(each))
         .map((each) => each.getBoundingClientRect().right - inner);
       return Math.max(0, ...past);
