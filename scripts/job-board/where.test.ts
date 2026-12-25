@@ -13,6 +13,7 @@ describe('whereIn', () => {
     ['Remote - US', ['US']],
     ['Remote, U.S.', ['US']],
     ['Leuven (BE)', ['BE']],
+    ['Roscoff, FR', ['FR']],
     ['DE-Berlin-Tower', ['DE']],
     ['Romania-Timisoara Office', ['RO']],
     ['Pune, IND', ['IN']],
@@ -32,6 +33,9 @@ describe('whereIn', () => {
     ['Sydney, New South Wales', ['AU']],
     ['Washington, D.C.', ['US']],
     ['Texas', ['US']],
+    ['Remote in Texas', ['US']],
+    ['Hackensack, NJ 07601', ['US']],
+    ['Marietta, Georgia', ['US']],
     ['220 Ferry Street, New York, NY 10001', ['US']],
   ])('reads the country from the state in “%s”', (words, expected) => {
     expect(countries(words)).toEqual(expected);
@@ -93,6 +97,11 @@ describe('whereIn', () => {
     ['South America', ['latam']],
   ])('reads the part of the world in “%s”', (words, expected) => {
     expect(whereIn(words).regions).toEqual(expected);
+  });
+
+  it('keeps the EU out of the countries', () => {
+    expect(countries('European Union')).toEqual([]);
+    expect(countries('Remote (US, EU)')).toEqual(['US']);
   });
 
   it('says a small part of the world country by country', () => {
