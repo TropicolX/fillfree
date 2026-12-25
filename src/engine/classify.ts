@@ -145,10 +145,15 @@ const ASKED_OF_YOU = (() => {
   return `(do|did|would|will|are|were) you${how}${want}${how}`;
 })();
 /**
- * After "earn": not something that isn't money, as "the trust of…", "a degree", or "from this
- * course" or from anything else but the job.
+ * After "earn": not something that isn't money, as "the trust of…" or "a degree", nor from
+ * something that isn't the job, as "from your studies". "From your next role" and "from Northwind"
+ * are pay.
  */
-const NOT_MONEY = String.raw`(?! (the|their|our|your|trust|respect|customers|clients|an?(?! (year|month|week|day|hour)\b)|from (this|the|our|these) (?!(role|job|position|work|contract)\b)\w+)\b)`;
+const NOT_MONEY = (() => {
+  const job = String.raw`(role|job|position|work|contract|year|month)\b`;
+  const elsewhere = String.raw`from (it|(this|that|the|our|these|those|your|my) (?!([\w-]+ )?${job})\w+)`;
+  return String.raw`(?! (the|their|our|your|trust|respect|customers|clients|an?(?! (year|month|week|day|hour)\b)|${elsewhere})\b)`;
+})();
 
 /**
  * How each never-guessed question is asked, checked before anything else, so a profile word in one
