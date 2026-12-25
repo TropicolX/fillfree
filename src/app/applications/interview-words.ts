@@ -90,6 +90,35 @@ export function withWords(people: readonly string[], contacts: readonly Contact[
   return `With ${said.length === 0 ? '' : `${said.join(', ')} and `}${last}`;
 }
 
+/** Words a title has for being an interview's, which say nothing of which one. */
+const ANY_INTERVIEW = new Set([
+  'interview',
+  'interviews',
+  'with',
+  'at',
+  'for',
+  'of',
+  'the',
+  'a',
+  'an',
+  'and',
+  'your',
+]);
+
+const wordsOf = (text: string) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+
+/**
+ * Whether an event's title says something its application's name doesn't: "Phone screen" does,
+ * "Deck officer interview, Harbourline" under "Deck Officer · Harbourline" doesn't.
+ */
+export function titleAdds(
+  title: string,
+  application: { title: string; company?: string | undefined },
+): boolean {
+  const said = new Set(wordsOf(`${application.title} ${application.company ?? ''}`));
+  return wordsOf(title).some((word) => !said.has(word) && !ANY_INTERVIEW.has(word));
+}
+
 /** The address to open where `text` is a web address alone, else nothing. */
 export function webAddress(text: string | undefined): string | undefined {
   const trimmed = text?.trim();

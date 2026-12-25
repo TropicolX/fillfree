@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Contact } from '../../tracker/record';
-import { isNext, soonWords, timeWords, webAddress, withWords } from './interview-words';
+import { isNext, soonWords, timeWords, titleAdds, webAddress, withWords } from './interview-words';
 
 /* How an interview's card says when it is, how to get there and who's in it. */
 
@@ -110,6 +110,35 @@ describe('who’s in an interview', () => {
     expect(withWords(['talent@ats.example'], contacts)).toBe('With 1 person');
     expect(withWords(['talent@ats.example', 'panel@ats.example'], contacts)).toBe('With 2 people');
     expect(withWords([], contacts)).toBe('');
+  });
+});
+
+describe('an event’s title under its application’s name', () => {
+  const OFFICER = { title: 'Deck Officer', company: 'Harbourline' };
+
+  it('says nothing more where its words are the job’s, the company’s or any interview’s', () => {
+    for (const title of [
+      'Deck officer interview, Harbourline',
+      'Interview with Harbourline',
+      'HARBOURLINE: Deck Officer',
+      'Interview for the Deck Officer at Harbourline',
+      '',
+      ' - ',
+    ])
+      expect(titleAdds(title, OFFICER), title).toBe(false);
+  });
+
+  it('says more where any word isn’t theirs, in whatever script', () => {
+    for (const title of [
+      'Phone screen',
+      'Harbourline: second interview',
+      'Interview with Ama Mensah, Harbourline',
+      'Entretien, Harbourline',
+      '面接 Harbourline',
+    ])
+      expect(titleAdds(title, OFFICER), title).toBe(true);
+    // With no company known, its name is news.
+    expect(titleAdds('Interview with Harbourline', { title: 'Deck Officer' })).toBe(true);
   });
 });
 

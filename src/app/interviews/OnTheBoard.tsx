@@ -48,7 +48,7 @@ export function OnTheBoard({
   /** What changes a card: its "Get ready", and how it went. */
   changes: CardChanges;
   /** The cards whose "Get ready" is open, by their interviews' ids. */
-  readyOpen: ReadonlySet<string>;
+  readyOpen: ReadonlyMap<string, boolean>;
   /** A card's "Get ready" opened or closed from its own toggle. */
   onReadyOpen: (uid: string, open: boolean) => void;
 }) {
@@ -80,7 +80,7 @@ export function OnTheBoard({
                 changes,
               )}
               afterIt={changes}
-              readyOpen={readyOpen.has(interview.uid)}
+              readyOpen={readyOpen.get(interview.uid) === true}
               onReadyOpen={(open) => {
                 onReadyOpen(interview.uid, open);
               }}

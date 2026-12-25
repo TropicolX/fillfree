@@ -184,11 +184,9 @@ const part = (name: string) => page.getByRole('region', { name });
 /** The head's words, its heading's first. */
 const headText = () => document.querySelector('header')?.textContent;
 const EMPTY = 'no interviews yet.';
+/** What each card in a part says, a step in its "Get ready" being no card. */
 const cards = (name: string) =>
-  part(name)
-    .getByRole('listitem')
-    .elements()
-    .map((each) => each.textContent);
+  [...part(name).element().querySelectorAll('[data-interview]')].map((each) => each.textContent);
 
 describe('the Interviews page', () => {
   it('lists those coming up, the soonest first, then the last 30 days’, the latest first, each naming its application', async () => {
@@ -210,11 +208,19 @@ describe('the Interviews page', () => {
     ).toEqual(['Coming up', 'Past']);
     expect(cards('Coming up')).toEqual([
       `Tomorrow ${timeWords(TOMORROW.interview.start, TOMORROW.interview.end, NOW)}` +
+        // Its title says nothing its application's name doesn't.
         'Fleet Planner\u00a0· Northwind Freight' +
-        'Northwind Freight: Fleet Planner interview' +
         'With Ama Mensah' +
         'Join the call' +
-        'Get ready, 0 of 6 done',
+        'Get ready, 0 of 6 done' +
+        // The next one's steps show by themselves.
+        'Read the posting again' +
+        'Reread what you sent themWhat you told them' +
+        'Look up who you’re meeting' +
+        'Pick two stories that fitStories' +
+        'Write two questions to ask them' +
+        'Test the call link' +
+        'Add a stepAdd',
       `In\u00a04\u00a0days ${timeWords(LATER.interview.start, LATER.interview.end, NOW)}` +
         'Harbour Pilot' +
         'Pilotage assessment' +
@@ -1197,17 +1203,15 @@ const readyOf = (name: string, title: string) =>
   onCard(name, title).getByRole('button', { name: /^Get ready/ });
 
 describe('“Get ready”', () => {
-  it('is on a card coming up on an application, opening its steps under it and closing them, and not on one past or off the board', async () => {
+  it('is on a card coming up on an application, the next one’s steps open under it and a later one’s as it’s pressed, and not on one past or off the board', async () => {
     const store = readying([TOMORROW, LATER, YESTERDAY], { unplaced: [SCREEN] });
     show(store.live, { changes: store.changes });
 
-    const tomorrow = onCard('Coming up', 'Fleet Planner interview');
-    const toggle = readyOf('Coming up', 'Fleet Planner interview');
-    await expect.element(toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(tomorrow.getByRole('checkbox').elements()).toHaveLength(0);
-    await toggle.click();
-
+    const tomorrow = onCard('Coming up', 'Fleet Planner');
+    const toggle = readyOf('Coming up', 'Fleet Planner');
     await expect.element(toggle).toHaveAttribute('aria-expanded', 'true');
+    // Open, but focus stays where it was: the page opened them, not the person.
+    expect(document.activeElement).toBe(document.body);
     expect(
       tomorrow
         .getByRole('checkbox')
@@ -1230,7 +1234,12 @@ describe('“Get ready”', () => {
       .element(tomorrow.getByRole('link', { name: 'Stories' }))
       .toHaveAttribute('href', '#/stories');
     // Each opens on its own; with no call, no "Test the call link".
-    await readyOf('Coming up', 'Pilotage assessment').click();
+    const later = readyOf('Coming up', 'Pilotage assessment');
+    await expect.element(later).toHaveAttribute('aria-expanded', 'false');
+    expect(
+      onCard('Coming up', 'Pilotage assessment').getByRole('checkbox').elements(),
+    ).toHaveLength(0);
+    await later.click();
     expect(
       onCard('Coming up', 'Pilotage assessment').getByRole('checkbox').elements(),
     ).toHaveLength(5);
@@ -1249,21 +1258,73 @@ describe('“Get ready”', () => {
     ).toHaveLength(0);
   });
 
+  it('opens the next one’s once: closed, or with its last step ticked, it stays as it is while more is read', async () => {
+    const store = readying([TOMORROW, LATER]);
+    show(store.live, { changes: store.changes });
+    const toggle = readyOf('Coming up', 'Fleet Planner');
+    await expect.element(toggle).toHaveAttribute('aria-expanded', 'true');
+    await toggle.click();
+    await expect.element(toggle).toHaveAttribute('aria-expanded', 'false');
+    // Read again, as a tick from another tab is.
+    await store.changes.tick('tomorrow', 'posting', true);
+    await expect.element(toggle).toHaveTextContent('Get ready, 1 of 6 done');
+    await expect.element(toggle).toHaveAttribute('aria-expanded', 'false');
+
+    await toggle.click();
+    for (const step of ['sent', 'people', 'stories', 'questions', 'call'])
+      await store.changes.tick('tomorrow', step, true);
+    await expect.element(toggle).toHaveTextContent('Get ready, 6 of 6 done');
+    await expect.element(toggle).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('opens nothing where the next one’s steps are all done, and opens the next one’s where a read finds one sooner', async () => {
+    const all = ['posting', 'sent', 'people', 'stories', 'questions', 'call'];
+    const ready = { ...TOMORROW, interview: { ...TOMORROW.interview, ready: all } };
+    const read = (listed: readonly Listed[]): InterviewsRead => ({
+      listed,
+      unplaced: [],
+      applications: [],
+      calendars: 1,
+    });
+    const found = changing(read([ready, LATER]));
+    show(found.live);
+    await expect
+      .element(readyOf('Coming up', 'Fleet Planner'))
+      .toHaveAttribute('aria-expanded', 'false');
+    expect(page.getByRole('checkbox').elements()).toHaveLength(0);
+
+    const tonight: Listed = {
+      ...LATER,
+      interview: interview('tonight', {
+        recordId: 'a2',
+        title: 'Harbour tour',
+        start: at(12, 19),
+        end: at(12, 20),
+      }),
+    };
+    found.set(read([ready, LATER, tonight]));
+    await expect
+      .element(readyOf('Coming up', 'Harbour tour'))
+      .toHaveAttribute('aria-expanded', 'true');
+    await expect
+      .element(readyOf('Coming up', 'Pilotage assessment'))
+      .toHaveAttribute('aria-expanded', 'false');
+  });
+
   it('ticks a step as it’s kept, the toggle counting it, and unticks it', async () => {
     const store = readying([TOMORROW]);
     show(store.live, { changes: store.changes });
-    await readyOf('Coming up', 'Fleet Planner interview').click();
     const posting = page.getByRole('checkbox', { name: 'Read the posting again' });
 
     await page.getByText('Read the posting again').click();
     expect(store.done).toEqual(['tick tomorrow posting']);
     await expect.element(posting).toBeChecked();
     await expect
-      .element(readyOf('Coming up', 'Fleet Planner interview'))
+      .element(readyOf('Coming up', 'Fleet Planner'))
       .toHaveTextContent('Get ready, 1 of 6 done');
     await page.getByText('Pick two stories that fit').click();
     await expect
-      .element(readyOf('Coming up', 'Fleet Planner interview'))
+      .element(readyOf('Coming up', 'Fleet Planner'))
       .toHaveTextContent('Get ready, 2 of 6 done');
 
     await page.getByText('Read the posting again').click();
@@ -1275,18 +1336,17 @@ describe('“Get ready”', () => {
     await expect.element(posting).not.toBeChecked();
     await expect.element(posting).toHaveFocus();
     await expect
-      .element(readyOf('Coming up', 'Fleet Planner interview'))
+      .element(readyOf('Coming up', 'Fleet Planner'))
       .toHaveTextContent('Get ready, 1 of 6 done');
   });
 
   it('says so under the steps where a tick isn’t kept, the box as it was, and logs why', async () => {
     const store = readying([TOMORROW], { fail: 1 });
     show(store.live, { changes: store.changes });
-    await readyOf('Coming up', 'Fleet Planner interview').click();
     const posting = page.getByRole('checkbox', { name: 'Read the posting again' });
 
     await page.getByText('Read the posting again').click();
-    const tomorrow = onCard('Coming up', 'Fleet Planner interview');
+    const tomorrow = onCard('Coming up', 'Fleet Planner');
     await expect
       .element(tomorrow.getByRole('alert'))
       .toHaveTextContent('fillfree couldn’t save your checklist. Try again.');
@@ -1306,8 +1366,7 @@ describe('“Get ready”', () => {
   it('adds a step of their own after the steps it gives, Enter keeping focus in the field, counted and ticked as the others', async () => {
     const store = readying([TOMORROW]);
     show(store.live, { changes: store.changes });
-    await readyOf('Coming up', 'Fleet Planner interview').click();
-    const tomorrow = onCard('Coming up', 'Fleet Planner interview');
+    const tomorrow = onCard('Coming up', 'Fleet Planner');
     const field = tomorrow.getByRole('textbox', { name: 'Add a step' });
 
     // Nothing written, nothing added.
@@ -1341,12 +1400,12 @@ describe('“Get ready”', () => {
         'Iron a shirt',
       ]);
     await expect
-      .element(readyOf('Coming up', 'Fleet Planner interview'))
+      .element(readyOf('Coming up', 'Fleet Planner'))
       .toHaveTextContent('Get ready, 0 of 8 done');
     await tomorrow.getByText('Iron a shirt').click();
     expect(store.done).toContain('tick tomorrow own-2');
     await expect
-      .element(readyOf('Coming up', 'Fleet Planner interview'))
+      .element(readyOf('Coming up', 'Fleet Planner'))
       .toHaveTextContent('Get ready, 1 of 8 done');
   });
 
@@ -1357,8 +1416,7 @@ describe('“Get ready”', () => {
     }));
     const store = readying([{ ...TOMORROW, interview: { ...TOMORROW.interview, own } }]);
     show(store.live, { changes: store.changes });
-    await readyOf('Coming up', 'Fleet Planner interview').click();
-    const tomorrow = onCard('Coming up', 'Fleet Planner interview');
+    const tomorrow = onCard('Coming up', 'Fleet Planner');
 
     await userEvent.fill(tomorrow.getByRole('textbox', { name: 'Add a step' }), 'Step 20');
     await userEvent.keyboard('{Enter}');
@@ -1374,8 +1432,7 @@ describe('“Get ready”', () => {
     const held = Promise.withResolvers<undefined>();
     const store = readying([TOMORROW], { fail: 1, refuse: 1, held: held.promise });
     show(store.live, { changes: store.changes });
-    await readyOf('Coming up', 'Fleet Planner interview').click();
-    const tomorrow = onCard('Coming up', 'Fleet Planner interview');
+    const tomorrow = onCard('Coming up', 'Fleet Planner');
     const field = tomorrow.getByRole('textbox', { name: 'Add a step' });
 
     await userEvent.fill(field, 'Print the portfolio');
@@ -1423,7 +1480,7 @@ describe('“Get ready”', () => {
         ready: ['own-2'],
       },
     };
-    const card = () => onCard('Coming up', 'Fleet Planner interview');
+    const card = () => onCard('Coming up', 'Fleet Planner');
     const box = (name: string) => card().getByRole('checkbox', { name });
     const menu = async (words: string, item: 'Edit' | 'Delete') => {
       await card()
@@ -1437,13 +1494,12 @@ describe('“Get ready”', () => {
         .elements()
         .slice(6)
         .map((each) => each.closest('label')?.textContent);
-    const open = async (store: ReturnType<typeof readying>) => {
+    const open = (store: ReturnType<typeof readying>) => {
       show(store.live, { changes: store.changes });
-      await readyOf('Coming up', 'Fleet Planner interview').click();
     };
 
-    it('has a menu on each of theirs and none on the steps it gives', async () => {
-      await open(readying([OWN]));
+    it('has a menu on each of theirs and none on the steps it gives', () => {
+      open(readying([OWN]));
 
       expect(
         card()
@@ -1455,7 +1511,7 @@ describe('“Get ready”', () => {
 
     it('edits one in its place, Enter saving it as it’s kept with focus back on its box', async () => {
       const store = readying([OWN]);
-      await open(store);
+      open(store);
 
       await menu('Print the portfolio', 'Edit');
       const field = card().getByRole('textbox', { name: 'Step' });
@@ -1471,7 +1527,7 @@ describe('“Get ready”', () => {
 
     it('leaves one as it was with Escape, Cancel, or Save with nothing changed, focus back on its box, and asks for words where there are none', async () => {
       const store = readying([OWN]);
-      await open(store);
+      open(store);
       const field = card().getByRole('textbox', { name: 'Step' });
 
       await menu('Iron a shirt', 'Edit');
@@ -1498,7 +1554,7 @@ describe('“Get ready”', () => {
 
     it('deletes one, focus going to the one after it, “Undo” putting it back where it stood, ticked as it was, with focus on it', async () => {
       const store = readying([OWN]);
-      await open(store);
+      open(store);
 
       await menu('Iron a shirt', 'Delete');
       await expect.element(toasts()).toHaveTextContent('Step deleted.Undo');
@@ -1506,7 +1562,7 @@ describe('“Get ready”', () => {
       await expect.element(box('Book a taxi')).toHaveFocus();
       expect(theirs()).toEqual(['Print the portfolio', 'Book a taxi']);
       await expect
-        .element(readyOf('Coming up', 'Fleet Planner interview'))
+        .element(readyOf('Coming up', 'Fleet Planner'))
         .toHaveTextContent('Get ready, 0 of 8 done');
 
       await toasts().getByRole('button', { name: 'Undo' }).click();
@@ -1515,12 +1571,12 @@ describe('“Get ready”', () => {
       await expect.element(box('Iron a shirt')).toBeChecked();
       expect(theirs()).toEqual(['Print the portfolio', 'Iron a shirt', 'Book a taxi']);
       await expect
-        .element(readyOf('Coming up', 'Fleet Planner interview'))
+        .element(readyOf('Coming up', 'Fleet Planner'))
         .toHaveTextContent('Get ready, 1 of 9 done');
     });
 
     it('sends focus to the one before where the last is deleted, then to “Add a step”', async () => {
-      await open(readying([OWN]));
+      open(readying([OWN]));
 
       await menu('Book a taxi', 'Delete');
       await expect.element(box('Iron a shirt')).toHaveFocus();
@@ -1532,7 +1588,7 @@ describe('“Get ready”', () => {
 
     it('says nothing and offers no “Undo” where one is gone already as it’s deleted', async () => {
       const store = readying([OWN], { gone: ['own-2'] });
-      await open(store);
+      open(store);
 
       await menu('Iron a shirt', 'Delete');
       await expect.element(box('Book a taxi')).toHaveFocus();
@@ -1543,7 +1599,7 @@ describe('“Get ready”', () => {
 
     it('says so where an edit isn’t kept, opening it again with what was written, and logs why', async () => {
       const store = readying([OWN], { breaks: { edit: 1 } });
-      await open(store);
+      open(store);
 
       await menu('Print the portfolio', 'Edit');
       const field = card().getByRole('textbox', { name: 'Step' });
@@ -1568,7 +1624,7 @@ describe('“Get ready”', () => {
 
     it('says so where a delete isn’t kept, the step staying, and logs why', async () => {
       const store = readying([OWN], { breaks: { delete: 1 } });
-      await open(store);
+      open(store);
 
       await menu('Iron a shirt', 'Delete');
       await expect
@@ -1586,7 +1642,7 @@ describe('“Get ready”', () => {
 
     it('says so in a toast where “Undo” can’t put one back, and “Undo” tries again', async () => {
       const store = readying([OWN], { breaks: { restore: 1 } });
-      await open(store);
+      open(store);
 
       await menu('Iron a shirt', 'Delete');
       await toasts().getByRole('button', { name: 'Undo' }).click();
@@ -1800,7 +1856,8 @@ describe('“What to remember”', () => {
     // Under what they chose, on a later visit.
     await expect.element(rememberIn('Phone screen')).toHaveValue('Bring the fleet plan.');
     expect(pastCard('Phone screen').element().textContent).toMatch(/Went wellChange.*What to/u);
-    expect(part('Coming up').getByRole('textbox').elements()).toHaveLength(0);
+    // Not on one coming up, whose one box adds a step to get ready.
+    await expect.element(part('Coming up').getByRole('textbox')).toHaveAccessibleName('Add a step');
 
     await userEvent.type(box, 'Ask about the rota');
     await expect
@@ -1923,12 +1980,12 @@ describe('the Interviews head', () => {
     );
   });
 
-  it('“Get ready for it” opens the next one’s “Get ready”, focus on its first box, and again once it’s closed', async () => {
+  it('“Get ready for it” takes focus to the next one’s first step left, opening its “Get ready” again once it’s closed', async () => {
     const store = readying([LATER, TOMORROW]);
     show(store.live, { changes: store.changes });
 
-    const tomorrow = onCard('Coming up', 'Fleet Planner interview');
-    const toggle = readyOf('Coming up', 'Fleet Planner interview');
+    const tomorrow = onCard('Coming up', 'Fleet Planner');
+    const toggle = readyOf('Coming up', 'Fleet Planner');
     await page.getByRole('button', { name: 'Get ready for it' }).click();
 
     await expect.element(tomorrow.getByRole('checkbox').first()).toHaveFocus();
@@ -1938,10 +1995,15 @@ describe('the Interviews head', () => {
       onCard('Coming up', 'Pilotage assessment').getByRole('checkbox').elements(),
     ).toHaveLength(0);
 
+    // The first two done, the third is where they are.
+    await store.changes.tick('tomorrow', 'posting', true);
+    await store.changes.tick('tomorrow', 'sent', true);
     await toggle.click();
     await expect.element(toggle).toHaveAttribute('aria-expanded', 'false');
     await page.getByRole('button', { name: 'Get ready for it' }).click();
-    await expect.element(tomorrow.getByRole('checkbox').first()).toHaveFocus();
+    await expect
+      .element(tomorrow.getByRole('checkbox', { name: 'Look up who you’re meeting' }))
+      .toHaveFocus();
   });
 
   it('fills the next one’s bar a step at a time as they’re ticked, then: ready', async () => {
@@ -1955,7 +2017,7 @@ describe('the Interviews head', () => {
     expect(segments()).toEqual(Array<string>(6).fill('upcoming'));
 
     await page.getByRole('button', { name: 'Get ready for it' }).click();
-    const tomorrow = onCard('Coming up', 'Fleet Planner interview');
+    const tomorrow = onCard('Coming up', 'Fleet Planner');
     const box = (step: string) => tomorrow.getByRole('checkbox', { name: step });
     const tick = (step: string) => tomorrow.getByText(step, { exact: true }).click();
     await tick('Read the posting again');
@@ -1987,11 +2049,11 @@ describe('the Interviews head', () => {
     await expect.poll(headText).toContain('Ready for it');
 
     await page.getByRole('button', { name: 'Look it over' }).click();
-    const tomorrow = onCard('Coming up', 'Fleet Planner interview');
+    const tomorrow = onCard('Coming up', 'Fleet Planner');
     await expect.element(tomorrow.getByRole('checkbox').first()).toHaveFocus();
     await expect.element(tomorrow.getByRole('checkbox').first()).toBeChecked();
     await expect
-      .element(readyOf('Coming up', 'Fleet Planner interview'))
+      .element(readyOf('Coming up', 'Fleet Planner'))
       .toHaveAttribute('aria-expanded', 'true');
   });
 });
