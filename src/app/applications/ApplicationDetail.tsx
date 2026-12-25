@@ -46,7 +46,7 @@ import { DOT } from '../../lib/text';
 
 /** No interviews, where the page isn't given a way to read them: the same list each read. */
 const NONE: readonly KeptInterview[] = [];
-const NO_INTERVIEWS: Live<readonly KeptInterview[]> = {
+const NO_INTERVIEWS: Live<readonly KeptInterview[] | undefined> = {
   subscribe: () => () => undefined,
   value: () => NONE,
 };
@@ -69,7 +69,7 @@ export function ApplicationDetail({
   /** Each application, kept read by its id (`applicationView`). */
   application: (id: string) => Live<Reading>;
   /** Each application's interviews, kept read by its id (`interviewsView`). */
-  interviews?: ((id: string) => Live<readonly KeptInterview[]>) | undefined;
+  interviews?: ((id: string) => Live<readonly KeptInterview[] | undefined>) | undefined;
   /** What changes an interview's card ("Get ready", "How did it go?"). */
   interviewChanges?: CardChanges | undefined;
   /** Its title, which takes focus as it opens from the board. */
@@ -122,6 +122,11 @@ export function ApplicationDetail({
     );
   }
   const back = { href: hrefOf('applications'), words: 'Back to your applications' };
+  const moveTo = (record: ApplicationRecord, to: Stage) => {
+    // Set by a move alone, so Undo changes the track with nothing drawn.
+    setReached(goesFurther(record.stage, to) ? to : undefined);
+    void moveCard(moving, id, to, { say: showToast, settled: () => undefined });
+  };
   // One head, and one title in it, while it's read and once it is, so focus given the title as
   // the page opens stays.
   const head =
@@ -145,9 +150,7 @@ export function ApplicationDetail({
             now,
             reached,
             onMove: (to) => {
-              // Set by a move alone, so Undo changes the track with nothing drawn.
-              setReached(goesFurther(reading.record.stage, to) ? to : undefined);
-              void moveCard(moving, id, to, { say: showToast, settled: () => undefined });
+              moveTo(reading.record, to);
             },
           });
   return (
@@ -159,16 +162,21 @@ export function ApplicationDetail({
       {reading !== 'gone' && (
         <div className={styles['detail']}>
           <ApplicationParts
-            record={reading?.record}
+            // Its interviews are read too before it's shown: one coming is what's next, and one
+            // with no word since its last is said to have gone quiet.
+            record={interviewsKept === undefined ? undefined : reading?.record}
             of={reading && cardOf(reading.record, reading.job)}
             now={now}
             changes={changes}
-            interviews={interviewsKept}
+            interviews={interviewsKept ?? NONE}
             interviewChanges={interviewChanges}
             opened={asked === 'told' ? 'told' : undefined}
             found={found}
             look={look}
             writing={writing}
+            onReject={() => {
+              if (reading !== undefined) moveTo(reading.record, 'rejected');
+            }}
             onDelete={
               onDelete === undefined || reading === undefined
                 ? undefined

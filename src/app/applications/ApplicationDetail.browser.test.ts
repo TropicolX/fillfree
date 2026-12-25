@@ -156,7 +156,7 @@ function show({
 }: {
   records?: readonly ApplicationRecord[];
   application?: (id: string) => Live<Reading>;
-  interviews?: (id: string) => Live<readonly KeptInterview[]>;
+  interviews?: (id: string) => Live<readonly KeptInterview[] | undefined>;
   interviewChanges?: CardChanges;
   moving?: Moving;
   changes?: ApplicationChanges;
