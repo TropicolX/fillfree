@@ -53,23 +53,24 @@ function whereOf({
   return { countries, regions, remote, places: remote || offices.length === 0 ? said : offices };
 }
 
+/** A job a company's board lists, with what its posting says worked out. */
+export function workedOut(listed: Listed, company: string): BoardJob {
+  const { job, title, place, posting = [] } = listed;
+  const parts = readPosting(posting);
+  const asks = asksOf({ title, company, place }, parts);
+  return {
+    job,
+    title,
+    ...whereOf(listed),
+    ...factsOf(listed),
+    ...supportIn(title, parts),
+    ...(asks && { asks }),
+  };
+}
+
 /** The software jobs among those a company's board lists. */
 export const softwareJobs = (listed: readonly Listed[], company: string): BoardJob[] =>
-  listed
-    .filter(({ title }) => isSoftware(title))
-    .map((one) => {
-      const { job, title, place, posting = [] } = one;
-      const parts = readPosting(posting);
-      const asks = asksOf({ title, company, place }, parts);
-      return {
-        job,
-        title,
-        ...whereOf(one),
-        ...factsOf(one),
-        ...supportIn(title, parts),
-        ...(asks && { asks }),
-      };
-    });
+  listed.filter(({ title }) => isSoftware(title)).map((one) => workedOut(one, company));
 
 /**
  * An employer's own key among all of them. A name on Lever's EU instance can be another employer's
@@ -90,14 +91,14 @@ export interface Collected {
   failed: ReadonlyMap<string, string>;
 }
 
-/** What an employer's board lists, and what the employer is called, or why there's none to give. */
+/**
+ * An employer's software jobs from its board, and what the employer is called where its list says,
+ * or why there's none to give.
+ */
 async function read(
   { board, name, eu, company }: OnBoard & { company?: string | undefined },
   ask: Ask,
-): Promise<
-  | { listed: Listed[]; company: string; said: string | undefined }
-  | Exclude<Answer, { kind: 'answered' }>
-> {
+): Promise<{ jobs: BoardJob[]; said: string | undefined } | Exclude<Answer, { kind: 'answered' }>> {
   const at = listAt(board, name, eu === true);
   if (at === undefined) return { kind: 'failed', why: 'no list to ask for' };
   // Greenhouse gives a job's posting and its offices only when asked.
@@ -106,7 +107,7 @@ async function read(
   const listed = readList(board, answer.data);
   if (listed === undefined) return { kind: 'failed', why: 'a list in another shape' };
   const said = namedInList(answer.data);
-  return { listed, company: said ?? company ?? shownName(name), said };
+  return { jobs: softwareJobs(listed, said ?? company ?? shownName(name)), said };
 }
 
 /** A board's jobs as they are now, each with when it was first read there. */
@@ -118,15 +119,17 @@ function sinceFound(jobs: readonly BoardJob[], last: Held | undefined, now: numb
   });
 }
 
-/** What a board holds now, from the jobs it lists and what it held the last time. */
-export const heldNow = (
-  listed: readonly Listed[],
-  company: string,
-  last: Held | undefined,
-  now: number,
-): Held => ({ readAt: now, jobs: sinceFound(softwareJobs(listed, company), last, now) });
+/** What a board holds now, from its software jobs and what it held the last time. */
+export const heldNow = (jobs: readonly BoardJob[], last: Held | undefined, now: number): Held => ({
+  readAt: now,
+  jobs: sinceFound(jobs, last, now),
+});
 
-/** Reads each employer's board, keeping what it held before where it can't be read. */
+/**
+ * Reads each employer's board, keeping what it held before where it can't be read. Each is worked
+ * out as it answers: the lists of thousands, with every posting in them, don't fit in memory, and
+ * nor do the pages their postings are read with, which are let go only between one turn and the next.
+ */
 export async function collect(
   employers: readonly (OnBoard & { company?: string | undefined })[],
   before: ReadonlyMap<string, Held>,
@@ -141,8 +144,8 @@ export async function collect(
   const gone: string[] = [];
   const failed = new Map<string, string>();
   for (const { key, came } of answers) {
-    if ('listed' in came) {
-      held.set(key, heldNow(came.listed, came.company, before.get(key), now));
+    if ('jobs' in came) {
+      held.set(key, heldNow(came.jobs, before.get(key), now));
       if (came.said !== undefined) companies.set(key, came.said);
     } else if (came.kind === 'gone') gone.push(key);
     else {
