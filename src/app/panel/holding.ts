@@ -54,7 +54,7 @@ export function holding(
       ? {}
       : {
           sort: (question, application) =>
-            held() ? Promise.resolve(undefined) : sort(question, application),
+            held() ? Promise.resolve('held') : sort(question, application),
         }),
     ...(match === undefined
       ? {}

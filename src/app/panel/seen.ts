@@ -310,11 +310,12 @@ export interface PanelServices {
   ways?: (question: string, application?: UsageApplication) => Promise<Ways>;
   /**
    * The kind of an open question whose wording doesn't say it, or asks a fact, and its taps, from
-   * their AI in one request (SPEC 4.14; `sortQuestion`): nothing where there's no AI, it's held, or
-   * the request fails, and its own card then asks it with an empty box. Left out, none is ever
-   * sorted. Its request is logged against the application, as the views' is.
+   * their AI in one request (SPEC 4.14; `sortQuestion`): nothing where there's no AI or the request
+   * fails, and its own card then asks it with an empty box, and `held` where their AI is held, so
+   * it can be read once it's let go. Left out, none is ever sorted. Its request is logged against
+   * the application, as the views' is.
    */
-  sort?: (question: string, application?: UsageApplication) => Promise<Sorted | undefined>;
+  sort?: (question: string, application?: UsageApplication) => Promise<Sorted | 'held' | undefined>;
   /**
    * Each of a form's questions that a question of an answer kept before asks the same as, to that
    * question, from their AI in one request, questions only (`matchKept`; DESIGN 7, "Earlier

@@ -39,16 +39,17 @@ export function sorting(
 ) {
   // By application, then by question: none while it's asked.
   const heard = new Map<string, Map<string, Heard | undefined>>();
-  const hereOf = ({ tabId, title }: { tabId: number; title: string }) => {
-    const at = JSON.stringify([tabId, title]);
+  const atOf = ({ tabId, title }: { tabId: number; title: string }) =>
+    JSON.stringify([tabId, title]);
+  const hereOf = (where: { tabId: number; title: string }) => {
+    const at = atOf(where);
     const here = heard.get(at) ?? new Map<string, Heard | undefined>();
     heard.set(at, here);
     return here;
   };
-  // The questions the last look at each application left to be read as their cards show.
-  const waiting = new Map<string, () => void>();
-  const placeOf = ({ tabId, title }: { tabId: number; title: string }, id: string) =>
-    JSON.stringify([tabId, title, id]);
+  // The questions the last look at each application left to be read as their cards show, by their
+  // fields' IDs.
+  const waiting = new Map<string, Map<string, () => void>>();
 
   function read(where: Where, { id, question }: Card): void {
     const here = hereOf(where);
@@ -57,6 +58,11 @@ export function sorting(
     void sort(question, applicationAt(where.address, where.title))
       .catch(() => undefined)
       .then((said) => {
+        // Held as it was asked, it never went to their AI: it's read once they let it.
+        if (said === 'held') {
+          here.delete(question);
+          return;
+        }
         here.set(question, { said, aside: shown(where.tabId, where.title) === id });
         again(where);
       });
@@ -108,6 +114,9 @@ export function sorting(
       canHear: boolean,
     ): Record<string, OwnTaps> {
       const taps: Record<string, OwnTaps> = {};
+      // Only what this look leaves is read as its card shows: nothing where their AI is held since.
+      const left = new Map<string, () => void>();
+      waiting.set(atOf(where), left);
       if (sort === undefined || !canHear) return taps;
       const onResume = compared(flat(resume));
       for (const card of cards) {
@@ -118,7 +127,7 @@ export function sorting(
         const here = hereOf(where);
         if (step.field.required) read(where, card);
         if (!here.has(card.question)) {
-          waiting.set(placeOf(where, card.id), () => {
+          left.set(card.id, () => {
             read(where, card);
           });
           taps[card.id] = { is: 'unread' };
@@ -144,9 +153,9 @@ export function sorting(
 
     /** Reads an optional question as its card shows, once. */
     readCard: (where: { tabId: number; title: string }, id: string): void => {
-      const at = placeOf(where, id);
-      waiting.get(at)?.();
-      waiting.delete(at);
+      const left = waiting.get(atOf(where));
+      left?.get(id)?.();
+      left?.delete(id);
     },
   };
 }
