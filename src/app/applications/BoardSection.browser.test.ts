@@ -799,25 +799,28 @@ describe('the tracker’s board', () => {
     await expectReportIt('E153', 'applications');
   });
 
-  it('shows nothing under the head till the queue, the board and the goal are read, then all of it in its place', async () => {
-    const goal = Promise.withResolvers<number | null>();
-    const { put } = show(undefined, [sent], {
-      goal: { read: () => goal.promise, keep: unused },
-    });
-    const loading = page.getByLabelText('Loading your applications');
+  it('shows no queue till the board is read, as the head grows with it, then both in their places', async () => {
+    const { put } = show(undefined, [sent]);
     const queue = page.getByRole('region', { name: 'Applying for you' });
-    await expect.element(loading).toBeVisible();
+    await expect.element(page.getByLabelText('Loading your applications')).toBeVisible();
     await expect.element(queue).not.toBeInTheDocument();
     await expect.element(page.getByText('no applications yet.')).not.toBeInTheDocument();
 
     put(BOARD);
-    await expect.element(loading).toBeVisible();
-    await expect.element(queue).not.toBeInTheDocument();
-
-    goal.resolve(null);
     await expect.element(queue).toBeVisible();
     await expect.element(page.getByRole('region', { name: 'Your applications 4' })).toBeVisible();
-    await expect.element(page.getByText('Set a weekly goal')).toBeVisible();
-    await expect.element(loading).not.toBeInTheDocument();
+    await expect.element(page.getByLabelText('Loading your applications')).not.toBeInTheDocument();
+  });
+
+  it('shows none of it till the weekly goal in the head is read', async () => {
+    const goal = Promise.withResolvers<number | null>();
+    show(BOARD, [sent], { goal: { read: () => goal.promise, keep: unused } });
+    const board = page.getByRole('region', { name: 'Your applications 4' });
+    await expect.element(page.getByLabelText('Loading your applications')).toBeVisible();
+    await expect.element(board).not.toBeInTheDocument();
+
+    goal.resolve(null);
+    await expect.element(board).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Set a weekly goal' })).toBeVisible();
   });
 });
