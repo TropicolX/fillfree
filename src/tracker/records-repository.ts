@@ -258,7 +258,10 @@ const sameJob = (one: Posting, other: Posting | undefined) =>
   other.job === one.job &&
   other.eu === one.eu;
 
-/** The tracker's records, one an application's page, however often it's filled. */
+/**
+ * The tracker's records, one an application, however often it's filled and whichever of its job's
+ * pages it's at: its posting, its form, or the page that thanks them (`keptFor`).
+ */
 export class RecordsRepository extends EntityRepository<ApplicationRecord, RecordInput> {
   private readonly totals: Totals;
   private readonly settings: SettingsRepository;
@@ -271,8 +274,8 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
 
   /**
    * Keeps what's known of the application at a page: a new record, or the one already kept for
-   * that page, with what's known now in place of what was. Where it stands and when it was sent
-   * stay as they were unless they're said.
+   * it, with what's known now in place of what was, but the page it was kept at. Where it stands
+   * and when it was sent stay as they were unless they're said.
    */
   async keep(input: RecordAtPage): Promise<ApplicationRecord> {
     // A key passed as nothing says nothing: it never puts a kept value back to its default.
@@ -281,11 +284,15 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
     ) as RecordAtPage;
     const address = pageOf(said.address);
     const { before, after } = await this.table.db.transaction('rw', this.table, async () => {
-      const kept = await this.table.where('address').equals(address).first();
+      const kept = await this.keptFor(address);
       const after =
         kept === undefined
           ? await this.create({ ...said, address })
-          : await this.update(kept.id, (current) => ({ ...current, ...said, address }));
+          : await this.update(kept.id, (current) => ({
+              ...current,
+              ...said,
+              address: current.address ?? address,
+            }));
       return { before: kept, after: await this.marked(kept, after) };
     });
     await this.counted(before, after);
@@ -295,7 +302,7 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
   /**
    * Keeps an answer filled in with fillfree's side panel in the record of its application (SPEC
    * 4.11: "applications made through the extension are added automatically"): a new record,
-   * filled by the panel, where its page has none; else the one kept, with this answer in place of
+   * filled by the panel, where none is kept for it; else the one kept, with this answer in place of
    * one to the same question, or after the rest. Nothing else on it changes. Who filled it stays,
    * so an application the agent sent still counts toward its daily cap; one saved before anything
    * was filled is now the panel's.
@@ -306,7 +313,7 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
   ): Promise<ApplicationRecord> {
     const page = pageOf(address);
     return this.table.db.transaction('rw', this.table, async () => {
-      const kept = await this.table.where('address').equals(page).first();
+      const kept = await this.keptFor(page);
       if (kept === undefined) {
         return this.create({ address: page, title, by: 'panel', answers: [answered] });
       }
@@ -354,7 +361,7 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
   async sentByThem(address: string): Promise<ApplicationRecord | undefined> {
     const page = pageOf(address);
     const { before, after } = await this.table.db.transaction('rw', this.table, async () => {
-      const kept = await this.table.where('address').equals(page).first();
+      const kept = await this.keptFor(page);
       if (kept === undefined || kept.sentAt !== undefined) return { before: kept, after: kept };
       const after = await this.update(kept.id, (current) => ({
         ...current,
@@ -384,8 +391,7 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
   }: { address: string; title: string } & Partial<Held>): Promise<SentByHand> {
     const page = pageOf(address);
     const done = await this.table.db.transaction('rw', this.table, async () => {
-      const kept =
-        (await this.table.where('address').equals(page).first()) ?? (await this.forPostingAt(page));
+      const kept = await this.keptFor(page);
       const at = this.now();
       if (kept === undefined) {
         const input = { address: page, title: title.trim().slice(0, 300), documents, answers };
@@ -421,9 +427,7 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
     const page = address === undefined ? undefined : pageOf(address);
     const result = await this.table.db.transaction('rw', this.table, async () => {
       if (page !== undefined) {
-        const kept =
-          (await this.table.where('address').equals(page).first()) ??
-          (await this.forPostingAt(page));
+        const kept = await this.keptFor(page);
         if (kept !== undefined) return { already: kept };
       }
       const added = await this.create({
@@ -533,6 +537,17 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
   private async pages(): Promise<string[]> {
     const pages = await this.table.orderBy('address').uniqueKeys();
     return pages.filter((page) => typeof page === 'string');
+  }
+
+  /**
+   * The application kept for a page (`pageOf`): the one kept at it, else the one for the same job
+   * at another of its pages on its board. One job is one application, so a job saved at its
+   * posting is the one its form fills, and the page that thanks them for it makes no second.
+   */
+  private async keptFor(page: string): Promise<ApplicationRecord | undefined> {
+    return (
+      (await this.table.where('address').equals(page).first()) ?? (await this.forPostingAt(page))
+    );
   }
 
   /**
@@ -709,6 +724,6 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
 
   /** The record of the application at a page, however the page was reached, if there is one. */
   at(address: string): Promise<ApplicationRecord | undefined> {
-    return this.table.where('address').equals(pageOf(address)).first();
+    return this.keptFor(pageOf(address));
   }
 }

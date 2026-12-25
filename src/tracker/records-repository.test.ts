@@ -276,23 +276,70 @@ describe('the tracker’s records', () => {
   });
 
   it('takes the job’s record not yet sent over one sent from another of its pages', async () => {
-    let now = 5;
-    const records = new RecordsRepository(freshDb(), { now: () => now });
+    const db = freshDb();
+    const records = new RecordsRepository(db, { now: () => 40 });
     const posting = 'https://jobs.ashbyhq.com/northwind/0c7e4a19-8b2d-4f6e-a1c3-9d5b7e2f4a60';
-    await records.keep({ address: posting, title: 'Fleet Planner' });
-    now = 10;
-    await records.keep({
-      address: `${posting}?utm_source=x&step=2`,
-      title: 'Fleet Planner',
+    const { id, ...unsent } = await records.keep({ address: posting, title: 'Fleet Planner' });
+    // Two for one job, as were kept before a job's pages were matched, the sent one changed last.
+    await db.records.put({
+      ...unsent,
+      id: `${id}-sent`,
+      address: `${posting}?step=2`,
       stage: 'applied',
-      sentAt: 10,
+      sentAt: 50,
       sentBy: 'agent',
+      updatedAt: 50,
     });
-    now = 40;
 
     const sent = await records.sentByHand({ address: `${posting}/application`, title: 'Thanks' });
 
     expect(sent.record).toMatchObject({ address: posting, sentAt: 40, sentBy: 'person' });
+  });
+
+  it('is one for a job saved at its posting, however it goes on at its other pages', async () => {
+    const records = new RecordsRepository(freshDb(), { now: () => 40 });
+    const posting = 'https://jobs.lever.co/northwind/5d2e8f40-aa13-4b6e-9c3f-0e7d1b2a4c58';
+    const { id } = await records.keep({ address: posting, title: 'Fleet Planner', jobId: 'job-1' });
+
+    // An answer from the panel, on its form.
+    await records.keepAnswered(
+      { address: `${posting}/apply`, title: 'Northwind - Fleet Planner' },
+      { question: 'Why Northwind?', answer: 'The routes.' },
+    );
+    // What the agent's run held, on its form.
+    await records.keep({
+      address: `${posting}/apply`,
+      title: 'Fleet Planner',
+      by: 'agent',
+      documents: [{ kind: 'resume', name: 'alex-rivera.pdf' }],
+    });
+    // "I sent it", said of the page they were on.
+    await records.sentByThem(`${posting}/apply`);
+
+    expect(await records.list()).toEqual([
+      expect.objectContaining({
+        id,
+        address: posting,
+        jobId: 'job-1',
+        title: 'Fleet Planner',
+        answers: [{ question: 'Why Northwind?', answer: 'The routes.' }],
+        documents: [{ kind: 'resume', name: 'alex-rivera.pdf' }],
+        stage: 'applied',
+        sentBy: 'person',
+      }),
+    ]);
+  });
+
+  it('is found from any of its job’s pages, and never from another job’s', async () => {
+    const records = new RecordsRepository(freshDb());
+    const kept = await records.keep({ address: PAGE, title: 'Fleet Planner' });
+
+    expect(await records.at(`${PAGE}/confirmation`)).toEqual(kept);
+    expect(
+      await records.at('https://boards.greenhouse.io/embed/job_app?for=northwind&token=4417702'),
+    ).toEqual(kept);
+    expect(await records.at(PAGE.replace('4417702', '4417703'))).toBeUndefined();
+    expect(await records.at('https://job-boards.greenhouse.io/northwind')).toBeUndefined();
   });
 
   it('makes one at Applied, under the page’s title, where neither is kept', async () => {
