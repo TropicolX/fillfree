@@ -4,9 +4,10 @@ import type { AppDb } from '../storage/db';
 import { Totals } from '../totals/totals';
 
 /*
- * The interviews found in the person's calendars, each kept with the application it's for (SPEC
- * 4.12; DESIGN 7, "Interviews"). Only what an interview's card shows is kept, never its notes or
- * the rest of the calendar. Backed up with their applications, as what's found is theirs.
+ * The interviews found in the person's calendars, and those they add themselves
+ * (interviews-by-hand.ts), each kept with the application it's for (SPEC 4.12; DESIGN 7,
+ * "Interviews"). Only what an interview's card shows is kept, never its notes or the rest of the
+ * calendar. Backed up with their applications, as what's found is theirs.
  */
 
 const Moment = z.number().int().nonnegative();
@@ -47,7 +48,7 @@ export interface TakenStep {
  */
 export const KeptInterview = z.object({
   uid: z.string().min(1).max(1000),
-  /** The calendar it was last read from. */
+  /** The calendar it was last read from, or `BY_HAND` where they added it themselves. */
   calendarId: z.string().min(1).max(100),
   /** The application it's for; none where its title only says it's an interview. */
   recordId: z.string().min(1).optional(),
