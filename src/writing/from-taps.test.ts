@@ -168,6 +168,7 @@ describe('what an answer from their taps adds of its own', () => {
     'I’ve worked with Tidewater and Kelpscript, though the one I actually use is Tidewater.',
     'I’ve worked with Kelpscript and Tidewater, and I use Tidewater most.',
     'I’ve worked with Kelpscript and Tidewater, mostly Tidewater.',
+    'I’ve worked with Kelpscript and Tidewater, which I use most.',
   ])('names them all in its first sentence and sets one apart there: %s', async (first) => {
     const drawn = 'I drew the winter channel in Tidewater.';
     const { answer, rewrote } = await told(drawn, NAMED, '', first);
@@ -183,9 +184,9 @@ describe('what an answer from their taps adds of its own', () => {
       'Tidewater, Kelpscript and Seamark are what I use most, for the winter channel.',
     ])
       expect(setsApart(words, taps, ''), words).toBe(false);
-    expect(setsApart('I use Tidewater, Kelpscript and, most of all, Seamark.', taps, '')).toBe(
-      true,
-    );
+    expect(setsApart('I use Tidewater most, then Kelpscript and Seamark.', taps, '')).toBe(true);
+    // The only one tapped has none to be set above.
+    expect(setsApart('I use Tidewater, which I know best.', ['Tidewater'], '')).toBe(false);
   });
 
   it('keeps the sentence where its rewrite sets one apart still', async () => {
@@ -209,6 +210,10 @@ describe('what an answer from their taps adds of its own', () => {
     'I don’t wait to tell the crew when the tide turns in Tidewater.',
     'I never sail a route I don’t have notes to add to in Kelpscript.',
     'Nothing goes out until the harbour master is told.',
+    'Most of my crossings were at night.',
+    'I actually started on paper charts, which I still like best.',
+    'I planned the best route for the winter channel in Tidewater.',
+    'I drew most of the winter channel in Tidewater.',
   ])('leaves a sentence of their work that only sounds like it: %s', async (work) => {
     expect(await told(work, '')).toEqual({ answer: `${NAMED} ${work}`, rewrote: undefined });
   });

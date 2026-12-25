@@ -40,17 +40,25 @@ export const FROM_TAPS_WORDS =
 /** Whether some words name a tap, or a line of the resume does, as a word of its own. */
 const names = (words: string, tap: string) => within(compared(flat(words)), compared(flat(tap)));
 
-/** Words that set one thing above others: "the one I actually use", "I work most with". */
+/**
+ * Words that set one thing above others: "the one I actually use", "I work most with", "I know
+ * best". Not of a part of something or its quality: "most of the channel", "the best route".
+ */
 const APART =
-  /\b(?:the (?:only |main )?ones? (?:that |which )?I|most|mostly|mainly|best|actually)\b/gi;
+  /\b(?:the (?:only |main )?ones? (?:that |which )?I|most(?! of\b)|mostly|mainly|(?<!\b(?:the|a|my|our|its|their) )best|actually)\b/gi;
 
 /** Where a sentence turns from what it said, so each side is read alone. */
 const TURNS = /;|\b(?:but|though|although|while|whereas)\b/i;
 
+/** Where a part says more of the thing just named: ", which I use most", ", the one I know best". */
+const OF_THE_LAST = /^\s*(?:which|the (?:only |main )?one)\b/i;
+
+/** Whether a part's last words are a tap. */
+const endsOnOne = (part: string, taps: readonly string[]) =>
+  taps.some((tap) => compared(part).trimEnd().endsWith(compared(tap)));
+
 /** A sentence's parts, split where it turns and at its commas, but for those of a list of taps. */
 function partsOf(sentence: string, taps: readonly string[]): string[] {
-  const endsOnOne = (part: string) =>
-    taps.some((tap) => compared(part).trimEnd().endsWith(compared(tap)));
   const startsOnOne = (part: string) =>
     taps.some((tap) =>
       compared(part)
@@ -60,7 +68,7 @@ function partsOf(sentence: string, taps: readonly string[]): string[] {
   return sentence.split(TURNS).flatMap((side) =>
     side.split(',').reduce<string[]>((parts, part) => {
       const last = parts.at(-1);
-      return last !== undefined && endsOnOne(last) && startsOnOne(part)
+      return last !== undefined && endsOnOne(last, taps) && startsOnOne(part)
         ? [...parts.slice(0, -1), `${last},${part}`]
         : [...parts, part];
     }, []),
@@ -69,20 +77,24 @@ function partsOf(sentence: string, taps: readonly string[]): string[] {
 
 /**
  * Whether a sentence sets one of their taps above the others, in words `theirs` don't have, as they
- * never did: "the one I actually use is Tidewater". Not where it's said of them all: "the ones I
- * know best are Tidewater and Kelpscript".
+ * never did: "the one I actually use is Tidewater". Not where it's said of them all ("the ones I
+ * know best are Tidewater and Kelpscript"), or of something else ("most of my crossings").
  */
 export function setsApart(sentence: string, taps: readonly string[], theirs: string): boolean {
-  const namesAll = (words: string) => taps.every((tap) => names(words, tap));
-  const namesSome = (words: string) => taps.some((tap) => names(words, tap));
-  return partsOf(sentence, taps).some((part) =>
-    [...part.matchAll(APART)]
+  const namesOnlySome = (words: string) => {
+    const named = taps.filter((tap) => names(words, tap)).length;
+    return named > 0 && named < taps.length;
+  };
+  return partsOf(sentence, taps).some((part, at, parts) => {
+    const ofTheLast =
+      taps.length > 1 && OF_THE_LAST.test(part) && endsOnOne(parts[at - 1] ?? '', taps);
+    return [...part.matchAll(APART)]
       .filter(([words]) => !names(theirs, words))
-      .some(({ 0: words, index }) => {
-        const after = part.slice(index + words.length);
-        return !namesAll(part) || (namesSome(after) && !namesAll(after));
-      }),
-  );
+      .some(
+        ({ 0: words, index }) =>
+          ofTheLast || namesOnlySome(part) || namesOnlySome(part.slice(index + words.length)),
+      );
+  });
 }
 
 /**
