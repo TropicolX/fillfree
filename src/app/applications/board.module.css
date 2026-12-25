@@ -1,7 +1,8 @@
 /*
  * The tracker's board on the Applications page: for each stage a head, its segment of the stage
  * track over its name, on the page's panel, and under it a well of the canvas set into the panel,
- * a column of cards on the panel's colour.
+ * a column of cards on the panel's colour; and along the foot a short well for each stage an
+ * application ends at.
  */
 
 /* A section is on the panel's own ground, so it hides the words of one on its way out as it
@@ -37,6 +38,14 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The columns, and under them the ended stages, reaching the page's foot together. */
+.stages {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
 /*
  * Wider than the page, it scrolls sideways inside its section. It runs on to the panel's edges
  * through its inset, so the column there goes on under the edge rather than stopping short of it,
@@ -51,9 +60,9 @@
   --board-inset: var(--body-inset, var(--focus-room));
   --board-fade: calc(var(--board-inset) + var(--space-4));
 
-  /* The room goes to the stages with cards (DESIGN 7, "The board on one screen"), so the seven are
-     on one screen until many have some; one is never narrower than a card's day and Move need on
-     one line, nor one with none than its name, where the board scrolls. */
+  /* The room goes to the stages with cards (DESIGN 7, "The board on one screen"); one is never
+     narrower than a card's day and Move need on one line, nor one with none than its name, where the
+     board scrolls. */
   --wide: minmax(var(--board-column-min), 23fr);
   --slim: minmax(var(--board-column-slim), 10fr);
 
@@ -154,11 +163,6 @@
 
 .filled[data-held] {
   width: 100%;
-}
-
-/* Rejected or Withdrawn: an end and not an alarm, in the muted ink, as the track draws one. */
-.segment[data-end] .filled {
-  background: var(--panel-muted);
 }
 
 /* The well under the head, the rest of the column. What it's drawn on is a part of its own, as it

@@ -1,0 +1,135 @@
+/*
+ * The two stages an application ends at, under the board's columns (DESIGN 7, "What's ended, along
+ * the foot"): a short well each, on the page's panel as the columns' wells are.
+ */
+
+/*
+ * The ended stages' wells along the board's foot, side by side, or one over the other where there's
+ * no room for a name, some tiles and "Show" beside another's.
+ */
+.ends {
+  --board-inset: var(--body-inset, 0px);
+
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--board-end-min)), 1fr));
+  gap: var(--space-2);
+  align-items: start;
+  margin-inline: calc(-1 * var(--board-inset));
+  padding: var(--space-2) var(--board-inset) 0;
+}
+
+/* Put away, both stay in sight at the window's foot while the board runs on past it, the cards going
+   under them on the panel's ground. */
+.ends[data-at-foot] {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin-block-end: calc(-1 * var(--space-4));
+  padding-block-end: var(--space-4);
+  background: var(--panel);
+}
+
+/* A line: the stage's name, whose cards are put away on it, and "Show"; opened, its cards under
+   that. The list is as big as the well, so a card can be let go anywhere on it, its line too. */
+.end {
+  position: relative;
+  display: grid;
+  padding: var(--space-2);
+  border-radius: var(--radius-card);
+  container-type: inline-size;
+  scroll-margin-block-end: var(--space-4);
+}
+
+.endHead,
+.end > .list {
+  grid-area: 1 / 1;
+}
+
+/* Over the cards on their way in and out under it. */
+.endHead {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  align-self: start;
+  min-width: 0;
+  height: var(--target);
+  padding-inline: var(--space-2);
+  pointer-events: none;
+}
+
+.endHead button {
+  margin-inline-start: auto;
+  pointer-events: auto;
+}
+
+/* While a card's carried, "Show" is only more of the well to let it go on. */
+[data-glide-scope]:has([data-dragging]) .endHead button {
+  pointer-events: none;
+}
+
+.end > .list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--board-column-min)), 1fr));
+  align-items: start;
+  min-height: var(--target);
+}
+
+.end[data-open] > .list {
+  padding-block-start: calc(var(--target) + var(--space-1));
+}
+
+.endName {
+  margin: 0;
+  font: var(--type-body-strong);
+  white-space: nowrap;
+}
+
+/* With nothing at it, as quiet as a column's. */
+.endName[data-none] {
+  color: var(--panel-muted);
+  font: var(--type-small-strong);
+}
+
+/* The companies of the last to come, as many as the well has room for. */
+.companies {
+  display: flex;
+  gap: var(--space-1);
+}
+
+/* As much room round it as a card has round its own, overhanging the line, so one going to or from
+   its card is drawn over the card's own tile. */
+.tile {
+  --card-inset: calc(var(--space-2-5) + var(--border-hairline));
+
+  display: flex;
+  margin: calc(-1 * var(--card-inset));
+  padding: var(--card-inset);
+}
+
+/* Just landed, the highlighter's band hugs the tile, not that room. */
+.companies .tile[data-landed]::after {
+  inset: calc(var(--card-inset) - var(--space-1));
+  border-radius: calc(var(--radius-tile) + var(--space-1));
+}
+
+@container (width < 26rem) {
+  .tile:nth-child(n + 4) {
+    display: none;
+  }
+}
+
+.ground {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--canvas);
+}
+
+/* The well a dragged card would drop into takes the focus ring, as does an empty one with focus. */
+.end:has(> .list[data-drop-target]),
+.end:has(> .list[data-focus-visible]) {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}

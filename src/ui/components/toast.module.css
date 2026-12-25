@@ -20,6 +20,11 @@
   pointer-events: none;
 }
 
+/* Over what a page keeps at the window's foot, as the board's ended stages, not on it. */
+:root:has([data-at-foot]:not([hidden] *)) .region {
+  bottom: calc(var(--board-ends-height) + var(--space-3));
+}
+
 .toast {
   display: flex;
   gap: var(--space-2);

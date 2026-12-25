@@ -28,6 +28,12 @@ export const STAGE_NAMES: Record<Stage, string> = {
   withdrawn: 'Withdrawn',
 };
 
+/** The stages an application ends at, off the road from Saved to Offer. */
+export const ENDS: readonly Stage[] = ['rejected', 'withdrawn'];
+
+/** The road: every other stage, in order, a column of the board each. */
+export const ROAD: readonly Stage[] = STAGES.filter((stage) => !ENDS.includes(stage));
+
 /** An application on the board. */
 export interface Card {
   id: string;

@@ -31,22 +31,28 @@ import { timeOf } from './moment';
  * name, as a card in another column, is marked where it lands. One marked `data-opens`, new or
  * grown taller, is there at once instead and opens down with what's under it: a list shown whole. One
  * marked `data-spans` that's wider or narrower than it was, as a board's column with its first card,
- * has its end go from where it was to where it is as it glides. A
+ * has its end go from where it was to where it is as it glides. What moves in a scope with no
+ * change, as what scrolls in it or is pinned as the page scrolls, is a frame of it, marked
+ * `data-glide-frame`: its parts are where they are in it. A
  * glide still going when the page changes again carries on, or goes on from where it's drawn. Only
  * a change soon after a press moves, and only once the page's own content is read: a page opening,
  * or reading what it shows, is still.
  */
 
 /**
- * Where a part is: against the nearest marked part it's `within`, else the scope, so a scroll moves
- * nothing; and its box, to tell which parts are in a new one's way. One marked `data-fades-out` has
- * where it's laid out in the element it's in as well, to be drawn there once it's gone.
+ * Where a part is: against the nearest marked part it's `within`, else its `frame`, the scope
+ * unless it's in one of the scope's own, so a scroll moves nothing; and its box in that frame, to
+ * tell which parts are in a new one's way, and whether its width is one it `spans`. One marked
+ * `data-fades-out` has where it's laid out in the element it's in as well, to be drawn there once
+ * it's gone.
  */
 interface Place {
   x: number;
   y: number;
   within: Element;
+  frame: Element;
   box: Box;
+  spans: boolean;
   out?: { holder: Element; left: number; top: number };
 }
 
@@ -79,9 +85,32 @@ const nameOf = (part: Element) => {
   return name === null || name === '' || name === 'true' ? undefined : name;
 };
 
+/** Whether a part is in no other part, only its frame. */
+const inNoOther = ({ within, frame }: Place) => within === frame;
+
+/** `place` as it is against another frame, where the two are now. */
+function inFrame(place: Place, frame: Element): Place {
+  const from = place.frame.getBoundingClientRect();
+  const to = frame.getBoundingClientRect();
+  const x = from.left - to.left;
+  const y = from.top - to.top;
+  const { left, top } = place.box;
+  return {
+    ...place,
+    x: place.x + x,
+    y: place.y + y,
+    within: frame,
+    frame,
+    box: { ...place.box, left: left + x, top: top + y },
+  };
+}
+
+/** Whether two parts share any of their area, in one frame. */
+const meet = (one: Place, other: Place) => one.frame === other.frame && overlap(one.box, other.box);
+
 /**
  * Where `part`, now `at`, was as last shown: as itself, else, `byName`, as a part gone with its
- * name.
+ * name, in another frame too.
  */
 function placeBefore(
   part: Element,
@@ -93,29 +122,35 @@ function placeBefore(
   const name = nameOf(part);
   if (place !== undefined || name === undefined || !byName) return place;
   for (const [other, before] of was) {
-    if (!other.isConnected && before.within === at.within && nameOf(other) === name) return before;
+    if (other.isConnected || nameOf(other) !== name) continue;
+    if (before.within === at.within) return before;
+    if (inNoOther(before) && inNoOther(at) && before.frame.isConnected)
+      return inFrame(before, at.frame);
   }
   return undefined;
 }
 
 /**
  * Where each marked part in `scope` is laid out, with no glide going counted in: its own, not
- * those of a scope inside it, which glides them itself, as a page's section holds the board.
+ * those of a scope inside it, which glides them itself, as a page's section holds the board, nor
+ * one that isn't drawn, as one its room has no place for.
  */
 function placesIn(scope: HTMLElement, going: ReadonlyMap<Element, Going>): Map<Element, Place> {
   const places = new Map<Element, Place>();
   // How far each part is drawn from its place in the scope; the page's order has what holds first.
   const drawnOff = new Map<Element, { x: number; y: number }>();
-  const origin = scope.getBoundingClientRect();
   for (const part of scope.querySelectorAll('[data-glide]')) {
     const holder = part.parentElement;
-    if (holder?.closest('[data-glide-scope]') !== scope) continue;
+    if (holder?.closest('[data-glide-scope]') !== scope || !drawn(part)) continue;
+    const own = holder.closest('[data-glide-frame]');
+    const frame = own !== null && scope.contains(own) ? own : scope;
     const parent = holder.closest('[data-glide]');
-    const within = parent !== null && scope.contains(parent) ? parent : scope;
-    const from = within === scope ? origin : within.getBoundingClientRect();
+    const within = parent !== null && frame.contains(parent) ? parent : frame;
+    const origin = frame.getBoundingClientRect();
+    const from = within === frame ? origin : within.getBoundingClientRect();
     const at = part.getBoundingClientRect();
     const off = going.has(part) ? offsetOf(part) : { x: 0, y: 0 };
-    // A part it's in takes it along, so in the scope it's off by that one's way too.
+    // A part it's in takes it along, so in the frame it's off by that one's way too.
     const along = drawnOff.get(within);
     const all = { x: off.x + (along?.x ?? 0), y: off.y + (along?.y ?? 0) };
     drawnOff.set(part, all);
@@ -123,6 +158,8 @@ function placesIn(scope: HTMLElement, going: ReadonlyMap<Element, Going>): Map<E
       x: at.left - from.left - off.x,
       y: at.top - from.top - off.y,
       within,
+      frame,
+      spans: part.hasAttribute('data-spans'),
       box: {
         left: at.left - origin.left - all.x,
         top: at.top - origin.top - all.y,
@@ -139,10 +176,10 @@ function placesIn(scope: HTMLElement, going: ReadonlyMap<Element, Going>): Map<E
 }
 
 /**
- * Whether `scope` is drawn: inside a part of the page that's hidden, its parts have no places, and
- * shown again they start from where they are then.
+ * Whether a scope or a part is drawn: inside a part of the page that's hidden, a scope's parts have
+ * no places, and shown again they start from where they are then.
  */
-const drawn = (scope: Element) => scope.getClientRects().length > 0;
+const drawn = (each: Element) => each.getClientRects().length > 0;
 
 /** How long a scope's parts take to move, and how long one that's new waits for its room. */
 interface Pace {
@@ -294,14 +331,14 @@ function glidesFor(
   const opened = new Map<Element, number>();
   const dropped: Element[] = [];
   // Each part that moved, from where to where: a new part anywhere it goes over waits for it.
-  const left: { part: Element; from: Box; to: Box }[] = [];
+  const left: { part: Element; frame: Element; from: Box; to: Box }[] = [];
   const opens = (part: Element) => !still && part.hasAttribute('data-opens');
   for (const [part, at] of places) {
     const before = placeBefore(part, at, was, !carried);
     if (
       !still &&
-      before !== undefined &&
-      part.hasAttribute('data-spans') &&
+      before?.spans === true &&
+      at.spans &&
       Math.abs(at.box.width - before.box.width) > 0.5
     ) {
       span(part, before.box.width, at.box.width, move, scope);
@@ -345,20 +382,23 @@ function glidesFor(
         },
       );
       started.push({ part, animation, fades, lands });
-      left.push({ part, from: before.box, to: at.box });
+      left.push({ part, frame: at.frame, from: before.box, to: at.box });
     }
   }
   // Not for one it's in, which takes it along.
   const waitFor = (part: Element) => {
-    const box = places.get(part)?.box;
-    if (box === undefined) return 0;
+    const at = places.get(part);
+    if (at === undefined) return 0;
     const inWay = left.some(
-      (each) => overlap(around(each.from, each.to), box) && !each.part.contains(part),
+      (each) =>
+        each.frame === at.frame &&
+        overlap(around(each.from, each.to), at.box) &&
+        !each.part.contains(part),
     );
     return inWay ? room : 0;
   };
   // Where each part gone was, as "None yet" where a card comes: one new there shows from the start.
-  const gone = [...was].filter(([part]) => !places.has(part)).map(([, before]) => before.box);
+  const gone = [...was].filter(([part]) => !places.has(part)).map(([, before]) => before);
   // One new past where an opening part's foot was comes in with it.
   const comesWith = (part: Element) => {
     const at = places.get(part);
@@ -368,19 +408,23 @@ function glidesFor(
     return at.box.top > list.top + list.height - by - 0.5;
   };
   // One marked to open does, unless a part over it goes to under it, across it: it fades in after.
-  const crossed = (box: Box) =>
+  const crossed = ({ frame, box }: Place) =>
     left.some(
-      ({ from, to }) => from.top < box.top && to.top > box.top && overlap(around(from, to), box),
+      ({ from, to, ...each }) =>
+        each.frame === frame &&
+        from.top < box.top &&
+        to.top > box.top &&
+        overlap(around(from, to), box),
     );
   for (const part of added) {
-    const box = places.get(part)?.box;
-    if (opens(part) && box !== undefined && !crossed(box)) opened.set(part, box.height);
+    const at = places.get(part);
+    if (opens(part) && at !== undefined && !crossed(at)) opened.set(part, at.box.height);
   }
   const fading = added.filter((part) => !opened.has(part) && !comesWith(part));
   const arrivals = fading.map((part) => {
     const wait = waitFor(part);
     const at = places.get(part);
-    const replaces = wait === 0 && at !== undefined && gone.some((each) => overlap(each, at.box));
+    const replaces = wait === 0 && at !== undefined && gone.some((each) => meet(each, at));
     return { part, wait, over: replaces ? at : undefined };
   });
   if (!still) {
@@ -388,7 +432,7 @@ function glidesFor(
       // One in a part that's gone too goes with it; and one whose place another takes at once goes
       // at once, or its words would show through the other's. One in another part isn't there yet
       // where that part is on its way, so only one beside it takes its place.
-      const alone = before.within === scope || places.has(before.within);
+      const alone = inNoOther(before) || places.has(before.within);
       const taken = arrivals.some(
         ({ over }) => over?.within === before.within && overlap(over.box, before.box),
       );
