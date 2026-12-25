@@ -3,6 +3,7 @@ import { shownName } from '../../src/feed/add-employer';
 import type { Employer } from '../../src/feed/employer-board';
 import { factsOf, type Facts } from '../../src/jobs/facts';
 import { asksOf, type PostingAsks } from '../../src/jobs/fit/asks';
+import { supportIn, type Support } from '../../src/jobs/support';
 import type { Answer, Ask } from './ask';
 import { namedInList } from './company';
 import { readPosting } from './posting';
@@ -11,15 +12,15 @@ import { whereIn, type Where } from './where';
 
 /*
  * The employers' boards read into the jobs the job board's files hold: each employer's software
- * jobs, with where each is and what its posting asks worked out. A board that doesn't answer keeps what it held the last
- * time, so one bad hour doesn't empty it.
+ * jobs, with where each is, what its posting asks and what it says of visas worked out. A board
+ * that doesn't answer keeps what it held the last time, so one bad hour doesn't empty it.
  */
 
 /** An employer as its board has it: which board, and its name there. */
 export type OnBoard = Pick<Employer, 'board' | 'name' | 'eu'>;
 
 /** A software job. Its page is its employer's board's, by the names both go by there. */
-export interface BoardJob extends Facts, Where {
+export interface BoardJob extends Facts, Where, Support {
   /** The board's own name for it. */
   job: string;
   title: string;
@@ -66,8 +67,16 @@ export const softwareJobs = (listed: readonly Listed[], company: string): BoardJ
     .filter(({ title }) => isSoftware(title))
     .map((one) => {
       const { job, title, place, posting = [] } = one;
-      const asks = asksOf({ title, company, place }, readPosting(posting));
-      return { job, title, ...whereOf(one), ...factsOf(one), ...(asks && { asks }) };
+      const parts = readPosting(posting);
+      const asks = asksOf({ title, company, place }, parts);
+      return {
+        job,
+        title,
+        ...whereOf(one),
+        ...factsOf(one),
+        ...supportIn(title, parts),
+        ...(asks && { asks }),
+      };
     });
 
 /**

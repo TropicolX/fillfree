@@ -70,7 +70,11 @@ describe('softwareJobs', () => {
             workplace: 'hybrid',
             pay,
             posting: [
-              { markup: '<h2>Requirements</h2><p>5 years of Kotlin at Northwind, Ystad</p>' },
+              {
+                markup:
+                  '<h2>Requirements</h2><p>5 years of Kotlin at Northwind, Ystad</p>' +
+                  '<h2>Benefits</h2><p>Visa sponsorship and relocation support</p>',
+              },
             ],
             revised: '2027-02-01',
           },
@@ -88,6 +92,8 @@ describe('softwareJobs', () => {
         postedAt: NOW,
         workplace: 'hybrid',
         pay,
+        visa: 'yes',
+        relocation: true,
         asks: {
           title: ['software', 'engineer'],
           // Never the company's own name, nor its place's.
