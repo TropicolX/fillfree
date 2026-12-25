@@ -76,47 +76,87 @@ const chevron = (
 const joinedAt = (index: number, count: number) =>
   index === 0 ? '' : index === count - 1 ? ' and ' : ', ';
 
+/** The steps after the next one, each a link back to it: "Then Answer once, Pin it and …". */
+function Then({
+  rest,
+  into,
+  id,
+}: Pick<Left, 'rest'> & { into: (step: NumberedStep) => string; id?: string }) {
+  return (
+    <p id={id} className={styles['then']}>
+      Then{' '}
+      {rest.map((step, index) => (
+        <Fragment key={step.id}>
+          {joinedAt(index, rest.length)}
+          {/* A link in a line of words, highlighted itself when focused (DESIGN 6). */}
+          <a className={styles['step']} href={into(step)}>
+            {step.name}
+          </a>
+        </Fragment>
+      ))}
+    </p>
+  );
+}
+
 /**
  * "Finish setting up" on the dashboard (SPEC 4.1; DESIGN 7, "Finish setting up" on the Jobs page):
  * how far setup has come, the step to do next, and the others after it, each a link back to it. A
- * short list, and nothing more: no nagging. Gone once onboarding is done.
+ * short list, and nothing more: no nagging. As a `line`, over a page with something on it, the
+ * others are a press away. Gone once onboarding is done.
  */
-export function FinishSetup({ settings }: { settings: Settings }) {
+export function FinishSetup({ settings, line = false }: { settings: Settings; line?: boolean }) {
   const heading = useId();
+  const others = useId();
   const left = useLeft(settings);
+  const [open, setOpen] = useState(false);
   if (left === undefined) return null;
   const { next, rest, done } = left;
   // On the extension's own page, so the address is the extension's onboarding.
   const into = (step: NumberedStep) => `/onboarding.html${addressOf(step.id)}`;
+  const head = (
+    <div className={styles['head']}>
+      <h2 id={heading} className={styles['title']}>
+        Finish setting up
+      </h2>
+      <p className={styles['count']}>
+        <HowFar done={done} />
+      </p>
+      {line && rest.length > 0 && (
+        <PillButton
+          variant="link"
+          inLine
+          aria-expanded={open}
+          {...(open && { 'aria-controls': others })}
+          onPress={() => {
+            setOpen(!open);
+          }}
+        >
+          {open ? 'Hide the rest' : 'Show the rest'}
+        </PillButton>
+      )}
+    </div>
+  );
+  const first = (
+    <ButtonLink variant="secondary" href={into(next)}>
+      {TO_DO[next.id]}
+      {chevron}
+    </ButtonLink>
+  );
+  if (line) {
+    return (
+      <section className={styles['strip']} aria-labelledby={heading}>
+        {head}
+        {first}
+        {open && rest.length > 0 && <Then rest={rest} into={into} id={others} />}
+      </section>
+    );
+  }
   return (
     <section className={styles['finish']} aria-labelledby={heading}>
-      <div className={styles['head']}>
-        <h2 id={heading} className={styles['title']}>
-          Finish setting up
-        </h2>
-        <p className={styles['count']}>
-          <HowFar done={done} />
-        </p>
-      </div>
+      {head}
       <div className={styles['ways']}>
-        <ButtonLink variant="secondary" href={into(next)}>
-          {TO_DO[next.id]}
-          {chevron}
-        </ButtonLink>
-        {rest.length > 0 && (
-          <p className={styles['then']}>
-            Then{' '}
-            {rest.map((step, index) => (
-              <Fragment key={step.id}>
-                {joinedAt(index, rest.length)}
-                {/* A link in a line of words, highlighted itself when focused (DESIGN 6). */}
-                <a className={styles['step']} href={into(step)}>
-                  {step.name}
-                </a>
-              </Fragment>
-            ))}
-          </p>
-        )}
+        {first}
+        {rest.length > 0 && <Then rest={rest} into={into} />}
       </div>
     </section>
   );

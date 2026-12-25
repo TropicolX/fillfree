@@ -47,7 +47,7 @@ export function Shell({
   ask,
 }: {
   pages: Readonly<Record<Route, ReactNode>>;
-  notice?: ReactNode;
+  notice?: (empty: boolean) => ReactNode;
   /** The feed's new jobs, counted beside "Jobs" until the person looks at them (SPEC 4.3). */
   fresh?: NewJobs;
   /** What's waiting on Applications and Interviews, counted beside them (DESIGN 7, "The rail"). */

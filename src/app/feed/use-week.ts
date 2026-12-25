@@ -1,12 +1,15 @@
 import { useState, useSyncExternalStore } from 'react';
 import type { Card } from '../applications/board';
+import { sentSoFar } from '../applications/head-words';
 import { firstDayOf, sentInWeek, weekByDay, type WeekDays } from '../applications/weekly-goal';
 import { useKeptGoal, type GoalServices } from '../applications/WeeklyGoal';
 import type { Live } from '../live';
 
-/** The week the Jobs head counts: how many went, and the weekly goal where there's one. */
+/** The week the Jobs head counts: how many went, of how many ever, and any weekly goal. */
 export interface Week {
   sent: number;
+  /** How many were ever sent. */
+  total: number;
   goal: number | null;
   /** The week day by day, drawn where there's no goal. */
   days?: WeekDays | undefined;
@@ -33,6 +36,7 @@ export function useWeek(
   if (cards === undefined || cards === 'unread' || goal === undefined) return undefined;
   return {
     sent: sentInWeek(cards, now, firstDay),
+    total: sentSoFar(cards),
     goal: typeof goal === 'number' ? goal : null,
     days: weekByDay(cards, now, firstDay),
   };
