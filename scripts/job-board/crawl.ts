@@ -1,5 +1,6 @@
 import { gunzipSync } from 'node:zlib';
 import { postingAt } from '../../src/boards/posting';
+import { Employer } from '../../src/feed/employer-board';
 import { keyOf, type OnBoard } from './collect';
 
 /*
@@ -85,6 +86,8 @@ async function blocksOf(crawl: string, send: typeof fetch): Promise<Block[]> {
 function employerOf(address: string): OnBoard | undefined {
   const { board, company, eu } = postingAt(address.replace(/^http:/, 'https:')) ?? {};
   if (board === undefined || board === 'workday' || company === undefined) return undefined;
+  // Anyone can write an address, and one name no employer could have would spoil the whole list.
+  if (!Employer.shape.name.safeParse(company).success) return undefined;
   // Lever and Workable tell "Harbour" from "harbour".
   const name = board === 'greenhouse' || board === 'ashby' ? company.toLowerCase() : company;
   return { board, name, ...(eu === true && { eu }) };
