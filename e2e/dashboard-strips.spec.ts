@@ -51,6 +51,9 @@ const QUICK = [0, 40, 80, 160] as const;
 /** A ticked step: its time in its row, then the rows closing up (DESIGN 7, "Next steps"). */
 const TICK = [0, 320, 560, 640, 720, 800, 900] as const;
 
+/** A line written in on the highlighter, its marks wiping off after (DESIGN 5.4). */
+const WRITTEN = [80, 320, 640, 960, 1280, 1600] as const;
+
 /** A strip on this page, of the whole window unless cut to part of it. */
 const strip = (page: Page, name: string, clip?: Strip['clip']): Strip => ({
   page,
@@ -424,6 +427,23 @@ test('strips of the documents: a template picked, and all shown', async ({
     () => page.getByRole('button', { name: 'Show all 10 templates' }).click(),
     GLIDE,
   );
+});
+
+test('strips of a cover letter: started with a line of theirs, and one added', async ({
+  page,
+  context,
+  extensionId,
+}) => {
+  test.setTimeout(180_000);
+  await setUp(page);
+  await fillDashboard(page, context, extensionId);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/documents/job-3/letter`);
+  await page.reload();
+  const lines = page.getByRole('group', { name: /line of yours/u }).getByRole('button');
+  await expect(lines.first()).toBeVisible();
+  const clip = await around(page.getByRole('textbox', { name: 'Paragraph 1' }), 48, 560);
+  await live(strip(page, 'letter-start', clip), () => lines.first().click(), WRITTEN);
+  await live(strip(page, 'letter-add', clip), () => lines.first().click(), WRITTEN);
 });
 
 test('strips of the settings: every employer shown, and a switch flipped', async ({

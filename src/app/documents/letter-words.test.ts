@@ -7,6 +7,7 @@ import {
   letterFileNameOf,
   letterSetOf,
   letterTitleOf,
+  startFromWords,
   wordCountOf,
   wordsAfter,
 } from './letter-words';
@@ -46,6 +47,18 @@ describe('what writing a cover letter’s paragraph again says', () => {
   });
 });
 
+describe('what a line to start a letter with is from', () => {
+  it('says which of theirs, and only the kind where that has no name', () => {
+    expect(startFromWords({ of: 'job', name: 'Parcel' })).toBe('From your job at Parcel');
+    expect(startFromWords({ of: 'job', name: '' })).toBe('From your job');
+    expect(startFromWords({ of: 'project', name: 'Rota' })).toBe('From your project Rota');
+    expect(startFromWords({ of: 'story', name: 'Flood' })).toBe('From your story “Flood”');
+    expect(startFromWords({ of: 'story', name: '' })).toBe('From your story');
+    expect(startFromWords({ of: 'wants' })).toBe('What you want next');
+    expect(startFromWords({ of: 'why' })).toBe('What drew you to this job');
+  });
+});
+
 describe('what a cover letter as it prints says', () => {
   const on = (paper: Page['paper'], count: number): Page[] =>
     Array.from({ length: count }, () => ({ paper, placed: [] }));
@@ -64,8 +77,6 @@ describe('what a cover letter as it prints says', () => {
     expect(letterSetOf('Spacious', on(A4, 2), 380)).toBe(
       'Spacious\u00a0· A4\u00a0· 2 pages, longer than most',
     );
-    // With no words its page isn't shown, so it isn't counted.
-    expect(letterSetOf('Plain', on(A4, 1), 0)).toBe('Plain\u00a0· A4');
     expect([0, 1, 2].map(wordsAfter)).toEqual(['words', 'word', 'words']);
   });
 

@@ -24,6 +24,8 @@ import { letters, type Letters } from './letters';
 import { tailorings } from './tailorings';
 import shell from '../shell.module.css';
 import buttons from '../../ui/components/button.module.css';
+import { withMotion } from '../../ui/browser-test-motion';
+import { marksOf, overOf, writtenSlowly } from '../../ui/components/draft-landing.fixture';
 
 /*
  * A job's cover letter page, as someone about to apply reads and changes their letter: an invented
@@ -266,6 +268,27 @@ async function typeAtEnd(name: string, keys: string) {
   box.setSelectionRange(box.value.length, box.value.length);
   await userEvent.keyboard(keys);
 }
+
+const ROLE =
+  'I’ve been a Route Planner at Northwind Freight since 2021, and I’d like to talk about your Transport Planner role.';
+const MOVED =
+  'At Northwind Freight, I moved every route from a flooded depot to the other two in one night.';
+const SHARED = 'On Rota Board, I shared the rota with 3 depots.';
+/** What each line's button says it's from, after the line. */
+const FROM = new Map([
+  [ROLE, 'From your job at Northwind Freight'],
+  [MOVED, 'From your story “Story 1”'],
+  [SHARED, 'From your project Rota Board'],
+]);
+const startOf = (line: string) =>
+  page.getByRole('button', { name: `${line} ${FROM.get(line) ?? ''}` });
+/** The lines offered to start with, or to add. */
+const starts = () =>
+  page
+    .getByRole('group', { name: /line of yours/u })
+    .getByRole('button')
+    .elements()
+    .map((button) => [...FROM.keys()].find((line) => button.textContent.startsWith(line)));
 
 /** The words kept for the job's letter under a profile, a paragraph each. */
 const keptWords = async (store: KeptLetters, profile = PLANNER) =>
@@ -554,6 +577,129 @@ describe('a job’s cover letter page', () => {
     expect((await store.of('job-1', PLANNER, STAMP))?.letter.paragraphs[0]?.from).toBeUndefined();
   });
 
+  it('says what an AI would do under the letter, not over it, while none can', async () => {
+    await show();
+    const says = page.getByText(/^With an AI connected/u);
+    await expect.element(says).toBeVisible();
+    const under = part('Your name').element().getBoundingClientRect().bottom;
+    expect(says.element().getBoundingClientRect().top).toBeGreaterThan(under);
+  });
+
+  it('starts their letter with a line of theirs, and adds the rest after it', async () => {
+    const { store } = await show();
+    const lines = page.getByRole('group', { name: /^Or start with a line of yours\./u });
+    await expect.element(lines).toBeVisible();
+    expect(starts()).toEqual([ROLE, MOVED, SHARED]);
+    // Each says what it's from.
+    for (const line of [ROLE, MOVED, SHARED]) await expect.element(startOf(line)).toBeVisible();
+
+    await startOf(MOVED).click();
+    await expect.element(part('Paragraph 1')).toHaveValue(MOVED);
+    await expect.element(part('Paragraph 1')).toHaveFocus();
+    const box = part('Paragraph 1').element() as HTMLTextAreaElement;
+    expect([box.selectionStart, box.selectionEnd]).toEqual([MOVED.length, MOVED.length]);
+    await expect
+      .element(page.getByRole('group', { name: /^Add another line of yours\./u }))
+      .toBeVisible();
+    expect(starts()).toEqual([ROLE, SHARED]);
+
+    // The next is a paragraph of its own.
+    await startOf(SHARED).click();
+    await expect.element(part('Paragraph 1')).toHaveValue(`${MOVED}\n\n${SHARED}`);
+    expect(starts()).toEqual([ROLE]);
+    await vi.waitFor(async () => {
+      expect(await keptWords(store)).toEqual([`${MOVED}\n\n${SHARED}`]);
+    });
+  });
+
+  it('adds the one line pressed, by a double click or the keyboard', async () => {
+    await show();
+    await expect.element(startOf(ROLE)).toBeVisible();
+    // The next comes up under the pointer between the two clicks.
+    await userEvent.dblClick(startOf(ROLE));
+    await expect.element(part('Paragraph 1')).toHaveValue(ROLE);
+    expect(starts()).toEqual([MOVED, SHARED]);
+
+    // Enter's own new line doesn't follow the caret into the box.
+    (startOf(MOVED).element() as HTMLElement).focus();
+    await userEvent.keyboard('{Enter}');
+    await expect.element(part('Paragraph 1')).toHaveValue(`${ROLE}\n\n${MOVED}`);
+    await expect.element(part('Paragraph 1')).toHaveFocus();
+    (startOf(SHARED).element() as HTMLElement).focus();
+    await userEvent.keyboard(' ');
+    await expect.element(part('Paragraph 1')).toHaveValue(`${ROLE}\n\n${MOVED}\n\n${SHARED}`);
+  });
+
+  it('shows the edge of an empty letter’s box, and not once it has words', async () => {
+    await show();
+    await expect.element(part('Paragraph 1')).toBeVisible();
+    const edge = () => getComputedStyle(part('Paragraph 1').element()).borderTopColor;
+    const none = getComputedStyle(part('Greeting').element()).borderTopColor;
+    expect(edge()).not.toBe(none);
+
+    await part('Paragraph 1').fill('I plan routes.');
+    (document.activeElement as HTMLElement).blur();
+    await userEvent.unhover(part('Paragraph 1'));
+    await expect.poll(edge).toBe(none);
+  });
+
+  it('offers no more lines once they type, and all of them once it’s empty again', async () => {
+    await show();
+    await startOf(ROLE).click();
+    expect(starts()).toEqual([MOVED, SHARED]);
+    await userEvent.keyboard(' I love maps.');
+    await expect.element(part('Paragraph 1')).toHaveValue(`${ROLE} I love maps.`);
+    expect(starts()).toEqual([]);
+
+    await part('Paragraph 1').fill('');
+    expect(starts()).toEqual([ROLE, MOVED, SHARED]);
+  });
+
+  it('writes in only the line added, where the box has it, and leaves the one there', async () => {
+    writtenSlowly();
+    await show();
+    await expect.element(startOf(ROLE)).toBeVisible();
+    await withMotion();
+    const landing = () => {
+      const box = part('Paragraph 1').element();
+      const over = overOf(box);
+      if (over === null) throw new Error('Nothing lands.');
+      return { box, over };
+    };
+    await startOf(ROLE).click();
+    const { box, over } = landing();
+    expect(over.textContent).toBe(ROLE);
+    // Over the box itself, though the box reaches past its paragraph's sides.
+    expect(over.getBoundingClientRect().left).toBeCloseTo(box.getBoundingClientRect().left, 0);
+    expect(over.getBoundingClientRect().right).toBeCloseTo(box.getBoundingClientRect().right, 0);
+
+    await startOf(MOVED).click();
+    const then = landing();
+    expect(then.over.textContent).toBe(`${ROLE}\n\n${MOVED}`);
+    expect(
+      marksOf(then.over)
+        .map((mark) => mark.textContent)
+        .join(' '),
+    ).toBe(MOVED);
+    // The line there before stays in the letter's own ink.
+    const sheet = then.box.closest('[data-theme="light"]');
+    if (sheet === null) throw new Error('No sheet.');
+    expect(getComputedStyle(then.over).color).toBe(getComputedStyle(sheet).color);
+  });
+
+  it('offers no lines in a letter with words of theirs, nor where there’s nothing to say', async () => {
+    await show({ kept: { ...WRITTEN, paragraphs: [{ words: 'Mine.', flags: [] }] } });
+    await expect.element(part('Paragraph 1')).toHaveValue('Mine.');
+    expect(starts()).toEqual([]);
+    root?.unmount();
+
+    await show({ profiles: [BARE] });
+    await expect.element(part('Paragraph 1')).toBeVisible();
+    expect(starts()).toEqual([]);
+    // With none, the box is a letter's height to write in.
+    expect(part('Paragraph 1').element().getBoundingClientRect().height).toBeGreaterThan(150);
+  });
+
   it('says where the profile has nothing a letter could be written from', async () => {
     await show({ profiles: [BARE] });
     await expect
@@ -724,36 +870,36 @@ describe('a job’s cover letter as it prints', () => {
       besideTheRail();
       await expect.element(sheets()).toBeVisible();
 
-      // From the letter's top, under its title and line, with room to write in beside it.
+      // From the letter's top, with room to write in beside it.
       const title = page.getByRole('heading', { name: 'This job’s cover letter' });
-      expect(box(title.element()).top).toBeLessThan(box(part('Date').element()).top);
+      const fitHeading = fitPart().getByRole('heading', { name: 'How you fit this job' });
+      expect(box(fitHeading.element()).top).toBeLessThan(box(part('Date').element()).top);
       const printed = box(sheets().element());
       expect(printed.left).toBeGreaterThan(box(part('Paragraph 1').element()).right);
-      // The sheet is a thumbnail, 224px wide, and how they fit is under it.
+      // How they fit, what there is to say, then the sheet, a thumbnail 224px wide.
       expect(printed.width).toBeGreaterThanOrEqual(220);
       expect(printed.width).toBeLessThanOrEqual(224);
       expect(box(part('Paragraph 1').element()).width).toBeGreaterThan(400);
       const fit = box(fitPart().element());
       expect(fit.left).toBe(box(title.element()).left);
-      expect(fit.top).toBeGreaterThan(printed.bottom);
+      expect(fit.bottom).toBeLessThan(box(title.element()).top);
 
-      // Where the column has room for both, how they fit is beside it, their headings level.
+      // Where the column has room for both, the sheet is beside it, their headings level.
       await page.viewport(1_920, 900);
       await expect
-        .poll(() => box(fitPart().element()).left)
-        .toBeGreaterThan(box(sheets().element()).right);
-      const fitHeading = fitPart().getByRole('heading', { name: 'How you fit this job' });
+        .poll(() => box(sheets().element()).left)
+        .toBeGreaterThan(box(fitPart().element()).right);
       expect(box(fitHeading.element()).top).toBe(box(title.element()).top);
       // The letter's lines keep to the lead's measure, however wide the window.
       expect(box(part('Paragraph 1').element()).width).toBeLessThanOrEqual(540);
 
-      // Under 1280px, after it, at its width, with how they fit under that.
+      // Under 1280px, after it, how they fit, then the sheet at its width.
       await page.viewport(1_279, 900);
       await expect
-        .poll(() => box(sheets().element()).top)
+        .poll(() => box(fitPart().element()).top)
         .toBeGreaterThan(box(part('Your name').element()).bottom);
       expect(box(sheets().element()).width).toBeGreaterThan(400);
-      expect(box(fitPart().element()).top).toBeGreaterThan(box(sheets().element()).bottom);
+      expect(box(sheets().element()).top).toBeGreaterThan(box(fitPart().element()).bottom);
     } finally {
       await page.viewport(414, 896);
     }
@@ -814,22 +960,27 @@ describe('a job’s cover letter as it prints', () => {
     });
   });
 
-  it('shows it and offers its downloads once it has words, and says so until then', async () => {
-    const waiting = 'Once it has words, it shows here as it prints, ready to download.';
+  it('counts and shows it, with its downloads, once it has words, and moves nothing', async () => {
+    const kept = 'What you write here is kept with this job as you type.';
     await show();
-    // No page of a greeting run into its sign-off: the letter as written is above.
-    await expectHead('0 words', 'Plain · A4');
-    await expect.element(line(waiting)).toBeVisible();
+    // Nothing to count or print yet: its downloads' place says what's kept.
+    await expect.element(line(kept)).toBeVisible();
+    expect(page.getByText(/^\d+ words?$/u).elements()).toHaveLength(0);
     expect(sheets().elements()).toHaveLength(0);
     expect(downloadPdf().elements()).toHaveLength(0);
     expect(downloadWord().elements()).toHaveLength(0);
+    const top = () => part('Paragraph 1').element().getBoundingClientRect().top;
+    const [before, fit] = [top(), fitPart().element().getBoundingClientRect().width];
 
     await part('Paragraph 1').fill('I plan routes.');
     await expect.element(sheets()).toBeVisible();
     await expectHead('3 words', 'Plain · A4 · 1 page');
     await expect.element(downloadPdf()).toBeVisible();
     await expect.element(downloadWord()).toBeVisible();
-    expect(line(waiting).elements()).toHaveLength(0);
+    expect(line(kept).elements()).toHaveLength(0);
+    // The box they're typing in stays where it was, and how they fit as wide.
+    expect(top()).toBeCloseTo(before, 0);
+    expect(fitPart().element().getBoundingClientRect().width).toBe(fit);
   });
 
   it('shows what they type as it prints, a moment after', async () => {

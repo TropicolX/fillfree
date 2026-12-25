@@ -3,7 +3,7 @@ import { BankEntry } from '../../bank/entry';
 import { FLOOD, OF, PLANNER, QUIZ, story } from '../../letters/letter.fixture';
 import type { LetterOf } from '../../letters/request';
 import { Profile } from '../../profiles/profile';
-import { aTitle, MOST_STARTS, startsOf, titleSaid, type Start } from './letter-starts';
+import { aTitle, linesLeft, MOST_STARTS, startsOf, titleSaid, type Start } from './letter-starts';
 
 /** What they said on the why shelf: what they want next, or why this job where it names one. */
 const said = (words: string, more: Record<string, unknown> = {}) =>
@@ -71,6 +71,17 @@ describe('the lines a letter can start with', () => {
     expect(built === undefined ? [] : marked(built)).toEqual(['route planning']);
   });
 
+  it('marks no verb a posting only says in passing', () => {
+    const [, built] = starts({
+      profile: worked([
+        { id: 'x1', company: 'Parcel', title: 'Designer', highlights: ['Built the depot’s rota'] },
+      ]),
+      entries: [],
+      parts: [{ headings: ['What you’ll bring'], lines: ['A rota you’ve built for a depot'] }],
+    });
+    expect(built === undefined ? [] : marked(built)).toEqual(['depot’s rota']);
+  });
+
   it('gives something else they did where they haven’t said what they want', () => {
     const lines = starts({ entries: [FLOOD] }).map(({ words }) => words);
     expect(lines).toHaveLength(MOST_STARTS);
@@ -85,7 +96,7 @@ describe('the lines a letter can start with', () => {
         title: 'Planner',
         highlights: [
           'Organised the summer party',
-          'Built the rotas',
+          'Kept 12 depots stocked',
           'Built the rotas and routes for a van fleet',
         ],
       },
@@ -93,7 +104,23 @@ describe('the lines a letter can start with', () => {
     expect(starts({ profile, entries: [] }).map(({ words }) => words)).toEqual([
       'I was a Planner at Northwind Freight, and I’d like to talk about your Transport Planner role.',
       'At Northwind Freight, I built the rotas and routes for a van fleet.',
-      'At Northwind Freight, I built the rotas.',
+      'At Northwind Freight, I kept 12 depots stocked.',
+    ]);
+  });
+
+  it('says a thing they did once, where a story and their resume both tell it', () => {
+    const profile = worked([
+      {
+        id: 'x1',
+        company: 'Northwind Freight',
+        title: 'Planner',
+        highlights: ['Moved the flooded depot’s routes overnight', 'Built rotas for a van fleet'],
+      },
+    ]);
+    expect(starts({ profile, entries: [FLOOD] }).map(({ words }) => words)).toEqual([
+      expect.stringContaining('I was a Planner'),
+      'At Northwind Freight, I moved every route from a flooded depot to the other two in one night.',
+      'At Northwind Freight, I built rotas for a van fleet.',
     ]);
   });
 
@@ -182,5 +209,26 @@ describe('the lines a letter can start with', () => {
       },
     ]);
     expect(starts({ profile, entries: [] })).toHaveLength(1);
+  });
+});
+
+describe('the lines still to add to a letter', () => {
+  const lines = ['I plan routes.', 'I led a team.', 'I want a bigger fleet.'].map(
+    (words): Start => ({ words, from: { of: 'wants' }, marks: [] }),
+  );
+  const left = (words: string) => linesLeft(lines, words).map((line) => line.words);
+
+  it('are all of them while it’s empty, and those not in it while it holds only some', () => {
+    expect(left('')).toEqual(['I plan routes.', 'I led a team.', 'I want a bigger fleet.']);
+    expect(left(' \n')).toHaveLength(3);
+    expect(left('I led a team.')).toEqual(['I plan routes.', 'I want a bigger fleet.']);
+    expect(left('I led a team.\n\nI plan routes.')).toEqual(['I want a bigger fleet.']);
+    expect(left('I led a team.\n\nI plan routes.\n\nI want a bigger fleet.')).toEqual([]);
+  });
+
+  it('are none once anything in it is their own', () => {
+    expect(left('Hello')).toEqual([]);
+    expect(left('I led a team. Twice.')).toEqual([]);
+    expect(left('I led a team.\n\nAnd')).toEqual([]);
   });
 });

@@ -13,13 +13,7 @@ import styles from './documents-page.module.css';
 import { isUnder, LetterAsk, type Step } from './LetterAsk';
 import { type LetterHandle, LetterEditor, type Words } from './LetterEditor';
 import editorStyles from './letter-editor.module.css';
-import {
-  againLandedWords,
-  againPriceWords,
-  isWritten,
-  landedWords,
-  leadWords,
-} from './letter-words';
+import { againLandedWords, againPriceWords, isWritten, landedWords, TEACHES } from './letter-words';
 import type { LetterHere, Letters } from './letters';
 import { ParagraphAgain } from './ParagraphAgain';
 import { useAgain } from './useAgain';
@@ -87,7 +81,7 @@ export function LetterView({
   here,
   letters,
   select,
-  printed,
+  beside,
   onWords,
   onGone,
 }: {
@@ -95,8 +89,8 @@ export function LetterView({
   letters: Letters;
   /** The select of profiles, under the lead, where there's more than one. */
   select?: ReactNode;
-  /** The letter as it prints: under it, or from 1280px in a column beside it. */
-  printed?: ReactNode;
+  /** How they fit the job and the letter as it prints: under it, or from 1280px beside it. */
+  beside?: ReactNode;
   /** Called with the words as they're on the page: as it starts, and each time they change. */
   onWords?: (words: Words) => void;
   /** Where the job, its posting's words or the profile went while it was open. */
@@ -276,11 +270,11 @@ export function LetterView({
     onUndo: putBack,
   };
   const ask = running === undefined && <LetterAsk {...asking} />;
-  const under = isUnder(asking);
+  const under = isUnder({ written, changed, offer: can.offer, step });
   const anyAgain = letter.paragraphs.some(({ from }) => from !== undefined);
   return (
     <>
-      <p className={styles['lead']}>{leadWords(letter)}</p>
+      {written && <p className={styles['lead']}>{TEACHES}</p>}
       <div className={styles['written']}>
         <div className={styles['controls']}>
           {select}
@@ -318,7 +312,7 @@ export function LetterView({
           />
           {under && ask}
         </div>
-        {printed}
+        {beside}
       </div>
       <VisuallyHidden>
         <p role="status">{landed}</p>

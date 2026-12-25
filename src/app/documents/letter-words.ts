@@ -4,8 +4,7 @@ import type { Page } from '../../documents/pages';
 import type { KeptLetter } from '../../letters/kept-letters';
 import type { StartFrom } from './letter-starts';
 import { centsOf, payWords } from '../feed/read-words';
-import { paperNameOf, summaryOf, type FileKind } from './resume-words';
-import { DOT } from '../../lib/text';
+import { summaryOf, type FileKind } from './resume-words';
 
 /* The words of a job's cover letter page, as the person reads them. */
 
@@ -24,14 +23,17 @@ export const NO_PROFILE =
 export const isWritten = ({ paragraphs }: KeptLetter): boolean =>
   paragraphs.some(({ from }) => from !== undefined);
 
-/** The page's lead: a letter their AI wrote teaches how they write; their own is kept. */
-export const leadWords = (letter: KeptLetter): string =>
-  isWritten(letter)
-    ? 'Change any word. What you change is kept, and teaches fillfree how you write.'
-    : 'What you write here is kept with this job as you type.';
+/** Over a letter their AI wrote. */
+export const TEACHES =
+  'Change any word. What you change is kept, and teaches fillfree how you write.';
+
+/** In the head while a letter has no words, where its downloads come with the first. */
+export const KEPT_AS_YOU_TYPE = 'What you write here is kept with this job as you type.';
 
 /** Under the empty letter, over the lines it can start with. */
 export const START_WITH = 'Or start with a line of yours.';
+/** The same, once one of them is in it. */
+export const ADD_ANOTHER = 'Add another line of yours.';
 /** After it, where a line has words the posting asks for. */
 export const START_MARKED = 'What this job asks for is highlighted.';
 
@@ -130,10 +132,9 @@ const LONGEST = 400;
 /**
  * How a letter is set, under its words in its head (DESIGN 7, "A thing's head"): "Plain · A4 ·
  * 1 page"; and over about 400 words or a page, "longer than most", as a long one is said, not
- * cut. With no words its page isn't shown, so it goes unsaid: "Plain · A4".
+ * cut.
  */
 export function letterSetOf(template: string, pages: readonly Page[], words: number): string {
-  if (words === 0) return `${template}${DOT}${paperNameOf(pages)}`;
   const line = summaryOf(template, pages);
   return words > LONGEST || pages.length > 1 ? `${line}, longer than most` : line;
 }

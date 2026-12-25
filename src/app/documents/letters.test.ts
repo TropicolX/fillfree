@@ -154,7 +154,7 @@ async function opened(made: ReturnType<typeof service>['made']) {
 describe('a cover letter for a job, for its page', () => {
   it('opens on its frame and a paragraph of their own, unkept, with its price', async () => {
     const { made, ai, store } = service();
-    const { letter, kept, changed, offer, again, rewriting } = await opened(made);
+    const { letter, kept, changed, offer, again, rewriting, starts } = await opened(made);
 
     expect(letter.frame).toEqual({
       // Today, as the language these tests run in writes it: `frame.test.ts` names two.
@@ -167,6 +167,8 @@ describe('a cover letter for a job, for its page', () => {
       name: 'Ines Marlow',
     });
     expect(letter.paragraphs).toEqual([{ words: '', flags: [] }]);
+    // With lines of theirs it could start with.
+    expect(starts[0]?.words).toMatch(/^I’ve been a Route Planner at Northwind Freight since 2021/u);
     expect([kept, changed, again, rewriting.size]).toEqual([false, false, undefined, 0]);
     expect(offer).toEqual(
       expect.objectContaining({ account: 'Anthropic', price: expect.any(Number) as unknown }),

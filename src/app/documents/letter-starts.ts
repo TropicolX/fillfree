@@ -113,7 +113,13 @@ interface Did {
   words: string;
   from: StartFrom;
   shares: number;
+  /** As they told it, to tell whether another says the same. */
+  told: string;
 }
+
+/** Whether two lines say the same: over half of what the shorter one tells is in the other. */
+const saysTheSame = (one: string, other: string): boolean =>
+  sharedWords(one, other) * 2 > Math.min(sharedWords(one, one), sharedWords(other, other));
 
 /** Something they did where they did it, as they'd say it: "At Parcel, I cut drop-off by 18%." */
 function saidAs(line: string, where: string): string | undefined {
@@ -127,14 +133,17 @@ function saidAs(line: string, where: string): string | undefined {
 /**
  * What they did that the posting asks about, the one that shares most of its words first: a fact
  * they confirmed of a story a letter may tell, other people said by role, or a line of a job or a
- * project on their resume. Of two that share as many, a story's, then the first on the resume.
+ * project on their resume. Of two that share as many, a story's, then the first on the resume;
+ * and of two that say the same, as a story and the resume's line it's about do, only the first.
  */
 function didFor({ profile, entries, parts, job }: LetterOf): Did[] {
   const posting = postingText(parts);
   const known = [...namedOn(profile), job.company];
   const add = (line: string, where: string, from: StartFrom): Did[] => {
     const words = saidAs(line, where);
-    return words === undefined ? [] : [{ words, from, shares: sharedWords(posting, line) }];
+    return words === undefined
+      ? []
+      : [{ words, from, shares: sharedWords(posting, line), told: line }];
   };
   const told = storiesFor(profile, entries, posting).flatMap(({ entry, under }) => {
     const facts = confirmedOf(entry);
@@ -154,7 +163,11 @@ function didFor({ profile, entries, parts, job }: LetterOf): Did[] {
   );
   return [...told, ...jobs, ...projects]
     .filter(({ shares }) => shares > 0)
-    .sort((one, other) => other.shares - one.shares);
+    .sort((one, other) => other.shares - one.shares)
+    .reduce<Did[]>(
+      (kept, did) => (kept.some(({ told }) => saysTheSame(told, did.told)) ? kept : [...kept, did]),
+      [],
+    );
 }
 
 /** The first sentence of their own words, where it's one they'd say of themself. */
@@ -201,7 +214,10 @@ function apart(text: string, runs: readonly Run[]): Run[] {
 export function startsOf(of: LetterOf, jobId: string): Start[] {
   const asks = asksOf(of.job, of.parts);
   const asked = asks?.terms.filter((term) => term.asked) ?? [];
-  const terms = (asked.length > 0 ? asked : (asks?.terms ?? [])).map(({ shown }) => shown);
+  const terms = (asked.length > 0 ? asked : (asks?.terms ?? []))
+    .map(({ shown }) => shown)
+    // "Built", in "a design system you've built", isn't what it asks for.
+    .filter((term) => term.includes(' ') || didIn(`${term} it`) === undefined);
   /** Where the first `most` characters of some words say what the job asks for. */
   const marksIn = (words: string, most: number, also: readonly string[] = []): Run[] => {
     const text = words.slice(0, most);
@@ -224,4 +240,14 @@ export function startsOf(of: LetterOf, jobId: string): Start[] {
     .filter((line) => line !== undefined)
     .map(({ words, from }): Start => ({ words, from, marks: marksIn(words, words.length) }));
   return [...(first === undefined ? [] : [first]), ...lines].slice(0, MOST_STARTS);
+}
+
+/**
+ * The lines still to add to a letter of `words`: those not in it, while it holds nothing but some
+ * of them, each a paragraph. Once they've written anything of their own in it, none.
+ */
+export function linesLeft(starts: readonly Start[], words: string): readonly Start[] {
+  const there = words.trim() === '' ? [] : words.split('\n\n');
+  if (!there.every((paragraph) => starts.some((start) => start.words === paragraph))) return [];
+  return starts.filter((start) => !there.includes(start.words));
 }

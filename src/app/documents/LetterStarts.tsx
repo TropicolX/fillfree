@@ -1,20 +1,23 @@
 import { useId } from 'react';
 import { MarkedText } from '../feed/MarkedText';
 import type { Start } from './letter-starts';
-import { START_MARKED, START_WITH, startFromWords } from './letter-words';
+import { ADD_ANOTHER, START_MARKED, START_WITH, startFromWords } from './letter-words';
 import styles from './letter-starts.module.css';
 
 /*
  * The lines a letter with no words can start with, on its sheet where they'd go: each in the
  * letter's own type, what the job asks for on the highlighter, with what it's from under it. A
- * press writes one in.
+ * press writes one in, and the rest stay to add after it.
  */
 
 export function LetterStarts({
   starts,
+  begun,
   onStart,
 }: {
   starts: readonly Start[];
+  /** Whether the letter has one of theirs already, so these are to add. */
+  begun: boolean;
   onStart: (start: Start) => void;
 }) {
   const lead = useId();
@@ -22,7 +25,7 @@ export function LetterStarts({
   return (
     <div role="group" aria-labelledby={lead} className={styles['starts']}>
       <p id={lead} className={styles['lead']}>
-        {START_WITH} {marked && START_MARKED}
+        {begun ? ADD_ANOTHER : START_WITH} {marked && START_MARKED}
       </p>
       <ul className={styles['list']}>
         {starts.map((start, row) => (
@@ -30,8 +33,9 @@ export function LetterStarts({
             <button
               type="button"
               className={styles['start']}
-              onClick={() => {
-                onStart(start);
+              onClick={({ detail }) => {
+                // A double click's second lands on the next line, come up under the pointer.
+                if (detail < 2) onStart(start);
               }}
             >
               <span className={styles['words']}>

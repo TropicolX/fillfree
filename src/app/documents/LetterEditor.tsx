@@ -16,7 +16,7 @@ import { logger } from '../../lib/logger';
 import { type Landing, LandsOver, useDraftLanding } from '../../ui/components/DraftLanding';
 import { showToast } from '../../ui/components/Toast';
 import { useGrow } from '../../ui/grow';
-import type { Start } from './letter-starts';
+import { linesLeft, type Start } from './letter-starts';
 import { paragraphName } from './letter-words';
 import type { Letters } from './letters';
 import { LetterStarts } from './LetterStarts';
@@ -29,7 +29,8 @@ import styles from './letter-editor.module.css';
  * can't be, they're told once, and their words stay for the visit. While their AI writes it, it
  * can't be changed, and a line says so in the paragraphs' place; a paragraph it writes again
  * can't be changed while it does, and the rest can. One with no words offers lines of theirs to
- * start with, and one they press is written in as a draft lands.
+ * start with: one they press is written in as a draft lands, and the rest stay to add after it
+ * until they type.
  */
 
 /** How long after the last key their words are kept, in milliseconds. */
@@ -178,17 +179,21 @@ export function LetterEditor({
   };
   const own = letter.paragraphs.every(({ from }) => from === undefined);
   const landing = useDraftLanding();
-  /** One box of theirs with nothing in it, and lines to start it with. */
-  const starting = own && words.length === 1 && words[0]?.trim() === '' && starts.length > 0;
-  const start = ({ words: line }: Start) => {
+  /** Their own letter is one box, with whatever paragraphs they put in it. */
+  const [box] = own && words.length === 1 ? words : [];
+  /** The lines still to add, while it holds nothing but some of them. */
+  const left = box === undefined ? [] : linesLeft(starts, box);
+  const add = ({ words: line }: Start) => {
+    const before = box?.trim() === '' || box === undefined ? '' : `${box}\n\n`;
+    const next = before + line;
     // In the box before it's focused, as its button goes with it.
     flushSync(() => {
-      landing.start();
-      change({ frame, words: [line] }, 0);
+      landing.start(before.length);
+      change({ frame, words: [next] }, 0);
     });
-    const box = sheet.current?.querySelector<HTMLTextAreaElement>('textarea[data-paragraph]');
-    box?.focus();
-    box?.setSelectionRange(line.length, line.length);
+    const letter = sheet.current?.querySelector<HTMLTextAreaElement>('textarea[data-paragraph]');
+    letter?.focus();
+    letter?.setSelectionRange(next.length, next.length);
   };
 
   return (
@@ -238,7 +243,7 @@ export function LetterEditor({
                 paragraph
                 still={rewriting?.has(at) === true}
                 lines
-                rows={own && words.length === 1 && !starting ? 8 : 1}
+                rows={box !== undefined && left.length === 0 ? 8 : 1}
                 landing={landing}
                 placeholder={own ? 'Write your letter here.' : undefined}
                 most={WORDS_MOST}
@@ -250,7 +255,9 @@ export function LetterEditor({
               {under?.(at, paragraph)}
             </div>
           ))}
-          {starting && <LetterStarts starts={starts} onStart={start} />}
+          {left.length > 0 && (
+            <LetterStarts starts={left} begun={left.length < starts.length} onStart={add} />
+          )}
         </div>
       )}
       <div className={styles['close']}>

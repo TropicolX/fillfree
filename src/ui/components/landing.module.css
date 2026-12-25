@@ -150,6 +150,7 @@ div.strokes {
 div.over {
   position: absolute;
   box-sizing: border-box;
+  margin: 0;
   overflow: hidden;
   border-color: transparent;
   background: none;

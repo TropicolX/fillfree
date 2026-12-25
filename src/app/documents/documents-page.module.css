@@ -81,7 +81,7 @@
 }
 
 /* A job's letter the same way from 1280px: the editor and what's over it, then beside it the
-   letter as it prints and how they fit the job. The editor keeps the lead's measure to write in.
+   how they fit the job and the letter as it prints. The editor keeps the lead's measure to write in.
    The sheet is a thumbnail, 224px wide, as it's there for its shape and its pages: its words are
    beside it. */
 .beside {
@@ -103,8 +103,8 @@
     align-items: start;
   }
 
-  /* The sheet in a part three template cards wide, with words or without, so nothing moves as
-     the first is typed. How they fit comes beside it where the column has room for both, at
+  /* How they fit in a part three template cards wide, with the sheet or without, so nothing moves
+     as the sheet comes with the first word: beside it where the column has room for both, at
      1920px, and under it at 1280px. */
   .beside {
     flex-flow: row wrap;
@@ -112,11 +112,7 @@
   }
 
   .beside > .resume {
-    flex: 1 1 calc(var(--thumbnail-width) * 3);
-  }
-
-  .beside > .resume:first-child {
-    flex: 0 0 calc(var(--thumbnail-width) * 3);
+    flex: 0 1 calc(var(--thumbnail-width) * 3);
   }
 
   .beside .sheets {
@@ -135,6 +131,17 @@
 /* At the top of a thing's body, under its head, where nothing over it is to stay close to. */
 .lead:first-child {
   margin-top: 0;
+}
+
+/* What's said in the head while a letter has no words: as tall as the downloads that take its place
+   with the first. */
+.keeps {
+  display: flex;
+  align-items: center;
+  min-height: var(--cta-height);
+  margin: 0;
+  color: var(--brand-muted);
+  font: var(--type-body);
 }
 
 /* A document's one number as its head's figure (DESIGN 7, "A thing's head"), at the band's right,
@@ -182,13 +189,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-}
-
-/* Why there's no letter to show yet, in its sheet's place: muted, as it's no way on. */
-.held {
-  margin: 0;
-  color: var(--panel-muted);
-  font: var(--type-body);
 }
 
 .sheets {

@@ -156,7 +156,8 @@ export function LetterAsk(asking: Asking) {
   } else {
     shown = <Settled {...asking} said={said} />;
   }
-  return <div className={isUnder(asking) ? styles['again'] : ask['ask']}>{shown}</div>;
+  const under = written ? styles['again'] : styles['another'];
+  return <div className={isUnder(asking) ? under : ask['ask']}>{shown}</div>;
 }
 
 /** A failure's way on: another try at its price, the provider's own page, or settings. */
