@@ -63,6 +63,8 @@ const GERMAN: readonly SetQuestion[] = [
   ),
   ...text(
     'salary',
+    'Wie viel möchten Sie verdienen?',
+    'Was verdienst du aktuell?',
     'Was sind Ihre Gehaltsvorstellungen?',
     'Wie hoch ist dein aktuelles Einkommen?',
     'Wie hoch ist Ihr Einkommen?',
@@ -175,6 +177,8 @@ const FRENCH: readonly SetQuestion[] = [
   ...text('work-authorization', 'Êtes-vous autorisé à travailler en France ?', 'Nationalité'),
   ...text(
     'salary',
+    'Combien souhaitez-vous gagner ?',
+    'Combien gagnez-vous actuellement ?',
     'Quelles sont vos prétentions salariales ?',
     'Quelle est votre rétribution souhaitée ?',
     'Votre rémunération et avantages actuels',
@@ -263,6 +267,8 @@ const SPANISH: readonly SetQuestion[] = [
   ...text('work-authorization', '¿Tienes permiso de trabajo en España?', 'Nacionalidad'),
   ...text(
     'salary',
+    '¿Cuánto te gustaría ganar?',
+    '¿Cuánto ganas actualmente?',
     '¿Cuáles son tus expectativas salariales?',
     '¿Cuáles son tus ingresos actuales?',
     'Ingresos actuales',
@@ -360,6 +366,8 @@ const DUTCH: readonly SetQuestion[] = [
   ...text('work-authorization', 'Heb je een geldige werkvergunning?', 'Nationaliteit'),
   ...text(
     'salary',
+    'Hoeveel wil je verdienen?',
+    'Wat verdien je nu?',
     'Wat is je salarisindicatie?',
     'Wat is je huidige loon?',
     'Wat is je gewenste beloning?',
@@ -437,6 +445,8 @@ const PORTUGUESE: readonly SetQuestion[] = [
   ),
   ...text(
     'salary',
+    'Quanto gostaria de ganhar?',
+    'Quanto ganha atualmente?',
     'Qual é a sua pretensão salarial?',
     'Rendimento atual',
     'Compensação esperada',
@@ -517,6 +527,8 @@ const ITALIAN: readonly SetQuestion[] = [
   ...text('work-authorization', 'Hai un permesso di soggiorno valido?', 'Cittadinanza'),
   ...text(
     'salary',
+    'Quanto vorresti guadagnare?',
+    'Quanto guadagni attualmente?',
     'Qual è la tua RAL attuale?',
     'Qual è il tuo reddito attuale?',
     'Qual è il tuo reddito annuo?',
@@ -605,6 +617,8 @@ const SWEDISH: readonly SetQuestion[] = [
   ...text('work-authorization', 'Har du arbetstillstånd i Sverige?', 'Medborgarskap'),
   ...text(
     'salary',
+    'Hur mycket vill du tjäna?',
+    'Hur mycket tjänar du idag?',
     'Vad har du för löneanspråk?',
     'Vad är din förväntade kompensation?',
     'Vilket arvode begär du?',
@@ -779,6 +793,8 @@ const NORWEGIAN: readonly SetQuestion[] = [
   ...text('work-authorization', 'Har du arbeidstillatelse i Norge?', 'Statsborgerskap'),
   ...text(
     'salary',
+    'Hvor mye ønsker du å tjene?',
+    'Hvor mye tjener du i dag?',
     'Hva er ditt lønnskrav?',
     'Hva er din forventede kompensasjon?',
     'Hvilken godtgjørelse forventer du?',
@@ -976,6 +992,8 @@ const DANISH: readonly SetQuestion[] = [
   ...text('work-authorization', 'Har du arbejdstilladelse i Danmark?', 'Statsborgerskab'),
   ...text(
     'salary',
+    'Hvor meget vil du gerne tjene?',
+    'Hvor meget tjener du i dag?',
     'Hvad er din lønforventning?',
     'Hvad er din forventede kompensation?',
     'Hvilket vederlag forventer du?',

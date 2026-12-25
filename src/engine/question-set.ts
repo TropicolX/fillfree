@@ -258,6 +258,12 @@ const WORDINGS: readonly SetQuestion[] = [
     'Current earnings',
     'What are your wage expectations?',
     'Earnings expectations',
+    // Pay asked with a verb, and no word for it.
+    'How much would you like to be paid?',
+    'How much do you currently earn?',
+    'How much are you paid now?',
+    'What would you like to be paid, and why?',
+    'What are you looking to earn?',
   ),
   ...of('choice', 'relocation', 'Are you willing to relocate?', 'Would you be open to move?'),
   // Whether they've worked at a company, as a choice; which one is the plan's to check.
@@ -376,6 +382,13 @@ const WORDINGS: readonly SetQuestion[] = [
 
   // Open questions: a draft can answer them, or the person does.
   ...of('longText', 'question', 'Tell us about a time you solved a hard problem'),
+  // What's earned or made that isn't money isn't pay.
+  ...of(
+    'longText',
+    'question',
+    'How do you hope to earn customers’ trust?',
+    'How much did you make use of tests?',
+  ),
   // Income, earnings and wages that are finance's or HR's aren't pay.
   ...of(
     'longText',

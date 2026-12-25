@@ -232,6 +232,11 @@ export const NEVER_GUESSED_ASKED: readonly Asked<NeverGuessed>[] = [
       /\byour( \w+)? (salary|compensation|remuneration)\b|^[^a-z]*((current|desired|expected|previous|minimum)( \w+)? )?(salary|compensation|remuneration)\b|\b(salary|compensation|remuneration)( \w+){0,2} (are|do|would|will) you\b/,
       /\b(expectations?|requirements?|expect|accept|looking for|targeting|seeking|minimum)\b.*\b(salary|compensation|remuneration)\b|\b(salary|compensation|remuneration)\b.*\b(expectations?|requirements?|expect|accept|looking for|targeting|seeking|minimum)\b/,
       /\b(pay expectations?|expected pay|desired pay|pay range|hourly rate|day rate|ctc)\b/,
+      // Pay asked with a verb and no word for it: "How much do you earn now?", "What would you like
+      // to be paid?". Not what's earned or made that isn't money ("to earn our customers' trust",
+      // "how much did you make use of…").
+      /\bhow much (do|did|would|will|are|were) you( \w+){0,4} (earn|earning|make|making|paid)\b(?! (use|time|of|an?|the|sure)\b)/,
+      /\byou( \w+)? (want|like|expect|hope|need|wish|prefer|looking|hoping|expecting) to (be paid|get paid|earn)\b(?! (the|their|our|your|an?|trust|respect|customers|clients)\b)/,
       // Income, earnings and wages are finance's, a company's and HR's too ("fixed income",
       // "annual earnings", "wage and hour"): pay after "your", or where the label starts with
       // them and a word of pay ("Current earnings", "Wage expectations"), as a company's income
