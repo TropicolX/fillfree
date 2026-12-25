@@ -787,7 +787,7 @@ it('moves what a press asked for as the press’s own, however long after, and m
  * Rows placed by hand in a list in a scope, as a long list draws them, each fading out where it was
  * as it goes, with a mark inside it that is a part too.
  */
-function placed() {
+function placed(side: 'top' | 'left' = 'top') {
   const host = document.createElement('div');
   document.body.append(host);
   const shown = createRoot(host);
@@ -810,8 +810,8 @@ function placed() {
                   'data-fades-out': true,
                   style: {
                     position: 'absolute',
-                    insetInline: 0,
-                    top: `${String(at * 40)}px`,
+                    ...(side === 'top' ? { insetInline: 0 } : { top: 0, width: '40px' }),
+                    [side]: `${String(at * 40)}px`,
                     height: '40px',
                   },
                 },
@@ -972,6 +972,101 @@ it('fades out a part gone though what comes there is in a part still on its way'
   expect(first?.textContent).toBe('Asks');
   expect(starts(first)).toEqual([{ transform: undefined, opacity: '1' }]);
   expect(starts(second)).toEqual([{ transform: 'translate(0px, 40px)', opacity: undefined }]);
+});
+
+it.each(['top', 'left'] as const)(
+  'fades out a part gone at its place, though it was last read on its way there, from its %s',
+  async (side) => {
+    await withMotion();
+    const { host, show, row } = placed(side);
+    const place = () =>
+      (row('Two')?.getBoundingClientRect()[side] ?? NaN) -
+      (host.querySelector('ol')?.getBoundingClientRect()[side] ?? NaN);
+    await show(['One', 'Two', 'Three']);
+    press();
+    await show(['Two', 'Three']);
+    const [glide] = row('Two')?.getAnimations() ?? [];
+    glide?.pause();
+    if (glide) glide.currentTime = 40;
+    // Another change reads it part of the way from the second row's place to the first's.
+    await show(['Two', 'Three', 'Four']);
+    expect(place()).toBeGreaterThan(1);
+
+    await show(['Three', 'Four']);
+
+    expect(row('Two')?.inert).toBe(true);
+    expect(place()).toBeCloseTo(0, 0);
+  },
+);
+
+it('fades out a part gone where it was in what it’s in, though that’s still on its way', async () => {
+  await withMotion();
+  const host = document.createElement('div');
+  host.style.marginTop = '100px';
+  document.body.append(host);
+  const shown = createRoot(host);
+  root = shown;
+  const row = (name: string, tag = 'li') =>
+    createElement(
+      tag,
+      {
+        key: name,
+        'data-glide': true,
+        'data-fades-out': true,
+        style: { height: '40px', margin: 0 },
+      },
+      name,
+    );
+  /** A list under a line, with nothing round it that its rows would be placed by. */
+  const show = async (line: boolean, rows: readonly string[]) => {
+    flushSync(() => {
+      shown.render(
+        createElement(GlideScope, {
+          ready: true,
+          children: createElement(
+            Fragment,
+            null,
+            line && row('Line', 'p'),
+            createElement(
+              'section',
+              { key: 'list', 'data-glide': true },
+              createElement(
+                'ol',
+                { style: { margin: 0, padding: '8px 0 0 20px' } },
+                rows.map((name) => row(name)),
+              ),
+            ),
+          ),
+        }),
+      );
+    });
+    await Promise.resolve();
+  };
+  const called = (name: string) =>
+    [...host.querySelectorAll('li')].find((each) => each.textContent === name);
+  const list = () => host.querySelector('section');
+  /** Where Two is in its list, wherever that's drawn. */
+  const inList = () => {
+    const two = called('Two')?.getBoundingClientRect() ?? new DOMRect();
+    const of = list()?.getBoundingClientRect() ?? new DOMRect();
+    return [two.left - of.left, two.top - of.top, two.width, two.height].map(Math.round);
+  };
+  await show(true, ['One', 'Two', 'Three']);
+  const was = inList();
+  press();
+  await show(false, ['One', 'Two', 'Three']);
+  expect(starts(list() ?? undefined)).toEqual([
+    { transform: 'translate(0px, 40px)', opacity: undefined },
+  ]);
+
+  await show(false, ['One', 'Three']);
+
+  expect(called('Two')?.inert).toBe(true);
+  expect(inList()).toEqual(was);
+  // And as the list comes to its place.
+  for (const each of list()?.getAnimations() ?? []) each.finish();
+  expect(called('Two')?.isConnected).toBe(true);
+  expect(inList()).toEqual(was);
 });
 
 it('drops a part gone at once with reduced motion', async () => {
