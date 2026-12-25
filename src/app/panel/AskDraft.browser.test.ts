@@ -211,6 +211,19 @@ describe('the draft on a question’s card', () => {
     expect(strokes()).toBeNull();
   });
 
+  it('has no strokes go as a draft is written over words of theirs', async () => {
+    await withMotion();
+    writtenSlowly();
+    const { render } = show(undefined);
+    await userEvent.fill(box(), 'I rebuilt the rota.');
+    render(draft({ state: 'writing', words: '' }));
+    await expect.element(page.getByRole('status')).toHaveTextContent('Writing it from your story…');
+    render(draft());
+    await expect.element(box()).toHaveValue(WRITTEN);
+    expect(overOf(box().element())).not.toBeNull();
+    expect(document.querySelector('[data-strokes]')).toBeNull();
+  });
+
   it('has its strokes where its lines come, and go as it’s written over them', async () => {
     await withMotion();
     writtenSlowly();

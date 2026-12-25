@@ -135,7 +135,6 @@ export function StoryCard({
    * card's heading for the question in place of its own, its menu at the end of it, and the words
    * of `onType`'s way out. Its Skip reads "Skip this step" there, so it isn't taken for that
    * card's "Skip this question".
-   * Done, it's drawn no more: what comes next takes its place.
    */
   inside?: { heading: ReactNode; leave: string };
 }) {
@@ -341,8 +340,6 @@ export function StoryCard({
     </>
   );
 
-  if (done && inside !== undefined) return null;
-
   const count = countAt(place, story, hear !== undefined);
   // A step's way on, where it's its only button, is the primary pill, but inside another card.
   const lead = inside === undefined ? 'primary' : 'secondary';
@@ -408,9 +405,9 @@ export function StoryCard({
             className: card['card'],
             'aria-labelledby': `${title} ${asked}`,
             'data-ground': 'attention',
-            inert: done,
           }
         : { className: styles['inside'] })}
+      inert={done}
     >
       {/* Inside another card, as on the queue's step, there's no title line: the menu ends the
           question's line, and the count is its own line under it. */}
