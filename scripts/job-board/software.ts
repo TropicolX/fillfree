@@ -49,7 +49,8 @@ const DEVELOPS_ANOTHER = [
 const ANOTHER_FIELD = [
   'electric(al)?|electronics?|mechanical|mechatronics?|hardware|manufacturing|civil|structural',
   'chemical|nuclear|reactor|process|industrial|quality|supplier|supply chain|sourcing|facilit(y|ies)',
-  'equipment|materials?|metallurgy|thermal|thermo|turbomachinery|power|battery|batteries|rf|analog',
+  'equipment|materials?|metallurgy|thermal|thermo|turbomachinery|battery|batteries|rf|analog',
+  'power(?! (bi|platform|apps|automate))',
   'asic|fpga|silicon|soc|dft|circuit|pcb|optical|optics|photonics?|laser|acoustics?|propulsion',
   'aerospace|aeronautical|avionics|flight|aircraft|powertrain|marine|piping|drilling|petroleum',
   'mining|geotechnical|environmental|ehs|hvac|plumbing|building|construction|implementation',
@@ -61,12 +62,20 @@ const ANOTHER_FIELD = [
   'electronic[oa]|electric[oa]|mecanic[oa]|elettronic[oa]|meccanic[oa]|maquinas|macchine|maszyn',
 ].join('|');
 
+/**
+ * What else is developed, and work with developers that isn't theirs. A software word before it
+ * says otherwise: "AI Product Developer".
+ */
+const NOT_ITS_DEVELOPERS =
+  '(product|brand|recipe|menu|food|housing|fund|workforce|instructional|e ?learning) developers?' +
+  '|developers? (relations|advocates?|advocacy|evangelists?|education|community|success|partnerships?)';
+
 /** The same, but only before the role: after it, it's who the software is for. */
 const BEFORE_ONLY =
-  'field|sales|presales|pre sales|value|solutions?|support|service|services|customer|energy|safety|land|market|marketing|content|course|training|leadership|talent|compliance|core|email|power bi|(?<!(machine|deep|reinforcement|representation) )learning';
+  'field|sales|presales|pre sales|value|solutions?|support|service|services|customer|energy|safety|land|market|marketing|content|course|training|leadership|talent|compliance|core|email|(?<!(machine|deep|reinforcement|representation) )learning';
 
 const says = (words: string) => new RegExp(`\\b(${words})\\b`);
-const OTHERS = says(ANOTHER_FIELD);
+const OTHERS = says(`${ANOTHER_FIELD}|${NOT_ITS_DEVELOPERS}`);
 const OTHERS_BEFORE = says(`${ANOTHER_FIELD}|${BEFORE_ONLY}`);
 
 const ROLE = `(engineers?|engineering|developers?|programmers?|${ELSEWHERE})`;
@@ -119,7 +128,7 @@ const AFTER = new RegExp(
 
 /** A role that's software's where nothing says it's another's. */
 const ALONE =
-  /\b(engineering (manager|lead)|(director|head|vp|vice president)( of)? engineering|(?<!\b(nc|cad ?cam|machine|av|lighting) )programmers?|developers?(?! (relations|advocate|advocacy|evangelist|community|success|partnerships?|experience|support)))\b/;
+  /\b(engineering (manager|lead)|(director|head|vp|vice president)( of)? engineering|(?<!\b(nc|cad ?cam|machine|av|lighting) )programmers?|developers?(?! (experience|support)))\b/;
 
 /** Not a developer of something said and not software's: "Desarrollador de producto". */
 const ALONE_ELSEWHERE = new RegExp(
