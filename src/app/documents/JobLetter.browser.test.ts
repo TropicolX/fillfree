@@ -978,6 +978,8 @@ describe('a job’s cover letter as it prints', () => {
     await expect.element(downloadPdf()).toBeVisible();
     await expect.element(downloadWord()).toBeVisible();
     expect(line(kept).elements()).toHaveLength(0);
+    // Theirs from the first word: only one their AI wrote says what changing it teaches.
+    expect(page.getByText(/teaches fillfree how you write/u).elements()).toHaveLength(0);
     // The box they're typing in stays where it was, and how they fit as wide.
     expect(top()).toBeCloseTo(before, 0);
     expect(fitPart().element().getBoundingClientRect().width).toBe(fit);
