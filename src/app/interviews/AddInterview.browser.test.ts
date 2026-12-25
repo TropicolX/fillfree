@@ -337,7 +337,9 @@ describe('“Add an interview”', () => {
     await field('Job title').fill('Deck Officer');
     await submit().click();
 
-    await expect.element(dialog().getByText('fillfree couldn’t add it. Try again.')).toBeVisible();
+    await expect
+      .element(dialog().getByText('fillfree couldn’t add that interview. Try again.'))
+      .toBeVisible();
     await expectReportIt('E194', 'interviews');
     expect(logged).toEqual(['Interviews: an interview added by hand wasn’t kept']);
     await expect.element(field('Job title')).toHaveValue('Deck Officer');
@@ -357,7 +359,7 @@ describe('“Add an interview”', () => {
     await opener().click();
     await fill('Fleet Planner\u00a0· Northwind Freight');
     await submit().click();
-    const problem = dialog().getByText('fillfree couldn’t add it. Try again.');
+    const problem = dialog().getByText('fillfree couldn’t add that interview. Try again.');
     await expect.element(problem).toBeVisible();
 
     const release = hold();

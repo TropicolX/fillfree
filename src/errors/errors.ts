@@ -449,13 +449,13 @@ export const ERRORS = {
     code: 'E194',
     cause:
       '“Add interview” was pressed in “Add an interview”, and the interview, or the application added with it, wasn’t kept, so the dialog stays open with what was given.',
-    words: 'fillfree couldn’t add it. Try again.',
+    words: 'fillfree couldn’t add that interview. Try again.',
   },
   interviewStillAdded: {
     code: 'E195',
     cause:
       'Undoing an interview added by hand didn’t take it off, or not the application added with it.',
-    words: 'fillfree couldn’t undo adding it. Try again.',
+    words: 'fillfree couldn’t undo adding that interview. Try again.',
   },
   interviewReadyUnsaved: {
     code: 'E180',
