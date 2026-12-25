@@ -13,7 +13,7 @@ import { readKnown, writeKnown, writeWhole } from './known';
 
 /**
  * How many crawls to read, from the newest: two years of them. Each sees only some of the
- * employers, and none since the end of 2025 has seen Lever's.
+ * employers, and those since the end of 2025 hardly any of Lever's.
  */
 const NEWEST = 24;
 
