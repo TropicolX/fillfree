@@ -49,7 +49,7 @@ export function OnTheBoard({
   changes: CardChanges;
   /** The cards whose "Get ready" is open, by their interviews' ids. */
   readyOpen: ReadonlyMap<string, boolean>;
-  /** A card's "Get ready" opened or closed from its own toggle. */
+  /** A card's "Get ready" opened or closed from its own toggle, or started on while it's open. */
   onReadyOpen: (uid: string, open: boolean) => void;
 }) {
   const named = useId();
