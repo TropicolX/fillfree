@@ -1,5 +1,6 @@
 import { ERRORS } from '../../errors/errors';
 import { isFromResume } from '../../writing/from-resume';
+import { isFromTaps } from '../../writing/from-taps';
 import type { Draft } from './seen';
 
 /*
@@ -19,6 +20,7 @@ export function draftLine({ state, from, swap, notQuite }: Draft): string {
     if (notQuite !== undefined) return 'Writing it again…';
     if (swap === 'another') return 'Writing it from another story…';
     if (resumed) return 'Writing it from your resume…';
+    if (isFromTaps(from)) return 'Writing it from what you tapped…';
     return story ? 'Writing it from your story…' : 'Writing it from what you told me…';
   }
   if (state === 'written') return 'Your AI wrote this. Change anything before you fill it in.';
@@ -57,6 +59,8 @@ export function draftFrom({ from, state, words }: Draft): string {
   if (isFromResume(from)) {
     return `${named('From your resume', from.name)} Telling me more would make it stronger.`;
   }
+  // What they tapped is in the answer already, so it isn't said over again.
+  if (isFromTaps(from)) return 'From what you tapped, and what your resume says of it.';
   const said = from.shelf === 'stories' ? 'From your story' : 'From what you told me';
   const anew = from.name !== '' && !opensWith(words, from.name);
   if (state === 'own' && !anew) return '';

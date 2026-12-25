@@ -17,6 +17,16 @@ const TAPPED = 'tapped:';
 /** Whether an entry is what they tapped on the question's own card, which answers it. */
 export const isFromTaps = ({ id }: Pick<Told, 'id'>): boolean => id.startsWith(TAPPED);
 
+/** Which of the taps a card offers the entry of a draft was made from, in the card's order. */
+export const tappedIn = (
+  from: Pick<Told, 'id'>,
+  { onResume, others }: { onResume: readonly string[]; others: readonly string[] },
+): string[] => {
+  if (!isFromTaps(from)) return [];
+  const tapped = `, ${from.id.slice(TAPPED.length)}, `;
+  return [...onResume, ...others].filter((tap) => tapped.includes(`, ${tap}, `));
+};
+
 /** The most lines of the resume an answer takes: enough to say what a few were used for. */
 const MOST_LINES = 3;
 

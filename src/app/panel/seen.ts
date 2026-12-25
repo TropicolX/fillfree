@@ -50,16 +50,15 @@ import type { Ways } from './how-you-work';
  * optional question's is read as its card shows; then the taps their AI gave, those their resume
  * shows apart from the rest, with what the question is likely after and the one question more.
  */
-export type OwnTaps =
-  | { is: 'unread' }
-  | { is: 'reading' }
-  | {
-      is: 'read';
-      onResume: readonly string[];
-      others: readonly string[];
-      after?: string;
-      more?: string;
-    };
+export type OwnTaps = { is: 'unread' } | { is: 'reading' } | TapsRead;
+
+export interface TapsRead {
+  is: 'read';
+  onResume: readonly string[];
+  others: readonly string[];
+  after?: string;
+  more?: string;
+}
 
 export type TapKind = 'how-you-work' | 'about-you' | 'opinion' | 'skill-check' | 'why';
 

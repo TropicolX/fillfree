@@ -1,6 +1,7 @@
 import { useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { FileTrigger } from 'react-aria-components';
-import { ErrorCode, ShownAt } from '../../errors/Failure';
+import { ERRORS } from '../../errors/errors';
+import { ErrorCode, Failure, ShownAt } from '../../errors/Failure';
 import type { FieldOption } from '../../page/snapshot/fields';
 import { brokenBy, rulesOf } from '../../questions/rules';
 import { Asked, ForYou } from '../../ui/components/Asked';
@@ -14,6 +15,7 @@ import { stacked } from '../../ui/components/pill-choices';
 import { Select } from '../../ui/components/Select';
 import { AskSearch } from './AskSearch';
 import { AskOneTap } from './AskOneTap';
+import { AskTaps } from './AskTaps';
 import { AskTicks, tickedIn } from './AskTicks';
 import { AskTwo, learnedOf } from './AskTwo';
 import { NotQuiteMe, TAUGHT } from './NotQuiteMe';
@@ -21,12 +23,15 @@ import { ANSWER_FIRST, PICK_FIRST, type Card } from './cards';
 import { draftError, draftFrom, draftLine } from './draft-lines';
 import { oneTapLine } from './one-tap-lines';
 import { quoted } from './run-words';
-import type { Draft, OneTap, OneTapAnswer } from './seen';
+import type { Draft, OneTap, OneTapAnswer, OwnTaps } from './seen';
 import type { Checked } from '../../writing/checked';
 import { isFromResume } from '../../writing/from-resume';
+import { isFromTaps } from '../../writing/from-taps';
 import type { NotQuite } from '../../writing/not-quite';
+import { useOwnTaps } from './use-own-taps';
 import { useTone, WRITE_FIRST } from './use-tone';
 import styles from './ask-card.module.css';
+import tapping from './ask-taps.module.css';
 
 interface AskCardProps {
   card: Card;
@@ -94,6 +99,17 @@ interface AskCardProps {
   onAnswerOneTap?: (answer: OneTapAnswer) => Promise<void>;
   /** "I'll type it myself" on the one tap question: the empty box in its place. */
   onTypeOneTap?: () => void;
+  /**
+   * What the card offers to tap over its box (DESIGN 6, "Taps on a question's own card"), from
+   * their AI's reading of the question. Left out where it reads none, or gave none.
+   */
+  ownTaps?: OwnTaps | undefined;
+  /** Has their AI read the question, as the card of an optional one shows. */
+  onReadCard?: () => void;
+  /** "Write it" under the taps, with those tapped and what's typed under them. */
+  onWriteTapped?: (tapped: readonly string[], words: string) => void;
+  /** "Change what I tapped" under the answer written from them. */
+  onUntap?: () => void;
   /** "Use this one" under the first or the second of a draft's two versions. */
   onPickVersion?: (at: 0 | 1) => void;
   /** "Not quite me" on a draft their AI wrote, with the one reason they gave. */
@@ -105,6 +121,12 @@ interface AskCardProps {
    */
   onTone?: ((words: string, signal: AbortSignal) => Promise<Checked | undefined>) | undefined;
 }
+
+/** Under the box while their AI reads the question, before there's anything to tap. */
+const READING = 'Working out what they’re after…';
+
+/** A line with nothing in it, which keeps its height. */
+const NBSP = '\u00a0';
 
 /**
  * The line over a box holding their answer to a question an earlier form asked another way, as
@@ -163,6 +185,10 @@ function Asking({
   oneTap,
   onAnswerOneTap,
   onTypeOneTap,
+  ownTaps,
+  onReadCard,
+  onWriteTapped,
+  onUntap,
   onPickVersion,
   onNotQuite,
   onTone,
@@ -170,6 +196,7 @@ function Asking({
   const title = useId();
   const box = useRef<HTMLDivElement>(null);
   const asked = useId();
+  const moreId = useId();
   const asking = useRef<HTMLHeadingElement>(null);
   // A card gone back to has what was answered in its box, not a draft.
   const draft = given === undefined ? offered : undefined;
@@ -189,8 +216,22 @@ function Asking({
   // What was answered last time, where fillfree kept it, is there to use: in the box, or picked
   // in the list. It goes into the form only once they press.
   const [words, setWords] = useState(given ?? last?.words ?? arrived ?? '');
+  // What they can tap over the box, where nothing of theirs is in it already.
+  const taps = useOwnTaps({
+    own: ownTaps,
+    asks:
+      given === undefined &&
+      last === undefined &&
+      asksOne === undefined &&
+      ask.with === 'words' &&
+      ask.lines === 'several',
+    draft,
+    words,
+    onRead: onReadCard,
+  });
   // The box follows the draft as it comes, and empties as another story is swapped to, until
-  // that story's draft does.
+  // that story's draft does. One written from what they tapped leaves what they typed with the
+  // taps in the box till it's there, and it's there again once they're back at the taps.
   const fromId = draft?.from.id;
   const [arrivedBefore, setArrivedBefore] = useState({ fromId, arrived, writing });
   // What their AI has just written is written into the box (DESIGN 6, "Written in"): not words
@@ -200,7 +241,11 @@ function Asking({
   if (arrived !== arrivedBefore.arrived || fromId !== arrivedBefore.fromId) {
     setArrivedBefore({ fromId, arrived, writing });
     if (arrived !== undefined) setWords(arrived);
-    else if (fromId !== undefined && arrivedBefore.fromId !== undefined) setWords('');
+    else if (draft === undefined && isFromTaps({ id: arrivedBefore.fromId ?? '' })) {
+      setWords(taps.typed);
+    } else if (fromId !== undefined && !taps.offered && arrivedBefore.fromId !== undefined) {
+      setWords('');
+    }
     const wrote = draft?.state === 'written' && draft.box === undefined && arrivedBefore.writing;
     if (wrote && lands) landing.start();
   }
@@ -213,27 +258,44 @@ function Asking({
   // So does a draft from the resume once it's written, or none came, as its link goes with the
   // focus it was pressed with; where the focus has gone elsewhere since, it stays there.
   const resuming = resumed && writing;
+  // So does one written from what they tapped, and "Change what I tapped" goes to the taps.
+  const { written: fromTapped, writing: writingTapped } = taps;
+  const tapsBox = useRef<HTMLDivElement>(null);
   // A tap on a one tap question takes its pill with it: the focus goes to the next piece's first
   // pill, or, once the draft or the empty box is in its place, to the box. Not where it's gone
   // elsewhere since.
   const piece = asksOne === undefined ? undefined : JSON.stringify(asksOne.ask);
   const oneBox = useRef<HTMLDivElement>(null);
-  const pressed = useRef({ two: false, reasoned, resuming, piece });
+  const pressed = useRef({ two: false, reasoned, resuming, piece, fromTapped, writingTapped });
   useEffect(() => {
     const lost = document.activeElement === null || document.activeElement === document.body;
     const was = pressed.current;
     if (was.piece !== undefined && piece !== undefined && piece !== was.piece && lost) {
       oneBox.current?.querySelector<HTMLElement>('button')?.focus();
+    } else if (was.fromTapped && !fromTapped && lost && tapsBox.current !== null) {
+      const chips = tapsBox.current;
+      (
+        chips.querySelector<HTMLElement>('button[aria-pressed="true"]') ??
+        chips.querySelector<HTMLElement>('button')
+      )?.focus();
     } else if (
       (was.two && draft?.state === 'written') ||
       (reasoned && !was.reasoned) ||
       (was.resuming && !resuming && draft?.state !== 'failed' && lost) ||
+      (was.writingTapped && fromTapped && lost) ||
       (was.piece !== undefined && piece === undefined && lost)
     ) {
       box.current?.querySelector<HTMLElement>('textarea, input')?.focus();
     }
-    pressed.current = { two: draft?.state === 'two', reasoned, resuming, piece };
-  }, [draft?.state, reasoned, resuming, piece]);
+    pressed.current = {
+      two: draft?.state === 'two',
+      reasoned,
+      resuming,
+      piece,
+      fromTapped,
+      writingTapped,
+    };
+  }, [draft?.state, reasoned, resuming, piece, fromTapped, writingTapped]);
   // The rules a draft breaks, the question's and the hint's under it, said as they type and gone
   // once it keeps them: help, as only a limit the form itself holds stops what's filled in.
   const rules = useMemo(
@@ -267,7 +329,7 @@ function Asking({
   // "Fill it in" pressed with nothing to fill in: said under the box till something's in it,
   // typed, picked, or put there by a draft or an earlier form's answer.
   const [early, setEarly] = useState(false);
-  if (early && !nothing) setEarly(false);
+  if (early && (!nothing || taps.chosen.length > 0)) setEarly(false);
   const focusBox = () => {
     box.current?.querySelector<HTMLElement>('textarea, input')?.focus();
   };
@@ -340,9 +402,15 @@ function Asking({
       box.current?.querySelector<HTMLElement>('button')?.focus();
       return;
     }
+    // "Write it", from what they tapped and typed: what's typed alone is filled in as it is.
+    if (taps.chosen.length > 0) {
+      taps.keepTyped(words);
+      onWriteTapped?.(taps.chosen, words);
+      return;
+    }
     if (nothing) {
       setEarly(true);
-      focusBox();
+      if (taps.offered === undefined) focusBox();
       return;
     }
     const why = problemWith(words);
@@ -400,7 +468,10 @@ function Asking({
   // Over an empty box, with nothing being written into it, that way leads in the main button's
   // place (DESIGN 6, "Other ways to answer", over an empty box): "Fill it in" could only say
   // there's nothing to fill. The first thing typed gives "Fill it in" its place back.
-  const leads = tellLink !== undefined && nothing && !busy && !picking;
+  const leads =
+    tellLink !== undefined && nothing && !busy && !picking && taps.offered === undefined;
+  // Over an empty box, its taps lead the same way: "Write it", from what they tap.
+  const writes = taps.offered !== undefined && (nothing || taps.chosen.length > 0);
   // A draft from the resume, the weaker way (DESIGN 6, "Other ways to answer"): where nothing from
   // the bank or an earlier form is in the box, and nothing they typed, which a draft would replace.
   // It waits while it's written, keeping its focus, and goes once a draft or the reason none came
@@ -409,6 +480,7 @@ function Asking({
   const offersResume =
     resumable &&
     asksOne === undefined &&
+    taps.offered === undefined &&
     given === undefined &&
     last === undefined &&
     (draft === undefined ? empty : resumed && (writing || (draft.state === 'failed' && empty)));
@@ -423,6 +495,13 @@ function Asking({
     asksOne === undefined || onTypeOneTap === undefined ? undefined : (
       <Button variant="link" isDisabled={going} onPress={onTypeOneTap}>
         I’ll type it myself
+      </Button>
+    );
+  // Under an answer written from their taps, the way back to them, as they left them.
+  const untapLink =
+    !taps.written || onUntap === undefined ? undefined : (
+      <Button variant="link" isDisabled={going || landingNow} onPress={onUntap}>
+        Change what I tapped
       </Button>
     );
   // A delicate question's tone (DESIGN 6), beside "Skip": "Back to my words" once it's written.
@@ -446,26 +525,28 @@ function Asking({
     tone?.line ??
     (asksOne !== undefined
       ? oneTapLine(asksOne)
-      : draft !== undefined
-        ? draftLine(draft)
-        : given !== undefined ||
-            last === undefined ||
-            (lastMissed && ask.with === 'words') ||
-            ask.with === 'opening' ||
-            ask.with === 'file'
-          ? ''
-          : ask.with === 'words'
-            ? last.from === 'story'
-              ? 'Your story is in the box. Change it, or fill it in as it is.'
-              : last.asked === undefined
-                ? 'What you answered last time is in the box. Change it, or fill it in as it is.'
-                : askedLine(last.asked)
-            : `Last time you answered “${quoted(last.words)}”.`);
+      : taps.offered !== undefined
+        ? ''
+        : draft !== undefined
+          ? draftLine(draft)
+          : given !== undefined ||
+              last === undefined ||
+              (lastMissed && ask.with === 'words') ||
+              ask.with === 'opening' ||
+              ask.with === 'file'
+            ? ''
+            : ask.with === 'words'
+              ? last.from === 'story'
+                ? 'Your story is in the box. Change it, or fill it in as it is.'
+                : last.asked === undefined
+                  ? 'What you answered last time is in the box. Change it, or fill it in as it is.'
+                  : askedLine(last.asked)
+              : `Last time you answered “${quoted(last.words)}”.`);
   // Where that line is an error, its code under it: their AI didn't answer the tone or the draft.
   const beforeError =
     tone?.line !== undefined
       ? tone.error
-      : asksOne === undefined && draft !== undefined
+      : asksOne === undefined && draft !== undefined && taps.offered === undefined
         ? draftError(draft)
         : undefined;
   // Under the answers: why the question is theirs, or, gone back to, what they answered. Where
@@ -476,7 +557,11 @@ function Asking({
         ? 'What you answered is in the box. Change it, or keep it.'
         : `You answered “${given}”. Choose again, or keep it.`
       : before === ''
-        ? why
+        ? taps.offered !== undefined
+          ? ''
+          : taps.reading
+            ? READING
+            : why
         : draft !== undefined && !writing
           ? draftFrom(draft)
           : '';
@@ -672,56 +757,95 @@ function Asking({
           ) : (
             // An open answer can be said rather than typed: the microphone in the end of its box,
             // and what it says under it. A line for a fact (an email, a link, a number) is typed.
-            <SayIt
-              speech={ask.lines === 'several' ? speech : undefined}
-              look="icon"
-              isDisabled={going || writing || toning}
-              value={words}
-              onChange={(said) => {
-                setWords(said);
-                setProblem(undefined);
-              }}
-              onType={() => {
-                box.current?.querySelector<HTMLElement>('textarea, input')?.focus();
-              }}
-            >
-              {({ trigger, states }) => (
-                <div ref={box} className={styles['words']}>
-                  <Field
-                    aria-labelledby={asked}
-                    multiline={ask.lines === 'several'}
-                    type={ask.type === 'number' ? 'text' : ask.type}
-                    {...(ask.type === 'number' ? { inputMode: 'decimal' as const } : {})}
-                    value={words}
-                    isDisabled={going}
-                    isReadOnly={writing || toning}
-                    end={trigger}
-                    {...(lands ? { landing, awaits: writing && nothing } : {})}
-                    {...(broken !== undefined
-                      ? {
-                          help: `${broken.why.charAt(0).toUpperCase()}${broken.why.slice(1)}. Change it before you fill it in.`,
-                        }
-                      : ask.longest === undefined
-                        ? {}
-                        : {
-                            help: `${String(words.trim().length)} of ${String(ask.longest)} characters`,
-                          })}
-                    {...(problem !== undefined
-                      ? { error: problem }
-                      : early
-                        ? { error: ANSWER_FIRST }
-                        : {})}
-                    onChange={(typed) => {
-                      setWords(typed);
-                      setProblem(undefined);
-                    }}
-                  />
-                  {states}
-                </div>
+            // What they can tap for it comes first (DESIGN 6, "Taps on a question's own card"), and
+            // the box then asks for the rest.
+            <>
+              {taps.offered !== undefined && (
+                <AskTaps
+                  ref={tapsBox}
+                  taps={taps.offered}
+                  tapped={taps.tapped}
+                  waits={going || taps.writing}
+                  late={taps.late}
+                  onTap={taps.tap}
+                />
               )}
-            </SayIt>
+              <SayIt
+                speech={ask.lines === 'several' ? speech : undefined}
+                look="icon"
+                isDisabled={going || writing || toning}
+                value={words}
+                onChange={(said) => {
+                  setWords(said);
+                  setProblem(undefined);
+                }}
+                onType={() => {
+                  box.current?.querySelector<HTMLElement>('textarea, input')?.focus();
+                }}
+              >
+                {({ trigger, states }) => (
+                  <div ref={box} className={styles['words']}>
+                    {taps.offered !== undefined && (
+                      <p id={moreId} className={tapping['label']}>
+                        {taps.offered.more ?? 'In your own words'} (optional)
+                      </p>
+                    )}
+                    <Field
+                      aria-labelledby={taps.offered === undefined ? asked : moreId}
+                      multiline={ask.lines === 'several'}
+                      type={ask.type === 'number' ? 'text' : ask.type}
+                      {...(ask.type === 'number' ? { inputMode: 'decimal' as const } : {})}
+                      value={words}
+                      isDisabled={going}
+                      isReadOnly={writing || toning}
+                      end={trigger}
+                      {...(lands ? { landing, awaits: writing && nothing } : {})}
+                      {...(broken !== undefined
+                        ? {
+                            help: `${broken.why.charAt(0).toUpperCase()}${broken.why.slice(1)}. Change it before you fill it in.`,
+                          }
+                        : ask.longest === undefined || taps.offered !== undefined
+                          ? {}
+                          : {
+                              help: `${String(words.trim().length)} of ${String(ask.longest)} characters`,
+                            })}
+                      {...(problem !== undefined
+                        ? { error: problem }
+                        : early && taps.offered === undefined
+                          ? { error: ANSWER_FIRST }
+                          : {})}
+                      onChange={(typed) => {
+                        setWords(typed);
+                        setProblem(undefined);
+                      }}
+                    />
+                    {states}
+                  </div>
+                )}
+              </SayIt>
+            </>
           )}
-          {said !== '' && <p className={card['caption']}>{said}</p>}
+          {taps.offered !== undefined && early ? (
+            <p role="alert" className={tapping['error']}>
+              Tap one, or write a line.
+            </p>
+          ) : (
+            taps.failed && (
+              <Failure error={ERRORS.draftUnwritten} className={tapping['error']} {...shown} />
+            )
+          )}
+          {said !== '' ? (
+            <p className={card['caption']}>{said}</p>
+          ) : (
+            // The line that said the question was being read keeps its room once there's nothing to
+            // tap, or they've begun to type, so the button under it stays where it is.
+            taps.waited &&
+            taps.offered === undefined && (
+              <p aria-hidden="true" className={card['caption']}>
+                {NBSP}
+              </p>
+            )
+          )}
           {covers !== '' && <p className={card['caption']}>{covers}</p>}
           {notQuite !== undefined && (
             <NotQuiteMe going={going} waits={landingNow} onReason={notQuite} />
@@ -745,14 +869,24 @@ function Asking({
               !picking && (
                 // Inert while the draft is written in, so a press here is the card's, finishing the
                 // writing: only disabled, the button would have it by the time it's let go.
-                <Button variant="primary" type="submit" isDisabled={busy} inert={landingNow}>
-                  Fill it in
+                // Its words and its name change with what it does, and once an answer is written it's
+                // another button: one press more never fills in what they haven't read.
+                <Button
+                  key={writes ? 'write' : 'fill'}
+                  variant="primary"
+                  type="submit"
+                  isDisabled={busy && !taps.writing}
+                  isPending={taps.writing}
+                  inert={landingNow}
+                >
+                  {taps.writing ? 'Writing it…' : writes ? 'Write it' : 'Fill it in'}
                 </Button>
               )
             )}
             {another === undefined &&
             tellLink === undefined &&
             typeLink === undefined &&
+            untapLink === undefined &&
             resumeLink === undefined &&
             toneLink === undefined ? (
               skip
@@ -763,6 +897,7 @@ function Asking({
                 {another}
                 {!leads && tellLink}
                 {typeLink}
+                {untapLink}
                 {resumeLink}
                 {toneLink}
                 {skip}
