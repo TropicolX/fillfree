@@ -109,15 +109,23 @@ describe('the board’s jobs on the Jobs page', () => {
     expect(asksOf('mine')).toBeUndefined();
   });
 
-  it('have closed where they were kept from the board and aren’t on it now', () => {
+  it('leave out one kept from the board that isn’t on it now, once every file is here to say', () => {
     const open = kept('board|ashby|northwind/1', 'ashby|northwind/1');
     const moved = kept('board|ashby|northwind/8', 'ashby|northwind/8', 'ashby|northwind/2');
     const gone = kept('board|ashby|northwind/9', 'ashby|northwind/9');
     const mine = kept('mine', 'ashby|northwind/7');
+    const all = [open, moved, gone, mine];
     const file = fileOf([job('1'), job('2')]);
-    const { jobs, closed } = listedOnBoard([file], [open, moved, gone, mine]);
-    expect([...closed]).toEqual([gone]);
+    const { jobs, unlisted } = listedOnBoard([file], all);
+    expect([...unlisted]).toEqual([gone]);
     expect(jobs).toEqual([]);
+
+    // Where a file hasn't come, it could be in that one.
+    const waiting = listedOnBoard([undefined, fileOf([job('2'), job('3')])], all);
+    expect([...waiting.unlisted]).toEqual([]);
+    expect(waiting.jobs.map(({ sourceId }) => sourceId)).toEqual(['northwind/3']);
+    // With no place chosen, none from the board is listed.
+    expect([...listedOnBoard([], all).unlisted]).toEqual([open, moved, gone]);
   });
 
   it('are told from the ones kept', () => {

@@ -57,17 +57,28 @@ function listed(filed: FiledJob): OnBoard {
 export interface ListedOnBoard {
   /** Those not kept already, each once: one in two countries is in the file of each. */
   jobs: OnBoard[];
-  /** The kept ones that were found on the board and aren't there now: they've closed. */
-  closed: ReadonlySet<Job>;
+  /**
+   * The kept ones that were found on the board and aren't in these files now, so aren't listed: taken
+   * down since, or somewhere that's no longer chosen. None while a file is still to come, as they
+   * could be in it.
+   */
+  unlisted: ReadonlySet<Job>;
   /** What each on the board asks, by its id there, kept or not. */
   asks: (id: string) => PostingAsks | undefined;
 }
 
-/** The jobs in the files of the places chosen, beside the ones kept already. */
-export function listedOnBoard(files: readonly BoardFile[], kept: readonly Job[]): ListedOnBoard {
+/**
+ * The jobs in the files of the places chosen, each its file or `undefined` where that hasn't come,
+ * beside the ones kept already.
+ */
+export function listedOnBoard(
+  files: readonly (BoardFile | undefined)[],
+  kept: readonly Job[],
+): ListedOnBoard {
   const seen = new Set(kept.flatMap((job) => job.listed));
   const from = new Map<string, () => PostingAsks | undefined>();
   const jobs = files.flatMap((file) => {
+    if (file === undefined) return [];
     const asks = asksIn(file);
     return jobsIn(file).flatMap((filed) => {
       const key = listedKey(sourceOf(filed.employer, filed.job));
@@ -77,10 +88,11 @@ export function listedOnBoard(files: readonly BoardFile[], kept: readonly Job[])
       return [listed(filed)];
     });
   });
-  const isOpen = (job: Job) => job.listed.some((key) => from.has(boardId(key)));
+  const whole = files.every((file) => file !== undefined);
+  const isThere = (job: Job) => job.listed.some((key) => from.has(boardId(key)));
   return {
     jobs,
-    closed: new Set(kept.filter((job) => foundOnBoard(job) && !isOpen(job))),
+    unlisted: new Set(whole ? kept.filter((job) => foundOnBoard(job) && !isThere(job)) : []),
     asks: (id) => from.get(id)?.(),
   };
 }
