@@ -178,6 +178,26 @@ const Workable = z.object({
   ),
 });
 
+type WorkableJob = z.infer<typeof Workable>['jobs'][number];
+
+const workablePlace = ({ city, state, country }: WorkableJob) => line(city, state, country);
+
+/** Workable's jobs, each once with all its places: its list has one again for each place it's in. */
+function workableJobs(answer: unknown): (WorkableJob & { places: string[] })[] | undefined {
+  const jobs = Workable.safeParse(answer).data?.jobs;
+  const byCode = Map.groupBy(jobs ?? [], ({ shortcode }) => shortcode);
+  return jobs
+    ?.filter((job) => byCode.get(job.shortcode)?.[0] === job)
+    .map((job) => ({
+      ...job,
+      places: (byCode.get(job.shortcode) ?? []).flatMap((one) =>
+        (one.locations ?? []).length === 0
+          ? workablePlace(one)
+          : (one.locations ?? []).map(({ city, region, country }) => line(city, region, country)),
+      ),
+    }));
+}
+
 /** An Ashby job's salary, from the parts of its pay: its equity and the like aren't pay here. */
 const ashbyPay = (pay: z.infer<typeof Ashby>['jobs'][number]['compensation']) => {
   const salary = pay?.summaryComponents.find(
@@ -264,14 +284,11 @@ const BOARDS: readonly {
     board: 'workable',
     at: (name) => `https://apply.workable.com/api/v1/widget/accounts/${name}`,
     read: (answer) =>
-      Workable.safeParse(answer).data?.jobs.map((job) => ({
+      workableJobs(answer)?.map((job) => ({
         job: job.shortcode,
         title: job.title,
-        place: line(job.city, job.state, job.country),
-        ...placesOf(
-          line(job.city, job.state, job.country),
-          (job.locations ?? []).map(({ city, region, country }) => line(city, region, country)),
-        ),
+        place: workablePlace(job),
+        ...placesOf(workablePlace(job), job.places),
         // Not working from home isn't said to be on site: it may be hybrid.
         ...factsOf({
           postedAt: momentOf(job.published_on),

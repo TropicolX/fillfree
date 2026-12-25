@@ -269,6 +269,30 @@ describe('a job posted at several places', () => {
     expect(places('workable', workable([{ city, country }]))).toBe(undefined);
   });
 
+  it('is once in Workable’s list, which has one again for each of its places', () => {
+    const row = (shortcode: string, city: string, locations?: unknown) => ({
+      shortcode,
+      title: 'Fleet Planner',
+      city,
+      country: 'Sweden',
+      locations,
+    });
+    const jobs = [
+      row('7C1D2E3F4A', 'Ystad', [{ city: 'Ystad', country: 'Sweden' }]),
+      row('8D2E3F4A5B', 'Lund'),
+      row('7C1D2E3F4A', 'Malmö'),
+    ];
+    expect(readList('workable', { jobs })).toEqual([
+      {
+        job: '7C1D2E3F4A',
+        title: 'Fleet Planner',
+        place: 'Ystad, Sweden',
+        places: ['Ystad, Sweden', 'Malmö, Sweden'],
+      },
+      { job: '8D2E3F4A5B', title: 'Fleet Planner', place: 'Lund, Sweden' },
+    ]);
+  });
+
   it('has its posting from Greenhouse, where its list is given with them', () => {
     const job = { id: 7, title: 'Fleet Planner', updated_at: '2027-02-20T09:00:00Z' };
     const [given, not] =
