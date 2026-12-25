@@ -21,6 +21,12 @@ describe('readPosting', () => {
     expect(readPosting([{ markup }])).toEqual([{ headings: [], lines: ['Three'] }]);
   });
 
+  it('reads on the same from one window to the next', () => {
+    const lines = Array.from({ length: 250 }, (_, at) => `Plan route ${String(at)}.`);
+    const parts = lines.flatMap((line) => readPosting([{ markup: `<p>${line}</p>` }]));
+    expect(parts.flatMap((part) => part.lines)).toEqual(lines);
+  });
+
   it('leaves no page behind, whatever comes of it', () => {
     readPosting([{ markup: '<p>Plan the fleet.</p>' }]);
     expect(typeof DOMParser).toBe('undefined');
