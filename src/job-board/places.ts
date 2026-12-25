@@ -20,6 +20,8 @@ export function placesOf({ countries, regions }: Where): string[] {
 export const BoardIndex = z.object({
   /** When these were written, in milliseconds. */
   at: z.number(),
+  /** How many jobs there are, one in several places counted once. */
+  jobs: z.number(),
   places: z.record(
     z.string(),
     z.object({

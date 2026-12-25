@@ -19,22 +19,33 @@ import { readHeld, readKnown, writeWhole } from './known';
 /** Changes past this share of their file's size aren't kept beside it: it's written again. */
 const WORTH_REWRITING = 0.15;
 
-/** Each place's jobs, by employer, in the employers' order. */
-function byPlace(folder: string): Map<string, EmployerJobs[]> {
+/** What each employer has, by the name it's shown by. */
+function heldIn(folder: string): EmployerJobs[] {
   const held = readHeld(folder);
+  return (readKnown(folder) ?? []).map((employer) => ({
+    employer: { ...employer, company: employer.company ?? employer.name },
+    jobs: held.get(keyOf(employer))?.jobs ?? [],
+  }));
+}
+
+/** Each place's jobs, by employer, in the employers' order. */
+function byPlace(employers: readonly EmployerJobs[]): Map<string, EmployerJobs[]> {
   const places = new Map<string, EmployerJobs[]>();
-  for (const employer of readKnown(folder) ?? []) {
+  for (const { employer, jobs: all } of employers) {
     const own = new Map<string, BoardJob[]>();
-    for (const job of held.get(keyOf(employer))?.jobs ?? []) {
+    for (const job of all) {
       for (const place of placesOf(job)) own.set(place, [...(own.get(place) ?? []), job]);
     }
-    const named = { ...employer, company: employer.company ?? employer.name };
     for (const [place, jobs] of own) {
-      places.set(place, [...(places.get(place) ?? []), { employer: named, jobs }]);
+      places.set(place, [...(places.get(place) ?? []), { employer, jobs }]);
     }
   }
   return places;
 }
+
+/** How many jobs some employers have between them. */
+const countOf = (employers: readonly EmployerJobs[]) =>
+  employers.reduce((count, { jobs }) => count + jobs.length, 0);
 
 /** Writes a folder's files, and says how it went. */
 export function writeFiles(folder: string, now = Date.now()): string {
@@ -54,10 +65,11 @@ export function writeFiles(folder: string, now = Date.now()): string {
     return { file, size: bytes.length };
   };
 
+  const employers = heldIn(folder);
   const places: BoardIndex['places'] = {};
   let rewritten = 0;
-  for (const [place, held] of [...byPlace(folder)].sort(([a], [b]) => a.localeCompare(b))) {
-    const jobs = held.reduce((count, { jobs: own }) => count + own.length, 0);
+  for (const [place, held] of [...byPlace(employers)].sort(([a], [b]) => a.localeCompare(b))) {
+    const jobs = countOf(held);
     const kept = last[place]?.file;
     if (kept !== undefined && existsSync(join(to, kept))) {
       const bytes = readFileSync(join(to, kept));
@@ -75,7 +87,8 @@ export function writeFiles(folder: string, now = Date.now()): string {
     places[place] = { jobs, file: write(place, packed(held)).file };
     rewritten += 1;
   }
-  writeWhole(index, { at: now, places } satisfies BoardIndex);
+  const jobs = countOf(employers);
+  writeWhole(index, { at: now, jobs, places } satisfies BoardIndex);
 
   // The last index's stay: someone may have fetched it a moment ago, and be about to ask for them.
   const named = new Set(
@@ -87,7 +100,8 @@ export function writeFiles(folder: string, now = Date.now()): string {
   for (const file of readdirSync(to)) {
     if (file.endsWith('.gz') && !named.has(file)) rmSync(join(to, file));
   }
-  return `${String(Object.keys(places).length)} places, ${String(rewritten)} written whole`;
+  const count = Object.keys(places).length;
+  return `${String(jobs)} jobs in ${String(count)} places, ${String(rewritten)} written whole`;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
