@@ -64,13 +64,14 @@ const SYSTEM =
   'four, each a moment the story could be about, such as "A launch that slipped". For ' +
   'how-you-work, two to four, each something they could use it for, such as "Planning a route". ' +
   'For skill-check and factual, four to eight, each an answer that could be true of this ' +
-  'applicant: first what their resume shows, then what this employer would most look for. Each ' +
-  'must answer the very question: asked for charts, a compass on their resume is no answer, so ' +
-  'leave it out. Name real, current things, never a kind of thing: a question about tools ' +
-  'gets the tools’ own names. Never say how well or how long they’ve done one. Where the question tests them, with a ' +
-  'problem to solve, something to explain or something to write, give no taps. Never an answer ' +
-  'to a sensitive question: for one, give the kind alone with no taps. For the other kinds, two ' +
-  'to four short starts in their own voice. ' +
+  'applicant: first what their resume shows, then what this employer would most look for. ' +
+  'Before you give one, ask whether it is itself what the question asks for: asked for charts, ' +
+  'a chart is and a compass isn’t, though it’s on their resume. Leave out any that isn’t. Name ' +
+  'real, current things, never a kind of thing: a question about tools gets the tools’ own ' +
+  'names. Never say how well or how long they’ve done one. Where the question tests them, with ' +
+  'a problem to solve, something to explain or something to write, give no taps. Never an ' +
+  'answer to a sensitive question: for one, give the kind alone with no taps. For the other ' +
+  'kinds, two to four short starts in their own voice. ' +
   '"more" is one short question to the applicant for the one detail that would make the answer ' +
   'strong, ten words at most, such as "What did you use them for?".';
 
