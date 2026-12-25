@@ -2160,12 +2160,11 @@ describe('the weeks beside the list', () => {
     expect(getComputedStyle(day('10') ?? box).color).toBe(muted);
     expect(getComputedStyle(day('15') ?? box).color).not.toBe(muted);
 
-    // Beside the list from its top, past the rule and its room, the list the wider of the two.
+    // Beside the list from its top, a clear space between them, the list the wider of the two.
     const list = part('Coming up').element().parentElement?.getBoundingClientRect();
     const at = box.getBoundingClientRect();
-    expect(list && at.left - list.right).toBeGreaterThanOrEqual(32);
+    expect(list && at.left - list.right).toBeCloseTo(32, 0);
     expect(at.top).toBeCloseTo(list?.top ?? 0, 0);
-    expect((days[0]?.getBoundingClientRect().left ?? 0) - at.left).toBeGreaterThanOrEqual(32);
     expect(list?.width).toBeGreaterThan(at.width * 2);
 
     await page.viewport(1279, 900);
