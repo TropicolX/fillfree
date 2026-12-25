@@ -40,6 +40,8 @@ interface Line {
   /** What the card says it's from: "Deck officer at Harbour Ferries". */
   name: string;
   when: Told['when'];
+  /** Whether it's a role they hold now: a line with no end may only not say. */
+  now: boolean;
 }
 
 interface Dated {
@@ -67,6 +69,7 @@ function linesOf(profile: Profile): Line[] {
         where: { kind: 'job' as const, name: job.company },
         name: job.title === '' ? job.company : `${job.title} at ${job.company}`,
         when: whenOf(job),
+        now: job.current,
       })),
     ),
     ...newestFirst(profile.projects).flatMap((project) =>
@@ -75,6 +78,7 @@ function linesOf(profile: Profile): Line[] {
         where: { kind: 'project' as const, name: project.name },
         name: project.name,
         when: whenOf(project),
+        now: false,
       })),
     ),
     ...newestFirst(profile.education).flatMap((school) =>
@@ -84,10 +88,25 @@ function linesOf(profile: Profile): Line[] {
         name:
           school.degree === '' ? school.institution : `${school.degree} at ${school.institution}`,
         when: whenOf(school),
+        now: false,
       })),
     ),
   ].filter(({ where }) => where.name !== '');
 }
+
+/**
+ * The lines of the resume whose own words `keep` says to, each with where it's from, and when it
+ * was over, for an answer from more than one (`fromTaps`): "Deck officer at Harbour Ferries, now:
+ * Rebuilt the crew rota."
+ */
+export const datedLines = (profile: Profile, keep: (words: string) => boolean): string[] =>
+  linesOf(profile)
+    .filter(({ words }) => keep(words))
+    .map(({ words, name, when, now }) => {
+      const end = when?.end ?? undefined;
+      const until = now ? ', now' : end === undefined ? '' : `, until ${end}`;
+      return `${name}${until}: ${words}`;
+    });
 
 /**
  * The line of the resume a question's draft is written from, as an entry: the one that shares

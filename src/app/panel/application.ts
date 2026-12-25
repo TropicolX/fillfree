@@ -31,6 +31,7 @@ import { drafting } from './drafting';
 import { resumableIn } from './drafts';
 import { oneTapping } from './one-tap';
 import { fromResume } from '../../writing/from-resume';
+import { fromTaps } from '../../writing/from-taps';
 import { standing } from './standing';
 import { done, filledOf, startOf, withStill } from './start';
 import { noting } from './noting';
@@ -1013,8 +1014,27 @@ export function createApplication({
         const kind = capturesOf.kindsAt(seen)(card.question);
         const entry =
           kind === undefined ? undefined : fromResume(card.question, kind, desk.held?.profile);
-        if (kind !== undefined && entry !== undefined) draft.resume(card, kind, entry);
+        if (kind !== undefined && entry !== undefined) draft.press(card, kind, entry);
       }),
+    /**
+     * "Write it" on a question's card once they've tapped what's true for them (DESIGN 6, "Taps on
+     * a question's own card"): its draft from what they tapped and typed. A press while the page is
+     * busy waits for it, as `tell` does, and counts only where its question's card is still the one
+     * shown and still has those taps.
+     */
+    writeTapped: (id: string, tapped: readonly string[], words: string): Promise<void> =>
+      whenFree(() => {
+        if (seen.is !== 'application' || cardShown(seen.tabId, seen.title) !== id) return;
+        const card = cardsFor(seen.steps).find((one) => one.id === id);
+        const taps = seen.ownTaps[id];
+        if (card === undefined || taps?.is !== 'read' || tapped.length === 0) return;
+        const kind = capturesOf.kindOnCard(seen, card.question);
+        if (kind !== undefined) {
+          draft.press(card, kind, fromTaps(tapped, words, desk.held?.profile));
+        }
+      }),
+    /** "Change what I tapped" under a draft written from their taps. */
+    untap: draft.untap,
     /**
      * "Write my own answers" or "Use my AI anyway" where an employer asks for no AI (DESIGN 6):
      * kept for its company, else for this application alone, and the page looked at again with

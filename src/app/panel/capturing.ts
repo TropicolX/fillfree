@@ -201,6 +201,7 @@ export function capturing(
 
   return Object.assign(capturesOf, {
     kindsAt,
+    kindOnCard: sorts.kindOnCard,
     tell,
     /** What their AI has said of an application's questions so far, as one string. */
     heardAt: sorts.stateAt,
