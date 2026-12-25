@@ -70,7 +70,9 @@ export function showByHand(
     kept,
   }: {
     listed?: readonly Listed[];
-    fail?: Partial<Record<'add' | 'edit' | 'delete' | 'putBack' | 'addApplication', number>>;
+    fail?: Partial<
+      Record<'add' | 'edit' | 'delete' | 'putBack' | 'addApplication' | 'undo', number>
+    >;
     kept?: Named;
   } = {},
 ) {
@@ -96,17 +98,22 @@ export function showByHand(
     },
     value: () => value,
   };
-  const change = async <T>(name: keyof typeof fail | 'undo', of: string, make: () => T) => {
+  /** Whether what's changed is read only once the test says so. */
+  let later = false;
+  const tell = () => {
+    value = read();
+    for (const each of listeners) each();
+  };
+  const change = async <T>(name: keyof typeof fail, of: string, make: () => T) => {
     await held;
-    const left = name === 'undo' ? 0 : (failing[name] ?? 0);
-    if (left > 0 && name !== 'undo') {
+    const left = failing[name] ?? 0;
+    if (left > 0) {
       failing[name] = left - 1;
       throw new Error(`The database closed (${name}).`);
     }
     const made = make();
     done.push(`${name} ${of}`);
-    value = read();
-    for (const each of listeners) each();
+    if (!later) tell();
     return made;
   };
   const record = (named: Named, stage: string) =>
@@ -201,9 +208,7 @@ export function showByHand(
   /** Takes one off as another tab does; `quiet`, before this page has read it. */
   const gone = (uid: string, { quiet = false } = {}) => {
     interviews = interviews.filter(({ interview }) => interview.uid !== uid);
-    if (quiet) return;
-    value = read();
-    for (const each of listeners) each();
+    if (!quiet) tell();
   };
   /** Holds every change from here until the way given back is called. */
   const hold = () => {
@@ -213,5 +218,13 @@ export function showByHand(
     });
     return release;
   };
-  return { done, given, gone, hold };
+  /** Has the page read what's changed from here only as the way given back is called. */
+  const readLater = () => {
+    later = true;
+    return () => {
+      later = false;
+      tell();
+    };
+  };
+  return { done, given, gone, hold, readLater };
 }

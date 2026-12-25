@@ -115,12 +115,35 @@ describe('“Edit”', () => {
     expect(pick(/Which application\?/).elements()).toHaveLength(0);
     await expect.element(field('Day')).toHaveFocus();
     await expect.element(field('Day')).toHaveValue('2026-11-12');
+    // Its day is one the picker takes, though it's before the first it offers.
+    await expect.element(field('Day')).toHaveAttribute('min', '2026-11-12');
     await expect.element(pick(/How long/)).toMatchTextContent(/50 minutes/);
     await field('Where (optional)').fill('12 Quay Street');
     await save().click();
     await expect
       .poll(() => given)
       .toEqual([{ recordId: 'a1', start, end: start + 50 * 60_000, place: '12 Quay Street' }]);
+  });
+
+  it('waits for its new time to be read before focus goes to its “Edit”, as its card moves with that', async () => {
+    const beside = added('beside', PILOT, {
+      start: at(15, 10) + 15 * 60_000,
+      end: at(15, 11) + 15 * 60_000,
+    });
+    const { readLater } = showByHand([PLANNER, PILOT], { listed: [FIRST, beside] });
+    await editOf('first').click();
+    // Half an hour on, and half as long: only when it starts is new.
+    await field('Time').fill('10:30');
+    await pick(/How long/).click();
+    await page.getByRole('option', { name: '30 minutes' }).click();
+    const read = readLater();
+    await save().click();
+    await expect.poll(() => dialog().elements()).toHaveLength(0);
+    expect(uids()).toEqual(['first', 'beside']);
+
+    read();
+    await expect.poll(uids).toEqual(['beside', 'first']);
+    await expect.element(editOf('first')).toHaveFocus();
   });
 
   it('offers the application it’s on first where that’s not among those offered', async () => {
@@ -141,7 +164,9 @@ describe('“Edit”', () => {
     await editOf('first').click();
     await field('Time').fill('15:30');
     await save().click();
-    await expect.element(dialog().getByText('fillfree couldn’t save it. Try again.')).toBeVisible();
+    await expect
+      .element(dialog().getByText('fillfree couldn’t save that interview. Try again.'))
+      .toBeVisible();
     await expectReportIt('E196', 'interviews');
     expect(logged).toEqual(['Interviews: an interview given by hand wasn’t kept']);
     await expect.element(field('Time')).toHaveValue('15:30');
@@ -194,6 +219,14 @@ describe('“Delete”', () => {
     await expect.element(card('found').getByRole('link', { name: 'Harbour Pilot' })).toHaveFocus();
   });
 
+  it('moves focus to the next one under “Past” from one there', async () => {
+    const past = (uid: string, day: number) =>
+      added(uid, PLANNER, { start: at(day, 10), end: at(day, 11) });
+    showByHand([PLANNER], { listed: [FIRST, past('later', 11), past('earlier', 10)] });
+    await deleteOf('later').click();
+    await expect.element(deleteOf('earlier')).toHaveFocus();
+  });
+
   it('leaves the head’s heading with focus where it was the last', async () => {
     showByHand([PLANNER], { listed: [FIRST] });
     await deleteOf('first').click();
@@ -207,7 +240,7 @@ describe('“Delete”', () => {
     await deleteOf('past').click();
     await expect
       .element(part('Past').getByRole('alert'))
-      .toHaveTextContent('fillfree couldn’t delete it. Try again.');
+      .toHaveTextContent('fillfree couldn’t delete that interview. Try again.');
     await expectReportIt('E197', 'interviews');
     expect(logged).toEqual(['Interviews: an interview added by hand couldn’t be deleted']);
     expect(uids()).toEqual(['first', 'past']);
@@ -215,7 +248,9 @@ describe('“Delete”', () => {
     // Deleted at the next press, the words go.
     await deleteOf('past').click();
     await expect.element(toasts().getByText('Interview deleted.')).toBeVisible();
-    expect(page.getByText('fillfree couldn’t delete it. Try again.').elements()).toHaveLength(0);
+    expect(
+      page.getByText('fillfree couldn’t delete that interview. Try again.').elements(),
+    ).toHaveLength(0);
   });
 
   it('says so in a toast where “Undo” can’t put it back, and “Undo” tries again', async () => {

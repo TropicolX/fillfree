@@ -164,7 +164,9 @@ describe('“Add an interview”', () => {
     await field('Job title').fill('Deck Officer');
     await submit().click();
 
-    await expect.element(dialog().getByText('fillfree couldn’t add it. Try again.')).toBeVisible();
+    await expect
+      .element(dialog().getByText('fillfree couldn’t add that interview. Try again.'))
+      .toBeVisible();
     await expectReportIt('E194', 'interviews');
     expect(logged).toEqual(['Interviews: an interview given by hand wasn’t kept']);
     await expect.element(field('Job title')).toHaveValue('Deck Officer');
@@ -179,12 +181,76 @@ describe('“Add an interview”', () => {
     ]);
   });
 
+  it('adds the job once where its application couldn’t be taken off again: that goes before the next try', async () => {
+    const { done } = showByHand([PLANNER], { fail: { add: 1, undo: 2 } });
+    await opener().click();
+    await fill(ELSEWHERE);
+    await field('Job title').fill('Deck Officer');
+    await submit().click();
+    const problem = dialog().getByText('fillfree couldn’t add that interview. Try again.');
+    await expect.element(problem).toBeVisible();
+    expect(logged).toEqual([
+      'Interviews: an application added for one that wasn’t kept stays',
+      'Interviews: an interview given by hand wasn’t kept',
+    ]);
+    const first = 'addApplication Deck Officer, no company, interviewing';
+    expect(done).toEqual([first]);
+
+    // It can't be yet, so nothing's added over it.
+    await submit().click();
+    await expect.poll(() => logged).toHaveLength(3);
+    await expect.element(problem).toBeVisible();
+    expect(done).toEqual([first]);
+
+    await field('Job title').fill('Harbour Officer');
+    await submit().click();
+    await expect
+      .element(toasts().getByText('Added the interview and Harbour Officer.'))
+      .toBeVisible();
+    expect(done.slice(1)).toEqual([
+      'undo made',
+      'addApplication Harbour Officer, no company, interviewing',
+      'add made',
+    ]);
+  });
+
+  it('keeps the application that couldn’t be taken off where they choose it for the next try', async () => {
+    const { done } = showByHand([PLANNER], { fail: { add: 1, undo: 1 } });
+    await opener().click();
+    await fill(ELSEWHERE);
+    await field('Job title').fill('Deck Officer');
+    await submit().click();
+    await expect.poll(() => logged).toHaveLength(2);
+
+    await fill('Deck Officer');
+    await submit().click();
+    await expect.element(toasts().getByText('Interview added.')).toBeVisible();
+    expect(done.slice(1)).toEqual(['add made']);
+  });
+
+  it('leaves the application that couldn’t be taken off once the dialog’s closed, as theirs', async () => {
+    const { done } = showByHand([PLANNER], { fail: { add: 1, undo: 1 } });
+    await opener().click();
+    await fill(ELSEWHERE);
+    await field('Job title').fill('Deck Officer');
+    await submit().click();
+    await expect.poll(() => logged).toHaveLength(2);
+    await userEvent.keyboard('{Escape}');
+    await expect.poll(() => dialog().elements()).toHaveLength(0);
+
+    await opener().click();
+    await fill('Fleet Planner\u00a0· Northwind Freight');
+    await submit().click();
+    await expect.element(toasts().getByText('Interview added.')).toBeVisible();
+    expect(done.slice(1)).toEqual(['add a1']);
+  });
+
   it('is sent once however often it’s asked while it’s being added, what went wrong before gone', async () => {
     const { done, hold } = showByHand([PLANNER], { fail: { add: 1 } });
     await opener().click();
     await fill('Fleet Planner\u00a0· Northwind Freight');
     await submit().click();
-    const problem = dialog().getByText('fillfree couldn’t add it. Try again.');
+    const problem = dialog().getByText('fillfree couldn’t add that interview. Try again.');
     await expect.element(problem).toBeVisible();
 
     const release = hold();

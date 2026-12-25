@@ -449,30 +449,30 @@ export const ERRORS = {
     code: 'E194',
     cause:
       '“Add interview” was pressed in “Add an interview”, and the interview, or the application added with it, wasn’t kept, so the dialog stays open with what was given.',
-    words: 'fillfree couldn’t add it. Try again.',
+    words: 'fillfree couldn’t add that interview. Try again.',
   },
   interviewStillAdded: {
     code: 'E195',
     cause:
       'Undoing an interview added by hand didn’t take it off, or not the application added with it.',
-    words: 'fillfree couldn’t undo adding it. Try again.',
+    words: 'fillfree couldn’t undo adding that interview. Try again.',
   },
   interviewUnsaved: {
     code: 'E196',
     cause:
       '“Save” was pressed in “Edit the interview”, and what was changed wasn’t kept, so the dialog stays open with it.',
-    words: 'fillfree couldn’t save it. Try again.',
+    words: 'fillfree couldn’t save that interview. Try again.',
   },
   interviewUndeleted: {
     code: 'E197',
     cause: 'An interview added by hand wasn’t deleted, so it stays on the Interviews page.',
-    words: 'fillfree couldn’t delete it. Try again.',
+    words: 'fillfree couldn’t delete that interview. Try again.',
   },
   interviewStillDeleted: {
     code: 'E198',
     cause:
       'Undoing the delete of an interview added by hand didn’t put it back, or its application was gone.',
-    words: 'fillfree couldn’t put it back. Try again.',
+    words: 'fillfree couldn’t put that interview back. Try again.',
   },
   interviewReadyUnsaved: {
     code: 'E180',
