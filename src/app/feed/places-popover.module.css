@@ -41,6 +41,15 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Side by side, so in a short window the room is the list's. */
+.foot {
+  display: flex;
+  flex: none;
+  gap: var(--space-4);
+  align-items: center;
+  width: 100%;
+}
+
 .none,
 .line {
   margin: 0;
@@ -53,6 +62,8 @@
 }
 
 .line {
+  flex: 1;
+  min-width: 0;
   font: var(--type-small-wrap);
   text-wrap: wrap;
   text-wrap: pretty;
