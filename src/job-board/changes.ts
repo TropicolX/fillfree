@@ -71,8 +71,8 @@ export function withChanges(file: BoardFile, { gone, added }: Changes): BoardFil
   const moved = added.jobs.map((row) => {
     const one: typeof row = [...row];
     one[0] += file.employers.length;
-    if (one[15] !== 0) {
-      one[15] = one[15].map((term, at) => (at % 2 === 0 ? term + file.words.length : term));
+    if (one[16] !== 0) {
+      one[16] = one[16].map((term, at) => (at % 2 === 0 ? term + file.words.length : term));
     }
     return one;
   });

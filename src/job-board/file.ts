@@ -44,6 +44,8 @@ const Row = z.tuple([
   z.number(),
   /** The hour it was posted, counted from 1970. */
   z.number(),
+  /** When it was first read from its board, exactly, as it's told apart from the index's time. */
+  z.number(),
   /** Its place in `WORKPLACES`. */
   z.number(),
   /** The currency, the least and the most, and its span's place in `PER`. */
@@ -94,6 +96,7 @@ export function packed(held: readonly EmployerJobs[]): BoardFile {
       one.regions.join(' '),
       Number(one.remote),
       Math.floor((one.postedAt ?? 0) / HOUR),
+      one.foundAt ?? 0,
       placeOf(WORKPLACES, one.workplace),
       pay === undefined ? 0 : [pay.currency, pay.min ?? 0, pay.max ?? 0, placeOf(PER, pay.per)],
       placeOf(VISAS, one.visa),
@@ -153,14 +156,14 @@ export function asksIn({ words, jobs }: BoardFile): (at: number) => PostingAsks 
   };
   return (at) => {
     const row = jobs[at];
-    if (row === undefined || row[15] === 0) return undefined;
-    const degree = DEGREES[row[13] - 1];
+    if (row === undefined || row[16] === 0) return undefined;
+    const degree = DEGREES[row[14] - 1];
     return {
       title: titleWords(row[2]),
-      terms: termsOf(row[15]),
-      ...(row[12] > 0 && { years: row[12] - 1 }),
+      terms: termsOf(row[16]),
+      ...(row[13] > 0 && { years: row[13] - 1 }),
       ...(degree !== undefined && { degree }),
-      languages: row[14],
+      languages: row[15],
     };
   };
 }
@@ -174,8 +177,8 @@ export interface FiledJob extends Omit<BoardJob, 'asks'> {
 /** A file's jobs, in its order. */
 export function jobsIn({ employers, jobs }: BoardFile): FiledJob[] {
   return jobs.flatMap((row, at) => {
-    const [of, job, title, places, countries, regions, remote, posted, work, paid, visas, moves] =
-      row;
+    const [of, job, title, places, countries, regions, ...rest] = row;
+    const [remote, posted, found, work, paid, visas, moves] = rest;
     const employer = employers[of];
     if (employer === undefined) return [];
     const workplace = WORKPLACES[work - 1];
@@ -192,6 +195,7 @@ export function jobsIn({ employers, jobs }: BoardFile): FiledJob[] {
         regions: spaced(regions) as Region[],
         remote: remote === 1,
         ...(posted > 0 && { postedAt: posted * HOUR }),
+        ...(found > 0 && { foundAt: found }),
         ...(workplace !== undefined && { workplace }),
         ...(pay !== undefined && { pay }),
         ...(visa !== undefined && { visa }),
