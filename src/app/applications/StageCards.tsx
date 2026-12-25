@@ -103,9 +103,7 @@ export function StageCards({
     renderDragPreview: (items) => {
       const card = cards.find(({ id }) => id === items[0]?.[CARD_TYPE]);
       // As wide as the cards it's picked up from.
-      const width = list.current
-        ?.querySelector(`.${styles['card'] ?? ''}`)
-        ?.getBoundingClientRect().width;
+      const width = list.current?.querySelector('[role="row"]')?.getBoundingClientRect().width;
       return (
         <div className={styles['preview']} style={{ width }}>
           {card && <CardFace card={card} now={now} />}
