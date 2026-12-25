@@ -135,9 +135,21 @@ describe('the board’s files', () => {
   });
 
   it('have no place whose jobs are all gone', () => {
-    filesOf([inSweden('1'), job('2', { countries: ['GB'] })]);
-    filesOf([inSweden('1')]);
+    filesOf([...many(9), job('2', { countries: ['GB'] })]);
+    filesOf(many(9));
     expect(Object.keys(index().places)).toEqual(['SE']);
+  });
+
+  it('are left as they are where more than a fifth of the jobs are gone', () => {
+    filesOf(many(10));
+    const before = index();
+    expect(() => filesOf(many(7), [], NOW + 1)).toThrow(
+      '7 jobs, where there were 10: the last files are left as they are',
+    );
+    expect(index()).toEqual(before);
+    expect(jobsOf('SE')).toHaveLength(10);
+    filesOf(many(8));
+    expect(jobsOf('SE')).toHaveLength(8);
   });
 
   it('are written whole where the last ones are lost', () => {
