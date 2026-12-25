@@ -52,10 +52,12 @@ export function GoneQuiet({
   /** Who a note is being written to. */
   const [noting, setNoting] = useState<string>();
   const ask = askFor(quiet.contacts, quiet.company, quiet.writing !== undefined);
-  // Gone from its contacts, or with no email any more, there's no one to write to.
+  // Gone from its contacts, or with no email any more, there's no one to write to; back again, as
+  // with "Undo", they're written to at another press.
   const to = quiet.contacts.find(
     (each): each is Emailed => each.id === noting && each.email !== undefined,
   );
+  if (noting !== undefined && to === undefined) setNoting(undefined);
   useGlide();
   if (!idle && to === undefined) return null;
   return (

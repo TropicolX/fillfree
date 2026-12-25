@@ -290,6 +290,15 @@ describe('an application gone quiet, on its page', () => {
     await expect.element(steps().getByRole('button', { name: 'Write to Lina Holm' })).toBeVisible();
     await expect.element(note()).not.toBeInTheDocument();
     await expect.element(field).toHaveFocus();
+    // Back with "Undo", they're one to write to again, by a press.
+    flushSync(() => {
+      keep({ contacts: [AMA, LINA] });
+    });
+    await expect.element(write()).toBeVisible();
+    await expect.element(note()).not.toBeInTheDocument();
+    flushSync(() => {
+      keep({ contacts: [LINA] });
+    });
 
     await userEvent.click(steps().getByRole('button', { name: 'Write to Lina Holm' }));
     const theirs = steps().getByRole('heading', { level: 4, name: 'Write to Lina Holm' });
