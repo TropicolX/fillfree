@@ -237,6 +237,8 @@ describe('an application gone quiet, on its page', () => {
 
     await userEvent.click(write());
     await expect.element(note()).toHaveFocus();
+    // It leads now, by its own title, so the line over it is no longer in bold.
+    expect(getComputedStyle(quiet().element()).fontWeight).toBe('400');
     await expect.element(write()).not.toBeInTheDocument();
     await expect
       .element(steps().getByRole('button', { name: 'Move to Rejected' }))
@@ -251,7 +253,7 @@ describe('an application gone quiet, on its page', () => {
     await expect.element(write()).toHaveFocus();
   });
 
-  it('closes a note as its contact goes, leaving the keyboard where it is', async () => {
+  it('closes a note as its contact, or their email, goes, leaving the keyboard where it is', async () => {
     const LINA: Contact = { id: 'c3', name: 'Lina Holm', email: 'lina.holm@northwind.example' };
     const { keep } = show({ over: { contacts: [AMA, LINA] } });
     await userEvent.click(write());
@@ -266,6 +268,17 @@ describe('an application gone quiet, on its page', () => {
     await expect.element(steps().getByRole('button', { name: 'Write to Lina Holm' })).toBeVisible();
     await expect.element(note()).not.toBeInTheDocument();
     await expect.element(field).toHaveFocus();
+
+    await userEvent.click(steps().getByRole('button', { name: 'Write to Lina Holm' }));
+    const theirs = steps().getByRole('heading', { level: 4, name: 'Write to Lina Holm' });
+    await expect.element(theirs).toHaveFocus();
+    flushSync(() => {
+      keep({ contacts: [{ id: LINA.id, name: LINA.name }] });
+    });
+    await expect.element(theirs).not.toBeInTheDocument();
+    await expect
+      .element(steps().getByRole('link', { name: 'Find a recruiter on LinkedIn' }))
+      .toBeVisible();
   });
 
   it('keeps a note open as they add a step, and goes with it, the keyboard on the part’s title', async () => {
@@ -302,12 +315,15 @@ describe('an application gone quiet, on its page', () => {
   it('leaves the keyboard where they are as it goes from under them', async () => {
     show({ over: { contacts: [AMA] } });
     const field = steps().getByRole('textbox', { name: 'Add a next step' });
+    const passed = vi.fn();
+    title().element().addEventListener('focus', passed);
 
     await field.fill('Chase them on Monday');
     await userEvent.keyboard('{Enter}');
 
     await expect.element(quiet()).not.toBeInTheDocument();
     await expect.element(field).toHaveFocus();
+    expect(passed).not.toHaveBeenCalled();
   });
 
   it('with no one to write to, opens someone’s page on LinkedIn, else a search for a recruiter, else neither', async () => {

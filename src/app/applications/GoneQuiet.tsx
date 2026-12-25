@@ -1,4 +1,11 @@
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import type { Contact } from '../../tracker/record';
 import { Button, ButtonLink } from '../../ui/components/Button';
 import { useGlide } from '../../ui/components/Glide';
@@ -25,8 +32,8 @@ export interface Quiet {
   writing: WritingToThem | undefined;
   /** Moves it to Rejected. */
   onReject: () => void;
-  /** Gives the keyboard, on something here as this goes, somewhere to be. */
-  onGone: () => void;
+  /** The part's title, which takes the keyboard where it's on something here as this goes. */
+  title: RefObject<HTMLElement | null>;
 }
 
 export function GoneQuiet({
@@ -75,7 +82,7 @@ export function GoneQuiet({
 }
 
 function Block({
-  quiet: { since, company, onReject, onGone },
+  quiet: { since, company, onReject, title },
   now,
   note,
   ask,
@@ -90,16 +97,12 @@ function Block({
 }) {
   const block = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
-  const gone = useRef(onGone);
-  useEffect(() => {
-    gone.current = onGone;
-  });
   useLayoutEffect(() => {
     const element = block.current;
     return () => {
-      if (element?.contains(document.activeElement) === true) gone.current();
+      if (element?.contains(document.activeElement) === true) title.current?.focus();
     };
-  }, []);
+  }, [title]);
   // Closed from inside, the note takes the keyboard with it; closed as its contact is deleted, in
   // another part of the page, it doesn't.
   const open = note !== false;

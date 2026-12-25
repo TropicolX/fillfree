@@ -104,9 +104,7 @@ export function ApplicationParts({
                   contacts: record.contacts,
                   writing,
                   onReject,
-                  onGone: () => {
-                    next.current?.focus();
-                  },
+                  title: next,
                 }
           }
         />
