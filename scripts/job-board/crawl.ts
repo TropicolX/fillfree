@@ -89,8 +89,8 @@ async function blocksOf(crawl: string, send: typeof fetch): Promise<Block[]> {
 function employerOf(address: string): Found | undefined {
   const { board, company, eu } = postingAt(address.replace(/^http:/, 'https:')) ?? {};
   if (board === undefined || board === 'workday' || company === undefined) return undefined;
-  // Only Lever tells "Harbour" from "harbour".
-  const name = board === 'lever' ? company : company.toLowerCase();
+  // Lever and Workable tell "Harbour" from "harbour".
+  const name = board === 'greenhouse' || board === 'ashby' ? company.toLowerCase() : company;
   return { board, name, ...(eu === true && { eu }) };
 }
 
