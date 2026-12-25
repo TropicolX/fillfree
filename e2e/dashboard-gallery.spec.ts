@@ -97,8 +97,25 @@ test.describe('with content', () => {
       await page.getByRole('button', { name: 'Add an interview' }).click();
       await expect(page.getByRole('dialog')).toBeVisible();
       await shoot(page, folder, 'interviews-by-hand');
-      await page.keyboard.press('Escape');
-      await expect(page.getByRole('dialog')).toBeHidden();
+      // Added three days on, its card has "Edit" and "Delete"; then taken off again, so what's
+      // pictured after is as it was.
+      await page.getByRole('button', { name: /Which application\?/u }).click();
+      await page.getByRole('option', { name: 'Fleet Planner · Northwind Freight' }).click();
+      const day = await page.evaluate(() => {
+        const on = new Date();
+        on.setDate(on.getDate() + 3);
+        const two = (of: number) => String(of).padStart(2, '0');
+        return `${String(on.getFullYear())}-${two(on.getMonth() + 1)}-${two(on.getDate())}`;
+      });
+      await page.getByLabel('Day', { exact: true }).fill(day);
+      await page.getByLabel('Time', { exact: true }).fill('10:00');
+      await page.getByRole('textbox', { name: 'Where (optional)' }).fill('12 Quay Street');
+      await page.getByRole('button', { name: 'Add interview', exact: true }).click();
+      const edit = page.getByRole('button', { name: /^Edit the interview/u });
+      await expect(edit).toBeVisible();
+      await shoot(page, folder, 'interviews-by-hand-added');
+      await page.getByRole('button', { name: 'Undo' }).click();
+      await expect(edit).toBeHidden();
 
       await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications/record-1`);
       await page.reload();
