@@ -52,8 +52,8 @@ export function SearchBar({
   );
 }
 
-/** A magnifier, at the start of "Role or company". */
-function SearchMark() {
+/** A magnifier, at the start of a field that searches. */
+export function SearchMark() {
   return (
     <svg viewBox="0 0 24 24" strokeWidth="2" strokeLinecap="round">
       <circle cx="10.5" cy="10.5" r="6.5" />

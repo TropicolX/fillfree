@@ -1,0 +1,37 @@
+import { violations } from './accessibility';
+import { hostBoard, madeUp } from './board-files';
+import { expect, test } from './fixtures';
+
+test('software jobs come to the Jobs page once countries are chosen in Settings', async ({
+  context,
+  page,
+  extensionId,
+}) => {
+  const files = {
+    SE: madeUp(30, 'Ystad, Sweden', { countries: ['SE'] }),
+    DE: madeUp(20, 'Kiel, Germany', { countries: ['DE'] }),
+    EU: madeUp(5, 'Remote, EU', { regions: ['EU'] }),
+  };
+  const asked = await hostBoard(context, files);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/jobs`);
+  await page.getByRole('button', { name: 'Choose countries' }).click();
+  expect(asked).toEqual(['index.json']);
+  await expect(page.getByRole('combobox', { name: 'Find a country' })).toBeFocused();
+  expect(await violations(page)).toEqual([]);
+  await page.getByRole('option', { name: /^Sweden/ }).click();
+  await page.getByRole('option', { name: /^Germany/ }).click();
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByText('Sweden and Germany', { exact: true })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Jobs', exact: true }).click();
+  // Those open to all of the EU come with theirs.
+  await expect(page.getByText('55 jobs', { exact: true })).toBeVisible();
+  await page.getByRole('textbox', { name: 'Where', exact: true }).fill('Kiel');
+  await expect(page.getByText('20 of 55 jobs')).toBeVisible();
+
+  // Here already, so nothing's asked for again.
+  const before = asked.length;
+  await page.reload();
+  await expect(page.getByText('20 of 55 jobs')).toBeVisible();
+  expect(asked).toHaveLength(before);
+});

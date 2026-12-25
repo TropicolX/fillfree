@@ -163,7 +163,7 @@ const keepSame = () =>
 
 /** Keeps the newest job on the board, as it is once it's opened. */
 async function keepFirst() {
-  const [first] = (await jobBoard(db, settings).read([])).jobs;
+  const [first] = (await boardHere().read([])).jobs;
   if (first === undefined) throw new Error('None is listed.');
   return new JobsRepository(db).keepFromBoard(first);
 }
@@ -176,9 +176,12 @@ const send: typeof fetch = async (input) => {
   return answer === undefined ? new Response(null, { status: 404 }) : Response.json(answer);
 };
 
+const boardHere = () =>
+  jobBoard(db, settings, { ask: () => Promise.reject(new Error('No background here.')), send });
+
 function show(over: Partial<JobBoard> = {}) {
   const jobs = new JobsRepository(db);
-  const board = jobBoard(db, settings, send);
+  const board = boardHere();
   const host = document.createElement('div');
   document.body.append(host);
   const shown = createRoot(host);
@@ -508,7 +511,7 @@ describe('jobBoard', () => {
   it('says what the jobs as they were read ask for, while a refresh’s are counted', async () => {
     await settings.set('boardPlaces', ['SE']);
     await kept(2000, { SE: [job('1'), job('2')] });
-    const board = jobBoard(db, settings);
+    const board = boardHere();
     const { jobs } = await board.read([]);
     const [first] = jobs.map(({ id }) => id);
 

@@ -92,11 +92,13 @@
   transform: scale(var(--press-scale));
 }
 
+.box[data-ticked],
 .choice[data-selected] :is(.box, .dot) {
   border-color: var(--done);
   background: var(--done);
 }
 
+.box[data-ticked] .check,
 .choice[data-selected] .check,
 .choice[data-selected] .dot::after {
   opacity: 1;
@@ -105,6 +107,7 @@
 /* Ticked, the check draws from its short arm to its long one as the fill lands. A box ticked as
    its page opens has nothing to move from, so it's drawn whole; an untick clears at once, as the
    draw is only on the way in. */
+.box[data-ticked] .check,
 .choice[data-selected] .check {
   stroke-dashoffset: 0;
   transition: stroke-dashoffset var(--moment-tick) var(--ease-out) var(--duration-quick);

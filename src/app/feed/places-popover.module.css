@@ -1,0 +1,56 @@
+/* Every country the job board has jobs in, to tick (DESIGN.md section 7, "The job board on the Jobs
+   page"): the filters' floating panel, as wide as a country's name and its count need. */
+
+.popover {
+  width: var(--filter-list-width);
+  max-width: calc(100vw - var(--space-8));
+}
+
+/* In a short window the list gives, and what's under it stays in reach. */
+.popover > * {
+  box-sizing: border-box;
+  min-height: 0;
+}
+
+/* The field as wide as the list it finds in. */
+.find {
+  width: 100%;
+}
+
+/* As wide as the field, a row's fill lining up with its box. It's as tall with one found as with
+   them all, so the field doesn't move under what's being typed where the panel opened upwards. */
+.list {
+  box-sizing: border-box;
+  flex: 0 1 var(--list-height);
+  width: 100%;
+  min-height: calc(2 * var(--target));
+  overflow: auto;
+  overscroll-behavior: contain;
+  /* stylelint-disable-next-line declaration-property-value-disallowed-list -- focus is on an option, which shows the ring */
+  outline: none;
+}
+
+/* How many jobs it has, at the row's end, in figures that line up down the list. */
+.jobs {
+  flex: none;
+  color: var(--panel-muted);
+  font: var(--type-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.none,
+.line {
+  margin: 0;
+  color: var(--panel-muted);
+}
+
+.none {
+  padding: var(--space-3);
+  font: var(--type-body);
+}
+
+.line {
+  font: var(--type-small-wrap);
+  text-wrap: wrap;
+  text-wrap: pretty;
+}
