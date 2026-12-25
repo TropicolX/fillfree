@@ -288,34 +288,63 @@ describe('moving a card on the board', () => {
     expect(drawn('Saved 0')).toEqual({ width: 84, filled: 0 });
   });
 
-  it('takes the wells, segments and cards from their old edges to their new ones as a card moves', async () => {
+  /** The first frame of what `part` is on its way by: the margin after it, and whether it moves. */
+  const firstOf = (part: Element | null | undefined) => {
+    const frames = (part?.getAnimations() ?? []).flatMap((each) =>
+      (each.effect as KeyframeEffect).getKeyframes().slice(0, 1),
+    );
+    const margin = frames.map((frame) => frame['marginInlineEnd'] ?? frame['marginRight']);
+    return {
+      margin: Number.parseFloat(String(margin.find((each) => each !== undefined) ?? 0)),
+      moves: frames.some((frame) => frame['transform'] !== undefined),
+    };
+  };
+
+  /** `firstOf` the first part of a kind in each column. */
+  const firsts = (part: string) =>
+    page
+      .getByRole('heading', { level: 3 })
+      .elements()
+      .map((heading) => firstOf(heading.parentElement?.querySelector(part)));
+
+  it('takes the wells and segments from their old edges to their new ones as a card moves', async () => {
     await withMotion();
     await board();
-    /** The first margin each part of a kind is drawn with on its way, by the part's own column. */
-    const from = (part: string) =>
-      page
-        .getByRole('heading', { level: 3 })
-        .elements()
-        .map((heading) => {
-          const drawn = heading.parentElement?.querySelector(`[class*="${part}"]`);
-          return drawn
-            ?.getAnimations()
-            .map(
-              (each) =>
-                (each.effect as KeyframeEffect).getKeyframes().at(0)?.['marginInlineEnd'] ??
-                (each.effect as KeyframeEffect).getKeyframes().at(0)?.['marginRight'],
-            )
-            .find((margin) => margin !== undefined);
-        });
     await pressInRow(page.getByRole('button', { name: 'Move: Harbour Pilot' }), 'row');
     await page.getByRole('menuitem', { name: 'Screening' }).click();
-    await expect.poll(() => from('ground').some((margin) => margin !== undefined)).toBe(true);
+    await expect
+      .poll(() => firsts('[class*="ground"]').some(({ margin }) => margin !== 0))
+      .toBe(true);
 
-    // Saved closes from 182px to 84px, Screening opens from 84px; the rest are as wide as they were.
-    const none = undefined;
-    const moved = ['-98px', none, '98px', none, none, none, none];
-    expect(from('ground')).toEqual(moved);
-    expect(from('segment')).toEqual(moved);
+    // Saved closes from 182px to 84px and Screening opens from 84px; the rest are as they were.
+    const moved = [-98, 0, 98, 0, 0, 0, 0];
+    expect(firsts('[class*="ground"]').map(({ margin }) => margin)).toEqual(moved);
+    expect(firsts('[class*="segment"]').map(({ margin }) => margin)).toEqual(moved);
+  });
+
+  it('takes the names along, and the cards to their new width, where the room is shared again', async () => {
+    await page.viewport(1280, 800);
+    onTestFinished(() => page.viewport(414, 896));
+    await withMotion();
+    await board();
+    const wide = cardIn('Applied 1', 'Fleet Planner').element().getBoundingClientRect().width;
+    await pressInRow(page.getByRole('button', { name: 'Move: Harbour Pilot' }), 'row');
+    await page.getByRole('menuitem', { name: 'Applied' }).click();
+    await expect.poll(() => firsts('h3').some(({ moves }) => moves)).toBe(true);
+
+    // One stage with cards where there were two, so it and every slim one has more room. Saved's
+    // name stays where it is, and each of the others goes to its place.
+    expect(firsts('h3').map(({ moves }) => moves)).toEqual([
+      false,
+      ...Array<boolean>(6).fill(true),
+    ]);
+    // By its row alone, as its column's count is on its way from one to two.
+    const card = page.getByRole('row').filter({ hasText: 'Fleet Planner' }).element();
+    const { margin } = firstOf(card);
+    await Promise.all(card.getAnimations().map((each) => each.finished));
+    const { width } = card.getBoundingClientRect();
+    expect(width).toBeGreaterThan(wide + 20);
+    expect(margin).toBeCloseTo(width - wide, 0);
   });
 
   it('carries a copy as wide as the card it’s picked up from', async () => {

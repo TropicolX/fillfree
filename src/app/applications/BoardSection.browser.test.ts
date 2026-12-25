@@ -464,6 +464,9 @@ describe('the tracker’s board', () => {
     board.scrollLeft = board.scrollWidth;
     await expect.poll(() => board.dataset['more']).toBe('start');
     expect(fade()).not.toBe('none');
+    // Scrolled to its end, its last column stops where the panel's words do.
+    const inset = parseFloat(getComputedStyle(board).paddingRight);
+    expect(wells.at(-1)?.getBoundingClientRect().right).toBeCloseTo(box.right - inset, 0);
     // A card cut at the end edge, taking focus, comes into view clear of the fade there: in a
     // narrower page, as at 1024px the five stages to Offer are whole.
     region.element().style.width = '800px';
@@ -648,7 +651,11 @@ describe('the tracker’s board', () => {
       'Rejected 0',
       'Withdrawn 0',
     ]);
-    await expect.element(board.getByText('Jobs you save land here.')).toBeVisible();
+    const lands = board.getByText('Jobs you save land here.');
+    await expect.element(lands).toBeVisible();
+    // Drawn over its well, not under it.
+    const { left, top, width, height } = lands.element().getBoundingClientRect();
+    expect(document.elementFromPoint(left + width / 2, top + height / 2)).toBe(lands.element());
     await expect
       .element(board.getByText('Send one with fillfree and it moves here by itself.'))
       .toBeVisible();
