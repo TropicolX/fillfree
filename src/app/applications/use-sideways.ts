@@ -6,8 +6,9 @@ export type More = 'start' | 'end' | 'both' | undefined;
 /**
  * A box that scrolls sideways, watched for the sides where what it holds runs on past its edge,
  * where it's scrolled to: "start", "end", "both", or none where all it holds shows. Its padding is
- * room, not more to see: what reaches into it still shows. Kept as it scrolls and as it's resized.
- * Its first answer goes on the box as its `ref`; its last is the box, once it's there.
+ * room, not more to see: what reaches into it still shows. Kept as it scrolls and as it or what it
+ * holds is resized. Its first answer goes on the box as its `ref`; its last is the box, once it's
+ * there.
  */
 export function useSideways(): [(box: HTMLElement | null) => void, More, HTMLElement | null] {
   // Held as state, not a ref: the box is there only once what it holds is read.
@@ -21,7 +22,7 @@ export function useSideways(): [(box: HTMLElement | null) => void, More, HTMLEle
     measure();
     box.addEventListener('scroll', measure, { passive: true });
     const watching = new ResizeObserver(measure);
-    watching.observe(box);
+    for (const each of [box, ...box.children]) watching.observe(each);
     return () => {
       box.removeEventListener('scroll', measure);
       watching.disconnect();
@@ -32,8 +33,10 @@ export function useSideways(): [(box: HTMLElement | null) => void, More, HTMLEle
 
 /** The sides a box has more past, where it's scrolled to now, as `useSideways` reads them. */
 export function moreOf(box: HTMLElement): More {
-  const { paddingLeft, paddingRight } = getComputedStyle(box);
+  const { overflowX, paddingLeft, paddingRight } = getComputedStyle(box);
+  // How wide what it holds is counts its padding after that only where it scrolls.
+  const after = overflowX === 'clip' ? 0 : parseFloat(paddingRight);
   const start = box.scrollLeft - parseFloat(paddingLeft) > 1;
-  const end = box.scrollWidth - parseFloat(paddingRight) - box.clientWidth - box.scrollLeft > 1;
+  const end = box.scrollWidth - after - box.clientWidth - box.scrollLeft > 1;
   return start && end ? 'both' : start ? 'start' : end ? 'end' : undefined;
 }

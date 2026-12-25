@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
-import { CALENDARS, fillDashboard, openPage, STORY } from './dashboard-content';
+import { aMonthOn, CALENDARS, fillDashboard, openPage, STORY } from './dashboard-content';
 import { expect, test } from './fixtures';
 import { putRecord } from './storage';
 import { around, live, moment, type Strip } from './strips';
@@ -140,6 +140,35 @@ test('strips of the board: a card moved each way, and one added', async ({
     GLIDE,
   );
   await expect(page.getByText('Pilot Boat Crew', { exact: true }).first()).toBeVisible();
+});
+
+test('strips of what’s ended: a card rejected, then its well opened and put away', async ({
+  page,
+  context,
+  extensionId,
+}) => {
+  test.setTimeout(180_000);
+  await setUp(page);
+  await fillDashboard(page, context, extensionId);
+  await aMonthOn(page);
+  await openPage(page, extensionId, 'applications', true);
+  await page.getByRole('link', { name: 'Berth Planner', exact: true }).hover();
+  await page.getByRole('button', { name: 'Move: Berth Planner' }).click();
+  await moment(
+    strip(page, 'applications-reject'),
+    () => page.getByRole('menuitem', { name: 'Rejected' }).click(),
+    GLIDE,
+  );
+  await moment(
+    strip(page, 'applications-ended-show'),
+    () => page.getByRole('button', { name: /^Show Rejected/u }).click(),
+    GLIDE,
+  );
+  await moment(
+    strip(page, 'applications-ended-hide'),
+    () => page.getByRole('button', { name: 'Hide Rejected' }).click(),
+    GLIDE,
+  );
 });
 
 /** An application with next steps due, as the Applications page lists them. */
