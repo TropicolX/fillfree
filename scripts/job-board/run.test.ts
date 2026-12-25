@@ -73,6 +73,21 @@ describe('a run', () => {
     expect(said).toContain('1 gone (1 taken out)');
   });
 
+  it('keeps one whose board was there for a month, where only the board’s name is known', async () => {
+    const known = { board: 'ashby', name: 'northwind' };
+    const at = join(folder, 'employers.json');
+    writeFileSync(at, JSON.stringify([known]));
+    const month = 30 * 24 * 60 * 60 * 1000;
+
+    await run(folder, answering({ northwind: list('1') }), NOW);
+    const said = await run(folder, answering({}), NOW + 1000);
+    expect(said).toContain('1 gone (0 taken out)');
+    await run(folder, answering({}), NOW + month);
+    expect(JSON.parse(readFileSync(at, 'utf8'))).toEqual([{ ...known, goneSince: NOW + 1000 }]);
+    await run(folder, answering({}), NOW + 1001 + month);
+    expect(JSON.parse(readFileSync(at, 'utf8'))).toEqual([]);
+  });
+
   it('stops where there’s no list of employers, and leaves what’s held as it is', async () => {
     await run(folder, answering({ northwind: list('1') }), NOW);
     rmSync(join(folder, 'employers.json'));
