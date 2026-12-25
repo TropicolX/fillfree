@@ -269,6 +269,22 @@ describe('a job posted at several places', () => {
     expect(places('workable', workable([{ city, country }]))).toBe(undefined);
   });
 
+  it('has its offices from Greenhouse, where its list is given with them', () => {
+    const job = { id: 7, title: 'Fleet Planner', location: { name: 'Hybrid' } };
+    const offices = (given: unknown) =>
+      readList('greenhouse', { jobs: [{ ...job, offices: given }] })?.map((one) => one.offices);
+    expect(
+      offices([
+        { name: 'Ystad HQ', location: 'Ystad, Sweden' },
+        { name: 'Oslo, Norway', location: null },
+        { name: ' ', location: '' },
+      ]),
+    ).toEqual([['Ystad, Sweden', 'Oslo, Norway']]);
+    expect(offices([])).toEqual([undefined]);
+    expect(offices('Ystad')).toEqual([undefined]);
+    expect(offices(undefined)).toEqual([undefined]);
+  });
+
   it('is still listed where its places come in a shape that isn’t known', () => {
     const job = { id: JOB, title: 'Fleet Planner', location: 'Ystad' };
     expect(

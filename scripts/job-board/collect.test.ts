@@ -1,0 +1,207 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { Employer } from '../../src/feed/employer-board';
+import type { Answer } from './ask';
+import { collect, keyOf, softwareJobs, type Held } from './collect';
+
+const NOW = Date.parse('2027-03-01T09:00:00Z');
+const HOUR = 60 * 60 * 1000;
+
+const NORTHWIND: Employer = { board: 'ashby', name: 'northwind', company: 'Northwind Freight' };
+const HARBOUR: Employer = { board: 'greenhouse', name: 'harbour', company: 'Harbour Ferries' };
+const BRIGHTWATER: Employer = {
+  board: 'lever',
+  name: 'brightwater',
+  company: 'Brightwater',
+  eu: true,
+};
+
+const at = {
+  northwind: 'https://api.ashbyhq.com/posting-api/job-board/northwind?includeCompensation=true',
+  harbour: 'https://boards-api.greenhouse.io/v1/boards/harbour/jobs?content=true',
+  brightwater: 'https://api.eu.lever.co/v0/postings/brightwater?mode=json',
+};
+
+/** What boards answer, by address; any other has no such employer. */
+const answering = (answers: Record<string, Answer>) =>
+  vi.fn((address: string) => Promise.resolve<Answer>(answers[address] ?? { kind: 'gone' }));
+const list = (data: unknown): Answer => ({ kind: 'answered', data });
+const FAILED: Answer = { kind: 'failed', why: 'HTTP 503' };
+
+const engineer = (id: string, location: string) => ({ id, title: 'Software Engineer', location });
+const held = (readAt: number): Held => ({
+  readAt,
+  jobs: [
+    {
+      job: 'old',
+      title: 'Software Engineer',
+      places: ['Ystad, Sweden'],
+      countries: ['SE'],
+      regions: [],
+      remote: false,
+    },
+  ],
+});
+
+describe('softwareJobs', () => {
+  const [title, job] = ['Software Engineer', '7'];
+  const where = (listed: Partial<Parameters<typeof softwareJobs>[0][number]>) =>
+    softwareJobs([{ job, title, place: '', ...listed }]).map(
+      ({ places, countries, regions, remote }) => ({ places, countries, regions, remote }),
+    )[0];
+
+  it('leaves out what isn’t software work', () => {
+    const jobs = [
+      { job: '1', title: 'Software Engineer', place: 'Ystad, Sweden' },
+      { job: '2', title: 'Harbour Pilot', place: 'Ystad, Sweden' },
+    ];
+    expect(softwareJobs(jobs).map((one) => one.job)).toEqual(['1']);
+  });
+
+  it('keeps what the board says of it, and none of its posting', () => {
+    const pay = { currency: 'SEK', min: 40_000, per: 'month' as const };
+    expect(
+      softwareJobs([
+        {
+          job,
+          title,
+          place: 'Ystad, Sweden',
+          postedAt: NOW,
+          workplace: 'hybrid',
+          pay,
+          posting: [{ markup: '<p>Plan the fleet.</p>' }],
+          revised: '2027-02-01',
+        },
+      ]),
+    ).toEqual([
+      {
+        job,
+        title,
+        places: ['Ystad, Sweden'],
+        countries: ['SE'],
+        regions: [],
+        remote: false,
+        postedAt: NOW,
+        workplace: 'hybrid',
+        pay,
+      },
+    ]);
+  });
+
+  it('is where any of its places is', () => {
+    const places = ['Ystad, Sweden', 'Remote - Norway', 'Malmö, Sweden'];
+    expect(where({ place: 'Ystad', places })).toEqual({
+      places,
+      countries: ['SE', 'NO'],
+      regions: [],
+      remote: true,
+    });
+  });
+
+  it('can be done from home where the board says so and the place doesn’t', () => {
+    expect(where({ place: 'Ystad, Sweden', workplace: 'remote' })).toMatchObject({ remote: true });
+    expect(where({ place: 'Ystad, Sweden', workplace: 'hybrid' })).toMatchObject({ remote: false });
+  });
+
+  it('is where its offices are, and shown there, where its place says nowhere', () => {
+    const offices = ['Ystad, Sweden', 'Oslo, Norway'];
+    expect(where({ place: 'Hybrid', offices })).toEqual({
+      places: offices,
+      countries: ['SE', 'NO'],
+      regions: [],
+      remote: false,
+    });
+    // From home, it's done from those countries, and not at the offices.
+    expect(where({ place: 'Remote', offices })).toEqual({
+      places: ['Remote'],
+      countries: ['SE', 'NO'],
+      regions: [],
+      remote: true,
+    });
+  });
+
+  it('is where its place says, whatever its offices are', () => {
+    const offices = ['Ystad, Sweden'];
+    expect(where({ place: 'Oslo, Norway', offices })).toMatchObject({ countries: ['NO'] });
+    expect(where({ place: 'Remote - EMEA', offices })).toMatchObject({
+      countries: [],
+      regions: ['emea'],
+    });
+  });
+
+  it('keeps its employer’s words where nothing says where it is', () => {
+    expect(where({ place: 'Hybrid' })?.places).toEqual(['Hybrid']);
+    expect(where({})?.places).toEqual([]);
+  });
+});
+
+describe('collect', () => {
+  it('reads each employer’s board at its own address', async () => {
+    const ask = answering({
+      [at.northwind]: list({ jobs: [engineer('n', 'Ystad, Sweden')] }),
+      [at.harbour]: list({
+        jobs: [
+          {
+            id: 7,
+            title: 'Software Engineer',
+            location: { name: 'Hybrid' },
+            offices: [{ name: 'Oslo', location: 'Oslo, Norway' }],
+          },
+        ],
+      }),
+      [at.brightwater]: list([{ id: 'b', text: 'Software Engineer' }]),
+    });
+    const all = [NORTHWIND, HARBOUR, BRIGHTWATER];
+    const { held: now, gone, failed } = await collect(all, new Map(), ask, NOW);
+
+    expect([...now].map(([key, { readAt, jobs }]) => [key, readAt, jobs[0]?.countries])).toEqual([
+      ['ashby:northwind', NOW, ['SE']],
+      ['greenhouse:harbour', NOW, ['NO']],
+      ['lever.eu:brightwater', NOW, []],
+    ]);
+    expect(all.map(keyOf)).toEqual([...now.keys()]);
+    expect({ gone, failed: [...failed] }).toEqual({ gone: [], failed: [] });
+  });
+
+  it('keeps what a board held where it can’t be read, for three days', async () => {
+    const recent = held(NOW - 72 * HOUR);
+    const before = new Map([
+      ['ashby:northwind', recent],
+      ['greenhouse:harbour', held(NOW - 73 * HOUR)],
+    ]);
+    const ask = answering({
+      [at.northwind]: FAILED,
+      [at.harbour]: FAILED,
+      [at.brightwater]: list({ error: 'later' }),
+    });
+    const now = await collect([NORTHWIND, HARBOUR, BRIGHTWATER], before, ask, NOW);
+
+    expect([...now.held]).toEqual([['ashby:northwind', recent]]);
+    expect([...now.failed]).toEqual([
+      ['ashby:northwind', 'HTTP 503'],
+      ['greenhouse:harbour', 'HTTP 503'],
+      ['lever.eu:brightwater', 'a list in another shape'],
+    ]);
+  });
+
+  it('drops an employer that’s gone, and one that lists nothing holds nothing', async () => {
+    const before = new Map([
+      ['ashby:northwind', held(NOW - HOUR)],
+      ['greenhouse:harbour', held(NOW - HOUR)],
+    ]);
+    const ask = answering({ [at.harbour]: list({ jobs: [] }) });
+    const now = await collect([NORTHWIND, HARBOUR], before, ask, NOW);
+
+    expect([...now.held]).toEqual([['greenhouse:harbour', { readAt: NOW, jobs: [] }]]);
+    expect(now.gone).toEqual(['ashby:northwind']);
+    expect(now.failed.size).toBe(0);
+  });
+
+  it('asks nothing of a board that has no such list, and reads the rest', async () => {
+    const ask = answering({ [at.northwind]: list({ jobs: [] }) });
+    const now = await collect([{ ...HARBOUR, eu: true }, NORTHWIND], new Map(), ask, NOW);
+
+    expect(ask.mock.calls).toEqual([[at.northwind]]);
+    expect([...now.failed]).toEqual([['greenhouse.eu:harbour', 'no list to ask for']]);
+    expect([...now.held.keys()]).toEqual(['ashby:northwind']);
+  });
+});
