@@ -16,6 +16,13 @@ describe('a visa', () => {
     'If you don’t have the right to work here, that’s fine: visa costs are on us.',
     'Work authorisation is preferred but not required, and we can sponsor a visa.',
     'We can sponsor visas but we aren’t able to support working from abroad.',
+    'Visa sponsorship provided - no relocation package',
+    'Visa sponsorship is available, no matter where you are.',
+    'We sponsor visas, and there is no need to already be in Sweden.',
+    'We sponsor visas and don’t mind where you trained.',
+    'No matter where you live, we sponsor visas.',
+    'You don’t need to be in Sweden: we sponsor visas.',
+    'If you’re not in Sweden yet, we can sponsor your visa.',
   ])('is sponsored: “%s”', (line) => {
     expect(said(line)).toMatchObject({ visa: 'yes' });
   });
@@ -26,6 +33,10 @@ describe('a visa', () => {
     'Visa sponsorship is not available for this position.',
     'You must be authorised to work in Sweden without sponsorship, now or in the future.',
     'Sponsorship of new applicants for employment authorization isn’t something we can do.',
+    'Visa sponsorship: no',
+    'Visa sponsorship is something we aren’t able to offer yet.',
+    'We do not, now or in the future, sponsor visas.',
+    'You must not need to be sponsored for a visa.',
     'You must already have the right to work in Norway.',
     'We can only consider people who are currently eligible to work in the EU.',
     'Must be a U.S. Citizen.',
@@ -68,6 +79,17 @@ describe('a visa', () => {
   });
 });
 
+describe('both', () => {
+  it('are each read by the “no” said of them', () => {
+    const free = 'Visa sponsorship and relocation support are available, with no cost to you.';
+    expect(said(free)).toEqual({ visa: 'yes', relocation: true });
+    expect(said('We offer relocation support, but we can’t sponsor visas.')).toEqual({
+      visa: 'no',
+      relocation: true,
+    });
+  });
+});
+
 describe('a move', () => {
   it.each([
     'Relocation support',
@@ -75,6 +97,7 @@ describe('a move', () => {
     'We can help you relocate to Ystad.',
     'On site in Ystad (we’ll relocate you from anywhere)',
     'Health insurance, and a stipend for relocating',
+    'Relocation support, with no strings attached',
   ])('is helped with: “%s”', (line) => {
     expect(said(line)).toEqual({ relocation: true });
   });
@@ -85,6 +108,9 @@ describe('a move', () => {
     'We do not support relocation at this time.',
     'Now and then, relocation to a customer’s site to support them.',
     'Relocation required',
+    'We offer competitive pay and require relocation.',
+    'Relocation is required, and the benefits are good.',
+    'No relocation assistance',
   ])('isn’t: “%s”', (line) => {
     expect(said(line)).toEqual({});
   });
