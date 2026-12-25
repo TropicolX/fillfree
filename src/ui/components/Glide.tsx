@@ -128,6 +128,14 @@ function placeBefore(
   return undefined;
 }
 
+/** Where `part` is laid out in `holder`, wherever that's drawn, with its own glide not counted in. */
+function laidOut(part: Element, holder: Element): { left: number; top: number } {
+  const at = part.getBoundingClientRect();
+  const from = holder.getBoundingClientRect();
+  const off = offsetOf(part);
+  return { left: at.left - from.left - off.x, top: at.top - from.top - off.y };
+}
+
 /**
  * Where each marked part in `scope` is laid out, with no glide going counted in: its own, not
  * those of a scope inside it, which glides them itself, as a page's section holds the board, nor
@@ -165,9 +173,7 @@ function placesIn(scope: HTMLElement, going: ReadonlyMap<Element, Going>): Map<E
         width: at.width + (part.hasAttribute('data-spans') ? shortOf(part) : 0),
         height: at.height,
       },
-      ...(part instanceof HTMLElement && part.hasAttribute('data-fades-out')
-        ? { out: { holder, left: part.offsetLeft, top: part.offsetTop } }
-        : {}),
+      ...(part.hasAttribute('data-fades-out') ? { out: { holder, ...laidOut(part, holder) } } : {}),
     });
   }
   return places;
@@ -264,7 +270,7 @@ function fadeOut(part: Element, { box, out }: Place, scope: Element) {
   }
   Object.assign(part.style, {
     position: 'absolute',
-    inset: `${String(out.top)}px auto auto ${String(out.left)}px`,
+    inset: 'auto',
     boxSizing: 'border-box',
     width: `${String(box.width)}px`,
     height: `${String(box.height)}px`,
@@ -272,6 +278,10 @@ function fadeOut(part: Element, { box, out }: Place, scope: Element) {
     zIndex: '0',
   });
   out.holder.prepend(part);
+  // From where it falls in there, as an inset is from the nearest thing up the page that's placed
+  // or, only for as long as it does, moves.
+  const falls = laidOut(part, out.holder);
+  part.style.translate = `${String(out.left - falls.left)}px ${String(out.top - falls.top)}px`;
   const animation = part.animate([{ opacity: 1 }, { opacity: 0 }], {
     duration: timeOf('--duration-quick', 120, scope),
     easing: tokenOf(scope, '--ease-out'),
