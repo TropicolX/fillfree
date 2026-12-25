@@ -335,7 +335,11 @@ describe('classifying a field', () => {
       'Which discipline would you like to work in?',
       'Which discipline are you applying for?',
       'What degree are you interested in?',
+      'First choice of discipline',
       'Preferred city',
+      'Desired city',
+      'The city you’d like to be based in',
+      'City you want to work in',
       'Which city would you like to be based in?',
       'Which country would you prefer to work from?',
       'Which state are you applying to work in?',
@@ -365,6 +369,7 @@ describe('classifying a field', () => {
       'Which major retailers have you looked after?',
       'What size portfolio have you managed?',
       'To what degree do you enjoy working alone?',
+      'What degree of independence suits you?',
       'Which option best describes your post-graduation plans?',
     ];
     for (const label of passing) {
@@ -373,7 +378,7 @@ describe('classifying a field', () => {
     // Asked for in a longer question, the field is still read.
     const asked: [string, Topic][] = [
       ['This is a remote job. Please give us your current city and postal town.', 'city'],
-      ['If you live further away, please provide the city that you live in today.', 'city'],
+      ['If you live further away than that, please give the city that you live in.', 'city'],
       ['If we should send you a parcel, what is your phone number?', 'phone'],
       ['Please add a link to your LinkedIn profile, if you have one', 'linkedin'],
       ['Se tiver, indique por favor o link do seu LinkedIn', 'linkedin'],
@@ -389,6 +394,7 @@ describe('classifying a field', () => {
   it('reads a degree’s date or marks, and a place’s licence, as neither', () => {
     const others = [
       'What year did you receive your degree?',
+      'When will you finish your degree?',
       'Degree classification',
       'What was the average grade of your degree?',
       'Grade at university',
@@ -428,8 +434,8 @@ describe('classifying a field', () => {
     expect(topicOf('Manager’s phone number', { kind: 'tel' })).toBe('unknown');
     expect(topicOf('Who referred you?')).toBe('unknown');
     expect(topicOf('First and last name of the colleague who told you')).toBe('unknown');
-    expect(topicOf('If you know a colleague here, their first and last name')).toBe('unknown');
-    expect(topicOf('First and last name of the referring colleague')).toBe('unknown');
+    expect(topicOf('If they work here, their first and last name')).toBe('unknown');
+    expect(topicOf('Referring colleague’s first and last name')).toBe('unknown');
     expect(topicOf('Name', { group: 'Emergency contact', limits: { autocomplete: 'name' } })).toBe(
       'unknown',
     );

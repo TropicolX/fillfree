@@ -342,7 +342,7 @@ export function askedInAnotherLanguage(field: Field): boolean {
 
 /** A major that was studied, not a word for a big one: "major retailers", "a major challenge". */
 const MAJOR =
-  /(?<!\ba )\bmajor\b(?! (?!(and|are|at|did|do|field|from|if|in|is|of|or|subject|was|were|you)\b)[a-z])/;
+  /\bmajor\b(?! (?!(and|are|at|did|do|field|from|if|in|is|of|or|subject|was|were|you)\b)[a-z])/;
 
 /** How each profile field is asked, in order: email before address, a city before a name. */
 export const PROFILE_ASKED: readonly Asked<ProfileTopic>[] = [

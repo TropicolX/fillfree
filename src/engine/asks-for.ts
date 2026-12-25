@@ -11,7 +11,7 @@ import type { ProfileTopic } from './classify';
  * "Your" in other languages too, as an email, a LinkedIn or a portfolio is called that in many.
  */
 const ASKERS =
-  'your|what|which|where|when|please|provide|enter|indicate|specify|include|list|' +
+  'your|what|which|where|when|please|' +
   'seu|sua|tu|su|votre|ton|ihre?[mn]?|deine?[mn]?|din|ditt|uw|je|jouw|tuo|suo';
 
 /** How many words can stand between one of those, or the question's start, and the field's own. */
