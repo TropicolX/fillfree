@@ -753,6 +753,58 @@ it('fades out a part gone where it was, under the ones coming over it and out of
   expect(row('One')?.isConnected).toBe(true);
 });
 
+it('leaves a part that’s only hidden to the page, and fades it in as it’s shown again', async () => {
+  await withMotion();
+  const host = document.createElement('div');
+  document.body.append(host);
+  const shown = createRoot(host);
+  root = shown;
+  const show = async (figures: 'drawn' | 'hidden' | 'gone') => {
+    flushSync(() => {
+      shown.render(
+        createElement(GlideScope, {
+          ready: true,
+          children: [
+            createElement('p', { key: 'one', 'data-glide': true }, 'One'),
+            figures !== 'gone' &&
+              createElement(
+                'p',
+                {
+                  key: 'figures',
+                  'data-glide': true,
+                  'data-fades-out': true,
+                  style: { display: figures === 'hidden' ? 'none' : 'block' },
+                },
+                'Figures',
+              ),
+          ],
+        }),
+      );
+    });
+    await Promise.resolve();
+  };
+  await show('drawn');
+  const figures = host.querySelectorAll('p')[1];
+
+  // Hidden, as a list too narrow for it does, it's still the page's.
+  press();
+  await show('hidden');
+  expect(figures?.getAnimations()).toEqual([]);
+  expect(figures?.inert).toBe(false);
+  expect(host.querySelectorAll('p')[1]).toBe(figures);
+
+  press();
+  await show('drawn');
+  expect(starts(figures)).toEqual([{ transform: 'translateY(4px)', opacity: '0' }]);
+  for (const each of document.getAnimations()) each.finish();
+
+  // And it's the page's to take away.
+  press();
+  await show('gone');
+  expect(starts(figures)).toEqual([{ transform: undefined, opacity: '1' }]);
+  await expect.poll(() => host.textContent).toBe('One');
+});
+
 it('drops a part gone at once where another takes its place, so their words never mix', async () => {
   await withMotion();
   const { show, row } = placed();
