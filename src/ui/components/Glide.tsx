@@ -33,10 +33,10 @@ import { timeOf } from './moment';
  * marked `data-spans` that's wider or narrower than it was, as a board's column with its first card,
  * has its end go from where it was to where it is as it glides. What moves in a scope with no
  * change, as what scrolls in it or is pinned as the page scrolls, is a frame of it, marked
- * `data-glide-frame`: its parts are where they are in it. A
- * glide still going when the page changes again carries on, or goes on from where it's drawn. Only
- * a change soon after a press moves, and only once the page's own content is read: a page opening,
- * or reading what it shows, is still.
+ * `data-glide-frame`: its parts' places are read in it, and a part gone from one shown in another
+ * under its name glides across. A glide still going when the page changes again carries on, or goes
+ * on from where it's drawn. Only a change soon after a press moves, and only once the page's own
+ * content is read: a page opening, or reading what it shows, is still.
  */
 
 /**
