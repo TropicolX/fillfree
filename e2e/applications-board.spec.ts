@@ -167,6 +167,8 @@ test('a card far down a long board is dropped on “Rejected” at the window’
     .getByRole('grid', { name: 'Applied 11' })
     .getByRole('row')
     .filter({ hasText: 'Harbour Pilot 6' });
+  // Until the cards are in, the page is no longer than the window, and a scroll goes nowhere.
+  await expect(card).toBeVisible();
   await page.mouse.move(600, 500);
   await page.mouse.wheel(0, 400);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(400);
