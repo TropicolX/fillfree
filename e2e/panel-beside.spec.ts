@@ -1,6 +1,10 @@
 import type { Page, Worker } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { expect, test } from './fixtures';
+import { EMPLOYER_FORM } from './sites';
 import { putRecord } from './storage';
+import { PRESSABLE_ICON, pressIcon } from './toolbar';
 
 /* The side panel opens with the page a press leads to, so nobody opens it from the toolbar too. */
 
@@ -99,6 +103,47 @@ test('names the job “Apply” was pressed for, while its page is still on its 
   await expect(panel.getByText('On this page')).toHaveText(/^On this page\s·\sPractice Studio$/);
   await expect(heading).toHaveText('Harbour Pilot');
   await expect(panel.getByText('Opening')).toHaveCount(0);
+});
+
+test.describe('on a site fillfree isn’t allowed on', () => {
+  test.use({ browserArgs: PRESSABLE_ICON });
+
+  test('keeps the job’s name once its page has loaded, and asks to read its form at the icon’s press', async ({
+    context,
+    page,
+    extensionId,
+  }) => {
+    const body = await readFile(resolve(import.meta.dirname, 'sites', EMPLOYER_FORM.file), 'utf8');
+    await context.route(`${EMPLOYER_FORM.origin}/**`, (route) =>
+      route.fulfill({ contentType: 'text/html; charset=utf-8', body }),
+    );
+    await putRecord(page, 'fillfree', 'jobs', {
+      ...job,
+      application: {
+        state: 'found',
+        // A board whose form's address isn't made from its posting: "Apply" goes to the one kept.
+        posting: { board: 'workday', company: 'practice-studio', job: '1', applying: true },
+        address: EMPLOYER_FORM.address,
+        from: 'lookup',
+        at: 1,
+      },
+    });
+    const panel = await context.newPage();
+    await panel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
+    await page.bringToFront();
+    await openAt(page, extensionId, '#/jobs');
+
+    await page.getByRole('link', { name: 'Apply: Harbour Pilot' }).first().click();
+
+    await expect(panel.getByText('Opened')).toHaveText(/^Opened\s·\sPractice Studio$/);
+    await expect(panel.getByRole('heading', { level: 1 })).toHaveText('Harbour Pilot');
+    await expect(
+      panel.getByRole('heading', { name: 'fillfree isn’t allowed here yet.' }),
+    ).toBeVisible();
+
+    await pressIcon(context, extensionId, EMPLOYER_FORM.address);
+    await expect(panel.getByRole('heading', { name: 'allow fillfree here.' })).toBeVisible();
+  });
 });
 
 test('“Go to it” opens the side panel in the window its form is in', async ({

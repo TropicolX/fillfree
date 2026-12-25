@@ -21,9 +21,18 @@ export function OpenedHead({ doing, job }: { doing: string; job: OpenedFor }) {
 /**
  * The panel beside a page "Apply" opened, once it has loaded with no form fillfree can read (DESIGN
  * 7, "The panel while a page loads"): why, and what gets it reading. A press of fillfree's icon
- * lets it see a page whose site it isn't allowed on, and it asks to be allowed where there's a form.
+ * lets it see a page whose site it isn't allowed on, and it asks to be allowed where there's a
+ * form. In Firefox the icon closes an open sidebar, so there it's closed first.
  */
-export function OpenedPage({ job, hidden }: { job: OpenedFor; hidden: boolean }) {
+export function OpenedPage({
+  job,
+  hidden,
+  build = import.meta.env.BROWSER,
+}: {
+  job: OpenedFor;
+  hidden: boolean;
+  build?: string;
+}) {
   return (
     <div className={styles['application']}>
       <OpenedHead doing="Opened" job={job} />
@@ -35,8 +44,9 @@ export function OpenedPage({ job, hidden }: { job: OpenedFor; hidden: boolean })
             </>
           }
         >
-          Once you see the form, click fillfree’s icon in your browser’s toolbar, and it asks to
-          read it.
+          {build === 'firefox'
+            ? 'Once you see the form, close this sidebar, then click fillfree’s icon in your toolbar. It asks to read it.'
+            : 'Once you see the form, click fillfree’s icon in your browser’s toolbar, and it asks to read it.'}
         </EmptyState>
       ) : (
         <EmptyState

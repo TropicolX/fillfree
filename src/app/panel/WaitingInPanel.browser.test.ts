@@ -6,6 +6,7 @@ import { page } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { SidePanel } from '../SidePanel';
+import { OpenedPage } from './OpenedPage';
 import { panel, settled } from './application-world';
 
 /* The side panel while the page beside it loads, and then while that page draws its form. */
@@ -64,6 +65,19 @@ it('says what gets fillfree reading, under the job, where the page opened has no
   expect(page.getByRole('heading', { name: 'no form on this page.' }).elements()).toHaveLength(1);
   world.changed({ tabId: 7, frame: 'board' });
   await expect.element(page.getByText('Waiting for the form to load…')).toBeInTheDocument();
+});
+
+it('sends them to the icon in each browser’s way, as Firefox’s closes an open sidebar', async () => {
+  const job = { title: 'Harbour Pilot', company: 'Practice Studio', address: FORM_ADDRESS };
+  const host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+  root.render(createElement(OpenedPage, { job, hidden: true, build: 'firefox' }));
+  await expect.element(page.getByText(/^Once you see the form, close this sidebar/)).toBeVisible();
+  root.render(createElement(OpenedPage, { job, hidden: true, build: 'edge' }));
+  await expect
+    .element(page.getByText(/^Once you see the form, click fillfree’s icon/))
+    .toBeVisible();
 });
 
 it('waits for the page, then for its form, with nothing to press till it’s known there’s none', async () => {
