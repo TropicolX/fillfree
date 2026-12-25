@@ -208,7 +208,7 @@ describe('what’s new in a saved search', () => {
       job(4, 100, { workplace: 'remote' }),
     ];
 
-    expect(newFor(saved, jobs, 200, 1_000)).toBe(1);
-    expect(newFor(saved, jobs, 0, 1_000)).toBe(2);
+    expect(newFor(saved, jobs, ({ createdAt }) => createdAt > 200, 1_000)).toBe(1);
+    expect(newFor(saved, jobs, () => true, 1_000)).toBe(2);
   });
 });
