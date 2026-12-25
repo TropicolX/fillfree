@@ -169,9 +169,6 @@ describe('the story card', () => {
       },
     ]);
     expect(closed).toEqual([true]);
-    await expect
-      .element(page.getByRole('status'))
-      .toHaveTextContent('Saved what you told me. It helps the next draft.');
   });
 
   it('has what each step asks as its headline, the form’s question over it past the first', async () => {
@@ -201,7 +198,7 @@ describe('the story card', () => {
     expect(kept).toEqual([]);
   });
 
-  it('lets every step be skipped, and says nothing was saved where nothing was given', async () => {
+  it('lets every step be skipped, and keeps nothing where nothing was given', async () => {
     const { kept, closed } = show();
 
     for (let step = 1; step <= 3; step += 1) {
@@ -210,9 +207,21 @@ describe('the story card', () => {
 
     expect(kept).toEqual([]);
     expect(closed).toEqual([false]);
-    await expect
-      .element(page.getByRole('status'))
-      .toHaveTextContent('Nothing saved. You can answer it on the form.');
+  });
+
+  it('holds the step it ended on, past pressing, for the question’s card to take its place', async () => {
+    const { closed } = show();
+    await userEvent.click(page.getByRole('button', { name: /A plan you pushed back on/ }));
+    await userEvent.click(page.getByRole('button', { name: 'Volunteering' }));
+    await expect.element(page.getByRole('button', { name: 'Next' })).toBeVisible();
+    const card = page.getByRole('region').element();
+    const before = { words: card.textContent, tall: card.getBoundingClientRect().height };
+
+    await userEvent.click(page.getByRole('button', { name: 'Skip' }));
+
+    expect(closed).toEqual([true]);
+    expect(card).toHaveAttribute('inert');
+    expect({ words: card.textContent, tall: card.getBoundingClientRect().height }).toEqual(before);
   });
 
   it('asks for what the story’s missing, two at most, ticking each off as it’s given', async () => {
@@ -617,9 +626,14 @@ describe('the story card', () => {
         .getByRole('button', { name, exact: true })
         .element()
         .classList.contains(buttons['primary'] ?? '');
+    const middle = (button: Element) => {
+      const { top, bottom } = button.getBoundingClientRect();
+      return (top + bottom) / 2;
+    };
     const besideSkip = (name: string) =>
-      page.getByRole('button', { name, exact: true }).element().parentElement ===
-      skip.element().parentElement;
+      Math.abs(
+        middle(page.getByRole('button', { name, exact: true }).element()) - middle(skip.element()),
+      ) < 1;
     await userEvent.click(skip);
     await userEvent.click(skip);
     // Said with "we" alone, so it asks for their part.
@@ -693,9 +707,6 @@ describe('the story card', () => {
     expect(typed).toEqual([true]);
     // Left, not finished: the card's end isn't reached, so nothing is drafted from it.
     expect(closed).toEqual([]);
-    await expect
-      .element(page.getByRole('status'))
-      .toHaveTextContent('Saved what you told me. It helps the next draft.');
 
     root?.unmount();
     document.body.replaceChildren();
@@ -1200,6 +1211,34 @@ describe('the story card', () => {
         expect(closed).toEqual([]);
       });
 
+      it('keeps “Back” and “Skip” on one line where they don’t fit beside its way on', async () => {
+        heard();
+        (document.body.lastElementChild as HTMLElement).style.width = '288px';
+        await tellIt(CREW.replace(' with Tunde and Kemi', ''));
+        await sees('What I heard');
+        const top = (name: string) =>
+          page.getByRole('button', { name, exact: true }).element().getBoundingClientRect().top;
+        expect(top('Back')).toBe(top('Skip'));
+        expect(top('Back')).toBeGreaterThan(top('These are right') + 40);
+      });
+
+      it('ends once where they skip the check while the story’s still being read', async () => {
+        let answer: (facts: readonly string[]) => void = () => undefined;
+        const { closed } = heard(
+          () =>
+            new Promise((resolve) => {
+              answer = resolve;
+            }),
+        );
+        await tellIt(CREW.replace(' with Tunde and Kemi', ''));
+        await sees('Reading your story back…');
+        await press('Skip');
+        expect(closed).toEqual([true]);
+        answer([]);
+        await new Promise((resolve) => setTimeout(resolve));
+        expect(closed).toEqual([true]);
+      });
+
       it('has nothing to check where they took every chip out, and ends there', async () => {
         const { kept, closed } = heard(() => Promise.resolve(['ran the handover']));
         const words = CREW.replace(' with Tunde and Kemi', '');
@@ -1241,7 +1280,7 @@ describe('the story card', () => {
         'Four of the crew were off sick, so I covered for Tunde and ran the handover with ' +
         'Kemi Adeyemi, Dr Okafor thanked us, and in the end we sailed on time.';
       const heardWho: (readonly Said[])[] = [];
-      const { kept } = show(undefined, (_words, who) => {
+      const { kept, closed } = show(undefined, (_words, who) => {
         heardWho.push(who);
         return Promise.resolve([]);
       });
@@ -1273,7 +1312,7 @@ describe('the story card', () => {
       await userEvent.click(page.getByRole('button', { name: 'Not a person' }));
 
       // Two at most: Dr Okafor isn't asked about, and the story moves on to be heard.
-      await expect.element(page.getByText('Step 6 of 6', { exact: true })).not.toBeInTheDocument();
+      await expect.poll(() => closed).toEqual([true]);
       expect(page.getByText('Who’s Okafor?').query()).toBeNull();
       const people = [
         { name: 'Tunde', as: 'someone' },

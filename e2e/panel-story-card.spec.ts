@@ -162,7 +162,9 @@ test('tells a story on the story card, checks its facts, and fills in its questi
   const box = card.getByRole('textbox', { name: LED });
   await expect(box).toHaveValue(WRITTEN);
   await expect(card.getByText('From your story: Crew short on the night run.')).toBeVisible();
-  await expect(card.getByText('It also covers: helping someone.')).toBeVisible();
+  await expect(
+    card.getByText('Saved to your stories. It also fits questions about helping someone.'),
+  ).toBeVisible();
   // Written from what they kept: the fact taken out never reached their AI.
   expect(writings).toHaveLength(1);
   expect(writings[0]).toContain('crew short on the night run');

@@ -1,6 +1,7 @@
 import { Fragment } from 'react';
 import type { Run } from '../../jobs/fit/marks';
 import { at as startAt, LAST_STAGGER, type Stagger } from '../../ui/components/moment';
+import swept from '../../ui/components/swept.module.css';
 import styles from './marked-text.module.css';
 
 /*
@@ -22,7 +23,11 @@ export function MarkedText({
         <Fragment key={from}>
           {text.slice(marks[at - 1]?.to ?? 0, from)}
           <mark
-            className={drawn === undefined ? styles['lacks'] : styles['has']}
+            className={
+              drawn === undefined
+                ? styles['lacks']
+                : `${styles['has'] ?? ''} ${swept['swept'] ?? ''}`
+            }
             {...(drawn !== undefined && startAt(Math.min(drawn, LAST_STAGGER) as Stagger))}
           >
             {text.slice(from, to)}

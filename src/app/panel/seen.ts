@@ -693,7 +693,7 @@ export interface Draft {
   broken: readonly Broken[];
   /**
    * On the story card's payoff, what else the story just told covers: its themes other than the
-   * question's, by name ("helping someone").
+   * question's, by name ("helping someone"), none where it's on that alone.
    */
   covers?: readonly string[];
   /**

@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import type { BrowserContext, Page } from '@playwright/test';
+import { API_SITES } from '../src/ai/sites';
 import { idsOn, setUp, test } from './agent-setup';
 import { expect } from './fixtures';
 import { giveResume, putSetting } from './onboarding-steps';
@@ -18,6 +19,7 @@ import {
   skipTo,
   type StandIn,
 } from './sites';
+import { LED, toldToItsEnd, withTheirAi } from './story-with-ai';
 import { live, moment, type Strip } from './strips';
 import { PRESSABLE_ICON, pressIcon } from './toolbar';
 
@@ -33,7 +35,6 @@ import { PRESSABLE_ICON, pressIcon } from './toolbar';
  */
 
 const OUT = process.env['GALLERY_DIR'];
-const LED = 'Tell us about a time you took the lead on a crossing.';
 
 test.skip(OUT === undefined, 'Run with GALLERY_DIR set, to keep the pictures.');
 
@@ -48,6 +49,8 @@ const FILL = [0, 150, 300, 600, 900, 1500] as const;
 const FILLED = [0, 200, 400, 700, 1000, 1500] as const;
 /** An answer written: the words coming in. */
 const WRITTEN = [0, 300, 700, 1100, 1500, 1900, 2400] as const;
+/** One card taking another's place, in real time, and what comes on it. */
+const ANSWERED = [0, 100, 200, 400, 600, 800, 1200] as const;
 /** The agent's run, in real time: it works in the background while the panel shows it. */
 const RUN = [0, 200, 400, 600, 800, 1000] as const;
 
@@ -270,12 +273,45 @@ test('strips of the panel answering the why and story cards', async ({
     () => story.card.getByRole('button', { name: 'Next' }).click(),
     GLIDE,
   );
-  await moment(
+  // In real time: a timer hands the last pick on, and the answer comes after it.
+  await live(
     strip(story.panel, 'story-answer'),
     () => story.card.getByRole('button', { name: 'Shipped on time' }).click(),
-    WRITTEN,
+    ANSWERED,
   );
   await expect(story.card.getByRole('textbox', { name: LED })).not.toHaveValue('');
+});
+
+test.describe('with their AI', () => {
+  test.use({ grantedSites: [API_SITES.anthropic] });
+
+  test('strips of a story while their AI works on it', async ({ context, page, extensionId }) => {
+    test.setTimeout(240_000);
+    await withTheirAi(context, page, extensionId);
+    const { panel } = await panelWith(context, extensionId, GREENHOUSE_STORY);
+    const { card, answers } = await toldToItsEnd(panel);
+    /** Their AI's answer, timed as a press is. */
+    const answered = async () => {
+      await panel.evaluate(() => {
+        if (window.strip !== undefined) window.strip.pressed = performance.now();
+      });
+      answers();
+    };
+    await live(
+      strip(panel, 'story-ai-reading'),
+      () => card.getByRole('button', { name: 'Shipped on time' }).click(),
+      WRITTEN,
+    );
+    await live(strip(panel, 'story-ai-heard'), answered, TAKEN);
+    await expect(card.getByRole('list', { name: 'What I heard' })).toBeVisible();
+    await live(
+      strip(panel, 'story-ai-writing'),
+      () => card.getByRole('button', { name: 'These are right' }).click(),
+      ANSWERED,
+    );
+    await live(strip(panel, 'story-ai-written'), answered, WRITTEN);
+    await expect(card.getByRole('textbox', { name: LED })).not.toHaveValue('');
+  });
 });
 
 test('strips of the panel running the agent and taking it back', async ({

@@ -4,7 +4,9 @@ import { expect, onTestFinished } from 'vitest';
 export const overOf = (box: Element) =>
   [...(box.parentElement?.children ?? [])].find(
     (each): each is HTMLDivElement =>
-      each instanceof HTMLDivElement && each.getAttribute('aria-hidden') === 'true',
+      each instanceof HTMLDivElement &&
+      each.getAttribute('aria-hidden') === 'true' &&
+      !each.hasAttribute('data-strokes'),
   ) ?? null;
 
 /**

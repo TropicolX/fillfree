@@ -99,6 +99,48 @@
   .landing.written:not(:last-of-type)::after {
     --caret-out: 0s;
   }
+
+  /* A draft waited for (`Strokes`), a line of the highlighter where each of its first will be: each
+     drawn from the left, a stagger after the one over it, once the wait is one to see. */
+  .stroke {
+    clip-path: inset(0 calc(100% - var(--landed-typed)) 0 0);
+    animation: typed var(--moment-sweep) var(--ease-out) calc(var(--moment-in) + var(--at, 0s)) both;
+  }
+
+  /* They go as the draft is written over them. */
+  .strokes[data-strokes='going'] {
+    opacity: 0;
+    animation: strokes-gone var(--moment-out) ease;
+  }
+}
+
+/* Over the box they're in, as tall as it is, each less than a line tall so there's a gap between
+   two, and the last one short, as a draft's is. A grid, where the gaps of two don't become one. */
+div.strokes {
+  display: grid;
+  align-content: start;
+  inset: 0;
+  max-height: none;
+}
+
+.stroke {
+  width: 96%;
+  height: calc(1lh - var(--space-1));
+  margin-block: calc(var(--space-1) / 2);
+  border-radius: var(--radius-mark);
+  background: var(--highlighter);
+}
+
+.stroke:nth-child(2) {
+  width: 88%;
+}
+
+.stroke:nth-child(3) {
+  width: 93%;
+}
+
+.stroke:last-child {
+  width: 42%;
 }
 
 /* A draft written in over its box: the same box drawn over it (`look`, its own class), where it
@@ -149,6 +191,12 @@ textarea.under.beingWritten {
 @keyframes typed-caret {
   from {
     transform: translateX(-100%);
+  }
+}
+
+@keyframes strokes-gone {
+  from {
+    opacity: 1;
   }
 }
 

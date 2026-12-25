@@ -1,0 +1,44 @@
+/* Words on the highlighter, swept from the left as a marker pen leaves it, once: as they show, or
+   `data-at` later. Something that sweeps a line after another sets its own time, start and pace. */
+.swept {
+  background: var(--highlighter);
+  color: var(--on-highlighter);
+  animation: drawn var(--swept-for, var(--moment-sweep)) var(--swept-ease, var(--ease-out))
+    var(--swept-at, var(--at, 0s)) backwards;
+}
+
+/* As it goes the letters are in the highlighter's ink where the yellow has reached and in the
+   text's own colour ahead of it, so none is lost against either in dark. */
+@keyframes drawn {
+  from {
+    background-color: transparent;
+    background-image:
+      linear-gradient(var(--on-highlighter), var(--on-highlighter)),
+      linear-gradient(var(--panel-text), var(--panel-text)),
+      linear-gradient(var(--highlighter), var(--highlighter));
+    background-repeat: no-repeat;
+    background-position: left, right, left;
+    background-clip: text, text, border-box;
+    background-size:
+      0 100%,
+      100% 100%,
+      0 100%;
+    color: transparent;
+  }
+
+  to {
+    background-color: transparent;
+    background-image:
+      linear-gradient(var(--on-highlighter), var(--on-highlighter)),
+      linear-gradient(var(--panel-text), var(--panel-text)),
+      linear-gradient(var(--highlighter), var(--highlighter));
+    background-repeat: no-repeat;
+    background-position: left, right, left;
+    background-clip: text, text, border-box;
+    background-size:
+      100% 100%,
+      0 100%,
+      100% 100%;
+    color: transparent;
+  }
+}

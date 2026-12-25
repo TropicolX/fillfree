@@ -2,6 +2,8 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Button as AriaButton } from 'react-aria-components';
 import { Button } from '../../ui/components/Button';
 import { Field } from '../../ui/components/Field';
+import { ComesIn } from './ComesIn';
+import { ReadBack } from './ReadBack';
 import type { StoryDraft } from './story';
 import styles from './story-card.module.css';
 import type { Said } from '../../bank/entry';
@@ -95,9 +97,10 @@ export function StoryCheck({
   if (heard === undefined) {
     return (
       <>
-        <p aria-live="polite" className={styles['hint']}>
+        <p aria-live="polite" className={styles['prompt']}>
           Reading your story back…
         </p>
+        <ReadBack words={words} />
         {foot?.()}
       </>
     );
@@ -136,7 +139,9 @@ export function StoryCheck({
   };
 
   return (
-    <>
+    // In the story's place once it's read, from the right as a step comes; what was heard before
+    // comes with the step itself.
+    <ComesIn way={known ? undefined : 'onward'}>
       <p id={label} className={styles['prompt']}>
         What I heard
       </p>
@@ -214,6 +219,6 @@ export function StoryCheck({
       {/* A chip's words fix it, which nothing else shows: said, in SPEC 4.14's words. */}
       <p className={styles['hint']}>Tap one to fix it. Only what you keep goes into an answer.</p>
       {foot === undefined ? right : foot(right)}
-    </>
+    </ComesIn>
   );
 }
