@@ -256,7 +256,7 @@ test('strips of the jobs: opened, filtered, searched and queued', async ({
     strip(page, 'jobs-search'),
     async () => {
       // A letter typed, as a person does: a box filled by a script takes no key, so nothing moves.
-      await search.getByRole('textbox', { name: 'Role or company' }).press('k');
+      await search.getByRole('textbox', { name: 'Role or company' }).press('s');
     },
     GLIDE,
   );

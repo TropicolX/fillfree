@@ -207,7 +207,8 @@ export function FeedList({
               </div>
             )}
             <CompanyMark company={job.company} />
-            <div className={styles['job']}>
+            {/* The best job's words glide as its why comes and goes under them. */}
+            <div className={styles['job']} data-glide={isBest || undefined}>
               <p className={styles['title']}>
                 {since !== undefined && job.createdAt > since && (
                   <span className={styles['new']}>New</span>
