@@ -70,7 +70,7 @@ const fitOf = (named?: string): FitInUse => ({
 
 /**
  * The head, once every job's fit is worked out, with the week's applications where `week`, and
- * what came since the last visit where `since`.
+ * what came since the last visit where `since`; in `countries`, where they chose some.
  */
 async function show(
   jobs: Job[],
@@ -78,6 +78,7 @@ async function show(
   fit: FitInUse | undefined,
   week?: Week,
   since?: SinceWords,
+  countries?: string,
 ) {
   const scores = fit && new FitScores(fit.of, postingsOf(kept));
   await scores?.askAll(jobs);
@@ -93,6 +94,7 @@ async function show(
         resumeVisit: 'https://setup.example/#/resume',
         week,
         since,
+        countries,
         children: createElement('div', { role: 'search', 'aria-label': 'Jobs' }),
       }),
     );
@@ -183,6 +185,24 @@ describe('the Jobs page’s head', () => {
         'Jobs2 jobs found.From 1 board. None has a posting to read, so none is scored yet.',
       );
     expect(head().getByRole('link').elements()).toHaveLength(0);
+  });
+
+  it('says which countries they’re in, where some were chosen, and the feed only where it has some', async () => {
+    await show([job(1)], {}, undefined, undefined, undefined, 'Sweden and Norway');
+    await expect
+      .element(head())
+      .toHaveTextContent(
+        'Jobs1 job found.In Sweden and Norway, and from your feed. Add your resume to see how each ' +
+          'one fits you.',
+      );
+    root?.unmount();
+    const onBoard = { ...job(2), where: { countries: ['NO'], regions: [], remote: false } };
+    await show([onBoard], { j2: 'Sonar charts' }, fitOf(), undefined, undefined, 'Norway');
+    await expect
+      .element(head())
+      .toHaveTextContent(
+        'Jobs1 job found.In Norway. It has no posting to read, so it isn’t scored yet.',
+      );
   });
 
   it('says how many were found, and to add a resume, with no profile to measure', async () => {

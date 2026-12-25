@@ -64,6 +64,8 @@ test('the countries are named over the jobs, and changed there', async ({
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(page.getByText('Code E611 · Report it')).toBeVisible();
   await expect(jobs).toBeVisible();
+  // Off the rows: one under the mouse shows a link that goes as the page is scrolled to measure it.
+  await page.mouse.move(0, 0);
   await settled(page);
   expect(await violations(page)).toEqual([]);
 
