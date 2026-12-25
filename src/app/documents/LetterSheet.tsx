@@ -17,10 +17,9 @@ import { lackingIn, lackingWords, nameOf } from './resume-words';
 import type { Downloadable } from './use-downloads';
 
 /*
- * A job's cover letter as it prints, under it on its page: set in the template their resume is
- * in, its header the letterhead, once it has words; until then, it says so. The template is chosen
- * on the resume; the letter follows it. Its head says how it's set and downloads it (DESIGN 7, "A
- * thing's head").
+ * A job's cover letter as it prints, beside it on its page once it has words: set in the template
+ * their resume is in, its header the letterhead. The template is chosen on the resume; the letter
+ * follows it. Its head says how it's set and downloads it (DESIGN 7, "A thing's head").
  */
 
 /** A letter set in a template: what's set, its pages, the faces and the characters they lack. */
@@ -81,7 +80,7 @@ export function letterFile(
   };
 }
 
-export function LetterSheet({ set, count }: { set: SetLetter | undefined; count: number }) {
+export function LetterSheet({ set }: { set: SetLetter | undefined }) {
   const lacking =
     set !== undefined && set.missing.length > 0 ? lackingWords(set.missing, 'letter') : undefined;
   return (
@@ -94,15 +93,7 @@ export function LetterSheet({ set, count }: { set: SetLetter | undefined; count:
       ) : (
         <>
           {lacking !== undefined && <Notice title={lacking.title}>{lacking.text}</Notice>}
-          {count === 0 ? (
-            // A letter with no words is still to write, as the panel holds it back from a form;
-            // its page would be its greeting run into its sign-off, and it's above as it's written.
-            <p className={styles['held']}>
-              Once it has words, it shows here as it prints, ready to download.
-            </p>
-          ) : (
-            <Sheets pages={set.pages} faces={set.faces} />
-          )}
+          <Sheets pages={set.pages} faces={set.faces} />
         </>
       )}
     </section>

@@ -10,7 +10,7 @@ import {
   type RefObject,
 } from 'react';
 import { flushSync } from 'react-dom';
-import lands from './landing.module.css';
+import styles from './landing.module.css';
 import { linesOf, type Line } from './lines-of';
 
 /** Where a draft lands on the highlighter: as `landing.module.css` draws it. */
@@ -18,14 +18,16 @@ const LANDS = '(prefers-reduced-motion: no-preference) and (forced-colors: none)
 
 /**
  * A draft just written, landing (DESIGN 6, the tap card, onboarding's why card and a question's own
- * card): written in over
- * its box a line at a time on the highlighter, then each line's mark wiping off, while the box under
- * it holds the words to change all along. Where motion isn't wanted it's in the box at once. A key,
+ * card; DESIGN 7, a line added to a letter): written in over its box a line at a time on the
+ * highlighter, then each line's mark wiping off, while the box under it holds the words to change
+ * all along. Where motion isn't wanted it's in the box at once. A key,
  * a press anywhere or a scroll of the box finishes the writing. What holds the box takes `step`.
  */
 export function useDraftLanding() {
   // Being written in, then written and its marks wiping off.
   const [on, setOn] = useState<false | 'writing' | 'written'>(false);
+  /** How much of what's in the box was there before, and so doesn't land again. */
+  const [kept, setKept] = useState(0);
   const done = useCallback(() => {
     setOn(false);
   }, []);
@@ -34,10 +36,12 @@ export function useDraftLanding() {
   }, []);
   return {
     on,
+    kept,
     done,
     written,
-    /** Lands the draft just shown, where motion is wanted. */
-    start: () => {
+    /** Lands the draft just shown, where motion is wanted: what's past its first `before` letters. */
+    start: (before = 0) => {
+      setKept(before);
       setOn(matchMedia(LANDS).matches && 'writing');
     },
     /**
@@ -45,7 +49,7 @@ export function useDraftLanding() {
      * draft is written, the drawn caret's until then.
      */
     under: on
-      ? `${lands['under'] ?? ''} ${on === 'writing' ? (lands['beingWritten'] ?? '') : ''}`
+      ? `${styles['under'] ?? ''} ${on === 'writing' ? (styles['beingWritten'] ?? '') : ''}`
       : '',
     /**
      * Whether the draft is still being written, for the `inert` of what uses it, its card's
@@ -74,19 +78,22 @@ export function LandsOver({
   look: string | undefined;
 }) {
   if (!landing.on) return null;
-  return <Over box={box} words={words} look={look} written={landing.written} done={landing.done} />;
+  const { kept, written, done } = landing;
+  return <Over box={box} words={words} look={look} kept={kept} written={written} done={done} />;
 }
 
 function Over({
   box,
   words,
   look = '',
+  kept,
   written,
   done,
 }: {
   box: Box;
   words: string;
   look: string | undefined;
+  kept: number;
   written: () => void;
   done: () => void;
 }) {
@@ -168,9 +175,15 @@ function Over({
     brokenAt.current = under.clientWidth;
     setLines(linesOf(text));
   }, [lines, box]);
-  const mark = `${lands['landing'] ?? ''} ${lands['written'] ?? ''}`;
+  const mark = `${styles['landing'] ?? ''} ${styles['written'] ?? ''}`;
   const last = lines?.findLastIndex((line) => line.words !== '');
-  const letters = lines?.reduce((all, line) => all + line.words.length, 0) ?? 0;
+  /** Where each line starts among the draft's letters, to tell the ones there before. */
+  const starts = lines?.map((_, index) =>
+    lines.slice(0, index).reduce((all, line) => all + line.words.length + line.after.length, 0),
+  );
+  const lands = (index: number) => (starts?.[index] ?? 0) >= kept;
+  const letters =
+    lines?.reduce((all, line, index) => all + (lands(index) ? line.words.length : 0), 0) ?? 0;
   // The box's caret shows as the last line is written, and the box has the draft as its mark has
   // wiped off.
   const ended = (event: AnimationEvent) => {
@@ -183,12 +196,21 @@ function Over({
     <div
       ref={over}
       aria-hidden="true"
-      className={`${look} ${lands['over'] ?? ''}`}
+      className={`${look} ${styles['over'] ?? ''}`}
       style={{ '--letters': String(letters) } as CSSProperties}
     >
       {lines === undefined
         ? words
         : lines.map((line, index) => {
+            if (!lands(index)) {
+              return (
+                <Fragment key={index}>
+                  {line.words !== '' && <span className={styles['there']}>{line.words}</span>}
+                  {line.after}
+                  {line.wraps && <br />}
+                </Fragment>
+              );
+            }
             const before = from;
             from += line.words.length;
             return (
@@ -204,7 +226,7 @@ function Over({
                     }
                     onAnimationEnd={index === last ? ended : undefined}
                   >
-                    <span className={lands['ink']}>{line.words}</span>
+                    <span className={styles['ink']}>{line.words}</span>
                   </span>
                 )}
                 {line.after}

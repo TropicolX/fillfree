@@ -275,6 +275,25 @@ describe('their AI writing a job’s cover letter', () => {
     expect((await store.of('job-1', PLANNER, STAMP))?.letter.paragraphs).toHaveLength(3);
   });
 
+  it('offers it over a letter with no words, whose lines to start with are in it', async () => {
+    const { render, ai } = show();
+    render();
+    const write = writeButton('Write my cover letter');
+    const lines = page.getByRole('group', { name: /^Or start with a line of yours\./u });
+    await expect.element(write).toBeVisible();
+    await expect.element(lines).toBeVisible();
+    const edges = (of: Element) => of.getBoundingClientRect();
+    expect(edges(write.element()).bottom).toBeLessThan(edges(part('Date').element()).top);
+    expect(edges(lines.element()).top).toBeGreaterThan(edges(part('Paragraph 1').element()).top);
+
+    // A line of theirs costs nothing, and starts it as well as typing does.
+    await lines.getByRole('button').first().click();
+    await expect
+      .poll(() => (part('Paragraph 1').element() as HTMLTextAreaElement).value)
+      .toMatch(/^I’ve been a Route Planner at Northwind Freight/u);
+    expect(ai.requests).toHaveLength(0);
+  });
+
   it('puts back what was there with Undo, typed just before the press too', async () => {
     const { render, store } = show();
     render();

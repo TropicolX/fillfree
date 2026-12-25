@@ -6,6 +6,7 @@ import { putRecord, readStore } from './storage';
 /*
  * A job's cover letter page in the built dashboard, with no AI connected: its address opens it,
  * the letter is theirs to write, and what they type is kept, so the page opened again has it;
+ * lines of theirs to start it with;
  * the letter as it prints, in their resume's template, saved as a PDF and a Word file; and the
  * way to it from the job's detail, and back.
  */
@@ -105,9 +106,50 @@ test('a job’s cover letter opens at its address, and keeps what they write', a
   await expect(page.getByRole('textbox', { name: 'Paragraph 1' })).toHaveValue(words);
   await expect(greeting).toHaveValue('Dear Practice Studio team,');
   // A letter of their own: they write it, so nothing says what changing it teaches.
+  await expect(page.getByRole('button', { name: 'Download PDF' })).toBeVisible();
+  await expect(page.getByText(/teaches fillfree how you write/u)).toHaveCount(0);
+});
+
+test('a job’s cover letter starts with a line of theirs, with no AI, and keeps it', async ({
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs`);
+  await putRecord(page, 'fillfree', 'jobs', JOB);
+  await putRecord(page, 'fillfree', 'postings', POSTING);
+  await putRecord(page, 'fillfree', 'profiles', PROFILE);
+  await putSetting(page, 'profileInUse', PROFILE.id);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/documents/job-1/letter`);
+  await page.reload();
+  const box = page.getByRole('textbox', { name: 'Paragraph 1' });
   await expect(
     page.getByText('What you write here is kept with this job as you type.'),
   ).toBeVisible();
+
+  const did = 'At Harbour Ferries, I ran tidal modelling for night sailings.';
+  const been =
+    'I was a Deck Officer at Harbour Ferries, and I’d like to talk about your Harbour Pilot role.';
+  await page.getByRole('button', { name: did }).click();
+  await expect(box).toHaveValue(did);
+  await expect(box).toBeFocused();
+  // The other is there to add after it, and what they type goes on from there.
+  await page.getByRole('button', { name: been }).click();
+  await expect(box).toHaveValue(`${did}\n\n${been}`);
+  await page.keyboard.type(' I know that harbour.');
+  const letter = `${did}\n\n${been} I know that harbour.`;
+  await expect(box).toHaveValue(letter);
+  await expect(page.getByText('32 words', { exact: true })).toBeVisible();
+  await expect
+    .poll(async () => {
+      const kept = (await readStore(page, 'fillfree', 'letters', `job-1\u0000${PROFILE.id}`)) as
+        { paragraphs: { words: string }[] } | undefined;
+      return kept?.paragraphs.map(({ words }) => words);
+    })
+    .toEqual([letter]);
+
+  await page.reload();
+  await expect(box).toHaveValue(letter);
+  await expect(page.getByRole('group', { name: /line of yours/u })).toHaveCount(0);
 });
 
 test('a job’s cover letter prints in their resume’s template, and saves as PDF and Word', async ({
