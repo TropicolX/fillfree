@@ -1320,6 +1320,18 @@ it('takes a part to another frame from where it was drawn, however far each is s
   ]);
 });
 
+it('fades up a part at once, from nothing, for what moved or went in another frame', async () => {
+  await withMotion();
+  const { show, row } = frames();
+  await show(['One', 'Two'], []);
+  press();
+  await show(['Two'], ['New']);
+  // As far down its own frame as "One" was in the other, and where "Two" goes in that.
+  expect(starts(row('Two'))).toEqual([{ transform: 'translate(0px, 40px)', opacity: undefined }]);
+  expect(starts(row('New'))).toEqual([{ transform: 'translateY(4px)', opacity: '0' }]);
+  expect(row('New')?.getAnimations()[0]?.effect?.getTiming().delay).toBe(0);
+});
+
 it('comes back to its frame at once at its own width, from a narrower part', async () => {
   await withMotion();
   const { show, row } = frames();

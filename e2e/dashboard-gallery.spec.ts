@@ -2,7 +2,7 @@ import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { SCHEMES } from './accessibility';
-import { CALENDARS, fillDashboard, openPage, SCREENS, STORY } from './dashboard-content';
+import { aMonthOn, CALENDARS, fillDashboard, openPage, SCREENS, STORY } from './dashboard-content';
 import { expect, test } from './fixtures';
 import { settled } from './onboarding-steps';
 
@@ -102,6 +102,13 @@ test.describe('with content', () => {
         .click();
       await expect(page.getByRole('link', { name: 'Back to your stories' })).toBeVisible();
       await shoot(page, folder, 'story');
+
+      // The board a month on, what's ended along its foot, then opened.
+      await aMonthOn(page);
+      await openPage(page, extensionId, 'applications', true);
+      await shoot(page, folder, 'applications-month');
+      await page.getByRole('button', { name: /^Show Rejected/u }).click();
+      await shoot(page, folder, 'applications-month-ended');
     });
   }
 });

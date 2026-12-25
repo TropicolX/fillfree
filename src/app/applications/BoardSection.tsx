@@ -143,6 +143,7 @@ export function BoardSection({
             ref={sideways}
             className={styles['board']}
             data-more={more}
+            data-fits={board !== null && more === undefined ? '' : undefined}
             style={widthsOf(road.map(({ slim }) => slim))}
           >
             {/* A frame inside the scroll, so a card's place is read against what scrolls with it. */}

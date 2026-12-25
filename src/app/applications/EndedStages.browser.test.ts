@@ -150,6 +150,12 @@ describe('what’s ended, along the board’s foot', () => {
     await expect
       .element(page.getByRole('grid', { name: 'Withdrawn 0' }).getByText('None yet'))
       .toBeInTheDocument();
+    // A card let go on its name is let go on its list.
+    const named = page.getByRole('heading', { name: 'Withdrawn 0' }).element();
+    const at = named.getBoundingClientRect();
+    expect(document.elementFromPoint(at.left + at.width / 2, at.top + at.height / 2)).toBe(
+      page.getByRole('grid', { name: 'Withdrawn 0' }).element(),
+    );
   });
 
   it('shows fewer companies where it’s narrower, and one well over the other where both don’t fit', async () => {
@@ -197,6 +203,13 @@ describe('what’s ended, along the board’s foot', () => {
     expect(three?.bottom).toBeLessThan(well.bottom);
     expect(wellOf('Withdrawn 0').getBoundingClientRect().height).toBe(60);
     expect(wellOf('Rejected 3').querySelector('[aria-hidden="true"] [data-glide]')).toBeNull();
+    // The arrow keys go the way the cards stand: along a row, and down to the next.
+    const focused = () => rows.elements().indexOf(document.activeElement as HTMLElement);
+    (rows.elements()[0] as HTMLElement).focus();
+    await userEvent.keyboard('{ArrowRight}');
+    await expect.poll(focused).toBe(1);
+    await userEvent.keyboard('{ArrowLeft}{ArrowDown}');
+    await expect.poll(focused).toBe(2);
 
     await hide.click();
     await expect.element(showRejected(3)).toHaveFocus();
@@ -260,11 +273,30 @@ describe('what’s ended, along the board’s foot', () => {
   it('puts focus on a card moved to it, not on its button, while it’s open', async () => {
     await show([...cards(1, 'applied'), ...cards(1, 'rejected')]);
     await showRejected(1).click();
+    const hide = page.getByRole('button', { name: 'Hide Rejected' }).element();
     await pressInRow(page.getByRole('button', { name: 'Move: Fleet Planner 1' }), 'row');
+    let onHide = 0;
+    hide.addEventListener('focus', () => {
+      onHide += 1;
+    });
     await page.getByRole('menuitem', { name: 'Rejected' }).click();
     const rows = page.getByRole('grid', { name: 'Rejected 2' }).getByRole('row');
     await expect.element(rows.first()).toHaveFocus();
     await expect.element(rows.first()).toMatchTextContent(/Fleet Planner 1/);
+    // Nor on its way there, which a screen reader would say.
+    expect(onHide).toBe(0);
+  });
+
+  it('is a line at the window’s foot again once its last card has moved away', async () => {
+    await show([...cards(12, 'applied'), ...cards(1, 'rejected')], { height: 600 });
+    await showRejected(1).click();
+    await pressInRow(page.getByRole('button', { name: 'Move: Harbour Pilot 1' }), 'row');
+    await page.getByRole('menuitem', { name: 'Offer' }).click();
+    await expect.element(page.getByRole('grid', { name: 'Offer 1' })).toBeVisible();
+    const well = wellOf('Rejected 0');
+    await expect.poll(() => well.getBoundingClientRect().height).toBe(60);
+    document.documentElement.scrollTo(0, 0);
+    expect(well.getBoundingClientRect().bottom).toBeCloseTo(600 - 16, 0);
   });
 
   it('gives focus on the way back from an ended application’s page to “Show”', async () => {
@@ -321,6 +353,68 @@ describe('what’s ended, along the board’s foot', () => {
     expect(at?.top).toBeCloseTo(from?.top ?? NaN, 0);
     glide?.play();
     await expect.poll(() => tile()?.hasAttribute('data-landed')).toBe(true);
+  });
+
+  it('gives a card back over the well it leaves, in sight from the start', async () => {
+    await withMotion();
+    await show([...cards(1, 'applied'), ...cards(1, 'rejected')]);
+    // Held from before, as its name is odd while its count is on its way.
+    const well = wellOf('Rejected 1');
+    await pressInRow(page.getByRole('button', { name: 'Move: Fleet Planner 1' }), 'row');
+    await page.getByRole('menuitem', { name: 'Rejected' }).click();
+    const undo = page.getByRole('button', { name: 'Undo' });
+    await expect.element(undo).toBeVisible();
+    await Promise.all(document.getAnimations().map((each) => each.finished.catch(() => undefined)));
+    await undo.click();
+    const back = () =>
+      [...document.querySelectorAll('[role="row"]')].find((each) =>
+        each.textContent.includes('Fleet Planner 1'),
+      );
+    await expect.poll(() => back()?.getAnimations().length).toBeGreaterThan(0);
+    for (const each of back()?.getAnimations() ?? []) {
+      each.pause();
+      each.currentTime = 0;
+    }
+    const mark = back()?.querySelector('[data-size="card"]')?.getBoundingClientRect();
+    expect(mark?.top).toBeGreaterThan(well.getBoundingClientRect().top);
+    const drawn = document.elementFromPoint(
+      (mark?.left ?? 0) + (mark?.width ?? 0) / 2,
+      (mark?.top ?? 0) + (mark?.height ?? 0) / 2,
+    );
+    expect(back()?.contains(drawn)).toBe(true);
+  });
+
+  it('keeps its foot in sight as it opens past the window’s', async () => {
+    await withMotion();
+    await show([...cards(1, 'applied'), ...cards(8, 'rejected')], { height: 600 });
+    const well = wellOf('Rejected 8');
+    await showRejected(8).click();
+    await expect.poll(() => well.getAnimations().length).toBe(1);
+    await Promise.all(well.getAnimations().map((each) => each.finished));
+    await expect.poll(() => document.documentElement.scrollTop).toBeGreaterThan(0);
+    expect(well.getBoundingClientRect().bottom).toBeLessThanOrEqual(600);
+  });
+
+  it('goes back to its line from where it had opened to, put away on its way', async () => {
+    await withMotion();
+    await show([...cards(1, 'applied'), ...cards(8, 'rejected')], { height: 900 });
+    const well = wellOf('Rejected 8');
+    await showRejected(8).click();
+    await expect.poll(() => well.getAnimations().length).toBe(1);
+    const [opening] = well.getAnimations();
+    opening?.pause();
+    if (opening !== undefined) opening.currentTime = 160;
+    const half = well.getBoundingClientRect().height;
+    expect(half).toBeGreaterThan(61);
+
+    (page.getByRole('button', { name: 'Hide Rejected' }).element() as HTMLElement).click();
+    await expect.poll(() => well.getAnimations()[0]).not.toBe(opening);
+    expect(well.getAnimations()).toHaveLength(1);
+    const ways = (well.getAnimations()[0]?.effect as KeyframeEffect).getKeyframes();
+    expect(ways.map((each) => Math.round(parseFloat(String(each['height']))))).toEqual([
+      Math.round(half),
+      60,
+    ]);
   });
 
   it('opens by its height, its cards from their companies, the columns over it giving way', async () => {

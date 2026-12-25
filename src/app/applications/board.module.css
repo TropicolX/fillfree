@@ -71,9 +71,15 @@
   min-width: 0;
   margin: calc(-1 * var(--focus-room)) calc(-1 * var(--board-inset));
   padding: var(--focus-room) var(--board-inset);
-  overflow-x: auto;
+  overflow: auto hidden;
   overscroll-behavior-x: contain;
   scroll-padding-inline: var(--board-fade);
+}
+
+/* All of it showing, it cuts nothing over or under it: a card on its way back from an ended stage is
+   in sight from the tile it leaves. */
+.board[data-fits] {
+  overflow: clip visible;
 }
 
 /* Its columns, in a row inside its scroll, where a card moved between them travels: across all its

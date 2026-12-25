@@ -16,6 +16,7 @@ import { ApplicationsPage } from './ApplicationsPage';
 import type { StartAsking } from './BeforeStart';
 import type { Reading } from './application-view';
 import type { Card } from './board';
+import boardStyles from './board.module.css';
 import type { ApplicationChanges } from './application-changes';
 import type { Moving } from './board-moves';
 import type { QueueActions } from './queue-actions';
@@ -98,12 +99,9 @@ const card = (id: string, title: string, over: Partial<Card> = {}): Card => ({
   ...over,
 });
 
-/** The box the board scrolls sideways in, round `element`. */
-function scrollerOf(element: Element): HTMLElement {
-  let each = element.parentElement;
-  while (each !== null && getComputedStyle(each).overflowX !== 'auto') each = each.parentElement;
-  return each ?? document.body;
-}
+/** The box the board scrolls sideways in where it's wider than it, round `element`. */
+const scrollerOf = (element: Element): HTMLElement =>
+  element.closest<HTMLElement>(`.${boardStyles['board'] ?? ''}`) ?? document.body;
 
 function show(cards: readonly Card[] | 'unread' | undefined, lined: readonly Lined[] = []) {
   // Inside the dashboard's page, as it's shown.
@@ -111,25 +109,29 @@ function show(cards: readonly Card[] | 'unread' | undefined, lined: readonly Lin
   host.className = shell['headed'] ?? '';
   document.body.append(host);
   root = createRoot(host);
-  flushSync(() => {
-    root?.render(
-      createElement(
-        ShownAt.Provider,
-        { value: { step: 'applications' } },
-        createElement(ApplicationsPage, {
-          queue: fixed(lined),
-          board: fixed(cards),
-          application: () => fixed<Reading>(undefined),
-          moving: unmoved,
-          changes: unchanged,
-          control,
-          actions,
-          asking,
-          now: () => NOW,
-        }),
-      ),
-    );
-  });
+  const put = (shown: typeof cards) => {
+    flushSync(() => {
+      root?.render(
+        createElement(
+          ShownAt.Provider,
+          { value: { step: 'applications' } },
+          createElement(ApplicationsPage, {
+            queue: fixed(lined),
+            board: fixed(shown),
+            application: () => fixed<Reading>(undefined),
+            moving: unmoved,
+            changes: unchanged,
+            control,
+            actions,
+            asking,
+            now: () => NOW,
+          }),
+        ),
+      );
+    });
+  };
+  put(cards);
+  return { put };
 }
 
 const LAST_YEAR = new Date(2025, 10, 28).getTime();
@@ -504,6 +506,30 @@ describe('the tracker’s board', () => {
     board.scrollLeft = 0;
     await expect.poll(() => board.dataset['more']).toBeUndefined();
     expect(fade()).toBe('none');
+    // Nor does it cut what's on its way out of it, as it does while it scrolls.
+    expect(getComputedStyle(board).overflowY).toBe('visible');
+    region.element().style.width = '400px';
+    await expect.poll(() => getComputedStyle(board).overflowX).toBe('auto');
+  });
+
+  it('scrolls once a stage’s first card leaves its columns no room, the page never', async () => {
+    await page.viewport(900, 768);
+    onTestFinished(() => page.viewport(414, 896));
+    const slim = FULL.filter(({ stage }) => stage !== 'interviewing' && stage !== 'offer');
+    const { put } = show(slim);
+    const region = page.getByRole('region', { name: /^Your applications/ });
+    await expect.element(region).toBeVisible();
+    const board = scrollerOf(wellsOf(region)[0] ?? document.body);
+    // Just the room its columns need as they are.
+    region.element().style.width = `${String(3 * 182 + 2 * 84 + 4 * 8)}px`;
+    await expect.poll(() => board.dataset['fits']).toBe('');
+
+    put(FULL);
+    const html = document.documentElement;
+    expect(html.scrollWidth).toBe(html.clientWidth);
+    await expect.poll(() => board.dataset['more']).toBe('end');
+    expect(getComputedStyle(board).overflowX).toBe('auto');
+    expect(html.scrollWidth).toBe(html.clientWidth);
   });
 
   it('shows its ways on at its heading line’s end while it runs past an edge, a page of whole columns at a press', async () => {

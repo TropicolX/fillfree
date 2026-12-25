@@ -288,6 +288,47 @@ export async function fillDashboard(page: Page, context: BrowserContext, extensi
   await putSetting(page, 'dashboardVisits', { on: dayOf(now), last: now, since: LAST_LOOK });
 }
 
+/** A search a month on: each application's job, its company, its stage and the days it's been there. */
+const A_MONTH_ON = [
+  ['Route Planner', 'Pike & Harrow', 'saved', 1],
+  ['Quay Supervisor', 'Kestrel Cargo', 'applied', 2],
+  ['Berth Planner', 'Elmbridge Rail', 'applied', 5],
+  ['Harbour Pilot', 'Saltmarsh Pilots', 'applied', 16],
+  ['Fleet Analyst', 'Copperfield Post', 'applied', 20],
+  ['Dock Scheduler', 'Gullwing Tools', 'applied', 23],
+  ['Port Agent', 'Oakum Boats', 'screening', 4],
+  ['Crew Planner', 'Larkspur Health', 'screening', 15],
+  ['Cargo Lead', 'Beacon Tiles', 'rejected', 3],
+  ['Rota Planner', 'Inkwell Maps', 'rejected', 6],
+  ['Terminal Lead', 'Hazel & Pike', 'rejected', 8],
+  ['Ferry Scheduler', 'Fernhill Labs', 'rejected', 9],
+  ['Yard Planner', 'Juniper Kilns', 'rejected', 12],
+  ['Freight Planner', 'Millrace Energy', 'rejected', 14],
+  ['Tide Analyst', 'Driftwood Audio', 'rejected', 17],
+  ['Slipway Lead', 'Pebble Street', 'withdrawn', 10],
+] as const;
+
+/** The board a month into a search, over what `fillDashboard` put there: most of what's sent ended. */
+export async function aMonthOn(page: Page) {
+  for (const [at, [title, company, stage, days]] of A_MONTH_ON.entries()) {
+    const came = Date.now() - days * DAY;
+    await putRecord(
+      page,
+      'fillfree',
+      'records',
+      application(`month-${String(at)}`, {
+        title,
+        company,
+        stage,
+        createdAt: came - (stage === 'saved' || stage === 'applied' ? 0 : 7 * DAY),
+        updatedAt: came,
+        ...(stage === 'saved' ? {} : { sentAt: came - (stage === 'applied' ? 0 : 7 * DAY) }),
+        ...(stage === 'saved' || stage === 'applied' ? {} : { moves: [{ to: stage, at: came }] }),
+      }),
+    );
+  }
+}
+
 /** Every page, and each of Settings' parts after the one it opens on, by the name it's called by. */
 export const SCREENS: readonly { name: string; route: Route; part?: SettingsPart }[] = [
   ...ROUTES.map((route) => ({ name: route, route })),

@@ -23,16 +23,17 @@
 .ends[data-at-foot] {
   position: sticky;
   bottom: 0;
-  z-index: 1;
   margin-block-end: calc(-1 * var(--space-4));
   padding-block-end: var(--space-4);
   background: var(--panel);
 }
 
 /* A line: the stage's name, whose cards are put away on it, and "Show"; opened, its cards under
-   that. The list is as big as the well, so a card can be let go anywhere on it, its line too. */
+   that. The list is as big as the well, so a card can be let go anywhere on it, its line too. What
+   stands over what in it is its own, so one on its way back to a column is drawn over the well. */
 .end {
   position: relative;
+  isolation: isolate;
   display: grid;
   padding: var(--space-2);
   border-radius: var(--radius-card);
