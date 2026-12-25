@@ -103,7 +103,8 @@ export async function employersIn(crawl: string, send: typeof fetch = fetch): Pr
       .toString('utf8')
       .split('\n')) {
       if (!HOSTS.some((host) => line.startsWith(host))) continue;
-      const { url, status } = JSON.parse(line.slice(line.indexOf('{'))) as Record<string, string>;
+      // Its key and its time come first, and a key can have a "{" of its own.
+      const { url, status } = JSON.parse(line.replace(/^\S+ \S+ /, '')) as Record<string, string>;
       // A page that wasn't there names nobody.
       const employer = /^[23]/.test(status ?? '') ? employerOf(url ?? '') : undefined;
       if (employer !== undefined) found.set(`${employer.board}:${employer.name}`, employer);

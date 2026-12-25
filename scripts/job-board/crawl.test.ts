@@ -1,0 +1,142 @@
+import { gzipSync } from 'node:zlib';
+import { describe, expect, it } from 'vitest';
+import { crawls, employersIn } from './crawl';
+
+const CRAWL = 'CC-MAIN-2027-09';
+const INDEXES = `https://data.commoncrawl.org/cc-index/collections/${CRAWL}/indexes`;
+
+/** An address's line in the index: the host from the end, the time, then what the crawl saw. */
+function row(url: string, status = '200') {
+  const { hostname, pathname, search } = new URL(url);
+  const key = `${hostname.split('.').reverse().join(',')})${pathname.toLowerCase()}${search}`;
+  return `${key} 20270301090000 ${JSON.stringify({ url, status, mime: 'text/html' })}`;
+}
+
+/** A crawl's index with these blocks of lines in one file, and what was asked for. */
+function index(...blocks: string[][]) {
+  const zipped = blocks.map((lines) => gzipSync(`${lines.join('\n')}\n`));
+  const file = Buffer.concat(zipped);
+  let from = 0;
+  const list = blocks.map((lines, at) => {
+    const length = zipped[at]?.length ?? 0;
+    const start = lines[0]?.split(' ').slice(0, 2).join(' ') ?? '';
+    const line = [start, 'cdx-00001.gz', from, length, at + 1].join('\t');
+    from += length;
+    return line;
+  });
+  const asked: string[] = [];
+  const send: typeof fetch = (input, init) => {
+    const { url, headers } = new Request(input, init);
+    const [, start, end] = /^bytes=(\d+)-(\d+)$/.exec(headers.get('range') ?? '') ?? [];
+    asked.push(url.replace(`${INDEXES}/`, ''));
+    if (url === `${INDEXES}/cluster.idx`) return Promise.resolve(new Response(list.join('\n')));
+    if (url !== `${INDEXES}/cdx-00001.gz` || start === undefined || end === undefined) {
+      return Promise.resolve(new Response('', { status: 404 }));
+    }
+    const part = file.subarray(Number(start), Number(end) + 1);
+    return Promise.resolve(new Response(new Uint8Array(part), { status: 206 }));
+  };
+  return { send, asked };
+}
+
+const BEFORE = row('https://apply.example.com/a');
+const AFTER = row('https://zebra.example.org/z');
+
+describe('employersIn', () => {
+  it('names each employer a board has a page of, once', async () => {
+    const { send } = index([
+      BEFORE,
+      row('https://jobs.ashbyhq.com/northwind'),
+      row('https://jobs.ashbyhq.com/northwind/3f2a9c1e'),
+      row('https://apply.workable.com/harbour-ferries/j/7C1D2E3F4A/'),
+      row('http://boards.greenhouse.io/brightwater/jobs/4417702', '301'),
+      row('https://boards.greenhouse.io/embed/job_board?for=kelpline'),
+      row('https://job-boards.eu.greenhouse.io/tidewater'),
+      AFTER,
+    ]);
+    expect(await employersIn(CRAWL, send)).toEqual([
+      { board: 'ashby', name: 'northwind' },
+      { board: 'workable', name: 'harbour-ferries' },
+      { board: 'greenhouse', name: 'brightwater' },
+      { board: 'greenhouse', name: 'kelpline' },
+      { board: 'greenhouse', name: 'tidewater', eu: true },
+    ]);
+  });
+
+  it('keeps a name as it’s written on Lever, which tells “Harbour” from “harbour”', async () => {
+    const pages = ['Harbour', 'harbour'].map((name) => row(`https://jobs.lever.co/${name}`));
+    const { send } = index([
+      ...pages,
+      row('https://jobs.ashbyhq.com/Harbour'),
+      row('https://jobs.ashbyhq.com/harbour'),
+    ]);
+    expect(await employersIn(CRAWL, send)).toEqual([
+      { board: 'lever', name: 'Harbour' },
+      { board: 'lever', name: 'harbour' },
+      { board: 'ashby', name: 'harbour' },
+    ]);
+  });
+
+  it('leaves out pages that weren’t there, and pages that name nobody', async () => {
+    const { send } = index([
+      row('https://jobs.ashbyhq.com/gone', '404'),
+      row('https://jobs.ashbyhq.com/'),
+      row('https://apply.workable.com/j/7C1D2E3F4A'),
+      row('https://boards.greenhouse.io/robots.txt', '500'),
+    ]);
+    expect(await employersIn(CRAWL, send)).toEqual([]);
+  });
+
+  it('reads an address with a “{” in it', async () => {
+    const { send } = index([row('https://jobs.ashbyhq.com/northwind/{job}')]);
+    // The address as the crawl kept it.
+    expect(await employersIn(CRAWL, send)).toEqual([{ board: 'ashby', name: 'northwind' }]);
+  });
+
+  it('asks only for the blocks that can hold a board’s addresses', async () => {
+    const { send, asked } = index(
+      [row('https://harbour.co/a')],
+      // Lever's and Ashby's first addresses are in blocks that start before them.
+      [row('https://jobs.kelp.co/a'), row('https://jobs.lever.co/northwind')],
+      [row('https://jobs.lever.co/tidewater'), row('https://abacus.com/a')],
+      [row('https://abbey.com/a')],
+      [row('https://jobs.asda.com/a'), row('https://jobs.ashbyhq.com/kelpline')],
+      // Workable's and Greenhouse's would come after this one's first.
+      [row('https://news.example.com/a')],
+      [row('https://zebra.example.org/z')],
+      [row('https://zoo.example.org/z')],
+    );
+    expect((await employersIn(CRAWL, send)).map(({ name }) => name)).toEqual([
+      'northwind',
+      'tidewater',
+      'kelpline',
+    ]);
+    expect(asked).toEqual(['cluster.idx', ...Array<string>(4).fill('cdx-00001.gz')]);
+  });
+
+  it('reads a board in the index’s last block', async () => {
+    const { send } = index([BEFORE], [row('https://job-boards.greenhouse.io/northwind')]);
+    expect(await employersIn(CRAWL, send)).toEqual([{ board: 'greenhouse', name: 'northwind' }]);
+  });
+
+  it('fails where a part of the index can’t be had, and never gives what it has so far', async () => {
+    const { send } = index([row('https://jobs.ashbyhq.com/northwind')]);
+    const half: typeof fetch = (input, init) =>
+      new Request(input).url.endsWith('.gz')
+        ? Promise.resolve(new Response('', { status: 503 }))
+        : send(input, init);
+    await expect(employersIn(CRAWL, half)).rejects.toThrow('HTTP 503');
+  });
+});
+
+describe('crawls', () => {
+  it('names them as the index lists them, newest first', async () => {
+    const send: typeof fetch = (input) =>
+      Promise.resolve(
+        new Request(input).url === 'https://index.commoncrawl.org/collinfo.json'
+          ? Response.json([{ id: CRAWL }, { id: 'CC-MAIN-2027-05' }])
+          : new Response('', { status: 404 }),
+      );
+    expect(await crawls(send)).toEqual([CRAWL, 'CC-MAIN-2027-05']);
+  });
+});
