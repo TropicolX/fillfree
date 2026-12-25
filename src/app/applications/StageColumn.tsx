@@ -150,9 +150,9 @@ export function StageColumn({
 const ENDS = new Set<Stage>(['rejected', 'withdrawn']);
 
 /**
- * A column's segment of the stage track: whole where the column has any application (`held`),
- * the track's tint where it has none. In the done colour on the way, in the muted ink at an end, as the
- * track draws them. Its count says it in words, so screen readers skip it.
+ * A column's segment of the stage track: whole where the column has any application (`held`), the
+ * track's tint where it has none. In the done colour on the way, in the muted ink at an end, as
+ * the track draws them. Its count says it in words, so screen readers skip it.
  */
 function StageSegment({ stage, held }: { stage: Stage; held: boolean }) {
   return (
