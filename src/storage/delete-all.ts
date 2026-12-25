@@ -53,9 +53,10 @@ export function standardWipeSteps(
     },
     { label: 'Saved keys and sign-ins', run: () => secrets.deleteAll() },
     { label: 'Sites you allowed fillfree on', run: () => sites.removeAllowedSites() },
-    // Before what they'd wake to work on goes: the queue's minute and its reset. The feed's
-    // refresh, the calendars' reads and the reminders' alarm stay, as a fresh install has them:
-    // the background sets them only as it starts, and they read nothing that's gone.
+    // Before what they'd wake to work on goes: the queue's minute and its reset. The refreshes of
+    // the feed and the job board, the calendars' reads and the reminders' alarm stay, as a fresh
+    // install has them: the background sets them only as it starts, and they read nothing that's
+    // gone.
     {
       label: 'The queue’s alarms',
       run: async () => {

@@ -74,6 +74,7 @@ describe('SettingsRepository', () => {
       resumeText: null,
       resumeTemplate: 'plain',
       feedEmployers: STARTER_EMPLOYERS,
+      boardPlaces: null,
       feedSeenAt: 0,
       savedSearches: [],
       feedReadAt: {},
