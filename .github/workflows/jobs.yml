@@ -23,9 +23,9 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
       - uses: ./.github/actions/setup
-      # By its artifact, which only a run that finished has, and which is gone after a month: then
-      # this one starts afresh.
+      # By its artifact, which is gone after a month: then this one starts afresh.
       - name: Take up what the last run left
+        id: last
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -37,8 +37,13 @@ jobs:
       # The employers already known can still be read on a day the crawls can't.
       - run: pnpm jobs:find jobs
         continue-on-error: true
+      # Short of the job's own limit, which would leave no time to keep what was found.
       - run: pnpm jobs:collect jobs
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        timeout-minutes: 300
+      # Where collecting fails too: its files are written whole or not at all, and the crawls are read
+      # by then. Never where the last run's couldn't be fetched, as this folder would replace it.
+      - if: ${{ !cancelled() && steps.last.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: jobs
           path: jobs
