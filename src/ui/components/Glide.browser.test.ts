@@ -787,7 +787,7 @@ it('moves what a press asked for as the press’s own, however long after, and m
  * Rows placed by hand in a list in a scope, as a long list draws them, each fading out where it was
  * as it goes, with a mark inside it that is a part too.
  */
-function placed() {
+function placed(side: 'top' | 'left' = 'top') {
   const host = document.createElement('div');
   document.body.append(host);
   const shown = createRoot(host);
@@ -810,8 +810,8 @@ function placed() {
                   'data-fades-out': true,
                   style: {
                     position: 'absolute',
-                    insetInline: 0,
-                    top: `${String(at * 40)}px`,
+                    ...(side === 'top' ? { insetInline: 0 } : { top: 0, width: '40px' }),
+                    [side]: `${String(at * 40)}px`,
                     height: '40px',
                   },
                 },
@@ -974,24 +974,30 @@ it('fades out a part gone though what comes there is in a part still on its way'
   expect(starts(second)).toEqual([{ transform: 'translate(0px, 40px)', opacity: undefined }]);
 });
 
-it('fades out a part gone at its place, though it was last read on its way there', async () => {
-  await withMotion();
-  const { show, row } = placed();
-  await show(['One', 'Two', 'Three']);
-  press();
-  await show(['Two', 'Three']);
-  const [glide] = row('Two')?.getAnimations() ?? [];
-  glide?.pause();
-  if (glide) glide.currentTime = 40;
-  // Another change reads it part of the way from the second row's place to the first's.
-  await show(['Two', 'Three', 'Four']);
-  expect(row('Two')?.getBoundingClientRect().top).toBeGreaterThan(1);
+it.each(['top', 'left'] as const)(
+  'fades out a part gone at its place, though it was last read on its way there, from its %s',
+  async (side) => {
+    await withMotion();
+    const { host, show, row } = placed(side);
+    const place = () =>
+      (row('Two')?.getBoundingClientRect()[side] ?? NaN) -
+      (host.querySelector('ol')?.getBoundingClientRect()[side] ?? NaN);
+    await show(['One', 'Two', 'Three']);
+    press();
+    await show(['Two', 'Three']);
+    const [glide] = row('Two')?.getAnimations() ?? [];
+    glide?.pause();
+    if (glide) glide.currentTime = 40;
+    // Another change reads it part of the way from the second row's place to the first's.
+    await show(['Two', 'Three', 'Four']);
+    expect(place()).toBeGreaterThan(1);
 
-  await show(['Three', 'Four']);
+    await show(['Three', 'Four']);
 
-  expect(row('Two')?.inert).toBe(true);
-  expect(row('Two')?.getBoundingClientRect().top).toBeCloseTo(0, 0);
-});
+    expect(row('Two')?.inert).toBe(true);
+    expect(place()).toBeCloseTo(0, 0);
+  },
+);
 
 it('fades out a part gone where it was in what it’s in, though that’s still on its way', async () => {
   await withMotion();
