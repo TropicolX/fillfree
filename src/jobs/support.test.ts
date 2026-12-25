@@ -30,7 +30,7 @@ describe('a visa', () => {
     'We can only consider people who are currently eligible to work in the EU.',
     'Must be a U.S. Citizen.',
     'This role is limited to US citizens.',
-    'U.S. citizenship is needed by the government.',
+    'A clearance, for which U.S. citizenship is needed by the government.',
     'Citizenship required',
     '• US Citizen or permanent resident',
     'Clearance: US Citizen, able to be cleared',
@@ -44,6 +44,7 @@ describe('a visa', () => {
     'You have the right to work in the UK.',
     'Certification sponsorship, with training',
     'You’ll have executive sponsorship and a budget.',
+    'Ask us about sponsorship.',
     'We don’t offer sponsorship for an export licence.',
     'A company-sponsored savings plan',
     'We support Visa and Mastercard payments.',
@@ -55,7 +56,7 @@ describe('a visa', () => {
   });
 
   it('is sponsored where one line says so and another says not for every role', () => {
-    const lines = ['We do sponsor visas.', 'We can’t sponsor one for every role.'];
+    const lines = ['We do sponsor visas.', 'We can’t sponsor visas for every role.'];
     expect(said(...lines)).toEqual({ visa: 'yes' });
     expect(said(...lines.toReversed())).toEqual({ visa: 'yes' });
   });
