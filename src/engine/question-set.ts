@@ -268,7 +268,7 @@ const WORDINGS: readonly SetQuestion[] = [
     'What are you looking to earn?',
     'What do you hope to earn from this role?',
     'What do you want to earn from your next role?',
-    'What do you expect to earn from Northwind Freight?',
+    'How much do you make at your current job?',
   ),
   ...of('choice', 'relocation', 'Are you willing to relocate?', 'Would you be open to move?'),
   // Whether they've worked at a company, as a choice; which one is the plan's to check.
@@ -401,6 +401,9 @@ const WORDINGS: readonly SetQuestion[] = [
     'What do you want to earn from these projects?',
     'What do you want to earn from your studies?',
     'What do you hope to earn from it?',
+    'What do you hope to earn through volunteering?',
+    'What do you hope to earn by the end of the program?',
+    'What do you expect to earn from working here?',
   ),
   // Income, earnings and wages that are finance's or HR's aren't pay.
   ...of(
