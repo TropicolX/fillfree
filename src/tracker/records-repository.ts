@@ -289,7 +289,8 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
   /**
    * Keeps what's known of the application at a page: a new record, or the one already kept for
    * it, with what's known now in place of what was, but the page it was kept at and the job's
-   * title it has. Where it stands and when it was sent stay as they were unless they're said.
+   * title and company it has. Where it stands and when it was sent stay as they were unless
+   * they're said.
    */
   async keep(input: RecordAtPage): Promise<ApplicationRecord> {
     // A key passed as nothing says nothing: it never puts a kept value back to its default.
@@ -302,12 +303,16 @@ export class RecordsRepository extends EntityRepository<ApplicationRecord, Recor
       const after =
         kept === undefined
           ? await this.create({ ...said, address })
-          : await this.update(kept.id, (current) => ({
-              ...current,
-              ...said,
-              address: current.address ?? address,
-              title: current.title === '' ? said.title : current.title,
-            }));
+          : await this.update(kept.id, (current) => {
+              const company = current.company ?? said.company;
+              return {
+                ...current,
+                ...said,
+                address: current.address ?? address,
+                title: current.title === '' ? said.title : current.title,
+                ...(company === undefined ? {} : { company }),
+              };
+            });
       return { before: kept, after: await this.marked(kept, after) };
     });
     await this.counted(before, after);

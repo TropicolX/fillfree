@@ -59,20 +59,19 @@ describe('the tracker’s records', () => {
     expect(await records.at('https://jobs.lever.co/elsewhere/1/apply')).toBeUndefined();
   });
 
-  it('keeps the title a job was saved with, whatever its page’s is as the agent fills it', async () => {
+  it('keeps the title and company a job was saved with, whatever its page’s are as the agent fills it', async () => {
     const records = new RecordsRepository(freshDb());
-    const { id } = await records.keep({ address: PAGE, title: 'Fleet Planner, Coastal Routes' });
+    const saved = { title: 'Fleet Planner, Coastal Routes', company: 'Northwind Freight' };
+    const { id } = await records.keep({ address: PAGE, ...saved });
 
-    await records.keep({ address: PAGE, title: 'Fleet Planner', by: 'agent' });
-    expect(await records.get(id)).toMatchObject({
-      title: 'Fleet Planner, Coastal Routes',
-      by: 'agent',
-    });
+    const filled = { title: 'Fleet Planner', company: 'Northwind', by: 'agent' as const };
+    await records.keep({ address: PAGE, ...filled });
+    expect(await records.get(id)).toMatchObject({ ...saved, by: 'agent' });
 
     const other = `${PAGE}1`;
     await records.keep({ address: other, title: '' });
-    await records.keep({ address: other, title: 'Deck Officer', by: 'agent' });
-    expect(await records.at(other)).toMatchObject({ title: 'Deck Officer' });
+    await records.keep({ address: other, ...filled });
+    expect(await records.at(other)).toMatchObject(filled);
   });
 
   it('keeps where each answer came from, and an answer with none as it is', async () => {
