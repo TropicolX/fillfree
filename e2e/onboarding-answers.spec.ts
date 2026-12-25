@@ -511,8 +511,8 @@ test('opened from settings’ “Saved answers”, it asks what isn’t answered
   ]);
   await page.reload();
   const section = page.getByRole('region', { name: 'Saved answers' });
-  await expect(section).toContainText('2 not answered yet.');
-  await section.getByRole('link', { name: 'See and change them' }).click();
+  await expect(section.getByText('1 of 13 answered, 7 left for a form to ask')).toBeVisible();
+  await section.getByRole('link', { name: 'Answer the rest' }).click();
 
   await expect(question(page, 'Which of these describe you?')).toBeVisible();
   await expect(
@@ -528,9 +528,9 @@ test('opened from settings’ “Saved answers”, it asks what isn’t answered
     .click();
 
   await expect(page).toHaveURL(/dashboard\.html#\/settings\/applying$/);
-  // Each is answered or left now, so there's no count to give.
+  // Each is answered or left now, so there's no rest to ask for.
   await expect(section.getByRole('link', { name: 'See and change them' })).toBeVisible();
-  await expect(section).not.toContainText('not answered yet');
+  await expect(section.getByText('2 of 13 answered, 11 left for a form to ask')).toBeVisible();
 });
 
 test('“Prefer not to say to all of these” shows only where it answers more than the card’s own question', async ({

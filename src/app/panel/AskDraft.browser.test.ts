@@ -275,6 +275,26 @@ describe('the draft on a question’s card', () => {
     expect(onAnswer).toHaveBeenCalledExactlyOnceWith(WRITTEN);
   });
 
+  it('writes it in the box’s own lines at every width, a line as wide as the box too', async () => {
+    await withMotion();
+    writtenSlowly();
+    const { render } = show(draft({ state: 'writing', words: '' }));
+    await expect.element(fillIn()).toBeDisabled();
+    render(draft({ words: `${WRITTEN} ${WRITTEN} ${WRITTEN}` }));
+    await expect.poll(() => overOf(box().element())).not.toBeNull();
+    const area = box().element() as HTMLTextAreaElement;
+    const host = area.closest('section')?.parentElement;
+    for (let width = 280; width <= 340; width += 4) {
+      if (host != null) host.style.width = `${String(width)}px`;
+      // The draft follows its box as the browser says it has a new size, before it's next drawn.
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+      const over = overOf(area);
+      if (over === null) throw new Error('nothing over the box');
+      expectLandsInItsLines(area, over);
+    }
+  });
+
   it('finishes the writing at a press, on “Fill it in” too, and fills nothing in with it', async () => {
     await withMotion();
     writtenSlowly();

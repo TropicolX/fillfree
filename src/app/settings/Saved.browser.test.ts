@@ -214,6 +214,9 @@ describe('Appearance', () => {
 });
 
 describe('Applying for you, where one doesn’t save', () => {
+  /** How many at once with "Saved" beside it: the control's, as its pills are one control. */
+  const AT_ONCE = 'OneTwoThreeSaved';
+
   it('goes back to what was kept, and says so, leaving the others as they are', async () => {
     const { fail, keep } = show();
     await press('Review every step');
@@ -223,7 +226,7 @@ describe('Applying for you, where one doesn’t save', () => {
     await expect.element(page.getByRole('radio', { name: 'Review before submit' })).toBeChecked();
     await expect.element(page.getByRole('radio', { name: 'Three' })).toBeChecked();
     keep();
-    await expect.poll(savedBeside).toEqual(['ThreeSaved']);
+    await expect.poll(savedBeside).toEqual([AT_ONCE]);
   });
 
   it('says nothing of one once a newer one is chosen, which stands', async () => {
@@ -232,7 +235,7 @@ describe('Applying for you, where one doesn’t save', () => {
     await press('One');
     fail();
     keep();
-    await expect.poll(savedBeside).toEqual(['OneSaved']);
+    await expect.poll(savedBeside).toEqual([AT_ONCE]);
     await expect.element(page.getByRole('radio', { name: 'One' })).toBeChecked();
     expect(page.getByText('That didn’t save. Try again.').query()).toBeNull();
   });
@@ -241,7 +244,8 @@ describe('Applying for you, where one doesn’t save', () => {
     const { fail, keep } = show();
     await press('Three');
     keep();
-    await expect.poll(savedBeside).toEqual(['ThreeSaved']);
+    await expect.poll(savedBeside).toEqual([AT_ONCE]);
+    await expect.element(page.getByRole('radio', { name: 'Three' })).toBeChecked();
     await press('One');
     await press('Two');
     fail();

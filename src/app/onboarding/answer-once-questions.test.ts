@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Standing } from '../../bank/standing';
-import { MORE, stillToAnswer } from './answer-once-questions';
+import { howAnswered, MORE, stillToAnswer } from './answer-once-questions';
 
-/* What's still to answer on "answer once", for its list and for Settings' count. */
+/* What's still to answer on "answer once", for its list, and how much is, for Settings' count. */
 
 const NOTHING = { saved: [], later: [], workIn: null };
 
@@ -58,5 +58,32 @@ describe('what’s still to answer on “answer once”', () => {
     ]);
     // Left for a form, all four, they're done with here.
     expect(stillToAnswer({ ...done, later: [...done.later, ...MORE] })).toEqual([]);
+  });
+});
+
+describe('how many of “answer once” are answered', () => {
+  it('counts where they can work as one of thirteen, and what’s left for a form on its own', () => {
+    expect(howAnswered(NOTHING)).toEqual({ answered: 0, later: 0, of: 13 });
+    // Somewhere they can work, or nowhere yet: both are an answer.
+    expect(howAnswered({ ...NOTHING, workIn: [] })).toEqual({ answered: 1, later: 0, of: 13 });
+
+    const saved: Standing[] = [
+      { topic: 'moving', choice: 'yes' },
+      { topic: 'religion', choice: 'none' },
+    ];
+    expect(howAnswered({ saved, later: ['work', 'salary', 'pronouns'], workIn: null })).toEqual({
+      answered: 2,
+      later: 3,
+      of: 13,
+    });
+  });
+
+  it('counts one answered after it was left as answered, and only that', () => {
+    const saved: Standing[] = [{ topic: 'moving', choice: 'yes' }];
+    expect(howAnswered({ saved, later: ['moving', 'work'], workIn: ['GB'] })).toEqual({
+      answered: 2,
+      later: 0,
+      of: 13,
+    });
   });
 });

@@ -90,3 +90,23 @@ export function stillToAnswer({ saved, later, workIn }: Said, opened = false): S
     ...(asOne && open.some((topic) => MORE.includes(topic)) ? (['more'] as const) : []),
   ];
 }
+
+/** How the step's questions stand, where they can work counted as one of them. */
+export interface HowAnswered {
+  answered: number;
+  /** Left for a form to ask. */
+  later: number;
+  of: number;
+}
+
+/** How many of the step's questions they've answered, and how many they've left for a form. */
+export function howAnswered({ saved, later, workIn }: Said): HowAnswered {
+  const topics = QUESTIONS.map(({ topic }) => topic);
+  const answered = topics.filter((topic) => saved.some((each) => standingKey(each) === topic));
+  const left = topics.filter((topic) => later.includes(topic) && !answered.includes(topic));
+  return {
+    answered: answered.length + (workIn === null ? 0 : 1),
+    later: left.length + (workIn === null && later.includes('work') ? 1 : 0),
+    of: topics.length + 1,
+  };
+}

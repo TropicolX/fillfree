@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { DAILY_CAP, type Mode } from '../../agent/policy';
 import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
 import { Radio, RadioGroup } from '../../ui/components/Choice';
 import { Field } from '../../ui/components/Field';
 import { useGlide } from '../../ui/components/Glide';
+import { Segmented } from '../../ui/components/Tabs';
+import shell from '../shell.module.css';
 import { Saved, useChanging } from './Saved';
 import styles from './applying.module.css';
 import { SettingsSection } from './SettingsSection';
@@ -30,11 +32,13 @@ export interface AgentSettingsServices {
   setAtOnce: (atOnce: number) => Promise<void>;
 }
 
+const AT_ONCE = 'How many queued applications at once';
+
 /** How many the queue applies to at once, as the person chooses it, with what each means. */
-const PACES: readonly { atOnce: number; title: string; about: string }[] = [
-  { atOnce: 1, title: 'One', about: 'Slowest, and the gentlest on your AI’s limits.' },
-  { atOnce: 2, title: 'Two', about: 'fillfree’s usual pace.' },
-  { atOnce: 3, title: 'Three', about: 'Quickest, where your AI keeps up.' },
+const PACES: readonly { atOnce: number; id: string; title: string; about: string }[] = [
+  { atOnce: 1, id: '1', title: 'One', about: 'Slowest, and the gentlest on your AI’s limits.' },
+  { atOnce: 2, id: '2', title: 'Two', about: 'fillfree’s usual pace.' },
+  { atOnce: 3, id: '3', title: 'Three', about: 'Quickest, where your AI keeps up.' },
 ];
 
 /** Each mode, as the person chooses it, with what it means. */
@@ -79,6 +83,7 @@ export function ApplyingForYou({
   const [capWrong, setCapWrong] = useState(false);
   const [unsaved, setUnsaved] = useState(false);
   const changing = useChanging();
+  const paceId = useId();
   // What's saved as far as the section knows, and the latest change asked of each setting: a save
   // that fails puts its own setting back to what last saved, and says so, only while its change is
   // still the latest.
@@ -190,22 +195,27 @@ export function ApplyingForYou({
               />
             </div>
           )}
-          <div data-glide>
-            <RadioGroup
-              label="How many queued applications at once"
-              value={String(shown.atOnce)}
-              onChange={(value) => {
-                const chosen = PACES.find(({ atOnce }) => String(atOnce) === value);
-                if (chosen) change('atOnce', chosen.atOnce, { keep: setAtOnce, of: 'at once' });
-              }}
-            >
-              {PACES.map(({ atOnce, title, about }) => (
-                <Radio key={atOnce} value={String(atOnce)} description={about}>
-                  {title}
-                  {atOnce === shown.atOnce && <Saved of="at once" />}
-                </Radio>
-              ))}
-            </RadioGroup>
+          <div data-glide className={styles['pace']}>
+            <span className={styles['label']} aria-hidden="true">
+              {AT_ONCE}
+            </span>
+            <div className={shell['besideControl']}>
+              <Segmented
+                label={AT_ONCE}
+                options={PACES}
+                value={String(shown.atOnce)}
+                onChange={(value) => {
+                  const chosen = PACES.find(({ id }) => id === value);
+                  if (chosen) change('atOnce', chosen.atOnce, { keep: setAtOnce, of: 'at once' });
+                }}
+                describedBy={paceId}
+              />
+              <Saved of="at once" />
+            </div>
+            {/* What the one chosen means, said as it's chosen, as the pills carry only a number. */}
+            <p id={paceId} className={styles['line']} aria-live="polite">
+              {PACES.find(({ atOnce }) => atOnce === shown.atOnce)?.about}
+            </p>
           </div>
           {unsaved && (
             <Failure error={ERRORS.settingSaved} step="settings" className={styles['problem']} />

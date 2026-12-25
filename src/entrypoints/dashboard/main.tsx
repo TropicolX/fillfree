@@ -28,7 +28,7 @@ import { mergeInto } from '../../app/stories/merged';
 import { nameOf } from '../../app/stories/story-rows';
 import { jobReads } from '../../app/job-reads';
 import { FinishSetup } from '../../app/onboarding/FinishSetup';
-import { stillToAnswer } from '../../app/onboarding/answer-once-questions';
+import { howAnswered } from '../../app/onboarding/answer-once-questions';
 import {
   DOCUMENTS_RESUME_VISIT,
   FROM_SETTINGS,
@@ -705,15 +705,15 @@ async function start() {
         restore: (search, at) => restoreSearch(settings, search, at),
       },
     },
-    // "Answer once"'s questions, opened from settings, and how many are neither answered nor left.
+    // "Answer once"'s questions, opened from settings, and how many are answered or left.
     savedAnswers: {
-      stillOpen: async () => {
+      standing: async () => {
         const [saved, later, workIn] = await Promise.all([
           bank.standingAnswers(),
           settings.get('answersAskLater'),
           settings.get('workIn'),
         ]);
-        return stillToAnswer({ saved, later, workIn }).length;
+        return howAnswered({ saved, later, workIn });
       },
       address: browser.runtime.getURL(`/onboarding.html?${FROM_SETTINGS}#/answers`),
     },

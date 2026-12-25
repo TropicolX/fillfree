@@ -5,9 +5,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import type { HowAnswered } from '../onboarding/answer-once-questions';
 import { SavedAnswersSetting } from './SavedAnswersSetting';
 
-/* Settings' "Saved answers" on its own, over a stand-in count. */
+/* Settings' "Saved answers" on its own, over a stand-in count of them. */
 
 let root: Root | undefined;
 
@@ -19,15 +20,16 @@ afterEach(() => {
 
 const ADDRESS = '/onboarding.html?from=settings#/answers';
 
-/** The section over this many questions still open, or a count that can't be read. */
-function show(open: number | Error) {
+/** The section where the questions stand like this, or where that can't be read. */
+function show(standing: HowAnswered | Error) {
   const host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
   flushSync(() => {
     root?.render(
       createElement(SavedAnswersSetting, {
-        stillOpen: () => (open instanceof Error ? Promise.reject(open) : Promise.resolve(open)),
+        standing: () =>
+          standing instanceof Error ? Promise.reject(standing) : Promise.resolve(standing),
         address: ADDRESS,
       }),
     );
@@ -35,27 +37,35 @@ function show(open: number | Error) {
   return page.getByRole('region', { name: 'Saved answers' });
 }
 
-const LINE = 'The questions fillfree never guesses, as you answered them on “answer once”.';
-
 describe('Settings’ saved answers', () => {
-  it('says how many are not answered yet, and opens “answer once” from settings', async () => {
-    const section = show(3);
+  it.each([
+    [{ answered: 0, later: 0, of: 13 }, 'None of 13 answered yet', 'Answer them'],
+    [{ answered: 3, later: 0, of: 13 }, '3 of 13 answered', 'Answer the rest'],
+    [
+      { answered: 0, later: 2, of: 13 },
+      'None of 13 answered yet, 2 left for a form to ask',
+      'Answer the rest',
+    ],
+    [
+      { answered: 11, later: 2, of: 13 },
+      '11 of 13 answered, 2 left for a form to ask',
+      'See and change them',
+    ],
+    [{ answered: 13, later: 0, of: 13 }, 'All 13 answered', 'See and change them'],
+  ])('says how %o stand, and what’s to do about it', async (standing, words, button) => {
+    const section = show(standing);
 
-    await expect.element(section.getByText(`${LINE} 3 not answered yet.`)).toBeVisible();
+    await expect.element(section.getByText(words, { exact: true })).toBeVisible();
+    await expect.element(section.getByRole('link')).toHaveAccessibleName(button);
+    await expect.element(section.getByRole('link')).toHaveAttribute('href', ADDRESS);
+  });
+
+  it('says no count where it can’t be read, and still opens them', async () => {
+    const section = show(new Error('The store can’t be read.'));
+
     await expect
       .element(section.getByRole('link', { name: 'See and change them' }))
       .toHaveAttribute('href', ADDRESS);
-  });
-
-  it('says no count where every one is answered or left, or the count can’t be read', async () => {
-    for (const open of [0, new Error('The store can’t be read.')]) {
-      const section = show(open);
-      await expect.element(section.getByText(LINE, { exact: true })).toBeVisible();
-      await expect
-        .element(section.getByRole('link', { name: 'See and change them' }))
-        .toBeVisible();
-      root?.unmount();
-      document.body.replaceChildren();
-    }
+    expect(section.element().textContent).not.toContain('answered');
   });
 });
