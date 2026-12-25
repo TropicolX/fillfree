@@ -1,4 +1,5 @@
 import { partsOf } from '../../boards/description';
+import { isThanks, saysWent } from '../fill/handovers';
 import { readingOf } from '../snapshot/shown';
 import type { JobOnPage } from './job';
 import { postingIn, siteNameIn } from './posting-data';
@@ -160,10 +161,15 @@ export function jobInData(page: Document): JobOnPage | undefined {
   return { ...said, parts: partsOf(markupOf(description)), from: 'data' };
 }
 
-/** The job on a page; none where nothing on it reads as one: no data, no heading, no words. */
+/**
+ * The job on a page; none where nothing on it reads as one: no data, no heading, no words. Nor on
+ * the page that thanks them once they've applied: its heading is the employer's thanks, never the
+ * job's title.
+ */
 export function jobOnPage(page: Document): JobOnPage | undefined {
   const inData = jobInData(page);
   if (inData !== undefined) return inData;
+  if (isThanks(page)) return undefined;
   const data = dataOf(page);
   const main = mainOf(page);
   const heading = headingIn(page, main);
@@ -172,7 +178,7 @@ export function jobOnPage(page: Document): JobOnPage | undefined {
     (heading === undefined ? '' : shownWords(heading)) ||
     metaOf(page, 'og:title') ||
     (parts.length > 0 ? titleOf(page.title) : '');
-  if (title === '') return undefined;
+  if (title === '' || saysWent(title)) return undefined;
   return {
     title,
     company: siteNameIn(data) || metaOf(page, 'og:site_name') || metaOf(page, 'application-name'),

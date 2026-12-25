@@ -135,6 +135,20 @@ export function postingAt(address: string): Posting | undefined {
 }
 
 /**
+ * Whether an address is the page a board moves to once an application is in: Greenhouse's
+ * `/confirmation`, after the job or after the form an employer's own page holds in a frame, and
+ * Lever's `/thanks`. The employer writes what the page says, but not where it is. The other
+ * boards say it at the form's own address.
+ */
+export function thanksAt(address: string): boolean {
+  const posting = postingAt(address);
+  if (posting?.job === undefined) return false;
+  const last = new URL(address).pathname.split('/').findLast((part) => part !== '');
+  if (posting.board === 'greenhouse') return last === 'confirmation';
+  return posting.board === 'lever' && last === 'thanks';
+}
+
+/**
  * The job's application form, where `address` is its posting on a board and the form is a page of
  * its own there (Lever's, Ashby's and Workable's are): nothing for the form itself, a posting
  * that holds its form (Greenhouse's), or an address on no board.

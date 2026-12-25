@@ -289,4 +289,22 @@ describe('the job on a page', () => {
     });
     expect(jobOnPage(document)).toBeUndefined();
   });
+
+  it('is none on the page that thanks them once they’ve applied, whatever its heading says', () => {
+    page({
+      title: 'Thank you for applying',
+      body: `<main><h1>Thank you for your interest in Northwind Freight!</h1>
+        <p>Your application has been received.</p></main>`,
+    });
+    expect(jobOnPage(document)).toBeUndefined();
+
+    page({ body: '<main><h1>Thank you for applying!</h1><input aria-label="Email"></main>' });
+    expect(jobOnPage(document)).toBeUndefined();
+
+    // A job whose page only thanks them for looking is still a job.
+    page({
+      body: '<main><h1>Fleet Planner</h1><p>Thank you for your interest in Northwind.</p></main>',
+    });
+    expect(jobOnPage(document)?.title).toBe('Fleet Planner');
+  });
 });

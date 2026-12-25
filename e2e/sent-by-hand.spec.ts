@@ -126,6 +126,67 @@ test('a job saved from its posting moves to Applied once its form is sent by han
   await expect(board.getByRole('grid', { name: 'Applied 1' })).toContainText('Harbour Pilot');
 });
 
+/** Greenhouse's page after a send, its heading and its sentence the employer's own. */
+const THANKS = `<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>Thank you for applying</title></head>
+  <body>
+    <main>
+      <h1>Thank you for your interest in Practice Studio!</h1>
+      <p>Your application has been received. <span>If we see a match, we’ll be in touch.</span></p>
+      <a href="/practice-studio">View more jobs at Practice Studio</a>
+    </main>
+  </body>
+</html>`;
+
+test('a job kept moves to Applied where the page after its send thanks them in the employer’s own words', async ({
+  page,
+  serviceWorker,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/applications`);
+  await putRecord(page, 'fillfree', 'records', {
+    id: 'r1',
+    createdAt: 1,
+    updatedAt: 1,
+    address: GREENHOUSE.address,
+    title: 'Harbour Pilot',
+    stage: 'saved',
+    moves: [],
+    documents: [],
+    answers: [],
+    notes: '',
+    steps: [],
+    contacts: [],
+  });
+  const job = await openForm(page, serviceWorker, GREENHOUSE);
+  await job.route(
+    (url) => url.pathname.endsWith('/confirmation'),
+    (route) => route.fulfill({ contentType: 'text/html; charset=utf-8', body: THANKS }),
+  );
+  // Its form sent as the board's own is, to the page it thanks them on.
+  await job.evaluate((address) => {
+    const form = document.getElementById('application-form') as HTMLFormElement;
+    form.addEventListener(
+      'submit',
+      (event) => {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        window.location.assign(`${address}/confirmation`);
+      },
+      true,
+    );
+  }, GREENHOUSE.address);
+
+  await sendByHand(job, GREENHOUSE);
+  await expect(job.getByRole('heading', { name: /^Thank you for your interest/ })).toBeVisible();
+
+  await expect
+    .poll(() => readStore(page, 'fillfree', 'records', 'r1'))
+    .toMatchObject({ title: 'Harbour Pilot', stage: 'applied', sentBy: 'person' });
+  expect(await recordsOn(page)).toHaveLength(1);
+});
+
 test('the side panel beside the tab says it was added at Applied, with the way to it', async ({
   page,
   serviceWorker,
