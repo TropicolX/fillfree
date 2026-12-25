@@ -298,12 +298,17 @@ describe('the job on a page', () => {
     });
     expect(jobOnPage(document)).toBeUndefined();
 
-    page({ body: '<main><h1>Thank you for applying!</h1><input aria-label="Email"></main>' });
+    page({ body: '<main><h1>Application submitted</h1><input aria-label="Email"></main>' });
     expect(jobOnPage(document)).toBeUndefined();
 
-    // A job whose page only thanks them for looking is still a job.
+    page({ body: '<main><h1>Bedankt voor je interesse in Northwind!</h1></main>' });
+    const job = 'https://job-boards.greenhouse.io/northwindfreight/jobs/4417702';
+    expect(jobOnPage(document, `${job}/confirmation`)).toBeUndefined();
+
+    // A job whose page thanks them for looking, or tells what comes after applying, is still one.
     page({
-      body: '<main><h1>Fleet Planner</h1><p>Thank you for your interest in Northwind.</p></main>',
+      body: `<main><h1>Fleet Planner</h1><p>Thank you for your interest in Northwind.</p>
+        <p>You’ll get an email confirming that your application has been received.</p></main>`,
     });
     expect(jobOnPage(document)?.title).toBe('Fleet Planner');
   });

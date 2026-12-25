@@ -144,7 +144,7 @@ export const saysWent = (words: string) => saysIt(WENT, words);
  * heading that says only "Thank you for your interest in Northwind!". A form's own words can say
  * it of what's to come, so a page with a form on it is never read this way.
  */
-export function isThanks(page: Document, address = page.location.href): boolean {
+function isThanks(page: Document, address: string): boolean {
   if (thanksAt(address)) return true;
   const asks = all(page).some(
     (element) =>
