@@ -55,7 +55,7 @@ const ANOTHER_FIELD = [
   'mining|geotechnical|environmental|ehs|hvac|plumbing|building|construction|implementation',
   'commissioning|maintenance|packaging|validation|biomedical|clinical|laboratory|lab|bioprocess',
   'cnc|cmm|plc|controls?|welding|physical|real estate|property|business(?! intelligence)|curriculum',
-  'franchise|formulation|assay|combustion|test|data (hall|cent(er|re))',
+  'franchise|formulation|assay|combustion|test|data (hall|cent(er|re))|go to market|gtm',
   // The same in other languages.
   'sps|elektronik|elektro|elektrotechnik|mechanik|maschinenbau|electronique|electrique|mecanique',
   'electronic[oa]|electric[oa]|mecanic[oa]|elettronic[oa]|meccanic[oa]|maquinas|macchine|maszyn',
@@ -114,7 +114,7 @@ const SHARED = [
 ].join('|');
 const BEFORE = new RegExp(`\\b(${SHARED})( \\w+){0,3}? ${ROLE}\\b`);
 const AFTER = new RegExp(
-  `\\bengineer( (i|ii|iii|iv))? (${ITS_OWN}|${SHARED}|applications? software)\\b`,
+  `\\bengineer( (i|ii|iii|iv))? (${ITS_OWN}|${SHARED}|applications? software)\\b(?! (support|sales|marketing)\\b)`,
 );
 
 /** A role that's software's where nothing says it's another's. */

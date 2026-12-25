@@ -26,6 +26,7 @@ const SOFTWARE = {
     'Embedded Systems Engineer - Winch Control',
     'Forward Deployed Engineer',
     'Flutter Engineer',
+    'Engineer, Go',
     'ServiceNow Developers',
   ],
   'names a language written with a mark': [
@@ -87,6 +88,10 @@ const OTHER_WORK = {
     'Mobile Building Engineer',
     'Product Engineer, Battery Packs',
     'Engineering Manager, Electrical',
+    'Go-to-Market Engineer',
+    'Engineer, Go-to-Market',
+    'Developer, Go-to-Market',
+    'Founding GTM Engineer',
     'CNC Programmer',
     'NC Programmer',
     'AV Programmer',
@@ -103,6 +108,7 @@ const OTHER_WORK = {
     'Solutions Engineer',
     'Cloud Support Engineer',
     'AI Value Engineer',
+    'Engineer, Product Support',
     'Developer Advocate',
     'Developer Relations Manager',
   ],
@@ -153,7 +159,15 @@ describe('isSoftware', () => {
   });
 
   it('isn’t put off by who the software is for, after the role', () => {
-    const teams = ['Sales', 'Energy', 'Marketing', 'Hardware', 'Manufacturing', 'Commercial'];
+    const teams = [
+      'Sales',
+      'Energy',
+      'Marketing',
+      'Hardware',
+      'Manufacturing',
+      'Commercial',
+      'GTM',
+    ];
     expect(teams.filter((team) => !isSoftware(`Software Engineer, ${team}`))).toEqual([]);
     expect(teams.filter((team) => !isSoftware(`AI Engineer, ${team}`))).toEqual([]);
   });
