@@ -428,3 +428,23 @@ export function ringLine(tabId: number): RingLine {
     gone: () => gone,
   };
 }
+
+/**
+ * Hears the job of the tab beside the panel being kept, as the panel can open and look a moment
+ * before. Only a job kept counts: one is forgotten as its page is read, which was a look itself.
+ * Returns a function that stops listening.
+ */
+export const watchOpened = (
+  changed: () => void,
+  opened: Pick<OpenedTabs, 'of' | 'watch'>,
+  tabs: Pick<Tabs, 'query'> = browser.tabs,
+): (() => void) =>
+  opened.watch((tabId) => {
+    void Promise.all([tabs.query({ active: true, currentWindow: true }), opened.of(tabId)]).then(
+      ([[beside], job]) => {
+        if (beside?.id === tabId && job !== undefined) changed();
+      },
+      // Not known, it's as it was: the page's own changes are still heard.
+      () => undefined,
+    );
+  });

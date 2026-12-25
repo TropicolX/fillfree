@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { MessageError } from '../../messaging/protocol';
 import type { Field } from '../../page/snapshot/fields';
 import type { OpenedFor } from '../opened-for';
-import { formIn, lookBeside, watchBeside, type Tabs, type Turned, type Turns } from './beside';
+import {
+  formIn,
+  lookBeside,
+  watchBeside,
+  watchOpened,
+  type Tabs,
+  type Turned,
+  type Turns,
+} from './beside';
 
 /* Which tab the side panel is beside, and which frame of it holds a form fillfree reads. */
 
@@ -648,6 +656,62 @@ describe('watching the tab beside the panel', () => {
     turn({ tabId: 7, frame: 'board' });
     expect(heard).toEqual([]);
     expect(listening()).toBe(0);
+  });
+});
+
+describe('watching for the job a tab was opened for', () => {
+  const job = { title: 'Harbour Pilot', company: 'Practice Studio', address: APPLICATION };
+
+  /** The panel beside tab 7, whose tabs and kept jobs answer as asked. */
+  function beside(
+    query: () => Promise<{ id?: number }[]> = () => Promise.resolve([{ id: 7 }]),
+    of: () => Promise<OpenedFor | undefined> = () => Promise.resolve(job),
+  ) {
+    let looks = 0;
+    let keep: (tabId: number) => void = () => undefined;
+    let stopped = false;
+    const stop = watchOpened(
+      () => {
+        looks += 1;
+      },
+      {
+        of,
+        watch: (heard) => {
+          keep = heard;
+          return () => {
+            stopped = true;
+          };
+        },
+      },
+      { query },
+    );
+    return {
+      stop,
+      stopped: () => stopped,
+      /** How many looks there have been, once a tab's job is kept. */
+      kept: async (tabId: number) => {
+        keep(tabId);
+        await new Promise((done) => {
+          setTimeout(done, 0);
+        });
+        return looks;
+      },
+    };
+  }
+
+  it('looks again as the tab beside the panel gets its job, and not as another does', async () => {
+    const { kept, stop, stopped } = beside();
+    expect(await kept(8)).toBe(0);
+    expect(await kept(7)).toBe(1);
+    expect(stopped()).toBe(false);
+    stop();
+    expect(stopped()).toBe(true);
+  });
+
+  it('doesn’t as the job is forgotten, whose page was just read, or where nothing can be asked', async () => {
+    expect(await beside(undefined, () => Promise.resolve(undefined)).kept(7)).toBe(0);
+    expect(await beside(() => Promise.resolve([])).kept(7)).toBe(0);
+    expect(await beside(() => Promise.reject(new Error('No tabs.'))).kept(7)).toBe(0);
   });
 });
 
