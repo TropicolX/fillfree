@@ -80,6 +80,15 @@ export const listedKey = ({ source, sourceId }: { source: string; sourceId: stri
   `${source}|${sourceId}`;
 
 /**
+ * A job on the job board (`src/job-board/`), by its listing's name (`listedKey`). It keeps this ID
+ * once it's opened or queued and so kept, as its address and its place on the page go by it.
+ */
+export const boardId = (listed: string) => `board|${listed}`;
+
+/** Whether a job, kept or not, was found on the job board. */
+export const foundOnBoard = ({ id }: { id: string }) => id.startsWith('board|');
+
+/**
  * A job fillfree knows of: a listing, from wherever it was found, and where it's applied to.
  * A source names each of its listings its own way, and that name is what keeps one listing one
  * job however often it's seen. The same job from another source is kept with it (`alsoOn`).

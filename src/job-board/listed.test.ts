@@ -1,0 +1,149 @@
+import { describe, expect, it } from 'vitest';
+import type { Employer } from '../feed/employer-board';
+import { employerBoard } from '../feed/employer-board';
+import type { Job } from '../jobs/job';
+import { packed } from './file';
+import type { BoardJob } from './job';
+import { isOnBoard, listedOnBoard, newestFirst } from './listed';
+
+const NORTHWIND = { board: 'ashby' as const, name: 'northwind', company: 'Northwind Freight' };
+const HOUR = 3_600_000;
+
+const job = (id: string, over: Partial<BoardJob> = {}): BoardJob => ({
+  job: id,
+  title: 'Software Engineer',
+  places: [],
+  countries: [],
+  regions: [],
+  remote: false,
+  ...over,
+});
+const fileOf = (jobs: BoardJob[], employer: Employer = NORTHWIND) => packed([{ employer, jobs }]);
+const kept = (id: string, ...listed: string[]) => ({ id, createdAt: 0, listed }) as unknown as Job;
+
+describe('the board’s jobs on the Jobs page', () => {
+  it('have what a job has, and what the board says beyond it', () => {
+    const file = fileOf([
+      job('1', {
+        places: ['Ystad, Sweden', 'Remote, Europe'],
+        countries: ['SE'],
+        regions: ['europe'],
+        remote: true,
+        postedAt: 5 * HOUR,
+        workplace: 'hybrid',
+        pay: { currency: 'SEK', min: 100, per: 'month' },
+        visa: 'yes',
+        relocation: true,
+        foundAt: 7_000,
+      }),
+      job('2'),
+    ]);
+    const { jobs } = listedOnBoard([file], []);
+    expect(jobs).toEqual([
+      {
+        id: 'board|ashby|northwind/1',
+        source: 'ashby',
+        sourceId: 'northwind/1',
+        title: 'Software Engineer',
+        company: 'Northwind Freight',
+        place: 'Ystad, Sweden; Remote, Europe',
+        listing: 'https://jobs.ashbyhq.com/northwind/1',
+        createdAt: 5 * HOUR,
+        updatedAt: 5 * HOUR,
+        postedAt: 5 * HOUR,
+        workplace: 'hybrid',
+        pay: { currency: 'SEK', min: 100, per: 'month' },
+        visa: 'yes',
+        relocation: true,
+        foundAt: 7_000,
+        where: { countries: ['SE'], regions: ['europe'], remote: true },
+        application: { state: 'unknown' },
+        alsoOn: [],
+        match: '',
+        listed: ['ashby|northwind/1'],
+      },
+      expect.objectContaining({ id: 'board|ashby|northwind/2', place: '', createdAt: 0 }),
+    ]);
+    // Said nowhere, so not said here.
+    for (const key of ['postedAt', 'workplace', 'pay', 'visa', 'relocation', 'foundAt']) {
+      expect(jobs[1]).not.toHaveProperty(key);
+    }
+  });
+
+  it('are each there once: not again from another country’s file, nor where it’s kept already', () => {
+    const { jobs } = listedOnBoard(
+      [fileOf([job('1'), job('2')]), fileOf([job('2'), job('3')])],
+      [kept('mine', 'remote-ok|7', 'ashby|northwind/3')],
+    );
+    expect(jobs.map(({ sourceId }) => sourceId)).toEqual(['northwind/1', 'northwind/2']);
+  });
+
+  it('go by the names the feed gives a job from the same board', async () => {
+    const employer: Employer = { board: 'lever', name: 'harbour', company: 'Harbour', eu: true };
+    const [board] = listedOnBoard([fileOf([job('a-1')], employer)], []).jobs;
+    const answer = [{ id: 'a-1', text: 'Software Engineer', categories: {}, hostedUrl: '' }];
+    const [feed] = await employerBoard(employer).jobs(() => Promise.resolve(Response.json(answer)));
+    expect(feed).toMatchObject({
+      source: board?.source,
+      sourceId: board?.sourceId,
+      listing: board?.listing,
+    });
+  });
+
+  it('say what each asks, from the file it’s in', () => {
+    const asks = (shown: string) => ({
+      title: ['software', 'engineer'],
+      terms: [{ key: shown.toLowerCase(), shown, weight: 2, asked: true }],
+      languages: [],
+    });
+    const { asks: asksOf } = listedOnBoard(
+      [
+        fileOf([job('1', { asks: asks('Sonar') }), job('2')]),
+        fileOf([job('3'), job('4', { asks: asks('Tides') })]),
+      ],
+      // One kept already is still asked about, by its ID on the board.
+      [kept('board|ashby|northwind/4', 'ashby|northwind/4')],
+    );
+    const shown = (id: string) => asksOf(`board|ashby|northwind/${id}`)?.terms.map((t) => t.shown);
+    expect([shown('1'), shown('2'), shown('4')]).toEqual([['Sonar'], undefined, ['Tides']]);
+    expect(asksOf('mine')).toBeUndefined();
+  });
+
+  it('leave out one kept from the board that isn’t on it now, once every file is here to say', () => {
+    const open = kept('board|ashby|northwind/1', 'ashby|northwind/1');
+    const moved = kept('board|ashby|northwind/8', 'ashby|northwind/8', 'ashby|northwind/2');
+    const gone = kept('board|ashby|northwind/9', 'ashby|northwind/9');
+    const mine = kept('mine', 'ashby|northwind/7');
+    const all = [open, moved, gone, mine];
+    const file = fileOf([job('1'), job('2')]);
+    const { jobs, unlisted } = listedOnBoard([file], all);
+    expect([...unlisted]).toEqual([gone]);
+    expect(jobs).toEqual([]);
+
+    // Where a file hasn't come, it could be in that one.
+    const waiting = listedOnBoard([undefined, fileOf([job('2'), job('3')])], all);
+    expect([...waiting.unlisted]).toEqual([]);
+    expect(waiting.jobs.map(({ sourceId }) => sourceId)).toEqual(['northwind/3']);
+    // With no place chosen, none from the board is listed.
+    expect([...listedOnBoard([], all).unlisted]).toEqual([open, moved, gone]);
+  });
+
+  it('are told from the ones kept', () => {
+    const [board] = listedOnBoard([fileOf([job('1')])], []).jobs;
+    expect(board && isOnBoard(board)).toBe(true);
+    expect(isOnBoard(kept('mine'))).toBe(false);
+  });
+
+  it('come with the newest first', () => {
+    const { jobs } = listedOnBoard(
+      [fileOf([job('1', { postedAt: HOUR }), job('2', { postedAt: 3 * HOUR })])],
+      [],
+    );
+    const mine = { ...kept('mine'), createdAt: 2 * HOUR };
+    expect(newestFirst([mine, ...jobs]).map(({ id }) => id)).toEqual([
+      'board|ashby|northwind/2',
+      'mine',
+      'board|ashby|northwind/1',
+    ]);
+  });
+});

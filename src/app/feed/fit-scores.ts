@@ -1,5 +1,6 @@
 import type { BankRepository } from '../../bank/repository';
 import type { ProfilesRepository } from '../../profiles/profiles-repository';
+import { isOnBoard } from '../../job-board/listed';
 import { asksOf, type PostingAsks } from '../../jobs/fit/asks';
 import { fitter, STRONG_FIT, type FitPoint, type JobFit } from '../../jobs/fit/fit';
 import type { Job } from '../../jobs/job';
@@ -44,8 +45,16 @@ export async function fitInUse(
   return of && { of, ...(kept > 1 && { named: profile.name }) };
 }
 
+/** What each job on the board asks, by its id, as its file has it: none where its file doesn't say. */
+export type BoardAsks = (id: string) => PostingAsks | undefined;
+
 /** How many jobs `askAll` works out at a time: the rows asked for meanwhile wait at most that. */
 const AT_A_TIME = 100;
+
+/** How long `askAll` works before it lets the page draw, in milliseconds. */
+const A_WHILE = 12;
+/** How often it says how far it is, as each time the page draws again. */
+const SAY_EVERY = 200;
 
 /** Of some jobs, how many have a fit score, and how many of those fit well (`STRONG_FIT`). */
 export interface Tally {
@@ -56,8 +65,9 @@ export interface Tally {
 /**
  * The fit score of each job the list draws, against the profile in use, worked out as its row is
  * first drawn, from its kept posting: the rows' postings read in one go, and each job worked out
- * once a look, as the list is read once a look. A job with no posting, or one that gives too
- * little to measure, has none; so does every job of a look whose postings couldn't be read.
+ * once a look, as the list is read once a look. A job on the board has no posting here, and what it
+ * asks comes from its file. A job with no posting, or one that gives too little to measure, has
+ * none; so does every job of a look whose postings couldn't be read.
  */
 export class FitScores {
   /** Each job asked for, by its id: its score, or null where it has none or isn't in yet. */
@@ -72,24 +82,32 @@ export class FitScores {
   constructor(
     private readonly fit: FitOf,
     private readonly postingsOf: PostingsOf,
+    private readonly boardAsks: BoardAsks = () => undefined,
   ) {}
 
   /** Works out the fit of each of these jobs not asked for before, and says so once they're in. */
   async ask(jobs: readonly Job[]): Promise<void> {
+    if (await this.workOut(jobs)) this.say();
+  }
+
+  /** Works out the fit of each of these jobs not asked for before: whether there were any. */
+  private async workOut(jobs: readonly Job[]): Promise<boolean> {
     const wanted = jobs.filter(({ id }) => !this.scores.has(id));
-    if (wanted.length === 0) return;
+    if (wanted.length === 0) return false;
     // Asked once: a row drawn again while its posting is read doesn't read it twice.
     for (const { id } of wanted) {
       this.scores.set(id, null);
       this.pending.add(id);
     }
-    const postings = await this.postingsOf(wanted.map(({ id }) => id)).catch(() => []);
-    wanted.forEach((job, at) => {
+    const kept = wanted.filter((job) => !isOnBoard(job)).map(({ id }) => id);
+    const read = kept.length === 0 ? [] : await this.postingsOf(kept).catch(() => []);
+    const postings = new Map(kept.map((id, at) => [id, read[at]]));
+    for (const job of wanted) {
       // One posting that can't be measured leaves that job without a score, not the rest, nor
       // the page's count waiting on it.
       try {
-        const parts = postings[at]?.parts ?? [];
-        const asks = parts.length === 0 ? undefined : asksOf(job, parts);
+        const parts = postings.get(job.id)?.parts ?? [];
+        const asks = parts.length === 0 ? this.boardAsks(job.id) : asksOf(job, parts);
         const fit = asks === undefined ? undefined : this.fit(asks);
         if (fit !== undefined) {
           this.scores.set(job.id, fit.score);
@@ -99,7 +117,11 @@ export class FitScores {
         logger.warn('Jobs: a job’s fit wasn’t worked out', error);
       }
       this.pending.delete(job.id);
-    });
+    }
+    return true;
+  }
+
+  private say(): void {
     this.seenCount += 1;
     for (const listener of this.listeners) listener();
   }
@@ -109,9 +131,23 @@ export class FitScores {
    * rows on screen, asked for first, aren't kept waiting behind the rest. Stops once `signal` is.
    */
   async askAll(jobs: readonly Job[], signal?: AbortSignal): Promise<void> {
+    let drawn = performance.now();
+    let said = drawn;
+    let unsaid = false;
     for (let at = 0; at < jobs.length && signal?.aborted !== true; at += AT_A_TIME) {
-      await this.ask(jobs.slice(at, at + AT_A_TIME));
+      if (await this.workOut(jobs.slice(at, at + AT_A_TIME))) unsaid = true;
+      const now = performance.now();
+      if (now - drawn < A_WHILE) continue;
+      if (unsaid && now - said >= SAY_EVERY) {
+        this.say();
+        said = now;
+        unsaid = false;
+      }
+      // Reading postings lets the page draw. The board's jobs have none to read, so it's let here.
+      await new Promise((resolve) => setTimeout(resolve));
+      drawn = performance.now();
     }
+    if (unsaid) this.say();
   }
 
   /** Of these jobs, how many have a score, and how many fit well: none until every one is in. */
