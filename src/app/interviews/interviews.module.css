@@ -12,43 +12,35 @@
   max-width: var(--measure-list);
 }
 
-/* The months beside the list (DESIGN 7, "The month beside the list"): from 1280px, the list at the
-   lead's measure and the months after a hairline rule; under it, the list alone at its own. */
-.months {
+/* The weeks beside the list (DESIGN 7, "What's next leads: Interviews and an application"): from
+   1280px, the list as wide as there's room for up to its own measure, and the weeks at its right;
+   under it, or with no weeks, the list alone. */
+.weeks {
   display: none;
 }
 
 @media (width >= 1280px) {
   .body {
     display: grid;
-    grid-template-columns: minmax(0, var(--measure-lead)) minmax(0, 1fr);
+    grid-template-columns: minmax(0, var(--measure-list)) max-content;
     gap: var(--space-8);
     align-items: start;
   }
 
-  .months {
+  .weeks {
     display: flex;
     flex-direction: column;
-    gap: var(--space-6);
-    padding-inline-start: var(--space-8);
-    border-inline-start: var(--border-hairline) solid var(--panel-divider);
+    gap: var(--space-2);
   }
 }
 
-/* A month: its name in the part titles' type, then the weekday letters and its days, a
-   circle each. */
-.month {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.monthName {
+/* The days they cover in the part titles' type, then the weekday letters and each day, a circle. */
+.weeksName {
   margin: 0;
   font: var(--type-body-strong);
 }
 
-.monthDays {
+.weekDays {
   display: grid;
   grid-template-columns: repeat(7, var(--month-day));
   gap: var(--space-1);
@@ -70,6 +62,12 @@
   color: var(--panel-text);
   font: var(--type-small);
   font-variant-numeric: tabular-nums;
+}
+
+/* Over: quiet, so what's left of the week stands out, but in its mark's own colour where it has
+   one, below. */
+.day[data-over] {
+  color: var(--panel-muted);
 }
 
 /* Today, whatever else marks it: in the strong weight, over a short bar in its number's colour, as
@@ -114,7 +112,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  margin: 0;
+  margin: var(--space-2) 0 0;
   padding: 0;
   color: var(--panel-muted);
   font: var(--type-small);

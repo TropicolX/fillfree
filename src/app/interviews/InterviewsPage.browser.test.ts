@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterAll, afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import type { KeptInterview } from '../../calendars/kept-interviews';
 import '../../ui/tokens.css';
@@ -2090,74 +2090,109 @@ describe('the Interviews head', () => {
   });
 });
 
-describe('the months beside the list', () => {
-  it('marks the days they fall on beside the list from 1280px, and isn’t there below it', async () => {
+describe('the weeks beside the list', () => {
+  /** The weeks: their days' name, each day's square, and the key's words. */
+  const weeks = () => {
+    const today = document.querySelector('[data-today]');
+    const grid = today?.parentElement;
+    const box = grid?.parentElement;
+    if (!today || !box) return undefined;
+    // After the weekdays' letters.
+    const days = [...grid.children].slice(7);
+    return {
+      box,
+      name: box.querySelector('p')?.textContent,
+      days,
+      today,
+      day: (words: string) => days.find((each) => each.textContent === words),
+      marked: days
+        .filter((each) => each.hasAttribute('data-mark'))
+        .map((each) => [each.textContent, each.getAttribute('data-mark')]),
+      key: [...box.querySelectorAll('li')].map((each) => each.textContent),
+    };
+  };
+  const there = async () => {
+    await expect.poll(weeks).toBeDefined();
+    const shown = weeks();
+    if (shown === undefined) throw new Error('No weeks.');
+    return shown;
+  };
+
+  beforeEach(async () => {
     await page.viewport(1280, 900);
-    try {
-      show(
-        fixed({
-          listed: [LAST_WEEK, TOMORROW, LATER],
-          unplaced: [PANEL, SCREEN],
-          applications: [],
-          calendars: 1,
-        }),
-      );
-      const name = page.getByText('December', { exact: true });
-      await expect.element(name).toBeVisible();
-      const month = name.element().parentElement;
-      const months = month?.parentElement;
-      // Hidden from screen readers: the list says each one.
-      expect(months?.getAttribute('aria-hidden')).toBe('true');
-      const days = [...(month?.querySelectorAll('[data-mark]') ?? [])].map((day) => [
-        day.textContent,
-        day.getAttribute('data-mark'),
-      ]);
-      expect(days).toEqual([
-        ['5', 'done'],
-        ['13', 'coming'],
-        ['14', 'needs'],
-        ['16', 'coming'],
-        ['18', 'needs'],
-      ]);
-      expect(month?.querySelector('[data-today]')?.textContent).toBe('12');
-      const fill = (day: string) => {
-        const found = [...(month?.querySelectorAll('[data-mark]') ?? [])].find(
-          (each) => each.textContent === day,
-        );
-        return found ? getComputedStyle(found).backgroundColor : undefined;
-      };
-      expect(fill('5')).toBe('rgb(43, 59, 255)');
-      expect(fill('14')).toBe('rgb(255, 228, 92)');
-      expect(fill('13')).toBe('rgba(0, 0, 0, 0)');
-      await expect.element(page.getByText('Say which application', { exact: true })).toBeVisible();
-
-      // Beside the list from its top, past the rule and its room.
-      const list = part('Coming up').element().parentElement?.getBoundingClientRect();
-      const box = months?.getBoundingClientRect();
-      expect(box && list && box.left - list.right).toBeGreaterThanOrEqual(32);
-      expect(box?.top).toBeCloseTo(list?.top ?? 0, 0);
-      expect(name.element().getBoundingClientRect().left).toBeGreaterThanOrEqual(
-        (box?.left ?? 0) + 32,
-      );
-
-      await page.viewport(1279, 900);
-      await expect.element(name).not.toBeVisible();
-    } finally {
+    return async () => {
       await page.viewport(414, 896);
-    }
+    };
+  });
+
+  it('mark the days they fall on from this week to the last one’s, beside the list from 1280px, and aren’t there below it', async () => {
+    show(
+      fixed({
+        listed: [LAST_WEEK, YESTERDAY, TOMORROW, LATER],
+        unplaced: [PANEL, SCREEN],
+        applications: [],
+        calendars: 1,
+      }),
+    );
+    const { box, name, days, today, day, marked, key } = await there();
+    // Hidden from screen readers: the list says each one.
+    expect(box.getAttribute('aria-hidden')).toBe('true');
+    // The 12th is a Saturday, the last of its week, and the last one's is the week after's Friday.
+    expect(name).toBe('Dec\u00a06\u00a0to\u00a0Dec\u00a019');
+    expect(days).toHaveLength(14);
+    expect(today.textContent).toBe('12');
+    // Last week's is before them.
+    expect(marked).toEqual([
+      ['11', 'done'],
+      ['13', 'coming'],
+      ['14', 'needs'],
+      ['16', 'coming'],
+      ['18', 'needs'],
+    ]);
+    const fill = (words: string) => getComputedStyle(day(words) ?? box).backgroundColor;
+    expect(fill('11')).toBe('rgb(43, 59, 255)');
+    expect(fill('14')).toBe('rgb(255, 228, 92)');
+    expect(fill('13')).toBe('rgba(0, 0, 0, 0)');
+    expect(key).toEqual(['Done', 'Coming up', 'Say which application']);
+
+    // What's over is quiet, what's left isn't.
+    const muted = getComputedStyle(box.querySelector('ul') ?? box).color;
+    expect(getComputedStyle(day('10') ?? box).color).toBe(muted);
+    expect(getComputedStyle(day('15') ?? box).color).not.toBe(muted);
+    // One done is over too, in its own mark's colour.
+    expect(day('11')?.hasAttribute('data-over')).toBe(true);
+    expect(getComputedStyle(day('11') ?? box).color).toBe('rgb(255, 255, 255)');
+
+    // Beside the list from its top, a clear space between them, the list the wider of the two.
+    const list = part('Coming up').element().parentElement?.getBoundingClientRect();
+    const at = box.getBoundingClientRect();
+    expect(list && at.left - list.right).toBeCloseTo(32, 0);
+    expect(at.top).toBeCloseTo(list?.top ?? 0, 0);
+    expect(list?.width).toBeGreaterThan(at.width * 2);
+
+    await page.viewport(1279, 900);
+    await expect.poll(() => getComputedStyle(box).display).toBe('none');
+  });
+
+  it('have a key to the marks on them alone', async () => {
+    show(fixed({ listed: [LAST_WEEK, TOMORROW], unplaced: [], applications: [], calendars: 1 }));
+    expect((await there()).key).toEqual(['Coming up']);
+  });
+
+  it('aren’t there with nothing on their days, the list at its own measure', async () => {
+    show(fixed({ listed: [LAST_WEEK], unplaced: [], applications: [], calendars: 1 }));
+    await expect.element(part('Past')).toBeVisible();
+    expect(weeks()).toBeUndefined();
+    expect(part('Past').element().getBoundingClientRect().width).toBeCloseTo(720, 0);
   });
 
   it('marks today in the strong weight over a bar in its number’s colour, whatever else marks it, in both themes', async () => {
-    await page.viewport(1280, 900);
     const { dataset } = document.documentElement;
     try {
       // The 12th, with nothing on it, then with one on no application yet.
       for (const unplaced of [[], [off('today', { start: at(12, 16), end: at(12, 17) })]]) {
         show(fixed({ listed: [TOMORROW], unplaced, applications: [], calendars: 1 }));
-        const name = page.getByText('December', { exact: true });
-        await expect.element(name).toBeVisible();
-        const today = name.element().parentElement?.querySelector('[data-today]');
-        if (!today) throw new Error('No today in the month.');
+        const { today } = await there();
         expect(today.getAttribute('data-mark')).toBe(unplaced.length === 0 ? null : 'needs');
         const panel = document.createElement('div');
         panel.style.background = 'var(--panel)';
@@ -2180,7 +2215,6 @@ describe('the months beside the list', () => {
       }
     } finally {
       delete dataset['theme'];
-      await page.viewport(414, 896);
     }
   });
 });

@@ -16,11 +16,11 @@ import { EmptyInterviews } from './EmptyInterviews';
 import { PAST_DAYS } from './head-words';
 import type { InterviewsRead, Listed, Named } from './interviews-read';
 import { InterviewsHead } from './InterviewsHead';
-import { InterviewMonths } from './InterviewMonths';
-import type { Marked } from './months';
+import { InterviewWeeks } from './InterviewWeeks';
 import styles from './interviews.module.css';
 import { NotOnYourBoard } from './NotOnYourBoard';
 import { OnTheBoard } from './OnTheBoard';
+import type { Marked } from './weeks';
 
 /*
  * The Interviews page (SPEC 4.12; DESIGN 7, "Interviews"): its head, how many are coming up and
@@ -29,7 +29,7 @@ import { OnTheBoard } from './OnTheBoard';
  * "Past", the last 30 days', latest first, each card naming its application, which "Change
  * application" changes; then "Not on your board", those whose titles say they're interviews but
  * that name no application. A heading with nothing under it isn't shown; with nothing at all, the
- * head is the page's empty state. From 1280px the months they fall in are beside the list.
+ * head is the page's empty state. From 1280px the weeks they fall in are beside the list.
  */
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -365,7 +365,7 @@ export function InterviewsPage({
     readyChange(uid, true);
   };
   const empty = coming.length === 0 && past.length === 0 && unplaced.length === 0;
-  // Each one on the months beside the list: over, to come, or on no application yet.
+  // Each one on the weeks beside the list: over, to come, or on no application yet.
   const marked: readonly Marked[] = [
     ...past.map(({ interview }): Marked => ({ at: interview.start, mark: 'done' })),
     ...coming.map(({ interview }): Marked => ({ at: interview.start, mark: 'coming' })),
@@ -408,7 +408,7 @@ export function InterviewsPage({
                 />
               )}
             </div>
-            <InterviewMonths marked={marked} now={current} />
+            <InterviewWeeks marked={marked} now={current} />
           </div>
         )}
       </PageBody>
