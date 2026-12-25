@@ -25,6 +25,7 @@ describe('the application an interview’s title names', () => {
       'Interview for Deck Officer at Brightwater Ports',
       'Interview for the Deck Officer role with Brightwater Ports',
       'Brightwater Ports interview for Deck Officer',
+      'Deck Officer interview, with Brightwater Ports',
       // What it's for, over a name beside "interview".
       'Brightwater Ports: Ama Mensah interview for Deck Officer',
       'Deck Officer, Brightwater Ports: interview',
