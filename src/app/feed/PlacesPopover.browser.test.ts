@@ -69,7 +69,7 @@ describe('the list of countries', () => {
   it('is all that scrolls, with more than fit, in a short window too', async () => {
     const many = ['AR', 'AT', 'AU', 'BE', 'BR', 'CA', 'CH', 'CL', 'CZ', 'DK', 'ES', 'FI', 'FR'];
     const places = [...many, 'GR', 'IE', 'IN', 'IT', 'JP', 'MX', 'NL', 'NO', 'NZ', 'PL', 'PT'];
-    for (const height of [896, 420]) {
+    for (const height of [896, 360]) {
       root.unmount();
       document.body.innerHTML = '';
       await page.viewport(414, height);
