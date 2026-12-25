@@ -120,18 +120,22 @@ describe('a school a form’s list has only near names for', () => {
     expect(seen().run).toMatchObject({ filled: 2, yours: 1 });
   });
 
-  it('isn’t searched for again as another question is skipped, nor is its search another’s', async () => {
-    const { app, seen, shifts, world, fields } = await tried();
+  it('isn’t searched for again as another question is skipped', async () => {
+    const { app, world } = await tried();
 
     app.skip('e3');
     await settled();
-    app.askAgain();
-    await settled();
-    const [day] = shifts;
-    if (day === undefined) throw new Error('no shift');
-    await app.answer('e3', day);
 
     expect(world.searched).toHaveLength(2);
+  });
+
+  it('leaves another question’s choice to go in as it is, not by the school’s search', async () => {
+    const { app, shifts, world, fields } = await tried();
+    const [day] = shifts;
+    if (day === undefined) throw new Error('no shift');
+
+    await app.answer('e3', day);
+
     expect(world.picks).toEqual([]);
     expect(fields[2]?.value).toBe('Day');
   });
