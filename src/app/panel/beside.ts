@@ -1,5 +1,6 @@
 import { browser } from 'wxt/browser';
 import type { FormPage } from '../../engine/run';
+import { postingAt, sameJob } from '../../boards/posting';
 import { createClient, MessageError, type Transport } from '../../messaging/protocol';
 import { listen, tabTransport } from '../../messaging/transports';
 import { MARKS_LINE, PageContract, PageNews } from '../../page/contract';
@@ -7,7 +8,7 @@ import type { AddButton } from '../../page/fill/adds';
 import type { Field } from '../../page/snapshot/fields';
 import { isApplicationPage, isAskFirstPage, takesPageScript } from '../../permissions/hosts';
 import { formToAllowIn, putPageScriptIn } from './page-script';
-import type { OpenedFor } from '../opened-for';
+import type { OpenedFor, OpenedTabs } from '../opened-for';
 import type { RingLine } from './rings';
 
 /*
@@ -169,8 +170,8 @@ export interface Look {
   asked?: (tabId: number, page: string) => boolean;
   /** Puts fillfree's script into the tab, where it may, and says whether it did. */
   putIn?: (tabId: number) => Promise<boolean>;
-  /** The job the tab was opened for by a press of "Apply", if it was. */
-  openedFor?: (tabId: number) => Promise<OpenedFor | undefined>;
+  /** The jobs tabs were opened for by a press of "Apply". */
+  opened?: Pick<OpenedTabs, 'of' | 'forget'> | undefined;
   /** The address of the tab's page, where it holds a form on a site to allow (`formToAllowIn`). */
   toAllow?: (tabId: number) => Promise<string | undefined>;
 }
@@ -237,10 +238,11 @@ export const formOf = (frames: readonly FrameRead[]): FrameRead | undefined =>
  * The browser puts fillfree's script in a page once the page has settled, which can be a moment
  * after the tab says it has loaded, so when no script answers the tab is asked again: three
  * times in all for an application page, before it counts as one opened before fillfree was
- * there, or as loading while its tab says it is; twice for any other, which most often just has no form on it. On a site the person
- * allowed, nothing put the script in: it goes in as the first ask finds nobody, and the page is
- * read again at once. A page there with no form is elsewhere. Beside a form on a site the person
- * hasn't allowed, which the browser shows fillfree for a press of its icon, the panel asks.
+ * there, or as loading while its tab says it is; twice for any other, which most often just has
+ * no form on it. On a site the person allowed, nothing put the script in: it goes in as the
+ * first ask finds nobody, and the page is read again at once. A page there with no form is
+ * elsewhere. Beside a form on a site the person hasn't allowed, which the browser shows fillfree
+ * for a press of its icon, the panel asks.
  */
 export async function lookBeside({
   tabs = browser.tabs,
@@ -251,7 +253,7 @@ export async function lookBeside({
   adds = addsIn,
   asked = () => false,
   putIn = putPageScriptIn,
-  openedFor = () => Promise.resolve(undefined),
+  opened,
   toAllow = formToAllowIn,
 }: Look = {}): Promise<Beside> {
   const [tab] = await tabs.query({ active: true, currentWindow: true });
@@ -264,8 +266,15 @@ export async function lookBeside({
     return { is: 'ask', tabId: tab.id, page: pageOf(url) };
   }
   const tabId = tab.id;
-  // Not knowing the job is no reason to say nothing of the page.
-  const jobHere = () => openedFor(tabId).catch(() => undefined);
+  const jobHere = async () => {
+    // Not knowing the job is no reason to say nothing of the page.
+    const kept = await opened?.of(tabId).catch(() => undefined);
+    // The tab can have gone on to another job before the first was read.
+    const going = url === undefined ? undefined : postingAt(url);
+    const theirs = kept === undefined ? undefined : postingAt(kept.address);
+    const another = going !== undefined && theirs !== undefined && !sameJob(going, theirs);
+    return another ? undefined : kept;
+  };
   const noForm = async (hidden: boolean): Promise<Beside> => {
     const job = await jobHere();
     return job === undefined ? { is: 'elsewhere', tabId } : { is: 'opened', tabId, job, hidden };
@@ -290,6 +299,8 @@ export async function lookBeside({
     if (form !== undefined) {
       // A form whose buttons can't be read is still read and filled; it just adds nothing.
       const buttons = await adds(tab.id, form.frame).catch(() => []);
+      // Its page is here, and says what the job is: what the tab shows next can be another's.
+      void opened?.forget(tab.id).catch(() => undefined);
       // The form's own address comes after the tab's: an employer's page holds a board's form
       // in a frame, at the board's address, which is where the job is looked up.
       return {

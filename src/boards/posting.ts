@@ -135,6 +135,16 @@ export function postingAt(address: string): Posting | undefined {
 }
 
 /**
+ * Whether two postings are the same job on one board, whichever of its pages each is. Where one
+ * names no employer, as Workable's short address doesn't, the job's own ID says it.
+ */
+export const sameJob = (one: Posting, other: Posting | undefined): boolean =>
+  other?.board === one.board &&
+  (one.company === undefined || other.company === undefined || other.company === one.company) &&
+  other.job === one.job &&
+  other.eu === one.eu;
+
+/**
  * Whether an address is the page a board moves to once an application is in: Greenhouse's
  * `/confirmation`, after the job or after the form an employer's own page holds in a frame, and
  * Lever's `/thanks`. The employer writes what the page says, but not where it is. The other

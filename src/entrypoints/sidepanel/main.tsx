@@ -227,7 +227,7 @@ async function start() {
   // The jobs "Apply" opened tabs for, to name one while its page loads.
   const opened = sessionOpenedTabs();
   const application = createApplication({
-    look: (at, asked) => lookBeside({ at, asked, openedFor: opened.of }),
+    look: (at, asked) => lookBeside({ at, asked, opened }),
     watch: (changed) => {
       const stops = [
         watchBeside(changed),
