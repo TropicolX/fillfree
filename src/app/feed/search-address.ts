@@ -33,6 +33,11 @@ const write = (search: JobSearch, order: JobsOrder | undefined) => {
   history.replaceState(history.state, '', jobsAddress(search, openOf(location.hash), order));
 };
 
+/** Opens a job in place of the one the address opens, the list as it was. */
+export const openInstead = (id: string): void => {
+  location.replace(jobsAddress(searchNow(), id, orderNow()));
+};
+
 /** The Jobs list as its address keeps it, and a way to change each part. */
 export interface JobsList {
   search: JobSearch;

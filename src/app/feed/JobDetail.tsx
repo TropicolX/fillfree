@@ -1,6 +1,5 @@
-import { useEffect, useId, useMemo, useState, type Ref } from 'react';
+import { useId, useMemo, type Ref } from 'react';
 import { findPlantedInstructions } from '../../ai/planted-instructions';
-import type { PostingPart } from '../../boards/description';
 import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
 import { asksOf } from '../../jobs/fit/asks';
@@ -8,10 +7,12 @@ import { STRONG_FIT } from '../../jobs/fit/fit';
 import { marksIn } from '../../jobs/fit/marks';
 import { whereToApply } from '../../jobs/employer-page';
 import type { Job } from '../../jobs/job';
+import type { KeptPosting } from '../../jobs/postings';
 import type { QueueItem } from '../../queue/item';
 import type { Card } from '../applications/board';
 import { postingText } from '../../research/ai-hooks';
-import { ButtonLink } from '../../ui/components/Button';
+import { Button, ButtonLink } from '../../ui/components/Button';
+import { Loading, Skeleton } from '../../ui/components/Skeleton';
 import { FitScore } from '../../ui/components/Progress';
 import type { Letters } from '../documents/letters';
 import type { Tailorings } from '../documents/tailorings';
@@ -22,7 +23,7 @@ import { ApplyAction } from './ApplyAction';
 import { ForThisJob } from './ForThisJob';
 import type { CloserReads } from './closer-reads';
 import { CloserReadView } from './CloserReadView';
-import type { FitInUse, PostingsOf } from './fit-scores';
+import type { BoardAsks, FitInUse, PostingsOf } from './fit-scores';
 import { FitView } from './FitView';
 import { heldWords } from './fit-words';
 import { FoundOn } from './FoundOn';
@@ -33,6 +34,7 @@ import { QueueAction, queueOffered, type Queueing } from './QueueAction';
 import { SentAction } from './SentAction';
 import { DOT } from '../../lib/text';
 import { jobsAddress } from './search-address';
+import { usePosting } from './use-posting';
 
 /** How many of its company's other jobs a job's detail lists. */
 const MORE_SHOWN = 3;
@@ -54,9 +56,6 @@ const factsOf = ({ pay, postedAt }: Job, readAt: number) =>
     .filter(Boolean)
     .join(DOT);
 
-/** A job's posting as read for its detail: its parts, none where it has none, or that it failed. */
-type PostingRead = { id: string; parts: readonly PostingPart[] } | { id: string; failed: true };
-
 export function JobDetail({
   job,
   fit,
@@ -65,6 +64,7 @@ export function JobDetail({
   letters,
   resumeVisit,
   postings,
+  board,
   readAt,
   back,
   beside = false,
@@ -92,6 +92,11 @@ export function JobDetail({
   resumeVisit: string;
   /** Each job's posting as kept, by its id. */
   postings: PostingsOf;
+  /**
+   * For a job on the job board: what it asks, as its file has it, and a way to ask its employer's
+   * board for its posting. None where the page has no job board.
+   */
+  board?: { asks: BoardAsks; posting: (job: Job) => Promise<KeptPosting | undefined> } | undefined;
   /** When the jobs were read, which "Posted" counts back from. */
   readAt: number;
   /** The list's address, as it was searched. */
@@ -125,33 +130,20 @@ export function JobDetail({
   // Alone, its title is the page's to focus; beside the list, the list's head is.
   const ownTitle = useThingTitle(heading);
   const titled = beside ? heading : ownTitle;
-  const id = job === 'gone' ? undefined : job.id;
-  const [read, setRead] = useState<PostingRead>();
-  useEffect(() => {
-    if (id === undefined) return;
-    let live = true;
-    postings([id]).then(
-      ([kept]) => {
-        if (live) setRead({ id, parts: kept?.parts ?? [] });
-      },
-      () => {
-        if (live) setRead({ id, failed: true });
-      },
-    );
-    return () => {
-      live = false;
-    };
-  }, [postings, id]);
-  // Nothing while it's read: it's on the device, so a placeholder would only flash.
-  const posting = read?.id === id ? read : undefined;
-  const parts = posting === undefined || 'failed' in posting ? undefined : posting.parts;
+  // Nothing while what's kept is read: it's on the device, so a placeholder would only flash.
+  const { posting, again } = usePosting(job === 'gone' ? undefined : job, postings, board?.posting);
+  const parts = posting !== undefined && 'parts' in posting ? posting.parts : undefined;
   const hasPosting = parts !== undefined && parts.length > 0;
-  // Its fit, from its posting, as its row's score is worked out.
+  // Its place is held while it's coming, so what's around it doesn't move as it does.
+  const coming = posting !== undefined && 'asking' in posting;
+  // Its fit, from its posting, as its row's score is worked out; and before that's here, from what
+  // the job board's file says of it.
   const jobFit = useMemo(() => {
-    if (job === 'gone' || fit === undefined || parts === undefined || parts.length === 0) return;
-    const asks = asksOf(job, parts);
+    if (job === 'gone' || fit === undefined) return;
+    const read = parts !== undefined && parts.length > 0;
+    const asks = read ? asksOf(job, parts) : board?.asks(job.id);
     return asks && fit.of(asks);
-  }, [job, fit, parts]);
+  }, [job, fit, parts, board]);
   const score = jobFit?.score;
   // Where its posting says what its fit names.
   const marks = useMemo(
@@ -167,7 +159,7 @@ export function JobDetail({
   // its posting is read.
   const makers = fit !== undefined && (tailorings !== undefined || letters !== undefined);
   const toMake = makers && hasPosting;
-  const holdMakes = makers && posting === undefined;
+  const holdMakes = makers && (posting === undefined || coming);
   const makes =
     job === 'gone' ? undefined : toMake ? (
       <ForThisJob
@@ -225,37 +217,56 @@ export function JobDetail({
           Add your resume
         </ButtonLink>
       </div>
-    ) : parts === undefined ? null : parts.length === 0 ? (
+    ) : jobFit !== undefined ? (
+      <>
+        <FitView fit={jobFit} named={fit.named} marked={hasPosting || coming} />
+        {reads !== undefined && hasPosting && (
+          <CloserReadView jobId={job.id} reads={reads} named={fit.named} />
+        )}
+      </>
+    ) : parts === undefined ? null : hasPosting ? (
+      <p className={styles['fitWords']}>Its posting says too little to work out a fit.</p>
+    ) : (
       <p className={styles['fitWords']}>
         Its board gave only the title, so there’s no fit to work out.
       </p>
-    ) : jobFit === undefined ? (
-      <p className={styles['fitWords']}>Its posting says too little to work out a fit.</p>
-    ) : (
-      <>
-        <FitView fit={jobFit} named={fit.named} marked />
-        {reads !== undefined && <CloserReadView jobId={job.id} reads={reads} named={fit.named} />}
-      </>
     );
   const rest =
     job === 'gone' ? null : (
       <>
-        {posting !== undefined &&
-          ('failed' in posting ? (
+        {coming && (
+          <div className={styles['detailPosting']}>
+            <Loading label="Getting its posting">
+              <div className={styles['postingComing']}>
+                <Skeleton type="label" width="short" />
+                <Skeleton width="long" />
+                <Skeleton />
+                <Skeleton width="medium" />
+              </div>
+            </Loading>
+          </div>
+        )}
+        {posting !== undefined && 'failed' in posting && (
+          <div className={styles['postingFailed']}>
             <Failure
-              error={ERRORS.postingUnread}
+              error={posting.failed === 'here' ? ERRORS.postingUnread : ERRORS.postingUnreached}
               className={styles['problem']}
               step="jobs"
               role="status"
             />
-          ) : (
-            posting.parts.length > 0 && (
-              <div className={styles['detailPosting']}>
-                <WrittenForAnAI planted={planted} read={false} />
-                <PostingView parts={posting.parts} marks={marks} />
-              </div>
-            )
-          ))}
+            {posting.failed === 'there' && (
+              <Button variant="secondary" onPress={again}>
+                Try again
+              </Button>
+            )}
+          </div>
+        )}
+        {hasPosting && (
+          <div className={styles['detailPosting']}>
+            <WrittenForAnAI planted={planted} read={false} />
+            <PostingView parts={parts} marks={marks} />
+          </div>
+        )}
         {atCompany.length > 0 && (
           <section className={styles['more']} aria-labelledby={`${named}-more`}>
             <h3 id={`${named}-more`} className={styles['moreHeading']}>
@@ -332,7 +343,7 @@ export function JobDetail({
         }
       >
         {job !== 'gone' && (
-          <div className={styles['detail']} data-alone={hasPosting || undefined}>
+          <div className={styles['detail']} data-alone={hasPosting || coming || undefined}>
             <div className={styles['detailFit']}>
               <div className={styles['detailMain']}>{fitPart}</div>
             </div>
