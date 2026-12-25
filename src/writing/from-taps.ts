@@ -25,7 +25,100 @@ const LABEL = 120;
 
 /** What the request says of an answer from taps, whose taps are the answer itself. */
 export const FROM_TAPS_WORDS =
-  'What they tapped answers the question: name each one, in sentences, as they’d say it. Say what one was for, where, or how it went only where their own words say so. Where they say nothing of one, naming it is enough: never come back to it with a sentence that says only that they know it or used it too. Never say how well, how often or how long unless their words do. End where their words end: nothing on what they do about something, learned from it or think of it that they didn’t say.';
+  'What they tapped answers the question. Start with one sentence that names all of it, as they’d say it, and set none apart: never which they know best, use most or have really used. Then say only what their own words say: a line that names one is about that one alone, and a line that names none is about all of them. Never say how well, how often or how long unless their words do. End where their words end: nothing on what they do about something, learned from it or think of it that they didn’t say.';
+
+/** Whether some words name a tap, or a line of the resume does, as a word of its own. */
+const names = (words: string, tap: string) => within(compared(flat(words)), compared(flat(tap)));
+
+/**
+ * Words that set one thing above others: "the one I actually use", "I work most with", "I know
+ * best". Not of a part of something or its quality: "most of the channel", "the best route".
+ */
+const APART =
+  /\b(?:the (?:only |main )?ones? (?:that |which )?I|most(?! of\b)|mostly|mainly|(?<!\b(?:the|a|my|our|its|their) )best|actually)\b/gi;
+
+/** Where a sentence turns from what it said, so each side is read alone. */
+const TURNS = /;|\b(?:but|though|although|while|whereas)\b/i;
+
+/** Where a part says more of the thing just named: ", which I use most", ", the one I know best". */
+const OF_THE_LAST = /^\s*(?:which|the (?:only |main )?one)\b/i;
+
+/** Whether a part's last words are a tap. */
+const endsOnOne = (part: string, taps: readonly string[]) =>
+  taps.some((tap) => compared(part).trimEnd().endsWith(compared(tap)));
+
+/** A sentence's parts, split where it turns and at its commas, but for those of a list of taps. */
+function partsOf(sentence: string, taps: readonly string[]): string[] {
+  const startsOnOne = (part: string) =>
+    taps.some((tap) =>
+      compared(part)
+        .replace(/^\s*(?:(?:and|or)\s+)?/, '')
+        .startsWith(compared(tap)),
+    );
+  return sentence.split(TURNS).flatMap((side) =>
+    side.split(',').reduce<string[]>((parts, part) => {
+      const last = parts.at(-1);
+      return last !== undefined && endsOnOne(last, taps) && startsOnOne(part)
+        ? [...parts.slice(0, -1), `${last},${part}`]
+        : [...parts, part];
+    }, []),
+  );
+}
+
+/**
+ * Whether a sentence sets one of their taps above the others, in words `theirs` don't have, as they
+ * never did: "the one I actually use is Tidewater". Not where it's said of them all ("the ones I
+ * know best are Tidewater and Kelpscript"), or of something else ("most of my crossings").
+ */
+export function setsApart(sentence: string, taps: readonly string[], theirs: string): boolean {
+  const namesOnlySome = (words: string) => {
+    const named = taps.filter((tap) => names(words, tap)).length;
+    return named > 0 && named < taps.length;
+  };
+  return partsOf(sentence, taps).some((part, at, parts) => {
+    const ofTheLast =
+      taps.length > 1 && OF_THE_LAST.test(part) && endsOnOne(parts[at - 1] ?? '', taps);
+    return [...part.matchAll(APART)]
+      .filter(([words]) => !names(theirs, words))
+      .some(
+        ({ 0: words, index }) =>
+          ofTheLast || namesOnlySome(part) || namesOnlySome(part.slice(index + words.length)),
+      );
+  });
+}
+
+/**
+ * "I haven't said much about how I used it", "I don't have anything specific to share", "nothing more
+ * to add": the person speaking, of what they've said here.
+ */
+const UNSAID: readonly RegExp[] = [
+  /\bI (?:haven['’]t|have not|didn['’]t|did not) (?:really |actually )?(?:said|say|mentioned|mention|told you|tell you)\b/i,
+  /\bI (?:don['’]t|do not) (?:really |actually )?have (?:much|anything|more|a lot)\b[^.!?]*\bto (?:say|tell|share|add)\b/i,
+  /\bnothing (?:much |more |else |specific )*to (?:say|tell|share|add)\b/i,
+];
+
+/** Whether a sentence tells the employer there's something they haven't said. */
+export const leavesUnsaid = (sentence: string): boolean =>
+  UNSAID.some((pattern) => pattern.test(sentence));
+
+/**
+ * The taps nothing is said of, neither in what they typed nor on their resume, which an answer can
+ * only name. None where a line names no tap: it's what they typed under them all.
+ */
+export function onlyNamed({ taps, words }: Pick<Told, 'taps' | 'words'>): string[] {
+  const lines = words.split('\n').filter((line) => line.trim() !== '');
+  if (lines.some((line) => !taps.some((tap) => names(line, tap)))) return [];
+  return taps.filter((tap) => !names(words, tap));
+}
+
+/** What the request says of an answer from these taps: the ones it can only name, by name. */
+export function fromTapsWords(entry: Pick<Told, 'taps' | 'words'>): string {
+  const named = onlyNamed(entry);
+  if (named.length === 0) return FROM_TAPS_WORDS;
+  return named.length === entry.taps.length
+    ? `${FROM_TAPS_WORDS} They say nothing more of any of them, so that first sentence is the whole answer.`
+    : `${FROM_TAPS_WORDS} They say nothing more of ${named.join(' or ')}: that belongs in the first sentence and nowhere else, not even to say there’s no more to tell.`;
+}
 
 /** The entry an answer is written from, of what they tapped and typed, and the lines naming it. */
 export function fromTaps(
@@ -33,9 +126,8 @@ export function fromTaps(
   words: string,
   profile: Profile | undefined,
 ): Told {
-  const names = tapped.map((tap) => compared(flat(tap)));
   // A line that names one itself: a job's title that does says nothing of the lines under it.
-  const naming = (line: string) => names.some((name) => within(compared(flat(line)), name));
+  const naming = (line: string) => tapped.some((tap) => names(line, tap));
   const lines = profile === undefined ? [] : datedLines(profile, naming).slice(0, MOST_LINES);
   return BankEntry.parse({
     id: `${TAPPED}${tapped.join(', ')}`,

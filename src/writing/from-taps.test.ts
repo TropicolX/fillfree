@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { Profile } from '../profiles/profile';
-import { FROM_TAPS_WORDS, fromTaps, isFromTaps } from './from-taps';
+import { FROM_TAPS_WORDS, fromTaps, isFromTaps, onlyNamed, setsApart } from './from-taps';
 import { fromResume, isFromResume } from './from-resume';
 import { asksFit, writeTask, type Answering } from './write';
 import { scriptedProvider } from '../ai/scripted-provider';
+import { writeAnswer } from './checked';
+import type { Ask } from './rewrite';
 
 /* An answer from what they tapped (DESIGN 6, "Taps on a question's own card"), for a made-up pilot. */
 
@@ -109,5 +111,118 @@ describe('an answer from what they tapped', () => {
 
     const note = { ...entry, id: 'how-1' };
     expect(await requested({ question: QUESTION, entry: note })).not.toContain(FROM_TAPS_WORDS);
+  });
+
+  it('says which taps nothing is said of, to be named once and no more', async () => {
+    const some = fromTaps(['Tidewater', 'Kelpscript', 'Seamark'], '', RESUME);
+    expect(onlyNamed(some)).toEqual(['Kelpscript', 'Seamark']);
+    expect(await requested({ question: QUESTION, entry: some })).toContain(
+      'They say nothing more of Kelpscript or Seamark: that belongs in the first sentence',
+    );
+
+    const none = fromTaps(['Kelpscript', 'Seamark'], '', RESUME);
+    expect(onlyNamed(none)).toEqual(['Kelpscript', 'Seamark']);
+    expect(await requested({ question: QUESTION, entry: none })).toContain(
+      'that first sentence is the whole answer',
+    );
+
+    // Typed under them all, naming none: it's said of every one.
+    const all = fromTaps(['Tidewater', 'Kelpscript'], 'planning the night crossings', RESUME);
+    expect(onlyNamed(all)).toEqual([]);
+    expect(await requested({ question: QUESTION, entry: all })).not.toContain(
+      'They say nothing more',
+    );
+  });
+});
+
+describe('what an answer from their taps adds of its own', () => {
+  const NAMED = 'I’ve worked with Tidewater and Kelpscript.';
+
+  /** The answer their AI wrote from the two, once checked, and what it was asked to rewrite. */
+  async function told(second: string, rewrite: string, words = '', first = NAMED) {
+    const provider = scriptedProvider([
+      { value: { parts: [`${first} ${second}`] } },
+      { value: { sentences: [rewrite] } },
+    ]);
+    const ask: Ask = async (task) => (await task.run(provider)).value;
+    const entry = fromTaps(['Tidewater', 'Kelpscript'], words, RESUME);
+    const answer = await writeAnswer({ question: QUESTION, entry }, ask);
+    return {
+      answer: answer?.ok === true ? answer.words : answer?.why,
+      rewrote: provider.requests[1]?.messages.map(({ content }) => content).join('\n'),
+    };
+  }
+
+  it('sets none apart from the others: a sentence that does is written again', async () => {
+    const plain = 'I drew the winter channel in Tidewater.';
+    const { answer, rewrote } = await told(
+      'The one I’ve actually used is Tidewater, for the winter channel.',
+      plain,
+    );
+
+    expect(rewrote).toContain('sets one of the things they named above the others');
+    expect(answer).toBe(`${NAMED} ${plain}`);
+  });
+
+  it.each([
+    'I’ve worked with Tidewater and Kelpscript, though the one I actually use is Tidewater.',
+    'I’ve worked with Kelpscript and Tidewater, and I use Tidewater most.',
+    'I’ve worked with Kelpscript and Tidewater, mostly Tidewater.',
+    'I’ve worked with Kelpscript and Tidewater, which I use most.',
+  ])('names them all in its first sentence and sets one apart there: %s', async (first) => {
+    const drawn = 'I drew the winter channel in Tidewater.';
+    const { answer, rewrote } = await told(drawn, NAMED, '', first);
+
+    expect(rewrote).toContain('sets one of the things they named above the others');
+    expect(answer).toBe(`${NAMED} ${drawn}`);
+  });
+
+  it('takes a list of them as one, whatever its commas', () => {
+    const taps = ['Tidewater', 'Kelpscript', 'Seamark'];
+    for (const words of [
+      'The ones I know best are Tidewater, Kelpscript, and Seamark.',
+      'Tidewater, Kelpscript and Seamark are what I use most, for the winter channel.',
+    ])
+      expect(setsApart(words, taps, ''), words).toBe(false);
+    expect(setsApart('I use Tidewater most, then Kelpscript and Seamark.', taps, '')).toBe(true);
+    // The only one tapped has none to be set above.
+    expect(setsApart('I use Tidewater, which I know best.', ['Tidewater'], '')).toBe(false);
+  });
+
+  it('keeps the sentence where its rewrite sets one apart still', async () => {
+    const apart = 'I work mostly in Tidewater, for the winter channel.';
+    const { answer } = await told(apart, 'Tidewater is what I use most, for the winter channel.');
+    expect(answer).toBe(`${NAMED} ${apart}`);
+  });
+
+  it('never says there’s something they haven’t said', async () => {
+    const plain = 'I know Kelpscript.';
+    const { answer, rewrote } = await told(
+      'I also know Kelpscript, though I haven’t said much about how I used it.',
+      plain,
+    );
+
+    expect(rewrote).toContain('there’s something they haven’t said');
+    expect(answer).toBe(`${NAMED} ${plain}`);
+  });
+
+  it.each([
+    'I don’t wait to tell the crew when the tide turns in Tidewater.',
+    'I never sail a route I don’t have notes to add to in Kelpscript.',
+    'Nothing goes out until the harbour master is told.',
+    'Most of my crossings were at night.',
+    'I actually started on paper charts, which I still like best.',
+    'I planned the best route for the winter channel in Tidewater.',
+    'I drew most of the winter channel in Tidewater.',
+  ])('leaves a sentence of their work that only sounds like it: %s', async (work) => {
+    expect(await told(work, '')).toEqual({ answer: `${NAMED} ${work}`, rewrote: undefined });
+  });
+
+  it('is left as it is where they said so themselves, or where it’s said of them all', async () => {
+    const own = await told('I use Tidewater most.', '', 'Tidewater is the one I use most');
+    expect(own).toEqual({ answer: `${NAMED} I use Tidewater most.`, rewrote: undefined });
+
+    const both = 'Tidewater and Kelpscript are the ones I know best.';
+    expect(await told(both, '')).toEqual({ answer: `${NAMED} ${both}`, rewrote: undefined });
   });
 });
