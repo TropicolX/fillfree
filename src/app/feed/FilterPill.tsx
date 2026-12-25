@@ -6,7 +6,6 @@ import {
   Select,
   SelectValue,
 } from 'react-aria-components';
-import { LIST_HEIGHT } from '../../ui/components/Select';
 import select from '../../ui/components/select.module.css';
 import styles from './search.module.css';
 
@@ -65,7 +64,7 @@ export function FilterPill<T extends string>({
 /** A pill's floating list, under it, the chosen choice bold with a check. */
 export function PillList({ items }: { items: readonly { id: string; label: string }[] }) {
   return (
-    <Popover className={styles['popover']} placement="bottom start" maxHeight={LIST_HEIGHT}>
+    <Popover className={styles['popover']} placement="bottom start">
       <ListBox className={select['list']} items={items}>
         {(option) => (
           <ListBoxItem id={option.id} className={select['item']} textValue={option.label}>
