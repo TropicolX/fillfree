@@ -1332,6 +1332,53 @@ it('fades up a part at once, from nothing, for what moved or went in another fra
   expect(row('New')?.getAnimations()[0]?.effect?.getTiming().delay).toBe(0);
 });
 
+it('takes a part to a frame at its scope’s foot from where it was drawn, though the scope is shorter now', async () => {
+  await withMotion();
+  const host = document.createElement('div');
+  // The frame keeps to the scope's foot, wherever that is.
+  const style = document.createElement('style');
+  style.textContent = '.zz-column { display: flex; flex-direction: column; }';
+  document.body.append(style, host);
+  const shown = createRoot(host);
+  root = shown;
+  const rowsOf = (rows: readonly string[]) =>
+    rows.map((row) =>
+      createElement('p', { key: row, 'data-glide': row, style: { height: 40, margin: 0 } }, row),
+    );
+  const show = async (rows: readonly string[], atFoot: readonly string[]) => {
+    flushSync(() => {
+      shown.render(
+        createElement(GlideScope, {
+          ready: true,
+          className: 'zz-column',
+          children: [
+            createElement('div', { key: 'rows' }, rowsOf(rows)),
+            createElement(
+              'div',
+              { key: 'foot', 'data-glide-frame': true, style: { height: 40, marginTop: 'auto' } },
+              rowsOf(atFoot),
+            ),
+          ],
+        }),
+      );
+    });
+    await Promise.resolve();
+  };
+  const three = () => [...host.querySelectorAll('p')].find((each) => each.textContent === 'Three');
+  await show(['One', 'Two', 'Three'], []);
+  const from = three()?.getBoundingClientRect().top ?? NaN;
+
+  press();
+  await show(['One', 'Two'], ['Three']);
+
+  const [glide] = three()?.getAnimations() ?? [];
+  glide?.pause();
+  if (glide !== undefined) glide.currentTime = 0;
+  expect(three()?.getBoundingClientRect().top).toBeCloseTo(from, 0);
+  // Its place is 40px under where it was: the scope is held as tall as it was.
+  expect(starts(three())).toEqual([{ transform: 'translate(0px, -40px)', opacity: undefined }]);
+});
+
 it('comes back to its frame at once at its own width, from a narrower part', async () => {
   await withMotion();
   const { show, row } = frames();
