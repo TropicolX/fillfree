@@ -5,6 +5,7 @@ import { numbersIn } from '../questions/facts';
 import { languageOf, type Language } from '../questions/language';
 import { claiming, claimsIn, claimsOf } from './claims';
 import { OPENING_WORDS, opensLike, withOpening } from './openings';
+import { isFromTaps, leavesUnsaid, namesAll, setsApart } from './from-taps';
 import { leftAsNow } from './still-there';
 import {
   alsoTripped,
@@ -67,6 +68,10 @@ const WHY_WORDS: Readonly<Record<TellTale, string>> = {
     'tells a job they’ve left as if they’re still there: say what they did there in the past tense',
   'fillfree named':
     'names fillfree or what they tapped on it, which the employer never sees: say what drew them or what they did, not how they told fillfree',
+  'one set apart':
+    'sets one of the things they named above the others, which they never did: say only what they did with it',
+  'more left unsaid':
+    'tells the employer there’s something they haven’t said: leave that out, and keep the rest',
 };
 
 /**
@@ -205,6 +210,8 @@ function stands(
   if (claimsIn(words, `${sentence}\n${theirs}`).length > 0) return false;
   // Nothing it drops that the sentence said: its numbers and its names.
   const kept = new Set([...numbersIn(words), ...plainWords(words)]);
+  // "The one I use most" gives no number, and goes with what set it apart.
+  if (why.includes('one set apart')) kept.add('1');
   if ([...said, ...namesIn(sentence)].some((each) => !kept.has(each))) return false;
   // Nothing that trips, alone or back in the answer: a spaced dash or a list of three counts only
   // where the answer has two or more, so a rewrite keeps one only where its sentence had it and
@@ -216,6 +223,9 @@ function stands(
   if (opensLike(words, avoid)) return false;
   // A claim beyond theirs is gone, whoever the rewrite says made it.
   if (why.includes('a stronger claim') && claimsIn(words, theirs).length > 0) return false;
+  // Nor does it still set one apart, or say something's unsaid.
+  if (why.includes('one set apart') && setsApart(words, theirs)) return false;
+  if (why.includes('more left unsaid') && leavesUnsaid(words)) return false;
   return tellTalesIn(words, theirs, asked).length === 0;
 }
 
@@ -270,6 +280,24 @@ export const theirsIn = (answering: Answering): string => {
 const evened = (words: string): string =>
   words.toLowerCase().replace(/’/g, "'").replace(/\s+/g, ' ').trim();
 
+/** The sentences that tripped, with those only an answer from their taps trips for. */
+function withTapsTripped(
+  tripped: readonly Tripped[],
+  draft: string,
+  answering: Answering,
+): Tripped[] {
+  const { entry } = answering;
+  const sentences = sentencesOf(draft);
+  const apart = sentences.filter(
+    ({ words }) => setsApart(words, entry.words) && !namesAll(words, entry.taps),
+  );
+  return alsoTripped(
+    alsoTripped(tripped, apart, 'one set apart'),
+    sentences.filter(({ words }) => leavesUnsaid(words)),
+    'more left unsaid',
+  );
+}
+
 /**
  * A draft without its tell-tales (SPEC 4.14): where a sentence trips, one light request rewrites
  * those that do, and nothing is sent where none does; where the request fails, code mends them.
@@ -292,7 +320,8 @@ export async function withoutTellTales(
   const claimed = alsoTripped(opened, claiming(draft, theirs), 'a stronger claim').filter(
     ({ words }) => !own.includes(evened(words)),
   );
-  const tripped = alsoTripped(claimed, leftAsNow(draft, answering), 'a job left, told as now');
+  const left = alsoTripped(claimed, leftAsNow(draft, answering), 'a job left, told as now');
+  const tripped = isFromTaps(answering.entry) ? withTapsTripped(left, draft, answering) : left;
   if (tripped.length === 0) return draft;
   const rewrites = await ask(rewriteTask(draft, tripped, theirs)).catch(() => undefined);
   return withRewrites(draft, tripped, rewrites?.sentences, theirs, openings, asked);
