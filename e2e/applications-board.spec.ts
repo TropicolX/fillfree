@@ -415,16 +415,16 @@ test('a weekly goal set in the page’s head counts this week’s sent, and is k
   await putRecord(page, 'fillfree', 'records', record('r6', { title: 'Harbour Pilot' }));
   await page.reload();
   const head = page.locator('main header').first();
-  await expect(head.getByText('1 sent this week')).toBeVisible();
+  await expect(head.getByText('1 sent so far, this week')).toBeVisible();
 
   await head.getByRole('button', { name: 'Set a weekly goal' }).click();
   await page.keyboard.type('5');
   await page.keyboard.press('Enter');
-  await expect(head.getByText('1 of 5 sent this week')).toBeVisible();
+  await expect(head.getByText('1 sent so far, 1 of 5 this week')).toBeVisible();
   await expect.poll(() => storedSetting(page, 'weeklyGoal')).toBe(5);
 
   await page.reload();
-  await expect(head.getByText('1 of 5 sent this week')).toBeVisible();
+  await expect(head.getByText('1 sent so far, 1 of 5 this week')).toBeVisible();
 
   // The Jobs head says the same week, where the week's applications start.
   await putRecord(page, 'fillfree', 'jobs', {
@@ -445,7 +445,7 @@ test('a weekly goal set in the page’s head counts this week’s sent, and is k
     .getByRole('link', { name: 'Jobs' })
     .click();
   await expect(head.getByRole('heading', { name: 'Jobs' })).toBeVisible();
-  await expect(head.getByText('1 of 5 sent this week')).toBeVisible();
+  await expect(head.getByText('1 sent so far, 1 of 5 this week')).toBeVisible();
 });
 
 test('an application added by hand from the empty page is on the board, kept, and its page has its stage', async ({

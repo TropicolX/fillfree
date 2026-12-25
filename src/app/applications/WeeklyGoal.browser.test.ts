@@ -115,12 +115,17 @@ describe('the weekly goal in the Applications head', () => {
   it('with none set, offers one ending the week’s line, and sets it in its place', async () => {
     const { keeps } = show(null);
 
-    await expect.element(week('2 sent this week')).toBeVisible();
+    await expect.element(week('2 this week')).toBeVisible();
     const set = head().getByRole('button', { name: 'Set a weekly goal' });
-    // On the week's line, in its size, as it's about the week; not among the ways.
-    expect(week('2 sent this week').element().parentElement?.contains(set.element())).toBe(true);
+    // Under the week's words, in their size, as it's about the week; not among the ways.
+    const said = week('2 this week').element().closest('p');
+    expect(said?.nextElementSibling).toBe(set.element());
+    expect(set.element().getBoundingClientRect().left).toBeCloseTo(
+      said?.getBoundingClientRect().left ?? 0,
+      0,
+    );
     expect(getComputedStyle(set.element()).fontSize).toBe(
-      getComputedStyle(week('2 sent this week').element()).fontSize,
+      getComputedStyle(week('2 this week').element()).fontSize,
     );
     await userEvent.click(set);
     await expect.element(field()).toHaveFocus();
@@ -128,12 +133,12 @@ describe('the weekly goal in the Applications head', () => {
       .element(field())
       .toHaveAccessibleDescription('How many you’d like to send. You can change it any time.');
     // The form stands in the week's place, with nothing to remove yet; the ways stay.
-    expect(week('2 sent this week').elements()).toHaveLength(0);
+    expect(week('2 this week').elements()).toHaveLength(0);
     await expect.element(head().getByRole('button', { name: 'Add an application' })).toBeVisible();
     expect(head().getByRole('button', { name: 'Remove goal' }).elements()).toHaveLength(0);
     await userEvent.keyboard('10{Enter}');
 
-    await expect.element(week('2 of 10 sent this week')).toBeVisible();
+    await expect.element(week('2 of 10 this week')).toBeVisible();
     expect(keeps).toEqual([10]);
     await expect.element(head().getByRole('button', { name: 'Change the goal' })).toHaveFocus();
     expect(field().elements()).toHaveLength(0);
@@ -158,7 +163,7 @@ describe('the weekly goal in the Applications head', () => {
   it('counts this week’s sent applications against it, the bar filled to the share', async () => {
     show(10);
 
-    await expect.element(week('2 of 10 sent this week')).toBeVisible();
+    await expect.element(week('2 of 10 this week')).toBeVisible();
     // A segment a sent application to make: the first two filled.
     expect(segments()).toEqual(['done', 'done', ...Array<string>(8).fill('upcoming')]);
     expect(sentence()).not.toMatch(/Goal met/);
@@ -176,19 +181,19 @@ describe('the weekly goal in the Applications head', () => {
   it('says the goal met in the week’s words, and past it, every segment filled', async () => {
     show(2);
 
-    await expect.element(week('Goal met: 2 of 2 sent this week')).toBeVisible();
+    await expect.element(week('2 of 2 this week, goal met')).toBeVisible();
     expect(segments()).toEqual(['done', 'done']);
     root?.unmount();
     show(1);
 
-    await expect.element(week('Goal met: 2 of 1 sent this week')).toBeVisible();
+    await expect.element(week('2 of 1 this week, goal met')).toBeVisible();
     expect(segments()).toEqual(['done']);
   });
 
   it('draws a goal past 15 as one bar filled to its share, as segments that thin don’t read', async () => {
     show(40);
 
-    await expect.element(week('2 of 40 sent this week')).toBeVisible();
+    await expect.element(week('2 of 40 this week')).toBeVisible();
     expect(segments()).toEqual([]);
     const share = head().element().querySelector<HTMLElement>('[style*="--share"]');
     expect(share?.style.getPropertyValue('--share')).toBe('5%');
@@ -201,12 +206,12 @@ describe('the weekly goal in the Applications head', () => {
     await expect.element(field()).toHaveValue('10');
     await userEvent.fill(field(), '5');
     await userEvent.click(head().getByRole('button', { name: 'Save goal' }));
-    await expect.element(week('2 of 5 sent this week')).toBeVisible();
+    await expect.element(week('2 of 5 this week')).toBeVisible();
 
     await userEvent.click(head().getByRole('button', { name: 'Change the goal' }));
     await userEvent.click(head().getByRole('button', { name: 'Remove goal' }));
     await expect.element(head().getByRole('button', { name: 'Set a weekly goal' })).toHaveFocus();
-    await expect.element(week('2 sent this week')).toBeVisible();
+    await expect.element(week('2 this week')).toBeVisible();
     expect(keeps).toEqual([5, null]);
   });
 
@@ -236,7 +241,7 @@ describe('the weekly goal in the Applications head', () => {
     await userEvent.fill(field(), '40');
     await userEvent.keyboard('{Escape}');
     await expect.element(head().getByRole('button', { name: 'Change the goal' })).toHaveFocus();
-    await expect.element(week('2 of 10 sent this week')).toBeVisible();
+    await expect.element(week('2 of 10 this week')).toBeVisible();
 
     await userEvent.click(head().getByRole('button', { name: 'Change the goal' }));
     await userEvent.click(head().getByRole('button', { name: 'Cancel' }));
@@ -266,7 +271,7 @@ describe('the weekly goal in the Applications head', () => {
     const logged = logs();
     show(new Error('DatabaseClosedError: the database is closed'));
 
-    await expect.element(week('2 sent this week')).toBeVisible();
+    await expect.element(week('2 this week')).toBeVisible();
     expect(logged.map(({ message }) => message)).toEqual([
       'Applications: the weekly goal couldn’t be read',
     ]);
@@ -282,7 +287,7 @@ describe('the weekly goal in the Applications head', () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(
       head()
-        .getByText(/sent this week|in play/)
+        .getByText(/this week|in play/)
         .elements(),
     ).toHaveLength(0);
   });

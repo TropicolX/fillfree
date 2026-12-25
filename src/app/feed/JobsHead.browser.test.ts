@@ -1,9 +1,10 @@
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 import { page } from 'vitest/browser';
 import { Job } from '../../jobs/job';
+import '../../ui/fonts.css';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { FitScores, type FitInUse, type PostingsOf } from './fit-scores';
@@ -104,6 +105,11 @@ const segments = () =>
   [...head().element().querySelectorAll('[data-state]')].map((each) =>
     each.getAttribute('data-state'),
   );
+
+/** What it says of the week, as it's read out. */
+const said = () =>
+  [...head().element().querySelectorAll('p')].find((each) => each.textContent.includes('week'))
+    ?.textContent;
 
 describe('the Jobs page’s head', () => {
   it('says how many of the jobs read fit well, out of how many, from how many boards', async () => {
@@ -232,17 +238,54 @@ describe('the Jobs page’s head', () => {
       .toMatchTextContent(/^Jobs1 fits you well\..*Since Monday: 3 new jobs\.$/u);
   });
 
-  it('says the week’s sent applications under its sentence, with the goal’s bar', async () => {
+  it('says how many were ever sent and the week’s under its sentence, with the goal’s bar', async () => {
     const kept = { j1: 'Tidal modelling', j2: 'Sonar mapping' };
-    await show([onTwo, job(2)], kept, fitOf(), { sent: 2, goal: 5 });
-    await expect.element(head().getByText('2 of 5 sent this week', { exact: true })).toBeVisible();
+    await show([onTwo, job(2)], kept, fitOf(), { sent: 2, total: 14, goal: 5 });
+    await expect.element(head().getByText('2 of 5 this week', { exact: true })).toBeVisible();
+    expect(said()).toBe('14 sent so far, 2 of 5 this week');
     expect(segments()).toEqual(['done', 'done', 'upcoming', 'upcoming', 'upcoming']);
     // Under the sentence, not in it.
     const sentence = head()
       .getByText(/^Of 2 jobs/)
       .element();
-    const week = head().getByText('2 of 5 sent this week').element();
-    expect(week.getBoundingClientRect().top).toBeGreaterThan(sentence.getBoundingClientRect().top);
+    const week = head().getByText('2 of 5 this week').element();
+    expect(week.getBoundingClientRect().top).toBeGreaterThan(
+      sentence.getBoundingClientRect().bottom,
+    );
+  });
+
+  it('has them at its end where there’s room, how many as a figure, and is as tall without', async () => {
+    onTestFinished(() => page.viewport(414, 896));
+    await page.viewport(1280, 900);
+    const kept = { j1: 'Tidal modelling', j2: 'Sonar mapping' };
+    const days = { sent: [0, 0, 0, 0, 0, 0, 0], today: 2, firstDay: 1 };
+    await show([onTwo, job(2)], kept, fitOf());
+    await expect.element(head().getByText(/^Of 2 jobs/u)).toBeVisible();
+    const tall = head().element().getBoundingClientRect().height;
+    root?.unmount();
+    document.body.replaceChildren();
+
+    await show([onTwo, job(2)], kept, fitOf(), { sent: 0, total: 14, goal: null, days });
+    const now = head().getByText('none yet this week', { exact: true });
+    await expect.element(now).toBeVisible();
+    expect(head().element().getBoundingClientRect().height).toBe(tall);
+    const box = (words: string | RegExp) =>
+      head().getByText(words, { exact: true }).element().getBoundingClientRect();
+    // Beside the sentence, over the search: how many, the days, then the week.
+    const [figure, week] = [box('14'), box('none yet this week')];
+    const bar = head().element().querySelector('[data-state]')?.getBoundingClientRect();
+    if (bar === undefined) throw new Error('No days.');
+    expect(figure.left).toBeGreaterThan(box(/^Of 2 jobs/u).right);
+    expect(bar.top).toBeGreaterThanOrEqual(figure.bottom);
+    expect(week.top).toBeGreaterThanOrEqual(bar.bottom);
+    expect([bar.left, week.left].map(Math.round)).toEqual(
+      [figure.left, figure.left].map(Math.round),
+    );
+    const search = head().getByRole('search').element().getBoundingClientRect();
+    expect(search.top).toBeGreaterThanOrEqual(week.bottom);
+    // On a line of its own it starts one, and it's still heard as it's written.
+    expect(getComputedStyle(now.element(), '::first-letter').textTransform).toBe('uppercase');
+    expect(said()).toBe('14 sent so far, none yet this week');
   });
 
   it('says what came since the last visit on a line under its sentence, scored or not', async () => {
@@ -256,7 +299,7 @@ describe('the Jobs page’s head', () => {
     };
     const kept = { j1: 'Tidal modelling', j2: 'Sonar mapping' };
     for (const fit of [fitOf(), undefined]) {
-      await show([onTwo, job(2)], kept, fit, { sent: 0, goal: 5 }, since);
+      await show([onTwo, job(2)], kept, fit, { sent: 0, total: 0, goal: 5 }, since);
       const lead = head().getByText('Since yesterday:', { exact: true });
       await expect.element(lead).toBeVisible();
       const line = lead.element().parentElement;
@@ -292,6 +335,7 @@ describe('the Jobs page’s head', () => {
   it('says none has gone yet where none was sent, and with no goal draws the week’s days', async () => {
     await show([job(2)], {}, undefined, {
       sent: 0,
+      total: 0,
       goal: null,
       days: { sent: [0, 0, 0, 0, 0, 0, 0], today: 2, firstDay: 1 },
     });

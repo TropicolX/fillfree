@@ -18,7 +18,7 @@ import brand from '../ui/components/brand-fields.module.css';
 import { withMotion } from '../ui/browser-test-motion';
 import { Button } from '../ui/components/Button';
 import styles from './page-head.module.css';
-import { HeadWays, PageHead } from './PageHead';
+import { HeadWays, PageBody, PageFrameContext, PageHead } from './PageHead';
 
 /* A working page's head: the full head and the band, and its ways to start as the head draws them. */
 
@@ -347,5 +347,34 @@ describe('a head’s week', () => {
       ['', 'upcoming', false],
       ['', 'upcoming', false],
     ]);
+  });
+});
+
+describe('a page’s body', () => {
+  it('tells the notice at its top whether the page has anything on it yet', async () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    root = createRoot(host);
+    const show = (empty?: boolean) => {
+      flushSync(() => {
+        root?.render(
+          createElement(
+            PageFrameContext.Provider,
+            {
+              value: {
+                heading: null,
+                title: () => () => undefined,
+                notice: (nothing) => (nothing ? 'All six steps' : 'One line'),
+              },
+            },
+            createElement(PageBody, empty === undefined ? null : { empty }, ' over the page'),
+          ),
+        );
+      });
+    };
+    show(true);
+    await expect.element(page.getByText('All six steps over the page')).toBeVisible();
+    show();
+    await expect.element(page.getByText('One line over the page')).toBeVisible();
   });
 });

@@ -236,6 +236,7 @@
     position: relative;
     flex: 0 0 var(--head-bar-width);
     flex-flow: column nowrap;
+    gap: var(--space-1-5);
     align-items: stretch;
     align-self: center;
     margin-block-start: 0;

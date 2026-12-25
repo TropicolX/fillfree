@@ -401,7 +401,7 @@ describe('one thing’s page', () => {
       step === 2 && createElement('div', { hidden: true }, createElement(Title, null, 'Kept')),
     );
   }
-  function showJob(notice?: ReactNode) {
+  function showJob(notice?: () => ReactNode) {
     location.hash = '#/applications';
     const pages = Object.fromEntries(
       ROUTES.map((each) => [each, each === 'jobs' ? createElement(Job) : null]),
@@ -410,12 +410,14 @@ describe('one thing’s page', () => {
     document.body.append(host);
     root = createRoot(host);
     flushSync(() => {
-      root?.render(createElement(Shell, { pages, fresh: counting(0).fresh, notice }));
+      root?.render(
+        createElement(Shell, { pages, fresh: counting(0).fresh, ...(notice && { notice }) }),
+      );
     });
   }
 
   it('says the page’s name, draws none of it, and shows no notice over the thing', async () => {
-    showJob(createElement('p', null, 'Finish setting up'));
+    showJob(() => createElement('p', null, 'Finish setting up'));
     location.hash = '#/jobs';
     const named = page.getByRole('heading', { level: 1, name: 'Jobs' });
     await expect.element(named).toBeInTheDocument();

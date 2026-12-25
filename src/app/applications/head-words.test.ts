@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { Card } from './board';
-import { countedOf, nextWords, offerSentence, offerWords, weekWords } from './head-words';
+import {
+  countedOf,
+  nextWords,
+  offerSentence,
+  offerWords,
+  sentSoFar,
+  weekAfterTotal,
+  weekWords,
+} from './head-words';
 
 /* A made-up deck officer's applications, as the Applications head speaks of them. */
 
@@ -57,6 +65,30 @@ describe('the Applications head’s words', () => {
       counted: 'withdrawn',
       count: 2,
     });
+  });
+
+  it('counts every one ever sent, whatever became of it', () => {
+    expect(
+      sentSoFar([at('saved'), at('saved', true), at('applied'), at('rejected'), at('withdrawn')]),
+    ).toBe(3);
+    expect(sentSoFar([])).toBe(0);
+  });
+
+  it('goes on from how many were ever sent to the week', () => {
+    const said = (total: number, sent: number, goal: number | null) => {
+      const parts = weekAfterTotal(total, sent, goal, 'en-GB');
+      return typeof parts === 'string'
+        ? parts
+        : `${parts.before}${String(parts.sent)}${parts.after}`;
+    };
+    expect(said(14, 0, null)).toBe('none yet this week');
+    expect(said(14, 2, null)).toBe('2 this week');
+    // Said twice, the same number says nothing.
+    expect(said(2, 2, null)).toBe('all this week');
+    expect(said(1, 1, null)).toBe('this week');
+    expect(said(14, 0, 10)).toBe('0 of 10 this week');
+    expect(said(14, 2, 10)).toBe('2 of 10 this week');
+    expect(said(14, 11, 10)).toBe('11 of 10 this week, goal met');
   });
 
   it('says the week against the goal, and when it’s met', () => {

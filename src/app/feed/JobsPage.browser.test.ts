@@ -2505,7 +2505,7 @@ describe('the feed’s head', () => {
       weeklyGoal: { read: () => Promise.resolve(3), keep: () => Promise.resolve() },
     });
     const head = page.getByRole('banner');
-    await expect.element(head.getByText('1 of 3 sent this week', { exact: true })).toBeVisible();
+    await expect.element(head.getByText('1 of 3 this week', { exact: true })).toBeVisible();
   });
 });
 

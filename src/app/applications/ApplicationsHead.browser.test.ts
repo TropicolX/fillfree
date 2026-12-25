@@ -80,13 +80,13 @@ describe('the Applications head', () => {
       '3 in play.',
       // Due the day after: said as tomorrow, as an interview beside it would be.
       'Next: Follow up about the role. Due tomorrow.',
-      '2 sent this week',
+      '3 sent so far, 2 this week',
       'Add an application',
       'Import a CSV',
     ]);
     // The number is the thing: on the highlighter, the line's only painted words.
     // The figure is a tally's, which can move; the highlighter holds it and nothing else.
-    const marked = head().getByText('3', { exact: true }).element().parentElement;
+    const marked = head().getByText('3', { exact: true }).first().element().parentElement;
     expect(marked?.textContent).toBe('3');
     expect(marked && getComputedStyle(marked).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
   });
@@ -97,7 +97,7 @@ describe('the Applications head', () => {
     expect(words()).toEqual([
       '1 in play.',
       'Sent and still open, from Applied to Offer.',
-      'None sent yet this week',
+      '1 sent so far, none yet this week',
       'Add an application',
       'Import a CSV',
     ]);
@@ -113,7 +113,7 @@ describe('the Applications head', () => {
         tally.getAttribute('data-was'),
       ]);
     await expect.element(page.getByText('1 in play.')).toBeVisible();
-    await expect.element(page.getByText('1 sent this week')).toBeVisible();
+    expect(words()).toContain('1 sent so far, this week');
     expect(moving()).toEqual([]);
 
     flushSync(() => {
@@ -125,7 +125,7 @@ describe('the Applications head', () => {
       );
     });
     await expect.element(page.getByText('2 in play.')).toBeVisible();
-    await expect.element(page.getByText('2 sent this week')).toBeVisible();
+    expect(words()).toContain('2 sent so far, all this week');
     expect(moving()).toEqual([
       ['up', '1'],
       ['up', '1'],
@@ -207,7 +207,8 @@ describe('the Applications head', () => {
 
   it('draws the week’s days without a goal, a day done for each day one went', async () => {
     show([card('a1', NOW - 60 * 60 * 1000), card('a3', LAST_WEEK), card('a4', undefined)]);
-    await expect.element(head().getByText('1 sent this week')).toBeVisible();
+    await expect.element(head().getByText('2 in play.')).toBeVisible();
+    expect(words()).toContain('2 sent so far, 1 this week');
     const days = [...head().element().querySelectorAll('[data-state]')];
     expect(days).toHaveLength(7);
     // Wednesday the 16th: today, and the day the one went.

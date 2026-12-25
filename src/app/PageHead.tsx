@@ -131,9 +131,9 @@ export function PageHead({
   const days = progress?.days;
   const todayDone = days === undefined ? undefined : Number((days.sent[days.today] ?? 0) > 0);
   const todayFills = useFilling(todayDone) !== undefined;
-  // At the band's end where nothing else is, as it is over a search (DESIGN 7, "The week with the
+  // Over a search, at the band's end, where another page has its ways (DESIGN 7, "The week with the
   // search's total").
-  const atEnd = band && children === undefined;
+  const atEnd = band && search !== undefined && children === undefined;
   const far =
     progress !== undefined &&
     (progress.form ?? (

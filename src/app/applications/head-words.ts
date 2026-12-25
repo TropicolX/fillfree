@@ -166,7 +166,7 @@ export const NONE_SENT = 'None sent yet this week';
 /**
  * The week after the search's total ("14 sent so far, 2 this week"; DESIGN 7, "The week with the
  * search's total"), as the words before its count and after it: "none yet this week", "2 of 10
- * this week", "goal met, 10 of 10 this week"; and where every one went this week, that they did.
+ * this week", "10 of 10 this week, goal met"; and where every one went this week, that they did.
  */
 export function weekAfterTotal(
   total: number,
@@ -175,8 +175,8 @@ export function weekAfterTotal(
   locale = writtenIn(),
 ): WeekParts | string {
   if (goal !== null) {
-    const after = ` of ${goal.toLocaleString(locale)} this week`;
-    return { before: sent >= goal ? 'goal met, ' : '', sent, after };
+    const met = sent >= goal ? ', goal met' : '';
+    return { before: '', sent, after: ` of ${goal.toLocaleString(locale)} this week${met}` };
   }
   if (sent === 0) return 'none yet this week';
   if (sent === total) return total === 1 ? 'this week' : 'all this week';
