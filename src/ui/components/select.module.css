@@ -31,6 +31,8 @@
 
 /* The menu's floating panel, as wide as its field. */
 .popover {
+  display: flex;
+  flex-direction: column;
   box-sizing: border-box;
   width: var(--trigger-width);
   overflow: auto;
@@ -50,9 +52,15 @@
   transform: translateY(calc(var(--space-1) * -1));
 }
 
+/* About seven options, then it scrolls, sooner where the window has less room. The cap is the
+   list's, never its popover's `maxHeight`: given that, React Aria keeps the height it measured
+   before the options were in, and a list that opens by itself, or whose matches grow, stayed a
+   strip under its field. */
 .list {
   display: flex;
   flex-direction: column;
+  max-height: calc(var(--list-height) - 2 * var(--border-hairline));
+  overflow: auto;
   padding: var(--space-1-5);
   /* stylelint-disable-next-line declaration-property-value-disallowed-list -- focus is on an option, which shows the ring */
   outline: none;

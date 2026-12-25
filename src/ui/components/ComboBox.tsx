@@ -14,7 +14,7 @@ import { FieldMessage } from './Field';
 import field from './field.module.css';
 import list from './select.module.css';
 import styles from './combobox.module.css';
-import { LIST_HEIGHT, type Option } from './Select';
+import type { Option } from './Select';
 
 export interface ComboBoxProps extends Omit<
   AriaComboBoxProps<Option>,
@@ -81,7 +81,7 @@ export function ComboBox({
             </Text>
           )}
           <FieldMessage error={error} />
-          <Popover className={list['popover']} placement="bottom start" maxHeight={LIST_HEIGHT}>
+          <Popover className={list['popover']} placement="bottom start">
             <ListBox
               className={list['list']}
               renderEmptyState={() => (
