@@ -2,6 +2,7 @@ import { plain } from '../engine/fit';
 import { listedName } from '../feed/names';
 import { Workplace, type Pay } from './facts';
 import type { Job } from './job';
+import { isIn, placeAsked } from './place-asked';
 
 /*
  * The Jobs page's search (SPEC 4.3): what each field and filter finds, and the page's address
@@ -20,7 +21,10 @@ export type Posted = keyof typeof POSTED;
 export interface JobSearch {
   /** Words found in the title or the company. */
   role?: string;
-  /** Words found in the place; "remote" also finds a job said to be remote. */
+  /**
+   * Words found in the place: a country's name finds every job there, and "remote" the jobs said to
+   * be remote.
+   */
   where?: string;
   work?: Workplace;
   level?: Level;
@@ -110,9 +114,10 @@ function readOf(job: Job): Read {
  */
 export function finder(search: JobSearch, now: number): (job: Job) => boolean {
   const role = wordsOf(search.role ?? '');
-  const where = wordsOf(search.where ?? '');
-  const remote = where.includes('remote');
-  const place = where.filter((word) => word !== 'remote');
+  const where = placeAsked(search.where ?? '');
+  const remote = where.words.includes('remote');
+  const place = where.words.filter((word) => word !== 'remote');
+  const { countries } = where;
   const since =
     search.posted === undefined ? undefined : now - POSTED[search.posted] * 24 * 60 * 60 * 1000;
   const { work, level, pay, foundOn } = search;
@@ -120,6 +125,7 @@ export function finder(search: JobSearch, now: number): (job: Job) => boolean {
   return (job) => {
     const known = readOf(job);
     if (!starts(role, known.role) || !starts(place, known.place)) return false;
+    if (countries.length > 0 && !countries.some((one) => isIn(job, known.place, one))) return false;
     if (remote && known.working !== 'remote') return false;
     if (work !== undefined && known.working !== work) return false;
     if (level !== undefined && known.level !== level) return false;

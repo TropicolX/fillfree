@@ -11,8 +11,8 @@ import type { Where } from './job';
 
 /** A job on the board, as the page lists it. */
 export interface OnBoard extends Job, Pick<FiledJob, 'foundAt' | 'visa' | 'relocation'> {
-  /** Where it can be done, beyond its places' own words. */
-  where: Where;
+  /** Where it can be done, beyond its places' own words and its countries. */
+  where: Pick<Where, 'regions' | 'remote'>;
 }
 
 export const isOnBoard = (job: Job): job is OnBoard => 'where' in job;
@@ -44,7 +44,8 @@ function listed(filed: FiledJob): OnBoard {
     ...(foundAt !== undefined && { foundAt }),
     ...(visa !== undefined && { visa }),
     ...(relocation !== undefined && { relocation }),
-    where: { countries: filed.countries, regions: filed.regions, remote: filed.remote },
+    countries: filed.countries,
+    where: { regions: filed.regions, remote: filed.remote },
     application: { state: 'unknown' },
     alsoOn: [],
     // For finding it again once it's kept, which works it out then.
