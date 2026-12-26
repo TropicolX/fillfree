@@ -1,4 +1,4 @@
-import { formAway, postingAt } from '../../boards/posting';
+import { formAway, studiedAt } from '../../boards/posting';
 import { classify } from '../../engine/classify';
 import type { Field } from '../../page/snapshot/fields';
 import { assessmentIn } from '../../questions/assessment';
@@ -15,12 +15,6 @@ interface Page {
   address?: string | undefined;
 }
 
-/** The posting an address is on a board whose pages were studied: all of them but Workday's. */
-const studied = (address: string | undefined) => {
-  const posting = address === undefined ? undefined : postingAt(address);
-  return posting?.board === 'workday' ? undefined : posting;
-};
-
 /**
  * A page's fields, less those its board has beside the application. One there that must be
  * answered, or that's the person's alone or an assessment, stays, as the agent asks them those
@@ -33,7 +27,7 @@ export function ownFields({ fields, address }: Page): Field[] {
     !field.required &&
     !classify(field).neverGuessed &&
     assessmentIn(field) === undefined;
-  return studied(address) === undefined ? [...fields] : fields.filter((each) => !isBeside(each));
+  return studiedAt(address) === undefined ? [...fields] : fields.filter((each) => !isBeside(each));
 }
 
 const takesAFile = (fields: readonly Field[]) => fields.some(({ kind }) => kind === 'file');
@@ -43,7 +37,7 @@ const takesAFile = (fields: readonly Field[]) => fields.some(({ kind }) => kind 
  * no file, as a form to leave a resume for any job does.
  */
 export function isJobList({ fields, address }: Page): boolean {
-  const posting = studied(address);
+  const posting = studiedAt(address);
   return posting !== undefined && posting.job === undefined && !takesAFile(fields);
 }
 

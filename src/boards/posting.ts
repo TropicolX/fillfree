@@ -186,6 +186,15 @@ export function postingAt(address: string): Posting | undefined {
 }
 
 /**
+ * The posting an address is on a board whose pages were studied, so what's beside an application
+ * there is known: all of them but Workday's.
+ */
+export function studiedAt(address: string | undefined): Posting | undefined {
+  const posting = address === undefined ? undefined : postingAt(address);
+  return posting?.board === 'workday' ? undefined : posting;
+}
+
+/**
  * The boards an application is sent on in "Submit for me" (SPEC 4.9): the ones whose forms have
  * been studied. On any other, as on an employer's own site, the person presses the submit.
  */
