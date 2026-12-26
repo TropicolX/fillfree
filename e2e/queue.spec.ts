@@ -137,7 +137,7 @@ test.describe('in the background', () => {
     serviceWorker,
     openRouter,
   }) => {
-    test.setTimeout(180_000);
+    test.setTimeout(240_000);
     await setUp(page, extensionId);
     await page.goto(`chrome-extension://${extensionId}/dashboard.html`);
     const mine = await focusedWindow(serviceWorker);
@@ -164,9 +164,9 @@ test.describe('in the background', () => {
     ];
 
     await lineUp(page, [1, 2, 3, 4]);
-    // Its tabs run 20 times slower from the moment they open, so reaching the model takes them
-    // longer than a poll's 5 seconds when the rest of the suite is running too.
-    await expect.poll(() => openRouter.seen.agentRequests.length, { timeout: 30_000 }).toBe(2);
+    // Its tabs run 20 times slower from the moment they open, and reaching the model has taken them
+    // over 30 seconds when the rest of the suite is running too.
+    await expect.poll(() => openRouter.seen.agentRequests.length, { timeout: 60_000 }).toBe(2);
     // The two under way are the queue's first two jobs, each in its own slowed tab.
     await Promise.all(slowed);
     expect(tabs.map((tab) => new URL(tab.url()).pathname)).toEqual([
