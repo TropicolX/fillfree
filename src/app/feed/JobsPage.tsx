@@ -552,7 +552,7 @@ export function JobsPage({
           picture={<BrandFields still />}
         />
         <PageBody empty>
-          {choice.coming}
+          {choice.line}
           <EmptyFeed employers={employers} />
         </PageBody>
       </>
@@ -597,9 +597,9 @@ export function JobsPage({
         <GlideScope
           className={styles['feed']}
           ready={listed !== undefined}
-          of={[listed, beside, searching, inQueue, choice.coming === undefined]}
+          of={[listed, beside, searching, inQueue, choice.line === undefined]}
         >
-          {choice.coming}
+          {choice.line}
           {/* The count, the filters on what it counts, and the order of what's under them
               (DESIGN 7, "Heads that step back once learned"), read in that order and drawn with
               the filters first; then what to do with a search. */}
