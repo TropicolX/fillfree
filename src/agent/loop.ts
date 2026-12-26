@@ -385,6 +385,7 @@ export async function runAgent({
   mayUse = () => Promise.resolve(true),
   approved,
   remembered = { newWords: false },
+  every = false,
   now = Date.now,
   signal,
   onEvent = () => undefined,
@@ -404,6 +405,8 @@ export async function runAgent({
   approved?: Action;
   /** What earlier runs on this application remembered, kept up to date for the next. */
   remembered?: Remembered;
+  /** The person asked it to keep filling: what the form can do without is asked for too. */
+  every?: boolean;
   now?: () => number;
   signal?: AbortSignal;
   /** Hears each thing the run does as it happens; one that fails never stops the run. */
@@ -436,7 +439,7 @@ export async function runAgent({
   let waits = 0;
   let unchanged = 0;
   let before = '';
-  const theirs = theirPart(remembered, policy);
+  const theirs = theirPart(remembered, policy, every);
   /** Reads the page, remembering what's still theirs on it before anything there can end the run. */
   const read = async () => {
     const shown = await page.read();

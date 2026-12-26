@@ -81,6 +81,7 @@ async function run(
   turns: ScriptStep[],
   remembered: Remembered = { newWords: false },
   policy?: Policy,
+  every?: boolean,
 ) {
   const events: RunEvent[] = [];
   const model = scriptedProvider(turns);
@@ -92,6 +93,7 @@ async function run(
     remembered,
     onEvent: (event) => events.push(event),
     ...(policy === undefined ? {} : { policy }),
+    ...(every === undefined ? {} : { every }),
   });
   // Where it asks, the submit it asks at is told by itself.
   return ending.why === 'asked'
@@ -244,6 +246,24 @@ describe('the end of a run, read from the form', () => {
       );
     },
   );
+
+  it('asked to keep filling, asks what the form can do without too, once, but not what they skipped', async () => {
+    const locked: AgentElement = { ...LINK, id: 'e6', label: 'Reference', locked: true };
+    const box: AgentElement = { ...LINK, id: 'e7', role: 'checkbox', label: 'Write to me' };
+    const { page, did } = formOf(NAME, NOTICE, LINK, box, locked, SUBMIT);
+    const remembered: Remembered = { newWords: false };
+    const policy: Policy = { mode: 'auto-submit', sentToday: 0, dailyCap: 10 };
+
+    expect((await run(page, [STOP], remembered, policy)).ending).toEqual(asked(NOTICE));
+    expect((await run(page, [STOP], remembered, policy)).ending).toEqual(ready(NOTICE));
+    const more = await run(page, [PRESS], remembered, policy, true);
+    expect(more.ending).toEqual(asked(LINK, box));
+    // All that's left is theirs, so it's over once they've dealt with these.
+    expect(more.atSubmit).toMatchObject({ reached: true, left: [{ id: NOTICE.id }] });
+    const last = await run(page, [PRESS], remembered, policy, true);
+    expect(last.ending).toEqual(ready(NOTICE, LINK, box));
+    expect(did).toEqual([]);
+  });
 
   it('never sends one they went on with by hand from an assessment left empty', async () => {
     const task: AgentElement = { ...LINK, id: 'e5', label: 'Sort this list', assessment: true };

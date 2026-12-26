@@ -457,6 +457,71 @@ describe('the agent’s run in the side panel', () => {
     expect(earlier.ready()).toBeUndefined();
   });
 
+  it('keeps filling at their word, and goes on so till it’s started afresh, as one fill', async () => {
+    const submit = { id: 'e9', role: 'button', label: 'Submit application', submits: true };
+    const elements: AgentElement[] = [{ id: 'e1', role: 'text', label: 'Portfolio link' }, submit];
+    const stop = step({ action: 'stop', reason: 'Done.' });
+    const model = scriptedProvider([stop, stop, stop, stop, stop]);
+    const counted: string[] = [];
+    const panel = agentPanel(() => ({
+      route: () => Promise.resolve({ ok: true, provider: model }),
+      answers: () => Promise.resolve({ profile: undefined, saved: [], workIn: null }),
+      page: () => ({ ...blank(), read: () => Promise.resolve({ address: BOARD, elements }) }),
+      mayUse: () => Promise.resolve(true),
+      totals: {
+        count: (what) => {
+          counted.push(what);
+          return Promise.resolve();
+        },
+      },
+    }));
+    const over = async (requests: number) => {
+      await expect.poll(() => model.requests.length).toBe(requests);
+      await expect.poll(() => panel.shown().state.is).toBe('ended');
+      return panel.shown();
+    };
+    const goal = () => JSON.stringify(model.requests.at(-1)?.messages);
+    const READY = { ending: { pause: { why: 'ready-to-submit' } } };
+    const ONE = ['fills started: another site', 'fills finished: another site'];
+    const fills = () => counted.filter((what) => what.startsWith('fills '));
+
+    // The form can do without the link, so the run is over without it.
+    panel.apply(7, 'Harbour Pilot');
+    const first = await over(1);
+    expect(first).toMatchObject({ state: READY });
+    expect(first).not.toHaveProperty('every');
+    expect(goal()).not.toContain('optional fields too');
+    expect(fills()).toEqual(ONE);
+
+    panel.carryOn(true);
+    expect(await over(2)).toMatchObject({
+      every: true,
+      state: { ending: { why: 'asked', ask: { fields: [{ id: 'e1' }] } } },
+    });
+    expect(goal()).toContain('its optional fields too');
+    // Another came up with their answer: they asked for that too, so it's not over.
+    elements.unshift({ id: 'e2', role: 'text', label: 'Which of them is yours?' });
+    await panel.dealtWith([]);
+    expect(panel.shown().state).toMatchObject({ ending: { why: 'asked' } });
+    panel.carryOn();
+    expect(await over(3)).toMatchObject({
+      every: true,
+      state: { ending: { why: 'asked', ask: { fields: [{ id: 'e2' }] } } },
+    });
+    await panel.dealtWith([]);
+    expect(panel.shown().state).toMatchObject(READY);
+    panel.carryOn();
+    expect(await over(4)).toMatchObject({ every: true, state: READY });
+    // The fill was counted as it first came to the form's end.
+    expect(fills()).toEqual(ONE);
+
+    panel.back();
+    panel.apply(7, 'Harbour Pilot');
+    const afresh = await over(5);
+    expect(afresh).toMatchObject({ state: READY });
+    expect(afresh).not.toHaveProperty('every');
+  });
+
   it('says what’s left as the page has it once they’ve dealt with the last, with nothing to press meanwhile', async () => {
     const submit = { id: 'e9', role: 'button', label: 'Submit application', submits: true };
     const place: AgentElement = { id: 'e2', role: 'text', label: 'City' };

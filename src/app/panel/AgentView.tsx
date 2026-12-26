@@ -12,6 +12,7 @@ import type { AgentShown } from './agent-panel';
 import type { AgentState } from './agent-run';
 import { agentFinishOf, agentStatus, askedHereStatus, handOverOf } from './agent-words';
 import type { ApplicationActions } from './application-actions';
+import { canKeepFilling } from './at-the-submit';
 import { cardNow } from './cards';
 import { FormCard } from './FormCard';
 import type { Applying } from './seen';
@@ -58,7 +59,7 @@ function sectionsIn(state: AgentState, steps: readonly Step[], asked: Step | und
  * agent's stop for the person's answers").
  */
 export function AgentView({
-  shown: { state, title, job, site: where, company },
+  shown: { state, title, job, site: where, company, every },
   onBack,
   onAgain,
   onConnect,
@@ -75,8 +76,11 @@ export function AgentView({
   onBack: () => void;
   onAgain: () => void;
   onConnect: () => void;
-  /** Goes on where the run stopped for the person, with their OK on a step it stopped before. */
-  onCarryOn: () => void;
+  /**
+   * Goes on where the run stopped for the person, with their OK on a step it stopped before; with
+   * `every`, once it's ready to send, with the fields left empty as the form can do without them.
+   */
+  onCarryOn: (every?: true) => void;
   /**
    * Allows fillfree on the site at an address, exactly as the agent was going to it, at the
    * person's press, then goes on.
@@ -206,6 +210,7 @@ export function AgentView({
   const pageSent = state.is === 'ended' && state.ending.why === 'sent';
   const finish = ended !== undefined && !pageSent && sends?.sent === true ? SENT_BY_THEM : ended;
   const sentIt = pageSent ? undefined : sends?.onSent;
+  const more = sends?.sent !== true && canKeepFilling({ state, every }, steps ?? []);
   const view = (
     <article
       className={styles['application']}
@@ -323,6 +328,16 @@ export function AgentView({
         {state.is === 'failed' && (
           <Button variant="primary" onPress={onAgain}>
             Try again
+          </Button>
+        )}
+        {more && (
+          <Button
+            variant="secondary"
+            onPress={() => {
+              onCarryOn(true);
+            }}
+          >
+            Keep filling
           </Button>
         )}
         <Button variant="secondary" onPress={onBack}>

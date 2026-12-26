@@ -1,4 +1,5 @@
 import type { LeftEmpty } from '../../agent/action';
+import type { Step } from '../../engine/plan';
 import { stepsLeft } from '../../engine/run';
 import type { AgentHeld } from './agent-panel';
 import type { AgentState } from './agent-run';
@@ -42,6 +43,23 @@ export function leftAtSubmit(state: AgentState, seen: Seen): readonly LeftEmpty[
     }),
   ];
   return atSubmit.pause === undefined && left.length === 0 ? undefined : left;
+}
+
+/**
+ * Whether the finish offers to keep filling: the form still has fields the run left empty as it
+ * can do without them, and never asked the person about. Not once a run has gone through those
+ * too (`every`): what's empty then, they left so.
+ */
+export function canKeepFilling(
+  { state, every }: { state: AgentState; every?: true | undefined },
+  steps: readonly Step[],
+): boolean {
+  if (every === true || state.is !== 'ended' || state.ending.why !== 'paused') return false;
+  const { pause } = state.ending;
+  if (pause.why !== 'ready-to-submit' && pause.why !== 'daily-cap') return false;
+  const left = pause.why === 'ready-to-submit' ? (pause.left ?? []) : [];
+  const asked = new Set(left.map(({ id }) => id));
+  return stepsLeft(steps).some(({ field }) => !asked.has(field.id));
 }
 
 /** The form beside the panel, as this follows it. */

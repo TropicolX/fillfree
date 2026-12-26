@@ -613,7 +613,7 @@ describe('the agent’s run once over, with a fill’s ways back (DESIGN 7)', ()
   );
 
   /** The view in a state, with the form as the panel read it and an undo, where given. */
-  function over(shown: AgentShown, undo = true) {
+  function over(shown: AgentShown, undo = true, sends?: FinishSends) {
     const pressed: string[] = [];
     const host = document.createElement('div');
     document.body.append(host);
@@ -624,11 +624,12 @@ describe('the agent’s run once over, with a fill’s ways back (DESIGN 7)', ()
           shown:
             'lines' in shown.state ? { ...shown, state: { ...shown.state, lines: LINES } } : shown,
           steps: STEPS,
+          ...(sends === undefined ? {} : { sends }),
           ...(undo ? { onUndo: () => pressed.push('undo') } : {}),
           onBack: () => pressed.push('back'),
           onAgain: () => pressed.push('again'),
           onConnect: () => pressed.push('connect'),
-          onCarryOn: () => pressed.push('carry on'),
+          onCarryOn: (every) => pressed.push(`carry on ${String(every)}`),
           onAllow: () => pressed.push('allow'),
           onNoAi: () => pressed.push('no AI'),
           onShow: () => Promise.resolve(true),
@@ -653,6 +654,26 @@ describe('the agent’s run once over, with a fill’s ways back (DESIGN 7)', ()
 
     await page.getByRole('button', { name: 'Undo the fill' }).click();
     expect(pressed).toEqual(['undo']);
+  });
+
+  it('keeps filling at the finish, while the form has a question nobody asked them', async () => {
+    const pressed = over(AT_SUBMIT);
+    const keep = page.getByRole('button', { name: 'Keep filling' });
+
+    await keep.click();
+    expect(pressed).toEqual(['carry on true']);
+
+    // Not once a run has gone through those too, nor once they've sent it.
+    for (const draw of [
+      () => over({ ...AT_SUBMIT, every: true }),
+      () => over(AT_SUBMIT, true, { sent: true }),
+    ]) {
+      root?.unmount();
+      document.body.replaceChildren();
+      draw();
+      await expect.element(page.getByRole('button', { name: 'Back to the form' })).toBeVisible();
+      expect(keep.query()).toBeNull();
+    }
   });
 
   it('offers no undo and no fold while it works, and an undo while a card asks', async () => {

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { AgentElement, LeftEmpty } from '../../agent/action';
 import type { AtSubmit } from '../../agent/loop';
+import type { Pause } from '../../agent/policy';
 import type { Field } from '../../page/snapshot/fields';
 import type { AgentState } from './agent-run';
 import { application, field, opened, settled } from './application-world';
-import { endAtSubmit, leftAtSubmit } from './at-the-submit';
+import { canKeepFilling, endAtSubmit, leftAtSubmit } from './at-the-submit';
 
 /*
  * The agent's stop for the person's answers, over once they've dealt with the last of them: the
@@ -168,6 +169,31 @@ describe('a stop for the person’s answers, at the form’s submit', () => {
     app.askAgain();
     await app.answer('e4', 'lin-NAY-ah');
     expect(leftAtSubmit(sends, app.seen())).toBeUndefined();
+  });
+
+  it('may be filled further while the form has a question nobody asked them, once', async () => {
+    const { app } = await held();
+    const { steps } = application(app.seen());
+    const over = (pause: Pause): AgentState => ({
+      is: 'ended',
+      ending: { why: 'paused', pause },
+      lines: [],
+      planted: [],
+    });
+    const skipped = (...ids: string[]) =>
+      over({ ...READY, left: ids.map((id) => ({ id, words: id })) });
+
+    expect(canKeepFilling({ state: over(READY) }, steps)).toBe(true);
+    expect(canKeepFilling({ state: skipped('e4') }, steps)).toBe(true);
+    expect(canKeepFilling({ state: over({ ...READY, why: 'daily-cap' }) }, steps)).toBe(true);
+    // They were asked every one that's empty.
+    expect(canKeepFilling({ state: skipped('e4', 'e5') }, steps)).toBe(false);
+    // One that went through the rest has nothing more to come to, whatever's empty.
+    expect(canKeepFilling({ state: over(READY), every: true }, steps)).toBe(false);
+    // Not at the form's end.
+    expect(canKeepFilling({ state: over({ why: 'bot-check' }) }, steps)).toBe(false);
+    expect(canKeepFilling({ state: stop() }, steps)).toBe(false);
+    expect(canKeepFilling({ state: { is: 'ready' } }, steps)).toBe(false);
   });
 
   it('ends the run there as the last is dealt with, and follows no more once stopped', async () => {

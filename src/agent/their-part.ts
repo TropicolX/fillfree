@@ -77,8 +77,12 @@ export interface Shown {
   elements: readonly AgentElement[];
 }
 
-/** What the person was asked in the runs on an application, and what's still theirs on a page. */
-export function theirPart(remembered: Remembered, policy: Policy) {
+/**
+ * What the person was asked in the runs on an application, and what's still theirs on a page. A
+ * run they asked to keep filling (`every`) needs every field answered, the ones the form can do
+ * without too.
+ */
+export function theirPart(remembered: Remembered, policy: Policy, every = false) {
   const asked = (name: string) => (remembered.askedOf ?? []).includes(name);
   /** An assessment too: they're told of each as it's found, before the model is asked anything. */
   const wasAsked = (each: AgentElement) =>
@@ -86,7 +90,7 @@ export function theirPart(remembered: Remembered, policy: Policy) {
   /** Only they can answer it, and no run has asked them. */
   const isTheirs = (each: AgentElement) => each.theirs === true && !wasAsked(each);
   const isNeeded = (each: AgentElement) =>
-    each.required === true && each.locked !== true && isEmpty(each) && !wasAsked(each);
+    (every || each.required === true) && each.locked !== true && isEmpty(each) && !wasAsked(each);
 
   /** Remembers these as theirs on a page the run hands them, until a run reads it again. */
   const notRead = (names: readonly string[]) => {
