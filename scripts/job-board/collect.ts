@@ -2,13 +2,13 @@ import { listAt, readList, type Listed } from '../../src/boards/lookup';
 import { shownName } from '../../src/feed/add-employer';
 import type { Employer } from '../../src/feed/employer-board';
 import type { BoardJob, Where } from '../../src/job-board/job';
+import { isSoftware } from '../../src/job-board/software';
 import { factsOf } from '../../src/jobs/facts';
 import { asksOf } from '../../src/jobs/fit/asks';
 import { supportIn } from '../../src/jobs/support';
 import type { Answer, Ask } from './ask';
 import { namedInList } from './company';
 import { readPosting } from './posting';
-import { isSoftware } from './software';
 import { whereIn } from './where';
 
 /*

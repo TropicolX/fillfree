@@ -658,6 +658,7 @@ async function start() {
     feed: {
       jobs: () => jobs.newestFirst(),
       jobBoard: jobBoard(getDb(), settings, {
+        profile: inUse,
         ask: async () => (await createClient(BoardNews, runtimeTransport)('boardWanted', {})).came,
       }),
       seenAt: () => settings.get('feedSeenAt'),

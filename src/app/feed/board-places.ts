@@ -1,4 +1,4 @@
-import { COUNTRY_CODES, countryName } from '../../bank/standing';
+import { COUNTRY_CODES, countryName, REGIONS } from '../../bank/standing';
 import { EVERYWHERE, NOWHERE_SAID, type BoardIndex } from '../../job-board/places';
 
 /*
@@ -17,6 +17,8 @@ export interface PlaceOffered {
   also?: readonly string[];
 }
 
+/** How many countries the first choice offers: with everywhere and the way to the rest, eight. */
+const FIRST_OFFERED = 6;
 /** How many countries a sentence names. From one more, it says how many are left. */
 const MOST_NAMED = 3;
 /** The fewest letters that find a place by its other words: fewer start a country's name. */
@@ -41,6 +43,17 @@ const offered = (index: BoardIndex, id: string): PlaceOffered => ({
   jobs: index.places[id]?.jobs ?? 0,
 });
 
+/** Everywhere, where the index has a file of it: one from before there was has none to get. */
+const everywhereIn = (index: BoardIndex): PlaceOffered[] =>
+  EVERYWHERE in index.places
+    ? [
+        {
+          ...offered(index, EVERYWHERE),
+          also: ['all countries', 'any country', 'anywhere', 'worldwide'],
+        },
+      ]
+    : [];
+
 /**
  * Every place there is to choose: everywhere, then `first` before the others, in their order, then
  * every country with jobs, the most first, and last the jobs that don't say where. The wider parts
@@ -49,18 +62,57 @@ const offered = (index: BoardIndex, id: string): PlaceOffered => ({
 export function placesToChoose(index: BoardIndex, first: readonly string[]): PlaceOffered[] {
   const others = Object.keys(index.places).filter((id) => KNOWN.has(id) && !first.includes(id));
   return [
-    // An index from before there was a file of them all has none to get.
-    ...(EVERYWHERE in index.places
-      ? [
-          {
-            ...offered(index, EVERYWHERE),
-            also: ['all countries', 'any country', 'anywhere', 'worldwide'],
-          },
-        ]
-      : []),
+    ...everywhereIn(index),
     ...first.filter((id) => !(id in NAMED)).map((id) => offered(index, id)),
     ...others.map((id) => offered(index, id)).toSorted(byJobs),
     offered(index, NOWHERE_SAID),
+  ];
+}
+
+/**
+ * The countries to offer first and the ones of those already ticked, from where the person can work
+ * already: each country, ticked, then the biggest in a region they can work in all of ("EU"), then
+ * the biggest anywhere; and everywhere after them.
+ */
+export function firstPlaces(
+  index: BoardIndex,
+  theirs: readonly string[],
+): { offered: PlaceOffered[]; ticked: string[] } {
+  const ticked = theirs.filter((id) => KNOWN.has(id));
+  const members = new Set(theirs.flatMap((id) => REGIONS[id]?.members ?? []));
+  const rest = placesToChoose(index, ticked).filter(
+    ({ id }) => !(id in NAMED) && !ticked.includes(id),
+  );
+  const near = rest.filter(({ id }) => members.has(id));
+  const far = rest.filter(({ id }) => !members.has(id));
+  const countries = [...ticked.map((id) => offered(index, id)), ...near, ...far];
+  return {
+    offered: [
+      ...countries.slice(0, Math.max(FIRST_OFFERED, ticked.length)),
+      ...everywhereIn(index),
+    ],
+    ticked,
+  };
+}
+
+/**
+ * The places offered once some are picked from the full list: those take the place of the last
+ * countries not picked, so there are as many as before unless more are picked than that.
+ */
+export function withPicked(
+  index: BoardIndex,
+  shown: readonly PlaceOffered[],
+  picked: readonly string[],
+): PlaceOffered[] {
+  const more = picked.filter((id) => !shown.some((place) => place.id === id));
+  const every = shown.filter(({ id }) => id === EVERYWHERE);
+  const countries = shown.filter(({ id }) => id !== EVERYWHERE);
+  const spare = countries.filter(({ id }) => !picked.includes(id));
+  const gone = spare.slice(Math.max(0, spare.length - more.length));
+  return [
+    ...countries.filter((place) => !gone.includes(place)),
+    ...more.map((id) => offered(index, id)),
+    ...every,
   ];
 }
 

@@ -38,9 +38,11 @@ import { FeedList } from './FeedList';
 import { useBestJob, useFitOrder, type JobsOrder } from './fit-order';
 import { FitScores, type FitInUse, type PostingsOf } from './fit-scores';
 import { cameToBoard, feedAlone, type EveryJob, type JobBoard } from './job-board';
+import { useBoardCard } from './use-board-card';
 import { useBoardChoice } from './use-board-choice';
 import { useBoardNews } from './use-board-news';
 import { JobFilters } from './JobFilters';
+import { jobsCount } from './jobs-count';
 import { useTally } from './use-tally';
 import { JobDetail } from './JobDetail';
 import { JobsHead } from './JobsHead';
@@ -72,8 +74,6 @@ import { figure } from '../../lib/written-in';
  */
 
 const NONE: readonly Job[] = [];
-
-const jobsCount = (count: number) => (count === 1 ? '1 job' : `${figure(count)} jobs`);
 
 /** How long the count waits to be said, so it's said once, as the typing stops. */
 const SAY_AFTER = 500;
@@ -444,7 +444,25 @@ export function JobsPage({
   }, [readEvery, lastLook]);
   const onBoard = useBoardNews(jobBoard, shown.is === 'shown' ? shown.every : undefined, showNew);
   const waiting = kept + onBoard;
-  const choice = useBoardChoice(jobBoard, shown.is === 'shown' ? shown.every : undefined);
+  const cardHadFocus = useRef(false);
+  const cardGone = useCallback((hadFocus: boolean) => {
+    cardHadFocus.current = hadFocus;
+  }, []);
+  const { card, said: listedNow } = useBoardCard(
+    jobBoard,
+    shown.is === 'shown' ? shown.every : undefined,
+    cardGone,
+  );
+  // While the card waits for what they chose, it says so, and nothing else does.
+  const choice = useBoardChoice(
+    jobBoard,
+    shown.is === 'shown' && card === undefined ? shown.every : undefined,
+  );
+  const asking = card !== undefined;
+  useEffect(() => {
+    // The card had the keyboard, and has gone: the search over the jobs has it next.
+    if (!asking && cardHadFocus.current) bar.current?.querySelector('input')?.focus();
+  }, [asking]);
   useFirstShown(shown.is === 'shown' && all.length === 0 ? waiting : 0, showNew);
 
   // A job on the board opened: kept, with its posting from its employer's board. Where it's one the
@@ -552,8 +570,14 @@ export function JobsPage({
           picture={<BrandFields still />}
         />
         <PageBody empty>
-          {choice.line}
-          <EmptyFeed employers={employers} />
+          {/* The card is in the same place here as over the list, so it's the same card, with what
+              they've ticked, once the first jobs come in under it. */}
+          <GlideScope className={styles['feed']} ready of={[asking, choice.line === undefined]}>
+            {card}
+            {!asking && choice.line}
+            {!asking && <EmptyFeed employers={employers} />}
+            <Toasts />
+          </GlideScope>
         </PageBody>
       </>
     );
@@ -597,8 +621,9 @@ export function JobsPage({
         <GlideScope
           className={styles['feed']}
           ready={listed !== undefined}
-          of={[listed, beside, searching, inQueue, choice.line === undefined]}
+          of={[listed, beside, searching, inQueue, asking, choice.line === undefined]}
         >
+          {card}
           {choice.line}
           {/* The count, the filters on what it counts, and the order of what's under them
               (DESIGN 7, "Heads that step back once learned"), read in that order and drawn with
@@ -620,6 +645,7 @@ export function JobsPage({
               </div>
             )}
             <VisuallyHidden role="status">{said}</VisuallyHidden>
+            <VisuallyHidden role="status">{listedNow}</VisuallyHidden>
             {(searching || waiting > 0) && (
               <div className={styles['searched']} data-glide>
                 {/* With nothing found, the state's own "Clear search" is the way. */}

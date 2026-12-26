@@ -1,4 +1,4 @@
-import { plain } from '../../src/engine/fit';
+import { plain } from '../engine/fit';
 
 /*
  * Which jobs are software work, from their titles alone: no board has a field that says it, and

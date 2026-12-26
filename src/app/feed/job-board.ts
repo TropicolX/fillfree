@@ -4,10 +4,13 @@ import type { BoardFile } from '../../job-board/file';
 import { boardFile, boardIndex } from '../../job-board/kept';
 import { isOnBoard, listedOnBoard, newestFirst } from '../../job-board/listed';
 import { placesFor, type BoardIndex } from '../../job-board/places';
+import { isSoftware } from '../../job-board/software';
 import type { Job } from '../../jobs/job';
 import { JobsRepository } from '../../jobs/jobs-repository';
+import { countryOfProfile } from '../../jobs/other-boards';
 import { postingKeeper, type KeptPosting } from '../../jobs/postings';
 import { logger } from '../../lib/logger';
+import type { Profile } from '../../profiles/profile';
 import type { AppDb } from '../../storage/db';
 import type { SettingsRepository } from '../../storage/settings';
 import { live, type Live } from '../live';
@@ -27,6 +30,14 @@ export interface BoardNow {
   index: BoardIndex | undefined;
 }
 
+/** Who the board is offered to. */
+export interface BoardFor {
+  /** Whether their work is in software, as the board's jobs are, or there's no profile to say. */
+  software: boolean;
+  /** Where they can work already, by code, which may be all of the EU; else where they live. */
+  theirs: readonly string[];
+}
+
 /** Every job the page has, as read at one moment. */
 export interface EveryJob {
   /** The feed's and the board's, the newest first. */
@@ -42,6 +53,8 @@ export interface EveryJob {
    */
   places: readonly string[];
   coming: readonly string[];
+  /** Until they choose: who they are to the board, for whether to ask, and with which ticked. */
+  offer?: BoardFor | undefined;
   /** When the board's files were written: none where there are none here. */
   at: number | undefined;
   /** When the ones they last looked at were: 0 before they first have. */
@@ -64,6 +77,16 @@ export const feedAlone = (kept: readonly Job[]): EveryJob => ({
  */
 export const cameToBoard = (job: Job, seenAt: number): boolean =>
   seenAt > 0 && isOnBoard(job) && (job.foundAt ?? 0) > seenAt;
+
+/** Who someone is to the board: from their profile, and the countries they said they can work in. */
+export function boardFor(profile: Profile | undefined, workIn: readonly string[] | null): BoardFor {
+  const home = profile && countryOfProfile(profile);
+  const roles = [profile?.headline ?? '', profile?.experience[0]?.title ?? ''].filter(Boolean);
+  return {
+    software: roles.length === 0 || roles.some(isSoftware),
+    theirs: workIn !== null && workIn.length > 0 ? workIn : home === undefined ? [] : [home],
+  };
+}
 
 /** The board's part of the Jobs page, each a stand-in in tests. */
 export interface JobBoard {
@@ -109,9 +132,12 @@ export function jobBoard(
   db: AppDb,
   settings: Pick<SettingsRepository, 'get' | 'set'>,
   {
+    profile,
     ask,
     send = fetch,
   }: {
+    /** The profile in use, where there's one. */
+    profile: () => Promise<Profile | undefined>;
     /** Asks the background for the files. */
     ask: () => Promise<boolean>;
     send?: typeof fetch;
@@ -132,7 +158,15 @@ export function jobBoard(
       coming,
     };
   };
-  const chosen = () => settings.get('boardPlaces').then((places) => places ?? []);
+  const offer = async () => {
+    try {
+      const [theirs, workIn] = await Promise.all([profile(), settings.get('workIn')]);
+      return boardFor(theirs, workIn);
+    } catch (error) {
+      logger.warn('Jobs: who the job board is for couldn’t be read', error);
+      return undefined;
+    }
+  };
   return {
     now: live<BoardNow | undefined>(
       async () => ({ places: await settings.get('boardPlaces'), index: await boardIndex(db) }),
@@ -145,11 +179,12 @@ export function jobBoard(
         return false;
       }),
     async read(kept) {
-      const [places, index, seenAt] = await Promise.all([
-        chosen(),
+      const [chosen, index, seenAt] = await Promise.all([
+        settings.get('boardPlaces'),
         boardIndex(db),
         settings.get('boardSeenAt'),
       ]);
+      const places = chosen ?? [];
       const { jobs: onBoard, unlisted, asks, coming } = await board(places, kept);
       asksNow = asks;
       return {
@@ -157,6 +192,7 @@ export function jobBoard(
         unlisted: [...unlisted],
         places,
         coming: places.filter((place) => coming.has(place)),
+        offer: chosen === null ? await offer() : undefined,
         at: index?.at,
         seenAt,
       };
@@ -164,7 +200,7 @@ export function jobBoard(
     asks: (id) => asksNow(id),
     async newBeside(listed) {
       // With none of the feed's: those are counted apart, and one kept already is no news.
-      const { jobs } = await board(await chosen(), []);
+      const { jobs } = await board((await settings.get('boardPlaces')) ?? [], []);
       return jobs.filter(({ id }) => !listed.has(id)).length;
     },
     seen(at) {

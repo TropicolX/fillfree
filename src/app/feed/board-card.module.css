@@ -1,0 +1,104 @@
+/* The job board's one question (DESIGN.md section 7, "The job board on the Jobs page"), in the
+   "one for you" card, as wide as the list it's over: what it asks, the countries, then what to do
+   with them. */
+
+.card {
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-6) var(--space-6);
+}
+
+.asks {
+  display: flex;
+  flex-direction: column;
+}
+
+.says {
+  margin: 0;
+  color: var(--attention-caption);
+  font: var(--type-body);
+}
+
+/* The countries, everywhere and the way to the rest, eight in all: two rows of four, or four of
+   two. */
+.chips {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+/* Chosen, and their jobs on the way: as they were, and out of reach. */
+.chips[inert] {
+  opacity: var(--disabled-opacity);
+}
+
+@container (width >= 46rem) {
+  .chips {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* The chips are cells of the grid the way to the rest is in too. */
+.group {
+  display: contents;
+}
+
+.jobs {
+  color: var(--panel-muted);
+  font: var(--type-small);
+  font-variant-numeric: tabular-nums;
+}
+
+[data-selected] > .jobs {
+  color: inherit;
+}
+
+/* The way to the rest, a cell of the chips' grid: no fill of its own, as it isn't one of them. */
+.more {
+  display: inline-flex;
+  gap: var(--space-1-5);
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: var(--target);
+  padding: var(--space-2);
+  border: var(--border-control) solid transparent;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--panel-text);
+  font: var(--type-button);
+  cursor: pointer;
+}
+
+.more[data-hovered],
+.more[aria-expanded='true'] {
+  border-color: var(--input-border);
+}
+
+.more[data-focus-visible] {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-offset);
+}
+
+/* A country's place while there's none to show yet. */
+.held {
+  min-height: var(--target);
+  border-radius: var(--radius-pill);
+  background: var(--attention-rule);
+  opacity: var(--disabled-opacity);
+}
+
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  align-items: center;
+}
+
+/* Beside the buttons, at the card's end, where it fits. */
+.private {
+  flex: 1 1 var(--dialog-width);
+  max-width: var(--measure);
+  margin: 0;
+  color: var(--attention-caption);
+  font: var(--type-small-wrap);
+}

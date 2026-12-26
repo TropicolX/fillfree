@@ -6,7 +6,7 @@ import { Button } from '../../ui/components/Button';
 import { placesWords } from './board-places';
 import styles from './board-choice.module.css';
 import type { EveryJob, JobBoard } from './job-board';
-import { keepPlaces } from './keep-places';
+import { keepOnJobs } from './keep-places';
 import { PlacesPopover } from './PlacesPopover';
 import { NO_BOARD } from './use-board-news';
 import { useBoardFiles } from './use-board-files';
@@ -44,7 +44,7 @@ export function useBoardChoice(
         index={index}
         chosen={places}
         onChoose={(chosen) => {
-          void keepPlaces(board, chosen);
+          void keepOnJobs(board, chosen);
         }}
       >
         {button}

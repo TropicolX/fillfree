@@ -7,6 +7,7 @@ import { WeekWords } from '../WeekWords';
 import { CHANGE_FEED, hrefOf } from '../router';
 import type { FitInUse, FitScores } from './fit-scores';
 import { noneWellWords } from './head-words';
+import { jobsCount } from './jobs-count';
 import type { SinceWords } from './since-words';
 import { useTally } from './use-tally';
 import type { Week } from './use-week';
@@ -21,8 +22,6 @@ import { figure } from '../../lib/written-in';
  * by itself since ("What changed since the last visit, on Jobs"). It's always a band, as the page
  * has jobs whenever it's drawn, with the search under its words.
  */
-
-const jobsCount = (count: number) => (count === 1 ? '1 job' : `${figure(count)} jobs`);
 
 /** What came since the last visit: "Since yesterday:" muted, then each part, its page linked. */
 function Since({ since }: { since: SinceWords }) {
