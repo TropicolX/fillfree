@@ -34,7 +34,8 @@ function sites({ csv = uk(), page = dutch() }: { csv?: string; page?: string }) 
     asked.push(hostname);
     if (hostname === 'www.gov.uk') {
       const attachments = [
-        { url: 'https://assets.example/notes.pdf', content_type: 'application/pdf' },
+        // As GOV.UK gives a page of notes: by its path alone.
+        { url: '/government/publications/notes' },
         { url: FILE, content_type: 'text/csv' },
       ];
       return Promise.resolve(Response.json({ details: { attachments } }));

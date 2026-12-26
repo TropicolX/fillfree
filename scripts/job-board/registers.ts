@@ -36,7 +36,7 @@ const NETHERLANDS =
 /** The files a page on GOV.UK has, by its own index. */
 const Page = z.object({
   details: z.object({
-    attachments: z.array(z.object({ url: z.url(), content_type: z.string().optional() })),
+    attachments: z.array(z.object({ url: z.string(), content_type: z.string().optional() })),
   }),
 });
 
