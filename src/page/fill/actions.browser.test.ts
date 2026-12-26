@@ -412,6 +412,57 @@ describe('the way on from a form, once every card is done (DESIGN 7)', () => {
     ).toBe('Submit application');
   });
 
+  it.each([
+    ['a button', `<button>Send feedback</button>`],
+    ['a chat', `<div><textarea aria-label="Ask us"></textarea><button>Send</button></div>`],
+    [
+      'a chat in a dialog',
+      `<div role="dialog"><textarea aria-label="Ask us"></textarea><button>Send</button></div>`,
+    ],
+    ['a newsletter', `<form><label>Email <input></label><button>Subscribe</button></form>`],
+    [
+      'the site’s newsletter in no form',
+      `<footer><label>Email <input></label><button>Send me news</button></footer>`,
+    ],
+    [
+      'the site’s search',
+      `<header><form role="search"><input aria-label="Search"><button>Go</button></form></header>`,
+    ],
+    [
+      'a notice of cookies',
+      `<div role="dialog"><label>Ads <input type="checkbox"></label>
+      <label>Maps <input type="checkbox"></label><button>Continue</button></div>`,
+    ],
+    [
+      'a notice of cookies that’s closed',
+      `<div role="dialog" style="display: none"><label>Ads <input></label><label>Maps <input></label>
+      <label>Films <input></label><button>Save and continue</button></div>`,
+    ],
+  ])('is the application’s, not that of %s beside it', (_, beside) => {
+    const questions = `<div><label>Name <input></label></div><div><label>City <input></label></div>`;
+    const submit = `<button>Submit application</button>`;
+    for (const application of [
+      `<form>${questions}${submit}</form>`,
+      // Ashby's and Workday's, in no form.
+      `<main>${questions}${submit}</main>`,
+      // Its submit in a form of its own, under its questions.
+      `<main>${questions}<form>${submit}</form></main>`,
+      // The last step, which asks nothing: it's there to look over.
+      `<main><p>Review</p>${submit}</main>`,
+      `<div role="dialog">${questions}${submit}</div>`,
+    ]) {
+      expect(wayOnOf(application + beside), application).toBe('Submit application');
+      expect(wayOnOf(beside + application), application).toBe('Submit application');
+    }
+    for (const step of [
+      `<main>${questions}<button>Next</button></main>`,
+      `<div role="dialog">${questions}<button>Next</button></div>`,
+    ]) {
+      expect(wayOnOf(step + beside), step).toBe('Next');
+      expect(wayOnOf(beside + step), step).toBe('Next');
+    }
+  });
+
   it('is by the questions through the shadow roots they’re in too', () => {
     const root = page('<div></div><button>Send feedback</button>');
     const shadow = root.querySelector('div')?.attachShadow({ mode: 'open' });
