@@ -153,13 +153,17 @@ function labelBefore(
   return undefined;
 }
 
+/** The nearest group a control is in. */
+const groupAround = (control: Element) =>
+  control.closest('fieldset, [role="radiogroup"], [role="group"]');
+
 /**
  * The question of the group a control is in: its fieldset's legend, or with no legend the label
  * the fieldset starts with when that names no control (Ashby's groups); or a labelled group's
  * label.
  */
 function groupOf(control: Element): string {
-  const group = control.closest('fieldset, [role="radiogroup"], [role="group"]');
+  const group = groupAround(control);
   if (group === null) return '';
   if (group instanceof HTMLFieldSetElement) {
     const asked = askedOf(group);
@@ -171,12 +175,15 @@ function groupOf(control: Element): string {
 /**
  * Whether a file input is asked by the labelled group made for it alone, where the site draws its
  * button beside the input: the button's words ("Add file", on Personio) say what pressing does,
- * and the group's name what's asked. With no such group, those words may be all that names it.
+ * and the group's name what's asked. With no such group, or none whose name is drawn, those words
+ * may be all that names it.
  */
 function askedByItsGroup(control: Element): boolean {
   if (!(control instanceof HTMLInputElement) || control.type !== 'file') return false;
   if (control.previousElementSibling?.matches(PRESSED) !== true) return false;
-  return asksOnly(control.closest('[role="group"]'), [control]) && groupOf(control) !== '';
+  const group = groupAround(control);
+  if (group === null || group instanceof HTMLFieldSetElement) return false;
+  return asksOnly(group, [control]) && byIds(group, 'aria-labelledby') !== '';
 }
 
 /** Where a fieldset's question is written: its legend, or the label it starts with that names no control. */

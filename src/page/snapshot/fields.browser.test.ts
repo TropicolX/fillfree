@@ -375,7 +375,7 @@ describe('reading a form as fields', () => {
     ]);
   });
 
-  it('keeps the button’s words for a file input whose group asks for more, or has no name', () => {
+  it('keeps the button’s words for a file input whose group asks for more, or draws no name', () => {
     const upload = (words: string) =>
       `<div><button type="button">${words}</button><input type="file" style="display: none"></div>`;
     const root = page(`
@@ -383,23 +383,31 @@ describe('reading a form as fields', () => {
       <div role="group" aria-labelledby="papers">
         ${upload('Upload your resume')}${upload('Upload sea charts')}
       </div>
-      <fieldset><legend>One more</legend>${upload('Upload a licence')}</fieldset>
-      <div role="group">${upload('Upload a photo')}</div>`);
+      <div role="group" aria-labelledby="papers">
+        <fieldset><legend>One more</legend>${upload('Upload a licence')}</fieldset>
+      </div>
+      <fieldset aria-labelledby="papers">${upload('Upload a map')}</fieldset>
+      <div role="group" aria-label="File upload">${upload('Upload a photo')}</div>
+      <div role="group">${upload('Upload a letter')}</div>`);
 
     expect(snapshotOf(root, new ElementIds()).map(({ label }) => label)).toEqual([
       'Upload your resume',
       'Upload sea charts',
       'Upload a licence',
+      'Upload a map',
       'Upload a photo',
+      'Upload a letter',
     ]);
   });
 
   it('keeps the words set before a file input that aren’t a button, whatever its group', () => {
     const root = page(`
-      <div role="group" aria-label="More about you">
+      <h2 id="more">More about you</h2>
+      <div role="group" aria-labelledby="more">
         <div><span>Boat licence</span><input type="file"></div>
       </div>
-      <div role="group" aria-label="Contact">
+      <h2 id="contact">Contact</h2>
+      <div role="group" aria-labelledby="contact">
         <div><button type="button">Your phone</button><input name="phone"></div>
       </div>`);
 
