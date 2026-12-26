@@ -69,15 +69,15 @@ const DIFFERENT = 4;
  * no name are Belarusian, Kazakh and Mongolian, and Macedonian: `LANGUAGES` hasn't those, and they
  * share letters with ones it has.
  */
-const LETTERS: readonly (readonly [string | undefined, RegExp])[] = [
+const LETTERS: readonly (readonly [string | undefined, RegExp, number?])[] = [
   [undefined, /[ўәғқңөұүһ]/g],
   ['Ukrainian', /[іїєґ]/g],
   ['Russian', /[ыэ]/g],
   [undefined, /[ѓќѕ]/g],
   ['Serbian', /[ђћљњ]/g],
   ['Bulgarian', /ъ/g],
-  ['Japanese', /[\p{Script=Hiragana}\p{Script=Katakana}]/gu],
-  ['Korean', /\p{Script=Hangul}/gu],
+  ['Japanese', /[\p{Script=Hiragana}\p{Script=Katakana}]/gu, 10],
+  ['Korean', /\p{Script=Hangul}/gu, 10],
   ['Chinese', /\p{Script=Han}/gu],
   ['Greek', /\p{Script=Greek}/gu],
   ['Hebrew', /\p{Script=Hebrew}/gu],
@@ -91,9 +91,14 @@ const LETTERS: readonly (readonly [string | undefined, RegExp])[] = [
  * leave behind what's a word in Czech.
  */
 const WORD = /[\p{L}\p{N}](?:\S*[\p{L}\p{N}])?/gu;
-/** Whose letters they are: one in a hundred are its own, as a name from elsewhere isn't. */
+/**
+ * Whose letters they are: one in a hundred are its own, as a name from elsewhere isn't, or one in ten
+ * of Japanese and Korean, which are written in theirs, where a posting in Chinese can name a company.
+ */
 const byLetters = (letters: string): string | undefined =>
-  LETTERS.find(([, own]) => (letters.match(own)?.length ?? 0) * 100 >= letters.length)?.[0];
+  LETTERS.find(
+    ([, own, oneIn = 100]) => (letters.match(own)?.length ?? 0) * oneIn >= letters.length,
+  )?.[0];
 
 /**
  * The language a text is in, by its English name: none where it's English, or as much English. One
@@ -105,8 +110,13 @@ export function languageOf(text: string): string | undefined {
     .split(/\n|(?<=[.!?])\s|(?<=[。！？])/)
     .map((it) => it.toLowerCase().match(WORD) ?? []);
   const words = sentences.flat();
+  const saidIn = (foundIn: FoundIn) => sentences.filter((it) => foundIn(it).length > 0).length;
   let most: { name: string | undefined; foundIn: FoundIn; found: readonly string[] } | undefined;
   for (const [name, foundIn] of ANY_IN) {
+    // A word has many letters, so those are counted by the sentences with any.
+    if (foundIn === LETTERS_IN && most !== undefined && saidIn(foundIn) <= saidIn(most.foundIn)) {
+      continue;
+    }
     const found = foundIn(words);
     const least = most === undefined ? ENOUGH : most.found.length + 1;
     if (found.length >= least && differentIn(found) >= DIFFERENT) most = { name, foundIn, found };

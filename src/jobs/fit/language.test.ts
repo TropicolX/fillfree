@@ -155,6 +155,22 @@ describe('the language something is written in', () => {
     expect(languageOf(`${POSTINGS.German} Dein Schiff ist die «Буревестник».`)).toBe('German');
   });
 
+  it.each(['Ukrainian', 'Russian', 'Arabic', 'Japanese'] as const)(
+    'isn’t told by a line in %s, whose words are few and letters many',
+    (language) => {
+      expect(languageOf(`${POSTINGS.German}\n${POSTINGS[language]}`)).toBe('German');
+      expect(languageOf(`${POSTINGS.German}\n${`${POSTINGS[language]}\n`.repeat(4)}`)).toBe(
+        language,
+      );
+    },
+  );
+
+  it.each(['任天堂やソニー', '카카오'])('is Chinese where it names %s', (company) => {
+    const posting =
+      '规划渡轮航线，关注海上天气。编写航线服务的代码，与领航员沟通需求。维护港口的地图和潮汐数据。参加每周的技术评审会议。';
+    expect(languageOf(`${posting}\n有${company}项目经验者优先`)).toBe('Chinese');
+  });
+
   it('is told in either of its alphabets, however few letters of its own it has', () => {
     const latin =
       'Planiraš rute trajekata i pratiš vreme na moru. Mi smo mali tim koji radi u luci sa pilotima, a tražimo nekoga ko uči od drugih. Znaš šta je more i gde su karte.';
