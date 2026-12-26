@@ -22,7 +22,9 @@ describe('a job on Himalayas', () => {
   });
 
   it('has its posting from the API, by the names in its page’s address', async () => {
-    const job = { title: 'Route Engineer', description: '<p>We sail every night.</p>' };
+    // Every job's words end by naming it, which is no part of the posting.
+    const signed = '<p>Originally posted on <a href="https://himalayas.app">Himalayas</a></p>';
+    const job = { title: 'Route Engineer', description: `<p>We sail every night.</p>${signed}` };
     expect(await read(Response.json({ job }))).toEqual({
       asked: ['https://himalayas.app/jobs/api/companies/northwind-freight/jobs/route_engineer-2'],
       markup: [{ markup: '<p>We sail every night.</p>' }],

@@ -14,10 +14,20 @@ const HIMALAYAS = 'https://himalayas.app';
 export const himalayasPage = (company: string, job: string): string =>
   `${HIMALAYAS}/companies/${encodeURIComponent(company)}/jobs/${encodeURIComponent(job)}?utm_source=api`;
 
+/**
+ * The line each job's words end with there. A job says where it's from itself, with a link, and as
+ * part of its posting this would read as something it asks for.
+ */
+const SIGNED = /<p>Originally posted on <a [^>]*>Himalayas<\/a><\/p>\s*$/;
+/** A job's posting, from its words as the API gives them. */
+export const himalayasPosting = (description: string): Markup[] => [
+  { markup: description.replace(SIGNED, '') },
+];
+
 /** One job, as the API gives it: its words, which every job there has. */
 const OneJob = z.object({ job: z.object({ description: z.string().min(1) }) });
 
-/** The posting of the job at a page there: nothing where it's closed, or can't be had. */
+/** The posting of the job at a page there, asked for: nothing where it's closed, or can't be had. */
 export async function himalayasMarkup(
   page: string,
   send: typeof fetch,
@@ -25,5 +35,5 @@ export async function himalayasMarkup(
   const { pathname } = new URL(page);
   const answer = await ask(`${HIMALAYAS}/jobs/api${pathname}`, send);
   const found = OneJob.safeParse(answer).data;
-  return found && [{ markup: found.job.description }];
+  return found && himalayasPosting(found.job.description);
 }
