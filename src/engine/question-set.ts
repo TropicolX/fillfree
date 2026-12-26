@@ -291,9 +291,12 @@ const WORDINGS: readonly SetQuestion[] = [
   // "Worked with" is using something; asked in a box, it wants more than a yes.
   ...of('select', 'unknown', 'Have you worked with its route-planning API?'),
   ...text('start-date', 'Earliest start date', 'Notice period', 'When could you start?'),
-  ...text('start-date', 'Available from', 'Date available'),
+  ...text('start-date', 'Available from', 'Date available', 'Date available for work'),
+  ...of('date', 'start-date', 'Date available to start', 'Available date for this role'),
   ...of('longText', 'question', 'What would you make available from day one?'),
   ...of('date', 'unknown', 'Date available for interview', 'Available date for a call'),
+  ...of('date', 'unknown', 'Date available for a trial shift', 'Date available to talk'),
+  ...of('date', 'unknown', 'Date available (interview)'),
   ...of('select', 'start-date', 'When can you start?', 'Availability to join'),
   ...of('date', 'start-date', 'Earliest date to start'),
   ...of('combobox', 'gender', 'What is your gender identity?', 'Sex'),

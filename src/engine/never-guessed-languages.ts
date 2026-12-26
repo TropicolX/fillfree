@@ -524,8 +524,8 @@ const SWEDISH: Wordings = {
   ],
   relocation: [word('flytta|flyttning(en)?|omlokalisering(en)?')],
   'start-date': [
-    word('startdatum|tillträde(t)?|tillträda|uppsägningstid(en)?|tillgänglig'),
-    word('när kan du (börja|starta)'),
+    word('startdatum|tillträde(t)?|tillträda|uppsägningstid(en)?|^\\P{L}*tillgänglig'),
+    word('när kan du (börja|starta)|(är du|kan du vara)( \\p{L}+){0,3} tillgänglig'),
   ],
   'sexual-orientation': [word('sexuella? (läggning|orientering)')],
   pronouns: [word('pronomen')],
@@ -591,8 +591,8 @@ const NORWEGIAN: Wordings = {
   ],
   relocation: [word('flytte|flytting(en)?|relokalisering(en)?')],
   'start-date': [
-    word('oppstart|startdato(en)?|tiltredelse(n)?|oppsigelsestid(en|a)?|tilgjengelig'),
-    word('når kan du (begynne|starte)'),
+    word('oppstart|startdato(en)?|tiltredelse(n)?|oppsigelsestid(en|a)?|^\\P{L}*tilgjengelig'),
+    word('når kan du (begynne|starte)|(er du|kan du være)( \\p{L}+){0,3} tilgjengelig'),
   ],
   'sexual-orientation': [word('seksuell(e)? (orientering|legning)(en)?')],
   pronouns: [word('pronomen')],
@@ -660,8 +660,10 @@ const DANISH: Wordings = {
   ],
   relocation: [word('flytte|flytning(en)?|relokering(en)?')],
   'start-date': [
-    word('startdato|tiltrædelse(n)?|opsigelsesvars(el|let)|opsigelsesperiode(n)?|tilgængelig'),
-    word('hvornår kan du (starte|begynde)'),
+    word(
+      'startdato|tiltrædelse(n)?|opsigelsesvars(el|let)|opsigelsesperiode(n)?|^\\P{L}*tilgængelig',
+    ),
+    word('hvornår kan du (starte|begynde)|(er du|kan du være)( \\p{L}+){0,3} tilgængelig'),
   ],
   'sexual-orientation': [word('seksuel orientering')],
   pronouns: [word('pronominer|stedord')],
@@ -685,14 +687,16 @@ const DANISH: Wordings = {
 
 const FINNISH: Wordings = {
   salary: [part('palkkatoiv|palkkapyyn|palkkaodotu')],
-  'start-date': [part('käytettävissä alkaen|aloituspäiv|aloitusajankoh|irtisanomisai')],
+  'start-date': [part('^\\P{L}*käytettävissä alkaen|aloituspäiv|aloitusajankoh|irtisanomisai')],
   gender: [part('sukupuol')],
   age: [part('syntymäai|syntymäaj|syntymäpäiv'), word('ikä')],
 };
 
 const POLISH: Wordings = {
   salary: [word('wynagrodzeni[ea]|oczekiwania (finansowe|płacowe)')],
-  'start-date': [word('dostępn(ość|y|a) od|data (rozpoczęcia|dostępności)|okres wypowiedzenia')],
+  'start-date': [
+    word('^\\P{L}*dostępn(ość|y|a) od|data (rozpoczęcia|dostępności)|okres wypowiedzenia'),
+  ],
   gender: [word('płeć')],
   age: [word('data urodzenia|wiek')],
 };
@@ -703,7 +707,9 @@ const CZECH: Wordings = {
       '(předpokládan|očekávan|požadovan)(ý plat|á mzda)|(platov|mzdov)(á představa|é očekávání)',
     ),
   ],
-  'start-date': [word('k dispozici od|(datum|termín) nástupu|možný nástup|výpovědní (doba|lhůta)')],
+  'start-date': [
+    word('^\\P{L}*k dispozici od|(datum|termín) nástupu|možný nástup|výpovědní (doba|lhůta)'),
+  ],
   gender: [word('pohlaví')],
   age: [word('datum narození|věk')],
 };

@@ -661,6 +661,8 @@ const ITALIAN: readonly SetQuestion[] = [
 ];
 
 const SWEDISH: readonly SetQuestion[] = [
+  ...of('longText', 'question', 'Vilken tjänst gjorde du tillgänglig från dag ett?'),
+  ...text('start-date', 'När är du tillgänglig?', 'Tillgänglig från'),
   ...text('ai-use', 'Har du använt AI för att skriva din ansökan?'),
   ...text('criminal-record', 'Kan du visa upp ett utdrag ur belastningsregistret?'),
   ...text('background-check', 'Godkänner du en bakgrundskontroll?'),
@@ -854,6 +856,8 @@ const SWEDISH: readonly SetQuestion[] = [
 ];
 
 const NORWEGIAN: readonly SetQuestion[] = [
+  ...of('longText', 'question', 'Hvilken tjeneste gjorde du tilgjengelig fra dag én?'),
+  ...text('start-date', 'Når er du tilgjengelig?', 'Tilgjengelig fra'),
   ...text('ai-use', 'Har du brukt KI til å skrive søknaden?'),
   ...text('criminal-record', 'Kan du levere politiattest?'),
   ...text('background-check', 'Godtar du en bakgrunnssjekk?'),
@@ -1063,6 +1067,8 @@ const NORWEGIAN: readonly SetQuestion[] = [
 ];
 
 const DANISH: readonly SetQuestion[] = [
+  ...of('longText', 'question', 'Hvilken tjeneste gjorde du tilgængelig fra dag ét?'),
+  ...text('start-date', 'Hvornår er du tilgængelig?', 'Tilgængelig fra'),
   ...text('ai-use', 'Har du brugt AI til at skrive din ansøgning?'),
   ...text('criminal-record', 'Har du en ren straffeattest?'),
   ...text('background-check', 'Accepterer du et baggrundstjek?'),
@@ -1330,6 +1336,7 @@ export const HEARD_ASKED: Readonly<Record<Exclude<Language, 'en'>, readonly stri
 };
 
 const FINNISH: readonly SetQuestion[] = [
+  ...of('longText', 'question', 'Mikä palvelu oli käytettävissä alkaen ensimmäisestä päivästä?'),
   ...text('salary', 'Palkkatoive'),
   ...text('start-date', 'Käytettävissä alkaen', 'Irtisanomisaika'),
   ...of('select', 'gender', 'Sukupuoli'),
@@ -1337,6 +1344,7 @@ const FINNISH: readonly SetQuestion[] = [
 ];
 
 const POLISH: readonly SetQuestion[] = [
+  ...of('longText', 'question', 'Jaka usługa była dostępna od pierwszego dnia?'),
   ...text('salary', 'Spodziewane wynagrodzenie', 'Oczekiwania finansowe'),
   ...text('start-date', 'Dostępność od', 'Okres wypowiedzenia'),
   ...of('select', 'gender', 'Płeć'),
@@ -1344,6 +1352,7 @@ const POLISH: readonly SetQuestion[] = [
 ];
 
 const CZECH: readonly SetQuestion[] = [
+  ...of('longText', 'question', 'Jaká služba byla k dispozici od prvního dne?'),
   ...text('salary', 'Předpokládaný plat', 'Mzdová představa'),
   ...text('start-date', 'K dispozici od', 'Výpovědní doba'),
   ...of('select', 'gender', 'Pohlaví'),

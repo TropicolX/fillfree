@@ -271,9 +271,9 @@ export const NEVER_GUESSED_ASKED: readonly Asked<NeverGuessed>[] = [
       /\bwhen (can|could|would) you start\b/,
       /\bnotice period\b/,
       /\bavailab(le|ility) to (start|begin|join)\b/,
-      // All a label says, or how it starts: a date a product is available from isn't theirs. Nor for
-      // an interview, which is another date.
-      /^(earliest )?(available from|date available|available (start )?date|availability date)\b(?!.*\b(interviews?|calls?|chat|meeting|assessment)\b)/,
+      // All a label says, or how it starts: a date a product is available from isn't theirs. A date
+      // for anything but the work itself is another date: an interview's, a call's.
+      /^(earliest )?(available from|date available|available (start )?date|availability date)\b(?! (for|to) (?!(the |this )?(role|position|job|work|employment|start|begin|join)\b))(?!.*\b(interviews?|calls?|chat|meeting|assessment)\b)/,
     ],
   ],
   ['sexual-orientation', [/\bsexual orientation\b/]],
