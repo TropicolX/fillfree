@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { scriptedProvider, type ScriptStep } from '../ai/scripted-provider';
+import type { AgentElement } from '../agent/action';
 import { PAGE_MOST, type AgentPage } from '../agent/loop';
 import type { Policy } from '../agent/policy';
 import { ProviderError, type ProviderErrorKind } from '../ai/errors';
@@ -117,6 +118,59 @@ describe('one application’s run in the queue', () => {
 
     expect(log).toEqual(['kept: new words', 'asked the model', 'asked the model']);
     expect(outcome).toEqual({ state: 'paused', why: 'ready-to-submit' });
+  });
+
+  it('keeps new words no read shows: as the run is over, and before its model is asked again', async () => {
+    const fill = step({ action: 'fill', id: 'e2', value: 'The routes.' });
+    // Stopped as its AI's answer goes in, before the page is read again.
+    const log: string[] = [];
+    const stop = new AbortController();
+    const stopping: AgentPage = {
+      ...application(log),
+      fill: () => {
+        stop.abort();
+        return Promise.resolve({ done: true });
+      },
+    };
+    const { given } = services([fill], stopping, log);
+
+    const outcome = await runQueued(queued(), given, learnedIn(log), stop.signal);
+
+    expect(outcome).toEqual({ state: 'paused', why: 'cancelled' });
+    expect(log).toEqual(['asked the model', 'kept: new words']);
+
+    // A form that goes on to its next step by itself as it's answered.
+    log.length = 0;
+    let onNext = false;
+    const next: AgentElement = { id: 'e5', role: 'button', label: 'Next' };
+    const page = application(log);
+    const movingOn: AgentPage = {
+      ...page,
+      read: async () => ({
+        ...(await page.read()),
+        ...(onNext ? { elements: [next] } : {}),
+      }),
+      fill: () => {
+        onNext = true;
+        return Promise.resolve({ done: true });
+      },
+    };
+    const moved = services(
+      [fill, step({ action: 'click', id: 'e5' }), step({ action: 'stop', reason: 'Done.' })],
+      movingOn,
+      log,
+    );
+
+    await runQueued(queued(), moved.given, learnedIn(log));
+
+    expect(log).toEqual([
+      'asked the model',
+      // The background can be stopped as the model is waited for, and the run carried on after.
+      'kept: new words',
+      'asked the model',
+      'pressed e5',
+      'asked the model',
+    ]);
   });
 
   it('keeps a submit as pressed before pressing it, and never runs that application again', async () => {
@@ -348,7 +402,7 @@ describe('one application’s run in the queue', () => {
       expect(since).toEqual({ unreadOf: [] });
     });
 
-    it('is on it before anything’s pressed, or nothing is', async () => {
+    it('is on it before its model is asked, or it isn’t', async () => {
       const log: string[] = [];
       const unwritten: Learned = {
         ...learnedIn(log),
@@ -356,7 +410,7 @@ describe('one application’s run in the queue', () => {
       };
       const run = services([NEXT, LIMITED], asking(log), log);
       await expect(runQueued(queued(), run.given, unwritten)).rejects.toThrow('not be written');
-      expect(log).toEqual(['asked the model']);
+      expect(log).toEqual([]);
     });
 
     it('is never more than a row can hold, the latest kept', async () => {

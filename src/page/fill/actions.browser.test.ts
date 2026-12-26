@@ -312,6 +312,8 @@ describe('what the agent may press, read', () => {
           ticksToo,
           `${tick('terms')}${tick('news')}${link}`,
           `${tick('terms')}${tick('news')}<button aria-label="Cookies">?</button>`,
+          `${ticksToo}<script type="text/plain">document.cookie</script>`,
+          `${ticksToo}<style>.cookie-list { color: red; }</style>`,
         ]) {
           for (const beside of [`<main>${press('Apply')}</main>`, news]) {
             const { rest } = readOf(beside + dialog(inside + press(words)));
@@ -326,6 +328,27 @@ describe('what the agent may press, read', () => {
             ).toEqual([]);
           }
         }
+      }
+    });
+
+    it('never takes one for a notice where the employer is named so, as the page’s title says', () => {
+      const titled = document.title;
+      const step = `<h2>Apply to Saltmarsh Cookies</h2>${tick('Monday')}${tick('Friday')}`;
+      const review = '<h2>Apply to Saltmarsh Cookies</h2><p>Look it over</p>';
+      try {
+        for (const title of ['Baker at Saltmarsh Cookies', 'Jobs at Saltmarsh']) {
+          document.title = title;
+          const isNamedSo = title.includes('Cookies');
+          for (const inside of [step, review]) {
+            const { rest } = readOf(
+              `<main>${press('Apply')}</main>${dialog(`${inside}${press('Apply')}`)}`,
+            );
+            expect(rest.apart, `${title} ${inside}`).toEqual(isNamedSo ? [] : ['Apply']);
+            expect(rest.way, `${title} ${inside}`).toBe(isNamedSo ? 'Apply' : undefined);
+          }
+        }
+      } finally {
+        document.title = titled;
       }
     });
 

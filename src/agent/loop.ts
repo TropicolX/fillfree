@@ -14,6 +14,7 @@ import {
   type LeftEmpty,
   type Refused,
 } from './action';
+import { newWordsIn } from './new-words';
 import {
   DEFAULT_POLICY,
   judged,
@@ -34,8 +35,20 @@ import { oneLine, pageView, shownAs } from './view';
  * is stuck or looping, or has used its budget, and stops it.
  */
 
-/** What came of an action on the page. */
-export type Outcome = { done: true } | { done: false; why: string };
+/**
+ * What came of an action on the page: done, with what the field holds after a fill, or not. Where
+ * the page moved on as it was done, whether it took isn't known. Nor is it quite where the page
+ * `refused` it: a form that goes on to its next step by itself takes the field away before it can
+ * say it took.
+ */
+export type Outcome =
+  { done: true; value?: string } | { done: false; why: string; movedOn?: true; refused?: true };
+
+/**
+ * Hears of an answer the person hasn't approved, by its field: as it's on its way in, and again
+ * once it's known what came of it.
+ */
+export type NewAnswer = (field: Pick<AgentElement, 'id' | 'label'>, outcome?: Outcome) => void;
 
 /** The page the agent works on, through fillfree's script there. */
 export interface AgentPage {
@@ -60,16 +73,16 @@ export interface AgentPage {
   /**
    * Then the open questions the person's stories and notes cover, each written from one on their
    * AI as the side panel's draft is, and says how many it filled. Left out, the model answers them.
-   * A stop lets go of what's being written, and nothing more goes in.
+   * A stop lets go of what's being written, and nothing more goes in. `told` hears of each.
    */
-  draftFirst?(signal?: AbortSignal): Promise<number>;
+  draftFirst?(signal?: AbortSignal, told?: NewAnswer): Promise<number>;
   /**
    * Before those, the closed questions their resume answers, each picked from it on their AI, and
    * years in the kind of role, from the jobs their AI names: says how many it filled, and how many
    * it left, which are the person's, never the model's. Left out, the model answers the closed
-   * questions. A stop lets go of the picking, and nothing more goes in.
+   * questions. A stop lets go of the picking, and nothing more goes in. `told` hears of each.
    */
-  pickFirst?(signal?: AbortSignal): Promise<{ filled: number; left: number }>;
+  pickFirst?(signal?: AbortSignal, told?: NewAnswer): Promise<{ filled: number; left: number }>;
   /**
    * The questions here only the person can answer that nothing asked them before the start, in the
    * page's order, by their fields: the run stops for them once code has filled the rest. Left out,
@@ -387,6 +400,7 @@ export async function runAgent({
   mayUse = () => Promise.resolve(true),
   approved,
   remembered = { newWords: false },
+  learned = () => Promise.resolve(),
   every = false,
   now = Date.now,
   signal,
@@ -407,6 +421,11 @@ export async function runAgent({
   approved?: Action;
   /** What earlier runs on this application remembered, kept up to date for the next. */
   remembered?: Remembered;
+  /**
+   * Hears that a page was read, once `remembered` has what it shows, before anything else is done:
+   * the browser can stop the background while the model is asked.
+   */
+  learned?: () => Promise<void>;
   /** The person asked it to keep filling: what the form can do without is asked for too. */
   every?: boolean;
   now?: () => number;
@@ -442,20 +461,26 @@ export async function runAgent({
   let unchanged = 0;
   let before = '';
   const theirs = theirPart(remembered, policy, every);
-  /** Reads the page, remembering what's still theirs on it before anything there can end the run. */
+  const fresh = newWordsIn(remembered);
+  /**
+   * Reads the page, remembering what's new on it and what's still theirs before anything there can
+   * end the run.
+   */
   const read = async () => {
     const shown = await page.read();
     // Another job's application in the tab starts afresh; a new title or a new step doesn't.
     const job = jobAt(shown.address);
     if (job !== undefined) {
       if (remembered.job !== undefined && remembered.job !== job) {
-        remembered.newWords = false;
+        fresh.forget();
         delete remembered.toldOf;
         forgetAsked(remembered);
       }
       remembered.job = job;
     }
+    fresh.read(shown.elements);
     theirs.note(shown.elements, untoldOn(shown, remembered).length > 0);
+    await learned();
     return shown;
   };
   /** A run that can't go on: over as its form is, where it's at its end, or stuck. */
@@ -503,7 +528,6 @@ export async function runAgent({
         log,
       };
     }
-    remembered.newWords ||= shown.elements.some(({ newWords }) => newWords === true);
     // An assessment is the person's: the run stops for every one the page holds that they
     // weren't told of, once code has filled what it knows, before its model is asked anything
     // of the page, so nothing about one goes to it (SPEC 2.4; DESIGN 6, "An assessment").
@@ -523,7 +547,7 @@ export async function runAgent({
     // model is asked anything of the page (SPEC 4.14): both are new answers. Picked first, so a
     // question a pick brings up is written in the same turn.
     announce({ is: 'looking' });
-    const picked = (await page.pickFirst?.(signal)) ?? { filled: 0, left: 0 };
+    const picked = (await page.pickFirst?.(signal, fresh.putting)) ?? { filled: 0, left: 0 };
     if (stoppedBy(signal)) return { ending: { why: 'cancelled' }, log };
     if (picked.filled > 0) {
       const { filled } = picked;
@@ -533,7 +557,7 @@ export async function runAgent({
       );
     }
     announce({ is: 'looking' });
-    const drafted = (await page.draftFirst?.(signal)) ?? 0;
+    const drafted = (await page.draftFirst?.(signal, fresh.putting)) ?? 0;
     if (stoppedBy(signal)) return { ending: { why: 'cancelled' }, log };
     if (drafted > 0) {
       announce({ is: 'drafted', filled: drafted });
@@ -541,14 +565,13 @@ export async function runAgent({
         `fillfree wrote ${String(drafted)} answer${drafted === 1 ? '' : 's'} from what the person told it`,
       );
     }
-    // Read again where anything went in, or a question became the person's, so the model's view
-    // of the page says so.
-    if (picked.filled + picked.left + drafted > 0) {
+    // Read again where anything went in, or may have, or a question became the person's, so the
+    // model's view of the page says so.
+    if (picked.filled + picked.left + drafted > 0 || fresh.unread()) {
       shown = await read();
       if (shown.blocker !== undefined) {
         return { ending: { why: 'paused', pause: { why: shown.blocker } }, log };
       }
-      remembered.newWords ||= shown.elements.some(({ newWords }) => newWords === true);
     }
     // What's left that only the person can answer, never asked them before the start, stops the
     // run for them once, all of the page's at one stop, before its model is asked anything of the
@@ -695,6 +718,7 @@ export async function runAgent({
     // Each action told as it begins and ends, on the element it names as the page showed it.
     const tell = (single: OneAction, outcome?: Outcome) => {
       const on = 'id' in single ? shown.elements.find((each) => each.id === single.id) : undefined;
+      if (single.action === 'fill' && on !== undefined) fresh.putting(on, outcome);
       const about = { action: single, ...(on === undefined ? {} : { element: on }) };
       announce(
         outcome === undefined ? { is: 'doing', ...about } : { is: 'done', ...about, outcome },
