@@ -162,6 +162,7 @@ describe('a host’s pace', () => {
 
   it.each([
     ['recruitee.com', '/api/offers/'],
+    ['jobs.personio.de', '/xml?language=en'],
     ['teamtailor.com', '/jobs.rss?per_page=1000'],
   ])('is one for all the employers on %s, where each has a host of its own', async (domain, at) => {
     const times: number[] = [];

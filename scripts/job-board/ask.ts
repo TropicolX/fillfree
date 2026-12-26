@@ -31,7 +31,7 @@ export interface Pace {
 }
 
 /** The domains on which each employer has a host of its own: their hosts are paced as one. */
-const EACH_ON_ITS_OWN = ['recruitee.com', 'teamtailor.com'];
+const EACH_ON_ITS_OWN = ['jobs.personio.de', 'recruitee.com', 'teamtailor.com'];
 /** What a host is paced by: its own name, or the domain all its board's employers are on. */
 const pacedBy = (address: string): string => {
   const { hostname } = new URL(address);
@@ -53,6 +53,7 @@ const PACES: Readonly<Record<string, Pace>> = {
   'jobs.lever.co': { gap: 1000, atOnce: 2 },
   'jobs.eu.lever.co': { gap: 1000, atOnce: 2 },
   'jobs.ashbyhq.com': { gap: 500, atOnce: 2 },
+  'jobs.personio.de': { gap: 400, atOnce: 3 },
   'recruitee.com': { gap: 400, atOnce: 3 },
   'teamtailor.com': { gap: 400, atOnce: 3 },
 };

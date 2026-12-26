@@ -16,16 +16,18 @@ const indexOf = (crawl: string) =>
   `https://data.commoncrawl.org/cc-index/collections/${crawl}/indexes`;
 
 /**
- * The boards' hosts, as the index has them: from the end, and in order. On Recruitee and Teamtailor
- * each employer has a host of its own, so their lines are how all of theirs start.
+ * The boards' hosts, as the index has them: from the end, and in order. On Personio, Recruitee and
+ * Teamtailor each employer has a host of its own, so their lines are how all of theirs start.
  */
 export const HOSTS: readonly string[] = [
   'co,lever,eu,jobs)/',
   'co,lever,jobs)/',
   'com,ashbyhq,jobs)/',
+  'com,personio,jobs,',
   'com,recruitee,',
   'com,teamtailor,',
   'com,workable,apply)/',
+  'de,personio,jobs,',
   'io,greenhouse,boards)/',
   'io,greenhouse,eu,boards)/',
   'io,greenhouse,eu,job-boards)/',
