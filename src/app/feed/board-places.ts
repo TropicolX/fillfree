@@ -129,20 +129,23 @@ export function withPicked(
   ];
 }
 
-/** Every place there is to tick but everywhere, which ticks them all. */
+/** Every place with jobs there is to tick, but everywhere, which ticks them all. */
 const each = (index: BoardIndex): string[] => [
   ...Object.keys(index.places).filter((id) => KNOWN.has(id)),
   NOWHERE_SAID,
 ];
 
+/** Every place a list can show: a country they can work in is there with no jobs yet too. */
+const COULD_SHOW: readonly string[] = [...COUNTRY_CODES, NOWHERE_SAID];
+
 /**
  * The boxes ticked in a list of the places, for what's chosen: with everywhere, its own and every
  * other; with some left out of it, every one but those and its own.
  */
-export function boxesTicked(index: BoardIndex, chosen: readonly string[]): readonly string[] {
+export function boxesTicked(chosen: readonly string[]): readonly string[] {
   if (!chosen.includes(EVERYWHERE)) return chosen;
   const out = leftOutOf(chosen);
-  const rest = each(index).filter((id) => !out.includes(id));
+  const rest = COULD_SHOW.filter((id) => !out.includes(id));
   return out.length === 0 ? [EVERYWHERE, ...rest] : rest;
 }
 
@@ -156,7 +159,7 @@ export function chosenNow(
   chosen: readonly string[],
   boxes: Iterable<unknown>,
 ): readonly string[] {
-  const was = boxesTicked(index, chosen);
+  const was = boxesTicked(chosen);
   const now = [...boxes].map(String);
   const added = now.filter((id) => !was.includes(id));
   const gone = was.filter((id) => !now.includes(id));

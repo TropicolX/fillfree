@@ -126,7 +126,7 @@ describe('the countries the job board’s jobs are in', () => {
     /** What's chosen after pressing each box in turn, as the list ticks and unticks them. */
     const press = (chosen: readonly string[], ...boxes: string[]) =>
       boxes.reduce<readonly string[]>((now, box) => {
-        const ticked = boxesTicked(FOUR, now);
+        const ticked = boxesTicked(now);
         const next = ticked.includes(box) ? ticked.filter((id) => id !== box) : [...ticked, box];
         return chosenNow(FOUR, now, next);
       }, chosen);
@@ -135,18 +135,22 @@ describe('the countries the job board’s jobs are in', () => {
       expect(press(['SE'], 'DE')).toEqual(['SE', 'DE']);
       expect(press(['SE'], 'DE', 'SE')).toEqual(['DE']);
       expect(press(['SE'], 'SE')).toEqual([]);
-      expect(boxesTicked(FOUR, ['SE'])).toEqual(['SE']);
+      expect(boxesTicked(['SE'])).toEqual(['SE']);
     });
 
     it('are all of them with everywhere, and none once it’s unticked', () => {
       expect(press(['SE'], 'everywhere')).toEqual(['everywhere']);
-      expect(boxesTicked(FOUR, ['everywhere'])).toEqual(['everywhere', 'SE', 'DE', 'FR', 'unsaid']);
+      const all = boxesTicked(['everywhere']);
+      expect(all).toEqual(expect.arrayContaining(['everywhere', 'SE', 'DE', 'FR', 'unsaid']));
       expect(press(['everywhere'], 'everywhere')).toEqual([]);
     });
 
     it('are every other with one unticked, and everywhere again with it back', () => {
       expect(press(['everywhere'], 'DE')).toEqual(['everywhere', 'but:DE']);
-      expect(boxesTicked(FOUR, ['everywhere', 'but:DE'])).toEqual(['SE', 'FR', 'unsaid']);
+      const rest = boxesTicked(['everywhere', 'but:DE']);
+      expect(rest).toEqual(expect.arrayContaining(['SE', 'FR', 'unsaid']));
+      expect(rest).not.toContain('DE');
+      expect(rest).not.toContain('everywhere');
       expect(press(['everywhere'], 'DE', 'unsaid')).toEqual(['everywhere', 'but:DE', 'but:unsaid']);
       expect(press(['everywhere'], 'DE', 'FR', 'DE')).toEqual(['everywhere', 'but:FR']);
       expect(press(['everywhere'], 'DE', 'DE')).toEqual(['everywhere']);
@@ -164,6 +168,15 @@ describe('the countries the job board’s jobs are in', () => {
         'DE',
         'unsaid',
       ]);
+    });
+
+    it('take in a country with no jobs yet, which can be left out like any other', () => {
+      // One they can work in is offered whether or not the board has jobs there.
+      expect(ids(firstPlaces(FOUR, ['NZ']).offered)).toContain('NZ');
+      expect(boxesTicked(['everywhere'])).toContain('NZ');
+      expect(boxesTicked(['everywhere', 'but:DE'])).toContain('NZ');
+      expect(press(['NZ'], 'everywhere', 'NZ')).toEqual(['everywhere', 'but:NZ']);
+      expect(press(['everywhere', 'but:NZ'], 'NZ')).toEqual(['everywhere']);
     });
 
     it('stay left out while the board has no jobs there', () => {

@@ -117,7 +117,7 @@ function PlacesPanel({
           items={placesFound(places, typed)}
           selectionMode="multiple"
           escapeKeyBehavior="none"
-          selectedKeys={boxesTicked(index, ticked)}
+          selectedKeys={boxesTicked(ticked)}
           onSelectionChange={(keys) => {
             if (keys !== 'all') onTicked(chosenNow(index, ticked, keys));
           }}

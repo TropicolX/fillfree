@@ -117,7 +117,7 @@ export function BoardCard({
             aria-labelledby={title}
             className={styles['group']}
             selectionMode="multiple"
-            selectedKeys={boxesTicked(index, ticked)}
+            selectedKeys={boxesTicked(ticked)}
             onSelectionChange={(keys) => {
               setTicked(chosenNow(index, ticked, keys));
             }}

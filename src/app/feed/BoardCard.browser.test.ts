@@ -195,6 +195,15 @@ describe('the card that asks where they’d work', () => {
     expect(chosen.at(-1)).toEqual(['DE']);
   });
 
+  it('ticks a country with no jobs yet with everywhere too, and leaves it out once pressed', async () => {
+    await show({ theirs: ['NZ'] });
+    await chip('Everywhere').click();
+    expect(names().every((name) => name.startsWith('✓'))).toBe(true);
+    await chip('New Zealand').click();
+    await go();
+    expect(chosen).toEqual([['everywhere', 'but:NZ']]);
+  });
+
   it('waits with what they chose while the jobs come', async () => {
     await show({ files: 'coming' });
     await expect.element(page.getByRole('button', { name: 'Getting the jobs…' })).toBeVisible();
