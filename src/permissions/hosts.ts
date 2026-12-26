@@ -62,6 +62,31 @@ export const APPLICATION_PAGES = [
   'https://*.myworkdaysite.com/*',
 ] as const;
 
+/**
+ * The names a board where each employer has a host of its own (Recruitee, Teamtailor) keeps for
+ * pages of its own: its site, its sign-in, and where recruiters work.
+ */
+export const BOARDS_OWN: ReadonlySet<string> = new Set([
+  'www',
+  'api',
+  'app',
+  'auth',
+  'blog',
+  'docs',
+  'go',
+  'help',
+  'status',
+  'support',
+]);
+
+/**
+ * The pages `APPLICATION_PAGES` covers that are never an application, as they're a board's own:
+ * fillfree's page reader isn't put there, and the side panel reads nothing there by itself.
+ */
+export const NOT_APPLICATIONS = ['', ...[...BOARDS_OWN].map((name) => `${name}.`)].map(
+  (name) => `https://${name}recruitee.com/*`,
+);
+
 /** Whether a pattern as they're written here (a host, or `*.` and a domain, with any path) covers a URL. */
 function covers(pattern: string, url: URL): boolean {
   const [scheme = '', rest = ''] = pattern.split('://');
@@ -73,11 +98,17 @@ function covers(pattern: string, url: URL): boolean {
     : url.hostname === host;
 }
 
-/** Whether the side panel reads the form at this address by itself: one of `APPLICATION_PAGES`. */
+/**
+ * Whether the side panel reads the form at this address by itself: one of `APPLICATION_PAGES`,
+ * and no page of the board's own.
+ */
 export function isApplicationPage(address: string): boolean {
   if (!URL.canParse(address)) return false;
   const url = new URL(address);
-  return APPLICATION_PAGES.some((pattern) => covers(pattern, url));
+  return (
+    APPLICATION_PAGES.some((pattern) => covers(pattern, url)) &&
+    !NOT_APPLICATIONS.some((pattern) => covers(pattern, url))
+  );
 }
 
 /**

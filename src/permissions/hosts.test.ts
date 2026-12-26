@@ -80,6 +80,10 @@ describe('site access in the manifest', () => {
       // A look-alike: the list's host is only the end of this one's name.
       'https://jobs.lever.co.example.com/acme',
       'https://notmyworkdayjobs.com/acme',
+      // A board's own pages, beside its employers': its site, and where recruiters work.
+      'https://recruitee.com/features',
+      'https://app.recruitee.com/candidates/4100',
+      'https://auth.recruitee.com/login',
       // The same host over plain http, which no pattern lists.
       'http://jobs.lever.co/acme',
       'chrome-extension://abcdefghijklmnop/sidepanel.html',
