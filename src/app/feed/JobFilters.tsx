@@ -1,11 +1,13 @@
 import { useMemo } from 'react';
 import type { Workplace } from '../../jobs/facts';
-import type { Job } from '../../jobs/job';
+import type { ListedJob } from '../../job-board/listed';
 import {
   currenciesAmong,
+  movingAmong,
   sourcesAmong,
   type JobSearch,
   type Level,
+  type Moving,
   type Posted,
 } from '../../jobs/search';
 import { figure } from '../../lib/written-in';
@@ -33,6 +35,14 @@ const LEVELS: readonly FilterOption<Level>[] = [
   { id: 'director', label: 'Director or above' },
 ];
 
+/** "Visa and moving": each choice in the list, and on the pill once chosen. */
+const MOVING: readonly (FilterOption<Moving> & { short: string })[] = [
+  { id: 'sponsors', label: 'Sponsors a visa', short: 'Sponsors a visa' },
+  { id: 'helps', label: 'Helps with moving', short: 'Helps with moving' },
+  { id: 'either', label: 'Either of them', short: 'Visa or moving' },
+  { id: 'not-ruled-out', label: 'Doesn’t rule out a visa', short: 'Visa not ruled out' },
+];
+
 const POSTED: readonly FilterOption<Posted>[] = [
   { id: 'day', label: 'Past day' },
   { id: '3-days', label: 'Past 3 days' },
@@ -47,7 +57,7 @@ export function JobFilters({
 }: {
   search: JobSearch;
   /** Every job, for what the filters offer. */
-  jobs: readonly Job[];
+  jobs: readonly ListedJob[];
   onChange: (search: JobSearch) => void;
 }) {
   // A part set to nothing is unset: the search and its address read it so.
@@ -55,6 +65,7 @@ export function JobFilters({
     onChange({ ...search, ...part });
   };
   const sources = useMemo(() => sourcesAmong(jobs), [jobs]);
+  const moving = useMemo(() => movingAmong(jobs), [jobs]);
   const currencies = useMemo(() => currenciesAmong(jobs), [jobs]);
   // A source the address names that no job has now still shows, as what's chosen.
   const foundOn = [
@@ -87,6 +98,21 @@ export function JobFilters({
           set({ level });
         }}
       />
+      {(moving !== undefined || search.moving !== undefined) && (
+        <FilterPill
+          name="Visa and moving"
+          any="Any job"
+          options={MOVING.map((option) => ({
+            ...option,
+            label: `${option.label} (${figure(moving?.[option.id] ?? 0)})`,
+          }))}
+          note="As each posting says. Most don’t say."
+          value={search.moving}
+          onChange={(chosen) => {
+            set({ moving: chosen });
+          }}
+        />
+      )}
       <PayFilter search={search} currencies={currencies} onChange={set} />
       <FilterPill
         name="Posted"

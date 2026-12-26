@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import {
   Button as AriaButton,
   ListBox,
@@ -29,6 +30,7 @@ export function FilterPill<T extends string>({
   name,
   any,
   options,
+  note,
   value,
   onChange,
 }: {
@@ -36,6 +38,8 @@ export function FilterPill<T extends string>({
   /** The choice that unsets it: "Any level". */
   any: string;
   options: readonly FilterOption<T>[];
+  /** What to know of its choices, under them. */
+  note?: string;
   value: T | undefined;
   onChange: (value: T | undefined) => void;
 }) {
@@ -56,16 +60,27 @@ export function FilterPill<T extends string>({
         </SelectValue>
         <Chevron />
       </AriaButton>
-      <PillList items={items} />
+      <PillList items={items} note={note} />
     </Select>
   );
 }
 
 /** A pill's floating list, under it, the chosen choice bold with a check. */
-export function PillList({ items }: { items: readonly { id: string; label: string }[] }) {
+export function PillList({
+  items,
+  note,
+}: {
+  items: readonly { id: string; label: string }[];
+  note?: string | undefined;
+}) {
+  const noted = useId();
   return (
     <Popover className={styles['popover']} placement="bottom start">
-      <ListBox className={select['list']} items={items}>
+      <ListBox
+        className={select['list']}
+        items={items}
+        aria-describedby={note === undefined ? undefined : noted}
+      >
         {(option) => (
           <ListBoxItem id={option.id} className={select['item']} textValue={option.label}>
             {({ isSelected }) => (
@@ -86,6 +101,11 @@ export function PillList({ items }: { items: readonly { id: string; label: strin
           </ListBoxItem>
         )}
       </ListBox>
+      {note !== undefined && (
+        <p id={noted} className={styles['note']}>
+          {note}
+        </p>
+      )}
     </Popover>
   );
 }

@@ -1,6 +1,7 @@
 import { plain } from '../engine/fit';
 import { listedName } from '../feed/names';
 import { Workplace, type Pay } from './facts';
+import type { BoardFacts } from '../job-board/job';
 import type { ListedJob } from '../job-board/listed';
 import type { Job } from './job';
 import { isIn, placeAsked } from './place-asked';
@@ -18,6 +19,17 @@ export type Level = (typeof LEVELS)[number];
 export const POSTED = { day: 1, '3-days': 3, week: 7, month: 30 } as const;
 export type Posted = keyof typeof POSTED;
 
+/** What "Visa and moving" asks of a job, by what the board read in its posting. */
+const MOVES = {
+  sponsors: (said) => said?.visa === 'yes',
+  helps: (said) => said?.relocation === true,
+  either: (said) => said?.visa === 'yes' || said?.relocation === true,
+  /** All but those that say no: most don't say, and some of them would. */
+  'not-ruled-out': (said) => said?.visa !== 'no',
+} satisfies Record<string, (said: BoardFacts | undefined) => boolean>;
+export type Moving = keyof typeof MOVES;
+export const MOVING = Object.keys(MOVES) as Moving[];
+
 /** What the person is looking for: everything left out finds every job. */
 export interface JobSearch {
   /** Words found in the title or the company. */
@@ -29,6 +41,7 @@ export interface JobSearch {
   where?: string;
   work?: Workplace;
   level?: Level;
+  moving?: Moving;
   /** At least this a year, in this currency. */
   pay?: { atLeast: number; currency: string };
   /** Only jobs that show their pay. */
@@ -121,7 +134,7 @@ export function finder(search: JobSearch, now: number): (job: ListedJob) => bool
   const { countries } = where;
   const since =
     search.posted === undefined ? undefined : now - POSTED[search.posted] * 24 * 60 * 60 * 1000;
-  const { work, level, pay, foundOn } = search;
+  const { work, level, moving, pay, foundOn } = search;
   const paid = search.showsPay === true || pay !== undefined;
   return (job) => {
     const known = readOf(job);
@@ -130,6 +143,7 @@ export function finder(search: JobSearch, now: number): (job: ListedJob) => bool
     if (remote && known.working !== 'remote') return false;
     if (work !== undefined && known.working !== work) return false;
     if (level !== undefined && known.level !== level) return false;
+    if (moving !== undefined && !MOVES[moving](job.said)) return false;
     if (paid && job.pay === undefined) return false;
     if (
       pay !== undefined &&
@@ -200,6 +214,7 @@ export function searchFrom(query: URLSearchParams): JobSearch {
     where: words('where'),
     work: oneOf(Workplace.options, query.get('work')),
     level: oneOf(LEVELS, query.get('level')),
+    moving: oneOf(MOVING, query.get('moving')),
     pay:
       atLeast !== undefined && currency !== undefined && /^[A-Z]{3}$/.test(currency)
         ? { atLeast, currency }
@@ -221,6 +236,7 @@ export function searchQuery(search: JobSearch): URLSearchParams {
   put('where', search.where);
   put('work', search.work);
   put('level', search.level);
+  put('moving', search.moving);
   put('pay', search.pay === undefined ? undefined : String(search.pay.atLeast));
   put('currency', search.pay?.currency);
   put('shows-pay', search.showsPay === true ? 'yes' : undefined);
@@ -247,3 +263,16 @@ export const currenciesAmong = (jobs: readonly Job[]): string[] =>
   commonest(jobs.flatMap(({ pay }) => (pay === undefined ? [] : [pay.currency]))).map(
     ({ value }) => value,
   );
+
+/**
+ * How many jobs each choice of "Visa and moving" finds; nothing where no posting says anything of
+ * either, as none does with no country's jobs from the board.
+ */
+export function movingAmong(jobs: readonly ListedJob[]): Record<Moving, number> | undefined {
+  if (!jobs.some(({ said }) => said?.visa !== undefined || said?.relocation !== undefined)) return;
+  const count = (moving: Moving) => jobs.filter(({ said }) => MOVES[moving](said)).length;
+  return Object.fromEntries(MOVING.map((moving) => [moving, count(moving)])) as Record<
+    Moving,
+    number
+  >;
+}

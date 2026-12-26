@@ -8,6 +8,7 @@ import {
   searchQuery,
   type JobSearch,
   type Level,
+  type Moving,
   type Posted,
 } from './search';
 
@@ -69,6 +70,13 @@ const LEVEL_WORDS: Record<Level, string> = {
   director: 'director',
 };
 
+const MOVING_WORDS: Record<Moving, string> = {
+  sponsors: 'sponsors a visa',
+  helps: 'helps with moving',
+  either: 'visa or moving',
+  'not-ruled-out': 'visa not ruled out',
+};
+
 const POSTED_WORDS: Record<Posted, string> = {
   day: 'past day',
   '3-days': 'past 3 days',
@@ -87,6 +95,7 @@ export function nameFor(search: JobSearch): string {
     search.where?.trim(),
     search.work === undefined ? undefined : WORK_WORDS[search.work],
     search.level === undefined ? undefined : LEVEL_WORDS[search.level],
+    search.moving === undefined ? undefined : MOVING_WORDS[search.moving],
     pay === undefined ? undefined : pay.charAt(0).toLowerCase() + pay.slice(1),
     search.posted === undefined ? undefined : POSTED_WORDS[search.posted],
     search.foundOn === undefined ? undefined : `on ${search.foundOn}`,

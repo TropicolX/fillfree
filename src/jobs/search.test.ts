@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import type { BoardFacts } from '../job-board/job';
 import type { ListedJob } from '../job-board/listed';
 import { Job, SAVED_FROM_PAGE, type JobInput } from './job';
 import {
   currenciesAmong,
+  MOVING,
+  movingAmong,
   isSet,
   levelOf,
   matches,
@@ -306,6 +309,39 @@ describe('what the Jobs page’s search finds', () => {
   });
 });
 
+describe('sponsoring a visa, and help with moving', () => {
+  const on = (title: string, said: Pick<BoardFacts, 'visa' | 'relocation'>): ListedJob => ({
+    ...job({ title }),
+    said: { countries: ['SE'], regions: [], remote: false, ...said },
+  });
+  const jobs = [
+    on('Sponsors', { visa: 'yes' }),
+    on('Helps', { relocation: true }),
+    on('Both', { visa: 'yes', relocation: true }),
+    on('Helps, no visa', { visa: 'no', relocation: true }),
+    on('No visa', { visa: 'no' }),
+    on('Neither', {}),
+    job({ title: 'Not on the board' }),
+  ];
+
+  it('is found by what its posting says, counted as it’s found', () => {
+    const finds = {
+      sponsors: ['Sponsors', 'Both'],
+      helps: ['Helps', 'Both', 'Helps, no visa'],
+      either: ['Sponsors', 'Helps', 'Both', 'Helps, no visa'],
+      'not-ruled-out': ['Sponsors', 'Helps', 'Both', 'Neither', 'Not on the board'],
+    } as const;
+    for (const moving of MOVING) expect(found(jobs, { moving })).toEqual(finds[moving]);
+    expect(movingAmong(jobs)).toEqual({ sponsors: 2, helps: 3, either: 4, 'not-ruled-out': 5 });
+  });
+
+  it('is counted only where some posting says', () => {
+    expect(movingAmong([job(), on('Neither', {})])).toBeUndefined();
+    expect(movingAmong([on('No visa', { visa: 'no' })])).toBeDefined();
+    expect(movingAmong([on('Helps', { relocation: true })])).toBeDefined();
+  });
+});
+
 describe('a search’s pay, in words', () => {
   it('says the least a year in its currency, or that it shows pay, as the pill does', () => {
     expect(payWords({ pay: { atLeast: 50_000, currency: 'GBP' } })).toBe('£50,000+ a year');
@@ -324,6 +360,7 @@ describe('a search in the page’s address', () => {
       where: 'Ystad',
       work: 'hybrid',
       level: 'senior',
+      moving: 'not-ruled-out',
       pay: { atLeast: 520_000, currency: 'SEK' },
       showsPay: true,
       foundOn: 'Remote OK',
@@ -331,8 +368,8 @@ describe('a search in the page’s address', () => {
     };
     const query = searchQuery(search);
     expect(query.toString()).toBe(
-      'role=fleet+planner&where=Ystad&work=hybrid&level=senior&pay=520000&currency=SEK' +
-        '&shows-pay=yes&found-on=Remote+OK&posted=week',
+      'role=fleet+planner&where=Ystad&work=hybrid&level=senior&moving=not-ruled-out&pay=520000' +
+        '&currency=SEK&shows-pay=yes&found-on=Remote+OK&posted=week',
     );
     expect(searchFrom(query)).toEqual(search);
     expect(isSet(search)).toBe(true);
@@ -343,7 +380,7 @@ describe('a search in the page’s address', () => {
     expect(
       searchFrom(
         new URLSearchParams(
-          'role=&work=sideways&level=boss&pay=-5&currency=SEK&posted=year&shows-pay=1&x=y',
+          'role=&work=sideways&level=boss&moving=home&pay=-5&currency=SEK&posted=year&shows-pay=1&x=y',
         ),
       ),
     ).toEqual({});

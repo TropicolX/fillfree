@@ -305,6 +305,63 @@ describe('the job board on the Jobs page', () => {
     await expect.poll(titles).toEqual(['Software Engineer 1', 'Software Engineer 2']);
   });
 
+  it('finds the jobs that sponsor a visa or help with moving, saying how many do, one kept among them', async () => {
+    await settings.set('boardPlaces', ['SE']);
+    await kept(2000, {
+      SE: [
+        job('1', { visa: 'yes' }),
+        job('2', { relocation: true }),
+        job('3', { visa: 'no' }),
+        job('4'),
+      ],
+    });
+    await keepFirst();
+    history.replaceState(null, '', '#/jobs?order=newest');
+    show();
+    await open('Software Engineer 1');
+    await page.getByRole('link', { name: 'Back to jobs' }).click();
+
+    const filters = page.getByRole('group', { name: 'Filters' });
+    await filters.getByRole('button', { name: /Visa and moving/ }).click();
+    const choices = page.getByRole('listbox');
+    await expect
+      .element(choices)
+      .toHaveAccessibleDescription('As each posting says. Most don’t say.');
+    const each = () =>
+      choices
+        .getByRole('option')
+        .all()
+        .map((one) => one.element().textContent);
+    expect(each()).toEqual([
+      'Any job',
+      'Sponsors a visa (1)',
+      'Helps with moving (1)',
+      'Either of them (2)',
+      'Doesn’t rule out a visa (3)',
+    ]);
+    await page.getByRole('option', { name: /Either of them/ }).click();
+    await expect.element(filters.getByRole('button', { name: /Visa or moving/ })).toBeVisible();
+    await expect.poll(titles).toEqual(['Software Engineer 1', 'Software Engineer 2']);
+    expect(location.hash).toBe('#/jobs?moving=either&order=newest');
+  });
+
+  it('offers no filter for visas and moving where no posting says, unless the address asks', async () => {
+    await settings.set('boardPlaces', ['SE']);
+    await kept(2000, { SE: [job('1')] });
+    await keepFirst();
+    show();
+    const filters = page.getByRole('group', { name: 'Filters' });
+    await expect.element(filters.getByRole('button', { name: /Level/ })).toBeVisible();
+    await expect.element(filters.getByRole('button', { name: /Visa/ })).not.toBeInTheDocument();
+
+    location.hash = '#/jobs?moving=sponsors';
+    const set = filters.getByRole('button', { name: /Sponsors a visa/ });
+    await expect.element(set).toBeVisible();
+    await set.click();
+    await page.getByRole('option', { name: 'Any job' }).click();
+    await expect.poll(titles).toEqual(['Software Engineer 1']);
+  });
+
   it('opens one with its posting from its employer’s board, and keeps it', async () => {
     await settings.set('boardPlaces', ['SE']);
     await kept(2000, { SE: [job('1'), job('2')] });
