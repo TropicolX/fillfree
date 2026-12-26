@@ -8,7 +8,7 @@ import { supportIn } from '../../src/jobs/support';
 import type { Answer, Ask } from './ask';
 import { namedInList } from './company';
 import { readPosting } from './posting';
-import { isSoftware } from './software';
+import { isSoftware } from '../../src/job-board/software';
 import { whereIn } from './where';
 
 /*

@@ -6,7 +6,7 @@ import { factsOf, momentOf } from '../../src/jobs/facts';
 import { ASKED_BY, type Ask } from './ask';
 import { keyOf, workedOut, type Held } from './collect';
 import { namedInList } from './company';
-import { isSoftware } from './software';
+import { isSoftware } from '../../src/job-board/software';
 
 /*
  * Workable's feed: every job on its own job board, in one file it makes for other boards to read.
