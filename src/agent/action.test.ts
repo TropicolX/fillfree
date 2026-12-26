@@ -18,6 +18,8 @@ const PAGE: AgentElement[] = [
   },
   // A button that starts a test: the person's to press (SPEC 2.4).
   { id: 'e7', role: 'button', label: 'Start the 30-minute test', guarded: true },
+  // The job they're in has no end: left empty, it says so.
+  { id: 'e8', role: 'month', label: 'To', answered: true },
 ];
 
 const step = (action: object) => ({ step: action });
@@ -56,6 +58,10 @@ describe('an action the model answers, checked by code', () => {
     expect(checked(step({ action: 'fill', id: 'e4', value: '42' }), PAGE)).toEqual({
       ok: false,
       why: "e4 can't be changed.",
+    });
+    expect(checked(step({ action: 'fill', id: 'e8', value: '2026-01' }), PAGE)).toEqual({
+      ok: false,
+      why: 'e8 is answered as it is: leave it so.',
     });
     expect(checked(step({ action: 'fill', id: 'e3', value: 'Next' }), PAGE)).toEqual({
       ok: false,

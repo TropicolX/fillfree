@@ -46,9 +46,9 @@ export function leftAtSubmit(state: AgentState, seen: Seen): readonly LeftEmpty[
 }
 
 /**
- * Whether the finish offers to keep filling: the form still has fields the run left empty as it
- * can do without them, and never asked the person about. Not once a run has gone through those
- * too (`every`): what's empty then, they left so.
+ * Whether the finish offers to keep filling: the application still has fields the run left empty
+ * as it can do without them, and never asked the person about. Not once a run has gone through
+ * those too (`every`): what's empty then, they left so.
  */
 export function canKeepFilling(
   { state, every }: { state: AgentState; every?: true | undefined },
@@ -59,7 +59,7 @@ export function canKeepFilling(
   if (pause.why !== 'ready-to-submit' && pause.why !== 'daily-cap') return false;
   const left = pause.why === 'ready-to-submit' ? (pause.left ?? []) : [];
   const asked = new Set(left.map(({ id }) => id));
-  return stepsLeft(steps).some(({ field }) => !asked.has(field.id));
+  return stepsLeft(steps).some(({ field }) => field.apart !== true && !asked.has(field.id));
 }
 
 /** The form beside the panel, as this follows it. */

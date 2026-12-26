@@ -309,8 +309,8 @@ export function agentRun(
           },
         };
         worked = true;
-        // One that goes on from a step the person approved in review, or from the form's end to keep
-        // filling, is the same fill, and its end was counted then.
+        // One that goes on from a step the person approved in review, or from the form's end to
+        // keep filling, is the same fill, and its end was counted then.
         if (approved === undefined && !every) void services.totals?.count(`fills started: ${site}`);
         void services.filled?.().catch(() => undefined);
         set({ is: 'working', lines, planted });

@@ -92,6 +92,8 @@ function preferring<T>(all: readonly T[], passes: (each: T) => boolean): readonl
   return passing.length > 0 ? passing : all;
 }
 
+const inTheSites = (element: Element) => around(element, THE_SITES) !== null;
+
 /**
  * The application's form, where the page has others beside it: never one the site keeps for
  * itself, then one whose button says it sends an application or moves it a step on, and of those
@@ -99,10 +101,7 @@ function preferring<T>(all: readonly T[], passes: (each: T) => boolean): readonl
  * page has in no form at all.
  */
 function applicationsForm(elements: readonly Element[]): Element | null {
-  const controls = preferring(
-    elements.filter(isControl),
-    (element) => around(element, THE_SITES) === null,
-  );
+  const controls = preferring(elements.filter(isControl), (element) => !inTheSites(element));
   const held = new Map<Element | null, number>();
   for (const control of controls) {
     const form = around(control, 'form');
@@ -120,6 +119,21 @@ function applicationsForm(elements: readonly Element[]): Element | null {
   const forms = preferring([...held], ([form]) => saying.has(form));
   const most = Math.max(...forms.map(([, count]) => count));
   return forms.find(([, count]) => count === most)?.[0] ?? null;
+}
+
+/**
+ * Which of a page's controls aren't the application's: those in a form beside it
+ * (`applicationsForm`), and those in no form where the site keeps its own, unless every one on the
+ * page is there.
+ */
+export function besideTheApplication(root: Document | Element): (control: Element) => boolean {
+  const elements = [...rendered(root instanceof Document ? root.documentElement : root)];
+  const main = applicationsForm(elements);
+  const own = new Set(preferring(elements.filter(isControl), (control) => !inTheSites(control)));
+  return (control) => {
+    const form = around(control, 'form');
+    return form === null ? !own.has(control) : form !== main;
+  };
 }
 
 /**

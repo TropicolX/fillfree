@@ -57,6 +57,25 @@ const FORM = `
   </form>`;
 
 describe('fillfree’s script on a job site, asked by fillfree’s own pages', () => {
+  it('says which questions aren’t the application’s, a group’s by its first choice', async () => {
+    const { handlers } = await open(`
+      <header><label>Search jobs <input></label></header>${FORM}
+      <form><label>Your email <input type="email"></label>
+        <fieldset><legend>How often?</legend>
+          <label><input type="radio" name="often" value="day"> Daily</label>
+          <label><input type="radio" name="often" value="week"> Weekly</label>
+        </fieldset><button>Subscribe</button></form>`);
+
+    const { fields } = await handlers.readPage({}, {});
+
+    expect(fields.filter(({ apart }) => apart === true).map(({ label }) => label)).toEqual([
+      'Search jobs',
+      'Your email',
+      'How often?',
+    ]);
+    expect(fields.filter((each) => !('apart' in each))).toHaveLength(6);
+  });
+
   it('reads the page’s title and its questions', async () => {
     document.title = 'Harbour Pilot at Practice Studio';
     document.body.innerHTML = FORM;

@@ -288,11 +288,13 @@ function memoryOf(
   const named = ({ id, label }: AgentElement) => `${id} ${JSON.stringify(shownAs(label))}`;
   const left = elements
     .filter(
-      ({ role, value, locked, guarded, assessment }) =>
+      ({ role, value, locked, guarded, assessment, answered, apart, required }) =>
         !['button', 'link'].includes(role) &&
         locked !== true &&
         guarded !== true &&
         assessment !== true &&
+        answered !== true &&
+        (apart !== true || required === true) &&
         !value,
     )
     .map(named);

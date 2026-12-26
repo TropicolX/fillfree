@@ -186,6 +186,11 @@ describe('a stop for the person’s answers, at the form’s submit', () => {
     expect(canKeepFilling({ state: over(READY) }, steps)).toBe(true);
     expect(canKeepFilling({ state: skipped('e4') }, steps)).toBe(true);
     expect(canKeepFilling({ state: over({ ...READY, why: 'daily-cap' }) }, steps)).toBe(true);
+    // Nothing's left but a box beside the application, as the site's search.
+    const beside = steps.map((step) =>
+      step.field.id === 'e5' ? { ...step, field: { ...step.field, apart: true as const } } : step,
+    );
+    expect(canKeepFilling({ state: skipped('e4') }, beside)).toBe(false);
     // They were asked every one that's empty.
     expect(canKeepFilling({ state: skipped('e4', 'e5') }, steps)).toBe(false);
     // One that went through the rest has nothing more to come to, whatever's empty.

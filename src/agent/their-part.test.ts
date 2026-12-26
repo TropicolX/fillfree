@@ -265,6 +265,19 @@ describe('the end of a run, read from the form', () => {
     expect(did).toEqual([]);
   });
 
+  it('asks for nothing that’s answered by being empty, and beside the form only what it needs', async () => {
+    const end: AgentElement = { ...LINK, id: 'e5', label: 'To', required: true, answered: true };
+    const search: AgentElement = { ...LINK, id: 'e6', label: 'Search jobs', apart: true };
+    const page = () => formOf(NAME, end, search, LINK, SUBMIT).page;
+
+    expect((await run(page(), [STOP])).ending).toEqual(ready());
+    const every = await run(page(), [STOP], { newWords: false }, undefined, true);
+    expect(every.ending).toEqual(asked(LINK));
+    // One the page marks as needed may be the application's, in a form of its own.
+    const needed = formOf(NAME, { ...search, required: true }, SUBMIT).page;
+    expect((await run(needed, [STOP])).ending).toEqual(asked(search));
+  });
+
   it('never sends one they went on with by hand from an assessment left empty', async () => {
     const task: AgentElement = { ...LINK, id: 'e5', label: 'Sort this list', assessment: true };
     const { page, did, answer, again } = inSteps(task);

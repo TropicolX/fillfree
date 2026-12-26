@@ -79,8 +79,8 @@ export interface Shown {
 
 /**
  * What the person was asked in the runs on an application, and what's still theirs on a page. A
- * run they asked to keep filling (`every`) needs every field answered, the ones the form can do
- * without too.
+ * run they asked to keep filling (`every`) needs every field of the application answered, the ones
+ * the form can do without too.
  */
 export function theirPart(remembered: Remembered, policy: Policy, every = false) {
   const asked = (name: string) => (remembered.askedOf ?? []).includes(name);
@@ -90,7 +90,11 @@ export function theirPart(remembered: Remembered, policy: Policy, every = false)
   /** Only they can answer it, and no run has asked them. */
   const isTheirs = (each: AgentElement) => each.theirs === true && !wasAsked(each);
   const isNeeded = (each: AgentElement) =>
-    (every || each.required === true) && each.locked !== true && isEmpty(each) && !wasAsked(each);
+    (each.required === true || (every && each.apart !== true)) &&
+    each.locked !== true &&
+    each.answered !== true &&
+    isEmpty(each) &&
+    !wasAsked(each);
 
   /** Remembers these as theirs on a page the run hands them, until a run reads it again. */
   const notRead = (names: readonly string[]) => {
