@@ -283,7 +283,7 @@ describe('what the agent may press, read', () => {
       const policy = tick('our policy on cookies');
       const both = `<p>Cookies</p>${tick('terms')}${policy}`;
       for (const inside of [
-        `${policy}${press('Absenden')}`,
+        `<p>Cookies</p>${policy}${press('Absenden')}`,
         `${ask('name')}${both}${press('Absenden')}`,
         ...[
           SEND,
@@ -304,6 +304,7 @@ describe('what the agent may press, read', () => {
       for (const words of ['Apply', 'Continue', 'Bewerbung absenden']) {
         for (const inside of [
           `${steps}<p>Cookies</p>${ticksToo}`,
+          `${hidden(ask('name') + ask('city'))}<p>Cookies</p>${ticksToo}`,
           `<form>${steps}<p>Cookies</p>${ticksToo}</form>`,
           `${steps}<p>Look it over</p>${link}`,
           `<p>Look it over</p>${link}`,
