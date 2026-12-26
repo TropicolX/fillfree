@@ -6,7 +6,7 @@ import { line, MarkupPart, PayParts, placesOf, postingOf, type Listed } from './
 import { boardNamesFor, titlesAmong } from './names';
 import type { Board, Posting } from './posting';
 import { offersAt, recruiteeList } from './recruitee';
-import { personioList, positionsAt } from './personio';
+import { personioList, positionsAsWritten, positionsAt } from './personio';
 import { jobsAt, teamtailorList } from './teamtailor';
 
 const LeverMarkup = {
@@ -186,6 +186,8 @@ const BOARDS: readonly {
   board: Board;
   at: (name: string) => string;
   read: (answer: unknown) => Listed[] | undefined;
+  /** Where the same jobs are with the postings the first leaves out (`restAt`). */
+  rest?: (name: string) => string;
 }[] = [
   {
     board: 'ashby',
@@ -262,7 +264,7 @@ const BOARDS: readonly {
   },
   { board: 'recruitee', at: offersAt, read: recruiteeList },
   { board: 'teamtailor', at: jobsAt, read: teamtailorList },
-  { board: 'personio', at: positionsAt, read: personioList },
+  { board: 'personio', at: positionsAt, read: personioList, rest: positionsAsWritten },
 ];
 /** The boards an employer is looked for on by its name (`findOnBoards`). */
 const LOOKED_ON: ReadonlySet<Board> = new Set(['ashby', 'lever', 'greenhouse', 'workable']);
@@ -312,6 +314,25 @@ export const readList = (board: Board, answer: unknown): Listed[] | undefined =>
   BOARDS.find((each) => each.board === board)?.read(answer);
 
 /**
+ * Where to ask for the postings a list leaves out, where it leaves out any and its board has them
+ * elsewhere: Personio's in English has none of a job written only in another language.
+ */
+export const restAt = (
+  board: Board,
+  company: string,
+  listed: readonly Listed[],
+): string | undefined =>
+  listed.some(({ posting }) => posting === undefined)
+    ? BOARDS.find((each) => each.board === board)?.rest?.(encodeURIComponent(company))
+    : undefined;
+
+/** A list's jobs, each with no posting there as the rest has it (`restAt`). */
+export function withRest(listed: readonly Listed[], rest: readonly Listed[] = []): Listed[] {
+  const others = new Map(rest.map((one) => [one.job, one]));
+  return listed.map((one) => (one.posting === undefined ? (others.get(one.job) ?? one) : one));
+}
+
+/**
  * Every job an employer's own board lists. Nothing where the board doesn't answer, or answers
  * with something else (`listAt`, `readList`).
  */
@@ -323,7 +344,10 @@ export async function listedOn(
   wait = ASK_WAIT,
 ): Promise<Listed[] | undefined> {
   const at = listAt(board, company, eu);
-  return at === undefined ? undefined : readList(board, await ask(at, send, wait));
+  const listed = at === undefined ? undefined : readList(board, await ask(at, send, wait));
+  const rest = listed && restAt(board, company, listed);
+  if (listed === undefined || rest === undefined) return listed;
+  return withRest(listed, readList(board, await ask(rest, send, wait)));
 }
 
 /**

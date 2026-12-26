@@ -38,7 +38,7 @@ describe('an employer added from its jobs page', () => {
       'https://apply.workable.com/api/v1/widget/accounts/kelpline?details=true',
       'https://pellworm-tides.recruitee.com/api/offers/',
       'https://kelpline.teamtailor.com/jobs.rss?per_page=1000',
-      'https://kelpline-ports.jobs.personio.de/xml',
+      'https://kelpline-ports.jobs.personio.de/xml?language=en',
     ]);
 
     expect(await employerAt('jobs.lever.co/northwind-freight', send)).toEqual({

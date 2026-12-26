@@ -220,7 +220,7 @@ const BOARDS = {
     posting: { posting: [{ markup: '<p>Plan the routes.</p>' }] },
   },
   personio: {
-    at: 'https://northwind-freight.jobs.personio.de/xml',
+    at: 'https://northwind-freight.jobs.personio.de/xml?language=en',
     answer: positions([
       position({ name: 'Fleet Planner', offices: ['Ystad, Sweden', 'Hybrid'] }),
       position({ id: '2904418', name: ' ' }),

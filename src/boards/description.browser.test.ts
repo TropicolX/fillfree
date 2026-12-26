@@ -173,17 +173,25 @@ describe('a posting’s words, from its board', () => {
     expect(await postingParts({ ...posting('teamtailor'), job: '13' }, send)).toBeUndefined();
   });
 
-  it('reads Personio’s from its employer’s feed, by the job’s ID', async () => {
-    const send = boards({
-      'https://coastal-crossings.jobs.personio.de/xml': positions([
-        position({ id: '11' }),
-        position({ id: '12', parts: [['The night run', '<p>Fish &amp; chips.</p>']] }),
-      ]),
-    });
-    expect(await postingParts({ ...posting('personio'), job: '12' }, send)).toEqual([
+  it('reads Personio’s from its employer’s feed, by the job’s ID, in the language it’s in', async () => {
+    const FEED = 'https://coastal-crossings.jobs.personio.de/xml';
+    const night = position({ id: '12', parts: [['The night run', '<p>Fish &amp; chips.</p>']] });
+    const inEnglish = {
+      [`${FEED}?language=en`]: positions([night, position({ id: '13', parts: [] })]),
+    };
+    const both = { ...inEnglish, [FEED]: positions([position({ id: '13' })]) };
+    const read = (job: string, answers: Record<string, unknown>) =>
+      postingParts({ ...posting('personio'), job }, boards(answers));
+
+    expect(await read('12', both)).toEqual([
       { headings: ['The night run'], lines: ['Fish & chips.'] },
     ]);
-    expect(await postingParts({ ...posting('personio'), job: '13' }, send)).toBeUndefined();
+    expect(await read('13', both)).toEqual([
+      { headings: ['What you’ll do'], lines: ['Plan the routes.'] },
+    ]);
+    // Its words couldn't be had, which isn't that it has none.
+    expect(await read('13', inEnglish)).toBeUndefined();
+    expect(await read('14', both)).toBeUndefined();
   });
 
   it('is nothing where the board doesn’t answer, doesn’t know the shape, or isn’t read', async () => {

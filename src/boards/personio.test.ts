@@ -12,12 +12,66 @@ const read = (over: Parameters<typeof position>[0] = {}) => {
 };
 
 describe('an employer’s jobs on Personio', () => {
-  it('are in the feed at its own address there', async () => {
-    const at = 'https://kelpline-ports.jobs.personio.de/xml';
+  it('are in the feed at its own address there, in English first', () => {
+    const at = 'https://kelpline-ports.jobs.personio.de/xml?language=en';
     expect(listAt('personio', 'kelpline-ports')).toBe(at);
-    const xml = { headers: { 'content-type': 'text/xml' } };
-    const send = () => Promise.resolve(new Response(positions([position()]), xml));
-    expect(await listedOn('personio', 'kelpline-ports', send)).toHaveLength(1);
+  });
+
+  describe('each with its posting in one language', () => {
+    const FEED = 'https://kelpline-ports.jobs.personio.de/xml';
+    /** An employer's jobs, by what its feed has at each address, and what it was asked. */
+    const listed = async (answers: Record<string, string>) => {
+      const asked: string[] = [];
+      const jobs = await listedOn('personio', 'kelpline-ports', (input) => {
+        const address = new Request(input).url;
+        asked.push(address);
+        const answer = answers[address];
+        return Promise.resolve(
+          answer === undefined
+            ? new Response('Not Found', { status: 404 })
+            : new Response(answer, { headers: { 'content-type': 'text/xml' } }),
+        );
+      });
+      return { asked, jobs: jobs?.map(({ job, title, posting }) => [job, title, posting?.length]) };
+    };
+    const inEnglish = position({ id: '11', name: 'Fleet Planner' });
+    const none = position({ id: '12', name: 'Hafenlotse', parts: [] });
+
+    it('have it in English where it’s written in that, and else in their own', async () => {
+      const inTheirs = [
+        position({ id: '12', name: 'Hafenlotse (m/w/d)' }),
+        position({ id: '11', name: 'Flottenplaner' }),
+      ];
+      const { asked, jobs } = await listed({
+        [`${FEED}?language=en`]: positions([inEnglish, none]),
+        [FEED]: positions(inTheirs),
+      });
+      expect(jobs).toEqual([
+        ['11', 'Fleet Planner', 1],
+        ['12', 'Hafenlotse (m/w/d)', 1],
+      ]);
+      expect(asked).toEqual([`${FEED}?language=en`, FEED]);
+    });
+
+    it('are asked for once where all are written in English', async () => {
+      const { asked, jobs } = await listed({ [`${FEED}?language=en`]: positions([inEnglish]) });
+      expect(jobs).toEqual([['11', 'Fleet Planner', 1]]);
+      expect(asked).toEqual([`${FEED}?language=en`]);
+    });
+
+    it('are all listed where the rest can’t be had, or hasn’t one of them', async () => {
+      const first = { [`${FEED}?language=en`]: positions([inEnglish, none]) };
+      const jobs = [
+        ['11', 'Fleet Planner', 1],
+        ['12', 'Hafenlotse', undefined],
+      ];
+      expect(await listed(first)).toMatchObject({ jobs });
+      expect(await listed({ ...first, [FEED]: positions([inEnglish]) })).toMatchObject({ jobs });
+    });
+
+    it('are none where the first can’t be had', async () => {
+      expect((await listed({ [FEED]: positions([inEnglish]) })).jobs).toBeUndefined();
+    });
   });
 
   it('have their place, when they were posted and their posting, each part under its title', () => {

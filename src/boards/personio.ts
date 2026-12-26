@@ -5,11 +5,18 @@ import { allIn, readXml, saidIn, type XmlElement } from './xml';
 
 /*
  * An employer's jobs on Personio, as the feed beside its jobs page gives them: all of them, each
- * with its posting. Any page may read it, so it needs no site of its own in SPEC 2.7.
+ * with its posting in the feed's language, or none where it isn't written in that. Any page may
+ * read it, so it needs no site of its own in SPEC 2.7.
  */
 
-/** Where an employer's feed is, by its name encoded. Its page is the same on `.de` and `.com`. */
-export const positionsAt = (company: string) => `https://${company}.jobs.personio.de/xml`;
+/**
+ * Where an employer's feed is in its own language, mostly German, by its name encoded. Its page is
+ * the same on `.de` and `.com`.
+ */
+export const positionsAsWritten = (company: string) => `https://${company}.jobs.personio.de/xml`;
+
+/** Where it's in English, which is asked for first: the language fillfree reads best. */
+export const positionsAt = (company: string) => `${positionsAsWritten(company)}?language=en`;
 
 /** The jobs in a feed, or nothing where the answer isn't one. */
 function positionsIn(answer: unknown): XmlElement[] | undefined {
@@ -73,17 +80,8 @@ export const personioList = (answer: unknown): Listed[] | undefined =>
     };
   });
 
-const jobIn = (answer: unknown, job: string) =>
-  positionsIn(answer)?.find((position) => saidIn(position, 'id') === job);
-
-/** The posting of one job in a feed. */
-export const personioPosting = (answer: unknown, job: string): Markup[] | undefined => {
-  const position = jobIn(answer, job);
-  return position && piecesOf(position);
-};
-
 /** The places one job in a feed is at, in its employer's words. */
 export const personioPlaces = (answer: unknown, job: string): string[] | undefined => {
-  const position = jobIn(answer, job);
+  const position = positionsIn(answer)?.find((each) => saidIn(each, 'id') === job);
   return position && officesOf(position);
 };

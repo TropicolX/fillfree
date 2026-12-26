@@ -1,8 +1,7 @@
 import { z } from 'zod';
-import { ask, leverPieces } from './lookup';
+import { ask, leverPieces, listedOn } from './lookup';
 import type { Posting } from './posting';
 import { offerAt, recruiteePosting } from './recruitee';
-import { personioPosting, positionsAt } from './personio';
 import { jobsAt, teamtailorPosting } from './teamtailor';
 import { unseenIn } from './unseen';
 
@@ -320,7 +319,9 @@ export async function postingMarkup(
     case 'teamtailor':
       return teamtailorPosting(await ask(jobsAt(company), send), job);
     case 'personio':
-      return personioPosting(await ask(positionsAt(company), send), job);
+      // Nothing where its words couldn't be had, never that it has none: that would clear one kept.
+      return (await listedOn(board, posting.company, send))?.find((each) => each.job === job)
+        ?.posting;
     case 'workday':
       return undefined;
   }

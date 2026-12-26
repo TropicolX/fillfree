@@ -128,7 +128,7 @@ describe('where a job is posted, from its board', () => {
       whereIsJob(
         posting('personio', { job }),
         boards({
-          'https://practice-studio.jobs.personio.de/xml': positions([
+          'https://practice-studio.jobs.personio.de/xml?language=en': positions([
             position({ id: '11', offices: ['Kiel, Germany'] }),
             position({ id: '12', offices }),
           ]),
