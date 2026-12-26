@@ -22,7 +22,7 @@ const hostOf = (link: string) => (URL.canParse(link) ? new URL(link).hostname : 
  * page on its own; where it lists only theirs, on several, nothing says which are its.
  */
 function ownHost(site: string, hosts: ReadonlySet<string>): string | undefined {
-  if (hosts.size === 0 || hosts.has(site)) return site;
+  if (hosts.has(site)) return site;
   const [only = ''] = hosts;
   return hosts.size > 1 || only.endsWith('.teamtailor.com') ? undefined : only;
 }

@@ -93,6 +93,7 @@ describe('an employer’s jobs on Teamtailor', () => {
       at('https://tidewater.teamtailor.com/jobs/13-skipper'),
       at('https://jobs.brightwater.example/jobs/14-skipper'),
       at('https://northwind-freight.teamtailor.com/jobs/15-skipper'),
+      at(''),
     ];
     expect(readList('teamtailor', feed(jobs))?.map(({ job }) => job)).toEqual(['12', '15']);
   });
