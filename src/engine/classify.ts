@@ -2,6 +2,7 @@ import type { Field, FieldKind } from '../page/snapshot/fields';
 import { asksHowHeard } from '../questions/heard';
 import { languageOf } from '../questions/language';
 import { askedFor, asksElse } from './asks-for';
+import { fileAsked } from './file-asked';
 import { NEVER_GUESSED_WORDINGS } from './never-guessed-languages';
 import { yearsAsked } from './years';
 
@@ -560,17 +561,6 @@ export function asksWorkWithout(asked: string): boolean {
 }
 
 /**
- * A file a site asks for so that it can fill its own form from it: "Autofill from resume",
- * "Import your CV to prefill". It names a resume and isn't the resume question: a resume given
- * there has the site write what it reads over what's been filled (Ashby's first file input is
- * one). "Auto" and "pre" may be joined to their word, set apart from
- * it, or hyphened with any dash: missing a reader costs the person their form, and catching one
- * too many only leaves them a file to attach. Not "important".
- */
-const SITE_READS_IT =
-  /\b((auto|pre)[\s\p{Pd}]*fill\w*|pre[\s\p{Pd}]*populat\w*|pars(e|es|ed|ing)|import(s|ed|ing)?)\b/u;
-
-/**
  * The kinds of field a years question is answered in: a number, a range from a list, a yes or
  * no. Never a long answer, where "my years with radar" is something to tell.
  */
@@ -630,19 +620,6 @@ export function classify(field: Field): Classification {
     .replace(/[\s:*]+$/, '');
   const topic = topicOf(field, asked, `${asked} ${field.group.toLowerCase()}`);
   return { topic, neverGuessed: isNeverGuessed(topic) };
-}
-
-/**
- * The file some words ask for: the resume, the cover letter, or one the site reads to fill its
- * own form ("unknown"), or nothing where they say none.
- */
-function fileAsked(words: string): Topic | undefined {
-  if (SITE_READS_IT.test(words)) return 'unknown';
-  if (/\bcover letter\b/.test(words)) return 'cover-letter';
-  // Letters past ASCII count as letters, so "résumé" is a word of its own.
-  return /(?<![\p{L}\p{N}])(resume|résumé|cv|curriculum vitae)(?![\p{L}\p{N}])/u.test(words)
-    ? 'resume'
-    : undefined;
 }
 
 /**

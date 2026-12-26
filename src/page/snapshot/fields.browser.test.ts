@@ -359,6 +359,88 @@ describe('reading a form as fields', () => {
     ]);
   });
 
+  it('asks a file input its own group’s question, not the words of the button drawn beside it', () => {
+    // Personio's, as measured live, in made-up words.
+    const root = page(`
+      <div role="group" aria-labelledby="cv">
+        <div id="cv">CV<span aria-hidden="true">*</span></div>
+        <div>
+          <button type="button">Add file</button>
+          <input type="file" style="display: none" aria-label="Upload CV">
+        </div>
+      </div>`);
+
+    expect(snapshotOf(root, new ElementIds())).toMatchObject([
+      { kind: 'file', label: 'CV', group: '', required: true },
+    ]);
+  });
+
+  it('keeps the button’s words for a file input whose group asks for more, or draws no name', () => {
+    const upload = (words: string) =>
+      `<div><button type="button">${words}</button><input type="file" style="display: none"></div>`;
+    const root = page(`
+      <h2 id="papers">Your papers</h2>
+      <div role="group" aria-labelledby="papers">
+        ${upload('Upload your resume')}${upload('Upload sea charts')}
+      </div>
+      <div role="group" aria-labelledby="papers">
+        <fieldset><legend>One more</legend>${upload('Upload a licence')}</fieldset>
+      </div>
+      <fieldset aria-labelledby="papers">${upload('Upload a map')}</fieldset>
+      <div role="group" aria-label="File upload">${upload('Upload a photo')}</div>
+      <div role="group">${upload('Upload a letter')}</div>`);
+
+    expect(snapshotOf(root, new ElementIds()).map(({ label }) => label)).toEqual([
+      'Upload your resume',
+      'Upload sea charts',
+      'Upload a licence',
+      'Upload a map',
+      'Upload a photo',
+      'Upload a letter',
+    ]);
+  });
+
+  it('keeps the button’s words where they say which file, whatever its group', () => {
+    const upload = (group: string, words: string) => `
+      <h2 id="${group}">${group}</h2>
+      <div role="group" aria-labelledby="${group}">
+        <button type="button">${words}</button><input type="file" style="display: none">
+      </div>`;
+    const root = page(
+      upload('Documents', 'Upload your CV') +
+        upload('Letters', 'Add a cover letter') +
+        // The site reads this one to fill its own form: it's no place for their resume.
+        upload('Resume', 'Autofill from resume'),
+    );
+
+    expect(snapshotOf(root, new ElementIds())).toMatchObject([
+      { label: 'Upload your CV', group: 'Documents' },
+      { label: 'Add a cover letter', group: 'Letters' },
+      { label: 'Autofill from resume', group: 'Resume' },
+    ]);
+  });
+
+  it('keeps the words set before a file input that aren’t a button, whatever its group', () => {
+    const root = page(`
+      <h2 id="more">More about you</h2>
+      <div role="group" aria-labelledby="more">
+        <div><span>Boat licence</span><input type="file"></div>
+      </div>
+      <div role="group" aria-labelledby="more">
+        <span>Sea chart</span><button type="button"><svg></svg></button><input type="file">
+      </div>
+      <h2 id="contact">Contact</h2>
+      <div role="group" aria-labelledby="contact">
+        <div><button type="button">Your phone</button><input name="phone"></div>
+      </div>`);
+
+    expect(snapshotOf(root, new ElementIds())).toMatchObject([
+      { kind: 'file', label: 'Boat licence', group: 'More about you' },
+      { kind: 'file', label: 'Sea chart', group: 'More about you' },
+      { kind: 'text', label: 'Your phone', group: 'Contact' },
+    ]);
+  });
+
   it('takes no unnamed radio for a box, though each is a group of one', () => {
     const root = page(`
       <fieldset>
