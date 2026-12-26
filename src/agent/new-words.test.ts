@@ -1,0 +1,308 @@
+import { describe, expect, it } from 'vitest';
+import { scriptedProvider, type ScriptStep } from '../ai/scripted-provider';
+import { isEmpty, type AgentElement } from './action';
+import { runAgent, type AgentPage, type Remembered } from './loop';
+
+/*
+ * An answer the person hasn't approved, remembered however the run that put it in ended: the
+ * application's last step may show none of it, and auto-submit never sends one (SPEC 2.4).
+ */
+
+const ADDRESS = 'https://job-boards.greenhouse.io/northwind/jobs/4417702';
+const AUTO = { mode: 'auto-submit' as const, sentToday: 0, dailyCap: 10 };
+const SUBMIT: AgentElement = {
+  id: 'e9',
+  role: 'button',
+  label: 'Submit application',
+  submits: true,
+};
+const step = (action: object): ScriptStep => ({ value: { step: action } });
+const FILL = step({ action: 'fill', id: 'e1', value: 'The routes.' });
+const NOTHING: ScriptStep = step({ action: 'stop', reason: 'Nothing more to do.' });
+
+type Read = Awaited<ReturnType<AgentPage['read']>>;
+
+/** A form's first step, with a question on it, then its last, with only the submit. */
+function inSteps(question: Partial<AgentElement> = {}) {
+  let field: AgentElement = { id: 'e1', role: 'longText', label: 'Why Northwind?', ...question };
+  let onLast = false;
+  let blocked = false;
+  const answered = (more: Partial<AgentElement> = { newWords: true }) => {
+    field = { ...field, value: 'The routes.', ...more };
+    return Promise.resolve({ done: true } as const);
+  };
+  const page: AgentPage = {
+    read: (): Promise<Read> =>
+      Promise.resolve({
+        address: ADDRESS,
+        elements: blocked ? [] : onLast ? [SUBMIT] : [field],
+        ...(blocked ? { blocker: 'bot-check' } : {}),
+      }),
+    codeFirst: () => Promise.resolve(0),
+    click: () => Promise.resolve({ done: true }),
+    fill: () => answered(),
+    scroll: () => Promise.resolve({ done: true }),
+    goTo: () => Promise.resolve({ done: true }),
+    sent: () => Promise.resolve('sent'),
+  };
+  /** The next step, by the person's own press or the page's own doing, with any check done. */
+  const goOn = () => {
+    onLast = true;
+    blocked = false;
+  };
+  const block = () => {
+    blocked = true;
+  };
+  return { page, answered, goOn, block };
+}
+
+interface Way {
+  page: AgentPage;
+  turns?: ScriptStep[];
+  budget?: number;
+  signal?: AbortSignal;
+}
+
+/** Each way the run can be over before it reads the page with the answer on it. */
+const WAYS: [string, (form: ReturnType<typeof inSteps>) => Way][] = [
+  [
+    'a bot check comes up as it goes in',
+    ({ page, answered, block }) => ({
+      page: {
+        ...page,
+        fill: () => {
+          block();
+          return answered();
+        },
+      },
+    }),
+  ],
+  [
+    'they stop it as it goes in',
+    ({ page, answered }) => {
+      const stop = new AbortController();
+      return {
+        signal: stop.signal,
+        page: {
+          ...page,
+          fill: () => {
+            stop.abort();
+            return answered();
+          },
+        },
+      };
+    },
+  ],
+  ['its turns run out as it goes in', ({ page }) => ({ page, budget: 1 })],
+  [
+    'the page fails as it goes in',
+    ({ page, answered }) => ({
+      page: {
+        ...page,
+        fill: async () => {
+          await answered();
+          throw new Error('The page did not answer.');
+        },
+      },
+    }),
+  ],
+  [
+    'the page moves on by itself as it goes in',
+    ({ page, answered, goOn }) => ({
+      turns: [FILL, step({ action: 'ask_user', ids: [], question: 'Which office?' })],
+      page: {
+        ...page,
+        fill: async () => {
+          await answered();
+          goOn();
+          return { done: false, why: 'the page moved on as it was done' };
+        },
+      },
+    }),
+  ],
+  [
+    'they stop it as one is picked from their resume',
+    ({ page, answered }) => {
+      const stop = new AbortController();
+      return {
+        signal: stop.signal,
+        page: {
+          ...page,
+          pickFirst: async () => {
+            await answered();
+            stop.abort();
+            return { filled: 1, left: 0 };
+          },
+        },
+      };
+    },
+  ],
+  [
+    'they stop it as one is written from their stories',
+    ({ page, answered }) => {
+      const stop = new AbortController();
+      return {
+        signal: stop.signal,
+        page: {
+          ...page,
+          draftFirst: async () => {
+            await answered();
+            stop.abort();
+            return 1;
+          },
+        },
+      };
+    },
+  ],
+];
+
+/** A run on a page in "Submit for me", on what the ones before it remembered. */
+const run = ({ page, turns = [FILL, NOTHING], budget = 10, signal }: Way, remembered: Remembered) =>
+  runAgent({
+    goal: 'Fill the application for Fleet Planner at Northwind up to its submit button.',
+    page,
+    model: scriptedProvider(turns),
+    budget: { turns: budget, ms: 60_000 },
+    policy: AUTO,
+    remembered,
+    ...(signal === undefined ? {} : { signal }),
+  }).catch(() => undefined);
+
+const press = step({ action: 'click', id: SUBMIT.id });
+
+describe('an answer they haven’t approved', () => {
+  it.each(WAYS)('holds the submit on a later step though %s', async (_, way) => {
+    const form = inSteps();
+    const remembered: Remembered = { newWords: false };
+
+    await run(way(form), remembered);
+    form.goOn();
+    const last = await run({ page: form.page, turns: [press] }, remembered);
+
+    expect(last?.ending).toMatchObject({
+      why: 'paused',
+      pause: { why: 'ready-to-submit', held: 'new-words' },
+    });
+  });
+
+  it.each([
+    ['the page took it as one that’s theirs', { came: { from: 'profile' } }],
+    ['it agrees to the employer’s terms', { role: 'checkbox', value: 'ticked' }],
+  ] satisfies [string, Partial<AgentElement>][])(
+    'isn’t one where %s, once the page is read',
+    async (_, shown) => {
+      const { page, answered, goOn } = inSteps();
+      const remembered: Remembered = { newWords: false };
+
+      await run({ page: { ...page, fill: () => answered(shown) } }, remembered);
+      expect(remembered.newWords).toBe(false);
+      goOn();
+      expect((await run({ page, turns: [press] }, remembered))?.ending).toEqual({ why: 'sent' });
+    },
+  );
+
+  it('isn’t one the page didn’t take, nor does that let go of one before it', async () => {
+    const { page } = inSteps();
+    const refusing: AgentPage = {
+      ...page,
+      fill: () => Promise.resolve({ done: false, why: 'the page did not take it' }),
+    };
+    for (const newWords of [false, true]) {
+      const remembered: Remembered = { newWords };
+      // Twice over, as its AI tries it again.
+      await run({ page: refusing, turns: [FILL, FILL, NOTHING] }, remembered);
+      expect(remembered.newWords).toBe(newWords);
+    }
+  });
+
+  it('is told by its own question where the page draws its form again, and not by another in its place', async () => {
+    for (const [drawn, held] of [
+      [{ id: 'e4', label: 'Why Northwind?', value: 'The routes.' }, false],
+      [{ id: 'e1', label: 'Anything else for us?' }, true],
+      [{ id: 'e4', label: 'Why Northwind?' }, true],
+    ] as const) {
+      const { page } = inSteps();
+      let put = false;
+      const redrawing: AgentPage = {
+        ...page,
+        read: async () =>
+          put ? { address: ADDRESS, elements: [{ role: 'longText', ...drawn }] } : page.read(),
+        fill: () => {
+          put = true;
+          return Promise.resolve({ done: true });
+        },
+      };
+      const remembered: Remembered = { newWords: false };
+
+      await run({ page: redrawing }, remembered);
+
+      expect(remembered.newWords).toBe(held);
+      expect(isEmpty({ role: 'longText', ...drawn })).toBe(!('value' in drawn));
+    }
+  });
+
+  it('isn’t one for good: each step’s answers are what its page says, whatever the ones before were', async () => {
+    /** A form of steps with a question each, new or not as `kinds` say, moved on by "Next". */
+    const steps = (...kinds: boolean[]): AgentPage => {
+      let at = 0;
+      let held: Partial<AgentElement> = {};
+      const next: AgentElement = { id: 'e8', role: 'button', label: 'Next' };
+      const question = () => ({ id: `e${String(at)}`, role: 'text', label: `Part ${String(at)}` });
+      return {
+        ...inSteps().page,
+        read: () =>
+          Promise.resolve({
+            address: ADDRESS,
+            elements: at === kinds.length ? [SUBMIT] : [{ ...question(), ...held }, next],
+          }),
+        fill: () => {
+          held = { value: 'The routes.', ...(kinds[at] === true ? { newWords: true } : {}) };
+          return Promise.resolve({ done: true });
+        },
+        click: (id) => {
+          if (id === next.id) at += 1;
+          held = {};
+          return Promise.resolve({ done: true });
+        },
+      };
+    };
+    const go = step({ action: 'click', id: 'e8' });
+    const fill = (id: string) => step({ action: 'fill', id, value: 'The routes.' });
+
+    for (const [kinds, ending] of [
+      [[false, false], { why: 'sent' }],
+      [[true, false], { why: 'paused', pause: { held: 'new-words' } }],
+    ] as const) {
+      const turns = [fill('e0'), go, fill('e1'), go, press];
+      const over = await run({ page: steps(...kinds), turns }, { newWords: false });
+      expect(over?.ending).toMatchObject(ending);
+    }
+  });
+
+  it('counts for nothing on another job’s page', async () => {
+    const { page, answered } = inSteps();
+    let put = false;
+    const elsewhere: AgentPage = {
+      ...page,
+      read: async () => ({
+        ...(await page.read()),
+        ...(put
+          ? {
+              address: 'https://job-boards.greenhouse.io/northwind/jobs/5550001',
+              // It asks the same, with their own answer in it.
+              elements: [{ id: 'e1', role: 'text', label: 'Why Northwind?', value: 'Hi.' }, SUBMIT],
+            }
+          : {}),
+      }),
+      fill: () => {
+        put = true;
+        return answered();
+      },
+    };
+    const remembered: Remembered = { newWords: true };
+
+    expect((await run({ page: elsewhere, turns: [FILL, press] }, remembered))?.ending).toEqual({
+      why: 'sent',
+    });
+  });
+});

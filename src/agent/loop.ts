@@ -14,6 +14,7 @@ import {
   type LeftEmpty,
   type Refused,
 } from './action';
+import { newWordsIn } from './new-words';
 import {
   DEFAULT_POLICY,
   judged,
@@ -442,19 +443,24 @@ export async function runAgent({
   let unchanged = 0;
   let before = '';
   const theirs = theirPart(remembered, policy, every);
-  /** Reads the page, remembering what's still theirs on it before anything there can end the run. */
+  const fresh = newWordsIn(remembered);
+  /**
+   * Reads the page, remembering what's new on it and what's still theirs before anything there can
+   * end the run.
+   */
   const read = async () => {
     const shown = await page.read();
     // Another job's application in the tab starts afresh; a new title or a new step doesn't.
     const job = jobAt(shown.address);
     if (job !== undefined) {
       if (remembered.job !== undefined && remembered.job !== job) {
-        remembered.newWords = false;
+        fresh.forget();
         delete remembered.toldOf;
         forgetAsked(remembered);
       }
       remembered.job = job;
     }
+    fresh.read(shown.elements);
     theirs.note(shown.elements, untoldOn(shown, remembered).length > 0);
     return shown;
   };
@@ -503,7 +509,6 @@ export async function runAgent({
         log,
       };
     }
-    remembered.newWords ||= shown.elements.some(({ newWords }) => newWords === true);
     // An assessment is the person's: the run stops for every one the page holds that they
     // weren't told of, once code has filled what it knows, before its model is asked anything
     // of the page, so nothing about one goes to it (SPEC 2.4; DESIGN 6, "An assessment").
@@ -524,6 +529,7 @@ export async function runAgent({
     // question a pick brings up is written in the same turn.
     announce({ is: 'looking' });
     const picked = (await page.pickFirst?.(signal)) ?? { filled: 0, left: 0 };
+    if (picked.filled > 0) fresh.wrote();
     if (stoppedBy(signal)) return { ending: { why: 'cancelled' }, log };
     if (picked.filled > 0) {
       const { filled } = picked;
@@ -534,6 +540,7 @@ export async function runAgent({
     }
     announce({ is: 'looking' });
     const drafted = (await page.draftFirst?.(signal)) ?? 0;
+    if (drafted > 0) fresh.wrote();
     if (stoppedBy(signal)) return { ending: { why: 'cancelled' }, log };
     if (drafted > 0) {
       announce({ is: 'drafted', filled: drafted });
@@ -548,7 +555,6 @@ export async function runAgent({
       if (shown.blocker !== undefined) {
         return { ending: { why: 'paused', pause: { why: shown.blocker } }, log };
       }
-      remembered.newWords ||= shown.elements.some(({ newWords }) => newWords === true);
     }
     // What's left that only the person can answer, never asked them before the start, stops the
     // run for them once, all of the page's at one stop, before its model is asked anything of the
@@ -695,6 +701,7 @@ export async function runAgent({
     // Each action told as it begins and ends, on the element it names as the page showed it.
     const tell = (single: OneAction, outcome?: Outcome) => {
       const on = 'id' in single ? shown.elements.find((each) => each.id === single.id) : undefined;
+      if (single.action === 'fill' && on !== undefined) fresh.putting(on);
       const about = { action: single, ...(on === undefined ? {} : { element: on }) };
       announce(
         outcome === undefined ? { is: 'doing', ...about } : { is: 'done', ...about, outcome },

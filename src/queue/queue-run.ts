@@ -92,16 +92,12 @@ export type Theirs = Pick<QueueItem, 'leftOf' | 'unreadOf'>;
  */
 export function keptPage(page: AgentPage, learned: Learned): AgentPage {
   let elements: readonly AgentElement[] = [];
-  let toldNewWords = false;
   return {
     ...page,
     read: async () => {
       const shown = await page.read();
       elements = shown.elements;
-      if (!toldNewWords && elements.some(({ newWords }) => newWords === true)) {
-        await learned.newWords();
-        toldNewWords = true;
-      }
+      if (elements.some(({ newWords }) => newWords === true)) await learned.newWords();
       return shown;
     },
     click: async (id) => {
@@ -199,8 +195,15 @@ export async function runQueued(
   let last: AgentState = { is: 'ready' };
   // Set from the press's own callback, which the type checker can't follow.
   const press: { unkept?: string } = {};
+  // Its row is told of new words once.
+  let toldNewWords = item.newWords === true;
   const keeping: Learned = {
     ...learned,
+    newWords: async () => {
+      if (toldNewWords) return;
+      await learned.newWords();
+      toldNewWords = true;
+    },
     pressing: () =>
       learned.pressing().catch((error: unknown) => {
         press.unkept = error instanceof AtCap ? 'daily-cap' : 'stopped-before-submit';
@@ -223,7 +226,9 @@ export async function runQueued(
       : { unreadOf: remembered.unreadOf.slice(-TOLD_MOST) }),
   });
   let onRow = JSON.stringify(theirsNow());
-  const keepTheirs = async () => {
+  /** New words too, where the run is over, or its page has gone on, before a read shows them. */
+  const keepLearned = async () => {
+    if (remembered.newWords) await keeping.newWords();
     const what = theirsNow();
     const now = JSON.stringify(what);
     if (now === onRow) return;
@@ -235,7 +240,7 @@ export async function runQueued(
     return {
       ...page,
       click: async (id) => {
-        await keepTheirs();
+        await keepLearned();
         return page.click(id);
       },
     };
@@ -261,7 +266,7 @@ export async function runQueued(
   await started;
   const outcome: QueueOutcome =
     press.unkept === undefined ? outcomeOf(last) : { state: 'paused', why: press.unkept };
-  await keepTheirs();
+  await keepLearned();
   // Stopped for assessments: the row keeps them with the others it stopped for, the latest kept
   // where there are too many. Those of the page it stopped on are the latest, and never more than
   // it keeps, so "Carry on" goes on past them all (DESIGN 6, "An assessment").
