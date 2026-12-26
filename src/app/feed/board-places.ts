@@ -194,6 +194,8 @@ export function placesToAdd(
   const named = new Set(asked);
   const jobsIn = (id: string) => index.places[id]?.jobs ?? 0;
   const ids = [...named].filter((id) => !chosen.includes(id) && jobsIn(id) > 0);
+  // Of more than are said by name, as Europe's are, those with the most jobs are.
+  if (ids.length > MOST_NAMED) ids.sort((one, other) => jobsIn(other) - jobsIn(one));
   const [first] = ids;
   if (first === undefined) return undefined;
   const names = placesWords(ids);
