@@ -66,14 +66,17 @@ export async function setUp(page: Page, extensionId: string) {
 /** The Greenhouse stand-in's open question, which only the model or the person answers. */
 export const QUESTION = 'What draws you to working on the water?';
 
-/** What the person answered it with on another form. */
-export const ANSWER = 'I grew up on the water, and the work keeps me near it.';
-
 /**
- * An answer to it the person kept from another form, naming no company, so code fills it: a form
- * with it holds all it needs. From one of fillfree's pages, which it's read afresh after.
+ * An answer to it the person kept from another form, naming no company unless one's given, so code
+ * fills it: a form with it holds all it needs. From one of fillfree's pages, which it's read afresh
+ * after.
  */
-export const keepAnswer = (page: Page) =>
+export const keepAnswer = (
+  page: Page,
+  kept: { words: string; company?: string } = {
+    words: 'I grew up on the water, and the work keeps me near it.',
+  },
+) =>
   putRecord(page, 'fillfree', 'bank', {
     id: 'answer-the-water',
     createdAt: 1,
@@ -82,7 +85,6 @@ export const keepAnswer = (page: Page) =>
     shelf: 'answers',
     question: QUESTION,
     category: 'general',
-    words: ANSWER,
     standing: null,
     label: '',
     facts: [],
@@ -95,6 +97,7 @@ export const keepAnswer = (page: Page) =>
     private: false,
     source: 'typed',
     uses: [],
+    ...kept,
   });
 
 /**

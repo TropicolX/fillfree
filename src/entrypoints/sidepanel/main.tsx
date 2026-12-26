@@ -529,8 +529,10 @@ async function start() {
   // while its card shows.
   let ring: AgentRing | undefined;
   const ringListeners = new Set<() => void>();
-  const agent = agentPanel((tabId, title, site, puts) =>
-    agentServices({
+  const agent = agentPanel((tabId, title, site, puts) => {
+    // By its page's title too, as the panel's own fill has it: some name it nowhere else.
+    const itsCompany = (address: string) => companyAt(address, title);
+    return agentServices({
       tabId,
       title,
       ...(site === undefined ? {} : { site }),
@@ -540,7 +542,7 @@ async function start() {
       filled: markFilled,
       // Each kept answer a run put in names the application on its entry (SPEC 4.14).
       ...notedOnKeep(records, sources.bank),
-      companyAt,
+      companyAt: itsCompany,
       answeredAt: async (address) => (await records.at(address))?.answers,
       log: usage,
       policy: () => agentPolicy(settings, records),
@@ -548,7 +550,7 @@ async function start() {
       // The company of the page the agent fills, and whose names count but its own (SPEC 4.14).
       namesAt: async (address) => {
         const [company, theirs] = await Promise.all([
-          companyAt(address).catch(() => undefined),
+          itsCompany(address).catch(() => undefined),
           theirsAt(address).catch(() => undefined),
         ]);
         return {
@@ -559,7 +561,7 @@ async function start() {
       // Held as the panel is where an employer asks for no AI, till they choose their AI there.
       noAi: {
         asked: noAi.asked,
-        companyAt,
+        companyAt: itsCompany,
         chosenAt: noAi.chosenAt,
         chosenHere: (address) => application.noAiChosenHere(address),
       },
@@ -572,8 +574,8 @@ async function start() {
         ring = acting;
         for (const listener of ringListeners) listener();
       },
-    }),
-  );
+    });
+  });
   // What the agent's runs put in, known before the look that follows a run begins.
   countWhenPut(agent, application.ranHere);
   // When the run needs the person or ends: one notification, and the toolbar icon marked in the

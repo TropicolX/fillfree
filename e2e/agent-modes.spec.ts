@@ -1,6 +1,5 @@
 import { expect } from './fixtures';
 import {
-  ANSWER,
   API,
   backUp,
   chooseMode,
@@ -35,8 +34,12 @@ test('“Submit for me” sends what fillfree’s own answers filled, keeps it a
   openRouter,
 }) => {
   await setUp(page, extensionId);
-  // The open question's answer, kept from another form: this one asks it in the same words.
-  await keepAnswer(page);
+  // The open question's answer, kept from another company's form: this one asks it in the same
+  // words, and only its page's title names the company it's for.
+  await keepAnswer(page, {
+    words: 'Harbour Ferries runs the boats I grew up beside.',
+    company: 'Harbour Ferries',
+  });
   await chooseMode(page, extensionId, 'Submit for me', '1');
   await answerBoards(context, { [`${API}/4100`]: IN_OSLO, [`${API}/4200`]: IN_OSLO });
 
@@ -76,7 +79,11 @@ test('“Submit for me” sends what fillfree’s own answers filled, keeps it a
           answer: 'Yes',
           came: { from: 'saved' },
         },
-        { question: QUESTION, answer: ANSWER, came: { from: 'kept' } },
+        {
+          question: QUESTION,
+          answer: 'Practice Studio runs the boats I grew up beside.',
+          came: { from: 'kept', company: 'Harbour Ferries' },
+        },
       ]),
     }),
   ]);
