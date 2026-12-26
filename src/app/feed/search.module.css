@@ -139,6 +139,12 @@
     transform var(--duration-base) var(--ease-out);
 }
 
+/* All of a filter's choices show, up to ten. Past that one is cut in half, which says there are
+   more. In a window with less room it's the list that scrolls, and its note stays. */
+.popover .choices {
+  max-height: calc(var(--space-1-5) + 10.5 * var(--target));
+}
+
 /* What to know of a list's choices, under them, its words in line with theirs. */
 .note {
   margin: 0;

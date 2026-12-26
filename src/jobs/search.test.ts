@@ -177,9 +177,31 @@ describe('what the Jobs page’s search finds', () => {
     const levels = {
       'Harbour Operations Intern': 'intern',
       'Summer Internship, Routes': 'intern',
-      'Graduate Fleet Planner': 'junior',
+      'Graduate Intern, Tides': 'intern',
+      'Graduate Fleet Planner': 'graduate',
+      'Junior Fleet Planner (New Grad)': 'graduate',
+      'Early Career Berth Planner': 'graduate',
+      'Route Planner, 2027 Start': 'graduate',
+      'Tide Modeller, Campus': 'graduate',
+      'Early Talent: Route Planner': 'graduate',
+      'Tide Modeller, College Program': 'graduate',
+      // Not a graduate's job, but one with them.
+      'Campus Recruiter': 'mid',
+      'Early Careers Partner, Harbours': 'mid',
+      'Early Talent Program Manager': 'mid',
+      'Campus Talent Acquisition, Ports': 'mid',
+      'Early Talent Sourcer': 'mid',
+      'Graduate Product Manager': 'graduate',
+      'Campus Recruitment: Route Planner': 'graduate',
       'Jr. Deck Officer': 'junior',
       'Entry-level Dispatcher': 'junior',
+      'Sonar Engineer I': 'junior',
+      'Tide Developer 1, Moorings': 'junior',
+      'Associate Sonar Engineer': 'junior',
+      'Associate, Route Pricing': 'mid',
+      'Sonar Engineer II': 'mid',
+      'Fleet Planner, College Quay': 'mid',
+      'Fleet Planner, University Pier': 'mid',
       'Fleet Planner': 'mid',
       'Berth Manager': 'mid',
       'International Freight Planner': 'mid',
@@ -201,6 +223,28 @@ describe('what the Jobs page’s search finds', () => {
     const jobs = [job({ title: 'Senior Fleet Planner' }), job({ title: 'Fleet Planner' })];
     expect(found(jobs, { level: 'senior' })).toEqual(['Senior Fleet Planner']);
     expect(found(jobs, { level: 'mid' })).toEqual(['Fleet Planner']);
+  });
+
+  it('takes a job whose title says no level for a junior’s where a year or less is asked for', () => {
+    const said: [string, number | undefined, string][] = [
+      ['Fleet Planner', 0, 'junior'],
+      ['Fleet Planner', 1, 'junior'],
+      ['Fleet Planner', 2, 'mid'],
+      ['Fleet Planner', undefined, 'mid'],
+      // What the title says counts first, and a second rung is past a first job.
+      ['Senior Fleet Planner', 1, 'senior'],
+      ['Graduate Fleet Planner', 0, 'graduate'],
+      ['Sonar Engineer II', 1, 'mid'],
+      ['Tide Developer 3', 0, 'mid'],
+    ];
+    for (const [title, years, level] of said) {
+      expect([title, years, levelOf(title, years)]).toEqual([title, years, level]);
+    }
+    const board = job({ title: 'On the board', countries: ['SE'] });
+    const asksOne = { ...board, said: { countries: [], regions: [], remote: false, years: 1 } };
+    expect(found([asksOne, job({ title: 'Not on it' })], { level: 'junior' })).toEqual([
+      'On the board',
+    ]);
   });
 
   it('finds pay at least an amount a year in one currency, from any span, the top of its range', () => {

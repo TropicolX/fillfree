@@ -77,7 +77,7 @@ export function PillList({
   return (
     <Popover className={styles['popover']} placement="bottom start">
       <ListBox
-        className={select['list']}
+        className={`${select['list'] ?? ''} ${styles['choices'] ?? ''}`}
         items={items}
         aria-describedby={note === undefined ? undefined : noted}
       >

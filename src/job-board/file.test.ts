@@ -69,7 +69,7 @@ describe('a file of the board’s jobs', () => {
       ]),
     ).toEqual([
       { ...PLAIN, employer: NORTHWIND },
-      { ...FULL, employer: NORTHWIND },
+      { ...FULL, years: 5, employer: NORTHWIND },
       { ...PLAIN, job: '2', employer: HARBOUR },
     ]);
   });
@@ -87,10 +87,13 @@ describe('a file of the board’s jobs', () => {
     const [read] = alone({ ...PLAIN, ...said });
     // The title's words are worked out from the title.
     const expected = said.asks && { ...said.asks, title: ['software', 'engineer'] };
+    const years = said.asks?.years;
     expect(read).toEqual({
       ...PLAIN,
       ...said,
       ...(expected && { asks: expected }),
+      // The fewest years are said with the job too, without reading all it asks.
+      ...(years !== undefined && { years }),
       employer: NORTHWIND,
     });
   });

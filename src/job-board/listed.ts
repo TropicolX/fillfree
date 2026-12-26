@@ -9,15 +9,18 @@ import type { BoardFacts } from './job';
  * until it's opened, applied to or saved: until then it's drawn from its file, by a name of its own.
  */
 
+/** What the board says of a job, with the fewest years its posting asks for. */
+export type Said = BoardFacts & Pick<FiledJob, 'years'>;
+
 /** A job as the page lists it: where the board has it too, with what the board says of it. */
 export interface ListedJob extends Job {
-  said?: BoardFacts;
+  said?: Said;
 }
 
 /** A job the page has from the board alone. */
 export interface OnBoard extends ListedJob, Pick<FiledJob, 'foundAt'> {
   onBoard: true;
-  said: BoardFacts;
+  said: Said;
 }
 
 export const isOnBoard = (job: Job): job is OnBoard => 'onBoard' in job;
@@ -28,10 +31,11 @@ const sourceOf = ({ board, name }: Employer, job: string) => ({
   sourceId: `${name}/${job}`,
 });
 
-const factsOf = ({ countries, regions, remote, visa, relocation }: FiledJob): BoardFacts => ({
+const factsOf = ({ countries, regions, remote, visa, relocation, years }: FiledJob): Said => ({
   ...{ countries, regions, remote },
   ...(visa !== undefined && { visa }),
   ...(relocation !== undefined && { relocation }),
+  ...(years !== undefined && { years }),
 });
 
 function listed(filed: FiledJob): OnBoard {
@@ -88,7 +92,7 @@ export function listedOnBoard(
 ): ListedOnBoard {
   const mine = new Set(kept.flatMap((job) => job.listed));
   /** What the board says of each kept one it has, by its name there. */
-  const said = new Map<string, BoardFacts>();
+  const said = new Map<string, Said>();
   const from = new Map<string, () => PostingAsks | undefined>();
   const jobs = files.flatMap((file) => {
     if (file === undefined) return [];

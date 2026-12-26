@@ -167,6 +167,8 @@ export function asksIn({ words, jobs }: BoardFile): (at: number) => PostingAsks 
 /** A job in a file: whose it is, and its place there, by which `asksIn` says what it asks. */
 export interface FiledJob extends Omit<BoardJob, 'asks'> {
   employer: Employer;
+  /** The fewest years its posting asks for, where it says. */
+  years?: number;
   at: number;
 }
 
@@ -174,7 +176,7 @@ export interface FiledJob extends Omit<BoardJob, 'asks'> {
 export function jobsIn({ employers, jobs }: BoardFile): FiledJob[] {
   return jobs.flatMap((row, at) => {
     const [of, job, title, places, countries, regions, ...rest] = row;
-    const [remote, posted, found, work, paid, visas, moves] = rest;
+    const [remote, posted, found, work, paid, visas, moves, years] = rest;
     const employer = employers[of];
     if (employer === undefined) return [];
     const workplace = WORKPLACES[work - 1];
@@ -196,6 +198,7 @@ export function jobsIn({ employers, jobs }: BoardFile): FiledJob[] {
         ...(pay !== undefined && { pay }),
         ...(visa !== undefined && { visa }),
         ...(moves === 1 && { relocation: true as const }),
+        ...(years > 0 && { years: years - 1 }),
       },
     ];
   });
