@@ -1,4 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Ask } from './ask';
 import type { Held } from './collect';
 import { megabytes, memoryHeld } from './memory.fixture';
@@ -258,11 +261,40 @@ describe('fromWorkable', () => {
 });
 
 describe('workableFeed', () => {
-  it('asks for it compressed, once, and gives its words as they come', async () => {
-    const send = vi.fn<typeof fetch>(() => Promise.resolve(new Response('<source>å</source>')));
+  let folder: string;
+  beforeEach(() => {
+    folder = mkdtempSync(join(tmpdir(), 'feed-'));
+    vi.stubEnv('TMPDIR', folder);
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    rmSync(folder, { recursive: true });
+  });
+
+  it('asks for it compressed, once, and has all of it before any is read', async () => {
+    const pieces = [...new TextEncoder().encode('<source>å</source>')].map((byte) =>
+      Uint8Array.of(byte),
+    );
+    let ended = false;
+    const send = vi.fn<typeof fetch>(() => {
+      const body = new ReadableStream({
+        pull(to) {
+          const piece = pieces.shift();
+          if (piece !== undefined) to.enqueue(piece);
+          else {
+            ended = true;
+            to.close();
+          }
+        },
+      });
+      return Promise.resolve(new Response(body));
+    });
+    const feed = await workableFeed(send);
+    expect(ended).toBe(true);
     let text = '';
-    for await (const piece of await workableFeed(send)) text += piece;
+    for await (const piece of feed) text += piece;
     expect(text).toBe('<source>å</source>');
+    expect(readdirSync(folder)).toEqual([]);
     expect(send).toHaveBeenCalledExactlyOnceWith(
       'https://www.workable.com/boards/workable.xml',
       expect.objectContaining({
@@ -271,8 +303,21 @@ describe('workableFeed', () => {
     );
   });
 
-  it('says why it can’t be had', async () => {
+  it('says why it can’t be had, and leaves nothing where it’s cut off', async () => {
     const busy = () => Promise.resolve(new Response('', { status: 429 }));
     await expect(workableFeed(busy)).rejects.toThrow('HTTP 429');
+    const cut = () => {
+      const body = new ReadableStream({
+        start(to) {
+          to.enqueue(new TextEncoder().encode('<source>'));
+        },
+        pull(to) {
+          to.error(new TypeError('terminated'));
+        },
+      });
+      return Promise.resolve(new Response(body));
+    };
+    await expect(workableFeed(cut)).rejects.toThrow('terminated');
+    expect(readdirSync(folder)).toEqual([]);
   });
 });
