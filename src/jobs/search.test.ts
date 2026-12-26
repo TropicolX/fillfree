@@ -167,6 +167,33 @@ describe('what the Jobs page’s search finds', () => {
     expect(from('NZ')).toEqual(['In APAC', 'Anywhere', 'Not on the board: anywhere']);
   });
 
+  it('finds no remote job by a country its place rules out, and any by a few countries’ name', () => {
+    const said = { countries: [], regions: ['anywhere' as const], remote: true };
+    const jobs: ListedJob[] = [
+      { ...job({ title: 'Not the US', place: 'Remote, worldwide except the US' }), said },
+      job({ title: 'Not the US, off the board', place: 'Remote, worldwide except the US' }),
+      job({ title: 'Not Germany', place: 'Remote, anywhere excluding Germany' }),
+      job({ title: 'Not the EU', place: 'Remote, worldwide (outside the EU), Kenya' }),
+      job({ title: 'Not Austria', place: 'Remote, DACH (not available in Austria)' }),
+      job({ title: 'In the Nordics', place: 'Remote, Nordics' }),
+    ];
+    const from = (code: string) => found(jobs, { work: 'remote', from: code });
+    expect(from('US')).toEqual(['Not Germany', 'Not the EU']);
+    expect(from('DE')).toEqual(['Not the US', 'Not the US, off the board', 'Not Austria']);
+    expect(from('AT')).toEqual(['Not the US', 'Not the US, off the board', 'Not Germany']);
+    expect(from('SE')).toEqual([
+      'Not the US',
+      'Not the US, off the board',
+      'Not Germany',
+      'In the Nordics',
+    ]);
+    // Nor is it there by name.
+    expect(found(jobs, { where: 'United States' })).toEqual([]);
+    expect(found(jobs, { where: 'Austria' })).toEqual([]);
+    expect(found(jobs, { where: 'Kenya' })).toEqual(['Not the EU']);
+    expect(found(jobs, { where: 'Sweden' })).toEqual(['In the Nordics']);
+  });
+
   it('finds a part of a country where the place says so, not everywhere in the country', () => {
     const jobs = [
       job({ title: 'In Wales', place: 'Barry, Wales', countries: ['GB'] }),
