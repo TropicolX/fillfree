@@ -43,9 +43,24 @@ describe('the countries the job board’s jobs are in', () => {
     const [first] = placesToChoose(every, ['everywhere']);
     expect(first).toMatchObject({ id: 'everywhere', name: 'Everywhere', jobs: 9 });
     expect(ids(placesToChoose(every, ['everywhere']))).toHaveLength(4);
-    for (const typed of ['every', 'all', 'Anywhere', 'world']) {
+    for (const typed of ['every', 'all', 'All countries', 'Anywhere', 'world']) {
       expect(ids(placesFound(placesToChoose(every, []), typed))).toEqual(['everywhere']);
     }
+  });
+
+  it.each([
+    ['un', 'US GB AE WF'],
+    ['al', 'AL DZ PT WF'],
+    ['an', 'AD DE IR AL'],
+    ['ve', 'VE'],
+    ['ira', 'IR AE'],
+    ['all', 'everywhere WF'],
+    ['any', 'everywhere DE'],
+    ['e', 'everywhere AE US DE GB VE DZ unsaid'],
+  ])('have the ones with a word that starts with what’s typed first: %s', (typed, found) => {
+    const jobs = { US: 9, DE: 8, GB: 7, AE: 6, PT: 5, IR: 4, VE: 3, AL: 2, DZ: 1, AD: 1, WF: 1 };
+    const places = placesToChoose(index({ ...jobs, everywhere: 50 }), []);
+    expect(ids(placesFound(places, typed))).toEqual(found.split(' '));
   });
 
   it.each([
@@ -68,6 +83,7 @@ describe('the countries the job board’s jobs are in', () => {
     const places = placesToChoose(index({ TR: 3, DE: 2, CI: 1 }), []);
     expect(ids(placesFound(places, ' TURK'))).toEqual(['TR']);
     expect(ids(placesFound(places, 'cote'))).toEqual(['CI']);
+    expect(ids(placesFound(places, 'cote d iv'))).toEqual(['CI']);
     expect(ids(placesFound(places, ''))).toEqual(['TR', 'DE', 'CI', 'unsaid']);
     expect(placesFound(places, 'zz')).toEqual([]);
   });
