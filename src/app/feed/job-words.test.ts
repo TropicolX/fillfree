@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import type { BoardFacts } from '../../job-board/job';
 import type { Pay } from '../../jobs/facts';
-import { payShort, payWords, postedWords, workplaceWords } from './job-words';
+import {
+  movingOnRow,
+  movingWords,
+  payShort,
+  payWords,
+  postedWords,
+  workplaceWords,
+} from './job-words';
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.UTC(2026, 11, 11, 12);
@@ -56,6 +64,33 @@ describe('a job’s facts, as its detail says them', () => {
     expect(postedWords(NOW - 31 * DAY, NOW)).toBe('Posted 1 month ago');
     expect(postedWords(NOW - 200 * DAY, NOW)).toBe('Posted 6 months ago');
     expect(postedWords(NOW - 400 * DAY, NOW)).toBe('Posted over a year ago');
+  });
+
+  it('says what its posting does of a visa and moving, and nothing where it doesn’t', () => {
+    const at = { countries: ['US', 'CA'], regions: [], remote: false };
+    expect(movingWords(undefined)).toBe('');
+    expect(movingWords(at)).toBe('');
+    expect(movingWords({ ...at, visa: 'yes' })).toBe('Sponsors a visa');
+    expect(movingWords({ ...at, relocation: true })).toBe('Helps with moving');
+    expect(movingWords({ ...at, visa: 'yes', relocation: true })).toBe(
+      'Sponsors a visa, helps with moving',
+    );
+    expect(movingWords({ ...at, visa: 'no' })).toBe('Doesn’t sponsor a visa');
+  });
+
+  it('says on its row that it sponsors none only to someone who’d need it', () => {
+    const at: BoardFacts = { countries: ['US', 'CA'], regions: [], remote: false, visa: 'no' };
+    expect(movingOnRow(at, ['SE'])).toBe('Doesn’t sponsor a visa');
+    expect(movingOnRow({ ...at, relocation: true }, ['SE'])).toBe(
+      'Doesn’t sponsor a visa, helps with moving',
+    );
+    // They can work in one of its countries, or it isn't known where they can, or where it is.
+    expect(movingOnRow(at, ['SE', 'CA'])).toBe('');
+    expect(movingOnRow({ ...at, relocation: true }, ['CA'])).toBe('Helps with moving');
+    expect(movingOnRow(at, [])).toBe('');
+    expect(movingOnRow({ ...at, countries: [] }, ['SE'])).toBe('');
+    expect(movingOnRow({ ...at, visa: 'yes' }, [])).toBe('Sponsors a visa');
+    expect(movingOnRow(undefined, ['SE'])).toBe('');
   });
 
   it('says how it’s worked as the search’s filter does', () => {

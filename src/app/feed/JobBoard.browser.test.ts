@@ -5,6 +5,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { ShownAt } from '../../errors/Failure';
+import { DOT } from '../../lib/text';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import { packed } from '../../job-board/file';
 import type { BoardJob, EmployerJobs } from '../../job-board/job';
@@ -343,6 +344,32 @@ describe('the job board on the Jobs page', () => {
     await expect.element(filters.getByRole('button', { name: /Visa or moving/ })).toBeVisible();
     await expect.poll(titles).toEqual(['Software Engineer 1', 'Software Engineer 2']);
     expect(location.hash).toBe('#/jobs?moving=either&order=newest');
+  });
+
+  it('says on a row and its page what its posting does of a visa and moving, after where it is', async () => {
+    await settings.set('boardPlaces', ['SE', 'DE']);
+    await settings.set('workIn', ['SE']);
+    const inKiel = { places: ['Kiel'], countries: ['DE'] };
+    await kept(2000, {
+      SE: [job('1', { visa: 'yes', relocation: true }), job('2', { visa: 'no' })],
+      DE: [job('3', { ...inKiel, visa: 'no' }), job('4', inKiel)],
+    });
+    history.replaceState(null, '', '#/jobs?order=newest');
+    show();
+
+    const who = (at: number) => row(at).getByText('Northwind Freight').element().closest('p');
+    await expect.element(row(3)).toBeVisible();
+    expect([0, 1, 2, 3].map((at) => who(at)?.textContent)).toEqual([
+      `Northwind Freight${DOT}Ystad, Sweden${DOT}Sponsors a visa, helps with moving${DOT}via Lever`,
+      // They can work in Sweden, so it's no matter to them; its own page says it.
+      `Northwind Freight${DOT}Ystad, Sweden${DOT}via Lever`,
+      `Northwind Freight${DOT}Kiel${DOT}Doesn’t sponsor a visa${DOT}via Lever`,
+      `Northwind Freight${DOT}Kiel${DOT}via Lever`,
+    ]);
+    await open('Software Engineer 2');
+    await expect
+      .element(page.getByRole('article').getByText(/Doesn’t sponsor a visa/))
+      .toMatchTextContent(/^Posted today.*Doesn’t sponsor a visa$/);
   });
 
   it('offers no filter for visas and moving where no posting says, unless the address asks', async () => {

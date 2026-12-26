@@ -236,6 +236,30 @@
   text-overflow: ellipsis;
 }
 
+/* What its posting says of a visa and moving, under who and where: in ink with a check where it
+   offers something, as it can be what they're here for. */
+.moving {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+.moving[data-offers] {
+  color: var(--panel-text);
+}
+
+.movingMark {
+  flex: none;
+  width: var(--icon-log);
+  height: var(--icon-log);
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.4;
+}
+
 /* Over the title's link, as the ways are, so its links take the press. Whole until who and where
    are gone, then cut short at the line's end: clipped only sideways, and past the room a ring takes
    after the last name, so a link's ring shows whole. */

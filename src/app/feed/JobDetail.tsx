@@ -6,6 +6,7 @@ import { asksOf } from '../../jobs/fit/asks';
 import { STRONG_FIT } from '../../jobs/fit/fit';
 import { marksIn } from '../../jobs/fit/marks';
 import { whereToApply } from '../../jobs/employer-page';
+import type { ListedJob } from '../../job-board/listed';
 import type { Job } from '../../jobs/job';
 import type { KeptPosting } from '../../jobs/postings';
 import type { QueueItem } from '../../queue/item';
@@ -28,7 +29,7 @@ import { FitView } from './FitView';
 import { heldWords } from './fit-words';
 import { FoundOn } from './FoundOn';
 import styles from './feed.module.css';
-import { payWords, postedWords, workplaceWords } from './job-words';
+import { movingWords, payWords, postedWords, workplaceWords } from './job-words';
 import { PostingView } from './PostingView';
 import { QueueAction, queueOffered, type Queueing } from './QueueAction';
 import { SentAction } from './SentAction';
@@ -50,9 +51,9 @@ const MORE_SHOWN = 3;
 const metaOf = ({ company, place, workplace }: Job) =>
   [company, place, workplace && workplaceWords(workplace)].filter(Boolean).join(DOT);
 
-/** "SEK 42,000 to SEK 48,000 a month · Posted 3 days ago": each where it's known. */
-const factsOf = ({ pay, postedAt }: Job, readAt: number) =>
-  [pay && payWords(pay), postedAt !== undefined && postedWords(postedAt, readAt)]
+/** "SEK 42,000 to SEK 48,000 a month · Posted 3 days ago · Sponsors a visa": each where known. */
+const factsOf = ({ pay, postedAt, said }: ListedJob, readAt: number) =>
+  [pay && payWords(pay), postedAt !== undefined && postedWords(postedAt, readAt), movingWords(said)]
     .filter(Boolean)
     .join(DOT);
 
@@ -79,7 +80,7 @@ export function JobDetail({
   addressOf,
 }: {
   /** The job, or that it isn't in the list any more. */
-  job: Job | 'gone';
+  job: ListedJob | 'gone';
   /** The fit against the profile in use; none where there's no profile to measure. */
   fit?: FitInUse | undefined;
   /** An AI's closer read of the job, where there's a fit to read it beside. */
