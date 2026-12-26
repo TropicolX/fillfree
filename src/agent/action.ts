@@ -99,10 +99,12 @@ export const isEmpty = ({ role, value }: AgentElement): boolean =>
 
 /**
  * Whether a field is no question for anyone: one whose answer is that it holds nothing, or one
- * beside the application that its page doesn't mark as needed.
+ * beside the application that its page doesn't mark as needed. Never one only the person can
+ * answer, or an assessment: they're asked those wherever they are, so what they leave counts.
  */
-export const isAside = ({ answered, apart, required }: AgentElement): boolean =>
-  answered === true || (apart === true && required !== true);
+export const isAside = ({ answered, apart, required, theirs, assessment }: AgentElement): boolean =>
+  answered === true ||
+  (apart === true && required !== true && theirs !== true && assessment !== true);
 
 const Id = z.string().regex(/^e\d+$/);
 

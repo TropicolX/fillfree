@@ -299,6 +299,35 @@ describe('the end of a run, read from the form', () => {
     expect((await run(page, [PRESS], before, policy)).ending).toEqual({ why: 'sent' });
   });
 
+  it.each([{ theirs: true }, { assessment: true }])(
+    'never sends one with what only they can answer left empty beside it: %o',
+    async (kind) => {
+      const survey: AgentElement = { ...LINK, id: 'e5', label: 'Your age', apart: true, ...kind };
+      const { page, did } = formOf(NAME, survey, SUBMIT);
+      const remembered: Remembered = { newWords: false };
+      const policy: Policy = { mode: 'auto-submit', sentToday: 0, dailyCap: 10 };
+
+      // Its AI names it, and a run after that presses the submit.
+      expect((await run(page, [asks(survey.id), STOP], remembered, policy)).ending).toEqual(
+        kind.theirs === true ? asked(survey) : ready(survey),
+      );
+      expect((await run(page, [PRESS], remembered, policy)).ending).toEqual(ready(survey));
+      expect(did).toEqual([]);
+    },
+  );
+
+  it('asks nothing beside the form that its page’s reading would, but what only they can answer', async () => {
+    const heard: AgentElement = { ...LINK, id: 'e5', label: 'How did you find us?', apart: true };
+    const age: AgentElement = { ...PERMIT, id: 'e6', label: 'Your age', apart: true };
+    const { page } = formOf(NAME, heard, age, SUBMIT);
+    page.stopsFor = () =>
+      Promise.resolve([heard, age].map(({ id, label }) => ({ id, words: label })));
+    const remembered: Remembered = { newWords: false };
+
+    expect((await run(page, [], remembered)).ending).toEqual(asked(age));
+    expect((await run(page, [STOP], remembered)).ending).toEqual(ready(age));
+  });
+
   it('never sends one they went on with by hand from an assessment left empty', async () => {
     const task: AgentElement = { ...LINK, id: 'e5', label: 'Sort this list', assessment: true };
     const { page, did, answer, again } = inSteps(task);

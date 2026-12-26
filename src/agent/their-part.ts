@@ -203,11 +203,15 @@ export function theirPart(remembered: Remembered, policy: Policy, every = false)
     },
     /**
      * The stop for what the page's own reading says only they can answer, and with it whatever
-     * else there is theirs, in the page's order: one stop, not a second at the form's end.
+     * else there is theirs, in the page's order: one stop, not a second at the form's end. None
+     * for what's no question for anyone (`isAside`).
      */
     stopFor: (fields: readonly AskedField[], shown: Shown): Ending | undefined => {
       const { elements } = shown;
-      const unasked = fields.filter((field) => !asked(nameOf(field, elements)));
+      const aside = new Set(elements.filter(isAside).map(({ id }) => id));
+      const unasked = fields.filter(
+        (field) => !aside.has(field.id) && !asked(nameOf(field, elements)),
+      );
       if (unasked.length === 0) return undefined;
       const named = new Set(unasked.map(({ id }) => id));
       const also = elements.filter((each) => isTheirs(each) && !named.has(each.id)).map(askedOf);
