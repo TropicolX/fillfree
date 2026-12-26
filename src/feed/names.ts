@@ -10,6 +10,7 @@ const NAMES: Readonly<Record<string, string>> = {
   ashby: 'Ashby',
   workable: 'Workable',
   recruitee: 'Recruitee',
+  teamtailor: 'Teamtailor',
   'hacker-news': 'Hacker News',
   'hn-who-is-hiring': 'Hacker News',
   'remote-ok': 'Remote OK',

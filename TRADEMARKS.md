@@ -11,6 +11,6 @@ mark, the app icon and the wordmark (the files in `src/assets/brand/`).
   on fillfree's code, is fine.
 
 Other names fillfree mentions, such as ChatGPT, OpenAI, Gemini, Google, Claude, Anthropic,
-OpenRouter, Ollama, LM Studio, LinkedIn, Workday, Greenhouse, Lever, Ashby, Workable and Recruitee,
-belong to their owners. fillfree names them only to say what it works with. The ChatGPT logo on the
-"Continue with ChatGPT" button is OpenAI's, used as OpenAI's guidelines require.
+OpenRouter, Ollama, LM Studio, LinkedIn, Workday, Greenhouse, Lever, Ashby, Workable, Recruitee and
+Teamtailor, belong to their owners. fillfree names them only to say what it works with. The ChatGPT
+logo on the "Continue with ChatGPT" button is OpenAI's, used as OpenAI's guidelines require.

@@ -1,8 +1,9 @@
 import { z } from 'zod';
+import { countryCodeOf } from '../bank/standing';
 import { namesState } from '../bank/states';
 import { factsOf, momentOf, payOf, type Workplace } from '../jobs/facts';
 import type { Markup } from './description';
-import { line, MarkupPart, PayParts, placesOf, postingOf, type Listed } from './listed';
+import { everyCode, line, MarkupPart, PayParts, placesOf, postingOf, type Listed } from './listed';
 
 /*
  * An employer's jobs on Recruitee, as its public API gives them: a list of them all, each with its
@@ -65,13 +66,9 @@ function wordsOf(place: Place): string {
 /** Where a job is, with its countries where each of its places has one. */
 function whereOf(places: readonly Place[]) {
   const words = places.map(wordsOf);
-  const codes = places.flatMap((place) => codeOf(place) ?? []);
+  const countries = everyCode(places.map(codeOf));
   const place = words[0] ?? '';
-  return {
-    place,
-    ...placesOf(place, words),
-    ...(places.length > 0 && codes.length === places.length && { countries: [...new Set(codes)] }),
-  };
+  return { place, ...placesOf(place, words), ...(countries && { countries }) };
 }
 
 /** How it's worked: one can be all three, for whoever takes it to choose, and so from home. */
@@ -118,8 +115,10 @@ export const recruiteePosting = (answer: unknown): Markup[] | undefined => {
   return offer && piecesOf(offer);
 };
 
-/** The countries of a job asked for alone, in words, or nothing where a place of its has none. */
-export const recruiteeCountries = (answer: unknown): string[] | undefined => {
-  const countries = OneOffer.safeParse(answer).data?.offer.locations?.map(countryOf);
-  return countries?.includes('') === true ? undefined : countries;
-};
+/** The codes of the countries a job asked for alone is in, or nothing where any place has none. */
+export const recruiteeCountries = (answer: unknown): string[] | undefined =>
+  everyCode(
+    (OneOffer.safeParse(answer).data?.offer.locations ?? []).map(
+      (place) => codeOf(place) ?? countryCodeOf(place.country ?? ''),
+    ),
+  );

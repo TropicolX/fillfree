@@ -3,7 +3,8 @@
  * in SPEC 2.7. A job found on some other board is applied to on one of these, at the employer's
  * own page.
  */
-export type Board = 'greenhouse' | 'lever' | 'ashby' | 'workable' | 'workday' | 'recruitee';
+export type Board =
+  'greenhouse' | 'lever' | 'ashby' | 'workable' | 'workday' | 'recruitee' | 'teamtailor';
 
 /** A posting as its address names it. */
 export interface Posting {
@@ -26,8 +27,10 @@ const LEVER = /^jobs(\.eu)?\.lever\.co$/;
 const WORKDAY = /^([a-z0-9-]+)\.wd\d+\.myworkdayjobs\.com$/;
 const WORKDAY_SITE = /^wd\d+\.myworkdaysite\.com$/;
 const RECRUITEE = /^([a-z0-9-]+)\.recruitee\.com$/;
-/** The names Recruitee keeps for pages of its own. */
-const RECRUITEES_OWN = new Set([
+/** Those in North America and Australia have hosts a name further: `northwind.na`. */
+const TEAMTAILOR = /^(?!(?:na|au)\.)([a-z0-9-]+(?:\.(?:na|au))?)\.teamtailor\.com$/;
+/** The names Recruitee and Teamtailor keep for pages of their own. */
+const THEIR_OWN = new Set([
   'www',
   'api',
   'app',
@@ -127,9 +130,22 @@ function workday(url: URL, parts: readonly string[]): Posting | undefined {
  */
 function recruitee(url: URL, parts: readonly string[]): Posting | undefined {
   const company = RECRUITEE.exec(url.hostname)?.[1];
-  if (company === undefined || RECRUITEES_OWN.has(company)) return undefined;
+  if (company === undefined || THEIR_OWN.has(company)) return undefined;
   const [o, job, ...form] = parts[0] === 'l' ? parts.slice(2) : parts;
   return onBoard('recruitee', company, o === 'o' ? job : undefined, form.join('/') === 'c/new');
+}
+
+/**
+ * Teamtailor: the employer is the host's first name, its job `/jobs/<id>-<title>`, whose ID alone
+ * leads there too, and that one's form at `/applications/new`, all after `/<language>` in any but
+ * the site's first.
+ */
+function teamtailor(url: URL, parts: readonly string[]): Posting | undefined {
+  const company = TEAMTAILOR.exec(url.hostname)?.[1];
+  if (company === undefined || THEIR_OWN.has(company.split('.')[0] ?? '')) return undefined;
+  const [jobs, job, ...form] = parts[1] === 'jobs' ? parts.slice(1) : parts;
+  const id = jobs === 'jobs' ? /^\d+(?=-|$)/.exec(job ?? '')?.[0] : undefined;
+  return onBoard('teamtailor', company, id, form.join('/') === 'applications/new');
 }
 
 /** A part of an address as it's written, or as it stands when it isn't properly encoded. */
@@ -157,7 +173,8 @@ export function postingAt(address: string): Posting | undefined {
     ashby(url, parts) ??
     workable(url, parts) ??
     workday(url, parts) ??
-    recruitee(url, parts)
+    recruitee(url, parts) ??
+    teamtailor(url, parts)
   );
 }
 
@@ -205,8 +222,8 @@ export function thanksAt(address: string): boolean {
 
 /**
  * The job's application form, where `address` is its posting on a board and the form is a page of
- * its own there (Lever's, Ashby's, Workable's and Recruitee's are): nothing for the form itself, a
- * posting that holds its form (Greenhouse's), or an address on no board.
+ * its own there (Lever's, Ashby's, Workable's, Recruitee's and Teamtailor's are): nothing for the
+ * form itself, a posting that holds its form (Greenhouse's), or an address on no board.
  */
 export function formAway(address: string): string | undefined {
   const posting = postingAt(address);
@@ -251,5 +268,7 @@ export function applicationOf(posting: Posting): string | undefined {
   if (board === 'lever') return `https://jobs${eu}.lever.co/${company}/${job}/apply`;
   if (board === 'ashby') return `https://jobs.ashbyhq.com/${company}/${job}/application`;
   if (board === 'recruitee') return `https://${company}.recruitee.com/o/${job}/c/new`;
+  if (board === 'teamtailor')
+    return `https://${company}.teamtailor.com/jobs/${job}/applications/new`;
   return undefined;
 }

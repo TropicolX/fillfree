@@ -24,8 +24,8 @@ export interface Listed extends Facts {
   /** The employer's offices it's filed under, where the list gives them: Greenhouse's, in full. */
   offices?: readonly string[];
   /**
-   * Its posting's markup, where the board's list gives it with the job: Lever's, Ashby's and
-   * Recruitee's do, and Greenhouse's in full.
+   * Its posting's markup, where the board's list gives it with the job: Lever's, Ashby's,
+   * Recruitee's and Teamtailor's do, and Greenhouse's in full.
    */
   posting?: readonly Markup[];
   /** When the board last changed its posting, where the list says. */
@@ -51,4 +51,13 @@ export const line = (...parts: (string | null | undefined)[]) =>
 export const placesOf = (place: string, places: readonly string[]): Pick<Listed, 'places'> => {
   const each = [...new Set(places.filter((one) => one !== ''))];
   return each.length === 0 || (each.length === 1 && each[0] === place) ? {} : { places: each };
+};
+
+/**
+ * The codes of the countries some places are in, each once, or nothing where any place's isn't
+ * known: a job is never said to be in only some of its places.
+ */
+export const everyCode = (codes: readonly (string | undefined)[]): string[] | undefined => {
+  const known = codes.filter((code) => code !== undefined);
+  return known.length === 0 || known.length < codes.length ? undefined : [...new Set(known)];
 };

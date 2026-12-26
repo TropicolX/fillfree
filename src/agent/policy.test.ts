@@ -6,8 +6,11 @@ import { DEFAULT_POLICY, judged, mayStart, type Policy } from './policy';
 
 const BOARD = 'https://job-boards.greenhouse.io/northwind/jobs/4417702';
 const OWN_SITE = 'https://careers.northwind.example/apply/4417702';
-/** A board fillfree reads jobs from, and sends none on. */
-const READ_ONLY = 'https://northwind.recruitee.com/o/fleet-planner/c/new';
+/** Boards fillfree reads jobs from, and sends none on. */
+const READ_ONLY = [
+  'https://northwind.recruitee.com/o/fleet-planner/c/new',
+  'https://northwind.teamtailor.com/jobs/4417702/applications/new',
+];
 const SUBMIT: AgentElement = {
   id: 'e9',
   role: 'button',
@@ -41,7 +44,7 @@ describe('the agent’s policy', () => {
     });
     // Auto-submit is for the boards fillfree sends on only, and under the day's cap.
     expect(judged(press, SUBMIT, BOARD, auto())).toEqual({ allow: true });
-    for (const elsewhere of [OWN_SITE, READ_ONLY]) {
+    for (const elsewhere of [OWN_SITE, ...READ_ONLY]) {
       expect(judged(press, SUBMIT, elsewhere, auto())).toEqual({
         pause: { why: 'ready-to-submit', action: press, held: 'not-a-board' },
       });
