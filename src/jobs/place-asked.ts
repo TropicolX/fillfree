@@ -94,16 +94,33 @@ export const countriesNamed = ({ countries, parts }: PlaceAsked): string[] => [
   ...parts.flatMap((part) => [...part]),
 ];
 
-/** Where a job's place says in its own words, kept: they're slow to read for thousands. */
-const named = new WeakMap<ListedJob, Pick<Where, 'countries' | 'regions'>>();
-function namedBy(job: ListedJob) {
-  const { place } = job;
-  const known = named.get(job) ?? {
-    countries: [...countriesIn(place), ...groupsIn(place)],
-    regions: regionsIn(place),
-  };
-  named.set(job, known);
-  return known;
+/** Countries, and the parts of the world that take others in. */
+type Places = Pick<Where, 'countries' | 'regions'>;
+
+/** Whether a country is one of them, or in one of the parts. */
+const cover = ({ countries, regions }: Places, code: string): boolean =>
+  countries.includes(code) || regions.some((region) => takesIn(region, code));
+
+/** The places words name. */
+const readIn = (words: string): Places => ({
+  countries: [...countriesIn(words), ...groupsIn(words)],
+  regions: regionsIn(words),
+});
+
+/** What a place rules out, to the end of its brackets: "Remote, worldwide except the US". */
+const RULED_OUT = /\b(?:except|exclud(?:es|ing)|outside|not (?:available )?in)\b([^()[\];|]*)/i;
+const ruledOutBy = (place: string) => readIn(RULED_OUT.exec(place)?.[1] ?? '');
+
+/** The places a job's own words name, kept: they're slow to read for thousands. */
+const named = new WeakMap<ListedJob, Places>();
+function namedBy(job: ListedJob): Places {
+  const known = named.get(job);
+  if (known !== undefined) return known;
+  const { countries, regions } = readIn(job.place.replace(RULED_OUT, ''));
+  const out = ruledOutBy(job.place);
+  const left = { countries: countries.filter((code) => !cover(out, code)), regions };
+  named.set(job, left);
+  return left;
 }
 
 /** Where a job is, as the job board says, or else as its place's words do. */
@@ -137,12 +154,11 @@ function isAnywhere(job: ListedJob): boolean {
  * of it, as "Remote, EU" and "Remote, EMEA" both are to Europe.
  */
 export function isInPart(job: ListedJob, part: ReadonlySet<string>): boolean {
+  if (part.size === 0) return isAnywhere(job);
   const { countries, regions } = whereOf(job);
-  return (
-    countries.some((code) => part.has(code)) ||
-    regions.some((region) => [...part].some((code) => takesIn(region, code))) ||
-    isAnywhere(job)
-  );
+  if (countries.some((code) => part.has(code))) return true;
+  const isWider = regions.length > 0 || isAnywhere(job);
+  return isWider && [...part].some((code) => isOpenTo(job, code));
 }
 
 /**
@@ -150,8 +166,5 @@ export function isInPart(job: ListedJob, part: ReadonlySet<string>): boolean {
  * to, as "Remote, Europe" is to Sweden. One that says nothing of where isn't known to be.
  */
 export function isOpenTo(job: ListedJob, code: string): boolean {
-  const { countries, regions } = whereOf(job);
-  return (
-    countries.includes(code) || regions.some((region) => takesIn(region, code)) || isAnywhere(job)
-  );
+  return (cover(whereOf(job), code) || isAnywhere(job)) && !cover(ruledOutBy(job.place), code);
 }
