@@ -41,8 +41,8 @@ const offered = (index: BoardIndex, id: string): PlaceOffered => ({
 
 /**
  * Every place there is to choose: everywhere, then `first` before the others, in their order, then
- * every country with jobs, the most first, and last the jobs that don't say where. The wider parts of the world aren't
- * among them, as they come with the countries they take in.
+ * every country with jobs, the most first, and last the jobs that don't say where. The wider parts
+ * of the world aren't among them, as they come with the countries they take in.
  */
 export function placesToChoose(index: BoardIndex, first: readonly string[]): PlaceOffered[] {
   const others = Object.keys(index.places).filter((id) => KNOWN.has(id) && !first.includes(id));
