@@ -58,13 +58,17 @@ describe('the language something is written in', () => {
     expect(languageOf(ENGLISH)).toBeUndefined();
   });
 
-  it('is none for one that’s in English as well, but for a few of its words', () => {
-    expect(languageOf(`${POSTINGS.German}\n${ENGLISH}`)).toBeUndefined();
-    expect(languageOf(`${POSTINGS.Japanese}\n${ENGLISH}`)).toBeUndefined();
-    // Twice as much in German as in English could still be both.
-    const [first = ''] = ENGLISH.split('. ');
-    expect(languageOf(`${POSTINGS.German}\n${first}`)).toBeUndefined();
-    expect(languageOf(`${POSTINGS.German}\nWe work with the pilots of Kelpwick.`)).toBe('German');
+  it.each(['German', 'French', 'Japanese'] as const)(
+    'is none for one that’s all in English as well: %s',
+    (language) => {
+      expect(languageOf(`${POSTINGS[language]}\n${ENGLISH}`)).toBeUndefined();
+      expect(languageOf(`${ENGLISH}\n${POSTINGS[language]}`)).toBeUndefined();
+    },
+  );
+
+  it('is the rest’s where a line of it is in English, or a few of its words', () => {
+    const about = 'We are a small team at the harbour, and we work with the pilots of the coast.';
+    expect(languageOf(`${about}\n${POSTINGS.German}`)).toBe('German');
     expect(languageOf(`${POSTINGS.Japanese} ECDIS, AIS`)).toBe('Japanese');
   });
 

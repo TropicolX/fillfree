@@ -49,18 +49,29 @@ const LETTERS: readonly (readonly [string, RegExp])[] = [
   ['Arabic', /\p{Script=Arabic}/u],
 ];
 
-/** The language a text is in, by its English name: none where it's English, or as much English. */
+/**
+ * The language a text is in, by its English name: none where it's English, or as much English. One
+ * with a few lines in English about the company is in the language of the rest, and one that says it
+ * all twice isn't: so its sentences are counted, as a language's small words are more in some.
+ */
 export function languageOf(text: string): string | undefined {
-  const words = text.toLowerCase().match(/\p{L}+/gu) ?? [];
+  const sentences = text
+    .split(/\n|(?<=[.!?])\s/)
+    .map((it) => it.toLowerCase().match(/\p{L}+/gu) ?? []);
+  const words = sentences.flat();
   const foreign = words.filter((word) => !/\p{Script=Latin}/u.test(word)).join('');
   if (foreign.length * 2 > words.join('').length) {
     return LETTERS.find(([, letter]) => letter.test(foreign))?.[0];
   }
-  const countOf = (small: ReadonlySet<string>) => words.filter((word) => small.has(word)).length;
-  let most = { name: '', count: 0 };
+  const countIn = (those: readonly string[], small: ReadonlySet<string>) =>
+    those.filter((word) => small.has(word)).length;
+  let most = { name: '', small: IN_ENGLISH, count: ENOUGH - 1 };
   for (const [name, small] of IN_OTHERS) {
-    const count = countOf(small);
-    if (count > most.count) most = { name, count };
+    const count = countIn(words, small);
+    if (count > most.count) most = { name, small, count };
   }
-  return most.count >= ENOUGH && most.count > 2 * countOf(IN_ENGLISH) ? most.name : undefined;
+  const moreSo = sentences.map((it) => countIn(it, most.small) - countIn(it, IN_ENGLISH));
+  const inIt = moreSo.filter((by) => by > 0).length;
+  const inEnglish = moreSo.filter((by) => by < 0).length;
+  return inIt > 0 && inIt >= 2 * inEnglish ? most.name : undefined;
 }
