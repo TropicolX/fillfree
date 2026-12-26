@@ -249,7 +249,8 @@ describe('what changes in a form and isn’t another page', () => {
     await settled();
     expect(turns()).toBe(0);
 
-    // Another form in its place is still told of, and then measured from.
+    // Another form in its place is still told of, and what came beside it is no turn after.
+    search.innerHTML = '<input aria-label="Search the site">';
     form.innerHTML = `${SECOND}<button>Submit application</button>`;
     await settled();
     form.innerHTML = '<p>Thank you for applying.</p>';
