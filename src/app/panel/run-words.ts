@@ -194,7 +194,8 @@ export function whyLeft(step: Step): string {
       if (step.topic === 'years') {
         return step.why === 'missing' ? 'Your profile doesn’t say how long.' : 'Yours to answer.';
       }
-      return step.why === 'missing' ? 'Not in your profile.' : NO_FIT;
+      if (step.why === 'missing') return 'Not in your profile.';
+      return step.why === 'no-code' ? 'This field takes a number with its country code.' : NO_FIT;
     case 'upload':
       return 'A file to attach.';
     case 'model':

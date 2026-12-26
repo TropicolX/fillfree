@@ -1,7 +1,14 @@
 import { keptFor, sameAsked, type Kept } from '../../bank/kept';
 import { leftoverOf, leftoverSaid, type Leftover } from '../../companies/leftover';
 import { isDelicate } from '../../engine/classify';
-import { asksToChoose, fit, holdsValue, isPlaceholder, type Fit } from '../../engine/fit';
+import {
+  asksToChoose,
+  codeAlone,
+  fit,
+  holdsValue,
+  isPlaceholder,
+  type Fit,
+} from '../../engine/fit';
 import { keptWords } from '../../engine/kept-words';
 import type { Step } from '../../engine/plan';
 import { stepsLeft, triesList } from '../../engine/run';
@@ -402,6 +409,10 @@ export function problemWith(step: Step, words: string, locale = writtenIn()): st
     if (least !== undefined) return `This field takes a number, ${least} or more.`;
     if (most !== undefined) return `This field takes a number, ${most} or less.`;
     return 'This field takes a number.';
+  }
+  const code = codeAlone(step.field);
+  if (code !== undefined) {
+    return `This field takes a number with its country code, such as ${code}.`;
   }
   return 'The form doesn’t take that answer here. Change it, or skip and answer on the page.';
 }

@@ -15,7 +15,7 @@ import type { QueueItem } from './item';
  */
 
 /** Why a question is the person's: never guessed, a value the profile lacks, or one that won't fit. */
-export type PersonsWhy = 'never-guessed' | 'missing' | 'no-fit';
+export type PersonsWhy = 'never-guessed' | 'missing' | 'no-fit' | 'no-code';
 
 /** A question only the person can answer, and the queued applications that ask it. */
 export interface Asked {
