@@ -81,10 +81,10 @@ export const samePlaces = (one: readonly string[], other: readonly string[]) =>
 
 /**
  * The places chosen, in a sentence: "Sweden and Germany", or "Sweden, Germany and 2 more" where
- * there are more than `most`; "every country" for everywhere, as these follow "in".
+ * there are more than `most`; "all countries" for everywhere, as these follow "in".
  */
 export function placesWords(chosen: readonly string[], most = MOST_NAMED): string {
-  if (chosen.includes(EVERYWHERE)) return 'every country';
+  if (chosen.includes(EVERYWHERE)) return 'all countries';
   const names = chosen.filter((id) => id !== NOWHERE_SAID).map(countryName);
   // With no country, it's the jobs that don't say where, which no sentence has "in" before.
   if (names.length === 0) return 'places they don’t name';

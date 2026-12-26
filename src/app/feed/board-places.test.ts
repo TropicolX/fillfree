@@ -78,7 +78,7 @@ describe('the countries the job board’s jobs are in', () => {
     [['SE', 'DE', 'unsaid', 'NO'], 'Sweden, Germany and Norway'],
     [['SE', 'DE', 'NO', 'FI'], 'Sweden, Germany and 2 more'],
     [['unsaid'], 'places they don’t name'],
-    [['everywhere'], 'every country'],
+    [['everywhere'], 'all countries'],
   ])('are said back in a sentence: %j', (chosen, words) => {
     expect(placesWords(chosen)).toBe(words);
   });

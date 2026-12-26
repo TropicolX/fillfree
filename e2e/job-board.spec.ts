@@ -102,7 +102,7 @@ test('everywhere’s jobs come in one file, in place of the countries’', async
 
   await page.getByRole('link', { name: 'Jobs', exact: true }).click();
   await expect(page.getByText('42 jobs', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'every country' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'all countries' })).toBeVisible();
   // The index may be asked about again as the page opens, and no other place's file is.
   expect(asked.filter((name) => name !== 'index.json')).toEqual([
     'everywhere-0123456789ab.json.gz',
