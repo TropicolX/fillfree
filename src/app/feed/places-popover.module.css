@@ -18,8 +18,11 @@
 }
 
 /* As wide as the field, a row's fill lining up with its box. It's as tall with one found as with
-   them all, so the field doesn't move under what's being typed where the panel opened upwards. */
+   them all, so the field doesn't move under what's being typed where the panel opened upwards. It
+   holds its rows' hidden words, which are placed, so they scroll with it: held by the panel, they
+   made it as tall as every row, with a scrollbar of its own beside the list's. */
 .list {
+  position: relative;
   box-sizing: border-box;
   flex: 0 1 var(--list-height);
   width: 100%;
@@ -38,6 +41,15 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Side by side, so in a short window the room is the list's. */
+.foot {
+  display: flex;
+  flex: none;
+  gap: var(--space-4);
+  align-items: center;
+  width: 100%;
+}
+
 .none,
 .line {
   margin: 0;
@@ -50,6 +62,8 @@
 }
 
 .line {
+  flex: 1;
+  min-width: 0;
   font: var(--type-small-wrap);
   text-wrap: wrap;
   text-wrap: pretty;

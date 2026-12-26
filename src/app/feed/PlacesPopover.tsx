@@ -115,10 +115,12 @@ function PlacesPanel({
           {(place) => <PlaceRow place={place} />}
         </ListBox>
       </Autocomplete>
-      <p className={styles['line']}>Remote jobs open to the ones you tick come too.</p>
-      <Button variant="secondary" onPress={close}>
-        Done
-      </Button>
+      <div className={styles['foot']}>
+        <p className={styles['line']}>Remote jobs open to the ones you tick come too.</p>
+        <Button variant="secondary" onPress={close}>
+          Done
+        </Button>
+      </div>
     </>
   );
 }

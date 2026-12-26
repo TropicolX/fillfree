@@ -71,7 +71,7 @@ describe('the board’s files', () => {
       [job('1', { countries: ['SE', 'GB'], regions: ['EU'] }), job('2')],
       [inSweden('3')],
     );
-    expect(said).toBe('3 jobs in 4 places, 4 written whole');
+    expect(said).toBe('3 jobs in 4 places, 5 files written whole');
     expect(index()).toMatchObject({
       at: NOW,
       jobs: 3,
@@ -86,12 +86,28 @@ describe('the board’s files', () => {
     expect(jobsOf('unsaid')).toEqual([['Northwind Freight', '2']]);
   });
 
+  it('have every job once in the one for everywhere, whose changes are kept beside it too', () => {
+    const was = many(200);
+    filesOf([job('1', { countries: ['SE', 'GB'], regions: ['EU'] }), job('2'), ...was]);
+    expect(index().places['everywhere']).toMatchObject({ jobs: 202 });
+    expect(jobsOf('everywhere')).toEqual(
+      ['1', '2', ...was.map((one) => one.job)].map((id) => ['Northwind Freight', id]),
+    );
+
+    const { file } = index().places['everywhere'] ?? {};
+    filesOf([job('1', { countries: ['SE', 'GB'], regions: ['EU'] }), ...was], [job('3')]);
+    expect(index().places['everywhere']).toMatchObject({ jobs: 202, file });
+    expect(jobsOf('everywhere')).toHaveLength(202);
+    expect(jobsOf('everywhere')).toContainEqual(['harbour', '3']);
+  });
+
   it('are the same ones, by the same names, where nothing has changed', () => {
     filesOf(many(3));
     const { places } = index();
-    expect(filesOf(many(3), [], NOW + 1)).toBe('3 jobs in 1 places, 0 written whole');
+    expect(filesOf(many(3), [], NOW + 1)).toBe('3 jobs in 1 places, 0 files written whole');
     expect(index()).toEqual({ at: NOW + 1, jobs: 3, places });
-    expect(readdirSync(at())).toHaveLength(2);
+    // Sweden's, everywhere's and the index.
+    expect(readdirSync(at())).toHaveLength(3);
   });
 
   it('keep a file whose jobs changed a little, with its changes beside it', () => {
@@ -99,13 +115,13 @@ describe('the board’s files', () => {
     filesOf(was);
     const file = index().places['SE']?.file;
     const now = [...was.slice(1), inSweden('new')];
-    expect(filesOf(now)).toBe('200 jobs in 1 places, 0 written whole');
+    expect(filesOf(now)).toBe('200 jobs in 1 places, 0 files written whole');
     expect(index().places['SE']).toMatchObject({ jobs: 200, file });
     expect(jobsOf('SE')).toEqual(now.map((one) => ['Northwind Freight', one.job]));
 
     // The next changes are since the file, not since the last ones, whose file is let go in time.
     const left = was.slice(2);
-    const [first] = readdirSync(at()).filter((name) => name.includes('changes'));
+    const [first] = readdirSync(at()).filter((name) => name.startsWith('SE-changes'));
     filesOf(left);
     expect(jobsOf('SE')).toHaveLength(198);
     expect(readdirSync(at())).toContain(first);
@@ -116,13 +132,13 @@ describe('the board’s files', () => {
   it('are written again where more has changed than is worth keeping apart', () => {
     filesOf(many(20));
     const file = index().places['SE']?.file ?? '';
-    expect(filesOf(many(40))).toBe('40 jobs in 1 places, 1 written whole');
+    expect(filesOf(many(40))).toBe('40 jobs in 1 places, 2 files written whole');
     expect(index().places['SE']).toMatchObject({ jobs: 40 });
     expect(index().places['SE']?.changes).toBeUndefined();
     expect(index().places['SE']?.file).not.toBe(file);
     expect(jobsOf('SE')).toHaveLength(40);
     // The last index's is there for whoever is about to fetch it, and nothing it didn't name.
-    expect(readdirSync(at()).filter((name) => name !== 'index.json')).toHaveLength(2);
+    expect(readdirSync(at()).filter((name) => name.startsWith('SE'))).toHaveLength(2);
     expect(readdirSync(at())).toContain(file);
   });
 
@@ -142,7 +158,7 @@ describe('the board’s files', () => {
   it('have no place whose jobs are all gone', () => {
     filesOf([...many(9), job('2', { countries: ['GB'] })]);
     filesOf(many(9));
-    expect(Object.keys(index().places)).toEqual(['SE']);
+    expect(Object.keys(index().places)).toEqual(['everywhere', 'SE']);
   });
 
   it('are left as they are where more than a fifth of the jobs are gone', () => {
@@ -179,7 +195,9 @@ describe('the board’s files', () => {
   it('are written whole where the last ones are lost', () => {
     filesOf(many(200));
     rmSync(at(index().places['SE']?.file));
-    expect(filesOf([...many(200), inSweden('new')])).toBe('201 jobs in 1 places, 1 written whole');
+    expect(filesOf([...many(200), inSweden('new')])).toBe(
+      '201 jobs in 1 places, 1 files written whole',
+    );
     expect(jobsOf('SE')).toHaveLength(201);
   });
 });
