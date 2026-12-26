@@ -115,10 +115,10 @@ export function jobOfTitle(
         : WRITTEN[posting.board]
   )?.exec(whole)?.groups;
   const inTitle = name === undefined ? undefined : companyInTitle(whole, name);
-  // The longer, as a board's own name for a company can be only the first of its words.
-  const [company] = [inTitle, written?.['company']?.trim()]
-    .filter((each) => each !== undefined)
-    .sort((one, other) => other.length - one.length);
+  // The board's pattern's, where it has the address's name in it, which can be only some of it.
+  const whose = written?.['company']?.trim();
+  const company =
+    whose !== undefined && (inTitle === undefined || whose.includes(inTitle)) ? whose : inTitle;
   const names = companiesIn([company, ...known, name].filter((each) => each !== undefined));
   return {
     title: jobNamed(written?.['named'] ?? whole, names),
