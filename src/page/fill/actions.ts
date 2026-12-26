@@ -2,7 +2,7 @@ import { assessmentStartedBy } from '../../questions/assessment';
 import { isLinkedIn } from '../layer/layer';
 import { isControl } from '../snapshot/controls';
 import type { ElementIds } from '../snapshot/ids';
-import { around, rendered } from '../snapshot/rendered';
+import { around, boxesRound, rendered } from '../snapshot/rendered';
 import { shown } from '../snapshot/shown';
 import { nameOf } from './adds';
 import { locked, type FillResult } from './basics';
@@ -209,28 +209,64 @@ export function actionsOf(root: Document | Element, ids: ElementIds): PageAction
   });
 }
 
+/** A button that sends or goes on, and what's on the page for it. */
+interface Way {
+  action: PageAction;
+  element: Element;
+}
+
+/**
+ * Of the buttons that send or go on, the application's: those in a form or a dialog, where it's in
+ * one. An Ashby or a Workday page keeps its questions in neither, and then they're the ones in the
+ * box the most of its questions are nearest to, not a chat's or a feedback box's beside it. A page
+ * that asks nothing may be its last step, to look it over: any of them, where none is in a form.
+ */
+function byTheQuestions(root: Document | Element, ways: readonly Way[]): readonly Way[] {
+  const isLoose = (element: Element) => around(element, IN_THE_FORM) === null;
+  const within = ways.filter(({ element }) => !isLoose(element));
+  const loose = ways.filter(({ element }) => isLoose(element));
+  if (loose.length === 0) return within;
+  const elements = [...rendered(root instanceof Document ? root.documentElement : root)];
+  const controls = elements.filter(isControl);
+  if (controls.length === 0) return within.length > 0 ? within : loose;
+  if (applicationsForm(elements) !== null) return within;
+  const asked = preferring(
+    controls.filter((control) => around(control, 'form') === null),
+    (control) => !inTheSites(control),
+  );
+  const questions = asked.filter(isLoose);
+  if (questions.length <= asked.length / 2) return within;
+  const boxes = loose.map((way) => ({ way, round: new Set(boxesRound(way.element)) }));
+  const nearest = new Map<Element, number>();
+  for (const question of questions) {
+    const near = [...boxesRound(question)].find((box) => boxes.some(({ round }) => round.has(box)));
+    if (near !== undefined) nearest.set(near, (nearest.get(near) ?? 0) + 1);
+  }
+  const most = Math.max(...nearest.values());
+  const box = [...nearest].find(([, near]) => near === most)?.[0];
+  return boxes.flatMap(({ way, round }) => (box !== undefined && round.has(box) ? [way] : []));
+}
+
 /**
  * The way on from a form once the person has done all fillfree asked (DESIGN 7, "The way on, once
  * every card is done"): its submit, or on a form with none, the button to its next step. Read
- * narrow, where `submits` is read wide: only a button in the form or a dialog, one that sends its
- * form before one that only says so, and of those the last, as a form's submit is at its end. A
- * submit held back until the form is done isn't it, and nor is anything else then. Never one of
- * a form beside it (`apart`).
+ * narrow, where `submits` is read wide: only a button the application's questions are with
+ * (`byTheQuestions`), one that sends its form before one that only says so, and of those the last,
+ * as a form's submit is at its end. A submit held back until the form is done isn't it, and nor is
+ * anything else then. Never one of a form beside it (`apart`).
  */
 export function wayOn(root: Document | Element, ids: ElementIds): PageAction | undefined {
-  const inForm = actionsOf(root, ids).filter((action) => {
+  const ways = actionsOf(root, ids).flatMap((action): Way[] => {
     const element = ids.elementOf(action.id);
-    if (action.role !== 'button' || action.apart === true || element === undefined) return false;
-    return around(element, IN_THE_FORM) !== null;
+    if (action.role !== 'button' || action.apart === true || element === undefined) return [];
+    return action.submits || A_STEP_ON.test(action.label) ? [{ action, element }] : [];
   });
-  const sends = inForm.filter((action) => action.submits);
-  const own = sends.filter((action) => {
-    const element = ids.elementOf(action.id);
-    return element !== undefined && sendsItsForm(element);
-  });
+  const its = byTheQuestions(root, ways);
+  const sends = its.filter(({ action }) => action.submits);
+  const own = sends.filter(({ element }) => sendsItsForm(element));
   const last = (own.length > 0 ? own : sends).at(-1);
-  if (last !== undefined) return last.locked ? undefined : last;
-  return inForm.findLast((action) => !action.locked && A_STEP_ON.test(action.label));
+  if (last !== undefined) return last.action.locked ? undefined : last.action;
+  return its.findLast(({ action }) => !action.locked)?.action;
 }
 
 /** Where a press can land: a button or a link, or something inside one. */

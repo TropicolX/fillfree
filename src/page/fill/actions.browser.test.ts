@@ -337,6 +337,89 @@ describe('the way on from a form, once every card is done (DESIGN 7)', () => {
     ).toBe('Submit application');
   });
 
+  it('is by the questions where the page has them in no form, as Ashby and Workday do', () => {
+    const questions = `<div><label>Name <input></label></div><div><label>City <input></label></div>`;
+    const chat = `<div><label>Ask us <textarea></textarea></label><button>Send</button></div>`;
+    expect(
+      wayOnOf(
+        `<button>Submit your resume</button>
+        <main><div>${questions}</div><button>Submit application</button></main>${chat}
+        <footer><label>Email <input></label><button>Send me news</button></footer>`,
+      ),
+    ).toBe('Submit application');
+    // Even with its submit in a form of its own, under them.
+    expect(
+      wayOnOf(`<main>${questions}<form><button>Submit application</button></form></main>`),
+    ).toBe('Submit application');
+    // One question's own button that sends doesn't stand for the page's.
+    expect(
+      wayOnOf(
+        `<main><div><label>Phone <input></label><button>Send code</button></div>
+        ${questions}<button>Submit application</button></main>`,
+      ),
+    ).toBe('Submit application');
+    // A step of several, beside a form that isn't the application's.
+    expect(
+      wayOnOf(
+        `<form><label>Search <input></label><button>Go</button></form>
+        <main>${questions}<div><button>Back</button><button>Save and continue</button></div></main>`,
+      ),
+    ).toBe('Save and continue');
+    // However much more the site itself asks, in a search of its own or over the page.
+    const filters = `<label>Team <input></label><label>City <input></label><label>Tag <input></label>`;
+    for (const search of [`<form>${filters}<button>Go</button></form>`, `<nav>${filters}</nav>`]) {
+      expect(
+        wayOnOf(
+          `${search}<main>${questions}<button>Submit application</button></main>
+          <button>Send feedback</button>`,
+        ),
+      ).toBe('Submit application');
+    }
+    // The last step, which asks nothing: it's there to look over.
+    expect(wayOnOf(`<main><p>Review</p><button>Back</button><button>Submit</button></main>`)).toBe(
+      'Submit',
+    );
+    expect(
+      wayOnOf(`<main>${questions}<button disabled>Submit application</button></main>`),
+    ).toBeUndefined();
+    expect(wayOnOf(`<main>${questions}<button>Upload file</button></main>`)).toBeUndefined();
+  });
+
+  it('is the form’s where there’s one, though something beside it asks and sends too', () => {
+    expect(
+      wayOnOf(
+        `<form><label>Name <input></label><button type="button">Submit application</button></form>
+        <div><label>Ask us <textarea></textarea></label><button>Send</button></div>`,
+      ),
+    ).toBe('Submit application');
+  });
+
+  it('is the dialog’s where the application is in one, and never another dialog’s over it', () => {
+    const questions = `<label>Name <input></label><label>City <input></label>`;
+    expect(
+      wayOnOf(
+        `<div role="dialog">${questions}<button>Submit application</button></div>
+        <div><label>Ask us <textarea></textarea></label><button>Send</button></div>`,
+      ),
+    ).toBe('Submit application');
+    const cookies = `<div role="dialog"><label>Ads <input type="checkbox"></label><button>Continue</button></div>`;
+    expect(wayOnOf(`<main>${questions}<button>Next</button></main>${cookies}`)).toBe('Next');
+    // Nor a button on the page behind one that asks nothing more.
+    expect(
+      wayOnOf(
+        `<div role="dialog"><button>Submit application</button></div><button>Send feedback</button>`,
+      ),
+    ).toBe('Submit application');
+  });
+
+  it('is by the questions through the shadow roots they’re in too', () => {
+    const root = page('<div></div><button>Send feedback</button>');
+    const shadow = root.querySelector('div')?.attachShadow({ mode: 'open' });
+    if (shadow === undefined) throw new Error('No shadow root');
+    shadow.innerHTML = `<label>Name <input></label><button>Submit application</button>`;
+    expect(wayOn(root, new ElementIds())?.label).toBe('Submit application');
+  });
+
   it('is nothing where the submit is held back, even with a next step or a send word by it', () => {
     expect(
       wayOnOf(
@@ -350,6 +433,7 @@ describe('the way on from a form, once every card is done (DESIGN 7)', () => {
       ),
     ).toBeUndefined();
     expect(wayOnOf(`<form><button type="button">Back</button></form>`)).toBeUndefined();
+    expect(wayOnOf(`<form><button type="button" disabled>Next</button></form>`)).toBeUndefined();
   });
 });
 

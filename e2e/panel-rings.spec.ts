@@ -2,7 +2,17 @@ import { expect, test } from './fixtures';
 import { giveResume } from './onboarding-steps';
 import { MARKS_FOLDER } from './gallery';
 import { findTraces } from './page-traces';
-import { GREENHOUSE, LINKEDIN, panelBeside, ringed, runStatus } from './sites';
+import {
+  ASHBY,
+  GREENHOUSE,
+  LEVER,
+  LINKEDIN,
+  panelBeside,
+  ringed,
+  runStatus,
+  siteSaw,
+  skipEvery,
+} from './sites';
 
 /*
  * The side panel ringing on the page what a run left for the person, and what it filled unsure
@@ -34,6 +44,33 @@ test('after a run, rings what’s left on the page, and the rings go when the pa
 
   await expect.poll(() => ringed(job)).toBe(false);
 });
+
+// Ashby's page has no form for its submit to be in, Lever's submit is a plain button in one, and
+// Greenhouse's is the form's own.
+for (const [name, site] of Object.entries({ Ashby: ASHBY, Greenhouse: GREENHOUSE, Lever: LEVER })) {
+  test(`with every question filled or skipped on ${name}, brings its submit into the window`, async ({
+    context,
+    page,
+    extensionId,
+  }) => {
+    await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+    await giveResume(page, 'alex-rivera.pdf');
+    const { panel, job } = await panelBeside(context, extensionId, site);
+    const submit = job.getByRole('button', { name: 'Submit application' });
+    await panel.getByRole('button', { name: 'Fill it' }).click();
+    await expect(runStatus(panel)).toHaveText(/^Filled/);
+    await job.evaluate(() => {
+      window.scrollTo(0, 0);
+    });
+    await expect(submit).not.toBeInViewport();
+
+    await skipEvery(panel);
+
+    await expect(submit).toBeInViewport({ ratio: 1 });
+    expect(await ringed(job)).toBe(true);
+    expect((await siteSaw(job)).submissions).toBe(0);
+  });
+}
 
 test('rings nothing on LinkedIn, run or not', async ({ context, page, extensionId }) => {
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
