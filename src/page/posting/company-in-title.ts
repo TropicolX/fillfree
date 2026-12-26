@@ -1,5 +1,5 @@
 import { postingAt } from '../../boards/posting';
-import { companyInTitle } from '../../companies/in-title';
+import { jobOfTitle } from '../../companies/job-named';
 import type { JobOnPage } from './job';
 
 /**
@@ -7,7 +7,6 @@ import type { JobOnPage } from './job';
  * is on that company's own board, as the side panel's heading names it (`companyHere`).
  */
 export function withTitlesCompany(job: JobOnPage, page: { title: string; address: string }) {
-  const board = postingAt(page.address)?.company;
-  if (job.company !== '' || board === undefined) return job;
-  return { ...job, company: companyInTitle(page.title, board) ?? '' };
+  if (job.company !== '' || postingAt(page.address) === undefined) return job;
+  return { ...job, company: jobOfTitle(page.title, page.address).company ?? '' };
 }

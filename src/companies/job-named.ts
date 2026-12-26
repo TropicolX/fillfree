@@ -30,13 +30,27 @@ export function jobNamed(title: string, names: readonly string[] = []): string {
 }
 
 /**
- * How a board always writes its own page's title, the company in the first group: "Job Application
- * for Harbour Pilot at Practice Studio", "Harbour Pilot @ Practice Studio". The company is after
- * the last "at" or "@", as a job's title can have one of its own.
+ * How a board always writes its own page's title, and the company in it: "Job Application for
+ * Harbour Pilot at Practice Studio", "Harbour Pilot @ Practice Studio". A company at the end is
+ * after the last "at", "@" or dash, as a job's title can have one of its own. Where the board adds
+ * words `jobNamed` doesn't know, `named` is the title without them.
  */
 const WRITTEN: Partial<Record<Board, RegExp>> = {
-  greenhouse: /^job application for\s.*\sat\s+(.+)$/i,
-  ashby: /^.*\s@\s+(.+)$/,
+  greenhouse: /^job application for\s.*\sat\s+(?<company>.+)$/i,
+  ashby: /^.*\s@\s+(?<company>.+)$/,
+  teamtailor: /^.+\s-\s+(?<company>.+)$/,
+  // "Harbour Pilot | Jobs bei Practice Studio", or with no company, where its employer gave none.
+  personio: /^(?<named>.+)\s\|\sJobs\s(?:at|bei)\b\s*(?<company>.*)$/,
+  recruitee: /^(?<company>.+?)\s-\s/,
+};
+
+/**
+ * Recruitee's forms, on a site of an employer's own too: "Practice Studio - Harbour Pilot -
+ * Application", with the last in the page's language ("Bewerbung", "Sollicitatie").
+ */
+const RECRUITEE_FORM = {
+  at: /^https:\/\/[^/]+\/(?:.+\/)?o\/[^/]+\/c\/new\/?(?:[?#]|$)/,
+  title: /^(?<named>(?<company>.+?)\s-\s.+)\s-\s[^-]+$/,
 };
 
 /** LinkedIn's: "(2) Harbour Pilot | Practice Studio | LinkedIn", how many are unread first. */
@@ -48,8 +62,13 @@ const ON_LINKEDIN = /^(?:\(\d+\+?\)\s*)?(.+?)(?:\s\|\s([^|]+?))?\s\|\s*LinkedIn$
  * where the title is "Job Application for Harbour Pilot at Practice Studio". The company is the one
  * whose board it's on, as `companyInTitle` finds it, else the words where that board's own titles
  * have it. A title that's none of these is the job as it is, its board's words before it aside.
+ * `known` is any names the company is known by already, taken off the job as well.
  */
-export function jobOfTitle(title: string, address: string): { title: string; company?: string } {
+export function jobOfTitle(
+  title: string,
+  address: string,
+  known: readonly string[] = [],
+): { title: string; company?: string } {
   const whole = title.trim();
   const onLinkedIn = ON_LINKEDIN.exec(whole);
   if (onLinkedIn !== null) {
@@ -57,11 +76,19 @@ export function jobOfTitle(title: string, address: string): { title: string; com
     return { title: job.trim(), ...(company === undefined ? {} : { company: company.trim() }) };
   }
   const posting = postingAt(address);
-  if (posting === undefined) return { title: jobNamed(whole) };
-  const { board, company: name } = posting;
-  const company =
-    (name === undefined ? undefined : companyInTitle(whole, name)) ??
-    WRITTEN[board]?.exec(whole)?.[1]?.trim();
-  const names = companiesIn([company, name].filter((each) => each !== undefined));
-  return { title: jobNamed(whole, names), ...(company === undefined ? {} : { company }) };
+  const name = posting?.company;
+  const written = (
+    RECRUITEE_FORM.at.test(address)
+      ? RECRUITEE_FORM.title
+      : posting === undefined
+        ? undefined
+        : WRITTEN[posting.board]
+  )?.exec(whole)?.groups;
+  const inTitle = name === undefined ? undefined : companyInTitle(whole, name);
+  const company = [inTitle, written?.['company']?.trim()].find((each) => each);
+  const names = companiesIn([company, ...known, name].filter((each) => each !== undefined));
+  return {
+    title: jobNamed(written?.['named'] ?? whole, names),
+    ...(company === undefined ? {} : { company }),
+  };
 }

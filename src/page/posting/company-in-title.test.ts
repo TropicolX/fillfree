@@ -20,6 +20,14 @@ describe('the company of a job read from its page', () => {
     expect(withTitlesCompany(JOB, PAGE)).toEqual({ ...JOB, company: 'Practice Studio' });
   });
 
+  it('is the one where its board always writes it, though its address names it another way', () => {
+    const address = 'https://practice-studio.teamtailor.com/jobs/4417702/applications/new';
+    expect(withTitlesCompany(JOB, { title: 'Harbour Pilot - Studio Nord', address })).toEqual({
+      ...JOB,
+      company: 'Studio Nord',
+    });
+  });
+
   it('stays as the page gave it', () => {
     const named = { ...JOB, company: 'Practice Studio Ltd' };
     expect(withTitlesCompany(named, PAGE)).toEqual(named);
@@ -32,5 +40,11 @@ describe('the company of a job read from its page', () => {
     expect(withTitlesCompany(JOB, { ...PAGE, address: 'https://jobs.example.com/4100' })).toEqual(
       JOB,
     );
+    // On LinkedIn, beside a list of jobs, the title can be another's.
+    const onLinkedIn = {
+      title: 'Deckhand | Island Lines | LinkedIn',
+      address: 'https://www.linkedin.com/jobs/view/4100000000/',
+    };
+    expect(withTitlesCompany(JOB, onLinkedIn)).toEqual(JOB);
   });
 });

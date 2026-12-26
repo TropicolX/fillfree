@@ -39,6 +39,14 @@ describe('the company an application is for', () => {
     expect(companyHere('https://example.com/careers/deckhand', { title })).toBeUndefined();
   });
 
+  it('is the one where its board always writes it, though its address names it another way', () => {
+    expect(
+      companyHere('https://harbour-ferries.jobs.personio.de/job/2904417/apply', {
+        title: 'Deckhand | Jobs bei Studio Nord',
+      }),
+    ).toEqual({ name: 'Studio Nord', names: ['Studio Nord', 'harbour-ferries'] });
+  });
+
   it('is only to find by its board’s name, where nothing writes its name', () => {
     expect(companyHere(LEVER, {})).toEqual({ names: ['harbour-ferries'] });
     expect(companyHere('https://example.com/careers/deckhand', {})).toBeUndefined();

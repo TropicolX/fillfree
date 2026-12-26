@@ -5,7 +5,7 @@ import type { JobFit } from '../../jobs/fit/fit';
 import type { Job } from '../../jobs/job';
 import type { KeptPosting } from '../../jobs/postings';
 import type { FitInUse } from '../feed/fit-scores';
-import { jobNamed } from '../../companies/job-named';
+import { jobOfTitle } from '../../companies/job-named';
 
 /*
  * A job's fit for the side panel, worked out as the Jobs page works it out for the same job,
@@ -85,7 +85,7 @@ export function fitHere({
     // The title as the heading has it: "Job Application for" and the company's name in it would
     // count as words of the job's own.
     const named = job ?? {
-      title: jobNamed(title, (await companyAt(address, title))?.names),
+      title: jobOfTitle(title, address, (await companyAt(address, title))?.names).title,
       company: posting.company,
       place: '',
     };
