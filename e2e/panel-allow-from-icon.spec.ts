@@ -1,9 +1,8 @@
-import type { Page } from '@playwright/test';
 import { splitAtHyphens } from '../src/ui/components/whole.fixture';
 import { expect, test } from './fixtures';
 import { giveResume } from './onboarding-steps';
 import { EMPLOYER_FORM, panelBeside, siteSaw } from './sites';
-import { PRESSABLE_ICON, pressIcon } from './toolbar';
+import { answerYes, PRESSABLE_ICON, pressIcon } from './toolbar';
 
 /*
  * The side panel beside an employer's own form, on a site the person hasn't allowed fillfree on
@@ -14,19 +13,6 @@ import { PRESSABLE_ICON, pressIcon } from './toolbar';
  */
 
 test.use({ browserArgs: PRESSABLE_ICON });
-
-/** The browser's prompt for a site, answered yes in the panel, from the press on. */
-const answerYes = (panel: Page) =>
-  panel.evaluate(() => {
-    const real = chrome.permissions.contains.bind(chrome.permissions);
-    let allowed = false;
-    chrome.permissions.request = () => {
-      allowed = true;
-      return Promise.resolve(true);
-    };
-    chrome.permissions.contains = (asked: chrome.permissions.Permissions) =>
-      allowed ? Promise.resolve(true) : real(asked);
-  });
 
 test('asks to be allowed on an employer’s site at the icon’s press, and reads its form once allowed', async ({
   context,
