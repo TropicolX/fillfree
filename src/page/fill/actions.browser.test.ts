@@ -892,8 +892,10 @@ describe('the way on from a form, once every card is done (DESIGN 7)', () => {
       ).toBe(words);
       // A page of other jobs has its own, and a newsletter's or a code's goes with its question.
       expect(wayOnOf(`<main>${asked}${button}</main>${button}`), words).toBeUndefined();
-      const code = `<div><label>Code <input></label>${button}</div>`;
-      expect(wayOnOf(`<main>${asked}</main>${code}`), words).toBeUndefined();
+      for (const own of [button, `<p>${button}</p>`]) {
+        const code = `<div><label>Code <input></label>${own}</div>`;
+        expect(wayOnOf(`<main>${asked}</main>${code}`), words).toBeUndefined();
+      }
       expect(wayOnOf(`<main>${asked}</main><footer>${button}</footer>`), words).toBeUndefined();
       // Nor where a form's asked, whose own button says nothing fillfree knows.
       const form = `<form>${asked}<button type="button">Weiter</button></form>`;
