@@ -193,6 +193,12 @@ describe('the board’s files', () => {
     );
   });
 
+  it('are for the extension, and no search engine’s', () => {
+    filesOf(many(1));
+    const robots = readFileSync(join(folder, 'files', 'robots.txt'), 'utf8');
+    expect(robots).toBe('User-agent: *\nDisallow: /\n');
+  });
+
   it('have an employer’s entry on the registers of the countries it has jobs in', () => {
     const names = {
       GB: ['Northwind Freight UK Ltd'],

@@ -36,6 +36,11 @@ const HEADERS = `/*
   Cache-Control: public, max-age=31536000, immutable
 `;
 
+/** What's hosted is for the extension: some of the jobs may be shown there, and nowhere else. */
+const ROBOTS = `User-agent: *
+Disallow: /
+`;
+
 /** Changes past this share of their file's size aren't kept beside it: it's written again. */
 const WORTH_REWRITING = 0.15;
 
@@ -158,6 +163,7 @@ export function writeFiles(folder: string, now = Date.now(), { fewer = false } =
   }
   writeWhole(index, { at: now, jobs: total, places } satisfies BoardIndex);
   writeFileSync(join(folder, 'files', '_headers'), HEADERS);
+  writeFileSync(join(folder, 'files', 'robots.txt'), ROBOTS);
 
   // The last index's stay: someone may have fetched it a moment ago, and be about to ask for them.
   const named = new Set(
