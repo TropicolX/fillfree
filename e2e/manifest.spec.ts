@@ -95,6 +95,7 @@ for (const build of ['chrome-mv3', 'edge-mv3', 'firefox-mv3']) {
 
     test('puts its page reader into no page of a board’s own', () => {
       expect(NOT_APPLICATIONS).toContain('https://app.recruitee.com/*');
+      expect(NOT_APPLICATIONS).toContain('https://app.na.teamtailor.com/*');
       for (const { exclude_matches: left = [] } of manifest.content_scripts ?? []) {
         expect([...left].sort()).toEqual([...NOT_APPLICATIONS].sort());
       }

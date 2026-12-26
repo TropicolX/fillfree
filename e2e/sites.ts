@@ -132,6 +132,20 @@ export const WORKABLE: StandIn = {
   address: 'https://apply.workable.com/practice-studio/j/7C1D2E3F4A/apply/',
 };
 
+/** An employer's posting on its own host at Teamtailor, which draws its form in place. */
+export const TEAMTAILOR: StandIn = {
+  origin: 'https://practice-studio.teamtailor.com',
+  file: 'teamtailor/posting.html',
+  address: 'https://practice-studio.teamtailor.com/jobs/4100-harbour-pilot',
+};
+
+/** An employer's form on its own host at Personio, as each employer there has one. */
+export const PERSONIO: StandIn = {
+  origin: 'https://practice-studio.jobs.personio.com',
+  file: 'personio/application.html',
+  address: 'https://practice-studio.jobs.personio.com/job/4100/apply',
+};
+
 /**
  * A Workday careers site's application, a run of steps at one address. Not measured: it's built
  * from what's public, since the real site stops a visit at a bot check.
