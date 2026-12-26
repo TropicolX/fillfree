@@ -95,6 +95,11 @@
   font: var(--type-body);
 }
 
+/* Straight after the count its dot is spaced as in a line; after how many are new, by the gap. */
+.count + .onPage {
+  margin-inline-start: calc(var(--space-2) * -1);
+}
+
 /* Rows of one height, each placed by how many are over it. */
 .list {
   position: relative;
