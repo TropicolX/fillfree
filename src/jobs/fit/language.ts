@@ -69,15 +69,17 @@ const DIFFERENT = 4;
  * no name are Belarusian, Kazakh and Mongolian, and Macedonian: `LANGUAGES` hasn't those, and they
  * share letters with ones it has.
  */
-const LETTERS: readonly (readonly [string | undefined, RegExp, number?])[] = [
+const LETTERS: readonly (readonly [string | undefined, RegExp])[] = [
   [undefined, /[ўәғқңөұүһ]/g],
   ['Ukrainian', /[іїєґ]/g],
   ['Russian', /[ыэ]/g],
   [undefined, /[ѓќѕ]/g],
   ['Serbian', /[ђћљњ]/g],
   ['Bulgarian', /ъ/g],
-  ['Japanese', /[\p{Script=Hiragana}\p{Script=Katakana}]/gu, 10],
-  ['Korean', /\p{Script=Hangul}/gu, 10],
+  // Characters Japanese writes another way: a posting in Chinese can name a company from there.
+  ['Chinese', /[这這们們您你经經职验驗设發发开务员责业对對團团队]/g],
+  ['Japanese', /[\p{Script=Hiragana}\p{Script=Katakana}]/gu],
+  ['Korean', /\p{Script=Hangul}/gu],
   ['Chinese', /\p{Script=Han}/gu],
   ['Greek', /\p{Script=Greek}/gu],
   ['Hebrew', /\p{Script=Hebrew}/gu],
@@ -91,14 +93,9 @@ const LETTERS: readonly (readonly [string | undefined, RegExp, number?])[] = [
  * leave behind what's a word in Czech.
  */
 const WORD = /[\p{L}\p{N}](?:\S*[\p{L}\p{N}])?/gu;
-/**
- * Whose letters they are: one in a hundred are its own, as a name from elsewhere isn't, or one in ten
- * of Japanese and Korean, which are written in theirs, where a posting in Chinese can name a company.
- */
+/** Whose letters they are: one in a hundred are its own, as a name from elsewhere isn't. */
 const byLetters = (letters: string): string | undefined =>
-  LETTERS.find(
-    ([, own, oneIn = 100]) => (letters.match(own)?.length ?? 0) * oneIn >= letters.length,
-  )?.[0];
+  LETTERS.find(([, own]) => (letters.match(own)?.length ?? 0) * 100 >= letters.length)?.[0];
 
 /**
  * The language a text is in, by its English name: none where it's English, or as much English. One
