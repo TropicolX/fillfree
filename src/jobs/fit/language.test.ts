@@ -18,6 +18,8 @@ const POSTINGS = {
     'Du planlegger rutene for fergene og følger været på havet. Vi er et lite team som jobber med losene, og du liker å lære av andre.',
   Danish:
     'Du planlægger ruterne for færgerne og følger vejret på havet. Vi er et lille hold, som arbejder med lodserne, og du kan lide at lære af andre.',
+  Icelandic:
+    'Þú skipuleggur leiðir ferjanna og fylgist með veðrinu á sjó. Við erum lítið teymi sem vinnur með hafnsögumönnum við höfnina, og þú hefur gaman af því að læra af öðrum.',
   Finnish:
     'Suunnittelet lauttojen reitit ja seuraat säätä merellä. Meillä on pieni tiimi ja sinulla on kokemusta sekä kartoista että säästä. Työ on satamassa ja myös merellä.',
   Spanish:
@@ -89,6 +91,22 @@ describe('the language something is written in', () => {
     expect(languageOf(ENGLISH)).toBeUndefined();
   });
 
+  it('is none for English in short lines, with a “Bachelor’s” and a “401(k)” in them', () => {
+    const lines = [
+      'Route planner',
+      'What you’ll do',
+      'Run a small fleet',
+      'Bachelor’s degree',
+      "Master's degree a plus",
+      'What’s in it for you',
+      '$120k - $150k a year',
+      'A home office stipend',
+      '401(k) match',
+      'Do you see yourself here? Do apply today!',
+    ];
+    expect(languageOf(lines.join('\n'))).toBeUndefined();
+  });
+
   it.each(['German', 'French', 'Japanese'] as const)(
     'is none for one that’s all in English as well: %s',
     (language) => {
@@ -152,6 +170,14 @@ describe('the language something is written in', () => {
     expect(
       languageOf('Ќе ги планираш рутите и ќе го следиш времето со љубов кон морето и коњите.'),
     ).toBeUndefined();
+    // Belarusian, Kazakh and Mongolian.
+    for (const other of [
+      'Вы плануеце маршруты паромаў і сочыце за надвор’ем на моры разам з лоцманамі.',
+      'Сіз паромдардың бағыттарын жоспарлайсыз және теңіздегі ауа райын қадағалайсыз.',
+      'Та гатлага онгоцны чиглэлийг төлөвлөж, далайн цаг агаарыг ажиглана.',
+    ]) {
+      expect(languageOf(other)).toBeUndefined();
+    }
   });
 
   it('is none for too few words to tell', () => {

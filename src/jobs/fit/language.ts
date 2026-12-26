@@ -15,6 +15,7 @@ const OTHERS: Readonly<Record<string, string>> = {
   Swedish: 'och att som för är med vi du dig av på till ett den en eller hos i inom dina',
   Norwegian: 'og å som for er med vi du deg av på til et en eller hos i innen dine ikke',
   Danish: 'og at som for er med vi du dig af på til et en eller hos i inden dine ikke',
+  Icelandic: 'og að í á er við til sem með um þú af fyrir ekki eru en þér okkur',
   Finnish: 'ja on sinulla olet meillä sekä että ovat kanssa tai myös sinun jotka voit joka',
   Spanish: 'y de la el los las una un para con por del que en tu nuestro como más se',
   Portuguese: 'e de o a os as uma um para com por do da que em você não mais nosso como',
@@ -54,10 +55,12 @@ const ENOUGH = 8;
 const DIFFERENT = 4;
 
 /**
- * Those told by letters of their own, each before one whose letters take in its own. Macedonian, which
- * `LANGUAGES` hasn't, shares Serbian's.
+ * Those told by letters of their own, each before one whose letters take in its own. The two with
+ * no name are Belarusian, Kazakh and Mongolian, and Macedonian: `LANGUAGES` hasn't those, and they
+ * share letters with ones it has.
  */
 const LETTERS: readonly (readonly [string | undefined, RegExp])[] = [
+  [undefined, /[ўәғқңөұүһ]/g],
   ['Ukrainian', /[іїєґ]/g],
   ['Russian', /[ыэ]/g],
   [undefined, /[ѓќѕ]/g],
@@ -73,6 +76,11 @@ const LETTERS: readonly (readonly [string | undefined, RegExp])[] = [
   ['Arabic', /\p{Script=Arabic}/gu],
   ['Thai', /\p{Script=Thai}/gu],
 ];
+/**
+ * What English leaves of a word once it's cut at its marks: the "s" of "Bachelor's" and the "k" of
+ * "401(k)" and "$120k", which are words in Czech.
+ */
+const LEFT_OVER = /['’]s\b|\d\(?k\b/g;
 /** Whose letters they are: one in a hundred are its own, as a name from elsewhere isn't. */
 const byLetters = (letters: string): string | undefined =>
   LETTERS.find(([, own]) => (letters.match(own)?.length ?? 0) * 100 >= letters.length)?.[0];
@@ -83,9 +91,13 @@ const byLetters = (letters: string): string | undefined =>
  * all twice isn't: so its sentences are counted, as some languages take more words, or letters.
  */
 export function languageOf(text: string): string | undefined {
-  const sentences = text
-    .split(/\n|(?<=[.!?])\s|(?<=[。！？])/)
-    .map((it) => it.toLowerCase().match(/\p{L}+/gu) ?? []);
+  const sentences = text.split(/\n|(?<=[.!?])\s|(?<=[。！？])/).map(
+    (it) =>
+      it
+        .toLowerCase()
+        .replace(LEFT_OVER, ' ')
+        .match(/\p{L}+/gu) ?? [],
+  );
   const words = sentences.flat();
   let most: { name: string | undefined; foundIn: FoundIn; found: readonly string[] } | undefined;
   for (const [name, foundIn] of ANY_IN) {
