@@ -5,6 +5,9 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { find } from './find';
 
+const ASHBY = 'com,ashbyhq,jobs)/';
+const WORKABLE = 'com,workable,apply)/';
+
 let folder = '';
 beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), 'job-board-'));
@@ -14,7 +17,7 @@ afterEach(() => {
 });
 const read = (name: string) => JSON.parse(readFileSync(join(folder, name), 'utf8')) as unknown;
 
-/** Common Crawl with these crawls, newest first, each with employers on Ashby by name. */
+/** Common Crawl with these crawls, newest first, each with employers on Ashby and Workable. */
 function web(all: Record<string, string[] | 'down'>) {
   const asked: string[] = [];
   const send: typeof fetch = (input) => {
@@ -26,10 +29,12 @@ function web(all: Record<string, string[] | 'down'>) {
     const names = all[crawl] ?? 'down';
     if (file === 'cluster.idx') asked.push(crawl);
     if (names === 'down') return Promise.resolve(new Response('', { status: 503 }));
-    const lines = names.map((name) => {
-      const url = `https://jobs.ashbyhq.com/${name}`;
-      return `com,ashbyhq,jobs)/${name} 2027 ${JSON.stringify({ url, status: '200' })}\n`;
-    });
+    const lines = ['jobs.ashbyhq.com', 'apply.workable.com'].flatMap((host) =>
+      names.map((name) => {
+        const said = JSON.stringify({ url: `https://${host}/${name}`, status: '200' });
+        return `${host.split('.').reverse().join(',')})/${name} 2027 ${said}\n`;
+      }),
+    );
     const block = gzipSync(lines.join(''));
     return Promise.resolve(
       file === 'cluster.idx'
@@ -40,42 +45,76 @@ function web(all: Record<string, string[] | 'down'>) {
   return { send, asked };
 }
 const on = (...names: string[]) => names.map((name) => ({ board: 'ashby', name }));
+/** Finds the employers on Ashby alone, or on other hosts. */
+const findOn = (
+  send: typeof fetch,
+  hosts = [ASHBY],
+  say: (line: string) => void = () => undefined,
+) => find(folder, say, send, hosts);
 
 describe('find', () => {
   it('adds each employer once, crawl by crawl, and says how many each had', async () => {
     const said: string[] = [];
     const { send } = web({ second: ['northwind', 'harbour'], first: ['harbour', 'kelpline'] });
-    await find(folder, (line) => said.push(line), send);
+    await findOn(send, [ASHBY], (line) => said.push(line));
 
     expect(read('employers.json')).toEqual(on('northwind', 'harbour', 'kelpline'));
-    expect(read('crawls.json')).toEqual(['second', 'first']);
+    expect(read('crawls.json')).toEqual({ second: [ASHBY], first: [ASHBY] });
     expect(said).toEqual(['second: 2 new, 2 in all', 'first: 1 new, 3 in all']);
   });
 
   it('reads only the crawls it hasn’t, and leaves what’s known of an employer', async () => {
     const northwind = { board: 'ashby', name: 'northwind', company: 'Northwind Freight' };
     writeFileSync(join(folder, 'employers.json'), JSON.stringify([northwind]));
-    writeFileSync(join(folder, 'crawls.json'), JSON.stringify(['first']));
+    writeFileSync(join(folder, 'crawls.json'), JSON.stringify({ first: [ASHBY] }));
     const { send, asked } = web({ second: ['northwind', 'harbour'], first: ['kelpline'] });
-    await find(folder, () => undefined, send);
+    await findOn(send);
 
     expect(asked).toEqual(['second']);
     expect(read('employers.json')).toEqual([northwind, ...on('harbour')]);
-    expect(read('crawls.json')).toEqual(['first', 'second']);
+    expect(read('crawls.json')).toEqual({ first: [ASHBY], second: [ASHBY] });
+  });
+
+  it('reads a crawl again for a board that’s new here, and only for that one', async () => {
+    const { send, asked } = web({ second: ['northwind'], first: ['harbour'] });
+    await findOn(send);
+    // Ashby's are taken out once their boards are gone, and one stays out.
+    writeFileSync(join(folder, 'employers.json'), JSON.stringify(on('northwind')));
+    await findOn(send, [ASHBY, WORKABLE]);
+
+    expect(asked).toEqual(['second', 'first', 'second', 'first']);
+    expect(read('employers.json')).toEqual([
+      ...on('northwind'),
+      { board: 'workable', name: 'northwind' },
+      { board: 'workable', name: 'harbour' },
+    ]);
+    const both = [ASHBY, WORKABLE];
+    expect(read('crawls.json')).toEqual({ second: both, first: both });
+    await findOn(send, both);
+    expect(asked).toHaveLength(4);
+  });
+
+  it('takes a list of crawls alone as read for the first four boards', async () => {
+    writeFileSync(join(folder, 'crawls.json'), JSON.stringify(['first']));
+    const { send, asked } = web({ second: [], first: ['kelpline'] });
+    await findOn(send, [ASHBY, WORKABLE]);
+    expect(asked).toEqual(['second']);
+    await findOn(send, [ASHBY, WORKABLE, 'com,example,jobs)/']);
+    expect(asked).toEqual(['second', 'second', 'first']);
   });
 
   it('keeps what it found before a crawl it can’t read, to go on from there', async () => {
     const { send } = web({ second: ['northwind'], first: 'down' });
-    await expect(find(folder, () => undefined, send)).rejects.toThrow('HTTP 503');
+    await expect(findOn(send)).rejects.toThrow('HTTP 503');
 
     expect(read('employers.json')).toEqual(on('northwind'));
-    expect(read('crawls.json')).toEqual(['second']);
+    expect(read('crawls.json')).toEqual({ second: [ASHBY] });
   });
 
   it('reads two years of crawls at most', async () => {
     const names = Array.from({ length: 30 }, (_, index) => `crawl-${String(index)}`);
     const { send, asked } = web(Object.fromEntries(names.map((name) => [name, []])));
-    await find(folder, () => undefined, send);
+    await findOn(send);
     expect(asked).toEqual(names.slice(0, 24));
   });
 });

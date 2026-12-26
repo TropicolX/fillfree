@@ -147,6 +147,19 @@ describe('employersIn', () => {
     expect(asked).toEqual(['cluster.idx', ...Array<string>(4).fill('cdx-00001.gz')]);
   });
 
+  it('reads only the hosts it’s given, and asks for no other’s blocks', async () => {
+    const { send, asked } = index(
+      [row('https://jobs.lever.co/tidewater')],
+      [row('https://abbey.com/a'), row('https://jobs.ashbyhq.com/kelpline')],
+      [row('https://apply.workable.com/harbour')],
+      [row('https://zebra.example.org/z')],
+    );
+    expect(await employersIn(CRAWL, send, ['com,ashbyhq,jobs)/'])).toEqual([
+      { board: 'ashby', name: 'kelpline' },
+    ]);
+    expect(asked).toEqual(['cluster.idx', 'cdx-00001.gz']);
+  });
+
   it('reads a board in the index’s last block', async () => {
     const { send } = index([BEFORE], [row('https://job-boards.greenhouse.io/northwind')]);
     expect(await employersIn(CRAWL, send)).toEqual([{ board: 'greenhouse', name: 'northwind' }]);
