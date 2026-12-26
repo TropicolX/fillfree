@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ElementIds } from '../snapshot/ids';
 import {
   actionsOf,
@@ -156,7 +156,7 @@ describe('what the agent may press, read', () => {
   describe('beside a dialog', () => {
     const ask = (name: string) => `<label>${name} <input name="${name}"></label>`;
     const tick = (name: string) => `<label>${name} <input type="checkbox" name="${name}"></label>`;
-    const ticks = ['ads', 'maps', 'films', 'chat'].map(tick).join('');
+    const ticks = ['ads', 'maps', 'films', 'application'].map(tick).join('');
     const besideIn = (html: string) => {
       const root = page(html);
       const beside = besideTheApplication(root);
@@ -167,28 +167,38 @@ describe('what the agent may press, read', () => {
         .filter(({ apart }) => apart === true)
         .map(({ label }) => label);
 
-    it.each(['Submit application', 'Bewerbung absenden'])(
-      'knows the application from a notice of cookies that asks more: %s',
-      (words) => {
-        const questions = `${ask('name')}${ask('city')}${tick('agree')}`;
-        const submit = `<button>${words}</button>`;
-        for (const says of ['Apply', 'Continue', 'Submit choices', 'Save']) {
-          const notice = `<div role="dialog">${ticks}<button>${says}</button></div>`;
-          // Read as ones that send, as they would be in the application's own.
-          const its = ['Apply', 'Submit choices'].includes(says) ? [says] : [];
-          for (const application of [
-            `<form>${questions}${submit}</form>`,
-            `<main>${questions}${submit}</main>`,
-            `<div role="dialog">${questions}${submit}</div>`,
-          ]) {
-            for (const html of [application + notice, notice + application]) {
-              expect(besideIn(html), html).toEqual(['ads', 'maps', 'films', 'chat']);
-              expect(apartIn(html), html).toEqual(its);
-            }
+    it.each([
+      ['Submit application', ['Apply', 'Continue', 'Submit choices', 'Save']],
+      ['Bewerbung absenden', ['Apply', 'Submit choices', 'Weiter', 'Speichern']],
+    ])('knows the application from a notice of cookies that asks more: %s', (words, notices) => {
+      const questions = `${ask('name')}${ask('city')}${tick('agree')}`;
+      const submit = `<button>${words}</button>`;
+      const asked = (says: string) => `${ticks}<button>${says}</button>`;
+      for (const [says, notice] of notices.flatMap((each) =>
+        [
+          `<div role="dialog">${asked(each)}</div>`,
+          `<div role="dialog"><form>${asked(each)}</form></div>`,
+          `<dialog open><form method="dialog">${asked(each)}</form></dialog>`,
+        ].map((html) => [each, html] as const),
+      )) {
+        // Read as ones that send, as they would be in the application's own: any in a form but a
+        // step's.
+        const sends = notice.includes('<form')
+          ? says !== 'Continue'
+          : ['Apply', 'Submit choices'].includes(says);
+        const its = sends ? [says] : [];
+        for (const application of [
+          `<form>${questions}${submit}</form>`,
+          `<main>${questions}${submit}</main>`,
+          `<div role="dialog">${questions}${submit}</div>`,
+        ]) {
+          for (const html of [application + notice, notice + application]) {
+            expect(besideIn(html), html).toEqual(['ads', 'maps', 'films', 'application']);
+            expect(apartIn(html), html).toEqual(its);
           }
         }
-      },
-    );
+      }
+    });
 
     it('knows it from one that’s closed, whatever that asks', () => {
       const closed = `<div role="dialog" style="display: none">${ask('a')}${ask('b')}${ask('c')}
@@ -207,11 +217,57 @@ describe('what the agent may press, read', () => {
       const agree = `<div role="dialog">${tick('agree')}<button>Submit application</button></div>`;
       expect(besideIn(agree)).toEqual([]);
       expect(apartIn(agree)).toEqual([]);
+      // Nor one that asks two, beside a form of the site's, as its button says what it is.
+      const both = `<div role="dialog">${tick('terms')}${tick('privacy')}
+        <button>Submit application</button></div>`;
+      expect(besideIn(search + both)).toEqual(['jobs']);
+      expect(apartIn(search + both)).toEqual(['Go']);
       // Nor one alone in a dialog that asks nothing, to say yes to sending it.
       const sure = `<div role="dialog"><p>Send it?</p><button>Submit</button></div>`;
       expect(
         apartIn(`<form>${ask('name')}<button>Submit application</button></form>${sure}`),
       ).toEqual([]);
+    });
+
+    it('takes a step of nothing but ticks for the application’s, beside a form of the site’s', () => {
+      const news = `<form>${ask('email')}<button>Subscribe</button></form>`;
+      const used = `<div role="dialog">${tick('radar')}${tick('sonar')}`;
+      for (const words of ['Next', 'Continue', 'Review']) {
+        const step = `${used}<button>Back</button><button>${words}</button></div>`;
+        expect(besideIn(news + step), words).toEqual(['email']);
+        expect(wayOn(page(step + news), new ElementIds())?.label, words).toBe(words);
+      }
+    });
+
+    it('takes a dialog that asks for one tick, to agree, for the application’s own', () => {
+      const submit = '<button>Submit application</button>';
+      const agree = `<div role="dialog">${tick('agree')}<button>Submit</button></div>`;
+      const last = `<div role="dialog"><form>${tick('agree')}${submit}</form></div>`;
+      const news = `<form>${ask('email')}<button>Subscribe</button></form>`;
+      for (const [html, ringed] of [
+        [`<main>${ask('name')}${submit}</main>${agree}`, 'Submit'],
+        [news + last, 'Submit application'],
+      ] as const) {
+        const on = wayOn(page(html), new ElementIds());
+        expect(on?.label, html).toBe(ringed);
+        expect(on?.apart, html).toBeUndefined();
+      }
+      // Over the form it's to send, neither is set aside.
+      expect(apartIn(`<form>${ask('name')}${submit}</form>${agree}`)).toEqual([]);
+    });
+
+    it('reads a notice of hundreds of partners once, not once for each', () => {
+      const partners = Array.from({ length: 300 }, (_, at) => tick(`p${String(at)}`)).join('');
+      const root = page(`<form>${ask('name')}<button>Submit application</button></form>
+        <div role="dialog">${partners}<button>Apply</button></div>`);
+      const styles = vi.spyOn(globalThis, 'getComputedStyle');
+      const inputs = [...root.querySelectorAll('input')];
+
+      const beside = besideTheApplication(root);
+      const first = styles.mock.calls.length;
+      expect(inputs.filter(beside)).toHaveLength(300);
+
+      expect(styles.mock.calls.length - first).toBeLessThan(50);
     });
 
     it('knows a notice whose ticks are drawn as switches', () => {
@@ -234,6 +290,8 @@ describe('what the agent may press, read', () => {
       const search = `<form>${ask('jobs')}<button>Go</button></form>`;
       expect(besideIn(agree + search)).toEqual(['jobs']);
       expect(apartIn(agree + search)).toEqual(['Go']);
+      const both = `<form>${tick('terms')}${tick('news')}<button>Absenden</button></form>`;
+      expect(besideIn(both + search)).toEqual(['jobs']);
     });
 
     it('goes by what a person sees, over a form that’s closed', () => {
