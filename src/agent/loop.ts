@@ -147,8 +147,8 @@ export interface Remembered {
    */
   leftOf?: string[];
   /**
-   * Those of them on a page no run has read since it asked: the person may have gone on from it
-   * by hand, answered or not, so the application is theirs to send.
+   * What was theirs and open on a page as it was last read, asked since or not. On a page after it
+   * nothing says they answered, whoever went on from it, so the application is theirs to send.
    */
   unreadOf?: string[];
 }
@@ -168,6 +168,15 @@ export const PAGE_MOST = 50;
 
 /** A page of more than `PAGE_MOST` assessments, as the run remembers telling the person of it. */
 const toldOfPage = (address: string) => `*|${oneLine(address).slice(0, 200)}`;
+
+/** The assessments on a page that the person hasn't been stopped for. */
+function untoldOn(
+  { address, assessments = [] }: Awaited<ReturnType<AgentPage['read']>>,
+  { toldOf: told = [] }: Remembered,
+): readonly Found[] {
+  if (told.includes(toldOfPage(address))) return [];
+  return assessments.filter((each) => !told.includes(toldOf(each)));
+}
 
 /**
  * The job a page's address names on a board fillfree knows, or nothing: a page that names none,
@@ -351,7 +360,7 @@ async function perform(
  * cancelled. An answer that isn't a valid action is a wait, and a model that can't answer in a
  * known shape answers nothing; any other failure of the model ends the run with it.
  */
-async function runTurns({
+export async function runAgent({
   goal,
   page,
   model,
@@ -412,6 +421,22 @@ async function runTurns({
   let unchanged = 0;
   let before = '';
   const theirs = theirPart(remembered);
+  /** Reads the page, remembering what's still theirs on it before anything there can end the run. */
+  const read = async () => {
+    const shown = await page.read();
+    // Another job's application in the tab starts afresh; a new title or a new step doesn't.
+    const job = jobAt(shown.address);
+    if (job !== undefined) {
+      if (remembered.job !== undefined && remembered.job !== job) {
+        remembered.newWords = false;
+        delete remembered.toldOf;
+        forgetAsked(remembered);
+      }
+      remembered.job = job;
+    }
+    theirs.note(shown.elements, untoldOn(shown, remembered).length > 0);
+    return shown;
+  };
   /** A run that can't go on: over as its form is, where it's at its end, or stuck. */
   const stuck = (elements: readonly AgentElement[], reason: string) => ({
     ending: theirs.end(elements) ?? ({ why: 'stuck', reason } as const),
@@ -424,7 +449,7 @@ async function runTurns({
     }
     // Where the run is, before anything is done on the page: code never fills a LinkedIn page in
     // a run either, whether the run starts there or is sent there.
-    let shown = await page.read();
+    let shown = await read();
     const start = mayStart(shown.address);
     if (!start.ok) return { ending: { why: 'refused', reason: start.why }, log };
     // Only the person gets past a bot check, making an account or verifying an email: the run
@@ -441,7 +466,7 @@ async function runTurns({
     if (stoppedBy(signal)) return { ending: { why: 'cancelled' }, log };
     if (codeFilled > 0) {
       done.push(`fillfree filled ${String(codeFilled)} field${codeFilled === 1 ? '' : 's'} itself`);
-      shown = await page.read();
+      shown = await read();
       // Filling a form can bring a bot check up.
       if (shown.blocker !== undefined) {
         return { ending: { why: 'paused', pause: { why: shown.blocker } }, log };
@@ -457,30 +482,18 @@ async function runTurns({
         log,
       };
     }
-    // Another job's application in the tab starts afresh; a new title or a new step doesn't.
-    const job = jobAt(shown.address);
-    if (job !== undefined) {
-      if (remembered.job !== undefined && remembered.job !== job) {
-        remembered.newWords = false;
-        delete remembered.toldOf;
-        forgetAsked(remembered);
-      }
-      remembered.job = job;
-    }
     remembered.newWords ||= shown.elements.some(({ newWords }) => newWords === true);
     // An assessment is the person's: the run stops for every one the page holds that they
     // weren't told of, once code has filled what it knows, before its model is asked anything
     // of the page, so nothing about one goes to it (SPEC 2.4; DESIGN 6, "An assessment").
-    const toldBefore = remembered.toldOf ?? [];
-    const onPage = shown.assessments ?? [];
-    const whole = toldOfPage(shown.address);
-    const found = toldBefore.includes(whole)
-      ? []
-      : onPage.filter((each) => !toldBefore.includes(toldOf(each)));
+    const found = untoldOn(shown, remembered);
     if (found.length > 0) {
+      const toldBefore = remembered.toldOf ?? [];
+      const onPage = shown.assessments ?? [];
       // All of the page goes last, told before or not, so a row that keeps the latest never cuts
       // the page it stopped on, and carrying on goes past it.
-      const told = onPage.length > PAGE_MOST ? [whole] : [...new Set(onPage.map(toldOf))];
+      const told =
+        onPage.length > PAGE_MOST ? [toldOfPage(shown.address)] : [...new Set(onPage.map(toldOf))];
       remembered.toldOf = [...toldBefore.filter((each) => !told.includes(each)), ...told];
       return { ending: { why: 'paused', pause: { why: 'assessment', found } }, log };
     }
@@ -510,13 +523,12 @@ async function runTurns({
     // Read again where anything went in, or a question became the person's, so the model's view
     // of the page says so.
     if (picked.filled + picked.left + drafted > 0) {
-      shown = await page.read();
+      shown = await read();
       if (shown.blocker !== undefined) {
         return { ending: { why: 'paused', pause: { why: shown.blocker } }, log };
       }
       remembered.newWords ||= shown.elements.some(({ newWords }) => newWords === true);
     }
-    theirs.note(shown.elements);
     // What's left that only the person can answer, never asked them before the start, stops the
     // run for them once, all of the page's at one stop, before its model is asked anything of the
     // page (SPEC 4.14). Carried on, the run answers them.
@@ -700,27 +712,5 @@ async function runTurns({
         ? { ending: { why: 'sent' }, log }
         : { ending: { why: 'paused', pause: { why: 'submit-unclear' } }, log };
     }
-  }
-}
-
-/**
- * Runs the agent (`runTurns`), and however it ends, remembers what's still the person's on the
- * page it leaves them at: they may go on from there by hand before the next run.
- */
-export async function runAgent({
-  page,
-  remembered = { newWords: false },
-  ...run
-}: Parameters<typeof runTurns>[0]): ReturnType<typeof runTurns> {
-  let on: readonly AgentElement[] = [];
-  const read = async () => {
-    const shown = await page.read();
-    on = shown.elements;
-    return shown;
-  };
-  try {
-    return await runTurns({ ...run, page: { ...page, read }, remembered });
-  } finally {
-    theirPart(remembered).handOver(on);
   }
 }

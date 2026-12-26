@@ -122,24 +122,22 @@ export function theirPart(remembered: Remembered) {
 
   return {
     /**
-     * Remembers what's theirs on the page a run ends at that no run has asked them, and its
-     * assessments but those known left empty: they may go on from it by hand. What they were
-     * asked is remembered already.
+     * Remembers, as the page is, what they were asked and left empty, and what's theirs there and
+     * open that no run has asked them. That's unread on any page after it, whoever goes on from
+     * it: the run, or they themselves by hand. With an assessment they're `untold` of there, its
+     * assessments are unread too; once told, one is left empty or it's done.
      */
-    handOver: (elements: readonly AgentElement[]) => {
-      const known = remembered.leftOf ?? [];
-      const names = elements
-        .filter((each) => each.locked !== true && (isTheirs(each) || each.assessment === true))
-        .map((each) => askedAs(askedOf(each)))
-        .filter((each) => !known.includes(each));
-      if (names.length > 0) notRead(names);
-    },
-    /** Remembers what's left empty of what they were asked, and what's read, as the page is. */
-    note: (elements: readonly AgentElement[]) => {
-      const now = [...leftBefore(elements), ...leftHere(elements).map(askedAs)];
-      if (now.length > 0 || remembered.leftOf !== undefined) remembered.leftOf = now;
-      if (remembered.unreadOf !== undefined)
-        remembered.unreadOf = elsewhere(remembered.unreadOf, elements);
+    note: (elements: readonly AgentElement[], untold: boolean) => {
+      const isUntold = (each: AgentElement) => untold && each.assessment === true;
+      const told = elements.filter((each) => !isUntold(each));
+      const empty = [...leftBefore(elements), ...leftHere(told).map(askedAs)];
+      if (empty.length > 0 || remembered.leftOf !== undefined) remembered.leftOf = empty;
+      const open = elements.filter(
+        (each) => each.locked !== true && (isTheirs(each) || isUntold(each)),
+      );
+      const names = open.map((each) => askedAs(askedOf(each)));
+      const unread = [...elsewhere(remembered.unreadOf ?? [], elements), ...names];
+      if (unread.length > 0 || remembered.unreadOf !== undefined) remembered.unreadOf = unread;
     },
     /**
      * The stop for what the page's own reading says only they can answer, and with it whatever

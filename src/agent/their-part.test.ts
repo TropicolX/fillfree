@@ -323,6 +323,73 @@ describe('the end of a run, read from the form', () => {
     expect((await after([shut, LINK], [STOP], {})).then).toEqual({ why: 'sent' });
   });
 
+  it('leaves one to them where it went past a question only they can answer, never asked it', async () => {
+    const policy: Policy = { mode: 'auto-submit', sentToday: 0, dailyCap: 10 };
+    const { page, did, answer, again } = inSteps(PERMIT);
+    const remembered: Remembered = { newWords: false };
+    const press = step({ action: 'click', id: NEXT.id });
+    expect((await run(page, [press, PRESS], remembered, policy)).ending).toEqual(ready());
+    expect(did).toEqual([`click ${NEXT.id}`]);
+
+    again();
+    answer(PERMIT.id, 'Yes');
+    expect((await run(page, [press, PRESS], remembered, policy)).ending).toEqual({ why: 'sent' });
+  });
+
+  it('goes by each page as code’s and its resume’s answers leave it, before it goes on', async () => {
+    const policy: Policy = { mode: 'auto-submit', sentToday: 0, dailyCap: 10 };
+    const turns = [step({ action: 'click', id: NEXT.id }), PRESS];
+    // Code answers it from what they saved.
+    const saved = inSteps(PERMIT);
+    let filled = 1;
+    const codeFirst = () => {
+      saved.answer(PERMIT.id, 'Yes');
+      return Promise.resolve(filled--);
+    };
+    const known = await run({ ...saved.page, codeFirst }, turns, undefined, policy);
+    expect(known.ending).toEqual({ why: 'sent' });
+
+    // One of a page's lists turns out to be theirs only once it's opened.
+    const list: AgentElement = { ...LINK, id: 'e6', label: 'Which applies to you?' };
+    const opened = inSteps(list);
+    let found = false;
+    const page: AgentPage = {
+      ...opened.page,
+      read: async () => {
+        const shown = await opened.page.read();
+        const now = (each: AgentElement) =>
+          found && each.id === list.id ? { ...each, theirs: true } : each;
+        return { ...shown, elements: shown.elements.map(now) };
+      },
+      pickFirst: () => {
+        const left = found ? 0 : 1;
+        found = true;
+        return Promise.resolve({ filled: 0, left });
+      },
+    };
+    expect((await run(page, turns, undefined, policy)).ending).toEqual(ready());
+  });
+
+  it('keeps what a new job’s first stop found, where another was open in the tab before', async () => {
+    const policy: Policy = { mode: 'auto-submit', sentToday: 0, dailyCap: 10 };
+    const one = formOf(PERMIT, NEXT);
+    const checked: AgentPage = {
+      ...one.page,
+      read: async () => ({ ...(await one.page.read()), blocker: 'bot-check' }),
+    };
+    const remembered: Remembered = {
+      newWords: true,
+      job: 'greenhouse|northwind|1',
+      askedOf: ['Which days?'],
+      leftOf: ['Which days?'],
+    };
+    expect((await run(checked, [], remembered, policy)).ending).toMatchObject({ why: 'paused' });
+    expect(remembered).toMatchObject({ newWords: false, unreadOf: [PERMIT.label] });
+    expect(remembered).not.toHaveProperty('leftOf');
+    const last = await run(formOf(NAME, SUBMIT).page, [PRESS], remembered, policy);
+    expect(last.ending).toEqual(ready());
+  });
+
   it('keeps each step they went on with by hand as unread, though a later one is read', async () => {
     const remembered: Remembered = { newWords: false };
     const policy: Policy = { mode: 'auto-submit', sentToday: 0, dailyCap: 10 };
