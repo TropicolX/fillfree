@@ -19,7 +19,7 @@ export interface Where {
   remote: boolean;
 }
 
-/** What the board says of a job beyond what other sources do: where it can be done, and moving to it. */
+/** What the board says of a job that other sources don’t: where it can be done, and moving there. */
 export interface BoardFacts extends Where, Support {}
 
 /** A software job. Its page is its employer's board's, by the names both go by there. */
