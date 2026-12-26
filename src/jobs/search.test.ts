@@ -183,6 +183,8 @@ describe('what the Jobs page’s search finds', () => {
       'Early Career Berth Planner': 'graduate',
       'Route Planner, 2027 Start': 'graduate',
       'Tide Modeller, Campus': 'graduate',
+      'Early Talent: Route Planner': 'graduate',
+      'Tide Modeller, College Program': 'graduate',
       'Jr. Deck Officer': 'junior',
       'Entry-level Dispatcher': 'junior',
       'Sonar Engineer I': 'junior',
