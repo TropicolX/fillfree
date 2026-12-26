@@ -16,25 +16,31 @@
   min-height: var(--target);
 }
 
-/* The filters at the line's start, then the count and the order of what's under them at its end
-   (DESIGN 7, "Heads that step back once learned"), so a count that changes as they search or
-   filter never moves the pills; what to do with a search on a line under them. */
+/* What's over the list (DESIGN 7, "Filters for moving and starting out"): the filters, with the
+   whole width to themselves, then the list's own line. */
+.overList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* How many are listed, then what to do with a search, and the order at the line's end: there with no
+   search too, so the list doesn't move at the first letter typed. */
 .countLine {
   display: grid;
-  grid-template-areas: 'filtered counted order';
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  gap: var(--space-3) var(--space-4);
+  grid-template-areas: 'counted searched order';
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0 var(--space-4);
   align-items: center;
   min-height: var(--target);
 }
 
-/* Where the filters don't fit beside the count, they go under it together, on their own line. */
+/* Where what to do with a search doesn't fit between them, it goes under them. */
 @container feed (width < 54rem) {
   .countLine {
     grid-template-areas:
       'counted . order'
-      'filtered filtered filtered';
-    grid-template-columns: auto minmax(0, 1fr) auto;
+      'searched searched searched';
   }
 }
 
@@ -46,14 +52,10 @@
   align-items: center;
 }
 
-.filtered {
-  grid-area: filtered;
-}
-
 .searched {
   display: flex;
   flex-wrap: wrap;
-  grid-column: 1 / -1;
+  grid-area: searched;
   gap: 0 var(--space-4);
   align-items: center;
 }

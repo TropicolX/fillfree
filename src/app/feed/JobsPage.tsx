@@ -642,53 +642,49 @@ export function JobsPage({
         >
           {card}
           {choice.line}
-          {/* The count, the filters on what it counts, and the order of what's under them
-              (DESIGN 7, "Heads that step back once learned"), read in that order and drawn with
-              the filters first; then what to do with a search. */}
-          <div className={styles['countLine']}>
-            <div className={styles['counted']}>
-              <p className={styles['count']}>{countLine}</p>
-              {newCount > 0 && <p className={styles['newCount']}>{figure(newCount)} new</p>}
+          {/* The filters, then a line of the list's own: how many it has, what to do with a search,
+              and the order it's in (DESIGN 7, "Filters for moving and starting out"). */}
+          <div className={styles['overList']}>
+            <JobFilters search={search} jobs={shown.jobs} onChange={setSearch} />
+            <div className={styles['countLine']}>
+              <div className={styles['counted']}>
+                <p className={styles['count']}>{countLine}</p>
+                {newCount > 0 && <p className={styles['newCount']}>{figure(newCount)} new</p>}
+              </div>
+              <VisuallyHidden role="status">{said}</VisuallyHidden>
+              <VisuallyHidden role="status">{listedNow}</VisuallyHidden>
+              {(searching || waiting > 0) && (
+                <div className={styles['searched']} data-glide>
+                  {/* With nothing found, the state's own "Clear search" is the way. */}
+                  {searching && found.length > 0 && (
+                    <Button variant="link" onPress={clear}>
+                      Clear search
+                    </Button>
+                  )}
+                  {searching && inUse === undefined && (
+                    <SaveSearch
+                      search={search}
+                      saved={saved}
+                      onSave={searches.save}
+                      onSaved={(kept) => {
+                        setFocusSaved(kept.id);
+                      }}
+                    />
+                  )}
+                  {takesWords(search) && <OtherBoards search={search} country={shown.country} />}
+                  {waiting > 0 && (
+                    <Button variant="secondary" onPress={() => void showNew()}>
+                      {waiting === 1 ? 'Show 1 new job' : `Show ${figure(waiting)} new jobs`}
+                    </Button>
+                  )}
+                </div>
+              )}
+              {scores !== undefined && order !== undefined && (
+                <div className={styles['order']}>
+                  <OrderPill order={order} onChange={setOrder} />
+                </div>
+              )}
             </div>
-            <JobFilters
-              className={styles['filtered']}
-              search={search}
-              jobs={shown.jobs}
-              onChange={setSearch}
-            />
-            {scores !== undefined && order !== undefined && (
-              <div className={styles['order']}>
-                <OrderPill order={order} onChange={setOrder} />
-              </div>
-            )}
-            <VisuallyHidden role="status">{said}</VisuallyHidden>
-            <VisuallyHidden role="status">{listedNow}</VisuallyHidden>
-            {(searching || waiting > 0) && (
-              <div className={styles['searched']} data-glide>
-                {/* With nothing found, the state's own "Clear search" is the way. */}
-                {searching && found.length > 0 && (
-                  <Button variant="link" onPress={clear}>
-                    Clear search
-                  </Button>
-                )}
-                {searching && inUse === undefined && (
-                  <SaveSearch
-                    search={search}
-                    saved={saved}
-                    onSave={searches.save}
-                    onSaved={(kept) => {
-                      setFocusSaved(kept.id);
-                    }}
-                  />
-                )}
-                {takesWords(search) && <OtherBoards search={search} country={shown.country} />}
-                {waiting > 0 && (
-                  <Button variant="secondary" onPress={() => void showNew()}>
-                    {waiting === 1 ? 'Show 1 new job' : `Show ${figure(waiting)} new jobs`}
-                  </Button>
-                )}
-              </div>
-            )}
           </div>
           {/* One element open or not, so the list stays as it is when a job opens beside it. */}
           <div className={beside ? styles['beside'] : undefined} data-glide>
