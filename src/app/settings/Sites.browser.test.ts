@@ -169,7 +169,7 @@ describe('settings’ “Sites fillfree may use”', () => {
       .element(cameWith().first())
       .toHaveTextContent('boards-api.greenhouse.ioGreenhouse job boards, for the feed');
     await expect
-      .element(cameWith().nth(9))
+      .element(cameWith().nth(CAME_WITH.indexOf('https://*.myworkdayjobs.com/*')))
       .toHaveTextContent('myworkdayjobs.comApplying on Workday');
     await expect
       .element(page.getByRole('button', { name: /^Allow again: / }))

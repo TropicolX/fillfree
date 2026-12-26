@@ -11,7 +11,12 @@ import { snapshotOf } from '../page/snapshot/fields';
 import { ElementIds } from '../page/snapshot/ids';
 import { startsOnce } from '../page/starts-once';
 import { watchTurns } from '../page/turns';
-import { APPLICATION_PAGES, ASK_FIRST_PAGES, isApplicationPage } from '../permissions/hosts';
+import {
+  APPLICATION_PAGES,
+  ASK_FIRST_PAGES,
+  isApplicationPage,
+  NOT_APPLICATIONS,
+} from '../permissions/hosts';
 import { heldOn } from '../tracker/held';
 
 /**
@@ -49,6 +54,7 @@ const stillOurs = (): boolean => {
 
 export default defineContentScript({
   matches: [...APPLICATION_PAGES, ...ASK_FIRST_PAGES],
+  excludeMatches: NOT_APPLICATIONS,
   allFrames: true,
   runAt: 'document_idle',
   main() {
