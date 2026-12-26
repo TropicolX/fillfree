@@ -23,55 +23,73 @@ const OTHERS: Readonly<Record<string, string>> = {
   Czech: 'a v s na se pro je nebo jsme máš ve že co do k i práce jako',
   Slovak: 'a v s na sa pre je alebo sme máš vo že čo do k aj práce ako',
   Croatian: 'i u s na se za je ili smo su da što od te rad kao',
+  Slovenian: 'in v na z s se za je ali smo so da ki kot ter pri iz po bo',
   Hungarian: 'és a az hogy egy nem van vagy meg csak is mint',
   Romanian: 'și si în in de la cu pentru sau este care din un o să sa ai',
   Turkish: 've bir için ile bu olarak veya da de olan en gibi',
   Estonian: 'ja on ning või et sa meie kui ka oma see mis',
   Latvian: 'un ir ar uz par vai no kas tu mēs kā arī',
   Lithuanian: 'ir su į iki bei kad mes tavo mūsų ar yra už',
+  Indonesian: 'dan di yang untuk dengan dari kami anda pada ke dalam atau akan ini',
+  Vietnamese: 'và các của cho với trong có là được bạn chúng tôi những về một',
 };
-const setOf = (words: string): ReadonlySet<string> => new Set(words.split(' '));
-const IN_ENGLISH = setOf(ENGLISH);
-const IN_OTHERS = Object.entries(OTHERS).map(([name, words]) => [name, setOf(words)] as const);
-/** The fewest small words that tell one language from another. */
-const ENOUGH = 8;
-
-/** Those told by their letters, each before one whose letters take in its own. */
-const LETTERS: readonly (readonly [string, RegExp])[] = [
-  ['Ukrainian', /[іїєґ]/],
-  ['Russian', /[ыэ]/],
-  ['Bulgarian', /\p{Script=Cyrillic}/u],
-  ['Japanese', /[\p{Script=Hiragana}\p{Script=Katakana}]/u],
-  ['Chinese', /\p{Script=Han}/u],
-  ['Korean', /\p{Script=Hangul}/u],
-  ['Greek', /\p{Script=Greek}/u],
-  ['Hebrew', /\p{Script=Hebrew}/u],
-  ['Arabic', /\p{Script=Arabic}/u],
+/** What a language would have in some words: its small words, or its letters. */
+type FoundIn = (words: readonly string[]) => readonly string[];
+const smallWords = (small: string): FoundIn => {
+  const those = new Set(small.split(' '));
+  return (words) => words.filter((word) => those.has(word));
+};
+const ENGLISH_IN = smallWords(ENGLISH);
+const FOREIGN = /[^\P{L}\p{Script=Latin}]/gu;
+const LETTERS_IN: FoundIn = (words) => words.join('').match(FOREIGN) ?? [];
+const ANY_IN: readonly (readonly [string | undefined, FoundIn])[] = [
+  ...Object.entries(OTHERS).map(([name, small]) => [name, smallWords(small)] as const),
+  [undefined, LETTERS_IN],
 ];
+/** The fewest of them that tell one language from another, and how many of those must differ. */
+const ENOUGH = 8;
+const DIFFERENT = 4;
+
+/** Those told by letters of their own, each before one whose letters take in its own. */
+const LETTERS: readonly (readonly [string, RegExp])[] = [
+  ['Ukrainian', /[іїєґ]/g],
+  ['Russian', /[ыэ]/g],
+  ['Serbian', /[ђћ]/g],
+  ['Bulgarian', /ъ/g],
+  ['Japanese', /[\p{Script=Hiragana}\p{Script=Katakana}]/gu],
+  ['Korean', /\p{Script=Hangul}/gu],
+  ['Chinese', /\p{Script=Han}/gu],
+  ['Greek', /\p{Script=Greek}/gu],
+  ['Hebrew', /\p{Script=Hebrew}/gu],
+  ['Urdu', /[ٹڈڑںے]/g],
+  ['Persian', /[پچژگ]/g],
+  ['Arabic', /\p{Script=Arabic}/gu],
+  ['Thai', /\p{Script=Thai}/gu],
+];
+/** Whose letters they are: one in a hundred are its own, as a name from elsewhere isn't. */
+const byLetters = (letters: string): string | undefined =>
+  LETTERS.find(([, own]) => (letters.match(own)?.length ?? 0) * 100 >= letters.length)?.[0];
 
 /**
  * The language a text is in, by its English name: none where it's English, or as much English. One
  * with a few lines in English about the company is in the language of the rest, and one that says it
- * all twice isn't: so its sentences are counted, as a language's small words are more in some.
+ * all twice isn't: so its sentences are counted, as some languages take more words, or letters.
  */
 export function languageOf(text: string): string | undefined {
   const sentences = text
-    .split(/\n|(?<=[.!?])\s/)
+    .split(/\n|(?<=[.!?])\s|(?<=[。！？])/)
     .map((it) => it.toLowerCase().match(/\p{L}+/gu) ?? []);
   const words = sentences.flat();
-  const foreign = words.filter((word) => !/\p{Script=Latin}/u.test(word)).join('');
-  if (foreign.length * 2 > words.join('').length) {
-    return LETTERS.find(([, letter]) => letter.test(foreign))?.[0];
+  let most: { name: string | undefined; foundIn: FoundIn; found: readonly string[] } | undefined;
+  for (const [name, foundIn] of ANY_IN) {
+    const found = foundIn(words);
+    const least = most === undefined ? ENOUGH : most.found.length + 1;
+    if (found.length >= least && new Set(found).size >= DIFFERENT) most = { name, foundIn, found };
   }
-  const countIn = (those: readonly string[], small: ReadonlySet<string>) =>
-    those.filter((word) => small.has(word)).length;
-  let most = { name: '', small: IN_ENGLISH, count: ENOUGH - 1 };
-  for (const [name, small] of IN_OTHERS) {
-    const count = countIn(words, small);
-    if (count > most.count) most = { name, small, count };
-  }
-  const moreSo = sentences.map((it) => countIn(it, most.small) - countIn(it, IN_ENGLISH));
+  if (most === undefined) return undefined;
+  const { name, foundIn, found } = most;
+  const moreSo = sentences.map((it) => foundIn(it).length - ENGLISH_IN(it).length);
   const inIt = moreSo.filter((by) => by > 0).length;
   const inEnglish = moreSo.filter((by) => by < 0).length;
-  return inIt > 0 && inIt >= 2 * inEnglish ? most.name : undefined;
+  return inIt >= Math.max(1, 2 * inEnglish) ? (name ?? byLetters(found.join(''))) : undefined;
 }

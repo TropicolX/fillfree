@@ -5,6 +5,7 @@ import {
   CUT_AT,
   isAdverb,
   isTimeSpan,
+  languageNamed,
   LANGUAGES,
   placeWords,
   saysLittle,
@@ -266,7 +267,7 @@ export function languagesSaid(line: string): Said<string>[] {
   if (!FLUENT.test(line)) return [];
   return LANGUAGES.filter((name) => name !== 'English').flatMap((name) => {
     const match = new RegExp(`\\b${name}\\b`).exec(line);
-    return match === null ? [] : [saidAt(name, match)];
+    return match === null ? [] : [saidAt(languageNamed(name), match)];
   });
 }
 

@@ -153,6 +153,21 @@ describe('a job’s fit against a profile', () => {
     expect(fitOf(profileOf({ ...PLANNER, summary }), asks)?.gaps).toEqual([]);
   });
 
+  it('takes a language by its other name', () => {
+    const speaks = (name: string) => profileOf({ ...PLANNER, languages: [{ id: name, name }] });
+    for (const [theirs, asked] of [
+      ['Mandarin', 'Chinese'],
+      ['Chinese', 'Mandarin'],
+      ['Farsi', 'Persian'],
+      ['Tagalog', 'Filipino'],
+    ] as const) {
+      expect(fitOf(speaks(theirs), { ...ASKS, languages: [asked] })?.gaps).toEqual([]);
+    }
+    expect(fitOf(speaks('Mandarin'), { ...ASKS, languages: ['Persian'] })?.gaps).toEqual([
+      { kind: 'language', language: 'Persian' },
+    ]);
+  });
+
   it('takes a higher degree for the one asked, and not a lower one', () => {
     const school = (degree: string) =>
       profileOf({ ...PLANNER, education: [{ id: 'd', institution: 'Harbour College', degree }] });

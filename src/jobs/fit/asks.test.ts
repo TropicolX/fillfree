@@ -216,6 +216,9 @@ describe('what a posting asks for', () => {
       asksOf(JOB, [about, part('Requirements', ...lines)])?.languages;
     expect(asked('Erfahrung mit ECDIS')).toEqual(['German']);
     expect(asked('Fluent Norwegian', 'Fluent German')).toEqual(['German', 'Norwegian']);
+    // Told as Chinese, and asked for as Mandarin.
+    const lines = ['规划渡轮航线', '关注海上天气', 'Fluent Mandarin, 与领航员沟通'];
+    expect(asksOf(JOB, [part('Requirements', ...lines)])?.languages).toEqual(['Chinese']);
   });
 
   it('takes no word for how well a language is spoken as a term, but in a phrase that names more', () => {
