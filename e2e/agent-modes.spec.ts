@@ -18,6 +18,7 @@ import {
   runStatus,
   siteSaw,
 } from './sites';
+import { readStore } from './storage';
 
 /*
  * fillfree's agent in each of its modes (SPEC 4.9), chosen in Settings' "Applying for
@@ -87,11 +88,12 @@ test('“Submit for me” sends what fillfree’s own answers filled, keeps it a
       ]),
     }),
   ]);
-  // The kept answer names the application as one that used it.
+  // The kept answer names the application as one that used it, written after the application is.
   const [{ id }] = tables.records as [{ id: string }];
-  expect(tables.bank?.find(({ question }) => question === QUESTION)).toMatchObject({
-    uses: [{ applicationId: id }],
-  });
+  const kept = tables.bank?.find(({ question }) => question === QUESTION) as { id: string };
+  await expect
+    .poll(() => readStore(page, 'fillfree', 'bank', kept.id))
+    .toMatchObject({ uses: [{ applicationId: id }] });
 
   // Today’s limit of 1 is reached: the next job's submit is the person's. The first job's tab is
   // done with, as the person moves on.
