@@ -35,5 +35,5 @@ public sector information licensed under the
 and the Netherlands’ is published by the Immigration and Naturalisation Service (IND).
 
 Which country a town is in, on the job board, is from [GeoNames](https://www.geonames.org/), licensed
-under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Only towns’
-names are kept, and only those that mean one country.
+under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Only towns’ names are kept, and only
+those that mean one country.

@@ -1,5 +1,5 @@
 // Reads the world's towns into a folder's `gazetteer.json`, for the jobs whose boards say a town
-// and no country, where it isn't one of the few in `towns.ts`.
+// and no country, where it isn't one of the few in `towns.ts`, or a country in another language.
 //
 // Run: pnpm jobs:towns <folder>
 // They're GeoNames' (geonames.org), licensed under CC BY 4.0 and credited in the README: every
@@ -27,7 +27,7 @@ const Gazetteer = z.object({
 });
 
 const A_WEEK = 7 * 24 * 60 * 60 * 1000;
-/** Fewer names than this aren't the world's towns: the file has changed. */
+/** Fewer than this aren't the world's towns: the file has changed. */
 const FEWEST = 100_000;
 
 /**
@@ -46,8 +46,27 @@ const BY_ANOTHER_NAME = 1 / 20;
 /** A name in the Latin alphabet, and no airport's code. */
 const LATIN = /^\p{Lu}(?=.*\p{Ll})[\p{Script=Latin}\s'.-]{3,}$/u;
 
-/** Towns' names that offices are called by for another reason: "Federal", "None". */
-const OTHER_WORDS = new Set(['cis', 'federal', 'international', 'mobil', 'neo', 'none', 'stone']);
+/** Towns' names that say something else of a place: "North", "None", "Home" of "Home Office". */
+const OTHER_WORDS = new Set(
+  [
+    'north, north east, northwest, norden, west, oost, osten, este, sur, airport, branch',
+    'center, centre, college, driver, fabrica, federal, hall, harbor, home, hospital',
+    'international, island, market, mobil, mobile, neo, none, raum, sector, stone, store',
+    'street, todo, tower, university, zone',
+    // Areas of several countries, and parts of one that are written of without it.
+    'america, atlantic, cee, central america, cis, europa, lac, levant, middle east, pacific',
+    'uki, acores, andalucia, andalusia, aragon, asturias, attica, banat, bohemia, bourgogne',
+    'campania, cantabria, corse, corsica, crete, cumbria, flanders, franconia, goa, hesse',
+    'istria, jura, kent, leinster, limburg, lombardia, lorraine, marche, midlands, moravia',
+    'new england, normandie, piedmont, surrey, ticino, tirol, tuscany, vic, westphalia',
+    'yorkshire',
+  ].flatMap((names) => names.split(', ')),
+);
+
+/** The languages employers write a country's name in, beside English. */
+const LANGUAGES = 'ca cs da de es et fi fr hr hu it lt lv nb nl pl pt ro sk sl sv tr'
+  .split(' ')
+  .map((language) => new Intl.DisplayNames(language, { type: 'region' }));
 
 /** What a town counts for by each of its names, as `plain` writes them. */
 function sizeByName(columns: readonly string[]): Map<string, number> {
@@ -62,18 +81,34 @@ function sizeByName(columns: readonly string[]): Map<string, number> {
   ]);
 }
 
-/** The names that mean one country's town, by its code, from GeoNames' lines. */
-export function namesIn(lines: string): Record<string, string[]> {
+/** A country's names in the other languages, as `plain` writes them. */
+const namesOf = (country: string) =>
+  new Set(LANGUAGES.map((names) => plain(names.of(country) ?? '')));
+
+/** The towns in GeoNames' lines, each as its columns, of the countries the job board has. */
+export const townsIn = (lines: string): string[][] =>
+  lines
+    .split('\n')
+    .map((line) => line.split('\t'))
+    .filter((columns) => COUNTRY_CODES.includes(columns[COUNTRY] ?? ''));
+
+/** The names that mean one country, or its towns, by its code. */
+export function namesIn(towns: readonly string[][]): Record<string, string[]> {
   const sizes = new Map<string, Map<string, number>>();
-  for (const line of lines.split('\n')) {
-    const columns = line.split('\t');
+  const add = (name: string, country: string, size: number) => {
+    if (name.length < 3 || OTHER_WORDS.has(name)) return;
+    const by = sizes.get(name) ?? new Map<string, number>();
+    sizes.set(name, by.set(country, (by.get(country) ?? 0) + size));
+  };
+  const people = new Map<string, number>();
+  for (const columns of towns) {
     const country = columns[COUNTRY] ?? '';
-    if (!COUNTRY_CODES.includes(country)) continue;
-    for (const [name, size] of sizeByName(columns)) {
-      if (name.length < 3 || OTHER_WORDS.has(name)) continue;
-      const by = sizes.get(name) ?? new Map<string, number>();
-      sizes.set(name, by.set(country, (by.get(country) ?? 0) + size));
-    }
+    people.set(country, (people.get(country) ?? 0) + Number(columns[PEOPLE]));
+    for (const [name, size] of sizeByName(columns)) add(name, country, size);
+  }
+  // A country is as big as its towns together: "Polen" is Poland, and "Salvador" Brazil's town.
+  for (const [country, size] of people) {
+    for (const name of namesOf(country)) add(name, country, size * BY_ANOTHER_NAME);
   }
   const names: Record<string, string[]> = {};
   for (const [name, by] of sizes) {
@@ -101,7 +136,7 @@ export function readTowns(folder: string): (town: string) => string | undefined 
   return (town) => country.get(plain(town));
 }
 
-/** Reads the towns where they're a week old or more, and says how many names they have. */
+/** Reads the towns where they're a week old or more, and says how many there are. */
 export async function refreshTowns(
   folder: string,
   say: (line: string) => void,
@@ -111,11 +146,11 @@ export async function refreshTowns(
   try {
     const zip = new Uint8Array(await (await ask(TOWNS, send)).arrayBuffer());
     const lines = new TextDecoder().decode(await readZipEntry(zip, FILE));
-    const names = namesIn(lines);
-    const count = Object.values(names).flat().length;
-    if (count < fewest) throw new Error(`only ${String(count)} in it`);
-    writeWhole(at(folder), { readAt: now, names } satisfies z.infer<typeof Gazetteer>);
-    say(`${String(count)} towns’ names`);
+    const towns = townsIn(lines);
+    if (towns.length < fewest) throw new Error(`only ${String(towns.length)} in it`);
+    const read: z.infer<typeof Gazetteer> = { readAt: now, names: namesIn(towns) };
+    writeWhole(at(folder), read);
+    say(`${String(towns.length)} towns`);
   } catch (error) {
     say(`The towns weren’t read: ${error instanceof Error ? error.message : 'unknown'}`);
   }

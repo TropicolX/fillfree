@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { zipOf } from '../../src/documents/zip-writer';
-import { namesIn, readTowns, refreshTowns } from './gazetteer';
+import { namesIn, readTowns, refreshTowns, townsIn } from './gazetteer';
 
 const NOW = Date.parse('2027-03-01T09:00:00Z');
 const A_DAY = 24 * 60 * 60 * 1000;
@@ -31,12 +31,19 @@ function town(name: string, country: string, people: number, others = '', ascii 
 const countryIn =
   (...towns: string[]) =>
   (name: string) =>
-    Object.entries(namesIn(towns.join('\n'))).find(([, names]) => names.includes(name))?.[0];
+    Object.entries(namesIn(townsIn(towns.join('\n')))).find(([, names]) =>
+      names.includes(name),
+    )?.[0];
 
 describe('the names of the world’s towns', () => {
   it('are each in the letters a town is looked up by, and in ASCII', () => {
-    const towns = [town('Föhrhafen', 'DE', 9000, '', 'Foehrhafen'), town('Ås', 'NO', 9000), ''];
-    expect(namesIn(towns.join('\n'))).toEqual({ DE: ['fohrhafen', 'foehrhafen'] });
+    const countryOf = countryIn(
+      town('Föhrhafen', 'DE', 9000, '', 'Foehrhafen'),
+      town('Ås', 'NO', 9000),
+      '',
+    );
+    expect(['fohrhafen', 'foehrhafen'].map(countryOf)).toEqual(['DE', 'DE']);
+    expect(countryOf('as')).toBeUndefined();
   });
 
   it('mean the country whose towns of it are far bigger than the others’, or none', () => {
@@ -82,10 +89,35 @@ describe('the names of the world’s towns', () => {
     expect(countryOf('lichtwasser')).toBeUndefined();
   });
 
-  it('leave out the ones an office is called by for another reason', () => {
-    const countryOf = countryIn(town('None', 'IT', 7000), town('Federal', 'AR', 14_000));
-    expect(countryOf('none')).toBeUndefined();
-    expect(countryOf('federal')).toBeUndefined();
+  it('leave out the ones that say something else of a place', () => {
+    const countryOf = countryIn(
+      town('None', 'IT', 7000),
+      town('Federal', 'AR', 14_000),
+      // "Home Office", without what offices are called.
+      town('Home', 'US', 800),
+      town('Middle East', 'US', 2000),
+      town('Normandie', 'BR', 900),
+    );
+    const names = ['none', 'federal', 'home', 'middle east', 'normandie'];
+    expect(names.map(countryOf)).toEqual(Array(5).fill(undefined));
+  });
+
+  it('are a country’s in other languages too, as if it were a town as big as all of its own', () => {
+    const countryOf = countryIn(
+      town('Kelpwick', 'PL', 900_000),
+      town('Saltmarsh', 'PL', 300_000),
+      town('Polen', 'ID', 0),
+      town('Polonia', 'US', 6000),
+      // A sixth of the country by its name there, which is too close to say.
+      town('Pologne', 'CA', 10_000),
+      town('Pellworth', 'SV', 900_000),
+      town('Salvador', 'BR', 2_000_000),
+    );
+    expect(['polen', 'polonia'].map(countryOf)).toEqual(['PL', 'PL']);
+    expect(countryOf('pologne')).toBeUndefined();
+    expect(countryOf('salvador')).toBe('BR');
+    // None of its towns are in the file.
+    expect(countryOf('norwegen')).toBeUndefined();
   });
 });
 
@@ -112,7 +144,7 @@ describe('a folder’s towns', () => {
 
   it('are read once a week at most, and give a town’s country however it’s written', async () => {
     const { send, asked } = geoNames(await packed(ystad, town('Föhrhafen', 'DE', 9000)));
-    expect(await refresh(send)).toEqual(['2 towns’ names']);
+    expect(await refresh(send)).toEqual(['2 towns']);
     expect(asked).toEqual(['https://download.geonames.org/export/dump/cities500.zip']);
     expect(['FÖHRHAFEN', 'Fohrhafen', 'Ystad', 'Hafen'].map(readTowns(folder))).toEqual([
       'DE',
