@@ -87,6 +87,9 @@ describe('a job’s facts, as its detail says them', () => {
     // They can work in one of its countries, or it isn't known where they can, or where it is.
     expect(movingOnRow(at, ['SE', 'CA'])).toBe('');
     expect(movingOnRow({ ...at, relocation: true }, ['CA'])).toBe('Helps with moving');
+    // A region they can work in takes in its countries, and no others.
+    expect(movingOnRow({ ...at, countries: ['DE'] }, ['EU'])).toBe('');
+    expect(movingOnRow({ ...at, countries: ['GB'] }, ['EU'])).toBe('Doesn’t sponsor a visa');
     expect(movingOnRow(at, [])).toBe('');
     expect(movingOnRow({ ...at, countries: [] }, ['SE'])).toBe('');
     expect(movingOnRow({ ...at, visa: 'yes' }, [])).toBe('Sponsors a visa');

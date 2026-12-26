@@ -1,3 +1,4 @@
+import { REGIONS } from '../../bank/standing';
 import type { BoardFacts } from '../../job-board/job';
 import type { Pay, Workplace } from '../../jobs/facts';
 import { range } from '../../lib/text';
@@ -106,10 +107,13 @@ export function movingWords(said: BoardFacts | undefined, saysNo = true): string
 
 /**
  * The same, as its row says it: that it doesn't sponsor one is only for someone who'd need it, as
- * none of its countries is one of theirs to work in, where those are known.
+ * none of its countries is one of theirs to work in, or in a region of theirs, where those are
+ * known.
  */
 export function movingOnRow(said: BoardFacts | undefined, theirs: readonly string[]): string {
   const countries = said?.countries ?? [];
   const known = theirs.length > 0 && countries.length > 0;
-  return movingWords(said, known && !countries.some((country) => theirs.includes(country)));
+  const canWorkIn = (country: string) =>
+    theirs.some((id) => id === country || REGIONS[id]?.members.includes(country) === true);
+  return movingWords(said, known && !countries.some(canWorkIn));
 }
