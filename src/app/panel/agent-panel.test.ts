@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { scriptedProvider, type ScriptStep } from '../../ai/scripted-provider';
 import type { Puts } from '../../agent/driver';
+import type { AgentElement } from '../../agent/action';
 import type { AgentPage } from '../../agent/loop';
 import type { SiteName } from '../../report/report';
 import { agentPanel, countWhenPut, holdWhenAsked, lookWhenOver } from './agent-panel';
@@ -9,6 +10,9 @@ import type { AgentServices } from './agent-run';
 /* The agent's run as the side panel holds it: one at a time, from the press to back again. */
 
 const step = (action: object): ScriptStep => ({ value: { step: action } });
+
+/** A job on a board, where a run may send. */
+const BOARD = 'https://job-boards.greenhouse.io/northwind/jobs/4417702';
 
 /** A page with nothing on it, which a held press can keep busy. */
 const blank = (): AgentPage => ({
@@ -240,6 +244,52 @@ describe('the agent’s run in the side panel', () => {
     expect(await over(5)).toMatchObject({ why: 'asked' });
     panel.carryOn();
     expect(await over(6)).toMatchObject({ pause: { left: [{ id: 'e1', words: 'City' }] } });
+  });
+
+  it('never sends one started afresh past a step with a question they left empty', async () => {
+    const submit = { id: 'e9', role: 'button', label: 'Submit application', submits: true };
+    const place: AgentElement = { id: 'e2', role: 'text', label: 'City', required: true };
+    const next = { id: 'e8', role: 'button', label: 'Next' };
+    let elements: AgentElement[] = [place, next];
+    const presses = step({ action: 'click', id: 'e9' });
+    const model = scriptedProvider([
+      step({ action: 'ask_user', ids: ['e2'], question: 'Where?' }),
+      step({ action: 'stop', reason: 'Done.' }),
+      presses,
+      presses,
+    ]);
+    const panel = agentPanel(() => ({
+      route: () => Promise.resolve({ ok: true, provider: model }),
+      answers: () => Promise.resolve({ profile: undefined, saved: [], workIn: null }),
+      page: () => ({
+        ...blank(),
+        read: () => Promise.resolve({ address: BOARD, elements }),
+        sent: () => Promise.resolve('sent'),
+      }),
+      mayUse: () => Promise.resolve(true),
+      policy: () => Promise.resolve({ mode: 'auto-submit', sentToday: 0, dailyCap: 10 }),
+    }));
+    const over = async (requests: number) => {
+      await expect.poll(() => model.requests.length).toBe(requests);
+      await expect.poll(() => panel.shown().state.is).toBe('ended');
+      const { state } = panel.shown();
+      return state.is === 'ended' ? state.ending : undefined;
+    };
+
+    panel.apply(7, 'Harbour Pilot');
+    expect(await over(1)).toMatchObject({ why: 'asked' });
+    panel.carryOn();
+    expect(await over(2)).toMatchObject({ why: 'stopped' });
+    panel.back();
+    elements = [submit];
+    panel.apply(7, 'Harbour Pilot');
+    expect(await over(3)).toMatchObject({ why: 'paused', pause: { why: 'ready-to-submit' } });
+
+    // Read again with it answered, the application goes as they chose it would.
+    panel.back();
+    elements = [{ ...place, value: 'Oslo' }, submit];
+    panel.apply(7, 'Harbour Pilot');
+    expect(await over(4)).toEqual({ why: 'sent' });
   });
 
   it('rings the fields a stop is for while its card shows, in the frame the form was found in, shows each, and rings none once it goes (DESIGN 6)', async () => {

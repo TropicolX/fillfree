@@ -351,7 +351,7 @@ async function perform(
  * cancelled. An answer that isn't a valid action is a wait, and a model that can't answer in a
  * known shape answers nothing; any other failure of the model ends the run with it.
  */
-export async function runAgent({
+async function runTurns({
   goal,
   page,
   model,
@@ -482,7 +482,6 @@ export async function runAgent({
       // the page it stopped on, and carrying on goes past it.
       const told = onPage.length > PAGE_MOST ? [whole] : [...new Set(onPage.map(toldOf))];
       remembered.toldOf = [...toldBefore.filter((each) => !told.includes(each)), ...told];
-      theirs.handOver(shown.elements);
       return { ending: { why: 'paused', pause: { why: 'assessment', found } }, log };
     }
     // The closed questions their resume answers are picked from it, then the open ones their
@@ -701,5 +700,27 @@ export async function runAgent({
         ? { ending: { why: 'sent' }, log }
         : { ending: { why: 'paused', pause: { why: 'submit-unclear' } }, log };
     }
+  }
+}
+
+/**
+ * Runs the agent (`runTurns`), and however it ends, remembers what's still the person's on the
+ * page it leaves them at: they may go on from there by hand before the next run.
+ */
+export async function runAgent({
+  page,
+  remembered = { newWords: false },
+  ...run
+}: Parameters<typeof runTurns>[0]): ReturnType<typeof runTurns> {
+  let on: readonly AgentElement[] = [];
+  const read = async () => {
+    const shown = await page.read();
+    on = shown.elements;
+    return shown;
+  };
+  try {
+    return await runTurns({ ...run, page: { ...page, read }, remembered });
+  } finally {
+    theirPart(remembered).handOver(on);
   }
 }

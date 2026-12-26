@@ -23,11 +23,21 @@ function nameOf(field: AskedField, elements: readonly AgentElement[]): string {
   return askedAs(own === undefined ? field : askedOf(own));
 }
 
-/** Forgets what they were asked: for another application, or a run started afresh. */
+/** Forgets what they were asked, for another application. */
 export function forgetAsked(remembered: Remembered): void {
   delete remembered.askedOf;
   delete remembered.leftOf;
   delete remembered.unreadOf;
+}
+
+/**
+ * Lets a run started afresh ask again what they were asked and left empty. It's not known answered
+ * until its page is read, so where they've gone on from that, the application stays theirs to send.
+ */
+export function askAfresh(remembered: Remembered): void {
+  const { leftOf = [], unreadOf = [] } = remembered;
+  forgetAsked(remembered);
+  remembered.unreadOf = [...new Set([...unreadOf, ...leftOf])];
 }
 
 /** How a question with no words is remembered: by its ID, which says nothing on another page. */
@@ -112,11 +122,17 @@ export function theirPart(remembered: Remembered) {
 
   return {
     /**
-     * Remembers what's empty there of what's theirs, as the page is handed to them for an
-     * assessment: they may go on from it by hand.
+     * Remembers what's theirs on the page a run ends at that no run has asked them, and its
+     * assessments but those known left empty: they may go on from it by hand. What they were
+     * asked is remembered already.
      */
     handOver: (elements: readonly AgentElement[]) => {
-      notRead(leftHere(elements).map(askedAs));
+      const known = remembered.leftOf ?? [];
+      const names = elements
+        .filter((each) => each.locked !== true && (isTheirs(each) || each.assessment === true))
+        .map((each) => askedAs(askedOf(each)))
+        .filter((each) => !known.includes(each));
+      if (names.length > 0) notRead(names);
     },
     /** Remembers what's left empty of what they were asked, and what's read, as the page is. */
     note: (elements: readonly AgentElement[]) => {

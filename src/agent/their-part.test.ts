@@ -3,7 +3,7 @@ import { scriptedProvider, type ScriptStep } from '../ai/scripted-provider';
 import type { AgentElement } from './action';
 import { runAgent, type AgentPage, type Remembered, type RunEvent } from './loop';
 import { MODES, type Policy } from './policy';
-import { submitOf } from './their-part';
+import { askAfresh, submitOf } from './their-part';
 
 /*
  * Where a run knows the form is done, whatever its model says of it, and asks the person each
@@ -66,6 +66,9 @@ function formOf(...given: AgentElement[]) {
   };
   return { page, did, answer, lock };
 }
+
+/** A page as a run reads it. */
+type Reads = Awaited<ReturnType<AgentPage['read']>>;
 
 const step = (action: object): ScriptStep => ({ value: { step: action } });
 const STOP = step({ action: 'stop', reason: 'The form is filled up to its submit button.' });
@@ -261,6 +264,65 @@ describe('the end of a run, read from the form', () => {
     expect(await go(step({ action: 'click', id: NEXT.id }), PRESS)).toEqual({ why: 'sent' });
   });
 
+  it('never sends one they went on with by hand from a page it stopped on without asking', async () => {
+    const start: AgentElement = {
+      id: 'e6',
+      role: 'button',
+      label: 'Start the timed test',
+      assessment: true,
+    };
+    const policy: Policy = { mode: 'auto-submit', sentToday: 0, dailyCap: 10 };
+    /** The run over on a step with these, then the next one on the last step, gone to by hand. */
+    const after = async (elements: AgentElement[], turns: ScriptStep[], over: Partial<Reads>) => {
+      const one = formOf(NAME, ...elements, NEXT);
+      const page: AgentPage = {
+        ...one.page,
+        read: async () => ({ ...(await one.page.read()), ...over }),
+      };
+      const remembered: Remembered = { newWords: false };
+      const first = await run(page, turns, remembered, policy).catch(() => undefined);
+      const last = formOf({ ...NAME, id: 'e11', label: 'City', value: 'Oslo' }, SUBMIT);
+      const { ending } = await run(last.page, [PRESS], remembered, policy);
+      return { first: first?.ending, then: ending };
+    };
+    const test = { assessments: [{ assessment: 'timed' as const, label: start.label }] };
+
+    // For an assessment that's a button, with a question on its page it hadn't come to yet.
+    for (const elements of [[start], [PERMIT, start]]) {
+      const told = await after(elements, [], test);
+      expect(told.first).toMatchObject({ pause: { why: 'assessment' } });
+      expect(told.then).toEqual(ready());
+    }
+    // For a bot check, at its AI's own word, and where its AI failed.
+    const checked = await after([PERMIT], [], { blocker: 'bot-check' });
+    expect(checked).toMatchObject({ first: { pause: { why: 'bot-check' } }, then: ready() });
+    expect(await after([PERMIT], [STOP], {})).toEqual({ first: stopped, then: ready() });
+    expect(await after([PERMIT], [], {})).toEqual({ first: undefined, then: ready() });
+    // On a step it went on to itself, and not only the one it started on.
+    const steps = [formOf(NAME, NEXT), formOf(PERMIT, NEXT)];
+    let at = 0;
+    const onward: AgentPage = {
+      ...formOf().page,
+      read: async () => ({
+        ...((await steps[at]?.page.read()) ?? { address: ADDRESS, elements: [] }),
+        ...(at === 0 ? {} : { blocker: 'bot-check' as const }),
+      }),
+      click: () => {
+        at = 1;
+        return Promise.resolve({ done: true });
+      },
+    };
+    const remembered: Remembered = { newWords: false };
+    const press = step({ action: 'click', id: NEXT.id });
+    const { ending } = await run(onward, [press], remembered, policy);
+    expect(ending).toMatchObject({ pause: { why: 'bot-check' } });
+    const last = await run(formOf(SUBMIT).page, [PRESS], remembered, policy);
+    expect(last.ending).toEqual(ready());
+    // With nothing of theirs open there, it goes as the mode has it.
+    const shut: AgentElement = { ...PERMIT, locked: true };
+    expect((await after([shut, LINK], [STOP], {})).then).toEqual({ why: 'sent' });
+  });
+
   it('keeps each step they went on with by hand as unread, though a later one is read', async () => {
     const remembered: Remembered = { newWords: false };
     const policy: Policy = { mode: 'auto-submit', sentToday: 0, dailyCap: 10 };
@@ -272,6 +334,20 @@ describe('the end of a run, read from the form', () => {
     two.answer(NOTICE.id, 'One month');
     expect((await run(two.page, [PRESS], remembered, policy)).ending).toEqual(ready());
     expect(two.did).toEqual([]);
+  });
+
+  it('holds all that was left empty or unread as unread for a run started afresh', () => {
+    const remembered: Remembered = {
+      newWords: true,
+      askedOf: ['Notice period', 'Portfolio link'],
+      leftOf: ['Notice period', 'City'],
+      unreadOf: ['Portfolio link', 'City'],
+    };
+    askAfresh(remembered);
+    expect(remembered).toEqual({
+      newWords: true,
+      unreadOf: ['Portfolio link', 'City', 'Notice period'],
+    });
   });
 
   it('forgets what was asked and left empty with the last job’s application', async () => {

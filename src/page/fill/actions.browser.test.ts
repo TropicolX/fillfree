@@ -142,6 +142,13 @@ describe('what the agent may press, read', () => {
       apartIn(drawnIn(`${search}<form>${field('Why us?')}${button('Submit application')}</form>`)),
     ).toEqual(['Go']);
 
+    // A component's own form, its fields the page's, shown in its slot.
+    const slotted = drawnIn(
+      `${search}<x-box data-in="<form><slot></slot><button>Submit application</button></form>"><label>Why us? <input></label></x-box>`,
+    );
+    expect(apartIn(slotted)).toEqual(['Go']);
+    expect(wayOn(slotted, new ElementIds())?.label).toBe('Submit application');
+
     // "Apply" sends from inside a form, a link there is listed, and a menu's button isn't.
     expect(
       read(
