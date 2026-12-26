@@ -271,9 +271,13 @@ const LOOKED_ON: ReadonlySet<Board> = new Set(['ashby', 'lever', 'greenhouse', '
  */
 const ASK_WAIT = 5000;
 
+/** What an answer holds, or its text where it's XML: throws where it's neither that nor JSON. */
+export const heldIn = async (answer: Response): Promise<unknown> =>
+  /\bxml\b/.test(answer.headers.get('content-type') ?? '') ? answer.text() : answer.json();
+
 /**
- * A board's answer as data, or as its text where that's XML, or nothing: no such employer, no
- * answer in time, or one that's neither.
+ * A board's answer as data (`heldIn`), or nothing: no such employer, no answer in time, or one in
+ * neither shape.
  */
 export async function ask(address: string, send: typeof fetch, wait = ASK_WAIT): Promise<unknown> {
   try {
@@ -283,9 +287,7 @@ export async function ask(address: string, send: typeof fetch, wait = ASK_WAIT):
       headers: { accept: 'application/json' },
       signal: AbortSignal.timeout(wait),
     });
-    if (!answer.ok) return undefined;
-    const isXml = /\bxml\b/.test(answer.headers.get('content-type') ?? '');
-    return isXml ? await answer.text() : ((await answer.json()) as unknown);
+    return answer.ok ? await heldIn(answer) : undefined;
   } catch {
     return undefined;
   }

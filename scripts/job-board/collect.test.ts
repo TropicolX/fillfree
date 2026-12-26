@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { feed, item } from '../../src/boards/teamtailor.fixture';
 import type { Employer } from '../../src/feed/employer-board';
 import type { Answer, Ask } from './ask';
 import { collect, keyOf, softwareJobs, type Held } from './collect';
@@ -222,6 +223,33 @@ describe('collect', () => {
       },
     ]);
     expect([...now.companies]).toEqual([['recruitee:tidewater', 'Tidewater']]);
+  });
+
+  it('reads Teamtailor’s from the feed each has', async () => {
+    const developer = item({
+      title: 'Backend Developer',
+      description: '&lt;h3&gt;You have&lt;/h3&gt;&lt;p&gt;Kotlin&lt;/p&gt;',
+    });
+    const ask = answering({
+      'https://northwind-freight.teamtailor.com/jobs.rss?per_page=1000': list(
+        feed([
+          developer,
+          item({ link: 'https://northwind-freight.teamtailor.com/jobs/7-skipper' }),
+        ]),
+      ),
+    });
+    const employer = { board: 'teamtailor', name: 'northwind-freight' } as const;
+    const now = await collect([employer], new Map(), ask, NOW);
+    expect(now.held.get('teamtailor:northwind-freight')?.jobs).toMatchObject([
+      {
+        job: '4417702',
+        title: 'Backend Developer',
+        places: ['Ystad, Sweden'],
+        countries: ['SE'],
+        asks: { terms: [{ key: 'kotlin' }] },
+      },
+    ]);
+    expect([...now.companies]).toEqual([['teamtailor:northwind-freight', 'Northwind Freight']]);
   });
 
   it('leaves an employer’s own name out of what its jobs ask, by what it’s known as', async () => {

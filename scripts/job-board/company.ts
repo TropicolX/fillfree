@@ -1,11 +1,13 @@
 import { z } from 'zod';
+import { allIn, readXml, saidIn } from '../../src/boards/xml';
 import { plainWords } from '../../src/feed/plain-words';
 import type { OnBoard } from './collect';
 
 /*
  * What an employer is called. An address has only its board's name for it, "northwind-1", and each
- * board says the real one somewhere: Greenhouse and Recruitee on every job and Workable once, in
- * the list that's read anyway, and Ashby and Lever only in the title of the employer's page.
+ * board says the real one somewhere: Greenhouse and Recruitee on every job, and Workable and
+ * Teamtailor once, in the list that's read anyway, and Ashby and Lever only in the title of the
+ * employer's page.
  */
 
 const Theirs = z.array(z.object({ company_name: z.string().nullish() })).nullish();
@@ -23,6 +25,7 @@ function cleaned(name: string): string | undefined {
 
 /** What an employer is called in its board's list, where the list says. */
 export function namedInList(data: unknown): string | undefined {
+  if (typeof data === 'string') return cleaned(saidIn(allIn(readXml(data), 'channel')[0], 'title'));
   const { name, jobs, offers } = Whose.safeParse(data).data ?? {};
   return cleaned((jobs ?? offers)?.[0]?.company_name ?? name ?? '');
 }
