@@ -1,0 +1,9 @@
+/* The countries and the stop or comma after them: a line can break round any button, which would
+   start the next line with it. The countries' own words still wrap. */
+.stopped {
+  white-space: nowrap;
+}
+
+.stopped > * {
+  white-space: normal;
+}

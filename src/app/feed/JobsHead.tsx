@@ -12,6 +12,7 @@ import type { SinceWords } from './since-words';
 import { useTally } from './use-tally';
 import type { Week } from './use-week';
 import { figure } from '../../lib/written-in';
+import styles from './jobs-head.module.css';
 
 /*
  * The Jobs page's head (DESIGN 7, "The Jobs head"): how many of the jobs read fit the profile in
@@ -74,14 +75,18 @@ export function JobsHead({
   // Where they're from: the countries chosen, and the feed where it has some the board doesn't; with
   // none chosen, how many boards.
   const feedToo = useMemo(() => jobs.some((job) => !isOnBoard(job)), [jobs]);
-  const fromWords = (start: 'From' | 'from') =>
+  // Its stop or comma is given with it, as the countries' button can't be parted from it.
+  const fromWords = (start: 'From' | 'from', stop: '.' | ',' | '') =>
     countries === undefined ? (
-      `${start} ${boards === 1 ? '1 board' : `${figure(boards)} boards`}`
+      `${start} ${boards === 1 ? '1 board' : `${figure(boards)} boards`}${stop}`
     ) : (
       <>
         {start === 'From' ? 'In ' : 'in '}
-        {countries}
-        {feedToo && ', and from your feed'}
+        <span className={styles['stopped']}>
+          {countries}
+          {feedToo ? ',' : stop}
+        </span>
+        {feedToo && ` and from your feed${stop}`}
       </>
     );
   const yours = fit?.named === undefined ? 'your profile' : `your ${fit.named} profile`;
@@ -105,9 +110,8 @@ export function JobsHead({
         line={found}
         sentence={
           <>
-            {fromWords('From')}
-            {'. '}
-            <a href={resumeVisit}>Add your resume</a> to see how each one fits you.
+            {fromWords('From', '.')} <a href={resumeVisit}>Add your resume</a> to see how each one
+            fits you.
           </>
         }
         standing={standing}
@@ -128,8 +132,7 @@ export function JobsHead({
         line={found}
         sentence={
           <>
-            {fromWords('From')}
-            {`. ${noneWellWords(jobs.length, scored, yours)}`}
+            {fromWords('From', '.')} {noneWellWords(jobs.length, scored, yours)}
             {scored > 0 && (
               <>
                 {' Add employers in your field under Job feed in '}
@@ -155,13 +158,14 @@ export function JobsHead({
   // Beside the jobs, where what follows them is long.
   const readable = every ? '' : ' with a posting to read';
   const long = countries !== undefined && feedToo;
+  const after = long ? '' : readable;
   const sentence = (
     <>
       {every ? `Of ${jobsCount(jobs.length)}` : `Of the ${jobsCount(scored)}`}
       {long && readable !== '' ? `${readable}, ` : ' '}
-      {fromWords('from')}
-      {!long && readable}
-      {`, ${scored === 1 ? '' : 'each '}scored out of 100 for ${yours}.`}
+      {fromWords('from', after === '' ? ',' : '')}
+      {after !== '' && `${after},`}
+      {` ${scored === 1 ? '' : 'each '}scored out of 100 for ${yours}.`}
     </>
   );
   return (

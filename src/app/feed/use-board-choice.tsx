@@ -134,7 +134,9 @@ export function useBoardChoice(
     countries:
       here.length === 0
         ? undefined
-        : (changedBy(<AriaButton>{placesWords(here)}</AriaButton>) ?? placesWords(here)),
+        : (changedBy(<AriaButton>{placesWords(here)}</AriaButton>) ?? (
+            <span>{placesWords(here)}</span>
+          )),
     line: said && (
       <div data-glide className={styles['line']}>
         {said}
