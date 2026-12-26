@@ -16,7 +16,7 @@ const indexOf = (crawl: string) =>
   `https://data.commoncrawl.org/cc-index/collections/${crawl}/indexes`;
 
 /** The boards' hosts, as the index has them: from the end, and in order. */
-const HOSTS = [
+export const HOSTS: readonly string[] = [
   'co,lever,eu,jobs)/',
   'co,lever,jobs)/',
   'com,ashbyhq,jobs)/',
@@ -62,8 +62,12 @@ async function* linesOf(body: ReadableStream<Uint8Array>): AsyncGenerator<string
   if (rest !== '') yield rest;
 }
 
-/** The blocks that hold the boards' addresses. A block's line says its first address. */
-async function blocksOf(crawl: string, send: typeof fetch): Promise<Block[]> {
+/** The blocks that hold some hosts' addresses. A block's line says its first address. */
+async function blocksOf(
+  crawl: string,
+  hosts: readonly string[],
+  send: typeof fetch,
+): Promise<Block[]> {
   const { body } = await got(`${indexOf(crawl)}/cluster.idx`, send);
   if (body === null) throw new Error(`No index of ${crawl}`);
   const found: Block[] = [];
@@ -73,10 +77,10 @@ async function blocksOf(crawl: string, send: typeof fetch): Promise<Block[]> {
     // The one before can hold a host's first addresses, after others.
     if (last !== undefined) {
       const { first: start, block } = last;
-      if (HOSTS.some((host) => start < host + END && first >= host)) found.push(block);
+      if (hosts.some((host) => start < host + END && first >= host)) found.push(block);
     }
     last = { first, block: { file, from: Number(from), length: Number(length) } };
-    if (first > `${HOSTS.at(-1) ?? ''}${END}`) return found;
+    if (first > `${hosts.at(-1) ?? ''}${END}`) return found;
   }
   if (last !== undefined) found.push(last.block);
   return found;
@@ -93,16 +97,20 @@ function employerOf(address: string): OnBoard | undefined {
   return { board, name, ...(eu === true && { eu }) };
 }
 
-/** The employers a crawl saw pages of, each once. */
-export async function employersIn(crawl: string, send: typeof fetch = fetch): Promise<OnBoard[]> {
+/** The employers a crawl saw pages of on some of the boards' hosts, each once. */
+export async function employersIn(
+  crawl: string,
+  send: typeof fetch = fetch,
+  hosts: readonly string[] = HOSTS,
+): Promise<OnBoard[]> {
   const found = new Map<string, OnBoard>();
-  for (const { file, from, length } of await blocksOf(crawl, send)) {
+  for (const { file, from, length } of await blocksOf(crawl, hosts, send)) {
     const range = `bytes=${String(from)}-${String(from + length - 1)}`;
     const block = await got(`${indexOf(crawl)}/${file}`, send, range);
     for (const line of gunzipSync(await block.arrayBuffer())
       .toString('utf8')
       .split('\n')) {
-      if (!HOSTS.some((host) => line.startsWith(host))) continue;
+      if (!hosts.some((host) => line.startsWith(host))) continue;
       // Its key and its time come first, and a key can have a "{" of its own.
       const { url, status } = JSON.parse(line.replace(/^\S+ \S+ /, '')) as Record<string, string>;
       // A page that wasn't there names nobody.

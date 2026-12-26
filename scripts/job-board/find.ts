@@ -1,14 +1,15 @@
 // Adds the employers that new crawls of the web saw to a folder's `employers.json` (`known.ts`).
 //
 // Run: pnpm jobs:find <folder>
-// The crawls read are kept in `crawls.json` beside it, so the next time only newer ones are. An
-// employer isn't asked for here: `pnpm jobs:collect` does that, and takes out the ones that are gone.
+// The crawls read are kept in `crawls.json` beside it, each with the boards' hosts it was read for:
+// the next time only newer ones are, and the others only for a board that's new here. An employer
+// isn't asked for here: `pnpm jobs:collect` does that, and takes out the ones that are gone.
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { keyOf } from './collect';
-import { crawls, employersIn } from './crawl';
+import { crawls, employersIn, HOSTS } from './crawl';
 import { readKnown, writeKnown, writeWhole } from './known';
 
 /**
@@ -17,24 +18,46 @@ import { readKnown, writeKnown, writeWhole } from './known';
  */
 const NEWEST = 24;
 
-/** Adds the employers in the crawls a folder hasn't read, and says how many each had. */
+/** The hosts of the four boards there were when `crawls.json` named only its crawls. */
+const FIRST = [
+  'co,lever,eu,jobs)/',
+  'co,lever,jobs)/',
+  'com,ashbyhq,jobs)/',
+  'com,workable,apply)/',
+  'io,greenhouse,boards)/',
+  'io,greenhouse,eu,boards)/',
+  'io,greenhouse,eu,job-boards)/',
+  'io,greenhouse,job-boards)/',
+];
+/** The hosts each crawl has been read for. */
+const Read = z.union([
+  z.record(z.string(), z.array(z.string())),
+  z.array(z.string()).transform((all) => Object.fromEntries(all.map((crawl) => [crawl, FIRST]))),
+]);
+
+/**
+ * Adds the employers in the crawls a folder hasn't read, and says how many each had. A crawl read
+ * for some of the hosts is read only for the others: the employers taken out since, as their boards
+ * are gone, would all come back.
+ */
 export async function find(
   folder: string,
   say: (line: string) => void,
   send: typeof fetch = fetch,
+  hosts = HOSTS,
 ): Promise<void> {
   const at = join(folder, 'crawls.json');
-  const read = existsSync(at)
-    ? z.array(z.string()).parse(JSON.parse(readFileSync(at, 'utf8')))
-    : [];
+  const read = existsSync(at) ? Read.parse(JSON.parse(readFileSync(at, 'utf8'))) : {};
   const known = readKnown(folder) ?? [];
   const keys = new Set(known.map(keyOf));
   for (const crawl of (await crawls(send)).slice(0, NEWEST)) {
-    if (read.includes(crawl)) continue;
-    const fresh = (await employersIn(crawl, send)).filter((one) => !keys.has(keyOf(one)));
+    const before = read[crawl] ?? [];
+    const unread = hosts.filter((host) => !before.includes(host));
+    if (unread.length === 0) continue;
+    const fresh = (await employersIn(crawl, send, unread)).filter((one) => !keys.has(keyOf(one)));
     known.push(...fresh);
     fresh.forEach((one) => keys.add(keyOf(one)));
-    read.push(crawl);
+    read[crawl] = [...before, ...unread];
     // After each, so one that fails loses nothing of those before it.
     writeKnown(folder, known);
     writeWhole(at, read);
