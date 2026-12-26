@@ -585,6 +585,7 @@ export function JobsPage({
       resumeVisit={resumeVisit}
       postings={postings}
       board={ofBoard}
+      theirs={shown.every.theirs}
       readAt={shown.readAt}
       back={jobsAddress(search, { order: chosen, page })}
       beside={beside}

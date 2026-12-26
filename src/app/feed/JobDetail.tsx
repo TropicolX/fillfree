@@ -29,6 +29,7 @@ import { FitView } from './FitView';
 import { heldWords } from './fit-words';
 import { FoundOn } from './FoundOn';
 import styles from './feed.module.css';
+import { OnRegister } from './OnRegister';
 import { movingWords, payWords, postedWords, workplaceWords } from './job-words';
 import { PostingView } from './PostingView';
 import { QueueAction, queueOffered, type Queueing } from './QueueAction';
@@ -66,6 +67,7 @@ export function JobDetail({
   resumeVisit,
   postings,
   board,
+  theirs,
   readAt,
   back,
   beside = false,
@@ -98,6 +100,8 @@ export function JobDetail({
    * board for its posting. None where the page has no job board.
    */
   board?: { asks: BoardAsks; posting: (job: Job) => Promise<KeptPosting | undefined> } | undefined;
+  /** The countries and regions they can work in, by their codes: none where that isn't known. */
+  theirs: readonly string[];
   /** When the jobs were read, which "Posted" counts back from. */
   readAt: number;
   /** The list's address, as it was searched. */
@@ -321,6 +325,7 @@ export function JobDetail({
                     <FoundOn job={job} />
                   </p>
                   {factsOf(job, readAt) !== '' && <p>{factsOf(job, readAt)}</p>}
+                  <OnRegister said={job.said} theirs={theirs} />
                 </>
               )
             }
@@ -388,6 +393,7 @@ export function JobDetail({
                 {factsOf(job, readAt) !== '' && (
                   <p className={styles['detailFacts']}>{factsOf(job, readAt)}</p>
                 )}
+                <OnRegister said={job.said} theirs={theirs} className={styles['detailFacts']} />
               </div>
               {score !== undefined && <FitScore score={score} strong={score >= STRONG_FIT} />}
             </header>

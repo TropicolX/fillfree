@@ -61,6 +61,7 @@ describe('a saved search’s name', () => {
       'Pilot, remote from the UK',
     );
     expect(nameFor({ moving: 'either', levels: ['junior'] })).toBe('Junior, visa or moving');
+    expect(nameFor({ moving: 'could' })).toBe('Could sponsor a visa');
     expect(nameFor({ moving: 'helps', levels: ['intern', 'graduate'] })).toBe(
       'Intern, new graduate, helps with moving',
     );

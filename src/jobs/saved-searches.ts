@@ -74,6 +74,7 @@ const LEVEL_WORDS: Record<Level, string> = {
 
 const MOVING_WORDS: Record<Moving, string> = {
   sponsors: 'sponsors a visa',
+  could: 'could sponsor a visa',
   helps: 'helps with moving',
   either: 'visa or moving',
   'not-ruled-out': 'visa not ruled out',

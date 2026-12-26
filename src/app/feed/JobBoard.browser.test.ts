@@ -7,7 +7,7 @@ import { page } from 'vitest/browser';
 import { ShownAt } from '../../errors/Failure';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import { packed } from '../../job-board/file';
-import type { BoardJob, EmployerJobs } from '../../job-board/job';
+import type { BoardEmployer, BoardJob, EmployerJobs } from '../../job-board/job';
 import { asksOf } from '../../jobs/fit/asks';
 import { fitter } from '../../jobs/fit/fit';
 import { JobsRepository } from '../../jobs/jobs-repository';
@@ -93,6 +93,8 @@ let asks: number;
 let inUse: Profile | undefined;
 /** The country they live in, by its code. */
 let home: string | undefined;
+/** Whose jobs the files hold, with any licence it has to sponsor a visa. */
+let employer: BoardEmployer;
 beforeEach(() => {
   db = new AppDb(crypto.randomUUID());
   settings = new SettingsRepository(db);
@@ -105,6 +107,7 @@ beforeEach(() => {
   asks = 0;
   inUse = PROFILE;
   home = undefined;
+  employer = NORTHWIND;
   history.replaceState(null, '', '#/jobs');
 });
 afterEach(async () => {
@@ -132,7 +135,7 @@ async function kept(
   come: readonly string[] = Object.keys(places),
 ) {
   const files = Object.entries(places).map(([place, jobs]) => {
-    const held: EmployerJobs[] = [{ employer: NORTHWIND, jobs }];
+    const held: EmployerJobs[] = [{ employer, jobs }];
     return { place, jobs: jobs.length, name: `${place}-${String(at)}`, held };
   });
   const rows = await Promise.all(
@@ -374,7 +377,9 @@ describe('the job board on the Jobs page', () => {
     const choices = page.getByRole('listbox');
     await expect
       .element(choices)
-      .toHaveAccessibleDescription('As each posting says. Most don’t say.');
+      .toHaveAccessibleDescription(
+        'As each posting says, and most don’t. “Could” adds employers on the UK’s and the Netherlands’ registers of licensed sponsors.',
+      );
     const each = () =>
       choices
         .getByRole('option')
@@ -383,11 +388,12 @@ describe('the job board on the Jobs page', () => {
     expect(each()).toEqual([
       'Any job',
       'Sponsors a visa (1)',
+      'Could sponsor a visa (1)',
       'Helps with moving (1)',
-      'Either of them (2)',
+      'Sponsors or helps (2)',
       'Doesn’t rule out a visa (3)',
     ]);
-    await page.getByRole('option', { name: /Either of them/ }).click();
+    await page.getByRole('option', { name: /Sponsors or helps/ }).click();
     await expect.element(filters.getByRole('button', { name: /Visa or moving/ })).toBeVisible();
     await expect.poll(titles).toEqual(['Software Engineer 1', 'Software Engineer 2']);
     expect(location.hash).toBe('#/jobs?moving=either&order=newest');
@@ -498,6 +504,119 @@ describe('the job board on the Jobs page', () => {
     await expect
       .element(page.getByRole('article').getByText(/Doesn’t sponsor a visa/))
       .toMatchTextContent(/^Posted today.*Doesn’t sponsor a visa$/);
+  });
+
+  it('says to someone who’d need a visa that a licensed employer could sponsor one, and on whose register it is', async () => {
+    await settings.set('boardPlaces', ['GB']);
+    await settings.set('workIn', ['SE']);
+    employer = { ...NORTHWIND, licensed: { GB: 'Northwind Freight UK Ltd', NL: 'Northwind B.V.' } };
+    const inBoth = { countries: ['GB', 'NL'] };
+    const inHull = { places: ['Hull'], countries: ['GB'] };
+    await kept(2000, {
+      GB: [
+        job('1', inHull),
+        job('2', { ...inHull, visa: 'yes' }),
+        job('3', { ...inHull, visa: 'no' }),
+        job('4', inBoth),
+      ],
+    });
+    history.replaceState(null, '', '#/jobs?order=newest');
+    show();
+
+    await expect.element(row(3)).toBeVisible();
+    const said = (at: number) =>
+      row(at)
+        .getByText(/visa/)
+        .elements()
+        .map(({ textContent }) => textContent);
+    expect([0, 1, 2, 3].map(said)).toEqual([
+      ['Could sponsor a visa'],
+      ['Sponsors a visa'],
+      ['Doesn’t sponsor a visa'],
+      ['Could sponsor a visa'],
+    ]);
+    // It's no promise, so it has no check.
+    expect(row(0).getByText(/visa/).element().closest('p')?.querySelector('svg')).toBeNull();
+
+    const article = page.getByRole('article');
+    const register = article.getByText(/^Could sponsor a visa: /);
+    await open('Software Engineer 1');
+    await expect
+      .element(register)
+      .toMatchTextContent(
+        /^Could sponsor a visa: it’s on the UK’s register of licensed sponsors as “Northwind Freight UK Ltd”\. The posting doesn’t say if it will\.$/,
+      );
+    await expect
+      .element(article.getByRole('link', { name: 'the UK’s register of licensed sponsors' }))
+      .toHaveAttribute(
+        'href',
+        'https://www.gov.uk/government/publications/register-of-licensed-sponsors-workers',
+      );
+    // Its posting says already.
+    await page.getByRole('link', { name: 'Back to jobs' }).click();
+    await open('Software Engineer 2');
+    await expect.element(article.getByText(/Posted.*Sponsors a visa/)).toBeVisible();
+    await expect.element(register).not.toBeInTheDocument();
+
+    await page.getByRole('link', { name: 'Back to jobs' }).click();
+    await open('Software Engineer 4');
+    await expect
+      .element(register)
+      .toMatchTextContent(
+        /it’s on the UK’s register of licensed sponsors as “Northwind Freight UK Ltd” and the Netherlands’ register of recognised sponsors as “Northwind B\.V\.”\. The/,
+      );
+  });
+
+  it('says it beside the list too, and on the page alone where it isn’t known if they’d need one', async () => {
+    await settings.set('boardPlaces', ['GB']);
+    employer = { ...NORTHWIND, licensed: { GB: 'Northwind Freight UK Ltd' } };
+    await kept(2000, { GB: [job('1', { places: ['Hull'], countries: ['GB'] })] });
+    await page.viewport(1_600, 900);
+    try {
+      show();
+      await open('Software Engineer 1');
+      const beside = page.getByRole('article', { name: 'Software Engineer 1' });
+      await expect.element(beside.getByText(/^Could sponsor a visa: /)).toBeVisible();
+      expect(row(0).getByText(/visa/).elements()).toEqual([]);
+    } finally {
+      await page.viewport(414, 896);
+    }
+  });
+
+  it('says nothing of a register to someone who can work there already', async () => {
+    await settings.set('boardPlaces', ['GB']);
+    await settings.set('workIn', ['GB']);
+    employer = { ...NORTHWIND, licensed: { GB: 'Northwind Freight UK Ltd' } };
+    await kept(2000, { GB: [job('1', { places: ['Hull'], countries: ['GB'] })] });
+    show();
+
+    await open('Software Engineer 1');
+    await expect.element(page.getByRole('article').getByText(/Posted today/)).toBeVisible();
+    expect(page.getByText(/register/).elements()).toEqual([]);
+    expect(page.getByText(/could sponsor/i).elements()).toEqual([]);
+  });
+
+  it('finds the jobs whose employer could sponsor a visa, with those that say they do', async () => {
+    await settings.set('boardPlaces', ['GB']);
+    employer = { ...NORTHWIND, licensed: { GB: 'Northwind Freight UK Ltd' } };
+    const inHull = { places: ['Hull'], countries: ['GB'] };
+    await kept(2000, {
+      GB: [
+        job('1', inHull),
+        job('2', { ...inHull, visa: 'yes' }),
+        job('3', { ...inHull, visa: 'no' }),
+        job('4', { places: ['Ystad'], countries: ['SE'] }),
+      ],
+    });
+    history.replaceState(null, '', '#/jobs?order=newest');
+    show();
+
+    const filters = page.getByRole('group', { name: 'Filters' });
+    await filters.getByRole('button', { name: /Visa and moving/ }).click();
+    await page.getByRole('option', { name: 'Could sponsor a visa (2)' }).click();
+    await expect.poll(titles).toEqual(['Software Engineer 1', 'Software Engineer 2']);
+    await expect.element(filters.getByRole('button', { name: /Could sponsor/ })).toBeVisible();
+    expect(location.hash).toBe('#/jobs?moving=could&order=newest');
   });
 
   it('offers no filter for visas and moving where no posting says, unless the address asks', async () => {
