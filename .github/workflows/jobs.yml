@@ -49,6 +49,9 @@ jobs:
       # The employers already known can still be read on a day the crawls can't.
       - run: pnpm jobs:find jobs
         continue-on-error: true
+      # Who can sponsor a visa, by each government's own register. Nothing else waits on it.
+      - run: pnpm jobs:registers jobs
+        continue-on-error: true
       # Short of the job's own limit, which would leave no time to keep what was found.
       - run: pnpm jobs:collect jobs
         timeout-minutes: 300
