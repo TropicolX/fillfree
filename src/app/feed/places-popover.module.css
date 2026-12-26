@@ -18,8 +18,11 @@
 }
 
 /* As wide as the field, a row's fill lining up with its box. It's as tall with one found as with
-   them all, so the field doesn't move under what's being typed where the panel opened upwards. */
+   them all, so the field doesn't move under what's being typed where the panel opened upwards. It
+   holds its rows' hidden words, which are placed, so they scroll with it: held by the panel, they
+   made it as tall as every row, with a scrollbar of its own beside the list's. */
 .list {
+  position: relative;
   box-sizing: border-box;
   flex: 0 1 var(--list-height);
   width: 100%;
@@ -30,12 +33,35 @@
   outline: none;
 }
 
+/* Over the countries, which it takes the place of, with a line between. */
+.everywhere:not(:last-child) {
+  position: relative;
+  margin-block-end: calc(2 * var(--space-1) + var(--border-hairline));
+}
+
+.everywhere:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  inset: auto var(--space-3) calc(-1 * var(--space-1) - var(--border-hairline));
+  height: var(--border-hairline);
+  background: var(--panel-divider);
+}
+
 /* How many jobs it has, at the row's end, in figures that line up down the list. */
 .jobs {
   flex: none;
   color: var(--panel-muted);
   font: var(--type-small);
   font-variant-numeric: tabular-nums;
+}
+
+/* Side by side, so in a short window the room is the list's. */
+.foot {
+  display: flex;
+  flex: none;
+  gap: var(--space-4);
+  align-items: center;
+  width: 100%;
 }
 
 .none,
@@ -50,6 +76,8 @@
 }
 
 .line {
+  flex: 1;
+  min-width: 0;
   font: var(--type-small-wrap);
   text-wrap: wrap;
   text-wrap: pretty;

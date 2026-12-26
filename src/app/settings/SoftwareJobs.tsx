@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
+import { EVERYWHERE } from '../../job-board/places';
 import { Button } from '../../ui/components/Button';
 import { placesWords } from '../feed/board-places';
 import type { JobBoard } from '../feed/job-board';
@@ -15,6 +16,9 @@ import { SettingsSection } from './SettingsSection';
  * they see, to change, and where someone the Jobs page doesn't ask, or who said "Not now", turns
  * them on.
  */
+
+/** Words with their first letter a capital, as they stand alone. */
+const asSentence = (words: string) => `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
 
 export function SoftwareJobs({ board }: { board: Pick<JobBoard, 'now' | 'choose' | 'ask'> }) {
   const now = useSyncExternalStore(board.now.subscribe, board.now.value);
@@ -34,7 +38,9 @@ export function SoftwareJobs({ board }: { board: Pick<JobBoard, 'now' | 'choose'
         <>
           {chosen.length > 0 && (
             <p data-glide data-fades-out className={shell['sectionText']}>
-              {placesWords(chosen, Infinity)}
+              {chosen.includes(EVERYWHERE)
+                ? 'Everywhere'
+                : asSentence(placesWords(chosen, Infinity))}
             </p>
           )}
           {index !== undefined ? (

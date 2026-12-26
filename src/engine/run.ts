@@ -59,6 +59,15 @@ export type CodeStep = Extract<Step, { by: 'code' }>;
 
 const isCodeStep = (step: Step): step is CodeStep => step.by === 'code';
 
+/**
+ * Whether a step types what the profile has into a list that shows its choices only once it's
+ * opened or searched. One of these still to do after a run was tried, and its list didn't have it.
+ */
+export const triesList = (
+  step: Step,
+): step is CodeStep & { fit: Extract<CodeStep['fit'], { kind: 'text' }> } =>
+  isCodeStep(step) && step.field.kind === 'combobox' && step.fit.kind === 'text';
+
 /** The steps of a plan that code fills (SPEC 2.3), in the form's order. */
 export const codeSteps = (steps: readonly Step[]): CodeStep[] => steps.filter(isCodeStep);
 
@@ -67,7 +76,13 @@ export interface CodeFill {
   topic: Step['topic'];
   /** "file" is one of the person's own files, attached. */
   from: CodeStep['from'] | 'file';
+  /** The choice taken, in the list's words, where it doesn't have their school. */
+  other?: string;
 }
+
+/** The choice taken for a school a list doesn't have ("Other"), where a fill took one. */
+const otherIn = (step: CodeStep, { value, other }: { value: string; other?: true }) =>
+  other === true || (step.fit.kind === 'option' && step.fit.other === true) ? { other: value } : {};
 
 /** The steps still to do on a form: everyone's but those left as they are. */
 export const stepsLeft = (steps: readonly Step[]): Step[] =>
@@ -174,8 +189,11 @@ export interface RunWay {
   pace?: number;
   /** A field is about to be filled. */
   onFilling?: (step: CodeStep) => void;
-  /** A field was just filled, as its step planned it, and holds `value` now. */
-  onFilled?: (step: CodeStep, value: string) => void;
+  /**
+   * A field was just filled, as its step planned it, and holds `value` now; `other` is that, where
+   * it's a list's choice for a school it doesn't have.
+   */
+  onFilled?: (step: CodeStep, value: string, told: { other?: string }) => void;
   /** The resume or the cover letter was just attached to this step's field. */
   onAttached?: (step: Step, name: string) => void;
   /** Asked before each field; true stops the run there. */
@@ -347,7 +365,7 @@ export async function runOn(
       continue;
     }
     filled.push({ step, value: result.value });
-    onFilled?.(step, result.value);
+    onFilled?.(step, result.value, otherIn(step, result));
     if (pace > 0) await wait(pace);
   }
   return {

@@ -1,16 +1,18 @@
 import { markedIn } from '../../companies/here';
 import { leftoverOf } from '../../companies/leftover';
 import { holdsValue } from '../../engine/fit';
-import { plan } from '../../engine/plan';
-import { settledRead, stepsLeft } from '../../engine/run';
+import { plan, type Step } from '../../engine/plan';
+import { settledRead, stepsLeft, triesList } from '../../engine/run';
 import { KEPT_FILE_LIMIT, toBase64 } from '../../files/kept-file';
 import { logger } from '../../lib/logger';
+import { MOST_SEARCHED } from '../../page/contract';
 import type { Field, FieldOption } from '../../page/snapshot/fields';
 import type { Filled } from '../onboarding/narrate';
 import { dealsCards, fitOf, keptUnder } from './cards';
 import type { Desk } from './desk';
 import { applicationAt } from './drafts';
 import { askedBy } from './run-words';
+import type { Applying } from './seen';
 import { filledOf } from './start';
 
 /** A page's fields, each shut list with the choices opening it showed on this visit. */
@@ -21,6 +23,21 @@ export const withKnown = (desk: Desk, fields: readonly Field[]): Field[] =>
       ? field
       : { ...field, options: [...choices] };
   });
+
+/**
+ * What a choice picked from what a search of its box listed goes in by: that search. A school goes
+ * in by its own name, as its card's choices come from more than one search, and each is found by it.
+ */
+function searchFor(
+  { found }: Applying,
+  step: Step,
+  given: string | FieldOption,
+): string | undefined {
+  if (found?.id !== step.field.id || typeof given === 'string') return undefined;
+  return triesList(step) && step.fit.school === true
+    ? given.label.slice(0, MOST_SEARCHED).trim()
+    : found.words;
+}
 
 /**
  * A card's answer put into the form: the person's choice or words, or a file they chose.
@@ -41,10 +58,8 @@ export function answering(desk: Desk, settle: () => Promise<void>) {
     // An answer gone back to is changed: its question as it was asked, over what was answered.
     const back = asked.changing?.step.field.id === id ? asked.changing : null;
     const step = back?.step ?? asked.steps.find((each) => each.field.id === id);
-    // A choice picked from what a search of the box listed goes in by that search.
-    const search =
-      asked.found?.id === id && typeof given !== 'string' ? asked.found.words : undefined;
-    const fitted = step === undefined ? undefined : fitOf(step, given, search);
+    const fitted =
+      step === undefined ? undefined : fitOf(step, given, searchFor(asked, step, given));
     if (step === undefined || fitted === undefined) return;
     // Never words that name another company they're applying to (SPEC 4.14): its card says so,
     // and they don't get this far.

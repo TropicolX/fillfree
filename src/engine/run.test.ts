@@ -139,6 +139,42 @@ describe('running a form through its page', () => {
     ]);
   });
 
+  it('tells of a school’s list that didn’t have the school, by the choice taken instead', async () => {
+    const fields = [
+      field('e1', 'School', { kind: 'combobox' }),
+      field('e2', 'University', {
+        kind: 'select',
+        options: ['Fjordside University', 'Other'].map((label) => ({
+          label,
+          value: label,
+          chosen: false,
+        })),
+      }),
+      field('e3', 'Email'),
+    ];
+    // The first is searched on the page, which says it took the list's choice for one not there.
+    const { page } = form(fields, { e1: { done: true, value: 'Other', other: true } });
+    const profile = Profile.parse({
+      ...answers.profile,
+      education: [{ id: 's1', institution: 'Saltmarsh University' }],
+    });
+    const told: unknown[] = [];
+
+    await runOn(
+      page,
+      { ...answers, profile },
+      {
+        onFilled: (step, value, more) => told.push([step.field.label, value, more]),
+      },
+    );
+
+    expect(told).toEqual([
+      ['School', 'Other', { other: 'Other' }],
+      ['University', 'Other', { other: 'Other' }],
+      ['Email', 'linnea.h@example.com', {}],
+    ]);
+  });
+
   it('stops before the next field when asked, and says so', async () => {
     const { page, asked } = form(APPLICATION());
 

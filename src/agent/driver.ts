@@ -688,7 +688,7 @@ export function drivenPage({
             stopped: () => signal?.aborted === true,
             wait,
             onAttached: ({ topic }) => told?.({ topic, from: 'file' }),
-            onFilled: ({ topic, from }) => told?.({ topic, from }),
+            onFilled: ({ topic, from }, _, other) => told?.({ topic, from, ...other }),
           });
           const files = [run.attached, run.letter].filter(
             (each) => each !== undefined && 'name' in each,

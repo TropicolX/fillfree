@@ -74,3 +74,37 @@ test('the countries are named over the jobs, and changed there', async ({
   await expect(page.getByText('50 jobs', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sweden and Germany' })).toBeVisible();
 });
+
+test('everywhere’s jobs come in one file, in place of the countries’', async ({
+  context,
+  page,
+  extensionId,
+}) => {
+  const swedish = madeUp(30, 'Ystad, Sweden', { countries: ['SE'] });
+  const files = {
+    SE: swedish,
+    everywhere: [...swedish, ...madeUp(12, 'Nairobi, Kenya', { countries: ['KE'] })],
+  };
+  const asked = await hostBoard(context, files);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/jobs`);
+  await page.getByRole('button', { name: 'Choose countries' }).click();
+  await page.getByRole('option', { name: /^Sweden/ }).click();
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByText('Sweden', { exact: true })).toBeVisible();
+  await expect.poll(() => asked.filter((name) => name.startsWith('SE-'))).toHaveLength(1);
+
+  asked.length = 0;
+  await page.getByRole('button', { name: 'Change countries' }).click();
+  await page.getByRole('option', { name: /^Everywhere/ }).click();
+  expect(await violations(page)).toEqual([]);
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByText('Everywhere', { exact: true })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Jobs', exact: true }).click();
+  await expect(page.getByText('42 jobs', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'every country' })).toBeVisible();
+  // The index may be asked about again as the page opens, and no other place's file is.
+  expect(asked.filter((name) => name !== 'index.json')).toEqual([
+    'everywhere-0123456789ab.json.gz',
+  ]);
+});

@@ -54,6 +54,13 @@ it('“Apply” opens the panel once, by mouse or by keyboard', async () => {
   expect(openPanel).toHaveBeenCalledTimes(1);
   await userEvent.keyboard('{Enter}');
   expect(openPanel).toHaveBeenCalledTimes(2);
+  // Told the job each time, and where the link goes.
+  const job = {
+    title: 'Harbour Pilot',
+    company: 'Practice Studio',
+    address: 'https://jobs.lever.co/practice/1/apply',
+  };
+  expect(openPanel.mock.calls).toEqual([[job], [job]]);
 });
 
 it('“Open the listing” opens no panel, as there’s no form there to fill', async () => {

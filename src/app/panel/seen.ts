@@ -29,6 +29,7 @@ import type { Polish, VoiceChoice } from '../../writing/voice';
 import type { Answering, Told, Versions } from '../../writing/write';
 import type { Filled } from '../onboarding/narrate';
 import type { Totals } from '../../totals/totals';
+import type { OpenedFor } from '../opened-for';
 import type { Beside, Turned } from './beside';
 import type { KeptOffer } from './cards';
 import type { FitHere } from './fit-here';
@@ -427,6 +428,10 @@ export type Seen =
   | { is: 'looking' }
   /** No application beside it: in the tab named, where there's one showing. */
   | { is: 'elsewhere'; tabId?: number }
+  /** An application page the tab is still loading, and the job it was opened for, if one. */
+  | { is: 'loading'; tabId: number; job?: OpenedFor }
+  /** A page opened to apply for a job, with no form on it that fillfree reads. */
+  | { is: 'opened'; tabId: number; job: OpenedFor; hidden: boolean }
   | { is: 'unread'; tabId: number }
   /** A page fillfree reads only when the person asks, not asked yet. */
   | { is: 'ask'; tabId: number; page: string }
@@ -454,6 +459,11 @@ export type Seen =
       address?: string;
       /** The form as it's planned now: as read, then as each fill and the run's end leave it. */
       steps: readonly Step[];
+      /**
+       * With no question read, whether the form is still expected: the address is a form's own, and
+       * the panel is looking again by itself for the page to draw it.
+       */
+      coming?: true;
       /**
        * What a run will put in, from the plan as it stands, for the person to see before they
        * say "Fill it" (SPEC 4.7): before a run, or what's left of one after a stop.

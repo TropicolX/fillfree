@@ -129,6 +129,24 @@ describe('a numbered job or school, planned', () => {
     ]);
   });
 
+  it('has a list searched for the school’s name, and only for that', () => {
+    const list = { kind: 'combobox' as const };
+    const steps = plan(
+      [
+        field('School or University', 'Education 1', list),
+        field('Degree', 'Education 1', list),
+        field('Company', 'Work Experience 1', list),
+      ],
+      answers,
+    );
+
+    expect(steps.map((step) => (step.by === 'code' ? step.fit : step.by))).toEqual([
+      { kind: 'text', text: 'Example Maritime Academy', sure: true, school: true },
+      { kind: 'text', text: 'BSc', sure: true },
+      { kind: 'text', text: 'Practice Studio', sure: true },
+    ]);
+  });
+
   it('never gives a job the person’s own details: a job with no location is theirs to give', () => {
     const steps = plan([field('Location', 'Work Experience 2')], answers);
 

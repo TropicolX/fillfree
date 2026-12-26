@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BoardIndex } from '../../job-board/places';
-import { placesFound, placesToChoose, placesWords } from './board-places';
+import { placesFound, placesToChoose, placesWords, tickedNow } from './board-places';
 
 const index = (places: Record<string, number>): BoardIndex => ({
   at: 1,
@@ -37,6 +37,33 @@ describe('the countries the job board’s jobs are in', () => {
     expect(places.at(-1)).toEqual({ id: 'unsaid', name: 'Where they don’t say', jobs: 99 });
   });
 
+  it('come after everywhere, where there’s a file of it, whichever they’ve chosen', () => {
+    const every = index({ SE: 3, DE: 2, everywhere: 9 });
+    expect(ids(placesToChoose(every, ['DE']))).toEqual(['everywhere', 'DE', 'SE', 'unsaid']);
+    const [first] = placesToChoose(every, ['everywhere']);
+    expect(first).toMatchObject({ id: 'everywhere', name: 'Everywhere', jobs: 9 });
+    expect(ids(placesToChoose(every, ['everywhere']))).toHaveLength(4);
+    for (const typed of ['every', 'all', 'Anywhere', 'world']) {
+      expect(ids(placesFound(placesToChoose(every, []), typed))).toEqual(['everywhere']);
+    }
+  });
+
+  it.each([
+    ['a country', ['SE'], ['SE', 'DE'], ['SE', 'DE']],
+    ['none', ['SE'], [], []],
+    [
+      'everywhere, which has theirs in it',
+      ['SE', 'DE'],
+      ['SE', 'DE', 'everywhere'],
+      ['everywhere'],
+    ],
+    ['a country after everywhere, in its place', ['everywhere'], ['everywhere', 'SE'], ['SE']],
+    ['everywhere again', ['everywhere'], ['everywhere'], ['everywhere']],
+    ['nothing after everywhere', ['everywhere'], [], []],
+  ])('are ticked as they press them: %s', (_, was, now, ticked) => {
+    expect(tickedNow(was, now)).toEqual(ticked);
+  });
+
   it('are found by any part of their names, whatever the case or accents', () => {
     const places = placesToChoose(index({ TR: 3, DE: 2, CI: 1 }), []);
     expect(ids(placesFound(places, ' TURK'))).toEqual(['TR']);
@@ -51,6 +78,7 @@ describe('the countries the job board’s jobs are in', () => {
     [['SE', 'DE', 'unsaid', 'NO'], 'Sweden, Germany and Norway'],
     [['SE', 'DE', 'NO', 'FI'], 'Sweden, Germany and 2 more'],
     [['unsaid'], 'places they don’t name'],
+    [['everywhere'], 'every country'],
   ])('are said back in a sentence: %j', (chosen, words) => {
     expect(placesWords(chosen)).toBe(words);
   });

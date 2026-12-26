@@ -10,6 +10,7 @@ import { agentUseIn, formUseIn, linkedInUseIn } from '../../app/panel/linkedin-u
 import type { TemplateId } from '../../documents/template-ids';
 import { KeptLetters } from '../../letters/kept-letters';
 import { answersOf, profileInUse } from '../../app/answers';
+import { sessionOpenedTabs } from '../../app/opened-for';
 import { askedForIn } from '../../app/panel/asked-for';
 import { FinishSetupInPanel } from '../../app/onboarding/FinishSetup';
 import { searchView } from '../../app/panel/search-glance';
@@ -53,7 +54,7 @@ import { createSiteAccess } from '../../permissions/access';
 import { SecretStore } from '../../secrets/secret-store';
 import { RecordsRepository } from '../../tracker/records-repository';
 import { toldTo } from '../../tracker/told';
-import { formIn, lookBeside, ringLine, watchBeside } from '../../app/panel/beside';
+import { formIn, lookBeside, ringLine, watchBeside, watchOpened } from '../../app/panel/beside';
 import { holdRings } from '../../app/panel/rings';
 import { SidePanel } from '../../app/SidePanel';
 import { DashboardAddress } from '../../errors/Failure';
@@ -223,9 +224,16 @@ async function start() {
   });
   // The week on a finish's card, and "I sent it" for the page's application (DESIGN 7).
   const sends = sendsFrom(records, search);
+  // The jobs "Apply" opened tabs for, to name one while its page loads.
+  const opened = sessionOpenedTabs();
   const application = createApplication({
-    look: (at, asked) => lookBeside({ at, asked }),
-    watch: (changed) => watchBeside(changed),
+    look: (at, asked) => lookBeside({ at, asked, opened }),
+    watch: (changed) => {
+      const stops = [watchBeside(changed), watchOpened(changed, opened)];
+      return () => {
+        for (const stop of stops) stop();
+      };
+    },
     answers: () => answersOf(sources),
     profileCount: () => sources.profiles.count(),
     formIn: (tabId, frame) => formIn(tabId, frame),

@@ -40,7 +40,7 @@ import { telling } from './telling';
 import { undoing, undoingRun, type RunPut } from './undoing';
 import { keepingTyped } from './keeping-typed';
 import { leftOnTabs, theirsIn } from './typed-answers';
-import { formAway } from '../../boards/posting';
+import { formAt, formAway } from '../../boards/posting';
 
 export type { PanelServices, Seen } from './seen';
 
@@ -225,12 +225,12 @@ export function createApplication({
     write,
     two,
   });
-  const { open, settle } = opening(desk);
+  const { search, searchSchool } = searching(desk);
+  const { open, settle } = opening(desk, searchSchool);
   const { answer, attach } = answering(desk, settle);
   const { tick, untick } = ticking(desk, settle);
   const undo = undoing(desk, pace);
   const undoRun = undoingRun(desk, undo);
-  const search = searching(desk);
   const story = telling(desk, ai.stories, turnOffKind);
   const offer = offering(desk, ai.stories);
   const typed = keepingTyped(desk, kept, left.on);
@@ -420,6 +420,15 @@ export function createApplication({
       }
       return false;
     };
+    /**
+     * Looks again in a moment without being asked: it counts only if nothing else has looked
+     * meanwhile, and no run is on.
+     */
+    const lookSoon = (after: number) => {
+      void wait(BETWEEN_LOOKS).then(() =>
+        mine === looks && !busy() ? lookNow({ sooner: after }) : undefined,
+      );
+    };
     try {
       const [beside, answered, earlier, theirAi, mode, before] = await Promise.all([
         // When this look began, said with its reads: one a newer look overtakes may read the
@@ -440,6 +449,9 @@ export function createApplication({
         aiHeld = false;
         noAiAt = undefined;
         show(beside);
+        // The browser says when the tab has loaded, but fillfree's script is there before that,
+        // while a slow page's pictures still come.
+        if (beside.is === 'loading') lookSoon(0);
         return;
       }
       // Where the job is posted, from its board, for a question about the right to work that
@@ -633,6 +645,8 @@ export function createApplication({
                 : [],
             )
           : [];
+      // No form there yet is said at once, and looked at again without being asked.
+      const looksAgain = steps.length === 0 && sooner < LOOKS_FOR_A_FORM;
       const start = startOf(steps, read, desk.adds, (profiles ?? 1) > 1);
       const run = withStill(start, stillIn.length, steps.length);
       // The form the agent's stop holds, read by a look begun after the stop: asked from now on.
@@ -648,6 +662,9 @@ export function createApplication({
           job: jobNamed(title, company?.names),
           ...(address === undefined ? {} : { site: siteNamed(address), address }),
           steps,
+          ...(looksAgain && address !== undefined && formAt(address)
+            ? { coming: true as const }
+            : {}),
           proposed: proposedOf(steps, read, desk.adds),
           run,
           filled: [],
@@ -680,13 +697,7 @@ export function createApplication({
           ...deal(like),
         }),
       );
-      // No form there yet is said at once, and looked at again without being asked: the look
-      // counts only if nothing else has looked meanwhile, and no run is on.
-      if (steps.length === 0 && sooner < LOOKS_FOR_A_FORM) {
-        void wait(BETWEEN_LOOKS).then(() =>
-          mine === looks && !busy() ? lookNow({ sooner: sooner + 1 }) : undefined,
-        );
-      }
+      if (looksAgain) lookSoon(sooner + 1);
     } catch {
       if (wanted()) show({ is: 'failed' });
     }
@@ -760,7 +771,7 @@ export function createApplication({
           };
           show(filling);
         },
-        onFilled: (step, value) => {
+        onFilled: (step, value, { other }) => {
           desk.put.push([step.field.id, value]);
           if (step.kept !== undefined) keptIn.push(step);
           filling = {
@@ -770,9 +781,18 @@ export function createApplication({
             ),
             filled: [
               ...filling.filled,
-              { topic: step.topic, from: step.from, at: now(), id: step.field.id },
+              {
+                topic: step.topic,
+                from: step.from,
+                at: now(),
+                id: step.field.id,
+                ...(other === undefined ? {} : { other }),
+              },
             ],
-            unsure: step.fit.sure ? filling.unsure : [...filling.unsure, step.field.id],
+            unsure:
+              step.fit.sure && other === undefined
+                ? filling.unsure
+                : [...filling.unsure, step.field.id],
           };
           show(filling);
         },
@@ -840,7 +860,7 @@ export function createApplication({
           (seen.is === 'application' &&
             seen.tabId === turned.tabId &&
             (seen.frame === turned.frame || seen.steps.length === 0)) ||
-          (seen.is === 'elsewhere' && seen.tabId === turned.tabId);
+          ((seen.is === 'elsewhere' || seen.is === 'opened') && seen.tabId === turned.tabId);
         if (shown) void lookNow();
       });
     },

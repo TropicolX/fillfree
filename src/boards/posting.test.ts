@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applicationOf, formAway, postingAt, thanksAt } from './posting';
+import { applicationOf, formAt, formAway, postingAt, sameJob, thanksAt } from './posting';
 
 /* Made-up employers and jobs, at addresses shaped as each board's are. */
 
@@ -155,6 +155,47 @@ describe('a posting, from its address', () => {
   });
 });
 
+describe('two addresses of one job', () => {
+  const same = (one: string, other: string) => {
+    const [first, second] = [postingAt(one), postingAt(other)];
+    if (first === undefined) throw new Error(`Not a posting: ${one}`);
+    return sameJob(first, second);
+  };
+  const lever = `https://jobs.lever.co/brightwater/${JOB}`;
+
+  it('are the same whichever of the job’s pages each is', () => {
+    expect(same(lever, `${lever}/apply`)).toBe(true);
+    expect(
+      same(
+        'https://job-boards.greenhouse.io/northwindfreight/jobs/4417702',
+        'https://job-boards.greenhouse.io/embed/job_app?for=northwindfreight&token=4417702',
+      ),
+    ).toBe(true);
+    // Workable's short address names no employer, and its job's ID is no other's.
+    const [short, long] = [
+      'https://apply.workable.com/j/7C1D2E3F4A/apply',
+      'https://apply.workable.com/parcel-studio/j/7C1D2E3F4A/',
+    ];
+    expect([same(short, long), same(long, short)]).toEqual([true, true]);
+  });
+
+  it('aren’t for another job, employer, board or instance of a board, or no posting', () => {
+    for (const other of [
+      `https://jobs.lever.co/brightwater/${JOB.replace('3f2a', '4a3b')}`,
+      'https://jobs.lever.co/brightwater',
+      `https://jobs.lever.co/kelpline/${JOB}`,
+      `https://jobs.ashbyhq.com/brightwater/${JOB}`,
+      `https://jobs.eu.lever.co/brightwater/${JOB}`,
+      `https://example.com/brightwater/${JOB}`,
+    ]) {
+      expect(same(lever, other), other).toBe(false);
+    }
+    expect(
+      same('https://apply.workable.com/j/7C1D2E3F4A', 'https://apply.workable.com/j/8D2E3F4A5B'),
+    ).toBe(false);
+  });
+});
+
 describe('where a posting is applied to', () => {
   it('is the board’s own application address for the job', () => {
     const at = (address: string) => {
@@ -162,11 +203,13 @@ describe('where a posting is applied to', () => {
       return posting === undefined ? undefined : applicationOf(posting);
     };
 
-    expect(at('https://boards.greenhouse.io/northwindfreight/jobs/4417702?gh_src=abc')).toBe(
-      'https://job-boards.greenhouse.io/northwindfreight/jobs/4417702',
-    );
+    // Not the posting, which can move to the employer's own site.
+    const form =
+      'https://job-boards.greenhouse.io/embed/job_app?for=northwindfreight&token=4417702';
+    expect(at('https://boards.greenhouse.io/northwindfreight/jobs/4417702?gh_src=abc')).toBe(form);
+    expect(at(form)).toBe(form);
     expect(at('https://job-boards.eu.greenhouse.io/northwindfreight/jobs/4417702')).toBe(
-      'https://job-boards.eu.greenhouse.io/northwindfreight/jobs/4417702',
+      'https://job-boards.eu.greenhouse.io/embed/job_app?for=northwindfreight&token=4417702',
     );
     expect(at(`https://jobs.lever.co/brightwater/${JOB}`)).toBe(
       `https://jobs.lever.co/brightwater/${JOB}/apply`,
@@ -221,6 +264,31 @@ describe('a posting whose form is a page of its own', () => {
     expect(formAway('https://boards.greenhouse.io/northwindfreight/jobs/4417702')).toBeUndefined();
     expect(formAway('https://jobs.lever.co/brightwater')).toBeUndefined();
     expect(formAway('https://careers.example.com/jobs/4417702')).toBeUndefined();
+  });
+});
+
+describe('a job’s own form', () => {
+  it('is a form’s page on each board, and Greenhouse’s posting, which holds its form', () => {
+    for (const address of [
+      `https://jobs.lever.co/brightwater/${JOB}/apply`,
+      `https://jobs.ashbyhq.com/Kalmar%20Maritime/${JOB}/application`,
+      'https://apply.workable.com/parcel-studio/j/7C1D2E3F4A/apply/',
+      'https://job-boards.greenhouse.io/northwindfreight/jobs/4417702',
+    ]) {
+      expect(formAt(address), address).toBe(true);
+    }
+  });
+
+  it('isn’t a posting with its form elsewhere, the page after a send, a front page or another site', () => {
+    for (const address of [
+      `https://jobs.lever.co/brightwater/${JOB}`,
+      `https://jobs.lever.co/brightwater/${JOB}/thanks`,
+      'https://job-boards.greenhouse.io/northwindfreight/jobs/4417702/confirmation',
+      'https://job-boards.greenhouse.io/northwindfreight',
+      'https://careers.example.com/jobs/4417702',
+    ]) {
+      expect(formAt(address), address).toBe(false);
+    }
   });
 });
 

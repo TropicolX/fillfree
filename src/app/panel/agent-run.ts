@@ -184,7 +184,7 @@ export function agentRun(
   };
 
   /** A field code filled, into the group of the log's lines it belongs to. */
-  const filledByCode = ({ topic, from }: CodeFill) => {
+  const filledByCode = ({ topic, from, other }: CodeFill) => {
     if (codes === undefined) {
       made += 1;
       // A turn that ended in a wait leaves its "Now" line, as nothing was done: over as fields go in.
@@ -192,7 +192,7 @@ export function agentRun(
       codes = { id: `line-${String(made)}`, over: lines, filled: [] };
     }
     const { id, over, filled: soFar } = codes;
-    soFar.push({ topic, from, at: now() });
+    soFar.push({ topic, from, at: now(), ...(other === undefined ? {} : { other }) });
     lines = [
       ...over,
       ...narrate(soFar, clockTime).map((entry) => ({ ...entry, id: `${id}-${entry.id}` })),

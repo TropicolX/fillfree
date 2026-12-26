@@ -183,6 +183,20 @@ describe('what a form leaves for the person', () => {
     ).toEqual([['Email', 'E306']]);
   });
 
+  it('says a list didn’t have what the profile says, which is no error', () => {
+    const [left] = leftFor([
+      {
+        field: field('Discipline', { kind: 'combobox' }),
+        topic: 'field-of-study',
+        by: 'code',
+        from: 'profile',
+        fit: { kind: 'text', text: 'Nautical Science', sure: true },
+      },
+    ]);
+    expect(left).toMatchObject({ why: 'What your profile has doesn’t fit this field.' });
+    expect(left).not.toHaveProperty('code');
+  });
+
   it('names a field with no words of its own by its group’s, or says it has none', () => {
     const steps: Step[] = [
       { field: field('', { group: 'Home address' }), topic: 'unknown', by: 'model' },

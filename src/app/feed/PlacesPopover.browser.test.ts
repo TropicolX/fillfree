@@ -21,20 +21,26 @@ const INDEX: BoardIndex = {
 
 let root: Root;
 let chose: (readonly string[])[];
-beforeEach(async () => {
-  chose = [];
+
+/** Draws the button and opens its panel, on the countries given. */
+async function open(index: BoardIndex) {
   const host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
   root.render(
     createElement(PlacesPopover, {
-      index: INDEX,
+      index,
       chosen: ['SE'],
       onChoose: (places) => chose.push(places),
       children: createElement(Button, { variant: 'secondary', children: 'Countries' }),
     }),
   );
   await page.getByRole('button', { name: 'Countries' }).click();
+}
+
+beforeEach(async () => {
+  chose = [];
+  await open(INDEX);
 });
 afterEach(() => {
   root.unmount();
@@ -48,7 +54,37 @@ const found = () =>
     .elements()
     .map((option) => option.textContent);
 
+/** How far each box round the list, and the list, can scroll, by what it is. */
+const scrolls = () => {
+  const list = page.getByRole('listbox', { name: 'Countries' }).element();
+  const room = (box: Element) => box.scrollHeight - box.clientHeight;
+  let around = 0;
+  for (let box = list.parentElement; box !== null; box = box.parentElement) {
+    if (getComputedStyle(box).overflowY === 'auto') around = Math.max(around, room(box));
+  }
+  return { list: room(list), around };
+};
+
 describe('the list of countries', () => {
+  it('is all that scrolls, with more than fit, in a short window too', async () => {
+    const many = ['AR', 'AT', 'AU', 'BE', 'BR', 'CA', 'CH', 'CL', 'CZ', 'DK', 'ES', 'FI', 'FR'];
+    const places = [...many, 'GR', 'IE', 'IN', 'IT', 'JP', 'MX', 'NL', 'NO', 'NZ', 'PL', 'PT'];
+    for (const height of [896, 360]) {
+      root.unmount();
+      document.body.innerHTML = '';
+      await page.viewport(414, height);
+      await open({
+        at: 2000,
+        jobs: places.length,
+        places: Object.fromEntries(places.map((place) => [place, { jobs: 1, file: place }])),
+      });
+      const { list, around } = scrolls();
+      expect(list, String(height)).toBeGreaterThan(500);
+      expect(around, String(height)).toBe(0);
+    }
+    await page.viewport(414, 896);
+  });
+
   it('has theirs first and the most jobs next, and finds one by its name', async () => {
     // The ones that don't say are last, and what's wider than a country isn't a choice.
     expect(found()).toEqual([
@@ -70,6 +106,48 @@ describe('the list of countries', () => {
     await expect
       .element(page.getByText('No country by that name has software jobs right now.'))
       .toBeVisible();
+  });
+
+  it('takes everywhere in place of the countries, and gives them back', async () => {
+    root.unmount();
+    document.body.innerHTML = '';
+    await open({
+      ...INDEX,
+      places: { ...INDEX.places, everywhere: { jobs: 25_000, file: 'all' } },
+    });
+    const ticked = () =>
+      page
+        .getByRole('option', { selected: true })
+        .elements()
+        .map((option) => option.textContent);
+    expect(found()[0]).toBe('Everywhere25,000 jobs');
+    expect(ticked()).toEqual(['Sweden260 jobs']);
+    const countries = page.getByText('Remote jobs open to the ones you tick come too.');
+    await expect.element(countries).toBeVisible();
+
+    const everywhere = page.getByRole('option', { name: /^Everywhere/ });
+    await everywhere.click();
+    expect(ticked()).toEqual(['Everywhere25,000 jobs']);
+    await expect
+      .element(page.getByText('Every country’s jobs, and new countries as they come.'))
+      .toBeVisible();
+
+    // A press of it by mistake costs none of what they'd ticked.
+    await everywhere.click();
+    expect(ticked()).toEqual(['Sweden260 jobs']);
+    await expect.element(countries).toBeVisible();
+
+    // A country pressed instead takes its place.
+    await everywhere.click();
+    await page.getByRole('option', { name: /^Germany/ }).click();
+    expect(ticked()).toEqual(['Germany1,140 jobs']);
+    await page.getByRole('option', { name: /^Germany/ }).click();
+    expect(ticked()).toEqual([]);
+
+    await everywhere.click();
+    await page.getByRole('button', { name: 'Done' }).click();
+    await expect.element(find()).not.toBeInTheDocument();
+    expect(chose).toEqual([['everywhere']]);
   });
 
   it('is what they ticked, by the keyboard too, however it’s closed', async () => {

@@ -557,7 +557,9 @@ function Asking({
               (lastMissed && ask.with === 'words') ||
               ask.with === 'opening' ||
               ask.with === 'file'
-            ? ''
+            ? ask.with === 'search' && ask.school !== undefined && given === undefined
+              ? `“${quoted(ask.school)}” isn’t in this list by that name.`
+              : ''
             : ask.with === 'words'
               ? last.from === 'story'
                 ? 'Your story is in the box. Change it, or fill it in as it is.'
@@ -686,6 +688,7 @@ function Asking({
           going={going}
           skip={skip}
           {...(last === undefined ? {} : { last: last.words })}
+          {...(ask.school === undefined ? {} : { school: ask.school })}
           {...(found === undefined ? {} : { found })}
           {...(given === undefined ? {} : { given })}
           onSearch={(words) => {

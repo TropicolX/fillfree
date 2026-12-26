@@ -3,7 +3,10 @@ import { cardNow, cardsFor, dealsCards } from './cards';
 import type { Desk } from './desk';
 
 /** Reading a shut list's choices by opening it on the page, when asked and ahead of its card. */
-export function opening(desk: Desk) {
+export function opening(
+  desk: Desk,
+  searchSchool: (id: string, school: string) => Promise<boolean>,
+) {
   /**
    * Opens a question's list on the page to read its choices, and shuts it: every list on
    * Greenhouse holds none until then. With choices, the question is planned again and its card
@@ -47,7 +50,8 @@ export function opening(desk: Desk) {
 
   /**
    * Once the person has started something here, opens the list the card to come asks of, and
-   * the next one's if that gave nothing, so each card arrives with its choices.
+   * the next one's if that gave nothing, so each card arrives with its choices. A list of schools
+   * that didn't have theirs is searched for the ones it could be.
    */
   async function settle(): Promise<void> {
     for (;;) {
@@ -61,6 +65,10 @@ export function opening(desk: Desk) {
             ...(held === undefined ? {} : { only: held }),
           })
         : undefined;
+      if (next?.ask.with === 'search' && next.ask.school !== undefined) {
+        if (seen.found?.id !== next.id) await searchSchool(next.id, next.ask.school);
+        return;
+      }
       if (next?.ask.with !== 'opening' || !(await open(next.id))) return;
     }
   }

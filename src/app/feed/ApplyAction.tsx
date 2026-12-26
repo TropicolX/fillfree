@@ -51,13 +51,16 @@ export function ApplyAction({
     </ButtonLink>
   );
   if (address !== undefined) {
+    const open = () => {
+      openPanel({ title: job.title, company: job.company, address });
+    };
     return goTo(address, `Apply: ${job.title}`, 'Apply', {
       onPress: ({ pointerType }) => {
-        if (pointerType !== 'keyboard') openPanel();
+        if (pointerType !== 'keyboard') open();
       },
       // The Enter key opens the page as it goes down, and is let go in the new tab.
       onPressStart: ({ pointerType }) => {
-        if (pointerType === 'keyboard') openPanel();
+        if (pointerType === 'keyboard') open();
       },
     });
   }

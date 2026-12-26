@@ -7,10 +7,11 @@
 /**
  * What happened to one fill: put in, with what the field holds now, or why not. It's gone from the
  * page, locked, holding something already ("filled"), refused by the page, or of a kind fillfree
- * can't fill yet.
+ * can't fill yet. `other` says a school's list didn't have the school, and its choice for one it
+ * doesn't have was taken.
  */
 export type FillResult =
-  | { done: true; value: string }
+  | { done: true; value: string; other?: true }
   | { done: false; why: 'gone' | 'locked' | 'filled' | 'refused' | 'not-yet' };
 
 /**
