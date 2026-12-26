@@ -2,7 +2,7 @@ import { ProviderError, type ProviderErrorKind } from '../../ai/errors';
 import type { Moved } from '../../ai/moving';
 import type { PlantedInstruction } from '../../ai/planted-instructions';
 import type { NoRoute, Route } from '../../ai/router';
-import type { Action } from '../../agent/action';
+import { isEmpty, type Action, type LeftEmpty } from '../../agent/action';
 import {
   runAgent,
   type AgentPage,
@@ -10,7 +10,7 @@ import {
   type Remembered,
   type RunEvent,
 } from '../../agent/loop';
-import { DEFAULT_POLICY, type NoAiHold, type Policy } from '../../agent/policy';
+import { DEFAULT_POLICY, type NoAiHold, type Pause, type Policy } from '../../agent/policy';
 import { plantedOnPage } from '../../agent/view';
 import { actingOf, lineOf, type RunLine } from '../../agent/words';
 import type { Answers } from '../../engine/plan';
@@ -99,10 +99,14 @@ export type AgentState =
       planted?: readonly PlantedInstruction[];
       acting?: string;
     }
-  /** Over, and how: stopped, handed over, sent, or stuck (`RunEnding`), with what it did. */
+  /**
+   * Over, and how: stopped, handed over, sent, or stuck (`RunEnding`), with what it did. `closing`
+   * while the page is read after the last answer it stopped for, to say what's left of it.
+   */
   | {
       is: 'ended';
       ending: RunEnding;
+      closing?: true;
       lines: readonly LogEntry[];
       planted?: readonly PlantedInstruction[];
     }
@@ -164,6 +168,8 @@ export function agentRun(
   let planted: PlantedInstruction[] = [];
   let made = 0;
   let stopping: AbortController | undefined;
+  /** Reads the page the run is on, or was on once it's over. */
+  let readsPage: (() => ReturnType<AgentPage['read']>) | undefined;
   // The fields this run has filled, for the day's totals: code's, as it counts them, and its own
   // that took, each once however often it's filled again, by the page it's on and its ID there.
   let filled = 0;
@@ -279,6 +285,7 @@ export function agentRun(
         const policy = (await services.policy?.()) ?? DEFAULT_POLICY;
         if (stopped()) return;
         const driven = services.page(answers);
+        readsPage = () => driven.read();
         // The page each read is of, as a page's IDs are its own: another page's "e2" is another field.
         const page: AgentPage = {
           ...driven,
@@ -342,6 +349,34 @@ export function agentRun(
     /** Stops the run at once: nothing more is done, and what's under way is the last. */
     stop: () => {
       stopping?.abort();
+    },
+    /**
+     * The person has dealt with every question the run stopped on, at the form's submit: the run is
+     * over there, ready for them to submit, with what they left empty (`leftAtSubmit`). The page
+     * is read once more for that, as one skipped on its card may be answered on the page itself.
+     */
+    dealtWith: async (skipped: readonly LeftEmpty[]) => {
+      if (state.is !== 'ended' || state.ending.why !== 'asked' || state.closing === true) return;
+      const { atSubmit } = state.ending;
+      if (atSubmit === undefined) return;
+      const asked = state;
+      set({ ...asked, closing: true });
+      const read = await readsPage?.().catch(() => undefined);
+      const answered = new Set(
+        read?.elements.flatMap((each) => (isEmpty(each) ? [] : [each.id])) ?? [],
+      );
+      const left = skipped.filter(({ id }) => id === undefined || !answered.has(id));
+      const { submit } = atSubmit;
+      const action = { action: 'click', id: submit.id } as const;
+      const pause: Pause | undefined =
+        left.length > 0 ? { why: 'ready-to-submit', action, left } : atSubmit.pause;
+      // With every answer in, one the run sends itself is sent at their "Carry on".
+      if (pause === undefined) {
+        set(asked);
+        return;
+      }
+      void services.totals?.count(`fills finished: ${services.site ?? 'another site'}`);
+      set({ is: 'ended', ending: { why: 'paused', pause, element: submit }, lines, planted });
     },
     /**
      * The person said no to the site the run stopped at, as the browser asked them: the run is

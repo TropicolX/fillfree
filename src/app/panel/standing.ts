@@ -6,7 +6,7 @@ import type { Applying, Seen } from './seen';
 /** What a look leaves as it was at the same form. */
 type Standing = Pick<
   Applying,
-  'run' | 'filled' | 'unsure' | 'aside' | 'typed' | 'undoable' | 'changeable'
+  'run' | 'filled' | 'unsure' | 'aside' | 'skipped' | 'typed' | 'undoable' | 'changeable'
 >;
 
 const holds = (step: Step) => step.by === 'nobody' && step.why === 'filled';
@@ -34,13 +34,14 @@ export function standing(
     ),
   );
   if (were.length === 0 || !still) return undefined;
-  const { run, filled, unsure, aside, typed, undoable, changeable } = seen;
+  const { run, filled, unsure, aside, skipped, typed, undoable, changeable } = seen;
   const total = found.steps.length;
   return {
     run: run.state === 'filled' ? { ...run, total, yours: stepsLeft(found.steps).length } : run,
     filled,
     unsure,
     aside,
+    skipped,
     typed,
     undoable,
     changeable,

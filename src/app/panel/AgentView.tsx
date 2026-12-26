@@ -138,8 +138,10 @@ export function AgentView({
   const read = form?.seen.steps.some(({ field }) => held?.includes(field.id)) === true;
   const here = form !== undefined && held !== undefined && read && stoppedOn.length > 0;
   // Beside that form while the panel reads it afresh, before it holds it: nothing to press yet,
-  // as a press on the read before the stop would be undone as the new one lands.
-  const reading = form !== undefined && held === undefined && stoppedOn.length > 0;
+  // as a press on the read before the stop would be undone as the new one lands. Nor while it's
+  // read again after the last of them, before the run's end is said.
+  const closing = state.is === 'ended' && state.closing === true;
+  const reading = closing || (form !== undefined && held === undefined && stoppedOn.length > 0);
   const card = here
     ? cardNow(form.seen.steps, form.seen.aside, {
         resumeKept: form.seen.resumeKept,
@@ -255,7 +257,7 @@ export function AgentView({
       {sections !== undefined && (
         <FormSections sections={sections} asking={folded} cameBack={cameBack} />
       )}
-      {here && (
+      {(here || form?.seen.storyOffer) && (
         <FormCard
           seen={form.seen}
           card={waits ? undefined : card}

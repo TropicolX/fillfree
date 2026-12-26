@@ -1,5 +1,6 @@
 import { isEmpty, type Action, type AgentElement, type AskedField, type LeftEmpty } from './action';
-import type { Ending, Remembered } from './loop';
+import type { AtSubmit, Ending, Remembered } from './loop';
+import { judged, type Policy } from './policy';
 import { shownAs } from './view';
 
 /*
@@ -66,8 +67,18 @@ export function submitOf(elements: readonly AgentElement[]): AgentElement | unde
   );
 }
 
+/** The application left at its submit for them to press. */
+const readyAt = ({ id }: AgentElement) =>
+  ({ why: 'ready-to-submit', action: { action: 'click', id } }) as const;
+
+/** A page as the run read it: its address, and what's on it. */
+export interface Shown {
+  address: string;
+  elements: readonly AgentElement[];
+}
+
 /** What the person was asked in the runs on an application, and what's still theirs on a page. */
-export function theirPart(remembered: Remembered) {
+export function theirPart(remembered: Remembered, policy: Policy) {
   const asked = (name: string) => (remembered.askedOf ?? []).includes(name);
   /** An assessment too: they're told of each as it's found, before the model is asked anything. */
   const wasAsked = (each: AgentElement) =>
@@ -80,19 +91,6 @@ export function theirPart(remembered: Remembered) {
   /** Remembers these as theirs on a page the run hands them, until a run reads it again. */
   const notRead = (names: readonly string[]) => {
     remembered.unreadOf = [...new Set([...(remembered.unreadOf ?? []), ...names])];
-  };
-
-  /** Stops for the person on these, and for none of them again; nothing where there's none. */
-  const ask = (
-    [first, ...rest]: readonly AskedField[],
-    elements: readonly AgentElement[],
-  ): Ending | undefined => {
-    if (first === undefined) return undefined;
-    const fields = [first, ...rest] as const;
-    const names = fields.map((field) => nameOf(field, elements));
-    remembered.askedOf = [...new Set([...(remembered.askedOf ?? []), ...names])];
-    notRead(names);
-    return { why: 'asked', ask: { fields } };
   };
 
   const leftHere = (elements: readonly AgentElement[]) =>
@@ -114,15 +112,58 @@ export function theirPart(remembered: Remembered) {
     ...leftHere(elements),
   ];
 
-  const ready = (submit: AgentElement, empty: readonly LeftEmpty[]): Ending => {
-    const action: Action = { action: 'click', id: submit.id };
-    const pause = { why: 'ready-to-submit', action } as const;
+  /** Whether a step before this page had something of theirs on it that isn't known answered. */
+  const unread = (elements: readonly AgentElement[]) =>
+    elsewhere(remembered.unreadOf ?? [], elements).length > 0;
+
+  /**
+   * The submit a stop for these leaves them at, where there's one they could press. None where one
+   * of them holds something already: its AI asks them to look at it on the page.
+   */
+  const atSubmit = (
+    fields: readonly AskedField[],
+    { address, elements }: Shown,
+    reached: boolean,
+  ): AtSubmit | undefined => {
+    const submit = submitOf(elements);
+    if (submit === undefined || submit.locked === true) return undefined;
+    const asks = new Set(fields.map(({ id }) => id));
+    if (elements.some((each) => asks.has(each.id) && !isEmpty(each))) return undefined;
+    const press: Action = { action: 'click', id: submit.id };
+    const verdict = judged(press, submit, address, policy, remembered.newWords);
+    const pause =
+      'pause' in verdict ? verdict.pause : unread(elements) ? readyAt(submit) : undefined;
     return {
-      why: 'paused',
-      pause: empty.length === 0 ? pause : { ...pause, left: empty },
-      element: submit,
+      submit,
+      ...(pause === undefined ? {} : { pause }),
+      reached,
+      left: left(elements),
     };
   };
+
+  /**
+   * Stops for the person on these, and for none of them again; nothing where there's none. The run
+   * has `reached` its end where all that's left of the form is theirs.
+   */
+  const ask = (
+    [first, ...rest]: readonly AskedField[],
+    shown: Shown,
+    reached: boolean,
+  ): Ending | undefined => {
+    if (first === undefined) return undefined;
+    const fields = [first, ...rest] as const;
+    const at = atSubmit(fields, shown, reached);
+    const names = fields.map((field) => nameOf(field, shown.elements));
+    remembered.askedOf = [...new Set([...(remembered.askedOf ?? []), ...names])];
+    notRead(names);
+    return { why: 'asked', ask: { fields }, ...(at === undefined ? {} : { atSubmit: at }) };
+  };
+
+  const ready = (submit: AgentElement, empty: readonly LeftEmpty[]): Ending => ({
+    why: 'paused',
+    pause: { ...readyAt(submit), ...(empty.length === 0 ? {} : { left: empty }) },
+    element: submit,
+  });
 
   return {
     /**
@@ -147,19 +188,17 @@ export function theirPart(remembered: Remembered) {
      * The stop for what the page's own reading says only they can answer, and with it whatever
      * else there is theirs, in the page's order: one stop, not a second at the form's end.
      */
-    stopFor: (
-      fields: readonly AskedField[],
-      elements: readonly AgentElement[],
-    ): Ending | undefined => {
+    stopFor: (fields: readonly AskedField[], shown: Shown): Ending | undefined => {
+      const { elements } = shown;
       const unasked = fields.filter((field) => !asked(nameOf(field, elements)));
       if (unasked.length === 0) return undefined;
       const named = new Set(unasked.map(({ id }) => id));
       const also = elements.filter((each) => isTheirs(each) && !named.has(each.id)).map(askedOf);
       const at = new Map(elements.map(({ id }, index) => [id, index]));
-      return ask(
-        [...unasked, ...also].sort((one, other) => (at.get(one.id) ?? 0) - (at.get(other.id) ?? 0)),
-        elements,
+      const stop = [...unasked, ...also].sort(
+        (one, other) => (at.get(one.id) ?? 0) - (at.get(other.id) ?? 0),
       );
+      return ask(stop, shown, false);
     },
     /**
      * What the model's ask of the person asks: the fields it named that are on the page, with
@@ -170,13 +209,14 @@ export function theirPart(remembered: Remembered) {
      */
     askOf: (
       { ids, question }: Extract<Action, { action: 'ask_user' }>,
-      elements: readonly AgentElement[],
+      shown: Shown,
     ): Ending | { asked: string[] } => {
+      const { elements } = shown;
       const named = elements.filter(({ id }) => ids.includes(id));
       if (named.length === 0) return { why: 'asked', ask: { said: question } };
-      const atSubmit = submitOf(elements) !== undefined;
+      const last = submitOf(elements) !== undefined;
       const over = (each: AgentElement) =>
-        atSubmit
+        last
           ? wasAsked(each)
           : asked(askedAs(askedOf(each))) && isEmpty(each) && each.required !== true;
       const wanted = named.filter((each) => !over(each));
@@ -184,7 +224,7 @@ export function theirPart(remembered: Remembered) {
         wanted.length === 0
           ? []
           : elements.filter((each) => wanted.includes(each) || isTheirs(each));
-      return ask(stop.map(askedOf), elements) ?? { asked: named.map(({ id }) => id) };
+      return ask(stop.map(askedOf), shown, false) ?? { asked: named.map(({ id }) => id) };
     },
     /**
      * How the run ends where the model presses a submit, before the policy has its say: it asks
@@ -193,12 +233,13 @@ export function theirPart(remembered: Remembered) {
      * asked on, so nothing says they answered there, the submit is theirs. Nothing with every
      * answer in.
      */
-    beforeSubmit: (submit: AgentElement, elements: readonly AgentElement[]): Ending | undefined => {
+    beforeSubmit: (submit: AgentElement, shown: Shown): Ending | undefined => {
+      const { elements } = shown;
       const itsOwn = submitOf(elements)?.id === submit.id || SENDS_ONE.test(submit.label);
       const wanted = elements.filter((each) => isTheirs(each) || (itsOwn && isNeeded(each)));
       const empty = left(elements);
-      const known = empty.length === 0 && (remembered.unreadOf ?? []).length === 0;
-      return ask(wanted.map(askedOf), elements) ?? (known ? undefined : ready(submit, empty));
+      const known = empty.length === 0 && !unread(elements);
+      return ask(wanted.map(askedOf), shown, itsOwn) ?? (known ? undefined : ready(submit, empty));
     },
     /**
      * How the run ends where the page is at its form's end, though the model stopped or can't go
@@ -206,12 +247,13 @@ export function theirPart(remembered: Remembered) {
      * skipped, it's ready for them to submit. Nothing where the form goes on past this page, or
      * its submit can't be pressed yet.
      */
-    end: (elements: readonly AgentElement[]): Ending | undefined => {
+    end: (shown: Shown): Ending | undefined => {
+      const { elements } = shown;
       const submit = submitOf(elements);
       if (submit === undefined) return undefined;
       const wanted = elements.filter((each) => isTheirs(each) || isNeeded(each));
       return (
-        ask(wanted.map(askedOf), elements) ??
+        ask(wanted.map(askedOf), shown, true) ??
         (submit.locked === true ? undefined : ready(submit, left(elements)))
       );
     },

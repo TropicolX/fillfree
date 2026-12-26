@@ -1,4 +1,4 @@
-import type { Action } from '../../agent/action';
+import type { Action, LeftEmpty } from '../../agent/action';
 import type { Puts } from '../../agent/driver';
 import type { Remembered } from '../../agent/loop';
 import { askAfresh } from '../../agent/their-part';
@@ -93,6 +93,20 @@ export interface AgentPanel {
   tookOut: () => void;
 }
 
+/** The run as the panel's own page holds it: with its end at the submit, which no view asks for. */
+export interface AgentHeld extends AgentPanel {
+  /**
+   * Ends the run at the form's submit, ready for them, where they've dealt with every question it
+   * stopped on, with those they left empty; nothing where it didn't stop so (`leftAtSubmit`).
+   */
+  dealtWith: (left: readonly LeftEmpty[]) => Promise<void>;
+  /**
+   * The form's submit, theirs to press once the run is over there, to mark on the page with "Your
+   * turn", and what they left empty, to ring (DESIGN 6, "The end, read from the form").
+   */
+  ready: () => Rings | undefined;
+}
+
 const READY: AgentShown = { state: { is: 'ready' }, title: '' };
 
 /** The application a run was started on, to start again. */
@@ -112,7 +126,7 @@ export function agentPanel(
     site: SiteName | undefined,
     puts: Puts,
   ) => PanelServices,
-): AgentPanel {
+): AgentHeld {
   let shown = READY;
   let run: ReturnType<typeof agentRun> | undefined;
   // The last run's services: where its form was found, once it's over.
@@ -148,10 +162,12 @@ export function agentPanel(
     put.changed = () => {
       if (busy() && services === mine) show({ ...shown, ...filled() });
     };
-    run = agentRun(
+    const its = agentRun(
       mine,
       goalFor(title),
       (state) => {
+        // One gone back from, or carried on from, may still be reading its page (`dealtWith`).
+        if (run !== its) return;
         show({
           state,
           title,
@@ -164,7 +180,8 @@ export function agentPanel(
       },
       memory,
     );
-    void run.start(approved);
+    run = its;
+    void its.start(approved);
   };
   return {
     shown: () => shown,
@@ -196,6 +213,9 @@ export function agentPanel(
     notAllowed: () => {
       run?.notAllowed();
     },
+    dealtWith: async (left) => {
+      await run?.dealtWith(left);
+    },
     back: () => {
       if (busy()) return;
       run = undefined;
@@ -210,6 +230,16 @@ export function agentPanel(
       const frame = services?.frame?.();
       if (!('fields' in ask) || frame === undefined) return undefined;
       return { tabId: last.tabId, frame, ids: ask.fields.map(({ id }) => id) };
+    },
+    ready: () => {
+      const { state } = shown;
+      const frame = services?.frame?.();
+      if (state.is !== 'ended' || state.ending.why !== 'paused') return undefined;
+      const { pause } = state.ending;
+      if (last === undefined || frame === undefined) return undefined;
+      if (pause.why !== 'ready-to-submit' && pause.why !== 'daily-cap') return undefined;
+      const left = pause.why === 'ready-to-submit' ? (pause.left ?? []) : [];
+      return { tabId: last.tabId, frame, ids: left.flatMap(({ id }) => id ?? []), onward: true };
     },
     show: (id) => services?.show?.(id) ?? Promise.resolve(false),
     put: () => {

@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect } from './fixtures';
 import { idsOn, QUESTION, setUp, test } from './agent-setup';
 import { cardIn, GREENHOUSE, panelBeside, ringed, runStatus, siteSaw, type StandIn } from './sites';
@@ -17,6 +17,13 @@ const handover = (file: string, job: number, embeds?: StandIn): StandIn => ({
   address: `${GREENHOUSE.origin}/practice-studio/jobs/${String(job)}`,
   ...(embeds === undefined ? {} : { embeds }),
 });
+
+/** How far an element's middle is from the middle of the page's window, in pixels. */
+async function offMiddle(job: Page, element: Locator) {
+  const box = await element.boundingBox();
+  const height = job.viewportSize()?.height ?? 0;
+  return box === null ? Infinity : Math.abs(box.y + box.height / 2 - height / 2);
+}
 
 /** Presses "Fill and answer with my AI" and waits for the run to stop, saying why. */
 async function applyOn(panel: Page, says: string) {
@@ -94,30 +101,22 @@ test('hands an application over at its submit where a question it never guesses 
   await expect(cardIn(panel).getByRole('heading')).toHaveText(WORK);
   // Ringed on the page while the stop stands, as nothing else is: no "Fill it" ran.
   await expect.poll(() => ringed(job)).toBe(true);
-  // Skipped, both are the page's: the card to go on names them in the form's words, each with
-  // "Show me" on its row.
+  // Skipped, both, the form is done: ready for them to submit, with what they left said, and the
+  // submit brought into the page's window. Nothing asks whether to go on.
+  const submitButton = job.getByRole('button', { name: 'Submit application' });
   await cardIn(panel).getByRole('button', { name: 'Skip' }).click();
   await expect(cardIn(panel).getByRole('heading')).toHaveText(SPONSORSHIP);
-  await cardIn(panel).getByRole('button', { name: 'Skip' }).click();
-  await expect(runStatus(panel)).toHaveText('It needs you for 2 questions on the page.');
-  await expect(cardIn(panel).getByRole('listitem')).toHaveCount(2);
-  await expect(cardIn(panel).getByRole('listitem')).toContainText([
-    '“Are you legally authorised to work in the country this job is based in?”',
-    '“Will you now or in the future need sponsorship to work there?”',
-  ]);
-  // "Show me" brings the second to the middle of the page's window.
-  const sponsorship = job.getByLabel(SPONSORSHIP);
-  const offMiddle = async () => {
-    const box = await sponsorship.boundingBox();
-    const height = job.viewportSize()?.height ?? 0;
-    return box === null ? Infinity : Math.abs(box.y + box.height / 2 - height / 2);
-  };
   await job.evaluate(() => {
     window.scrollTo(0, 0);
   });
-  expect(await offMiddle()).toBeGreaterThan(100);
-  await cardIn(panel).getByRole('button', { name: 'Show me' }).nth(1).click();
-  await expect.poll(offMiddle).toBeLessThan(30);
+  await expect(submitButton).not.toBeInViewport();
+  await cardIn(panel).getByRole('button', { name: 'Skip' }).click();
+  await expect(runStatus(panel)).toHaveText(
+    'Ready to submit. You left 2 questions empty. Check the form, then submit it yourself.',
+  );
+  await expect(cardIn(panel)).toHaveCount(0);
+  await expect(submitButton).toBeInViewport({ ratio: 1 });
+  await expect.poll(() => ringed(job)).toBe(true);
 
   // Everything else went in first; nothing was sent.
   await expect(job.getByLabel(QUESTION)).toHaveValue('The harbour at first light.');
@@ -144,8 +143,6 @@ test('asks the questions it stopped for at the submit on the panel’s own cards
   openRouter.agentSteps.push(
     { action: 'fill', id: why, value: 'The harbour at first light.' },
     { action: 'click', id: submit },
-    // Carried on with both answered: to the submit again, where it stops for the person.
-    { action: 'click', id: submit },
   );
 
   await applyOn(panel, 'It needs you for 2 questions.');
@@ -160,10 +157,53 @@ test('asks the questions it stopped for at the submit on the panel’s own cards
   await cardIn(panel).getByRole('button', { name: 'No', exact: true }).click();
   await expect.poll(async () => (await siteSaw(job)).state['question_4103']).toBe('No');
 
-  await expect(runStatus(panel)).toHaveText('Your answers are in.');
-  await expect(cardIn(panel).getByText('Go on with the application?')).toBeVisible();
-  await cardIn(panel).getByRole('button', { name: 'Carry on' }).click();
+  // With the last in, it's at the submit: its AI has no more to do.
   await expect(runStatus(panel)).toHaveText('Ready to submit. Check it, then submit it yourself.');
+  await expect(cardIn(panel)).toHaveCount(0);
+  expect((await siteSaw(job)).submissions).toBe(0);
+  expect(openRouter.seen.agentRequests).toHaveLength(2);
+});
+
+test('asks whether to go on where it stopped on its way, naming what they skipped, each with “Show me”', async ({
+  context,
+  page,
+  extensionId,
+  serviceWorker,
+  openRouter,
+}) => {
+  await setUp(page, extensionId);
+  const { panel, job } = await panelBeside(context, extensionId, GREENHOUSE);
+  const { why, idOf, submit } = await idsOn(serviceWorker, GREENHOUSE);
+  openRouter.agentSteps.push(
+    { action: 'fill', id: why, value: 'The harbour at first light.' },
+    { action: 'ask_user', ids: [idOf(WORK)], question: 'May you work there?' },
+    { action: 'click', id: submit },
+  );
+
+  // Its AI has still to come to a question the form doesn't need, so skipping these isn't the end.
+  await applyOn(panel, 'It needs you for 2 questions.');
+  for (const question of [WORK, SPONSORSHIP]) {
+    await expect(cardIn(panel).getByRole('heading')).toHaveText(question);
+    await cardIn(panel).getByRole('button', { name: 'Skip' }).click();
+  }
+  await expect(runStatus(panel)).toHaveText('It needs you for 2 questions on the page.');
+  await expect(cardIn(panel).getByRole('listitem')).toContainText([
+    `“${WORK}”`,
+    `“${SPONSORSHIP}”`,
+  ]);
+  // "Show me" brings the second to the middle of the page's window.
+  const sponsorship = job.getByLabel(SPONSORSHIP);
+  await job.evaluate(() => {
+    window.scrollTo(0, 0);
+  });
+  expect(await offMiddle(job, sponsorship)).toBeGreaterThan(100);
+  await cardIn(panel).getByRole('button', { name: 'Show me' }).nth(1).click();
+  await expect.poll(() => offMiddle(job, sponsorship)).toBeLessThan(30);
+
+  await cardIn(panel).getByRole('button', { name: 'Carry on' }).click();
+  await expect(runStatus(panel)).toHaveText(
+    'Ready to submit. You left 2 questions empty. Check the form, then submit it yourself.',
+  );
   expect((await siteSaw(job)).submissions).toBe(0);
 });
 

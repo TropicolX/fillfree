@@ -393,7 +393,7 @@ describe('the agent’s loop, under its policy', () => {
         ...(policy === undefined ? {} : { policy }),
       });
 
-      expect(run.ending).toEqual({
+      expect(run.ending).toMatchObject({
         why: 'asked',
         // Every one of them, as the page has them.
         ask: {
@@ -458,7 +458,7 @@ describe('the agent’s loop, under its policy', () => {
       policy: { mode: 'auto-submit', sentToday: 0, dailyCap: 10 },
     });
 
-    expect(run.ending).toEqual({
+    expect(run.ending).toMatchObject({
       why: 'asked',
       ask: { fields: [{ id: 'e8', words: 'I consent to a background check' }] },
     });

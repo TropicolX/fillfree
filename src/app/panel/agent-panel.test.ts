@@ -224,7 +224,7 @@ describe('the agent’s run in the side panel', () => {
     };
 
     panel.apply(7, 'Harbour Pilot');
-    expect(await over(1)).toEqual({ why: 'asked', ask: { fields: [{ id: 'e1', words }] } });
+    expect(await over(1)).toMatchObject({ why: 'asked', ask: { fields: [{ id: 'e1', words }] } });
     pressing = true;
     panel.carryOn();
     expect(await over(2)).toMatchObject({
@@ -337,6 +337,217 @@ describe('the agent’s run in the side panel', () => {
     expect(panel.asked()).toBeUndefined();
     panel.back();
     expect(panel.asked()).toBeUndefined();
+  });
+
+  it('is over at the form’s submit once they’ve dealt with what it stopped on, and marks it there (DESIGN 6)', async () => {
+    const fields = [
+      { id: 'e1', role: 'text', label: 'Notice period', required: true },
+      { id: 'e2', role: 'text', label: 'City', required: true },
+    ];
+    const submit = { id: 'e9', role: 'button', label: 'Submit application', submits: true };
+    const page = (...elements: AgentElement[]): AgentPage => ({
+      ...blank(),
+      read: () => Promise.resolve({ address: 'https://jobs.lever.co/a/b/apply', elements }),
+      codeFirst: (_, told) => {
+        told?.({ topic: 'first-name', from: 'profile' });
+        return Promise.resolve(1);
+      },
+    });
+    const asks = step({ action: 'ask_user', ids: ['e1', 'e2'], question: 'Where, and when?' });
+    const counted: string[] = [];
+    const over = async (more: Partial<ReturnType<Parameters<typeof agentPanel>[0]>> = {}) => {
+      const panel = agentPanel(() => ({
+        route: () => Promise.resolve({ ok: true, provider: scriptedProvider([asks]) }),
+        answers: () => Promise.resolve({ profile: undefined, saved: [], workIn: null }),
+        page: () => page(...fields, submit),
+        mayUse: () => Promise.resolve(true),
+        frame: () => 'board',
+        totals: {
+          count: (what) => {
+            counted.push(what);
+            return Promise.resolve();
+          },
+        },
+        ...more,
+      }));
+      panel.apply(7, 'Harbour Pilot');
+      await expect.poll(() => panel.shown().state.is).toBe('ended');
+      return panel;
+    };
+    const overAs = (panel: Awaited<ReturnType<typeof over>>) => {
+      const { state } = panel.shown();
+      if (state.is !== 'ended') throw new Error('The run isn’t over.');
+      return state;
+    };
+    const finishes = () => counted.filter((what) => what.startsWith('fills finished'));
+    const click = { action: 'click', id: 'e9' };
+
+    const panel = await over();
+    expect(panel.shown().state).toMatchObject({ ending: { why: 'asked' } });
+    expect(panel.ready()).toBeUndefined();
+    expect(finishes()).toEqual([]);
+    const { lines } = overAs(panel);
+    expect(lines).not.toEqual([]);
+    await panel.dealtWith([{ words: 'Which days?' }, { id: 'e2', words: 'City' }]);
+
+    expect(panel.shown().state).toMatchObject({
+      is: 'ended',
+      ending: {
+        why: 'paused',
+        pause: {
+          why: 'ready-to-submit',
+          action: click,
+          left: [{ words: 'Which days?' }, { id: 'e2', words: 'City' }],
+        },
+        element: submit,
+      },
+      // What the run did is still told.
+      lines,
+    });
+    // The submit's marked theirs, and what they left on this page ringed; no question's asked.
+    expect(panel.ready()).toEqual({ tabId: 7, frame: 'board', ids: ['e2'], onward: true });
+    expect(panel.asked()).toBeUndefined();
+    expect(finishes()).toEqual(['fills finished: another site']);
+    // Over once: nothing ends it again.
+    await panel.dealtWith([]);
+    expect(finishes()).toHaveLength(1);
+    panel.back();
+    expect(panel.ready()).toBeUndefined();
+
+    // With all of it answered, nothing's named; and what else holds the submit back is said.
+    const all = await over();
+    await all.dealtWith([]);
+    expect(all.shown().state).toMatchObject({
+      ending: { pause: { why: 'ready-to-submit', action: click } },
+    });
+    expect(all.ready()).toMatchObject({ ids: [], onward: true });
+    const capped = await over({
+      policy: () => Promise.resolve({ mode: 'auto-submit', sentToday: 10, dailyCap: 10 }),
+    });
+    await capped.dealtWith([]);
+    expect(capped.shown().state).toMatchObject({ ending: { pause: { why: 'daily-cap' } } });
+    expect(capped.ready()).toMatchObject({ ids: [], onward: true });
+    // Where no form was found, there's no frame to mark it in.
+    const nowhere = await over({ frame: () => undefined });
+    await nowhere.dealtWith([]);
+    expect(nowhere.shown().state).toMatchObject({ ending: { why: 'paused' } });
+    expect(nowhere.ready()).toBeUndefined();
+
+    // Stopped for another reason, there's no submit to mark.
+    const checked = await over({
+      page: () => ({
+        ...page(...fields, submit),
+        read: () =>
+          Promise.resolve({
+            address: 'https://jobs.lever.co/a/b/apply',
+            elements: [submit],
+            blocker: 'bot-check' as const,
+          }),
+      }),
+    });
+    expect(checked.shown().state).toMatchObject({ ending: { pause: { why: 'bot-check' } } });
+    expect(checked.ready()).toBeUndefined();
+
+    // A stop on a step before the last isn't at the submit: it stays the person's to go on from.
+    const earlier = await over({
+      page: () => page(...fields, { id: 'e8', role: 'button', label: 'Next' }),
+    });
+    await earlier.dealtWith([]);
+    expect(earlier.shown().state).toMatchObject({ ending: { why: 'asked' } });
+    expect(earlier.ready()).toBeUndefined();
+  });
+
+  it('says what’s left as the page has it once they’ve dealt with the last, with nothing to press meanwhile', async () => {
+    const submit = { id: 'e9', role: 'button', label: 'Submit application', submits: true };
+    const place: AgentElement = { id: 'e2', role: 'text', label: 'City' };
+    const notice: AgentElement = { id: 'e1', role: 'text', label: 'Notice period' };
+    const asks = step({ action: 'ask_user', ids: ['e1', 'e2'], question: 'Where, and when?' });
+    const stop = step({ action: 'stop', reason: 'Done.' });
+    const skipped = [
+      { words: 'Which days?' },
+      { id: 'e1', words: 'Notice period' },
+      { id: 'e2', words: 'City' },
+    ];
+    /** The run stopped on both, and how the page reads once they've skipped them. */
+    const over = async (then: () => ReturnType<AgentPage['read']>, mode?: 'auto-submit') => {
+      let asked = false;
+      const panel = agentPanel(() => ({
+        route: () => Promise.resolve({ ok: true, provider: scriptedProvider([asks, stop]) }),
+        answers: () => Promise.resolve({ profile: undefined, saved: [], workIn: null }),
+        page: () => ({
+          ...blank(),
+          read: () =>
+            asked ? then() : Promise.resolve({ address: BOARD, elements: [notice, place, submit] }),
+        }),
+        mayUse: () => Promise.resolve(true),
+        ...(mode === undefined
+          ? {}
+          : { policy: () => Promise.resolve({ mode, sentToday: 0, dailyCap: 10 }) }),
+      }));
+      panel.apply(7, 'Harbour Pilot');
+      await expect.poll(() => panel.shown().state.is).toBe('ended');
+      asked = true;
+      return panel;
+    };
+    const answered = (...ids: string[]) =>
+      Promise.resolve({
+        address: BOARD,
+        elements: [notice, place, submit].map((each) =>
+          ids.includes(each.id) ? { ...each, value: 'Said' } : each,
+        ),
+      });
+
+    // The city answered on the page itself, and skipped on its card: it isn't empty.
+    const one = await over(() => answered('e2'));
+    const closing = one.dealtWith(skipped);
+    expect(one.shown().state).toMatchObject({ closing: true, ending: { why: 'asked' } });
+    const twice = one.dealtWith([]);
+    await Promise.all([closing, twice]);
+    const { state } = one.shown();
+    expect(state).toMatchObject({ ending: { pause: { left: skipped.slice(0, 2) } } });
+    expect(state).not.toHaveProperty('closing');
+
+    // The page gone, or not answering: what they skipped is all there is to go by.
+    const gone = await over(() => Promise.reject(new Error('The tab has gone.')));
+    await gone.dealtWith(skipped);
+    expect(gone.shown().state).toMatchObject({ ending: { pause: { left: skipped } } });
+
+    // Every one answered there, and the mode sends: "Carry on" is theirs to press, as it was.
+    const sends = await over(() => answered('e1', 'e2'), 'auto-submit');
+    const before = sends.shown().state;
+    await sends.dealtWith(skipped.slice(1));
+    expect(sends.shown().state).toBe(before);
+
+    // Gone back to the form meanwhile, it stays there.
+    let reads: () => void = () => undefined;
+    const slow = await over(
+      () =>
+        new Promise((read) => {
+          reads = () => {
+            void answered().then(read);
+          };
+        }),
+    );
+    const late = slow.dealtWith(skipped);
+    slow.back();
+    reads();
+    await late;
+    expect(slow.shown().state).toEqual({ is: 'ready' });
+    // Nor over a run they've started since.
+    const next = await over(
+      () =>
+        new Promise((read) => {
+          reads = () => {
+            void answered().then(read);
+          };
+        }),
+    );
+    const overtaken = next.dealtWith(skipped);
+    const endsIt = reads;
+    next.carryOn();
+    endsIt();
+    await overtaken;
+    expect(next.shown().state).toMatchObject({ is: 'working' });
   });
 
   it('holds the form a stop is for its questions while it stands, and lets it go however it ends (DESIGN 6)', async () => {

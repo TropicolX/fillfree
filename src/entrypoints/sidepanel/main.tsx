@@ -33,6 +33,7 @@ import { viewsFor } from '../../questions/views';
 import { waysFor } from '../../questions/ways';
 import { followAgent } from '../../app/panel/agent-notice';
 import { agentPanel, countWhenPut, holdWhenAsked, lookWhenOver } from '../../app/panel/agent-panel';
+import { endAtSubmit } from '../../app/panel/at-the-submit';
 import { agentPolicy } from '../../app/panel/agent-policy';
 import { agentServices } from '../../app/panel/agent-services';
 import { createApplication } from '../../app/panel/application';
@@ -576,6 +577,7 @@ async function start() {
   // highlighter's yellow until they start again or go back (SPEC 4.9).
   lookWhenOver(agent, () => void application.again());
   holdWhenAsked(agent, application.hold);
+  endAtSubmit(agent, application);
   followAgent(agent, {
     notify: ({ title, message }) => {
       void browser.notifications.create({
@@ -595,6 +597,7 @@ async function start() {
   holdRings(application, ringLine, {
     acting: () => ring,
     asked: agent.asked,
+    ready: agent.ready,
     subscribe: (listener) => {
       ringListeners.add(listener);
       const stopAgent = agent.subscribe(listener);
