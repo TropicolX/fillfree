@@ -1,9 +1,11 @@
 import type { PostingPart } from '../../boards/description';
 import { degreeLevel, type DegreeLevel } from '../../engine/degrees';
+import { languageOf } from './language';
 import {
   CUT_AT,
   isAdverb,
   isTimeSpan,
+  languageNamed,
   LANGUAGES,
   placeWords,
   saysLittle,
@@ -37,7 +39,7 @@ export interface PostingAsks {
   years?: number;
   /** The least degree it asks for, where it asks for one and takes nothing in its place. */
   degree?: DegreeLevel;
-  /** The languages it asks for but English, by their English names. */
+  /** The languages it asks for but English, by their English names: the one it's in first. */
   languages: readonly string[];
 }
 
@@ -265,7 +267,7 @@ export function languagesSaid(line: string): Said<string>[] {
   if (!FLUENT.test(line)) return [];
   return LANGUAGES.filter((name) => name !== 'English').flatMap((name) => {
     const match = new RegExp(`\\b${name}\\b`).exec(line);
-    return match === null ? [] : [saidAt(name, match)];
+    return match === null ? [] : [saidAt(languageNamed(name), match)];
   });
 }
 
@@ -328,11 +330,14 @@ export function asksOf(
   const said = sayingLines(lines).map(({ line }) => line);
   const years = yearsIn(said);
   const degree = degreeIn(said);
+  const writtenIn = languageOf(parts.flatMap((part) => part.lines).join('\n'));
   return {
     title,
     terms: [...terms.values()].sort((a, b) => b.weight - a.weight).slice(0, MOST_TERMS),
     ...(years !== undefined && { years }),
     ...(degree !== undefined && { degree }),
-    languages: languagesIn(said),
+    languages: [
+      ...new Set([...(writtenIn === undefined ? [] : [writtenIn]), ...languagesIn(said)]),
+    ],
   };
 }

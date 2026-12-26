@@ -145,6 +145,33 @@ describe('a job’s fit against a profile', () => {
     expect(fitOf(undated)?.gaps[0]).toEqual({ kind: 'years', asked: 5 });
   });
 
+  it('takes the language a profile is written in as theirs, listed or not', () => {
+    const asks = { ...ASKS, languages: ['German'] };
+    const summary =
+      'Ich plane die Routen der Fähren und bin mit dem Wetter auf der See vertraut, mit den Lotsen im Hafen und auf der Brücke.';
+    expect(fitOf(PLANNER, asks)?.gaps).toEqual([{ kind: 'language', language: 'German' }]);
+    expect(fitOf(profileOf({ ...PLANNER, summary }), asks)?.gaps).toEqual([]);
+  });
+
+  it('takes a language by its other name, or a name that says which kind', () => {
+    const speaks = (name: string) => profileOf({ ...PLANNER, languages: [{ id: name, name }] });
+    for (const [theirs, asked] of [
+      ['Mandarin', 'Chinese'],
+      ['Chinese', 'Mandarin'],
+      ['Farsi', 'Persian'],
+      ['Tagalog', 'Filipino'],
+      ['Mandarin Chinese', 'Chinese'],
+      ['Chinese (Simplified)', 'Chinese'],
+      ['Brazilian Portuguese', 'Portuguese'],
+      ['norwegian bokmål', 'Norwegian'],
+    ] as const) {
+      expect(fitOf(speaks(theirs), { ...ASKS, languages: [asked] })?.gaps).toEqual([]);
+    }
+    expect(fitOf(speaks('Mandarin'), { ...ASKS, languages: ['Persian'] })?.gaps).toEqual([
+      { kind: 'language', language: 'Persian' },
+    ]);
+  });
+
   it('takes a higher degree for the one asked, and not a lower one', () => {
     const school = (degree: string) =>
       profileOf({ ...PLANNER, education: [{ id: 'd', institution: 'Harbour College', degree }] });
