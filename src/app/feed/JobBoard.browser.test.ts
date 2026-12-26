@@ -549,6 +549,42 @@ describe('the countries their jobs are in, on the Jobs page', () => {
     await expect.element(page.getByRole('button', { name: 'Sweden and Germany' })).toBeVisible();
   });
 
+  it('gives the way back from a country that couldn’t come, taken in place of the one listed', async () => {
+    await kept(2000, { SE: [job('1')], DE: [job('2')] }, ['SE']);
+    await settings.set('boardPlaces', ['SE']);
+    await fromFeed(NOW);
+    came = () => Promise.resolve(false);
+    show();
+    await page.getByRole('button', { name: 'Sweden', exact: true }).click();
+    await page.getByRole('option', { name: /^Sweden/ }).click();
+    await page.getByRole('option', { name: /^Germany/ }).click();
+    await page.getByRole('button', { name: 'Done' }).click();
+    await expect.element(page.getByText(/^The job board couldn’t be reached/)).toBeVisible();
+    await expect.poll(titles).toEqual(['Fleet Planner']);
+
+    await page.getByRole('button', { name: 'Change countries' }).click();
+    await page.getByRole('option', { name: /^Germany/ }).click();
+    await page.getByRole('option', { name: /^Sweden/ }).click();
+    await page.getByRole('button', { name: 'Done' }).click();
+    await expect.poll(titles).toEqual(['Software Engineer 1', 'Fleet Planner']);
+    await expect.element(page.getByRole('button', { name: 'Sweden', exact: true })).toBeVisible();
+    await expect
+      .element(page.getByRole('button', { name: 'Change countries' }))
+      .not.toBeInTheDocument();
+  });
+
+  it('says where the countries chosen have no jobs, with the way to others', async () => {
+    await kept(2000, { SE: [job('1')] });
+    await settings.set('boardPlaces', ['IS']);
+    show();
+    await expect.element(page.getByText('No software jobs in Iceland right now.')).toBeVisible();
+    await page.getByRole('button', { name: 'Change countries' }).click();
+    await page.getByRole('option', { name: /^Sweden/ }).click();
+    await page.getByRole('button', { name: 'Done' }).click();
+    await expect.poll(titles).toEqual(['Software Engineer 1']);
+    await expect.element(page.getByText(/^No software jobs/)).not.toBeInTheDocument();
+  });
+
   it('says they’re on their way where there’s no job to list yet', async () => {
     await kept(2000, { SE: [job('1')] }, []);
     await settings.set('boardPlaces', ['SE']);

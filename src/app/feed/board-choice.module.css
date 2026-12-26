@@ -1,13 +1,14 @@
-/* Over the list, while the countries they've just added come, or where they couldn't. */
-.coming {
-  margin: 0;
-  color: var(--panel-muted);
-  font: var(--type-body);
-}
-
-.unreached {
+/* Over the list: the countries they've just added on their way, or why they aren't here, and what
+   to do about it beside. */
+.line {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3) var(--space-5);
   align-items: center;
+}
+
+.says {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-body);
 }
