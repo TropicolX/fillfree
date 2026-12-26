@@ -173,6 +173,8 @@ describe('a country named in “Where” that isn’t one of theirs', () => {
       add: 'Add the United Kingdom',
     });
     expect(add('Sweden', ['DE'], index({ SE: 1 }))?.has).toBe('It has 1 software job.');
+    // By a part of it, which has no jobs of its own to count.
+    expect(add('Scotland', ['SE'])?.add).toBe('Add the United Kingdom');
   });
 
   it('is offered with the others that aren’t, each once, and none that is', () => {

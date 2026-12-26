@@ -789,6 +789,8 @@ describe('the countries their jobs are in, on the Jobs page', () => {
     const places = { SE: [job('1')], DE: [job('2', inKiel), job('3', inKiel)] };
     const where = () => page.getByRole('textbox', { name: 'Where' });
     const add = () => page.getByRole('button', { name: 'Add Germany' });
+    /** How many rows hold the list's place. */
+    const held = () => document.querySelectorAll('[class*="skeletonRow"]').length;
     /** The files of the countries they've not chosen come when the test says. */
     let arrive: ((came: boolean) => void) | undefined;
     beforeEach(async () => {
@@ -821,7 +823,7 @@ describe('the countries their jobs are in, on the Jobs page', () => {
       await add().click();
 
       await expect.element(page.getByText('Getting the jobs in Germany…')).toBeVisible();
-      await expect.element(page.getByLabelText('Getting the jobs there')).toBeVisible();
+      expect(held()).toBe(3);
       await expect.element(add()).not.toBeInTheDocument();
       await expect.element(where()).toHaveFocus();
       await expect.element(page.getByText('No jobs match this search.')).not.toBeInTheDocument();
@@ -879,7 +881,7 @@ describe('the countries their jobs are in, on the Jobs page', () => {
       arrive?.(false);
 
       await expect.element(page.getByText(/^The job board couldn’t be reached/)).toBeVisible();
-      await expect.element(page.getByLabelText('Getting the jobs there')).not.toBeInTheDocument();
+      expect(held()).toBe(0);
       await expect.element(page.getByText('No jobs match this search.').first()).toBeVisible();
       await expect.element(page.getByRole('button', { name: 'Try again' })).toBeVisible();
     });

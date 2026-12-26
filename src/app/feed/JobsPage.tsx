@@ -188,20 +188,22 @@ type Shown =
       came?: SinceWords | undefined;
     };
 
-/** Rows held in their place while the jobs, or their order, come in, `waiting` said of them. */
-function Rows({ waiting }: { waiting: string }) {
-  return (
-    <Loading label={waiting}>
-      <div className={styles['loading']}>
-        {[0, 1, 2].map((each) => (
-          <div key={each} className={styles['skeletonRow']}>
-            <Skeleton type="body" width="long" />
-            <Skeleton type="small" width="medium" />
-          </div>
-        ))}
-      </div>
-    </Loading>
+/**
+ * Rows held in their place while the jobs, or their order, come in, `waiting` said of them: nothing
+ * where a line over them says it.
+ */
+function Rows({ waiting }: { waiting?: string }) {
+  const rows = (
+    <div className={styles['loading']} aria-hidden="true">
+      {[0, 1, 2].map((each) => (
+        <div key={each} className={styles['skeletonRow']}>
+          <Skeleton type="body" width="long" />
+          <Skeleton type="small" width="medium" />
+        </div>
+      ))}
+    </div>
   );
+  return waiting === undefined ? rows : <Loading label={waiting}>{rows}</Loading>;
 }
 
 export function JobsPage({
@@ -691,7 +693,7 @@ export function JobsPage({
           {/* One element open or not, so the list stays as it is when a job opens beside it. */}
           <div className={beside ? styles['beside'] : undefined} data-glide>
             {awaited ? (
-              <Rows waiting="Getting the jobs there" />
+              <Rows />
             ) : found.length === 0 ? (
               <div data-glide>
                 {toAdd === undefined ? (
