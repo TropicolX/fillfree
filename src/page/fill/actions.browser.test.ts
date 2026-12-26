@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ElementIds } from '../snapshot/ids';
 import {
   actionsOf,
@@ -151,6 +151,243 @@ describe('what the agent may press, read', () => {
     ).toEqual([]);
     // The application in no form at all.
     expect(besideIn(`${ask('name')}${ask('city')}${news}`)).toEqual(['news']);
+  });
+
+  describe('beside a notice of cookies', () => {
+    const ask = (name: string) => `<label>${name} <input name="${name}"></label>`;
+    const tick = (name: string) => `<label>${name} <input type="checkbox" name="${name}"></label>`;
+    const press = (words: string) => `<button>${words}</button>`;
+    const hidden = (html: string) => `<div style="display: none">${html}</div>`;
+    const ticks = ['ads', 'maps', 'films', 'application'].map(tick).join('');
+    const dialog = (html: string) => `<div role="dialog">${html}</div>`;
+    /** A page as it's read, on a page of its own: what's the notice's told apart from the rest. */
+    const readOf = (html: string) => {
+      document.body.replaceChildren();
+      const root = page(html);
+      const ids = new ElementIds();
+      const inNotice = (element: Element | undefined) =>
+        element?.closest('[data-notice]') !== null && element !== undefined;
+      const beside = [...root.querySelectorAll('input')].filter(besideTheApplication(root));
+      const apart = actionsOf(root, ids).filter((action) => action.apart === true);
+      const isNotices = ({ id }: { id: string }) => inNotice(ids.elementOf(id));
+      return {
+        notices: {
+          beside: beside.filter(inNotice).map(({ name }) => name),
+          apart: apart.filter(isNotices).map(({ label }) => label),
+        },
+        rest: {
+          beside: beside.filter((each) => !inNotice(each)).map(({ name }) => name),
+          apart: apart.filter((each) => !isNotices(each)).map(({ label }) => label),
+          way: wayOn(root, ids)?.label,
+        },
+      };
+    };
+
+    const steps = hidden(['name', 'city', 'phone', 'why'].map(ask).join(''));
+    const news = `<form>${ask('email')}${press('Subscribe')}</form>`;
+    const search = `<form>${ask('jobs')}${press('Go')}</form>`;
+    const asked = `${ask('name')}${ask('city')}${tick('agree')}`;
+    const SEND = 'Submit application';
+    /** Applications as pages draw them, with what's round each, and the button that sends it. */
+    const applications: [string, string, string | undefined][] = [
+      ['a form', `<form>${asked}${press(SEND)}</form>`, SEND],
+      ['no form', `<main>${asked}${press(SEND)}</main>`, undefined],
+      ['a dialog', dialog(`${asked}${press(SEND)}`), SEND],
+      [
+        'another language',
+        `<form>${asked}${press('Bewerbung absenden')}</form>`,
+        'Bewerbung absenden',
+      ],
+      ['a step', `<form>${asked}${press('Next')}</form>${news}`, 'Next'],
+      [
+        'a chat beside it',
+        `<form>${asked}${press('Bewerbung absenden')}</form><div>${ask('chat')}</div>`,
+        'Bewerbung absenden',
+      ],
+      ['a step in no form', dialog(`${asked}${press('Continue')}`), 'Continue'],
+      ['its other steps', `<form>${steps}<p>Look it over</p>${press(SEND)}</form>${news}`, SEND],
+      [
+        'its button named to it',
+        `<form id="own">${steps}</form><button form="own">${SEND}</button>${news}`,
+        undefined,
+      ],
+      ['its button loose', `<form>${steps}</form>${press(SEND)}${news}`, undefined],
+      ['its button under it', dialog(`<form>${asked}</form><footer>${press(SEND)}</footer>`), SEND],
+      ['a search above it', dialog(`${search}<form>${asked}</form>${press(SEND)}`), SEND],
+      ['a search in it', dialog(`${search}${asked}${press(SEND)}`), SEND],
+      [
+        'ticks alone',
+        `${dialog(`${tick('radar')}${tick('sonar')}${press('Next')}`)}${news}`,
+        'Next',
+      ],
+      ['a last word', `<form>${asked}${press(SEND)}</form>${dialog(press('Submit'))}`, SEND],
+      ['nothing asked', `<form><p>Look it over</p>${press(SEND)}</form>`, SEND],
+    ];
+
+    it.each(applications)('reads the rest as it would with none open: %s', (_, html, way) => {
+      const alone = readOf(html).rest;
+      expect(alone.way).toBe(way);
+      const words = '<h2>We use cookies</h2>';
+      for (const says of ['Apply', 'Continue', 'Submit choices', 'Save', 'Weiter']) {
+        for (const notice of [
+          `<div role="dialog" data-notice>${words}${ticks}${press(says)}</div>`,
+          `<div role="alertdialog" aria-label="Cookies" data-notice><form>${ticks}${press(says)}</form></div>`,
+          `<dialog open data-notice><form method="dialog"><p>Cookie-Einstellungen</p>${ticks}
+            ${press(says)}</form></dialog>`,
+          // Its list of partners is out of sight, with a search and an icon to go back.
+          `<div role="dialog" data-notice>${words}${ticks}${press(says)}
+            ${hidden(`${ask('partners')}<button aria-label="Next"></button>`)}</div>`,
+        ]) {
+          for (const both of [html + notice, notice + html]) {
+            const { rest, notices } = readOf(both);
+            expect(rest, both).toEqual(alone);
+            expect(notices.apart, both).toEqual([says]);
+            expect(notices.beside.slice(0, 4), both).toEqual([
+              'ads',
+              'maps',
+              'films',
+              'application',
+            ]);
+          }
+        }
+        // Closed, or with only its buttons on show, as before a person asks for its choices.
+        const all = `${words}${ticks}${ask('partners')}${press(says)}`;
+        for (const notice of [
+          `<div role="dialog" data-notice style="display: none">${all}</div>`,
+          `<div role="dialog" data-notice>${press('Accept all')}${hidden(all)}</div>`,
+        ]) {
+          for (const both of [html + notice, notice + html]) {
+            const { rest, notices } = readOf(both);
+            expect(rest, both).toEqual(alone);
+            expect(notices.beside, both).toHaveLength(5);
+          }
+        }
+      }
+    });
+
+    it('knows one whose ticks are drawn as switches, or that a page draws in a shadow root', () => {
+      const form = `<form>${ask('name')}${press('Bewerbung absenden')}</form>`;
+      const switches = '<button role="switch" aria-checked="false">Application</button>'.repeat(3);
+      const drawn = `<div role="dialog" data-notice>Cookies ${switches}${press('Apply')}</div>`;
+      expect(readOf(drawn + form).notices.apart).toEqual(['Apply']);
+
+      document.body.replaceChildren();
+      const box = `<div role=dialog><p>Cookies</p>${ticks}${press('Apply')}</div>`;
+      const root = drawnIn(`${form}<x-box data-in='${box}'></x-box>`);
+      expect(actionsOf(root, new ElementIds()).filter(({ apart }) => apart === true)).toEqual([
+        expect.objectContaining({ label: 'Apply' }),
+      ]);
+    });
+
+    it('never takes an application’s own dialog for one, though it says it, beside a form', () => {
+      const policy = tick('our policy on cookies');
+      const both = `<p>Cookies</p>${tick('terms')}${policy}`;
+      for (const inside of [
+        `<p>Cookies</p>${policy}${press('Absenden')}`,
+        `${ask('name')}${both}${press('Absenden')}`,
+        ...[
+          SEND,
+          'Submit',
+          'Send',
+          'Finish',
+          'Complete',
+          'Next',
+          'Review',
+          'Save and continue',
+        ].map((words) => `${both}${press(words)}`),
+      ]) {
+        expect(readOf(dialog(inside) + news).rest.beside, inside).toEqual(['email']);
+      }
+      // By what it keeps of its earlier steps, or by saying it only of a policy, over a posting.
+      const ticksToo = `${tick('terms')}${policy}`;
+      const link = '<p>See our <a href="#policy">policy on cookies</a>.</p>';
+      for (const words of ['Apply', 'Continue', 'Bewerbung absenden']) {
+        for (const inside of [
+          `${steps}<p>Cookies</p>${ticksToo}`,
+          `${hidden(ask('name') + ask('city'))}<p>Cookies</p>${ticksToo}`,
+          `<form>${steps}<p>Cookies</p>${ticksToo}</form>`,
+          `${steps}<p>Look it over</p>${link}`,
+          `<p>Look it over</p>${link}`,
+          ticksToo,
+          `${tick('terms')}${tick('news')}${link}`,
+          `${tick('terms')}${tick('news')}<button aria-label="Cookies">?</button>`,
+          `${ticksToo}<script type="text/plain">document.cookie</script>`,
+          `${ticksToo}<style>.cookie-list { color: red; }</style>`,
+        ]) {
+          for (const beside of [`<main>${press('Apply')}</main>`, news]) {
+            const { rest } = readOf(beside + dialog(inside + press(words)));
+            const said = `${beside}${words}${inside}`;
+            expect(
+              rest.beside.filter((name) => name !== 'email'),
+              said,
+            ).toEqual([]);
+            expect(
+              rest.apart.filter((name) => name !== 'Subscribe'),
+              said,
+            ).toEqual([]);
+          }
+        }
+      }
+    });
+
+    it('never takes one for a notice where the employer is named so, as the page’s title says', () => {
+      const titled = document.title;
+      const step = `<h2>Apply to Saltmarsh Cookies</h2>${tick('Monday')}${tick('Friday')}`;
+      const review = '<h2>Apply to Saltmarsh Cookies</h2><p>Look it over</p>';
+      try {
+        for (const title of ['Baker at Saltmarsh Cookies', 'Jobs at Saltmarsh']) {
+          document.title = title;
+          const isNamedSo = title.includes('Cookies');
+          for (const inside of [step, review]) {
+            const { rest } = readOf(
+              `<main>${press('Apply')}</main>${dialog(`${inside}${press('Apply')}`)}`,
+            );
+            expect(rest.apart, `${title} ${inside}`).toEqual(isNamedSo ? [] : ['Apply']);
+            expect(rest.way, `${title} ${inside}`).toBe(isNamedSo ? 'Apply' : undefined);
+          }
+        }
+      } finally {
+        document.title = titled;
+      }
+    });
+
+    it('never takes a dialog of ticks that doesn’t say so for one, nor a form that does', () => {
+      const both = `${tick('radar')}${tick('sonar')}`;
+      for (const words of ['Next', 'Continue', 'Weiter', 'Speichern'])
+        expect(readOf(news + dialog(both + press(words))).rest.beside, words).toEqual(['email']);
+      const form = `<form><p>Cookies</p>${both}${press('Absenden')}</form>`;
+      expect(readOf(search + form).rest.beside).toEqual(['jobs']);
+    });
+
+    it('leaves one be where nothing else on the page asks or sends, but what the site keeps', () => {
+      const one = `<div role="dialog">Cookies ${ticks}${press('Apply')}</div>`;
+      for (const beside of [
+        '',
+        press('Share'),
+        `<footer>${ask('email')}${press('Send')}</footer>`,
+      ]) {
+        const { beside: aside, apart } = readOf(one + beside).rest;
+        expect(
+          aside.filter((name) => name !== 'email'),
+          beside,
+        ).toEqual([]);
+        expect(apart, beside).toEqual([]);
+      }
+    });
+
+    it('reads one of hundreds of partners once, not once for each', () => {
+      const partners = Array.from({ length: 300 }, (_, at) => tick(`p${String(at)}`)).join('');
+      const root = page(`<form>${ask('name')}${press(SEND)}</form>
+        <div role="dialog">Cookies ${partners}${press('Apply')}</div>`);
+      const styles = vi.spyOn(globalThis, 'getComputedStyle');
+      const inputs = [...root.querySelectorAll('input')];
+
+      const beside = besideTheApplication(root);
+      const first = styles.mock.calls.length;
+      expect(inputs.filter(beside)).toHaveLength(300);
+
+      expect(styles.mock.calls.length - first).toBeLessThan(50);
+    });
   });
 
   it('knows a form round what a page draws in shadow roots', () => {
