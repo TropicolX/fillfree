@@ -11,7 +11,7 @@ import { VisuallyHidden } from 'react-aria-components';
 import { flushSync } from 'react-dom';
 import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
-import { isOnBoard } from '../../job-board/listed';
+import { isOnBoard, type ListedJob } from '../../job-board/listed';
 import { foundOnBoard, type Job } from '../../jobs/job';
 import { savedAs, searchOf } from '../../jobs/saved-searches';
 import { takesWords } from '../../jobs/other-boards';
@@ -73,7 +73,7 @@ import { figure } from '../../lib/written-in';
  * Over the list, its search: the list shows what it finds, and the count line how many of all.
  */
 
-const NONE: readonly Job[] = [];
+const NONE: readonly ListedJob[] = [];
 
 /** What a search that finds nothing says. */
 const NOTHING_FOUND = 'No jobs match this search.';
@@ -176,7 +176,7 @@ type Shown =
    */
   | {
       is: 'shown';
-      jobs: Job[];
+      jobs: ListedJob[];
       /** The same, with what else is known of the ones on the job board. */
       every: EveryJob;
       since: number;
@@ -513,14 +513,12 @@ export function JobsPage({
     toFirstField();
   };
 
-  /** A job looked for, as kept: in its place in the list. */
+  /** A job looked for, as kept: in its place in the list, with what the board says of it. */
   const find = async (job: Job) => {
     const kept = await lookUp(job);
-    setShown((now) =>
-      now.is === 'shown'
-        ? { ...now, jobs: now.jobs.map((each) => (each.id === kept.id ? kept : each)) }
-        : now,
-    );
+    const asKept = (each: ListedJob) =>
+      each.id === kept.id ? { ...kept, ...(each.said && { said: each.said }) } : each;
+    setShown((now) => (now.is === 'shown' ? { ...now, jobs: now.jobs.map(asKept) } : now));
   };
 
   if (shown.is === 'loading') {

@@ -196,7 +196,7 @@ describe('the Jobs page’s head', () => {
           'one fits you.',
       );
     root?.unmount();
-    const onBoard = { ...job(2), where: { regions: [], remote: false } };
+    const onBoard = { ...job(2), onBoard: true };
     await show([onBoard], { j2: 'Sonar charts' }, fitOf(), undefined, undefined, 'Norway');
     await expect
       .element(head())

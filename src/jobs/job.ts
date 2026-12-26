@@ -105,8 +105,6 @@ export const JobFields = z.object({
   company: z.string().max(300),
   /** Where the source says the job is, in its own words. */
   place: z.string().max(300).default(''),
-  /** The countries it's in, by their codes, where it was found on the job board. */
-  countries: z.array(z.string().regex(/^[A-Z]{2}$/)).optional(),
   /** The listing's own address on its source, which it's shown from, with the source's name. */
   listing: WebAddress,
   /** When its source says it was posted, where it says (`facts.ts`). */

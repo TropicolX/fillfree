@@ -19,8 +19,11 @@ export interface Where {
   remote: boolean;
 }
 
+/** What the board says of a job beyond what other sources do: where it can be done, and moving to it. */
+export interface BoardFacts extends Where, Support {}
+
 /** A software job. Its page is its employer's board's, by the names both go by there. */
-export interface BoardJob extends Facts, Where, Support {
+export interface BoardJob extends Facts, BoardFacts {
   /** The board's own name for it. */
   job: string;
   title: string;

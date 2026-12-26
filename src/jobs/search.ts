@@ -1,6 +1,7 @@
 import { plain } from '../engine/fit';
 import { listedName } from '../feed/names';
 import { Workplace, type Pay } from './facts';
+import type { ListedJob } from '../job-board/listed';
 import type { Job } from './job';
 import { isIn, placeAsked } from './place-asked';
 
@@ -112,7 +113,7 @@ function readOf(job: Job): Read {
  * What a search finds, as of a moment for "Posted": its words read once, as it's asked of every
  * job.
  */
-export function finder(search: JobSearch, now: number): (job: Job) => boolean {
+export function finder(search: JobSearch, now: number): (job: ListedJob) => boolean {
   const role = wordsOf(search.role ?? '');
   const where = placeAsked(search.where ?? '');
   const remote = where.words.includes('remote');
@@ -147,7 +148,7 @@ export function finder(search: JobSearch, now: number): (job: Job) => boolean {
 }
 
 /** Whether a job is one the search finds, as of a moment for "Posted". */
-export const matches = (job: Job, search: JobSearch, now: number): boolean =>
+export const matches = (job: ListedJob, search: JobSearch, now: number): boolean =>
   finder(search, now)(job);
 
 /** Whether anything is asked for: words of only spaces aren't. */

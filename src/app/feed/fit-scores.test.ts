@@ -52,7 +52,7 @@ const boardOf = (asks: BoardAsks, before = new Map<string, Scored>()) => ({
   asks,
   worked: () => before,
 });
-const onBoard = (id: string) => ({ ...job(id), where: {} }) as unknown as Job;
+const onBoard = (id: string) => ({ ...job(id), onBoard: true }) as unknown as Job;
 
 describe('the list’s fit scores', () => {
   it('works out each job’s fit from its posting once, reading the postings it needs in one go', async () => {
