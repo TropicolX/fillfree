@@ -613,7 +613,7 @@ describe('the feed’s page', () => {
   it('draws its head as a band while the jobs are read', async () => {
     show(() => new Promise(() => undefined));
     await expect.element(page.getByRole('heading', { level: 1 })).toHaveTextContent('Jobs');
-    expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(page.getByText('Loading your jobs').elements()).toHaveLength(1);
     expect(page.getByRole('banner').element().hasAttribute('data-band')).toBe(true);
   });
 
@@ -657,7 +657,7 @@ describe('the feed’s page', () => {
       });
 
     reading(waiting());
-    await expect.element(page.getByLabelText('Loading your jobs')).toBeVisible();
+    await expect.element(page.getByText('Loading your jobs')).toBeInTheDocument();
     expect(told).toEqual([]);
     found([]);
     await expect.element(page.getByText('Every step')).toBeVisible();
@@ -668,7 +668,7 @@ describe('the feed’s page', () => {
     told.length = 0;
 
     reading(waiting());
-    await expect.element(page.getByLabelText('Loading your jobs')).toBeVisible();
+    await expect.element(page.getByText('Loading your jobs')).toBeInTheDocument();
     expect(told).toEqual([]);
     found([job(1, 100)]);
     await expect.element(rows().first()).toBeVisible();
@@ -2964,9 +2964,7 @@ describe('the feed’s order', () => {
     show(() => Promise.resolve(none), 0, undefined, undefined, undefined, fitting(gate));
 
     // Which order isn't known until every fit is in, so neither is said.
-    await expect
-      .element(page.getByLabelText('Working out each fit'))
-      .toHaveAttribute('aria-busy', 'true');
+    await expect.element(page.getByText('Working out each fit')).toHaveAttribute('role', 'status');
     expect(titles()).toEqual([]);
     await expect.element(order()).not.toBeInTheDocument();
 
@@ -3053,15 +3051,13 @@ describe('the feed’s order', () => {
 
     await expect.element(order()).toHaveTextContent('Best fit first');
     await expect
-      .element(page.getByLabelText('Putting the best fits first'))
-      .toHaveAttribute('aria-busy', 'true');
+      .element(page.getByText('Putting the best fits first'))
+      .toHaveAttribute('role', 'status');
     expect(titles()).toEqual([]);
 
     open();
     await expect.poll(titles).toEqual(numbers(2, 5, 4, 1, 3));
-    await expect
-      .element(page.getByLabelText('Putting the best fits first'))
-      .not.toBeInTheDocument();
+    await expect.element(page.getByText('Putting the best fits first')).not.toBeInTheDocument();
   });
 
   it('puts new jobs in their place by fit once they’re shown', async () => {
@@ -3235,8 +3231,8 @@ describe('the feed’s order', () => {
     shownWith({ ...fitting(), board });
     await expect.element(order()).toHaveTextContent('Best fit first');
     await expect
-      .element(page.getByLabelText('Putting the best fits first'))
-      .toHaveAttribute('aria-busy', 'true');
+      .element(page.getByText('Putting the best fits first'))
+      .toHaveAttribute('role', 'status');
     send('j2');
     await expect.element(rows()).toHaveLength(5);
     expect(drawn().map(([, , height]) => height)).toEqual([ROW, BEST, ROW, ROW, ROW]);

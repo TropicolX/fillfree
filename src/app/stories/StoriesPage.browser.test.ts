@@ -154,11 +154,9 @@ describe('the Stories page', () => {
   it('shows it’s loading until the bank is read', async () => {
     const bank = stories(undefined);
     show(bank.read);
-    await expect
-      .element(page.getByLabelText('Loading your stories'))
-      .toHaveAttribute('aria-busy', 'true');
+    await expect.element(page.getByText('Loading your stories')).toHaveAttribute('role', 'status');
     bank.set([]);
-    await expect.element(page.getByLabelText('Loading your stories')).not.toBeInTheDocument();
+    await expect.element(page.getByText('Loading your stories')).not.toBeInTheDocument();
     await expect.element(page.getByText(/None yet\. Stories you keep/)).toBeVisible();
   });
 });
@@ -1099,8 +1097,8 @@ describe('a story seen whole', () => {
       });
       const used = page.getByRole('region', { name: 'Used in' });
       await expect
-        .element(used.getByLabelText('Loading where it was used'))
-        .toHaveAttribute('aria-busy', 'true');
+        .element(used.getByText('Loading where it was used'))
+        .toHaveAttribute('role', 'status');
 
       read();
       await expect
