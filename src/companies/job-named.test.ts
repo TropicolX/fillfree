@@ -171,6 +171,21 @@ describe('the job and company an application is kept under, from its page’s ti
     ).toEqual({ title: 'Harbour Pilot', company: 'Smith - Jones' });
   });
 
+  it.each([
+    ['Nord-Pier - Harbour Pilot', 'https://nord.recruitee.com/o/harbour-pilot', 'Nord-Pier'],
+    [
+      'Harbour Pilot - Studio Nord, Ystad',
+      'https://studio-nord.teamtailor.com/jobs/4417702-harbour-pilot',
+      'Studio Nord, Ystad',
+    ],
+    ['Harbour Pilot | Jobs at Nord-Pier', 'https://nord.jobs.personio.de/job/12', 'Nord-Pier'],
+  ])(
+    'have the company whole where its address says only some of it: %s',
+    (title, page, company) => {
+      expect(jobOfTitle(title, page)).toEqual({ title: 'Harbour Pilot', company });
+    },
+  );
+
   it('leave out the company by a name it’s known by already', () => {
     const away = 'https://careers.practice-studio.example/jobs/7';
     expect(jobOfTitle('Harbour Pilot at Practice Studio', away, ['Practice Studio Ltd'])).toEqual({

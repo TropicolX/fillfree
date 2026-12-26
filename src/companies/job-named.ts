@@ -22,9 +22,9 @@ export function jobNamed(title: string, names: readonly string[] = []): string {
       before: words.slice(0, index),
       after: words.slice(index + join.length),
     }));
-  // Every run of words at each end, as a name can hold what joins them: "Smith-Jones".
+  // The longest at each end, as a name can hold what joins them: "Smith-Jones", on `smith`'s.
   job = joins(job).find(({ after }) => isCompany(after))?.before ?? job;
-  job = joins(job).find(({ before }) => isCompany(before))?.after ?? job;
+  job = joins(job).findLast(({ before }) => isCompany(before))?.after ?? job;
   job = job.trim();
   return job === '' ? whole : job;
 }
@@ -115,7 +115,10 @@ export function jobOfTitle(
         : WRITTEN[posting.board]
   )?.exec(whole)?.groups;
   const inTitle = name === undefined ? undefined : companyInTitle(whole, name);
-  const company = [inTitle, written?.['company']?.trim()].find((each) => each);
+  // The longer, as a board's own name for a company can be only the first of its words.
+  const [company] = [inTitle, written?.['company']?.trim()]
+    .filter((each) => each !== undefined)
+    .sort((one, other) => other.length - one.length);
   const names = companiesIn([company, ...known, name].filter((each) => each !== undefined));
   return {
     title: jobNamed(written?.['named'] ?? whole, names),
