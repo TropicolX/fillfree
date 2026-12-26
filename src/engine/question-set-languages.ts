@@ -15,6 +15,7 @@ const of = (kind: FieldKind, topic: Topic, ...asked: readonly string[]): SetQues
 const text = (topic: Topic, ...asked: readonly string[]) => of('text', topic, ...asked);
 
 const GERMAN: readonly SetQuestion[] = [
+  ...of('longText', 'question', 'Was hast du am ersten Tag verfügbar zum Testen gemacht?'),
   ...text('ai-use', 'Hast du für deine Bewerbung KI genutzt?'),
   ...text(
     'criminal-record',
@@ -149,6 +150,7 @@ const GERMAN: readonly SetQuestion[] = [
 ];
 
 const FRENCH: readonly SetQuestion[] = [
+  ...of('longText', 'question', 'Quel service avez-vous rendu disponible dès le premier jour ?'),
   ...text('ai-use', 'Avez-vous utilisé l’IA pour rédiger votre candidature ?'),
   ...text('criminal-record', 'Avez-vous un casier judiciaire ?'),
   ...text('background-check', 'Acceptez-vous une vérification des antécédents ?'),
@@ -248,6 +250,7 @@ const FRENCH: readonly SetQuestion[] = [
 ];
 
 const SPANISH: readonly SetQuestion[] = [
+  ...of('longText', 'question', '¿Qué servicio hiciste disponible desde cero?'),
   ...text('ai-use', '¿Has usado IA para redactar tu candidatura?'),
   ...text('criminal-record', '¿Tienes antecedentes penales?'),
   ...text('background-check', '¿Aceptas una verificación de antecedentes?'),
@@ -369,6 +372,7 @@ const SPANISH: readonly SetQuestion[] = [
 ];
 
 const DUTCH: readonly SetQuestion[] = [
+  ...of('longText', 'question', 'Welke dienst maakte je beschikbaar per haven?'),
   ...text('ai-use', 'Heb je AI gebruikt voor je sollicitatie?'),
   ...text('criminal-record', 'Heb je een strafblad?'),
   ...text('background-check', 'Ga je akkoord met een antecedentenonderzoek?'),
@@ -460,6 +464,7 @@ const DUTCH: readonly SetQuestion[] = [
 ];
 
 const PORTUGUESE: readonly SetQuestion[] = [
+  ...of('longText', 'question', 'Que mapa você tornou disponível em produção?'),
   ...text('ai-use', 'Você usou IA para escrever sua candidatura?'),
   ...text('criminal-record', 'Você possui antecedentes criminais?'),
   ...text('background-check', 'Você aceita uma verificação de antecedentes?'),
@@ -558,6 +563,7 @@ const PORTUGUESE: readonly SetQuestion[] = [
 ];
 
 const ITALIAN: readonly SetQuestion[] = [
+  ...of('longText', 'question', 'Quale servizio hai reso disponibile da zero?'),
   ...text('ai-use', 'Hai usato l’IA per scrivere la tua candidatura?'),
   ...text('criminal-record', 'Hai precedenti penali?'),
   ...text('background-check', 'Acconsenti a un controllo dei precedenti?'),

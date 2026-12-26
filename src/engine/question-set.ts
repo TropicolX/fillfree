@@ -293,6 +293,7 @@ const WORDINGS: readonly SetQuestion[] = [
   ...text('start-date', 'Earliest start date', 'Notice period', 'When could you start?'),
   ...text('start-date', 'Available from', 'Date available'),
   ...of('longText', 'question', 'What would you make available from day one?'),
+  ...of('date', 'unknown', 'Date available for interview', 'Available date for a call'),
   ...of('select', 'start-date', 'When can you start?', 'Availability to join'),
   ...of('date', 'start-date', 'Earliest date to start'),
   ...of('combobox', 'gender', 'What is your gender identity?', 'Sex'),

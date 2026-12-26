@@ -106,7 +106,7 @@ const GERMAN: Wordings = {
   relocation: [part('umzug|umziehen|umzuziehen|wohnortwechsel')],
   'start-date': [
     part('kündigungsfrist|eintrittsdatum|eintrittstermin|startdatum|starttermin|frühestmöglich'),
-    word('verfügbarkeit|verfügbar (ab|zum)|(bist du|sind sie)( \\p{L}+){0,3} verfügbar'),
+    word('verfügbarkeit|^\\P{L}*verfügbar (ab|zum)|(bist du|sind sie)( \\p{L}+){0,3} verfügbar'),
     word(
       'wann (kannst|könntest|können|könnten) (du|sie)( \\p{L}+){0,3} (anfangen|starten|beginnen)',
     ),
@@ -184,7 +184,7 @@ const FRENCH: Wordings = {
   'start-date': [
     word("date (de début|d['’]entrée|de démarrage|de prise de poste)|préavis|prise de poste"),
     word(
-      'disponibilité|disponible (à partir|dès)|quand (pourriez|pouvez|seriez|êtes)[^?]{0,30}(commencer|démarrer|disponible)',
+      'disponibilité|^\\P{L}*disponible (à partir|dès)|quand (pourriez|pouvez|seriez|êtes)[^?]{0,30}(commencer|démarrer|disponible)',
     ),
   ],
   'sexual-orientation': [word('orientation sexuelle')],
@@ -255,7 +255,7 @@ const SPANISH: Wordings = {
   'start-date': [
     word('fecha de (inicio|incorporación|comienzo)|incorporar(te|se)|incorporación|preaviso'),
     word(
-      'disponibilidad|disponible (desde|a partir)|cuándo (podrías|puedes|podría|puede)[^?]{0,30}(empezar|comenzar)',
+      'disponibilidad|^\\P{L}*disponible (desde|a partir)|cuándo (podrías|puedes|podría|puede)[^?]{0,30}(empezar|comenzar)',
     ),
   ],
   'sexual-orientation': [word('orientación sexual')],
@@ -323,7 +323,7 @@ const DUTCH: Wordings = {
   relocation: [word('verhuizen|verhuizing|verhuisbereid|relocatie')],
   'start-date': [
     word(
-      'startdatum|begindatum|ingangsdatum|opzegtermijn|beschikbaarheid|beschikbaar (vanaf|per)|per wanneer',
+      'startdatum|begindatum|ingangsdatum|opzegtermijn|beschikbaarheid|^\\P{L}*beschikbaar (vanaf|per)|per wanneer',
     ),
     word('wanneer (kun|kan|zou)[^?]{0,30}(beginnen|starten)'),
   ],
@@ -391,7 +391,7 @@ const PORTUGUESE: Wordings = {
     word('mudar-se|se mudar|mudança de (cidade|residência)|realocação|relocação|relocar'),
   ],
   'start-date': [
-    word('data de início|disponibilidade|disponível (em|a partir|desde)|aviso prévio'),
+    word('data de início|disponibilidade|^\\P{L}*disponível (em|a partir|desde)|aviso prévio'),
     word('quando (poderia|pode|você poderia)[^?]{0,30}(começar|iniciar)'),
   ],
   'sexual-orientation': [word('orientação sexual')],
@@ -457,7 +457,7 @@ const ITALIAN: Wordings = {
   ],
   relocation: [word('trasferirsi|trasferirti|trasferimento|ricollocazione')],
   'start-date': [
-    word('data di inizio|disponibilità|disponibile (da|dal|a partire)|preavviso'),
+    word('data di inizio|disponibilità|^\\P{L}*disponibile (da|dal|a partire)|preavviso'),
     word('quando (potresti|può|potrebbe)[^?]{0,30}(iniziare|cominciare)'),
   ],
   'sexual-orientation': [word('orientamento sessuale')],
