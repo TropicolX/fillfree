@@ -209,7 +209,31 @@ describe('the end of a run, read from the form', () => {
     },
   );
 
-  it('forgets what was left empty with the last job’s application', async () => {
+  it.each(['review-before-submit', 'auto-submit'] as const)(
+    'never sends one they went on with by hand from a step they were asked on, until it’s read: %s',
+    async (mode) => {
+      const { page, did, answer, again } = inSteps(PERMIT);
+      const remembered: Remembered = { newWords: false };
+      const policy: Policy = { mode, sentToday: 0, dailyCap: 10 };
+      const go = async (...turns: ScriptStep[]) =>
+        (await run(page, turns, remembered, policy)).ending;
+
+      expect(await go(asks(PERMIT.id))).toEqual(asked(PERMIT));
+      // They press "Next" themselves: nothing says whether they answered it, so nothing's said of it.
+      await page.click(NEXT.id);
+      expect(await go(PRESS)).toEqual(ready());
+      expect(await go(PRESS)).toEqual(ready());
+      expect(did).toEqual([`click ${NEXT.id}`]);
+
+      again();
+      answer(PERMIT.id, 'Yes');
+      expect(await go(step({ action: 'click', id: NEXT.id }), PRESS)).toEqual(
+        mode === 'auto-submit' ? { why: 'sent' } : ready(),
+      );
+    },
+  );
+
+  it('forgets what was asked and left empty with the last job’s application', async () => {
     const { page } = formOf(NAME, SUBMIT);
     const words = 'Which days?';
     const remembered: Remembered = {
@@ -217,9 +241,11 @@ describe('the end of a run, read from the form', () => {
       job: 'greenhouse|northwind|1',
       askedOf: [words],
       leftOf: [words],
+      unreadOf: [words],
     };
+    const policy: Policy = { mode: 'auto-submit', sentToday: 0, dailyCap: 10 };
 
-    expect((await run(page, [STOP], remembered)).ending).toEqual(ready());
+    expect((await run(page, [PRESS], remembered, policy)).ending).toEqual({ why: 'sent' });
   });
 
   it('sends it where the mode does, once they answer every one', async () => {
@@ -244,6 +270,16 @@ describe('the end of a run, read from the form', () => {
     const theirs = formOf(NAME, NOTICE, PERMIT, add, SUBMIT);
     const asking = await run(theirs.page, [step({ action: 'click', id: add.id })]);
     expect(asking.ending).toEqual(asked(PERMIT));
+  });
+
+  it('asks what the form needs at any button that says it sends one, whichever form it’s in', async () => {
+    // A longer form beside the application's last step, taken for it.
+    const note: AgentElement = { id: 'e7', role: 'button', label: 'Send us a note', submits: true };
+    const { page, did } = formOf(NAME, NOTICE, note, { ...SUBMIT, apart: true });
+    const policy: Policy = { mode: 'auto-submit', sentToday: 0, dailyCap: 10 };
+
+    expect((await run(page, [PRESS], undefined, policy)).ending).toEqual(asked(NOTICE));
+    expect(did).toEqual([]);
   });
 
   it('asks what’s theirs alone with what the model asks for, and never again for either', async () => {
@@ -280,6 +316,27 @@ describe('the end of a run, read from the form', () => {
     const carried = await run(page, [asks(PERMIT.id), STOP], remembered);
     expect(carried.ending).toEqual(asked(NOTICE));
   });
+
+  it.each([true, false])(
+    'knows a question again that the page asks in other words than its element has: required %s',
+    async (required) => {
+      // The page's reading words it by its label alone, and the element by its section's too.
+      const own = 'Why Northwind?';
+      const why: AgentElement = { ...LINK, label: `Additional questions: ${own}`, required };
+      const { page, did } = formOf(NAME, why, SUBMIT);
+      page.stopsFor = () => Promise.resolve([{ id: why.id, words: own }]);
+      const remembered: Remembered = { newWords: false };
+      const policy: Policy = { mode: 'auto-submit', sentToday: 0, dailyCap: 10 };
+
+      const first = await run(page, [], remembered, policy);
+      const carried = await run(page, [PRESS], remembered, policy);
+
+      expect(first.ending).toEqual(asked({ ...why, label: own }));
+      // Skipped: not asked again, and never sent without it.
+      expect(carried.ending).toEqual(ready(why));
+      expect(did).toEqual([]);
+    },
+  );
 
   it('tells the model what they left empty, so it doesn’t ask again', async () => {
     const task: AgentElement = { ...LINK, id: 'e5', label: 'Sort this list', assessment: true };

@@ -14,6 +14,22 @@ export const askedOf = ({ id, label }: AgentElement): AskedField => ({ id, words
 /** What a run remembers a question it stopped for by: the form's words, or its ID with none. */
 export const askedAs = ({ id, words }: AskedField): string => (words === '' ? id : words);
 
+/**
+ * What a run remembers a question the page named by: its own element's words, which hold its
+ * group's too, so it's known again however the page's reading worded it.
+ */
+function nameOf(field: AskedField, elements: readonly AgentElement[]): string {
+  const own = elements.find(({ id }) => id === field.id);
+  return askedAs(own === undefined ? field : askedOf(own));
+}
+
+/** Forgets what they were asked: for another application, or a run started afresh. */
+export function forgetAsked(remembered: Remembered): void {
+  delete remembered.askedOf;
+  delete remembered.leftOf;
+  delete remembered.unreadOf;
+}
+
 /** How a question with no words is remembered: by its ID, which says nothing on another page. */
 const NO_WORDS = /^e\d+$/u;
 
@@ -38,30 +54,40 @@ export function submitOf(elements: readonly AgentElement[]): AgentElement | unde
 
 /** What the person was asked in the runs on an application, and what's still theirs on a page. */
 export function theirPart(remembered: Remembered) {
-  const asked = (field: AskedField) => (remembered.askedOf ?? []).includes(askedAs(field));
+  const asked = (name: string) => (remembered.askedOf ?? []).includes(name);
   /** An assessment too: they're told of each as it's found, before the model is asked anything. */
-  const wasAsked = (each: AgentElement) => each.assessment === true || asked(askedOf(each));
+  const wasAsked = (each: AgentElement) =>
+    each.assessment === true || asked(askedAs(askedOf(each)));
   /** Only they can answer it, and no run has asked them. */
   const isTheirs = (each: AgentElement) => each.theirs === true && !wasAsked(each);
   const isNeeded = (each: AgentElement) =>
     each.required === true && each.locked !== true && isEmpty(each) && !wasAsked(each);
 
   /** Stops for the person on these, and for none of them again; nothing where there's none. */
-  const ask = ([first, ...rest]: readonly AskedField[]): Ending | undefined => {
+  const ask = (
+    [first, ...rest]: readonly AskedField[],
+    elements: readonly AgentElement[],
+  ): Ending | undefined => {
     if (first === undefined) return undefined;
     const fields = [first, ...rest] as const;
-    remembered.askedOf = [...new Set([...(remembered.askedOf ?? []), ...fields.map(askedAs)])];
+    const names = fields.map((field) => nameOf(field, elements));
+    remembered.askedOf = [...new Set([...(remembered.askedOf ?? []), ...names])];
+    remembered.unreadOf = [...new Set([...(remembered.unreadOf ?? []), ...names])];
     return { why: 'asked', ask: { fields } };
   };
 
   const leftHere = (elements: readonly AgentElement[]) =>
     elements.filter((each) => each.locked !== true && isEmpty(each) && wasAsked(each)).map(askedOf);
 
-  /** What they were asked on the steps before this page and left empty there. */
-  const leftBefore = (elements: readonly AgentElement[]) => {
+  /** Those of the questions remembered that aren't on this page: they're on a step gone by. */
+  const elsewhere = (names: readonly string[], elements: readonly AgentElement[]) => {
     const here = new Set(elements.map((each) => askedAs(askedOf(each))));
-    return (remembered.leftOf ?? []).filter((each) => !here.has(each));
+    return names.filter((each) => !here.has(each));
   };
+
+  /** What they were asked on the steps before this page and left empty there. */
+  const leftBefore = (elements: readonly AgentElement[]) =>
+    elsewhere(remembered.leftOf ?? [], elements);
 
   /** What they were asked and left empty, on the steps before and here. */
   const left = (elements: readonly AgentElement[]): LeftEmpty[] => [
@@ -80,10 +106,12 @@ export function theirPart(remembered: Remembered) {
   };
 
   return {
-    /** Remembers what's left empty of what they were asked, as the page is read. */
+    /** Remembers what's left empty of what they were asked, and what's read, as the page is. */
     note: (elements: readonly AgentElement[]) => {
       const now = [...leftBefore(elements), ...leftHere(elements).map(askedAs)];
       if (now.length > 0 || remembered.leftOf !== undefined) remembered.leftOf = now;
+      if (remembered.unreadOf !== undefined)
+        remembered.unreadOf = elsewhere(remembered.unreadOf, elements);
     },
     /**
      * The stop for what the page's own reading says only they can answer, and with it whatever
@@ -93,13 +121,14 @@ export function theirPart(remembered: Remembered) {
       fields: readonly AskedField[],
       elements: readonly AgentElement[],
     ): Ending | undefined => {
-      const unasked = fields.filter((field) => !asked(field));
+      const unasked = fields.filter((field) => !asked(nameOf(field, elements)));
       if (unasked.length === 0) return undefined;
       const named = new Set(unasked.map(({ id }) => id));
       const also = elements.filter((each) => isTheirs(each) && !named.has(each.id)).map(askedOf);
       const at = new Map(elements.map(({ id }, index) => [id, index]));
       return ask(
         [...unasked, ...also].sort((one, other) => (at.get(one.id) ?? 0) - (at.get(other.id) ?? 0)),
+        elements,
       );
     },
     /**
@@ -117,24 +146,29 @@ export function theirPart(remembered: Remembered) {
       if (named.length === 0) return { why: 'asked', ask: { said: question } };
       const atSubmit = submitOf(elements) !== undefined;
       const over = (each: AgentElement) =>
-        atSubmit ? wasAsked(each) : asked(askedOf(each)) && isEmpty(each) && each.required !== true;
+        atSubmit
+          ? wasAsked(each)
+          : asked(askedAs(askedOf(each))) && isEmpty(each) && each.required !== true;
       const wanted = named.filter((each) => !over(each));
       const stop =
         wanted.length === 0
           ? []
           : elements.filter((each) => wanted.includes(each) || isTheirs(each));
-      return ask(stop.map(askedOf)) ?? { asked: named.map(({ id }) => id) };
+      return ask(stop.map(askedOf), elements) ?? { asked: named.map(({ id }) => id) };
     },
     /**
      * How the run ends where the model presses a submit, before the policy has its say: it asks
-     * what's theirs, and where that's the form's own submit, what the form still needs; where
-     * they've left any of it empty, the submit is theirs. Nothing with every answer in.
+     * what's theirs, and where that's the form's own submit, or says it sends one, what the form
+     * still needs. Where they've left any of it empty, or went on by hand from a step they were
+     * asked on, so nothing says they answered there, the submit is theirs. Nothing with every
+     * answer in.
      */
     beforeSubmit: (submit: AgentElement, elements: readonly AgentElement[]): Ending | undefined => {
-      const itsOwn = submitOf(elements)?.id === submit.id;
+      const itsOwn = submitOf(elements)?.id === submit.id || SENDS_ONE.test(submit.label);
       const wanted = elements.filter((each) => isTheirs(each) || (itsOwn && isNeeded(each)));
       const empty = left(elements);
-      return ask(wanted.map(askedOf)) ?? (empty.length === 0 ? undefined : ready(submit, empty));
+      const known = empty.length === 0 && (remembered.unreadOf ?? []).length === 0;
+      return ask(wanted.map(askedOf), elements) ?? (known ? undefined : ready(submit, empty));
     },
     /**
      * How the run ends where the page is at its form's end, though the model stopped or can't go
@@ -147,7 +181,7 @@ export function theirPart(remembered: Remembered) {
       if (submit === undefined) return undefined;
       const wanted = elements.filter((each) => isTheirs(each) || isNeeded(each));
       return (
-        ask(wanted.map(askedOf)) ??
+        ask(wanted.map(askedOf), elements) ??
         (submit.locked === true ? undefined : ready(submit, left(elements)))
       );
     },

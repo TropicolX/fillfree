@@ -1,6 +1,7 @@
 import type { Action } from '../../agent/action';
 import type { Puts } from '../../agent/driver';
 import type { Remembered } from '../../agent/loop';
+import { forgetAsked } from '../../agent/their-part';
 import type { SiteName } from '../../report/report';
 import { agentRun, goalFor, type AgentServices, type AgentState } from './agent-run';
 import type { Rings } from './rings';
@@ -174,8 +175,7 @@ export function agentPanel(
     apply: (tabId, title, site, company, job) => {
       // Started afresh from the form, it may ask what they skipped before: "Carry on" never does.
       const before = busy() ? undefined : remembered.get(tabId);
-      delete before?.askedOf;
-      delete before?.leftOf;
+      if (before !== undefined) forgetAsked(before);
       apply({ tabId, title, site, company, job });
     },
     again: () => {

@@ -49,6 +49,8 @@ export interface QueueOutcome {
   askedOf?: string[];
   /** Those of them they left empty, so the next run never sends the application without them. */
   leftOf?: string[];
+  /** Those of them on a page no run has read since, so one sends it only once it knows. */
+  unreadOf?: string[];
 }
 
 /** A failure's code, kept with how it ended, where it has one. */
@@ -206,6 +208,7 @@ export async function runQueued(
     ...(item.toldOf === undefined ? {} : { toldOf: [...item.toldOf] }),
     ...(item.askedOf === undefined ? {} : { askedOf: [...item.askedOf] }),
     ...(item.leftOf === undefined ? {} : { leftOf: [...item.leftOf] }),
+    ...(item.unreadOf === undefined ? {} : { unreadOf: [...item.unreadOf] }),
   };
   const run = agentRun(
     { ...services, page: (answers) => keptPage(services.page(answers), keeping) },
@@ -227,10 +230,13 @@ export async function runQueued(
   if (stop?.aborted === true) run.stop();
   await started;
   if (press.unkept !== undefined) return { state: 'paused', why: press.unkept };
-  // What they've left empty so far is kept however the run ended, as it's on a step gone by.
+  // What they've left empty, and what isn't read since it was asked, is kept however the run
+  // ended, as it's on a step gone by.
+  const { leftOf, unreadOf } = remembered;
   const outcome: QueueOutcome = {
     ...outcomeOf(last),
-    ...(remembered.leftOf === undefined ? {} : { leftOf: remembered.leftOf.slice(-TOLD_MOST) }),
+    ...(leftOf === undefined ? {} : { leftOf: leftOf.slice(-TOLD_MOST) }),
+    ...(unreadOf === undefined ? {} : { unreadOf: unreadOf.slice(-TOLD_MOST) }),
   };
   // Stopped for assessments: the row keeps them with the others it stopped for, the latest kept
   // where there are too many. Those of the page it stopped on are the latest, and never more than

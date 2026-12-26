@@ -109,6 +109,51 @@ describe('what the agent may press, read', () => {
     ).toEqual([]);
   });
 
+  it('knows a short step of the application from a longer form beside it', () => {
+    const search = `<form><label>Job title <input></label><label>Town <input></label>
+      <button>Go</button></form>`;
+    const step = (button: string) => `<form><label>Why us? <input></label>${button}</form>`;
+    const apartIn = (html: string) =>
+      actionsOf(page(html), new ElementIds())
+        .filter(({ apart }) => apart === true)
+        .map(({ label }) => label);
+
+    // By what its own button says, in it or named to it from outside.
+    for (const words of ['Submit application', 'Apply now', 'Next']) {
+      expect(apartIn(`${search}${step(`<button>${words}</button>`)}`)).toEqual(['Go']);
+    }
+    expect(
+      apartIn(`${search}<form id="last"><label>Why us? <input></label></form>
+        <button form="last">Submit application</button>`),
+    ).toEqual(['Go']);
+    // Its fields in no form, and its submit alone in one, or in none.
+    const loose = '<label>Why us? <input></label>';
+    expect(apartIn(`${search}${loose}<form><button>Submit application</button></form>`)).toEqual([
+      'Go',
+    ]);
+    expect(apartIn(`${search}${loose}<button>Submit application</button>`)).toEqual(['Go']);
+    // By where the site keeps its own, whatever their buttons say.
+    for (const place of ['header', 'footer', 'nav', 'search']) {
+      expect(
+        apartIn(
+          `<${place}>${search.replace('Go', 'Apply')}</${place}>${step('<button>Weiter</button>')}`,
+        ),
+      ).toEqual(place === 'nav' ? [] : ['Apply']);
+    }
+    expect(
+      apartIn(
+        `${search.replace('<form>', '<form role="search">')}${step('<button>Weiter</button>')}`,
+      ),
+    ).toEqual(['Go']);
+    // Two that both say it: the one with more to answer.
+    const note = `<form><label>Email <input></label><button>Send</button></form>`;
+    const last = `<form><label>Why us? <input></label><label>When? <input></label>
+      <button>Submit application</button></form>`;
+    expect(apartIn(`${note}${last}`)).toEqual(['Send']);
+    // The site's own is all there is.
+    expect(apartIn(`<footer>${note}</footer>`)).toEqual([]);
+  });
+
   it('names a submit with no words by what the browser draws on it, so the form’s only submit is shown', () => {
     const root = page(`
       <form><label for="name">Name</label><input id="name">

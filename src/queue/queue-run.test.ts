@@ -212,13 +212,14 @@ describe('one application’s run in the queue', () => {
       why: 'asked',
       question: 'Why Northwind?',
       askedOf: ['Why Northwind?'],
+      unreadOf: ['Why Northwind?'],
     });
     expect(log).toEqual([]);
     // Carried on with what its row kept: the model is asked, and writes it as the run goes on. Left
     // empty by both, the row says so, and it's ready for the person's own submit.
     const next = services([step({ action: 'stop', reason: 'Done.' })], onPage, log);
     const carried = await runQueued(
-      queued({ askedOf: stopped.askedOf ?? [] }),
+      queued({ askedOf: stopped.askedOf ?? [], unreadOf: stopped.unreadOf ?? [] }),
       next.given,
       learnedIn(log),
     );
@@ -228,7 +229,20 @@ describe('one application’s run in the queue', () => {
       why: 'ready-to-submit',
       question: 'Why Northwind?',
       leftOf: ['Why Northwind?'],
+      unreadOf: [],
     });
+  });
+
+  it('leaves the submit to them where they went on by hand from a step they were asked on', async () => {
+    const log: string[] = [];
+    const words = 'Which days can you work?';
+    const run = services([step({ action: 'click', id: 'e9' })], application(log), log);
+
+    // It may be answered or not: the row names nothing, and keeps it for the run after.
+    expect(
+      await runQueued(queued({ askedOf: [words], unreadOf: [words] }), run.given, learnedIn(log)),
+    ).toEqual({ state: 'paused', why: 'ready-to-submit', unreadOf: [words] });
+    expect(log).toEqual(['asked the model']);
   });
 
   it('keeps on its row what they left empty on a step gone by, and carried on, names it', async () => {

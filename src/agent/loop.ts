@@ -22,7 +22,7 @@ import {
   type Pause,
   type Policy,
 } from './policy';
-import { askedAs, askedOf, submitOf, theirPart } from './their-part';
+import { askedAs, askedOf, forgetAsked, submitOf, theirPart } from './their-part';
 import { oneLine, pageView, shownAs } from './view';
 
 /*
@@ -146,6 +146,11 @@ export interface Remembered {
    * leaves a question behind, and one left empty is never sent for them.
    */
   leftOf?: string[];
+  /**
+   * Those of them on a page no run has read since it asked: the person may have gone on from it
+   * by hand, answered or not, so the application is theirs to send.
+   */
+  unreadOf?: string[];
 }
 
 /**
@@ -458,8 +463,7 @@ export async function runAgent({
       if (remembered.job !== undefined && remembered.job !== job) {
         remembered.newWords = false;
         delete remembered.toldOf;
-        delete remembered.askedOf;
-        delete remembered.leftOf;
+        forgetAsked(remembered);
       }
       remembered.job = job;
     }

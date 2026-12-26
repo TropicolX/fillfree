@@ -29,7 +29,7 @@ export interface PageAction {
   submits: boolean;
   /**
    * One that may send, in a form of its own beside the application's: a newsletter's in the page's
-   * footer, a site's search. Never the application's submit (`fullest`).
+   * footer, a site's search. Never the application's submit (`applicationsForm`).
    */
   apart?: true;
 }
@@ -47,6 +47,8 @@ const A_STEP_ON = /^(next|continue|save and continue|review)( step)?$/i;
 /** A link's words that move an application on, where it isn't in a form or a dialog. */
 const MOVES_ON = /\b(apply|continue|next)\b/i;
 const IN_THE_FORM = 'form, [role="dialog"], dialog';
+/** Where a page keeps what's the site's own: its search, its menu, its footer's newsletter. */
+const THE_SITES = 'header, footer, nav, search, [role="search"]';
 /**
  * How far up a question's own button sits from the box it shares with the question's control:
  * measured on real Greenhouse forms, a list's toggle is 2 up and a file field's "Enter manually"
@@ -80,18 +82,43 @@ function sendsItsForm(element: Element): boolean {
   return element instanceof HTMLInputElement && element.type !== 'button' && element.form !== null;
 }
 
+/** A button's or a link's name, as a person using a screen reader hears it. */
+const labelOf = (element: Element) =>
+  element instanceof HTMLInputElement ? inputName(element) : nameOf(element);
+
+/** Those that pass, or all of them where none does. */
+function preferring<T>(all: readonly T[], passes: (each: T) => boolean): readonly T[] {
+  const passing = all.filter(passes);
+  return passing.length > 0 ? passing : all;
+}
+
 /**
- * The form with the most to answer, the first of those with as many: the application's, where the
- * page has others too. None where most of what there is to answer is in no form at all.
+ * The application's form, where the page has others beside it: never one the site keeps for
+ * itself, then one whose button says it sends an application or moves it a step on, and of those
+ * the one with the most to answer, the first where two have as many. None where that's what the
+ * page has in no form at all.
  */
-function fullest(elements: readonly Element[]): HTMLFormElement | null {
+function applicationsForm(elements: readonly Element[]): HTMLFormElement | null {
+  const controls = preferring(
+    elements.filter(isControl),
+    (element) => element.closest(THE_SITES) === null,
+  );
   const held = new Map<HTMLFormElement | null, number>();
-  for (const element of elements.filter(isControl)) {
-    const form = element.closest('form');
+  for (const control of controls) {
+    const form = control.closest('form');
     held.set(form, (held.get(form) ?? 0) + 1);
   }
-  const most = Math.max(0, ...held.values());
-  return [...held].find(([, count]) => count === most)?.[0] ?? null;
+  const saying = new Set<HTMLFormElement | null>();
+  for (const element of elements.filter(isButtonLike)) {
+    const label = labelOf(element);
+    if (!SENDS.test(label) && !APPLIES.test(label) && !A_STEP_ON.test(label)) continue;
+    // One named to a form it's outside of is that form's. One alone in a form is the page's.
+    const form = element instanceof HTMLButtonElement ? element.form : element.closest('form');
+    saying.add(held.has(form) ? form : null);
+  }
+  const forms = preferring([...held], ([form]) => saying.has(form));
+  const most = Math.max(...forms.map(([, count]) => count));
+  return forms.find(([, count]) => count === most)?.[0] ?? null;
 }
 
 /**
@@ -134,7 +161,7 @@ function submits(element: Element, label: string, link: boolean): boolean {
 export function actionsOf(root: Document | Element, ids: ElementIds): PageAction[] {
   const start = root instanceof Document ? root.documentElement : root;
   const elements = [...rendered(start)];
-  const main = fullest(elements);
+  const main = applicationsForm(elements);
   // In a form that has something of its own to answer: a submit alone in one is the form's beside.
   const isApart = (element: Element) => {
     const form = element.closest('form');
@@ -146,7 +173,7 @@ export function actionsOf(root: Document | Element, ids: ElementIds): PageAction
     // A question's own control (a list asked as a button, a yes or no asked as two) is a field.
     if (isControl(element)) return [];
     if (element.closest(NOT_THE_FORM) !== null || !shown(element)) return [];
-    const label = element instanceof HTMLInputElement ? inputName(element) : nameOf(element);
+    const label = labelOf(element);
     if (label === '') return [];
     const away = link && element.closest(IN_THE_FORM) === null;
     if (away && !MOVES_ON.test(label) && !SENDS.test(label)) return [];
@@ -205,7 +232,7 @@ export function sendingPress(target: EventTarget | null | undefined): boolean {
   if (element === null || !(isButtonLike(element) || isLink(element))) return false;
   // A menu's, a toolbar's or the site's own navigation never sends it, as `actionsOf` has it.
   if (element.closest(NOT_THE_FORM) !== null) return false;
-  const label = element instanceof HTMLInputElement ? inputName(element) : nameOf(element);
+  const label = labelOf(element);
   return label !== '' && submits(element, label, isLink(element) && !isButtonLike(element));
 }
 

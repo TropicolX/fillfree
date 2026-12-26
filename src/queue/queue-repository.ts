@@ -25,6 +25,7 @@ export type Paused = Partial<
     | 'toldOf'
     | 'askedOf'
     | 'leftOf'
+    | 'unreadOf'
   >
 >;
 

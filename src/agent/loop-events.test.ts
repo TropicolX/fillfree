@@ -316,7 +316,7 @@ describe('the agent’s run, as it happens', () => {
   it('stops once for what nothing asked before the start, and answers it when carried on', async () => {
     const asked = [
       { id: 'e2', words: 'Why Northwind?' },
-      { id: 'e4', words: 'What do you hope to learn?' },
+      { id: 'e3', words: 'What do you hope to learn?' },
     ];
     const page = (): AgentPage => ({
       ...application(),
