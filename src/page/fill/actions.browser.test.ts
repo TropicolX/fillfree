@@ -111,9 +111,18 @@ describe('what the agent may press, read', () => {
     for (const words of ['Apply', 'Apply now', 'Click to apply', 'APPLY FOR THIS JOB'])
       expect(applies(asked, words), words).toBe(true);
     expect(applies(asked + ticks)).toBe(true);
-    // A tick or two may be a notice's, and one question a search's.
-    for (const less of ['', ticks, `<label>Place <input></label>`])
-      expect(applies(less)).toBe(false);
+    // A tick or two may be a notice's, and one question a search's, however many controls it has.
+    const radio = `<label><input type="radio" name="moves">Yes</label>`;
+    for (const less of [
+      '',
+      ticks,
+      `<label>Place <input></label>`,
+      `<div role="combobox" aria-label="Place"><input></div>`,
+      radio + radio,
+      `<button type="button" aria-pressed="false">Yes</button>`.repeat(2),
+    ])
+      expect(applies(`<div>${less}</div>`), less).toBe(false);
+    expect(applies(`<fieldset>${radio + radio}</fieldset><label>City <input></label>`)).toBe(true);
     expect(applies(`<label>Place <input></label>${ticks}`)).toBe(true);
     const place = `<label>Place <input></label>`;
     for (const [first, second] of [
