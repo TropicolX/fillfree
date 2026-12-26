@@ -6,6 +6,7 @@ import { line, MarkupPart, PayParts, placesOf, postingOf, type Listed } from './
 import { boardNamesFor, titlesAmong } from './names';
 import type { Board, Posting } from './posting';
 import { offersAt, recruiteeList } from './recruitee';
+import { jobsAt, teamtailorList } from './teamtailor';
 
 const LeverMarkup = {
   description: MarkupPart,
@@ -178,7 +179,7 @@ const ashbyPay = (pay: z.infer<typeof Ashby>['jobs'][number]['compensation']) =>
  * found 18 on Ashby, 14 on Lever, 4 on Greenhouse and none on Workable): where it is, and how to
  * read its answer, which is checked as anything from the network is. A job a board has taken
  * off its list isn't one. Their hosts are among the sites fillfree may use without asking
- * (SPEC 2.7), but Recruitee's, whose lists any page may read.
+ * (SPEC 2.7), but Recruitee's and Teamtailor's, whose lists any page may read.
  */
 const BOARDS: readonly {
   board: Board;
@@ -259,7 +260,10 @@ const BOARDS: readonly {
       })),
   },
   { board: 'recruitee', at: offersAt, read: recruiteeList },
+  { board: 'teamtailor', at: jobsAt, read: teamtailorList },
 ];
+/** The boards an employer is looked for on by its name (`findOnBoards`). */
+const LOOKED_ON: ReadonlySet<Board> = new Set(['ashby', 'lever', 'greenhouse', 'workable']);
 
 /**
  * How long a board has to answer, in milliseconds, before it's taken as not answering: the side
@@ -268,8 +272,8 @@ const BOARDS: readonly {
 const ASK_WAIT = 5000;
 
 /**
- * A board's answer as data, or nothing: no such employer, no answer in time, or one that isn't
- * JSON.
+ * A board's answer as data, or as its text where that's XML, or nothing: no such employer, no
+ * answer in time, or one that's neither.
  */
 export async function ask(address: string, send: typeof fetch, wait = ASK_WAIT): Promise<unknown> {
   try {
@@ -279,7 +283,9 @@ export async function ask(address: string, send: typeof fetch, wait = ASK_WAIT):
       headers: { accept: 'application/json' },
       signal: AbortSignal.timeout(wait),
     });
-    return answer.ok ? ((await answer.json()) as unknown) : undefined;
+    if (!answer.ok) return undefined;
+    const isXml = /\bxml\b/.test(answer.headers.get('content-type') ?? '');
+    return isXml ? await answer.text() : ((await answer.json()) as unknown);
   } catch {
     return undefined;
   }
@@ -358,8 +364,8 @@ const partsOf = (place: string) =>
  * first board that holds the title is the answer. An employer often lists one title a place, so
  * the answer is every posting with that title, or only those in the listing's town when it
  * names one the board has. None when no board answers to the name with that job on it. At most
- * three names and four boards, twelve requests; a sample took under six a company. Recruitee isn't
- * among the four: each board is three more requests for every listing that's on none of them.
+ * three names and four boards, twelve requests; a sample took under six a company. The others
+ * aren't among the four: each board is three more requests for every listing that's on none.
  */
 export async function findOnBoards(
   listing: { company: string; title: string; place?: string },
@@ -369,7 +375,7 @@ export async function findOnBoards(
   const [town = ''] = partsOf(listing.place ?? '');
   for (const name of boardNamesFor(listing.company)) {
     for (const { board, at, read } of BOARDS) {
-      if (board === 'recruitee') continue;
+      if (!LOOKED_ON.has(board)) continue;
       const jobs = read(await ask(at(name), send)) ?? [];
       const same = titlesAmong(
         listing.title,

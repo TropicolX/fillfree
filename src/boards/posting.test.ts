@@ -134,6 +134,37 @@ describe('a posting, from its address', () => {
     expect(postingAt(`${inEnglish}/c/new`)).toEqual({ ...job, applying: true });
   });
 
+  it('reads a Teamtailor job and its application by the job’s ID, whatever its title or language', () => {
+    const job = { board: 'teamtailor', company: 'northwind-freight', job: '4417702' };
+    const site = 'https://northwind-freight.teamtailor.com';
+    for (const page of ['jobs/4417702-fleet-planner', 'jobs/4417702', 'en-GB/jobs/4417702-x-2']) {
+      expect(postingAt(`${site}/${page}?ref=list`), page).toEqual({ ...job, applying: false });
+      expect(postingAt(`${site}/${page}/applications/new`)).toEqual({ ...job, applying: true });
+      expect(postingAt(`${site}/${page}/applications`)).toEqual({ ...job, applying: false });
+    }
+    // One in North America or Australia is a name further.
+    expect(postingAt('https://tidewater.na.teamtailor.com/jobs/12-skipper')).toEqual({
+      board: 'teamtailor',
+      company: 'tidewater.na',
+      job: '12',
+      applying: false,
+    });
+    for (const page of [
+      '',
+      'jobs',
+      'sv/jobs',
+      'jobs/internal/12',
+      'jobs/2nd-mate',
+      'people/12-kim',
+    ]) {
+      expect(postingAt(`${site}/${page}`), page).toEqual({
+        board: 'teamtailor',
+        company: 'northwind-freight',
+        applying: false,
+      });
+    }
+  });
+
   it('reads an employer’s board with no job, as its front page', () => {
     for (const address of ['', 'o', 'l/en', 'api/offers/fleet-planner']) {
       expect(postingAt(`https://northwind-freight.recruitee.com/${address}`), address).toEqual({
@@ -174,6 +205,9 @@ describe('a posting, from its address', () => {
     expect(postingAt('https://app.recruitee.com/o/fleet-planner')).toBeUndefined();
     expect(postingAt('https://careers.northwind.recruitee.com/o/planner')).toBeUndefined();
     expect(postingAt('https://northwind.recruitee.com.example.com/o/planner')).toBeUndefined();
+    for (const host of ['www.', '', 'app.', 'api.na.', 'na.', 'careers.northwind.']) {
+      expect(postingAt(`https://${host}teamtailor.com/jobs/12-skipper`), host).toBeUndefined();
+    }
     expect(postingAt('not an address')).toBeUndefined();
   });
 });
@@ -253,6 +287,9 @@ describe('where a posting is applied to', () => {
     expect(at('https://northwind-freight.recruitee.com/o/fleet-planner')).toBe(
       'https://northwind-freight.recruitee.com/o/fleet-planner/c/new',
     );
+    expect(at('https://tidewater.na.teamtailor.com/jobs/12-skipper')).toBe(
+      'https://tidewater.na.teamtailor.com/jobs/12/applications/new',
+    );
   });
 
   it('is nothing for a board’s front page, or for Workday, whose address can’t be made from its parts', () => {
@@ -322,7 +359,7 @@ describe('a job’s own form', () => {
 });
 
 describe('the boards “Submit for me” sends on', () => {
-  it('are the five whose forms were studied, and not Recruitee or an employer’s own site', () => {
+  it('are the five whose forms were studied, and not the others or an employer’s own site', () => {
     for (const address of [
       'https://job-boards.greenhouse.io/northwindfreight/jobs/4417702',
       `https://jobs.lever.co/brightwater/${JOB}/apply`,
@@ -334,6 +371,7 @@ describe('the boards “Submit for me” sends on', () => {
     }
     for (const address of [
       'https://northwind-freight.recruitee.com/o/fleet-planner/c/new',
+      'https://northwind-freight.teamtailor.com/jobs/4417702/applications/new',
       'https://careers.example.com/jobs/4417702',
     ]) {
       expect(isSentOn(address), address).toBe(false);

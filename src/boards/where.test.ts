@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Posting } from './posting';
+import { feed, feedAnswer, item } from './teamtailor.fixture';
 import { whereIsJob } from './where';
 
 /* Made-up employers' jobs, and answers shaped as each board's public API gives them. */
@@ -18,7 +19,9 @@ function boards(answers: Record<string, unknown>): typeof fetch {
     return Promise.resolve(
       answer === undefined
         ? new Response('Not Found', { status: 404 })
-        : new Response(JSON.stringify(answer)),
+        : typeof answer === 'string'
+          ? feedAnswer(answer)
+          : new Response(JSON.stringify(answer)),
     );
   };
 }
@@ -94,6 +97,29 @@ describe('where a job is posted, from its board', () => {
     expect(await at(bergen, { city: 'Ystad', country: 'Skåne' })).toBeUndefined();
     expect(await at(bergen, { city: 'Ystad' })).toBeUndefined();
     expect(await at()).toBeUndefined();
+  });
+
+  it('reads the country of each of a Teamtailor job’s places, from its feed', async () => {
+    const at = (job: string, places: Parameters<typeof item>[0] = {}) =>
+      whereIsJob(
+        posting('teamtailor', { job }),
+        boards({
+          'https://practice-studio.teamtailor.com/jobs.rss?per_page=1000': feed(
+            [
+              item({ link: 'https://practice-studio.teamtailor.com/jobs/11-deckhand' }),
+              item({ link: 'https://practice-studio.teamtailor.com/jobs/12-pilot', ...places }),
+            ],
+            'practice-studio.teamtailor.com',
+          ),
+        }),
+      );
+    const georgia = ['Batumi', 'Georgia'] as const;
+    expect(await at('12', { places: [georgia, ['Bergen', 'Norway']] })).toEqual(['GE', 'NO']);
+    expect(await at('12', { places: [georgia, ['Anywhere', 'Europe']] })).toBeUndefined();
+    expect(await at('13')).toBeUndefined();
+    expect(await whereIsJob(posting('teamtailor'), boards({}))).toBeUndefined();
+    const front = { board: 'teamtailor', company: 'practice-studio', applying: false } as const;
+    expect(await whereIsJob(front, boards({}))).toBeUndefined();
   });
 
   it('knows nothing where any place names no country, so no question is answered for only some', async () => {

@@ -26,8 +26,8 @@ export type Added =
 
 /**
  * The employer whose jobs page, or one of whose jobs, is at an address on Greenhouse, Lever,
- * Ashby, Workable or Recruitee, where its board answers there. A typed address with no scheme is
- * read as https.
+ * Ashby, Workable, Recruitee or Teamtailor, where its board answers there. A typed address with no
+ * scheme is read as https.
  */
 export async function employerAt(typed: string, send: typeof fetch = fetch): Promise<Added> {
   const words = typed.trim();

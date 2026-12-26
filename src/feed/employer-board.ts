@@ -6,10 +6,10 @@ import { EVERY_20_MINUTES, listingOf, type Source } from './source';
 
 /*
  * An employer's own job board as a source of the feed (SPEC 4.3): its public list of jobs on
- * Greenhouse, Lever, Ashby, Workable or Recruitee, each linked to the employer's own page for it,
- * which is where it's applied to. No key, and no terms beyond the board's own: it's fetched at the
- * feed's pace. The boards' hosts are among the sites fillfree may use (SPEC 2.7), but Recruitee's,
- * whose lists any page may read.
+ * Greenhouse, Lever, Ashby, Workable, Recruitee or Teamtailor, each linked to the employer's own
+ * page for it, which is where it's applied to. No key, and no terms beyond the board's own: it's
+ * fetched at the feed's pace. The boards' hosts are among the sites fillfree may use (SPEC 2.7),
+ * but Recruitee's and Teamtailor's, whose lists any page may read.
  */
 
 /**
@@ -42,7 +42,7 @@ function greenhouseFetcher(name: string, send: typeof fetch) {
 }
 
 /** The boards whose employers' lists the feed reads. Workday has none fillfree reads. */
-export type FeedBoard = 'greenhouse' | 'lever' | 'ashby' | 'workable' | 'recruitee';
+export type FeedBoard = 'greenhouse' | 'lever' | 'ashby' | 'workable' | 'recruitee' | 'teamtailor';
 
 /** Each board's name, as the feed shows it with the jobs from it. */
 const NAMES: Readonly<Record<FeedBoard, string>> = {
@@ -51,11 +51,12 @@ const NAMES: Readonly<Record<FeedBoard, string>> = {
   ashby: 'Ashby',
   workable: 'Workable',
   recruitee: 'Recruitee',
+  teamtailor: 'Teamtailor',
 };
 
 /** An employer whose board the feed reads: the board, its name there, and its name to show. */
 export const Employer = z.object({
-  board: z.enum(['greenhouse', 'lever', 'ashby', 'workable', 'recruitee']),
+  board: z.enum(['greenhouse', 'lever', 'ashby', 'workable', 'recruitee', 'teamtailor']),
   /** The employer's name in the board's addresses: `northwind-freight`, or `Northwind Freight`. */
   name: z.string().regex(/^[^/]{1,100}$/),
   /** The employer's name as the feed shows it: "Northwind Freight". */
@@ -80,6 +81,8 @@ export function pageOf({ board, name, eu }: Employer, job: string): string {
       return `https://apply.workable.com/${company}/j/${id}/`;
     case 'recruitee':
       return `https://${company}.recruitee.com/o/${id}`;
+    case 'teamtailor':
+      return `https://${company}.teamtailor.com/jobs/${id}`;
   }
 }
 

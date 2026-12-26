@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { postingAt } from '../boards/posting';
+import { feed, feedAnswer, item } from '../boards/teamtailor.fixture';
 import { employerBoard } from './employer-board';
 import { heardOn } from '../questions/heard';
 import { sourceName } from './names';
@@ -19,7 +20,9 @@ function network(answers: Record<string, unknown> = {}) {
     return Promise.resolve(
       answer === undefined
         ? new Response('Not Found', { status: 404 })
-        : new Response(JSON.stringify(answer)),
+        : typeof answer === 'string'
+          ? feedAnswer(answer)
+          : new Response(JSON.stringify(answer)),
     );
   };
   return { send, asked };
@@ -204,6 +207,17 @@ const BOARDS = {
       ],
     },
   },
+  teamtailor: {
+    at: 'https://northwind-freight.teamtailor.com/jobs.rss?per_page=1000',
+    answer: feed([
+      item(),
+      item({ link: 'https://northwind-freight.teamtailor.com/jobs/4417703-deckhand', title: ' ' }),
+    ]),
+    page: 'https://northwind-freight.teamtailor.com/jobs/4417702',
+    job: '4417702',
+    facts: { postedAt: Date.UTC(2026, 10, 25, 10, 30), workplace: 'hybrid' },
+    posting: { posting: [{ markup: '<p>Plan the routes.</p>' }] },
+  },
 } as const;
 
 describe('an employer’s own board, as a source of the feed', () => {
@@ -287,13 +301,15 @@ describe('an employer’s own board, as a source of the feed', () => {
 
   it('names each board as the feed shows it, and says it’s an employer’s own page', () => {
     expect(
-      (['greenhouse', 'lever', 'ashby', 'workable', 'recruitee'] as const).map((board) => [
-        employerBoard({ board, ...NORTHWIND }).terms.name,
-        sourceName(board),
-        heardOn(board)?.words.en,
-      ]),
+      (['greenhouse', 'lever', 'ashby', 'workable', 'recruitee', 'teamtailor'] as const).map(
+        (board) => [
+          employerBoard({ board, ...NORTHWIND }).terms.name,
+          sourceName(board),
+          heardOn(board)?.words.en,
+        ],
+      ),
     ).toEqual(
-      ['Greenhouse', 'Lever', 'Ashby', 'Workable', 'Recruitee'].map((name) => [
+      ['Greenhouse', 'Lever', 'Ashby', 'Workable', 'Recruitee', 'Teamtailor'].map((name) => [
         name,
         name,
         'Your careers page',

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PostingPartSchema, partsOf, postingParts, type Markup } from './description';
 import type { Posting } from './posting';
+import { feed, feedAnswer, item } from './teamtailor.fixture';
 
 /* A made-up employer's posting, in answers shaped as each board's public API gives them. */
 
@@ -18,7 +19,9 @@ function boards(answers: Record<string, unknown>): typeof fetch {
     return Promise.resolve(
       answer === undefined
         ? new Response('Not Found', { status: 404 })
-        : new Response(JSON.stringify(answer)),
+        : typeof answer === 'string'
+          ? feedAnswer(answer)
+          : new Response(JSON.stringify(answer)),
     );
   };
 }
@@ -146,6 +149,27 @@ describe('a posting’s words, from its board', () => {
     expect(await answered({ requirements: null })).toEqual([
       { headings: [], lines: ['Night ferries.'] },
     ]);
+  });
+
+  it('reads Teamtailor’s from its employer’s feed, by the job’s ID', async () => {
+    const site = 'coastal-crossings.teamtailor.com';
+    const send = boards({
+      [`https://${site}/jobs.rss?per_page=1000`]: feed(
+        [
+          item({ link: `https://${site}/jobs/11-deckhand` }),
+          item({
+            link: `https://${site}/jobs/12-deck-officer`,
+            description:
+              '&lt;h3&gt;The night run&lt;/h3&gt;&lt;p&gt;Fish &amp;amp; chips.&lt;/p&gt;',
+          }),
+        ],
+        site,
+      ),
+    });
+    expect(await postingParts({ ...posting('teamtailor'), job: '12' }, send)).toEqual([
+      { headings: ['The night run'], lines: ['Fish & chips.'] },
+    ]);
+    expect(await postingParts({ ...posting('teamtailor'), job: '13' }, send)).toBeUndefined();
   });
 
   it('is nothing where the board doesn’t answer, doesn’t know the shape, or isn’t read', async () => {

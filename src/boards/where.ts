@@ -4,6 +4,7 @@ import { namesState } from '../bank/states';
 import { ask } from './lookup';
 import type { Posting } from './posting';
 import { offerAt, recruiteeCountries } from './recruitee';
+import { jobsAt, teamtailorCountries } from './teamtailor';
 
 /*
  * Where a job is posted, as its employer's board says, in countries and regions: for a question
@@ -69,13 +70,25 @@ async function placesOf(posting: Posting, send: typeof fetch): Promise<string[] 
       ).data?.categories;
       return answer?.allLocations ?? (answer?.location == null ? undefined : [answer.location]);
     }
+    // The first two give the countries themselves (`countriesAt`), and the others aren't measured.
     case 'recruitee':
-      return recruiteeCountries(await ask(offerAt(company, id), send));
-    // Workable's and Workday's aren't measured.
+    case 'teamtailor':
     case 'workable':
     case 'workday':
       return undefined;
   }
+}
+
+/** The countries a job is in, by code, on the boards that give each place's apart. */
+async function countriesAt(
+  { board, company: name, job }: Posting,
+  send: typeof fetch,
+): Promise<string[] | undefined> {
+  if (name === undefined || job === undefined) return undefined;
+  const company = encodeURIComponent(name);
+  return board === 'recruitee'
+    ? recruiteeCountries(await ask(offerAt(company, encodeURIComponent(job)), send))
+    : teamtailorCountries(await ask(jobsAt(company), send), job);
 }
 
 /**
@@ -104,11 +117,11 @@ export async function whereIsJob(
   posting: Posting,
   send: typeof fetch = fetch,
 ): Promise<string[] | undefined> {
+  const { board } = posting;
+  if (board === 'recruitee' || board === 'teamtailor') return countriesAt(posting, send);
   const places = (await placesOf(posting, send))?.filter((place) => place.trim() !== '');
   if (places === undefined || places.length === 0) return undefined;
-  // Recruitee's are countries alone, so its "Georgia" is never the state.
-  const { board } = posting;
-  const found = places.map((it) => countriesIn(board === 'recruitee' ? it : afterState(it)));
+  const found = places.map((place) => countriesIn(afterState(place)));
   if (found.some((codes) => codes.length === 0)) return undefined;
   return [...new Set(found.flat())];
 }

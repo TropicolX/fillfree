@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ask, findOnBoards, listAt, listedOn, onItsBoard, readList } from './lookup';
+import { feed, item } from './teamtailor.fixture';
 
 /* Made-up employers, and answers shaped as each board's public API gives them. */
 
@@ -191,11 +192,12 @@ describe('finding a listing on the employers’ boards', () => {
     );
   });
 
-  it('guesses at no employer’s name on Recruitee', async () => {
+  it('guesses at no employer’s name on Recruitee or Teamtailor', async () => {
     const { send, asked } = boards({
       'https://brightwater.recruitee.com/api/offers/': {
         offers: [{ slug: 'fleet-planner', title: 'Fleet Planner' }],
       },
+      'https://brightwater.teamtailor.com/jobs.rss?per_page=1000': feed([item()]),
     });
     expect(await findOnBoards({ company: 'Brightwater', title: 'Fleet Planner' }, send)).toEqual(
       [],
