@@ -345,6 +345,36 @@ describe('the job board on the Jobs page', () => {
     expect(location.hash).toBe('#/jobs?moving=either&order=newest');
   });
 
+  it('says on a row and its page what its posting does of a visa and moving, checked where it offers any', async () => {
+    await settings.set('boardPlaces', ['SE', 'DE']);
+    await settings.set('workIn', ['SE']);
+    const inKiel = { places: ['Kiel'], countries: ['DE'] };
+    await kept(2000, {
+      SE: [job('1', { visa: 'yes', relocation: true }), job('2', { visa: 'no' })],
+      DE: [job('3', { ...inKiel, visa: 'no' }), job('4', inKiel)],
+    });
+    history.replaceState(null, '', '#/jobs?order=newest');
+    show();
+
+    await expect.element(row(3)).toBeVisible();
+    const said = (at: number) => row(at).getByText(/visa/).elements();
+    const check = (at: number) => said(at)[0]?.closest('p')?.querySelector('svg');
+    expect(said(0).map(({ textContent }) => textContent)).toEqual([
+      'Sponsors a visa, helps with moving',
+    ]);
+    expect(check(0)).not.toBeNull();
+    // They can work in Sweden, so it's no matter to them; its own page says it.
+    expect(said(1)).toEqual([]);
+    expect(said(2).map(({ textContent }) => textContent)).toEqual(['Doesn’t sponsor a visa']);
+    expect(check(2)).toBeNull();
+    expect(said(3)).toEqual([]);
+
+    await open('Software Engineer 2');
+    await expect
+      .element(page.getByRole('article').getByText(/Doesn’t sponsor a visa/))
+      .toMatchTextContent(/^Posted today.*Doesn’t sponsor a visa$/);
+  });
+
   it('offers no filter for visas and moving where no posting says, unless the address asks', async () => {
     await settings.set('boardPlaces', ['SE']);
     await kept(2000, { SE: [job('1')] });

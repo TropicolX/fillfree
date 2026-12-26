@@ -1,5 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { STRONG_FIT, WEAK_FIT } from '../../jobs/fit/fit';
+import type { BoardFacts } from '../../job-board/job';
+import type { ListedJob } from '../../job-board/listed';
 import type { Job } from '../../jobs/job';
 import type { QueueItem } from '../../queue/item';
 import { type Card, STAGE_NAMES } from '../applications/board';
@@ -18,7 +20,7 @@ import ways from '../../ui/components/row-ways.module.css';
 import styles from './feed.module.css';
 import { useWindowed } from './window';
 import { DOT } from '../../lib/text';
-import { payShort, postedWords } from './job-words';
+import { movingOnRow, payShort, postedWords } from './job-words';
 
 /*
  * The feed's jobs as a list (SPEC 4.3): the job's fit against the profile in use, where
@@ -30,6 +32,8 @@ import { payShort, postedWords } from './job-words';
  * (DESIGN 7, "The best job set as the best job"). What a press changes about them moves
  * (DESIGN 5.4, "The jobs list moves with its search").
  */
+
+const NOWHERE_KNOWN: readonly string[] = [];
 
 /** No scores, where there's no profile to measure against. */
 const NO_SCORES = () => () => undefined;
@@ -48,15 +52,38 @@ function heights(): { row: number; more: number } {
   return { row, more: read('--feed-best', 144) + read('--space-2', 8) - row };
 }
 
+/** The check before what speaks for a job. */
+function Check({ className }: { className: string | undefined }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M5 12.5l4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/**
+ * What a job's posting says of a visa and moving, on a line of its own under who and where, as so
+ * few do: checked where it offers something, and muted where all it says is no.
+ */
+function Moving({ said, theirs }: { said: BoardFacts | undefined; theirs: readonly string[] }) {
+  const words = movingOnRow(said, theirs);
+  if (words === '') return null;
+  const offers = said?.visa === 'yes' || said?.relocation === true;
+  return (
+    <p className={styles['moving']} data-offers={offers || undefined}>
+      {offers && <Check className={styles['movingMark']} />}
+      <span>{words}</span>
+    </p>
+  );
+}
+
 /** Why the best job fits, in one line on its card, with a check before it as its page has. */
 function Why({ fits }: { fits: readonly FitPoint[] }) {
   const point = whyFits(fits);
   if (point === undefined) return null;
   return (
     <p className={styles['why']}>
-      <svg className={styles['whyMark']} viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M5 12.5l4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
+      <Check className={styles['whyMark']} />
       <span>
         <MarkedPoint point={point} />
       </span>
@@ -94,6 +121,7 @@ function Standing({ children }: { children: ReactNode }) {
 
 export function FeedList({
   jobs,
+  theirs = NOWHERE_KNOWN,
   isNew,
   readAt,
   find,
@@ -109,7 +137,9 @@ export function FeedList({
   focusOn,
   onFocused,
 }: {
-  jobs: readonly Job[];
+  jobs: readonly ListedJob[];
+  /** The countries they can work in as they are, as far as is known. */
+  theirs?: readonly string[];
   /** Whether a job came since the person's last look, and so says "New". None do without it. */
   isNew?: ((job: Job) => boolean) | undefined;
   /** When the jobs were read, that each one's age is counted back from. */
@@ -233,6 +263,7 @@ export function FeedList({
                   <FoundOn job={job} />
                 </span>
               </p>
+              <Moving said={job.said} theirs={theirs} />
               {/* Beside an open job, the pane says all that fits. */}
               {isBest && !picking && <Why fits={scores?.whyOf(job.id) ?? []} />}
             </div>
