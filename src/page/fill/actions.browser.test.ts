@@ -769,6 +769,81 @@ describe('the way on from a form, once every card is done (DESIGN 7)', () => {
       expect(wayOnOf(`${chat}<main>${asked}<button>${words}</button></main>`)).toBe(words);
   });
 
+  it('is nothing where an “Apply” may be the one, never a “Next” or a “Continue” elsewhere on the page', () => {
+    const asked = `<label>Name <input></label><label>City <input></label>`;
+    for (const words of ['Apply', 'Apply now', 'Click to apply'])
+      for (const beside of [
+        `<section><p>Jobs like it</p><button>Next</button></section>`,
+        `<div>We use cookies<button>Continue</button></div>`,
+        `<button>Submit</button>`,
+      ]) {
+        const application = `<main>${asked}<button>${words}</button></main>`;
+        expect(wayOnOf(application + beside), words).toBeUndefined();
+        expect(wayOnOf(beside + application), words).toBeUndefined();
+        expect(wayOnOf(application), words).toBeUndefined();
+      }
+    // One that goes with a question of its own, as a list of jobs' filter has, isn't it.
+    const filter = `<section><label>Place <input></label><button>Apply</button></section>`;
+    expect(wayOnOf(`<main>${asked}<button>Next</button></main>${filter}`)).toBe('Next');
+    // Nor is the site's own.
+    const site = `<header><button>Apply</button></header>`;
+    expect(wayOnOf(`${site}<main>${asked}<button>Next</button></main>`)).toBe('Next');
+  });
+
+  it('is found beside a tick or a field no one sees, as a submit is often drawn', () => {
+    const asked = `<div><label>Name <input></label></div><div><label>City <input></label></div>`;
+    const agree = `<label><input type="checkbox"> I agree</label>`;
+    for (const beside of [
+      agree,
+      `${agree}<label><input type="checkbox"> Write to me</label>`,
+      `<textarea name="check" style="display: none"></textarea>`,
+      `<input name="site" style="display: none">`,
+    ]) {
+      const foot = `<div>${beside}<button>Submit</button></div>`;
+      expect(wayOnOf(`<main>${asked}${foot}</main>`), beside).toBe('Submit');
+      // One question, and all it asks beside it.
+      expect(wayOnOf(`<main><label>Why us? <input></label>${foot}</main>`), beside).toBe('Submit');
+    }
+    // A newsletter's own stays its own beside an application of nothing but ticks.
+    expect(
+      wayOnOf(
+        `<main><p>${agree}</p><p>${agree}</p><button>Weiter</button></main>
+        <aside><label>Email <input></label><button>Submit</button></aside>`,
+      ),
+    ).toBeUndefined();
+    // What a notice of cookies asks is no more that the page asks.
+    expect(
+      wayOnOf(
+        `<main><div><label>Why us? <input></label><button>Submit</button></div></main>
+        <div role="dialog">Cookies ${agree}${agree}<button>Save choices</button></div>`,
+      ),
+    ).toBe('Submit');
+  });
+
+  it('is the one named to the form from outside it, whatever it says', () => {
+    // Each on a page of its own, as the button finds its form by its ID.
+    const named = (own: string, beside = '') => {
+      document.body.replaceChildren();
+      return wayOnOf(
+        `<form id="own"><label>Name <input></label><label>City <input></label></form>${own}${beside}`,
+      );
+    };
+    for (const words of ['Submit', 'Apply', 'Finish', 'Next', 'Apply now', 'Bewerben'])
+      expect(named(`<button form="own">${words}</button>`), words).toBe(words);
+    // Beside another of the form's, the one that says it sends.
+    for (const words of ['Submit', 'Apply', 'Finish', 'Complete'])
+      expect(
+        named(`<button form="own">${words}</button><button form="own">Save draft</button>`),
+        words,
+      ).toBe(words);
+    expect(
+      named(`<button form="own">Bewerben</button><button form="own">Speichern</button>`),
+    ).toBeUndefined();
+    // Beside one that's loose, and one that isn't named to it is never it.
+    expect(named(`<button form="own">Submit</button>`, `<button>Next</button>`)).toBe('Submit');
+    expect(named('', `<button>Submit</button>`)).toBeUndefined();
+  });
+
   it('is the page’s only “Submit”, whatever search of its own the site has', () => {
     const search = `<form role="search"><input aria-label="Search"><button>Go</button></form>`;
     const review = `<main><p>Look it over</p><button>Submit</button></main>`;

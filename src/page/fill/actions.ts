@@ -290,6 +290,7 @@ interface Way {
 
 const isHeld = ({ element }: Way) => around(element, IN_THE_FORM) !== null;
 const goesOn = ({ action }: Way) => A_STEP_ON.test(action.label);
+const applies = ({ action }: Way) => APPLIES.test(action.label);
 /**
  * Whether all it says is that it sends the application, as nothing beside one does. A help page's
  * "How do I submit my application?" and another job's "Submit a general application" say more.
@@ -303,25 +304,47 @@ const tells = (way: Way) =>
   goesOn(way) || /\b(submit|finish|complete|apply|application)\b/i.test(way.action.label);
 
 /**
- * The buttons of an application that's in no form, as Ashby's and Workday's are, where none in one
- * says it's an application's. One that names it is known by that alone. One that says only "Submit"
- * or "Next" is known where the page has no form it could be in, the site's own aside, and no other
- * that says so, as a list of jobs has a "Next" too. Never by a question of its own, as a
- * newsletter's is, where the page asks more.
+ * Whether a button goes with one question, as a newsletter's or a code's does, where the page asks
+ * more. A tick beside it doesn't count, as a submit is often drawn beside the one that agrees.
+ */
+function goesWithOne(element: Element, asked: readonly Element[]): boolean {
+  let box = element.parentElement;
+  for (let up = 0; up < BOX_UP && box !== null; up += 1, box = box.parentElement) {
+    const inBox = new Set(rendered(box));
+    const its = asked.filter((control) => inBox.has(control));
+    const written = its.filter((control) => !isTick(control)).length;
+    if (written > 0) return written === 1 && its.length < asked.length;
+  }
+  return false;
+}
+
+/**
+ * The buttons of an application that's in no form, as Ashby's and Workday's are, or named to its
+ * form from outside it, where none in one says it's an application's. One that says it sends an
+ * application is known by that alone. One that says only "Submit" or "Next" is known where the
+ * page has no form it could be in, the site's own aside, and no other that says so, as a list of
+ * jobs has a "Next" too. "Apply" counts as another, as it may be the submit or open a form.
  */
 function inNoForm(root: Document | Element, ways: readonly Way[]): readonly Way[] {
   const named = ways.filter(namesIt);
   if (named.length > 0) return named;
   if (ways.some((way) => isHeld(way) && !inTheSites(way.element))) return [];
   const elements = [...rendered(root instanceof Document ? root.documentElement : root)];
-  const form = applicationsForm(elements, noticesOn(elements));
-  if (form !== null && !inTheSites(form)) return [];
-  const asked = elements.filter((each) => isControl(each) && !inTheSites(each) && shown(each));
+  const isNoticed = noticesOn(elements);
+  const form = applicationsForm(elements, isNoticed);
+  const onlySends = ({ action }: Way) => /^(submit|finish|complete|apply)$/i.test(action.label);
+  if (form !== null && !inTheSites(form)) {
+    const its = ways.filter(({ element }) => (element as HTMLButtonElement).form === form);
+    return its.length === 1 ? its : its.filter(onlySends);
+  }
+  const asked = elements.filter(
+    (each) => isControl(each) && !isNoticed(each) && !inTheSites(each) && shown(each),
+  );
   const only = ways.filter((way) => {
-    if (!goesOn(way) && !/^(submit|finish|complete)$/i.test(way.action.label)) return false;
-    return !inTheSites(way.element) && !(asked.length > 1 && partOfAQuestion(way.element));
+    if (!goesOn(way) && !onlySends(way) && !applies(way)) return false;
+    return !inTheSites(way.element) && !goesWithOne(way.element, asked);
   });
-  return only.length === 1 ? only : [];
+  return only.length === 1 && !only.some(applies) ? only : [];
 }
 
 /**
@@ -337,7 +360,8 @@ export function wayOn(root: Document | Element, ids: ElementIds): PageAction | u
   const ways = actionsOf(root, ids).flatMap((action): Way[] => {
     const element = ids.elementOf(action.id);
     if (action.role !== 'button' || action.apart === true || element === undefined) return [];
-    return action.submits || A_STEP_ON.test(action.label) ? [{ action, element }] : [];
+    const way = { action, element };
+    return action.submits || goesOn(way) || applies(way) ? [way] : [];
   });
   const held = ways.filter(isHeld);
   const loose = held.some(tells) ? [] : inNoForm(root, ways);
