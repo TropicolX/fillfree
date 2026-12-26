@@ -17,7 +17,7 @@ function* from(element: Element): Generator<Element> {
   yield* rendered(element.shadowRoot ?? element);
 }
 
-/** The box an element is in, as `rendered` lists them: the slot it's shown in, or its shadow's host. */
+/** The box round an element, as `rendered` lists them: the slot it's shown in, or its host. */
 function above(element: Element): Element | null {
   const root = element.getRootNode();
   const host = root instanceof ShadowRoot ? root.host : null;
