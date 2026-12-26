@@ -1,9 +1,18 @@
+// eslint-disable-next-line no-restricted-imports -- the one place that hands it an async function
 import { liveQuery } from 'dexie';
 
 /*
  * A value read from fillfree's database and kept up to date as what it's read from changes, for
  * a dashboard page to show as the background works: the rail's new-jobs count, and the queue.
  */
+
+/**
+ * Reads `query` now, and again each time what it read changes. Dexie follows a function's awaits
+ * only where the function itself is async: given a plain one that returns a promise, it loses its
+ * place at the first of them, and that of a save going on beside it. The save's write then lands
+ * outside its own transaction, which says it failed though the write was kept.
+ */
+export const readLive = <T>(query: () => Promise<T>) => liveQuery(async () => query());
 
 /** A value kept read, for `useSyncExternalStore`. */
 export interface Live<T> {
@@ -34,7 +43,7 @@ export function live<T>(
   let value = initial;
   let readOnce = false;
   const listeners = new Set<() => void>();
-  const read = liveQuery(query);
+  const read = readLive(query);
   let watching: { unsubscribe: () => void } | undefined;
   const watch = () => {
     watching = read.subscribe({

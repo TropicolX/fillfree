@@ -1,6 +1,6 @@
-import { liveQuery } from 'dexie';
 import { useEffect, useState } from 'react';
 import type { Why } from '../../tracker/record';
+import { readLive } from '../live';
 import type { KeptJob, Saved, SavedJob, Saving } from './saving';
 
 /** A job open beside the panel: its tab, the frame it's read in, and its address. */
@@ -100,7 +100,7 @@ export function useSaveJob(
     const found = (kept: KeptJob | null) => {
       if (current) setState((was) => (was.key === key ? { ...was, kept } : was));
     };
-    const watching = liveQuery(() => saving.keptAt(address)).subscribe({
+    const watching = readLive(() => saving.keptAt(address)).subscribe({
       next: (kept) => {
         found(kept ?? null);
       },

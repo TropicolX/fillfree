@@ -69,6 +69,13 @@ export default defineConfig(
         'error',
         {
           patterns: [{ group: ['node:*'], message: 'Node modules do not exist in the extension.' }],
+          paths: [
+            {
+              name: 'dexie',
+              importNames: ['liveQuery'],
+              message: 'Use readLive (src/app/live.ts): it can’t break a save beside it.',
+            },
+          ],
         },
       ],
       // Colours, type and spacing come from tokens.css (SPEC 5); lint/token-rules.test.ts proves it.
