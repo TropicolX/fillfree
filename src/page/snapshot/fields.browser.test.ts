@@ -375,6 +375,73 @@ describe('reading a form as fields', () => {
     ]);
   });
 
+  it('reads the files a site has moved beside a file input', () => {
+    // Personio's list, then Teamtailor's, as measured live, in made-up words. In both the input is
+    // a new one, for the next file.
+    const remove = '<button aria-label="Remove">×</button>';
+    const root = page(`
+      <div role="group" aria-labelledby="papers">
+        <div id="papers">Your papers</div>
+        <div>
+          <div role="list">
+            <div role="listitem"><span>Sea chart, 2026.PDF</span>${remove}</div>
+            <div role="listitem"><span>boat.licence.docx</span>${remove}</div>
+          </div>
+          <button type="button">Add file</button><input type="file" style="display: none">
+        </div>
+      </div>
+      <div>
+        <label for="resume">Upload resume</label>
+        <div><span>Drop a file here</span><input type="file" id="resume"></div>
+        <div>
+          <b><a href="javascript:void(0)">alex-rivera.pdf</a></b>${remove}
+          <input type="text" style="display: none">
+        </div>
+        <button type="button">Upload more</button>
+      </div>`);
+
+    expect(snapshotOf(root, new ElementIds()).map(({ value }) => value)).toEqual([
+      ['Sea chart, 2026.PDF', 'boat.licence.docx'],
+      ['alex-rivera.pdf'],
+    ]);
+  });
+
+  it('takes no other words by a file input for a file', () => {
+    const remove = '<button aria-label="Remove">×</button>';
+    const upload = (beside: string) =>
+      `<div>${beside}<div><button type="button">Add file</button><input type="file"></div></div>`;
+    const root = page(`
+      ${upload('')}
+      ${upload(`<p>Accepted: .doc, .pdf${remove}</p><p><b>Accepted: .doc, .pdf</b>${remove}</p>`)}
+      ${upload(`<p><b>papers/yours.pdf</b>${remove}</p><p><b>yours.pdf, please</b>${remove}</p>`)}
+      ${upload('<p>yours.pdf</p>')}
+      ${upload(`<p><a href="https://harbour.example/form"><b>Boat form.docx</b></a>${remove}</p>`)}
+      ${upload(`<p style="display: none"><b>hidden.pdf</b>${remove}</p>`)}
+      <section><p><b>whose.pdf</b>${remove}</p>${upload('')}${upload('')}</section>
+      <form><p><b>notes.pdf</b>${remove}</p><input type="file"></form>`);
+
+    expect(snapshotOf(root, new ElementIds()).map(({ value }) => value)).toEqual(
+      Array.from({ length: 9 }, () => []),
+    );
+  });
+
+  it('takes a file’s name for none it holds on a page with no button', () => {
+    const root = page('<div><p>yours.pdf</p><input type="file"></div>');
+
+    expect(snapshotOf(root, new ElementIds())).toMatchObject([{ value: [] }]);
+  });
+
+  it('reads the file a file input holds itself, however the site lists it', () => {
+    const root = page(`
+      <div><p><b>Sea ch….pdf</b><button>Remove</button></p><input type="file"></div>`);
+    const chosen = new DataTransfer();
+    chosen.items.add(new File([''], 'Sea chart.pdf'));
+    const input = root.querySelector('input');
+    if (input !== null) input.files = chosen.files;
+
+    expect(snapshotOf(root, new ElementIds())).toMatchObject([{ value: ['Sea chart.pdf'] }]);
+  });
+
   it('keeps the button’s words for a file input whose group asks for more, or draws no name', () => {
     const upload = (words: string) =>
       `<div><button type="button">${words}</button><input type="file" style="display: none"></div>`;
