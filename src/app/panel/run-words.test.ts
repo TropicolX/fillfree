@@ -157,7 +157,7 @@ describe('what a form leaves for the person', () => {
         field: field('Mobile', { kind: 'tel', value: '+47' }),
         topic: 'phone',
         by: 'person',
-        why: 'no-fit',
+        why: 'no-code',
       },
       { field: field('Resume/CV', { kind: 'file' }), topic: 'resume', by: 'upload' },
       {

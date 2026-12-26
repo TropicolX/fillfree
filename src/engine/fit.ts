@@ -126,7 +126,7 @@ export const isPlaceholder = (option: FieldOption) =>
  * "Phone (with country code)". Any other counts as the code's own box, which is left as it is.
  */
 const A_CODE =
-  /\b(\w*(code|kode?|vorwahl|netnummer)|land(en)?nummer|prefix\w*|prefijo|prefisso|indicati\w+)\b/;
+  /\b(\w*(code|kode?|vorwahl|netnummer)|codigo|codice|land(en)?nummer|prefix\w*|prefijo|prefisso|indicati\w+)\b/;
 const WITH_A_CODE = /\b(with|incl\w*|inkl\w*|mit|avec|con|com|med|met)\b/;
 const asksForACode = (label: string): boolean => {
   const said = plain(label);
@@ -147,6 +147,13 @@ export const codeAlone = ({ kind, label, value, limits }: Field): string | undef
   limits.autocomplete?.includes('country-code') !== true
     ? value.trim()
     : undefined;
+
+/**
+ * Whether a number leaves out the calling code its box starts on. It would be read as another
+ * country's there: which country it's in is the person's to say.
+ */
+export const lacksItsCode = (field: Field, number: string): boolean =>
+  codeAlone(field) !== undefined && !/^\(?\s*\+\s*\d/.test(number.trim());
 
 /**
  * Whether a field holds something already: words, a tick, or a choice that's more than "Select…"
@@ -237,9 +244,7 @@ export function fit(field: Field, value: string): Fit | undefined {
   const text = value.trim();
   if (field.locked || text === '') return undefined;
   if (TEXT_KINDS.has(field.kind)) {
-    // Where the box starts on a calling code, a number without one of its own would be read as
-    // another country's: which country it's in is the person's to say.
-    if (codeAlone(field) !== undefined && !/^\(?\s*\+\s*\d/.test(text)) return undefined;
+    if (lacksItsCode(field, text)) return undefined;
     // A date goes in as the box's placeholder writes one, where it says.
     const written =
       field.limits.format === undefined ? undefined : asFormatted(text, field.limits.format);

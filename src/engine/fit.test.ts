@@ -233,6 +233,7 @@ describe('a phone’s box that starts on a calling code', () => {
       'Phone number, including the code',
       'Telefonnummer mit Ländervorwahl',
       'Numéro de téléphone (avec indicatif)',
+      'Teléfono (con código de país)',
     ]) {
       expect([label, holdsValue(phone('+47', { label }))]).toEqual([label, false]);
     }
@@ -255,6 +256,8 @@ describe('a phone’s box that starts on a calling code', () => {
       'Ländervorwahl',
       'Indicatif',
       'Prefijo telefónico',
+      'Código de país',
+      'Codice paese',
       'Landskod',
     ]) {
       expect([label, holdsValue(phone('+47', { label }))]).toEqual([label, true]);

@@ -18,7 +18,7 @@ import {
   entryWords,
   type Entry,
 } from './entries';
-import { dialFit, fit, holdsValue, type Fit } from './fit';
+import { dialFit, fit, holdsValue, lacksItsCode, type Fit } from './fit';
 import { profileValue } from './profile-values';
 import { keptWords } from './kept-words';
 import { savedFit } from './saved-fit';
@@ -97,9 +97,10 @@ type Outcome =
   | { by: 'code'; from: 'profile' | 'saved' | 'job'; fit: Fit; kept?: KeptFrom }
   /**
    * The person answers it: a never-guessed question with no saved answer for it (SPEC 2.4), a
-   * value the profile doesn't hold, or one the field can't take.
+   * value the profile doesn't hold, or one the field can't take, as a phone's box that starts on
+   * a calling code can't take a number with none (`no-code`).
    */
-  | { by: 'person'; why: 'never-guessed' | 'missing' | 'no-fit' }
+  | { by: 'person'; why: 'never-guessed' | 'missing' | 'no-fit' | 'no-code' }
   /**
    * The person does it: an assessment, a take-home task, a timed test or an answer to record (SPEC
    * 2.4: "fillfree doesn't do them, and hands them to the person"). Nothing of fillfree's goes in:
@@ -245,7 +246,10 @@ function ownStep(field: Field, answers: Answers): Step {
       : topic === 'school'
         ? fitSchool(field, value.value)
         : fit(field, value.value);
-  if (fitted === undefined) return { field, topic, by: 'person', why: 'no-fit' };
+  if (fitted === undefined) {
+    const why = lacksItsCode(field, value.value) ? 'no-code' : 'no-fit';
+    return { field, topic, by: 'person', why };
+  }
   // A place typed into a list of the site's own goes with its parts, to be picked by them.
   const place =
     fitted.kind === 'text' && field.kind === 'combobox' && value.place !== undefined
