@@ -1,5 +1,5 @@
 import type { Listed } from '../../src/boards/listed';
-import { listAt, readList } from '../../src/boards/lookup';
+import { listAt, readList, restAt, withRest } from '../../src/boards/lookup';
 import { shownName } from '../../src/feed/add-employer';
 import type { Employer } from '../../src/feed/employer-board';
 import type { BoardJob, Where } from '../../src/job-board/job';
@@ -93,13 +93,32 @@ export interface Collected {
 }
 
 /**
+ * An employer's jobs, each with its posting where the board has that in a list of its own
+ * (`restAt`), which is asked for only where a software job is without one. Nothing where that list
+ * doesn't come: what was known of the job the last time says more than the job alone.
+ */
+async function withPostings(
+  { board, name }: OnBoard,
+  listed: readonly Listed[],
+  ask: Ask,
+): Promise<readonly Listed[] | undefined> {
+  const software = listed.filter(({ title }) => isSoftware(title));
+  const at = restAt(board, name, software);
+  if (at === undefined) return listed;
+  const answer = await ask(at);
+  const rest = answer.kind === 'answered' ? readList(board, answer.data) : undefined;
+  return rest && withRest(listed, rest);
+}
+
+/**
  * An employer's software jobs from its board, and what the employer is called where its list says,
  * or why there's none to give.
  */
 async function read(
-  { board, name, eu, company }: OnBoard & { company?: string | undefined },
+  employer: OnBoard & { company?: string | undefined },
   ask: Ask,
 ): Promise<{ jobs: BoardJob[]; said: string | undefined } | Exclude<Answer, { kind: 'answered' }>> {
+  const { board, name, eu, company } = employer;
   const at = listAt(board, name, eu === true);
   if (at === undefined) return { kind: 'failed', why: 'no list to ask for' };
   // Greenhouse gives a job's posting and its offices only when asked.
@@ -107,8 +126,10 @@ async function read(
   if (answer.kind !== 'answered') return answer;
   const listed = readList(board, answer.data);
   if (listed === undefined) return { kind: 'failed', why: 'a list in another shape' };
+  const whole = await withPostings(employer, listed, ask);
+  if (whole === undefined) return { kind: 'failed', why: 'no postings' };
   const said = namedInList(answer.data);
-  return { jobs: softwareJobs(listed, said ?? company ?? shownName(name)), said };
+  return { jobs: softwareJobs(whole, said ?? company ?? shownName(name)), said };
 }
 
 /** A board's jobs as they are now, each with when it was first read there. */

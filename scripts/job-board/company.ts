@@ -6,8 +6,8 @@ import type { OnBoard } from './collect';
 /*
  * What an employer is called. An address has only its board's name for it, "northwind-1", and each
  * board says the real one somewhere: Greenhouse and Recruitee on every job, and Workable and
- * Teamtailor once, in the list that's read anyway, and Ashby and Lever only in the title of the
- * employer's page.
+ * Teamtailor once, in the list that's read anyway, and Ashby, Lever and Personio only in the title
+ * of the employer's page.
  */
 
 const Theirs = z.array(z.object({ company_name: z.string().nullish() })).nullish();
@@ -33,12 +33,19 @@ export function namedInList(data: unknown): string | undefined {
 /** The page whose title names an employer, on the boards whose list doesn't. */
 export function pageNaming({ board, name, eu }: OnBoard): string | undefined {
   if (board === 'ashby') return `https://jobs.ashbyhq.com/${encodeURIComponent(name)}`;
+  if (board === 'personio') {
+    return `https://${encodeURIComponent(name)}.jobs.personio.de/?language=en`;
+  }
   if (board !== 'lever') return undefined;
   return `https://jobs${eu === true ? '.eu' : ''}.lever.co/${encodeURIComponent(name)}`;
 }
 
-/** What that page calls it: Ashby's title is "Northwind Jobs", and Lever's "Northwind". */
+/**
+ * What that page calls it: Ashby's title is "Northwind Jobs", Personio's "Jobs at Northwind", and
+ * Lever's "Northwind".
+ */
 export function namedOnPage(board: OnBoard['board'], page: string): string | undefined {
   const title = plainWords(/<title[^>]*>([^<]*)</i.exec(page)?.[1] ?? '');
-  return cleaned(board === 'ashby' ? title.replace(/\s*Jobs$/, '') : title);
+  if (board === 'ashby') return cleaned(title.replace(/\s*Jobs$/, ''));
+  return cleaned(board === 'personio' ? title.replace(/^Jobs at(\s+|$)/, '') : title);
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { position, positions } from '../../src/boards/personio.fixture';
 import { feed, item } from '../../src/boards/teamtailor.fixture';
 import type { Employer } from '../../src/feed/employer-board';
 import type { Answer, Ask } from './ask';
@@ -250,6 +251,67 @@ describe('collect', () => {
       },
     ]);
     expect([...now.companies]).toEqual([['teamtailor:northwind-freight', 'Northwind Freight']]);
+  });
+
+  describe('on Personio', () => {
+    const KELPLINE = { board: 'personio', name: 'kelpline-ports' } as const;
+    const KEY = 'personio:kelpline-ports';
+    const inEnglish = 'https://kelpline-ports.jobs.personio.de/xml?language=en';
+    const asWritten = 'https://kelpline-ports.jobs.personio.de/xml';
+    const asksFor = (term: string): [string, string][] => [['Requirements', `<p>${term}</p>`]];
+    const developer = { id: '7', name: 'Backend Developer' };
+    const tester = { id: '8', name: 'QA Engineer' };
+    const planner = position({ id: '9', parts: [] });
+
+    it('reads the postings in English, and those with none as they’re written', async () => {
+      const ask = answering({
+        [inEnglish]: list(
+          positions([
+            position({ ...developer, parts: asksFor('Kotlin') }),
+            position({ ...tester, parts: [] }),
+            planner,
+          ]),
+        ),
+        [asWritten]: list(
+          positions([
+            position({ ...developer, parts: asksFor('Python') }),
+            position({ ...tester, parts: asksFor('Cypress') }),
+          ]),
+        ),
+      });
+      const { held } = await collect([KELPLINE], new Map(), ask, NOW);
+      expect(held.get(KEY)?.jobs).toMatchObject([
+        { job: '7', title: 'Backend Developer', asks: { terms: [{ key: 'kotlin' }] } },
+        { job: '8', title: 'QA Engineer', asks: { terms: [{ key: 'cypress' }] } },
+      ]);
+    });
+
+    it('asks for them once where only jobs that aren’t in software have none', async () => {
+      const posted = position({ ...developer, parts: asksFor('Kotlin') });
+      const ask = answering({ [inEnglish]: list(positions([posted, planner])) });
+      const { held } = await collect([KELPLINE], new Map(), ask, NOW);
+      expect(held.get(KEY)?.jobs).toHaveLength(1);
+      expect(ask.mock.calls).toEqual([[inEnglish]]);
+    });
+
+    it.each([
+      ['doesn’t come', FAILED],
+      ['is gone', { kind: 'gone' }],
+      ['isn’t one', list('<html></html>')],
+    ] satisfies [string, Answer][])(
+      'keeps what it held where the list as written %s',
+      async (_, second) => {
+        const before = new Map([[KEY, { readAt: NOW - HOUR, jobs: [] }]]);
+        const ask = answering({
+          [inEnglish]: list(positions([position({ ...tester, parts: [] })])),
+          [asWritten]: second,
+        });
+        const { held, gone, failed } = await collect([KELPLINE], before, ask, NOW);
+        expect(held).toEqual(before);
+        expect(gone).toEqual([]);
+        expect([...failed]).toEqual([[KEY, 'no postings']]);
+      },
+    );
   });
 
   it('leaves an employer’s own name out of what its jobs ask, by what it’s known as', async () => {

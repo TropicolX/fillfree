@@ -133,6 +133,24 @@ describe('employersIn', () => {
     ]);
   });
 
+  it('names Personio’s once, whichever of its two sites their pages are on', async () => {
+    const { send } = index([
+      BEFORE,
+      row('https://kelpline-ports.jobs.personio.com/job/2904417?language=en'),
+      row('https://tidewater.jobs.personio.com/'),
+      row('https://harbour.recruitee.com/'),
+      row('https://brightwater.jobs.personio.de/job/7'),
+      row('https://kelpline-ports.jobs.personio.de/search.json'),
+      row('https://www.personio.de/preise/'),
+    ]);
+    expect(await employersIn(CRAWL, send)).toEqual([
+      { board: 'personio', name: 'kelpline-ports' },
+      { board: 'personio', name: 'tidewater' },
+      { board: 'recruitee', name: 'harbour' },
+      { board: 'personio', name: 'brightwater' },
+    ]);
+  });
+
   it('leaves out pages that weren’t there, and pages that name nobody', async () => {
     const { send } = index([
       row('https://jobs.ashbyhq.com/gone', '404'),

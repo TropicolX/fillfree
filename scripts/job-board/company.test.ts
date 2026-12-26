@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { position, positions } from '../../src/boards/personio.fixture';
 import { feed, item } from '../../src/boards/teamtailor.fixture';
 import { namedInList, namedOnPage, pageNaming } from './company';
 
@@ -13,9 +14,10 @@ describe('namedInList', () => {
     expect(namedInList('<html></html>')).toBeUndefined();
   });
 
-  it('is on neither Ashby’s nor Lever’s', () => {
+  it('is on none of Ashby’s, Lever’s and Personio’s', () => {
     expect(namedInList({ apiVersion: '1', jobs: [{ title: 'Skipper' }] })).toBeUndefined();
     expect(namedInList([{ text: 'Skipper' }])).toBeUndefined();
+    expect(namedInList(positions([position()]))).toBeUndefined();
   });
 
   it.each([
@@ -47,16 +49,23 @@ describe('pageNaming', () => {
     expect(pageNaming({ board: 'lever', name: 'brightwater', eu: true })).toBe(
       'https://jobs.eu.lever.co/brightwater',
     );
+    expect(pageNaming({ board: 'personio', name: 'kelpline-ports' })).toBe(
+      'https://kelpline-ports.jobs.personio.de/?language=en',
+    );
     expect(pageNaming({ board: 'greenhouse', name: 'harbour' })).toBeUndefined();
     expect(pageNaming({ board: 'workable', name: 'kelpline' })).toBeUndefined();
   });
 });
 
 describe('namedOnPage', () => {
-  it('is in the title, which on Ashby ends in “Jobs”', () => {
+  it('is in the title, which on Ashby ends in “Jobs”, and on Personio starts with “Jobs at”', () => {
     const page = '<html><head>\n<title>Northwind Jobs</title></head></html>';
     expect(namedOnPage('ashby', page)).toBe('Northwind');
+    expect(namedOnPage('personio', '<title>Jobs at Kelpline Ports GmbH</title>')).toBe(
+      'Kelpline Ports GmbH',
+    );
     expect(namedOnPage('lever', '<title data-x="1">Odd Jobs</title>')).toBe('Odd Jobs');
+    expect(namedOnPage('lever', '<title>Jobs at Sea</title>')).toBe('Jobs at Sea');
   });
 
   it('is in plain words', () => {
@@ -65,6 +74,7 @@ describe('namedOnPage', () => {
 
   it('is nothing where the page names nobody', () => {
     expect(namedOnPage('ashby', '<title>Jobs</title>')).toBeUndefined();
+    expect(namedOnPage('personio', '<title>Jobs at </title>')).toBeUndefined();
     expect(namedOnPage('lever', '<p>Northwind</p>')).toBeUndefined();
   });
 });
