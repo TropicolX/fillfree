@@ -187,6 +187,17 @@ describe('a host’s pace', () => {
     expect(all.at(-1)).toEqual({ kind: 'failed', why: 'the host stopped answering' });
   });
 
+  it('is given up as soon as any host’s where the whole board doesn’t answer', async () => {
+    const send = vi.fn(() => Promise.reject(new TypeError('fetch failed')));
+    const ask = boardAsker(send);
+    const names = Array.from({ length: 60 }, (_, i) => `harbour-${String(i)}`);
+    const answers = Promise.all(names.map((name) => ask(`https://${name}.recruitee.com/`)));
+    await vi.runAllTimersAsync();
+    expect((await answers).at(-1)).toEqual({ kind: 'failed', why: 'the host stopped answering' });
+    // The last few were already under way.
+    expect(send.mock.calls.length).toBeLessThan(16);
+  });
+
   it('is a careful one where it isn’t known', async () => {
     const { send, times } = host(list);
     const ask = boardAsker(send, {});
@@ -270,5 +281,15 @@ describe('a busy host', () => {
       Array.from({ length: 30 }, (_each, index) => `employer-${String(index)}`),
     );
     expect(asked).toHaveLength(30);
+  });
+
+  it('is left alone too once it refuses one employer after another', async () => {
+    const { send, asked } = host(status(403));
+    const answers = await askAll(
+      send,
+      Array.from({ length: 20 }, (_, i) => String(i)),
+    );
+    expect(asked).toHaveLength(12);
+    expect(answers.at(-1)).toEqual({ kind: 'failed', why: 'the host stopped answering' });
   });
 });
