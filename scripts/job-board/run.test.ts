@@ -234,17 +234,20 @@ describe('pnpm jobs:collect', () => {
   // Everything it imports from the extension has to load in Node as it is, with no bundler.
   it('runs in Node alone', () => {
     writeFileSync(join(folder, 'employers.json'), '[]');
+    // What's wrong with one of its two sources doesn't stop the other.
+    writeFileSync(join(folder, 'himalayas.json'), '{');
     const root = resolve(import.meta.dirname, '../..');
     const { scripts } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
       scripts: Record<string, string>;
     };
     const [node = '', ...args] = (scripts['jobs:collect'] ?? '').split(' ');
-    // With no network, so nobody is asked for anything.
-    const offline = "globalThis.fetch = () => Promise.reject(new TypeError('offline'))";
-    args.unshift('--import', `data:text/javascript,${encodeURIComponent(offline)}`);
+    // With no network, so nobody is asked for anything: whatever would be isn't there.
+    const nowhere = 'globalThis.fetch = () => Promise.resolve(new Response(null, { status: 404 }))';
+    args.unshift('--import', `data:text/javascript,${encodeURIComponent(nowhere)}`);
     expect(node).toBe('node');
     const said = execFileSync(process.execPath, [...args, folder], { cwd: root, encoding: 'utf8' });
-    expect(said).toContain('Workable’s feed couldn’t be read: offline\n0 software jobs');
+    expect(said).toContain('Workable’s feed couldn’t be read: HTTP 404\n0 software jobs');
+    expect(said).toContain('Himalayas’ jobs are as they were: SyntaxError');
     expect(held()).toEqual({});
   });
 });
