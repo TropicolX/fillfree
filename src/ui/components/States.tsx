@@ -153,26 +153,36 @@ export function ErrorState({
 
 /**
  * A search that found nothing, in the list's place: the error state's words without its icon, as
- * nothing went wrong, and the way back to everything.
+ * nothing went wrong, and the way back to everything, or a way to find more with that after it.
  */
 export function NothingFound({
   title,
   children,
   action,
+  after,
 }: {
   /** What was looked for and not found: "No jobs match this search." */
   title: string;
   /** What to try instead, in one sentence. */
   children: ReactNode;
   action: Action;
+  /** A quieter way on beside it. */
+  after?: Action | undefined;
 }) {
   return (
     <div className={styles['errorBody']}>
       <p className={styles['errorTitle']}>{keptWhole(title)}</p>
       <p className={styles['errorText']}>{children}</p>
-      <Button variant="secondary" onPress={action.onPress}>
-        {action.label}
-      </Button>
+      <div className={styles['ways']}>
+        <Button variant="secondary" onPress={action.onPress}>
+          {action.label}
+        </Button>
+        {after !== undefined && (
+          <Button variant="link" onPress={after.onPress}>
+            {after.label}
+          </Button>
+        )}
+      </div>
     </div>
   );
 }

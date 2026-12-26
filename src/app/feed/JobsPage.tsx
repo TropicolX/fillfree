@@ -75,6 +75,9 @@ import { figure } from '../../lib/written-in';
 
 const NONE: readonly Job[] = [];
 
+/** What a search that finds nothing says. */
+const NOTHING_FOUND = 'No jobs match this search.';
+
 /** How long the count waits to be said, so it's said once, as the typing stops. */
 const SAY_AFTER = 500;
 
@@ -276,10 +279,6 @@ export function JobsPage({
     () => (tellsApart ? found.filter(isNew).length : 0),
     [tellsApart, found, isNew],
   );
-  const said = useSaidOnceSettled(
-    searching && found.length === 0 ? 'No jobs match this search.' : countLine,
-    search,
-  );
   const bar = useRef<HTMLDivElement>(null);
   const saved = useSyncExternalStore(searches.saved.subscribe, searches.saved.value);
   const inUse = savedAs(saved, search);
@@ -453,10 +452,24 @@ export function JobsPage({
     shown.is === 'shown' ? shown.every : undefined,
     cardGone,
   );
+  // They carry on from the place they typed, with its country among theirs.
+  const toWhere = useCallback(() => {
+    bar.current?.querySelectorAll('input').item(1).focus();
+  }, []);
   // While the card waits for what they chose, it says so, and nothing else does.
   const choice = useBoardChoice(
     jobBoard,
     shown.is === 'shown' && card === undefined ? shown.every : undefined,
+    { where: search.where ?? '', nothing: found.length === 0, onAdded: toWhere },
+  );
+  const { toAdd } = choice;
+  // Nothing's said of what a search finds before the jobs it's for are here.
+  const awaited = found.length === 0 && choice.awaited === true;
+  const offered = toAdd && `${toAdd.title} ${toAdd.has}`;
+  const foundNone = awaited ? '' : (offered ?? NOTHING_FOUND);
+  const said = useSaidOnceSettled(
+    found.length === 0 ? foundNone : [countLine, offered].filter(Boolean).join('. '),
+    search,
   );
   const asking = card !== undefined;
   useEffect(() => {
@@ -675,14 +688,26 @@ export function JobsPage({
           </div>
           {/* One element open or not, so the list stays as it is when a job opens beside it. */}
           <div className={beside ? styles['beside'] : undefined} data-glide>
-            {found.length === 0 ? (
+            {awaited ? (
+              <Rows waiting="Getting the jobs there" />
+            ) : found.length === 0 ? (
               <div data-glide>
-                <NothingFound
-                  title="No jobs match this search."
-                  action={{ label: 'Clear search', onPress: clear }}
-                >
-                  Try fewer words, or fewer filters.
-                </NothingFound>
+                {toAdd === undefined ? (
+                  <NothingFound
+                    title={NOTHING_FOUND}
+                    action={{ label: 'Clear search', onPress: clear }}
+                  >
+                    Try fewer words, or fewer filters.
+                  </NothingFound>
+                ) : (
+                  <NothingFound
+                    title={toAdd.title}
+                    action={toAdd.action}
+                    after={{ label: 'Clear search', onPress: clear }}
+                  >
+                    {toAdd.has}
+                  </NothingFound>
+                )}
               </div>
             ) : listed === undefined ? (
               <Rows

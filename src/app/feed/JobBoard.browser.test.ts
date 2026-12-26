@@ -784,6 +784,127 @@ describe('the countries their jobs are in, on the Jobs page', () => {
       .not.toBeInTheDocument();
   });
 
+  describe('a country the search names that isn’t one of theirs', () => {
+    const inKiel = { places: ['Kiel'], countries: ['DE'] };
+    const places = { SE: [job('1')], DE: [job('2', inKiel), job('3', inKiel)] };
+    const where = () => page.getByRole('textbox', { name: 'Where' });
+    const add = () => page.getByRole('button', { name: 'Add Germany' });
+    /** The files of the countries they've not chosen come when the test says. */
+    let arrive: ((came: boolean) => void) | undefined;
+    beforeEach(async () => {
+      arrive = undefined;
+      await kept(2000, places, ['SE']);
+      await settings.set('boardPlaces', ['SE']);
+      came = async () => {
+        const all = await new Promise<boolean>((resolve) => {
+          arrive = resolve;
+        });
+        if (all) await kept(2000, places);
+        return all;
+      };
+      history.replaceState(null, '', '#/jobs?order=newest');
+    });
+
+    it('is offered in place of the list, and its jobs come once it’s added', async () => {
+      show();
+      await expect.poll(titles).toEqual(['Software Engineer 1']);
+      await where().fill('Germany');
+
+      await expect.element(page.getByText('Germany isn’t one of your countries.')).toBeVisible();
+      await expect.element(page.getByText('It has 2 software jobs.')).toBeVisible();
+      await expect.element(page.getByRole('button', { name: 'Clear search' })).toBeVisible();
+      await expect.element(page.getByText('No jobs match this search.')).not.toBeInTheDocument();
+      // Read out once they've stopped typing, as what the search found.
+      await expect
+        .element(page.getByText('Germany isn’t one of your countries. It has 2 software jobs.'))
+        .toHaveAttribute('role', 'status');
+      await add().click();
+
+      await expect.element(page.getByText('Getting the jobs in Germany…')).toBeVisible();
+      await expect.element(page.getByLabelText('Getting the jobs there')).toBeVisible();
+      await expect.element(add()).not.toBeInTheDocument();
+      await expect.element(where()).toHaveFocus();
+      await expect.element(page.getByText('No jobs match this search.')).not.toBeInTheDocument();
+      expect(await settings.get('boardPlaces')).toEqual(['SE', 'DE']);
+      await expect.poll(() => arrive).toBeDefined();
+      arrive?.(true);
+
+      await expect.poll(titles).toEqual(['Software Engineer 2', 'Software Engineer 3']);
+      await expect.element(page.getByText('2 of 3 jobs', { exact: true }).first()).toBeVisible();
+      await expect.element(page.getByText(/^Germany isn’t/)).not.toBeInTheDocument();
+    });
+
+    it('is offered over the list where the feed has some there', async () => {
+      await new JobsRepository(db).keep({
+        source: 'lever',
+        sourceId: 'harbour-ferries/9',
+        title: 'Fleet Planner',
+        company: 'Harbour Ferries',
+        place: 'Kiel, Germany',
+        listing: 'https://jobs.lever.co/harbour-ferries/9',
+      });
+      show();
+      await expect.element(page.getByText('2 jobs', { exact: true })).toBeVisible();
+      await expect.element(add()).not.toBeInTheDocument();
+      await where().fill('Germany');
+
+      await expect.poll(titles).toEqual(['Fleet Planner']);
+      const line = page.getByText('Germany isn’t one of your countries. It has 2 software jobs.', {
+        exact: true,
+      });
+      await expect.element(line).toBeVisible();
+      await expect
+        .element(
+          page.getByText(
+            '1 of 2 jobs. Germany isn’t one of your countries. It has 2 software jobs.',
+          ),
+        )
+        .toBeInTheDocument();
+      await add().click();
+      await expect.element(page.getByText('Getting the jobs in Germany…')).toBeVisible();
+      await expect.element(line).not.toBeInTheDocument();
+      // What's here already stays while the rest come.
+      expect(titles()).toEqual(['Fleet Planner']);
+      await expect.poll(() => arrive).toBeDefined();
+      arrive?.(true);
+      await expect.poll(titles).toHaveLength(3);
+    });
+
+    it('says why its jobs aren’t here where they can’t be reached', async () => {
+      show();
+      await expect.poll(titles).toEqual(['Software Engineer 1']);
+      await where().fill('Germany');
+      await add().click();
+      await expect.poll(() => arrive).toBeDefined();
+      arrive?.(false);
+
+      await expect.element(page.getByText(/^The job board couldn’t be reached/)).toBeVisible();
+      await expect.element(page.getByLabelText('Getting the jobs there')).not.toBeInTheDocument();
+      await expect.element(page.getByText('No jobs match this search.').first()).toBeVisible();
+      await expect.element(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+    });
+
+    it('stays offered where it couldn’t be added', async () => {
+      show({ choose: () => Promise.reject(new Error('Full.')) });
+      await expect.poll(titles).toEqual(['Software Engineer 1']);
+      await where().fill('Germany');
+      await add().click();
+
+      await expect.element(page.getByText(/Code E10[0-9]/)).toBeVisible();
+      await expect.element(add()).toHaveFocus();
+    });
+
+    it('isn’t offered where the board has no jobs there, or it’s theirs', async () => {
+      show();
+      await expect.poll(titles).toEqual(['Software Engineer 1']);
+      await where().fill('Norway');
+      await expect.element(page.getByText('No jobs match this search.').first()).toBeVisible();
+      await where().fill('Sweden');
+      await expect.poll(titles).toEqual(['Software Engineer 1']);
+      await expect.element(page.getByText(/one of your countries/)).not.toBeInTheDocument();
+    });
+  });
+
   it('says where the countries chosen have no jobs, with the way to others', async () => {
     await kept(2000, { SE: [job('1')] });
     await settings.set('boardPlaces', ['IS']);

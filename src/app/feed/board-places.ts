@@ -1,5 +1,7 @@
 import { COUNTRY_CODES, countryName, REGIONS } from '../../bank/standing';
 import { EVERYWHERE, NOWHERE_SAID, type BoardIndex } from '../../job-board/places';
+import { placeAsked } from '../../jobs/place-asked';
+import { figure } from '../../lib/written-in';
 
 /*
  * The countries the job board's jobs are in, as the Jobs page offers them and says them back
@@ -168,4 +170,48 @@ export function placesWords(chosen: readonly string[], most = MOST_NAMED): strin
   return new Intl.ListFormat('en-GB', { type: 'conjunction' }).format(
     more > 0 ? [...named, `${String(more)} more`] : named,
   );
+}
+
+/** Countries "Where" names that they haven't chosen, though the board has jobs there. */
+export interface PlacesToAdd {
+  ids: readonly string[];
+  /** That they aren't theirs, and what the board has there: a sentence each. */
+  title: string;
+  has: string;
+  /** What the way to add them says. */
+  add: string;
+}
+
+/**
+ * The countries named in "Where" that aren't among the ones `chosen`, for the way to add them: none
+ * where each is, or has no jobs, or where they've chosen everywhere, or no job board.
+ */
+export function placesToAdd(
+  where: string,
+  chosen: readonly string[],
+  index: BoardIndex,
+): PlacesToAdd | undefined {
+  if (chosen.length === 0 || chosen.includes(EVERYWHERE)) return undefined;
+  const named = new Set(placeAsked(where).countries.map(({ code }) => code));
+  const jobsIn = (id: string) => index.places[id]?.jobs ?? 0;
+  const ids = [...named].filter((id) => !chosen.includes(id) && jobsIn(id) > 0);
+  const [first] = ids;
+  if (first === undefined) return undefined;
+  const names = placesWords(ids);
+  const title = names.charAt(0).toUpperCase() + names.slice(1);
+  if (ids.length > 1) {
+    return {
+      ids,
+      title: `${title} aren’t among your countries.`,
+      has: 'Each has software jobs.',
+      add: 'Add them',
+    };
+  }
+  const jobs = jobsIn(first);
+  return {
+    ids,
+    title: `${title} isn’t one of your countries.`,
+    has: `It has ${jobs === 1 ? '1 software job' : `${figure(jobs)} software jobs`}.`,
+    add: `Add ${names}`,
+  };
 }
