@@ -9,15 +9,28 @@
 const SITE_READS_IT =
   /\b((auto|pre)[\s\p{Pd}]*fill\w*|pre[\s\p{Pd}]*populat\w*|pars(e|es|ed|ing)|import(s|ed|ing)?)\b/u;
 
+/*
+ * The same three in the other languages a job board has its forms in, as German joins its words
+ * ("Lebenslauf-Upload") and others end them in many ways.
+ */
+const SITE_READS_ELSEWHERE =
+  /import(?!an)\p{L}+|auslesen|ausfüll|automat\p{L}* (remplir|compléter)|pré-?rempli|autocomplet|autocompil|rellen|invullen|preench|fylla? i|utfyll|udfyld|täyt|wypełni|vyplni/u;
+const COVER_LETTERS =
+  /anschreiben|(motivations|bewerbungs)schreiben|lettre de motivation|carta de (presentación|motivación|apresentação|motivação)|(motivatie|sollicitatie)brief|lettera (di presentazione|di motivazione|motivazionale)|personligt brev|(følge|motivations|motivasjons|søknads)brev|saatekirje|hakemuskirje|list motywacyjny|(průvodní|motivační) dopis/u;
+// "Curriculum" with no accent is English's too, for what a school teaches.
+const RESUMES =
+  /lebenslauf|currículum|curr[ií]culo|^curriculum$|(il|tuo|suo|tu|su) curriculum|hoja de vida|ansioluettelo|życiorys|životopis/u;
+
 /**
  * The file some words ask for: the resume, the cover letter, or one the site reads to fill its
  * own form ("unknown"), or nothing where they say none.
  */
 export function fileAsked(words: string): 'resume' | 'cover-letter' | 'unknown' | undefined {
-  if (SITE_READS_IT.test(words)) return 'unknown';
-  if (/\bcover letter\b/.test(words)) return 'cover-letter';
+  if (SITE_READS_IT.test(words) || SITE_READS_ELSEWHERE.test(words)) return 'unknown';
+  if (/\bcover letter\b/.test(words) || COVER_LETTERS.test(words)) return 'cover-letter';
   // Letters past ASCII count as letters, so "résumé" is a word of its own.
-  return /(?<![\p{L}\p{N}])(resume|résumé|cv|curriculum vitae)(?![\p{L}\p{N}])/u.test(words)
+  return /(?<![\p{L}\p{N}])(resume|résumé|cv|curriculum vitae)(?![\p{L}\p{N}])/u.test(words) ||
+    RESUMES.test(words)
     ? 'resume'
     : undefined;
 }

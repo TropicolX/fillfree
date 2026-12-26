@@ -192,12 +192,12 @@ function keptStep(step: Step, answers: Answers, form: readonly Field[]): Step | 
 }
 
 function stepFor(field: Field, answers: Answers, form: readonly Field[]): Step {
-  const step = ownStep(field, answers);
+  const step = ownStep(field, answers, form);
   return keptStep(step, answers, form) ?? step;
 }
 
-function ownStep(field: Field, answers: Answers): Step {
-  const { topic } = classify(field);
+function ownStep(field: Field, answers: Answers, form: readonly Field[]): Step {
+  const { topic } = classify(field, form);
   if (field.locked) return { field, topic, by: 'nobody', why: 'locked' };
   if (holdsValue(field)) return { field, topic, by: 'nobody', why: 'filled' };
   // An assessment is the person's to do, whatever else its words ask for (SPEC 2.4).
