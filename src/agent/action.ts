@@ -13,6 +13,12 @@ export interface AskedField {
   words: string;
 }
 
+/** A question they were asked and left empty: its ID where it's on the page the run is on now. */
+export interface LeftEmpty {
+  id?: string;
+  words: string;
+}
+
 /** What the model sees of one element it may act on. */
 export interface AgentElement {
   /** Its short ID on this page, such as `e12`. */
@@ -49,6 +55,8 @@ export interface AgentElement {
   withheld?: boolean;
   /** A button that sends the application: pressed by the agent only as its policy allows. */
   submits?: boolean;
+  /** One of those in a form beside the application's, a newsletter's or a search: not its submit. */
+  apart?: boolean;
   /**
    * Holds an answer code wouldn't have put there from the person's profile and saved answers:
    * words typed (a draft of the model's, or anything else), or a choice a model could have made,

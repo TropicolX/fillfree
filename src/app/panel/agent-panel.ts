@@ -173,7 +173,9 @@ export function agentPanel(
     },
     apply: (tabId, title, site, company, job) => {
       // Started afresh from the form, it may ask what they skipped before: "Carry on" never does.
-      if (!busy()) delete remembered.get(tabId)?.askedOf;
+      const before = busy() ? undefined : remembered.get(tabId);
+      delete before?.askedOf;
+      delete before?.leftOf;
       apply({ tabId, title, site, company, job });
     },
     again: () => {

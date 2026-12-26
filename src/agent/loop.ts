@@ -141,6 +141,11 @@ export interface Remembered {
    * end, read from the form"). Those nothing asked before the start, the run then answers.
    */
   askedOf?: string[];
+  /**
+   * Those of them they left empty, as each step of the form was last read: a form of several steps
+   * leaves a question behind, and one left empty is never sent for them.
+   */
+  leftOf?: string[];
 }
 
 /**
@@ -454,6 +459,7 @@ export async function runAgent({
         remembered.newWords = false;
         delete remembered.toldOf;
         delete remembered.askedOf;
+        delete remembered.leftOf;
       }
       remembered.job = job;
     }
@@ -506,6 +512,7 @@ export async function runAgent({
       }
       remembered.newWords ||= shown.elements.some(({ newWords }) => newWords === true);
     }
+    theirs.note(shown.elements);
     // What's left that only the person can answer, never asked them before the start, stops the
     // run for them once, all of the page's at one stop, before its model is asked anything of the
     // page (SPEC 4.14). Carried on, the run answers them.

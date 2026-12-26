@@ -118,6 +118,8 @@ export const QueueItem = z.object({
    * last: a run carried on never asks them again. Kept as it moves on.
    */
   askedOf: z.array(z.string().min(1).max(500)).max(TOLD_MOST).optional(),
+  /** Those of them they left empty, as each step was last read (`Remembered.leftOf`). */
+  leftOf: z.array(z.string().min(1).max(500)).max(TOLD_MOST).optional(),
   /**
    * That a run stopped for the application's one capture card, a story or a few taps (SPEC 4.14):
    * a run carried on asks it no other, as the side panel keeps one an application.

@@ -2,7 +2,7 @@ import { describeError } from '../../ai/error-messages';
 import { ProviderError } from '../../ai/errors';
 import type { Provider } from '../../ai/provider';
 import type { ProviderRef } from '../../ai/providers';
-import type { Action, AgentElement } from '../../agent/action';
+import type { Action, AgentElement, LeftEmpty } from '../../agent/action';
 import type { Ask, AskedField } from '../../agent/loop';
 import type { Mode } from '../../agent/policy';
 import { postingAt } from '../../boards/posting';
@@ -77,7 +77,7 @@ export function leftEmpty(first: string, count: number): string {
  */
 function readyNext(
   held: 'not-a-board' | 'new-words' | 'daily-cap' | undefined,
-  left: readonly AskedField[],
+  left: readonly LeftEmpty[],
 ): string {
   const [first] = left;
   if (first !== undefined) return leftEmpty(first.words, left.length);
@@ -102,7 +102,7 @@ const SENT: Finish = {
 /** At the submit, for the person to check and send. */
 const ready = (
   held?: Parameters<typeof readyNext>[0],
-  left: readonly AskedField[] = [],
+  left: readonly LeftEmpty[] = [],
 ): Finish => ({
   done: 'Ready to submit.',
   next: readyNext(held, left),

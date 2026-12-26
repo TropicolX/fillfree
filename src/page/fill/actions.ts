@@ -27,6 +27,11 @@ export interface PageAction {
    * submit only stops the run for the person.
    */
   submits: boolean;
+  /**
+   * One that may send, in a form of its own beside the application's: a newsletter's in the page's
+   * footer, a site's search. Never the application's submit (`fullest`).
+   */
+  apart?: true;
 }
 
 /** Where a button changes what's shown, not the form. */
@@ -75,6 +80,26 @@ function sendsItsForm(element: Element): boolean {
   return element instanceof HTMLInputElement && element.type !== 'button' && element.form !== null;
 }
 
+/** The form an element is in, or belongs to by name; none where the page has no form round it. */
+const formOf = (element: Element): HTMLFormElement | null =>
+  'form' in element && element.form instanceof HTMLFormElement
+    ? element.form
+    : element.closest('form');
+
+/**
+ * The form with the most to answer, the first of those with as many: the application's, where the
+ * page has others too. None where most of what there is to answer is in no form at all.
+ */
+function fullest(elements: readonly Element[]): HTMLFormElement | null {
+  const held = new Map<HTMLFormElement | null, number>();
+  for (const element of elements.filter(isControl)) {
+    const form = formOf(element);
+    held.set(form, (held.get(form) ?? 0) + 1);
+  }
+  const most = Math.max(0, ...held.values());
+  return [...held].find(([, count]) => count === most)?.[0] ?? null;
+}
+
 /**
  * Whether a button is part of one question, not a step of the application: it shares a small box
  * with that question's one control, as a list's own button to open it does ("Toggle flyout", on
@@ -114,7 +139,14 @@ function submits(element: Element, label: string, link: boolean): boolean {
  */
 export function actionsOf(root: Document | Element, ids: ElementIds): PageAction[] {
   const start = root instanceof Document ? root.documentElement : root;
-  return [...rendered(start)].flatMap((element): PageAction[] => {
+  const elements = [...rendered(start)];
+  const main = fullest(elements);
+  // In a form that has something of its own to answer: a submit alone in one is the form's beside.
+  const isApart = (element: Element) => {
+    const form = formOf(element);
+    return form !== null && form !== main && [...rendered(form)].some(isControl);
+  };
+  return elements.flatMap((element): PageAction[] => {
     const link = isLink(element) && !isButtonLike(element);
     if (!link && !isButtonLike(element)) return [];
     // A question's own control (a list asked as a button, a yes or no asked as two) is a field.
@@ -135,6 +167,7 @@ export function actionsOf(root: Document | Element, ids: ElementIds): PageAction
         label,
         locked: locked(element),
         submits: sending,
+        ...(sending && isApart(element) ? { apart: true } : {}),
       },
     ];
   });
@@ -145,11 +178,15 @@ export function actionsOf(root: Document | Element, ids: ElementIds): PageAction
  * every card is done"): its submit, or on a form with none, the button to its next step. Read
  * narrow, where `submits` is read wide: only a button in the form or a dialog, one that sends its
  * form before one that only says so, and of those the last, as a form's submit is at its end. A
- * submit held back until the form is done isn't it, and nor is anything else then.
+ * submit held back until the form is done isn't it, and nor is anything else then. Never one of
+ * a form beside it (`apart`).
  */
 export function wayOn(root: Document | Element, ids: ElementIds): PageAction | undefined {
   const inForm = actionsOf(root, ids).filter(
-    (action) => action.role === 'button' && ids.elementOf(action.id)?.closest(IN_THE_FORM) != null,
+    (action) =>
+      action.role === 'button' &&
+      action.apart !== true &&
+      ids.elementOf(action.id)?.closest(IN_THE_FORM) != null,
   );
   const sends = inForm.filter((action) => action.submits);
   const own = sends.filter((action) => {

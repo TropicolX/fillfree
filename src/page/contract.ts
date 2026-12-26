@@ -234,7 +234,8 @@ export const PageContract = {
   },
   /**
    * The buttons and links the auto-apply agent may press, as a person sees them, each with its
-   * name, whether it's locked, and whether pressing it may send the application (`actionsOf`).
+   * name, whether it's locked, whether pressing it may send the application, and whether that's in
+   * a form beside the application's (`actionsOf`).
    * None on LinkedIn, where the agent never works (SPEC 2.4).
    */
   readActions: {
@@ -247,6 +248,7 @@ export const PageContract = {
           label: z.string(),
           locked: z.boolean(),
           submits: z.boolean(),
+          apart: z.literal(true).optional(),
         }),
       ),
     }),

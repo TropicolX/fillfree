@@ -20,10 +20,13 @@ export const shownAs = (words: string) => {
   return line.length > LONGEST ? `${line.slice(0, LONGEST - 1)}…` : line;
 };
 
-/** What a field holds, in words: nothing for a list still on its "Select…", which asks for one. */
+/**
+ * What a field holds, in words: nothing where the plan has it as holding nothing (`holdsValue`),
+ * as a list still on its "Select…" does, whose words only ask for a choice.
+ */
 function heldBy(field: Field): string {
   if (typeof field.value === 'boolean') return field.value ? TICKED : NOT_TICKED;
-  if (field.options.some(({ chosen }) => chosen) && !holdsValue(field)) return '';
+  if (!holdsValue(field)) return '';
   return Array.isArray(field.value) ? field.value.join(', ') : field.value;
 }
 

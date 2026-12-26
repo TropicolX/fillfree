@@ -647,7 +647,7 @@ export function drivenPage({
           ...(assessed.has(field.id) ? { assessment: true } : {}),
           ...(came.has(field.id) ? { came: came.get(field.id) } : {}),
         })),
-        ...actions.map(({ id, role, label, locked, submits }) => {
+        ...actions.map(({ id, role, label, locked, submits, apart }) => {
           const started = assessmentStartedBy(label);
           if (started !== undefined) assessments.push({ assessment: started, label });
           return {
@@ -656,6 +656,7 @@ export function drivenPage({
             label,
             ...(locked ? { locked } : {}),
             ...(submits ? { submits } : {}),
+            ...(apart === true ? { apart } : {}),
             // One that starts an assessment is the person's to press (SPEC 2.4).
             ...(started === undefined ? {} : { guarded: true, assessment: true }),
           };

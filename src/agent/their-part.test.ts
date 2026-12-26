@@ -163,6 +163,65 @@ describe('the end of a run, read from the form', () => {
     },
   );
 
+  /** A form of two steps, "Next" going on to the second; `again` is the tab back at the first. */
+  function inSteps(...first: AgentElement[]) {
+    const one = formOf(NAME, ...first, NEXT);
+    const two = formOf({ ...NAME, id: 'e11', label: 'City', value: 'Oslo' }, SUBMIT);
+    let at = one;
+    const page: AgentPage = {
+      ...two.page,
+      read: () => at.page.read(),
+      click: (id) => {
+        if (id === NEXT.id) at = two;
+        return at.page.click(id);
+      },
+    };
+    const again = () => {
+      at = one;
+    };
+    return { page, did: two.did, answer: one.answer, again };
+  }
+
+  it.each(['review-before-submit', 'auto-submit'] as const)(
+    'never sends one with a question left empty on a step gone by, and says which: %s',
+    async (mode) => {
+      const bare: AgentElement = { ...PERMIT, id: 'e5', label: '' };
+      const { page, did, answer, again } = inSteps(PERMIT, bare);
+      const remembered: Remembered = { newWords: false };
+      const policy: Policy = { mode, sentToday: 0, dailyCap: 10 };
+      const next = step({ action: 'click', id: NEXT.id });
+      const go = async (...turns: ScriptStep[]) =>
+        (await run(page, turns, remembered, policy)).ending;
+
+      expect(await go(asks(PERMIT.id))).toEqual(asked(PERMIT, bare));
+      // Named by its words alone, as its place is on another step; one with none, by none.
+      const left = [{ words: PERMIT.label }, { words: '' }];
+      const theirs = { ...ready(), pause: { ...ready().pause, left } };
+      expect(await go(next, PRESS)).toEqual(theirs);
+      expect(await go(STOP)).toEqual(theirs);
+      expect(did).toEqual([`click ${NEXT.id}`]);
+
+      // Gone back to and answered, it's not left empty any more.
+      again();
+      answer(PERMIT.id, 'Yes');
+      answer(bare.id, 'Yes');
+      expect(await go(next, PRESS)).toEqual(mode === 'auto-submit' ? { why: 'sent' } : ready());
+    },
+  );
+
+  it('forgets what was left empty with the last job’s application', async () => {
+    const { page } = formOf(NAME, SUBMIT);
+    const words = 'Which days?';
+    const remembered: Remembered = {
+      newWords: false,
+      job: 'greenhouse|northwind|1',
+      askedOf: [words],
+      leftOf: [words],
+    };
+
+    expect((await run(page, [STOP], remembered)).ending).toEqual(ready());
+  });
+
   it('sends it where the mode does, once they answer every one', async () => {
     const { page, did, answer } = formOf(NAME, NOTICE, SUBMIT);
     const remembered: Remembered = { newWords: false };
@@ -350,6 +409,14 @@ describe('the button that sends a form', () => {
     expect(submitOf([{ ...SUBMIT, id: 'e7' }, SUBMIT])).toBe(SUBMIT);
     expect(submitOf([NAME, link])).toBe(link);
     expect(submitOf([NAME, NEXT])).toBeUndefined();
+  });
+
+  it('is one that says it sends before one after it that doesn’t, and never a form’s beside it', () => {
+    const save: AgentElement = { ...other, label: 'Save a draft' };
+    const news: AgentElement = { ...other, id: 'e10', label: 'Send me news', apart: true };
+    expect(submitOf([NAME, SUBMIT, save])).toBe(SUBMIT);
+    expect(submitOf([NAME, SUBMIT, news])).toBe(SUBMIT);
+    expect(submitOf([NAME, NEXT, news])).toBeUndefined();
   });
 
   it('says it sends one, or stands on a page that holds an answer of theirs', () => {

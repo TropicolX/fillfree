@@ -1,4 +1,4 @@
-import { isEmpty, type Action, type AgentElement, type AskedField } from './action';
+import { isEmpty, type Action, type AgentElement, type AskedField, type LeftEmpty } from './action';
 import type { Ending, Remembered } from './loop';
 import { shownAs } from './view';
 
@@ -14,20 +14,26 @@ export const askedOf = ({ id, label }: AgentElement): AskedField => ({ id, words
 /** What a run remembers a question it stopped for by: the form's words, or its ID with none. */
 export const askedAs = ({ id, words }: AskedField): string => (words === '' ? id : words);
 
-/** Words on a button that sends an application, where a search's or a newsletter's says others. */
+/** How a question with no words is remembered: by its ID, which says nothing on another page. */
+const NO_WORDS = /^e\d+$/u;
+
+/** Words on a button that sends an application, where a search's says others. */
 const SENDS_ONE = /\b(submit|apply|send|finish|complete)\b/iu;
 
 /**
  * The button that sends the form on the page, pressable or not: the last there is, as it's at a
- * form's end. Nothing where none does, or where nothing says the form is an application, as a
- * careers page's search has a submit of its own.
+ * form's end, one that says it sends before one that doesn't. Nothing where none does but a form's
+ * beside it (`apart`), or where nothing says the form is an application, as a careers page's
+ * search has a submit of its own.
  */
 export function submitOf(elements: readonly AgentElement[]): AgentElement | undefined {
-  const sending = elements.filter(({ submits }) => submits === true);
-  const submit = sending.findLast(({ role }) => role === 'button') ?? sending.at(-1);
-  if (submit === undefined) return undefined;
+  const sending = elements.filter(({ submits, apart }) => submits === true && apart !== true);
+  const buttons = sending.filter(({ role }) => role === 'button');
+  const own = buttons.length > 0 ? buttons : sending;
   const holdsTheirs = elements.some(({ came }) => came !== undefined);
-  return holdsTheirs || SENDS_ONE.test(submit.label) ? submit : undefined;
+  return (
+    own.findLast(({ label }) => SENDS_ONE.test(label)) ?? (holdsTheirs ? own.at(-1) : undefined)
+  );
 }
 
 /** What the person was asked in the runs on an application, and what's still theirs on a page. */
@@ -48,11 +54,22 @@ export function theirPart(remembered: Remembered) {
     return { why: 'asked', ask: { fields } };
   };
 
-  /** What they were asked and left empty. */
-  const left = (elements: readonly AgentElement[]) =>
+  const leftHere = (elements: readonly AgentElement[]) =>
     elements.filter((each) => each.locked !== true && isEmpty(each) && wasAsked(each)).map(askedOf);
 
-  const ready = (submit: AgentElement, empty: readonly AskedField[]): Ending => {
+  /** What they were asked on the steps before this page and left empty there. */
+  const leftBefore = (elements: readonly AgentElement[]) => {
+    const here = new Set(elements.map((each) => askedAs(askedOf(each))));
+    return (remembered.leftOf ?? []).filter((each) => !here.has(each));
+  };
+
+  /** What they were asked and left empty, on the steps before and here. */
+  const left = (elements: readonly AgentElement[]): LeftEmpty[] => [
+    ...leftBefore(elements).map((each) => ({ words: NO_WORDS.test(each) ? '' : each })),
+    ...leftHere(elements),
+  ];
+
+  const ready = (submit: AgentElement, empty: readonly LeftEmpty[]): Ending => {
     const action: Action = { action: 'click', id: submit.id };
     const pause = { why: 'ready-to-submit', action } as const;
     return {
@@ -63,6 +80,11 @@ export function theirPart(remembered: Remembered) {
   };
 
   return {
+    /** Remembers what's left empty of what they were asked, as the page is read. */
+    note: (elements: readonly AgentElement[]) => {
+      const now = [...leftBefore(elements), ...leftHere(elements).map(askedAs)];
+      if (now.length > 0 || remembered.leftOf !== undefined) remembered.leftOf = now;
+    },
     /**
      * The stop for what the page's own reading says only they can answer, and with it whatever
      * else there is theirs, in the page's order: one stop, not a second at the form's end.

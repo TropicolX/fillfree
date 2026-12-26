@@ -227,6 +227,21 @@ describe('one application’s run in the queue', () => {
       state: 'paused',
       why: 'ready-to-submit',
       question: 'Why Northwind?',
+      leftOf: ['Why Northwind?'],
+    });
+  });
+
+  it('keeps on its row what they left empty on a step gone by, and carried on, names it', async () => {
+    const log: string[] = [];
+    const words = 'Which days can you work?';
+    const row = { askedOf: [words], leftOf: [words] };
+    const run = services([step({ action: 'click', id: 'e9' })], application(log), log);
+
+    expect(await runQueued(queued(row), run.given, learnedIn(log))).toEqual({
+      state: 'paused',
+      why: 'ready-to-submit',
+      question: words,
+      leftOf: [words],
     });
   });
 
@@ -267,7 +282,12 @@ describe('one application’s run in the queue', () => {
       next.given,
       learnedIn(log),
     );
-    expect(carried).toEqual({ state: 'paused', why: 'ready-to-submit', question: label });
+    expect(carried).toEqual({
+      state: 'paused',
+      why: 'ready-to-submit',
+      question: label,
+      leftOf: [label],
+    });
     expect(log).toEqual(['asked the model']);
     expect(JSON.stringify(next.model.requests)).not.toContain('rate limiter');
   });

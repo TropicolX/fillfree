@@ -1,4 +1,4 @@
-import type { AgentElement, AskedField } from '../agent/action';
+import type { AgentElement, LeftEmpty } from '../agent/action';
 import type { AgentPage, Remembered } from '../agent/loop';
 import { agentRun, goalFor, type AgentServices, type AgentState } from '../app/panel/agent-run';
 import type { Assessment } from '../questions/assessment';
@@ -47,6 +47,8 @@ export interface QueueOutcome {
   toldOf?: string[];
   /** The questions its runs have stopped for, for the next run never to ask again. */
   askedOf?: string[];
+  /** Those of them they left empty, so the next run never sends the application without them. */
+  leftOf?: string[];
 }
 
 /** A failure's code, kept with how it ended, where it has one. */
@@ -56,7 +58,7 @@ const coded = ({ code }: { code?: string }) => (code === undefined ? {} : { code
 const NO_WORDS = 'A question with no words';
 
 /** Questions as a row keeps them: the first, as the form words it, and how many, if several. */
-const questionsOf = ([first, ...rest]: readonly AskedField[] = []) =>
+const questionsOf = ([first, ...rest]: readonly LeftEmpty[] = []) =>
   first === undefined
     ? {}
     : {
@@ -203,6 +205,7 @@ export async function runQueued(
     newWords: item.newWords === true,
     ...(item.toldOf === undefined ? {} : { toldOf: [...item.toldOf] }),
     ...(item.askedOf === undefined ? {} : { askedOf: [...item.askedOf] }),
+    ...(item.leftOf === undefined ? {} : { leftOf: [...item.leftOf] }),
   };
   const run = agentRun(
     { ...services, page: (answers) => keptPage(services.page(answers), keeping) },
@@ -224,7 +227,11 @@ export async function runQueued(
   if (stop?.aborted === true) run.stop();
   await started;
   if (press.unkept !== undefined) return { state: 'paused', why: press.unkept };
-  const outcome = outcomeOf(last);
+  // What they've left empty so far is kept however the run ended, as it's on a step gone by.
+  const outcome: QueueOutcome = {
+    ...outcomeOf(last),
+    ...(remembered.leftOf === undefined ? {} : { leftOf: remembered.leftOf.slice(-TOLD_MOST) }),
+  };
   // Stopped for assessments: the row keeps them with the others it stopped for, the latest kept
   // where there are too many. Those of the page it stopped on are the latest, and never more than
   // it keeps, so "Carry on" goes on past them all (DESIGN 6, "An assessment").

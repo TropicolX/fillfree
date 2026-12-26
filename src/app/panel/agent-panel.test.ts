@@ -187,6 +187,8 @@ describe('the agent’s run in the side panel', () => {
   });
 
   it('never asks again what they left empty as it carries on, and may from a fresh start (DESIGN 6)', async () => {
+    const words = 'Notice period';
+    let asks = words;
     let pressing = false;
     const page: AgentPage = {
       ...blank(),
@@ -196,14 +198,14 @@ describe('the agent’s run in the side panel', () => {
         return {
           ...(await blank().read()),
           elements: [
-            { id: 'e1', role: 'text', label: 'Notice period', required: true },
+            { id: 'e1', role: 'text', label: asks, required: true },
             { id: 'e2', role: 'button', label: 'Submit application', submits: true },
           ],
         };
       },
     };
     const stop = step({ action: 'stop', reason: 'Done.' });
-    const model = scriptedProvider([stop, stop, stop]);
+    const model = scriptedProvider([stop, stop, stop, stop, stop, stop]);
     const panel = agentPanel(() => ({
       route: () => Promise.resolve({ ok: true, provider: model }),
       answers: () => Promise.resolve({ profile: undefined, saved: [], workIn: null }),
@@ -216,7 +218,6 @@ describe('the agent’s run in the side panel', () => {
       const { state } = panel.shown();
       return state.is === 'ended' ? state.ending : undefined;
     };
-    const words = 'Notice period';
 
     panel.apply(7, 'Harbour Pilot');
     expect(await over(1)).toEqual({ why: 'asked', ask: { fields: [{ id: 'e1', words }] } });
@@ -230,6 +231,15 @@ describe('the agent’s run in the side panel', () => {
     panel.back();
     panel.apply(7, 'Harbour Pilot');
     expect(await over(3)).toMatchObject({ why: 'asked' });
+    // Nor does a fresh start on the form's next step say what was left empty before it.
+    panel.carryOn();
+    expect(await over(4)).toMatchObject({ why: 'paused' });
+    panel.back();
+    asks = 'City';
+    panel.apply(7, 'Harbour Pilot');
+    expect(await over(5)).toMatchObject({ why: 'asked' });
+    panel.carryOn();
+    expect(await over(6)).toMatchObject({ pause: { left: [{ id: 'e1', words: 'City' }] } });
   });
 
   it('rings the fields a stop is for while its card shows, in the frame the form was found in, shows each, and rings none once it goes (DESIGN 6)', async () => {

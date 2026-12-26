@@ -80,6 +80,35 @@ describe('what the agent may press, read', () => {
     ]);
   });
 
+  it('marks a submit in a form beside the application’s, and not one alone in a form of its own', () => {
+    const news = `<form><label>Email <input></label><button>Subscribe</button></form>`;
+    const apartIn = (html: string) =>
+      actionsOf(page(html), new ElementIds())
+        .filter(({ apart }) => apart === true)
+        .map(({ label }) => label);
+
+    // A newsletter's in the page's footer, with as much to answer as a step of one question.
+    expect(
+      apartIn(`<form><label>Name <input></label><button>Submit application</button></form>${news}`),
+    ).toEqual(['Subscribe']);
+    // The application in no form at all, and its submit in one of its own, or named to its form.
+    expect(
+      apartIn(`<label>Name <input></label><label>City <input></label>
+        <form><button>Submit application</button></form>${news}`),
+    ).toEqual(['Subscribe']);
+    expect(
+      apartIn(`${news}<form id="apply"><label>Name <input></label><label>City <input></label></form>
+        <button form="apply">Submit application</button>`),
+    ).toEqual(['Subscribe']);
+    // A page's search is its only form.
+    expect(apartIn(`<form><label>Search <input></label><button>Find</button></form>`)).toEqual([]);
+    // Never on one that sends nothing.
+    expect(
+      apartIn(`<label>Name <input></label><label>City <input></label>
+        <form><label>Code <input></label><button type="button">Add</button></form>`),
+    ).toEqual([]);
+  });
+
   it('names a submit with no words by what the browser draws on it, so the form’s only submit is shown', () => {
     const root = page(`
       <form><label for="name">Name</label><input id="name">
@@ -149,6 +178,13 @@ describe('the way on from a form, once every card is done (DESIGN 7)', () => {
       wayOnOf(
         `<a href="/resume">Submit your resume</a><button type="button">Send feedback</button>
         <form><label>Name <input></label><button>Send it</button></form>`,
+      ),
+    ).toBe('Send it');
+    // Nor a form's beside it, as a newsletter's under it.
+    expect(
+      wayOnOf(
+        `<form><label>Name <input></label><label>City <input></label><button>Send it</button></form>
+        <form><label>Email <input></label><button>Subscribe</button></form>`,
       ),
     ).toBe('Send it');
     // A submit drawn as a plain button, after another that says it sends: the last, at the end.
