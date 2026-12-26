@@ -52,6 +52,8 @@ export function watchTurns(
   stop: () => void;
 } {
   let known: readonly string[] = [];
+  /** Every field there was then, those left out as beside the application too: none is new after. */
+  let seen: readonly string[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
   let since: number | undefined;
 
@@ -64,11 +66,13 @@ export function watchTurns(
   const look = () => {
     timer = undefined;
     since = undefined;
-    const now = counted(fieldsOf(root, ids));
+    const fields = fieldsOf(root, ids);
+    const now = counted(fields);
     const gone = known.filter((id) => !now.includes(id)).length;
     const mostGone = known.length === 0 || gone * 2 > known.length;
-    if (!mostGone || now.every((id) => known.includes(id))) return;
+    if (!mostGone || now.every((id) => seen.includes(id))) return;
     known = now;
+    seen = fields.map(({ id }) => id);
     turned();
   };
 
@@ -96,6 +100,7 @@ export function watchTurns(
       const first = newest === undefined;
       newest = at;
       known = counted(fields);
+      seen = fields.map(({ id }) => id);
       if (first) observe();
     },
     /**

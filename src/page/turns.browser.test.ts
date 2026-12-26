@@ -237,6 +237,26 @@ describe('what changes in a form and isn’t another page', () => {
     expect(turns()).toBe(0);
   });
 
+  it('a board’s own field left alone as the form goes, once it’s sent', async () => {
+    const search = document.createElement('form');
+    search.innerHTML = '<input aria-label="Search jobs">';
+    document.body.append(search);
+    const { form, turns } = watched(`${FIRST}<button>Submit application</button>`, {
+      address: ON_A_BOARD,
+    });
+
+    form.innerHTML = '<p>Thank you for applying.</p>';
+    await settled();
+    expect(turns()).toBe(0);
+
+    // Another form in its place is still told of, and then measured from.
+    form.innerHTML = `${SECOND}<button>Submit application</button>`;
+    await settled();
+    form.innerHTML = '<p>Thank you for applying.</p>';
+    await settled();
+    expect(turns()).toBe(1);
+  });
+
   it('a question added to the second of an employer’s two forms, which then has the most', async () => {
     const first = document.createElement('form');
     first.innerHTML = FIRST;
