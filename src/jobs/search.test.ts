@@ -273,6 +273,9 @@ describe('what the Jobs page’s search finds', () => {
     const without = [job({ title: 'Not LATAM', place: 'Remote, worldwide except LATAM' })];
     expect(found(without, { where: 'the Americas' })).toEqual(['Not LATAM']);
     expect(found(without, { where: 'South America' })).toEqual([]);
+    const anywhere = [job({ title: 'Anywhere', place: 'Remote, anywhere' })];
+    expect(found(anywhere, { where: 'Europe' })).toEqual(['Anywhere']);
+    expect(found(anywhere, { where: 'Nordics' })).toEqual([]);
   });
 
   it('finds a part of a country where the place says so, not everywhere in the country', () => {
