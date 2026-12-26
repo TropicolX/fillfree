@@ -179,6 +179,7 @@ describe('the job and company an application is kept under, from its page’s ti
       'Studio Nord, Ystad',
     ],
     ['Harbour Pilot | Jobs at Nord-Pier', 'https://nord.jobs.personio.de/job/12', 'Nord-Pier'],
+    ['Harbour Pilot - Nord-Pier', 'https://pier.teamtailor.com/jobs/4417702', 'Nord-Pier'],
   ])(
     'have the company whole where its address says only some of it: %s',
     (title, page, company) => {
