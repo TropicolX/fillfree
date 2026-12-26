@@ -173,6 +173,26 @@ describe('what the Jobs page’s search finds', () => {
     expect(found(jobs, { work: 'onsite' })).toEqual([]);
   });
 
+  it('finds each job that can be done from home as remote, one with an office beside it too', () => {
+    const board = (remote: boolean, parts: Partial<JobInput>): ListedJob => ({
+      ...job(parts),
+      said: { countries: ['NO'], regions: [], remote },
+    });
+    const jobs = [
+      board(true, { title: 'Either', place: 'Bergen; Remote, Norway', workplace: 'hybrid' }),
+      board(true, { title: 'Home based', place: 'Home based - Norway' }),
+      board(false, { title: 'In the office', place: 'Bergen', workplace: 'onsite' }),
+      board(false, { title: 'Unsaid', place: 'Bergen' }),
+      job({ title: 'Not on the board', place: 'Remote', workplace: 'remote' }),
+    ];
+    const home = ['Either', 'Home based', 'Not on the board'];
+    expect(found(jobs, { work: 'remote' })).toEqual(home);
+    expect(found(jobs, { where: 'remote' })).toEqual(home);
+    // It's hybrid still.
+    expect(found(jobs, { work: 'hybrid' })).toEqual(['Either']);
+    expect(found(jobs, { where: 'remote', work: 'hybrid' })).toEqual(['Either']);
+  });
+
   it('reads a level from the title’s words, the highest first, and mid-level from none', () => {
     const levels = {
       'Harbour Operations Intern': 'intern',
