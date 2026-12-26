@@ -739,6 +739,49 @@ describe('the way on from a form, once every card is done (DESIGN 7)', () => {
     ).toBe('Submit application');
   });
 
+  it('is never one that says more than that it sends the application', () => {
+    const asked = `<label>Name <input></label><label>City <input></label>`;
+    for (const more of [
+      'How do I submit my application?',
+      'Submit a general application',
+      'Submit application for another job',
+      'Finish application later',
+      'Send us your application questions',
+    ]) {
+      const button = `<button>${more}</button>`;
+      expect(wayOnOf(`<form>${asked}<button>Send</button></form>${button}`), more).toBe('Send');
+      expect(wayOnOf(`<main>${asked}<button>Submit application</button></main>${button}`)).toBe(
+        'Submit application',
+      );
+      expect(wayOnOf(`<main>${asked}${button}</main>`), more).toBeUndefined();
+    }
+    const chat = `<div role="dialog"><textarea aria-label="Ask us"></textarea><button>Send</button></div>`;
+    for (const words of [
+      'Submit your application',
+      'Send application',
+      'Send in my application',
+      'Finish the application',
+      'Complete this application',
+      'Submit job application',
+      'Submit Application →',
+    ])
+      expect(wayOnOf(`${chat}<main>${asked}<button>${words}</button></main>`)).toBe(words);
+  });
+
+  it('is the page’s only “Submit”, whatever search of its own the site has', () => {
+    const search = `<form role="search"><input aria-label="Search"><button>Go</button></form>`;
+    const review = `<main><p>Look it over</p><button>Submit</button></main>`;
+    expect(wayOnOf(`<header>${search}</header>${review}`)).toBe('Submit');
+    expect(wayOnOf(`${search}${review}`)).toBe('Submit');
+    expect(wayOnOf(`${review}<footer>${search}</footer>`)).toBe('Submit');
+    // With no other on the page, the site's is as it was.
+    expect(wayOnOf(`<header>${search}</header><main><p>Look it over</p></main>`)).toBe('Go');
+    // One the site's isn't, though it asks nothing, may be the application's.
+    expect(wayOnOf(`<header>${search}</header><form><button>Senden</button></form>${review}`)).toBe(
+      'Senden',
+    );
+  });
+
   it('is the form’s or the dialog’s as before, with one in neither that doesn’t name the application, or beside one that says it sends', () => {
     const asked = `<label>Name <input></label>`;
     for (const words of ['Send', 'Apply', 'Submit', 'Finish', 'Complete', 'Send your application'])

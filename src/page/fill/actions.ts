@@ -290,9 +290,14 @@ interface Way {
 
 const isHeld = ({ element }: Way) => around(element, IN_THE_FORM) !== null;
 const goesOn = ({ action }: Way) => A_STEP_ON.test(action.label);
-/** Whether it says that it sends an application, as nothing beside one does. */
+/**
+ * Whether all it says is that it sends the application, as nothing beside one does. A help page's
+ * "How do I submit my application?" and another job's "Submit a general application" say more.
+ */
 const namesIt = ({ action }: Way) =>
-  SENDS.test(action.label) && /\bapplication\b/i.test(action.label);
+  /^(submit|send( in)?|finish|complete)( (my|your|the|this))?( job)? application\W*$/i.test(
+    action.label,
+  );
 /** Whether it says more than a message's "Send", or a newsletter's "Subscribe". */
 const tells = (way: Way) =>
   goesOn(way) || /\b(submit|finish|complete|apply|application)\b/i.test(way.action.label);
@@ -307,9 +312,10 @@ function inNoForm(root: Document | Element, ways: readonly Way[]): readonly Way[
   const loose = ways.filter((way) => !isHeld(way));
   const named = loose.filter(namesIt);
   if (named.length > 0) return named;
-  if (loose.length < ways.length) return [];
+  if (ways.some((way) => isHeld(way) && !inTheSites(way.element))) return [];
   const elements = [...rendered(root instanceof Document ? root.documentElement : root)];
-  if (applicationsForm(elements, noticesOn(elements)) !== null) return [];
+  const form = applicationsForm(elements, noticesOn(elements));
+  if (form !== null && !inTheSites(form)) return [];
   const asked = elements.filter((each) => isControl(each) && !inTheSites(each) && shown(each));
   const only = loose.filter((way) => {
     if (!goesOn(way) && !/^(submit|finish|complete)$/i.test(way.action.label)) return false;
