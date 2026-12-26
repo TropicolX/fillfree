@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { BoardFacts, Region } from '../job-board/job';
 import type { ListedJob } from '../job-board/listed';
 import { Job, SAVED_FROM_PAGE, type JobInput } from './job';
@@ -10,6 +10,7 @@ import {
   levelOf,
   matches,
   payWords,
+  readAhead,
   searchFrom,
   searchQuery,
   sourcesAmong,
@@ -49,6 +50,43 @@ function job({
 /** Which of the jobs a search finds, by title. */
 const found = (jobs: readonly ListedJob[], search: JobSearch) =>
   jobs.filter((each) => matches(each, search, NOW)).map(({ title }) => title);
+
+describe('reading the jobs ahead of a search', () => {
+  /** Jobs that count each time a title is read. */
+  function counted(count: number) {
+    const titles = vi.fn(() => 'Harbour Pilot');
+    const jobs = Array.from({ length: count }, () =>
+      Object.defineProperty(job(), 'title', { get: titles }),
+    );
+    return { titles, jobs };
+  }
+
+  it('leaves a search nothing to read, and lets the page draw as it goes', async () => {
+    const { titles, jobs } = counted(40);
+    // Every look at the clock finds 3 ms gone: the page is let draw after each three jobs.
+    let clock = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => (clock += 3));
+    const pauses = vi.spyOn(globalThis, 'setTimeout');
+    await readAhead(jobs);
+    expect(pauses).toHaveBeenCalledTimes(13);
+
+    const reads = titles.mock.calls.length;
+    expect(reads).toBeGreaterThanOrEqual(40);
+    expect(jobs.filter((one) => matches(one, { role: 'pilot' }, NOW))).toHaveLength(40);
+    expect(titles).toHaveBeenCalledTimes(reads);
+  });
+
+  it('stops once its signal is', async () => {
+    const { titles, jobs } = counted(40);
+    const gone = new AbortController();
+    vi.spyOn(performance, 'now').mockImplementation(() => {
+      gone.abort();
+      return 0;
+    });
+    await readAhead(jobs, gone.signal);
+    expect(titles).not.toHaveBeenCalled();
+  });
+});
 
 describe('what the Jobs page’s search finds', () => {
   it('finds each word of a role at the start of a word in the title or company, any case or accent', () => {
