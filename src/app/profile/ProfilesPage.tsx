@@ -4,7 +4,7 @@ import { Failure } from '../../errors/Failure';
 import { ERRORS, withCode } from '../../errors/errors';
 import type { Profile } from '../../profiles/profile';
 import type { NewProfile as Made, TakenOut } from '../../profiles/profiles-repository';
-import { Skeleton } from '../../ui/components/Skeleton';
+import { Loading, Skeleton } from '../../ui/components/Skeleton';
 import { opensLines } from '../../ui/components/glide-rows';
 import { showToast, Toasts } from '../../ui/components/Toast';
 import { PageBody } from '../PageHead';
@@ -230,11 +230,13 @@ export function ProfilesPage({
       <>
         <ProfilesHead shown="loading" onCheck={nothing} onNew={nothing} onAdd={nothing} />
         <PageBody>
-          <div className={styles['loading']} aria-busy="true" aria-label="Loading your profile">
-            <Skeleton type="body" width="long" />
-            <Skeleton type="body" width="medium" />
-            <Skeleton type="body" width="long" />
-          </div>
+          <Loading label="Loading your profile">
+            <div className={styles['loading']}>
+              <Skeleton type="body" width="long" />
+              <Skeleton type="body" width="medium" />
+              <Skeleton type="body" width="long" />
+            </div>
+          </Loading>
         </PageBody>
       </>
     );

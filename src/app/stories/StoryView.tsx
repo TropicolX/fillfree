@@ -4,7 +4,7 @@ import type { BankEntry } from '../../bank/entry';
 import { PIECES, storyPieces, strengthWords, type Piece } from '../../questions/gaps';
 import { Button } from '../../ui/components/Button';
 import { TargetBar } from '../../ui/components/Progress';
-import { Skeleton } from '../../ui/components/Skeleton';
+import { Loading, Skeleton } from '../../ui/components/Skeleton';
 import { HeadWays, useThingTitle } from '../PageHead';
 import { ThingHead, ThingPage, WayHeld } from '../ThingHead';
 import { hrefOf } from '../router';
@@ -369,9 +369,9 @@ function Uses({ uses, applications }: { uses: BankEntry['uses']; applications: A
   const used = uses.length === 0 ? [] : read;
   if (used === undefined) {
     return (
-      <div aria-busy="true" aria-label="Loading where it was used">
+      <Loading label="Loading where it was used">
         <Skeleton type="body" width="medium" />
-      </div>
+      </Loading>
     );
   }
   if (used === 'failed') {

@@ -4,7 +4,7 @@ import type { KeptInterview, KeptInterviews } from '../../calendars/kept-intervi
 import { ERRORS, type ErrorEntry, withCode } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
 import { logger } from '../../lib/logger';
-import { Skeleton } from '../../ui/components/Skeleton';
+import { Loading, Skeleton } from '../../ui/components/Skeleton';
 import { showToast, Toasts } from '../../ui/components/Toast';
 import { focusOnceReachable } from '../../ui/focus-once-reachable';
 import type { ApplicationRecord } from '../../tracker/record';
@@ -201,10 +201,12 @@ export function InterviewsPage({
           onAdd={() => undefined}
         />
         <PageBody>
-          <div className={styles['loading']} aria-busy="true" aria-label="Loading your interviews">
-            <Skeleton type="body" width="long" />
-            <Skeleton type="small" width="medium" />
-          </div>
+          <Loading label="Loading your interviews">
+            <div className={styles['loading']}>
+              <Skeleton type="body" width="long" />
+              <Skeleton type="small" width="medium" />
+            </div>
+          </Loading>
         </PageBody>
       </>
     );

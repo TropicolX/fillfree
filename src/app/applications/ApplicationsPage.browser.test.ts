@@ -1144,6 +1144,6 @@ describe('the Applications page', () => {
     document.body.replaceChildren();
 
     show(undefined);
-    await expect.element(page.getByLabelText('Loading your applications')).toBeVisible();
+    await expect.element(page.getByText('Loading your applications')).toBeInTheDocument();
   });
 });

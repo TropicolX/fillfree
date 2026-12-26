@@ -6,7 +6,7 @@ import { saveFile } from '../../lib/save-file';
 import type { Deleted } from '../../tracker/delete-application';
 import type { ApplicationRecord } from '../../tracker/record';
 import { GlideScope } from '../../ui/components/Glide';
-import { Skeleton } from '../../ui/components/Skeleton';
+import { Loading, Skeleton } from '../../ui/components/Skeleton';
 import { showToast, Toasts } from '../../ui/components/Toast';
 import type { Live } from '../live';
 import { PageBody } from '../PageHead';
@@ -341,14 +341,12 @@ export function ApplicationsPage({
       <PageBody hidden={opened} fills={typeof cards === 'object'}>
         {loading ? (
           !opened && (
-            <div
-              className={styles['loading']}
-              aria-busy="true"
-              aria-label="Loading your applications"
-            >
-              <Skeleton type="body" width="long" />
-              <Skeleton type="small" width="medium" />
-            </div>
+            <Loading label="Loading your applications">
+              <div className={styles['loading']}>
+                <Skeleton type="body" width="long" />
+                <Skeleton type="small" width="medium" />
+              </div>
+            </Loading>
           )
         ) : empty ? (
           // The board as it will be: its columns, and what lands in the first two.
