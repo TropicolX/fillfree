@@ -86,6 +86,26 @@ describe('the board’s files', () => {
     expect(jobsOf('unsaid')).toEqual([['Northwind Freight', '2']]);
   });
 
+  it('have those on Himalayas, but the ones on their employer’s own board too', () => {
+    const kept = (company: string, title: string, id: string) => ({
+      [`${company.toLowerCase()}/${id}`]: { company, seenAt: NOW, job: inSweden(id, title) },
+    });
+    const jobs = {
+      // The same employer by a longer name, with a job of its own board's and another.
+      ...kept('Northwind Freight Ltd', 'Sr. Engineer (Remote)', '7'),
+      ...kept('Northwind Freight Ltd', 'Backend Engineer', '8'),
+      ...kept('Brightwater', 'Senior Engineer', '9'),
+    };
+    writeFileSync(join(folder, 'himalayas.json'), JSON.stringify({ readAt: NOW, jobs, front: [] }));
+    filesOf([inSweden('1', 'Senior Engineer')]);
+    expect(jobsOf('SE')).toEqual([
+      ['Northwind Freight', '1'],
+      ['Northwind Freight Ltd', '8'],
+      ['Brightwater', '9'],
+    ]);
+    expect(index().jobs).toBe(3);
+  });
+
   it('have a job whose list names no country in its town’s, where the folder has the towns', () => {
     const jobs = [
       job('1', { places: ['Kelpwick'] }),
@@ -171,6 +191,12 @@ describe('the board’s files', () => {
         '',
       ].join('\n'),
     );
+  });
+
+  it('are for the extension, and no search engine’s', () => {
+    filesOf(many(1));
+    const robots = readFileSync(join(folder, 'files', 'robots.txt'), 'utf8');
+    expect(robots).toBe('User-agent: *\nDisallow: /\n');
   });
 
   it('have an employer’s entry on the registers of the countries it has jobs in', () => {

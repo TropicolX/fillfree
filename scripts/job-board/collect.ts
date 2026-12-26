@@ -28,7 +28,7 @@ export interface Held {
 }
 
 /** How long a board that doesn't answer keeps its jobs: past it, too many would have closed. */
-const KEPT_FOR = 3 * 24 * 60 * 60 * 1000;
+export const KEPT_FOR = 3 * 24 * 60 * 60 * 1000;
 
 const namesSomewhere = ({ countries, regions }: Where) => countries.length + regions.length > 0;
 const whereAre = (places: readonly string[]) => whereIn(places.join('\n'));

@@ -53,6 +53,8 @@ const PACES: Readonly<Record<string, Pace>> = {
   'jobs.lever.co': { gap: 1000, atOnce: 2 },
   'jobs.eu.lever.co': { gap: 1000, atOnce: 2 },
   'jobs.ashbyhq.com': { gap: 500, atOnce: 2 },
+  // Without a key it allows fewer than 60 a minute, and doesn't say how many.
+  'himalayas.app': { gap: 2000, atOnce: 1 },
   'jobs.personio.de': { gap: 400, atOnce: 3 },
   'recruitee.com': { gap: 400, atOnce: 3 },
   'teamtailor.com': { gap: 400, atOnce: 3 },
