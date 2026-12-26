@@ -35,6 +35,19 @@ function canBeTakenOut(named: Element, input: HTMLInputElement): boolean {
 const linksToAFile = (named: Element) => named.closest('a')?.protocol.startsWith('http') === true;
 
 /**
+ * Where the page still shows a file its site has taken, by this name: the innermost element that
+ * says it and nothing more. None for words that aren't a file's name.
+ */
+export function shownFile(page: Document, name: string): Element | undefined {
+  const words = name.replace(/\s+/g, ' ').trim();
+  if (!FILE_NAME.test(words)) return undefined;
+  const says = (each: Element) => each.textContent.includes(name);
+  return [...page.body.querySelectorAll('*')]
+    .filter((each) => says(each) && ![...each.children].some(says))
+    .find((each) => seenText(each) === words && !linksToAFile(each));
+}
+
+/**
  * The files a file input holds, by name. Some sites (Personio, Teamtailor) take each file out of
  * the input, list it beside, and draw an empty input for the next: then it's the ones listed, each
  * with a button to take it out, in the part of the form that asks for this input alone.

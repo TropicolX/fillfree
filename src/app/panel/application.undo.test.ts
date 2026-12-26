@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Field, FieldOption } from '../../page/snapshot/fields';
-import { application, field, opened, settled } from './application-world';
+import { application, field, opened, PERSON, settled } from './application-world';
 import { statusOf } from './run-words';
 
 /* The side panel taking back what a run filled, and nothing that's the person's. */
@@ -233,6 +233,56 @@ describe('undoing a fill from the side panel', () => {
     world.stuck = [];
     await app.fill();
     expect(statusOf(application(app.seen()).run)).toBe('Filled 3 of 4 fields. 1 left for you.');
+  });
+
+  describe('with a file the site took out of its input', () => {
+    const NAME = 'linnea-haverkamp.pdf';
+    const RESUME = { name: NAME, type: 'application/pdf', data: 'AAAA' };
+
+    /** The panel once a run attached the resume, whose box the site then swapped for `after`. */
+    async function swapped(after: Field[], stuck: string[] = []) {
+      const form = [field('e1', 'First name'), field('e2', 'Resume', { kind: 'file', value: [] })];
+      const made = await opened(form, { ...PERSON, resume: RESUME });
+      const { app, world, fields } = made;
+      world.beforeFill = () => {
+        fields.splice(1, 1, ...after);
+      };
+      world.taken = { [NAME]: 'e9' };
+      world.stuck = stuck;
+      const run = { over: false };
+      const filling = app.fill().then(() => {
+        run.over = true;
+      });
+      while (!run.over) {
+        await settled();
+        for (const pass of world.waiting.splice(0)) pass();
+      }
+      await filling;
+      await app.undo();
+      return application(app.seen());
+    }
+
+    it('says it’s still in, by the question of the box that lists it now', async () => {
+      const seen = await swapped([
+        field('e6', 'Cover letter', { kind: 'file', value: [] }),
+        field('e7', 'Resume', { kind: 'file', value: [NAME] }),
+      ]);
+
+      expect(seen).toMatchObject({ undone: [{ id: 'e9', asked: 'Resume' }], emptied: 1 });
+      expect(statusOf(seen.run)).toBe('Ready to fill 1 of 3 fields. 1 is filled already.');
+    });
+
+    it('says it by the file’s name where the box has gone', async () => {
+      const seen = await swapped([], ['e1']);
+
+      expect(seen).toMatchObject({
+        undone: [
+          { id: 'e9', asked: NAME },
+          { id: 'e1', asked: 'First name' },
+        ],
+        emptied: 0,
+      });
+    });
   });
 
   it('when the page stops answering partway, says which answers are still in the form', async () => {

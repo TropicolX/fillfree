@@ -8,10 +8,11 @@ import { isTicked, setTicked, TICKED, ticksOf } from './tick';
 /**
  * What happened to one emptying: done, or why not. It's gone from the page, locked, "changed"
  * (it no longer holds what fillfree put in, so it's the person's now and is left as it is), or
- * of a kind fillfree can't empty yet.
+ * of a kind fillfree can't empty yet. `at`, for a file the site took out of its input, is what
+ * shows it on the page now.
  */
 export type EmptyResult =
-  { done: true } | { done: false; why: 'gone' | 'locked' | 'changed' | 'not-yet' };
+  { done: true } | { done: false; why: 'gone' | 'locked' | 'changed' | 'not-yet'; at?: string };
 
 const spaced = (words: string) => words.replace(/\s+/g, ' ').trim();
 

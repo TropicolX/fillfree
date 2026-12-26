@@ -27,6 +27,17 @@ export const undoing = (desk: Desk, pace: () => number) =>
       const step = before.steps.find((each) => each.field.id === id);
       if (step !== undefined) stuck.unshift({ id, asked: askedBy(step.field) });
     };
+    /**
+     * A file the site took out of its input is still with it, shown at `at`: said by the question
+     * of the box that lists it now, else, where the site took that away too, by the file's name.
+     */
+    const stillTaken = (name: string, at: string) => {
+      const step = before.steps.find(
+        ({ field: { kind, value } }) =>
+          kind === 'file' && Array.isArray(value) && value.includes(name),
+      );
+      stuck.unshift({ id: at, asked: step === undefined ? name : askedBy(step.field) });
+    };
     const pending = desk.put.toReversed();
     const apart = Math.min(pace(), MOST / pending.length);
     // The form as the undo leaves it, field by field: nothing else is shown until it's over.
@@ -54,7 +65,8 @@ export const undoing = (desk: Desk, pace: () => number) =>
           const result = await empty(id, was);
           beat = apart > 0 && result.done;
           // Gone from the page, or changed by the person since: nothing of fillfree's is left there.
-          if (!result.done && result.why !== 'gone' && result.why !== 'changed') stillIn(id);
+          if (!result.done && result.at !== undefined) stillTaken(was, result.at);
+          else if (!result.done && result.why !== 'gone' && result.why !== 'changed') stillIn(id);
           if (result.done) {
             out.push(id);
             going = {

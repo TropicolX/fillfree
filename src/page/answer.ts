@@ -2,7 +2,7 @@ import { holdsValue, takesText, type Fit } from '../engine/fit';
 import type { Handlers } from '../messaging/protocol';
 import type { PageContract } from './contract';
 import { fromBase64 } from '../files/kept-file';
-import { empty, stillHolds } from './fill/empty';
+import { empty, stillHolds, type EmptyResult } from './fill/empty';
 import { attach, fill } from './fill/fill';
 import { listChoices, lookUp } from './fill/lists';
 import { tick } from './fill/tick';
@@ -15,6 +15,7 @@ import { personOn } from './person/linkedin-person';
 import type { Marks } from './layer/marks';
 import { fieldsOf } from './read';
 import { snapshotOf, type Field } from './snapshot/fields';
+import { shownFile } from './snapshot/files';
 import type { ElementIds } from './snapshot/ids';
 
 /**
@@ -40,6 +41,8 @@ function takes(field: Field, fitted: Fit): boolean {
     id === undefined ? option.id === undefined && option.value === value : option.id === id,
   );
 }
+
+const GONE: EmptyResult = { done: false, why: 'gone' };
 
 /**
  * What fillfree's script on a job site does when one of fillfree's own pages asks (SPEC 2.6: it
@@ -111,9 +114,13 @@ export function pageHandlers(
       const { name, type, data } = file;
       return attach(field, new File([fromBase64(data)], name, { type }), ids);
     },
-    emptyField: ({ id, was }) => {
+    emptyField: async ({ id, was }) => {
       const field = snapshotOf(page, ids).find((each) => each.id === id);
-      return field === undefined ? { done: false, why: 'gone' } : empty(field, was, ids);
+      const result = field === undefined ? GONE : await empty(field, was, ids);
+      if (result.done || (result.why !== 'gone' && result.why !== 'changed')) return result;
+      // A site that takes a file out of its input goes on holding it, and shows it by its name.
+      const file = shownFile(page, was);
+      return file === undefined ? result : { done: false, why: 'not-yet', at: ids.idOf(file) };
     },
     lookUp: async ({ id, words }) => {
       const field = snapshotOf(page, ids).find((each) => each.id === id);
