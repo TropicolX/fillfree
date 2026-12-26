@@ -39,7 +39,7 @@ export interface PageAction {
 const NOT_THE_FORM = '[role="toolbar"], [role="menubar"], [role="menu"], [role="tablist"], nav';
 /** Words that send an application, on a button or a link. */
 const SENDS = /\b(submit|send|finish|complete)\b/i;
-/** "Apply" sends an application from inside its form, and opens one from a posting. */
+/** "Apply" sends an application from its form or after its questions, and opens one before them. */
 const APPLIES = /\bapply\b/i;
 /** The whole of what a button says when it only moves a form of several steps on, or back. */
 const A_STEP = /^(next|continue|save and continue|review|back|previous)( step)?$/i;
@@ -208,6 +208,31 @@ export function besideTheApplication(root: Document | Element): (control: Elemen
   };
 }
 
+/** The questions a person sees on a page, but a notice's (`noticesOn`) and the site's own. */
+const questionsIn = (elements: readonly Element[], isNoticed: (element: Element) => boolean) =>
+  elements.filter(
+    (each) => isControl(each) && !isNoticed(each) && !inTheSites(each) && shown(each),
+  );
+
+/**
+ * Where in a page's elements an "Apply" in no form sends the application, as nothing but its words
+ * tells it from one that opens it: past two questions in no form either, and not ticks alone, as
+ * a notice of cookies drawn in no dialog has. Nowhere, where the application is in a form.
+ */
+function appliesPast(
+  elements: readonly Element[],
+  isNoticed: (element: Element) => boolean,
+  form: Element | null,
+): number {
+  if (form !== null) return Infinity;
+  const loose = questionsIn(elements, isNoticed).filter(
+    (each) => around(each, IN_THE_FORM) === null,
+  );
+  const [second, written] = [loose[1], loose.find((each) => !isTick(each))];
+  if (second === undefined || written === undefined) return Infinity;
+  return Math.max(elements.indexOf(second), elements.indexOf(written));
+}
+
 /**
  * Whether a button is part of one question, not a step of the application: it shares a small box
  * with that question's one control, as a list's own button to open it does ("Toggle flyout", on
@@ -229,7 +254,8 @@ function partOfAQuestion(element: Element): boolean {
  * Whether pressing it may send the application: its words say so, wherever it is ("Submit
  * application", a link too, as a script can send from one); "Apply" inside its form; or it sends
  * its form, unless all it says is a step's word ("Next", "Save and continue"): a form of several
- * steps may send each step, which doesn't send the application.
+ * steps may send each step, which doesn't send the application. An "Apply" in no form is told by
+ * what's before it (`appliesPast`).
  */
 function submits(element: Element, label: string, link: boolean): boolean {
   if (SENDS.test(label)) return true;
@@ -250,12 +276,13 @@ export function actionsOf(root: Document | Element, ids: ElementIds): PageAction
   const elements = [...rendered(start)];
   const isNoticed = noticesOn(elements);
   const main = applicationsForm(elements, isNoticed);
+  const past = appliesPast(elements, isNoticed, main);
   // In a form that has something of its own to answer: a submit alone in one is the form's beside.
   const isApart = (element: Element) => {
     const form = around(element, 'form');
     return form !== null && form !== main && [...rendered(form)].some(isControl);
   };
-  return elements.flatMap((element): PageAction[] => {
+  return elements.flatMap((element, at): PageAction[] => {
     const link = isLink(element) && !isButtonLike(element);
     if (!link && !isButtonLike(element)) return [];
     // A question's own control (a list asked as a button, a yes or no asked as two) is a field.
@@ -265,7 +292,7 @@ export function actionsOf(root: Document | Element, ids: ElementIds): PageAction
     if (label === '') return [];
     const away = link && around(element, IN_THE_FORM) === null;
     if (away && !MOVES_ON.test(label) && !SENDS.test(label)) return [];
-    const sending = submits(element, label, link);
+    const sending = submits(element, label, link) || (!link && at > past && APPLIES.test(label));
     // Never one that may send, or one that moves a step on, though a step holds one question.
     const onward = sending || MOVES_ON.test(label) || A_STEP.test(label);
     if (!onward && partOfAQuestion(element)) return [];
@@ -291,6 +318,9 @@ interface Way {
 const isHeld = ({ element }: Way) => around(element, IN_THE_FORM) !== null;
 const goesOn = ({ action }: Way) => A_STEP_ON.test(action.label);
 const applies = ({ action }: Way) => APPLIES.test(action.label);
+/** Whether it may be a submit or open a form, or do neither ("Apply filters"), for all it says. */
+const mayOpen = (way: Way) =>
+  applies(way) && !(way.action.submits && /^apply( now)?$/i.test(way.action.label));
 /**
  * Whether all it says is that it sends the application, as nothing beside one does. A help page's
  * "How do I submit my application?" and another job's "Submit a general application" say more.
@@ -323,7 +353,8 @@ function goesWithOne(element: Element, asked: readonly Element[]): boolean {
  * form from outside it, where none in one says it's an application's. One that says it sends an
  * application is known by that alone. One that says only "Submit" or "Next" is known where the
  * page has no form or dialog it could be in, the site's own aside, and no other that says so, as a
- * list of jobs has a "Next" too. "Apply" counts as another, as it may be the submit or open a form.
+ * list of jobs has a "Next" too. So is one that says only "Apply" after the page's questions. Any
+ * other counts as another, as it may be the submit or open a form.
  */
 function inNoForm(root: Document | Element, ways: readonly Way[]): readonly Way[] {
   const named = ways.filter(namesIt);
@@ -337,16 +368,14 @@ function inNoForm(root: Document | Element, ways: readonly Way[]): readonly Way[
     const its = ways.filter(({ element }) => (element as HTMLButtonElement).form === form);
     return its.length === 1 ? its : its.filter((way) => onlySends(way) || goesOn(way));
   }
-  const asked = elements.filter(
-    (each) => isControl(each) && !isNoticed(each) && !inTheSites(each) && shown(each),
-  );
+  const asked = questionsIn(elements, isNoticed);
   // An application in a dialog has its button there, though its words aren't ones fillfree knows.
   if (asked.some((each) => around(each, OVER_THE_PAGE) !== null)) return [];
   const only = ways.filter((way) => {
     if (!goesOn(way) && !onlySends(way) && !applies(way)) return false;
     return !inTheSites(way.element) && !goesWithOne(way.element, asked);
   });
-  return only.length === 1 && !only.some(applies) ? only : [];
+  return only.length === 1 && !only.some(mayOpen) ? only : [];
 }
 
 /**
@@ -379,17 +408,37 @@ export function wayOn(root: Document | Element, ids: ElementIds): PageAction | u
 const PRESSABLE = 'button, input, [role="button"], a[href], [role="link"]';
 
 /**
+ * The button or link something on the page is or is inside of, where one can send an application: a
+ * menu's, a toolbar's or the site's own navigation never does, as `actionsOf` has it.
+ */
+function pressedOn(target: Element): Element | undefined {
+  const element = target.closest(PRESSABLE);
+  if (element === null || !(isButtonLike(element) || isLink(element))) return undefined;
+  return around(element, NOT_THE_FORM) === null ? element : undefined;
+}
+
+/** Whether something is a button or link that may send, or in one, by itself: see `submits`. */
+export function maySend(target: Element): boolean {
+  const element = pressedOn(target);
+  if (element === undefined) return false;
+  const label = labelOf(element);
+  return label !== '' && submits(element, label, isLink(element) && !isButtonLike(element));
+}
+
+/**
  * Whether a press landed on a button or link that may send the application, as `actionsOf`
  * reads one: the person's own submit, seen as they press it (SPEC 4.11).
  */
 export function sendingPress(target: EventTarget | null | undefined): boolean {
   if (!(target instanceof Element)) return false;
-  const element = target.closest(PRESSABLE);
-  if (element === null || !(isButtonLike(element) || isLink(element))) return false;
-  // A menu's, a toolbar's or the site's own navigation never sends it, as `actionsOf` has it.
-  if (around(element, NOT_THE_FORM) !== null) return false;
-  const label = labelOf(element);
-  return label !== '' && submits(element, label, isLink(element) && !isButtonLike(element));
+  if (maySend(target)) return true;
+  const element = pressedOn(target);
+  if (element === undefined || !isButtonLike(element) || !APPLIES.test(labelOf(element)))
+    return false;
+  const elements = [...rendered(element.ownerDocument.documentElement)];
+  const isNoticed = noticesOn(elements);
+  const form = applicationsForm(elements, isNoticed);
+  return elements.indexOf(element) > appliesPast(elements, isNoticed, form);
 }
 
 /**

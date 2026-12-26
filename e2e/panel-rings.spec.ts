@@ -46,8 +46,13 @@ test('after a run, rings what’s left on the page, and the rings go when the pa
 });
 
 // Ashby's page has no form for its submit to be in, Lever's submit is a plain button in one, and
-// Greenhouse's is the form's own.
-for (const [name, site] of Object.entries({ Ashby: ASHBY, Greenhouse: GREENHOUSE, Lever: LEVER })) {
+// Greenhouse's is the form's own. Other sites drawn as Ashby's say only "Apply" on theirs.
+for (const [name, site, words = 'Submit application'] of [
+  ['Ashby', ASHBY],
+  ['a page like Ashby’s that says “Apply”', ASHBY, 'Apply'],
+  ['Greenhouse', GREENHOUSE],
+  ['Lever', LEVER],
+] as const) {
   test(`with every question filled or skipped on ${name}, brings its submit into the window`, async ({
     context,
     page,
@@ -56,7 +61,10 @@ for (const [name, site] of Object.entries({ Ashby: ASHBY, Greenhouse: GREENHOUSE
     await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
     await giveResume(page, 'alex-rivera.pdf');
     const { panel, job } = await panelBeside(context, extensionId, site);
-    const submit = job.getByRole('button', { name: 'Submit application' });
+    await job.getByRole('button', { name: 'Submit application' }).evaluate((button, says) => {
+      button.textContent = says;
+    }, words);
+    const submit = job.getByRole('button', { name: words, exact: true });
     await panel.getByRole('button', { name: 'Fill it' }).click();
     await expect(runStatus(panel)).toHaveText(/^Filled/);
     await job.evaluate(() => {

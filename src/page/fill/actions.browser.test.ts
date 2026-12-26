@@ -96,6 +96,53 @@ describe('what the agent may press, read', () => {
     ]);
   });
 
+  it('marks an “Apply” in no form where it comes after the application’s questions', () => {
+    const asked = `<label>Name <input></label><label>City <input></label>`;
+    const ticks = `<label><input type="checkbox">Yes</label>`.repeat(3);
+    const applies = (html: string, words = 'Apply') => {
+      const root = page(`${html}<button type="button">${words}</button>`);
+      const button = [...root.querySelectorAll('button')].at(-1);
+      const marked = read(root).at(-1) === `${words} · button · submits`;
+      // The person's own press is read as the agent's is.
+      expect(sendingPress(button)).toBe(marked);
+      root.remove();
+      return marked;
+    };
+    for (const words of ['Apply', 'Apply now', 'Click to apply', 'APPLY FOR THIS JOB'])
+      expect(applies(asked, words), words).toBe(true);
+    expect(applies(asked + ticks)).toBe(true);
+    // A tick or two may be a notice's, and one question a search's.
+    for (const less of ['', ticks, `<label>Place <input></label>`])
+      expect(applies(less)).toBe(false);
+    expect(applies(`<label>Place <input></label>${ticks}`)).toBe(true);
+    const place = `<label>Place <input></label>`;
+    for (const [first, second] of [
+      [ticks, place],
+      [place, ticks],
+    ]) {
+      const root = page(`${first}<button type="button">Apply</button>${second}`);
+      expect(read(root)).toEqual(['Apply · button']);
+      expect(sendingPress(root.querySelector('button'))).toBe(false);
+      root.remove();
+    }
+    // Nor do these say it's an application's: the site's own, a form's or a dialog's, or unseen.
+    for (const others of [
+      `<header>${asked}</header>`,
+      `<form>${asked}<button type="button">Go</button></form>`,
+      `<form>${asked}<label>Phone <input></label><button>Apply</button></form>${asked}`,
+      `<div role="dialog">${asked}</div>`,
+      `<div hidden>${asked}</div>`,
+    ])
+      expect(applies(others), others).toBe(false);
+    // One before them opens the application, and a link always does.
+    expect(read(page(`<button type="button">Apply</button>${asked}`))).toEqual(['Apply · button']);
+    expect(read(page(`${asked}<a href="/apply">Apply</a>`))).toEqual(['Apply · link']);
+    expect(sendingPress(document.querySelector('a'))).toBe(false);
+    // Nor is a press of any other button there one that sends.
+    const add = page(`${asked}<button type="button">Add another</button>`);
+    expect(sendingPress(add.querySelector('button'))).toBe(false);
+  });
+
   it('marks a submit in a form beside the application’s, and not one alone in a form of its own', () => {
     const news = `<form><label>Email <input></label><button>Subscribe</button></form>`;
     const apartIn = (html: string) =>
@@ -780,7 +827,8 @@ describe('the way on from a form, once every card is done (DESIGN 7)', () => {
         const application = `<main>${asked}<button>${words}</button></main>`;
         expect(wayOnOf(application + beside), words).toBeUndefined();
         expect(wayOnOf(beside + application), words).toBeUndefined();
-        expect(wayOnOf(application), words).toBeUndefined();
+        const before = `<main><button>${words}</button>${asked}</main>`;
+        expect(wayOnOf(before), words).toBeUndefined();
       }
     // One that goes with a question of its own, as a list of jobs' filter has, isn't it.
     const filter = `<section><label>Place <input></label><button>Apply</button></section>`;
@@ -909,6 +957,8 @@ describe('the way on from a form, once every card is done (DESIGN 7)', () => {
 
   it('is one in no form that says only “Submit” or “Next” where there’s just the one', () => {
     const asked = `<label>Name <input></label><label>City <input></label>`;
+    for (const words of ['Apply', 'Apply now'])
+      expect(wayOnOf(`<main>${asked}<button>${words}</button></main>`), words).toBe(words);
     for (const words of ['Submit', 'Finish', 'Complete', 'Next', 'Continue', 'Save and continue']) {
       const button = `<button>${words}</button>`;
       expect(wayOnOf(`<main>${asked}${button}</main>`), words).toBe(words);
@@ -931,7 +981,14 @@ describe('the way on from a form, once every card is done (DESIGN 7)', () => {
       const form = `<form>${asked}<button type="button">Weiter</button></form>`;
       expect(wayOnOf(form + button), words).toBeUndefined();
     }
-    for (const words of ['Submit feedback', 'Preview, then submit', 'Send', 'Apply', 'Next jobs'])
+    const others = [
+      'Submit feedback',
+      'Preview, then submit',
+      'Send',
+      'Apply filters',
+      'Next jobs',
+    ];
+    for (const words of others)
       expect(wayOnOf(`<main>${asked}<button>${words}</button></main>`), words).toBeUndefined();
     // Hidden questions don't count as more that the page asks.
     expect(
