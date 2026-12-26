@@ -128,6 +128,26 @@ const WAYS: [string, (form: ReturnType<typeof inSteps>) => Way][] = [
     }),
   ],
   [
+    'the page moves on by itself as the first of two for one field goes in',
+    ({ page, answered, goOn }) => {
+      const the = { id: 'e1', value: 'The routes.' };
+      let gone = false;
+      return {
+        turns: [step({ action: 'fill_page', fills: [the, the] }), NOTHING],
+        page: {
+          ...page,
+          fill: async () => {
+            if (gone) return { done: false, why: 'it is no longer on the page' };
+            await answered();
+            goOn();
+            gone = true;
+            return REFUSED;
+          },
+        },
+      };
+    },
+  ],
+  [
     'they stop it as one is picked from their resume',
     ({ page, answered }) => {
       const stop = new AbortController();
@@ -278,6 +298,41 @@ describe('answers put in, until the page is read with them', () => {
     fresh.read([SUBMIT]);
 
     expect(remembered.newWords).toBe(false);
+  });
+
+  it('are each told of by themselves, where one field is given two', () => {
+    const GONE = { done: false, why: 'it is no longer on the page' } as const;
+    const there = field(ASKED, 'The boats.');
+    for (const [first, second, shown, held] of [
+      // Gone on to the next step with the first, whatever came of the second.
+      [REFUSED, GONE, SUBMIT, true],
+      [took('The routes.'), GONE, SUBMIT, true],
+      // Written over by the second, and held where that isn't there, or didn't take.
+      [took('The routes.'), took('The boats.'), there, false],
+      [took('The routes.'), took('The boats.'), SUBMIT, true],
+      [took('The routes.'), REFUSED, there, true],
+      [took('The boats.'), took('The routes.'), there, true],
+      [took('The boats.'), REFUSED, there, false],
+    ] as const) {
+      const remembered: Remembered = { newWords: false };
+      const fresh = newWordsIn(remembered);
+      for (const outcome of [first, second]) {
+        fresh.putting(ASKED, undefined);
+        fresh.putting(ASKED, outcome);
+      }
+
+      fresh.read([shown]);
+
+      expect(remembered.newWords, JSON.stringify([first, second, shown])).toBe(held);
+      expect(fresh.unread()).toBe(false);
+    }
+    // Never by another field's.
+    const remembered: Remembered = { newWords: false };
+    const fresh = newWordsIn(remembered);
+    fresh.putting(ASKED, took('The routes.'));
+    fresh.putting(OTHER, took('The boats.'));
+    fresh.read([field(OTHER, 'The boats.')]);
+    expect(remembered.newWords).toBe(true);
   });
 
   it('count for nothing once it’s another application, whatever its page then shows', () => {
