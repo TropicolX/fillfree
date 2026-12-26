@@ -1413,6 +1413,7 @@ export const HEARD_ASKED: Readonly<Record<Exclude<Language, 'en'>, readonly stri
 };
 
 const FINNISH: readonly SetQuestion[] = [
+  ...text('salary', 'Mikä on toivottu palkkasi?', 'Palkkavaatimuksesi'),
   ...text(
     'start-date',
     'Milloin voit aloittaa?',
@@ -1427,6 +1428,13 @@ const FINNISH: readonly SetQuestion[] = [
 ];
 
 const POLISH: readonly SetQuestion[] = [
+  ...text(
+    'salary',
+    'Prosimy o podanie oczekiwań finansowych',
+    'Oczekiwana stawka godzinowa',
+    'Jakiej wysokości wynagrodzenia oczekujesz?',
+  ),
+  ...text('start-date', 'Termin rozpoczęcia pracy', 'Długość okresu wypowiedzenia'),
   ...of('longText', 'question', 'Co robisz, kiedy usługa nie jest dostępna?'),
   ...text('start-date', 'Kiedy możesz zacząć?', 'Od kiedy jesteś dostępny?'),
   ...of('longText', 'question', 'Jaka usługa była dostępna od pierwszego dnia?'),
@@ -1437,6 +1445,9 @@ const POLISH: readonly SetQuestion[] = [
 ];
 
 const CZECH: readonly SetQuestion[] = [
+  ...text('salary', 'Uveďte požadovanou mzdu', 'Výše očekávaného platu'),
+  ...text('start-date', 'Jakou máte výpovědní dobu?'),
+  ...text('salary', 'Jaká jsou vaše platová očekávání?', 'Jaké jsou vaše platové představy?'),
   ...text('start-date', 'Kdy můžete nastoupit?', 'Od kdy jste k dispozici?'),
   ...of('longText', 'question', 'Jaká služba byla k dispozici od prvního dne?'),
   ...text('salary', 'Předpokládaný plat', 'Mzdová představa'),

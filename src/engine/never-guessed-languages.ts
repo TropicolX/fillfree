@@ -702,7 +702,7 @@ const DANISH: Wordings = {
  */
 
 const FINNISH: Wordings = {
-  salary: [part('palkkatoiv|palkkapyyn|palkkaodotu')],
+  salary: [part('palkkatoiv|palkkapyyn|palkkaodotu|palkkavaatimu|toivottu palkka')],
   'start-date': [
     part('^\\P{L}*käytettävissä alkaen|aloituspäiv|aloitusajankoh|irtisanomisai'),
     word('milloin (voit|voisit)[^?]{0,20}aloittaa'),
@@ -713,9 +713,15 @@ const FINNISH: Wordings = {
 };
 
 const POLISH: Wordings = {
-  salary: [word('wynagrodzeni[ea]|oczekiwania (finansowe|płacowe)')],
+  salary: [
+    word(
+      'wynagrodzeni(e|a|u|em)|oczekiwa(nia|ń|niami) (finansow|płacow)(e|ych|ymi)|oczekiwan(a|ą|ej) (pensj|stawk)\\p{L}+',
+    ),
+  ],
   'start-date': [
-    word('^\\P{L}*dostępn(ość|y|a) od|data (rozpoczęcia|dostępności)|okres wypowiedzenia'),
+    word(
+      '^\\P{L}*dostępn(ość|y|a) od|(data|termin) (rozpoczęcia|dostępności)|okresu? wypowiedzenia',
+    ),
     word('kiedy (możesz|mógłbyś|mogłabyś|może)[^?]{0,20}(zacząć|rozpocząć)'),
     freeWhen('kiedy', 'dostępn[yai]'),
   ],
@@ -726,11 +732,11 @@ const POLISH: Wordings = {
 const CZECH: Wordings = {
   salary: [
     word(
-      '(předpokládan|očekávan|požadovan)(ý plat|á mzda)|(platov|mzdov)(á představa|é očekávání)',
+      '(předpokládan|očekávan|požadovan)\\p{L}+ (plat|mzd)\\p{L}*|(platov|mzdov)(á představa|é představy|[áé] očekávání)',
     ),
   ],
   'start-date': [
-    word('^\\P{L}*k dispozici od|(datum|termín) nástupu|možný nástup|výpovědní (doba|lhůta)'),
+    word('^\\P{L}*k dispozici od|(datum|termín) nástupu|možný nástup|výpovědní (dob|lhůt)[auy]'),
     word('kdy (můžete|můžeš|byste mohl[ai]?)[^?]{0,20}(nastoupit|začít)'),
     freeWhen('kdy', 'k dispozici'),
   ],
