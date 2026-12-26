@@ -118,6 +118,21 @@ describe('employersIn', () => {
     ]);
   });
 
+  it('names Teamtailor’s employers so too, those that lead to a site of their own among them', async () => {
+    const { send } = index([
+      BEFORE,
+      row('https://brightwater.teamtailor.com/', '301'),
+      row('https://kelpline.teamtailor.com/sv/jobs/12-skeppare'),
+      row('https://tidewater.na.teamtailor.com/jobs'),
+      row('https://www.teamtailor.com/en/pricing/'),
+    ]);
+    expect(await employersIn(CRAWL, send)).toEqual([
+      { board: 'teamtailor', name: 'brightwater' },
+      { board: 'teamtailor', name: 'kelpline' },
+      { board: 'teamtailor', name: 'tidewater.na' },
+    ]);
+  });
+
   it('leaves out pages that weren’t there, and pages that name nobody', async () => {
     const { send } = index([
       row('https://jobs.ashbyhq.com/gone', '404'),

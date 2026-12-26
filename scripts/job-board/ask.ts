@@ -1,3 +1,5 @@
+import { heldIn } from '../../src/boards/lookup';
+
 /*
  * How the collector asks the employers' boards for their lists: thousands of requests a run, to a
  * handful of hosts, each at a pace it can take. A host that says it's busy is waited for, and one
@@ -29,12 +31,14 @@ export interface Pace {
 }
 
 /** The domains on which each employer has a host of its own: their hosts are paced as one. */
-const EACH_ON_ITS_OWN = ['recruitee.com'];
+const EACH_ON_ITS_OWN = ['recruitee.com', 'teamtailor.com'];
 /** What a host is paced by: its own name, or the domain all its board's employers are on. */
 const pacedBy = (address: string): string => {
   const { hostname } = new URL(address);
   return EACH_ON_ITS_OWN.find((domain) => hostname.endsWith(`.${domain}`)) ?? hostname;
 };
+/** Whether an address is on a host of its employer's own, among those paced as one. */
+const isOnItsOwn = (address: string) => pacedBy(address) !== new URL(address).hostname;
 
 /**
  * Lever's robots.txt asks for a second between requests, and its EU host is given the same.
@@ -50,6 +54,7 @@ const PACES: Readonly<Record<string, Pace>> = {
   'jobs.eu.lever.co': { gap: 1000, atOnce: 2 },
   'jobs.ashbyhq.com': { gap: 500, atOnce: 2 },
   'recruitee.com': { gap: 400, atOnce: 3 },
+  'teamtailor.com': { gap: 400, atOnce: 3 },
 };
 /** Any other host's, until its own is known. */
 const CAREFUL: Pace = { gap: 2000, atOnce: 1 };
@@ -63,9 +68,10 @@ const LONGEST_WAIT = 120_000;
 /** How many requests in a row can go unanswered before a host is left alone for the run. */
 const ENOUGH = 12;
 /**
- * How many refusals in a row do, where each employer has a host of its own. One's says nothing of
- * the others', and those that always refuse come one after another, as they're all as long unread:
- * 12 of the first 2,445 did. This many is the board itself refusing.
+ * How many refusals in a row do, where each employer has a host of its own, an answer that isn't a
+ * list among them. One's says nothing of the others', and those that always refuse come one after
+ * another, as they're all as long unread: 12 of the first 2,445 did. This many is the board itself
+ * refusing.
  */
 const ENOUGH_REFUSED = 100;
 
@@ -166,7 +172,7 @@ async function once(address: string, what: Asked, send: typeof fetch): Promise<T
     if (lead !== null) return { kind: 'answered', data: new URL(lead, address).href };
     if (answer.ok) {
       if (isAnothers(address, answer.url)) return { kind: 'gone' };
-      const data: unknown = await (what === 'list' ? answer.json() : answer.text());
+      const data = await (what === 'list' ? heldIn(answer) : answer.text());
       return { kind: 'answered', data };
     }
     if (answer.status === 404 || answer.status === 410) return { kind: 'gone' };
@@ -176,8 +182,11 @@ async function once(address: string, what: Asked, send: typeof fetch): Promise<T
     // Any other refusal is its answer: asking again won't change it.
     return answer.status >= 500 ? { kind: 'again', why, busy } : { kind: 'failed', why };
   } catch (error) {
-    // No connection, no answer in time, or one that isn't JSON.
-    return { kind: 'again', why: error instanceof Error ? error.name : 'unknown', busy: false };
+    // No connection, no answer in time, or one that's neither JSON nor XML.
+    const why = error instanceof Error ? error.name : 'unknown';
+    // On a host of the employer's own, that last is a web page it has there now, as a refusal is.
+    if (error instanceof SyntaxError && isOnItsOwn(address)) return { kind: 'failed', why };
+    return { kind: 'again', why, busy: false };
   }
 }
 
@@ -193,9 +202,7 @@ export function boardAsker(
   const hosts = new Map<string, Host>();
   const hostOf = (address: string) => {
     const name = pacedBy(address);
-    const host =
-      hosts.get(name) ??
-      new Host(paces[name] ?? CAREFUL, until, name !== new URL(address).hostname);
+    const host = hosts.get(name) ?? new Host(paces[name] ?? CAREFUL, until, isOnItsOwn(address));
     hosts.set(name, host);
     return host;
   };
