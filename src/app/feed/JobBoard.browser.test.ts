@@ -91,6 +91,8 @@ let came: () => Promise<boolean>;
 /** How often it was asked, and whose jobs they are. */
 let asks: number;
 let inUse: Profile | undefined;
+/** The country they live in, by its code. */
+let home: string | undefined;
 beforeEach(() => {
   db = new AppDb(crypto.randomUUID());
   settings = new SettingsRepository(db);
@@ -102,6 +104,7 @@ beforeEach(() => {
   came = () => Promise.reject(new Error('No background here.'));
   asks = 0;
   inUse = PROFILE;
+  home = undefined;
   history.replaceState(null, '', '#/jobs');
 });
 afterEach(async () => {
@@ -233,6 +236,7 @@ function show(over: Partial<JobBoard> = {}) {
           },
           searches: { saved: { ...nothing, value: () => NONE_SAVED } } as never,
           fitAgainst: () => Promise.resolve({ of: fitOf }),
+          homeCountry: () => Promise.resolve(home),
           postings: (ids) => db.postings.bulkGet([...ids]),
           resumeVisit: 'https://setup.example/#/resume',
         }),
@@ -343,6 +347,82 @@ describe('the job board on the Jobs page', () => {
     await expect.element(filters.getByRole('button', { name: /Visa or moving/ })).toBeVisible();
     await expect.poll(titles).toEqual(['Software Engineer 1', 'Software Engineer 2']);
     expect(location.hash).toBe('#/jobs?moving=either&order=newest');
+  });
+
+  it('finds the remote jobs open to where they live, and offers its own where it isn’t chosen', async () => {
+    home = 'DE';
+    await settings.set('boardPlaces', ['SE']);
+    const remote = (countries: string[]) => ({ countries, places: ['Remote'], remote: true });
+    await kept(2000, {
+      SE: [job('1', remote(['SE'])), job('2')],
+      DE: [job('3', remote(['DE']))],
+      europe: [job('4', { ...remote([]), regions: ['europe'] })],
+      unsaid: [job('5', remote([]))],
+    });
+    history.replaceState(null, '', '#/jobs?order=newest');
+    show();
+    await expect.poll(titles).toHaveLength(3);
+
+    const filters = page.getByRole('group', { name: 'Filters' });
+    const ways = () => filters.getByRole('button').first();
+    await ways().click();
+    const choices = page.getByRole('listbox');
+    await expect
+      .element(choices)
+      .toHaveAccessibleDescription('Jobs that don’t say where from are only under “Remote”.');
+    await expect
+      .poll(() =>
+        choices
+          .getByRole('option')
+          .elements()
+          .map((each) => each.textContent),
+      )
+      .toEqual(['Any way of working', 'Remote', 'Remote from Germany', 'Hybrid', 'On site']);
+    await page.getByRole('option', { name: 'Remote from Germany' }).click();
+
+    await expect.poll(titles).toEqual(['Software Engineer 4']);
+    expect(location.hash).toBe('#/jobs?work=remote&from=DE&order=newest');
+    await expect.element(ways()).toHaveTextContent('Remote from Germany');
+    await expect
+      .element(
+        page.getByText('Germany isn’t among the countries you chose. It has 1 software job.', {
+          exact: true,
+        }),
+      )
+      .toBeVisible();
+    came = () => Promise.resolve(true);
+    await page.getByRole('button', { name: 'Add Germany' }).click();
+    await expect.poll(titles).toEqual(['Software Engineer 3', 'Software Engineer 4']);
+
+    // Another way of working isn't from anywhere.
+    await ways().click();
+    await page.getByRole('option', { name: 'Remote', exact: true }).click();
+    await expect.poll(titles).toHaveLength(3);
+    expect(location.hash).toBe('#/jobs?work=remote&order=newest');
+  });
+
+  it('offers remote from no country where they’ve said none, and from the one an address names', async () => {
+    await settings.set('boardPlaces', ['SE']);
+    await kept(2000, { SE: [job('1')] });
+    show();
+    await expect.poll(titles).toHaveLength(1);
+    const ways = () => page.getByRole('group', { name: 'Filters' }).getByRole('button').first();
+    await ways().click();
+    const choices = page.getByRole('listbox');
+    await expect.element(choices.getByRole('option', { name: 'Hybrid' })).toBeVisible();
+    expect(choices.getByRole('option', { name: /from/ }).elements()).toHaveLength(0);
+    await expect.element(choices).not.toHaveAccessibleDescription();
+    root?.unmount();
+
+    home = 'DE';
+    history.replaceState(null, '', '#/jobs?work=remote&from=NO');
+    show();
+    await expect.element(ways()).toHaveTextContent('Remote from Norway');
+    await ways().click();
+    await expect.element(page.getByRole('option', { name: 'Remote from Germany' })).toBeVisible();
+    await expect
+      .element(page.getByRole('option', { name: 'Remote from Norway' }))
+      .toHaveAttribute('aria-selected', 'true');
   });
 
   it('says on a row and its page what its posting does of a visa and moving, checked where it offers any', async () => {
@@ -899,13 +979,17 @@ describe('the countries their jobs are in, on the Jobs page', () => {
       await expect.poll(titles).toEqual(['Software Engineer 1']);
       await where().fill('Germany');
 
-      await expect.element(page.getByText('Germany isn’t one of your countries.')).toBeVisible();
+      await expect
+        .element(page.getByText('Germany isn’t among the countries you chose.'))
+        .toBeVisible();
       await expect.element(page.getByText('It has 2 software jobs.')).toBeVisible();
       await expect.element(page.getByRole('button', { name: 'Clear search' })).toBeVisible();
       await expect.element(page.getByText('No jobs match this search.')).not.toBeInTheDocument();
       // Read out once they've stopped typing, as what the search found.
       await expect
-        .element(page.getByText('Germany isn’t one of your countries. It has 2 software jobs.'))
+        .element(
+          page.getByText('Germany isn’t among the countries you chose. It has 2 software jobs.'),
+        )
         .toHaveAttribute('role', 'status');
       await add().click();
 
@@ -950,14 +1034,17 @@ describe('the countries their jobs are in, on the Jobs page', () => {
       await where().fill('Germany');
 
       await expect.poll(titles).toEqual(['Fleet Planner']);
-      const line = page.getByText('Germany isn’t one of your countries. It has 2 software jobs.', {
-        exact: true,
-      });
+      const line = page.getByText(
+        'Germany isn’t among the countries you chose. It has 2 software jobs.',
+        {
+          exact: true,
+        },
+      );
       await expect.element(line).toBeVisible();
       await expect
         .element(
           page.getByText(
-            '1 of 2 jobs. Germany isn’t one of your countries. It has 2 software jobs.',
+            '1 of 2 jobs. Germany isn’t among the countries you chose. It has 2 software jobs.',
           ),
         )
         .toBeInTheDocument();
@@ -1002,7 +1089,7 @@ describe('the countries their jobs are in, on the Jobs page', () => {
       await expect.element(page.getByText('No jobs match this search.').first()).toBeVisible();
       await where().fill('Sweden');
       await expect.poll(titles).toEqual(['Software Engineer 1']);
-      await expect.element(page.getByText(/one of your countries/)).not.toBeInTheDocument();
+      await expect.element(page.getByText(/among the countries you chose/)).not.toBeInTheDocument();
     });
   });
 

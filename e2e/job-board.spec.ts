@@ -54,7 +54,7 @@ test('a country named in “Where” that isn’t theirs is offered, and its job
   const where = page.getByRole('textbox', { name: 'Where', exact: true });
   await where.fill('Germany');
   await expect(
-    page.getByText('Germany isn’t one of your countries.', { exact: true }),
+    page.getByText('Germany isn’t among the countries you chose.', { exact: true }),
   ).toBeVisible();
   await expect(page.getByText('It has 1,140 software jobs.', { exact: true })).toBeVisible();
   expect(await violations(page)).toEqual([]);

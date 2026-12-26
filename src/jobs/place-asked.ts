@@ -1,6 +1,8 @@
 import { countriesIn, countryCodeOf } from '../bank/standing';
 import { plain } from '../engine/fit';
 import type { ListedJob } from '../job-board/listed';
+import { takesIn } from '../job-board/places';
+import { regionsIn } from '../job-board/regions';
 
 /*
  * What "Where" asks for on the Jobs page (SPEC 4.3). Employers write a place their own way ("Berlin",
@@ -87,4 +89,19 @@ export function isIn(job: ListedJob, placeWords: readonly string[], asked: Count
   // Where the board says, the words are read only if they have the name: reading tens of thousands
   // of places would hold the typing up.
   return (says === undefined || saysName()) && namedBy(job).includes(code);
+}
+
+/**
+ * Whether a job is open to someone in a country: one of its own, or in a part of the world it's open
+ * to, as "Remote, Europe" is to Sweden. One that says nothing of where isn't known to be.
+ */
+export function isOpenTo(job: ListedJob, code: string): boolean {
+  const { countries, regions } = job.said ?? {
+    countries: namedBy(job),
+    regions: regionsIn(job.place),
+  };
+  if (countries.includes(code) || regions.some((region) => takesIn(region, code))) return true;
+  // The board has said so of its own: "Anywhere in the US" isn't anywhere.
+  const nowhere = job.said === undefined && countries.length + regions.length === 0;
+  return nowhere && /\banywhere\b/i.test(job.place);
 }

@@ -47,6 +47,10 @@ const TAKES_IN: Readonly<Record<Exclude<Region, 'anywhere'>, ReadonlySet<string>
   ),
 };
 
+/** Whether a part of the world has a country in it. */
+export const takesIn = (region: Region, country: string): boolean =>
+  region === 'anywhere' || TAKES_IN[region].has(country);
+
 /**
  * The places whose files someone who'd work in these ones has: theirs, and each part of the world
  * that takes in one of their countries, whose jobs name no country and are open to it.

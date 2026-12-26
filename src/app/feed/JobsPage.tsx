@@ -464,7 +464,7 @@ export function JobsPage({
   const choice = useBoardChoice(
     jobBoard,
     shown.is === 'shown' && card === undefined ? shown.every : undefined,
-    { where: search.where ?? '', nothing: found.length === 0, onAdded: toWhere },
+    { search, nothing: found.length === 0, onAdded: toWhere },
   );
   const { toAdd } = choice;
   // Nothing's said of what a search finds before the jobs it's for are here.
@@ -645,7 +645,12 @@ export function JobsPage({
           {/* The filters, then a line of the list's own: how many it has, what to do with a search,
               and the order it's in (DESIGN 7, "Filters for moving and starting out"). */}
           <div className={styles['overList']}>
-            <JobFilters search={search} jobs={shown.jobs} onChange={setSearch} />
+            <JobFilters
+              search={search}
+              jobs={shown.jobs}
+              home={shown.country}
+              onChange={setSearch}
+            />
             <div className={styles['countLine']}>
               <div className={styles['counted']}>
                 <p className={styles['count']}>{countLine}</p>

@@ -1,10 +1,11 @@
+import { COUNTRY_CODES } from '../bank/standing';
 import { plain } from '../engine/fit';
 import { listedName } from '../feed/names';
 import { Workplace, type Pay } from './facts';
 import type { BoardFacts } from '../job-board/job';
 import type { ListedJob } from '../job-board/listed';
 import type { Job } from './job';
-import { isIn, placeAsked } from './place-asked';
+import { isIn, isOpenTo, placeAsked } from './place-asked';
 
 /*
  * The Jobs page's search (SPEC 4.3): what each field and filter finds, and the page's address
@@ -48,6 +49,8 @@ export interface JobSearch {
    */
   where?: string;
   work?: Workplace;
+  /** Remote, from this country: where they live, by its code. */
+  from?: string;
   /** A job of any of these, one at least. */
   levels?: readonly Level[];
   moving?: Moving;
@@ -175,7 +178,7 @@ export function finder(search: JobSearch, now: number): (job: ListedJob) => bool
   const { countries } = where;
   const since =
     search.posted === undefined ? undefined : now - POSTED[search.posted] * 24 * 60 * 60 * 1000;
-  const { work, levels, moving, pay, foundOn } = search;
+  const { work, from, levels, moving, pay, foundOn } = search;
   const paid = search.showsPay === true || pay !== undefined;
   return (job) => {
     const known = readOf(job);
@@ -183,6 +186,7 @@ export function finder(search: JobSearch, now: number): (job: ListedJob) => bool
     if (countries.length > 0 && !countries.some((one) => isIn(job, known.place, one))) return false;
     if ((remote || work === 'remote') && !known.remote) return false;
     if (work !== undefined && work !== 'remote' && known.working !== work) return false;
+    if (from !== undefined && !isOpenTo(job, from)) return false;
     if (levels?.includes(known.level) === false) return false;
     if (moving !== undefined && !MOVES[moving](job.said)) return false;
     if (paid && job.pay === undefined) return false;
@@ -208,6 +212,12 @@ export const matches = (job: ListedJob, search: JobSearch, now: number): boolean
 
 /** Whether anything is asked for: words of only spaces aren't. */
 export const isSet = (search: JobSearch): boolean => searchQuery(search).toString() !== '';
+
+/** The countries a search names, by their codes: in "Where", and the one it's remote from. */
+export const countriesAsked = ({ where = '', from }: JobSearch): string[] => [
+  ...placeAsked(where).countries.map(({ code }) => code),
+  ...(from === undefined ? [] : [from]),
+];
 
 /** An amount as it's said: "$120,000", "£50,000". */
 const amount = (atLeast: number, currency: string) =>
@@ -247,12 +257,14 @@ export function searchFrom(query: URLSearchParams): JobSearch {
   // Each on its own, and read in one order whatever order they were ticked or written in.
   const asked = query.getAll('level');
   const levels = LEVELS.filter((level) => asked.includes(level));
+  const work = oneOf(Workplace.options, query.get('work'));
   const atLeast = amountOf(query.get('pay'));
   const currency = query.get('currency')?.toUpperCase();
   const search: JobSearch = {
     role: words('role'),
     where: words('where'),
-    work: oneOf(Workplace.options, query.get('work')),
+    work,
+    from: work === 'remote' ? oneOf(COUNTRY_CODES, query.get('from')) : undefined,
     levels: levels.length > 0 ? levels : undefined,
     moving: oneOf(MOVING, query.get('moving')),
     pay:
@@ -275,6 +287,7 @@ export function searchQuery(search: JobSearch): URLSearchParams {
   put('role', search.role);
   put('where', search.where);
   put('work', search.work);
+  put('from', search.from);
   for (const level of LEVELS) if (search.levels?.includes(level)) query.append('level', level);
   put('moving', search.moving);
   put('pay', search.pay === undefined ? undefined : String(search.pay.atLeast));

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { BoardFacts } from '../job-board/job';
+import type { BoardFacts, Region } from '../job-board/job';
 import type { ListedJob } from '../job-board/listed';
 import { Job, SAVED_FROM_PAGE, type JobInput } from './job';
 import {
@@ -131,6 +131,40 @@ describe('what the Jobs page’s search finds', () => {
     expect(found(jobs, { where: 'mexico' })).toEqual([]);
     expect(found(jobs, { where: 'new mexico' })).toEqual(['In New Mexico']);
     expect(found(jobs, { where: 'New South Wales' })).toEqual(['In New South Wales']);
+  });
+
+  it('finds a remote job by the country it’s open to, by name or as a part of the world it’s in', () => {
+    const board = (title: string, countries: string[], regions: Region[], remote = true) => ({
+      ...job({ title, place: '' }),
+      said: { countries, regions, remote },
+    });
+    const jobs: ListedJob[] = [
+      board('In Sweden', ['DE', 'SE'], []),
+      board('In Norway', ['NO'], []),
+      board('In the EU', [], ['EU']),
+      board('In EMEA', ['US'], ['emea']),
+      board('In APAC', [], ['apac']),
+      board('Anywhere', [], ['anywhere']),
+      board('Nowhere said', [], []),
+      board('In an office', ['SE'], [], false),
+      job({ title: 'Not on the board: Sweden', place: 'Remote, Sweden' }),
+      job({ title: 'Not on the board: Europe', place: 'Remote (Europe)' }),
+      job({ title: 'Not on the board: anywhere', place: 'Remote, anywhere' }),
+      job({ title: 'Not on the board: anywhere in Norway', place: 'Remote, anywhere in Norway' }),
+      job({ title: 'Not on the board: unsaid', place: 'Remote' }),
+    ];
+    const from = (code: string) => found(jobs, { work: 'remote', from: code });
+    expect(from('SE')).toEqual([
+      'In Sweden',
+      'In the EU',
+      'In EMEA',
+      'Anywhere',
+      'Not on the board: Sweden',
+      'Not on the board: Europe',
+      'Not on the board: anywhere',
+    ]);
+    expect(from('NG')).toEqual(['In EMEA', 'Anywhere', 'Not on the board: anywhere']);
+    expect(from('NZ')).toEqual(['In APAC', 'Anywhere', 'Not on the board: anywhere']);
   });
 
   it('finds a part of a country where the place says so, not everywhere in the country', () => {
@@ -453,6 +487,15 @@ describe('a search in the page’s address', () => {
     expect(searchQuery({ levels: [] }).toString()).toBe('');
     expect(isSet({ levels: [] })).toBe(false);
     expect(isSet({ levels: ['mid'] })).toBe(true);
+  });
+
+  it('has where a remote job is to be done from, only beside remote and by a country’s code', () => {
+    const search: JobSearch = { work: 'remote', from: 'SE' };
+    expect(searchQuery(search).toString()).toBe('work=remote&from=SE');
+    expect(searchFrom(new URLSearchParams('work=remote&from=SE'))).toEqual(search);
+    expect(searchFrom(new URLSearchParams('work=hybrid&from=SE'))).toEqual({ work: 'hybrid' });
+    expect(searchFrom(new URLSearchParams('from=SE'))).toEqual({});
+    expect(searchFrom(new URLSearchParams('work=remote&from=Sweden'))).toEqual({ work: 'remote' });
   });
 
   it('leaves out what isn’t asked for, or can’t be read', () => {

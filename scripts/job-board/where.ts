@@ -1,7 +1,8 @@
 import { COUNTRY_CODES, countriesIn, countryCodeOf } from '../../src/bank/standing';
 import { countryOfState, namesState } from '../../src/bank/states';
 import { plain } from '../../src/engine/fit';
-import type { Region, Where } from '../../src/job-board/job';
+import type { Where } from '../../src/job-board/job';
+import { regionsIn } from '../../src/job-board/regions';
 import { countriesOfTownsIn, countryOfTown } from './towns';
 
 /*
@@ -21,16 +22,7 @@ const NOT_REMOTE =
 const RULED_OUT =
   /\b(?:[Ee]xcept|[Ee]xclud(?:es|ing)|[Ee]xcl|[Oo]ther than|[Oo]utside|[Nn]ot|NOT|[Nn]o(?!\.))\b([^()[\];|\n]*)/g;
 
-/** Parts of the world, and the smaller ones said country by country. */
-const REGIONS: readonly (readonly [RegExp, Region])[] = [
-  [/\bEU\b|\beuropean (union|economic area)\b/i, 'EU'],
-  [/\beurope(an)?\b(?! (union|economic))/i, 'europe'],
-  [/\bemea\b/i, 'emea'],
-  [/\b(apac|apj|asia([- ]pacific)?)\b/i, 'apac'],
-  [/\b(latam|latin america|south america)\b/i, 'latam'],
-  [/\b(?<!south )africa\b/i, 'africa'],
-  [/\b(worldwide|global(ly)?)\b/i, 'anywhere'],
-];
+/** Smaller parts of the world than the ones it's kept by (`regionsIn`), said country by country. */
 const GROUPS: readonly (readonly [RegExp, readonly string[]])[] = [
   [/\bdach\b/i, ['DE', 'AT', 'CH']],
   [/\b(nordics?|scandinavia)\b/i, ['SE', 'NO', 'DK', 'FI']],
@@ -134,7 +126,7 @@ function countriesOf(place: string): string[] {
 function placeIn(place: string): Pick<Where, 'countries' | 'regions'> {
   const groups = GROUPS.flatMap(([pattern, codes]) => (pattern.test(place) ? codes : []));
   const countries = [...countriesOf(place), ...groups];
-  const regions = REGIONS.flatMap(([pattern, region]) => (pattern.test(place) ? [region] : []));
+  const regions = regionsIn(place);
   if (/\banywhere\b/i.test(place) && countries.length + regions.length === 0) {
     regions.push('anywhere');
   }

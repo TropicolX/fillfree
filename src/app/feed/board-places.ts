@@ -1,6 +1,5 @@
 import { COUNTRY_CODES, countryName, REGIONS } from '../../bank/standing';
 import { EVERYWHERE, NOWHERE_SAID, type BoardIndex } from '../../job-board/places';
-import { placeAsked } from '../../jobs/place-asked';
 import { figure } from '../../lib/written-in';
 
 /*
@@ -172,7 +171,7 @@ export function placesWords(chosen: readonly string[], most = MOST_NAMED): strin
   );
 }
 
-/** Countries "Where" names that they haven't chosen, though the board has jobs there. */
+/** Countries a search names that they haven't chosen, though the board has jobs there. */
 export interface PlacesToAdd {
   ids: readonly string[];
   /** That they aren't theirs, and what the board has there: a sentence each. */
@@ -183,16 +182,16 @@ export interface PlacesToAdd {
 }
 
 /**
- * The countries named in "Where" that aren't among the ones `chosen`, for the way to add them: none
+ * The countries a search names that aren't among the ones `chosen`, for the way to add them: none
  * where each is, or has no jobs, or where they've chosen everywhere, or no job board.
  */
 export function placesToAdd(
-  where: string,
+  asked: readonly string[],
   chosen: readonly string[],
   index: BoardIndex,
 ): PlacesToAdd | undefined {
   if (chosen.length === 0 || chosen.includes(EVERYWHERE)) return undefined;
-  const named = new Set(placeAsked(where).countries.map(({ code }) => code));
+  const named = new Set(asked);
   const jobsIn = (id: string) => index.places[id]?.jobs ?? 0;
   const ids = [...named].filter((id) => !chosen.includes(id) && jobsIn(id) > 0);
   const [first] = ids;
@@ -202,7 +201,7 @@ export function placesToAdd(
   if (ids.length > 1) {
     return {
       ids,
-      title: `${title} aren’t among your countries.`,
+      title: `${title} aren’t among the countries you chose.`,
       has: 'Each has software jobs.',
       add: 'Add them',
     };
@@ -210,7 +209,7 @@ export function placesToAdd(
   const jobs = jobsIn(first);
   return {
     ids,
-    title: `${title} isn’t one of your countries.`,
+    title: `${title} isn’t among the countries you chose.`,
     has: `It has ${jobs === 1 ? '1 software job' : `${figure(jobs)} software jobs`}.`,
     add: `Add ${names}`,
   };
