@@ -24,8 +24,8 @@
   gap: var(--space-3);
 }
 
-/* How many are listed, then what to do with a search, and the order at the line's end: there with no
-   search too, so the list doesn't move at the first letter typed. */
+/* How many are listed, then what to do with a search, and the order at the line's end: there with
+   no search too, so the list doesn't move at the first letter typed. */
 .countLine {
   display: grid;
   grid-template-areas: 'counted searched order';
