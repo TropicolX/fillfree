@@ -56,6 +56,13 @@ describe('the company an application is for', () => {
     expect(companyHere('https://jobs.example.com/o/deckhand', { title })).toBeUndefined();
   });
 
+  it('is never from LinkedIn’s title, which can still be the last job’s', () => {
+    const title = 'Deckhand | Studio Nord | LinkedIn';
+    expect(
+      companyHere('https://www.linkedin.com/jobs/view/4100000000/', { title }),
+    ).toBeUndefined();
+  });
+
   it('is only to find by its board’s name, where nothing writes its name', () => {
     expect(companyHere(LEVER, {})).toEqual({ names: ['harbour-ferries'] });
     expect(companyHere('https://example.com/careers/deckhand', {})).toBeUndefined();
