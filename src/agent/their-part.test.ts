@@ -520,12 +520,17 @@ describe('the end of a run, read from the form', () => {
       expect(did).toEqual([]);
     });
 
-    it.each<[string, AgentElement]>([
-      ['a notice’s “Continue”', { ...NEXT, id: 'e10', label: 'Continue', apart: true }],
-      ['a link to the next job', { ...NEXT, id: 'e10', role: 'link' }],
-    ])('takes it so beside %s, which is no step of the form', async (_, other) => {
-      const { page } = formOf(APPLY, other);
+    const EMAIL: AgentElement = { ...NAME, id: 'e11', label: 'Email' };
+    it.each<[string, AgentElement[]]>([
+      ['a notice’s “Continue”', [{ ...NEXT, id: 'e10', label: 'Continue', apart: true }]],
+      ['a link to the next job', [{ ...NEXT, id: 'e10', role: 'link' }]],
+      ['a link that says “send”', [{ ...SUBMIT, id: 'e10', role: 'link', label: 'Send feedback' }]],
+      ['a newsletter’s filled form', [EMAIL, { ...SUBMIT, id: 'e10', label: 'Subscribe' }]],
+      ['another form’s submit', [{ ...SUBMIT, id: 'e10', label: 'Send', apart: true }]],
+    ])('takes it so beside %s, which is no part of the form', async (_, others) => {
+      const { page, did } = formOf(APPLY, ...others);
       expect((await run(page, [PRESS], await pastFirst(NAME))).ending).toEqual(READY);
+      expect(did).toEqual([]);
     });
 
     it('presses it once where the mode sends, and asks whether it went', async () => {

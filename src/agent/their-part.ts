@@ -84,6 +84,10 @@ const APPLIES = /\bapply\b/iu;
 const goesOn = ({ role, label, apart }: AgentElement) =>
   role === 'button' && apart !== true && A_STEP_ON.test(label);
 
+/** Whether it's a form's submit that says so: no link that says "send", nor a "Subscribe". */
+const saysItSends = ({ role, submits, apart, label }: AgentElement) =>
+  role === 'button' && submits === true && apart !== true && SENDS_ONE.test(label);
+
 /** The application left at its submit for them to press. */
 const readyAt = ({ id }: AgentElement) =>
   ({ why: 'ready-to-submit', action: { action: 'click', id } }) as const;
@@ -189,15 +193,16 @@ export function theirPart(remembered: Remembered, policy: Policy, every = false)
   /**
    * The page with its "Apply" as a submit, once the form is past the first of its pages to hold an
    * answer. In no form, and with fewer than two questions before it, the page alone can't tell it
-   * from one that opens an application. Where something else there sends it, that's the submit, and
-   * where something goes on to a next step, there's none yet.
+   * from one that opens an application. Where a button there says it sends, that's the submit, and
+   * where one goes on to a next step, there's none yet.
    */
   const withSubmit = (elements: readonly AgentElement[]): AgentElement[] => {
     const { begunOf } = remembered;
     const isPast =
       begunOf !== undefined &&
-      submitOf(elements) === undefined &&
-      !elements.some((each) => askedOf(each).words === begunOf || goesOn(each));
+      !elements.some(
+        (each) => askedOf(each).words === begunOf || goesOn(each) || saysItSends(each),
+      );
     return elements.map((each) =>
       isPast && each.role === 'button' && each.apart !== true && APPLIES.test(each.label)
         ? { ...each, submits: true }
