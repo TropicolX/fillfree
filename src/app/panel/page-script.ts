@@ -59,6 +59,24 @@ async function pageIn(
 }
 
 /**
+ * Whether the site at an address is one to ask the person for: one fillfree could be allowed on,
+ * as it doesn't come allowed there (`takesPageScript`), and isn't yet. Where the browser can't say,
+ * it isn't asked for.
+ */
+export async function isToAsk(
+  address: string,
+  { permissions }: Pick<Putting, 'permissions'> = browser,
+): Promise<boolean> {
+  if (!takesPageScript(address)) return false;
+  try {
+    return !(await permissions.contains({ origins: [sitePattern(address)] }));
+  } catch (error) {
+    logger.warn('Page script: the browser didn’t say whether a site is allowed', error);
+    return false;
+  }
+}
+
+/**
  * Puts fillfree's page script into every frame of a tab on a site the person allowed, and says
  * whether it did. Not on a page of a site fillfree requires (`takesPageScript`), nor on one the
  * browser shows fillfree for a press alone, as the page's menu does: that press reads the job,

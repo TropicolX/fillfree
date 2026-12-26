@@ -12,21 +12,27 @@ import styles from './allow-here.module.css';
  * fillfree's icon shows it (DESIGN, "The panel beside a form on a site fillfree may not use yet"):
  * it asks to be allowed there. "Allow this site" asks the browser within the press, and a yes
  * reads the form as beside any allowed site. A no changes the title and the sentence to where it
- * stands, what it means and how to go on; the button stays, as asking again is theirs to do.
+ * stands, what it means and how to go on; the button stays, as asking again is theirs to do. In a
+ * tab "Apply" opened it asks by itself, before it can see whether the form is on this page or one
+ * after it, so it says "the form there".
  */
 export function AllowHere({
   address,
   onAllow,
+  opened = false,
 }: {
   /** The page's address, which names its site. */
   address: string;
   /** Asks the browser for the site, straight from the press; says whether it was allowed. */
   onAllow: (address: string) => Promise<boolean>;
+  /** Whether the tab was opened to apply for a job, and its page isn't seen yet. */
+  opened?: boolean;
 }) {
   const site = new URL(address).host;
   // A no is theirs, said as such; a failed ask is fillfree's, said with its code.
   const [answer, setAnswer] = useState<'refused' | 'unasked'>();
   const refused = answer === 'refused';
+  const form = opened ? 'the form there' : 'this form';
   const host = (
     <span className={styles['site']}>
       <Address>{site}</Address>
@@ -76,11 +82,13 @@ export function AllowHere({
       <span role="status">
         {refused ? (
           <>
-            You didn’t allow {host}, so fillfree hasn’t read this form. To fill it, try again and
-            say yes when your browser asks.
+            You didn’t allow {host}, so fillfree hasn’t read {form}. To fill it, try again and say
+            yes when your browser asks.
           </>
         ) : (
-          <>Once you allow {host}, fillfree can read this form. You can take it back in Settings.</>
+          <>
+            Once you allow {host}, fillfree can read {form}. You can take it back in Settings.
+          </>
         )}
       </span>
     </EmptyState>

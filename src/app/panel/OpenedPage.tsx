@@ -1,6 +1,7 @@
 import { Highlighter } from '../../ui/components/Brand';
 import { EmptyState } from '../../ui/components/States';
 import type { OpenedFor } from '../opened-for';
+import { AllowHere } from './AllowHere';
 import styles from './application.module.css';
 import head from './job-head.module.css';
 import { overJob } from './job-named';
@@ -20,23 +21,32 @@ export function OpenedHead({ doing, job }: { doing: string; job: OpenedFor }) {
 
 /**
  * The panel beside a page "Apply" opened, once it has loaded with no form fillfree can read (DESIGN
- * 7, "The panel while a page loads"): why, and what gets it reading. A press of fillfree's icon
- * lets it see a page whose site it isn't allowed on, and it asks to be allowed where there's a
- * form. In Firefox the icon closes an open sidebar, so there it's closed first.
+ * 7, "The panel while a page loads"): why, and what gets it reading. On a site it isn't allowed on,
+ * it asks to be. Where the page moved on to a site the browser doesn't name to fillfree, a press
+ * of fillfree's icon lets it see which, and then it asks. In Firefox the icon closes an open
+ * sidebar, so there it's closed first.
  */
 export function OpenedPage({
   job,
   hidden,
+  allow,
+  onAllow,
   build = import.meta.env.BROWSER,
 }: {
   job: OpenedFor;
   hidden: boolean;
+  /** An address on the site to ask for, where it's one the person could allow. */
+  allow?: string | undefined;
+  /** Asks the browser for a site, straight from the press; says whether it was allowed. */
+  onAllow: (address: string) => Promise<boolean>;
   build?: string;
 }) {
   return (
     <div className={styles['application']}>
       <OpenedHead doing="Opened" job={job} />
-      {hidden ? (
+      {allow !== undefined ? (
+        <AllowHere key={allow} address={allow} onAllow={onAllow} opened />
+      ) : hidden ? (
         <EmptyState
           title={
             <>

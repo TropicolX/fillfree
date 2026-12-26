@@ -408,6 +408,7 @@ describe('looking at the tab beside the panel', () => {
         wait: () => Promise.resolve(),
         putIn: () => Promise.resolve(false),
         toAllow: () => Promise.resolve(undefined),
+        toAsk: () => Promise.resolve(false),
         opened: {
           of:
             of ??
@@ -446,6 +447,57 @@ describe('looking at the tab beside the panel', () => {
     }
   });
 
+  it('asks for the site itself, beside a page “Apply” opened where fillfree isn’t allowed', async () => {
+    const careers = 'https://careers.example/jobs/1/apply';
+    const job = { title: 'Harbour Pilot', company: 'Practice Studio', address: careers };
+    const at = (url: string | undefined, notAllowed: string[]) => {
+      const counted: number[] = [];
+      const look = lookBeside({
+        tabs: {
+          query: () =>
+            Promise.resolve([{ id: 7, status: 'complete', ...(url === undefined ? {} : { url }) }]),
+        },
+        read: () => Promise.reject(nobody()),
+        wait: () => Promise.resolve(),
+        putIn: () => Promise.resolve(false),
+        toAllow: (tabId) => {
+          counted.push(tabId);
+          return Promise.resolve(url);
+        },
+        toAsk: (address) => Promise.resolve(notAllowed.includes(address)),
+        opened: { of: () => Promise.resolve(job), forget: () => Promise.resolve() },
+      });
+      return look.then((beside) => ({ beside, counted }));
+    };
+    const opened = { is: 'opened', tabId: 7, job };
+
+    // The browser keeps the page's address: the site "Apply" went to is asked for.
+    expect(await at(undefined, [careers])).toEqual({
+      beside: { ...opened, hidden: true, allow: careers },
+      counted: [],
+    });
+    // It gives the address: that page's own site, which the tab may have gone on to.
+    const forms = 'https://forms.example/apply/1';
+    expect(await at(forms, [careers, forms])).toEqual({
+      beside: { ...opened, hidden: true, allow: forms },
+      counted: [],
+    });
+    // The site it went to is allowed, so the tab is on another, which the browser doesn't name.
+    expect(await at(undefined, [])).toEqual({ beside: { ...opened, hidden: true }, counted: [] });
+
+    // Opened for no job, a page is asked about only once its form is counted.
+    const none = lookBeside({
+      tabs: { query: () => Promise.resolve([{ id: 7, url: forms, status: 'complete' }]) },
+      read: () => Promise.reject(nobody()),
+      wait: () => Promise.resolve(),
+      putIn: () => Promise.resolve(false),
+      toAllow: () => Promise.resolve(forms),
+      toAsk: () => Promise.reject(new Error('Asked for no job.')),
+      opened: { of: () => Promise.resolve(undefined), forget: () => Promise.resolve() },
+    });
+    expect(await none).toEqual({ is: 'allow', tabId: 7, address: forms });
+  });
+
   it('says a site they allowed has no form yet, beside the job its page was opened for', async () => {
     const job = { title: 'Harbour Pilot', company: 'Practice Studio', address: APPLICATION };
     const address = 'https://careers.example/jobs/1';
@@ -456,6 +508,7 @@ describe('looking at the tab beside the panel', () => {
           ? Promise.resolve({ frame: 'top', title: 'Careers', fields: [], address })
           : Promise.reject(nobody()),
       wait: () => Promise.resolve(),
+      toAsk: () => Promise.resolve(false),
       opened: { of: () => Promise.resolve(job), forget: () => Promise.resolve() },
     });
     expect(await look).toEqual({ is: 'opened', tabId: 7, job, hidden: false });

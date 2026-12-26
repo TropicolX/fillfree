@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { expect, test } from './fixtures';
 import { EMPLOYER_FORM } from './sites';
 import { putRecord } from './storage';
-import { PRESSABLE_ICON, pressIcon } from './toolbar';
+import { answerYes, PRESSABLE_ICON, pressIcon } from './toolbar';
 
 /* The side panel opens with the page a press leads to, so nobody opens it from the toolbar too. */
 
@@ -108,7 +108,7 @@ test('names the job “Apply” was pressed for, while its page is still on its 
 test.describe('on a site fillfree isn’t allowed on', () => {
   test.use({ browserArgs: PRESSABLE_ICON });
 
-  test('keeps the job’s name once its page has loaded, and asks to read its form at the icon’s press', async ({
+  test('keeps the job’s name once its page has loaded, and asks for the site there to read its form', async ({
     context,
     page,
     extensionId,
@@ -137,12 +137,21 @@ test.describe('on a site fillfree isn’t allowed on', () => {
 
     await expect(panel.getByText('Opened')).toHaveText(/^Opened\s·\sPractice Studio$/);
     await expect(panel.getByRole('heading', { level: 1 })).toHaveText('Harbour Pilot');
+    // Asked with nothing pressed: the browser keeps the page's address, so for the site "Apply"
+    // went to.
+    await expect(panel.getByRole('heading', { name: 'allow fillfree here.' })).toBeVisible();
     await expect(
-      panel.getByRole('heading', { name: 'fillfree isn’t allowed here yet.' }),
+      panel.getByText(
+        'Once you allow careers.practice-studio.example, fillfree can read the form there. You can take it back in Settings.',
+      ),
     ).toBeVisible();
 
+    // A test can't answer the browser's prompt. The panel's ask is answered yes, and the icon's
+    // press, which changes nothing it says, is what lets fillfree's script into the page.
+    await answerYes(panel);
     await pressIcon(context, extensionId, EMPLOYER_FORM.address);
-    await expect(panel.getByRole('heading', { name: 'allow fillfree here.' })).toBeVisible();
+    await panel.getByRole('button', { name: 'Allow this site' }).click();
+    await expect(panel.getByText('On this page')).toBeVisible();
   });
 });
 
