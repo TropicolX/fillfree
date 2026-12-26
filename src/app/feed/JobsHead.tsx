@@ -1,4 +1,5 @@
 import { Fragment, useMemo, type ReactNode } from 'react';
+import { isOnBoard } from '../../job-board/listed';
 import type { Job } from '../../jobs/job';
 import { Highlighter } from '../../ui/components/Brand';
 import { PageHead, type HeadProgress } from '../PageHead';
@@ -46,6 +47,7 @@ export function JobsHead({
   resumeVisit,
   week,
   since,
+  countries,
   children,
 }: {
   /** Every job read. */
@@ -59,6 +61,8 @@ export function JobsHead({
   week?: Week | undefined;
   /** What came by itself since the last visit on an earlier day; none where nothing did. */
   since?: SinceWords | undefined;
+  /** The countries they see the job board's jobs in, with the way to change them; none without. */
+  countries?: ReactNode;
   /** The page's search. */
   children?: ReactNode;
 }) {
@@ -68,8 +72,19 @@ export function JobsHead({
       new Set(jobs.flatMap((job) => [job.source, ...job.alsoOn.map(({ source }) => source)])).size,
     [jobs],
   );
-  const boardsCount = boards === 1 ? '1 board' : `${figure(boards)} boards`;
-  const from = `from ${boardsCount}`;
+  // Where they're from: the countries chosen, and the feed where it has some the board doesn't; with
+  // none chosen, how many boards.
+  const feedToo = useMemo(() => jobs.some((job) => !isOnBoard(job)), [jobs]);
+  const fromWords = (start: 'From' | 'from') =>
+    countries === undefined ? (
+      `${start} ${boards === 1 ? '1 board' : `${figure(boards)} boards`}`
+    ) : (
+      <>
+        {start === 'From' ? 'In ' : 'in '}
+        {countries}
+        {feedToo && ', and from your feed'}
+      </>
+    );
   const yours = fit?.named === undefined ? 'your profile' : `your ${fit.named} profile`;
   const progress: HeadProgress | undefined = week && {
     words: <WeekWords {...week} />,
@@ -91,7 +106,8 @@ export function JobsHead({
         line={found}
         sentence={
           <>
-            {`From ${boardsCount}. `}
+            {fromWords('From')}
+            {'. '}
             <a href={resumeVisit}>Add your resume</a> to see how each one fits you.
           </>
         }
@@ -113,7 +129,8 @@ export function JobsHead({
         line={found}
         sentence={
           <>
-            {`From ${boardsCount}. ${noneWellWords(jobs.length, scored, yours)}`}
+            {fromWords('From')}
+            {`. ${noneWellWords(jobs.length, scored, yours)}`}
             {scored > 0 && (
               <>
                 {' Add employers in your field under Job feed in '}
@@ -135,11 +152,19 @@ export function JobsHead({
       <Highlighter size="step">well.</Highlighter>
     </>
   );
-  const of =
-    scored === jobs.length
-      ? `Of ${jobsCount(jobs.length)} ${from}`
-      : `Of the ${jobsCount(scored)} ${from} with a posting to read`;
-  const sentence = `${of}, ${scored === 1 ? '' : 'each '}scored out of 100 for ${yours}.`;
+  const every = scored === jobs.length;
+  // Beside the jobs, where what follows them is long.
+  const readable = every ? '' : ' with a posting to read';
+  const long = countries !== undefined && feedToo;
+  const sentence = (
+    <>
+      {every ? `Of ${jobsCount(jobs.length)}` : `Of the ${jobsCount(scored)}`}
+      {long && readable !== '' ? `${readable}, ` : ' '}
+      {fromWords('from')}
+      {!long && readable}
+      {`, ${scored === 1 ? '' : 'each '}scored out of 100 for ${yours}.`}
+    </>
+  );
   return (
     <PageHead
       title="Jobs"

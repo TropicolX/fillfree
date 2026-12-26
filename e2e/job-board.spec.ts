@@ -1,6 +1,7 @@
 import { violations } from './accessibility';
 import { hostBoard, madeUp } from './board-files';
 import { expect, test } from './fixtures';
+import { putSetting, settled } from './onboarding-steps';
 
 test('software jobs come to the Jobs page once countries are chosen in Settings', async ({
   context,
@@ -36,6 +37,45 @@ test('software jobs come to the Jobs page once countries are chosen in Settings'
   expect(asked).toHaveLength(before);
 });
 
+test('the countries are named over the jobs, and changed there', async ({
+  context,
+  page,
+  extensionId,
+}) => {
+  // A few, as each row is measured by the scans below.
+  const files = {
+    SE: madeUp(3, 'Ystad, Sweden', { countries: ['SE'] }),
+    DE: madeUp(2, 'Kiel, Germany', { countries: ['DE'] }),
+  };
+  let up = true;
+  await hostBoard(context, files, {
+    until: (name) => Promise.resolve(up || !name.startsWith('DE') ? undefined : 'fails'),
+  });
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs`);
+  await putSetting(page, 'boardPlaces', ['SE']);
+  await page.reload();
+  const jobs = page.getByText('3 jobs', { exact: true });
+  await expect(jobs).toBeVisible();
+
+  // One more, which can't be had yet: the list stays, and says so.
+  up = false;
+  await page.getByRole('button', { name: 'Sweden', exact: true }).click();
+  await page.getByRole('option', { name: /^Germany/ }).click();
+  expect(await violations(page)).toEqual([]);
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByText('Code E611 · Report it')).toBeVisible();
+  await expect(jobs).toBeVisible();
+  // Off the rows: one under the mouse shows a link that goes as the page is scrolled to measure it.
+  await page.mouse.move(0, 0);
+  await settled(page);
+  expect(await violations(page)).toEqual([]);
+
+  up = true;
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByText('5 jobs', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sweden and Germany' })).toBeVisible();
+});
+
 test('everywhere’s jobs come in one file, in place of the countries’', async ({
   context,
   page,
@@ -68,6 +108,7 @@ test('everywhere’s jobs come in one file, in place of the countries’', async
 
   await page.getByRole('link', { name: 'Jobs', exact: true }).click();
   await expect(page.getByText('42 jobs', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'all countries' })).toBeVisible();
   // The index may be asked about again as the page opens, and no other place's file is.
   expect(asked.filter((name) => name !== 'index.json')).toEqual([
     'everywhere-0123456789ab.json.gz',

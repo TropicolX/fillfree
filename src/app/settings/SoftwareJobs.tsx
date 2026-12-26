@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
+import { EVERYWHERE } from '../../job-board/places';
 import { Button } from '../../ui/components/Button';
 import { placesWords } from '../feed/board-places';
 import type { JobBoard } from '../feed/job-board';
@@ -37,7 +38,9 @@ export function SoftwareJobs({ board }: { board: Pick<JobBoard, 'now' | 'choose'
         <>
           {chosen.length > 0 && (
             <p data-glide data-fades-out className={shell['sectionText']}>
-              {asSentence(placesWords(chosen, Infinity))}
+              {chosen.includes(EVERYWHERE)
+                ? 'Everywhere'
+                : asSentence(placesWords(chosen, Infinity))}
             </p>
           )}
           {index !== undefined ? (

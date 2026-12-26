@@ -43,8 +43,8 @@ const offered = (index: BoardIndex, id: string): PlaceOffered => ({
 
 /**
  * Every place there is to choose: everywhere, then `first` before the others, in their order, then
- * every country with jobs, the most first, and last the jobs that don't say where. The wider parts of the world aren't
- * among them, as they come with the countries they take in.
+ * every country with jobs, the most first, and last the jobs that don't say where. The wider parts
+ * of the world aren't among them, as they come with the countries they take in.
  */
 export function placesToChoose(index: BoardIndex, first: readonly string[]): PlaceOffered[] {
   const others = Object.keys(index.places).filter((id) => KNOWN.has(id) && !first.includes(id));
@@ -104,10 +104,10 @@ export const samePlaces = (one: readonly string[], other: readonly string[]) =>
 
 /**
  * The places chosen, in a sentence: "Sweden and Germany", or "Sweden, Germany and 2 more" where
- * there are more than `most`; "everywhere", which no sentence has "in" before.
+ * there are more than `most`; "all countries" for everywhere, as these follow "in".
  */
 export function placesWords(chosen: readonly string[], most = MOST_NAMED): string {
-  if (chosen.includes(EVERYWHERE)) return 'everywhere';
+  if (chosen.includes(EVERYWHERE)) return 'all countries';
   const names = chosen.filter((id) => id !== NOWHERE_SAID).map(countryName);
   // With no country, it's the jobs that don't say where, which no sentence has "in" before.
   if (names.length === 0) return 'places they don’t name';
