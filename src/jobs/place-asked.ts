@@ -101,7 +101,6 @@ export function isOpenTo(job: ListedJob, code: string): boolean {
     regions: regionsIn(job.place),
   };
   if (countries.includes(code) || regions.some((region) => takesIn(region, code))) return true;
-  // The board has said so of its own: "Anywhere in the US" isn't anywhere.
-  const nowhere = job.said === undefined && countries.length + regions.length === 0;
-  return nowhere && /\banywhere\b/i.test(job.place);
+  // "Anywhere in the US" isn't anywhere.
+  return countries.length + regions.length === 0 && /\banywhere\b/i.test(job.place);
 }
