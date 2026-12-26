@@ -91,20 +91,17 @@ describe('the language something is written in', () => {
     expect(languageOf(ENGLISH)).toBeUndefined();
   });
 
-  it('is none for English in short lines, with a “Bachelor’s” and a “401(k)” in them', () => {
-    const lines = [
-      'Route planner',
-      'What you’ll do',
-      'Run a small fleet',
-      'Bachelor’s degree',
-      "Master's degree a plus",
-      'What’s in it for you',
-      '$120k - $150k a year',
-      'A home office stipend',
-      '401(k) match',
-      'Do you see yourself here? Do apply today!',
-    ];
-    expect(languageOf(lines.join('\n'))).toBeUndefined();
+  it.each([
+    [
+      '“Bachelor’s”',
+      'What’s a day like?\nHere’s what I do\nBachelor’s degree a plus\nLet’s do a call',
+    ],
+    [
+      '“401(k)”',
+      '$120k - $150k a year\n401(k) match\nWhat I do\nA home office\nDo a call?\nA plan',
+    ],
+  ])('is none for English in short lines with %s in them', (_what, lines) => {
+    expect(languageOf(lines)).toBeUndefined();
   });
 
   it.each(['German', 'French', 'Japanese'] as const)(
