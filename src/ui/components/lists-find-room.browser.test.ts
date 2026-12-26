@@ -11,7 +11,8 @@ import { Select } from './Select';
 
 /*
  * A floating list opens where there's room for it (DESIGN.md section 6, "Selects"): over its field
- * near the window's foot, every option in reach, at most 320px tall before it scrolls.
+ * near the window's foot, every option in reach, at most seven and a half of them tall before it
+ * scrolls.
  */
 
 let root: Root | undefined;
@@ -114,7 +115,7 @@ describe('a floating list', () => {
     await expectWhole(field.element(), 'over');
   });
 
-  it('is at most 320px tall, or the room there is, the list alone scrolling, to its last', async () => {
+  it('cuts its eighth option in half, or is as tall as there’s room, the list alone scrolling, to its last', async () => {
     const floating = () => listbox().element().closest('[data-trigger]') ?? document.body;
     const toItsLast = async () => {
       expect(floating().scrollHeight).toBe(floating().clientHeight);
@@ -132,7 +133,12 @@ describe('a floating list', () => {
     };
     show(20, createElement(Select, { label: 'Port', options: MANY }));
     await pressed().click();
-    await expect.poll(() => box(floating()).height).toBeCloseTo(320, 0);
+    // Half an option at its edge says there are more.
+    const shownOf = (name: string) => {
+      const option = box(page.getByRole('option', { name, exact: true }).element());
+      return (box(listbox().element()).bottom - option.top) / option.height;
+    };
+    await expect.poll(() => shownOf('Port 8')).toBeCloseTo(0.5, 1);
     await toItsLast();
 
     await page.viewport(414, 400);

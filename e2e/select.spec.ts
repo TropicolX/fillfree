@@ -54,7 +54,10 @@ for (const theme of ['light', 'dark'] as const) {
     }
   });
 
-  test(`a long list scrolls after about seven options, ${theme}`, async ({ page, extensionId }) => {
+  test(`a long list scrolls after seven options and a half, ${theme}`, async ({
+    page,
+    extensionId,
+  }) => {
     // A tall window with the field near its top, so the list has room to grow past its cap.
     await page.setViewportSize({ width: 720, height: 1400 });
     await openGallery(page, extensionId, theme);
@@ -67,8 +70,11 @@ for (const theme of ['light', 'dark'] as const) {
     const list = page.getByRole('listbox');
     await expect(list.getByRole('option')).toHaveCount(12);
 
-    const panel = list.locator('..');
-    expect(Math.round((await panel.boundingBox())?.height ?? 0)).toBeLessThanOrEqual(320);
+    // Its eighth is cut in half, which says there are more.
+    const eighth = await list.getByRole('option').nth(7).boundingBox();
+    const box = await list.boundingBox();
+    if (eighth === null || box === null) throw new Error('No list.');
+    expect((box.y + box.height - eighth.y) / eighth.height).toBeCloseTo(0.5, 1);
     // The list scrolls inside its panel, to its last option.
     expect(await list.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(
       true,
