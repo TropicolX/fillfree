@@ -80,12 +80,6 @@ function sendsItsForm(element: Element): boolean {
   return element instanceof HTMLInputElement && element.type !== 'button' && element.form !== null;
 }
 
-/** The form an element is in, or belongs to by name; none where the page has no form round it. */
-const formOf = (element: Element): HTMLFormElement | null =>
-  'form' in element && element.form instanceof HTMLFormElement
-    ? element.form
-    : element.closest('form');
-
 /**
  * The form with the most to answer, the first of those with as many: the application's, where the
  * page has others too. None where most of what there is to answer is in no form at all.
@@ -93,7 +87,7 @@ const formOf = (element: Element): HTMLFormElement | null =>
 function fullest(elements: readonly Element[]): HTMLFormElement | null {
   const held = new Map<HTMLFormElement | null, number>();
   for (const element of elements.filter(isControl)) {
-    const form = formOf(element);
+    const form = element.closest('form');
     held.set(form, (held.get(form) ?? 0) + 1);
   }
   const most = Math.max(0, ...held.values());
@@ -143,7 +137,7 @@ export function actionsOf(root: Document | Element, ids: ElementIds): PageAction
   const main = fullest(elements);
   // In a form that has something of its own to answer: a submit alone in one is the form's beside.
   const isApart = (element: Element) => {
-    const form = formOf(element);
+    const form = element.closest('form');
     return form !== null && form !== main && [...rendered(form)].some(isControl);
   };
   return elements.flatMap((element): PageAction[] => {

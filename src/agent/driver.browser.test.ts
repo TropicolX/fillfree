@@ -22,6 +22,7 @@ import {
   type Where,
 } from './driver';
 import { runAgent, type AgentPage, type Ending } from './loop';
+import { submitOf } from './their-part';
 
 /*
  * The agent's loop driving a real page: the Lever stand-in in a frame of its own,
@@ -1616,6 +1617,22 @@ describe('the agent’s loop on a real page', () => {
     box.setAttribute('aria-describedby', hint.id);
 
     expect((await driver.read()).asksNoAi).toBe('Do not use AI tools to write your answers.');
+  });
+
+  it('tells the application’s submit from a newsletter’s under it', async () => {
+    const { page, driver } = onLever(() => Promise.resolve());
+    page.body.insertAdjacentHTML(
+      'beforeend',
+      '<form><label>Your email <input type="email"></label><button>Subscribe</button></form>',
+    );
+
+    const { elements } = await driver.read();
+
+    expect(elements.find(({ label }) => label === 'Subscribe')).toMatchObject({
+      submits: true,
+      apart: true,
+    });
+    expect(submitOf(elements)?.label).toBe('Submit application');
   });
 
   it('reads what may be pressed and what’s in the way, presses one, and watches a submit', async () => {
