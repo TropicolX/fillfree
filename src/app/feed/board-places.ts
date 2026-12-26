@@ -147,9 +147,9 @@ export function boxesTicked(index: BoardIndex, chosen: readonly string[]): reado
 }
 
 /**
- * What's chosen after a press, from what was and the boxes ticked now. Everywhere ticks them all, as
- * ticking the last one left does, and unticked, clears them. A place unticked with it is left out
- * of it, so a country the board has its first job in tomorrow still comes.
+ * What's chosen after a press, from what was and the boxes ticked now. Everywhere ticks them all,
+ * as ticking the last one left does, and unticked, clears them. A place unticked with it is left
+ * out of it, so a country the board has its first job in tomorrow still comes.
  */
 export function chosenNow(
   index: BoardIndex,
