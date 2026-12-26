@@ -55,7 +55,7 @@ describe('what “Where” asks for', () => {
     const part = (where: string) => {
       const { countries, parts, words } = placeAsked(where);
       expect([countries, words]).toEqual([[], []]);
-      return parts.map((codes) => [...codes].join(' '));
+      return parts.map((each) => [...each.countries].join(' '));
     };
     expect(part('Asia')).toEqual([
       'BD BN BT CN HK ID IN JP KH KR LA LK MM MN MO MV MY NP PH PK SG TH TL TW VN',

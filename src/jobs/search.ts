@@ -187,7 +187,7 @@ export function finder(search: JobSearch, now: number): (job: ListedJob) => bool
     const isThere =
       !named ||
       countries.some((one) => isIn(job, known.place, one)) ||
-      parts.some((part) => isInPart(job, part));
+      parts.some((part) => isInPart(job, known.place, part));
     if (!isThere) return false;
     if ((remote || work === 'remote') && !known.remote) return false;
     if (work !== undefined && work !== 'remote' && known.working !== work) return false;

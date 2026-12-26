@@ -21,14 +21,18 @@ interface CountryAsked {
   part: boolean;
 }
 
+/** A part of the world "Where" names. The Nordics and others as small are countries it names. */
+interface PartAsked {
+  /** Its countries: none for "anywhere". */
+  countries: ReadonlySet<string>;
+  /** Its name's words, as they were typed. */
+  words: readonly string[];
+}
+
 export interface PlaceAsked {
   /** The countries it names, any one of which will do, or any of `parts`. */
   countries: readonly CountryAsked[];
-  /**
-   * The countries of each part of the world it names: none for "anywhere". The Nordics and others
-   * as small are countries it names.
-   */
-  parts: readonly ReadonlySet<string>[];
+  parts: readonly PartAsked[];
   /** The words left, all of which a place has to have. */
   words: readonly string[];
 }
@@ -49,7 +53,7 @@ const AFTER_NEW = /(?:^| )new(?: (?:north|south|east|west))?$/i;
 export function placeAsked(where: string): PlaceAsked {
   const typed = where.split(/[\s,;/()]+/).filter(Boolean);
   const countries: CountryAsked[] = [];
-  const parts: ReadonlySet<string>[] = [];
+  const parts: PartAsked[] = [];
   const left: string[] = [];
   let names = 0;
   let at = 0;
@@ -77,11 +81,12 @@ function namedAt(typed: readonly string[], at: number) {
       .slice(at, at + long)
       .join(' ')
       .replace(/^the /i, '');
-    const asked = (code: string) => ({ code, words: wordsOf(name), part: PART_OF_ONE.test(name) });
+    const words = wordsOf(name);
+    const asked = (code: string) => ({ code, words, part: PART_OF_ONE.test(name) });
     const code = countryCodeOf(name);
     if (code !== undefined) return { countries: [asked(code)], parts: [], long };
     const part = partNamed(name);
-    if (part !== undefined) return { countries: [], parts: [part], long };
+    if (part !== undefined) return { countries: [], parts: [{ countries: part, words }], long };
     const group = groupNamed(name);
     if (group !== undefined) return { countries: group.map(asked), parts: [], long };
   }
@@ -91,7 +96,7 @@ function namedAt(typed: readonly string[], at: number) {
 /** The countries of all that's named, by their codes. */
 export const countriesNamed = ({ countries, parts }: PlaceAsked): string[] => [
   ...countries.map(({ code }) => code),
-  ...parts.flatMap((part) => [...part]),
+  ...parts.flatMap((part) => [...part.countries]),
 ];
 
 /** Countries, and the parts of the world that take others in. */
@@ -149,14 +154,22 @@ function isAnywhere(job: ListedJob): boolean {
   return regions.includes('anywhere');
 }
 
+/** Whether a place has a name in it, its words one after another. */
+const hasName = (placeWords: readonly string[], name: readonly string[]): boolean =>
+  name.every((word) => placeWords.includes(word)) &&
+  ` ${placeWords.join(' ')} `.includes(` ${name.join(' ')} `);
+
 /**
  * Whether a job is in a part of the world: in one of its countries, or open to some of it or to all
- * of it, as "Remote, EU" and "Remote, EMEA" both are to Europe.
+ * of it, as "Remote, EU" and "Remote, EMEA" both are to Europe. Not every part is one the job board
+ * reads in a place, so one whose place has its name is there too.
  */
-export function isInPart(job: ListedJob, part: ReadonlySet<string>): boolean {
+export function isInPart(job: ListedJob, placeWords: readonly string[], asked: PartAsked): boolean {
+  const part = asked.countries;
   if (part.size === 0) return isAnywhere(job);
   const { countries, regions } = whereOf(job);
   if (countries.some((code) => part.has(code))) return true;
+  if (hasName(placeWords, asked.words)) return !RULED_OUT.test(job.place);
   const isWider = regions.length > 0 || isAnywhere(job);
   return isWider && [...part].some((code) => isOpenTo(job, code));
 }

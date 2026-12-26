@@ -273,6 +273,14 @@ describe('what the Jobs page’s search finds', () => {
     const without = [job({ title: 'Not LATAM', place: 'Remote, worldwide except LATAM' })];
     expect(found(without, { where: 'the Americas' })).toEqual(['Not LATAM']);
     expect(found(without, { where: 'South America' })).toEqual([]);
+    // The board reads no Middle East in a place, whose own words have it.
+    const named = [
+      job({ title: 'By its name', place: 'Remote, Middle East' }),
+      { ...board('On the board', ['US']), place: 'Remote - US & Middle East' },
+      job({ title: 'Ruled out', place: 'Remote, worldwide except the Middle East' }),
+      job({ title: 'Its words apart', place: 'Middle River; East Anglia' }),
+    ];
+    expect(found(named, { where: 'Middle East' })).toEqual(['By its name', 'On the board']);
     const anywhere = [job({ title: 'Anywhere', place: 'Remote, anywhere' })];
     expect(found(anywhere, { where: 'Europe' })).toEqual(['Anywhere']);
     expect(found(anywhere, { where: 'Nordics' })).toEqual([]);
