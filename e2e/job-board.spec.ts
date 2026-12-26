@@ -74,9 +74,10 @@ test('the countries are named over the jobs, and changed there', async ({
   page,
   extensionId,
 }) => {
+  // A few, as each row is measured by the scans below.
   const files = {
-    SE: madeUp(30, 'Ystad, Sweden', { countries: ['SE'] }),
-    DE: madeUp(20, 'Kiel, Germany', { countries: ['DE'] }),
+    SE: madeUp(3, 'Ystad, Sweden', { countries: ['SE'] }),
+    DE: madeUp(2, 'Kiel, Germany', { countries: ['DE'] }),
   };
   let up = true;
   await hostBoard(context, files, {
@@ -85,7 +86,7 @@ test('the countries are named over the jobs, and changed there', async ({
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs`);
   await putSetting(page, 'boardPlaces', ['SE']);
   await page.reload();
-  const jobs = page.getByText('30 jobs', { exact: true });
+  const jobs = page.getByText('3 jobs', { exact: true });
   await expect(jobs).toBeVisible();
 
   // One more, which can't be had yet: the list stays, and says so.
@@ -103,7 +104,7 @@ test('the countries are named over the jobs, and changed there', async ({
 
   up = true;
   await page.getByRole('button', { name: 'Try again' }).click();
-  await expect(page.getByText('50 jobs', { exact: true })).toBeVisible();
+  await expect(page.getByText('5 jobs', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sweden and Germany' })).toBeVisible();
 });
 
