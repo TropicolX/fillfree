@@ -51,14 +51,14 @@ export function placeAsked(where: string): PlaceAsked {
 /** The country named from one word on, and in how many words. */
 function countryAt(typed: readonly string[], at: number) {
   for (let long = LONGEST_NAME; long > 0; long--) {
-    const name = typed.slice(at, at + long);
-    const code = name.length < long ? undefined : countryCodeOf(name.join(' '));
-    if (code !== undefined) return { country: { code, words: wordsOf(name.join(' ')) }, long };
+    const name = typed.slice(at, at + long).join(' ');
+    const code = countryCodeOf(name);
+    if (code !== undefined) return { country: { code, words: wordsOf(name) }, long };
   }
   return undefined;
 }
 
-/** The countries a job's place names in its own words, read once a job: there are thousands. */
+/** The countries a job's place names in its own words, kept: they're slow to read for thousands. */
 const named = new WeakMap<Job, readonly string[]>();
 function namedBy(job: Job): readonly string[] {
   const known = named.get(job) ?? countriesIn(job.place);
@@ -67,9 +67,9 @@ function namedBy(job: Job): readonly string[] {
 }
 
 /**
- * Whether a job is in a country asked for: as its board's file says, or as its place's words do.
- * Where the file says, its words are read only if they have the name: "Atlanta, Georgia" is in the
- * US, and is still found by "Georgia".
+ * Whether a job is in a country asked for: as the job board says, or as its place's words do, so
+ * "Atlanta, Georgia", in the US, is still found by "Georgia". Where the board says, the words are
+ * read only if they have the name, as reading tens of thousands would hold the typing up.
  */
 export const isIn = (job: Job, placeWords: readonly string[], asked: CountryAsked): boolean =>
   job.countries?.includes(asked.code) === true ||

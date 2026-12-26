@@ -292,6 +292,19 @@ describe('the job board on the Jobs page', () => {
     expect(asked).toEqual([]);
   });
 
+  it('finds a country’s jobs by its name where they say only a town, one opened among them', async () => {
+    await settings.set('boardPlaces', ['SE', 'DE']);
+    const inYstad = { places: ['Ystad'] };
+    const inKiel = { places: ['Kiel'], countries: ['DE'] };
+    await kept(2000, { SE: [job('1', inYstad), job('2', inYstad)], DE: [job('3', inKiel)] });
+    await keepFirst();
+    history.replaceState(null, '', '#/jobs?where=sweden&order=newest');
+    show();
+
+    await expect.element(page.getByText('2 of 3 jobs')).toBeVisible();
+    await expect.poll(titles).toEqual(['Software Engineer 1', 'Software Engineer 2']);
+  });
+
   it('opens one with its posting from its employer’s board, and keeps it', async () => {
     await settings.set('boardPlaces', ['SE']);
     await kept(2000, { SE: [job('1'), job('2')] });
