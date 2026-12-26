@@ -41,6 +41,24 @@ describe('an employer on a register of licensed sponsors', () => {
     expect(find('Ystad')).toBeUndefined();
   });
 
+  it('is found by its trade where the same company is there twice, or by two names', () => {
+    for (const [entries, plain] of [
+      [['Wayfarer Technologies Limited', 'WAYFARER TECHNOLOGIES LTD'], 1],
+      [['Wayfarer Technologies UK Ltd', 'Wayfarer Technologies Ltd'], 1],
+      [['Wayfarer Software Ltd t/a Wayfarer Technologies'], 0],
+      [['Coastal Ltd t/a Wayfarer Labs', 'Coastal UK Ltd t/a Wayfarer Labs'], 0],
+    ] as const) {
+      expect(licensedAmong(entries)('Wayfarer'), entries.join()).toBe(entries[plain]);
+    }
+    // One of two companies, though the other is there twice.
+    const find = licensedAmong([
+      'Wayfarer Technologies Ltd',
+      'Wayfarer Labs Ltd',
+      'WAYFARER LABS LIMITED',
+    ]);
+    expect(find('Wayfarer')).toBeUndefined();
+  });
+
   it('is found by the name an entry says it trades as, and by the one before it', () => {
     const find = licensedAmong([
       'Coastal Crossings Ltd t/a Tidewater',

@@ -49,22 +49,36 @@ function without(name: string, ...endings: ReadonlySet<string>[]): string {
 /** The names one entry has: "Coastal Crossings Ltd t/a Tidewater" is on it by both. */
 const namesOf = (entry: string) => entry.split(/\b(?:t\/a|t\.a\.|trading as) /i);
 
+/** One entry on a register, by one of its names: with what it does, and not where it is. */
+interface Listed {
+  entry: string;
+  name: string;
+}
+
 /** The shortest of some entries, as the one that adds the least to the name it was found by. */
-const plainest = (entries: readonly string[]) =>
-  entries.reduce((one, other) => (other.length < one.length ? other : one));
+const plainest = (listed: readonly Listed[]) =>
+  listed.reduce((one, other) => (other.entry.length < one.entry.length ? other : one)).entry;
+
+/** Whether it's one company: on the register once, or by one name, written more than one way. */
+const isOne = (listed: readonly Listed[]) =>
+  [listed.map(({ entry }) => entry), listed.map(({ name }) => name)].some(
+    (all) => new Set(all).size === 1,
+  );
 
 /**
  * Finds employers on a register, by the names they go by, and says each one's own entry there. A
  * name that's the same but for the kind of company comes before one that also says where it is. One
- * that adds what it does counts only where no other does, as two of those are two companies.
+ * that adds what it does counts only where no other company does, as "Lantern Labs" and "Lantern
+ * Payments" are two.
  */
 export function licensedAmong(register: readonly string[]): (name: string) => string | undefined {
   const steps = [[KINDS], [KINDS, PARTS], [KINDS, PARTS, TRADES]].map((endings) => {
-    const entries = new Map<string, string[]>();
+    const entries = new Map<string, Listed[]>();
     for (const entry of register) {
-      for (const name of namesOf(entry)) {
-        const short = without(name, ...endings);
-        if (short !== '') entries.set(short, [...(entries.get(short) ?? []), entry]);
+      for (const one of namesOf(entry)) {
+        const short = without(one, ...endings);
+        const listed = { entry, name: without(one, KINDS, PARTS) };
+        if (short !== '') entries.set(short, [...(entries.get(short) ?? []), listed]);
       }
     }
     return entries;
@@ -74,7 +88,7 @@ export function licensedAmong(register: readonly string[]): (name: string) => st
     const short = without(name, KINDS, PARTS);
     const found = same?.get(without(name, KINDS)) ?? elsewhere?.get(short);
     if (found !== undefined) return plainest(found);
-    const [only, ...others] = larger?.get(short) ?? [];
-    return others.length === 0 ? only : undefined;
+    const near = larger?.get(short) ?? [];
+    return isOne(near) ? plainest(near) : undefined;
   };
 }
