@@ -4,7 +4,12 @@ import { languageOf } from '../questions/language';
 import { askedFor, asksElse } from './asks-for';
 import { fileAsked } from './file-asked';
 import { NEVER_GUESSED_WORDINGS } from './never-guessed-languages';
-import { DETAILS_ELSEWHERE, nameAsked, SOMEONE_ELSEWHERE } from './profile-languages';
+import {
+  DETAILS_ELSEWHERE,
+  ENTRY_ELSEWHERE,
+  nameAsked,
+  SOMEONE_ELSEWHERE,
+} from './profile-languages';
 import { yearsAsked } from './years';
 
 /**
@@ -620,7 +625,9 @@ const SOMEONE_ELSE =
  */
 export function classify(field: Field, form: readonly Field[] = []): Classification {
   const asked = wordsOf(field);
-  const topic = topicOf(field, asked, `${asked} ${field.group.toLowerCase()}`, form.map(wordsOf));
+  // A name's other half is asked in the same group: someone else's name has one of its own.
+  const beside = form.filter(({ group }) => group === field.group).map(wordsOf);
+  const topic = topicOf(field, asked, `${asked} ${field.group.toLowerCase()}`, beside);
   return { topic, neverGuessed: isNeverGuessed(topic) };
 }
 
@@ -684,7 +691,8 @@ function topicOf(field: Field, asked: string, context: string, labels: readonly 
   // that the next rule rules out; its area code and extension aren't.
   if (PROFILE_KINDS.has(field.kind) && DIAL_CODE.test(asked)) return 'phone-code';
   // Only the profile is ruled out: "tell us about your previous experience" is still a question.
-  if (PROFILE_KINDS.has(field.kind) && !NOT_THE_VALUE.test(asked)) {
+  const theirs = !ENTRY_ELSEWHERE.test(field.group.trim().toLowerCase());
+  if (theirs && PROFILE_KINDS.has(field.kind) && !NOT_THE_VALUE.test(asked)) {
     const byWords = NOT_ASKING_FOR.test(asked)
       ? undefined
       : (nameAsked(asked, labels) ?? profileAsked(asked) ?? askedIn(DETAILS_ELSEWHERE, asked));

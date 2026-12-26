@@ -11,10 +11,26 @@ const SITE_READS_IT =
 
 /*
  * The same three in the other languages a job board has its forms in, as German joins its words
- * ("Lebenslauf-Upload") and others end them in many ways.
+ * ("Lebenslauf-Upload") and others end them in many ways. A site that fills its form from a file
+ * is told by any word for filling in, reading out or taking over.
  */
-const SITE_READS_ELSEWHERE =
-  /import(?!an)\p{L}+|auslesen|ausfüll|automat\p{L}* (remplir|compléter)|pré-?rempli|autocomplet|autocompil|rellen|invullen|preench|fylla? i|utfyll|udfyld|täyt|wypełni|vyplni/u;
+const SITE_READS_ELSEWHERE = new RegExp(
+  [
+    'import(?!an)\\p{L}+|\\bautomat|autocomplet|analys',
+    'ausfüll|\\bfüll.*\\baus\\b|befüll|(aus|ein)(ge)?lesen|übernehm',
+    'rempli|complét(er|ez)',
+    'rellen|completar|extraer',
+    'invul|\\bvul\\b.*\\bin\\b|uitle[sz]',
+    'preench|extrair',
+    'compila|estra[ir]',
+    'fyll|läs(a|er)? in\\b|\\bhämta',
+    'udfyld|\\bfyld\\b|\\bhent',
+    'täyt|täydennä',
+    '(wy|uzu)pełni',
+    'vypl[nň]',
+  ].join('|'),
+  'u',
+);
 const COVER_LETTERS =
   /anschreiben|(motivations|bewerbungs)schreiben|lettre de motivation|carta de (presentación|motivación|apresentação|motivação)|(motivatie|sollicitatie)brief|lettera (di presentazione|di motivazione|motivazionale)|personligt brev|(følge|motivations|motivasjons|søknads)brev|saatekirje|hakemuskirje|list motywacyjny|(průvodní|motivační) dopis/u;
 // "Curriculum" with no accent is English's too, for what a school teaches.

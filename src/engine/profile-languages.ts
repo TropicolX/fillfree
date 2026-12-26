@@ -102,7 +102,7 @@ const NORWEGIAN_AND_DANISH: Wordings = {
 const FINNISH: Wordings = {
   'first-name': 'etunimi|etunimet',
   'last-name': 'sukunimi',
-  'full-name': 'nimi|koko nimi|etu- ja sukunimi',
+  'full-name': 'koko nimi|etu- ja sukunimi',
   email: 'sähköposti|sähköpostiosoite',
   phone: '(matka)?puhelin|(matka)?puhelinnumero',
   city: 'kaupunki|paikkakunta|asuinpaikka',
@@ -168,64 +168,107 @@ export const DETAILS_ELSEWHERE: readonly (readonly [ProfileTopic, readonly RegEx
     ].flatMap(({ [topic]: names }) => (names === undefined ? [] : [WHOLE(names)])),
   ]);
 
-/**
- * The two boxes a name is asked in, where one says too little by itself: "First" and "Last", as
- * Personio has them, or "Nombre" beside "Apellidos". Each is only read so beside the other.
- */
+/** The two halves of a name in words that say so only beside each other, as Personio has them. */
 const HALVES: readonly (readonly [first: RegExp, last: RegExp])[] = (
   [
     ['first', 'last'],
-    ['name', 'surname'],
-    ['vorname', 'name'],
-    ['prénoms?|prénom\\(s\\)', 'nom|noms'],
-    ['nombre', 'apellidos?|apellido\\(s\\)|primer apellido'],
     ['voor', 'achter'],
-    ['voornaam', 'naam'],
     ['primeiro', 'último'],
-    // Portugal's surname, which is a nickname in Brazil.
-    ['nome|nome próprio|primeiro nome', 'cognome|sobrenome|apelido'],
     ['första', 'sista'],
     ['første', 'sidst|sidste|siste'],
-    ['jméno', 'příjmení'],
     ['první', 'poslední'],
   ] as const
 ).map(([first, last]) => [WHOLE(first), WHOLE(last)]);
 
-/** A name asked for in one word, which is all of it where no box beside it asks for the rest. */
-const NAME = WHOLE('nom|nombre|nome|naam|namn|navn|jméno');
+/**
+ * A name asked for in one word: all of it by itself, and the half the box beside it doesn't ask
+ * for, as "Name" beside "Vorname" is the last name and "Nombre" beside "Apellidos" the first.
+ */
+const NAME = WHOLE('name|noms?|nombre|nome|naam|namn|navn|nimi|jméno');
+/** One of two surnames, as Spain has them: with a box for the other, which is which is theirs. */
+const ONE_SURNAME = WHOLE('primer apellido');
+const OTHER_SURNAME = WHOLE('segundo apellido');
+/** A surname in Portugal and a nickname in Brazil, whose surname is "sobrenome". */
+const APELIDO = WHOLE('apelido');
+
+const namesOf = (topic: ProfileTopic) =>
+  DETAILS_ELSEWHERE.find(([each]) => each === topic)?.[1] ?? [];
+const FIRST_NAMES = [...namesOf('first-name'), WHOLE('first name|given name|forename')];
+const LAST_NAMES = [...namesOf('last-name'), ONE_SURNAME, WHOLE('last name|surname|family name')];
 
 /**
- * Which part of a name a label asks for, by the form's labels, or the whole of it. All are lower
- * case, less any mark after them.
+ * Which part of a name a label asks for, by the labels it's among, or the whole of it. All are
+ * lower case, less any mark after them.
  */
 export function nameAsked(
   asked: string,
   labels: readonly string[],
 ): 'first-name' | 'last-name' | 'full-name' | undefined {
+  const among = (...names: readonly RegExp[]) =>
+    labels.some((label) => names.some((name) => name.test(label)));
   for (const [first, last] of HALVES) {
-    if (first.test(asked) && labels.some((label) => last.test(label))) return 'first-name';
-    if (last.test(asked) && labels.some((label) => first.test(label))) return 'last-name';
+    if (first.test(asked) && among(last)) return 'first-name';
+    if (last.test(asked) && among(first)) return 'last-name';
   }
-  return NAME.test(asked) ? 'full-name' : undefined;
+  if (ONE_SURNAME.test(asked)) return among(OTHER_SURNAME) ? undefined : 'last-name';
+  const first = among(...FIRST_NAMES);
+  const last = among(...LAST_NAMES);
+  if (APELIDO.test(asked)) return !last && (first || among(NAME)) ? 'last-name' : undefined;
+  if (!NAME.test(asked)) return undefined;
+  if (first === (last || among(APELIDO))) return 'full-name';
+  return first ? 'last-name' : 'first-name';
 }
 
 /**
  * Someone other than the person applying, as `SOMEONE_ELSE` has it in English: whoever to call in
- * an emergency, a reference, a contact, whoever referred them.
+ * an emergency, a reference, a contact, a spouse, a manager, whoever referred them. Many of these
+ * words mean something else too: "recommandé" is said of a file that's better sent than not.
  */
 export const SOMEONE_ELSEWHERE = new RegExp(
   `(?<!${LETTER})(?:${[
-    'notfall|ansprechpartner|kontaktperson|referenz(?!nummer)|angehörige|empfohlen von|empfehlung',
-    'urgence|personne à (contacter|prévenir)|référent(?!iel)|recommandé',
-    'emergencia|persona de contacto|referencia|familiar|recomendad',
-    'noodgeval|noodcontact|contactpersoon|referentie|aanbevolen door',
-    'emergência|pessoa de contato|referência|indicado por|indicação',
-    'emergenza|persona di riferimento|referenze|segnalato da',
-    'nödfall|nödkontakt|anhörig|referens|rekommenderad av',
-    'nødstilfelle|nødkontakt|pårørende|referanse|anbefalt af',
-    'hätätapau|lähiomai|suosittelij|yhteyshenkilö',
-    'nagłym wypadku|osoba kontaktowa|referencj|polecając',
-    'nouzov|kontaktní osob|doporučen',
+    'notfall|ansprechpartner|kontaktperson|referenz(?!nummer)|angehörige|empfohlen (von|durch)',
+    'ehepartner|ehegatt|vorgesetzte',
+    'urgence|personne (de contact|à (contacter|prévenir))|référent(?!iel)|conjoint(?!ement)|coopté',
+    "recommandée?s? par|(vous|t[’']) ?a recommandé|supérieur hiérarchique",
+    'emergencia|persona de contacto|referencias|(un|del?|algún|su|tu) familiar|familiares',
+    'recomendad[oa]s? por|(te|le) recomendó|cónyuge',
+    'noodgeval|noodcontact|contactpersoon|referentie(?!nummer)|aanbevolen door|leidinggevende',
+    'emergência|pessoa de contato|referências|(um|do) familiar|indicado por|quem (te )?indicou',
+    'cônjuge',
+    'emergenza|persona di riferimento|referenze|segnalato da|coniuge',
+    'nödfall|nödkontakt|anhörig|referens(?!nummer)|rekommenderad av|närmaste chef',
+    'nødstilfelle|nødkontakt|pårørende|referanse(?!nummer)|anbefale?t a[fv]|nærmeste leder',
+    'hätätapau|lähiomai|suosittelij|yhteyshenkilö|puoliso|esihenkilö',
+    'nagłym wypadku|osoba kontaktowa|referencj|polecając|małżon|przełożon',
+    'nouzov|kontaktní osob|doporučení|doporučil|manžel|nadřízen',
   ].join('|')})`,
+  'u',
+);
+
+/**
+ * A group that asks about one of their jobs or schools, or about an employer, as "Work
+ * Experience 1" does in English (`entries.ts`): a town in it is that job's, not the person's.
+ */
+const NOT_THEIRS = [
+  '(?:beruf|arbeit)s?(?:erfahrung(?:en)?|stationen)|berufliche(?:r)? (?:erfahrung|werdegang)',
+  'beschäftigung|anstellung|ausbildung(?:en)?|schulbildung|bildungsweg|studium|(?:hoch)?schule',
+  'arbeitgeber|employeur|empleador|werkgever|empregador|datore di lavoro|arbetsgivare',
+  'arbeidsgiver|arbejdsgiver|työnantaja|pracodawca|zaměstnavatel',
+  'expériences?(?: professionnelles?)?|emploi|formations?|études|diplômes?|scolarité',
+  'experiencias?(?: (?:laboral|profesional)(?:es)?)?|empleo|educación|estudios',
+  'formación(?: académica)?',
+  '(?:werk)?ervaring|dienstverband|opleiding(?:en)?|onderwijs|studie',
+  'experiências?(?: profissiona(?:l|is))?|emprego|educação|escolaridade',
+  'formação(?: acad[êé]mica)?',
+  'esperienz[ae](?: (?:lavorativ|professional)[aei])?|impiego|istruzione|formazione|studi',
+  '(?:arbetslivs|arbets|yrkes)?erfarenhet(?:er)?|anställning|utbildning(?:ar)?|studier|skola',
+  '(?:arbeids|arbejds|erhvervs|yrkes)?erfaring(?:er)?|ansettelse|ansættelse|skole',
+  'utdann(?:else|ing)|uddannelse(?:r)?',
+  'työkokemus|työpaikka|koulutus|opinnot|koulu',
+  'doświadczenie(?: zawodowe)?|zatrudnienie|wykształcenie|edukacja|szkoła|studia',
+  '(?:pracovní )?(?:zkušenosti?|praxe)|zaměstnání|vzdělání|škola',
+].join('|');
+export const ENTRY_ELSEWHERE = new RegExp(
+  `^(?:\\d+\\. ?)?(?:\\p{L}+ )?(?:${NOT_THEIRS})(?: ?[#(]?\\d+\\)?)?$`,
   'u',
 );
