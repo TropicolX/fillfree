@@ -62,6 +62,12 @@ const WAITS = [2000, 10_000, 30_000] as const;
 const LONGEST_WAIT = 120_000;
 /** How many requests in a row can go unanswered before a host is left alone for the run. */
 const ENOUGH = 12;
+/**
+ * How many refusals in a row do, where each employer has a host of its own. One's says nothing of
+ * the others', and those that always refuse come one after another, as they're all as long unread:
+ * 12 of the first 2,445 did. This many is the board itself refusing.
+ */
+const ENOUGH_REFUSED = 100;
 
 const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
@@ -77,10 +83,14 @@ class Host {
   #running = 0;
   #waiting: (() => void)[] = [];
   #unansweredInARow = 0;
+  #refusedInARow = 0;
+  /** Whether it stands for many, one an employer (`EACH_ON_ITS_OWN`). */
+  #many: boolean;
 
-  constructor(pace: Pace, until: number) {
+  constructor(pace: Pace, until: number, many: boolean) {
     this.#pace = pace;
     this.#until = until;
+    this.#many = many;
   }
 
   /** Runs a request in its turn, or fails it where the host has been given up on. */
@@ -105,13 +115,18 @@ class Host {
   }
 
   get #givenUp(): boolean {
-    return this.#unansweredInARow >= ENOUGH;
+    return this.#unansweredInARow >= ENOUGH || this.#refusedInARow >= ENOUGH_REFUSED;
   }
 
   /** Counts what goes unanswered, and leaves a busy host alone: longer each time in a row. */
   #note(tried: Try): void {
     if (tried.kind === 'answered' || tried.kind === 'gone') {
       this.#unansweredInARow = 0;
+      this.#refusedInARow = 0;
+      return;
+    }
+    if (tried.kind === 'failed' && this.#many) {
+      this.#refusedInARow += 1;
       return;
     }
     const wait = WAITS[Math.min(this.#unansweredInARow, WAITS.length - 1)] ?? 0;
@@ -178,7 +193,9 @@ export function boardAsker(
   const hosts = new Map<string, Host>();
   const hostOf = (address: string) => {
     const name = pacedBy(address);
-    const host = hosts.get(name) ?? new Host(paces[name] ?? CAREFUL, until);
+    const host =
+      hosts.get(name) ??
+      new Host(paces[name] ?? CAREFUL, until, name !== new URL(address).hostname);
     hosts.set(name, host);
     return host;
   };

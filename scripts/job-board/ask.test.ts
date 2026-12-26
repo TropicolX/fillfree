@@ -168,6 +168,25 @@ describe('a host’s pace', () => {
     expect(times).toEqual([0, 400, 800]);
   });
 
+  it('goes on past the employers that refuse, where each has a host of its own', async () => {
+    const answersOf = async (...names: string[]) => {
+      const ask = boardAsker((address) => {
+        const { hostname } = new URL(new Request(address).url);
+        return Promise.resolve(hostname.startsWith('shut') ? status(403)() : list());
+      });
+      const answers = Promise.all(names.map((name) => ask(`https://${name}.recruitee.com/`)));
+      await vi.runAllTimersAsync();
+      return answers;
+    };
+    const shut = Array.from({ length: 60 }, (_, i) => `shut-${String(i)}`);
+    const some = await answersOf(...shut, 'harbour', ...shut, 'kelpline');
+    expect(some[0]).toEqual({ kind: 'failed', why: 'HTTP 403' });
+    expect(some.at(-1)).toMatchObject({ kind: 'answered' });
+    // Until it can only be the board's own doing.
+    const all = await answersOf(...shut, ...shut, 'harbour');
+    expect(all.at(-1)).toEqual({ kind: 'failed', why: 'the host stopped answering' });
+  });
+
   it('is a careful one where it isn’t known', async () => {
     const { send, times } = host(list);
     const ask = boardAsker(send, {});
