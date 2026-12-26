@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
-import type { Listed } from '../../src/boards/lookup';
+import type { Listed } from '../../src/boards/listed';
 import { postingAt } from '../../src/boards/posting';
 import { Employer } from '../../src/feed/employer-board';
 import type { BoardJob } from '../../src/job-board/job';

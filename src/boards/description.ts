@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ask, leverPieces } from './lookup';
 import type { Posting } from './posting';
+import { offerAt, recruiteePosting } from './recruitee';
 import { unseenIn } from './unseen';
 
 /*
@@ -276,8 +277,9 @@ export async function postingParts(
 /**
  * A posting's markup, as its employer's board gives it: Greenhouse's content, Lever's description
  * with each of its lists under its own title and its closing part, Ashby's and Workable's
- * description. Nothing where the board doesn't answer, answers in a shape it doesn't know, hasn't
- * the job, or is one fillfree reads no posting from: Workday's aren't measured.
+ * description, and Recruitee's with what it asks for. Nothing where the board doesn't answer,
+ * answers in a shape it doesn't know, hasn't the job, or is one fillfree reads no posting from:
+ * Workday's aren't measured.
  */
 export async function postingMarkup(
   posting: Posting,
@@ -311,6 +313,8 @@ export async function postingMarkup(
       const found = answer?.jobs.find((each) => each.shortcode === job);
       return found && [{ markup: found.description ?? '' }];
     }
+    case 'recruitee':
+      return recruiteePosting(await ask(offerAt(company, id), send));
     case 'workday':
       return undefined;
   }

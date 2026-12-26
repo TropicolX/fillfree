@@ -436,6 +436,7 @@ describe('what the agent’s button says it will do', () => {
   it('says it stops before submitting, by default and anywhere “Submit for me” can’t send', () => {
     expect(applyCaption('review-before-submit', AT)).toBe(STOPS);
     expect(applyCaption('auto-submit', elsewhere)).toBe(STOPS);
+    expect(applyCaption('auto-submit', 'https://ferries.recruitee.com/o/pilot/c/new')).toBe(STOPS);
     expect(applyCaption('auto-submit', undefined)).toBe(STOPS);
   });
 

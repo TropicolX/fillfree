@@ -15,7 +15,7 @@ function boards(answering: string[], jobs = 0) {
       typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     return Promise.resolve(
       answering.includes(address)
-        ? new Response(JSON.stringify(address.includes('lever') ? lever : { jobs: [] }))
+        ? new Response(JSON.stringify(address.includes('lever') ? lever : { jobs: [], offers: [] }))
         : new Response('Not Found', { status: 404 }),
     );
   };
@@ -29,6 +29,7 @@ describe('an employer added from its jobs page', () => {
       'https://boards-api.greenhouse.io/v1/boards/pike-and-harrow/jobs',
       'https://api.eu.lever.co/v0/postings/tidewater?mode=json',
       'https://apply.workable.com/api/v1/widget/accounts/kelpline?details=true',
+      'https://pellworm-tides.recruitee.com/api/offers/',
     ]);
 
     expect(await employerAt('jobs.lever.co/northwind-freight', send)).toEqual({
@@ -48,6 +49,11 @@ describe('an employer added from its jobs page', () => {
     });
     expect(await employerAt('https://apply.workable.com/kelpline/', send)).toMatchObject({
       employer: { board: 'workable', name: 'kelpline', company: 'Kelpline' },
+    });
+    expect(await employerAt('pellworm-tides.recruitee.com', send)).toEqual({
+      is: 'employer',
+      employer: { board: 'recruitee', name: 'pellworm-tides', company: 'Pellworm Tides' },
+      open: 0,
     });
   });
 

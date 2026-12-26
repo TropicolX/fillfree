@@ -5,7 +5,7 @@ import type { ProviderRef } from '../../ai/providers';
 import type { Action, AgentElement, LeftEmpty } from '../../agent/action';
 import type { Ask, AskedField } from '../../agent/loop';
 import type { Mode } from '../../agent/policy';
-import { postingAt } from '../../boards/posting';
+import { isSentOn } from '../../boards/posting';
 import { oneLine } from '../../agent/view';
 import { cutAtWord } from '../../lib/text';
 import type { RunLine } from '../../agent/words';
@@ -36,11 +36,11 @@ const STOPPED = 'Stopped. Nothing more will be done.';
 const STOPS = 'It fills what it knows, answers the rest with your AI, and stops before submitting.';
 
 /**
- * Whether a run from this page sends by itself (SPEC 4.9): only in "Submit for me", and only on an
- * employer's board fillfree knows (`judged`); anywhere else it stops at the submit.
+ * Whether a run from this page sends by itself (SPEC 4.9): only in "Submit for me", and only on a
+ * job board fillfree sends on (`judged`); anywhere else it stops at the submit.
  */
 const sendsFrom = (mode: Mode, address: string | undefined): boolean =>
-  mode === 'auto-submit' && address !== undefined && postingAt(address) !== undefined;
+  mode === 'auto-submit' && address !== undefined && isSentOn(address);
 
 /**
  * The agent's button, named for what it does from the page it's under (DESIGN 7, "The agent's

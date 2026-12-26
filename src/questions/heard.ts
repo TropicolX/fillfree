@@ -80,6 +80,7 @@ const BY_SOURCE: Readonly<Record<string, Heard>> = {
   lever: EMPLOYER,
   ashby: EMPLOYER,
   workable: EMPLOYER,
+  recruitee: EMPLOYER,
   'hacker-news': HACKER_NEWS,
   'hn-who-is-hiring': HACKER_NEWS,
   'remote-ok': {

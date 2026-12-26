@@ -3,7 +3,7 @@
  * in SPEC 2.7. A job found on some other board is applied to on one of these, at the employer's
  * own page.
  */
-export type Board = 'greenhouse' | 'lever' | 'ashby' | 'workable' | 'workday';
+export type Board = 'greenhouse' | 'lever' | 'ashby' | 'workable' | 'workday' | 'recruitee';
 
 /** A posting as its address names it. */
 export interface Posting {
@@ -25,6 +25,20 @@ const GREENHOUSE = /^(?:job-boards|boards)(\.eu)?\.greenhouse\.io$/;
 const LEVER = /^jobs(\.eu)?\.lever\.co$/;
 const WORKDAY = /^([a-z0-9-]+)\.wd\d+\.myworkdayjobs\.com$/;
 const WORKDAY_SITE = /^wd\d+\.myworkdaysite\.com$/;
+const RECRUITEE = /^([a-z0-9-]+)\.recruitee\.com$/;
+/** The names Recruitee keeps for pages of its own. */
+const RECRUITEES_OWN = new Set([
+  'www',
+  'api',
+  'app',
+  'auth',
+  'blog',
+  'docs',
+  'go',
+  'help',
+  'status',
+  'support',
+]);
 
 const inEu = (host: RegExpExecArray) => (host[1] === undefined ? {} : { eu: true as const });
 
@@ -106,6 +120,18 @@ function workday(url: URL, parts: readonly string[]): Posting | undefined {
   return onBoard('workday', tenant, job, applying);
 }
 
+/**
+ * Recruitee: the employer is the host's first name, its job `/o/<job>`, and that one's form at
+ * `/c/new`. An employer with its jobs on a site of its own is led there from here, and there the
+ * address names no employer.
+ */
+function recruitee(url: URL, parts: readonly string[]): Posting | undefined {
+  const company = RECRUITEE.exec(url.hostname)?.[1];
+  if (company === undefined || RECRUITEES_OWN.has(company)) return undefined;
+  const [o, job, ...form] = parts;
+  return onBoard('recruitee', company, o === 'o' ? job : undefined, form.join('/') === 'c/new');
+}
+
 /** A part of an address as it's written, or as it stands when it isn't properly encoded. */
 function decoded(part: string): string {
   try {
@@ -130,8 +156,27 @@ export function postingAt(address: string): Posting | undefined {
     lever(url, parts) ??
     ashby(url, parts) ??
     workable(url, parts) ??
-    workday(url, parts)
+    workday(url, parts) ??
+    recruitee(url, parts)
   );
+}
+
+/**
+ * The boards an application is sent on in "Submit for me" (SPEC 4.9): the ones whose forms have
+ * been studied. On any other, as on an employer's own site, the person presses the submit.
+ */
+const SENT_ON: ReadonlySet<Board> = new Set([
+  'greenhouse',
+  'lever',
+  'ashby',
+  'workable',
+  'workday',
+]);
+
+/** Whether an address is on a board an application is sent on in "Submit for me". */
+export function isSentOn(address: string): boolean {
+  const posting = postingAt(address);
+  return posting !== undefined && SENT_ON.has(posting.board);
 }
 
 /**
@@ -160,8 +205,8 @@ export function thanksAt(address: string): boolean {
 
 /**
  * The job's application form, where `address` is its posting on a board and the form is a page of
- * its own there (Lever's, Ashby's and Workable's are): nothing for the form itself, a posting
- * that holds its form (Greenhouse's), or an address on no board.
+ * its own there (Lever's, Ashby's, Workable's and Recruitee's are): nothing for the form itself, a
+ * posting that holds its form (Greenhouse's), or an address on no board.
  */
 export function formAway(address: string): string | undefined {
   const posting = postingAt(address);
@@ -205,5 +250,6 @@ export function applicationOf(posting: Posting): string | undefined {
   }
   if (board === 'lever') return `https://jobs${eu}.lever.co/${company}/${job}/apply`;
   if (board === 'ashby') return `https://jobs.ashbyhq.com/${company}/${job}/application`;
+  if (board === 'recruitee') return `https://${company}.recruitee.com/o/${job}/c/new`;
   return undefined;
 }

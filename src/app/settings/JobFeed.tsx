@@ -36,7 +36,7 @@ export interface JobFeedServices {
   employerAt: (address: string) => Promise<Added>;
 }
 
-const NOT_A_BOARD = 'That isn’t a jobs page on Greenhouse, Lever, Ashby or Workable.';
+const NOT_A_BOARD = 'That isn’t a jobs page on Greenhouse, Lever, Ashby, Workable or Recruitee.';
 const NO_ANSWER = 'No jobs board answered at that address. Check it, then try again.';
 const ALREADY = 'That employer’s already in your feed.';
 
@@ -289,7 +289,7 @@ export function JobFeed({
           >
             <Field
               label="Add an employer"
-              help="Their jobs page on Greenhouse, Lever, Ashby or Workable."
+              help="Their jobs page on Greenhouse, Lever, Ashby, Workable or Recruitee."
               value={typed}
               onChange={(value) => {
                 typing.current = value;

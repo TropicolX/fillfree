@@ -13,6 +13,7 @@ const ASKED = [
   'https://api.eu.lever.co/v0/postings/practice-studio?mode=json',
   'https://api.ashbyhq.com/posting-api/job-board/practice-studio?includeCompensation=true',
   'https://apply.workable.com/api/v1/widget/accounts/practice-studio?details=true',
+  'https://practice-studio.recruitee.com/api/offers/',
   'https://hacker-news.firebaseio.com/v0/jobstories.json',
   'https://hn.algolia.com/api/v1/search_by_date?tags=story,author_whoishiring&hitsPerPage=10',
   'https://remoteok.com/api',

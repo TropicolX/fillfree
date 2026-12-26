@@ -6,6 +6,8 @@ import { DEFAULT_POLICY, judged, mayStart, type Policy } from './policy';
 
 const BOARD = 'https://job-boards.greenhouse.io/northwind/jobs/4417702';
 const OWN_SITE = 'https://careers.northwind.example/apply/4417702';
+/** A board fillfree reads jobs from, and sends none on. */
+const READ_ONLY = 'https://northwind.recruitee.com/o/fleet-planner/c/new';
 const SUBMIT: AgentElement = {
   id: 'e9',
   role: 'button',
@@ -37,11 +39,13 @@ describe('the agent’s policy', () => {
     expect(judged(press, SUBMIT, BOARD, { ...DEFAULT_POLICY, mode: 'review-every-step' })).toEqual({
       pause: { why: 'ready-to-submit', action: press },
     });
-    // Auto-submit is for an employer's board fillfree knows only, and under the day's cap.
+    // Auto-submit is for the boards fillfree sends on only, and under the day's cap.
     expect(judged(press, SUBMIT, BOARD, auto())).toEqual({ allow: true });
-    expect(judged(press, SUBMIT, OWN_SITE, auto())).toEqual({
-      pause: { why: 'ready-to-submit', action: press, held: 'not-a-board' },
-    });
+    for (const elsewhere of [OWN_SITE, READ_ONLY]) {
+      expect(judged(press, SUBMIT, elsewhere, auto())).toEqual({
+        pause: { why: 'ready-to-submit', action: press, held: 'not-a-board' },
+      });
+    }
     expect(judged(press, SUBMIT, BOARD, auto({ sentToday: 10, dailyCap: 10 }))).toEqual({
       pause: { why: 'daily-cap', action: press },
     });

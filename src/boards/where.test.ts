@@ -70,6 +70,29 @@ describe('where a job is posted, from its board', () => {
     expect(await whereIsJob(posting('lever', { eu: true }), send)).toEqual(['DK']);
   });
 
+  it('reads the country of each of a Recruitee job’s places, from its code before its words', async () => {
+    const at = (...locations: object[]) =>
+      whereIsJob(
+        posting('recruitee', { job: 'harbour-pilot' }),
+        boards({
+          'https://practice-studio.recruitee.com/api/offers/harbour-pilot': {
+            offer: { slug: 'harbour-pilot', title: 'Harbour Pilot', locations },
+          },
+        }),
+      );
+    const bergen = { city: 'Bergen', country: 'Norge', country_code: 'NO' };
+
+    expect(await at(bergen, { city: 'Ghent', country: 'België', country_code: 'BE' })).toEqual([
+      'NO',
+      'BE',
+    ]);
+    expect(await at({ city: 'Ystad', country: 'Sweden' })).toEqual(['SE']);
+    // A town named for a country isn't in it.
+    expect(await at({ city: 'Lebanon', country: 'Sverige', country_code: 'SE' })).toEqual(['SE']);
+    expect(await at(bergen, { city: 'Ystad', country: 'Skåne' })).toBeUndefined();
+    expect(await at()).toBeUndefined();
+  });
+
   it('knows nothing where any place names no country, so no question is answered for only some', async () => {
     const send = boards({
       [`https://boards-api.greenhouse.io/v1/boards/practice-studio/jobs/${JOB}`]: {

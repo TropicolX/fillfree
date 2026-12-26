@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applicationOf, formAt, formAway, postingAt, sameJob, thanksAt } from './posting';
+import { applicationOf, formAt, formAway, isSentOn, postingAt, sameJob, thanksAt } from './posting';
 
 /* Made-up employers and jobs, at addresses shaped as each board's are. */
 
@@ -122,7 +122,22 @@ describe('a posting, from its address', () => {
     ).toMatchObject({ board: 'workday', company: 'harbourline', job: 'Fleet-Planner_R-00412' });
   });
 
+  it('reads a Recruitee job and its application, by the employer’s name in the host', () => {
+    const job = { board: 'recruitee', company: 'northwind-freight', job: 'fleet-planner-2' };
+    const page = 'https://northwind-freight.recruitee.com/o/fleet-planner-2';
+    expect(postingAt(`${page}?lang=en`)).toEqual({ ...job, applying: false });
+    expect(postingAt(`${page}/c/new`)).toEqual({ ...job, applying: true });
+    expect(postingAt(`${page}/c`)).toEqual({ ...job, applying: false });
+  });
+
   it('reads an employer’s board with no job, as its front page', () => {
+    for (const address of ['', 'o', 'l/en', 'api/offers/fleet-planner']) {
+      expect(postingAt(`https://northwind-freight.recruitee.com/${address}`), address).toEqual({
+        board: 'recruitee',
+        company: 'northwind-freight',
+        applying: false,
+      });
+    }
     expect(postingAt('https://job-boards.greenhouse.io/northwindfreight')).toEqual({
       board: 'greenhouse',
       company: 'northwindfreight',
@@ -151,6 +166,10 @@ describe('a posting, from its address', () => {
       postingAt('https://wd5.myworkdaysite.com/en-US/Careers/job/Ystad/Fleet-Planner_R-00412'),
     ).toBeUndefined();
     expect(postingAt('https://wd5.myworkdaysite.com/recruiting')).toBeUndefined();
+    expect(postingAt('https://recruitee.com/o/fleet-planner')).toBeUndefined();
+    expect(postingAt('https://app.recruitee.com/o/fleet-planner')).toBeUndefined();
+    expect(postingAt('https://careers.northwind.recruitee.com/o/planner')).toBeUndefined();
+    expect(postingAt('https://northwind.recruitee.com.example.com/o/planner')).toBeUndefined();
     expect(postingAt('not an address')).toBeUndefined();
   });
 });
@@ -227,6 +246,9 @@ describe('where a posting is applied to', () => {
     expect(at('https://apply.workable.com/j/7C1D2E3F4A')).toBe(
       'https://apply.workable.com/j/7C1D2E3F4A/apply',
     );
+    expect(at('https://northwind-freight.recruitee.com/o/fleet-planner')).toBe(
+      'https://northwind-freight.recruitee.com/o/fleet-planner/c/new',
+    );
   });
 
   it('is nothing for a board’s front page, or for Workday, whose address can’t be made from its parts', () => {
@@ -250,6 +272,9 @@ describe('a posting whose form is a page of its own', () => {
     );
     expect(formAway('https://apply.workable.com/parcel-studio/j/7C1D2E3F4A/')).toBe(
       'https://apply.workable.com/j/7C1D2E3F4A/apply',
+    );
+    expect(formAway('https://northwind-freight.recruitee.com/o/fleet-planner')).toBe(
+      'https://northwind-freight.recruitee.com/o/fleet-planner/c/new',
     );
   });
 
@@ -288,6 +313,26 @@ describe('a job’s own form', () => {
       'https://careers.example.com/jobs/4417702',
     ]) {
       expect(formAt(address), address).toBe(false);
+    }
+  });
+});
+
+describe('the boards “Submit for me” sends on', () => {
+  it('are the five whose forms were studied, and not Recruitee or an employer’s own site', () => {
+    for (const address of [
+      'https://job-boards.greenhouse.io/northwindfreight/jobs/4417702',
+      `https://jobs.lever.co/brightwater/${JOB}/apply`,
+      `https://jobs.ashbyhq.com/Kalmar%20Maritime/${JOB}/application`,
+      'https://apply.workable.com/j/7C1D2E3F4A/apply',
+      'https://harbourline.wd5.myworkdayjobs.com/Careers/job/Ystad/Fleet-Planner_R-00412/apply',
+    ]) {
+      expect(isSentOn(address), address).toBe(true);
+    }
+    for (const address of [
+      'https://northwind-freight.recruitee.com/o/fleet-planner/c/new',
+      'https://careers.example.com/jobs/4417702',
+    ]) {
+      expect(isSentOn(address), address).toBe(false);
     }
   });
 });

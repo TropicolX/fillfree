@@ -1,4 +1,4 @@
-import { postingAt } from '../boards/posting';
+import { isSentOn } from '../boards/posting';
 import type { Blocker } from '../page/fill/handovers';
 import type { Assessment } from '../questions/assessment';
 import type { Action, AgentElement, LeftEmpty } from './action';
@@ -39,9 +39,9 @@ export type Pause =
   | { why: 'review'; action: Action }
   /**
    * Ready for the person to submit. In auto-submit, `held` says why it didn't submit itself: a
-   * site that isn't a job board fillfree knows, or an answer that isn't from the profile or saved
-   * answers (`newWords`). `left` is what they were asked and left empty, on the steps before and
-   * then here, in the page's order: it's never sent for them, in any mode.
+   * site that isn't a job board fillfree sends on, or an answer that isn't from the profile or
+   * saved answers (`newWords`). `left` is what they were asked and left empty, on the steps before
+   * and then here, in the page's order: it's never sent for them, in any mode.
    */
   | {
       why: 'ready-to-submit';
@@ -126,7 +126,7 @@ export function judged(
   }
   if (action.action === 'click' && element?.submits === true) {
     if (policy.mode !== 'auto-submit') return { pause: { why: 'ready-to-submit', action } };
-    if (postingAt(address) === undefined) {
+    if (!isSentOn(address)) {
       return { pause: { why: 'ready-to-submit', action, held: 'not-a-board' } };
     }
     // Auto-submit sends only answers the person approved (SPEC 2.4): new words on the form, a
