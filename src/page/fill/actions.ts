@@ -2,7 +2,7 @@ import { assessmentStartedBy } from '../../questions/assessment';
 import { isLinkedIn } from '../layer/layer';
 import { isControl } from '../snapshot/controls';
 import type { ElementIds } from '../snapshot/ids';
-import { rendered } from '../snapshot/rendered';
+import { around, rendered } from '../snapshot/rendered';
 import { shown } from '../snapshot/shown';
 import { nameOf } from './adds';
 import { locked, type FillResult } from './basics';
@@ -98,22 +98,23 @@ function preferring<T>(all: readonly T[], passes: (each: T) => boolean): readonl
  * the one with the most to answer, the first where two have as many. None where that's what the
  * page has in no form at all.
  */
-function applicationsForm(elements: readonly Element[]): HTMLFormElement | null {
+function applicationsForm(elements: readonly Element[]): Element | null {
   const controls = preferring(
     elements.filter(isControl),
-    (element) => element.closest(THE_SITES) === null,
+    (element) => around(element, THE_SITES) === null,
   );
-  const held = new Map<HTMLFormElement | null, number>();
+  const held = new Map<Element | null, number>();
   for (const control of controls) {
-    const form = control.closest('form');
+    const form = around(control, 'form');
     held.set(form, (held.get(form) ?? 0) + 1);
   }
-  const saying = new Set<HTMLFormElement | null>();
+  const saying = new Set<Element | null>();
   for (const element of elements.filter(isButtonLike)) {
     const label = labelOf(element);
     if (!SENDS.test(label) && !APPLIES.test(label) && !A_STEP_ON.test(label)) continue;
     // One named to a form it's outside of is that form's. One alone in a form is the page's.
-    const form = element instanceof HTMLButtonElement ? element.form : element.closest('form');
+    const named = element instanceof HTMLButtonElement ? element.form : null;
+    const form = named ?? around(element, 'form');
     saying.add(held.has(form) ? form : null);
   }
   const forms = preferring([...held], ([form]) => saying.has(form));
@@ -147,7 +148,7 @@ function partOfAQuestion(element: Element): boolean {
 function submits(element: Element, label: string, link: boolean): boolean {
   if (SENDS.test(label)) return true;
   if (link) return false;
-  if (APPLIES.test(label) && element.closest(IN_THE_FORM) !== null) return true;
+  if (APPLIES.test(label) && around(element, IN_THE_FORM) !== null) return true;
   return sendsItsForm(element) && !A_STEP.test(label);
 }
 
@@ -164,7 +165,7 @@ export function actionsOf(root: Document | Element, ids: ElementIds): PageAction
   const main = applicationsForm(elements);
   // In a form that has something of its own to answer: a submit alone in one is the form's beside.
   const isApart = (element: Element) => {
-    const form = element.closest('form');
+    const form = around(element, 'form');
     return form !== null && form !== main && [...rendered(form)].some(isControl);
   };
   return elements.flatMap((element): PageAction[] => {
@@ -172,10 +173,10 @@ export function actionsOf(root: Document | Element, ids: ElementIds): PageAction
     if (!link && !isButtonLike(element)) return [];
     // A question's own control (a list asked as a button, a yes or no asked as two) is a field.
     if (isControl(element)) return [];
-    if (element.closest(NOT_THE_FORM) !== null || !shown(element)) return [];
+    if (around(element, NOT_THE_FORM) !== null || !shown(element)) return [];
     const label = labelOf(element);
     if (label === '') return [];
-    const away = link && element.closest(IN_THE_FORM) === null;
+    const away = link && around(element, IN_THE_FORM) === null;
     if (away && !MOVES_ON.test(label) && !SENDS.test(label)) return [];
     const sending = submits(element, label, link);
     // Never one that may send, or one that moves a step on, though a step holds one question.
@@ -203,12 +204,11 @@ export function actionsOf(root: Document | Element, ids: ElementIds): PageAction
  * a form beside it (`apart`).
  */
 export function wayOn(root: Document | Element, ids: ElementIds): PageAction | undefined {
-  const inForm = actionsOf(root, ids).filter(
-    (action) =>
-      action.role === 'button' &&
-      action.apart !== true &&
-      ids.elementOf(action.id)?.closest(IN_THE_FORM) != null,
-  );
+  const inForm = actionsOf(root, ids).filter((action) => {
+    const element = ids.elementOf(action.id);
+    if (action.role !== 'button' || action.apart === true || element === undefined) return false;
+    return around(element, IN_THE_FORM) !== null;
+  });
   const sends = inForm.filter((action) => action.submits);
   const own = sends.filter((action) => {
     const element = ids.elementOf(action.id);
@@ -231,7 +231,7 @@ export function sendingPress(target: EventTarget | null | undefined): boolean {
   const element = target.closest(PRESSABLE);
   if (element === null || !(isButtonLike(element) || isLink(element))) return false;
   // A menu's, a toolbar's or the site's own navigation never sends it, as `actionsOf` has it.
-  if (element.closest(NOT_THE_FORM) !== null) return false;
+  if (around(element, NOT_THE_FORM) !== null) return false;
   const label = labelOf(element);
   return label !== '' && submits(element, label, isLink(element) && !isButtonLike(element));
 }

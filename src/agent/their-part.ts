@@ -63,6 +63,11 @@ export function theirPart(remembered: Remembered) {
   const isNeeded = (each: AgentElement) =>
     each.required === true && each.locked !== true && isEmpty(each) && !wasAsked(each);
 
+  /** Remembers these as theirs on a page the run hands them, until a run reads it again. */
+  const notRead = (names: readonly string[]) => {
+    remembered.unreadOf = [...new Set([...(remembered.unreadOf ?? []), ...names])];
+  };
+
   /** Stops for the person on these, and for none of them again; nothing where there's none. */
   const ask = (
     [first, ...rest]: readonly AskedField[],
@@ -72,7 +77,7 @@ export function theirPart(remembered: Remembered) {
     const fields = [first, ...rest] as const;
     const names = fields.map((field) => nameOf(field, elements));
     remembered.askedOf = [...new Set([...(remembered.askedOf ?? []), ...names])];
-    remembered.unreadOf = [...new Set([...(remembered.unreadOf ?? []), ...names])];
+    notRead(names);
     return { why: 'asked', ask: { fields } };
   };
 
@@ -106,6 +111,13 @@ export function theirPart(remembered: Remembered) {
   };
 
   return {
+    /**
+     * Remembers what's empty there of what's theirs, as the page is handed to them for an
+     * assessment: they may go on from it by hand.
+     */
+    handOver: (elements: readonly AgentElement[]) => {
+      notRead(leftHere(elements).map(askedAs));
+    },
     /** Remembers what's left empty of what they were asked, and what's read, as the page is. */
     note: (elements: readonly AgentElement[]) => {
       const now = [...leftBefore(elements), ...leftHere(elements).map(askedAs)];

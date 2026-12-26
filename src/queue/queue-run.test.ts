@@ -286,13 +286,14 @@ describe('one application’s run in the queue', () => {
       why: 'assessment',
       assessments: ['test'],
       toldOf: [`test|${label}`],
+      unreadOf: [label],
     });
     expect(log).toEqual([]);
     // Carried on with what its row kept: the model is asked, shown none of the test's words, and
     // the submit is the person's, with the question they left named.
     const next = services([step({ action: 'click', id: 'e9' })], onPage, log);
     const carried = await runQueued(
-      queued({ toldOf: stopped.toldOf ?? [] }),
+      queued({ toldOf: stopped.toldOf ?? [], unreadOf: stopped.unreadOf ?? [] }),
       next.given,
       learnedIn(log),
     );
@@ -301,6 +302,7 @@ describe('one application’s run in the queue', () => {
       why: 'ready-to-submit',
       question: label,
       leftOf: [label],
+      unreadOf: [],
     });
     expect(log).toEqual(['asked the model']);
     expect(JSON.stringify(next.model.requests)).not.toContain('rate limiter');

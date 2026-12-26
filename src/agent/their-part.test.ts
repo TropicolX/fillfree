@@ -233,6 +233,34 @@ describe('the end of a run, read from the form', () => {
     },
   );
 
+  it('never sends one they went on with by hand from an assessment left empty', async () => {
+    const task: AgentElement = { ...LINK, id: 'e5', label: 'Sort this list', assessment: true };
+    const { page, did, answer, again } = inSteps(task);
+    const told: AgentPage = {
+      ...page,
+      read: async () => {
+        const shown = await page.read();
+        const holds = shown.elements.some(({ id }) => id === task.id);
+        return holds
+          ? { ...shown, assessments: [{ assessment: 'test', label: task.label }] }
+          : shown;
+      },
+    };
+    const remembered: Remembered = { newWords: false };
+    const policy: Policy = { mode: 'auto-submit', sentToday: 0, dailyCap: 10 };
+    const go = async (...turns: ScriptStep[]) =>
+      (await run(told, turns, remembered, policy)).ending;
+
+    expect(await go()).toMatchObject({ why: 'paused', pause: { why: 'assessment' } });
+    await page.click(NEXT.id);
+    expect(await go(PRESS)).toEqual(ready());
+    expect(did).toEqual([`click ${NEXT.id}`]);
+
+    again();
+    answer(task.id, 'Sorted');
+    expect(await go(step({ action: 'click', id: NEXT.id }), PRESS)).toEqual({ why: 'sent' });
+  });
+
   it('keeps each step they went on with by hand as unread, though a later one is read', async () => {
     const remembered: Remembered = { newWords: false };
     const policy: Policy = { mode: 'auto-submit', sentToday: 0, dailyCap: 10 };

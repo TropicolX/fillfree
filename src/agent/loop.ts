@@ -482,6 +482,7 @@ export async function runAgent({
       // the page it stopped on, and carrying on goes past it.
       const told = onPage.length > PAGE_MOST ? [whole] : [...new Set(onPage.map(toldOf))];
       remembered.toldOf = [...toldBefore.filter((each) => !told.includes(each)), ...told];
+      theirs.handOver(shown.elements);
       return { ending: { why: 'paused', pause: { why: 'assessment', found } }, log };
     }
     // The closed questions their resume answers are picked from it, then the open ones their
