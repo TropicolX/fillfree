@@ -508,6 +508,7 @@ describe('looking at the tab beside the panel', () => {
           ? Promise.resolve({ frame: 'top', title: 'Careers', fields: [], address })
           : Promise.reject(nobody()),
       wait: () => Promise.resolve(),
+      toAsk: () => Promise.resolve(false),
       opened: { of: () => Promise.resolve(job), forget: () => Promise.resolve() },
     });
     expect(await look).toEqual({ is: 'opened', tabId: 7, job, hidden: false });

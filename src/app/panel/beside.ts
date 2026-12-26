@@ -282,13 +282,11 @@ export async function lookBeside({
     const another = going !== undefined && theirs !== undefined && !sameJob(going, theirs);
     return another ? undefined : kept;
   };
-  const noForm = async (looked: boolean): Promise<Beside> => {
+  const noForm = async (): Promise<Beside> => {
     const job = await jobHere();
     if (job === undefined) return { is: 'elsewhere', tabId };
     const site = url ?? job.address;
-    if (!looked && (await toAsk(site))) {
-      return { is: 'opened', tabId, job, hidden: true, allow: site };
-    }
+    if (await toAsk(site)) return { is: 'opened', tabId, job, hidden: true, allow: site };
     return { is: 'opened', tabId, job, hidden: url === undefined };
   };
   const itsOwnPage = askFirst || (url !== undefined && isApplicationPage(url));
@@ -306,7 +304,7 @@ export async function lookBeside({
     // script went in: the script there tells the panel when a form comes. A board's page with
     // none is its application, which says to open the form.
     if (form?.fields.length === 0 && takesPageScript(form.address ?? '')) {
-      return noForm(true);
+      return noForm();
     }
     if (form !== undefined) {
       // A form whose buttons can't be read is still read and filled; it just adds nothing.
@@ -334,7 +332,7 @@ export async function lookBeside({
         if (itsOwnPage) return { is: 'loading', tabId: tab.id };
       }
       if (itsOwnPage) return { is: 'unread', tabId: tab.id };
-      const beside = await noForm(false);
+      const beside = await noForm();
       if (url === undefined || beside.is === 'opened') return beside;
       const address = await toAllow(tab.id);
       return address === undefined ? beside : { is: 'allow', tabId: tab.id, address };
