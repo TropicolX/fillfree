@@ -81,8 +81,8 @@ const FOR_LATER = /\blater\b/iu;
 /**
  * The button that sends the form on the page, pressable or not: the last there is, as it's at a
  * form's end, one that says it sends before one that doesn't. Nothing where none does but a form's
- * beside it (`apart`) or one that keeps it for later, or where nothing says the form is an application, as a careers page's
- * search has a submit of its own.
+ * beside it (`apart`) or one that keeps it for later, or where nothing says the form is an
+ * application, as a careers page's search has a submit of its own.
  */
 export function submitOf(elements: readonly AgentElement[]): AgentElement | undefined {
   const sending = elements.filter(
