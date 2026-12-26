@@ -278,6 +278,7 @@ describe('the job board on the Jobs page', () => {
     await expect
       .element(page.getByText('Your first jobs land here after the next read.'))
       .toBeVisible();
+    await expect.element(page.getByText(/^No software jobs/)).not.toBeInTheDocument();
     // So they've not looked at it either: the first they choose won't all be new.
     expect(await settings.get('boardSeenAt')).toBe(0);
   });
@@ -530,8 +531,11 @@ describe('the countries their jobs are in, on the Jobs page', () => {
     await expectReportIt('E611', 'jobs');
     expect(await settings.get('boardPlaces')).toEqual(['SE', 'DE']);
     expect(titles()).toEqual(['Software Engineer 1']);
-    // Still the one its jobs are in.
+    // Still the one its jobs are in, and the one way to change them.
     await expect.element(where).toBeVisible();
+    await expect
+      .element(page.getByRole('button', { name: 'Change countries' }))
+      .not.toBeInTheDocument();
     let arrive: (() => void) | undefined;
     came = async () => {
       await new Promise<void>((resolve) => {
