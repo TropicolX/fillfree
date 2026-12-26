@@ -67,11 +67,20 @@ const Row = z.tuple([
 ]);
 type Row = z.infer<typeof Row>;
 
+const BOARDS: ReadonlySet<string> = new Set(Employer.shape.board.options);
+/**
+ * An employer in a file, with its entry on each register by its country's code. The files are
+ * written by the newest collector, and read by copies of fillfree that may be older: an employer on
+ * a board this one doesn't know is nothing here, in its place, as the rows go by the places.
+ */
+const FiledEmployer = z.union([
+  Employer.extend({ licensed: z.record(z.string(), z.string()).optional() }),
+  z.object({ board: z.string().refine((it) => !BOARDS.has(it)) }).transform(() => undefined),
+]);
+
 export const BoardFile = z.object({
   version: z.literal(LAYOUT),
-  employers: z.array(
-    Employer.extend({ licensed: z.partialRecord(z.enum(REGISTERS), z.string()).optional() }),
-  ),
+  employers: z.array(FiledEmployer),
   /** Every term's words, as postings write them. */
   words: z.array(z.string()),
   jobs: z.array(Row),
@@ -183,7 +192,7 @@ function licencesIn(licences: Licences | undefined, countries: readonly string[]
   return Object.fromEntries(there.map((one) => [one, licences?.[one]])) as Licences;
 }
 
-/** A file's jobs, in its order. */
+/** A file's jobs, in its order, but those of an employer on a board this copy doesn't know. */
 export function jobsIn({ employers, jobs }: BoardFile): FiledJob[] {
   return jobs.flatMap((row, at) => {
     const [of, job, title, places, countries, regions, ...rest] = row;

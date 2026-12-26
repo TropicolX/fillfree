@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PostingAsks } from '../jobs/fit/asks';
 import { Changes, changesSince, withChanges } from './changes';
-import { asksIn, type BoardFile, jobsIn, packed } from './file';
+import { asksIn, BoardFile, jobsIn, packed } from './file';
 import type { BoardJob, EmployerJobs } from './job';
 
 const NORTHWIND = { board: 'ashby' as const, name: 'northwind', company: 'Northwind Freight' };
@@ -84,6 +84,23 @@ describe('the changes since a file was written', () => {
       ['northwind', '4', ['ECDIS', 'Sonar']],
     ]);
     expect(jobsIn(now)[1]?.title).toBe('Backend Engineer');
+  });
+
+  it('are made around employers on a board this copy doesn’t know', () => {
+    const newer = { ...HARBOUR, board: 'workable' as const, name: 'newer' };
+    const was = packed([at(newer, job('1')), at(HARBOUR, job('2'), job('3'))]);
+    const now = [at(HARBOUR, job('3')), at(newer, job('4')), at(NORTHWIND, job('5'))];
+    /** As a newer collector would send it, with another board's name in place of one known here. */
+    const sent = (one: unknown): unknown =>
+      JSON.parse(JSON.stringify(one).replaceAll('"workable"', '"newer-board"'));
+    const file = withChanges(
+      BoardFile.parse(sent(was)),
+      Changes.parse(sent(changesSince(was, now))),
+    );
+    expect(read(file).map(([name, id]) => [name, id])).toEqual([
+      ['harbour', '3'],
+      ['northwind', '5'],
+    ]);
   });
 
   it.each([
