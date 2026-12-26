@@ -4,6 +4,7 @@ import { namesState } from '../bank/states';
 import { ask } from './lookup';
 import type { Posting } from './posting';
 import { offerAt, recruiteeCountries } from './recruitee';
+import { personioPlaces, positionsAt } from './personio';
 import { jobsAt, teamtailorCountries } from './teamtailor';
 
 /*
@@ -70,6 +71,8 @@ async function placesOf(posting: Posting, send: typeof fetch): Promise<string[] 
       ).data?.categories;
       return answer?.allLocations ?? (answer?.location == null ? undefined : [answer.location]);
     }
+    case 'personio':
+      return personioPlaces(await ask(positionsAt(company), send), job);
     // The first two give the countries themselves (`countriesAt`), and the others aren't measured.
     case 'recruitee':
     case 'teamtailor':

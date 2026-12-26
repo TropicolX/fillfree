@@ -10,6 +10,7 @@ const OWN_SITE = 'https://careers.northwind.example/apply/4417702';
 const READ_ONLY = [
   'https://northwind.recruitee.com/o/fleet-planner/c/new',
   'https://northwind.teamtailor.com/jobs/4417702/applications/new',
+  'https://northwind.jobs.personio.de/job/2904417/apply',
 ];
 const SUBMIT: AgentElement = {
   id: 'e9',

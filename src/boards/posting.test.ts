@@ -165,6 +165,21 @@ describe('a posting, from its address', () => {
     }
   });
 
+  it('reads a Personio job and its application, on either of its domains', () => {
+    const job = { board: 'personio', company: 'kelpline-ports', job: '2904417' };
+    for (const domain of ['de', 'com']) {
+      const site = `https://kelpline-ports.jobs.personio.${domain}`;
+      expect(postingAt(`${site}/job/2904417?language=en`)).toEqual({ ...job, applying: false });
+      expect(postingAt(`${site}/job/2904417/apply`)).toEqual({ ...job, applying: true });
+      for (const page of ['', 'xml', 'job', 'job/planner', 'privacy-policy/2904417'])
+        expect(postingAt(`${site}/${page}`), page).toEqual({
+          board: 'personio',
+          company: 'kelpline-ports',
+          applying: false,
+        });
+    }
+  });
+
   it('reads an employer’s board with no job, as its front page', () => {
     for (const address of ['', 'o', 'l/en', 'api/offers/fleet-planner']) {
       expect(postingAt(`https://northwind-freight.recruitee.com/${address}`), address).toEqual({
@@ -208,6 +223,8 @@ describe('a posting, from its address', () => {
     for (const host of ['www.', '', 'app.', 'api.na.', 'na.', 'careers.northwind.']) {
       expect(postingAt(`https://${host}teamtailor.com/jobs/12-skipper`), host).toBeUndefined();
     }
+    for (const host of ['www.personio.de', 'jobs.personio.de', 'kelpline.personio.de'])
+      expect(postingAt(`https://${host}/job/12/apply`), host).toBeUndefined();
     expect(postingAt('not an address')).toBeUndefined();
   });
 });
@@ -289,6 +306,9 @@ describe('where a posting is applied to', () => {
     );
     expect(at('https://tidewater.na.teamtailor.com/jobs/12-skipper')).toBe(
       'https://tidewater.na.teamtailor.com/jobs/12/applications/new',
+    );
+    expect(at('https://kelpline-ports.jobs.personio.com/job/12')).toBe(
+      'https://kelpline-ports.jobs.personio.de/job/12/apply',
     );
   });
 
@@ -372,6 +392,7 @@ describe('the boards “Submit for me” sends on', () => {
     for (const address of [
       'https://northwind-freight.recruitee.com/o/fleet-planner/c/new',
       'https://northwind-freight.teamtailor.com/jobs/4417702/applications/new',
+      'https://kelpline-ports.jobs.personio.de/job/2904417/apply',
       'https://careers.example.com/jobs/4417702',
     ]) {
       expect(isSentOn(address), address).toBe(false);

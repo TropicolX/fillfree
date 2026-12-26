@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ask, leverPieces } from './lookup';
+import { ask, leverPieces, listedOn } from './lookup';
 import type { Posting } from './posting';
 import { offerAt, recruiteePosting } from './recruitee';
 import { jobsAt, teamtailorPosting } from './teamtailor';
@@ -278,9 +278,9 @@ export async function postingParts(
 /**
  * A posting's markup, as its employer's board gives it: Greenhouse's content, Lever's description
  * with each of its lists under its own title and its closing part, Ashby's, Workable's and
- * Teamtailor's description, and Recruitee's with what it asks for. Nothing where the board doesn't
- * answer, answers in a shape it doesn't know, hasn't the job, or is one fillfree reads no posting
- * from: Workday's aren't measured.
+ * Teamtailor's description, Recruitee's with what it asks for, and Personio's parts, each under its
+ * title. Nothing where the board doesn't answer, answers in a shape it doesn't know, hasn't the
+ * job, or is one fillfree reads no posting from: Workday's aren't measured.
  */
 export async function postingMarkup(
   posting: Posting,
@@ -318,6 +318,10 @@ export async function postingMarkup(
       return recruiteePosting(await ask(offerAt(company, id), send));
     case 'teamtailor':
       return teamtailorPosting(await ask(jobsAt(company), send), job);
+    case 'personio':
+      // Nothing where its words couldn't be had, never that it has none: that would clear one kept.
+      return (await listedOn(board, posting.company, send))?.find((each) => each.job === job)
+        ?.posting;
     case 'workday':
       return undefined;
   }

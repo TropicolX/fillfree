@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PostingPartSchema, partsOf, postingParts, type Markup } from './description';
 import type { Posting } from './posting';
+import { position, positions } from './personio.fixture';
 import { feed, feedAnswer, item } from './teamtailor.fixture';
 
 /* A made-up employer's posting, in answers shaped as each board's public API gives them. */
@@ -170,6 +171,27 @@ describe('a posting’s words, from its board', () => {
       { headings: ['The night run'], lines: ['Fish & chips.'] },
     ]);
     expect(await postingParts({ ...posting('teamtailor'), job: '13' }, send)).toBeUndefined();
+  });
+
+  it('reads Personio’s from its employer’s feed, by the job’s ID, in the language it’s in', async () => {
+    const FEED = 'https://coastal-crossings.jobs.personio.de/xml';
+    const night = position({ id: '12', parts: [['The night run', '<p>Fish &amp; chips.</p>']] });
+    const inEnglish = {
+      [`${FEED}?language=en`]: positions([night, position({ id: '13', parts: [] })]),
+    };
+    const both = { ...inEnglish, [FEED]: positions([position({ id: '13' })]) };
+    const read = (job: string, answers: Record<string, unknown>) =>
+      postingParts({ ...posting('personio'), job }, boards(answers));
+
+    expect(await read('12', both)).toEqual([
+      { headings: ['The night run'], lines: ['Fish & chips.'] },
+    ]);
+    expect(await read('13', both)).toEqual([
+      { headings: ['What you’ll do'], lines: ['Plan the routes.'] },
+    ]);
+    // Its words couldn't be had, which isn't that it has none.
+    expect(await read('13', inEnglish)).toBeUndefined();
+    expect(await read('14', both)).toBeUndefined();
   });
 
   it('is nothing where the board doesn’t answer, doesn’t know the shape, or isn’t read', async () => {
