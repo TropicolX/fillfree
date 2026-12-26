@@ -69,6 +69,10 @@ describe('the language something is written in', () => {
   it('is the rest’s where a line of it is in English, or a few of its words', () => {
     const about = 'We are a small team at the harbour, and we work with the pilots of the coast.';
     expect(languageOf(`${about}\n${POSTINGS.German}`)).toBe('German');
+    // A list's lines, with no stop at their ends, count one by one.
+    const asks =
+      'Erfahrung mit der Planung von Routen\nDu bist auf der See zu Hause\nFreude an der Arbeit im Hafen\nSicher im Umgang mit den Lotsen';
+    expect(languageOf(`${ENGLISH}\n${asks}`)).toBe('German');
     expect(languageOf(`${POSTINGS.Japanese} ECDIS, AIS`)).toBe('Japanese');
   });
 
