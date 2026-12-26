@@ -15,6 +15,16 @@ const of = (kind: FieldKind, topic: Topic, ...asked: readonly string[]): SetQues
 const text = (topic: Topic, ...asked: readonly string[]) => of('text', topic, ...asked);
 
 const GERMAN: readonly SetQuestion[] = [
+  ...text(
+    'start-date',
+    'Wann wärst du verfügbar?',
+    'Ab wann stehst du uns zur Verfügung?',
+    'Frühestens verfügbar ab',
+    'Datum, ab dem du verfügbar bist',
+    'Du bist verfügbar ab',
+    'Sind Sie sofort verfügbar?',
+    'Ich bin verfügbar ab',
+  ),
   ...of('longText', 'question', 'Was hast du am ersten Tag verfügbar zum Testen gemacht?'),
   ...text('ai-use', 'Hast du für deine Bewerbung KI genutzt?'),
   ...text(
@@ -150,6 +160,19 @@ const GERMAN: readonly SetQuestion[] = [
 ];
 
 const FRENCH: readonly SetQuestion[] = [
+  ...of(
+    'longText',
+    'question',
+    'Que faites-vous quand un service n’est plus disponible ?',
+    'Que faites-vous quand un service ne redevient pas disponible ?',
+  ),
+  ...text(
+    'start-date',
+    'Quand serais-tu disponible ?',
+    'Date à laquelle vous seriez disponible',
+    'Vous êtes disponible à partir du',
+    'Je suis disponible dès le',
+  ),
   ...of('longText', 'question', 'Quel service avez-vous rendu disponible dès le premier jour ?'),
   ...text('ai-use', 'Avez-vous utilisé l’IA pour rédiger votre candidature ?'),
   ...text('criminal-record', 'Avez-vous un casier judiciaire ?'),
@@ -250,6 +273,12 @@ const FRENCH: readonly SetQuestion[] = [
 ];
 
 const SPANISH: readonly SetQuestion[] = [
+  ...text(
+    'start-date',
+    '¿Cuándo estarías disponible?',
+    'Fecha en la que estarías disponible',
+    'Estoy disponible desde',
+  ),
   ...of('longText', 'question', '¿Qué servicio hiciste disponible desde cero?'),
   ...text('ai-use', '¿Has usado IA para redactar tu candidatura?'),
   ...text('criminal-record', '¿Tienes antecedentes penales?'),
@@ -372,6 +401,13 @@ const SPANISH: readonly SetQuestion[] = [
 ];
 
 const DUTCH: readonly SetQuestion[] = [
+  ...of('longText', 'question', 'Wat doe je wanneer een dienst niet beschikbaar is?'),
+  ...text(
+    'start-date',
+    'Vanaf wanneer ben je beschikbaar?',
+    'Datum beschikbaar',
+    'Ik ben beschikbaar vanaf',
+  ),
   ...of('longText', 'question', 'Welke dienst maakte je beschikbaar per haven?'),
   ...text('ai-use', 'Heb je AI gebruikt voor je sollicitatie?'),
   ...text('criminal-record', 'Heb je een strafblad?'),
@@ -464,6 +500,14 @@ const DUTCH: readonly SetQuestion[] = [
 ];
 
 const PORTUGUESE: readonly SetQuestion[] = [
+  ...of('longText', 'question', 'O que você faz quando um serviço não está disponível?'),
+  ...text(
+    'start-date',
+    'A partir de quando está disponível?',
+    'A partir de qual data está disponível?',
+    'Data em que estaria disponível',
+    'Estou disponível a partir de',
+  ),
   ...of('longText', 'question', 'Que mapa você tornou disponível em produção?'),
   ...text('ai-use', 'Você usou IA para escrever sua candidatura?'),
   ...text('criminal-record', 'Você possui antecedentes criminais?'),
@@ -563,6 +607,14 @@ const PORTUGUESE: readonly SetQuestion[] = [
 ];
 
 const ITALIAN: readonly SetQuestion[] = [
+  ...of('longText', 'question', 'Cosa fai quando un servizio non è disponibile?'),
+  ...text(
+    'start-date',
+    'Da quando sei disponibile?',
+    'Da quale data saresti disponibile?',
+    'Data in cui saresti disponibile',
+    'Sono disponibile da',
+  ),
   ...of('longText', 'question', 'Quale servizio hai reso disponibile da zero?'),
   ...text('ai-use', 'Hai usato l’IA per scrivere la tua candidatura?'),
   ...text('criminal-record', 'Hai precedenti penali?'),
@@ -661,6 +713,15 @@ const ITALIAN: readonly SetQuestion[] = [
 ];
 
 const SWEDISH: readonly SetQuestion[] = [
+  ...of('longText', 'question', 'Vad gör du när en tjänst inte är tillgänglig?'),
+  ...text(
+    'start-date',
+    'När blir du tillgänglig?',
+    'Datum tillgänglig',
+    'Tidigast tillgänglig',
+    'Jag är tillgänglig från',
+    'Du är tillgänglig från',
+  ),
   ...of('longText', 'question', 'Vilken tjänst gjorde du tillgänglig från dag ett?'),
   ...text('start-date', 'När är du tillgänglig?', 'Tillgänglig från'),
   ...text('ai-use', 'Har du använt AI för att skriva din ansökan?'),
@@ -856,6 +917,15 @@ const SWEDISH: readonly SetQuestion[] = [
 ];
 
 const NORWEGIAN: readonly SetQuestion[] = [
+  ...of('longText', 'question', 'Hva gjør du når en tjeneste ikke er tilgjengelig?'),
+  ...text(
+    'start-date',
+    'Når vil du være tilgjengelig?',
+    'Dato tilgjengelig',
+    'Tidligst tilgjengelig',
+    'Jeg er tilgjengelig fra',
+    'Du er tilgjengelig fra',
+  ),
   ...of('longText', 'question', 'Hvilken tjeneste gjorde du tilgjengelig fra dag én?'),
   ...text('start-date', 'Når er du tilgjengelig?', 'Tilgjengelig fra'),
   ...text('ai-use', 'Har du brukt KI til å skrive søknaden?'),
@@ -1067,6 +1137,14 @@ const NORWEGIAN: readonly SetQuestion[] = [
 ];
 
 const DANISH: readonly SetQuestion[] = [
+  ...text(
+    'start-date',
+    'Hvornår kan du tidligst være tilgængelig?',
+    'Dato tilgængelig',
+    'Tidligst tilgængelig',
+    'Jeg er tilgængelig fra',
+    'Du er tilgængelig fra',
+  ),
   ...of('longText', 'question', 'Hvilken tjeneste gjorde du tilgængelig fra dag ét?'),
   ...text('start-date', 'Hvornår er du tilgængelig?', 'Tilgængelig fra'),
   ...text('ai-use', 'Har du brugt AI til at skrive din ansøgning?'),
@@ -1336,6 +1414,12 @@ export const HEARD_ASKED: Readonly<Record<Exclude<Language, 'en'>, readonly stri
 };
 
 const FINNISH: readonly SetQuestion[] = [
+  ...text(
+    'start-date',
+    'Milloin voit aloittaa?',
+    'Milloin olet käytettävissä?',
+    'Mistä alkaen olet käytettävissä?',
+  ),
   ...of('longText', 'question', 'Mikä palvelu oli käytettävissä alkaen ensimmäisestä päivästä?'),
   ...text('salary', 'Palkkatoive'),
   ...text('start-date', 'Käytettävissä alkaen', 'Irtisanomisaika'),
@@ -1344,6 +1428,8 @@ const FINNISH: readonly SetQuestion[] = [
 ];
 
 const POLISH: readonly SetQuestion[] = [
+  ...of('longText', 'question', 'Co robisz, kiedy usługa nie jest dostępna?'),
+  ...text('start-date', 'Kiedy możesz zacząć?', 'Od kiedy jesteś dostępny?'),
   ...of('longText', 'question', 'Jaka usługa była dostępna od pierwszego dnia?'),
   ...text('salary', 'Spodziewane wynagrodzenie', 'Oczekiwania finansowe'),
   ...text('start-date', 'Dostępność od', 'Okres wypowiedzenia'),
@@ -1352,6 +1438,7 @@ const POLISH: readonly SetQuestion[] = [
 ];
 
 const CZECH: readonly SetQuestion[] = [
+  ...text('start-date', 'Kdy můžete nastoupit?', 'Od kdy jste k dispozici?'),
   ...of('longText', 'question', 'Jaká služba byla k dispozici od prvního dne?'),
   ...text('salary', 'Předpokládaný plat', 'Mzdová představa'),
   ...text('start-date', 'K dispozici od', 'Výpovědní doba'),
