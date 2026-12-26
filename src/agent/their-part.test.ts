@@ -559,12 +559,17 @@ describe('the end of a run, read from the form', () => {
     const DONE: AgentElement = { ...LINK, answered: true };
     it.each<[string, AgentElement[], AgentElement[]]>([
       ['the page is the one with that answer', [NAME], [NAME, APPLY]],
+      [
+        'only a link of that page is gone',
+        [NAME, { ...NEXT, id: 'e12', role: 'link' }],
+        [NAME, APPLY],
+      ],
       ['a question of that page needs no answer any more', [NAME, LINK], [NAME, DONE, APPLY]],
       ['no page before held one', [LINK], [LINK, APPLY]],
       ['a list there held a choice of its own', [{ ...TYPED, required: false }], [APPLY]],
       [
         'what held one is beside the application',
-        [{ ...NAME, apart: true, required: false }],
+        [LINK, { ...NAME, apart: true, required: false }],
         [APPLY],
       ],
       ['what held one has no words', [{ ...NAME, label: '' }], [APPLY]],
