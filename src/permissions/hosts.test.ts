@@ -19,6 +19,7 @@ const SPEC_HOSTS = [
   'https://api.eu.lever.co/*',
   'https://api.ashbyhq.com/*',
   'https://apply.workable.com/*',
+  'https://*.recruitee.com/*',
   'https://hacker-news.firebaseio.com/*',
   'https://hn.algolia.com/*',
   'https://remoteok.com/*',

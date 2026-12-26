@@ -15,6 +15,7 @@ export const REQUIRED_HOSTS = [
     pattern: 'https://apply.workable.com/*',
     use: 'Workable job boards, for the feed and applying',
   },
+  { pattern: 'https://*.recruitee.com/*', use: 'Recruitee job boards, for the feed and applying' },
   {
     pattern: 'https://hacker-news.firebaseio.com/*',
     use: 'Hacker News’ “Who is hiring” and Y Combinator’s jobs, for the feed',
@@ -56,6 +57,7 @@ export const APPLICATION_PAGES = [
   'https://jobs.eu.lever.co/*',
   'https://jobs.ashbyhq.com/*',
   'https://apply.workable.com/*',
+  'https://*.recruitee.com/*',
   'https://*.myworkdayjobs.com/*',
   'https://*.myworkdaysite.com/*',
 ] as const;

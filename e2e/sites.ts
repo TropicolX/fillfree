@@ -111,6 +111,13 @@ export const ASHBY: StandIn = {
     'https://jobs.ashbyhq.com/practice-studio/9e1f2a3b-4c5d-4e6f-8a7b-0c1d2e3f4a5b/application',
 };
 
+/** An employer's form on its own host at Recruitee, as each employer there has one. */
+export const RECRUITEE: StandIn = {
+  origin: 'https://practice-studio.recruitee.com',
+  file: 'recruitee/application.html',
+  address: 'https://practice-studio.recruitee.com/o/harbour-pilot/c/new',
+};
+
 /**
  * A Workday careers site's application, a run of steps at one address. Not measured: it's built
  * from what's public, since the real site stops a visit at a bot check.
