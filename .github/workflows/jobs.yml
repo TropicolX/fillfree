@@ -1,16 +1,18 @@
 # The job board's collector (`scripts/job-board/`): finds employers in new crawls of the web, reads
 # their boards for the software jobs they have, and writes the files the extension will download. It
-# runs every four hours, and by hand on any branch (Actions > Jobs > Run workflow, or `gh workflow run
-# jobs.yml --ref <branch>`). Fetch what a run found with `gh run download <run> --name jobs`. A run
-# starts from what the last one on main left, so it asks no employer that's known to be gone, keeps
-# the jobs of a board that can't be read today, and writes only what has changed. A run on main puts
-# its files up at jobs.fillfree.app, once the repository has a token for it.
+# runs about every four hours, and by hand on any branch (Actions > Jobs > Run workflow, or `gh
+# workflow run jobs.yml --ref <branch>`). Fetch what a run found with `gh run download <run> --name
+# jobs`. A run starts from what the last one on main left, so it asks no employer that's known to be
+# gone, keeps the jobs of a board that can't be read today, and writes only what has changed. A run
+# on main puts its files up at jobs.fillfree.app, once the repository has a token for it.
 name: Jobs
 
 on:
   schedule:
-    # Not on the hour, when GitHub has the most to start.
-    - cron: '23 */4 * * *'
+    # Each hour, for `due` to say which go on. GitHub starts a scheduled run hours late where it's
+    # busy, or never: of the first five due here, four hours apart, two came. Not on the hour, when
+    # it has the most to start.
+    - cron: '23 * * * *'
   workflow_dispatch:
     inputs:
       fewer:
@@ -22,12 +24,33 @@ permissions:
   actions: read
   contents: read
 
-# One at a time: two at once would start from the same files, and one's findings would be lost.
+# One at a time: two at once would start from the same files, and one's findings would be lost. Only
+# the newest waits its turn, so one started by hand while another runs can lose its place to the
+# hour's: start it again then.
 concurrency:
   group: jobs
 
 jobs:
+  # A run by hand always goes on. A scheduled one does where the last on main left its files over
+  # three hours ago: they take most of an hour, so that's one about every four.
+  due:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      now: ${{ steps.due.outputs.now }}
+    steps:
+      - id: due
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != schedule ]; then echo "now=yes" >> "$GITHUB_OUTPUT"; exit 0; fi
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=jobs&per_page=100" --jq '
+            [.artifacts[] | select(.workflow_run.head_branch == "main") | .created_at | fromdateiso8601]
+            | "now=" + if (max // 0) < now - 3 * 3600 then "yes" else "no" end' >> "$GITHUB_OUTPUT"
+
   collect:
+    needs: due
+    if: needs.due.outputs.now == 'yes'
     runs-on: ubuntu-latest
     timeout-minutes: 350
     outputs:
