@@ -461,9 +461,7 @@ export function JobsPage({
   const asking = card !== undefined;
   useEffect(() => {
     // The card had the keyboard, and has gone: the search over the jobs has it next.
-    if (asking || !cardHadFocus.current) return;
-    cardHadFocus.current = false;
-    bar.current?.querySelector('input')?.focus();
+    if (!asking && cardHadFocus.current) bar.current?.querySelector('input')?.focus();
   }, [asking]);
   useFirstShown(shown.is === 'shown' && all.length === 0 ? waiting : 0, showNew);
 
