@@ -15,11 +15,15 @@ const CRAWLS = 'https://index.commoncrawl.org/collinfo.json';
 const indexOf = (crawl: string) =>
   `https://data.commoncrawl.org/cc-index/collections/${crawl}/indexes`;
 
-/** The boards' hosts, as the index has them: from the end, and in order. */
+/**
+ * The boards' hosts, as the index has them: from the end, and in order. On Recruitee each employer
+ * has a host of its own, so its line is how all of theirs start.
+ */
 export const HOSTS: readonly string[] = [
   'co,lever,eu,jobs)/',
   'co,lever,jobs)/',
   'com,ashbyhq,jobs)/',
+  'com,recruitee,',
   'com,workable,apply)/',
   'io,greenhouse,boards)/',
   'io,greenhouse,eu,boards)/',

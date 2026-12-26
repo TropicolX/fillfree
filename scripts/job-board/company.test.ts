@@ -4,8 +4,9 @@ import { namedInList, namedOnPage, pageNaming } from './company';
 describe('namedInList', () => {
   const greenhouse = (company: unknown) => ({ jobs: [{ id: 1, company_name: company }] });
 
-  it('is on each of Greenhouse’s jobs, and once on Workable', () => {
+  it('is on each of Greenhouse’s jobs and Recruitee’s, and once on Workable', () => {
     expect(namedInList(greenhouse('Harbour Ferries'))).toBe('Harbour Ferries');
+    expect(namedInList({ offers: [{ company_name: 'Tidewater' }] })).toBe('Tidewater');
     expect(namedInList({ name: 'Kelpline', jobs: [{ title: 'Skipper' }] })).toBe('Kelpline');
   });
 

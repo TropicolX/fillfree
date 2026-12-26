@@ -28,6 +28,14 @@ export interface Pace {
   atOnce: number;
 }
 
+/** The domains on which each employer has a host of its own: their hosts are paced as one. */
+const EACH_ON_ITS_OWN = ['recruitee.com'];
+/** What a host is paced by: its own name, or the domain all its board's employers are on. */
+const pacedBy = (address: string): string => {
+  const { hostname } = new URL(address);
+  return EACH_ON_ITS_OWN.find((domain) => hostname.endsWith(`.${domain}`)) ?? hostname;
+};
+
 /**
  * Lever's robots.txt asks for a second between requests, and its EU host is given the same.
  * The others say nothing of a pace, so theirs is a guess on the slow side.
@@ -41,6 +49,7 @@ const PACES: Readonly<Record<string, Pace>> = {
   'jobs.lever.co': { gap: 1000, atOnce: 2 },
   'jobs.eu.lever.co': { gap: 1000, atOnce: 2 },
   'jobs.ashbyhq.com': { gap: 500, atOnce: 2 },
+  'recruitee.com': { gap: 400, atOnce: 3 },
 };
 /** Any other host's, until its own is known. */
 const CAREFUL: Pace = { gap: 2000, atOnce: 1 };
@@ -53,6 +62,12 @@ const WAITS = [2000, 10_000, 30_000] as const;
 const LONGEST_WAIT = 120_000;
 /** How many requests in a row can go unanswered before a host is left alone for the run. */
 const ENOUGH = 12;
+/**
+ * How many refusals in a row do, where each employer has a host of its own. One's says nothing of
+ * the others', and those that always refuse come one after another, as they're all as long unread:
+ * 12 of the first 2,445 did. This many is the board itself refusing.
+ */
+const ENOUGH_REFUSED = 100;
 
 const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
@@ -68,10 +83,14 @@ class Host {
   #running = 0;
   #waiting: (() => void)[] = [];
   #unansweredInARow = 0;
+  #refusedInARow = 0;
+  /** Whether it stands for many, one an employer (`EACH_ON_ITS_OWN`). */
+  #many: boolean;
 
-  constructor(pace: Pace, until: number) {
+  constructor(pace: Pace, until: number, many: boolean) {
     this.#pace = pace;
     this.#until = until;
+    this.#many = many;
   }
 
   /** Runs a request in its turn, or fails it where the host has been given up on. */
@@ -96,13 +115,18 @@ class Host {
   }
 
   get #givenUp(): boolean {
-    return this.#unansweredInARow >= ENOUGH;
+    return this.#unansweredInARow >= ENOUGH || this.#refusedInARow >= ENOUGH_REFUSED;
   }
 
   /** Counts what goes unanswered, and leaves a busy host alone: longer each time in a row. */
   #note(tried: Try): void {
     if (tried.kind === 'answered' || tried.kind === 'gone') {
       this.#unansweredInARow = 0;
+      this.#refusedInARow = 0;
+      return;
+    }
+    if (tried.kind === 'failed' && this.#many) {
+      this.#refusedInARow += 1;
       return;
     }
     const wait = WAITS[Math.min(this.#unansweredInARow, WAITS.length - 1)] ?? 0;
@@ -121,6 +145,15 @@ function askedToWait(answer: Response): number | undefined {
   return Number.isNaN(ms) ? undefined : Math.min(ms, LONGEST_WAIT);
 }
 
+/**
+ * Whether an employer's list led to another's, as it does once an employer has changed its name on
+ * a board where each has a host of its own. The one there now is asked for by its own name.
+ */
+const isAnothers = (address: string, from: string) =>
+  from !== '' &&
+  pacedBy(from) === pacedBy(address) &&
+  new URL(from).hostname !== new URL(address).hostname;
+
 async function once(address: string, what: Asked, send: typeof fetch): Promise<Try> {
   const accept = what === 'list' ? 'application/json' : 'text/html';
   try {
@@ -132,6 +165,7 @@ async function once(address: string, what: Asked, send: typeof fetch): Promise<T
     const lead = answer.headers.get('location');
     if (lead !== null) return { kind: 'answered', data: new URL(lead, address).href };
     if (answer.ok) {
+      if (isAnothers(address, answer.url)) return { kind: 'gone' };
       const data: unknown = await (what === 'list' ? answer.json() : answer.text());
       return { kind: 'answered', data };
     }
@@ -158,9 +192,11 @@ export function boardAsker(
 ): Ask {
   const hosts = new Map<string, Host>();
   const hostOf = (address: string) => {
-    const { hostname } = new URL(address);
-    const host = hosts.get(hostname) ?? new Host(paces[hostname] ?? CAREFUL, until);
-    hosts.set(hostname, host);
+    const name = pacedBy(address);
+    const host =
+      hosts.get(name) ??
+      new Host(paces[name] ?? CAREFUL, until, name !== new URL(address).hostname);
+    hosts.set(name, host);
     return host;
   };
 

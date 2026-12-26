@@ -79,6 +79,17 @@ describe('boardAsker', () => {
     );
   });
 
+  const THEIRS = { kind: 'answered', data: { jobs: [] } };
+  it.each([
+    ['its own address', 'https://harbour.recruitee.com/api/offers/', THEIRS],
+    ['a site of its own', 'https://jobs.harbour.example/api/offers/', THEIRS],
+    ['another employer’s address', 'https://tidewater.recruitee.com/api/offers/', { kind: 'gone' }],
+  ])('takes a list that comes from %s for what it is', async (_, led, came) => {
+    const send = vi.fn(() => Promise.resolve(Object.defineProperty(list(), 'url', { value: led })));
+    expect(await boardAsker(send)('https://harbour.recruitee.com/api/offers/')).toEqual(came);
+    expect(send).toHaveBeenCalledOnce();
+  });
+
   it.each([404, 410])('tells an employer that’s gone (%i), asking once', async (code) => {
     const { send, asked } = host(status(code));
     expect(await askAll(send, ['harbour'])).toEqual([{ kind: 'gone' }]);
@@ -141,6 +152,50 @@ describe('a host’s pace', () => {
       { name: 'c', after: 0 },
       { name: 'b', after: 5000 },
     ]);
+  });
+
+  it('is one for all of a board’s employers where each has a host of its own', async () => {
+    const times: number[] = [];
+    const ask = boardAsker(() => {
+      times.push(Date.now() - START);
+      return Promise.resolve(list());
+    });
+    const answers = ['harbour', 'kelpline', 'tidewater'].map((name) =>
+      ask(`https://${name}.recruitee.com/api/offers/`),
+    );
+    await vi.runAllTimersAsync();
+    await Promise.all(answers);
+    expect(times).toEqual([0, 400, 800]);
+  });
+
+  it('goes on past the employers that refuse, where each has a host of its own', async () => {
+    const answersOf = async (...names: string[]) => {
+      const ask = boardAsker((address) => {
+        const { hostname } = new URL(new Request(address).url);
+        return Promise.resolve(hostname.startsWith('shut') ? status(403)() : list());
+      });
+      const answers = Promise.all(names.map((name) => ask(`https://${name}.recruitee.com/`)));
+      await vi.runAllTimersAsync();
+      return answers;
+    };
+    const shut = Array.from({ length: 60 }, (_, i) => `shut-${String(i)}`);
+    const some = await answersOf(...shut, 'harbour', ...shut, 'kelpline');
+    expect(some[0]).toEqual({ kind: 'failed', why: 'HTTP 403' });
+    expect(some.at(-1)).toMatchObject({ kind: 'answered' });
+    // Until it can only be the board's own doing.
+    const all = await answersOf(...shut, ...shut, 'harbour');
+    expect(all.at(-1)).toEqual({ kind: 'failed', why: 'the host stopped answering' });
+  });
+
+  it('is given up as soon as any host’s where the whole board doesn’t answer', async () => {
+    const send = vi.fn(() => Promise.reject(new TypeError('fetch failed')));
+    const ask = boardAsker(send);
+    const names = Array.from({ length: 60 }, (_, i) => `harbour-${String(i)}`);
+    const answers = Promise.all(names.map((name) => ask(`https://${name}.recruitee.com/`)));
+    await vi.runAllTimersAsync();
+    expect((await answers).at(-1)).toEqual({ kind: 'failed', why: 'the host stopped answering' });
+    // The last few were already under way.
+    expect(send.mock.calls.length).toBeLessThan(16);
   });
 
   it('is a careful one where it isn’t known', async () => {
@@ -226,5 +281,15 @@ describe('a busy host', () => {
       Array.from({ length: 30 }, (_each, index) => `employer-${String(index)}`),
     );
     expect(asked).toHaveLength(30);
+  });
+
+  it('is left alone too once it refuses one employer after another', async () => {
+    const { send, asked } = host(status(403));
+    const answers = await askAll(
+      send,
+      Array.from({ length: 20 }, (_, i) => String(i)),
+    );
+    expect(asked).toHaveLength(12);
+    expect(answers.at(-1)).toEqual({ kind: 'failed', why: 'the host stopped answering' });
   });
 });

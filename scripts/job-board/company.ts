@@ -4,15 +4,13 @@ import type { OnBoard } from './collect';
 
 /*
  * What an employer is called. An address has only its board's name for it, "northwind-1", and each
- * board says the real one somewhere: Greenhouse on every job and Workable once, in the list that's
- * read anyway, and Ashby and Lever only in the title of the employer's page.
+ * board says the real one somewhere: Greenhouse and Recruitee on every job and Workable once, in
+ * the list that's read anyway, and Ashby and Lever only in the title of the employer's page.
  */
 
+const Theirs = z.array(z.object({ company_name: z.string().nullish() })).nullish();
 /** The start of a list, where it says whose it is. */
-const Whose = z.object({
-  name: z.string().nullish(),
-  jobs: z.array(z.object({ company_name: z.string().nullish() })).nullish(),
-});
+const Whose = z.object({ name: z.string().nullish(), jobs: Theirs, offers: Theirs });
 
 /**
  * A name as an employer typed it, without what it adds for itself after a dash: "Northwind -
@@ -25,8 +23,8 @@ function cleaned(name: string): string | undefined {
 
 /** What an employer is called in its board's list, where the list says. */
 export function namedInList(data: unknown): string | undefined {
-  const { name, jobs } = Whose.safeParse(data).data ?? {};
-  return cleaned(jobs?.[0]?.company_name ?? name ?? '');
+  const { name, jobs, offers } = Whose.safeParse(data).data ?? {};
+  return cleaned((jobs ?? offers)?.[0]?.company_name ?? name ?? '');
 }
 
 /** The page whose title names an employer, on the boards whose list doesn't. */
