@@ -15,6 +15,26 @@ export const NOWHERE_SAID = 'unsaid';
 /** The file with every job. */
 export const EVERYWHERE = 'everywhere';
 
+/** What a place left out of everywhere is kept as, beside it: "but:DE". */
+export const LEFT_OUT = /^but:([A-Z]{2}|unsaid)$/;
+
+/** Everywhere, less the places left out of it, if any. */
+export const everywhereBut = (out: readonly string[]): string[] => [
+  EVERYWHERE,
+  ...out.map((place) => `but:${place}`),
+];
+
+/** The places left out of everywhere, among the ones chosen. */
+export const leftOutOf = (chosen: readonly string[]): string[] =>
+  chosen.flatMap((place) => LEFT_OUT.exec(place)?.[1] ?? []);
+
+/**
+ * Whether a job is only in places left out: one in two countries is still in the other, and one
+ * open to a wider part of the world isn't only in any of its countries.
+ */
+export const isLeftOut = (where: Where, out: ReadonlySet<string>): boolean =>
+  out.size > 0 && where.regions.length === 0 && placesOf(where).every((place) => out.has(place));
+
 /** The places whose files a job is in, beside the one with every job. */
 export function placesOf({ countries, regions }: Where): string[] {
   const places = [...countries, ...regions];

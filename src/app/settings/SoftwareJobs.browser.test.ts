@@ -91,6 +91,9 @@ describe('Settings’ “Software jobs”', () => {
     show({ places: ['everywhere'], index: INDEX });
     await expect.element(page.getByText('Everywhere')).toBeVisible();
     await expect.element(page.getByRole('button', { name: 'Change countries' })).toBeVisible();
+    now = { places: ['everywhere', 'but:DE', 'but:NO'], index: INDEX };
+    changed();
+    await expect.element(page.getByText('Everywhere but Germany and Norway')).toBeVisible();
     now = { places: ['unsaid'], index: INDEX };
     changed();
     await expect.element(page.getByText('Places they don’t name')).toBeVisible();

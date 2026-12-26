@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { COUNTRY_CODES, REGIONS } from '../bank/standing';
-import { placesFor } from './places';
+import { everywhereBut, isLeftOut, leftOutOf, placesFor } from './places';
 
 describe('the places whose files come with the countries chosen', () => {
   it.each([
@@ -15,6 +15,7 @@ describe('the places whose files come with the countries chosen', () => {
     ['nowhere said', ['unsaid'], ['unsaid']],
     ['nowhere', [], []],
     ['everywhere, whose one file has them all', ['everywhere'], ['everywhere']],
+    ['everywhere but two', everywhereBut(['DE', 'unsaid']), ['everywhere']],
   ])('are theirs and the wider ones that take them in: %s', (_, chosen, places) => {
     expect(placesFor(chosen)).toEqual(places);
   });
@@ -32,5 +33,34 @@ describe('the places whose files come with the countries chosen', () => {
     for (const code of ['DE', 'IN', 'JP', 'NG', 'MX', 'ZA', 'IL', 'UA', 'TR', 'SG']) {
       expect(without).not.toContain(code);
     }
+  });
+});
+
+describe('the places left out of everywhere', () => {
+  it('are kept after it, and read back', () => {
+    expect(everywhereBut(['DE', 'unsaid'])).toEqual(['everywhere', 'but:DE', 'but:unsaid']);
+    expect(leftOutOf(everywhereBut(['DE', 'unsaid']))).toEqual(['DE', 'unsaid']);
+    expect(leftOutOf(['everywhere'])).toEqual([]);
+    expect(leftOutOf(['SE', 'unsaid'])).toEqual([]);
+  });
+
+  it.each([
+    ['one in a country left out', { countries: ['DE'] }, true],
+    ['one in two left out', { countries: ['DE', 'FR'] }, true],
+    ['one in another too', { countries: ['DE', 'SE'] }, false],
+    ['one in another', { countries: ['SE'] }, false],
+    ['one open to a wider place too', { countries: ['DE'], regions: ['europe' as const] }, false],
+    ['one open to a wider place', { regions: ['EU' as const] }, false],
+    ['one that says nowhere', {}, false],
+  ])('leave out a job only there: %s', (_, where, out) => {
+    const job = { countries: [], regions: [], remote: false, ...where };
+    expect(isLeftOut(job, new Set(['DE', 'FR']))).toBe(out);
+    expect(isLeftOut(job, new Set())).toBe(false);
+  });
+
+  it('leave out the ones that say nowhere where that’s unticked', () => {
+    const nowhere = { countries: [], regions: [], remote: true };
+    expect(isLeftOut(nowhere, new Set(['unsaid']))).toBe(true);
+    expect(isLeftOut({ ...nowhere, regions: ['anywhere'] }, new Set(['unsaid']))).toBe(false);
   });
 });

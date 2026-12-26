@@ -2,7 +2,7 @@ import { partsHere, postingMarkup } from '../../boards/description';
 import { postingAt } from '../../boards/posting';
 import { boardFile, boardIndex, type PlaceFile } from '../../job-board/kept';
 import { isOnBoard, listedOnBoard, newestFirst, type ListedJob } from '../../job-board/listed';
-import { placesFor, type BoardIndex } from '../../job-board/places';
+import { EVERYWHERE, leftOutOf, placesFor, type BoardIndex } from '../../job-board/places';
 import { isSoftware } from '../../job-board/software';
 import type { Job } from '../../jobs/job';
 import { JobsRepository } from '../../jobs/jobs-repository';
@@ -47,8 +47,8 @@ export interface EveryJob {
    */
   unlisted: readonly Job[];
   /**
-   * The countries they chose, and of those, the ones whose files haven't come yet. One whose file is
-   * here and can't be read isn't still to come.
+   * The countries they chose, and of those, the ones whose files haven't come yet: any left out of
+   * everywhere with it. One whose file is here and can't be read isn't still to come.
    */
   places: readonly string[];
   coming: readonly string[];
@@ -155,8 +155,13 @@ export function jobBoard(
     here = new Map(read.flatMap(({ place, file }) => (file === undefined ? [] : [[place, file]])));
     const coming = new Set(read.filter(({ came }) => !came).map(({ place }) => place));
     const files = read.map(({ file }) => file?.file);
-    const of = read.map(({ place, file }) => `${place} ${file?.of ?? ''}`).join(', ');
-    return { ...listedOnBoard(files, kept), of, coming };
+    const out = leftOutOf(places);
+    const of = [...read.map(({ place, file }) => `${place} ${file?.of ?? ''}`), ...out].join(', ');
+    return {
+      ...listedOnBoard(files, kept, new Set(out)),
+      of,
+      coming: coming.has(EVERYWHERE) ? places : places.filter((place) => coming.has(place)),
+    };
   };
   const who = async () => {
     try {
@@ -195,7 +200,7 @@ export function jobBoard(
         jobs: newestFirst([...mine, ...onBoard]),
         unlisted: [...unlisted],
         places,
-        coming: places.filter((place) => coming.has(place)),
+        coming,
         offer: chosen === null ? them : undefined,
         theirs: them?.theirs ?? [],
         at: index?.at,

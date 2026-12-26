@@ -100,11 +100,18 @@ describe('SettingsRepository', () => {
   });
 
   it('keeps the places whose jobs they see: countries, nowhere said, or everywhere', async () => {
-    for (const places of [['SE', 'unsaid'], ['everywhere'], []]) {
+    for (const places of [
+      ['SE', 'unsaid'],
+      ['everywhere'],
+      ['everywhere', 'but:DE', 'but:unsaid'],
+      [],
+    ]) {
       await settings.set('boardPlaces', places);
       expect(await settings.get('boardPlaces')).toEqual(places);
     }
-    await expect(settings.set('boardPlaces', ['somewhere'])).rejects.toBeInstanceOf(ZodError);
+    for (const none of ['somewhere', 'but:', 'but:everywhere', 'but:DE,SE']) {
+      await expect(settings.set('boardPlaces', [none])).rejects.toBeInstanceOf(ZodError);
+    }
   });
 
   it('keeps what they chose of how fillfree writes as them, a trait at a time', async () => {

@@ -155,6 +155,20 @@ describe('the board’s jobs on the Jobs page', () => {
     expect([...listedOnBoard([], all).unlisted]).toEqual([open, moved, gone]);
   });
 
+  it('leave out the ones only in places left out of everywhere, kept or not', () => {
+    const file = fileOf([
+      job('1', { countries: ['DE'] }),
+      job('2', { countries: ['DE', 'SE'] }),
+      job('3', { countries: ['SE'] }),
+      job('4', { countries: ['DE'] }),
+    ]);
+    const opened = kept('board|ashby|northwind/4', 'ashby|northwind/4');
+    const { jobs, unlisted, asks } = listedOnBoard([file], [opened], new Set(['DE']));
+    expect(jobs.map(({ sourceId }) => sourceId)).toEqual(['northwind/2', 'northwind/3']);
+    expect([...unlisted]).toEqual([opened]);
+    expect(asks('board|ashby|northwind/1')).toBeUndefined();
+  });
+
   it('are told from the ones kept', () => {
     const [board] = listedOnBoard([fileOf([job('1')])], []).jobs;
     expect(board && isOnBoard(board)).toBe(true);

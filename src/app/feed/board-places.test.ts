@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { BoardIndex } from '../../job-board/places';
 import {
+  boxesTicked,
+  chosenNow,
   firstPlaces,
   placesFound,
   placesToAdd,
   placesToChoose,
   placesWords,
-  tickedNow,
+  theirOwn,
+  withAdded,
   withPicked,
 } from './board-places';
 import { countriesAsked } from '../../jobs/search';
@@ -112,22 +115,62 @@ describe('the countries the job board’s jobs are in', () => {
       'FR NO IT everywhere'.split(' '),
     );
     expect(ids(withPicked(every, first, ['everywhere']))).toEqual(ids(first));
+    // One left out of it is there to tick again.
+    expect(ids(withPicked(every, first, ['everywhere', 'but:FR']))).toEqual(
+      'SE US FR everywhere'.split(' '),
+    );
   });
 
-  it.each([
-    ['a country', ['SE'], ['SE', 'DE'], ['SE', 'DE']],
-    ['none', ['SE'], [], []],
-    [
-      'everywhere, which has theirs in it',
-      ['SE', 'DE'],
-      ['SE', 'DE', 'everywhere'],
-      ['everywhere'],
-    ],
-    ['a country after everywhere, in its place', ['everywhere'], ['everywhere', 'SE'], ['SE']],
-    ['everywhere again', ['everywhere'], ['everywhere'], ['everywhere']],
-    ['nothing after everywhere', ['everywhere'], [], []],
-  ])('are ticked as they press them: %s', (_, was, now, ticked) => {
-    expect(tickedNow(was, now)).toEqual(ticked);
+  describe('ticked and unticked', () => {
+    const FOUR = index({ SE: 3, DE: 2, FR: 1, EU: 5, everywhere: 9 });
+    /** What's chosen after pressing each box in turn, as the list ticks and unticks them. */
+    const press = (chosen: readonly string[], ...boxes: string[]) =>
+      boxes.reduce<readonly string[]>((now, box) => {
+        const ticked = boxesTicked(FOUR, now);
+        const next = ticked.includes(box) ? ticked.filter((id) => id !== box) : [...ticked, box];
+        return chosenNow(FOUR, now, next);
+      }, chosen);
+
+    it('are the ones pressed, in turn', () => {
+      expect(press(['SE'], 'DE')).toEqual(['SE', 'DE']);
+      expect(press(['SE'], 'DE', 'SE')).toEqual(['DE']);
+      expect(press(['SE'], 'SE')).toEqual([]);
+      expect(boxesTicked(FOUR, ['SE'])).toEqual(['SE']);
+    });
+
+    it('are all of them with everywhere, and none once it’s unticked', () => {
+      expect(press(['SE'], 'everywhere')).toEqual(['everywhere']);
+      expect(boxesTicked(FOUR, ['everywhere'])).toEqual(['everywhere', 'SE', 'DE', 'FR', 'unsaid']);
+      expect(press(['everywhere'], 'everywhere')).toEqual([]);
+    });
+
+    it('are every other with one unticked, and everywhere again with it back', () => {
+      expect(press(['everywhere'], 'DE')).toEqual(['everywhere', 'but:DE']);
+      expect(boxesTicked(FOUR, ['everywhere', 'but:DE'])).toEqual(['SE', 'FR', 'unsaid']);
+      expect(press(['everywhere'], 'DE', 'unsaid')).toEqual(['everywhere', 'but:DE', 'but:unsaid']);
+      expect(press(['everywhere'], 'DE', 'FR', 'DE')).toEqual(['everywhere', 'but:FR']);
+      expect(press(['everywhere'], 'DE', 'DE')).toEqual(['everywhere']);
+      expect(press(['everywhere'], 'DE', 'FR', 'everywhere')).toEqual(['everywhere']);
+    });
+
+    it('are none, or everywhere, with the last of them pressed', () => {
+      expect(press(['everywhere'], 'SE', 'DE', 'FR', 'unsaid')).toEqual([]);
+      expect(press([], 'SE', 'DE', 'FR')).toEqual(['SE', 'DE', 'FR']);
+      expect(press([], 'SE', 'DE', 'FR', 'unsaid')).toEqual(['everywhere']);
+      // With no file of everywhere, there's only each of them.
+      const three = index({ SE: 3, DE: 2 });
+      expect(chosenNow(three, ['SE', 'DE'], ['SE', 'DE', 'unsaid'])).toEqual([
+        'SE',
+        'DE',
+        'unsaid',
+      ]);
+    });
+
+    it('stay left out while the board has no jobs there', () => {
+      expect(press(['everywhere', 'but:NO'], 'DE')).toEqual(['everywhere', 'but:NO', 'but:DE']);
+      expect(theirOwn(['everywhere', 'but:NO'])).toEqual(['NO']);
+      expect(theirOwn(['SE', 'DE'])).toEqual(['SE', 'DE']);
+    });
   });
 
   it('are found by any part of their names, whatever the case or accents', () => {
@@ -146,6 +189,16 @@ describe('the countries the job board’s jobs are in', () => {
     [['SE', 'DE', 'NO', 'FI'], 'Sweden, Germany and 2 more'],
     [['unsaid'], 'places they don’t name'],
     [['everywhere'], 'all countries'],
+    [['everywhere', 'but:DE'], 'all countries but Germany'],
+    [
+      ['everywhere', 'but:DE', 'but:unsaid', 'but:GB'],
+      'all countries but Germany and the United Kingdom',
+    ],
+    [
+      ['everywhere', 'but:DE', 'but:SE', 'but:NO', 'but:FI'],
+      'all countries but Germany, Sweden and 2 more',
+    ],
+    [['everywhere', 'but:unsaid'], 'all countries'],
   ])('are said back in a sentence: %j', (chosen, words) => {
     expect(placesWords(chosen)).toBe(words);
   });
@@ -154,6 +207,7 @@ describe('the countries the job board’s jobs are in', () => {
     expect(placesWords(['SE', 'DE', 'NO', 'FI'], Infinity)).toBe(
       'Sweden, Germany, Norway and Finland',
     );
+    expect(placesWords(['everywhere'], Infinity, 'everywhere')).toBe('everywhere');
   });
 });
 
@@ -188,6 +242,14 @@ describe('a country a search names that isn’t one of theirs', () => {
     expect(add('Sweden or Germany', ['SE'])?.ids).toEqual(['DE']);
   });
 
+  it('is offered where it was left out of everywhere, and goes back in it', () => {
+    const chosen = ['everywhere', 'but:DE', 'but:FR'];
+    expect(add('Sweden or Germany', chosen)).toMatchObject({ ids: ['DE'], add: 'Add Germany' });
+    expect(withAdded(chosen, ['DE'])).toEqual(['everywhere', 'but:FR']);
+    expect(withAdded(chosen, ['DE', 'FR'])).toEqual(['everywhere']);
+    expect(withAdded(['SE'], ['DE'])).toEqual(['SE', 'DE']);
+  });
+
   it('is each one of a part of the world, those with the most jobs by name', () => {
     expect(add('Europe', ['PL'])).toEqual({
       ids: ['GB', 'DE', 'FR', 'SE'],
@@ -215,6 +277,7 @@ describe('a country a search names that isn’t one of theirs', () => {
   it('isn’t offered where it’s theirs, has no jobs, or is no country', () => {
     expect(add('Germany', ['SE', 'DE'])).toBeUndefined();
     expect(add('Germany', ['everywhere'])).toBeUndefined();
+    expect(add('Sweden', ['everywhere', 'but:DE'])).toBeUndefined();
     expect(add('Norway', ['SE'])).toBeUndefined();
     expect(add('Ystad', ['SE'])).toBeUndefined();
     // They've turned the job board off, or not said yet: the card asks that.

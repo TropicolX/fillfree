@@ -3,6 +3,7 @@ import type { PostingAsks } from '../jobs/fit/asks';
 import { boardId, foundOnBoard, type Job, listedKey, LONGEST_WORDS } from '../jobs/job';
 import { asksIn, type BoardFile, type FiledJob, jobsIn } from './file';
 import type { BoardFacts } from './job';
+import { isLeftOut } from './places';
 
 /*
  * The board's jobs as the Jobs page lists them, beside the ones kept in the browser. None is kept
@@ -84,11 +85,12 @@ export interface ListedOnBoard {
 
 /**
  * The jobs in the files of the places chosen, each its file or `undefined` where that hasn't come,
- * beside the ones kept already.
+ * beside the ones kept already, less those only in places left `out` of everywhere.
  */
 export function listedOnBoard(
   files: readonly (BoardFile | undefined)[],
   kept: readonly Job[],
+  out: ReadonlySet<string> = new Set(),
 ): ListedOnBoard {
   const mine = new Set(kept.flatMap((job) => job.listed));
   /** What the board says of each kept one it has, by its name there. */
@@ -98,6 +100,7 @@ export function listedOnBoard(
     if (file === undefined) return [];
     const asks = asksIn(file);
     return jobsIn(file).flatMap((filed) => {
+      if (isLeftOut(filed, out)) return [];
       const key = listedKey(sourceOf(filed.employer, filed.job));
       const id = boardId(key);
       const again = from.has(id);
