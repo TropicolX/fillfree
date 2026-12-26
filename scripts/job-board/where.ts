@@ -167,7 +167,8 @@ export const countriesByTown = (
   places: readonly string[],
   named: (name: string) => Named | undefined,
 ): string[] => {
-  const each = places.flatMap((words) => words.split(BETWEEN_PLACES));
+  // All of what's ruled out goes, as a place unknown to `whereIn` isn't told from other words.
+  const each = places.flatMap((words) => words.replace(RULED_OUT, ' ').split(BETWEEN_PLACES));
   return [
     ...new Set(
       each.flatMap((place) =>

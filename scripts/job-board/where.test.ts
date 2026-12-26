@@ -186,6 +186,10 @@ describe('countriesByTown', () => {
     [['Level 5, Nowhere'], []],
     [['Kelpwick 12'], []],
     [['Head Office', 'Remote'], []],
+    // Nor is a place ruled out where the job is, however many there are.
+    [['Remote (except Nowhere, Kelpwick)'], []],
+    [['Remote, not Nowhere, Kelpwick or Harbourside; Fjordvik'], ['NO']],
+    [['Kelpwick (not remote)'], ['DE']],
     [[], []],
   ])('gives each place its biggest town’s: %j', (places, expected) => {
     expect(countriesByTown(places, named)).toEqual(expected);
