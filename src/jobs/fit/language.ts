@@ -44,6 +44,16 @@ const smallWords = (small: string): FoundIn => {
   return (words) => words.filter((word) => those.has(word));
 };
 const ENGLISH_IN = smallWords(ENGLISH);
+/**
+ * Those that English has too, or a place's name in it. They count, but not among the different ones:
+ * a list in English can hold "a", "do", "I" and "Denver, CO", all four of them in Czech.
+ */
+const IN_ENGLISH_TOO = smallWords(
+  'a ai as at care co den die do for i in is met mint no on per pro see so till van',
+);
+/** How many different ones there are. */
+const differentIn = (found: readonly string[]) =>
+  new Set(found).size - new Set(IN_ENGLISH_TOO(found)).size;
 const FOREIGN = /[^\P{L}\p{Script=Latin}]/gu;
 const LETTERS_IN: FoundIn = (words) => words.join('').match(FOREIGN) ?? [];
 const ANY_IN: readonly (readonly [string | undefined, FoundIn])[] = [
@@ -77,10 +87,10 @@ const LETTERS: readonly (readonly [string | undefined, RegExp])[] = [
   ['Thai', /\p{Script=Thai}/gu],
 ];
 /**
- * What English leaves of a word once it's cut at its marks: the "s" of "Bachelor's" and the "k" of
- * "401(k)" and "$120k", which are words in Czech.
+ * A word whole, whatever marks are in it: cut at them, "U.S.", "we've", "K-5" and "401(k)" would each
+ * leave behind what's a word in Czech.
  */
-const LEFT_OVER = /['’]s\b|\d\(?k\b/g;
+const WORD = /[\p{L}\p{N}](?:\S*[\p{L}\p{N}])?/gu;
 /** Whose letters they are: one in a hundred are its own, as a name from elsewhere isn't. */
 const byLetters = (letters: string): string | undefined =>
   LETTERS.find(([, own]) => (letters.match(own)?.length ?? 0) * 100 >= letters.length)?.[0];
@@ -91,19 +101,15 @@ const byLetters = (letters: string): string | undefined =>
  * all twice isn't: so its sentences are counted, as some languages take more words, or letters.
  */
 export function languageOf(text: string): string | undefined {
-  const sentences = text.split(/\n|(?<=[.!?])\s|(?<=[。！？])/).map(
-    (it) =>
-      it
-        .toLowerCase()
-        .replace(LEFT_OVER, ' ')
-        .match(/\p{L}+/gu) ?? [],
-  );
+  const sentences = text
+    .split(/\n|(?<=[.!?])\s|(?<=[。！？])/)
+    .map((it) => it.toLowerCase().match(WORD) ?? []);
   const words = sentences.flat();
   let most: { name: string | undefined; foundIn: FoundIn; found: readonly string[] } | undefined;
   for (const [name, foundIn] of ANY_IN) {
     const found = foundIn(words);
     const least = most === undefined ? ENOUGH : most.found.length + 1;
-    if (found.length >= least && new Set(found).size >= DIFFERENT) most = { name, foundIn, found };
+    if (found.length >= least && differentIn(found) >= DIFFERENT) most = { name, foundIn, found };
   }
   if (most === undefined) return undefined;
   const { name, foundIn, found } = most;

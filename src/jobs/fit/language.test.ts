@@ -100,8 +100,18 @@ describe('the language something is written in', () => {
       '“401(k)”',
       '$120k - $150k a year\n401(k) match\nWhat I do\nA home office\nDo a call?\nA plan',
     ],
+    [
+      '“U.S.”, “we’ve”, “K-5” and “V-shaped”',
+      'K-5 school, U.S. only\nWhat we’ve got\nU.S. licence\nV-shaped hulls\nK-12\nWe’ve room\nU.S. visa',
+    ],
+    ['“S3” and “SE1”', 'S3 buckets\nSE1 office\nV8 pumps\nZ1 berth\nS3\nSE1 only\nV8\nZ1 crane'],
+    ['“Denver, CO”', 'Denver, CO\nWhat I do\nA day shift\nDo a round\nA plan\nHow do I start?'],
   ])('is none for English in short lines with %s in them', (_what, lines) => {
     expect(languageOf(lines)).toBeUndefined();
+  });
+
+  it('is the same with a mark at the end of each word', () => {
+    expect(languageOf(POSTINGS.German.replaceAll(' ', ', '))).toBe('German');
   });
 
   it.each(['German', 'French', 'Japanese'] as const)(
