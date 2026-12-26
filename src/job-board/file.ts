@@ -133,20 +133,16 @@ function payOf([currency, min, max, per]: [string, number, number, number]): Pay
  * take the most room of all. A term's key is worked out once, however many jobs ask for it.
  */
 export function asksIn({ words, jobs }: BoardFile): (at: number) => PostingAsks | undefined {
-  const keys = new Map<string, string>();
-  const keyFor = (shown: string) => {
-    const key = keys.get(shown) ?? keyOf(wordsOf(shown));
-    keys.set(shown, key);
-    return key;
-  };
+  const keys: (string | undefined)[] = [];
   const termsOf = (numbers: readonly number[]) => {
     const terms: Term[] = [];
     for (let at = 0; at + 1 < numbers.length; at += 2) {
-      const shown = words[numbers[at] ?? -1];
+      const of = numbers[at] ?? -1;
+      const shown = words[of];
       const weight = numbers[at + 1] ?? 0;
       if (shown === undefined) continue;
       terms.push({
-        key: keyFor(shown),
+        key: (keys[of] ??= keyOf(wordsOf(shown))),
         shown,
         weight: Math.abs(weight) / QUARTERS,
         asked: weight > 0,

@@ -145,11 +145,20 @@ export function fitter({ profile, wants, now }: FitAgainst) {
    * How much of a term the profile has: all of it, as a phrase; half, where it has at least half
    * of a longer term's words ("SaaS sales" for "B2B SaaS sales"); or none.
    */
-  const credit = ({ key }: Term): number => {
+  const creditFor = (key: string): number => {
     if (has.has(key)) return 1;
     const words = key.split(' ');
     const found = words.filter((word) => has.has(word)).length;
     return words.length > 1 && found / words.length >= 0.5 ? 0.5 : 0;
+  };
+  // Worked out once a term, as thousands of jobs ask for the same ones.
+  const credits = new Map<string, number>();
+  const credit = ({ key }: Term): number => {
+    const known = credits.get(key);
+    if (known !== undefined) return known;
+    const worked = creditFor(key);
+    credits.set(key, worked);
+    return worked;
   };
 
   return (asks: PostingAsks): JobFit | undefined => {
@@ -166,15 +175,21 @@ export function fitter({ profile, wants, now }: FitAgainst) {
 
     // The key terms, by weight: those it asks for, where it says what it asks.
     const anyAsked = asks.terms.some((term) => term.asked);
-    const counted = anyAsked ? asks.terms.filter((term) => term.asked) : asks.terms;
-    const total = counted.reduce((sum, term) => sum + term.weight, 0);
-    const credited = counted.reduce((sum, term) => sum + term.weight * credit(term), 0);
+    const matched: string[] = [];
+    const missing: string[] = [];
+    let total = 0;
+    let credited = 0;
+    for (const term of asks.terms) {
+      const earned = credit(term);
+      if (earned === 1) matched.push(term.shown);
+      if (anyAsked && !term.asked) continue;
+      total += term.weight;
+      credited += term.weight * earned;
+      if (earned === 0) missing.push(term.shown);
+    }
     const termShare = total === 0 ? undefined : termsEarned(credited / total);
     if (termShare === undefined && titleShare === undefined) return undefined;
-    const matched = asks.terms.filter((term) => credit(term) === 1);
-    if (matched.length > 0) {
-      fits.push({ kind: 'terms', terms: matched.slice(0, 3).map((term) => term.shown) });
-    }
+    if (matched.length > 0) fits.push({ kind: 'terms', terms: matched.slice(0, 3) });
 
     // What it asks in years, degree and languages.
     let asked = 0;
@@ -231,10 +246,7 @@ export function fitter({ profile, wants, now }: FitAgainst) {
       ...(held !== undefined && { held }),
       fits: fits.slice(0, MOST_POINTS),
       gaps: gaps.slice(0, MOST_POINTS),
-      words: counted
-        .filter((term) => credit(term) === 0)
-        .slice(0, MOST_WORDS)
-        .map((term) => term.shown),
+      words: missing.slice(0, MOST_WORDS),
     };
   };
 }

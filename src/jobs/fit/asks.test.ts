@@ -269,6 +269,23 @@ describe('what a posting asks for', () => {
 });
 
 describe('a term’s words, as they’re compared', () => {
+  it('are the same in plain text as beside an accent', () => {
+    const plain = [
+      'C++, C# and Node.js: CI/CD',
+      "The ship's log, the crews' rota",
+      'Route-planning -- 24/7, 3.5 knots...',
+      'ETA+\nTidal\tmodelling_v2 #1',
+      '',
+    ];
+    for (const text of plain) expect(wordsOf(`${text} Å`)).toEqual([...wordsOf(text), 'a']);
+    expect(plain.flatMap(wordsOf)).toEqual([
+      ...['c++', 'c#', 'and', 'node.js', 'ci/cd'],
+      ...['the', 'ship', 'log', 'the', 'crews', 'rota'],
+      ...['route-planning', '24/7', '3.5', 'knots'],
+      ...['eta+', 'tidal', 'modelling', 'v2', '1'],
+    ]);
+  });
+
   it('have no case or accents, a hyphen’s parts apart, and a plural as its singular', () => {
     expect(keyOf(wordsOf('Route-Planning Policies'))).toBe(keyOf(wordsOf('route planning policy')));
     expect(keyOf(wordsOf('Sjöfart'))).toBe('sjofart');
