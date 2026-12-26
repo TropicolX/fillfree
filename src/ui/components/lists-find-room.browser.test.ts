@@ -123,7 +123,9 @@ describe('a floating list', () => {
       await userEvent.keyboard('{End}');
       const last = page.getByRole('option', { name: 'Port 20' });
       await expect.element(last).toHaveFocus();
-      expect(box(last.element()).bottom).toBeLessThanOrEqual(box(floating()).bottom);
+      // Firefox can say it has the focus a moment before the list has scrolled to it.
+      const under = () => box(last.element()).bottom - box(floating()).bottom;
+      await expect.poll(under).toBeLessThanOrEqual(0);
       await userEvent.keyboard('{Escape}');
       root?.unmount();
       document.body.replaceChildren();
