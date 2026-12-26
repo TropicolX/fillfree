@@ -278,6 +278,27 @@ describe('the end of a run, read from the form', () => {
     expect((await run(needed, [STOP])).ending).toEqual(asked(search));
   });
 
+  it('asks nothing of those though its AI names them, and sends the application with them empty', async () => {
+    const end: AgentElement = { ...LINK, id: 'e5', label: 'To', answered: true };
+    const search: AgentElement = { ...LINK, id: 'e6', label: 'Search jobs', apart: true };
+    const policy: Policy = { mode: 'auto-submit', sentToday: 0, dailyCap: 10 };
+    const remembered: Remembered = { newWords: false };
+
+    // On the form's last step, and on one before it.
+    for (const more of [SUBMIT, NEXT]) {
+      const { page } = formOf(NAME, end, search, LINK, more);
+      const one = await run(page, [asks(end.id, search.id, LINK.id)], { newWords: false });
+      expect(one.ending).toEqual(asked(LINK));
+    }
+    const { page } = formOf(NAME, end, search, SUBMIT);
+    const sent = await run(page, [asks(end.id, search.id), PRESS], remembered, policy);
+    expect(sent.ending).toEqual({ why: 'sent' });
+    expect(remembered.askedOf).toBeUndefined();
+    // Asked by a run before, when no one knew: it isn't one they left empty.
+    const before: Remembered = { newWords: false, askedOf: [end.label, search.label] };
+    expect((await run(page, [PRESS], before, policy)).ending).toEqual({ why: 'sent' });
+  });
+
   it('never sends one they went on with by hand from an assessment left empty', async () => {
     const task: AgentElement = { ...LINK, id: 'e5', label: 'Sort this list', assessment: true };
     const { page, did, answer, again } = inSteps(task);
@@ -525,7 +546,7 @@ describe('the end of a run, read from the form', () => {
     // Asked again, it's a wait the model is told of; the rest it named is asked.
     const second = await run(page, [asks(LINK.id), asks(LINK.id, NOTICE.id)], remembered);
     expect(second.log[0]?.waited).toBe(
-      'The person was asked e4 already: go on without asking again.',
+      "There's nothing to ask the person of e4: go on without asking.",
     );
     expect(second.ending).toEqual(asked(NOTICE));
 

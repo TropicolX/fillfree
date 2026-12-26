@@ -5,6 +5,7 @@ import { postingAt } from '../boards/posting';
 import type { CodeFill } from '../engine/run';
 import {
   checked,
+  isAside,
   isEmpty,
   Turn,
   type Action,
@@ -288,14 +289,13 @@ function memoryOf(
   const named = ({ id, label }: AgentElement) => `${id} ${JSON.stringify(shownAs(label))}`;
   const left = elements
     .filter(
-      ({ role, value, locked, guarded, assessment, answered, apart, required }) =>
-        !['button', 'link'].includes(role) &&
-        locked !== true &&
-        guarded !== true &&
-        assessment !== true &&
-        answered !== true &&
-        (apart !== true || required === true) &&
-        !value,
+      (each) =>
+        !['button', 'link'].includes(each.role) &&
+        each.locked !== true &&
+        each.guarded !== true &&
+        each.assessment !== true &&
+        !isAside(each) &&
+        !each.value,
     )
     .map(named);
   const skipped = elements.filter(
@@ -621,7 +621,7 @@ export async function runAgent({
       const ending = theirs.askOf(action, shown);
       if ('asked' in ending) {
         const ids = ending.asked.join(', ');
-        const why = `The person was asked ${ids} already: go on without asking again.`;
+        const why = `There's nothing to ask the person of ${ids}: go on without asking.`;
         log.push({ turn, address: shown.address, codeFilled, waited: why });
         last = `it was a wait: ${why}`;
         waits += 1;

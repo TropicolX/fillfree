@@ -97,6 +97,13 @@ const PRESSED = new Set(['button', 'link']);
 export const isEmpty = ({ role, value }: AgentElement): boolean =>
   !PRESSED.has(role) && (value === undefined || value === '' || value === NOT_TICKED);
 
+/**
+ * Whether a field is no question for anyone: one whose answer is that it holds nothing, or one
+ * beside the application that its page doesn't mark as needed.
+ */
+export const isAside = ({ answered, apart, required }: AgentElement): boolean =>
+  answered === true || (apart === true && required !== true);
+
 const Id = z.string().regex(/^e\d+$/);
 
 /** The short, fixed list of what the model may do, one a turn. */
