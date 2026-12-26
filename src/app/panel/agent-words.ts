@@ -2,7 +2,7 @@ import { describeError } from '../../ai/error-messages';
 import { ProviderError } from '../../ai/errors';
 import type { Provider } from '../../ai/provider';
 import type { ProviderRef } from '../../ai/providers';
-import type { Action, AgentElement } from '../../agent/action';
+import type { Action, AgentElement, LeftEmpty } from '../../agent/action';
 import type { Ask, AskedField } from '../../agent/loop';
 import type { Mode } from '../../agent/policy';
 import { postingAt } from '../../boards/posting';
@@ -62,10 +62,25 @@ export function applyCaption(mode: Mode, address: string | undefined): string {
 }
 
 /**
+ * What they were asked and left empty, as the run hands them the submit (DESIGN 6, "The end, read
+ * from the form"): the one question, as the form words it, or how many.
+ */
+export function leftEmpty(first: string, count: number): string {
+  const one = first === '' ? 'a question' : quoted(first);
+  const left = count === 1 ? one : `${String(count)} questions`;
+  return `You left ${left} empty. Check the form, then submit it yourself.`;
+}
+
+/**
  * After "Ready to submit.", what's theirs, and in "Submit for me", why it didn't go by itself, as
  * they chose it would: the board isn't one fillfree knows, an answer is new, or the day's limit.
  */
-function readyNext(held: 'not-a-board' | 'new-words' | 'daily-cap' | undefined): string {
+function readyNext(
+  held: 'not-a-board' | 'new-words' | 'daily-cap' | undefined,
+  left: readonly LeftEmpty[],
+): string {
+  const [first] = left;
+  if (first !== undefined) return leftEmpty(first.words, left.length);
   switch (held) {
     case 'not-a-board':
       return 'fillfree only submits for you on job boards it knows, so check it, then submit it yourself.';
@@ -85,9 +100,12 @@ const SENT: Finish = {
 };
 
 /** At the submit, for the person to check and send. */
-const ready = (held: Parameters<typeof readyNext>[0]): Finish => ({
+const ready = (
+  held?: Parameters<typeof readyNext>[0],
+  left: readonly LeftEmpty[] = [],
+): Finish => ({
   done: 'Ready to submit.',
-  next: readyNext(held),
+  next: readyNext(held, left),
   shown: { words: 'ready to ', marked: 'submit.' },
 });
 
@@ -96,15 +114,15 @@ const said = ({ done, next }: Finish) => `${done} ${next}`;
 
 /**
  * Where a run is done with the page (DESIGN 7, "The finish"): stopped at the submit for the
- * person, or sent. Not where the model stopped by its own choice: nothing in code says the form is
- * done then.
+ * person, or sent. Not where the model stopped by its own choice: there's no submit there to
+ * press, so the form isn't done.
  */
 export function agentFinishOf(state: AgentState): Finish | undefined {
   if (state.is !== 'ended') return undefined;
   const { ending } = state;
   if (ending.why === 'sent') return SENT;
   if (ending.why !== 'paused') return undefined;
-  if (ending.pause.why === 'ready-to-submit') return ready(ending.pause.held);
+  if (ending.pause.why === 'ready-to-submit') return ready(ending.pause.held, ending.pause.left);
   if (ending.pause.why === 'daily-cap') return ready('daily-cap');
   return undefined;
 }
@@ -113,8 +131,8 @@ export function agentFinishOf(state: AgentState): Finish | undefined {
 function endingWords(ending: RunEnding): string {
   switch (ending.why) {
     case 'stopped':
-      // The model's own choice, for its own reason: nothing in code says the form is done, so
-      // the panel never says it is. Its reason, quoted, and the page is theirs.
+      // The model's own choice, on a page with no submit to press: the form isn't done, so the
+      // panel never says it is. Its reason, quoted, and the page is theirs.
       return `It stopped, saying ${quoted(ending.reason)} Check the page before you submit it yourself.`;
     case 'sent':
       return said(SENT);
@@ -141,7 +159,7 @@ function endingWords(ending: RunEnding): string {
     case 'paused':
       switch (ending.pause.why) {
         case 'ready-to-submit':
-          return said(ready(ending.pause.held));
+          return said(ready(ending.pause.held, ending.pause.left));
         case 'daily-cap':
           return said(ready('daily-cap'));
         case 'review':

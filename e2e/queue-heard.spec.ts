@@ -1,5 +1,5 @@
 import { expect } from './fixtures';
-import { API, IN_OSLO, setUp } from './agent-setup';
+import { API, IN_OSLO, keepAnswer, setUp } from './agent-setup';
 import { queued, rowsOf, startApplying, test } from './queue-steps';
 import { answerBoards, siteSaw } from './sites';
 import { putRecord } from './storage';
@@ -33,6 +33,7 @@ test('a queued job fillfree found on the employer’s board says so where the fo
 }) => {
   test.setTimeout(120_000);
   await setUp(page, extensionId);
+  await keepAnswer(page);
   await answerBoards(context, { [`${API}/4101`]: IN_OSLO });
   // The model's one turn: the submit, which "review before submit" leaves to the person.
   openRouter.agentSteps.push({ action: 'click', on: 'Submit application' });

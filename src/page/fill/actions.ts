@@ -2,7 +2,7 @@ import { assessmentStartedBy } from '../../questions/assessment';
 import { isLinkedIn } from '../layer/layer';
 import { isControl } from '../snapshot/controls';
 import type { ElementIds } from '../snapshot/ids';
-import { rendered } from '../snapshot/rendered';
+import { around, rendered } from '../snapshot/rendered';
 import { shown } from '../snapshot/shown';
 import { nameOf } from './adds';
 import { locked, type FillResult } from './basics';
@@ -27,6 +27,11 @@ export interface PageAction {
    * submit only stops the run for the person.
    */
   submits: boolean;
+  /**
+   * One that may send, in a form of its own beside the application's: a newsletter's in the page's
+   * footer, a site's search. Never the application's submit (`applicationsForm`).
+   */
+  apart?: true;
 }
 
 /** Where a button changes what's shown, not the form. */
@@ -42,6 +47,8 @@ const A_STEP_ON = /^(next|continue|save and continue|review)( step)?$/i;
 /** A link's words that move an application on, where it isn't in a form or a dialog. */
 const MOVES_ON = /\b(apply|continue|next)\b/i;
 const IN_THE_FORM = 'form, [role="dialog"], dialog';
+/** Where a page keeps what's the site's own: its search, its menu, its footer's newsletter. */
+const THE_SITES = 'header, footer, nav, search, [role="search"]';
 /**
  * How far up a question's own button sits from the box it shares with the question's control:
  * measured on real Greenhouse forms, a list's toggle is 2 up and a file field's "Enter manually"
@@ -75,6 +82,46 @@ function sendsItsForm(element: Element): boolean {
   return element instanceof HTMLInputElement && element.type !== 'button' && element.form !== null;
 }
 
+/** A button's or a link's name, as a person using a screen reader hears it. */
+const labelOf = (element: Element) =>
+  element instanceof HTMLInputElement ? inputName(element) : nameOf(element);
+
+/** Those that pass, or all of them where none does. */
+function preferring<T>(all: readonly T[], passes: (each: T) => boolean): readonly T[] {
+  const passing = all.filter(passes);
+  return passing.length > 0 ? passing : all;
+}
+
+/**
+ * The application's form, where the page has others beside it: never one the site keeps for
+ * itself, then one whose button says it sends an application or moves it a step on, and of those
+ * the one with the most to answer, the first where two have as many. None where that's what the
+ * page has in no form at all.
+ */
+function applicationsForm(elements: readonly Element[]): Element | null {
+  const controls = preferring(
+    elements.filter(isControl),
+    (element) => around(element, THE_SITES) === null,
+  );
+  const held = new Map<Element | null, number>();
+  for (const control of controls) {
+    const form = around(control, 'form');
+    held.set(form, (held.get(form) ?? 0) + 1);
+  }
+  const saying = new Set<Element | null>();
+  for (const element of elements.filter(isButtonLike)) {
+    const label = labelOf(element);
+    if (!SENDS.test(label) && !APPLIES.test(label) && !A_STEP_ON.test(label)) continue;
+    // One named to a form it's outside of is that form's. One alone in a form is the page's.
+    const named = element instanceof HTMLButtonElement ? element.form : null;
+    const form = named ?? around(element, 'form');
+    saying.add(held.has(form) ? form : null);
+  }
+  const forms = preferring([...held], ([form]) => saying.has(form));
+  const most = Math.max(...forms.map(([, count]) => count));
+  return forms.find(([, count]) => count === most)?.[0] ?? null;
+}
+
 /**
  * Whether a button is part of one question, not a step of the application: it shares a small box
  * with that question's one control, as a list's own button to open it does ("Toggle flyout", on
@@ -101,7 +148,7 @@ function partOfAQuestion(element: Element): boolean {
 function submits(element: Element, label: string, link: boolean): boolean {
   if (SENDS.test(label)) return true;
   if (link) return false;
-  if (APPLIES.test(label) && element.closest(IN_THE_FORM) !== null) return true;
+  if (APPLIES.test(label) && around(element, IN_THE_FORM) !== null) return true;
   return sendsItsForm(element) && !A_STEP.test(label);
 }
 
@@ -114,15 +161,22 @@ function submits(element: Element, label: string, link: boolean): boolean {
  */
 export function actionsOf(root: Document | Element, ids: ElementIds): PageAction[] {
   const start = root instanceof Document ? root.documentElement : root;
-  return [...rendered(start)].flatMap((element): PageAction[] => {
+  const elements = [...rendered(start)];
+  const main = applicationsForm(elements);
+  // In a form that has something of its own to answer: a submit alone in one is the form's beside.
+  const isApart = (element: Element) => {
+    const form = around(element, 'form');
+    return form !== null && form !== main && [...rendered(form)].some(isControl);
+  };
+  return elements.flatMap((element): PageAction[] => {
     const link = isLink(element) && !isButtonLike(element);
     if (!link && !isButtonLike(element)) return [];
     // A question's own control (a list asked as a button, a yes or no asked as two) is a field.
     if (isControl(element)) return [];
-    if (element.closest(NOT_THE_FORM) !== null || !shown(element)) return [];
-    const label = element instanceof HTMLInputElement ? inputName(element) : nameOf(element);
+    if (around(element, NOT_THE_FORM) !== null || !shown(element)) return [];
+    const label = labelOf(element);
     if (label === '') return [];
-    const away = link && element.closest(IN_THE_FORM) === null;
+    const away = link && around(element, IN_THE_FORM) === null;
     if (away && !MOVES_ON.test(label) && !SENDS.test(label)) return [];
     const sending = submits(element, label, link);
     // Never one that may send, or one that moves a step on, though a step holds one question.
@@ -135,6 +189,7 @@ export function actionsOf(root: Document | Element, ids: ElementIds): PageAction
         label,
         locked: locked(element),
         submits: sending,
+        ...(sending && isApart(element) ? { apart: true } : {}),
       },
     ];
   });
@@ -145,12 +200,15 @@ export function actionsOf(root: Document | Element, ids: ElementIds): PageAction
  * every card is done"): its submit, or on a form with none, the button to its next step. Read
  * narrow, where `submits` is read wide: only a button in the form or a dialog, one that sends its
  * form before one that only says so, and of those the last, as a form's submit is at its end. A
- * submit held back until the form is done isn't it, and nor is anything else then.
+ * submit held back until the form is done isn't it, and nor is anything else then. Never one of
+ * a form beside it (`apart`).
  */
 export function wayOn(root: Document | Element, ids: ElementIds): PageAction | undefined {
-  const inForm = actionsOf(root, ids).filter(
-    (action) => action.role === 'button' && ids.elementOf(action.id)?.closest(IN_THE_FORM) != null,
-  );
+  const inForm = actionsOf(root, ids).filter((action) => {
+    const element = ids.elementOf(action.id);
+    if (action.role !== 'button' || action.apart === true || element === undefined) return false;
+    return around(element, IN_THE_FORM) !== null;
+  });
   const sends = inForm.filter((action) => action.submits);
   const own = sends.filter((action) => {
     const element = ids.elementOf(action.id);
@@ -173,8 +231,8 @@ export function sendingPress(target: EventTarget | null | undefined): boolean {
   const element = target.closest(PRESSABLE);
   if (element === null || !(isButtonLike(element) || isLink(element))) return false;
   // A menu's, a toolbar's or the site's own navigation never sends it, as `actionsOf` has it.
-  if (element.closest(NOT_THE_FORM) !== null) return false;
-  const label = element instanceof HTMLInputElement ? inputName(element) : nameOf(element);
+  if (around(element, NOT_THE_FORM) !== null) return false;
+  const label = labelOf(element);
   return label !== '' && submits(element, label, isLink(element) && !isButtonLike(element));
 }
 

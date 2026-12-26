@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect } from './fixtures';
-import { API, chooseMode, IN_OSLO, setUp } from './agent-setup';
+import { API, chooseMode, IN_OSLO, keepAnswer, setUp } from './agent-setup';
 import { lineUp, queueTabs, rowsOf, settled, test } from './queue-steps';
 import { answerBoards, siteSaw } from './sites';
 import { readStore } from './storage';
@@ -39,6 +39,7 @@ test('a “review before submit” queue submits nothing itself, and lists every
 }) => {
   test.setTimeout(150_000);
   await setUp(page, extensionId);
+  await keepAnswer(page);
   const jobs = [1, 2, 3];
   await answerBoards(
     context,
@@ -68,6 +69,7 @@ test('a “Submit for me” queue sends until the day’s limit, then leaves the
 }) => {
   test.setTimeout(150_000);
   await setUp(page, extensionId);
+  await keepAnswer(page);
   await chooseMode(page, extensionId, 'Submit for me', '1');
   const jobs = [1, 2];
   await answerBoards(

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect } from './fixtures';
-import { API, IN_OSLO, setUp } from './agent-setup';
+import { API, IN_OSLO, keepAnswer, setUp } from './agent-setup';
 import { queued, rowsOf, startApplying, test } from './queue-steps';
 import { answerBoards, siteSaw } from './sites';
 import { putRecord, readStore } from './storage';
@@ -126,6 +126,7 @@ test('where they chose their AI at the company, its queued application runs on',
 }) => {
   test.setTimeout(120_000);
   await setUp(page, extensionId);
+  await keepAnswer(page);
   await answerBoards(context, { [`${API}/4101`]: { ...IN_OSLO, content: POSTING } });
   // The model's one turn: the submit, which "review before submit" leaves to the person.
   openRouter.agentSteps.push({ action: 'click', on: 'Submit application' });
@@ -149,6 +150,7 @@ test('their AI, chosen on the row, carries the application on with it and is kep
 }) => {
   test.setTimeout(150_000);
   await setUp(page, extensionId);
+  await keepAnswer(page);
   await answerBoards(context, { [`${API}/4101`]: { ...IN_OSLO, content: POSTING } });
   // The model's one turn, once it's asked: the submit, which "review before submit" leaves.
   openRouter.agentSteps.push({ action: 'click', on: 'Submit application' });
@@ -203,6 +205,7 @@ test('their AI, chosen on the row of a job whose company isn’t known, carries 
 }) => {
   test.setTimeout(150_000);
   await setUp(page, extensionId);
+  await keepAnswer(page);
   await answerBoards(context, { [`${API}/4101`]: { ...IN_OSLO, content: POSTING } });
   openRouter.agentSteps.push({ action: 'click', on: 'Submit application' });
   await startTheJob(page, extensionId, {}, { fromFeed: false });
@@ -254,6 +257,7 @@ test('SPEC 2.4 in a queue: the application pauses while the others go on, and th
 }) => {
   test.setTimeout(180_000);
   await setUp(page, extensionId);
+  await keepAnswer(page);
   // Two of Practice Studio's postings ask for no AI; the third job's posting doesn't.
   await answerBoards(context, {
     [`${API}/4101`]: { ...IN_OSLO, content: POSTING },

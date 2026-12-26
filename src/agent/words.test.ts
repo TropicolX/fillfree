@@ -40,6 +40,17 @@ describe('the activity log’s lines for the agent', () => {
     expect(JSON.stringify(lines)).not.toMatch(/\be\d+\b/);
   });
 
+  it('says why its AI stopped in the AI’s own words, quoted, where the run ends as its form does', () => {
+    expect(lineOf({ is: 'stopped', reason: 'The posting\nhas closed.' })).toEqual({
+      icon: 'done',
+      text: 'Your AI stopped here',
+      detail: '“The posting has closed.”',
+    });
+    const long = lineOf({ is: 'stopped', reason: 'All done. '.repeat(40) });
+    expect(long?.detail?.length).toBeLessThanOrEqual(162);
+    expect(long?.detail).toMatch(/…”$/);
+  });
+
   it('shows nothing of a scroll or of what didn’t take, and cuts what’s long to one short line', () => {
     const long: AgentElement = { ...WHY, label: `Tell us about a time\nyou ${'led '.repeat(30)}` };
     const scroll = { action: 'scroll' as const, direction: 'down' as const };

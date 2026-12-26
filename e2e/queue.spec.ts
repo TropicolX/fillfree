@@ -60,10 +60,10 @@ test('a queue of 20 runs to its end, two at a time in a window of its own, while
     .toBe(0);
 
   const rows = await rowsOf(page);
-  // Each was worked on and left for the person in its tab: code filled what it knew, and the
-  // model's turn said it was done, as the stand-in's script ends.
+  // Each was worked on and left for the person in its tab: code filled what it knew, and as the
+  // model's turn said it was done, they're asked what the form still needs.
   expect(rows.map(({ state, why }) => `${state} ${String(why)}`)).toEqual(
-    jobs.map(() => 'paused stopped'),
+    jobs.map(() => 'paused asked'),
   );
   expect(openRouter.seen.agentRequests).toHaveLength(20);
   expect(most).toBe(2);
@@ -114,7 +114,7 @@ test('a queue carries on after the browser stops its service worker mid-run', as
       timeout: 30_000,
       intervals: [1_000],
     })
-    .toEqual(['paused stopped', 'paused stopped', 'paused stopped', 'paused stopped']);
+    .toEqual(['paused asked', 'paused asked', 'paused asked', 'paused asked']);
   const woken = await extensionWorker(context, 'fillfree');
   expect(await woken.evaluate(() => 'firstWorker' in globalThis)).toBe(false);
   // The two under way weren't opened again: their turns were asked again in the tabs they had.
@@ -210,7 +210,7 @@ test.describe('in the background', () => {
         timeout: 120_000,
         intervals: [1_000],
       })
-      .toEqual(['paused stopped', 'paused stopped', 'paused stopped', 'paused stopped']);
+      .toEqual(['paused asked', 'paused asked', 'paused asked', 'paused asked']);
     await Promise.all(stopped);
     await Promise.all(slowed);
     expect(tabs).toHaveLength(4);

@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AppDb } from '../storage/db';
+import { TOLD_MOST } from './item';
 import { QueueRepository } from './queue-repository';
 import { NotQueueable } from './rules';
 
@@ -356,6 +357,50 @@ describe('the agent’s queue', () => {
       newWords: true,
       pressedAt: 6_000,
       captureAsked: true,
+    });
+  });
+
+  it('keeps what’s still theirs through each wait, and a pause with nothing to say of it', async () => {
+    const { queue: kept } = queue();
+    const [only] = await kept.add([application(1)]);
+    if (only === undefined) throw new Error('Nothing was added.');
+    await kept.start(only.id, { tabId: 41, windowId: 7 }, 5_000);
+    const theirs = { leftOf: ['Which days?'], unreadOf: ['Do you have a work permit?'] };
+
+    await kept.learned(only.id, theirs);
+
+    expect(await kept.later(only.id, 9_000)).toMatchObject(theirs);
+    expect(await kept.rest(only.id, 9_000)).toMatchObject(theirs);
+    expect(await kept.pause(only.id, 'ai-network')).toMatchObject(theirs);
+    expect(await kept.carryOn(only.id)).toMatchObject(theirs);
+  });
+
+  it('asks and tells of it all afresh where its form is opened anew, and not in the tab it was in', async () => {
+    const { queue: kept } = queue();
+    const [only] = await kept.add([application(1)]);
+    if (only === undefined) throw new Error('Nothing was added.');
+    const place = { tabId: 41, windowId: 7 };
+    const most = Array.from({ length: TOLD_MOST - 1 }, (_, index) => `Question ${String(index)}`);
+    const learned = {
+      toldOf: ['timed|Start the 30-minute test'],
+      askedOf: ['Do you have a work permit?', 'Which days?'],
+    };
+    const theirs = { leftOf: ['Which days?', 'City'], unreadOf: most };
+    const first = await kept.start(only.id, place, 5_000, { opened: true });
+    expect(first).not.toHaveProperty('unreadOf');
+    await kept.learned(only.id, { ...theirs, newWords: true });
+    await kept.pause(only.id, 'asked', learned);
+
+    const there = await kept.start(only.id, place, 6_000);
+    expect(there).toMatchObject({ ...learned, ...theirs });
+    const elsewhere = await kept.start(only.id, { ...place, tabId: 42 }, 7_000, { opened: true });
+
+    for (const gone of ['toldOf', 'askedOf', 'leftOf']) expect(elsewhere).not.toHaveProperty(gone);
+    // What isn't known answered stays theirs, the latest of it, till its page is read again.
+    expect(elsewhere).toMatchObject({
+      state: 'running',
+      newWords: true,
+      unreadOf: [...most.slice(1), 'Which days?', 'City'],
     });
   });
 

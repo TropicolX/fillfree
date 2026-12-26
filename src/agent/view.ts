@@ -1,10 +1,15 @@
 import { findPlantedInstructions, type PlantedInstruction } from '../ai/planted-instructions';
+import { holdsValue } from '../engine/fit';
 import type { Field } from '../page/snapshot/fields';
 import type { AgentElement } from './action';
 
 /** The most of any one label, value or choice the model is shown, and the most choices a list shows. */
 const LONGEST = 200;
 const MOST_CHOICES = 30;
+
+/** What a box holds, as the model is shown it. */
+const TICKED = 'ticked';
+export const NOT_TICKED = 'not ticked';
 
 /** Words as one line: page text can hold line breaks, and the view is a line an element. */
 export const oneLine = (words: string) => words.replace(/\s+/g, ' ').trim();
@@ -15,15 +20,19 @@ export const shownAs = (words: string) => {
   return line.length > LONGEST ? `${line.slice(0, LONGEST - 1)}…` : line;
 };
 
+/**
+ * What a field holds, in words: nothing where the plan has it as holding nothing (`holdsValue`),
+ * as a list still on its "Select…" does, whose words only ask for a choice.
+ */
+function heldBy(field: Field): string {
+  if (typeof field.value === 'boolean') return field.value ? TICKED : NOT_TICKED;
+  if (!holdsValue(field)) return '';
+  return Array.isArray(field.value) ? field.value.join(', ') : field.value;
+}
+
 /** A field the page reader read, as the model sees it: its question with its group's, if any. */
 export function elementOf(field: Field): AgentElement {
-  const value = Array.isArray(field.value)
-    ? field.value.join(', ')
-    : typeof field.value === 'boolean'
-      ? field.value
-        ? 'ticked'
-        : 'not ticked'
-      : field.value;
+  const value = heldBy(field);
   const label = field.group === '' ? field.label : `${field.group}: ${field.label}`;
   return {
     id: field.id,
@@ -34,6 +43,7 @@ export function elementOf(field: Field): AgentElement {
       ? {}
       : { options: field.options.map(({ label: each }) => each) }),
     ...(field.locked ? { locked: true } : {}),
+    ...(field.required ? { required: true } : {}),
   };
 }
 

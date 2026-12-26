@@ -88,6 +88,8 @@ export interface Row {
   notBefore?: number;
   tabId?: number;
   windowId?: number;
+  askedOf?: string[];
+  unreadOf?: string[];
 }
 
 /** The queue's rows, read from one of fillfree's pages, which wakes nothing. */

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect } from './fixtures';
-import { API, backUp, chooseMode, idsOn, IN_OSLO, setUp, test } from './agent-setup';
+import { API, backUp, chooseMode, idsOn, IN_OSLO, needsNoAnswer, setUp, test } from './agent-setup';
 import {
   answerBoards,
   GREENHOUSE,
@@ -85,6 +85,7 @@ test('an application fillfree sent keeps every answer as the site took it, and t
   await expect(apply).toBeVisible();
   await expect(first.panel.getByText(/^You applied to /)).toHaveCount(0);
   const keys = await keysOn(first.job);
+  await needsNoAnswer(first.job);
   const { submit } = await idsOn(serviceWorker, GREENHOUSE);
   openRouter.agentSteps.push({ action: 'click', id: submit });
   await apply.click();
@@ -148,6 +149,7 @@ test('a second application at a company, under another profile, names the profil
   await answerBoards(context, { [`${API}/4100`]: POSTING, [`${API}/4200`]: POSTING });
 
   const first = await panelBeside(context, extensionId, GREENHOUSE);
+  await needsNoAnswer(first.job);
   const { submit } = await idsOn(serviceWorker, GREENHOUSE);
   openRouter.agentSteps.push({ action: 'click', id: submit });
   await first.panel.getByRole('button', { name: 'Apply with my AI' }).click();

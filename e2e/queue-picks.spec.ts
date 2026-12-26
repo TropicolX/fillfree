@@ -37,10 +37,19 @@ test('a queued run picks the closed answers the resume gives before its AI’s t
   await settled(page);
 
   // It stopped for the licence before its own AI was asked anything of the page.
-  expect((await rowsOf(page)).map(({ state, why }) => `${state} ${String(why)}`)).toEqual([
-    'paused asked',
+  const [row] = await rowsOf(page);
+  expect(`${String(row?.state)} ${String(row?.why)}`).toBe('paused asked');
+  // At the one stop, with what's only theirs to say: the right to work, and a visa.
+  expect(row?.askedOf).toEqual([
+    expect.stringContaining('legally authorised'),
+    expect.stringContaining('sponsorship'),
+    LICENCE,
   ]);
-  await expect(page.getByRole('region', { name: /^Needs you/ })).toContainText(LICENCE);
+  // Not known answered till a run reads the page again.
+  expect(row?.unreadOf).toEqual(row?.askedOf);
+  await expect(page.getByRole('region', { name: /^Needs you/ })).toContainText(
+    'It needs you for 3 questions on the page.',
+  );
   expect(openRouter.seen.agentRequests).toHaveLength(0);
 
   // One request, with both lists and their choices, and nothing only the person tells.

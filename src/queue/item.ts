@@ -79,7 +79,8 @@ export const QueueItem = z.object({
   /**
    * Where the agent paused for questions only the person can answer, for the queue's page to show:
    * the first, as the form words it, or its AI's words where it named no field on the page
-   * (`byAi`); and how many there are, where more than one. Gone once the application moves on.
+   * (`byAi`); and how many there are, where more than one. Where it's ready to submit, the ones
+   * they were asked and left empty. Gone once the application moves on.
    */
   question: z.string().min(1).max(500).optional(),
   questions: z.number().int().min(2).optional(),
@@ -109,14 +110,19 @@ export const QueueItem = z.object({
    * The assessments its runs stopped for, done or left, as a run remembers them (its kind and
    * words, or a page of many by its address, at most 210 characters), the latest last: a run
    * carried on goes on past them, as the side panel's does (DESIGN 6, "An assessment"). Kept as
-   * it moves on.
+   * it moves on, till its form is opened anew.
    */
   toldOf: z.array(z.string().min(1).max(500)).max(TOLD_MOST).optional(),
   /**
-   * The questions its runs stopped for as nothing asked them before the start, as a run remembers
-   * them, the latest last: a run carried on answers them (`Remembered.askedOf`). Kept as it moves on.
+   * The questions its runs stopped for, as a run remembers them (`Remembered.askedOf`), the latest
+   * last: a run carried on never asks them again. Kept as it moves on, till its form is opened
+   * anew.
    */
   askedOf: z.array(z.string().min(1).max(500)).max(TOLD_MOST).optional(),
+  /** Those of them they left empty, as each step was last read (`Remembered.leftOf`). */
+  leftOf: z.array(z.string().min(1).max(500)).max(TOLD_MOST).optional(),
+  /** What was theirs and open on a page as it was last read (`Remembered.unreadOf`). */
+  unreadOf: z.array(z.string().min(1).max(500)).max(TOLD_MOST).optional(),
   /**
    * That a run stopped for the application's one capture card, a story or a few taps (SPEC 4.14):
    * a run carried on asks it no other, as the side panel keeps one an application.

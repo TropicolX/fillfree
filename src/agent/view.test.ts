@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Field } from '../page/snapshot/fields';
+import { isEmpty } from './action';
 import { elementOf, pageView, plantedOnPage } from './view';
 
 /* The page as the model is shown it, from made-up fields. */
@@ -48,6 +49,39 @@ describe('the page as the model sees it', () => {
         'e5 text "Expected salary" (the person\'s)',
       ].join('\n'),
     );
+  });
+
+  it('shows a list still on its “Select…” as holding nothing, as the form has it', () => {
+    const listed = (chosen: string) =>
+      elementOf(
+        field({
+          kind: 'select',
+          label: 'Notice period',
+          // A list's value is its chosen option's words, a placeholder's too.
+          value: chosen,
+          options: ['Select…', 'One month', 'None'].map((label, at) => ({
+            label,
+            value: at === 0 ? '' : label,
+            chosen: label === chosen,
+          })),
+          required: true,
+        }),
+      );
+    const several = field({
+      kind: 'checkboxes',
+      label: 'Which days?',
+      value: ['Monday', 'Friday'],
+      options: ['Monday', 'Tuesday', 'Friday'].map((label) => ({
+        label,
+        value: label,
+        chosen: label !== 'Tuesday',
+      })),
+    });
+
+    expect(listed('Select…')).not.toHaveProperty('value');
+    expect(isEmpty(listed('Select…'))).toBe(true);
+    expect(listed('One month').value).toBe('One month');
+    expect(elementOf(several).value).toBe('Monday, Friday');
   });
 
   it('shows an assessment, field or button, as there and the person’s, with none of its words (SPEC 2.4)', () => {

@@ -41,6 +41,17 @@ describe('the queue’s words', () => {
         'ready',
         'Every answer is in. Check it, then submit it yourself.',
       ],
+      // With some they were asked and left empty, never that every answer is in (DESIGN 6).
+      [
+        { state: 'paused', why: 'ready-to-submit', question: 'Notice period' },
+        'ready',
+        'You left “Notice period” empty. Check the form, then submit it yourself.',
+      ],
+      [
+        { state: 'paused', why: 'ready-to-submit', question: 'Notice period', questions: 2 },
+        'ready',
+        'You left 2 questions empty. Check the form, then submit it yourself.',
+      ],
       [
         { state: 'paused', why: 'daily-cap' },
         'ready',

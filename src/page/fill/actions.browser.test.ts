@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { ElementIds } from '../snapshot/ids';
-import { actionsOf, pressAction, scrollPage, wayOn } from './actions';
+import { actionsOf, pressAction, scrollPage, sendingPress, wayOn } from './actions';
 
 /*
  * The buttons and links the auto-apply agent may press, read and pressed on a real page as
@@ -16,6 +16,15 @@ const page = (html: string) => {
   const root = document.createElement('div');
   root.innerHTML = html;
   document.body.append(root);
+  return root;
+};
+
+/** The same, with each `<x-box>` showing what its `data-in` says from an open shadow root. */
+const drawnIn = (html: string) => {
+  const root = page(html);
+  for (const host of root.querySelectorAll('x-box')) {
+    host.attachShadow({ mode: 'open' }).innerHTML = host.getAttribute('data-in') ?? '';
+  }
   return root;
 };
 
@@ -78,6 +87,128 @@ describe('what the agent may press, read', () => {
       'Complete · button · submits',
       'Apply · button · submits',
     ]);
+  });
+
+  it('marks a submit in a form beside the application’s, and not one alone in a form of its own', () => {
+    const news = `<form><label>Email <input></label><button>Subscribe</button></form>`;
+    const apartIn = (html: string) =>
+      actionsOf(page(html), new ElementIds())
+        .filter(({ apart }) => apart === true)
+        .map(({ label }) => label);
+
+    // A newsletter's in the page's footer, with as much to answer as a step of one question.
+    expect(
+      apartIn(`<form><label>Name <input></label><button>Submit application</button></form>${news}`),
+    ).toEqual(['Subscribe']);
+    // The application in no form at all, and its submit in one of its own, or named to its form.
+    expect(
+      apartIn(`<label>Name <input></label><label>City <input></label>
+        <form><button>Submit application</button></form>${news}`),
+    ).toEqual(['Subscribe']);
+    expect(
+      apartIn(`${news}<form id="apply"><label>Name <input></label><label>City <input></label></form>
+        <button form="apply">Submit application</button>`),
+    ).toEqual(['Subscribe']);
+    // A page's search is its only form.
+    expect(apartIn(`<form><label>Search <input></label><button>Find</button></form>`)).toEqual([]);
+    // Never on one that sends nothing.
+    expect(
+      apartIn(`<label>Name <input></label><label>City <input></label>
+        <form><label>Code <input></label><button type="button">Add</button></form>`),
+    ).toEqual([]);
+  });
+
+  it('knows a form round what a page draws in shadow roots', () => {
+    const field = (label: string) => `<x-box data-in="<label>${label} <input></label>"></x-box>`;
+    const button = (words: string) => `<x-box data-in="<button>${words}</button>"></x-box>`;
+    const apartIn = (root: Element) =>
+      actionsOf(root, new ElementIds())
+        .filter(({ apart }) => apart === true)
+        .map(({ label }) => label);
+
+    // Its fields each in one, its submit in the page or in one too, and the site's own footer.
+    const news = `<footer><x-box data-in="<form><label>Email <input></label><label>Name <input></label><button>Send me news</button></form>"></x-box></footer>`;
+    for (const submit of ['<button>Submit application</button>', button('Submit application')]) {
+      const root = drawnIn(`${news}<form>${field('Name')}${submit}</form>`);
+      expect(apartIn(root)).toEqual(['Send me news']);
+      expect(wayOn(root, new ElementIds())?.label).toBe('Submit application');
+    }
+    const own = `<form>${field('Name')}${button('Submit application')}</form>`;
+    const beside = `<footer><form>${field('Email')}${button('Send me news')}</form></footer>`;
+    expect(apartIn(drawnIn(`${own}${beside}`))).toEqual(['Send me news']);
+    // By its button's words, where the form beside it has as many fields.
+    const search = `<form>${field('Town')}<button>Go</button></form>`;
+    expect(
+      apartIn(drawnIn(`${search}<form>${field('Why us?')}${button('Submit application')}</form>`)),
+    ).toEqual(['Go']);
+
+    // A component's own form, its fields the page's, shown in its slot.
+    const slotted = drawnIn(
+      `${search}<x-box data-in="<form><slot></slot><button>Submit application</button></form>"><label>Why us? <input></label></x-box>`,
+    );
+    expect(apartIn(slotted)).toEqual(['Go']);
+    expect(wayOn(slotted, new ElementIds())?.label).toBe('Submit application');
+
+    // "Apply" sends from inside a form, a link there is listed, and a menu's button isn't.
+    expect(
+      read(
+        drawnIn(`<nav>${button('Continue')}</nav>
+          <form>${button('Apply')}<x-box data-in="<a href='/terms'>Our terms</a>"></x-box></form>`),
+      ),
+    ).toEqual(['Apply · button · submits', 'Our terms · link']);
+    // Nor is a press on one there the person's own submit.
+    const pressed = (html: string) =>
+      sendingPress(drawnIn(html).querySelector('x-box')?.shadowRoot?.querySelector('button'));
+    expect(pressed(`<form>${button('Submit')}</form>`)).toBe(true);
+    expect(pressed(`<nav>${button('Submit')}</nav>`)).toBe(false);
+  });
+
+  it('knows a short step of the application from a longer form beside it', () => {
+    const search = `<form><label>Job title <input></label><label>Town <input></label>
+      <button>Go</button></form>`;
+    const step = (button: string) => `<form><label>Why us? <input></label>${button}</form>`;
+    const apartIn = (html: string) =>
+      actionsOf(page(html), new ElementIds())
+        .filter(({ apart }) => apart === true)
+        .map(({ label }) => label);
+
+    // By what its own button says, in it or named to it from outside.
+    for (const words of ['Submit application', 'Apply now', 'Next']) {
+      expect(apartIn(`${search}${step(`<button>${words}</button>`)}`)).toEqual(['Go']);
+    }
+    expect(
+      apartIn(`${search}${step('<div role="button" tabindex="0">Submit application</div>')}`),
+    ).toEqual(['Go']);
+    expect(
+      apartIn(`${search}<form id="last"><label>Why us? <input></label></form>
+        <button form="last">Submit application</button>`),
+    ).toEqual(['Go']);
+    // Its fields in no form, and its submit alone in one, or in none.
+    const loose = '<label>Why us? <input></label>';
+    expect(apartIn(`${search}${loose}<form><button>Submit application</button></form>`)).toEqual([
+      'Go',
+    ]);
+    expect(apartIn(`${search}${loose}<button>Submit application</button>`)).toEqual(['Go']);
+    // By where the site keeps its own, whatever their buttons say.
+    for (const place of ['header', 'footer', 'nav', 'search']) {
+      expect(
+        apartIn(
+          `<${place}>${search.replace('Go', 'Apply')}</${place}>${step('<button>Weiter</button>')}`,
+        ),
+      ).toEqual(place === 'nav' ? [] : ['Apply']);
+    }
+    expect(
+      apartIn(
+        `${search.replace('<form>', '<form role="search">')}${step('<button>Weiter</button>')}`,
+      ),
+    ).toEqual(['Go']);
+    // Two that both say it: the one with more to answer.
+    const note = `<form><label>Email <input></label><button>Send</button></form>`;
+    const last = `<form><label>Why us? <input></label><label>When? <input></label>
+      <button>Submit application</button></form>`;
+    expect(apartIn(`${note}${last}`)).toEqual(['Send']);
+    // The site's own is all there is.
+    expect(apartIn(`<footer>${note}</footer>`)).toEqual([]);
   });
 
   it('names a submit with no words by what the browser draws on it, so the form’s only submit is shown', () => {
@@ -151,6 +282,17 @@ describe('the way on from a form, once every card is done (DESIGN 7)', () => {
         <form><label>Name <input></label><button>Send it</button></form>`,
       ),
     ).toBe('Send it');
+    // Nor a form's beside it, as a newsletter's under it.
+    expect(
+      wayOnOf(
+        `<form><label>Name <input></label><label>City <input></label><button>Send it</button></form>
+        <form><label>Email <input></label><button>Subscribe</button></form>`,
+      ),
+    ).toBe('Send it');
+    // Nor a link in it, whatever it says.
+    expect(
+      wayOnOf(`<form><label>Name <input></label><a href="/mail">Send it by email</a></form>`),
+    ).toBeUndefined();
     // A submit drawn as a plain button, after another that says it sends: the last, at the end.
     expect(
       wayOnOf(

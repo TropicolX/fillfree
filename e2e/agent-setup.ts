@@ -5,6 +5,7 @@ import { test as base, expect } from './fixtures';
 import { signInOn, startMockOpenRouter, type MockOpenRouter } from './mock-openrouter';
 import { giveResume, saveAnswers } from './onboarding-steps';
 import { askPage, type StandIn } from './sites';
+import { putRecord } from './storage';
 
 /*
  * What every test of fillfree's agent in the side panel starts from: the stand-in for OpenRouter
@@ -64,6 +65,44 @@ export async function setUp(page: Page, extensionId: string) {
 
 /** The Greenhouse stand-in's open question, which only the model or the person answers. */
 export const QUESTION = 'What draws you to working on the water?';
+
+/**
+ * An answer to it the person kept from another form, naming no company, so code fills it: a form
+ * with it holds all it needs. From one of fillfree's pages, which it's read afresh after.
+ */
+export const keepAnswer = (page: Page) =>
+  putRecord(page, 'fillfree', 'bank', {
+    id: 'answer-the-water',
+    createdAt: 1,
+    updatedAt: 1,
+    profileId: null,
+    shelf: 'answers',
+    question: QUESTION,
+    category: 'general',
+    words: 'I grew up on the water, and the work keeps me near it.',
+    standing: null,
+    label: '',
+    facts: [],
+    taps: [],
+    when: null,
+    where: null,
+    questionKinds: [],
+    people: [],
+    exactFigures: false,
+    private: false,
+    source: 'typed',
+    uses: [],
+  });
+
+/**
+ * The stand-in as a form that doesn't need its open question: what code knows is all it needs. For
+ * the side panel's run, which doesn't fill what they kept from other forms.
+ */
+export const needsNoAnswer = (job: Page) =>
+  job.getByLabel(QUESTION).evaluate((box) => {
+    box.removeAttribute('aria-required');
+    document.querySelector(`label[for="${box.id}"] span`)?.remove();
+  });
 
 /**
  * The page's own IDs, as fillfree's script there gives them, for the model's scripted turns: the

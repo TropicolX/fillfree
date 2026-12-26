@@ -292,7 +292,7 @@ describe('the agent’s queue, run from the background', () => {
       [moved, 91],
     ] as const) {
       await queue.start(item.id, { tabId, windowId: 9 }, 1_000);
-      await queue.pause(item.id, 'bot-check');
+      await queue.pause(item.id, 'asked', { askedOf: ['Do you have a work permit?'] });
       await queue.carryOn(item.id);
     }
     const { windows, tabs, log } = browserOf(9);
@@ -306,6 +306,9 @@ describe('the agent’s queue, run from the background', () => {
     expect(started).toEqual(['Fleet Planner 1 in tab 90', 'Fleet Planner 2 in tab 92']);
     expect(log).toEqual(['tab 92: https://job-boards.greenhouse.io/northwind/jobs/2']);
     expect(await stateOf(queue, 'Fleet Planner 3')).toMatchObject({ state: 'waiting' });
+    // What they answered stays with the page it's on: opened anew, the form is asked of afresh.
+    expect((await queue.get(checked.id))?.askedOf).toEqual(['Do you have a work permit?']);
+    expect(await queue.get(moved.id)).not.toHaveProperty('askedOf');
   });
 
   it('tells of each application as it pauses, and once of the queue done, as it turns itself off', async () => {

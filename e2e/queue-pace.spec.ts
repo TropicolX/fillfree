@@ -66,7 +66,8 @@ test('runs no more applications at once than the person chose in Settings', asyn
     .toBe(0);
 
   expect(most).toBe(3);
-  expect(await outcomes(page)).toEqual(jobs.map(() => 'paused stopped'));
+  // Each at its form's end, where they're asked what it still needs.
+  expect(await outcomes(page)).toEqual(jobs.map(() => 'paused asked'));
 });
 
 test('a provider answering with rate limits slows the queue, and every application still finishes', async ({
@@ -101,7 +102,8 @@ test('a provider answering with rate limits slows the queue, and every applicati
   // Each was to wait about a minute: what's left once seen is most of it.
   for (const left of Object.values(waited)) expect(left).toBeGreaterThan(45_000);
   // None failed for it: each ran to the model's last turn, the two refused asked again.
-  expect(await outcomes(page)).toEqual(jobs.map(() => 'paused stopped'));
+  // Each at its form's end, where they're asked what it still needs.
+  expect(await outcomes(page)).toEqual(jobs.map(() => 'paused asked'));
   expect(openRouter.agentLimited).toBe(0);
   expect(openRouter.seen.agentRequests).toHaveLength(jobs.length + 2);
 });

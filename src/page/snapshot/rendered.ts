@@ -16,3 +16,15 @@ function* from(element: Element): Generator<Element> {
   yield element;
   yield* rendered(element.shadowRoot ?? element);
 }
+
+/**
+ * The nearest box a selector names round an element, or itself, as `rendered` lists them: up
+ * through the slot it's shown in, and out of the shadow roots it's in.
+ */
+export function around(element: Element, selector: string): Element | null {
+  if (element.matches(selector)) return element;
+  const root = element.getRootNode();
+  const host = root instanceof ShadowRoot ? root.host : null;
+  const up = element.assignedSlot ?? element.parentElement ?? host;
+  return up === null ? null : around(up, selector);
+}
