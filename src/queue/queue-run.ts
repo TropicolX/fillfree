@@ -76,9 +76,8 @@ export interface Learned {
   pressing: () => Promise<unknown>;
   /**
    * What's still theirs on the pages it has read (`Remembered`), so no run after it sends the
-   * application without that. Kept after each read, before each press, as that can turn the page,
-   * and as the run ends: a rate limit, a used-up allowance or a restart of the background runs it
-   * on by itself.
+   * application without that. Kept after each read, and as the run ends: a rate limit, a used-up
+   * allowance or a restart of the background runs it on by itself.
    */
   theirs: (what: Theirs) => Promise<unknown>;
 }
@@ -224,7 +223,7 @@ export async function runQueued(
   let onRow = JSON.stringify(theirsNow());
   /**
    * After each read, before the model is asked: the background can be stopped as it's waited for.
-   * And before each press and as the run ends, as either can come before a read.
+   * And as the run ends, which can come before a read.
    */
   const keepLearned = async () => {
     if (remembered.newWords) await keeping.newWords();
@@ -234,18 +233,12 @@ export async function runQueued(
     await learned.theirs(what);
     onRow = now;
   };
-  const onPage = (answers: Parameters<AgentServices['page']>[0]): AgentPage => {
-    const page = keptPage(services.page(answers), keeping);
-    return {
-      ...page,
-      click: async (id) => {
-        await keepLearned();
-        return page.click(id);
-      },
-    };
-  };
   const run = agentRun(
-    { ...services, page: onPage, learned: keepLearned },
+    {
+      ...services,
+      page: (answers) => keptPage(services.page(answers), keeping),
+      learned: keepLearned,
+    },
     goalFor(item.title),
     (state) => {
       last = state;
