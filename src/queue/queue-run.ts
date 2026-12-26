@@ -1,4 +1,4 @@
-import type { AgentElement, LeftEmpty } from '../agent/action';
+import type { LeftEmpty } from '../agent/action';
 import type { AgentPage, Remembered } from '../agent/loop';
 import { agentRun, goalFor, type AgentServices, type AgentState } from '../app/panel/agent-run';
 import type { Assessment } from '../questions/assessment';
@@ -82,25 +82,17 @@ export interface Learned {
   theirs: (what: Theirs) => Promise<unknown>;
 }
 
-/** What they left empty, and what isn't known answered, as a row keeps them. */
-export type Theirs = Pick<QueueItem, 'leftOf' | 'unreadOf'>;
+/** What they left empty, what isn't known answered, and where the form began, as a row keeps it. */
+export type Theirs = Pick<QueueItem, 'leftOf' | 'unreadOf' | 'begunOf'>;
 
 /** The page, with a submit kept as pressed before it is. Where keeping it fails, it isn't. */
-export function keptPage(page: AgentPage, learned: Pick<Learned, 'pressing'>): AgentPage {
-  let elements: readonly AgentElement[] = [];
-  return {
-    ...page,
-    read: async () => {
-      const shown = await page.read();
-      elements = shown.elements;
-      return shown;
-    },
-    click: async (id) => {
-      if (elements.find((each) => each.id === id)?.submits === true) await learned.pressing();
-      return page.click(id);
-    },
-  };
-}
+const keptPage = (page: AgentPage, learned: Pick<Learned, 'pressing'>): AgentPage => ({
+  ...page,
+  click: async (id, sends) => {
+    if (sends === true) await learned.pressing();
+    return page.click(id, sends);
+  },
+});
 
 /**
  * How a run's last state stands in the queue. Sent, or refused (LinkedIn), it's over and its tab
@@ -212,6 +204,7 @@ export async function runQueued(
     ...(item.askedOf === undefined ? {} : { askedOf: [...item.askedOf] }),
     ...(item.leftOf === undefined ? {} : { leftOf: [...item.leftOf] }),
     ...(item.unreadOf === undefined ? {} : { unreadOf: [...item.unreadOf] }),
+    ...(item.begunOf === undefined ? {} : { begunOf: item.begunOf }),
   };
   /** What's theirs, as the row keeps it: the latest, where there's too much. */
   const theirsNow = (): Theirs => ({
@@ -219,6 +212,7 @@ export async function runQueued(
     ...(remembered.unreadOf === undefined
       ? {}
       : { unreadOf: remembered.unreadOf.slice(-TOLD_MOST) }),
+    ...(remembered.begunOf === undefined ? {} : { begunOf: remembered.begunOf }),
   });
   let onRow = JSON.stringify(theirsNow());
   /**

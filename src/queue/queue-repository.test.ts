@@ -365,7 +365,11 @@ describe('the agent’s queue', () => {
     const [only] = await kept.add([application(1)]);
     if (only === undefined) throw new Error('Nothing was added.');
     await kept.start(only.id, { tabId: 41, windowId: 7 }, 5_000);
-    const theirs = { leftOf: ['Which days?'], unreadOf: ['Do you have a work permit?'] };
+    const theirs = {
+      leftOf: ['Which days?'],
+      unreadOf: ['Do you have a work permit?'],
+      begunOf: 'First name',
+    };
 
     await kept.learned(only.id, theirs);
 
@@ -385,7 +389,7 @@ describe('the agent’s queue', () => {
       toldOf: ['timed|Start the 30-minute test'],
       askedOf: ['Do you have a work permit?', 'Which days?'],
     };
-    const theirs = { leftOf: ['Which days?', 'City'], unreadOf: most };
+    const theirs = { leftOf: ['Which days?', 'City'], unreadOf: most, begunOf: 'First name' };
     const first = await kept.start(only.id, place, 5_000, { opened: true });
     expect(first).not.toHaveProperty('unreadOf');
     await kept.learned(only.id, { ...theirs, newWords: true });
@@ -395,7 +399,9 @@ describe('the agent’s queue', () => {
     expect(there).toMatchObject({ ...learned, ...theirs });
     const elsewhere = await kept.start(only.id, { ...place, tabId: 42 }, 7_000, { opened: true });
 
-    for (const gone of ['toldOf', 'askedOf', 'leftOf']) expect(elsewhere).not.toHaveProperty(gone);
+    for (const gone of ['toldOf', 'askedOf', 'leftOf', 'begunOf']) {
+      expect(elsewhere).not.toHaveProperty(gone);
+    }
     // What isn't known answered stays theirs, the latest of it, till its page is read again.
     expect(elsewhere).toMatchObject({
       state: 'running',

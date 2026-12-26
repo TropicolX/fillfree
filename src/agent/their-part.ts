@@ -7,6 +7,7 @@ import {
   type LeftEmpty,
 } from './action';
 import type { AtSubmit, Ending, Remembered } from './loop';
+import { A_STEP_ON } from '../page/fill/step-words';
 import { judged, type Policy } from './policy';
 import { shownAs } from './view';
 
@@ -32,18 +33,20 @@ function nameOf(field: AskedField, elements: readonly AgentElement[]): string {
 }
 
 /** What a run remembers of what they were asked, as the queue's row keeps it too. */
-type Asked = Pick<Remembered, 'askedOf' | 'leftOf' | 'unreadOf'>;
+type Asked = Pick<Remembered, 'askedOf' | 'leftOf' | 'unreadOf' | 'begunOf'>;
 
-/** Forgets what they were asked, for another application. */
+/** Forgets what they were asked and where they were, for another application. */
 export function forgetAsked(remembered: Asked): void {
   delete remembered.askedOf;
   delete remembered.leftOf;
   delete remembered.unreadOf;
+  delete remembered.begunOf;
 }
 
 /**
  * Lets a run started afresh ask again what they were asked and left empty. It's not known answered
  * until its page is read, so where they've gone on from that, the application stays theirs to send.
+ * The tab may be at another application by then, so nothing says this one's form is open.
  */
 export function askAfresh(remembered: Asked): void {
   const { leftOf = [], unreadOf = [] } = remembered;
@@ -73,6 +76,13 @@ export function submitOf(elements: readonly AgentElement[]): AgentElement | unde
     own.findLast(({ label }) => SENDS_ONE.test(label)) ?? (holdsTheirs ? own.at(-1) : undefined)
   );
 }
+
+/** Words on a button that opens an application, or sends one once it's open. */
+const APPLIES = /\bapply\b/iu;
+
+/** Whether it moves the form on to its next step, where it isn't a notice's own "Continue". */
+const goesOn = ({ role, label, apart }: AgentElement) =>
+  role === 'button' && apart !== true && A_STEP_ON.test(label);
 
 /** The application left at its submit for them to press. */
 const readyAt = ({ id }: AgentElement) =>
@@ -176,6 +186,25 @@ export function theirPart(remembered: Remembered, policy: Policy, every = false)
     return { why: 'asked', ask: { fields }, ...(at === undefined ? {} : { atSubmit: at }) };
   };
 
+  /**
+   * The page with its "Apply" as a submit, once the form is past the first of its pages to hold an
+   * answer. In no form, and with fewer than two questions before it, the page alone can't tell it
+   * from one that opens an application. Where something else there sends it, that's the submit, and
+   * where something goes on to a next step, there's none yet.
+   */
+  const withSubmit = (elements: readonly AgentElement[]): AgentElement[] => {
+    const { begunOf } = remembered;
+    const isPast =
+      begunOf !== undefined &&
+      submitOf(elements) === undefined &&
+      !elements.some((each) => askedOf(each).words === begunOf || goesOn(each));
+    return elements.map((each) =>
+      isPast && each.role === 'button' && each.apart !== true && APPLIES.test(each.label)
+        ? { ...each, submits: true }
+        : each,
+    );
+  };
+
   const ready = (submit: AgentElement, empty: readonly LeftEmpty[]): Ending => ({
     why: 'paused',
     pause: { ...readyAt(submit), ...(empty.length === 0 ? {} : { left: empty }) },
@@ -183,6 +212,7 @@ export function theirPart(remembered: Remembered, policy: Policy, every = false)
   });
 
   return {
+    withSubmit,
     /**
      * Remembers, as the page is, what they were asked and left empty, and what's theirs there and
      * open that no run has asked them. That's unread on any page after it, whoever goes on from
@@ -200,6 +230,16 @@ export function theirPart(remembered: Remembered, policy: Policy, every = false)
       const names = open.map((each) => askedAs(askedOf(each)));
       const unread = [...elsewhere(remembered.unreadOf ?? [], elements), ...names];
       if (unread.length > 0 || remembered.unreadOf !== undefined) remembered.unreadOf = unread;
+      // A job's page can have a list of its own, which holds a choice from the start: that's no
+      // answer, as one the form needs is, or one fillfree knew.
+      const answered = elements.find(
+        (each) =>
+          each.came !== undefined &&
+          (each.came.from !== 'new' || each.required === true) &&
+          !isAside(each) &&
+          askedOf(each).words !== '',
+      );
+      if (answered !== undefined) remembered.begunOf ??= askedOf(answered).words;
     },
     /**
      * The stop for what the page's own reading says only they can answer, and with it whatever
@@ -285,7 +325,7 @@ export function theirPart(remembered: Remembered, policy: Policy, every = false)
      * pressed, and nothing has come up since that's theirs or that the form needs.
      */
     stillOver: (elements: readonly AgentElement[]): boolean => {
-      const submit = submitOf(elements);
+      const submit = submitOf(withSubmit(elements));
       if (submit === undefined || submit.locked === true) return false;
       return !elements.some((each) => isTheirs(each) || isNeeded(each));
     },
