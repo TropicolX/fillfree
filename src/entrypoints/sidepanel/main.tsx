@@ -9,7 +9,7 @@ import { letterHere } from '../../app/panel/letter-here';
 import { agentUseIn, formUseIn, linkedInUseIn } from '../../app/panel/linkedin-use';
 import type { TemplateId } from '../../documents/template-ids';
 import { KeptLetters } from '../../letters/kept-letters';
-import { answersOf, profileInUse } from '../../app/answers';
+import { answersOf, answersWithKept, profileInUse } from '../../app/answers';
 import { sessionOpenedTabs } from '../../app/opened-for';
 import { askedForIn } from '../../app/panel/asked-for';
 import { FinishSetupInPanel } from '../../app/onboarding/FinishSetup';
@@ -36,6 +36,7 @@ import { agentPanel, countWhenPut, holdWhenAsked, lookWhenOver } from '../../app
 import { endAtSubmit } from '../../app/panel/at-the-submit';
 import { agentPolicy } from '../../app/panel/agent-policy';
 import { agentServices } from '../../app/panel/agent-services';
+import { notedOnKeep } from '../../app/panel/noted-uses';
 import { createApplication } from '../../app/panel/application';
 import { handSentsBeside, sessionHandSents } from '../../app/panel/hand-sent';
 import { besideTabs, sessionMenuSaves } from '../../app/panel/menu-saves';
@@ -537,7 +538,8 @@ async function start() {
       pace: fillPace(),
       totals,
       filled: markFilled,
-      keepRecord: (input) => records.keep(input),
+      // Each kept answer a run put in names the application on its entry (SPEC 4.14).
+      ...notedOnKeep(records, sources.bank),
       companyAt,
       answeredAt: async (address) => (await records.at(address))?.answers,
       log: usage,
@@ -563,7 +565,8 @@ async function start() {
       },
       connections,
       build: (connection) => providerFor(connection, working),
-      answers: () => answersOf(sources),
+      // With the answers they kept from earlier forms, as "Fill it" has them.
+      answers: () => answersWithKept(sources),
       mayUse: access.has,
       ring: (acting) => {
         ring = acting;

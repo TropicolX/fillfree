@@ -58,12 +58,12 @@ export async function answersOf({
 }
 
 /**
- * What the person has told fillfree, with the answers they kept from forms, for a queue's runs:
- * the person answers what a queue will ask before it starts (SPEC 4.9), and a run fills those as
- * their own rather than stopping to ask again (`Answers.kept`). The side panel reads them afresh
- * at each look, as it reads them for its cards. What can't be read is left out.
+ * What the person has told fillfree, with the answers they kept from forms, for their AI's runs,
+ * the side panel's and the queue's: a question they've answered on another form goes in as their
+ * own, rather than the run stopping to ask it again (`Answers.kept`). The side panel's own fill
+ * reads them afresh at each look, as it reads them for its cards. What can't be read is left out.
  */
-export async function queueAnswersOf(
+export async function answersWithKept(
   sources: AnswerSources & { bank: Pick<BankRepository, 'standingAnswers' | 'keptAnswers'> },
 ): Promise<Answers> {
   const [answers, kept] = await Promise.all([
