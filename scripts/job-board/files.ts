@@ -1,10 +1,10 @@
 // Writes the files the extension downloads (`src/job-board`) from what a collection holds.
 //
 // Run: pnpm jobs:files <folder> [--fewer]
-// From the folder's `held.json`, `employers.json` and, where it has them, `registers.json` and
-// `gazetteer.json`, it writes `files/` beside them: what's to be hosted, each place's file and the index of them all. A
-// place whose jobs have changed a little keeps the file it had, with one of the changes beside it,
-// so it needs the last `files/` too.
+// From the folder's `held.json`, `employers.json` and, where it has them, `himalayas.json`,
+// `registers.json` and `gazetteer.json`, it writes `files/` beside them: what's to be hosted, each
+// place's file and the index of them all. A place whose jobs have changed a little keeps the file it
+// had, with one of the changes beside it, so it needs the last `files/` too.
 // Where more than a fifth of the jobs are gone it writes nothing, unless `--fewer` says that's right.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -16,8 +16,10 @@ import { changesSince } from '../../src/job-board/changes';
 import { BoardFile, LAYOUT, packed } from '../../src/job-board/file';
 import { REGISTERS, type BoardJob, type EmployerJobs } from '../../src/job-board/job';
 import { BoardIndex, EVERYWHERE, placesOf } from '../../src/job-board/places';
+import { matchOf } from '../../src/jobs/match';
 import { keyOf } from './collect';
 import { readTowns } from './gazetteer';
+import { onHimalayas } from './himalayas';
 import { readHeld, readKnown, writeWhole } from './known';
 import { licensedAmong } from './licensed';
 import { readRegisters } from './registers';
@@ -41,7 +43,7 @@ const WORTH_REWRITING = 0.15;
 const STILL_THERE = 0.8;
 
 /** What each employer has, by the name it's shown by. */
-function heldIn(folder: string): EmployerJobs[] {
+function heldIn(folder: string, now: number): EmployerJobs[] {
   const held = readHeld(folder);
   const known = readKnown(folder);
   // Going on without them would take every job off the board.
@@ -60,16 +62,29 @@ function heldIn(folder: string): EmployerJobs[] {
     job.countries.length + job.regions.length > 0
       ? job
       : { ...job, countries: countriesByTown(job.places, named) };
-  return known.map((employer) => {
-    const jobs = (held.get(keyOf(employer))?.jobs ?? []).map(placed);
-    const company = employer.company ?? employer.name;
+  const own = known.map((employer) => ({
+    employer: { ...employer, company: employer.company ?? employer.name },
+    jobs: held.get(keyOf(employer))?.jobs ?? [],
+  }));
+  // One that's on its employer's own board too is the employer's: that's the shorter way to it.
+  const theirs = new Set(
+    own.flatMap(({ employer: { company }, jobs }) =>
+      jobs.map(({ title }) => matchOf({ company, title })),
+    ),
+  );
+  const shared = onHimalayas(folder, now).map(({ employer, jobs }) => ({
+    employer,
+    jobs: jobs.filter(({ title }) => !theirs.has(matchOf({ company: employer.company, title }))),
+  }));
+  return [...own, ...shared].map(({ employer, jobs: all }) => {
+    const jobs = all.map(placed);
     // Only where it has jobs, as most have none in either country.
     const entries = finders
       .filter(([country]) => jobs.some(({ countries }) => countries.includes(country)))
-      .map(([country, find]) => [country, find(company)] as const)
+      .map(([country, find]) => [country, find(employer.company)] as const)
       .filter(([, entry]) => entry !== undefined);
     const licensed = entries.length > 0 && { licensed: Object.fromEntries(entries) };
-    return { employer: { ...employer, company, ...licensed }, jobs };
+    return { employer: { ...employer, ...licensed }, jobs };
   });
 }
 
@@ -104,7 +119,7 @@ export function writeFiles(folder: string, now = Date.now(), { fewer = false } =
   const last = existsSync(index)
     ? BoardIndex.parse(JSON.parse(readFileSync(index, 'utf8')))
     : undefined;
-  const employers = heldIn(folder);
+  const employers = heldIn(folder, now);
   const total = countOf(employers);
   if (!fewer && last !== undefined && total < last.jobs * STILL_THERE) {
     const fell = `${String(total)} jobs, where there were ${String(last.jobs)}`;
