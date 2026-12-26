@@ -317,6 +317,18 @@ describe('planning a form', () => {
     });
   });
 
+  it('asks for a phone number where its box starts on a calling code and it has none, or it’s too long', () => {
+    const why = (phone: string, more: Partial<Field> = {}) => {
+      const { profile } = answers();
+      const person = profile && { ...profile, contact: { ...profile.contact, phone } };
+      const box = field('Phone', { kind: 'tel', value: '+47', ...more });
+      return outcomes(plan([box], answers({ profile: person })))['Phone'];
+    };
+    expect(why('07700 900123')).toBe('person (no-code)');
+    expect(why('+44 7700 900123', { limits: { maxLength: 9 } })).toBe('person (no-fit)');
+    expect(why('+44 7700 900123')).toMatch(/^code/);
+  });
+
   it('sends a place to a typeahead with its parts, and to a text box as one line', () => {
     const [list, box] = plan(
       [field('Current location', { kind: 'combobox' }), field('Location')],

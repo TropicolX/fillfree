@@ -153,6 +153,12 @@ describe('what a form leaves for the person', () => {
       { field: field('Preferred name'), topic: 'unknown', by: 'model' },
       { field: field('Phone'), topic: 'phone', by: 'person', why: 'missing' },
       { field: field('Country'), topic: 'country', by: 'person', why: 'no-fit' },
+      {
+        field: field('Mobile', { kind: 'tel', value: '+47' }),
+        topic: 'phone',
+        by: 'person',
+        why: 'no-code',
+      },
       { field: field('Resume/CV', { kind: 'file' }), topic: 'resume', by: 'upload' },
       {
         field: field('Will you now or in the future require visa sponsorship?'),
@@ -173,6 +179,7 @@ describe('what a form leaves for the person', () => {
       ['Preferred name', 'Yours to answer.'],
       ['Phone', 'Not in your profile.'],
       ['Country', 'What your profile has doesn’t fit this field.'],
+      ['Mobile', 'This field takes a number with its country code.'],
       ['Resume/CV', 'A file to attach.'],
       ['Will you now or in the future require visa sponsorship?', 'fillfree never guesses this.'],
       ['Email', 'fillfree couldn’t fill this one.'],

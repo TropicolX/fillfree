@@ -3,7 +3,7 @@ import type { FillResult } from '../page/fill/basics';
 import type { Field, FieldOption } from '../page/snapshot/fields';
 import { isNeverGuessed } from './classify';
 import { entriesToAdd, sectionKind } from './entries';
-import { accepts, holdsValue, type Fit } from './fit';
+import { accepts, codeAlone, holdsValue, type Fit } from './fit';
 import { plan, type Answers, type FileToAttach, type Step } from './plan';
 import { listCouldTake } from './saved-fit';
 
@@ -260,18 +260,27 @@ export async function settledRead(
   return last;
 }
 
+/** What a site wrote into a field, and what the field held before: nothing, or a calling code. */
+interface Written {
+  words: string;
+  before: string;
+}
+
 /**
  * The words a site wrote into the form itself while the run waited on it: each field that was
- * empty when the run began and holds words once the form settled, by its ID. The person pressed
+ * empty when the run began and holds words once the form settled, by its ID. A phone's box on a
+ * calling code alone is as empty as one with nothing in it (`codeAlone`). The person pressed
  * "Fill it" and the run was under way, so they're the site's, not the person's: its own reading
  * of the resume, which nobody checked, where the profile is what the person checked (SPEC 2.3).
  */
-function siteWrote(began: readonly Field[], settled: readonly Field[]): Map<string, string> {
-  const wrote = new Map<string, string>();
+function siteWrote(began: readonly Field[], settled: readonly Field[]): Map<string, Written> {
+  const wordsIn = (field: Field) => (codeAlone(field) === undefined ? field.value : '');
+  const wrote = new Map<string, Written>();
   for (const now of settled) {
     const was = began.find(({ id }) => id === now.id);
-    if (was?.value !== '' || typeof now.value !== 'string' || now.value === '') continue;
-    wrote.set(now.id, now.value);
+    if (typeof was?.value !== 'string' || wordsIn(was) !== '') continue;
+    const words = wordsIn(now);
+    if (typeof words === 'string' && words !== '') wrote.set(now.id, { words, before: was.value });
   }
   return wrote;
 }
@@ -301,12 +310,15 @@ export async function runOn(
   let steps = before;
   // What the site wrote from the resume while the run waited on it: the profile's words go in
   // over exactly those, where the profile has some.
-  let written = new Map<string, string>();
+  let written = new Map<string, Written>();
   // Planned as the person left the form: a field that still holds exactly what the site wrote
-  // is planned as empty, in every plan after the resume, one after an "Add" too.
+  // is planned as it was before that, in every plan after the resume, one after an "Add" too.
   const planned = (fields: readonly Field[]) =>
     plan(
-      fields.map((each) => (written.get(each.id) === each.value ? { ...each, value: '' } : each)),
+      fields.map((each) => {
+        const wrote = written.get(each.id);
+        return wrote?.words === each.value ? { ...each, value: wrote.before } : each;
+      }),
       answers,
     );
   // The resume goes in first: what a site writes into the form from it must be there before
@@ -359,7 +371,7 @@ export async function runOn(
     const step = await withChoices(planned, page, answers);
     if (step.by !== 'code') continue;
     onFilling?.(step);
-    const result = await page.fill(step.field.id, step.fit, written.get(step.field.id));
+    const result = await page.fill(step.field.id, step.fit, written.get(step.field.id)?.words);
     if (!result.done) {
       missed.push({ step, why: result.why });
       continue;

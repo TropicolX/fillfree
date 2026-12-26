@@ -3,10 +3,9 @@ import type { FillResult } from '../page/fill/basics';
 import type { Field } from '../page/snapshot/fields';
 import { Profile } from '../profiles/profile';
 import { heardOn } from '../questions/heard';
-import type { Fit } from './fit';
 import type { Answers } from './plan';
 import { codeSteps, runOn, stepsLeft, type FormPage } from './run';
-import { fitWords } from './fit';
+import { fitWords, holdsValue, type Fit } from './fit';
 
 /* A made-up person's answers run through a made-up employer's form, reached as a page is. */
 
@@ -349,6 +348,14 @@ describe('a run meeting lists that show their choices only once opened', () => {
 const RESUME = { name: 'linnea-haverkamp.pdf', type: 'application/pdf', data: 'JVBERgD/gAo=' };
 const withResume: Answers = { ...answers, resume: RESUME };
 
+const withPhone = (phone: string): Answers => ({
+  ...withResume,
+  profile: answers.profile && {
+    ...answers.profile,
+    contact: { ...answers.profile.contact, phone },
+  },
+});
+
 const fileField = (id: string, label: string, accept?: string) =>
   field(id, label, { kind: 'file', value: [], limits: accept === undefined ? {} : { accept } });
 
@@ -380,7 +387,7 @@ function formWithFile(
         return Promise.resolve({ done: false, why: 'gone' });
       }
       // As the page does: nothing in a field is replaced but exactly the words given as `over`.
-      if (target.value !== '' && target.value !== over) {
+      if (holdsValue(target) && target.value !== over) {
         return Promise.resolve({ done: false, why: 'filled' });
       }
       target.value = fit.text;
@@ -473,6 +480,42 @@ describe('a run on a form that asks for the resume as a file', () => {
       ['linnea-haverkamp.pdf'],
     ]);
   });
+
+  it.each([
+    // The box's code goes on to a number as the site reads the file, or comes with it.
+    ['its box started on a calling code', '+47', '+47 21 00 00 00', '+44 7700 900123'],
+    ['its box started empty', '', '+47 21 00 00 00', '+44 7700 900123'],
+    ['the site put a calling code in it', '', '+47', '+44 7700 900123'],
+  ])('fills the profile’s number where %s', async (_what, starts, writes, phone) => {
+    const { page, fields } = formWithFile(
+      [field('e1', 'Phone', { kind: 'tel', value: starts }), fileField('e3', 'Resume/CV', '.pdf')],
+      { siteWrites: { e1: writes } },
+    );
+
+    await runOn(page, withPhone(phone), noWait);
+
+    expect(fields[0]?.value).toBe(phone);
+  });
+
+  it.each([
+    ['+47', '+47 21 00 00 00'],
+    ['', '+47'],
+  ])(
+    'puts no number without a calling code over one, from “%s” to “%s”',
+    async (starts, writes) => {
+      const { page, did } = formWithFile(
+        [
+          field('e1', 'Phone', { kind: 'tel', value: starts }),
+          fileField('e3', 'Resume/CV', '.pdf'),
+        ],
+        { siteWrites: { e1: writes } },
+      );
+
+      await runOn(page, withPhone('07700 900123'), noWait);
+
+      expect(did).toEqual(['attach linnea-haverkamp.pdf to e3']);
+    },
+  );
 
   it.each([
     ['fillfree kept no file', answers, WITH_FILE()],
