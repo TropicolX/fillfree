@@ -12,21 +12,24 @@ const SITE_READS_IT =
 /*
  * The same three in the other languages a job board has its forms in, as German joins its words
  * ("Lebenslauf-Upload") and others end them in many ways. A site that fills its form from a file
- * is told by any word for filling in, reading out or taking over.
+ * is told by any word for filling in, reading out or taking over, but not by one for completing
+ * the application, which is what any resume is asked for: "pour compléter votre candidature".
  */
+const COMPLETING =
+  '(?!\\p{L}* (?:\\p{L}+ )?(?:candidature|dossier|solicitud|candidatura|inscrição|aplikacj|zgłoszeni))';
 const SITE_READS_ELSEWHERE = new RegExp(
   [
-    'import(?!an)\\p{L}+|\\bautomat|autocomplet|analys',
-    'ausfüll|\\bfüll.*\\baus\\b|befüll|(aus|ein)(ge)?lesen|übernehm',
-    'rempli|complét(er|ez)',
-    'rellen|completar|extraer',
-    'invul|\\bvul\\b.*\\bin\\b|uitle[sz]',
+    'import(?!an)\\p{L}+|autocomplet|analysier|analyser|anali[sz]ar|analizza',
+    'ausfüll|\\bfüll.*\\baus\\b|befüll|(aus|ein)(ge)?lesen|übernehm|automatisch erkennen',
+    `rempli|complét(er|ez)${COMPLETING}`,
+    `rellen|completar${COMPLETING}|extraer`,
+    'invull|\\bvul\\b.*\\bin\\b|uitle[sz]',
     'preench|extrair',
-    'compila|estra[ir]',
+    'compila(?!tion)|estra[ir]',
     'fyll|läs(a|er)? in\\b|\\bhämta',
     'udfyld|\\bfyld\\b|\\bhent',
     'täyt|täydennä',
-    '(wy|uzu)pełni',
+    `wypełni|uzupełni${COMPLETING}`,
     'vypl[nň]',
   ].join('|'),
   'u',

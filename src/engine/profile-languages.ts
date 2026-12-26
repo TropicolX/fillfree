@@ -35,7 +35,7 @@ const FRENCH: Wordings = {
 };
 
 const SPANISH: Wordings = {
-  'first-name': 'nombres|nombre\\(s\\)|nombre de pila',
+  'first-name': 'nombres|nombre\\(s\\)|nombre de pila|primer nombre',
   'last-name': 'apellidos?|apellido\\(s\\)',
   'full-name': 'nombre completo|nombres? y apellidos?',
   email: 'correo|(dirección de )?correo electrónico',
@@ -185,11 +185,11 @@ const HALVES: readonly (readonly [first: RegExp, last: RegExp])[] = (
  * for, as "Name" beside "Vorname" is the last name and "Nombre" beside "Apellidos" the first.
  */
 const NAME = WHOLE('name|noms?|nombre|nome|naam|namn|navn|nimi|jméno');
-/** One of two surnames, as Spain has them: with a box for the other, which is which is theirs. */
-const ONE_SURNAME = WHOLE('primer apellido');
-const OTHER_SURNAME = WHOLE('segundo apellido');
+/** One of two surnames, as Spanish has them: with a box for the other, which is which is theirs. */
+const ONE_SURNAME = WHOLE('primer apellido|apellido (?:paterno|1)');
+const OTHER_SURNAME = WHOLE('segundo apellido|apellido (?:materno|2)');
 /** A surname in Portugal and a nickname in Brazil, whose surname is "sobrenome". */
-const APELIDO = WHOLE('apelido');
+const APELIDO = WHOLE('apelidos?');
 
 const namesOf = (topic: ProfileTopic) =>
   DETAILS_ELSEWHERE.find(([each]) => each === topic)?.[1] ?? [];
@@ -227,20 +227,26 @@ export function nameAsked(
 export const SOMEONE_ELSEWHERE = new RegExp(
   `(?<!${LETTER})(?:${[
     'notfall|ansprechpartner|kontaktperson|referenz(?!nummer)|angehörige|empfohlen (von|durch)',
-    'ehepartner|ehegatt|vorgesetzte',
-    'urgence|personne (de contact|à (contacter|prévenir))|référent(?!iel)|conjoint(?!ement)|coopté',
+    'ehepartner|ehegatt|vorgesetzte|erziehungsberechtigt|gesetzliche\\p{L}* vertret',
+    'urgence|personne (de contact|à (contacter|prévenir))|référent(?!iel)|conjoint(?!ement| analysis)|coopté',
     "recommandée?s? par|(vous|t[’']) ?a recommandé|supérieur hiérarchique",
-    'emergencia|persona de contacto|referencias|(un|del?|algún|su|tu) familiar|familiares',
+    'références?|(représentant|tuteur) légal',
+    'emergencia|persona de contacto|referencias?|(un|del?|algún|su|tu) familiar',
+    'familiares|(representante|tutor) legal',
     'recomendad[oa]s? por|(te|le) recomendó|cónyuge',
     'noodgeval|noodcontact|contactpersoon|referentie(?!nummer)|aanbevolen door|leidinggevende',
-    'emergência|pessoa de contato|referências|(um|do) familiar|indicado por|quem (te )?indicou',
-    'cônjuge',
-    'emergenza|persona di riferimento|referenze|segnalato da|coniuge',
+    'wettelijke? vertegenwoordiger|voogd',
+    'emergência|pessoa de contac?to|referências?|(um|do) familiar|indicado por|quem (te )?indicou',
+    'cônjuge|responsável legal',
+    'emergenza|persona di riferimento|segnalato da|coniuge|rappresentante legale|tutore(?!d)',
     'nödfall|nödkontakt|anhörig|referens(?!nummer)|rekommenderad av|närmaste chef',
-    'nødstilfelle|nødkontakt|pårørende|referanse(?!nummer)|anbefale?t a[fv]|nærmeste leder',
-    'hätätapau|lähiomai|suosittelij|yhteyshenkilö|puoliso|esihenkilö',
+    'vårdnadshavare|målsman',
+    'nødstilfelle|nødkontakt|referanse(?!nummer)|anbefale?t a[fv]|nærmeste leder',
+    'foresatt|værge',
+    'hätätapau|lähiomai|suosittelij|yhteyshenkilö|puoliso|esihenkilö|huoltaja',
     'nagłym wypadku|osoba kontaktowa|referencj|polecając|małżon|przełożon',
-    'nouzov|kontaktní osob|doporučení|doporučil|manžel|nadřízen',
+    'opiekun prawny|przedstawiciel ustawowy',
+    'nouzov|kontaktní osob|doporučení|doporučil|manžel|nadřízen|zákonný zástupce',
   ].join('|')})`,
   'u',
 );
@@ -249,26 +255,33 @@ export const SOMEONE_ELSEWHERE = new RegExp(
  * A group that asks about one of their jobs or schools, or about an employer, as "Work
  * Experience 1" does in English (`entries.ts`): a town in it is that job's, not the person's.
  */
-const NOT_THEIRS = [
-  '(?:beruf|arbeit)s?(?:erfahrung(?:en)?|stationen)|berufliche(?:r)? (?:erfahrung|werdegang)',
-  'beschäftigung|anstellung|ausbildung(?:en)?|schulbildung|bildungsweg|studium|(?:hoch)?schule',
+const NOT_THEIRS = `(?:${[
+  '(?:berufs|arbeits)(?:erfahrung(?:en)?|stationen)|berufspraxis|werdegang|berufliche erfahrung',
+  'beschäftigung|anstellung|arbeitsverhältnis(?:se)?|tätigkeit(?:en)?|praktik(?:um|a)|stelle',
+  'ausbildung(?:en)?|(?:schul)?bildung|bildungsweg|studium|(?:hoch)?schule|abschluss',
   'arbeitgeber|employeur|empleador|werkgever|empregador|datore di lavoro|arbetsgivare',
   'arbeidsgiver|arbejdsgiver|työnantaja|pracodawca|zaměstnavatel',
-  'expériences?(?: professionnelles?)?|emploi|formations?|études|diplômes?|scolarité',
-  'experiencias?(?: (?:laboral|profesional)(?:es)?)?|empleo|educación|estudios',
-  'formación(?: académica)?',
-  '(?:werk)?ervaring|dienstverband|opleiding(?:en)?|onderwijs|studie',
-  'experiências?(?: profissiona(?:l|is))?|emprego|educação|escolaridade',
-  'formação(?: acad[êé]mica)?',
-  'esperienz[ae](?: (?:lavorativ|professional)[aei])?|impiego|istruzione|formazione|studi',
-  '(?:arbetslivs|arbets|yrkes)?erfarenhet(?:er)?|anställning|utbildning(?:ar)?|studier|skola',
-  '(?:arbeids|arbejds|erhvervs|yrkes)?erfaring(?:er)?|ansettelse|ansættelse|skole',
+  'expériences?(?: professionnelles?)?|parcours(?: professionnel| scolaire)?|emploi|postes?',
+  'stages?|formations?|études|diplômes?|scolarité|école',
+  'experiencias?(?: (?:laboral|profesional)(?:es)?)?|(?:historial|vida) laboral|empleo|puestos?',
+  'trabajos?|prácticas|educación|estudios|formación(?: académica)?|escuela',
+  '(?:werk)?ervaring|dienstverband|baan|functie|opleiding(?:en)?|onderwijs|studie',
+  'experiências?(?: profissiona(?:l|is))?|emprego|trabalho|cargo|estágio|educação|escolaridade',
+  'formação(?: acad[êé]mica)?|escola',
+  'esperienz[ae](?: (?:lavorativ|professional)[aei])?|impiego|lavoro|tirocinio|istruzione',
+  'formazione|studi|scuola',
+  '(?:arbetslivs|arbets|yrkes)?erfarenhet(?:er)?|anställning|jobb|praktik|utbildning(?:ar)?',
+  'studier|skola|skole',
+  '(?:arbeids|arbejds|erhvervs|yrkes)?erfaring(?:er)?|ansettelse|ansættelse|stilling|praksis',
   'utdann(?:else|ing)|uddannelse(?:r)?',
-  'työkokemus|työpaikka|koulutus|opinnot|koulu',
-  'doświadczenie(?: zawodowe)?|zatrudnienie|wykształcenie|edukacja|szkoła|studia',
-  '(?:pracovní )?(?:zkušenosti?|praxe)|zaměstnání|vzdělání|škola',
-].join('|');
+  'työkokemus|työpaikka|työsuhde|harjoittelu|koulutus|opinnot|koulu',
+  'doświadczenie(?: zawodowe)?|zatrudnienie|praca|stanowisko|staż|wykształcenie|edukacja',
+  'szkoła|studia',
+  '(?:pracovní )?(?:zkušenosti?|praxe)|zaměstnání|práce|pozice|stáž|vzdělání|škola',
+].join('|')})`;
+const AND = ' ?(?:[&/+,]|und|et|y|e|en|och|og|ja|i|a) ';
+/** One of them by itself, with a number or a word before it, or two of them together. */
 export const ENTRY_ELSEWHERE = new RegExp(
-  `^(?:\\d+\\. ?)?(?:\\p{L}+ )?(?:${NOT_THEIRS})(?: ?[#(]?\\d+\\)?)?$`,
+  `^(?:\\d+\\. ?)?(?:\\p{L}+ )?${NOT_THEIRS}(?:${AND}${NOT_THEIRS})?(?: ?[#(]?\\d+\\)?)?$`,
   'u',
 );

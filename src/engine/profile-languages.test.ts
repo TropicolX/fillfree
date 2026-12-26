@@ -72,6 +72,8 @@ describe('a person’s details asked for in another language', () => {
     ['Förnamn', 'Namn'],
     ['Primeiro nome', 'Apelido'],
     ['Nome', 'Apelido'],
+    ['Nome', 'Apelidos'],
+    ['Primer nombre', 'Primer apellido'],
   ])('reads “%s” and “%s” beside each other as the two halves of a name', (first, last) => {
     expect(read(first, last)).toEqual(['first-name', 'last-name']);
     expect(read(`${last}*`, 'E-Mail', first)).toEqual(['last-name', 'email', 'first-name']);
@@ -97,10 +99,13 @@ describe('a person’s details asked for in another language', () => {
 
   it('reads the first of two surnames as the surname only with no box for the second', () => {
     expect(read('Primer apellido')).toEqual(['last-name']);
-    expect(read('Nombre', 'Primer apellido', 'Segundo apellido').slice(1)).toEqual([
-      'unknown',
-      'unknown',
-    ]);
+    for (const [first, second] of [
+      ['Primer apellido', 'Segundo apellido'],
+      ['Apellido paterno', 'Apellido materno'],
+      ['Apellido 1', 'Apellido 2'],
+    ] as const) {
+      expect(read('Nombre', first, second)).toEqual(['first-name', 'unknown', 'unknown']);
+    }
   });
 
   it('tells half a name only by a box in its own group, as someone else’s name has one of its own', () => {
@@ -116,39 +121,37 @@ describe('a person’s details asked for in another language', () => {
     ]);
   });
 
-  it.each([
-    'Berufserfahrung 1',
-    '2. Berufserfahrung',
-    'Letzter Arbeitgeber',
-    'Ausbildung',
-    'Expérience professionnelle 1',
-    'Formation 2',
-    'Experiencia laboral 1',
-    'Educación',
-    'Werkervaring 1',
-    'Opleiding #2',
-    'Experiência profissional 1',
-    'Formação acadêmica',
-    'Esperienza lavorativa 1',
-    'Istruzione',
-    'Arbetslivserfarenhet 1',
-    'Utbildning (1)',
-    'Arbeidserfaring',
-    'Uddannelse 1',
-    'Nåværende arbeidsgiver',
-    'Formación académica',
-    'Työkokemus 1',
-    'Doświadczenie zawodowe 1',
-    'Pracovní zkušenosti 1',
-  ])('are never put in for a job or a school of theirs, in a group “%s”', (group) => {
-    const its = [
-      field('Ort', { group }),
-      field('Lieu', { group }),
-      field('City', { group }),
-      field('Name', { group }),
-      field('Telefon', { group, kind: 'tel' }),
-    ];
-    expect(its.map((each) => classify(each, its).topic)).toEqual(its.map(() => 'unknown'));
+  it('are never put in for a job or a school of theirs, or an employer', () => {
+    const groups = [
+      'Berufserfahrung 1, 2. Arbeitserfahrung, Berufsstationen, Berufspraxis 1, Beruflicher Werdegang',
+      'Berufliche Erfahrung, Beschäftigung, Anstellung, Arbeitsverhältnis 1, Tätigkeit 1, Praktikum 1',
+      'Praktika, Stelle 1, Ausbildung, Bildung, Schulbildung, Bildungsweg, Studium, Hochschule',
+      'Abschluss, Letzter Arbeitgeber, Employeur, Último empleador, Werkgever 1, Empregador',
+      'Datore di lavoro, Arbetsgivare, Nåværende arbeidsgiver, Arbejdsgiver, Työnantaja, Pracodawca',
+      'Zaměstnavatel, Expérience professionnelle 1, Expériences, Parcours professionnel, Emploi 1',
+      'Poste 1, Stage 1, Formation 2, Études, Diplôme, Scolarité, École, Experiencia laboral 1',
+      'Experiencias profesionales, Historial laboral, Empleo, Puesto 1, Trabajo 1, Prácticas 1',
+      'Educación, Estudios, Formación académica, Escuela, Werkervaring 1, Ervaring, Dienstverband 1',
+      'Baan 1, Functie 1, Opleiding #2, Onderwijs, Studie, Experiência profissional 1, Emprego 1',
+      'Trabalho 1, Cargo 1, Estágio 1, Educação, Escolaridade, Formação acadêmica, Escola',
+      'Esperienza lavorativa 1, Esperienze professionali, Impiego, Lavoro 1, Tirocinio 1, Istruzione',
+      'Formazione, Studi, Scuola, Arbetslivserfarenhet 1, Yrkeserfarenhet, Anställning 1, Jobb 1',
+      'Praktik 1, Utbildning (1), Studier, Skola, Skole, Arbeidserfaring, Erhvervserfaring, Stilling 1',
+      'Ansettelse, Ansættelse 1, Praksis, Utdanning, Utdannelse, Uddannelse 1, Työkokemus 1',
+      'Työpaikka 1, Työsuhde 1, Harjoittelu, Koulutus, Opinnot, Koulu, Doświadczenie zawodowe 1',
+      'Zatrudnienie, Praca 1, Stanowisko 1, Staż 1, Wykształcenie, Edukacja, Szkoła, Studia',
+      'Pracovní zkušenosti 1, Praxe, Zaměstnání 1, Práce 1, Pozice 1, Stáž 1, Vzdělání, Škola',
+      'Ausbildung & Berufserfahrung, Formation et emploi, Estudios y trabajo, Utbildning/ jobb',
+    ].flatMap((each) => each.split(', '));
+    const labels = ['Ort', 'Lieu', 'City', 'Name'];
+    const taken = groups.filter((group) => {
+      const its = [
+        ...labels.map((label) => field(label, { group })),
+        field('Telefon', { group, kind: 'tel' }),
+      ];
+      return its.some((each) => classify(each, its).topic !== 'unknown');
+    });
+    expect(taken).toEqual([]);
   });
 
   it('are still theirs in a group that only has a word of a job’s or a school’s in its name', () => {
@@ -158,54 +161,36 @@ describe('a person’s details asked for in another language', () => {
     }
   });
 
-  it.each([
-    'Notfallkontakt',
-    'Empfohlen durch',
-    'Ehepartner',
-    'Vorgesetzte Person',
-    'Personne à prévenir',
-    'Conjoint',
-    'Coopté par',
-    'Recommandé par',
-    'Qui vous a recommandé ?',
-    'Supérieur hiérarchique',
-    'Nombre de un familiar',
-    'Recomendada por',
-    '¿Quién te recomendó?',
-    'Cónyuge',
-    'Leidinggevende',
-    'Contato de um familiar',
-    'Quem te indicou?',
-    'Cônjuge',
-    'Coniuge',
-    'Närmaste chef',
-    'Anbefalet af',
-    'Anbefalt av',
-    'Nærmeste leder',
-    'Puoliso',
-    'Małżonek',
-    'Przełożony',
-    'Kdo vás doporučil?',
-    'Doporučení',
-    'Nadřízený',
-    'Référent',
-    'Contacto de emergencia',
-    'Contactpersoon',
-    'Referências',
-    'Contatto di emergenza',
-    'Anhöriga',
-    'Nødkontakt',
-    'Suosittelija',
-    'Osoba kontaktowa',
-    'Kontaktní osoba',
-  ])('are never put in for someone else, in a group “%s”', (group) => {
-    const theirs = [
-      field('Vorname', { group }),
-      field('Nom', { group }),
-      field('Teléfono', { group }),
-      field('E-Mail', { group, kind: 'email' }),
-    ];
-    expect(theirs.map((each) => classify(each, theirs).topic)).toEqual(theirs.map(() => 'unknown'));
+  it('are never put in for someone else', () => {
+    const groups = [
+      'Notfallkontakt, Ansprechpartner, Kontaktperson, Referenz 1, Angehörige, Empfohlen durch',
+      'Empfohlen von, Ehepartner, Ehegatte, Vorgesetzte Person, Erziehungsberechtigte',
+      'Gesetzlicher Vertreter, Contact d’urgence, Personne de contact',
+      'Personne à contacter, Personne à prévenir, Référent, Conjoint, Coopté par, Recommandé par',
+      'Qui vous a recommandé, Supérieur hiérarchique, Références, Référence 1',
+      'Personne de référence, Représentant légal, Tuteur légal, Contacto de emergencia',
+      'Persona de contacto, Referencia 1, Referencias, Nombre de un familiar, Familiares',
+      'Representante legal, Tutor legal, Recomendada por, Quién te recomendó, Cónyuge, In noodgeval',
+      'Noodcontact, Contactpersoon, Referentie 1, Aanbevolen door, Leidinggevende',
+      'Wettelijke vertegenwoordiger, Voogd, Contato de emergência, Pessoa de contato',
+      'Pessoa de contacto, Referência 1, Referências, Um familiar, Indicado por, Quem te indicou',
+      'Cônjuge, Responsável legal, Contatto di emergenza, Persona di riferimento, Referenze',
+      'Segnalato da, Coniuge, Rappresentante legale, Tutore, I nödfall, Nödkontakt, Anhöriga',
+      'Referens 1, Rekommenderad av, Närmaste chef, Vårdnadshavare, Målsman, I nødstilfelle',
+      'Nødkontakt, Referanse 1, Anbefalet af, Anbefalt av, Nærmeste leder, Foresatte',
+      'Værge, Hätätapauksessa, Lähiomainen, Suosittelija, Yhteyshenkilö, Puoliso, Esihenkilö',
+      'Huoltaja, W nagłym wypadku, Osoba kontaktowa, Referencje, Polecający, Małżonek, Przełożony',
+      'Opiekun prawny, Przedstawiciel ustawowy, V nouzovém případě, Kontaktní osoba, Doporučení',
+      'Kdo vás doporučil, Manželka, Nadřízený, Zákonný zástupce',
+    ].flatMap((each) => each.split(', '));
+    const theirs = groups.filter((group) => {
+      const its = [
+        ...['Vorname', 'Nom', 'Teléfono', 'Ville'].map((label) => field(label, { group })),
+        field('E-Mail', { group, kind: 'email' }),
+      ];
+      return its.some((each) => classify(each, its).topic !== 'unknown');
+    });
+    expect(theirs).toEqual([]);
   });
 
   it.each([
@@ -214,6 +199,8 @@ describe('a person’s details asked for in another language', () => {
     'Motivační dopis (doporučeno)',
     'What are you most familiar with?',
     'Travailler conjointement',
+    'Years of conjoint analysis',
+    'How many years have you tutored?',
     'Referenznummer',
     'Référentiel',
   ])('aren’t anyone else’s in “%s”', (words) => {

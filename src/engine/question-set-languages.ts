@@ -198,7 +198,7 @@ const FRENCH: readonly SetQuestion[] = [
   ...text('unknown', 'Nom du port', 'Lieu de naissance du navire'),
   ...of('file', 'cover-letter', 'Lettre de motivation'),
   // "Recommended" is said of a file as it is of whoever recommends.
-  ...of('file', 'resume', 'CV (recommandé)'),
+  ...of('file', 'resume', 'CV (recommandé)', 'Ajoutez votre CV pour compléter votre candidature'),
   ...text('phone', 'Téléphone (recommandé)'),
   ...text('unknown', 'Nom de la personne qui vous a recommandé', 'Recommandé par'),
   ...of(
@@ -209,6 +209,7 @@ const FRENCH: readonly SetQuestion[] = [
     'Pré-remplir avec mon CV',
     'Compléter le formulaire à partir du CV',
     'Extraire les données du CV',
+    'Analyser mon CV',
   ),
   ...text('start-date', 'Quand seriez-vous prêt à commencer ?'),
   ...of('longText', 'question', 'Quand le service était-il indisponible, et pourquoi ?'),
@@ -325,7 +326,7 @@ const FRENCH: readonly SetQuestion[] = [
 ];
 
 const SPANISH: readonly SetQuestion[] = [
-  ...text('first-name', 'Nombre(s)', 'Nombre de pila'),
+  ...text('first-name', 'Nombre(s)', 'Nombre de pila', 'Primer nombre'),
   ...text('last-name', 'Apellidos', 'Apellido'),
   ...text('full-name', 'Nombre completo', 'Nombre y apellidos', 'Nombre'),
   ...text('email', 'Correo electrónico', 'Correo'),
@@ -336,7 +337,7 @@ const SPANISH: readonly SetQuestion[] = [
   ...text('unknown', 'Nombre del puerto'),
   ...of('file', 'resume', 'Currículum', 'Adjunta tu curriculum', 'Hoja de vida'),
   ...of('file', 'cover-letter', 'Carta de presentación'),
-  ...of('file', 'resume', 'CV (recomendado)'),
+  ...of('file', 'resume', 'CV (recomendado)', 'Sube tu CV para completar tu solicitud'),
   ...text('unknown', 'Recomendado por', 'Nombre de un familiar'),
   ...of(
     'file',
@@ -346,6 +347,7 @@ const SPANISH: readonly SetQuestion[] = [
     'Extraer los datos del CV',
     'Completar con el CV',
     'Autocompletado con CV',
+    'Analizar mi CV',
   ),
   ...text(
     'start-date',
@@ -603,7 +605,14 @@ const PORTUGUESE: readonly SetQuestion[] = [
   ...text('unknown', 'Apelido', 'Nome do porto'),
   ...of('file', 'resume', 'Currículo'),
   ...of('file', 'cover-letter', 'Carta de apresentação'),
-  ...of('file', 'unknown', 'Preencher com o currículo', 'Extrair os dados do currículo'),
+  ...of('file', 'resume', 'Anexe o CV para completar a candidatura'),
+  ...of(
+    'file',
+    'unknown',
+    'Preencher com o currículo',
+    'Extrair os dados do currículo',
+    'Analisar o CV',
+  ),
   ...of('longText', 'question', 'O que você faz quando um serviço não está disponível?'),
   ...text(
     'start-date',
@@ -726,6 +735,7 @@ const ITALIAN: readonly SetQuestion[] = [
     'Compila automaticamente con il tuo curriculum',
     'Compila con il CV',
     'Estrai i dati dal CV',
+    'Analizza il CV',
   ),
   ...of('longText', 'question', 'Cosa fai quando un servizio non è disponibile?'),
   ...text(
@@ -1589,6 +1599,7 @@ const POLISH: readonly SetQuestion[] = [
   ...text('postal-code', 'Kod pocztowy'),
   ...of('file', 'resume', 'Życiorys'),
   ...of('file', 'cover-letter', 'List motywacyjny'),
+  ...of('file', 'resume', 'Dodaj CV, aby uzupełnić zgłoszenie'),
   ...of('file', 'unknown', 'Wypełnij formularz na podstawie CV', 'Uzupełnij dane z CV'),
   ...text(
     'salary',
