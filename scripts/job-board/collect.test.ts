@@ -201,6 +201,29 @@ describe('collect', () => {
     expect([...companies]).toEqual([['greenhouse:harbour', 'Harbour Ferries']]);
   });
 
+  it('reads Recruitee’s employers, each at a host of its own', async () => {
+    const offer = {
+      slug: 'backend-developer-2',
+      title: 'Backend Developer',
+      company_name: 'Tidewater',
+      locations: [{ city: 'Haarlem', country: 'Nederland', country_code: 'NL' }],
+      requirements: '<p>Kotlin</p>',
+    };
+    const ask = answering({
+      'https://tidewater.recruitee.com/api/offers/': list({ offers: [offer] }),
+    });
+    const now = await collect([{ board: 'recruitee', name: 'tidewater' }], new Map(), ask, NOW);
+    expect(now.held.get('recruitee:tidewater')?.jobs).toMatchObject([
+      {
+        job: 'backend-developer-2',
+        places: ['Haarlem, Netherlands'],
+        countries: ['NL'],
+        asks: { terms: [{ key: 'kotlin' }] },
+      },
+    ]);
+    expect([...now.companies]).toEqual([['recruitee:tidewater', 'Tidewater']]);
+  });
+
   it('leaves an employer’s own name out of what its jobs ask, by what it’s known as', async () => {
     const posting = '<h2>Requirements</h2><p>Kotlin, Northwind, Pilotage, Tidewater</p>';
     const asked = async (employer: Parameters<typeof collect>[0][number], more: object = {}) => {
