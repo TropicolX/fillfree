@@ -89,6 +89,7 @@ const GERMAN: readonly SetQuestion[] = [
     'Wie lang ist Ihre Kündigungsfrist?',
     'Ab wann bist du verfügbar?',
     'Wann kannst du bei uns anfangen?',
+    'Verfügbar ab',
   ),
   ...of('select', 'sexual-orientation', 'Wie beschreibst du deine sexuelle Orientierung?'),
   ...text('pronouns', 'Welche Pronomen verwendest du?'),
@@ -196,6 +197,7 @@ const FRENCH: readonly SetQuestion[] = [
     'start-date',
     'Quelle est la durée de votre préavis ?',
     'Quand pourriez-vous commencer ?',
+    'Disponible à partir du',
   ),
   ...of('select', 'sexual-orientation', 'Orientation sexuelle'),
   ...text('pronouns', 'Vos pronoms'),
@@ -300,7 +302,12 @@ const SPANISH: readonly SetQuestion[] = [
     '¿Cuáles son tus expectativas de retribución y beneficios?',
   ),
   ...text('relocation', '¿Estarías dispuesto a mudarte a Valencia?'),
-  ...text('start-date', '¿Cuál es tu fecha de incorporación?', '¿Cuándo podrías empezar?'),
+  ...text(
+    'start-date',
+    '¿Cuál es tu fecha de incorporación?',
+    '¿Cuándo podrías empezar?',
+    'Disponible desde',
+  ),
   ...of('select', 'sexual-orientation', 'Orientación sexual'),
   ...text('pronouns', 'Pronombres'),
   ...of('select', 'gender', 'Género'),
@@ -403,7 +410,7 @@ const DUTCH: readonly SetQuestion[] = [
     'Gewenste vergoeding',
   ),
   ...text('relocation', 'Ben je bereid te verhuizen naar Utrecht?'),
-  ...text('start-date', 'Wat is je opzegtermijn?', 'Wanneer kun je beginnen?'),
+  ...text('start-date', 'Wat is je opzegtermijn?', 'Wanneer kun je beginnen?', 'Beschikbaar vanaf'),
   ...of('select', 'sexual-orientation', 'Seksuele geaardheid'),
   ...text('pronouns', 'Welke voornaamwoorden gebruik je?', 'Wat is je voornaamwoord?'),
   ...of('select', 'gender', 'Geslacht', 'Aanhef'),
@@ -494,7 +501,7 @@ const PORTUGUESE: readonly SetQuestion[] = [
     'Quais são as suas expectativas de remuneração e benefícios?',
   ),
   ...text('relocation', 'Você estaria disposto a mudar-se para o Porto?'),
-  ...text('start-date', 'Qual é o seu aviso prévio?', 'Quando poderia começar?'),
+  ...text('start-date', 'Qual é o seu aviso prévio?', 'Quando poderia começar?', 'Disponível em'),
   ...of('select', 'sexual-orientation', 'Orientação sexual'),
   ...text('pronouns', 'Pronomes'),
   ...of('select', 'gender', 'Gênero'),
@@ -590,7 +597,8 @@ const ITALIAN: readonly SetQuestion[] = [
     'Quali sono le tue aspettative di retribuzione e benefit?',
   ),
   ...text('relocation', 'Saresti disposto a trasferirti a Torino?'),
-  ...text('start-date', 'Qual è il tuo preavviso?', 'Quando potresti iniziare?'),
+  ...text('start-date', 'Qual è il tuo preavviso?', 'Quando potresti iniziare?', 'Disponibile da:'),
+  ...text('salary', 'Aspettative salariali'),
   ...of('select', 'sexual-orientation', 'Orientamento sessuale'),
   ...text('pronouns', 'Pronomi'),
   ...of('select', 'gender', 'Genere', 'Sesso', 'Qual è il tuo genere?'),
@@ -1315,6 +1323,27 @@ export const HEARD_ASKED: Readonly<Record<Exclude<Language, 'en'>, readonly stri
   ],
 };
 
+const FINNISH: readonly SetQuestion[] = [
+  ...text('salary', 'Palkkatoive'),
+  ...text('start-date', 'Käytettävissä alkaen', 'Irtisanomisaika'),
+  ...of('select', 'gender', 'Sukupuoli'),
+  ...text('age', 'Syntymäaika', 'Ikä'),
+];
+
+const POLISH: readonly SetQuestion[] = [
+  ...text('salary', 'Spodziewane wynagrodzenie', 'Oczekiwania finansowe'),
+  ...text('start-date', 'Dostępność od', 'Okres wypowiedzenia'),
+  ...of('select', 'gender', 'Płeć'),
+  ...text('age', 'Data urodzenia', 'Wiek'),
+];
+
+const CZECH: readonly SetQuestion[] = [
+  ...text('salary', 'Předpokládaný plat', 'Mzdová představa'),
+  ...text('start-date', 'K dispozici od', 'Výpovědní doba'),
+  ...of('select', 'gender', 'Pohlaví'),
+  ...text('age', 'Datum narození', 'Věk'),
+];
+
 export const ASKED_IN_OTHER_LANGUAGES: readonly SetQuestion[] = [
   ...GERMAN,
   ...FRENCH,
@@ -1325,5 +1354,8 @@ export const ASKED_IN_OTHER_LANGUAGES: readonly SetQuestion[] = [
   ...SWEDISH,
   ...NORWEGIAN,
   ...DANISH,
+  ...FINNISH,
+  ...POLISH,
+  ...CZECH,
   ...Object.values(HEARD_ASKED).flatMap((asked) => text('how-heard', ...asked)),
 ];

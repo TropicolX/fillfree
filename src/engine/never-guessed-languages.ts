@@ -3,11 +3,12 @@ import type { NeverGuessed } from './classify';
 
 /*
  * How forms in other languages ask the questions fillfree never guesses (SPEC 2.4), for the
- * languages it writes answers in (`questions/language.ts`). The classifier reads these after its
- * English table, in the same order of topics, and a question found here is always the person's:
- * a saved answer is in English words (`askedInAnotherLanguage`). So no wording here matches an
- * English word, or an English question such as "Veteran status" would lose its saved answer. Every
- * wording has a question it matches in `question-set.ts`, as the English ones do.
+ * languages it writes answers in (`questions/language.ts`), and some in three more. The classifier
+ * reads these after its English table, in the same order of topics, and a question found here is
+ * always the person's: a saved answer is in English words (`askedInAnotherLanguage`). So no wording
+ * here matches an English word, or an English question such as "Veteran status" would lose its
+ * saved answer. Every wording has a question it matches in `question-set.ts`, as the English ones
+ * do.
  */
 
 type Wordings = Partial<Record<NeverGuessed, readonly RegExp[]>>;
@@ -105,7 +106,7 @@ const GERMAN: Wordings = {
   relocation: [part('umzug|umziehen|umzuziehen|wohnortwechsel')],
   'start-date': [
     part('kündigungsfrist|eintrittsdatum|eintrittstermin|startdatum|starttermin|frühestmöglich'),
-    word('verfügbarkeit|(bist du|sind sie)( \\p{L}+){0,3} verfügbar'),
+    word('verfügbarkeit|verfügbar (ab|zum)|(bist du|sind sie)( \\p{L}+){0,3} verfügbar'),
     word(
       'wann (kannst|könntest|können|könnten) (du|sie)( \\p{L}+){0,3} (anfangen|starten|beginnen)',
     ),
@@ -183,7 +184,7 @@ const FRENCH: Wordings = {
   'start-date': [
     word("date (de début|d['’]entrée|de démarrage|de prise de poste)|préavis|prise de poste"),
     word(
-      'disponibilité|quand (pourriez|pouvez|seriez|êtes)[^?]{0,30}(commencer|démarrer|disponible)',
+      'disponibilité|disponible (à partir|dès)|quand (pourriez|pouvez|seriez|êtes)[^?]{0,30}(commencer|démarrer|disponible)',
     ),
   ],
   'sexual-orientation': [word('orientation sexuelle')],
@@ -253,7 +254,9 @@ const SPANISH: Wordings = {
   relocation: [word('reubicar(te|se)?|reubicación|mudar(te|se)|trasladar(te|se)|traslado')],
   'start-date': [
     word('fecha de (inicio|incorporación|comienzo)|incorporar(te|se)|incorporación|preaviso'),
-    word('disponibilidad|cuándo (podrías|puedes|podría|puede)[^?]{0,30}(empezar|comenzar)'),
+    word(
+      'disponibilidad|disponible (desde|a partir)|cuándo (podrías|puedes|podría|puede)[^?]{0,30}(empezar|comenzar)',
+    ),
   ],
   'sexual-orientation': [word('orientación sexual')],
   pronouns: [word('pronombres?')],
@@ -319,7 +322,9 @@ const DUTCH: Wordings = {
   ],
   relocation: [word('verhuizen|verhuizing|verhuisbereid|relocatie')],
   'start-date': [
-    word('startdatum|begindatum|ingangsdatum|opzegtermijn|beschikbaarheid|per wanneer'),
+    word(
+      'startdatum|begindatum|ingangsdatum|opzegtermijn|beschikbaarheid|beschikbaar (vanaf|per)|per wanneer',
+    ),
     word('wanneer (kun|kan|zou)[^?]{0,30}(beginnen|starten)'),
   ],
   'sexual-orientation': [word('seksuele (oriëntatie|geaardheid)|geaardheid')],
@@ -386,7 +391,7 @@ const PORTUGUESE: Wordings = {
     word('mudar-se|se mudar|mudança de (cidade|residência)|realocação|relocação|relocar'),
   ],
   'start-date': [
-    word('data de início|disponibilidade|aviso prévio'),
+    word('data de início|disponibilidade|disponível (em|a partir|desde)|aviso prévio'),
     word('quando (poderia|pode|você poderia)[^?]{0,30}(começar|iniciar)'),
   ],
   'sexual-orientation': [word('orientação sexual')],
@@ -443,7 +448,7 @@ const ITALIAN: Wordings = {
     // "on the other hand" ("…trasferte, ma in compenso offriamo…"), and after any other word pay
     // ("Cosa chiedi in compenso?").
     word(
-      'stipendio|(?<!(politiche|politica|sistemi|sistema|struttura|strutture|gestione|strategia|piani|piano) (di |della )?)(retribuzione|remunerazione)(?! e benefit)|(tuo|tua|suo|sua)( \\p{L}+)? (retribuzione|remunerazione)|(aspettative|richieste?)( \\p{L}+){0,4} (retribuzione|remunerazione)|^\\P{L}*(retribuzione|remunerazione)|ral|(?<!in )compenso|(?<!(^|[,;:.!?…–—-])\\s*|(?<!\\p{L})(ma|e|ed|però|eppure|tuttavia)\\s+)in compenso|(tuo|suo) (livello di )?reddito|(tuoi|suoi) redditi|^\\P{L}*reddito attuale|aspettative economiche|richiesta economica',
+      'stipendio|(?<!(politiche|politica|sistemi|sistema|struttura|strutture|gestione|strategia|piani|piano) (di |della )?)(retribuzione|remunerazione)(?! e benefit)|(tuo|tua|suo|sua)( \\p{L}+)? (retribuzione|remunerazione)|(aspettative|richieste?)( \\p{L}+){0,4} (retribuzione|remunerazione)|^\\P{L}*(retribuzione|remunerazione)|ral|(?<!in )compenso|(?<!(^|[,;:.!?…–—-])\\s*|(?<!\\p{L})(ma|e|ed|però|eppure|tuttavia)\\s+)in compenso|(tuo|suo) (livello di )?reddito|(tuoi|suoi) redditi|^\\P{L}*reddito attuale|aspettative (economiche|salariali)|richiesta economica',
     ),
     earning(
       'quanto (denaro )?(guadagni|(lei )?guadagna|((ti|le) piacerebbe|vorresti|vorrebbe|vuoi|vuole|desideri|desidera|speri|spera|pensi|pensa|conti|conta|ti aspetti|si aspetta)( lei)?( di)? guadagnare)',
@@ -452,7 +457,7 @@ const ITALIAN: Wordings = {
   ],
   relocation: [word('trasferirsi|trasferirti|trasferimento|ricollocazione')],
   'start-date': [
-    word('data di inizio|disponibilità|preavviso'),
+    word('data di inizio|disponibilità|disponibile (da|dal|a partire)|preavviso'),
     word('quando (potresti|può|potrebbe)[^?]{0,30}(iniziare|cominciare)'),
   ],
   'sexual-orientation': [word('orientamento sessuale')],
@@ -673,7 +678,37 @@ const DANISH: Wordings = {
   age: [word('din alder|fødselsdato|hvor gammel'), new RegExp(`^alder(?!${LETTER})`, 'u')],
 };
 
-/** Each language's wordings, in the order of the languages fillfree writes in. */
+/*
+ * Three more languages, which job boards ask in and fillfree doesn't write in: only what a board's
+ * own form asks everyone, not what an employer adds.
+ */
+
+const FINNISH: Wordings = {
+  salary: [part('palkkatoiv|palkkapyyn|palkkaodotu')],
+  'start-date': [part('käytettävissä alkaen|aloituspäiv|aloitusajankoh|irtisanomisai')],
+  gender: [part('sukupuol')],
+  age: [part('syntymäai|syntymäaj|syntymäpäiv'), word('ikä')],
+};
+
+const POLISH: Wordings = {
+  salary: [word('wynagrodzeni[ea]|oczekiwania (finansowe|płacowe)')],
+  'start-date': [word('dostępn(ość|y|a) od|data (rozpoczęcia|dostępności)|okres wypowiedzenia')],
+  gender: [word('płeć')],
+  age: [word('data urodzenia|wiek')],
+};
+
+const CZECH: Wordings = {
+  salary: [
+    word(
+      '(předpokládan|očekávan|požadovan)(ý plat|á mzda)|(platov|mzdov)(á představa|é očekávání)',
+    ),
+  ],
+  'start-date': [word('k dispozici od|(datum|termín) nástupu|možný nástup|výpovědní (doba|lhůta)')],
+  gender: [word('pohlaví')],
+  age: [word('datum narození|věk')],
+};
+
+/** Each language's wordings, in the order of the languages fillfree writes in, then the others. */
 export const NEVER_GUESSED_WORDINGS: readonly Wordings[] = [
   GERMAN,
   FRENCH,
@@ -684,4 +719,7 @@ export const NEVER_GUESSED_WORDINGS: readonly Wordings[] = [
   SWEDISH,
   NORWEGIAN,
   DANISH,
+  FINNISH,
+  POLISH,
+  CZECH,
 ];
