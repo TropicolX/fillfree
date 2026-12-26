@@ -13,12 +13,14 @@ export interface PlaceOffered {
   name: string;
   /** How many of the board's jobs it has. */
   jobs: number;
-  /** Other words it's found by. */
-  also?: string;
+  /** Other words it's found by, each from its start. */
+  also?: readonly string[];
 }
 
 /** How many countries a sentence names. From one more, it says how many are left. */
 const MOST_NAMED = 3;
+/** The fewest letters that find a place by its other words: fewer start a country's name. */
+const OTHER_WORDS_FROM = 3;
 
 const KNOWN: ReadonlySet<string> = new Set(COUNTRY_CODES);
 
@@ -49,7 +51,12 @@ export function placesToChoose(index: BoardIndex, first: readonly string[]): Pla
   return [
     // An index from before there was a file of them all has none to get.
     ...(EVERYWHERE in index.places
-      ? [{ ...offered(index, EVERYWHERE), also: 'all countries anywhere worldwide' }]
+      ? [
+          {
+            ...offered(index, EVERYWHERE),
+            also: ['all countries', 'any country', 'anywhere', 'worldwide'],
+          },
+        ]
       : []),
     ...first.filter((id) => !(id in NAMED)).map((id) => offered(index, id)),
     ...others.map((id) => offered(index, id)).toSorted(byJobs),
@@ -68,11 +75,27 @@ export function tickedNow(was: readonly string[], now: readonly string[]): reado
     : [EVERYWHERE];
 }
 
-/** The places whose names have what's typed in them: no case, no accents. */
+/** Words as they're compared: no case, no accents, a space for whatever is between two. */
+const plain = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^\p{L}]+/gu, ' ')
+    .trim();
+
+/**
+ * The places whose names have what's typed in them, those with a word that starts with it first, as
+ * Enter ticks the first. Everywhere, which leads them all, is found by the start of a word alone.
+ */
 export function placesFound(places: readonly PlaceOffered[], typed: string): PlaceOffered[] {
-  const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
   const looked = plain(typed);
-  return places.filter(({ name, also = '' }) => plain(`${name} ${also}`).includes(looked));
+  const starts = ({ name, also = [] }: PlaceOffered) =>
+    ` ${plain(name)}`.includes(` ${looked}`) ||
+    (looked.length >= OTHER_WORDS_FROM && also.some((words) => words.startsWith(looked)));
+  const inside = ({ name, also }: PlaceOffered) =>
+    also === undefined && plain(name).includes(looked);
+  return [...places.filter(starts), ...places.filter((place) => !starts(place) && inside(place))];
 }
 
 /** Whether two choices are the same. */
