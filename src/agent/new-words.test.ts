@@ -313,26 +313,42 @@ describe('answers put in, until the page is read with them', () => {
       [took('The routes.'), REFUSED, there, true],
       [took('The boats.'), took('The routes.'), there, true],
       [took('The boats.'), REFUSED, there, false],
+      // Nothing written over tells of one the page moved on from, or that never came back.
+      [{ done: false, why: 'the page moved on', movedOn: true }, took('The boats.'), there, true],
+      [undefined, took('The boats.'), there, true],
+      [undefined, GONE, there, true],
     ] as const) {
-      const remembered: Remembered = { newWords: false };
-      const fresh = newWordsIn(remembered);
-      for (const outcome of [first, second]) {
-        fresh.putting(ASKED, undefined);
-        fresh.putting(ASKED, outcome);
+      // Told of as each starts and once it's in, or only once it's in.
+      for (const starts of [true, false]) {
+        // One that never comes back is only ever told of as it starts.
+        if (!starts && first === undefined) continue;
+        const remembered: Remembered = { newWords: false };
+        const fresh = newWordsIn(remembered);
+        for (const outcome of [first, second]) {
+          if (starts) fresh.putting(ASKED);
+          if (outcome !== undefined) fresh.putting(ASKED, outcome);
+        }
+
+        fresh.read([shown]);
+
+        const said = JSON.stringify([first, second, shown, starts]);
+        expect(remembered.newWords, said).toBe(held);
+        expect(fresh.unread()).toBe(false);
       }
-
-      fresh.read([shown]);
-
-      expect(remembered.newWords, JSON.stringify([first, second, shown])).toBe(held);
-      expect(fresh.unread()).toBe(false);
     }
-    // Never by another field's.
+  });
+
+  it('are told of by their own field, whichever comes back first', () => {
     const remembered: Remembered = { newWords: false };
     const fresh = newWordsIn(remembered);
+    fresh.putting(ASKED);
+    fresh.putting(OTHER);
     fresh.putting(ASKED, took('The routes.'));
-    fresh.putting(OTHER, took('The boats.'));
-    fresh.read([field(OTHER, 'The boats.')]);
-    expect(remembered.newWords).toBe(true);
+    fresh.putting(OTHER, { done: false, why: 'it is no longer on the page' });
+
+    fresh.read([field(ASKED, 'The routes.')]);
+
+    expect(remembered.newWords).toBe(false);
   });
 
   it('count for nothing once it’s another application, whatever its page then shows', () => {

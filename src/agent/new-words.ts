@@ -54,10 +54,7 @@ export function newWordsIn(remembered: { newWords: boolean }) {
       };
       const isOver = (each: Put, at: number) =>
         each.outcome?.done === true &&
-        put.some(
-          (later, after) =>
-            after > at && later.id === each.id && later.outcome?.done === true && isTold(later),
-        );
+        put.slice(at + 1).some(({ id, outcome }) => id === each.id && outcome?.done === true);
       if (put.length > 0 && put.every((each, at) => isTold(each) || isOver(each, at)))
         remembered.newWords = before;
       put = [];
