@@ -444,9 +444,14 @@ export function JobsPage({
   }, [readEvery, lastLook]);
   const onBoard = useBoardNews(jobBoard, shown.is === 'shown' ? shown.every : undefined, showNew);
   const waiting = kept + onBoard;
+  const cardHadFocus = useRef(false);
+  const cardGone = useCallback((hadFocus: boolean) => {
+    cardHadFocus.current = hadFocus;
+  }, []);
   const { card, said: listedNow } = useBoardCard(
     jobBoard,
     shown.is === 'shown' ? shown.every : undefined,
+    cardGone,
   );
   // While the card waits for what they chose, it says so, and nothing else does.
   const choice = useBoardChoice(
@@ -454,13 +459,11 @@ export function JobsPage({
     shown.is === 'shown' && card === undefined ? shown.every : undefined,
   );
   const asking = card !== undefined;
-  const asked = useRef(asking);
   useEffect(() => {
     // The card had the keyboard, and has gone: the search over the jobs has it next.
-    if (asked.current && !asking && document.activeElement === document.body) {
-      bar.current?.querySelector('input')?.focus();
-    }
-    asked.current = asking;
+    if (asking || !cardHadFocus.current) return;
+    cardHadFocus.current = false;
+    bar.current?.querySelector('input')?.focus();
   }, [asking]);
   useFirstShown(shown.is === 'shown' && all.length === 0 ? waiting : 0, showNew);
 

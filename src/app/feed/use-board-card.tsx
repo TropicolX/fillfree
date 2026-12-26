@@ -14,6 +14,8 @@ import { NO_BOARD } from './use-board-news';
 export function useBoardCard(
   board: JobBoard | undefined,
   every: EveryJob | undefined,
+  /** Told as the card goes, and whether the keyboard was in it. */
+  onGone: (hadFocus: boolean) => void,
 ): {
   card: ReactNode;
   /** For screen readers, once the jobs they asked for are listed. */
@@ -60,6 +62,7 @@ export function useBoardCard(
           choose([]);
         }}
         again={again}
+        onGone={onGone}
       />
     ),
     said,

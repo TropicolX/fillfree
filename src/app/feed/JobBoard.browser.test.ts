@@ -616,6 +616,29 @@ describe('the countries their jobs are in, on the Jobs page', () => {
     await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('hands the search the focus where it had it, and takes it from nowhere else', async () => {
+    const search = page.getByRole('textbox', { name: 'Role or company' });
+    await fromFeed(NOW);
+    let answer: ((came: boolean) => void) | undefined;
+    came = () =>
+      new Promise((resolve) => {
+        answer = resolve;
+      });
+    show();
+    await expect.element(card()).toBeVisible();
+    answer?.(false);
+    await expect.element(card()).not.toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(document.activeElement).toBe(document.body);
+    root?.unmount();
+    document.body.innerHTML = '';
+
+    await kept(2000, { SE: [job('1')] });
+    show();
+    await card().getByRole('button', { name: 'Not now' }).click();
+    await expect.element(search).toHaveFocus();
+  });
+
   it('says where the jobs they chose couldn’t be had, and gets those or others', async () => {
     await kept(2000, { SE: [job('1')], DE: [job('2')] }, []);
     await settings.set('workIn', ['SE']);

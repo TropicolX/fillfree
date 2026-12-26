@@ -57,6 +57,7 @@ async function show(over: Partial<Parameters<typeof BoardCard>[0]> = {}) {
         onChoose: (places) => chosen.push(places),
         onNotNow: () => undefined,
         again: () => undefined,
+        onGone: () => undefined,
         ...over,
       }),
     ),

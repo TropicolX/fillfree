@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import {
   Button as AriaButton,
   ToggleButton,
@@ -38,6 +38,7 @@ export function BoardCard({
   onChoose,
   onNotNow,
   again,
+  onGone,
 }: {
   /** What there is to choose from: none until it's been downloaded. */
   index: BoardIndex | undefined;
@@ -49,8 +50,18 @@ export function BoardCard({
   onNotNow: () => void;
   /** Asks for the files that couldn't be had again. */
   again: () => void;
+  /** Told as it goes, and whether the keyboard was in it. */
+  onGone: (hadFocus: boolean) => void;
 }) {
   const title = useId();
+  const whole = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const here = whole.current;
+    // Still in the page as this runs, and what has the focus with it.
+    return () => {
+      onGone(here?.contains(document.activeElement) === true);
+    };
+  }, [onGone]);
   const [own, setOwn] = useState<readonly string[]>();
   // The ones offered, as they are once some were picked in the full list. Unticked here, one stays.
   const [offered, setOffered] = useState<readonly PlaceOffered[]>();
@@ -70,6 +81,7 @@ export function BoardCard({
 
   return (
     <section
+      ref={whole}
       className={`${card['card'] ?? ''} ${styles['card'] ?? ''}`}
       data-ground="attention"
       data-glide
