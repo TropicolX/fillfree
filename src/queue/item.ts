@@ -110,12 +110,13 @@ export const QueueItem = z.object({
    * The assessments its runs stopped for, done or left, as a run remembers them (its kind and
    * words, or a page of many by its address, at most 210 characters), the latest last: a run
    * carried on goes on past them, as the side panel's does (DESIGN 6, "An assessment"). Kept as
-   * it moves on.
+   * it moves on, till its form is opened anew.
    */
   toldOf: z.array(z.string().min(1).max(500)).max(TOLD_MOST).optional(),
   /**
    * The questions its runs stopped for, as a run remembers them (`Remembered.askedOf`), the latest
-   * last: a run carried on never asks them again. Kept as it moves on.
+   * last: a run carried on never asks them again. Kept as it moves on, till its form is opened
+   * anew.
    */
   askedOf: z.array(z.string().min(1).max(500)).max(TOLD_MOST).optional(),
   /** Those of them they left empty, as each step was last read (`Remembered.leftOf`). */

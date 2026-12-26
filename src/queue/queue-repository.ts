@@ -1,9 +1,10 @@
+import { askAfresh } from '../agent/their-part';
 import { sameAsked } from '../bank/kept';
 import type { NoAiChoice } from '../companies/no-ai-choice';
 import { companyKey } from '../jobs/match';
 import type { AppDb } from '../storage/db';
 import { EntityRepository, type RepositoryOptions } from '../storage/entity-repository';
-import { ANSWERS_MOST, QueueItem, unstarted, type QueueInput } from './item';
+import { ANSWERS_MOST, QueueItem, TOLD_MOST, unstarted, type QueueInput } from './item';
 import { NotQueueable, queueable } from './rules';
 
 /**
@@ -39,6 +40,16 @@ const settled = ({
   assessments: _found,
   ...rest
 }: QueueItem) => rest;
+
+/**
+ * An application whose form is opened anew, empty again: what they answered or did on the old one
+ * is gone, so its runs ask and tell them of it afresh, as the side panel's do from its start.
+ */
+const anew = ({ toldOf: _told, ...item }: QueueItem): QueueItem => {
+  askAfresh(item);
+  const { unreadOf } = item;
+  return { ...item, ...(unreadOf === undefined ? {} : { unreadOf: unreadOf.slice(-TOLD_MOST) }) };
+};
 
 /** An application paused for an employer that asks for no AI, once the person has chosen. */
 const chosen = (item: QueueItem, choice: NoAiChoice): QueueItem => {
@@ -118,12 +129,17 @@ export class QueueRepository extends EntityRepository<QueueItem, QueueInput> {
   }
 
   /**
-   * An application starts running, or runs again, in its tab in the queue's window. Why it
-   * paused goes, and when it first started stays.
+   * An application starts running, or runs again, in its tab in the queue's window: the one it
+   * was in, or one just `opened` for it. Why it paused goes, and when it first started stays.
    */
-  start(id: string, place: { tabId: number; windowId: number }, at: number): Promise<QueueItem> {
+  start(
+    id: string,
+    place: { tabId: number; windowId: number },
+    at: number,
+    { opened = false }: { opened?: boolean } = {},
+  ): Promise<QueueItem> {
     return this.update(id, (item) => ({
-      ...settled(item),
+      ...(opened ? anew(settled(item)) : settled(item)),
       ...place,
       state: 'running',
       startedAt: item.startedAt ?? at,

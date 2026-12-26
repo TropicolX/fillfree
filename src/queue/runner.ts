@@ -260,12 +260,15 @@ export function queueRunner({
       }
       // One the person carried on runs on in its tab, where that's still the queue's, from
       // where the page is now; any other starts afresh in a new one.
-      const place = (await ownPlace(item, seen)) ?? (await openFor(item.address, windowId));
+      const own = await ownPlace(item, seen);
+      const place = own ?? (await openFor(item.address, windowId));
       windowId = place.windowId;
-      const started = await queue.start(item.id, place, now()).catch((error: unknown) => {
-        if (error instanceof RecordNotFoundError) return undefined;
-        throw error;
-      });
+      const started = await queue
+        .start(item.id, place, now(), { opened: own === undefined })
+        .catch((error: unknown) => {
+          if (error instanceof RecordNotFoundError) return undefined;
+          throw error;
+        });
       // Taken out as its tab opened: the tab goes too.
       if (started === undefined) await windows.close(place.tabId).catch(() => undefined);
       else launch(started, place.tabId);

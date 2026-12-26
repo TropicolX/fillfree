@@ -23,8 +23,11 @@ function nameOf(field: AskedField, elements: readonly AgentElement[]): string {
   return askedAs(own === undefined ? field : askedOf(own));
 }
 
+/** What a run remembers of what they were asked, as the queue's row keeps it too. */
+type Asked = Pick<Remembered, 'askedOf' | 'leftOf' | 'unreadOf'>;
+
 /** Forgets what they were asked, for another application. */
-export function forgetAsked(remembered: Remembered): void {
+export function forgetAsked(remembered: Asked): void {
   delete remembered.askedOf;
   delete remembered.leftOf;
   delete remembered.unreadOf;
@@ -34,10 +37,11 @@ export function forgetAsked(remembered: Remembered): void {
  * Lets a run started afresh ask again what they were asked and left empty. It's not known answered
  * until its page is read, so where they've gone on from that, the application stays theirs to send.
  */
-export function askAfresh(remembered: Remembered): void {
+export function askAfresh(remembered: Asked): void {
   const { leftOf = [], unreadOf = [] } = remembered;
   forgetAsked(remembered);
-  remembered.unreadOf = [...new Set([...unreadOf, ...leftOf])];
+  const unread = [...new Set([...unreadOf, ...leftOf])];
+  if (unread.length > 0) remembered.unreadOf = unread;
 }
 
 /** How a question with no words is remembered: by its ID, which says nothing on another page. */
