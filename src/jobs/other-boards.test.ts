@@ -124,7 +124,7 @@ describe('the search on other boards', () => {
     const plain = otherBoards({ role: 'Harbour pilot' });
     const more = otherBoards({
       role: 'Harbour pilot',
-      level: 'senior',
+      levels: ['senior'],
       pay: { atLeast: 50_000, currency: 'SEK' },
       showsPay: true,
       foundOn: 'Lever',

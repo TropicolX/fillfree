@@ -45,16 +45,22 @@ const job = (id: number, at: number, more: Partial<Job> = {}): Job =>
 
 describe('a saved search’s name', () => {
   it('says what the search asks for, in the order the page asks it, each part once', () => {
-    expect(nameFor({ role: 'designer', where: 'London', work: 'remote', level: 'senior' })).toBe(
+    expect(nameFor({ role: 'designer', where: 'London', work: 'remote', levels: ['senior'] })).toBe(
       'Designer, London, remote, senior',
     );
     expect(nameFor({ where: 'remote', work: 'remote', posted: 'week' })).toBe('Remote, past week');
     expect(
-      nameFor({ pay: { atLeast: 120_000, currency: 'USD' }, foundOn: 'Greenhouse', level: 'mid' }),
+      nameFor({
+        pay: { atLeast: 120_000, currency: 'USD' },
+        foundOn: 'Greenhouse',
+        levels: ['mid'],
+      }),
     ).toBe('Mid-level, $120,000+ a year, on Greenhouse');
     expect(nameFor({ showsPay: true, work: 'onsite' })).toBe('On site, shows pay');
-    expect(nameFor({ moving: 'either', level: 'junior' })).toBe('Junior, visa or moving');
-    expect(nameFor({ moving: 'helps', level: 'graduate' })).toBe('New graduate, helps with moving');
+    expect(nameFor({ moving: 'either', levels: ['junior'] })).toBe('Junior, visa or moving');
+    expect(nameFor({ moving: 'helps', levels: ['intern', 'graduate'] })).toBe(
+      'Intern, new graduate, helps with moving',
+    );
     expect(nameFor({ foundOn: 'Greenhouse', posted: 'day' })).toBe('Past day, on Greenhouse');
   });
 

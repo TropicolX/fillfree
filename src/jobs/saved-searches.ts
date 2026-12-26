@@ -95,7 +95,7 @@ export function nameFor(search: JobSearch): string {
     search.role?.trim(),
     search.where?.trim(),
     search.work === undefined ? undefined : WORK_WORDS[search.work],
-    search.level === undefined ? undefined : LEVEL_WORDS[search.level],
+    ...(search.levels ?? []).map((level) => LEVEL_WORDS[level]),
     search.moving === undefined ? undefined : MOVING_WORDS[search.moving],
     pay === undefined ? undefined : pay.charAt(0).toLowerCase() + pay.slice(1),
     search.posted === undefined ? undefined : POSTED_WORDS[search.posted],
