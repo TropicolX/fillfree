@@ -155,6 +155,32 @@ describe('the board’s files', () => {
     );
   });
 
+  it('have an employer’s entry on the registers of the countries it has jobs in', () => {
+    const names = {
+      GB: ['Northwind Freight UK Ltd'],
+      NL: ['Northwind Freight B.V.', 'Harbour B.V.'],
+    };
+    const registers = Object.fromEntries(
+      Object.entries(names).map(([country, all]) => [country, { readAt: NOW, names: all }]),
+    );
+    writeFileSync(join(folder, 'registers.json'), JSON.stringify(registers));
+    const inUk = job('1', { countries: ['GB', 'SE'] });
+    filesOf([inUk, inSweden('2')], [job('3', { countries: ['NL'] })]);
+    const employersIn = (place: string) =>
+      BoardFile.parse(open(index().places[place]?.file ?? '')).employers;
+    const northwind = { ...EMPLOYERS[0], licensed: { GB: 'Northwind Freight UK Ltd' } };
+    const harbour = { ...EMPLOYERS[1], company: 'harbour', licensed: { NL: 'Harbour B.V.' } };
+    expect(employersIn('everywhere')).toEqual([northwind, harbour]);
+    expect(employersIn('SE')).toEqual([northwind]);
+
+    // One not in either country is no one's to look up, and with no registers no one is.
+    filesOf([inSweden('1'), inSweden('2')], [job('3', { countries: ['NL'] })]);
+    expect(employersIn('SE')).toEqual([EMPLOYERS[0]]);
+    rmSync(join(folder, 'registers.json'));
+    filesOf([inUk, inSweden('2')], [job('3', { countries: ['NL'] })]);
+    expect(employersIn('GB')).toEqual([EMPLOYERS[0]]);
+  });
+
   it('have no place whose jobs are all gone', () => {
     filesOf([...many(9), job('2', { countries: ['GB'] })]);
     filesOf(many(9));

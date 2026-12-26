@@ -1,9 +1,10 @@
 // Writes the files the extension downloads (`src/job-board`) from what a collection holds.
 //
 // Run: pnpm jobs:files <folder> [--fewer]
-// From the folder's `held.json` and `employers.json`, it writes `files/` beside them: what's to be
-// hosted, each place's file and the index of them all. A place whose jobs have changed a little
-// keeps the file it had, with one of the changes beside it, so it needs the last `files/` too.
+// From the folder's `held.json`, `employers.json` and, where it has one, `registers.json`, it
+// writes `files/` beside them: what's to be hosted, each place's file and the index of them all. A
+// place whose jobs have changed a little keeps the file it had, with one of the changes beside it,
+// so it needs the last `files/` too.
 // Where more than a fifth of the jobs are gone it writes nothing, unless `--fewer` says that's right.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -13,10 +14,12 @@ import { parseArgs } from 'node:util';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { changesSince } from '../../src/job-board/changes';
 import { BoardFile, LAYOUT, packed } from '../../src/job-board/file';
-import type { BoardJob, EmployerJobs } from '../../src/job-board/job';
+import { REGISTERS, type BoardJob, type EmployerJobs } from '../../src/job-board/job';
 import { BoardIndex, EVERYWHERE, placesOf } from '../../src/job-board/places';
 import { keyOf } from './collect';
 import { readHeld, readKnown, writeWhole } from './known';
+import { licensedAmong } from './licensed';
+import { readRegisters } from './registers';
 
 /**
  * How they're hosted (`worker/jobs/`), as Cloudflare reads it. Any page can ask for them, so the
@@ -45,10 +48,21 @@ function heldIn(folder: string): EmployerJobs[] {
       'No employers.json or no held.json there: pnpm jobs:find and jobs:collect make them',
     );
   }
-  return known.map((employer) => ({
-    employer: { ...employer, company: employer.company ?? employer.name },
-    jobs: held.get(keyOf(employer))?.jobs ?? [],
-  }));
+  const registers = readRegisters(folder);
+  const finders = REGISTERS.map(
+    (country) => [country, licensedAmong(registers[country]?.names ?? [])] as const,
+  );
+  return known.map((employer) => {
+    const jobs = held.get(keyOf(employer))?.jobs ?? [];
+    const company = employer.company ?? employer.name;
+    // Only where it has jobs, as most have none in either country.
+    const entries = finders
+      .filter(([country]) => jobs.some(({ countries }) => countries.includes(country)))
+      .map(([country, find]) => [country, find(company)] as const)
+      .filter(([, entry]) => entry !== undefined);
+    const licensed = entries.length > 0 && { licensed: Object.fromEntries(entries) };
+    return { employer: { ...employer, company, ...licensed }, jobs };
+  });
 }
 
 /** Each place's jobs, and everywhere's, by employer, in the employers' order. */

@@ -19,6 +19,12 @@ export interface Where {
   remote: boolean;
 }
 
+/** The countries that publish who's licensed to sponsor a visa, and whose registers are read. */
+export const REGISTERS = ['GB', 'NL'] as const;
+
+/** An employer's own entry on each register it's on, by its country's code. */
+export type Licences = Partial<Record<(typeof REGISTERS)[number], string>>;
+
 /** What the board says of a job that other sources don’t: where it can be done, and moving there. */
 export interface BoardFacts extends Where, Support {}
 
@@ -38,8 +44,13 @@ export interface BoardJob extends Facts, BoardFacts {
   asks?: PostingAsks;
 }
 
+/** An employer as the board's files have it. */
+export interface BoardEmployer extends Employer {
+  licensed?: Licences | undefined;
+}
+
 /** An employer, and the jobs its board has. */
 export interface EmployerJobs {
-  employer: Employer;
+  employer: BoardEmployer;
   jobs: readonly BoardJob[];
 }

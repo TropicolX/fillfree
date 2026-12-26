@@ -9,15 +9,13 @@ import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { rowsOf } from '../../src/app/applications/csv-table';
 import { plainWords } from '../../src/feed/plain-words';
+import { REGISTERS } from '../../src/job-board/job';
 import { ASKED_BY } from './ask';
 import { writeWhole } from './known';
 
-/** The countries whose registers are read. */
-export type Registered = 'GB' | 'NL';
-
 /** Each country's register: when it was read, and the employers on it by their names there. */
 export const Registers = z.partialRecord(
-  z.enum(['GB', 'NL']),
+  z.enum(REGISTERS),
   z.object({ readAt: z.number(), names: z.array(z.string()) }),
 );
 export type Registers = z.infer<typeof Registers>;
@@ -73,7 +71,7 @@ async function inNetherlands(send: typeof fetch): Promise<string[]> {
   );
 }
 
-const READ: Readonly<Record<Registered, (send: typeof fetch) => Promise<string[]>>> = {
+const READ: Readonly<Record<keyof Registers, (send: typeof fetch) => Promise<string[]>>> = {
   GB: inUk,
   NL: inNetherlands,
 };
@@ -92,7 +90,7 @@ export async function refreshRegisters(
   now = Date.now(),
 ): Promise<void> {
   const registers = readRegisters(folder);
-  for (const country of ['GB', 'NL'] as const) {
+  for (const country of REGISTERS) {
     if (now - (registers[country]?.readAt ?? 0) < A_DAY) continue;
     try {
       const once = [...new Set((await READ[country](send)).map((name) => name.trim()))];

@@ -52,6 +52,19 @@ describe('the changes since a file was written', () => {
     expect(changes).toEqual({ gone: [], added: packed([]) });
   });
 
+  it('have every job of an employer that’s licensed to sponsor since, or no longer', () => {
+    const licensed = { ...NORTHWIND, licensed: { GB: 'Northwind Freight UK Ltd' } };
+    const inUk = job('1', { countries: ['GB'] });
+    const start = after(
+      [at(NORTHWIND, inUk), at(HARBOUR, job('2'))],
+      [at(licensed, inUk), at(HARBOUR, job('2'))],
+    );
+    expect(start.changes.gone).toEqual([0]);
+    expect(jobsIn(start.now).map((one) => one.licensed)).toEqual([undefined, licensed.licensed]);
+    expect(after([at(licensed, inUk)], [at(NORTHWIND, inUk)]).changes.gone).toEqual([0]);
+    expect(after([at(licensed, inUk)], [at(licensed, inUk)]).changes.gone).toEqual([]);
+  });
+
   it('make it a file of the jobs there are now', () => {
     const same = job('1', { asks: asking('Sonar', 'Tides') });
     const was = [at(NORTHWIND, same, job('2', { asks: asking('AIS') })), at(HARBOUR, job('3'))];
