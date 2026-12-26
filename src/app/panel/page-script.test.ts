@@ -1,7 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { setLogSink } from '../../lib/logger';
 import { holdsAForm } from '../../page/form-on-page';
-import { formToAllowIn, putPageScriptIn, type Counting, type Putting } from './page-script';
+import {
+  formToAllowIn,
+  isToAsk,
+  putPageScriptIn,
+  type Counting,
+  type Putting,
+} from './page-script';
 
 /*
  * fillfree's page script put into a page of a site the person allowed, and the form on a page of
@@ -97,6 +103,39 @@ describe('putting fillfree’s page script into a tab', () => {
       ['warn', 'Page script: the browser didn’t let fillfree’s script into the page'],
     ]);
     expect(JSON.stringify(logged[0]?.details)).toContain('Cannot access contents of the page.');
+  });
+});
+
+describe('a site to ask the person for', () => {
+  it('is one fillfree could be allowed on and isn’t', async () => {
+    const { api, asked } = browserWith(EMPLOYER, undefined, false);
+
+    expect(await isToAsk(EMPLOYER, api)).toBe(true);
+    expect(asked).toEqual([['https://careers.practice-studio.example/*']]);
+    expect(await isToAsk(EMPLOYER, browserWith(EMPLOYER).api)).toBe(false);
+  });
+
+  it.each([
+    ['a board’s page, allowed from the start', 'https://jobs.lever.co/practice-studio/4100'],
+    ['a feed’s site', 'https://remoteok.com/remote-jobs/4100'],
+    ['the browser’s own page', 'chrome://newtab/'],
+  ])('isn’t %s, and the browser isn’t asked of it', async (_what, address) => {
+    const { api, asked } = browserWith(address, undefined, false);
+
+    expect(await isToAsk(address, api)).toBe(false);
+    expect(asked).toEqual([]);
+  });
+
+  it('isn’t one the browser can’t say of, and says why', async () => {
+    const logged: { level: string; message: string; details: unknown[] }[] = [];
+    unsink = setLogSink((level, message, details) => logged.push({ level, message, details }));
+    const permissions = { contains: () => Promise.reject(new Error('Invalid value for origin.')) };
+
+    expect(await isToAsk(EMPLOYER, { permissions })).toBe(false);
+    expect(logged.map(({ level, message }) => [level, message])).toEqual([
+      ['warn', 'Page script: the browser didn’t say whether a site is allowed'],
+    ]);
+    expect(JSON.stringify(logged[0]?.details)).toContain('Invalid value for origin.');
   });
 });
 

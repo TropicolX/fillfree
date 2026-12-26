@@ -7,7 +7,7 @@ import { MARKS_LINE, PageContract, PageNews } from '../../page/contract';
 import type { AddButton } from '../../page/fill/adds';
 import type { Field } from '../../page/snapshot/fields';
 import { isApplicationPage, isAskFirstPage, takesPageScript } from '../../permissions/hosts';
-import { formToAllowIn, putPageScriptIn } from './page-script';
+import { formToAllowIn, isToAsk, putPageScriptIn } from './page-script';
 import type { OpenedFor, OpenedTabs } from '../opened-for';
 import type { RingLine } from './rings';
 
@@ -31,9 +31,12 @@ export type Beside =
   | { is: 'loading'; tabId: number; job?: OpenedFor }
   /**
    * A page in a tab opened to apply for a job, loaded, with no form on it that fillfree reads.
-   * `hidden` where the browser keeps its address from fillfree, as on a site it isn't allowed on.
+   * `hidden` where fillfree can't see it, as on a site it isn't allowed on; `allow` is an address
+   * on that site, to ask for it: the page's own, or the one "Apply" went to where the browser
+   * keeps the page's from fillfree. Left out where that site is allowed, as the page moved on to
+   * another.
    */
-  | { is: 'opened'; tabId: number; job: OpenedFor; hidden: boolean }
+  | { is: 'opened'; tabId: number; job: OpenedFor; hidden: boolean; allow?: string }
   /**
    * An application page with none of fillfree's script on it to answer: one that was open before
    * fillfree was installed or updated. Loading it again puts the script there.
@@ -174,6 +177,8 @@ export interface Look {
   opened?: Pick<OpenedTabs, 'of' | 'forget'> | undefined;
   /** The address of the tab's page, where it holds a form on a site to allow (`formToAllowIn`). */
   toAllow?: (tabId: number) => Promise<string | undefined>;
+  /** Whether the site at an address is one the person could allow and hasn't. */
+  toAsk?: (address: string) => Promise<boolean>;
 }
 
 /**
@@ -242,7 +247,8 @@ export const formOf = (frames: readonly FrameRead[]): FrameRead | undefined =>
  * no form on it. On a site the person allowed, nothing put the script in: it goes in as the
  * first ask finds nobody, and the page is read again at once. A page there with no form is
  * elsewhere. Beside a form on a site the person hasn't allowed, which the browser shows fillfree
- * for a press of its icon, the panel asks.
+ * for a press of its icon, the panel asks. In a tab opened to apply for a job it asks by itself, as
+ * they're there for its form; that there's none is said only of a page fillfree has looked at.
  */
 export async function lookBeside({
   tabs = browser.tabs,
@@ -255,6 +261,7 @@ export async function lookBeside({
   putIn = putPageScriptIn,
   opened,
   toAllow = formToAllowIn,
+  toAsk = isToAsk,
 }: Look = {}): Promise<Beside> {
   const [tab] = await tabs.query({ active: true, currentWindow: true });
   if (tab?.id === undefined) return { is: 'elsewhere' };
@@ -275,9 +282,12 @@ export async function lookBeside({
     const another = going !== undefined && theirs !== undefined && !sameJob(going, theirs);
     return another ? undefined : kept;
   };
-  const noForm = async (hidden: boolean): Promise<Beside> => {
+  const noForm = async (): Promise<Beside> => {
     const job = await jobHere();
-    return job === undefined ? { is: 'elsewhere', tabId } : { is: 'opened', tabId, job, hidden };
+    if (job === undefined) return { is: 'elsewhere', tabId };
+    const site = url ?? job.address;
+    if (await toAsk(site)) return { is: 'opened', tabId, job, hidden: true, allow: site };
+    return { is: 'opened', tabId, job, hidden: url === undefined };
   };
   const itsOwnPage = askFirst || (url !== undefined && isApplicationPage(url));
   const asks = itsOwnPage ? tries : Math.min(tries, 2);
@@ -294,7 +304,7 @@ export async function lookBeside({
     // script went in: the script there tells the panel when a form comes. A board's page with
     // none is its application, which says to open the form.
     if (form?.fields.length === 0 && takesPageScript(form.address ?? '')) {
-      return noForm(false);
+      return noForm();
     }
     if (form !== undefined) {
       // A form whose buttons can't be read is still read and filled; it just adds nothing.
@@ -322,10 +332,10 @@ export async function lookBeside({
         if (itsOwnPage) return { is: 'loading', tabId: tab.id };
       }
       if (itsOwnPage) return { is: 'unread', tabId: tab.id };
-      const address = url === undefined ? undefined : await toAllow(tab.id);
-      return address === undefined
-        ? noForm(url === undefined)
-        : { is: 'allow', tabId: tab.id, address };
+      const beside = await noForm();
+      if (url === undefined || beside.is === 'opened') return beside;
+      const address = await toAllow(tab.id);
+      return address === undefined ? beside : { is: 'allow', tabId: tab.id, address };
     }
     await wait(BETWEEN_TRIES);
   }

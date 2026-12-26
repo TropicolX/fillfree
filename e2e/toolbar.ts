@@ -1,4 +1,4 @@
-import type { BrowserContext } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 
 /*
  * fillfree's toolbar icon, pressed. A test can't reach the toolbar, so the icon is pressed
@@ -23,3 +23,16 @@ export async function pressIcon(context: BrowserContext, extensionId: string, ad
   await send('Extensions.triggerAction', { id: extensionId, targetId: tab.targetId });
   await session.detach();
 }
+
+/** The browser's prompt for a site, answered yes in the panel, from the press on. */
+export const answerYes = (panel: Page) =>
+  panel.evaluate(() => {
+    const real = chrome.permissions.contains.bind(chrome.permissions);
+    let allowed = false;
+    chrome.permissions.request = () => {
+      allowed = true;
+      return Promise.resolve(true);
+    };
+    chrome.permissions.contains = (asked: chrome.permissions.Permissions) =>
+      allowed ? Promise.resolve(true) : real(asked);
+  });
