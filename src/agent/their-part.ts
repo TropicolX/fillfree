@@ -1,4 +1,11 @@
-import { isEmpty, type Action, type AgentElement, type AskedField, type LeftEmpty } from './action';
+import {
+  isAside,
+  isEmpty,
+  type Action,
+  type AgentElement,
+  type AskedField,
+  type LeftEmpty,
+} from './action';
 import type { AtSubmit, Ending, Remembered } from './loop';
 import { judged, type Policy } from './policy';
 import { shownAs } from './view';
@@ -77,8 +84,12 @@ export interface Shown {
   elements: readonly AgentElement[];
 }
 
-/** What the person was asked in the runs on an application, and what's still theirs on a page. */
-export function theirPart(remembered: Remembered, policy: Policy) {
+/**
+ * What the person was asked in the runs on an application, and what's still theirs on a page. A
+ * run they asked to keep filling (`every`) needs every field of the application answered, the ones
+ * the form can do without too.
+ */
+export function theirPart(remembered: Remembered, policy: Policy, every = false) {
   const asked = (name: string) => (remembered.askedOf ?? []).includes(name);
   /** An assessment too: they're told of each as it's found, before the model is asked anything. */
   const wasAsked = (each: AgentElement) =>
@@ -86,7 +97,11 @@ export function theirPart(remembered: Remembered, policy: Policy) {
   /** Only they can answer it, and no run has asked them. */
   const isTheirs = (each: AgentElement) => each.theirs === true && !wasAsked(each);
   const isNeeded = (each: AgentElement) =>
-    each.required === true && each.locked !== true && isEmpty(each) && !wasAsked(each);
+    (every || each.required === true) &&
+    each.locked !== true &&
+    !isAside(each) &&
+    isEmpty(each) &&
+    !wasAsked(each);
 
   /** Remembers these as theirs on a page the run hands them, until a run reads it again. */
   const notRead = (names: readonly string[]) => {
@@ -94,7 +109,9 @@ export function theirPart(remembered: Remembered, policy: Policy) {
   };
 
   const leftHere = (elements: readonly AgentElement[]) =>
-    elements.filter((each) => each.locked !== true && isEmpty(each) && wasAsked(each)).map(askedOf);
+    elements
+      .filter((each) => each.locked !== true && !isAside(each) && isEmpty(each) && wasAsked(each))
+      .map(askedOf);
 
   /** Those of the questions remembered that aren't on this page: they're on a step gone by. */
   const elsewhere = (names: readonly string[], elements: readonly AgentElement[]) => {
@@ -186,11 +203,15 @@ export function theirPart(remembered: Remembered, policy: Policy) {
     },
     /**
      * The stop for what the page's own reading says only they can answer, and with it whatever
-     * else there is theirs, in the page's order: one stop, not a second at the form's end.
+     * else there is theirs, in the page's order: one stop, not a second at the form's end. None
+     * for what's no question for anyone (`isAside`).
      */
     stopFor: (fields: readonly AskedField[], shown: Shown): Ending | undefined => {
       const { elements } = shown;
-      const unasked = fields.filter((field) => !asked(nameOf(field, elements)));
+      const aside = new Set(elements.filter(isAside).map(({ id }) => id));
+      const unasked = fields.filter(
+        (field) => !aside.has(field.id) && !asked(nameOf(field, elements)),
+      );
       if (unasked.length === 0) return undefined;
       const named = new Set(unasked.map(({ id }) => id));
       const also = elements.filter((each) => isTheirs(each) && !named.has(each.id)).map(askedOf);
@@ -203,9 +224,10 @@ export function theirPart(remembered: Remembered, policy: Policy) {
     /**
      * What the model's ask of the person asks: the fields it named that are on the page, with
      * what's theirs alone there, so they're asked it all at one stop; its own words, where it
-     * named none; or, by their IDs, the ones it named, where they've been asked every one. One
-     * they left empty is one they skipped, but where the form won't go on without it: a page with
-     * no submit is a step before the last.
+     * named none; or, by their IDs, the ones it named, where there's nothing to ask of any: they've
+     * been asked it, or it's no question for anyone (`isAside`). One they left empty is one they
+     * skipped, but where the form won't go on without it: a page with no submit is a step before
+     * the last.
      */
     askOf: (
       { ids, question }: Extract<Action, { action: 'ask_user' }>,
@@ -216,9 +238,10 @@ export function theirPart(remembered: Remembered, policy: Policy) {
       if (named.length === 0) return { why: 'asked', ask: { said: question } };
       const last = submitOf(elements) !== undefined;
       const over = (each: AgentElement) =>
-        last
+        isAside(each) ||
+        (last
           ? wasAsked(each)
-          : asked(askedAs(askedOf(each))) && isEmpty(each) && each.required !== true;
+          : asked(askedAs(askedOf(each))) && isEmpty(each) && each.required !== true);
       const wanted = named.filter((each) => !over(each));
       const stop =
         wanted.length === 0

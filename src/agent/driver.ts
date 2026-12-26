@@ -621,6 +621,12 @@ export function drivenPage({
           )
           .map(({ field }) => field.id),
       );
+      // Those whose answer is that they hold nothing, as the plan has it.
+      const answered = new Set(
+        steps
+          .filter((step) => step.by === 'nobody' && step.why === 'answered')
+          .map(({ field }) => field.id),
+      );
       const { came, held } = answersIn(
         page.fields,
         known,
@@ -645,6 +651,7 @@ export function drivenPage({
           ...(theirs.has(field.id) ? { theirs: true } : {}),
           ...(held.has(field.id) ? { newWords: true } : {}),
           ...(assessed.has(field.id) ? { assessment: true } : {}),
+          ...(answered.has(field.id) ? { answered: true } : {}),
           ...(came.has(field.id) ? { came: came.get(field.id) } : {}),
         })),
         ...actions.map(({ id, role, label, locked, submits, apart }) => {

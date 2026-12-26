@@ -162,6 +162,21 @@ test('asks the questions it stopped for at the submit on the panel’s own cards
   await expect(cardIn(panel)).toHaveCount(0);
   expect((await siteSaw(job)).submissions).toBe(0);
   expect(openRouter.seen.agentRequests).toHaveLength(2);
+
+  // Two the form doesn't need are still empty. Asked to keep filling, it goes on with those, and
+  // asks them each its AI can't answer, once.
+  await panel.getByRole('button', { name: 'Keep filling' }).click();
+  await expect(cardIn(panel).getByRole('heading')).toHaveText('Cover Letter');
+  await cardIn(panel).getByRole('button', { name: 'Skip' }).click();
+  await expect(cardIn(panel).getByRole('heading')).toHaveText('How did you hear about this job?');
+  await cardIn(panel).getByRole('button', { name: 'A job board' }).click();
+  await expect(runStatus(panel)).toHaveText(
+    'Ready to submit. You left “Cover Letter” empty. Check the form, then submit it yourself.',
+  );
+  await expect(panel.getByRole('button', { name: 'Back to the form' })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Keep filling' })).toHaveCount(0);
+  expect((await siteSaw(job)).submissions).toBe(0);
+  expect(openRouter.seen.agentRequests).toHaveLength(3);
 });
 
 test('asks whether to go on where it stopped on its way, naming what they skipped, each with “Show me”', async ({

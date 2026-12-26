@@ -5,6 +5,7 @@ import { postingAt } from '../boards/posting';
 import type { CodeFill } from '../engine/run';
 import {
   checked,
+  isAside,
   isEmpty,
   Turn,
   type Action,
@@ -288,12 +289,13 @@ function memoryOf(
   const named = ({ id, label }: AgentElement) => `${id} ${JSON.stringify(shownAs(label))}`;
   const left = elements
     .filter(
-      ({ role, value, locked, guarded, assessment }) =>
-        !['button', 'link'].includes(role) &&
-        locked !== true &&
-        guarded !== true &&
-        assessment !== true &&
-        !value,
+      (each) =>
+        !['button', 'link'].includes(each.role) &&
+        each.locked !== true &&
+        each.guarded !== true &&
+        each.assessment !== true &&
+        !isAside(each) &&
+        !each.value,
     )
     .map(named);
   const skipped = elements.filter(
@@ -385,6 +387,7 @@ export async function runAgent({
   mayUse = () => Promise.resolve(true),
   approved,
   remembered = { newWords: false },
+  every = false,
   now = Date.now,
   signal,
   onEvent = () => undefined,
@@ -404,6 +407,8 @@ export async function runAgent({
   approved?: Action;
   /** What earlier runs on this application remembered, kept up to date for the next. */
   remembered?: Remembered;
+  /** The person asked it to keep filling: what the form can do without is asked for too. */
+  every?: boolean;
   now?: () => number;
   signal?: AbortSignal;
   /** Hears each thing the run does as it happens; one that fails never stops the run. */
@@ -436,7 +441,7 @@ export async function runAgent({
   let waits = 0;
   let unchanged = 0;
   let before = '';
-  const theirs = theirPart(remembered, policy);
+  const theirs = theirPart(remembered, policy, every);
   /** Reads the page, remembering what's still theirs on it before anything there can end the run. */
   const read = async () => {
     const shown = await page.read();
@@ -616,7 +621,7 @@ export async function runAgent({
       const ending = theirs.askOf(action, shown);
       if ('asked' in ending) {
         const ids = ending.asked.join(', ');
-        const why = `The person was asked ${ids} already: go on without asking again.`;
+        const why = `There's nothing to ask the person of ${ids}: go on without asking.`;
         log.push({ turn, address: shown.address, codeFilled, waited: why });
         last = `it was a wait: ${why}`;
         waits += 1;

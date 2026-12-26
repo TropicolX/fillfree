@@ -1635,6 +1635,42 @@ describe('the agent’s loop on a real page', () => {
     expect(submitOf(elements)?.label).toBe('Submit application');
   });
 
+  it('asked to keep filling, asks for nothing beside the application, nor what’s rightly left empty', async () => {
+    const job = (place: number) => `<fieldset><legend>Work Experience ${String(place)}</legend>
+      <label>Company <input type="text"></label>
+      <label><input type="checkbox"> I currently work here</label>
+      <label>To <input type="text" placeholder="MM/YYYY"></label></fieldset>`;
+    show(`<header><label>Search jobs <input type="text"></label></header>
+      <form>${job(1)}${job(2)}
+        <label>Anything else for us? <textarea></textarea></label>
+        <button>Submit application</button></form>
+      <footer><form><label>Your email <input type="email"></label>
+        <button>Subscribe</button></form></footer>`);
+    const where = lineTo(FRAME);
+    const page = drivenPage({
+      locate: () => Promise.resolve(where),
+      answers: SAILOR,
+      wait: () => Promise.resolve(),
+    });
+    const stop = step({ action: 'stop', reason: 'Nothing more to do.' });
+    const model = scriptedProvider([stop]);
+
+    const { ending } = await runAgent({ goal: GOAL, page, model, budget: BUDGET, every: true });
+
+    expect(askedIn(ending)).toEqual(['Anything else for us?']);
+    // Nor is its AI told they're still to fill.
+    const told = JSON.stringify(model.requests[0]?.messages);
+    expect(
+      /Still empty on this page: [^\\]*\\"([^\\]*)\\"(?<more>,?)/u.exec(told)?.slice(1),
+    ).toEqual(['Anything else for us?', '']);
+    // The first job is the one they're in, the second one that ended.
+    const { elements } = await page.read();
+    expect(elements.filter(({ answered }) => answered === true).map(({ label }) => label)).toEqual([
+      'Work Experience 1: To',
+      'Work Experience 2: I currently work here',
+    ]);
+  });
+
   it('reads what may be pressed and what’s in the way, presses one, and watches a submit', async () => {
     const { page, driver } = onLever(() => Promise.resolve());
 

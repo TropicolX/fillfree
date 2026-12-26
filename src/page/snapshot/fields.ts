@@ -70,6 +70,11 @@ export interface Field {
    * left out for anything else, and where it holds no choice.
    */
   byDefault?: true;
+  /**
+   * Not the application's: asked in a form beside it, a newsletter's or a site's search, or where
+   * the site keeps its own (`besideTheApplication`). Said as the page is read for fillfree.
+   */
+  apart?: true;
 }
 
 const INPUT_KINDS: Record<string, FieldKind> = {

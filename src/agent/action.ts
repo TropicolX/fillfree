@@ -55,8 +55,14 @@ export interface AgentElement {
   withheld?: boolean;
   /** A button that sends the application: pressed by the agent only as its policy allows. */
   submits?: boolean;
-  /** One of those in a form beside the application's, a newsletter's or a search: not its submit. */
+  /** A field or a submit in a form beside the application's, a newsletter's or a search. */
   apart?: boolean;
+  /**
+   * A field holding nothing, or a box unticked, where that's the answer: the "To" of the job
+   * they're in, a past one's "I currently work here". No one is asked for it, and no fill or click
+   * of the model's goes in.
+   */
+  answered?: boolean;
   /**
    * Holds an answer code wouldn't have put there from the person's profile and saved answers:
    * words typed (a draft of the model's, or anything else), or a choice a model could have made,
@@ -90,6 +96,15 @@ const PRESSED = new Set(['button', 'link']);
 /** Whether an element is a field holding nothing, a box unticked included. */
 export const isEmpty = ({ role, value }: AgentElement): boolean =>
   !PRESSED.has(role) && (value === undefined || value === '' || value === NOT_TICKED);
+
+/**
+ * Whether a field is no question for anyone: one whose answer is that it holds nothing, or one
+ * beside the application that its page doesn't mark as needed. Never one only the person can
+ * answer, or an assessment: they're asked those wherever they are, so what they leave counts.
+ */
+export const isAside = ({ answered, apart, required, theirs, assessment }: AgentElement): boolean =>
+  answered === true ||
+  (apart === true && required !== true && theirs !== true && assessment !== true);
 
 const Id = z.string().regex(/^e\d+$/);
 
@@ -170,6 +185,9 @@ function actOn(
   const element = elements.find((each) => each.id === id);
   if (element === undefined) return { ok: false, why: `There is no ${id} on this page.` };
   if (element.locked === true) return { ok: false, why: `${id} can't be changed.` };
+  if (element.answered === true) {
+    return { ok: false, why: `${id} is answered as it is: leave it so.` };
+  }
   if (element.guarded === true) {
     return {
       ok: false,

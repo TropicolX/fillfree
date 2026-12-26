@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { ElementIds } from '../snapshot/ids';
-import { actionsOf, pressAction, scrollPage, sendingPress, wayOn } from './actions';
+import {
+  actionsOf,
+  besideTheApplication,
+  pressAction,
+  scrollPage,
+  sendingPress,
+  wayOn,
+} from './actions';
 
 /*
  * The buttons and links the auto-apply agent may press, read and pressed on a real page as
@@ -116,6 +123,34 @@ describe('what the agent may press, read', () => {
       apartIn(`<label>Name <input></label><label>City <input></label>
         <form><label>Code <input></label><button type="button">Add</button></form>`),
     ).toEqual([]);
+  });
+
+  it('tells the application’s questions from those beside it', () => {
+    const besideIn = (html: string) => {
+      const root = page(html);
+      const beside = besideTheApplication(root);
+      return [...root.querySelectorAll('input')].filter(beside).map(({ name }) => name);
+    };
+    const ask = (name: string) => `<label>${name} <input name="${name}"></label>`;
+    const news = `<form>${ask('news')}<button>Subscribe</button></form>`;
+    const apply = `<form>${ask('name')}${ask('city')}<button>Submit application</button></form>`;
+
+    expect(besideIn(apply)).toEqual([]);
+    expect(besideIn(`${apply}${news}`)).toEqual(['news']);
+    // In no form, where the site keeps its own.
+    for (const place of ['header', 'footer', 'nav', 'search']) {
+      expect(besideIn(`<${place}>${ask('jobs')}</${place}>${apply}`)).toEqual(['jobs']);
+    }
+    // One in no form elsewhere may be the application's, and so may all there are.
+    expect(besideIn(`${apply}${ask('note')}`)).toEqual([]);
+    expect(besideIn(`<header>${ask('name')}</header>`)).toEqual([]);
+    // Its own form's, though the form has a head of its own.
+    expect(
+      besideIn(`<form><header>${ask('name')}</header>${ask('city')}
+        <button>Submit application</button></form>`),
+    ).toEqual([]);
+    // The application in no form at all.
+    expect(besideIn(`${ask('name')}${ask('city')}${news}`)).toEqual(['news']);
   });
 
   it('knows a form round what a page draws in shadow roots', () => {

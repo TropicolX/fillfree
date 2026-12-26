@@ -38,6 +38,7 @@ describe('the page as the model sees it', () => {
       elementOf(field({ id: 'e3', kind: 'checkbox', label: 'I agree', value: true })),
       elementOf(field({ id: 'e4', label: 'Employee ID', locked: true })),
       { id: 'e5', role: 'text', label: 'Expected salary', guarded: true },
+      { id: 'e6', role: 'month', label: 'To', answered: true },
     ];
 
     expect(pageView(elements)).toBe(
@@ -47,6 +48,7 @@ describe('the page as the model sees it', () => {
         'e3 checkbox "I agree" = "ticked"',
         'e4 text "Employee ID" (locked)',
         'e5 text "Expected salary" (the person\'s)',
+        'e6 month "To" (answered as it is)',
       ].join('\n'),
     );
   });

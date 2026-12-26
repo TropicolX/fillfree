@@ -35,6 +35,8 @@ export interface AgentShown {
   company?: string;
   /** The tab the application is in, once a run has been started there. */
   tabId?: number;
+  /** They asked the run to keep filling (`carryOn`), so it goes through every field. */
+  every?: true;
   /**
    * The fields the runs there have filled so far, by their IDs, and the frame their form is in,
    * once it's found: the form's rows count each as it goes in (DESIGN 7, "The run shows the form's
@@ -65,9 +67,11 @@ export interface AgentPanel {
   /**
    * Goes on where the run stopped for the person: once they've done what only they can (a
    * check, an account, an email, a question), or, where it stopped for review, with their OK
-   * on the step it stopped before.
+   * on the step it stopped before. With `every`, where it was ready for them to submit: with the
+   * fields it left empty as the form can do without them, asking them what its AI can't answer
+   * (DESIGN 6, "The end, read from the form").
    */
-  carryOn: () => void;
+  carryOn: (every?: true) => void;
   /** Stops the run at once. */
   stop: () => void;
   /**
@@ -116,6 +120,7 @@ interface Applied {
   site?: SiteName | undefined;
   company?: string | undefined;
   job?: string | undefined;
+  every?: true;
 }
 
 /** The agent's run for the side panel, with the services for a run in a tab. */
@@ -147,7 +152,7 @@ export function agentPanel(
   const busy = () => shown.state.is === 'starting' || shown.state.is === 'working';
   const apply = (applied: Applied, approved?: Action) => {
     if (busy()) return;
-    const { tabId, title, site, company, job } = applied;
+    const { tabId, title, site, company, job, every } = applied;
     last = applied;
     const memory = remembered.get(tabId) ?? { newWords: false };
     remembered.set(tabId, memory);
@@ -164,7 +169,7 @@ export function agentPanel(
     };
     const its = agentRun(
       mine,
-      goalFor(title),
+      goalFor(title, every),
       (state) => {
         // One gone back from, or carried on from, may still be reading its page (`dealtWith`).
         if (run !== its) return;
@@ -175,10 +180,12 @@ export function agentPanel(
           ...(company === undefined ? {} : { company }),
           ...(job === undefined ? {} : { job }),
           tabId,
+          ...(every === undefined ? {} : { every }),
           ...filled(),
         });
       },
       memory,
+      every,
     );
     run = its;
     void its.start(approved);
@@ -198,14 +205,14 @@ export function agentPanel(
     again: () => {
       if (last !== undefined) apply(last);
     },
-    carryOn: () => {
+    carryOn: (every) => {
       if (last === undefined) return;
       const { state } = shown;
       const review =
         state.is === 'ended' && state.ending.why === 'paused' && state.ending.pause.why === 'review'
           ? state.ending.pause.action
           : undefined;
-      apply(last, review);
+      apply(every === undefined ? last : { ...last, every }, review);
     },
     stop: () => {
       run?.stop();

@@ -125,12 +125,14 @@ export type AgentState =
     };
 
 /**
- * What the agent is asked to do on an application, by its title. The title is page text, or a
- * job board's: it reaches the model inside the run's own marked block, never in fillfree's
- * instructions.
+ * What the agent is asked to do on an application, by its title: fill it, or, where they asked it
+ * to keep filling (`every`), what's still empty too. The title is page text, or a job board's: it
+ * reaches the model inside the run's own marked block, never in fillfree's instructions.
  */
-export const goalFor = (title: string) =>
-  `Fill the application titled "${title}" up to its submit button, and stop there.`;
+export const goalFor = (title: string, every = false) =>
+  every
+    ? `Fill whatever is still empty in the application titled "${title}", its optional fields too, up to its submit button, and stop there.`
+    : `Fill the application titled "${title}" up to its submit button, and stop there.`;
 
 /**
  * Whether a run got to the end of its form: sent, or stopped before the submit, for the person
@@ -161,6 +163,8 @@ export function agentRun(
   changed: (state: AgentState) => void,
   /** What earlier runs on this application remembered (`Remembered`). */
   remembered: Remembered = { newWords: false },
+  /** They asked it to keep filling, the fields the form can do without too. */
+  every = false,
 ) {
   const now = services.now ?? (() => new Date());
   let lines: LogEntry[] = [];
@@ -305,8 +309,9 @@ export function agentRun(
           },
         };
         worked = true;
-        // One that goes on from a step the person approved in review is the same fill.
-        if (approved === undefined) void services.totals?.count(`fills started: ${site}`);
+        // One that goes on from a step the person approved in review, or from the form's end to
+        // keep filling, is the same fill, and its end was counted then.
+        if (approved === undefined && !every) void services.totals?.count(`fills started: ${site}`);
         void services.filled?.().catch(() => undefined);
         set({ is: 'working', lines, planted });
         const { ending } = await runAgent({
@@ -319,12 +324,13 @@ export function agentRun(
           signal: stop.signal,
           onEvent: heard,
           remembered,
+          every,
           ...(approved === undefined ? {} : { approved }),
           ...(services.heldBy === undefined ? {} : { heldBy: services.heldBy }),
         });
         lines = lines.filter(({ time }) => time !== 'Now');
         void services.totals?.count(`fields filled: ${site}`, tally());
-        if (reachedTheEnd(ending)) void services.totals?.count(`fills finished: ${site}`);
+        if (reachedTheEnd(ending) && !every) void services.totals?.count(`fills finished: ${site}`);
         if (ending.why === 'asked' && 'fields' in ending.ask) {
           void services.totals?.count(`fields left: ${site}`, ending.ask.fields.length);
         }
@@ -369,7 +375,7 @@ export function agentRun(
         read === undefined ||
         (read.blocker === undefined &&
           untoldOn(read, remembered).length === 0 &&
-          theirPart(remembered, DEFAULT_POLICY).stillOver(read.elements));
+          theirPart(remembered, DEFAULT_POLICY, every).stillOver(read.elements));
       const answered = new Set(
         read?.elements.flatMap((each) => (isEmpty(each) ? [] : [each.id])) ?? [],
       );
@@ -383,7 +389,9 @@ export function agentRun(
         set(asked);
         return;
       }
-      void services.totals?.count(`fills finished: ${services.site ?? 'another site'}`);
+      if (!every) {
+        void services.totals?.count(`fills finished: ${services.site ?? 'another site'}`);
+      }
       set({ is: 'ended', ending: { why: 'paused', pause, element: submit }, lines, planted });
     },
     /**
