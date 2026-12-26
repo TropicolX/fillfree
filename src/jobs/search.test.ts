@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { BoardFacts, Region } from '../job-board/job';
-import type { ListedJob } from '../job-board/listed';
+import type { Region } from '../job-board/job';
+import type { ListedJob, Said } from '../job-board/listed';
 import { Job, SAVED_FROM_PAGE, type JobInput } from './job';
 import {
   currenciesAmong,
   MOVING,
+  type Moving,
   movingAmong,
   isSet,
   levelOf,
@@ -577,7 +578,7 @@ describe('what the Jobs page’s search finds', () => {
 });
 
 describe('sponsoring a visa, and help with moving', () => {
-  const on = (title: string, said: Pick<BoardFacts, 'visa' | 'relocation'>): ListedJob => ({
+  const on = (title: string, said: Pick<Said, 'visa' | 'relocation' | 'licensed'>): ListedJob => ({
     ...job({ title }),
     said: { countries: ['SE'], regions: [], remote: false, ...said },
   });
@@ -588,24 +589,44 @@ describe('sponsoring a visa, and help with moving', () => {
     on('Helps, no visa', { visa: 'no', relocation: true }),
     on('No visa', { visa: 'no' }),
     on('Neither', {}),
+    on('Licensed', { licensed: { GB: 'Northwind Freight UK Ltd' } }),
+    on('Licensed, no visa', { visa: 'no', licensed: { GB: 'Northwind Freight UK Ltd' } }),
+    on('Licensed, helps', { relocation: true, licensed: { NL: 'Northwind Freight B.V.' } }),
     job({ title: 'Not on the board' }),
   ];
 
-  it('is found by what its posting says, counted as it’s found', () => {
+  it('is found by what its posting says, or its employer’s licence, counted as it’s found', () => {
+    const helps = ['Helps', 'Both', 'Helps, no visa', 'Licensed, helps'];
     const finds = {
       sponsors: ['Sponsors', 'Both'],
-      helps: ['Helps', 'Both', 'Helps, no visa'],
-      either: ['Sponsors', 'Helps', 'Both', 'Helps, no visa'],
-      'not-ruled-out': ['Sponsors', 'Helps', 'Both', 'Neither', 'Not on the board'],
-    } as const;
+      could: ['Sponsors', 'Both', 'Licensed', 'Licensed, helps'],
+      helps,
+      either: ['Sponsors', ...helps],
+      'not-ruled-out': [
+        'Sponsors',
+        'Helps',
+        'Both',
+        'Neither',
+        'Licensed',
+        'Licensed, helps',
+        'Not on the board',
+      ],
+    } satisfies Record<Moving, string[]>;
     for (const moving of MOVING) expect(found(jobs, { moving })).toEqual(finds[moving]);
-    expect(movingAmong(jobs)).toEqual({ sponsors: 2, helps: 3, either: 4, 'not-ruled-out': 5 });
+    expect(movingAmong(jobs)).toEqual({
+      sponsors: 2,
+      could: 4,
+      helps: 4,
+      either: 5,
+      'not-ruled-out': 7,
+    });
   });
 
-  it('is counted only where some posting says', () => {
+  it('is counted only where the board says anything of it', () => {
     expect(movingAmong([job(), on('Neither', {})])).toBeUndefined();
     expect(movingAmong([on('No visa', { visa: 'no' })])).toBeDefined();
     expect(movingAmong([on('Helps', { relocation: true })])).toBeDefined();
+    expect(movingAmong([on('Licensed', { licensed: { GB: 'Pellworm Ltd' } })])).toBeDefined();
   });
 });
 

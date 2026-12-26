@@ -1,6 +1,8 @@
 import { REGIONS } from '../../bank/standing';
 import type { BoardFacts } from '../../job-board/job';
+import type { Said } from '../../job-board/listed';
 import type { Pay, Workplace } from '../../jobs/facts';
+import { couldSponsor } from '../../jobs/search';
 import { range } from '../../lib/text';
 
 /*
@@ -106,14 +108,24 @@ export function movingWords(said: BoardFacts | undefined, saysNo = true): string
 }
 
 /**
- * The same, as its row says it: that it doesn't sponsor one is only for someone who'd need it, as
- * none of its countries is one of theirs to work in, or in a region of theirs, where those are
- * known.
+ * Whether someone would need a visa for a job, as none of its countries is one of `theirs` to work
+ * in, or in a region of theirs. Nothing where its countries or theirs aren't known.
  */
-export function movingOnRow(said: BoardFacts | undefined, theirs: readonly string[]): string {
+export function needsVisa(said: Said | undefined, theirs: readonly string[]): boolean | undefined {
   const countries = said?.countries ?? [];
-  const known = theirs.length > 0 && countries.length > 0;
+  if (theirs.length === 0 || countries.length === 0) return undefined;
   const canWorkIn = (country: string) =>
     theirs.some((id) => id === country || REGIONS[id]?.members.includes(country) === true);
-  return movingWords(said, known && !countries.some(canWorkIn));
+  return !countries.some(canWorkIn);
+}
+
+/**
+ * The same, as its row says it: that it doesn't sponsor one, or that it could, is only for someone
+ * who'd need it.
+ */
+export function movingOnRow(said: Said | undefined, theirs: readonly string[]): string {
+  const needs = needsVisa(said, theirs) === true;
+  const words = movingWords(said, needs);
+  if (!needs || !couldSponsor(said)) return words;
+  return words === '' ? 'Could sponsor a visa' : `${words}, could sponsor a visa`;
 }

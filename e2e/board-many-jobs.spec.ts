@@ -79,7 +79,7 @@ test('the Jobs page answers each key and filter within 200 ms and turns the page
   const filters = page.getByRole('group', { name: 'Filters' });
   for (const [pill, option, chosen] of [
     [/^Way of working/, /^Remote$/, /^Remote/],
-    [/^Visa/, /^Sponsors/, /^Sponsors/],
+    [/^Visa/, /^Sponsors a visa/, /^Sponsors a visa/],
   ] as const) {
     await slowest(page, []);
     await filters.getByRole('button', { name: pill }).click();

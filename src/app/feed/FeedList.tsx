@@ -1,7 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { STRONG_FIT, WEAK_FIT } from '../../jobs/fit/fit';
-import type { BoardFacts } from '../../job-board/job';
-import type { ListedJob } from '../../job-board/listed';
+import type { ListedJob, Said } from '../../job-board/listed';
 import type { Job } from '../../jobs/job';
 import type { QueueItem } from '../../queue/item';
 import { type Card, STAGE_NAMES } from '../applications/board';
@@ -62,9 +61,10 @@ function Check({ className }: { className: string | undefined }) {
 
 /**
  * What a job's posting says of a visa and moving, on a line of its own under who and where, as so
- * few do: checked where it offers something, and muted where all it says is no.
+ * few do: checked where it offers something, and muted where all it says is no, or where it says
+ * nothing and its employer could sponsor one.
  */
-function Moving({ said, theirs }: { said: BoardFacts | undefined; theirs: readonly string[] }) {
+function Moving({ said, theirs }: { said: Said | undefined; theirs: readonly string[] }) {
   const words = movingOnRow(said, theirs);
   if (words === '') return null;
   const offers = said?.visa === 'yes' || said?.relocation === true;

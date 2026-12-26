@@ -2,8 +2,7 @@ import { COUNTRY_CODES } from '../bank/standing';
 import { plain } from '../engine/fit';
 import { listedName } from '../feed/names';
 import { Workplace, type Pay } from './facts';
-import type { BoardFacts } from '../job-board/job';
-import type { ListedJob } from '../job-board/listed';
+import type { ListedJob, Said } from '../job-board/listed';
 import type { Job } from './job';
 import { countriesNamed, isIn, isInPart, isOpenTo, placeAsked } from './place-asked';
 
@@ -28,14 +27,22 @@ export type Level = (typeof LEVELS)[number];
 export const POSTED = { day: 1, '3-days': 3, week: 7, month: 30 } as const;
 export type Posted = keyof typeof POSTED;
 
-/** What "Visa and moving" asks of a job, by what the board read in its posting. */
+/**
+ * Whether its employer could sponsor a visa though its posting doesn't say: it's licensed to, by the
+ * register of a country the job is in. Never where the posting says no.
+ */
+export const couldSponsor = (said: Said | undefined): boolean =>
+  said?.visa === undefined && said?.licensed !== undefined;
+
+/** What "Visa and moving" asks of a job, by what the board says of it. */
 const MOVES = {
   sponsors: (said) => said?.visa === 'yes',
+  could: (said) => said?.visa === 'yes' || couldSponsor(said),
   helps: (said) => said?.relocation === true,
   either: (said) => said?.visa === 'yes' || said?.relocation === true,
   /** All but those that say no: most don't say, and some of them would. */
   'not-ruled-out': (said) => said?.visa !== 'no',
-} satisfies Record<string, (said: BoardFacts | undefined) => boolean>;
+} satisfies Record<string, (said: Said | undefined) => boolean>;
 export type Moving = keyof typeof MOVES;
 export const MOVING = Object.keys(MOVES) as Moving[];
 
@@ -344,11 +351,13 @@ export const currenciesAmong = (jobs: readonly Job[]): string[] =>
   );
 
 /**
- * How many jobs each choice of "Visa and moving" finds; nothing where no posting says anything of
- * either, as none does with no country's jobs from the board.
+ * How many jobs each choice of "Visa and moving" finds; nothing where the board says nothing of
+ * either, as it doesn't with no country's jobs from it.
  */
 export function movingAmong(jobs: readonly ListedJob[]): Record<Moving, number> | undefined {
-  if (!jobs.some(({ said }) => said?.visa !== undefined || said?.relocation !== undefined)) return;
+  const says = ({ said }: ListedJob) =>
+    said?.visa !== undefined || said?.relocation !== undefined || said?.licensed !== undefined;
+  if (!jobs.some(says)) return;
   const count = (moving: Moving) => jobs.filter(({ said }) => MOVES[moving](said)).length;
   return Object.fromEntries(MOVING.map((moving) => [moving, count(moving)])) as Record<
     Moving,

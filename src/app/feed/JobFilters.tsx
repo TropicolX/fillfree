@@ -42,8 +42,9 @@ const LEVELS: readonly FilterOption<Level>[] = [
 /** "Visa and moving": each choice in the list, and on the pill once chosen. */
 const MOVING: readonly (FilterOption<Moving> & { short: string })[] = [
   { id: 'sponsors', label: 'Sponsors a visa', short: 'Sponsors a visa' },
+  { id: 'could', label: 'Could sponsor a visa', short: 'Could sponsor' },
   { id: 'helps', label: 'Helps with moving', short: 'Helps with moving' },
-  { id: 'either', label: 'Either of them', short: 'Visa or moving' },
+  { id: 'either', label: 'Sponsors or helps', short: 'Visa or moving' },
   { id: 'not-ruled-out', label: 'Doesn’t rule out a visa', short: 'Visa not ruled out' },
 ];
 
@@ -124,7 +125,7 @@ export function JobFilters({
             ...option,
             label: `${option.label} (${figure(moving?.[option.id] ?? 0)})`,
           }))}
-          note="As each posting says. Most don’t say."
+          note="As each posting says, and most don’t. “Could” adds employers on the UK’s and the Netherlands’ registers of licensed sponsors."
           value={search.moving}
           onChange={(chosen) => {
             set({ moving: chosen });

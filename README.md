@@ -28,3 +28,8 @@ Public License, version 3 or later (AGPL-3.0-or-later). The full text is in LICE
 The licence covers the code, not the fillfree name or logo, so a fork needs its own
 (TRADEMARKS.md). The third-party code and fonts in the extension keep their own licences, listed in
 THIRD_PARTY_NOTICES.md.
+
+Who’s licensed to sponsor a visa, on the job board, is from two public registers. The UK’s contains
+public sector information licensed under the
+[Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/),
+and the Netherlands’ is published by the Immigration and Naturalisation Service (IND).

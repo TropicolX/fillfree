@@ -487,6 +487,18 @@
   text-decoration: underline;
 }
 
+/* A register an employer is on, in a sentence, so underlined as a link in one is. Its arrow stays on
+   the line its last word is on. */
+.register {
+  color: var(--panel-text);
+  text-decoration: underline;
+  text-underline-offset: var(--space-0-75);
+}
+
+.registerEnd {
+  white-space: nowrap;
+}
+
 /* After the board's name: it leaves for the board's listing. In the line, on its baseline. */
 .away {
   display: inline-block;

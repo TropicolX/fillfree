@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { BoardFacts } from '../../job-board/job';
+import type { Said } from '../../job-board/listed';
 import type { Pay } from '../../jobs/facts';
 import {
   movingOnRow,
   movingWords,
+  needsVisa,
   payShort,
   payWords,
   postedWords,
@@ -94,6 +96,33 @@ describe('a job’s facts, as its detail says them', () => {
     expect(movingOnRow({ ...at, countries: [] }, ['SE'])).toBe('');
     expect(movingOnRow({ ...at, visa: 'yes' }, [])).toBe('Sponsors a visa');
     expect(movingOnRow(undefined, ['SE'])).toBe('');
+  });
+
+  it('says on its row that its employer could sponsor one only to someone who’d need it, where its posting doesn’t say', () => {
+    const at: Said = {
+      countries: ['GB'],
+      regions: [],
+      remote: false,
+      licensed: { GB: 'Northwind Freight UK Ltd' },
+    };
+    expect(movingOnRow(at, ['SE'])).toBe('Could sponsor a visa');
+    expect(movingOnRow({ ...at, relocation: true }, ['SE'])).toBe(
+      'Helps with moving, could sponsor a visa',
+    );
+    expect(movingOnRow({ ...at, visa: 'yes' }, ['SE'])).toBe('Sponsors a visa');
+    expect(movingOnRow({ ...at, visa: 'no' }, ['SE'])).toBe('Doesn’t sponsor a visa');
+    expect(movingOnRow(at, ['GB'])).toBe('');
+    expect(movingOnRow(at, [])).toBe('');
+  });
+
+  it('knows who’d need a visa, where both its countries and theirs are known', () => {
+    const at: Said = { countries: ['DE', 'GB'], regions: [], remote: false };
+    expect(needsVisa(at, ['US'])).toBe(true);
+    expect(needsVisa(at, ['US', 'GB'])).toBe(false);
+    expect(needsVisa(at, ['EU'])).toBe(false);
+    expect(needsVisa(at, [])).toBeUndefined();
+    expect(needsVisa({ ...at, countries: [] }, ['US'])).toBeUndefined();
+    expect(needsVisa(undefined, ['US'])).toBeUndefined();
   });
 
   it('says how it’s worked as the search’s filter does', () => {
