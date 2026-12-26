@@ -150,6 +150,7 @@ describe('the language something is written in', () => {
 
   it('isn’t told by a word or a name from another', () => {
     expect(languageOf(`${POSTINGS.Korean} (株) 무(無)관`)).toBe('Korean');
+    expect(languageOf(`${POSTINGS.Korean} 對고객 업무`)).toBe('Korean');
     const berths = Array.from({ length: 5 }, () => POSTINGS.Russian).join('\n');
     expect(languageOf(`${berths}\nПричал «Їжак»`)).toBe('Russian');
     expect(languageOf(`${POSTINGS.German} Dein Schiff ist die «Буревестник».`)).toBe('German');
