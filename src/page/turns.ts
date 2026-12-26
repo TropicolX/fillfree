@@ -1,4 +1,5 @@
-import { snapshotOf } from './snapshot/fields';
+import { fieldsOf } from './read';
+import type { Field } from './snapshot/fields';
 import type { ElementIds } from './snapshot/ids';
 
 /*
@@ -16,14 +17,19 @@ export interface Pace {
   atMost?: number;
 }
 
+/** The application's own, by their IDs. */
+const own = (fields: readonly Pick<Field, 'id' | 'apart'>[]) =>
+  fields.filter(({ apart }) => apart !== true).map(({ id }) => id);
+
 /**
  * Watches `root` for another page of its form in place of the last, once fillfree has read it
  * (`read`, with the IDs of the fields read). Each time the page has been still a moment, it's read
  * again, and `turned` is called where most of the fields of the page it measures from are gone or
  * hidden and there are others: none counts as most of none, so a form that comes where there was
  * none counts too. A question added beside the others (a follow-up to an answer), a list opened,
- * or fields gone with nothing in their place is no new page. Returns what records a read, and
- * what stops the watch.
+ * or fields gone with nothing in their place is no new page. What's beside the application counts
+ * for nothing: a posting can have a box of the site's own, which stays as the form comes beside
+ * it. Returns what records a read, and what stops the watch.
  *
  * What it measures from is the page as the panel's newest look read it, and then each page it
  * has told of. Each look's read says when the look began (`at`). A read older than the newest
@@ -41,7 +47,7 @@ export function watchTurns(
   turned: () => void,
   { still = 300, atMost = 1_000 }: Pace = {},
 ): {
-  read: (fields: readonly { id: string }[], at?: number) => void;
+  read: (fields: readonly Pick<Field, 'id' | 'apart'>[], at?: number) => void;
   fromNothing: () => void;
   stop: () => void;
 } {
@@ -52,7 +58,7 @@ export function watchTurns(
   const look = () => {
     timer = undefined;
     since = undefined;
-    const now = snapshotOf(root, ids).map((field) => field.id);
+    const now = own(fieldsOf(root, ids));
     const gone = known.filter((id) => !now.includes(id)).length;
     const mostGone = known.length === 0 || gone * 2 > known.length;
     if (!mostGone || now.every((id) => known.includes(id))) return;
@@ -83,7 +89,7 @@ export function watchTurns(
       // Nothing is watched before the panel has read the page: until then there's nothing to compare.
       const first = newest === undefined;
       newest = at;
-      known = fields.map((field) => field.id);
+      known = own(fields);
       if (first) observe();
     },
     /**

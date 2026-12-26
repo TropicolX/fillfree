@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { snapshotOf } from './snapshot/fields';
+import { fieldsOf } from './read';
 import { ElementIds } from './snapshot/ids';
 import { watchTurns } from './turns';
 
@@ -35,7 +35,7 @@ function watched(html: string, { read = true } = {}) {
   const watch = watchTurns(document, ids, () => (turns += 1), { still: STILL, atMost: 200 });
   stopping.push(watch.stop);
   // The panel's look, begun at time 10 by its clock.
-  if (read) watch.read(snapshotOf(document, ids), 10);
+  if (read) watch.read(fieldsOf(document, ids), 10);
   return { form, ids, watch, turns: () => turns };
 }
 
@@ -82,7 +82,7 @@ describe('another page of the form in place of the one read', () => {
     form.innerHTML = SECOND;
     await settled();
     // The panel looks again, as the turn makes it.
-    watch.read(snapshotOf(document, ids), 20);
+    watch.read(fieldsOf(document, ids), 20);
     form.innerHTML = FIRST;
     await settled();
 
@@ -108,6 +108,18 @@ describe('another page of the form in place of the one read', () => {
     const { form, turns } = watched('<p>Apply for this job</p>');
 
     form.innerHTML = FIRST;
+    await settled();
+
+    expect(turns()).toBe(1);
+  });
+
+  it('is told of when a form comes beside a box of the site’s own, which stays', async () => {
+    const box = '<label for="staff">Your work email</label><input id="staff">';
+    const { form, turns } = watched(box);
+    const opened = document.createElement('form');
+    opened.innerHTML = `${FIRST}<button>Submit application</button>`;
+
+    form.after(opened);
     await settled();
 
     expect(turns()).toBe(1);
@@ -158,7 +170,7 @@ describe('reads that come late, and reads that come since', () => {
     const { form, watch, ids, turns } = watched(FIRST);
 
     form.innerHTML = SECOND;
-    watch.read(snapshotOf(document, ids), 5);
+    watch.read(fieldsOf(document, ids), 5);
     await settled();
 
     expect(turns()).toBe(1);
@@ -169,7 +181,7 @@ describe('reads that come late, and reads that come since', () => {
     const { form, watch, ids, turns } = watched('<p>Loading…</p>');
 
     form.innerHTML = FIRST;
-    watch.read(snapshotOf(document, ids), 20);
+    watch.read(fieldsOf(document, ids), 20);
     await settled();
     // A run fills it, and the page changes as it does.
     form.querySelector('#first')?.setAttribute('class', 'filled');
@@ -183,7 +195,7 @@ describe('reads that come late, and reads that come since', () => {
     const { form, watch, ids, turns } = watched(FIRST);
 
     form.innerHTML = SECOND;
-    watch.read(snapshotOf(document, ids));
+    watch.read(fieldsOf(document, ids));
     await settled();
 
     expect(turns()).toBe(1);
@@ -200,6 +212,20 @@ describe('what changes in a form and isn’t another page', () => {
     expect(turns()).toBe(0);
   });
 
+  it('a question added beside more of the site’s own fields than the form has', async () => {
+    const search = document.createElement('form');
+    search.innerHTML =
+      '<input aria-label="Search"><input aria-label="Town"><input aria-label="Team">';
+    document.body.append(search);
+    const { form, turns } = watched(`${SECOND}<button>Submit application</button>`);
+    search.innerHTML = '';
+
+    form.prepend(Object.assign(document.createElement('input'), { ariaLabel: 'Which one?' }));
+    await settled();
+
+    expect(turns()).toBe(0);
+  });
+
   it('a list opened, its choices drawn', async () => {
     const { form, turns } = watched(
       `${FIRST}<label for="where">Where?</label><input id="where" role="combobox" aria-controls="places">`,
@@ -209,6 +235,21 @@ describe('what changes in a form and isn’t another page', () => {
       'beforeend',
       '<ul id="places" role="listbox"><li role="option">Oslo</li><li role="option">Bergen</li></ul>',
     );
+    await settled();
+
+    expect(turns()).toBe(0);
+  });
+
+  it('a site’s own fields beside the form, come or gone', async () => {
+    const { turns } = watched(`${FIRST}<button>Submit application</button>`);
+    const search = document.createElement('form');
+    search.innerHTML = '<input aria-label="Search jobs"><input aria-label="Town">';
+
+    document.body.prepend(search);
+    await settled();
+    search.innerHTML = '<input aria-label="Search the site"><input aria-label="Team">';
+    await settled();
+    search.remove();
     await settled();
 
     expect(turns()).toBe(0);

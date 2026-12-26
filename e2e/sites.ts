@@ -34,6 +34,13 @@ export const GREENHOUSE: StandIn = {
   address: 'https://job-boards.greenhouse.io/practice-studio/jobs/4100',
 };
 
+/** The same employer's front page there: its jobs, with a search over them and no application. */
+export const GREENHOUSE_JOBS: StandIn = {
+  ...GREENHOUSE,
+  file: 'greenhouse/jobs.html',
+  address: 'https://job-boards.greenhouse.io/practice-studio',
+};
+
 /** Another posting on the same board, whose form has an education section as well. */
 export const GREENHOUSE_EDUCATION: StandIn = {
   ...GREENHOUSE,

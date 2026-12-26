@@ -301,6 +301,75 @@ describe('looking at the tab beside the panel', () => {
     });
   });
 
+  it('takes an employer’s list of jobs on a board for no application, whatever narrows it', async () => {
+    const LIST = 'https://job-boards.greenhouse.io/practice-studio';
+    const page = { frame: 'top', ...PAGE, fields: [question('Search'), question('Office')] };
+    const list = looking({ id: 7, url: LIST }, () => [{ ...page, address: LIST }]);
+    expect(await list.look).toEqual({ is: 'elsewhere', tabId: 7 });
+    // Its script can say no address, as the tab's own is known.
+    expect(await looking({ id: 7, url: LIST }, () => [page]).look).toEqual({
+      is: 'elsewhere',
+      tabId: 7,
+    });
+  });
+
+  it('says there’s no form beside a list of jobs a closed job’s page led to', async () => {
+    const LIST = 'https://job-boards.greenhouse.io/practice-studio?error=true';
+    const job = { title: 'Harbour Pilot', company: 'Practice Studio', address: APPLICATION };
+    const forgotten: number[] = [];
+    const page = { frame: 'top', ...PAGE, address: LIST, fields: [question('Search')] };
+    const look = lookBeside({
+      tabs: { query: () => Promise.resolve([{ id: 7, url: LIST, status: 'complete' }]) },
+      read: (_tabId, notTo) =>
+        notTo.length === 0 ? Promise.resolve(page) : Promise.reject(nobody()),
+      toAsk: () => Promise.resolve(false),
+      opened: {
+        of: () => Promise.resolve(job),
+        forget: (tabId) => {
+          forgotten.push(tabId);
+          return Promise.resolve();
+        },
+      },
+    });
+    expect(await look).toEqual({ is: 'opened', tabId: 7, job, hidden: false });
+    expect(forgotten).toEqual([]);
+  });
+
+  it('shows a posting with none of its fields, where all it has are the board’s own', async () => {
+    const POSTING = 'https://harbour-ferries.teamtailor.com/jobs/4100-fleet-planner';
+    const page = { frame: 'top', ...PAGE, address: POSTING };
+    const box = question('Email address without domain');
+    const posting = looking({ id: 7, url: POSTING }, () => [{ ...page, fields: [box] }]);
+    expect(await posting.look).toEqual({ is: 'application', tabId: 7, ...page, fields: [] });
+
+    // Its form opened in the posting's place, at the same address, beside that box.
+    const form = ['Name', 'Phone', 'Town'].map(question);
+    const fields = [...form, { ...box, apart: true as const }];
+    const opened = looking({ id: 7, url: POSTING }, () => [{ ...page, fields }]);
+    expect(await opened.look).toEqual({ is: 'application', tabId: 7, ...page, fields: form });
+
+    // The same of a page whose script says no address, by the tab's.
+    const unsaid = { frame: 'top', ...PAGE };
+    const bare = looking({ id: 7, url: POSTING }, () => [{ ...unsaid, fields: [box] }]);
+    expect(await bare.look).toMatchObject({ is: 'application', fields: [] });
+    const beside = looking({ id: 7, url: POSTING }, () => [{ ...unsaid, fields }]);
+    expect(await beside.look).toMatchObject({ is: 'application', fields: form });
+  });
+
+  it('takes for the form the frame with the most of an application’s own questions', async () => {
+    const FORM = 'https://harbour-ferries.recruitee.com/o/fleet-planner/c/new';
+    const filters = ['Search', 'Town', 'Team'].map((label) => ({
+      ...question(label),
+      apart: true as const,
+    }));
+    const form = { frame: 'form', ...PAGE, address: FORM, fields: [question('Name')] };
+    const { look } = looking({ id: 7 }, () => [
+      { frame: 'top', ...PAGE, address: FORM, fields: filters },
+      form,
+    ]);
+    expect(await look).toEqual({ is: 'application', tabId: 7, ...form });
+  });
+
   it('asks to be allowed beside a form on a site the person hasn’t allowed, as the icon’s press shows it', async () => {
     const EMPLOYER = 'https://careers.practice-studio.example/jobs/harbour-pilot/apply';
     const checked: number[] = [];
@@ -794,6 +863,20 @@ describe('the form in a tab, for a run', () => {
       { fillfree: 1, type: 'fillField', payload: { id: 'e1', fit }, to: 'this-frame' },
       { fillfree: 1, type: 'readChoices', payload: { id: 'e2' }, to: 'this-frame' },
     ]);
+  });
+
+  it('reads a board’s form without what’s beside it, as a look does', async () => {
+    const [name, search] = [question('Name'), { ...question('Search'), apart: true as const }];
+    const at = (address: string) =>
+      formIn(7, 'form', () =>
+        Promise.resolve({
+          ok: true,
+          value: { ...PAGE, frame: 'form', address, fields: [search, name] },
+        }),
+      );
+
+    expect(await at(APPLICATION).read()).toEqual([name]);
+    expect(await at('https://careers.example/jobs/1').read()).toEqual([search, name]);
   });
 
   it('reads and presses the form’s add buttons through its frame’s script', async () => {

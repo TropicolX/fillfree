@@ -9,6 +9,7 @@ import type { Field } from '../../page/snapshot/fields';
 import { isApplicationPage, isAskFirstPage, takesPageScript } from '../../permissions/hosts';
 import { formToAllowIn, isToAsk, putPageScriptIn } from './page-script';
 import type { OpenedFor, OpenedTabs } from '../opened-for';
+import { isBarePosting, isJobList, ownFields } from './own-fields';
 import type { RingLine } from './rings';
 
 /*
@@ -138,7 +139,7 @@ export function formIn(
   return {
     // A run's or an answer's read says no time: only the panel's looks move what a form's turn
     // is measured from. A page that turned while a run read it is still told.
-    read: async () => (await send('readPage', {})).fields,
+    read: async () => ownFields(await send('readPage', {})),
     fill: (id, fit, over) =>
       send('fillField', { id, fit, ...(over === undefined ? {} : { over }) }),
     choices: async (id) => (await send('readChoices', { id })).options,
@@ -276,10 +277,11 @@ export async function lookBeside({
   const jobHere = async () => {
     // Not knowing the job is no reason to say nothing of the page.
     const kept = await opened?.of(tabId).catch(() => undefined);
-    // The tab can have gone on to another job before the first was read.
+    // The tab can have gone on to another job before the first was read. An employer's list of
+    // jobs is no other: a closed job's address leads there.
     const going = url === undefined ? undefined : postingAt(url);
     const theirs = kept === undefined ? undefined : postingAt(kept.address);
-    const another = going !== undefined && theirs !== undefined && !sameJob(going, theirs);
+    const another = going?.job !== undefined && theirs !== undefined && !sameJob(going, theirs);
     return another ? undefined : kept;
   };
   const noForm = async (): Promise<Beside> => {
@@ -293,7 +295,10 @@ export async function lookBeside({
   const asks = itsOwnPage ? tries : Math.min(tries, 2);
   let putTried = false;
   for (let attempt = 1; ; attempt++) {
-    const form = formOf(await readFrames(tab.id, read, at));
+    const frames = await readFrames(tab.id, read, at);
+    const form = formOf(
+      frames.map((each) => ({ ...each, fields: ownFields({ address: url, ...each }) })),
+    );
     // One the tab gave no address for as it was looked at, which turned out to be such a page, is
     // asked about as it would have been, not shown as an application.
     const where = form?.address;
@@ -301,11 +306,13 @@ export async function lookBeside({
       return { is: 'ask', tabId: tab.id, page: pageOf(where) };
     }
     // A page of an allowed site with no form on it is no application, as it was before fillfree's
-    // script went in: the script there tells the panel when a form comes. A board's page with
-    // none is its application, which says to open the form.
+    // script went in: the script there tells the panel when a form comes. Nor is a board's list of
+    // an employer's jobs. A board's page of one job is its application, form or none, which says to
+    // open the form.
     if (form?.fields.length === 0 && takesPageScript(form.address ?? '')) {
       return noForm();
     }
+    if (form !== undefined && isJobList({ address: url, ...form })) return noForm();
     if (form !== undefined) {
       // A form whose buttons can't be read is still read and filled; it just adds nothing.
       const buttons = await adds(tab.id, form.frame).catch(() => []);
@@ -318,6 +325,7 @@ export async function lookBeside({
         tabId: tab.id,
         ...(url === undefined ? {} : { address: url }),
         ...form,
+        ...(isBarePosting({ address: url, ...form }) ? { fields: [] } : {}),
         ...(buttons.length === 0 ? {} : { adds: buttons }),
       };
     }

@@ -7,12 +7,13 @@ import { attach, fill } from './fill/fill';
 import { listChoices, lookUp } from './fill/lists';
 import { tick } from './fill/tick';
 import { addsOf, pressAdd } from './fill/adds';
-import { actionsOf, besideTheApplication, pressAction, scrollPage } from './fill/actions';
+import { actionsOf, pressAction, scrollPage } from './fill/actions';
 import { blockerOf, sentOf } from './fill/handovers';
 import { isLinkedIn } from './layer/layer';
 import { postingOn } from './posting/read';
 import { personOn } from './person/linkedin-person';
 import type { Marks } from './layer/marks';
+import { fieldsOf } from './read';
 import { snapshotOf, type Field } from './snapshot/fields';
 import type { ElementIds } from './snapshot/ids';
 
@@ -61,13 +62,7 @@ export function pageHandlers(
 ): Handlers<typeof PageContract> {
   return {
     readPage: ({ at }) => {
-      const beside = besideTheApplication(page);
-      const fields = snapshotOf(page, ids).map((field) => {
-        const control = ids.elementOf(field.id);
-        return control !== undefined && beside(control)
-          ? { ...field, apart: true as const }
-          : field;
-      });
+      const fields = fieldsOf(page, ids);
       onRead(fields, at);
       return { frame, title: page.title, fields, address: page.location.href };
     },

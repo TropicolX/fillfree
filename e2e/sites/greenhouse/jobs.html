@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Jobs at Practice Studio</title>
+    <!--
+      A stand-in for an employer's front page on job-boards.greenhouse.io, written from scratch for
+      fillfree's tests: its jobs, with a search and a list of offices to narrow them by, as the real
+      board has, and no application. The employer and the jobs are made up, and so are the words and
+      styles. Tests serve it under the real hostname; nothing reaches the real site.
+    -->
+    <style>
+      body {
+        max-width: 760px;
+        margin: 32px auto;
+        padding: 0 16px;
+        color: #1c1f24;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+      }
+      label {
+        display: block;
+        margin: 12px 0;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Current openings at Practice Studio</h1>
+      <label>Search <input type="text" /></label>
+      <label>
+        Office
+        <select>
+          <option>All offices</option>
+          <option>Portland, OR</option>
+          <option>Ystad, Sweden</option>
+        </select>
+      </label>
+      <h2>2 jobs</h2>
+      <ul>
+        <li><a href="/practice-studio/jobs/4100">Harbour Pilot</a></li>
+        <li><a href="/practice-studio/jobs/4200">Ferry Scheduler</a></li>
+      </ul>
+    </main>
+  </body>
+</html>
