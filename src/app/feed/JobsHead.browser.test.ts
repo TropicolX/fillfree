@@ -1,4 +1,5 @@
-import { createElement } from 'react';
+import { createElement, type ReactNode } from 'react';
+import { Button } from 'react-aria-components';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
@@ -78,7 +79,7 @@ async function show(
   fit: FitInUse | undefined,
   week?: Week,
   since?: SinceWords,
-  countries?: string,
+  countries?: ReactNode,
 ) {
   const scores = fit && new FitScores(fit.of, postingsOf(kept));
   await scores?.askAll(jobs);
@@ -203,6 +204,33 @@ describe('the Jobs page’s head', () => {
       .toHaveTextContent(
         'Jobs1 job found.In Norway. It has no posting to read, so it isn’t scored yet.',
       );
+  });
+
+  it('starts no line with the comma or stop after the countries, however wide it is', async () => {
+    const button = createElement(Button, null, 'Germany and the United States');
+    /** Its lines' tops: where the countries end, and the mark after them. */
+    const ends = () => {
+      const countries = head().getByRole('button').element();
+      const mark = countries.closest('p')?.querySelector('span:has(button)')?.lastChild;
+      if (!mark) throw new Error('Nothing is after them.');
+      const range = document.createRange();
+      range.selectNodeContents(mark);
+      const { bottom } = range.getBoundingClientRect();
+      return { countries: countries.getBoundingClientRect().bottom, mark: bottom };
+    };
+    for (const jobs of [[job(1)], [{ ...job(2), onBoard: true }]]) {
+      await show(jobs, {}, undefined, undefined, undefined, button);
+      await expect.element(head().getByRole('button')).toBeVisible();
+      const host = document.body.lastElementChild;
+      if (!(host instanceof HTMLElement)) throw new Error('It isn’t drawn.');
+      for (let width = 300; width <= 700; width += 4) {
+        host.style.width = `${String(width)}px`;
+        const { countries, mark } = ends();
+        expect(Math.abs(countries - mark)).toBeLessThan(8);
+      }
+      root?.unmount();
+      host.remove();
+    }
   });
 
   it('says how many were found, and to add a resume, with no profile to measure', async () => {
