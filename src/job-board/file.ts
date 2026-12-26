@@ -3,7 +3,7 @@ import type { DegreeLevel } from '../engine/degrees';
 import { Employer } from '../feed/employer-board';
 import { PER, type Pay } from '../jobs/facts';
 import { keyOf, titleWords, wordsOf, type PostingAsks, type Term } from '../jobs/fit/asks';
-import type { BoardJob, EmployerJobs, Region } from './job';
+import { REGISTERS, type BoardJob, type EmployerJobs, type Licences, type Region } from './job';
 
 /*
  * The job board's jobs as a file: written by the collector, and read by the extension. A country
@@ -69,7 +69,9 @@ type Row = z.infer<typeof Row>;
 
 export const BoardFile = z.object({
   version: z.literal(LAYOUT),
-  employers: z.array(Employer),
+  employers: z.array(
+    Employer.extend({ licensed: z.partialRecord(z.enum(REGISTERS), z.string()).optional() }),
+  ),
   /** Every term's words, as postings write them. */
   words: z.array(z.string()),
   jobs: z.array(Row),
@@ -169,7 +171,16 @@ export interface FiledJob extends Omit<BoardJob, 'asks'> {
   employer: Employer;
   /** The fewest years its posting asks for, where it says. */
   years?: number;
+  /** Its employer's entry on the register of licensed sponsors in each of its countries. */
+  licensed?: Licences;
   at: number;
+}
+
+/** An employer's licences in some countries: none is said of a job where it has no use. */
+function licencesIn(licences: Licences | undefined, countries: readonly string[]) {
+  const there = REGISTERS.filter((one) => licences?.[one] !== undefined && countries.includes(one));
+  if (there.length === 0) return undefined;
+  return Object.fromEntries(there.map((one) => [one, licences?.[one]])) as Licences;
 }
 
 /** A file's jobs, in its order. */
@@ -182,6 +193,8 @@ export function jobsIn({ employers, jobs }: BoardFile): FiledJob[] {
     const workplace = WORKPLACES[work - 1];
     const pay = paid === 0 ? undefined : payOf(paid);
     const visa = VISAS[visas - 1];
+    const within = spaced(countries);
+    const licensed = licencesIn(employer.licensed, within);
     return [
       {
         employer,
@@ -189,7 +202,7 @@ export function jobsIn({ employers, jobs }: BoardFile): FiledJob[] {
         job,
         title,
         places: typeof places === 'string' ? (places === '' ? [] : [places]) : places,
-        countries: spaced(countries),
+        countries: within,
         regions: spaced(regions) as Region[],
         remote: remote === 1,
         ...(posted > 0 && { postedAt: posted * HOUR }),
@@ -199,6 +212,7 @@ export function jobsIn({ employers, jobs }: BoardFile): FiledJob[] {
         ...(visa !== undefined && { visa }),
         ...(moves === 1 && { relocation: true as const }),
         ...(years > 0 && { years: years - 1 }),
+        ...(licensed !== undefined && { licensed }),
       },
     ];
   });

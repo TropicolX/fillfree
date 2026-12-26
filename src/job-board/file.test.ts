@@ -74,6 +74,22 @@ describe('a file of the board’s jobs', () => {
     ]);
   });
 
+  it('says its employer is licensed to sponsor only of a job in that country', () => {
+    const employer = {
+      ...NORTHWIND,
+      licensed: { GB: 'Northwind Freight UK Ltd', NL: 'Northwind Freight B.V.' },
+    };
+    const within = (...countries: string[]) => ({ ...PLAIN, countries });
+    const jobs = [within('SE', 'GB'), within('GB', 'NL'), within('SE'), within()];
+    expect(through([{ employer, jobs }]).map(({ licensed }) => licensed)).toEqual([
+      { GB: 'Northwind Freight UK Ltd' },
+      employer.licensed,
+      undefined,
+      undefined,
+    ]);
+    expect(alone(within('GB'))[0]).not.toHaveProperty('licensed');
+  });
+
   it.each<[string, Partial<BoardJob>]>([
     ['refuses a visa', { visa: 'no' }],
     ['is one place alone', { places: ['Ystad'] }],

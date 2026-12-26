@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { Employer } from '../feed/employer-board';
 import { employerBoard } from '../feed/employer-board';
 import type { Job } from '../jobs/job';
 import { asksOf } from '../jobs/fit/asks';
 import { packed } from './file';
-import type { BoardJob } from './job';
+import type { BoardEmployer, BoardJob } from './job';
 import { isOnBoard, listedOnBoard, newestFirst } from './listed';
 
 const NORTHWIND = { board: 'ashby' as const, name: 'northwind', company: 'Northwind Freight' };
@@ -19,7 +18,8 @@ const job = (id: string, over: Partial<BoardJob> = {}): BoardJob => ({
   remote: false,
   ...over,
 });
-const fileOf = (jobs: BoardJob[], employer: Employer = NORTHWIND) => packed([{ employer, jobs }]);
+const fileOf = (jobs: BoardJob[], employer: BoardEmployer = NORTHWIND) =>
+  packed([{ employer, jobs }]);
 const kept = (id: string, ...listed: string[]) => ({ id, createdAt: 0, listed }) as unknown as Job;
 
 describe('the board’s jobs on the Jobs page', () => {
@@ -78,7 +78,18 @@ describe('the board’s jobs on the Jobs page', () => {
     for (const key of ['postedAt', 'workplace', 'pay', 'foundAt']) {
       expect(jobs[1]).not.toHaveProperty(key);
     }
-    expect(jobs[1]?.said).toEqual({ countries: [], regions: [], remote: false });
+    expect(jobs[1]?.said).toStrictEqual({ countries: [], regions: [], remote: false });
+  });
+
+  it('say whose employer is licensed to sponsor, a kept one’s too', () => {
+    const licensed = { GB: 'Northwind Freight UK Ltd' };
+    const inUk = [job('1', { countries: ['GB'] }), job('2', { countries: ['GB'] }), job('3')];
+    const { jobs, kept: mine } = listedOnBoard(
+      [fileOf(inUk, { ...NORTHWIND, licensed })],
+      [kept('mine', 'ashby|northwind/2')],
+    );
+    expect(jobs.map(({ said }) => said.licensed)).toEqual([licensed, undefined]);
+    expect(mine.map(({ said }) => said?.licensed)).toEqual([licensed]);
   });
 
   it('are each there once: not again from another country’s file, nor where it’s kept already', () => {
@@ -105,7 +116,12 @@ describe('the board’s jobs on the Jobs page', () => {
   });
 
   it('go by the names the feed gives a job from the same board', async () => {
-    const employer: Employer = { board: 'lever', name: 'harbour', company: 'Harbour', eu: true };
+    const employer: BoardEmployer = {
+      board: 'lever',
+      name: 'harbour',
+      company: 'Harbour',
+      eu: true,
+    };
     const [board] = listedOnBoard([fileOf([job('a-1')], employer)], []).jobs;
     const answer = [{ id: 'a-1', text: 'Software Engineer', categories: {}, hostedUrl: '' }];
     const [feed] = await employerBoard(employer).jobs(() => Promise.resolve(Response.json(answer)));

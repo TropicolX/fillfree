@@ -19,11 +19,11 @@ export type Changes = z.infer<typeof Changes>;
 /** All a file says of each of its jobs, in words that mean the same in another file. */
 const saidIn = ({ employers, words, jobs }: BoardFile): string[] =>
   jobs.map(([at, ...row]) => {
-    const { board, name, company, eu } = employers[at] ?? {};
+    const { board, name, company, eu, licensed } = employers[at] ?? {};
     const terms = row.pop();
     const said =
       Array.isArray(terms) && terms.map((one, of) => (of % 2 === 0 ? words[Number(one)] : one));
-    return JSON.stringify([board, name, company, eu, ...row, said]);
+    return JSON.stringify([board, name, company, eu, licensed, ...row, said]);
   });
 
 /**
