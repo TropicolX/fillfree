@@ -45,9 +45,11 @@ export class JobsRepository extends EntityRepository<Job, JobInput> {
    * there; or gives the job it's kept as already, by the rules above.
    */
   keepFromBoard(job: Job): Promise<Job> {
-    const { source, sourceId, title, company, place, listing, postedAt, workplace, pay } = job;
+    const { source, sourceId, title, company, place, countries, listing } = job;
+    const { postedAt, workplace, pay } = job;
     const said = {
       ...{ source, sourceId, title, company, place, listing },
+      ...(countries !== undefined && { countries }),
       ...(postedAt !== undefined && { postedAt }),
       ...(workplace !== undefined && { workplace }),
       ...(pay !== undefined && { pay }),
