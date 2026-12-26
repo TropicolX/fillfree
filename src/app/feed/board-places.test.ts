@@ -188,6 +188,22 @@ describe('a country a search names that isn’t one of theirs', () => {
     expect(add('Sweden or Germany', ['SE'])?.ids).toEqual(['DE']);
   });
 
+  it('is each one of a part of the world, those with the most jobs by name', () => {
+    expect(add('Europe', ['PL'])).toEqual({
+      ids: ['GB', 'DE', 'FR', 'SE'],
+      title: 'The United Kingdom, Germany and 2 more aren’t among the countries you chose.',
+      has: 'Each has software jobs.',
+      add: 'Add them',
+    });
+    // As they were typed, where each is named.
+    expect(add('Sweden, Poland, Germany', ['GB'])?.ids).toEqual(['SE', 'PL', 'DE']);
+    expect(add('Nordics', ['GB'])?.add).toBe('Add Sweden');
+    expect(add('Canada or Oceania', ['AU'])?.ids).toEqual(['CA', 'NZ']);
+    expect(add('Asia', ['IN'])).toBeUndefined();
+    // Its jobs come whichever country is theirs.
+    expect(add('Worldwide', ['IN'])).toBeUndefined();
+  });
+
   it('is offered for the one a remote job is to be done from too', () => {
     const from = countriesAsked({ where: 'Kiel', work: 'remote', from: 'DE' });
     expect(placesToAdd(from, ['SE'], INDEX)?.ids).toEqual(['DE']);

@@ -30,3 +30,11 @@ export const regionsIn = (place: string): Region[] => all(REGIONS, place);
 
 /** The countries of the smaller parts of the world a place names. */
 export const groupsIn = (place: string): string[] => all(GROUPS, place).flat();
+
+/** What the words are the whole name of, of what each pattern says. */
+const whole = <T>(patterns: readonly (readonly [RegExp, T])[], name: string): T | undefined =>
+  patterns.find(([pattern]) => pattern.exec(name)?.[0].length === name.length)?.[1];
+
+/** The part of the world a name is, or the countries it is the smaller ones' name for. */
+export const regionNamed = (name: string): Region | undefined => whole(REGIONS, name);
+export const groupNamed = (name: string): readonly string[] | undefined => whole(GROUPS, name);

@@ -40,6 +40,7 @@ describe('what “Where” asks for', () => {
   it('reads a part of a country as that, and names no other country in it', () => {
     expect(placeAsked('leeds, England')).toEqual({
       countries: [{ code: 'GB', words: ['england'], part: true }],
+      parts: [],
       words: ['leeds'],
     });
     expect(placeAsked('Northern Ireland').countries).toEqual([
@@ -50,8 +51,34 @@ describe('what “Where” asks for', () => {
     ]);
   });
 
+  it('reads a part of the world as its countries, “in” and “the” before it as no place’s', () => {
+    const part = (where: string) => {
+      const { countries, parts, words } = placeAsked(where);
+      expect([countries, words]).toEqual([[], []]);
+      return parts.map((each) => [...each.countries].join(' '));
+    };
+    expect(part('Asia')).toEqual([
+      'BD BN BT CN HK ID IN JP KH KR LA LK MM MN MO MV MY NP PH PK SG TH TL TW VN',
+    ]);
+    expect(part('the european union')).toEqual(part('EU'));
+    expect(part('Asia Pacific')).toEqual(part('apac'));
+    expect(part('middle east or asia')).toEqual([...part('Middle East'), ...part('Asia')]);
+    expect(part('anywhere')).toEqual(['']);
+    expect(part('worldwide')).toEqual(['']);
+
+    expect(read('the Nordics')).toEqual([['SE', 'NO', 'DK', 'FI'], []]);
+    expect(read('Benelux and Germany')).toEqual([['BE', 'NL', 'LU', 'DE'], []]);
+    expect(read('remote in Germany')).toEqual([['DE'], ['remote']]);
+    expect(read('South Africa')).toEqual([['ZA'], []]);
+    // One whose name only has it isn't it.
+    expect(placeAsked('European').parts).toHaveLength(1);
+    expect(placeAsked('Europea')).toEqual({ countries: [], parts: [], words: ['europea'] });
+    expect(placeAsked('New Europe').parts).toEqual([]);
+  });
+
   it('leaves a name still being typed as its words', () => {
     expect(read('united k')).toEqual([[], ['united', 'k']]);
+    expect(read('in')).toEqual([[], ['in']]);
     expect(read('united kingdom')).toEqual([['GB'], []]);
   });
 });

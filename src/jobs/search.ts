@@ -5,7 +5,7 @@ import { Workplace, type Pay } from './facts';
 import type { BoardFacts } from '../job-board/job';
 import type { ListedJob } from '../job-board/listed';
 import type { Job } from './job';
-import { isIn, isOpenTo, placeAsked } from './place-asked';
+import { countriesNamed, isIn, isInPart, isOpenTo, placeAsked } from './place-asked';
 
 /*
  * The Jobs page's search (SPEC 4.3): what each field and filter finds, and the page's address
@@ -175,7 +175,8 @@ export function finder(search: JobSearch, now: number): (job: ListedJob) => bool
   const where = placeAsked(search.where ?? '');
   const remote = where.words.includes('remote');
   const place = where.words.filter((word) => word !== 'remote');
-  const { countries } = where;
+  const { countries, parts } = where;
+  const named = countries.length + parts.length > 0;
   const since =
     search.posted === undefined ? undefined : now - POSTED[search.posted] * 24 * 60 * 60 * 1000;
   const { work, from, levels, moving, pay, foundOn } = search;
@@ -183,7 +184,11 @@ export function finder(search: JobSearch, now: number): (job: ListedJob) => bool
   return (job) => {
     const known = readOf(job);
     if (!starts(role, known.role) || !starts(place, known.place)) return false;
-    if (countries.length > 0 && !countries.some((one) => isIn(job, known.place, one))) return false;
+    const isThere =
+      !named ||
+      countries.some((one) => isIn(job, known.place, one)) ||
+      parts.some((part) => isInPart(job, known.place, part));
+    if (!isThere) return false;
     if ((remote || work === 'remote') && !known.remote) return false;
     if (work !== undefined && work !== 'remote' && known.working !== work) return false;
     if (from !== undefined && !isOpenTo(job, from)) return false;
@@ -213,9 +218,12 @@ export const matches = (job: ListedJob, search: JobSearch, now: number): boolean
 /** Whether anything is asked for: words of only spaces aren't. */
 export const isSet = (search: JobSearch): boolean => searchQuery(search).toString() !== '';
 
-/** The countries a search names, by their codes: in "Where", and the one it's remote from. */
+/**
+ * The countries a search names, by their codes: in "Where", those of a part of the world named there
+ * too, and the one it's remote from.
+ */
 export const countriesAsked = ({ where = '', from }: JobSearch): string[] => [
-  ...placeAsked(where).countries.map(({ code }) => code),
+  ...countriesNamed(placeAsked(where)),
   ...(from === undefined ? [] : [from]),
 ];
 

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { Region, Where } from './job';
+import { regionNamed } from './regions';
 
 /*
  * The job board's files, one for each place its jobs are in: a country by its code, a part of the
@@ -31,25 +32,43 @@ const AFRICA =
   'AO BF BI BJ BW CD CF CG CI CM CV DJ DZ EG EH ER ET GA GH GM GN GQ GW KE KM LR LS LY MA MG ML ' +
   'MR MU MW MZ NA NE NG RE RW SC SD SH SL SN SO SS ST SZ TD TG TN TZ UG YT ZA ZM ZW';
 const MIDDLE_EAST = 'AE BH IL IQ IR JO KW LB OM PS QA SA SY YE';
+const SOUTH_AMERICA = 'AR BO BR CL CO EC GF GY PE PY SR UY VE';
+const LATAM = `${SOUTH_AMERICA} BZ CR CU DO GT HN HT MX NI PA PR SV`;
+const ASIA = 'BD BN BT CN HK ID IN JP KH KR LA LK MM MN MO MV MY NP PH PK SG TH TL TW VN';
+const OCEANIA = 'AU FJ GU KI NC NZ PF PG PW SB TO VU WS';
 const TAKES_IN: Readonly<Record<Exclude<Region, 'anywhere'>, ReadonlySet<string>>> = {
   EU: new Set(EU.split(' ')),
   europe: new Set(EUROPE.split(' ')),
   emea: new Set(`${EUROPE} ${AFRICA} ${MIDDLE_EAST}`.split(' ')),
   africa: new Set(AFRICA.split(' ')),
-  latam: new Set(
-    'AR BO BR BZ CL CO CR CU DO EC GF GT GY HN HT MX NI PA PE PR PY SR SV UY VE'.split(' '),
-  ),
-  apac: new Set(
-    (
-      'AU BD BN BT CN FJ GU HK ID IN JP KH KI KR LA LK MM MN MO MV MY NC NP NZ PF PG PH PK PW SB ' +
-      'SG TH TL TO TW VN VU WS'
-    ).split(' '),
-  ),
+  latam: new Set(LATAM.split(' ')),
+  apac: new Set(`${ASIA} ${OCEANIA}`.split(' ')),
+};
+
+/** Parts no job is kept by, by the name someone asks for one: Australia is in APAC, but not Asia. */
+const ALSO_NAMED: Readonly<Record<string, ReadonlySet<string>>> = {
+  asia: new Set(ASIA.split(' ')),
+  oceania: new Set(OCEANIA.split(' ')),
+  'south america': new Set(SOUTH_AMERICA.split(' ')),
+  americas: new Set(`US CA ${LATAM}`.split(' ')),
+  'middle east': new Set(MIDDLE_EAST.split(' ')),
 };
 
 /** Whether a part of the world has a country in it. */
 export const takesIn = (region: Region, country: string): boolean =>
   region === 'anywhere' || TAKES_IN[region].has(country);
+
+/**
+ * The countries of a part of the world, by its name: none for anywhere, which is no one part of it,
+ * and nothing for any other words.
+ */
+export function partNamed(name: string): ReadonlySet<string> | undefined {
+  const plain = name.toLowerCase();
+  if (Object.hasOwn(ALSO_NAMED, plain)) return ALSO_NAMED[plain];
+  const region = plain === 'anywhere' ? plain : regionNamed(plain);
+  if (region === undefined) return undefined;
+  return region === 'anywhere' ? new Set() : TAKES_IN[region];
+}
 
 /**
  * The places whose files someone who'd work in these ones has: theirs, and each part of the world
