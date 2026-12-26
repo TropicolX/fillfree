@@ -135,10 +135,11 @@ export class FitScores {
     for (const job of wanted) {
       const parts = postings.get(job.id)?.parts ?? [];
       const asks = () => (parts.length === 0 ? this.board?.asks(job.id) : asksOf(job, parts));
-      const before = parts.length === 0 ? worked?.get(job.id) : undefined;
-      const scored = before ?? this.scoredBy(asks);
+      // One with a posting here is worked out from that, which can change without the files.
+      const inFile = parts.length === 0 ? worked : undefined;
+      const scored = inFile?.get(job.id) ?? this.scoredBy(asks);
       this.scores.set(job.id, scored);
-      if (parts.length === 0) worked?.set(job.id, scored);
+      inFile?.set(job.id, scored);
       this.pending.delete(job.id);
     }
     return true;

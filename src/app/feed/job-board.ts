@@ -1,6 +1,5 @@
 import { partsHere, postingMarkup } from '../../boards/description';
 import { postingAt } from '../../boards/posting';
-import type { BoardFile } from '../../job-board/file';
 import { boardFile, boardIndex, type PlaceFile } from '../../job-board/kept';
 import { isOnBoard, listedOnBoard, newestFirst } from '../../job-board/listed';
 import { placesFor, type BoardIndex } from '../../job-board/places';
@@ -134,11 +133,8 @@ export function jobBoard(
   const keepPosting = postingKeeper(db, (pieces) => Promise.resolve(partsHere(pieces)));
   /** The files last read, by place, as the page is opened again far more often than they change. */
   let here = new Map<string, PlaceFile>();
-  /** What the jobs in the files listed last ask, and their fits as worked out since, by whose. */
-  let listed: { files: readonly (BoardFile | undefined)[]; asks: BoardAsks } = {
-    files: [],
-    asks: () => undefined,
-  };
+  /** What the jobs listed last ask, in the files they were in, and their fits worked out since. */
+  let listed: { of: string; asks: BoardAsks } = { of: '', asks: () => undefined };
   let worked: { fit: FitOf; fits: Map<string, Scored> } | undefined;
   /** A place's file, and whether it's come: one that can't be read is asked for another day. */
   const fileOf = async (place: string) => {
@@ -156,7 +152,8 @@ export function jobBoard(
     here = new Map(read.flatMap(({ place, file }) => (file === undefined ? [] : [[place, file]])));
     const coming = new Set(read.filter(({ came }) => !came).map(({ place }) => place));
     const files = read.map(({ file }) => file?.file);
-    return { ...listedOnBoard(files, kept), files, coming };
+    const of = read.map(({ place, file }) => `${place} ${file?.of ?? ''}`).join(', ');
+    return { ...listedOnBoard(files, kept), of, coming };
   };
   const offer = async () => {
     try {
@@ -185,12 +182,9 @@ export function jobBoard(
         settings.get('boardSeenAt'),
       ]);
       const places = chosen ?? [];
-      const { jobs: onBoard, unlisted, asks, files, coming } = await board(places, kept);
-      const same =
-        files.length === listed.files.length &&
-        files.every((file, at) => file === listed.files[at]);
-      if (!same) {
-        listed = { files, asks };
+      const { jobs: onBoard, unlisted, asks, of, coming } = await board(places, kept);
+      if (of !== listed.of) {
+        listed = { of, asks };
         worked = undefined;
       }
       return {
