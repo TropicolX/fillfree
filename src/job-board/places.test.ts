@@ -14,6 +14,7 @@ describe('the places whose files come with the countries chosen', () => {
     ['the United States', ['US'], ['US', 'anywhere']],
     ['nowhere said', ['unsaid'], ['unsaid']],
     ['nowhere', [], []],
+    ['everywhere, whose one file has them all', ['everywhere'], ['everywhere']],
   ])('are theirs and the wider ones that take them in: %s', (_, chosen, places) => {
     expect(placesFor(chosen)).toEqual(places);
   });

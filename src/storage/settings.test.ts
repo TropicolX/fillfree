@@ -99,6 +99,14 @@ describe('SettingsRepository', () => {
     });
   });
 
+  it('keeps the places whose jobs they see: countries, nowhere said, or everywhere', async () => {
+    for (const places of [['SE', 'unsaid'], ['everywhere'], []]) {
+      await settings.set('boardPlaces', places);
+      expect(await settings.get('boardPlaces')).toEqual(places);
+    }
+    await expect(settings.set('boardPlaces', ['somewhere'])).rejects.toBeInstanceOf(ZodError);
+  });
+
   it('keeps what they chose of how fillfree writes as them, a trait at a time', async () => {
     await settings.set('voiceChosen', { spelling: 'american', self: 'we' });
     await settings.set('writingPolish', 'close');

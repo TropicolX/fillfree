@@ -108,6 +108,46 @@ describe('the list of countries', () => {
       .toBeVisible();
   });
 
+  it('takes everywhere in place of the countries, and gives them back', async () => {
+    root.unmount();
+    document.body.innerHTML = '';
+    await open({
+      ...INDEX,
+      places: { ...INDEX.places, everywhere: { jobs: 25_000, file: 'all' } },
+    });
+    const ticked = () =>
+      page
+        .getByRole('option', { selected: true })
+        .elements()
+        .map((option) => option.textContent);
+    expect(found()[0]).toBe('Everywhere25,000 jobs');
+    expect(ticked()).toEqual(['Sweden260 jobs']);
+    const countries = page.getByText('Remote jobs open to the ones you tick come too.');
+    await expect.element(countries).toBeVisible();
+
+    const everywhere = page.getByRole('option', { name: /^Everywhere/ });
+    await everywhere.click();
+    expect(ticked()).toEqual(['Everywhere25,000 jobs']);
+    await expect
+      .element(page.getByText('Every country’s jobs, and new countries as they come.'))
+      .toBeVisible();
+
+    // A press of it by mistake costs none of what they'd ticked.
+    await everywhere.click();
+    expect(ticked()).toEqual(['Sweden260 jobs']);
+    await expect.element(countries).toBeVisible();
+
+    // A country pressed instead takes its place.
+    await everywhere.click();
+    await page.getByRole('option', { name: /^Germany/ }).click();
+    expect(ticked()).toEqual(['Germany1,140 jobs']);
+
+    await everywhere.click();
+    await page.getByRole('button', { name: 'Done' }).click();
+    await expect.element(find()).not.toBeInTheDocument();
+    expect(chose).toEqual([['everywhere']]);
+  });
+
   it('is what they ticked, by the keyboard too, however it’s closed', async () => {
     await userEvent.keyboard('united k{Enter}');
     // One just ticked stays where it is in the list.

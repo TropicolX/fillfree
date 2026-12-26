@@ -52,6 +52,7 @@ const TAKES_IN: Readonly<Record<Exclude<Region, 'anywhere'>, ReadonlySet<string>
  * that takes in one of their countries, whose jobs name no country and are open to it.
  */
 export function placesFor(chosen: readonly string[]): string[] {
+  if (chosen.includes(EVERYWHERE)) return [EVERYWHERE];
   const countries = chosen.filter((place) => place !== NOWHERE_SAID);
   if (countries.length === 0) return [...chosen];
   const wider = (Object.keys(TAKES_IN) as (keyof typeof TAKES_IN)[]).filter((region) =>
