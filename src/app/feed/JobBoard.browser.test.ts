@@ -647,11 +647,17 @@ describe('the countries their jobs are in, on the Jobs page', () => {
     expect(await settings.get('boardPlaces')).toEqual(['DE']);
   });
 
-  it('is asked again where what they chose couldn’t be kept', async () => {
+  it('waits from the press, and is asked again where what they chose couldn’t be kept', async () => {
     await kept(2000, { SE: [job('1')] });
     await settings.set('workIn', ['SE']);
-    show({ choose: () => Promise.reject(new Error('Full.')) });
+    let refuse: ((reason: Error) => void) | undefined;
+    const keeping = new Promise<void>((_, reject) => {
+      refuse = reject;
+    });
+    show({ choose: () => keeping });
     await shown().click();
+    await expect.element(card().getByRole('button', { name: 'Getting the jobs…' })).toBeVisible();
+    refuse?.(new Error('Full.'));
     await expect.element(page.getByText(/Code E10[0-9]/)).toBeVisible();
     await expect.element(shown()).toBeEnabled();
   });
