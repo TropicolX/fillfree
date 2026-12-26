@@ -3,7 +3,7 @@ import { yearsWith } from '../../engine/years';
 import type { Profile } from '../../profiles/profile';
 import { keyOf, wordsOf, type PostingAsks, type Term } from './asks';
 import { languageOf } from './language';
-import { languageNamed } from './words';
+import { languageNamed, languagesNamed } from './words';
 
 /*
  * A job's fit against a profile: a number from 0 to 100, what fits, what it asks for that the
@@ -144,7 +144,8 @@ export function fitter({ profile, wants, now }: FitAgainst) {
     .filter((level) => level !== undefined)
     .map((level) => DEGREES.indexOf(level));
   // One they wrote their profile in is theirs too, where they don't list it.
-  const spoken = [...profile.languages.map(({ name }) => name), languageOf(texts.join('\n')) ?? ''];
+  const listed = profile.languages.flatMap(({ name }) => [name, ...languagesNamed(name)]);
+  const spoken = [...listed, languageOf(texts.join('\n')) ?? ''];
   const languageKey = (name: string) => keyOf(wordsOf(languageNamed(name)));
   const languages = new Set(spoken.map(languageKey));
   /**

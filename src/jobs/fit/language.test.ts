@@ -10,6 +10,8 @@ const POSTINGS = {
     'Vous planifiez les routes des ferries et suivez la météo en mer avec une petite équipe. Nous sommes au port et travaillons avec les pilotes.',
   Dutch:
     'Je plant de routes van de veerboten en volgt het weer op zee. Wij zijn een klein team en werken met de loodsen aan de haven.',
+  Afrikaans:
+    'Jy beplan die roetes van die veerbote en volg die weer op see. Ons is ’n klein span wat met die loodse werk, en jy hou daarvan om by ander te leer, ook as die see rof is.',
   Swedish:
     'Du planerar färjornas rutter och följer vädret till havs. Vi är ett litet team som arbetar med lotsarna och hamnen, och du trivs med att lära dig.',
   Norwegian:
@@ -50,6 +52,8 @@ const POSTINGS = {
     'Planuoji keltų maršrutus ir stebi orus jūroje. Mes esame maža komanda, dirbame su locmanais ir ieškome žmogaus, kuris nori mokytis iš kitų, ar tai uoste, ar jūroje, iki vasaros ir už jos.',
   Indonesian:
     'Anda merencanakan rute feri dan memantau cuaca di laut. Kami adalah tim kecil yang bekerja dengan para pandu di pelabuhan, dan mencari orang yang mau belajar dari orang lain.',
+  Malay:
+    'Anda merancang laluan feri dan memantau cuaca di laut. Kami ialah pasukan kecil yang bekerja dengan juru pandu di pelabuhan, dan mencari orang yang boleh dan mahu belajar.',
   Vietnamese:
     'Bạn lên kế hoạch cho các tuyến phà và theo dõi thời tiết trên biển. Chúng tôi là một nhóm nhỏ ở cảng, làm việc với các hoa tiêu và tìm người ham học hỏi.',
   Ukrainian: 'Ви плануєте маршрути поромів і стежите за погодою на морі.',
@@ -126,6 +130,15 @@ describe('the language something is written in', () => {
     expect(languageOf(`${POSTINGS.German} Dein Schiff ist die «Буревестник».`)).toBe('German');
   });
 
+  it('is told in either of its alphabets, however few letters of its own it has', () => {
+    const latin =
+      'Planiraš rute trajekata i pratiš vreme na moru. Mi smo mali tim koji radi u luci sa pilotima, a tražimo nekoga ko uči od drugih. Znaš šta je more i gde su karte.';
+    expect(languageOf(latin)).toBe('Serbian');
+    const cyrillic =
+      'Планираш руте трајеката и пратиш време на мору. Наш мали тим ради у луци са пилотима. Тражимо некога ко воли карте и море. Нудимо рад у две смене, стан поред луке и земљу под ногама сваке друге недеље.';
+    expect(languageOf(cyrillic)).toBe('Serbian');
+  });
+
   it('is none for one it doesn’t know, whichever words or letters it shares', () => {
     // Tagalog, with small words of Slovak's, and Macedonian.
     expect(
@@ -135,6 +148,9 @@ describe('the language something is written in', () => {
     ).toBeUndefined();
     expect(
       languageOf('Ги планираш рутите на траектите и го следиш времето на море со својот тим.'),
+    ).toBeUndefined();
+    expect(
+      languageOf('Ќе ги планираш рутите и ќе го следиш времето со љубов кон морето и коњите.'),
     ).toBeUndefined();
   });
 

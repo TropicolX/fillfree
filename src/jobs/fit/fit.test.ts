@@ -153,13 +153,17 @@ describe('a job’s fit against a profile', () => {
     expect(fitOf(profileOf({ ...PLANNER, summary }), asks)?.gaps).toEqual([]);
   });
 
-  it('takes a language by its other name', () => {
+  it('takes a language by its other name, or a name that says which kind', () => {
     const speaks = (name: string) => profileOf({ ...PLANNER, languages: [{ id: name, name }] });
     for (const [theirs, asked] of [
       ['Mandarin', 'Chinese'],
       ['Chinese', 'Mandarin'],
       ['Farsi', 'Persian'],
       ['Tagalog', 'Filipino'],
+      ['Mandarin Chinese', 'Chinese'],
+      ['Chinese (Simplified)', 'Chinese'],
+      ['Brazilian Portuguese', 'Portuguese'],
+      ['norwegian bokmål', 'Norwegian'],
     ] as const) {
       expect(fitOf(speaks(theirs), { ...ASKS, languages: [asked] })?.gaps).toEqual([]);
     }

@@ -6,11 +6,12 @@
 
 /** English's commonest small words that the others don't have. */
 const ENGLISH = 'the and of to with you your our we this will that be are have from by';
-/** The other languages' commonest, by their English names (`LANGUAGES`). */
+/** The other languages' commonest, by their English names (`LANGUAGES`). The first of two as near. */
 const OTHERS: Readonly<Record<string, string>> = {
   German: 'und der die das den mit für sie wir ist ein eine zu im bei dich du auf von oder als',
   French: 'et de la le les des une un dans pour vous nous avec sur est à en du au par ou',
   Dutch: 'en de het een van je met voor wij zijn aan bij ons jouw niet ook dat op om te',
+  Afrikaans: 'en die van met vir ons jou jy is het nie ook dat op om te wat aan sal',
   Swedish: 'och att som för är med vi du dig av på till ett den en eller hos i inom dina',
   Norwegian: 'og å som for er med vi du deg av på til et en eller hos i innen dine ikke',
   Danish: 'og at som for er med vi du dig af på til et en eller hos i inden dine ikke',
@@ -23,6 +24,7 @@ const OTHERS: Readonly<Record<string, string>> = {
   Czech: 'a v s na se pro je nebo jsme máš ve že co do k i práce jako',
   Slovak: 'a v s na sa pre je alebo sme máš vo že čo do k aj práce ako',
   Croatian: 'i u s na se za je ili smo su da što od te rad kao',
+  Serbian: 'i u na se za je ili smo su da šta od sa rad kao gde ko posla iz',
   Slovenian: 'in v na z s se za je ali smo so da ki kot ter pri iz po bo',
   Hungarian: 'és a az hogy egy nem van vagy meg csak is mint',
   Romanian: 'și si în in de la cu pentru sau este care din un o să sa ai',
@@ -31,6 +33,7 @@ const OTHERS: Readonly<Record<string, string>> = {
   Latvian: 'un ir ar uz par vai no kas tu mēs kā arī',
   Lithuanian: 'ir su į iki bei kad mes tavo mūsų ar yra už',
   Indonesian: 'dan di yang untuk dengan dari kami anda pada ke dalam atau akan ini',
+  Malay: 'dan di yang untuk dengan dari kami anda pada ke dalam atau akan ialah boleh mahu',
   Vietnamese: 'và các của cho với trong có là được bạn chúng tôi những về một',
 };
 /** What a language would have in some words: its small words, or its letters. */
@@ -50,11 +53,15 @@ const ANY_IN: readonly (readonly [string | undefined, FoundIn])[] = [
 const ENOUGH = 8;
 const DIFFERENT = 4;
 
-/** Those told by letters of their own, each before one whose letters take in its own. */
-const LETTERS: readonly (readonly [string, RegExp])[] = [
+/**
+ * Those told by letters of their own, each before one whose letters take in its own. Macedonian, which
+ * `LANGUAGES` hasn't, shares Serbian's.
+ */
+const LETTERS: readonly (readonly [string | undefined, RegExp])[] = [
   ['Ukrainian', /[іїєґ]/g],
   ['Russian', /[ыэ]/g],
-  ['Serbian', /[ђћ]/g],
+  [undefined, /[ѓќѕ]/g],
+  ['Serbian', /[ђћљњ]/g],
   ['Bulgarian', /ъ/g],
   ['Japanese', /[\p{Script=Hiragana}\p{Script=Katakana}]/gu],
   ['Korean', /\p{Script=Hangul}/gu],

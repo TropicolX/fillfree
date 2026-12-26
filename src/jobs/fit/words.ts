@@ -205,6 +205,9 @@ const SAME_LANGUAGE = new Map([
 /** A language by one name, whichever of its names it's given. */
 export const languageNamed = (name: string): string =>
   SAME_LANGUAGE.get(name.trim().toLowerCase()) ?? name;
+/** The languages a resume's name for one says: "Brazilian Portuguese", "Chinese (Simplified)". */
+export const languagesNamed = (said: string): string[] =>
+  LANGUAGES.filter((name) => new RegExp(`\\b${name}\\b`, 'i').test(said));
 
 /** Words for where a job is that no country's name covers. */
 const REGIONS = `africa americas apac asia emea europe european latam remote hybrid onsite on-site
