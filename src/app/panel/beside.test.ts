@@ -335,6 +335,28 @@ describe('looking at the tab beside the panel', () => {
     expect(forgotten).toEqual([]);
   });
 
+  it('says nothing of the job a tab was opened for beside another employer’s list', async () => {
+    const job = { title: 'Harbour Pilot', company: 'Practice Studio', address: APPLICATION };
+    const opened = { of: () => Promise.resolve(job), forget: () => Promise.resolve() };
+    const beside = (url: string) =>
+      lookBeside({
+        tabs: { query: () => Promise.resolve([{ id: 7, url, status: 'complete' }]) },
+        read: (_tabId, notTo) =>
+          notTo.length === 0
+            ? Promise.resolve({ frame: 'top', ...PAGE, address: url, fields: [] })
+            : Promise.reject(nobody()),
+        toAsk: () => Promise.resolve(false),
+        opened,
+      });
+    for (const list of [
+      'https://job-boards.greenhouse.io/harbour-ferries',
+      'https://job-boards.eu.greenhouse.io/practice-studio',
+      'https://jobs.ashbyhq.com/harbour-ferries',
+    ]) {
+      expect(await beside(list), list).toEqual({ is: 'elsewhere', tabId: 7 });
+    }
+  });
+
   it('shows a posting with none of its fields, where all it has are the board’s own', async () => {
     const POSTING = 'https://harbour-ferries.teamtailor.com/jobs/4100-fleet-planner';
     const page = { frame: 'top', ...PAGE, address: POSTING };
@@ -615,9 +637,11 @@ describe('looking at the tab beside the panel', () => {
     const named = { is: 'loading', tabId: 7, job };
     const another = 'https://jobs.lever.co/practice-studio/2/apply';
 
-    // Another job's page, before the first was read.
+    // Another job's page, before the first was read, there or at the same employer.
     kept = job;
-    expect(await at({ url: another, status: 'loading' })).toEqual({ is: 'loading', tabId: 7 });
+    for (const url of [another, APPLICATION.replace('4100', '4200')]) {
+      expect(await at({ url, status: 'loading' })).toEqual({ is: 'loading', tabId: 7 });
+    }
     // The same job's other page, one that names no job, and one a job kept elsewhere leads to.
     const listing = APPLICATION.replace('/apply', '');
     expect(await at({ url: listing, status: 'loading' })).toEqual(named);

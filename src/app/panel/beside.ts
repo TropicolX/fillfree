@@ -277,12 +277,12 @@ export async function lookBeside({
   const jobHere = async () => {
     // Not knowing the job is no reason to say nothing of the page.
     const kept = await opened?.of(tabId).catch(() => undefined);
-    // The tab can have gone on to another job before the first was read. An employer's list of
+    // The tab can have gone on to another job before the first was read. The same employer's list of
     // jobs is no other: a closed job's address leads there.
     const going = url === undefined ? undefined : postingAt(url);
     const theirs = kept === undefined ? undefined : postingAt(kept.address);
-    const another = going?.job !== undefined && theirs !== undefined && !sameJob(going, theirs);
-    return another ? undefined : kept;
+    if (going === undefined || theirs === undefined) return kept;
+    return sameJob({ ...going, job: going.job ?? theirs.job }, theirs) ? kept : undefined;
   };
   const noForm = async (): Promise<Beside> => {
     const job = await jobHere();
