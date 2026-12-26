@@ -1,3 +1,4 @@
+import { fileAsked } from '../../engine/file-asked';
 import { answerButtons, isControl } from './controls';
 import { shown } from './shown';
 import { seenText } from './text';
@@ -176,12 +177,13 @@ function groupOf(control: Element): string {
  * Whether a file input is asked by the labelled group made for it alone, where the site draws its
  * button beside the input: the button's words ("Add file", on Personio) say what pressing does,
  * and the group's name what's asked. With no such group, or none whose name is drawn, those words
- * may be all that names it.
+ * may be all that names it; and they're kept where they say which file: "Autofill from resume".
  */
 function askedByItsGroup(control: Element): boolean {
   if (!(control instanceof HTMLInputElement) || control.type !== 'file') return false;
   const button = control.previousElementSibling;
-  if (button?.matches(PRESSED) !== true || seenText(button) === '') return false;
+  const pressed = button?.matches(PRESSED) === true ? seenText(button) : '';
+  if (pressed === '' || fileAsked(pressed.toLowerCase()) !== undefined) return false;
   const group = groupAround(control);
   if (group === null || group instanceof HTMLFieldSetElement) return false;
   return asksOnly(group, [control]) && byIds(group, 'aria-labelledby') !== '';

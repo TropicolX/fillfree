@@ -400,6 +400,26 @@ describe('reading a form as fields', () => {
     ]);
   });
 
+  it('keeps the button’s words where they say which file, whatever its group', () => {
+    const upload = (group: string, words: string) => `
+      <h2 id="${group}">${group}</h2>
+      <div role="group" aria-labelledby="${group}">
+        <button type="button">${words}</button><input type="file" style="display: none">
+      </div>`;
+    const root = page(
+      upload('Documents', 'Upload your CV') +
+        upload('Letters', 'Add a cover letter') +
+        // The site reads this one to fill its own form: it's no place for their resume.
+        upload('Resume', 'Autofill from resume'),
+    );
+
+    expect(snapshotOf(root, new ElementIds())).toMatchObject([
+      { label: 'Upload your CV', group: 'Documents' },
+      { label: 'Add a cover letter', group: 'Letters' },
+      { label: 'Autofill from resume', group: 'Resume' },
+    ]);
+  });
+
   it('keeps the words set before a file input that aren’t a button, whatever its group', () => {
     const root = page(`
       <h2 id="more">More about you</h2>
