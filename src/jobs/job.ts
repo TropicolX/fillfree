@@ -14,7 +14,7 @@ export const LONGEST_WORDS = 300;
 
 /** A posting on an employer's own board (`Posting`, in boards/posting.ts), as it's kept. */
 const StoredPosting = z.object({
-  board: z.enum(['greenhouse', 'lever', 'ashby', 'workable', 'workday']),
+  board: z.enum(['greenhouse', 'lever', 'ashby', 'workable', 'workday', 'recruitee']),
   company: z.string().max(300).optional(),
   job: z.string().max(300).optional(),
   applying: z.boolean(),

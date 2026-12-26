@@ -3,6 +3,7 @@ import { countriesIn } from '../bank/standing';
 import { namesState } from '../bank/states';
 import { ask } from './lookup';
 import type { Posting } from './posting';
+import { offerAt, recruiteeCountries } from './recruitee';
 
 /*
  * Where a job is posted, as its employer's board says, in countries and regions: for a question
@@ -68,6 +69,8 @@ async function placesOf(posting: Posting, send: typeof fetch): Promise<string[] 
       ).data?.categories;
       return answer?.allLocations ?? (answer?.location == null ? undefined : [answer.location]);
     }
+    case 'recruitee':
+      return recruiteeCountries(await ask(offerAt(company, id), send));
     // Workable's and Workday's aren't measured.
     case 'workable':
     case 'workday':
@@ -103,7 +106,9 @@ export async function whereIsJob(
 ): Promise<string[] | undefined> {
   const places = (await placesOf(posting, send))?.filter((place) => place.trim() !== '');
   if (places === undefined || places.length === 0) return undefined;
-  const found = places.map((place) => countriesIn(afterState(place)));
+  // Recruitee's are countries alone, so its "Georgia" is never the state.
+  const { board } = posting;
+  const found = places.map((it) => countriesIn(board === 'recruitee' ? it : afterState(it)));
   if (found.some((codes) => codes.length === 0)) return undefined;
   return [...new Set(found.flat())];
 }

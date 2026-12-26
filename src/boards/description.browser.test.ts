@@ -133,6 +133,21 @@ describe('a posting’s words, from its board', () => {
     expect(await postingParts({ ...posting('workable'), job: 'F6G7H8I9J0' }, send)).toEqual([]);
   });
 
+  it('reads Recruitee’s from the job asked for alone, with what it asks for under its own title', async () => {
+    const offer = { slug: JOB, title: 'Deck officer', description: '<p>Night ferries.</p>' };
+    const at = `https://coastal-crossings.recruitee.com/api/offers/${JOB}`;
+    const answered = (over: object) =>
+      postingParts(posting('recruitee'), boards({ [at]: { offer: { ...offer, ...over } } }));
+
+    expect(await answered({ requirements: '<ul><li>A bridge ticket</li></ul>' })).toEqual([
+      { headings: [], lines: ['Night ferries.'] },
+      { headings: ['Requirements'], lines: ['A bridge ticket'], items: [0] },
+    ]);
+    expect(await answered({ requirements: null })).toEqual([
+      { headings: [], lines: ['Night ferries.'] },
+    ]);
+  });
+
   it('is nothing where the board doesn’t answer, doesn’t know the shape, or isn’t read', async () => {
     const nothing = boards({});
     expect(await postingParts(posting('greenhouse'), nothing)).toBeUndefined();
@@ -142,10 +157,12 @@ describe('a posting’s words, from its board', () => {
       'https://apply.workable.com/api/v1/widget/accounts/coastal-crossings?details=true': {
         jobs: [],
       },
+      [`https://coastal-crossings.recruitee.com/api/offers/${JOB}`]: { offers: [] },
     });
     expect(await postingParts(posting('greenhouse'), odd)).toBeUndefined();
     expect(await postingParts(posting('ashby'), odd)).toBeUndefined();
     expect(await postingParts(posting('workable'), odd)).toBeUndefined();
+    expect(await postingParts(posting('recruitee'), odd)).toBeUndefined();
     // Asked of no board at all: Workday's aren't measured.
     const asked: string[] = [];
     const never: typeof fetch = (input) => {

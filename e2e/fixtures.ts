@@ -13,11 +13,12 @@ import { FIXTURE_ORIGIN } from './server';
 
 /**
  * The job boards' public APIs, as the side panel asks them where a job is and the feed reads an
- * employer's list: Greenhouse's, Lever's, Ashby's and Workable's (its application pages aren't).
- * A test answers them with `answerBoards`, and a live check lets them through.
+ * employer's list: Greenhouse's, Lever's, Ashby's, Workable's and Recruitee's (the application
+ * pages of these two aren't). A test answers them with `answerBoards`, and a live check lets them
+ * through.
  */
 export const BOARD_APIS =
-  /^https:\/\/(boards-api\.greenhouse\.io|api(\.eu)?\.lever\.co|api\.ashbyhq\.com|apply\.workable\.com\/api)\//;
+  /^https:\/\/(boards-api\.greenhouse\.io|api(\.eu)?\.lever\.co|api\.ashbyhq\.com|apply\.workable\.com\/api|[a-z0-9-]+\.recruitee\.com\/api)\//;
 
 /**
  * The feed's other sources, which its refresh asks from the background every 20 minutes, the

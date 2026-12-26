@@ -191,6 +191,18 @@ describe('finding a listing on the employers’ boards', () => {
     );
   });
 
+  it('guesses at no employer’s name on Recruitee', async () => {
+    const { send, asked } = boards({
+      'https://brightwater.recruitee.com/api/offers/': {
+        offers: [{ slug: 'fleet-planner', title: 'Fleet Planner' }],
+      },
+    });
+    expect(await findOnBoards({ company: 'Brightwater', title: 'Fleet Planner' }, send)).toEqual(
+      [],
+    );
+    expect(asked).toHaveLength(4);
+  });
+
   it('goes on past a board that answers with something else, or not at all', async () => {
     const { send } = boards({
       'https://api.ashbyhq.com/posting-api/job-board/brightwater?includeCompensation=true':

@@ -8,7 +8,7 @@ import { Employer, type FeedBoard } from './employer-board';
  * and nowhere else they'd see it. The board is asked once that it answers there.
  */
 
-const FEED_BOARDS = new Set<string>(['greenhouse', 'lever', 'ashby', 'workable']);
+const FEED_BOARDS = new Set<string>(Employer.shape.board.options);
 
 /** An employer's name in a board's address, as words: `northwind-freight` is "Northwind Freight". */
 export const shownName = (name: string) =>
@@ -26,8 +26,8 @@ export type Added =
 
 /**
  * The employer whose jobs page, or one of whose jobs, is at an address on Greenhouse, Lever,
- * Ashby or Workable, where its board answers there. A typed address with no scheme is read as
- * https.
+ * Ashby, Workable or Recruitee, where its board answers there. A typed address with no scheme is
+ * read as https.
  */
 export async function employerAt(typed: string, send: typeof fetch = fetch): Promise<Added> {
   const words = typed.trim();

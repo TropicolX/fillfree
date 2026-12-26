@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { postingAt } from '../boards/posting';
 import { employerBoard } from './employer-board';
+import { heardOn } from '../questions/heard';
+import { sourceName } from './names';
 import { REMOTE_OK } from './remote-ok';
 import { EVERY_20_MINUTES } from './source';
 
@@ -169,6 +171,39 @@ const BOARDS = {
       ],
     },
   },
+  recruitee: {
+    at: 'https://northwind-freight.recruitee.com/api/offers/',
+    answer: {
+      offers: [
+        {
+          slug: 'fleet-planner',
+          title: 'Fleet Planner',
+          locations: [{ city: 'Ystad', state: 'Skåne', country: 'Sverige', country_code: 'SE' }],
+          published_at: '2026-11-25 10:30:00 UTC',
+          remote: false,
+          hybrid: false,
+          on_site: true,
+          salary: { min: '42000', max: null, period: 'month', currency: 'SEK' },
+          description: '<p>Plan the routes.</p>',
+          requirements: '<ul><li>Tidal modelling</li></ul>',
+        },
+        { slug: 'deck-hand', title: ' ' },
+      ],
+    },
+    page: 'https://northwind-freight.recruitee.com/o/fleet-planner',
+    job: 'fleet-planner',
+    facts: {
+      postedAt: Date.UTC(2026, 10, 25, 10, 30),
+      workplace: 'onsite',
+      pay: { currency: 'SEK', min: 42000, per: 'month' },
+    },
+    posting: {
+      posting: [
+        { markup: '<p>Plan the routes.</p>' },
+        { markup: '<ul><li>Tidal modelling</li></ul>', under: ['Requirements'] },
+      ],
+    },
+  },
 } as const;
 
 describe('an employer’s own board, as a source of the feed', () => {
@@ -250,12 +285,20 @@ describe('an employer’s own board, as a source of the feed', () => {
     expect(job?.posting).toEqual({ fetch: expect.any(Function) as unknown });
   });
 
-  it('names each board as the feed shows it', () => {
+  it('names each board as the feed shows it, and says it’s an employer’s own page', () => {
     expect(
-      (['greenhouse', 'lever', 'ashby', 'workable'] as const).map(
-        (board) => employerBoard({ board, ...NORTHWIND }).terms.name,
-      ),
-    ).toEqual(['Greenhouse', 'Lever', 'Ashby', 'Workable']);
+      (['greenhouse', 'lever', 'ashby', 'workable', 'recruitee'] as const).map((board) => [
+        employerBoard({ board, ...NORTHWIND }).terms.name,
+        sourceName(board),
+        heardOn(board)?.words.en,
+      ]),
+    ).toEqual(
+      ['Greenhouse', 'Lever', 'Ashby', 'Workable', 'Recruitee'].map((name) => [
+        name,
+        name,
+        'Your careers page',
+      ]),
+    );
   });
 
   it('asks Lever’s EU instance for an employer there, and links to its pages there', async () => {

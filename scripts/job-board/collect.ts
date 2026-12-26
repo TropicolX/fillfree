@@ -1,4 +1,5 @@
-import { listAt, readList, type Listed } from '../../src/boards/lookup';
+import type { Listed } from '../../src/boards/listed';
+import { listAt, readList } from '../../src/boards/lookup';
 import { shownName } from '../../src/feed/add-employer';
 import type { Employer } from '../../src/feed/employer-board';
 import type { BoardJob, Where } from '../../src/job-board/job';

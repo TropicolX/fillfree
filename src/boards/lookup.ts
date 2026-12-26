@@ -1,38 +1,12 @@
 import { z } from 'zod';
 import { plain } from '../engine/fit';
-import { factsOf, momentOf, payOf, workplaceOf, type Facts } from '../jobs/facts';
+import { factsOf, momentOf, payOf, workplaceOf } from '../jobs/facts';
 import type { Markup } from './description';
+import { line, MarkupPart, PayParts, placesOf, postingOf, type Listed } from './listed';
 import { boardNamesFor, titlesAmong } from './names';
 import type { Board, Posting } from './posting';
+import { offersAt, recruiteeList } from './recruitee';
 
-/**
- * A job as a board lists it: the board's own name for it, its title, where it is, and what else
- * the board says of it.
- */
-export interface Listed extends Facts {
-  job: string;
-  title: string;
-  place: string;
-  /**
-   * Every place it's posted at, each with its country where the board gives that apart, where the
-   * list says more than `place` does.
-   */
-  places?: readonly string[];
-  /** The codes of the countries those are in, where the list gives them. */
-  countries?: readonly string[];
-  /** The employer's offices it's filed under, where the list gives them: Greenhouse's, in full. */
-  offices?: readonly string[];
-  /**
-   * Its posting's markup, where the board's list gives it with the job: Lever's and Ashby's do,
-   * and Greenhouse's in full.
-   */
-  posting?: readonly Markup[];
-  /** When the board last changed its posting, where the list says. */
-  revised?: string;
-}
-
-/** Markup a list gives, or none where it gives something else: never the job left out for it. */
-const MarkupPart = z.string().nullish().catch(undefined);
 const LeverMarkup = {
   description: MarkupPart,
   lists: z
@@ -62,27 +36,10 @@ export function leverPieces({
   ];
 }
 
-/** A job's posting as a list gives it, where any piece has markup. */
-const postingOf = (pieces: readonly Markup[]): Pick<Listed, 'posting'> =>
-  pieces.some(({ markup }) => markup.trim() !== '') ? { posting: pieces } : {};
-
-/** A place a board gives in parts, as one line. */
-const line = (...parts: (string | null | undefined)[]) =>
-  parts.filter((part) => typeof part === 'string' && part.trim() !== '').join(', ');
-
-/** Every place a job is posted at, where that says more than its one line does. */
-const placesOf = (place: string, places: readonly string[]): Pick<Listed, 'places'> => {
-  const each = [...new Set(places.filter((one) => one !== ''))];
-  return each.length === 0 || (each.length === 1 && each[0] === place) ? {} : { places: each };
-};
-
 const officesOf = (offices: readonly string[]): Pick<Listed, 'offices'> => {
   const named = offices.filter((office) => office !== '');
   return named.length === 0 ? {} : { offices: named };
 };
-
-/** Pay in a board's own shape, or nothing where it's in another: never the job left out for it. */
-const PayParts = <T extends z.ZodRawShape>(shape: T) => z.object(shape).nullish().catch(undefined);
 
 const AshbyPlace = z.object({
   location: z.string().nullish(),
@@ -221,7 +178,7 @@ const ashbyPay = (pay: z.infer<typeof Ashby>['jobs'][number]['compensation']) =>
  * found 18 on Ashby, 14 on Lever, 4 on Greenhouse and none on Workable): where it is, and how to
  * read its answer, which is checked as anything from the network is. A job a board has taken
  * off its list isn't one. Their hosts are among the sites fillfree may use without asking
- * (SPEC 2.7).
+ * (SPEC 2.7), but Recruitee's, whose lists any page may read.
  */
 const BOARDS: readonly {
   board: Board;
@@ -301,6 +258,7 @@ const BOARDS: readonly {
         ...postingOf([{ markup: job.description ?? '' }]),
       })),
   },
+  { board: 'recruitee', at: offersAt, read: recruiteeList },
 ];
 
 /**
@@ -400,7 +358,8 @@ const partsOf = (place: string) =>
  * first board that holds the title is the answer. An employer often lists one title a place, so
  * the answer is every posting with that title, or only those in the listing's town when it
  * names one the board has. None when no board answers to the name with that job on it. At most
- * three names and four boards, twelve requests; a sample took under six a company.
+ * three names and four boards, twelve requests; a sample took under six a company. Recruitee isn't
+ * among the four: each board is three more requests for every listing that's on none of them.
  */
 export async function findOnBoards(
   listing: { company: string; title: string; place?: string },
@@ -410,6 +369,7 @@ export async function findOnBoards(
   const [town = ''] = partsOf(listing.place ?? '');
   for (const name of boardNamesFor(listing.company)) {
     for (const { board, at, read } of BOARDS) {
+      if (board === 'recruitee') continue;
       const jobs = read(await ask(at(name), send)) ?? [];
       const same = titlesAmong(
         listing.title,

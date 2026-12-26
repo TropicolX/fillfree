@@ -60,6 +60,12 @@ describe('where a job is applied to', () => {
       address: workday,
       from: 'listing',
     });
+    const recruitee = 'https://brightwater.recruitee.com/o/fleet-planner';
+    expect(await applicationFor(listing({ listing: recruitee }), send, at)).toMatchObject({
+      state: 'found',
+      posting: { board: 'recruitee', company: 'brightwater', job: 'fleet-planner' },
+      address: `${recruitee}/c/new`,
+    });
     expect(asked).toEqual([]);
   });
 
