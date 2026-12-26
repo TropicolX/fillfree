@@ -1,3 +1,5 @@
+import { BOARDS_OWN } from '../permissions/hosts';
+
 /**
  * The employers' own job boards whose addresses fillfree can read: the applicant-tracking sites
  * in SPEC 2.7. A job found on some other board is applied to on one of these, at the employer's
@@ -38,19 +40,6 @@ const RECRUITEE = /^([a-z0-9-]+)\.recruitee\.com$/;
 const TEAMTAILOR = /^(?!(?:na|au)\.)([a-z0-9-]+(?:\.(?:na|au))?)\.teamtailor\.com$/;
 /** An employer's page is the same on either. */
 const PERSONIO = /^([a-z0-9-]+)\.jobs\.personio\.(?:de|com)$/;
-/** The names Recruitee and Teamtailor keep for pages of their own. */
-const THEIR_OWN = new Set([
-  'www',
-  'api',
-  'app',
-  'auth',
-  'blog',
-  'docs',
-  'go',
-  'help',
-  'status',
-  'support',
-]);
 
 const inEu = (host: RegExpExecArray) => (host[1] === undefined ? {} : { eu: true as const });
 
@@ -139,7 +128,7 @@ function workday(url: URL, parts: readonly string[]): Posting | undefined {
  */
 function recruitee(url: URL, parts: readonly string[]): Posting | undefined {
   const company = RECRUITEE.exec(url.hostname)?.[1];
-  if (company === undefined || THEIR_OWN.has(company)) return undefined;
+  if (company === undefined || BOARDS_OWN.has(company)) return undefined;
   const [o, job, ...form] = parts[0] === 'l' ? parts.slice(2) : parts;
   return onBoard('recruitee', company, o === 'o' ? job : undefined, form.join('/') === 'c/new');
 }
@@ -151,7 +140,7 @@ function recruitee(url: URL, parts: readonly string[]): Posting | undefined {
  */
 function teamtailor(url: URL, parts: readonly string[]): Posting | undefined {
   const company = TEAMTAILOR.exec(url.hostname)?.[1];
-  if (company === undefined || THEIR_OWN.has(company.split('.')[0] ?? '')) return undefined;
+  if (company === undefined || BOARDS_OWN.has(company.split('.')[0] ?? '')) return undefined;
   const [jobs, job, ...form] = parts[1] === 'jobs' ? parts.slice(1) : parts;
   const id = jobs === 'jobs' ? /^\d+(?=-|$)/.exec(job ?? '')?.[0] : undefined;
   return onBoard('teamtailor', company, id, form.join('/') === 'applications/new');
