@@ -97,7 +97,7 @@ function PlacesPanel({
   const [before, setBefore] = useState<readonly string[]>([]);
   const tick = (keys: readonly string[]) => {
     const now = tickedNow(ticked, keys);
-    if (!all && now.includes(EVERYWHERE)) setBefore(ticked);
+    if (now.includes(EVERYWHERE)) setBefore(ticked);
     onTicked(all && now.length === 0 ? before : now);
   };
   return (

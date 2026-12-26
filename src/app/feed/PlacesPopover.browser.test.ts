@@ -141,6 +141,8 @@ describe('the list of countries', () => {
     await everywhere.click();
     await page.getByRole('option', { name: /^Germany/ }).click();
     expect(ticked()).toEqual(['Germany1,140 jobs']);
+    await page.getByRole('option', { name: /^Germany/ }).click();
+    expect(ticked()).toEqual([]);
 
     await everywhere.click();
     await page.getByRole('button', { name: 'Done' }).click();
