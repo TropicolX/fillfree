@@ -95,7 +95,7 @@ export function ApplicationView({
   seen,
   ...actions
 }: ApplicationActions & {
-  seen: Exclude<Seen, { is: 'looking' | 'loading' | 'elsewhere' | 'ask' | 'allow' }>;
+  seen: Exclude<Seen, { is: 'looking' | 'loading' | 'opened' | 'elsewhere' | 'ask' | 'allow' }>;
 }) {
   if (seen.is === 'unread') {
     return (

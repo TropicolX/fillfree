@@ -15,6 +15,7 @@ import type { ApplicationActions } from './panel/application-actions';
 import { AllowHere } from './panel/AllowHere';
 import { AskHere } from './panel/AskHere';
 import { JobSaved } from './panel/JobSaved';
+import { OpenedPage } from './panel/OpenedPage';
 import { PageLoading } from './panel/PageLoading';
 import type { HandSentsBeside } from './panel/hand-sent';
 import type { MenuSavesBeside } from './panel/menu-saves';
@@ -342,6 +343,9 @@ export function SidePanel({
           <AloneCard formUse={formUse} kept={kept} search={search} focus={pressed.back} />
         )}
         {idle && fromMenu === undefined && seen.is === 'loading' && <PageLoading job={seen.job} />}
+        {idle && fromMenu === undefined && seen.is === 'opened' && (
+          <OpenedPage job={seen.job} hidden={seen.hidden} />
+        )}
         {applying.state.is === 'ready' && fromMenu === undefined && seen.is === 'ask' && (
           <AskHere
             tabId={seen.tabId}
@@ -419,6 +423,7 @@ export function SidePanel({
           seen.is !== 'elsewhere' &&
           seen.is !== 'looking' &&
           seen.is !== 'loading' &&
+          seen.is !== 'opened' &&
           seen.is !== 'ask' &&
           seen.is !== 'allow' &&
           saved.pressed.is !== 'saved' && (
@@ -476,13 +481,17 @@ export function SidePanel({
         {/* The search, where the opening card hasn't it, new jobs away from a job, then what's
             left of setup: not while a form is open, its run or the agent's, and not while the
             panel first looks at the page or the page loads, so none shows only to go. */}
-        {idle && seen.is !== 'application' && seen.is !== 'looking' && seen.is !== 'loading' && (
-          <>
-            {!opening && search !== undefined && <YourSearch view={search} />}
-            {seen.is === 'elsewhere' && fresh}
-            {notice?.(seen.is === 'elsewhere')}
-          </>
-        )}
+        {idle &&
+          seen.is !== 'application' &&
+          seen.is !== 'looking' &&
+          seen.is !== 'loading' &&
+          seen.is !== 'opened' && (
+            <>
+              {!opening && search !== undefined && <YourSearch view={search} />}
+              {seen.is === 'elsewhere' && fresh}
+              {notice?.(seen.is === 'elsewhere')}
+            </>
+          )}
       </main>
       <WindowEdge />
     </div>

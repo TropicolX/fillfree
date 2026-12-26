@@ -430,6 +430,8 @@ export type Seen =
   | { is: 'elsewhere'; tabId?: number }
   /** An application page the tab is still loading, and the job it was opened for, if one. */
   | { is: 'loading'; tabId: number; job?: OpenedFor }
+  /** A page opened to apply for a job, with no form on it that fillfree reads. */
+  | { is: 'opened'; tabId: number; job: OpenedFor; hidden: boolean }
   | { is: 'unread'; tabId: number }
   /** A page fillfree reads only when the person asks, not asked yet. */
   | { is: 'ask'; tabId: number; page: string }
