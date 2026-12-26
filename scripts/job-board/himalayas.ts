@@ -166,10 +166,12 @@ function namesIn(link: string): { name: string; job: string } | undefined {
 /** A software job in the feed as it's kept, with the name it's kept by: none for any other. */
 function keptFrom(one: InFeed, now: number): [string, Kept] | undefined {
   const names = namesIn(one.applicationLink);
-  const company = namedInList({ name: one.companyName });
-  if (names === undefined || company === undefined || !isSoftware(one.title)) return undefined;
+  if (names === undefined || !isSoftware(one.title)) return undefined;
   const { name, job } = names;
-  if (!BoardEmployer.safeParse({ board: 'himalayas', name, company }).success) return undefined;
+  // One the extension wouldn't know for an employer would cost it the whole of the file it's in.
+  const employer = { board: 'himalayas', name, company: namedInList({ name: one.companyName }) };
+  const { company } = BoardEmployer.safeParse(employer).data ?? {};
+  if (company === undefined) return undefined;
   const postedAt = secondsOf(one.pubDate);
   const pay = payOf({
     currency: one.currency,
@@ -262,9 +264,7 @@ export async function readHimalayas(
   const passedBy = [...jobs.values()].filter(({ seenAt }) => seenAt < since).length;
   // With most of them passed by, it was the feed that ended early.
   const isWhole = walked && passedBy * 2 < jobs.size;
-  const open = [...jobs].filter(
-    ([, { seenAt, until = Infinity }]) => until > now && (!isWhole || seenAt >= since),
-  );
+  const open = [...jobs].filter(([, { seenAt }]) => !isWhole || seenAt >= since);
   writeWhole(at(folder), {
     readAt: now,
     jobs: Object.fromEntries(open),

@@ -234,6 +234,8 @@ describe('pnpm jobs:collect', () => {
   // Everything it imports from the extension has to load in Node as it is, with no bundler.
   it('runs in Node alone', () => {
     writeFileSync(join(folder, 'employers.json'), '[]');
+    // What's wrong with one of its two sources doesn't stop the other.
+    writeFileSync(join(folder, 'himalayas.json'), '{');
     const root = resolve(import.meta.dirname, '../..');
     const { scripts } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
       scripts: Record<string, string>;
@@ -245,7 +247,7 @@ describe('pnpm jobs:collect', () => {
     expect(node).toBe('node');
     const said = execFileSync(process.execPath, [...args, folder], { cwd: root, encoding: 'utf8' });
     expect(said).toContain('Workable’s feed couldn’t be read: HTTP 404\n0 software jobs');
-    expect(said).toContain('Himalayas’ feed couldn’t be read: it’s gone');
+    expect(said).toContain('Himalayas’ jobs are as they were: SyntaxError');
     expect(held()).toEqual({});
   });
 });

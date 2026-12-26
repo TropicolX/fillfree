@@ -107,6 +107,7 @@ describe('a job on Himalayas', () => {
   it.each([
     ['isn’t in software', { title: 'Harbour Pilot' }],
     ['names no company', { companyName: '' }],
+    ['is an employer’s with too long a name', { applicationLink: linkTo('n'.repeat(101), '2') }],
     ['is applied to somewhere else', { applicationLink: 'https://jobs.example/northwind/2' }],
     [
       'has another link than fillfree would make of it',
