@@ -82,10 +82,10 @@ const SCRIPTS: readonly (readonly [script: RegExp, languages: readonly OwnLetter
       [undefined, /[әғқңөұүһ]/g, 30],
       [undefined, /ў/g],
       ['Ukrainian', /[іїєґ]/g, 30],
-      ['Russian', /[ыэ]/g],
+      ['Russian', /[ыэёь]/g],
       [undefined, /[ѓќѕ]/g],
       ['Serbian', /[ђћљњ]/g],
-      ['Bulgarian', /ъ/g],
+      ['Bulgarian', /[ъщйюя]/g],
     ],
   ],
   [/\p{Script=Hangul}/gu, [['Korean']]],
@@ -102,7 +102,16 @@ const SCRIPTS: readonly (readonly [script: RegExp, languages: readonly OwnLetter
   ],
   [/\p{Script=Greek}/gu, [['Greek']]],
   [/\p{Script=Hebrew}/gu, [['Hebrew']]],
-  [/\p{Script=Arabic}/gu, [['Urdu', /[ٹڈڑںے]/g, 30], ['Persian', /[پچژگ]/g], ['Arabic']]],
+  [
+    /\p{Script=Arabic}/gu,
+    [
+      ['Urdu', /[ٹڈڑںےہ]/g, 20],
+      ['Persian', /[یک]/g, 12],
+      // Typed on an Arabic keyboard, it has neither.
+      ['Persian', /[پچژگ]/g],
+      ['Arabic'],
+    ],
+  ],
   [/\p{Script=Thai}/gu, [['Thai']]],
 ];
 /**
