@@ -24,7 +24,7 @@ const earning = (asked: string, then: string) =>
   word(`(?:${asked})(?=\\s*(?:[?!.,;:)…]|$)|\\s(?:${then})(?!${LETTER}))`);
 
 /** "Not", in the languages whose word for when is also "whenever". */
-const NOT = `(?<!${LETTER})(?:(?:ne|niet|não|non|inte|ikke|nie)(?!${LETTER})|n['’])`;
+const NOT = `(?<!${LETTER})(?:(?:ne|niet|não|non|nie)(?!${LETTER})|n['’])`;
 
 /**
  * When someone is available, however it's asked: a word for when or for a date (`when`), and
@@ -542,9 +542,8 @@ const SWEDISH: Wordings = {
   ],
   relocation: [word('flytta|flyttning(en)?|omlokalisering(en)?')],
   'start-date': [
-    word('startdatum|tillträde(t)?|tillträda|uppsägningstid(en)?|^\\P{L}*tillgänglig'),
+    word('startdatum|tillträde(t)?|tillträda|uppsägningstid(en)?|tillgänglig'),
     word('när kan du (börja|starta)'),
-    freeWhen('när|datum|tidigast|jag är|du är', 'tillgänglig'),
   ],
   'sexual-orientation': [word('sexuella? (läggning|orientering)')],
   pronouns: [word('pronomen')],
@@ -610,9 +609,8 @@ const NORWEGIAN: Wordings = {
   ],
   relocation: [word('flytte|flytting(en)?|relokalisering(en)?')],
   'start-date': [
-    word('oppstart|startdato(en)?|tiltredelse(n)?|oppsigelsestid(en|a)?|^\\P{L}*tilgjengelig'),
+    word('oppstart|startdato(en)?|tiltredelse(n)?|oppsigelsestid(en|a)?|tilgjengelig'),
     word('når kan du (begynne|starte)'),
-    freeWhen('når|dato|tidligst|jeg er|du er', 'tilgjengelig'),
   ],
   'sexual-orientation': [word('seksuell(e)? (orientering|legning)(en)?')],
   pronouns: [word('pronomen')],
@@ -680,11 +678,8 @@ const DANISH: Wordings = {
   ],
   relocation: [word('flytte|flytning(en)?|relokering(en)?')],
   'start-date': [
-    word(
-      'startdato|tiltrædelse(n)?|opsigelsesvars(el|let)|opsigelsesperiode(n)?|^\\P{L}*tilgængelig',
-    ),
+    word('startdato|tiltrædelse(n)?|opsigelsesvars(el|let)|opsigelsesperiode(n)?|tilgængelig'),
     word('hvornår kan du (starte|begynde)'),
-    freeWhen('hvornår|dato|tidligst|jeg er|du er', 'tilgængelig'),
   ],
   'sexual-orientation': [word('seksuel orientering')],
   pronouns: [word('pronominer|stedord')],

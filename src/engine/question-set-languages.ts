@@ -716,7 +716,6 @@ const ITALIAN: readonly SetQuestion[] = [
 ];
 
 const SWEDISH: readonly SetQuestion[] = [
-  ...of('longText', 'question', 'Vad gör du när en tjänst inte är tillgänglig?'),
   ...text(
     'start-date',
     'När blir du tillgänglig?',
@@ -725,7 +724,6 @@ const SWEDISH: readonly SetQuestion[] = [
     'Jag är tillgänglig från',
     'Du är tillgänglig från',
   ),
-  ...of('longText', 'question', 'Vilken tjänst gjorde du tillgänglig från dag ett?'),
   ...text('start-date', 'När är du tillgänglig?', 'Tillgänglig från'),
   ...text('ai-use', 'Har du använt AI för att skriva din ansökan?'),
   ...text('criminal-record', 'Kan du visa upp ett utdrag ur belastningsregistret?'),
@@ -920,7 +918,6 @@ const SWEDISH: readonly SetQuestion[] = [
 ];
 
 const NORWEGIAN: readonly SetQuestion[] = [
-  ...of('longText', 'question', 'Hva gjør du når en tjeneste ikke er tilgjengelig?'),
   ...text(
     'start-date',
     'Når vil du være tilgjengelig?',
@@ -929,7 +926,6 @@ const NORWEGIAN: readonly SetQuestion[] = [
     'Jeg er tilgjengelig fra',
     'Du er tilgjengelig fra',
   ),
-  ...of('longText', 'question', 'Hvilken tjeneste gjorde du tilgjengelig fra dag én?'),
   ...text('start-date', 'Når er du tilgjengelig?', 'Tilgjengelig fra'),
   ...text('ai-use', 'Har du brukt KI til å skrive søknaden?'),
   ...text('criminal-record', 'Kan du levere politiattest?'),
@@ -1148,7 +1144,6 @@ const DANISH: readonly SetQuestion[] = [
     'Jeg er tilgængelig fra',
     'Du er tilgængelig fra',
   ),
-  ...of('longText', 'question', 'Hvilken tjeneste gjorde du tilgængelig fra dag ét?'),
   ...text('start-date', 'Hvornår er du tilgængelig?', 'Tilgængelig fra'),
   ...text('ai-use', 'Har du brugt AI til at skrive din ansøgning?'),
   ...text('criminal-record', 'Har du en ren straffeattest?'),
