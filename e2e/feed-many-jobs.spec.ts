@@ -157,8 +157,8 @@ test('the Jobs page answers each key and filter within 200 ms and turns the page
   await page.getByRole('option', { name: 'Any way of working' }).click();
   await expect(count('6,000 jobs')).toBeVisible();
 
-  // Every frame timed down a page of the list and up. At 60 frames a second a frame is 16.7 ms: nearly all
-  // on time, and none long enough to see.
+  // Every frame timed down a page of the list and up. At 60 frames a second a frame is 16.7 ms:
+  // nearly all on time, and none long enough to see.
   const frames = await framesScrolling(page, 2_400);
   expect(frames[Math.floor(frames.length * 0.95)]).toBeLessThan(25);
   expect(frames.at(-1)).toBeLessThan(100);

@@ -7,8 +7,8 @@ import { framesScrolling, slowAndTimed, slowest, slowestTurn, TURNED_WITHIN } fr
 /*
  * The Jobs page with 50,000 of the job board's jobs (SPEC 4.3b), more than the board has, all of
  * them chosen and each with its fit worked out. Timed on a processor slowed four times, as
- * `feed-many-jobs` is with the feed's: each key and each filter shows its answer within 200 ms, and a
- * page turned shows within 300, scrolling with its frames on time.
+ * `feed-many-jobs` is with the feed's: each key and each filter shows its answer within 200 ms, and
+ * a page turned shows within 300, scrolling with its frames on time.
  */
 
 /** How long a press may take to show its answer before it feels slow. */
@@ -93,8 +93,8 @@ test('the Jobs page answers each key and filter within 200 ms and turns the page
     await page.keyboard.press('Escape');
   }
 
-  // Every frame timed down a page of the list and up. At 60 frames a second a frame is 16.7 ms: nearly all
-  // on time, and none long enough to see.
+  // Every frame timed down a page of the list and up. At 60 frames a second a frame is 16.7 ms:
+  // nearly all on time, and none long enough to see.
   const frames = await framesScrolling(page, 2_400);
   expect(frames[Math.floor(frames.length * 0.95)]).toBeLessThan(25);
   expect(frames.at(-1)).toBeLessThan(100);

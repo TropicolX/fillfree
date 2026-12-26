@@ -1173,7 +1173,7 @@ describe('the list’s pages', () => {
   const sixty = () => Promise.resolve(Array.from({ length: 60 }, (_, at) => job(at, 5_000 - at)));
   const pages = () => page.getByRole('navigation', { name: 'Pages' });
   const to = (name: string) => pages().getByRole('link', { name, exact: true });
-  /** The first row's place in the whole list, how many rows are drawn, and how many jobs there are. */
+  /** The first row's place in the whole list, how many are drawn, and how many jobs there are. */
   const drawn = () => {
     const all = rows().elements();
     const first = all[0];

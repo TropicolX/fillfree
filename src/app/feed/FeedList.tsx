@@ -27,8 +27,8 @@ import { movingOnRow, payShort, postedWords } from './job-words';
  * its listing there (as some sources' terms ask), and "New" on those first kept since the person
  * last looked; then what it pays and when it was posted, and its ways. Beside an open job, the
  * rows are for picking one, without their ways (DESIGN 7, "Beside an open job"). It's one page of
- * them, their fits worked out as they're drawn (DESIGN 7, "The jobs in pages"). The best of them has
- * a taller card (DESIGN 7, "The best job set as the best job"). What a press changes about them
+ * them, their fits worked out as they're drawn (DESIGN 7, "The jobs in pages"). The best of them
+ * has a taller card (DESIGN 7, "The best job set as the best job"). What a press changes about them
  * moves (DESIGN 5.4, "The jobs list moves with its search").
  */
 
@@ -156,7 +156,7 @@ export function FeedList({
   current?: string | undefined;
   /** Whether a job is open beside the list, whose rows are then for picking one. */
   picking?: boolean;
-  /** A job whose title takes focus once its row is drawn: the one just closed, or a page's first. */
+  /** A job whose title takes focus once it's drawn: the one just closed, or a page's first. */
   focusOn?: string | undefined;
   /** Says the job's title has taken focus, or that it has no row to take it. */
   onFocused?: () => void;

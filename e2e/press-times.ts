@@ -41,7 +41,8 @@ export const TURNED_WITHIN = 300;
 
 /**
  * How long each press on a way in the list's pages takes to show the page it's to, in milliseconds,
- * the slowest of them: a link's page is drawn after the press is answered, so it's timed to its rows.
+ * the slowest of them: a link's page is drawn after the press is answered, so it's timed to its
+ * rows.
  */
 export async function slowestTurn(page: Page, names: readonly string[]): Promise<number> {
   const took: number[] = [];

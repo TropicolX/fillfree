@@ -93,9 +93,9 @@ const EMPTIED_FOR = 100;
 
 /**
  * Words for a polite live region: what the count line says, once it has held for `SAY_AFTER`,
- * and only after the search has changed, or been read again as a page is turned, so opening the page
- * says nothing. The region is emptied first, at once rather than with the next render, which could
- * fold it into the words; so a new search with the same count is said again.
+ * and only after the search has changed, or been read again as a page is turned, so opening the
+ * page says nothing. The region is emptied first, at once rather than with the next render, which
+ * could fold it into the words; so a new search with the same count is said again.
  */
 function useSaidOnceSettled(words: string, search: JobSearch): string {
   const [said, setSaid] = useState('');
