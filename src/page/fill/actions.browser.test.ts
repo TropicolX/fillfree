@@ -243,15 +243,25 @@ describe('what the agent may press, read', () => {
       const hidden = ['name', 'city', 'phone', 'start', 'why'].map(ask).join('');
       const others = `<div style="display: none">${hidden}</div>`;
       const beside = `<form>${ask('friend')}${ask('email')}<button>Submit</button></form>`;
-      for (const [step, words] of [
-        ['<p>Look it over</p>', 'Submit application'],
-        [ask('salary'), 'Next'],
+      const look = '<p>Look it over</p>';
+      for (const [form, words] of [
+        [`<form>${others}${look}<button>Submit application</button></form>`, 'Submit application'],
+        [`<form>${others}${ask('salary')}<button>Next</button></form>`, 'Next'],
       ] as const) {
-        const form = `<form>${others}${step}<button>${words}</button></form>`;
         for (const html of [form + beside, beside + form]) {
           expect(besideIn(html), html).toEqual(['friend', 'email']);
           expect(apartIn(html), html).toEqual(['Submit']);
           expect(wayOn(page(html), new ElementIds())?.label, html).toBe(words);
+        }
+      }
+      // Its button outside it, named to it: on a page of its own, as its ID is.
+      for (const words of ['Submit application', 'Next']) {
+        const form = `<form id="own">${others}${look}</form><button form="own">${words}</button>`;
+        for (const html of [form + beside, beside + form]) {
+          document.body.replaceChildren();
+          expect(besideIn(html), html).toEqual(['friend', 'email']);
+          document.body.replaceChildren();
+          expect(apartIn(html), html).toEqual(['Submit']);
         }
       }
     });
@@ -328,6 +338,12 @@ describe('what the agent may press, read', () => {
       const notice = `<div role="dialog">${ticks}${search}<button>Apply</button></div>`;
       const form = `<form>${ask('name')}<button>Bewerbung absenden</button></form>`;
       expect(apartIn(notice + form)).toEqual(['Apply']);
+      // Nor is a button in it out of sight what it says, though an icon's name is still read.
+      for (const words of ['Back', 'Next']) {
+        const list = `<div style="display: none"><button aria-label="${words}"></button></div>`;
+        const pages = `<div role="dialog">${ticks}<button>Apply</button>${list}</div>`;
+        expect(apartIn(pages + form), words).toEqual(['Apply']);
+      }
     });
 
     it('never takes a form of nothing but ticks for a notice', () => {
