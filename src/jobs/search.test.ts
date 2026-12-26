@@ -190,7 +190,7 @@ describe('what the Jobs page’s search finds', () => {
       'Early Careers Partner, Harbours': 'mid',
       'Early Talent Program Manager': 'mid',
       'Campus Talent Acquisition, Ports': 'mid',
-      'Senior Early Talent Sourcer': 'senior',
+      'Early Talent Sourcer': 'mid',
       'Graduate Product Manager': 'graduate',
       'Campus Recruitment: Route Planner': 'graduate',
       'Jr. Deck Officer': 'junior',
