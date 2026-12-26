@@ -392,6 +392,7 @@ describe('the job board on the Jobs page', () => {
       .toBeVisible();
     came = () => Promise.resolve(true);
     await page.getByRole('button', { name: 'Add Germany' }).click();
+    await expect.element(ways()).toHaveFocus();
     await expect.poll(titles).toEqual(['Software Engineer 3', 'Software Engineer 4']);
 
     // Another way of working isn't from anywhere.
