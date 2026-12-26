@@ -296,6 +296,50 @@ describe('the job board on the Jobs page', () => {
     expect(asked).toEqual([]);
   });
 
+  it('lists every country’s jobs but one’s, and has them back with it', async () => {
+    await settings.set('boardPlaces', ['everywhere', 'but:DE']);
+    const inBoth = { countries: ['DE', 'SE'] };
+    const all = [job('1'), job('2', { countries: ['DE'] }), job('3', inBoth)];
+    await kept(2000, { everywhere: all, SE: [job('1')], DE: [job('2')] });
+    history.replaceState(null, '', '#/jobs?order=newest');
+    show();
+    await expect.poll(titles).toEqual(['Software Engineer 1', 'Software Engineer 3']);
+    const where = page.getByRole('button', { name: 'all countries but Germany' });
+    await expect.element(where).toBeVisible();
+
+    await where.click();
+    await page.getByRole('option', { name: /^Germany/ }).click();
+    await page.getByRole('button', { name: 'Done' }).click();
+    await expect.element(page.getByRole('button', { name: 'all countries' })).toBeVisible();
+    await expect.poll(titles).toHaveLength(3);
+    // Its fit too, from the same file.
+    await expect.element(row(1).getByText(fitFrom('Software Engineer 2'))).toBeInTheDocument();
+    expect(await settings.get('boardPlaces')).toEqual(['everywhere']);
+  });
+
+  it('puts one left out of every country back from a search that names it', async () => {
+    await settings.set('boardPlaces', ['everywhere', 'but:DE', 'but:FR']);
+    const inKiel = { places: ['Kiel'], countries: ['DE'] };
+    await kept(2000, { everywhere: [job('1'), job('2', inKiel)], DE: [job('2', inKiel)] });
+    show();
+    await expect.poll(titles).toEqual(['Software Engineer 1']);
+    await page.getByRole('textbox', { name: 'Where' }).fill('Germany');
+    await page.getByRole('button', { name: 'Add Germany' }).click();
+    await expect.poll(titles).toEqual(['Software Engineer 2']);
+    expect(await settings.get('boardPlaces')).toEqual(['everywhere', 'but:FR']);
+  });
+
+  it('says where they’re getting the jobs in every country but one', async () => {
+    await settings.set('boardPlaces', ['everywhere', 'but:DE']);
+    came = () => new Promise(() => undefined);
+    await kept(2000, { everywhere: [job('1')], DE: [] }, []);
+    await fromFeed(NOW);
+    show();
+    await expect
+      .element(page.getByText('Getting the jobs in all countries but Germany…'))
+      .toBeVisible();
+  });
+
   it('finds a country’s jobs by its name where they say only a town, one opened among them', async () => {
     await settings.set('boardPlaces', ['SE', 'DE']);
     const inYstad = { places: ['Ystad'] };

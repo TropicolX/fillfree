@@ -8,7 +8,7 @@ import { CalendarSetting, MOST_CALENDARS } from '../calendars/setting';
 import { Employer } from '../feed/employer-board';
 import { STARTER_EMPLOYERS } from '../feed/starter';
 import { CountryCode } from '../bank/standing';
-import { EVERYWHERE, NOWHERE_SAID } from '../job-board/places';
+import { EVERYWHERE, LEFT_OUT, NOWHERE_SAID } from '../job-board/places';
 import { TEMPLATE_IDS, type TemplateId } from '../documents/template-ids';
 import { SavedSearches } from '../jobs/saved-searches';
 import { QUESTION_KINDS, type QuestionKind } from '../questions/kind-names';
@@ -132,11 +132,15 @@ const SETTINGS = {
   feedEmployers: { schema: z.array(Employer).max(500), fallback: STARTER_EMPLOYERS },
   /**
    * The countries whose software jobs the person sees (SPEC 4.3b), by code, in the order they chose
-   * them; jobs that say nowhere are a choice of their own, and so is everywhere. Null until they
-   * say.
+   * them; jobs that say nowhere are a choice of their own, and so is everywhere, with any left out
+   * of it after it. Null until they say.
    */
   boardPlaces: {
-    schema: z.array(z.union([CountryCode, z.literal([NOWHERE_SAID, EVERYWHERE])])).nullable(),
+    schema: z
+      .array(
+        z.union([CountryCode, z.literal([NOWHERE_SAID, EVERYWHERE]), z.string().regex(LEFT_OUT)]),
+      )
+      .nullable(),
     fallback: null,
   },
   /**

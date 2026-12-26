@@ -15,11 +15,17 @@ import card from '../../ui/components/card.module.css';
 import { ChipCheck } from '../../ui/components/ChipCheck';
 import tap from '../../ui/components/tap-card.module.css';
 import styles from './board-card.module.css';
-import { firstPlaces, samePlaces, withPicked, type PlaceOffered } from './board-places';
+import {
+  boxesTicked,
+  chosenNow,
+  firstPlaces,
+  samePlaces,
+  withPicked,
+  type PlaceOffered,
+} from './board-places';
 import { Chevron } from './FilterPill';
 import { PlacesPopover } from './PlacesPopover';
 import type { BoardFiles } from './use-board-files';
-import { useTicks } from './use-ticks';
 
 /*
  * The one question before the job board's jobs are listed (DESIGN 7, "The job board on the Jobs
@@ -77,7 +83,6 @@ export function BoardCard({
     setOwn(places);
     setNone(false);
   };
-  const tick = useTicks(ticked, setTicked);
 
   return (
     <section
@@ -112,8 +117,10 @@ export function BoardCard({
             aria-labelledby={title}
             className={styles['group']}
             selectionMode="multiple"
-            selectedKeys={ticked}
-            onSelectionChange={tick}
+            selectedKeys={boxesTicked(ticked)}
+            onSelectionChange={(keys) => {
+              setTicked(chosenNow(index, ticked, keys));
+            }}
           >
             {chips.map(({ id, name, jobs }) => (
               <ToggleButton key={id} id={id} className={tap['chip']}>
@@ -133,9 +140,7 @@ export function BoardCard({
             chosen={ticked}
             onChoose={(picked) => {
               setOffered(withPicked(index, chips, picked));
-              // None is what they left, and nothing to give back.
-              if (picked.length === 0) setTicked(picked);
-              else tick(picked);
+              setTicked(picked);
             }}
           >
             <AriaButton className={styles['more']}>

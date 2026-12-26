@@ -33,16 +33,19 @@ const INDEX: BoardIndex = {
 
 let root: Root;
 let chosen: (readonly string[])[];
-beforeEach(() => {
+beforeEach(async () => {
+  // As wide as the card: focus going back to a chip out of sight would scroll it under the pointer.
+  await page.viewport(1000, 896);
   chosen = [];
   const host = document.createElement('div');
   host.style.width = '960px';
   document.body.append(host);
   root = createRoot(host);
 });
-afterEach(() => {
+afterEach(async () => {
   root.unmount();
   document.body.innerHTML = '';
+  await page.viewport(414, 896);
 });
 
 async function show(over: Partial<Parameters<typeof BoardCard>[0]> = {}) {
@@ -162,36 +165,43 @@ describe('the card that asks where they’d work', () => {
     expect(chosen).toEqual([['SE']]);
   });
 
-  it('ticks everywhere alone, here or in the full list, and gives theirs back', async () => {
+  it('ticks them all with everywhere, here or in the full list, and unticks one of them', async () => {
     await show();
-    const ticked = () =>
+    const unticked = () =>
       names()
-        .filter((name) => name.startsWith('✓'))
-        .map((name) => name.replace(/^✓ |[\d,]+ jobs$/g, ''));
+        .filter((name) => !name.startsWith('✓'))
+        .map((name) => name.replace(/[\d,]+ jobs$/, ''));
+    await chip('Everywhere').click();
+    expect(unticked()).toEqual([]);
     await chip('Spain').click();
-    await chip('Everywhere').click();
-    expect(ticked()).toEqual(['Everywhere']);
-    await chip('Everywhere').click();
-    expect(ticked()).toEqual(['Sweden', 'Spain']);
+    expect(unticked()).toEqual(['Spain', 'Everywhere']);
 
-    const fromList = async (name: RegExp) => {
-      await page.getByRole('button', { name: 'More countries' }).click();
-      await page.getByRole('option', { name }).click();
-      await page.getByRole('button', { name: 'Done' }).click();
-      await expect.element(page.getByRole('listbox')).not.toBeInTheDocument();
-    };
-    await fromList(/^Everywhere/);
-    expect(ticked()).toEqual(['Everywhere']);
+    // One unticked in the full list is offered here, to tick again.
+    await page.getByRole('button', { name: 'More countries' }).click();
+    await page.getByRole('option', { name: /^Ireland/ }).click();
+    await page.getByRole('button', { name: 'Done' }).click();
+    await expect.element(page.getByRole('listbox')).not.toBeInTheDocument();
+    expect(unticked()).toEqual(['Spain', 'Ireland', 'Everywhere']);
+    await chip('Spain').click();
+    await go();
+    expect(chosen).toEqual([['everywhere', 'but:IE']]);
+
     await chip('Everywhere').click();
-    expect(ticked()).toEqual(['Sweden', 'Spain']);
+    expect(unticked()).toEqual([]);
     await chip('Everywhere').click();
-    // Unticked in the list, with nothing there to give back, none is what they left.
-    await fromList(/^Everywhere/);
-    expect(ticked()).toEqual([]);
-    await chip('Everywhere').click();
+    expect(unticked()).toHaveLength(7);
     await chip('Germany').click();
     await go();
-    expect(chosen).toEqual([['DE']]);
+    expect(chosen.at(-1)).toEqual(['DE']);
+  });
+
+  it('ticks a country with no jobs yet with everywhere too, and leaves it out once pressed', async () => {
+    await show({ theirs: ['NZ'] });
+    await chip('Everywhere').click();
+    expect(names().every((name) => name.startsWith('✓'))).toBe(true);
+    await chip('New Zealand').click();
+    await go();
+    expect(chosen).toEqual([['everywhere', 'but:NZ']]);
   });
 
   it('waits with what they chose while the jobs come', async () => {

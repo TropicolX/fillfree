@@ -4,7 +4,7 @@ import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
 import { countriesAsked, type JobSearch } from '../../jobs/search';
 import { Button } from '../../ui/components/Button';
-import { placesToAdd, placesWords } from './board-places';
+import { placesToAdd, placesWords, withAdded } from './board-places';
 import styles from './board-choice.module.css';
 import type { EveryJob, JobBoard } from './job-board';
 import { keepOnJobs, keepPlaces } from './keep-places';
@@ -81,7 +81,7 @@ export function useBoardChoice(
     action: {
       label: named.add,
       onPress: () => {
-        void keepPlaces(board, [...places, ...named.ids]).then((kept) => {
+        void keepPlaces(board, withAdded(places, named.ids)).then((kept) => {
           if (kept) onAdded();
         });
       },

@@ -14,11 +14,18 @@ import { Button } from '../../ui/components/Button';
 import { ChoiceBox } from '../../ui/components/Choice';
 import { Field } from '../../ui/components/Field';
 import select from '../../ui/components/select.module.css';
-import { placesFound, placesToChoose, samePlaces, type PlaceOffered } from './board-places';
+import {
+  boxesTicked,
+  chosenNow,
+  placesFound,
+  placesToChoose,
+  samePlaces,
+  theirOwn,
+  type PlaceOffered,
+} from './board-places';
 import styles from './places-popover.module.css';
 import search from './search.module.css';
 import { SearchMark } from './SearchBar';
-import { useTicks } from './use-ticks';
 
 /*
  * Every country the job board has jobs in, to tick (DESIGN 7, "The job board on the Jobs page",
@@ -39,7 +46,7 @@ export function PlacesPopover({
   /** The button that opens it. */
   children: ReactNode;
 }) {
-  // What's ticked while it's open, in the order it was.
+  // What's chosen while it's open, in the order it was.
   const [ticked, setTicked] = useState<readonly string[]>(chosen);
   return (
     <DialogTrigger
@@ -57,7 +64,7 @@ export function PlacesPopover({
           {({ close }) => (
             <PlacesPanel
               index={index}
-              first={chosen}
+              first={theirOwn(chosen)}
               ticked={ticked}
               onTicked={setTicked}
               close={close}
@@ -78,7 +85,10 @@ function PlacesPanel({
   close,
 }: {
   index: BoardIndex;
-  /** The ones ticked as it opened, which lead: one ticked since stays where it is. */
+  /**
+   * The ones ticked as it opened, or left out of everywhere, which lead: one pressed since stays
+   * where it is.
+   */
   first: readonly string[];
   ticked: readonly string[];
   onTicked: (places: readonly string[]) => void;
@@ -88,7 +98,7 @@ function PlacesPanel({
   const [led] = useState(first);
   const places = useMemo(() => placesToChoose(index, led), [index, led]);
   const all = ticked.includes(EVERYWHERE);
-  const tick = useTicks(ticked, onTicked);
+  const out = theirOwn(ticked).length > 0;
   return (
     <>
       <Autocomplete inputValue={typed} onInputChange={setTyped}>
@@ -107,9 +117,9 @@ function PlacesPanel({
           items={placesFound(places, typed)}
           selectionMode="multiple"
           escapeKeyBehavior="none"
-          selectedKeys={ticked}
+          selectedKeys={boxesTicked(ticked)}
           onSelectionChange={(keys) => {
-            if (keys !== 'all') tick(keys);
+            if (keys !== 'all') onTicked(chosenNow(index, ticked, keys));
           }}
           renderEmptyState={() => (
             <p className={styles['none']}>No country by that name has software jobs right now.</p>
@@ -121,7 +131,7 @@ function PlacesPanel({
       <div className={styles['foot']}>
         <p className={styles['line']}>
           {all
-            ? 'Every country’s jobs, and new countries as they come.'
+            ? `Every ${out ? 'other ' : ''}country’s jobs, and new countries as they come.`
             : 'Remote jobs open to the ones you tick come too.'}
         </p>
         <Button variant="secondary" onPress={close}>

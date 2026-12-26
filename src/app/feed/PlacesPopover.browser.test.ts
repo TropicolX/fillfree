@@ -22,15 +22,15 @@ const INDEX: BoardIndex = {
 let root: Root;
 let chose: (readonly string[])[];
 
-/** Draws the button and opens its panel, on the countries given. */
-async function open(index: BoardIndex) {
+/** Draws the button and opens its panel, on the countries given, with some chosen. */
+async function open(index: BoardIndex, chosen: readonly string[] = ['SE']) {
   const host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
   root.render(
     createElement(PlacesPopover, {
       index,
-      chosen: ['SE'],
+      chosen,
       onChoose: (places) => chose.push(places),
       children: createElement(Button, { variant: 'secondary', children: 'Countries' }),
     }),
@@ -131,46 +131,71 @@ describe('the list of countries', () => {
       .toBeVisible();
   });
 
-  it('takes everywhere in place of the countries, and gives them back', async () => {
+  it('ticks every country with everywhere, and all the others with one unticked', async () => {
     root.unmount();
     document.body.innerHTML = '';
     await open({
       ...INDEX,
       places: { ...INDEX.places, everywhere: { jobs: 25_000, file: 'all' } },
     });
-    const ticked = () =>
+    const unticked = () =>
       page
-        .getByRole('option', { selected: true })
+        .getByRole('option', { selected: false })
         .elements()
         .map((option) => option.textContent);
+    const option = (name: string) => page.getByRole('option', { name: new RegExp(`^${name}`) });
     expect(found()[0]).toBe('Everywhere25,000 jobs');
-    expect(ticked()).toEqual(['Sweden260 jobs']);
-    const countries = page.getByText('Remote jobs open to the ones you tick come too.');
-    await expect.element(countries).toBeVisible();
+    expect(unticked()).toHaveLength(6);
+    await expect
+      .element(page.getByText('Remote jobs open to the ones you tick come too.'))
+      .toBeVisible();
 
-    const everywhere = page.getByRole('option', { name: /^Everywhere/ });
-    await everywhere.click();
-    expect(ticked()).toEqual(['Everywhere25,000 jobs']);
+    await option('Everywhere').click();
+    expect(unticked()).toEqual([]);
     await expect
       .element(page.getByText('Every country’s jobs, and new countries as they come.'))
       .toBeVisible();
 
-    // A press of it by mistake costs none of what they'd ticked.
-    await everywhere.click();
-    expect(ticked()).toEqual(['Sweden260 jobs']);
-    await expect.element(countries).toBeVisible();
+    await option('Germany').click();
+    expect(unticked()).toEqual(['Everywhere25,000 jobs', 'Germany1,140 jobs']);
+    await expect
+      .element(page.getByText('Every other country’s jobs, and new countries as they come.'))
+      .toBeVisible();
+    // Found by its name, with the others out of the list, it's still the one.
+    await find().fill('swe');
+    await option('Sweden').click();
+    await find().fill('');
+    expect(unticked()).toEqual(['Everywhere25,000 jobs', 'Sweden260 jobs', 'Germany1,140 jobs']);
+    await option('Sweden').click();
 
-    // A country pressed instead takes its place.
-    await everywhere.click();
-    await page.getByRole('option', { name: /^Germany/ }).click();
-    expect(ticked()).toEqual(['Germany1,140 jobs']);
-    await page.getByRole('option', { name: /^Germany/ }).click();
-    expect(ticked()).toEqual([]);
-
-    await everywhere.click();
     await page.getByRole('button', { name: 'Done' }).click();
     await expect.element(find()).not.toBeInTheDocument();
-    expect(chose).toEqual([['everywhere']]);
+    expect(chose).toEqual([['everywhere', 'but:DE']]);
+  });
+
+  it('has the one left out first as it’s opened again, and clears with everywhere', async () => {
+    root.unmount();
+    document.body.innerHTML = '';
+    await open(
+      { ...INDEX, places: { ...INDEX.places, everywhere: { jobs: 25_000, file: 'all' } } },
+      ['everywhere', 'but:DE'],
+    );
+    expect(found().slice(0, 3)).toEqual([
+      'Everywhere25,000 jobs',
+      'Germany1,140 jobs',
+      'United States21,480 jobs',
+    ]);
+    const ticked = () => page.getByRole('option', { selected: true }).elements();
+    expect(ticked()).toHaveLength(5);
+    const everywhere = page.getByRole('option', { name: /^Everywhere/ });
+    await everywhere.click();
+    expect(ticked()).toHaveLength(7);
+    await everywhere.click();
+    expect(ticked()).toHaveLength(0);
+    await page.getByRole('option', { name: /^Germany/ }).click();
+    await page.getByRole('button', { name: 'Done' }).click();
+    await expect.element(find()).not.toBeInTheDocument();
+    expect(chose).toEqual([['DE']]);
   });
 
   it('is what they ticked, by the keyboard too, however it’s closed', async () => {
