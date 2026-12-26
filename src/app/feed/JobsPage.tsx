@@ -20,7 +20,7 @@ import { Highlighter } from '../../ui/components/Brand';
 import { BrandFields } from '../../ui/components/BrandFields';
 import { Button } from '../../ui/components/Button';
 import { GlideScope } from '../../ui/components/Glide';
-import { Skeleton } from '../../ui/components/Skeleton';
+import { Loading, Skeleton } from '../../ui/components/Skeleton';
 import { NothingFound } from '../../ui/components/States';
 import { Toasts } from '../../ui/components/Toast';
 import type { QueueItem } from '../../queue/item';
@@ -188,14 +188,16 @@ type Shown =
 /** Rows held in their place while the jobs, or their order, come in, `waiting` said of them. */
 function Rows({ waiting }: { waiting: string }) {
   return (
-    <div className={styles['loading']} aria-busy="true" aria-label={waiting}>
-      {[0, 1, 2].map((each) => (
-        <div key={each} className={styles['skeletonRow']}>
-          <Skeleton type="body" width="long" />
-          <Skeleton type="small" width="medium" />
-        </div>
-      ))}
-    </div>
+    <Loading label={waiting}>
+      <div className={styles['loading']}>
+        {[0, 1, 2].map((each) => (
+          <div key={each} className={styles['skeletonRow']}>
+            <Skeleton type="body" width="long" />
+            <Skeleton type="small" width="medium" />
+          </div>
+        ))}
+      </div>
+    </Loading>
   );
 }
 

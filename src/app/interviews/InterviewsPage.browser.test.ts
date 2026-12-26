@@ -444,7 +444,7 @@ describe('the Interviews page', () => {
     const found = changing(undefined);
     show(found.live);
 
-    await expect.element(page.getByLabelText('Loading your interviews')).toBeVisible();
+    await expect.element(page.getByText('Loading your interviews')).toBeInTheDocument();
     found.set({ listed: [], unplaced: [], applications: [], calendars: 1 });
     await expect.element(page.getByText(EMPTY)).toBeVisible();
     found.set({ listed: [TOMORROW], unplaced: [], applications: [], calendars: 1 });
@@ -471,7 +471,7 @@ describe('the Interviews page', () => {
     document.body.replaceChildren();
     show(visit);
     expect(reads).toHaveLength(2);
-    await expect.element(page.getByLabelText('Loading your interviews')).toBeVisible();
+    await expect.element(page.getByText('Loading your interviews')).toBeInTheDocument();
     expect(page.getByRole('region').elements()).toHaveLength(0);
     reads[1]?.set({ listed: [YESTERDAY], unplaced: [], applications: [], calendars: 1 });
     await expect.element(part('Past')).toBeVisible();

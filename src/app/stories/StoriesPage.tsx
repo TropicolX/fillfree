@@ -5,7 +5,7 @@ import type { Profile } from '../../profiles/profile';
 import { practiceRound } from '../../questions/practice';
 import type { StoryTheme } from '../../questions/themes';
 import moment from '../../ui/components/moment.module.css';
-import { Skeleton } from '../../ui/components/Skeleton';
+import { Loading, Skeleton } from '../../ui/components/Skeleton';
 import { showToast, Toasts } from '../../ui/components/Toast';
 import { useSpeech } from '../../ui/components/use-speech';
 import { namedOn } from '../../writing/people';
@@ -246,14 +246,12 @@ export function StoriesPage({
                 )}
               </h2>
               {kept === undefined ? (
-                <div
-                  className={styles['loading']}
-                  aria-busy="true"
-                  aria-label="Loading your stories"
-                >
-                  <Skeleton type="body" width="long" />
-                  <Skeleton type="small" width="medium" />
-                </div>
+                <Loading label="Loading your stories">
+                  <div className={styles['loading']}>
+                    <Skeleton type="body" width="long" />
+                    <Skeleton type="small" width="medium" />
+                  </div>
+                </Loading>
               ) : kept.length === 0 ? (
                 <p className={styles['none']}>
                   None yet. Stories you keep above, or in the side panel, show up here.

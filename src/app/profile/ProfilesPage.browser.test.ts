@@ -646,9 +646,7 @@ describe('the Profiles page', () => {
 
   it('shows a skeleton while the profile is read', async () => {
     show(services(null, { read: () => new Promise(() => undefined) }));
-    await expect
-      .element(page.getByLabelText('Loading your profile'))
-      .toHaveAttribute('aria-busy', 'true');
+    await expect.element(page.getByText('Loading your profile')).toHaveAttribute('role', 'status');
   });
 
   it('offers to add a resume where there’s no profile yet', async () => {
