@@ -670,6 +670,26 @@ describe('the countries their jobs are in, on the Jobs page', () => {
     expect(await settings.get('boardPlaces')).toEqual(['DE']);
   });
 
+  it('stays the same card, as they left it, as some of the first jobs come and others can’t', async () => {
+    const places = { SE: [job('1')], DE: [job('2')] };
+    await kept(2000, places, []);
+    await settings.set('workIn', ['SE']);
+    came = async () => {
+      if ((await settings.get('boardPlaces')) === null) return true;
+      await kept(2000, places, ['SE']);
+      return false;
+    };
+    show();
+    await chip('Germany 1 job').click();
+    expect(list().elements()).toEqual([]);
+    await shown().click();
+
+    await expect.element(card().getByRole('alert')).toBeVisible();
+    await expect.poll(titles).toEqual(['Software Engineer 1']);
+    expect(ticks()).toEqual(['Sweden', 'Germany']);
+    await expect.element(card().getByRole('button', { name: 'Try again' })).toHaveFocus();
+  });
+
   it('waits from the press, and is asked again where what they chose couldn’t be kept', async () => {
     await kept(2000, { SE: [job('1')] });
     await settings.set('workIn', ['SE']);

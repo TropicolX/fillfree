@@ -570,13 +570,14 @@ export function JobsPage({
           picture={<BrandFields still />}
         />
         <PageBody empty>
-          {card ?? (
-            <>
-              {choice.line}
-              <EmptyFeed employers={employers} />
-            </>
-          )}
-          <Toasts />
+          {/* The card is in the same place here as over the list, so it's the same card, with what
+              they've ticked, once the first jobs come in under it. */}
+          <GlideScope className={styles['feed']} ready of={[asking, choice.line === undefined]}>
+            {card}
+            {!asking && choice.line}
+            {!asking && <EmptyFeed employers={employers} />}
+            <Toasts />
+          </GlideScope>
         </PageBody>
       </>
     );
