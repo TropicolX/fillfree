@@ -72,7 +72,7 @@ function Moving({ said, theirs }: { said: BoardFacts | undefined; theirs: readon
   return (
     <p className={styles['moving']} data-offers={offers || undefined}>
       {offers && <Check className={styles['movingMark']} />}
-      {words}
+      <span>{words}</span>
     </p>
   );
 }

@@ -358,7 +358,7 @@ describe('the job board on the Jobs page', () => {
 
     await expect.element(row(3)).toBeVisible();
     const said = (at: number) => row(at).getByText(/visa/).elements();
-    const check = (at: number) => said(at)[0]?.querySelector('svg');
+    const check = (at: number) => said(at)[0]?.closest('p')?.querySelector('svg');
     expect(said(0).map(({ textContent }) => textContent)).toEqual([
       'Sponsors a visa, helps with moving',
     ]);

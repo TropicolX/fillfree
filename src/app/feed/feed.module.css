@@ -247,6 +247,12 @@
   font: var(--type-small);
 }
 
+.moving > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .moving[data-offers] {
   color: var(--panel-text);
 }
@@ -310,6 +316,11 @@
 @container jobs (width < 58rem) {
   .figures {
     display: none;
+  }
+
+  /* A title on two lines here, with who and where and this under it, is as tall as the row. */
+  .job:has(> .moving) {
+    gap: 0;
   }
 
   /* Beside an open job, in the room the rows' ways leave (DESIGN 7, "Beside an open job"). */
