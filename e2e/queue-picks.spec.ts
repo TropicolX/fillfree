@@ -45,6 +45,8 @@ test('a queued run picks the closed answers the resume gives before its AI’s t
     expect.stringContaining('sponsorship'),
     LICENCE,
   ]);
+  // Not known answered till a run reads the page again.
+  expect(row?.unreadOf).toEqual(row?.askedOf);
   await expect(page.getByRole('region', { name: /^Needs you/ })).toContainText(
     'It needs you for 3 questions on the page.',
   );

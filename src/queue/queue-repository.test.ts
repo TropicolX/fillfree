@@ -359,6 +359,21 @@ describe('the agent’s queue', () => {
     });
   });
 
+  it('keeps what’s still theirs through each wait, and a pause with nothing to say of it', async () => {
+    const { queue: kept } = queue();
+    const [only] = await kept.add([application(1)]);
+    if (only === undefined) throw new Error('Nothing was added.');
+    await kept.start(only.id, { tabId: 41, windowId: 7 }, 5_000);
+    const theirs = { leftOf: ['Which days?'], unreadOf: ['Do you have a work permit?'] };
+
+    await kept.learned(only.id, theirs);
+
+    expect(await kept.later(only.id, 9_000)).toMatchObject(theirs);
+    expect(await kept.rest(only.id, 9_000)).toMatchObject(theirs);
+    expect(await kept.pause(only.id, 'ai-network')).toMatchObject(theirs);
+    expect(await kept.carryOn(only.id)).toMatchObject(theirs);
+  });
+
   it('keeps an answer for one application alone, one to a question, as it moves on', async () => {
     const { queue: kept } = queue();
     const [first, second] = await kept.add([application(1), application(2)]);

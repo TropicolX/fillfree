@@ -47,10 +47,6 @@ export interface QueueOutcome {
   toldOf?: string[];
   /** The questions its runs have stopped for, for the next run never to ask again. */
   askedOf?: string[];
-  /** Those of them they left empty, so the next run never sends the application without them. */
-  leftOf?: string[];
-  /** Those of them on a page no run has read since, so one sends it only once it knows. */
-  unreadOf?: string[];
 }
 
 /** A failure's code, kept with how it ended, where it has one. */
@@ -78,7 +74,16 @@ export interface Learned {
   newWords: () => Promise<unknown>;
   /** A submit is about to be pressed: once kept, the queue never runs the application again. */
   pressing: () => Promise<unknown>;
+  /**
+   * What's still theirs on the pages it has read (`Remembered`), so no run after it sends the
+   * application without that. Kept before each press, as that can turn the page, and as the run
+   * ends: a rate limit, a used-up allowance or a restart of the background runs it on by itself.
+   */
+  theirs: (what: Theirs) => Promise<unknown>;
 }
+
+/** What they left empty, and what isn't known answered, as a row keeps them. */
+export type Theirs = Pick<QueueItem, 'leftOf' | 'unreadOf'>;
 
 /**
  * The page, with what the run learns on it kept first: new words before the model is asked
@@ -210,8 +215,33 @@ export async function runQueued(
     ...(item.leftOf === undefined ? {} : { leftOf: [...item.leftOf] }),
     ...(item.unreadOf === undefined ? {} : { unreadOf: [...item.unreadOf] }),
   };
+  /** What's theirs, as the row keeps it: the latest, where there's too much. */
+  const theirsNow = (): Theirs => ({
+    ...(remembered.leftOf === undefined ? {} : { leftOf: remembered.leftOf.slice(-TOLD_MOST) }),
+    ...(remembered.unreadOf === undefined
+      ? {}
+      : { unreadOf: remembered.unreadOf.slice(-TOLD_MOST) }),
+  });
+  let onRow = JSON.stringify(theirsNow());
+  const keepTheirs = async () => {
+    const what = theirsNow();
+    const now = JSON.stringify(what);
+    if (now === onRow) return;
+    await learned.theirs(what);
+    onRow = now;
+  };
+  const onPage = (answers: Parameters<AgentServices['page']>[0]): AgentPage => {
+    const page = keptPage(services.page(answers), keeping);
+    return {
+      ...page,
+      click: async (id) => {
+        await keepTheirs();
+        return page.click(id);
+      },
+    };
+  };
   const run = agentRun(
-    { ...services, page: (answers) => keptPage(services.page(answers), keeping) },
+    { ...services, page: onPage },
     goalFor(item.title),
     (state) => {
       last = state;
@@ -229,15 +259,9 @@ export async function runQueued(
   // Stopped before it began: it starts nothing.
   if (stop?.aborted === true) run.stop();
   await started;
-  if (press.unkept !== undefined) return { state: 'paused', why: press.unkept };
-  // What they've left empty, and what isn't read since it was asked, is kept however the run
-  // ended, as it's on a step gone by.
-  const { leftOf, unreadOf } = remembered;
-  const outcome: QueueOutcome = {
-    ...outcomeOf(last),
-    ...(leftOf === undefined ? {} : { leftOf: leftOf.slice(-TOLD_MOST) }),
-    ...(unreadOf === undefined ? {} : { unreadOf: unreadOf.slice(-TOLD_MOST) }),
-  };
+  const outcome: QueueOutcome =
+    press.unkept === undefined ? outcomeOf(last) : { state: 'paused', why: press.unkept };
+  await keepTheirs();
   // Stopped for assessments: the row keeps them with the others it stopped for, the latest kept
   // where there are too many. Those of the page it stopped on are the latest, and never more than
   // it keeps, so "Carry on" goes on past them all (DESIGN 6, "An assessment").

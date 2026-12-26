@@ -222,6 +222,7 @@ export default defineBackground(() => {
         servicesFor(item, tabId),
         {
           newWords: () => queue.learned(item.id, { newWords: true }),
+          theirs: (what) => queue.learned(item.id, what),
           // Counted with today's sends and the presses under way, under the day's cap.
           pressing: async () => {
             const at = new Date();

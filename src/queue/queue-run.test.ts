@@ -7,7 +7,7 @@ import type { AgentServices, AgentState } from '../app/panel/agent-run';
 import { failedSaid } from '../app/panel/agent-words';
 import { AtCap } from './cap';
 import { ASSESSMENTS_MOST, QueueItem, TOLD_MOST } from './item';
-import { outcomeOf, runQueued, type Learned, type QueueOutcome } from './queue-run';
+import { outcomeOf, runQueued, type Learned, type QueueOutcome, type Theirs } from './queue-run';
 
 /** A run whose AI, an Anthropic key, failed so. */
 const failed = (kind: ProviderErrorKind): AgentState => ({
@@ -96,10 +96,11 @@ function services(steps: ScriptStep[], page: AgentPage, log: string[]) {
   return { given, model };
 }
 
-/** Keeps what the run learns in `log`, as the row would. */
-const learnedIn = (log: string[]): Learned => ({
+/** Keeps what the run learns in `log`, as the row would, and what's still theirs in `row`. */
+const learnedIn = (log: string[], row: Theirs = {}): Learned => ({
   newWords: () => Promise.resolve(log.push('kept: new words')),
   pressing: () => Promise.resolve(log.push('kept: a submit pressed')),
+  theirs: (what) => Promise.resolve(Object.assign(row, what)),
 });
 
 describe('one application’s run in the queue', () => {
@@ -204,33 +205,33 @@ describe('one application’s run in the queue', () => {
       stopsFor: () => Promise.resolve([{ id: 'e2', words: 'Why Northwind?' }]),
     };
     const first = services([], onPage, log);
+    const row: Theirs = {};
 
-    const stopped = await runQueued(queued(), first.given, learnedIn(log));
+    const stopped = await runQueued(queued(), first.given, learnedIn(log, row));
 
     expect(stopped).toEqual({
       state: 'paused',
       why: 'asked',
       question: 'Why Northwind?',
       askedOf: ['Why Northwind?'],
-      unreadOf: ['Why Northwind?'],
     });
+    expect(row).toEqual({ unreadOf: ['Why Northwind?'] });
     expect(log).toEqual([]);
     // Carried on with what its row kept: the model is asked, and writes it as the run goes on. Left
     // empty by both, the row says so, and it's ready for the person's own submit.
     const next = services([step({ action: 'stop', reason: 'Done.' })], onPage, log);
     const carried = await runQueued(
-      queued({ askedOf: stopped.askedOf ?? [], unreadOf: stopped.unreadOf ?? [] }),
+      queued({ askedOf: stopped.askedOf ?? [], ...row }),
       next.given,
-      learnedIn(log),
+      learnedIn(log, row),
     );
     expect(log).toEqual(['asked the model']);
     expect(carried).toEqual({
       state: 'paused',
       why: 'ready-to-submit',
       question: 'Why Northwind?',
-      leftOf: ['Why Northwind?'],
-      unreadOf: [],
     });
+    expect(row).toEqual({ leftOf: ['Why Northwind?'], unreadOf: [] });
   });
 
   it('leaves the submit to them where they went on by hand from a step they were asked on', async () => {
@@ -238,14 +239,20 @@ describe('one application’s run in the queue', () => {
     const words = 'Which days can you work?';
     const run = services([step({ action: 'click', id: 'e9' })], application(log), log);
 
-    // It may be answered or not: the row names nothing, and keeps it for the run after.
+    // It may be answered or not: the row names nothing, and is left as it was for the run after.
+    const row: Theirs = {};
     expect(
-      await runQueued(queued({ askedOf: [words], unreadOf: [words] }), run.given, learnedIn(log)),
-    ).toEqual({ state: 'paused', why: 'ready-to-submit', unreadOf: [words] });
+      await runQueued(
+        queued({ askedOf: [words], unreadOf: [words] }),
+        run.given,
+        learnedIn(log, row),
+      ),
+    ).toEqual({ state: 'paused', why: 'ready-to-submit' });
+    expect(row).toEqual({});
     expect(log).toEqual(['asked the model']);
   });
 
-  it('keeps on its row what they left empty on a step gone by, and carried on, names it', async () => {
+  it('names what its row says they left empty on a step gone by', async () => {
     const log: string[] = [];
     const words = 'Which days can you work?';
     const row = { askedOf: [words], leftOf: [words] };
@@ -255,7 +262,115 @@ describe('one application’s run in the queue', () => {
       state: 'paused',
       why: 'ready-to-submit',
       question: words,
-      leftOf: [words],
+    });
+  });
+
+  it.each(['rate-limit', 'quota'] as const)(
+    'keeps what it went past before the press that did, and where it runs on by itself: %s',
+    async (kind) => {
+      const words = 'Do you have a work permit?';
+      const log: string[] = [];
+      const row: Theirs = {};
+      const last = application(log);
+      let gone = false;
+      const steps: AgentPage = {
+        ...last,
+        read: () =>
+          gone
+            ? last.read()
+            : Promise.resolve({
+                address: ADDRESS,
+                elements: [
+                  { id: 'e3', role: 'choice', label: words, guarded: true, theirs: true },
+                  { id: 'e8', role: 'button', label: 'Next' },
+                ],
+              }),
+        click: (id) => {
+          // The background can be stopped from here on: the row has it already.
+          if (id === 'e8') expect(row).toEqual({ unreadOf: [words] });
+          gone = true;
+          return last.click(id);
+        },
+      };
+      const next = step({ action: 'click', id: 'e8' });
+      const limited = services([next, { error: new ProviderError(kind, 'No.') }], steps, log);
+
+      const outcome = await runQueued(queued(), limited.given, learnedIn(log, row));
+      expect(outcome.state).toBe(kind === 'quota' ? 'out' : 'later');
+
+      // Run on where the page is now, the submit is theirs.
+      const on = services([step({ action: 'click', id: 'e9' })], steps, log);
+      expect(await runQueued(queued(row), on.given, learnedIn(log, row))).toEqual({
+        state: 'paused',
+        why: 'ready-to-submit',
+      });
+      expect(log).not.toContain('kept: a submit pressed');
+    },
+  );
+
+  describe('what’s theirs on its row', () => {
+    const words = 'Do you have a work permit?';
+    const NEXT = step({ action: 'click', id: 'e8' });
+    const LIMITED = { error: new ProviderError('rate-limit', 'No.') };
+
+    /** The last page, with that question on it till `answered`, and a button that adds to it. */
+    const asking = (log: string[], answered: () => boolean = () => false): AgentPage => {
+      const last = application(log);
+      return {
+        ...last,
+        read: async () => {
+          const shown = await last.read();
+          const permit = { id: 'e3', role: 'choice', label: words, guarded: true };
+          return {
+            ...shown,
+            elements: [
+              answered() ? { ...permit, value: 'Yes' } : { ...permit, theirs: true },
+              { id: 'e8', role: 'button', label: 'Add another' },
+              ...shown.elements,
+            ],
+          };
+        },
+      };
+    };
+
+    it('is kept as the run ends, read since its last press or not', async () => {
+      const log: string[] = [];
+      const row: Theirs = {};
+      const unpressed = services([LIMITED], asking(log), log);
+      await runQueued(queued(), unpressed.given, learnedIn(log, row));
+      expect(row).toEqual({ unreadOf: [words] });
+
+      // Answered on the page meanwhile, it's nobody's again.
+      const since: Theirs = {};
+      const answered = () => log.includes('pressed e8');
+      const pressed = services([NEXT, LIMITED], asking(log, answered), log);
+      await runQueued(queued({ unreadOf: [] }), pressed.given, learnedIn(log, since));
+      expect(since).toEqual({ unreadOf: [] });
+    });
+
+    it('is on it before anything’s pressed, or nothing is', async () => {
+      const log: string[] = [];
+      const unwritten: Learned = {
+        ...learnedIn(log),
+        theirs: () => Promise.reject(new Error('The queue could not be written.')),
+      };
+      const run = services([NEXT, LIMITED], asking(log), log);
+      await expect(runQueued(queued(), run.given, unwritten)).rejects.toThrow('not be written');
+      expect(log).toEqual(['asked the model']);
+    });
+
+    it('is never more than a row can hold, the latest kept', async () => {
+      const log: string[] = [];
+      const row: Theirs = {};
+      const many = Array.from({ length: TOLD_MOST }, (_, index) => `Question ${String(index)}`);
+      const kept = { askedOf: ['Why Northwind?'], leftOf: many, unreadOf: many };
+      const run = services([LIMITED], asking(log), log);
+
+      await runQueued(queued(kept), run.given, learnedIn(log, row));
+
+      expect(row.leftOf).toEqual([...many.slice(1), 'Why Northwind?']);
+      expect(row.unreadOf).toEqual([...many.slice(1), words]);
+      expect(() => queued(row)).not.toThrow();
     });
   });
 
@@ -278,32 +393,32 @@ describe('one application’s run in the queue', () => {
       },
     };
     const first = services([], onPage, log);
+    const row: Theirs = {};
 
-    const stopped = await runQueued(queued(), first.given, learnedIn(log));
+    const stopped = await runQueued(queued(), first.given, learnedIn(log, row));
 
     expect(stopped).toEqual({
       state: 'paused',
       why: 'assessment',
       assessments: ['test'],
       toldOf: [`test|${label}`],
-      unreadOf: [label],
     });
+    expect(row).toEqual({ unreadOf: [label] });
     expect(log).toEqual([]);
     // Carried on with what its row kept: the model is asked, shown none of the test's words, and
     // the submit is the person's, with the question they left named.
     const next = services([step({ action: 'click', id: 'e9' })], onPage, log);
     const carried = await runQueued(
-      queued({ toldOf: stopped.toldOf ?? [], unreadOf: stopped.unreadOf ?? [] }),
+      queued({ toldOf: stopped.toldOf ?? [], ...row }),
       next.given,
-      learnedIn(log),
+      learnedIn(log, row),
     );
     expect(carried).toEqual({
       state: 'paused',
       why: 'ready-to-submit',
       question: label,
-      leftOf: [label],
-      unreadOf: [],
     });
+    expect(row).toEqual({ leftOf: [label], unreadOf: [] });
     expect(log).toEqual(['asked the model']);
     expect(JSON.stringify(next.model.requests)).not.toContain('rate limiter');
   });

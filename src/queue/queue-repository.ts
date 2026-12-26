@@ -24,8 +24,6 @@ export type Paused = Partial<
     | 'assessments'
     | 'toldOf'
     | 'askedOf'
-    | 'leftOf'
-    | 'unreadOf'
   >
 >;
 
@@ -217,12 +215,16 @@ export class QueueRepository extends EntityRepository<QueueItem, QueueInput> {
   }
 
   /**
-   * Keeps what an application's run has learned: new words on a page, a submit pressed, or that it
-   * stopped for the application's capture card.
+   * Keeps what an application's run has learned: new words on a page, a submit pressed, that it
+   * stopped for the application's capture card, or what's still theirs on its pages.
    */
   learned(
     id: string,
-    what: { newWords: true } | { pressedAt: number } | { captureAsked: true },
+    what:
+      | { newWords: true }
+      | { pressedAt: number }
+      | { captureAsked: true }
+      | Pick<QueueItem, 'leftOf' | 'unreadOf'>,
   ): Promise<QueueItem> {
     return this.update(id, what);
   }
