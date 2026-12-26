@@ -239,6 +239,51 @@ describe('what the agent may press, read', () => {
       }
     });
 
+    it('counts what an application asks on its other steps, in the same form, though they’re out of sight', () => {
+      const hidden = ['name', 'city', 'phone', 'start', 'why'].map(ask).join('');
+      const others = `<div style="display: none">${hidden}</div>`;
+      const beside = `<form>${ask('friend')}${ask('email')}<button>Submit</button></form>`;
+      for (const [step, words] of [
+        ['<p>Look it over</p>', 'Submit application'],
+        [ask('salary'), 'Next'],
+      ] as const) {
+        const form = `<form>${others}${step}<button>${words}</button></form>`;
+        for (const html of [form + beside, beside + form]) {
+          expect(besideIn(html), html).toEqual(['friend', 'email']);
+          expect(apartIn(html), html).toEqual(['Submit']);
+          expect(wayOn(page(html), new ElementIds())?.label, html).toBe(words);
+        }
+      }
+    });
+
+    it('knows an application’s step of ticks by a button outside its form, at the dialog’s foot', () => {
+      const news = `<form>${ask('email')}<button>Subscribe</button></form>`;
+      const both = `${tick('terms')}${tick('privacy')}`;
+      for (const words of ['Submit application', 'Next', 'Continue']) {
+        const button = `<button>${words}</button>`;
+        for (const inside of [
+          `<form>${both}</form><footer>${button}</footer>`,
+          // Its button in a form of its own, under the ticks.
+          `${both}<form>${button}</form>`,
+        ]) {
+          const html = `<div role="dialog">${inside}</div>${news}`;
+          expect(besideIn(html), html).toEqual(['email']);
+          expect(wayOn(page(html), new ElementIds())?.label, html).toBe(words);
+        }
+      }
+      // Never another form's in the same dialog, each with its own.
+      const search = `<form>${ask('jobs')}<button>Go</button></form>`;
+      const own = `<form>${ask('name')}<button>Submit application</button></form>`;
+      expect(besideIn(`<div role="dialog">${search}${own}</div>`)).toEqual(['jobs']);
+    });
+
+    it('knows an application’s step of ticks beside a chat, by its “Next”', () => {
+      const chat = `<div>${ask('chat')}<button>Send</button></div>`;
+      const step = `<div role="dialog">${tick('radar')}${tick('sonar')}<button>Next</button></div>`;
+      expect(besideIn(chat + step)).toEqual([]);
+      expect(besideIn(step + chat)).toEqual([]);
+    });
+
     it('takes a dialog that asks for one tick, to agree, for the application’s own', () => {
       const submit = '<button>Submit application</button>';
       const agree = `<div role="dialog">${tick('agree')}<button>Submit</button></div>`;
@@ -300,6 +345,9 @@ describe('what the agent may press, read', () => {
       const form = `<form>${ask('name')}<button>Bewerbung absenden</button></form>`;
       expect(besideIn(closed + form)).toEqual(['a', 'b']);
       expect(apartIn(closed + form)).toEqual([]);
+      // One folded under its heading is as good as closed.
+      const folded = `<form><h3>Tell a friend</h3><div ${hidden}>${ask('a')}${ask('b')}</div></form>`;
+      expect(besideIn(folded + form)).toEqual(['a', 'b']);
       // One that asks only for a file, through a box the page draws for it, is still a form.
       const file = `<form><div>Drop it here</div><p><input type="file" name="file" ${hidden}></p>
         <button>Submit application</button></form>`;
