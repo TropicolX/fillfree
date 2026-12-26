@@ -67,10 +67,16 @@ export async function setUp(page: Page, extensionId: string) {
 export const QUESTION = 'What draws you to working on the water?';
 
 /**
- * An answer to it the person kept from another form, naming no company, so code fills it: a form
- * with it holds all it needs. From one of fillfree's pages, which it's read afresh after.
+ * An answer to it the person kept from another form, naming no company unless one's given, so code
+ * fills it: a form with it holds all it needs. From one of fillfree's pages, which it's read afresh
+ * after.
  */
-export const keepAnswer = (page: Page) =>
+export const keepAnswer = (
+  page: Page,
+  kept: { words: string; company?: string } = {
+    words: 'I grew up on the water, and the work keeps me near it.',
+  },
+) =>
   putRecord(page, 'fillfree', 'bank', {
     id: 'answer-the-water',
     createdAt: 1,
@@ -79,7 +85,6 @@ export const keepAnswer = (page: Page) =>
     shelf: 'answers',
     question: QUESTION,
     category: 'general',
-    words: 'I grew up on the water, and the work keeps me near it.',
     standing: null,
     label: '',
     facts: [],
@@ -92,16 +97,7 @@ export const keepAnswer = (page: Page) =>
     private: false,
     source: 'typed',
     uses: [],
-  });
-
-/**
- * The stand-in as a form that doesn't need its open question: what code knows is all it needs. For
- * the side panel's run, which doesn't fill what they kept from other forms.
- */
-export const needsNoAnswer = (job: Page) =>
-  job.getByLabel(QUESTION).evaluate((box) => {
-    box.removeAttribute('aria-required');
-    document.querySelector(`label[for="${box.id}"] span`)?.remove();
+    ...kept,
   });
 
 /**
@@ -166,6 +162,10 @@ export async function backUp(page: Page, extensionId: string) {
   await page.getByRole('button', { name: 'Download a backup' }).click();
   const download = await downloading;
   return JSON.parse(await readFile(await download.path(), 'utf8')) as {
-    tables: { records?: Record<string, unknown>[]; profiles?: Record<string, unknown>[] };
+    tables: {
+      records?: Record<string, unknown>[];
+      profiles?: Record<string, unknown>[];
+      bank?: Record<string, unknown>[];
+    };
   };
 }

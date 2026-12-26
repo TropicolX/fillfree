@@ -5,7 +5,7 @@ import {
   chooseMode,
   idsOn,
   IN_OSLO,
-  needsNoAnswer,
+  keepAnswer,
   QUESTION,
   setUp,
   test,
@@ -34,11 +34,16 @@ test('“Submit for me” sends what fillfree’s own answers filled, keeps it a
   openRouter,
 }) => {
   await setUp(page, extensionId);
+  // The open question's answer, kept from another company's form: this one asks it in the same
+  // words, and only its page's title names the company it's for.
+  await keepAnswer(page, {
+    words: 'Harbour Ferries runs the boats I grew up beside.',
+    company: 'Harbour Ferries',
+  });
   await chooseMode(page, extensionId, 'Submit for me', '1');
   await answerBoards(context, { [`${API}/4100`]: IN_OSLO, [`${API}/4200`]: IN_OSLO });
 
   const first = await panelBeside(context, extensionId, GREENHOUSE);
-  await needsNoAnswer(first.job);
   const { submit } = await idsOn(serviceWorker, GREENHOUSE);
   openRouter.agentSteps.push({ action: 'click', id: submit });
   // Under the button, what it will do here in the mode chosen: send it.
@@ -74,16 +79,25 @@ test('“Submit for me” sends what fillfree’s own answers filled, keeps it a
           answer: 'Yes',
           came: { from: 'saved' },
         },
+        {
+          question: QUESTION,
+          answer: 'Practice Studio runs the boats I grew up beside.',
+          came: { from: 'kept', company: 'Harbour Ferries' },
+        },
       ]),
     }),
   ]);
+  // The kept answer names the application as one that used it.
+  const [{ id }] = tables.records as [{ id: string }];
+  expect(tables.bank?.find(({ question }) => question === QUESTION)).toMatchObject({
+    uses: [{ applicationId: id }],
+  });
 
   // Today’s limit of 1 is reached: the next job's submit is the person's. The first job's tab is
   // done with, as the person moves on.
   await first.job.close();
   await first.panel.close();
   const second = await panelBeside(context, extensionId, GREENHOUSE_EDUCATION);
-  await needsNoAnswer(second.job);
   const next = await idsOn(serviceWorker, GREENHOUSE_EDUCATION);
   openRouter.agentSteps.push({ action: 'click', id: next.submit });
   await second.panel.getByRole('button', { name: 'Apply with my AI' }).click();

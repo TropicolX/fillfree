@@ -91,7 +91,7 @@ import { sitesInUse } from '../../permissions/sites-in-use';
 import { browserMicrophone } from '../../speech/microphone';
 import { QueueRepository } from '../../queue/queue-repository';
 import { heardOn } from '../../questions/heard';
-import { queueAnswersOf } from '../../app/answers';
+import { answersWithKept } from '../../app/answers';
 import { startQuestions } from '../../app/applications/start-questions';
 import type { BankEntry } from '../../bank/entry';
 import { categoryOf } from '../../bank/kept';
@@ -238,7 +238,7 @@ async function start() {
       const posting = postingAt(address);
       return posting === undefined ? Promise.resolve(undefined) : questionsOf(posting);
     },
-    answers: () => queueAnswersOf({ settings, profiles: new ProfilesRepository(getDb()), bank }),
+    answers: () => answersWithKept({ settings, profiles: new ProfilesRepository(getDb()), bank }),
     whereIs: (address) => {
       const posting = postingAt(address);
       return posting === undefined ? Promise.resolve(undefined) : whereIsJob(posting);

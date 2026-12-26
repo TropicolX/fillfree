@@ -70,9 +70,8 @@ export interface Answers {
   heard?: Heard;
   /**
    * The answers the person kept from forms, by each question's words (SPEC 4.2), where this fill
-   * may use them as the person's own: a queue's runs do, as the person answers what the queue
-   * will ask before it starts (SPEC 4.9). Left out, as the side panel leaves them, a kept answer
-   * is offered on its question's card for the person to check instead.
+   * may use them as the person's own: the side panel's does, and their AI's runs, there and in
+   * the queue. Left out, as the practice form leaves them, such a question is the person's.
    */
   kept?: readonly Kept[];
   /**
