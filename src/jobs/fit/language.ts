@@ -82,7 +82,8 @@ const SCRIPTS: readonly (readonly [script: RegExp, languages: readonly OwnLetter
       [undefined, /[әғқңөұүһ]/g, 30],
       [undefined, /ў/g],
       ['Ukrainian', /[іїєґ]/g, 30],
-      ['Russian', /[ыэёь]/g],
+      // Bulgarian has an "ь" before an "о", as in a waiter's "сервитьор".
+      ['Russian', /[ыэё]|ь(?!о)/g],
       [undefined, /[ѓќѕ]/g],
       ['Serbian', /[ђћљњ]/g],
       ['Bulgarian', /[ъщйюя]/g],
