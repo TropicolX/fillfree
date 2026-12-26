@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
+import { feed, item } from '../../src/boards/teamtailor.fixture';
 import { namedInList, namedOnPage, pageNaming } from './company';
 
 describe('namedInList', () => {
   const greenhouse = (company: unknown) => ({ jobs: [{ id: 1, company_name: company }] });
 
-  it('is on each of Greenhouse’s jobs and Recruitee’s, and once on Workable', () => {
+  it('is on each of Greenhouse’s jobs and Recruitee’s, and once on Workable and Teamtailor', () => {
     expect(namedInList(greenhouse('Harbour Ferries'))).toBe('Harbour Ferries');
     expect(namedInList({ offers: [{ company_name: 'Tidewater' }] })).toBe('Tidewater');
     expect(namedInList({ name: 'Kelpline', jobs: [{ title: 'Skipper' }] })).toBe('Kelpline');
+    expect(namedInList(feed([item()]))).toBe('Northwind Freight');
+    expect(namedInList('<html></html>')).toBeUndefined();
   });
 
   it('is on neither Ashby’s nor Lever’s', () => {

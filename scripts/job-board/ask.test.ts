@@ -42,6 +42,12 @@ describe('boardAsker', () => {
     expect(await askAll(send, ['harbour'])).toEqual([{ kind: 'answered', data: { jobs: [] } }]);
   });
 
+  it('gives one in XML as it’s written', async () => {
+    const xml = { headers: { 'content-type': 'application/rss+xml; charset=utf-8' } };
+    const { send } = host(() => new Response('<rss></rss>', xml));
+    expect(await askAll(send, ['harbour'])).toEqual([{ kind: 'answered', data: '<rss></rss>' }]);
+  });
+
   it('says who asks, and nothing of whom for', async () => {
     const { send } = host(list);
     await askAll(send, ['harbour']);
@@ -154,37 +160,47 @@ describe('a host’s pace', () => {
     ]);
   });
 
-  it('is one for all of a board’s employers where each has a host of its own', async () => {
+  it.each([
+    ['recruitee.com', '/api/offers/'],
+    ['teamtailor.com', '/jobs.rss?per_page=1000'],
+  ])('is one for all the employers on %s, where each has a host of its own', async (domain, at) => {
     const times: number[] = [];
     const ask = boardAsker(() => {
       times.push(Date.now() - START);
       return Promise.resolve(list());
     });
     const answers = ['harbour', 'kelpline', 'tidewater'].map((name) =>
-      ask(`https://${name}.recruitee.com/api/offers/`),
+      ask(`https://${name}.${domain}${at}`),
     );
     await vi.runAllTimersAsync();
     await Promise.all(answers);
     expect(times).toEqual([0, 400, 800]);
   });
 
-  it('goes on past the employers that refuse, where each has a host of its own', async () => {
+  it.each([
+    ['refuse', status(403), 'HTTP 403'],
+    ['give a web page for their list', () => new Response('<html>'), 'SyntaxError'],
+  ])('goes on past the employers that %s, each on a host of its own', async (_, shutsOut, why) => {
     const answersOf = async (...names: string[]) => {
+      const asked: string[] = [];
       const ask = boardAsker((address) => {
         const { hostname } = new URL(new Request(address).url);
-        return Promise.resolve(hostname.startsWith('shut') ? status(403)() : list());
+        asked.push(hostname);
+        return Promise.resolve(hostname.startsWith('shut') ? shutsOut() : list());
       });
       const answers = Promise.all(names.map((name) => ask(`https://${name}.recruitee.com/`)));
       await vi.runAllTimersAsync();
-      return answers;
+      return { answers: await answers, asked };
     };
     const shut = Array.from({ length: 60 }, (_, i) => `shut-${String(i)}`);
     const some = await answersOf(...shut, 'harbour', ...shut, 'kelpline');
-    expect(some[0]).toEqual({ kind: 'failed', why: 'HTTP 403' });
-    expect(some.at(-1)).toMatchObject({ kind: 'answered' });
+    expect(some.answers[0]).toEqual({ kind: 'failed', why });
+    expect(some.answers.at(-1)).toMatchObject({ kind: 'answered' });
+    // Each once: asking again won't change it.
+    expect(some.asked).toHaveLength(122);
     // Until it can only be the board's own doing.
     const all = await answersOf(...shut, ...shut, 'harbour');
-    expect(all.at(-1)).toEqual({ kind: 'failed', why: 'the host stopped answering' });
+    expect(all.answers.at(-1)).toEqual({ kind: 'failed', why: 'the host stopped answering' });
   });
 
   it('is given up as soon as any host’s where the whole board doesn’t answer', async () => {
