@@ -529,6 +529,8 @@ describe('the end of a run, read from the form', () => {
       ['a link that says “send”', [{ ...SUBMIT, id: 'e10', role: 'link', label: 'Send feedback' }]],
       ['a newsletter’s filled form', [EMAIL, { ...SUBMIT, id: 'e10', label: 'Subscribe' }]],
       ['another form’s submit', [{ ...SUBMIT, id: 'e10', label: 'Send', apart: true }]],
+      ['one that keeps it for later', [{ ...SUBMIT, id: 'e10', label: 'Save and finish later' }]],
+      ['one that sends feedback', [{ ...SUBMIT, id: 'e10', label: 'Send feedback' }]],
     ])('takes it so beside %s', async (_, others) => {
       const { page, did } = formOf(...others, APPLY);
       expect((await run(page, [PRESS], await pastFirst(NAME, EMAIL))).ending).toEqual(READY);
@@ -578,6 +580,7 @@ describe('the end of a run, read from the form', () => {
       ['it says something else', [NAME], [{ ...APPLY, label: 'Save for later' }]],
       ['the form goes on to a next step', [NAME], [APPLY, { ...NEXT, id: 'e10' }]],
       ['something else there sends it', [NAME], [APPLY, { ...SUBMIT, id: 'e10' }]],
+      ['all one says is “Send”', [NAME], [APPLY, { ...SUBMIT, id: 'e10', label: 'Send' }]],
     ])('leaves it as it is where %s', async (_, first, last) => {
       const { page, did } = formOf(...last);
       await run(page, [PRESS, STOP], await pastFirst(...first));
@@ -990,6 +993,12 @@ describe('the button that sends a form', () => {
     expect(submitOf([NAME, SUBMIT, save])).toBe(SUBMIT);
     expect(submitOf([NAME, SUBMIT, news])).toBe(SUBMIT);
     expect(submitOf([NAME, NEXT, news])).toBeUndefined();
+  });
+
+  it('is never one that keeps the form for later, wherever it is', () => {
+    const later = { ...SUBMIT, id: 'e10', label: 'Save and finish later' };
+    expect(submitOf([NAME, SUBMIT, later])).toBe(SUBMIT);
+    expect(submitOf([NAME, NEXT, later])).toBeUndefined();
   });
 
   it('says it sends one, or stands on a page that holds an answer of theirs', () => {

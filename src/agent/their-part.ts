@@ -72,15 +72,22 @@ const NO_WORDS = /^e\d+$/u;
 
 /** Words on a button that sends an application, where a search's says others. */
 const SENDS_ONE = /\b(submit|apply|send|finish|complete)\b/iu;
+/** The whole of what a button says that sends the application, and does nothing else. */
+const ONLY_SENDS =
+  /^(submit|send|finish|complete)( (my|your|the|this))?( job)?( application)?\W*$/iu;
+/** A button that keeps the form for another day, for all it says: "Save and finish later". */
+const FOR_LATER = /\blater\b/iu;
 
 /**
  * The button that sends the form on the page, pressable or not: the last there is, as it's at a
  * form's end, one that says it sends before one that doesn't. Nothing where none does but a form's
- * beside it (`apart`), or where nothing says the form is an application, as a careers page's
+ * beside it (`apart`) or one that keeps it for later, or where nothing says the form is an application, as a careers page's
  * search has a submit of its own.
  */
 export function submitOf(elements: readonly AgentElement[]): AgentElement | undefined {
-  const sending = elements.filter(({ submits, apart }) => submits === true && apart !== true);
+  const sending = elements.filter(
+    ({ submits, apart, label }) => submits === true && apart !== true && !FOR_LATER.test(label),
+  );
   const buttons = sending.filter(({ role }) => role === 'button');
   const own = buttons.length > 0 ? buttons : sending;
   const holdsTheirs = elements.some(({ came }) => came !== undefined);
@@ -96,9 +103,9 @@ const APPLIES = /\bapply\b/iu;
 const goesOn = ({ role, label, apart }: AgentElement) =>
   role === 'button' && apart !== true && A_STEP_ON.test(label);
 
-/** Whether it's a form's submit that says so: no link that says "send", nor a "Subscribe". */
+/** Whether it's a form's submit that says so, and no link, "Subscribe" or "Send feedback". */
 const saysItSends = ({ role, submits, apart, label }: AgentElement) =>
-  role === 'button' && submits === true && apart !== true && SENDS_ONE.test(label);
+  role === 'button' && submits === true && apart !== true && ONLY_SENDS.test(label);
 
 /** The application left at its submit for them to press. */
 const readyAt = ({ id }: AgentElement) =>
