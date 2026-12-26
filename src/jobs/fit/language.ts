@@ -6,7 +6,7 @@
 
 /** English's commonest small words that the others don't have. */
 const ENGLISH = 'the and of to with you your our we this will that be are have from by';
-/** The other languages' commonest, by their English names (`LANGUAGES`). The first of two as near. */
+/** The other languages' commonest, by their English names (`LANGUAGES`). In a tie, the first's. */
 const OTHERS: Readonly<Record<string, string>> = {
   German: 'und der die das den mit für sie wir ist ein eine zu im bei dich du auf von oder als',
   French: 'et de la le les des une un dans pour vous nous avec sur est à en du au par ou',
