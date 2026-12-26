@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Field } from '../page/snapshot/fields';
 import { classify } from './classify';
-import { DETAILS_ELSEWHERE, ENTRY_ELSEWHERE, SOMEONE_ELSEWHERE } from './profile-languages';
+import { DETAILS_ELSEWHERE, SOMEONE_ELSEWHERE } from './profile-languages';
 import { ASKED_IN_OTHER_LANGUAGES } from './question-set-languages';
 
 /* A person's own details, as forms in other languages ask for them. */
@@ -142,6 +142,19 @@ describe('a person’s details asked for in another language', () => {
       'Zatrudnienie, Praca 1, Stanowisko 1, Staż 1, Wykształcenie, Edukacja, Szkoła, Studia',
       'Pracovní zkušenosti 1, Praxe, Zaměstnání 1, Práce 1, Pozice 1, Stáž 1, Vzdělání, Škola',
       'Ausbildung & Berufserfahrung, Formation et emploi, Estudios y trabajo, Utbildning/ jobb',
+      'Deine Ausbildung, Votre dernier emploi, Dernière formation, Aktuelle Stelle, Jetzige Stelle',
+      'Derzeitiger Arbeitgeber, Vorherige Stelle, Frühere Anstellung, Bisherige Tätigkeit',
+      'Höchste Ausbildung, Poste actuel, Employeur précédent, Último empleo, Empleo actual',
+      'Puesto anterior, Emprego atual, Ultimo impiego, Lavoro attuale, Lavoro precedente',
+      'Laatste baan, Huidige baan, Vorige functie, Hoogste opleiding, Senaste anställning',
+      'Nuvarande jobb, Tidigare jobb, Högsta utbildning, Siste jobb, Tidligere arbeidsgiver',
+      'Høyeste utdanning, Seneste ansættelse, Nuværende stilling, Højeste uddannelse',
+      'Viimeisin työpaikka, Nykyinen työpaikka, Edellinen työpaikka, Korkein koulutus',
+      'Ostatnie zatrudnienie, Obecna praca, Obecny pracodawca, Obecne stanowisko, Poprzednia praca',
+      'Najwyższe wykształcenie, Poslední zaměstnání, Současná práce, Předchozí zaměstnání',
+      'Nejvyšší vzdělání, Berufliche Erfahrung, Praktische Erfahrung, Relevante Berufserfahrung',
+      'Schulische Ausbildung, Akademische Ausbildung, Parcours académique, Formation universitaire',
+      'Formation initiale, Formação académica, Formazione universitaria',
     ].flatMap((each) => each.split(', '));
     const labels = ['Ort', 'Lieu', 'City', 'Name'];
     const taken = groups.filter((group) => {
@@ -154,11 +167,41 @@ describe('a person’s details asked for in another language', () => {
     expect(taken).toEqual([]);
   });
 
+  it('are all a job’s group keeps from them: their links and their school are read there', () => {
+    const form = ['LinkedIn', 'GitHub', 'Portfolio', 'Degree'].map((label) =>
+      field(label, { group: 'Parcours professionnel' }),
+    );
+    expect(form.map((each) => classify(each, form).topic)).toEqual([
+      'linkedin',
+      'github',
+      'portfolio',
+      'degree',
+    ]);
+  });
+
   it('are still theirs in a group that only has a word of a job’s or a school’s in its name', () => {
-    for (const group of ['Kontakt für die Ausbildung', 'Ausbildung bei uns']) {
-      expect(ENTRY_ELSEWHERE.test(group.toLowerCase())).toBe(false);
+    for (const group of [
+      'Kontakt für die Ausbildung',
+      'Ausbildung bei uns',
+      'Candidature stage',
+      'Bewerbung Ausbildung',
+    ]) {
       expect(classify(field('Ort', { group })).topic).toBe('city');
     }
+  });
+
+  it('are theirs in a group that asks for a first or a last name, whatever it’s called', () => {
+    // A form's first step in English, and an internship in French.
+    const group = 'Stage 1';
+    for (const name of ['First name', 'Family name', 'Full name', 'Prénom', 'Vor- und Nachname']) {
+      const city = field('City', { group });
+      expect([name, classify(city, [field(name, { group }), city]).topic]).toEqual([name, 'city']);
+    }
+    const internship = ['Entreprise', 'Ville'].map((label) => field(label, { group }));
+    expect(internship.map((each) => classify(each, internship).topic)).toEqual([
+      'unknown',
+      'unknown',
+    ]);
   });
 
   it('are never put in for someone else', () => {

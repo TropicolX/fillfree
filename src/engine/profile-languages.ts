@@ -256,7 +256,7 @@ export const SOMEONE_ELSEWHERE = new RegExp(
  * Experience 1" does in English (`entries.ts`): a town in it is that job's, not the person's.
  */
 const NOT_THEIRS = `(?:${[
-  '(?:berufs|arbeits)(?:erfahrung(?:en)?|stationen)|berufspraxis|werdegang|berufliche erfahrung',
+  '(?:berufs|arbeits)(?:erfahrung(?:en)?|stationen)|berufspraxis|erfahrung|werdegang',
   'beschäftigung|anstellung|arbeitsverhältnis(?:se)?|tätigkeit(?:en)?|praktik(?:um|a)|stelle',
   'ausbildung(?:en)?|(?:schul)?bildung|bildungsweg|studium|(?:hoch)?schule|abschluss',
   'arbeitgeber|employeur|empleador|werkgever|empregador|datore di lavoro|arbetsgivare',
@@ -264,10 +264,10 @@ const NOT_THEIRS = `(?:${[
   'expériences?(?: professionnelles?)?|parcours(?: professionnel| scolaire)?|emploi|postes?',
   'stages?|formations?|études|diplômes?|scolarité|école',
   'experiencias?(?: (?:laboral|profesional)(?:es)?)?|(?:historial|vida) laboral|empleo|puestos?',
-  'trabajos?|prácticas|educación|estudios|formación(?: académica)?|escuela',
+  'trabajos?|prácticas|educación|estudios|formación|escuela',
   '(?:werk)?ervaring|dienstverband|baan|functie|opleiding(?:en)?|onderwijs|studie',
   'experiências?(?: profissiona(?:l|is))?|emprego|trabalho|cargo|estágio|educação|escolaridade',
-  'formação(?: acad[êé]mica)?|escola',
+  'formação|escola',
   'esperienz[ae](?: (?:lavorativ|professional)[aei])?|impiego|lavoro|tirocinio|istruzione',
   'formazione|studi|scuola',
   '(?:arbetslivs|arbets|yrkes)?erfarenhet(?:er)?|anställning|jobb|praktik|utbildning(?:ar)?',
@@ -280,8 +280,33 @@ const NOT_THEIRS = `(?:${[
   '(?:pracovní )?(?:zkušenosti?|praxe)|zaměstnání|práce|pozice|stáž|vzdělání|škola',
 ].join('|')})`;
 const AND = ' ?(?:[&/+,]|und|et|y|e|en|och|og|ja|i|a) ';
-/** One of them by itself, with a number or a word before it, or two of them together. */
-export const ENTRY_ELSEWHERE = new RegExp(
-  `^(?:\\d+\\. ?)?(?:\\p{L}+ )?${NOT_THEIRS}(?:${AND}${NOT_THEIRS})?(?: ?[#(]?\\d+\\)?)?$`,
+/** Which of them: the last, the one they're in, the one before, the highest, or what kind. */
+const WHICH = `(?:${[
+  '(?:letzt|aktuell|jetzig|derzeitig|vorherig|früher|bisherig|höchst)e[rs]?',
+  'dernier|dernière|actuel(?:le)?|précédente?',
+  'últim[oa]|actual|anterior|atual|ultim[oa]|attuale|precedente',
+  'laatste|huidige|vorige|hoogste',
+  'senaste|nuvarande|tidigare|högsta|siste|nåværende|tidligere|høyeste|seneste|nuværende|højeste',
+  '(?:beruflich|praktisch|relevant|schulisch|akademisch)e[rs]?',
+  'académique|universitaire|initiale|acad[éê]mica|universitaria',
+  'viimeisin|nykyinen|edellinen|korkein',
+  'ostatni[ea]?|obecn[aey]|poprzedni[ea]?|najwyższe',
+  'poslední|současn[áéý]|předchozí|nejvyšší',
+].join('|')})`;
+/** One of them by itself or two together, with "your", a number, or which one it is. */
+const ENTRY = new RegExp(
+  `^(?:\\d+\\. ?)?${YOUR}(?:${WHICH} )?${NOT_THEIRS}(?:${AND}${NOT_THEIRS})?(?: ${WHICH})?(?: ?[#(]?\\d+\\)?)?$`,
   'u',
 );
+
+const FULL_NAMES = [...namesOf('full-name'), WHOLE('full name|legal name|first and last name')];
+
+/**
+ * Whether a group is about a job or a school of theirs, by its name and its labels. One that asks
+ * for a first or a last name is about a person, whatever it's called: "Stage 1" is an internship
+ * in French, and the first step of a form in English.
+ */
+export function isEntryElsewhere(group: string, labels: readonly string[]): boolean {
+  const names = [...FIRST_NAMES, ...LAST_NAMES, ...FULL_NAMES];
+  return ENTRY.test(group) && !labels.some((label) => names.some((name) => name.test(label)));
+}

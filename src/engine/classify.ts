@@ -6,7 +6,7 @@ import { fileAsked } from './file-asked';
 import { NEVER_GUESSED_WORDINGS } from './never-guessed-languages';
 import {
   DETAILS_ELSEWHERE,
-  ENTRY_ELSEWHERE,
+  isEntryElsewhere,
   nameAsked,
   SOMEONE_ELSEWHERE,
 } from './profile-languages';
@@ -584,6 +584,22 @@ const YEARS_KINDS: ReadonlySet<FieldKind> = new Set([
   'switch',
 ]);
 
+/** What a job or a school has of its own as well as the person. */
+const AN_ENTRY_HAS: ReadonlySet<ProfileTopic> = new Set([
+  'full-name',
+  'first-name',
+  'last-name',
+  'email',
+  'phone',
+  'website',
+  'location',
+  'city',
+  'region',
+  'country',
+  'postal-code',
+  'address',
+]);
+
 /** What a field's own type says it takes, when its words don't say. */
 const KIND_TOPICS: Partial<Record<FieldKind, ProfileTopic>> = { email: 'email', tel: 'phone' };
 
@@ -691,13 +707,14 @@ function topicOf(field: Field, asked: string, context: string, labels: readonly 
   // that the next rule rules out; its area code and extension aren't.
   if (PROFILE_KINDS.has(field.kind) && DIAL_CODE.test(asked)) return 'phone-code';
   // Only the profile is ruled out: "tell us about your previous experience" is still a question.
-  const theirs = !ENTRY_ELSEWHERE.test(field.group.trim().toLowerCase());
-  if (theirs && PROFILE_KINDS.has(field.kind) && !NOT_THE_VALUE.test(asked)) {
+  if (PROFILE_KINDS.has(field.kind) && !NOT_THE_VALUE.test(asked)) {
     const byWords = NOT_ASKING_FOR.test(asked)
       ? undefined
       : (nameAsked(asked, labels) ?? profileAsked(asked) ?? askedIn(DETAILS_ELSEWHERE, asked));
     const profile = byWords ?? KIND_TOPICS[field.kind];
-    if (profile !== undefined) return profile;
+    // In a past job's group or a school's, a name, a town or a phone is that job's.
+    const its = isEntryElsewhere(field.group.trim().toLowerCase(), labels);
+    if (profile !== undefined && !(its && AN_ENTRY_HAS.has(profile))) return profile;
   }
   return isOpen(field, asked) ? 'question' : 'unknown';
 }
