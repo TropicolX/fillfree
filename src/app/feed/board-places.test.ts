@@ -9,6 +9,7 @@ import {
   tickedNow,
   withPicked,
 } from './board-places';
+import { countriesAsked } from '../../jobs/search';
 
 const index = (places: Record<string, number>): BoardIndex => ({
   at: 1,
@@ -156,19 +157,19 @@ describe('the countries the job board’s jobs are in', () => {
   });
 });
 
-describe('a country named in “Where” that isn’t one of theirs', () => {
+describe('a country a search names that isn’t one of theirs', () => {
   const add = (where: string, chosen: readonly string[], of = INDEX) =>
-    placesToAdd(where, chosen, of);
+    placesToAdd(countriesAsked({ where }), chosen, of);
 
   it('is offered, with how many jobs it has', () => {
     expect(add('berlin germany', ['SE'])).toEqual({
       ids: ['DE'],
-      title: 'Germany isn’t one of your countries.',
+      title: 'Germany isn’t among the countries you chose.',
       has: 'It has 60 software jobs.',
       add: 'Add Germany',
     });
     expect(add('uk', ['SE'], index({ GB: 2_619 }))).toMatchObject({
-      title: 'The United Kingdom isn’t one of your countries.',
+      title: 'The United Kingdom isn’t among the countries you chose.',
       has: 'It has 2,619 software jobs.',
       add: 'Add the United Kingdom',
     });
@@ -180,11 +181,19 @@ describe('a country named in “Where” that isn’t one of theirs', () => {
   it('is offered with the others that aren’t, each once, and none that is', () => {
     expect(add('Sweden, Germany, France or Germany', ['SE'])).toEqual({
       ids: ['DE', 'FR'],
-      title: 'Germany and France aren’t among your countries.',
+      title: 'Germany and France aren’t among the countries you chose.',
       has: 'Each has software jobs.',
       add: 'Add them',
     });
     expect(add('Sweden or Germany', ['SE'])?.ids).toEqual(['DE']);
+  });
+
+  it('is offered for the one a remote job is to be done from too', () => {
+    const from = countriesAsked({ where: 'Kiel', work: 'remote', from: 'DE' });
+    expect(placesToAdd(from, ['SE'], INDEX)?.ids).toEqual(['DE']);
+    expect(placesToAdd(from, ['SE', 'DE'], INDEX)).toBeUndefined();
+    const both = countriesAsked({ where: 'Germany', work: 'remote', from: 'DE' });
+    expect(placesToAdd(both, ['SE'], INDEX)?.ids).toEqual(['DE']);
   });
 
   it('isn’t offered where it’s theirs, has no jobs, or is no country', () => {

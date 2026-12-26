@@ -49,6 +49,7 @@
 
 .filter {
   display: inline-flex;
+  max-width: 100%;
 }
 
 /* A filter's pill: a secondary pill saying its name, or what it's set to on the highlighter. A
@@ -58,6 +59,7 @@
   display: inline-flex;
   gap: var(--space-1-5);
   align-items: center;
+  min-width: 0;
   height: var(--target);
   padding: 0 var(--space-3) 0 var(--space-4);
   border: var(--border-control) solid var(--control-border);
@@ -105,8 +107,9 @@
   outline-color: transparent;
 }
 
+/* Whole, but for a name as long as only a job's source can have, or on a row narrower than it. */
 .pillWords {
-  max-width: var(--select-name-min);
+  max-width: var(--select-name-width);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

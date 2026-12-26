@@ -5,6 +5,7 @@ import {
   countriesIn,
   countryCodeOf,
   countryName,
+  shortCountryName,
   questionOf,
   regionCodeOf,
   REGIONS,
@@ -188,6 +189,13 @@ describe('the EU and EEA, as one place to work', () => {
 
   it('is named as a sentence needs it, in the question and the saved list', () => {
     expect(countryName('EU')).toBe('the EU and EEA');
+    expect(['GB', 'US', 'SE', 'NL', 'EU'].map(shortCountryName)).toEqual([
+      'the UK',
+      'the US',
+      'Sweden',
+      'the Netherlands',
+      'the EU and EEA',
+    ]);
     expect(questionOf('work', 'EU')).toEqual({
       label: 'Work in the EU and EEA',
       question: 'Can you work in the EU and EEA?',

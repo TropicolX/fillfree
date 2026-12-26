@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
-import type { Workplace } from '../../jobs/facts';
+import { shortCountryName } from '../../bank/standing';
+import { Workplace } from '../../jobs/facts';
 import type { ListedJob } from '../../job-board/listed';
 import {
   currenciesAmong,
@@ -20,8 +21,10 @@ import styles from './search.module.css';
  * the list, the ones used most first, a group named "Filters".
  */
 
-const WAYS: readonly FilterOption<Workplace>[] = [
+/** The ways of working, with remote from each country there is to choose, by its code. */
+const waysFrom = (countries: readonly string[]): readonly FilterOption<string>[] => [
   { id: 'remote', label: 'Remote' },
+  ...countries.map((code) => ({ id: code, label: `Remote from ${shortCountryName(code)}` })),
   { id: 'hybrid', label: 'Hybrid' },
   { id: 'onsite', label: 'On site' },
 ];
@@ -54,11 +57,14 @@ const POSTED: readonly FilterOption<Posted>[] = [
 export function JobFilters({
   search,
   jobs,
+  home,
   onChange,
 }: {
   search: JobSearch;
   /** Every job, for what the filters offer. */
   jobs: readonly ListedJob[];
+  /** The country they live in, by its code, where their profile says. */
+  home?: string | undefined;
   onChange: (search: JobSearch) => void;
 }) {
   // A part set to nothing is unset: the search and its address read it so.
@@ -67,6 +73,8 @@ export function JobFilters({
   };
   const sources = useMemo(() => sourcesAmong(jobs), [jobs]);
   const moving = useMemo(() => movingAmong(jobs), [jobs]);
+  // One the address names shows too, where they've moved since or never lived there.
+  const from = [...new Set([home, search.from].filter((code) => code !== undefined))];
   const currencies = useMemo(() => currenciesAmong(jobs), [jobs]);
   // A source the address names that no job has now still shows, as what's chosen.
   const foundOn = [
@@ -84,10 +92,18 @@ export function JobFilters({
       <FilterPill
         name="Way of working"
         any="Any way of working"
-        options={WAYS}
-        value={search.work}
-        onChange={(work) => {
-          set({ work });
+        options={waysFrom(from)}
+        note={
+          from.length > 0 ? 'Jobs that don’t say where from are only under “Remote”.' : undefined
+        }
+        value={search.from ?? search.work}
+        onChange={(way) => {
+          const work = Workplace.options.find((each) => each === way);
+          set(
+            work === undefined && way !== undefined
+              ? { work: 'remote', from: way }
+              : { work, from: undefined },
+          );
         }}
       />
       <FilterPicks

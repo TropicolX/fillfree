@@ -2,7 +2,7 @@ import { useSyncExternalStore, type ReactNode } from 'react';
 import { Button as AriaButton } from 'react-aria-components';
 import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
-import { placeAsked } from '../../jobs/place-asked';
+import { countriesAsked, type JobSearch } from '../../jobs/search';
 import { Button } from '../../ui/components/Button';
 import { placesToAdd, placesWords } from './board-places';
 import styles from './board-choice.module.css';
@@ -14,8 +14,7 @@ import { useBoardFiles } from './use-board-files';
 
 /** What the page's search asks, for the countries it names. */
 interface Asked {
-  /** What's typed in "Where". */
-  where: string;
+  search: JobSearch;
   /** Whether the search finds nothing, so the page has a state in the list's place. */
   nothing: boolean;
   /** The ones it names are theirs now, and the way to add them is about to go. */
@@ -52,7 +51,7 @@ interface BoardChoice {
 export function useBoardChoice(
   board: JobBoard | undefined,
   every: EveryJob | undefined,
-  { where, nothing, onAdded }: Asked,
+  { search, nothing, onAdded }: Asked,
 ): BoardChoice {
   const read = board?.now ?? NO_BOARD;
   const index = useSyncExternalStore(read.subscribe, read.value)?.index;
@@ -74,7 +73,8 @@ export function useBoardChoice(
         {button}
       </PlacesPopover>
     );
-  const named = index && placesToAdd(where, places, index);
+  const asked = countriesAsked(search);
+  const named = index && placesToAdd(asked, places, index);
   const toAdd: ToAdd | undefined = named && {
     title: named.title,
     has: named.has,
@@ -143,6 +143,6 @@ export function useBoardChoice(
       </div>
     ),
     toAdd,
-    awaited: getting && placeAsked(where).countries.some(({ code }) => coming.includes(code)),
+    awaited: getting && asked.some((code) => coming.includes(code)),
   };
 }

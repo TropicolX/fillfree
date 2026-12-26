@@ -1,7 +1,8 @@
 import { COUNTRY_CODES, countriesIn, countryCodeOf } from '../../src/bank/standing';
 import { countryOfState, namesState } from '../../src/bank/states';
 import { plain } from '../../src/engine/fit';
-import type { Region, Where } from '../../src/job-board/job';
+import type { Where } from '../../src/job-board/job';
+import { groupsIn, regionsIn } from '../../src/job-board/regions';
 import { countriesOfTownsIn, countryOfTown } from './towns';
 
 /*
@@ -20,25 +21,6 @@ const NOT_REMOTE =
  */
 const RULED_OUT =
   /\b(?:[Ee]xcept|[Ee]xclud(?:es|ing)|[Ee]xcl|[Oo]ther than|[Oo]utside|[Nn]ot|NOT|[Nn]o(?!\.))\b([^()[\];|\n]*)/g;
-
-/** Parts of the world, and the smaller ones said country by country. */
-const REGIONS: readonly (readonly [RegExp, Region])[] = [
-  [/\bEU\b|\beuropean (union|economic area)\b/i, 'EU'],
-  [/\beurope(an)?\b(?! (union|economic))/i, 'europe'],
-  [/\bemea\b/i, 'emea'],
-  [/\b(apac|apj|asia([- ]pacific)?)\b/i, 'apac'],
-  [/\b(latam|latin america|south america)\b/i, 'latam'],
-  [/\b(?<!south )africa\b/i, 'africa'],
-  [/\b(worldwide|global(ly)?)\b/i, 'anywhere'],
-];
-const GROUPS: readonly (readonly [RegExp, readonly string[]])[] = [
-  [/\bdach\b/i, ['DE', 'AT', 'CH']],
-  [/\b(nordics?|scandinavia)\b/i, ['SE', 'NO', 'DK', 'FI']],
-  [/\bbenelux\b/i, ['BE', 'NL', 'LU']],
-  [/\bbaltics?\b/i, ['EE', 'LV', 'LT']],
-  [/\banz\b/i, ['AU', 'NZ']],
-  [/\bnorth america\b|\bamericas\b/i, ['US', 'CA']],
-];
 
 /** Countries as their own people write them, and as some boards shorten them; "Québec" too. */
 const LOCAL_NAMES: Readonly<Record<string, string>> = {
@@ -132,9 +114,8 @@ function countriesOf(place: string): string[] {
 
 /** Where one of a job's places is. "Anywhere" is the whole world only where nowhere is named. */
 function placeIn(place: string): Pick<Where, 'countries' | 'regions'> {
-  const groups = GROUPS.flatMap(([pattern, codes]) => (pattern.test(place) ? codes : []));
-  const countries = [...countriesOf(place), ...groups];
-  const regions = REGIONS.flatMap(([pattern, region]) => (pattern.test(place) ? [region] : []));
+  const countries = [...countriesOf(place), ...groupsIn(place)];
+  const regions = regionsIn(place);
   if (/\banywhere\b/i.test(place) && countries.length + regions.length === 0) {
     regions.push('anywhere');
   }

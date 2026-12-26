@@ -40,7 +40,7 @@ export function FilterPill<T extends string>({
   any: string;
   options: readonly FilterOption<T>[];
   /** What to know of its choices, under them. */
-  note?: string;
+  note?: string | undefined;
   value: T | undefined;
   onChange: (value: T | undefined) => void;
 }) {

@@ -282,10 +282,15 @@ export function regionCodeOf(name: string): string | undefined {
  * A country's name in English as the browser gives it, with "the" where a sentence needs one:
  * "Nigeria", "the United Kingdom", "the EU and EEA".
  */
-export function countryName(code: string): string {
+export const countryName = (code: string): string => named(code, 'long');
+
+/** The same, as short as it's said, where there's little room: "the UK", "the US", "Bosnia". */
+export const shortCountryName = (code: string): string => named(code, 'short');
+
+function named(code: string, style: 'long' | 'short'): string {
   const region = REGIONS[code];
   if (region !== undefined) return `the ${region.name}`;
-  const name = new Intl.DisplayNames('en', { type: 'region' }).of(code) ?? code;
+  const name = new Intl.DisplayNames('en', { type: 'region', style }).of(code) ?? code;
   return WITH_THE.has(code) ? `the ${name}` : name;
 }
 

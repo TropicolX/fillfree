@@ -15,7 +15,7 @@ import { isOnBoard, type ListedJob } from '../../job-board/listed';
 import { foundOnBoard, type Job } from '../../jobs/job';
 import { savedAs, searchOf } from '../../jobs/saved-searches';
 import { takesWords } from '../../jobs/other-boards';
-import { finder, isSet, type JobSearch } from '../../jobs/search';
+import { countriesAsked, finder, isSet, type JobSearch } from '../../jobs/search';
 import { Highlighter } from '../../ui/components/Brand';
 import { BrandFields } from '../../ui/components/BrandFields';
 import { Button } from '../../ui/components/Button';
@@ -456,15 +456,19 @@ export function JobsPage({
     shown.is === 'shown' ? shown.every : undefined,
     cardGone,
   );
-  // They carry on from the place they typed, with its country among theirs.
-  const toWhere = useCallback(() => {
-    bar.current?.querySelectorAll('input').item(1).focus();
-  }, []);
+  // They carry on from where they named the country that's now among theirs: the place they typed,
+  // or the filter for a remote job from it.
+  const over = useRef<HTMLDivElement>(null);
+  const toCountry = () => {
+    const typed = countriesAsked({ where: search.where ?? '' }).length > 0;
+    if (typed) bar.current?.querySelectorAll('input').item(1).focus();
+    else over.current?.querySelector('button')?.focus();
+  };
   // While the card waits for what they chose, it says so, and nothing else does.
   const choice = useBoardChoice(
     jobBoard,
     shown.is === 'shown' && card === undefined ? shown.every : undefined,
-    { where: search.where ?? '', nothing: found.length === 0, onAdded: toWhere },
+    { search, nothing: found.length === 0, onAdded: toCountry },
   );
   const { toAdd } = choice;
   // Nothing's said of what a search finds before the jobs it's for are here.
@@ -644,8 +648,13 @@ export function JobsPage({
           {choice.line}
           {/* The filters, then a line of the list's own: how many it has, what to do with a search,
               and the order it's in (DESIGN 7, "Filters for moving and starting out"). */}
-          <div className={styles['overList']}>
-            <JobFilters search={search} jobs={shown.jobs} onChange={setSearch} />
+          <div ref={over} className={styles['overList']}>
+            <JobFilters
+              search={search}
+              jobs={shown.jobs}
+              home={shown.country}
+              onChange={setSearch}
+            />
             <div className={styles['countLine']}>
               <div className={styles['counted']}>
                 <p className={styles['count']}>{countLine}</p>

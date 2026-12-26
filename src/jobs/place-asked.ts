@@ -1,6 +1,9 @@
 import { countriesIn, countryCodeOf } from '../bank/standing';
 import { plain } from '../engine/fit';
+import type { Where } from '../job-board/job';
 import type { ListedJob } from '../job-board/listed';
+import { takesIn } from '../job-board/places';
+import { groupsIn, regionsIn } from '../job-board/regions';
 
 /*
  * What "Where" asks for on the Jobs page (SPEC 4.3). Employers write a place their own way ("Berlin",
@@ -65,12 +68,33 @@ function countryAt(typed: readonly string[], at: number) {
   return undefined;
 }
 
-/** The countries a job's place names in its own words, kept: they're slow to read for thousands. */
-const named = new WeakMap<ListedJob, readonly string[]>();
-function namedBy(job: ListedJob): readonly string[] {
-  const known = named.get(job) ?? countriesIn(job.place);
-  named.set(job, known);
-  return known;
+/** Countries, and the parts of the world that take others in. */
+type Places = Pick<Where, 'countries' | 'regions'>;
+
+/** Whether a country is one of them, or in one of the parts. */
+const cover = ({ countries, regions }: Places, code: string): boolean =>
+  countries.includes(code) || regions.some((region) => takesIn(region, code));
+
+/** The places words name. */
+const readIn = (words: string): Places => ({
+  countries: [...countriesIn(words), ...groupsIn(words)],
+  regions: regionsIn(words),
+});
+
+/** What a place rules out, to the end of its brackets: "Remote, worldwide except the US". */
+const RULED_OUT = /\b(?:except|exclud(?:es|ing)|outside|not (?:available )?in)\b([^()[\];|]*)/i;
+const ruledOutBy = (place: string) => readIn(RULED_OUT.exec(place)?.[1] ?? '');
+
+/** The places a job's own words name, kept: they're slow to read for thousands. */
+const named = new WeakMap<ListedJob, Places>();
+function namedBy(job: ListedJob): Places {
+  const known = named.get(job);
+  if (known !== undefined) return known;
+  const { countries, regions } = readIn(job.place.replace(RULED_OUT, ''));
+  const out = ruledOutBy(job.place);
+  const left = { countries: countries.filter((code) => !cover(out, code)), regions };
+  named.set(job, left);
+  return left;
 }
 
 /**
@@ -86,5 +110,17 @@ export function isIn(job: ListedJob, placeWords: readonly string[], asked: Count
   if (says?.includes(code) === true) return true;
   // Where the board says, the words are read only if they have the name: reading tens of thousands
   // of places would hold the typing up.
-  return (says === undefined || saysName()) && namedBy(job).includes(code);
+  return (says === undefined || saysName()) && namedBy(job).countries.includes(code);
+}
+
+/**
+ * Whether a job is open to someone in a country: one of its own, or in a part of the world it's open
+ * to, as "Remote, Europe" is to Sweden. One that says nothing of where isn't known to be.
+ */
+export function isOpenTo(job: ListedJob, code: string): boolean {
+  const where = job.said ?? namedBy(job);
+  const isAnywhere =
+    // "Anywhere in the US" isn't anywhere.
+    where.countries.length + where.regions.length === 0 && /\banywhere\b/i.test(job.place);
+  return (cover(where, code) || isAnywhere) && !cover(ruledOutBy(job.place), code);
 }
