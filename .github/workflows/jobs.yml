@@ -3,7 +3,8 @@
 # runs every four hours, and by hand on any branch (Actions > Jobs > Run workflow, or `gh workflow run
 # jobs.yml --ref <branch>`). Fetch what a run found with `gh run download <run> --name jobs`. A run
 # starts from what the last one on main left, so it asks no employer that's known to be gone, keeps
-# the jobs of a board that can't be read today, and writes only what has changed.
+# the jobs of a board that can't be read today, and writes only what has changed. A run on main puts
+# its files up at jobs.fillfree.app, once the repository has a token for it.
 name: Jobs
 
 on:
@@ -29,6 +30,8 @@ jobs:
   collect:
     runs-on: ubuntu-latest
     timeout-minutes: 350
+    outputs:
+      has-token: ${{ steps.token.outputs.there }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
       - uses: ./.github/actions/setup
@@ -51,6 +54,8 @@ jobs:
         timeout-minutes: 300
       # Not where too many of the jobs are gone, unless whoever runs this says that's right.
       - run: pnpm jobs:files jobs ${{ inputs.fewer && '--fewer' || '' }}
+      # Before anything's put up: read as the extension will.
+      - run: pnpm jobs:check jobs
       # Where one of these fails too: each writes its files whole or not at all, and the crawls are read
       # by then. Never where the last run's couldn't be fetched, as this folder would replace it.
       - if: ${{ !cancelled() && steps.last.outcome == 'success' }}
@@ -60,3 +65,42 @@ jobs:
           path: jobs
           if-no-files-found: error
           retention-days: 30
+      # A job can't ask for itself whether a secret is there.
+      - id: token
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -n "$TOKEN" ]; then echo "there=yes" >> "$GITHUB_OUTPUT"
+          else echo "::notice::There's no CLOUDFLARE_API_TOKEN, so the files aren't put up."; fi
+
+  put-up:
+    name: Put the files up
+    needs: collect
+    # Main's alone: a run on another branch is for looking at.
+    if: github.ref == 'refs/heads/main' && needs.collect.outputs.has-token == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: jobs
+          path: jobs
+      # Cloudflare's tool is the Worker's own, from its own lockfile.
+      - run: pnpm install --frozen-lockfile
+        working-directory: worker
+      - run: pnpm exec wrangler deploy --config jobs/wrangler.jsonc --assets "$GITHUB_WORKSPACE/jobs/files"
+        working-directory: worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+      # The index there is this run's, or the deploy did nothing. It takes a few seconds to change.
+      - name: See that they're up
+        run: |
+          for wait in 0 5 10 20 40; do
+            sleep "$wait"
+            if curl -fsS https://jobs.fillfree.app/1/index.json | cmp - jobs/files/1/index.json; then exit 0; fi
+          done
+          exit 1

@@ -34,6 +34,7 @@
     "ci:changed": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/ci/changed.ts",
     "ci:e2e-durations": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/ci/e2e-durations.ts",
     "jobs:find": "node --experimental-strip-types --disable-warning=ExperimentalWarning --import ./scripts/job-board/resolve.ts scripts/job-board/find.ts",
+    "jobs:check": "node --experimental-strip-types --disable-warning=ExperimentalWarning --import ./scripts/job-board/resolve.ts scripts/job-board/check.ts",
     "jobs:files": "node --experimental-strip-types --disable-warning=ExperimentalWarning --import ./scripts/job-board/resolve.ts scripts/job-board/files.ts",
     "jobs:collect": "node --experimental-strip-types --disable-warning=ExperimentalWarning --import ./scripts/job-board/resolve.ts scripts/job-board/run.ts",
     "ci:memory": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/ci/memory.ts",
