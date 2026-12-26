@@ -105,7 +105,7 @@ const HYPHEN = /[-‐‑]/;
 /** Words as terms are compared, one space apart, a hyphen's parts apart too ("route-planning"). */
 export const keyOf = (words: readonly string[]): string =>
   words
-    .flatMap((word) => (HYPHEN.test(word) ? word.split(HYPHEN).filter(Boolean) : word))
+    .flatMap((word) => (HYPHEN.test(word) ? word.split(HYPHEN) : word))
     .map(stem)
     .join(' ');
 

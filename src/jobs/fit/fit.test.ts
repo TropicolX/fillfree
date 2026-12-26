@@ -89,6 +89,22 @@ describe('a job’s fit against a profile', () => {
     expect(fitOf(PLANNER, asks)?.words).toEqual([]);
   });
 
+  it('says one of theirs the posting only mentions among what fits', () => {
+    const asks = { ...ASKS, terms: [term('Route planning', 3), term('ECDIS', 1, false)] };
+    expect(fitOf(PLANNER, asks)?.fits[1]).toEqual({
+      kind: 'terms',
+      terms: ['Route planning', 'ECDIS'],
+    });
+  });
+
+  it('measures the next job that asks for the same as it did the first', () => {
+    const fit = fitter({ profile: PLANNER, now: NOW });
+    const terms = [term('ECDIS', 3), term('Night route planning', 2), term('Mooring', 1)];
+    const first = fit?.({ ...ASKS, terms });
+    expect(first?.words).toEqual(['Mooring']);
+    expect(fit?.({ ...ASKS, terms })).toEqual(first);
+  });
+
   it('gives half of a longer term where the profile has half its words, and doesn’t list it', () => {
     const fit = fitOf(PLANNER, { ...ASKS, terms: [term('Night route planning', 4)] });
     expect(fit?.words).toEqual([]);
