@@ -1,5 +1,6 @@
 import { buttonChoice, shownChoice } from './choice';
 import { answerButtons, controlsOf, isListButton } from './controls';
+import { filesIn } from './files';
 import type { ElementIds } from './ids';
 import { siteListOf } from '../sites/lists';
 import { askedBefore, askedIn, questionOf, textBefore } from './question';
@@ -167,9 +168,7 @@ function valueOf(element: Element, kind: FieldKind, options: FieldOption[]): Fie
   }
   if (element instanceof HTMLSelectElement) return element.multiple ? chosen : (chosen[0] ?? '');
   if (kind === 'listbox') return flag(element, 'aria-multiselectable') ? chosen : (chosen[0] ?? '');
-  if (element instanceof HTMLInputElement && element.type === 'file') {
-    return [...(element.files ?? [])].map((file) => file.name);
-  }
+  if (element instanceof HTMLInputElement && element.type === 'file') return filesIn(element);
   if (isListButton(element)) return buttonChoice(element);
   if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) {
     // A custom list often keeps its text field empty and shows the choice beside it.

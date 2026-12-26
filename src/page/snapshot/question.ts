@@ -110,7 +110,7 @@ const namesNothing = (element: Element | null): element is HTMLLabelElement =>
   ![...element.querySelectorAll('*')].some(isControl);
 
 /** Whether a block asks one thing: the only control in it is this one, or part of it. */
-const asksOnly = (block: Element | null, together: readonly Element[]) =>
+export const asksOnly = (block: Element | null, together: readonly Element[]) =>
   block !== null &&
   [...block.querySelectorAll('*')]
     // A control that isn't drawn asks nothing: Ashby keeps a box out of sight under a yes or no.
