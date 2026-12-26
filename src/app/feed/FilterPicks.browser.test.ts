@@ -92,6 +92,17 @@ describe('a filter that takes several', () => {
     await expect.element(pill()).toHaveTextContent('Tide');
   });
 
+  it('is as wide with its longest choice ticked as before', async () => {
+    root.render(createElement(Tides));
+    await userEvent.click(pill());
+    await expect.element(option('Neap tide, or slack')).toBeVisible();
+    const width = () => page.getByRole('listbox').element().getBoundingClientRect().width;
+    const before = width();
+    await userEvent.click(option('Neap tide, or slack'));
+    await expect.poll(ticked).toEqual(['Neap tide, or slack']);
+    expect(width()).toBeCloseTo(before, 1);
+  });
+
   it('is ticked from the keyboard too, and gives the focus back to its pill', async () => {
     root.render(createElement(Tides));
     await expect.element(pill()).toBeVisible();
