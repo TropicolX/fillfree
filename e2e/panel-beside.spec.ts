@@ -65,6 +65,42 @@ for (const how of ['a click', 'the Enter key'] as const) {
   });
 }
 
+test('names the job “Apply” was pressed for, while its page is still on its way', async ({
+  context,
+  page,
+  extensionId,
+}) => {
+  let send: () => void = () => undefined;
+  const sent = new Promise<void>((done) => {
+    send = done;
+  });
+  await context.route('https://jobs.lever.co/**', async (route) => {
+    await sent;
+    await route.fulfill({
+      contentType: 'text/html; charset=utf-8',
+      body: '<title>Practice Studio - Harbour Pilot</title><form><label>Full name <input></label></form>',
+    });
+  });
+  await putRecord(page, 'fillfree', 'jobs', job);
+  // The panel's page in a tab of the same window: the panel itself is in no tab a test can read.
+  const panel = await context.newPage();
+  await panel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
+  await page.bringToFront();
+  await openAt(page, extensionId, '#/jobs');
+
+  await page.getByRole('link', { name: 'Apply: Harbour Pilot' }).first().click();
+
+  const heading = panel.getByRole('heading', { level: 1 });
+  await expect(heading).toHaveText('Harbour Pilot');
+  await expect(panel.getByText('Opening')).toHaveText(/^Opening\s·\sPractice Studio$/);
+  await expect(panel.getByText('Waiting for this page to load…')).toBeVisible();
+
+  send();
+  await expect(panel.getByText('On this page')).toHaveText(/^On this page\s·\sPractice Studio$/);
+  await expect(heading).toHaveText('Harbour Pilot');
+  await expect(panel.getByText('Opening')).toHaveCount(0);
+});
+
 test('“Go to it” opens the side panel in the window its form is in', async ({
   page,
   extensionId,

@@ -1,5 +1,6 @@
 import { browser } from 'wxt/browser';
 import type { FormPage } from '../../engine/run';
+import { postingAt, sameJob } from '../../boards/posting';
 import { createClient, MessageError, type Transport } from '../../messaging/protocol';
 import { listen, tabTransport } from '../../messaging/transports';
 import { MARKS_LINE, PageContract, PageNews } from '../../page/contract';
@@ -7,6 +8,7 @@ import type { AddButton } from '../../page/fill/adds';
 import type { Field } from '../../page/snapshot/fields';
 import { isApplicationPage, isAskFirstPage, takesPageScript } from '../../permissions/hosts';
 import { formToAllowIn, putPageScriptIn } from './page-script';
+import type { OpenedFor, OpenedTabs } from '../opened-for';
 import type { RingLine } from './rings';
 
 /*
@@ -22,8 +24,11 @@ export type Beside =
    * the tab named, where there's one showing.
    */
   | { is: 'elsewhere'; tabId?: number }
-  /** An application page the tab is still loading, with no script of fillfree's on it yet. */
-  | { is: 'loading'; tabId: number }
+  /**
+   * An application page the tab is still loading, with no script of fillfree's on it yet; or any
+   * page still loading in a tab opened to apply for a job. `job` is that job.
+   */
+  | { is: 'loading'; tabId: number; job?: OpenedFor }
   /**
    * An application page with none of fillfree's script on it to answer: one that was open before
    * fillfree was installed or updated. Loading it again puts the script there.
@@ -160,6 +165,8 @@ export interface Look {
   asked?: (tabId: number, page: string) => boolean;
   /** Puts fillfree's script into the tab, where it may, and says whether it did. */
   putIn?: (tabId: number) => Promise<boolean>;
+  /** The jobs tabs were opened for by a press of "Apply". */
+  opened?: Pick<OpenedTabs, 'of' | 'forget'> | undefined;
   /** The address of the tab's page, where it holds a form on a site to allow (`formToAllowIn`). */
   toAllow?: (tabId: number) => Promise<string | undefined>;
 }
@@ -226,10 +233,11 @@ export const formOf = (frames: readonly FrameRead[]): FrameRead | undefined =>
  * The browser puts fillfree's script in a page once the page has settled, which can be a moment
  * after the tab says it has loaded, so when no script answers the tab is asked again: three
  * times in all for an application page, before it counts as one opened before fillfree was
- * there, or as loading while its tab says it is; twice for any other, which most often just has no form on it. On a site the person
- * allowed, nothing put the script in: it goes in as the first ask finds nobody, and the page is
- * read again at once. A page there with no form is elsewhere. Beside a form on a site the person
- * hasn't allowed, which the browser shows fillfree for a press of its icon, the panel asks.
+ * there, or as loading while its tab says it is; twice for any other, which most often just has
+ * no form on it. On a site the person allowed, nothing put the script in: it goes in as the
+ * first ask finds nobody, and the page is read again at once. A page there with no form is
+ * elsewhere. Beside a form on a site the person hasn't allowed, which the browser shows fillfree
+ * for a press of its icon, the panel asks.
  */
 export async function lookBeside({
   tabs = browser.tabs,
@@ -240,6 +248,7 @@ export async function lookBeside({
   adds = addsIn,
   asked = () => false,
   putIn = putPageScriptIn,
+  opened,
   toAllow = formToAllowIn,
 }: Look = {}): Promise<Beside> {
   const [tab] = await tabs.query({ active: true, currentWindow: true });
@@ -271,6 +280,8 @@ export async function lookBeside({
     if (form !== undefined) {
       // A form whose buttons can't be read is still read and filled; it just adds nothing.
       const buttons = await adds(tab.id, form.frame).catch(() => []);
+      // Its page is here, and says what the job is: what the tab shows next can be another's.
+      void opened?.forget(tab.id).catch(() => undefined);
       // The form's own address comes after the tab's: an employer's page holds a board's form
       // in a frame, at the board's address, which is where the job is looked up.
       return {
@@ -286,9 +297,17 @@ export async function lookBeside({
       if (await putIn(tab.id)) continue;
     }
     if (attempt >= asks) {
-      if (itsOwnPage) {
-        return { is: tab.status === 'loading' ? 'loading' : 'unread', tabId: tab.id };
+      if (tab.status === 'loading') {
+        // Not knowing the job is no reason to say nothing of the page.
+        const kept = await opened?.of(tab.id).catch(() => undefined);
+        // The tab can have gone on to another job before the first was read.
+        const going = url === undefined ? undefined : postingAt(url);
+        const theirs = kept === undefined ? undefined : postingAt(kept.address);
+        const another = going !== undefined && theirs !== undefined && !sameJob(going, theirs);
+        if (kept !== undefined && !another) return { is: 'loading', tabId: tab.id, job: kept };
+        if (itsOwnPage) return { is: 'loading', tabId: tab.id };
       }
+      if (itsOwnPage) return { is: 'unread', tabId: tab.id };
       const address = url === undefined ? undefined : await toAllow(tab.id);
       return address === undefined
         ? { is: 'elsewhere', tabId: tab.id }
@@ -395,3 +414,23 @@ export function ringLine(tabId: number): RingLine {
     gone: () => gone,
   };
 }
+
+/**
+ * Hears the job of the tab beside the panel being kept, as the panel can open and look a moment
+ * before. Only a job kept counts: one is forgotten as its page is read, which was a look itself.
+ * Returns a function that stops listening.
+ */
+export const watchOpened = (
+  changed: () => void,
+  opened: Pick<OpenedTabs, 'of' | 'watch'>,
+  tabs: Pick<Tabs, 'query'> = browser.tabs,
+): (() => void) =>
+  opened.watch((tabId) => {
+    void Promise.all([tabs.query({ active: true, currentWindow: true }), opened.of(tabId)]).then(
+      ([[beside], job]) => {
+        if (beside?.id === tabId && job !== undefined) changed();
+      },
+      // Not known, it's as it was: the page's own changes are still heard.
+      () => undefined,
+    );
+  });

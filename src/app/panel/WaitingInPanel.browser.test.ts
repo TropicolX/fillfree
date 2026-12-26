@@ -41,6 +41,16 @@ it('waits for the page, then for its form, with nothing to press till it’s kno
   expect(presses()).toEqual([]);
   expect(page.getByText('Finish setting up').elements()).toEqual([]);
 
+  // Opened from the Jobs page, the job is named meanwhile.
+  expect(page.getByRole('heading', { level: 1 }).elements()).toEqual([]);
+  const job = { title: 'Harbour Pilot', company: 'Practice Studio', address: FORM_ADDRESS };
+  world.beside = { is: 'loading', tabId: 7, job };
+  world.changed();
+  await expect.element(page.getByRole('heading', { level: 1 })).toHaveTextContent('Harbour Pilot');
+  await expect.element(page.getByText(/^Opening\s·\sPractice Studio$/)).toBeInTheDocument();
+  await expect.element(status).toHaveTextContent('Waiting for this page to load…');
+  expect(presses()).toEqual([]);
+
   world.beside = {
     is: 'application',
     tabId: 7,

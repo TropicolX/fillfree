@@ -29,6 +29,7 @@ import type { Polish, VoiceChoice } from '../../writing/voice';
 import type { Answering, Told, Versions } from '../../writing/write';
 import type { Filled } from '../onboarding/narrate';
 import type { Totals } from '../../totals/totals';
+import type { OpenedFor } from '../opened-for';
 import type { Beside, Turned } from './beside';
 import type { KeptOffer } from './cards';
 import type { FitHere } from './fit-here';
@@ -427,8 +428,8 @@ export type Seen =
   | { is: 'looking' }
   /** No application beside it: in the tab named, where there's one showing. */
   | { is: 'elsewhere'; tabId?: number }
-  /** An application page the tab is still loading. */
-  | { is: 'loading'; tabId: number }
+  /** An application page the tab is still loading, and the job it was opened for, if one. */
+  | { is: 'loading'; tabId: number; job?: OpenedFor }
   | { is: 'unread'; tabId: number }
   /** A page fillfree reads only when the person asks, not asked yet. */
   | { is: 'ask'; tabId: number; page: string }

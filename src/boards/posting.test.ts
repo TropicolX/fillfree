@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applicationOf, formAt, formAway, postingAt, thanksAt } from './posting';
+import { applicationOf, formAt, formAway, postingAt, sameJob, thanksAt } from './posting';
 
 /* Made-up employers and jobs, at addresses shaped as each board's are. */
 
@@ -152,6 +152,47 @@ describe('a posting, from its address', () => {
     ).toBeUndefined();
     expect(postingAt('https://wd5.myworkdaysite.com/recruiting')).toBeUndefined();
     expect(postingAt('not an address')).toBeUndefined();
+  });
+});
+
+describe('two addresses of one job', () => {
+  const same = (one: string, other: string) => {
+    const [first, second] = [postingAt(one), postingAt(other)];
+    if (first === undefined) throw new Error(`Not a posting: ${one}`);
+    return sameJob(first, second);
+  };
+  const lever = `https://jobs.lever.co/brightwater/${JOB}`;
+
+  it('are the same whichever of the job’s pages each is', () => {
+    expect(same(lever, `${lever}/apply`)).toBe(true);
+    expect(
+      same(
+        'https://job-boards.greenhouse.io/northwindfreight/jobs/4417702',
+        'https://job-boards.greenhouse.io/embed/job_app?for=northwindfreight&token=4417702',
+      ),
+    ).toBe(true);
+    // Workable's short address names no employer, and its job's ID is no other's.
+    const [short, long] = [
+      'https://apply.workable.com/j/7C1D2E3F4A/apply',
+      'https://apply.workable.com/parcel-studio/j/7C1D2E3F4A/',
+    ];
+    expect([same(short, long), same(long, short)]).toEqual([true, true]);
+  });
+
+  it('aren’t for another job, employer, board or instance of a board, or no posting', () => {
+    for (const other of [
+      `https://jobs.lever.co/brightwater/${JOB.replace('3f2a', '4a3b')}`,
+      'https://jobs.lever.co/brightwater',
+      `https://jobs.lever.co/kelpline/${JOB}`,
+      `https://jobs.ashbyhq.com/brightwater/${JOB}`,
+      `https://jobs.eu.lever.co/brightwater/${JOB}`,
+      `https://example.com/brightwater/${JOB}`,
+    ]) {
+      expect(same(lever, other), other).toBe(false);
+    }
+    expect(
+      same('https://apply.workable.com/j/7C1D2E3F4A', 'https://apply.workable.com/j/8D2E3F4A5B'),
+    ).toBe(false);
   });
 });
 
