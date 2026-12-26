@@ -47,10 +47,15 @@ test('everywhere’s jobs come in one file, in place of the countries’', async
     everywhere: [...swedish, ...madeUp(12, 'Nairobi, Kenya', { countries: ['KE'] })],
   };
   const asked = await hostBoard(context, files);
+  // The list names the countries too, so what's under it is read once it's gone.
+  const done = async () => {
+    await page.getByRole('button', { name: 'Done' }).click();
+    await expect(page.getByRole('listbox', { name: 'Countries' })).toHaveCount(0);
+  };
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/jobs`);
   await page.getByRole('button', { name: 'Choose countries' }).click();
   await page.getByRole('option', { name: /^Sweden/ }).click();
-  await page.getByRole('button', { name: 'Done' }).click();
+  await done();
   await expect(page.getByText('Sweden', { exact: true })).toBeVisible();
   await expect.poll(() => asked.filter((name) => name.startsWith('SE-'))).toHaveLength(1);
 
@@ -58,7 +63,7 @@ test('everywhere’s jobs come in one file, in place of the countries’', async
   await page.getByRole('button', { name: 'Change countries' }).click();
   await page.getByRole('option', { name: /^Everywhere/ }).click();
   expect(await violations(page)).toEqual([]);
-  await page.getByRole('button', { name: 'Done' }).click();
+  await done();
   await expect(page.getByText('Everywhere', { exact: true })).toBeVisible();
 
   await page.getByRole('link', { name: 'Jobs', exact: true }).click();
