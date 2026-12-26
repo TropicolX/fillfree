@@ -1,7 +1,7 @@
 import { thanksAt } from '../../boards/posting';
 import { isControl } from '../snapshot/controls';
 import { rendered } from '../snapshot/rendered';
-import { sendingPress } from './actions';
+import { maySend } from './actions';
 
 /*
  * What a page puts in the way that only the person gets past, and whether an application went
@@ -156,8 +156,7 @@ function isRound(element: Element): boolean {
 function isThanks(page: Document, address: string): boolean {
   if (thanksAt(address)) return true;
   const asks = all(page).some(
-    (element) =>
-      (isControl(element) || sendingPress(element)) && !isRound(element) && seen(element),
+    (element) => (isControl(element) || maySend(element)) && !isRound(element) && seen(element),
   );
   if (asks) return false;
   return saysIt(WENT_IN_FULL, page.body.innerText);
