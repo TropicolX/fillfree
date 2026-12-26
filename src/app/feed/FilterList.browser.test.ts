@@ -40,6 +40,28 @@ async function opened(choices: number) {
   return list;
 }
 
+it('says its choice whole on its pill, and no wider than the row it’s on', async () => {
+  const label = 'Remote from the Netherlands';
+  const draw = () => {
+    root.render(
+      createElement(FilterPill, {
+        name: 'Way of working',
+        any: 'Any way of working',
+        options: [{ id: 'NL', label }],
+        value: 'NL',
+        onChange: () => undefined,
+      }),
+    );
+  };
+  draw();
+  const words = page.getByText(label, { exact: true }).first();
+  await expect.element(words).toBeVisible();
+  const { scrollWidth, clientWidth } = words.element();
+  expect(scrollWidth).toBe(clientWidth);
+  host.style.width = '160px';
+  expect(page.getByRole('button').element().getBoundingClientRect().width).toBe(160);
+});
+
 describe('a filter’s list', () => {
   it('shows every choice of ten, with none under its edge', async () => {
     const list = await opened(10);

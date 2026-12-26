@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { countryName } from '../bank/standing';
+import { shortCountryName } from '../bank/standing';
 import type { SettingsRepository } from '../storage/settings';
 import type { Job } from './job';
 import {
@@ -97,7 +97,7 @@ export function nameFor(search: JobSearch): string {
     search.where?.trim(),
     search.from === undefined
       ? search.work && WORK_WORDS[search.work]
-      : `remote from ${countryName(search.from)}`,
+      : `remote from ${shortCountryName(search.from)}`,
     ...(search.levels ?? []).map((level) => LEVEL_WORDS[level]),
     search.moving === undefined ? undefined : MOVING_WORDS[search.moving],
     pay === undefined ? undefined : pay.charAt(0).toLowerCase() + pay.slice(1),

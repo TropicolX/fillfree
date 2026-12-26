@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { countryName } from '../../bank/standing';
+import { shortCountryName } from '../../bank/standing';
 import { Workplace } from '../../jobs/facts';
 import type { ListedJob } from '../../job-board/listed';
 import {
@@ -24,7 +24,7 @@ import styles from './search.module.css';
 /** The ways of working, with remote from each country there is to choose, by its code. */
 const waysFrom = (countries: readonly string[]): readonly FilterOption<string>[] => [
   { id: 'remote', label: 'Remote' },
-  ...countries.map((code) => ({ id: code, label: `Remote from ${countryName(code)}` })),
+  ...countries.map((code) => ({ id: code, label: `Remote from ${shortCountryName(code)}` })),
   { id: 'hybrid', label: 'Hybrid' },
   { id: 'onsite', label: 'On site' },
 ];
