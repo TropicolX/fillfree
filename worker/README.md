@@ -88,3 +88,5 @@ pnpm exec wrangler deploy --config jobs/wrangler.jsonc --assets <folder>/files
 ```
 
 A deploy takes down every file that isn't in the folder, so it has to be the whole of `files/`.
+
+The Jobs workflow does all of this every four hours, and puts main's files up where the repository has two secrets: `CLOUDFLARE_API_TOKEN`, made from Cloudflare's "Edit Cloudflare Workers" template, and `CLOUDFLARE_ACCOUNT_ID`. `pnpm jobs:check <folder>` reads the files as the extension will first, so ones it can't read are never put up.
