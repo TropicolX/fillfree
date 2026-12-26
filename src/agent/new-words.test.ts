@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { scriptedProvider, type ScriptStep } from '../ai/scripted-provider';
 import { isEmpty, type AgentElement } from './action';
 import { runAgent, type AgentPage, type Remembered } from './loop';
+import { newWordsIn } from './new-words';
 
 /*
  * An answer the person hasn't approved, remembered however the run that put it in ended: the
@@ -20,16 +21,19 @@ const step = (action: object): ScriptStep => ({ value: { step: action } });
 const FILL = step({ action: 'fill', id: 'e1', value: 'The routes.' });
 const NOTHING: ScriptStep = step({ action: 'stop', reason: 'Nothing more to do.' });
 
+/** The question on the form's first step. */
+const ASKED = { id: 'e1', label: 'Why Northwind?' };
+
 type Read = Awaited<ReturnType<AgentPage['read']>>;
 
 /** A form's first step, with a question on it, then its last, with only the submit. */
 function inSteps(question: Partial<AgentElement> = {}) {
-  let field: AgentElement = { id: 'e1', role: 'longText', label: 'Why Northwind?', ...question };
+  let field: AgentElement = { ...ASKED, role: 'longText', ...question };
   let onLast = false;
   let blocked = false;
   const answered = (more: Partial<AgentElement> = { newWords: true }) => {
     field = { ...field, value: 'The routes.', ...more };
-    return Promise.resolve({ done: true } as const);
+    return Promise.resolve({ done: true, value: field.value ?? '' } as const);
   };
   const page: AgentPage = {
     read: (): Promise<Read> =>
@@ -115,7 +119,7 @@ const WAYS: [string, (form: ReturnType<typeof inSteps>) => Way][] = [
         fill: async () => {
           await answered();
           goOn();
-          return { done: false, why: 'the page moved on as it was done' };
+          return { done: false, why: 'the page moved on as it was done', movedOn: true };
         },
       },
     }),
@@ -128,8 +132,9 @@ const WAYS: [string, (form: ReturnType<typeof inSteps>) => Way][] = [
         signal: stop.signal,
         page: {
           ...page,
-          pickFirst: async () => {
-            await answered();
+          pickFirst: async (_, told) => {
+            told?.(ASKED);
+            told?.(ASKED, await answered());
             stop.abort();
             return { filled: 1, left: 0 };
           },
@@ -145,14 +150,46 @@ const WAYS: [string, (form: ReturnType<typeof inSteps>) => Way][] = [
         signal: stop.signal,
         page: {
           ...page,
-          draftFirst: async () => {
-            await answered();
+          draftFirst: async (_, told) => {
+            told?.(ASKED);
+            told?.(ASKED, await answered());
             stop.abort();
             return 1;
           },
         },
       };
     },
+  ],
+  // The page is gone before it says the answer took, so none is counted.
+  [
+    'the page moves on as one is picked from their resume',
+    ({ page, answered, goOn }) => ({
+      turns: [NOTHING],
+      page: {
+        ...page,
+        pickFirst: async (_, told) => {
+          told?.(ASKED);
+          await answered();
+          goOn();
+          return { filled: 0, left: 0 };
+        },
+      },
+    }),
+  ],
+  [
+    'the page moves on as one is written from their stories',
+    ({ page, answered, goOn }) => ({
+      turns: [NOTHING],
+      page: {
+        ...page,
+        draftFirst: async (_, told) => {
+          told?.(ASKED);
+          await answered();
+          goOn();
+          return 0;
+        },
+      },
+    }),
   ],
 ];
 
@@ -169,6 +206,60 @@ const run = ({ page, turns = [FILL, NOTHING], budget = 10, signal }: Way, rememb
   }).catch(() => undefined);
 
 const press = step({ action: 'click', id: SUBMIT.id });
+
+describe('answers put in, until the page is read with them', () => {
+  const OTHER = { id: 'e2', label: 'Anything else for us?' };
+  const field = (of: typeof ASKED, value: string): AgentElement => ({
+    ...of,
+    role: 'longText',
+    value,
+  });
+  const took = (value: string) => ({ done: true, value }) as const;
+
+  it('are let go only once every one of them is there', () => {
+    const remembered: Remembered = { newWords: false };
+    const fresh = newWordsIn(remembered);
+    fresh.putting(ASKED, took('The routes.'));
+    fresh.putting(OTHER, took('The boats.'));
+
+    fresh.read([field(ASKED, 'The routes.')]);
+
+    expect(remembered.newWords).toBe(true);
+  });
+
+  it('are found by their question, never by the same words under another', () => {
+    const remembered: Remembered = { newWords: false };
+    const fresh = newWordsIn(remembered);
+    fresh.putting(ASKED, took('The routes.'));
+
+    fresh.read([field(OTHER, 'The routes.')]);
+
+    expect(remembered.newWords).toBe(true);
+  });
+
+  it('are never taken for there by marks alone, which an empty field holds as well', () => {
+    const remembered: Remembered = { newWords: false };
+    const fresh = newWordsIn(remembered);
+    fresh.putting(ASKED, took('-'));
+
+    fresh.read([{ ...ASKED, role: 'longText' }]);
+
+    expect(remembered.newWords).toBe(true);
+  });
+
+  it('count for nothing once it’s another application, whatever its page then shows', () => {
+    const remembered: Remembered = { newWords: true };
+    const fresh = newWordsIn(remembered);
+    fresh.putting(ASKED, took('The routes.'));
+    fresh.forget();
+
+    // Read as the page of another, with an answer of theirs to the same question.
+    fresh.read([field(ASKED, 'The routes.')]);
+
+    expect(fresh.unread()).toBe(false);
+    expect(remembered.newWords).toBe(false);
+  });
+});
 
 describe('an answer they haven’t approved', () => {
   it.each(WAYS)('holds the submit on a later step though %s', async (_, way) => {
@@ -215,11 +306,48 @@ describe('an answer they haven’t approved', () => {
     }
   });
 
+  it('isn’t one a page turned down as it was picked or written, though its AI submits next', async () => {
+    const refusal = { done: false, why: 'the page did not take it' } as const;
+    const { page } = inSteps();
+    const reading: AgentPage = {
+      ...page,
+      read: async () => {
+        const { elements, ...rest } = await page.read();
+        return { ...rest, elements: [...elements, SUBMIT] };
+      },
+    };
+    for (const refusing of [
+      {
+        pickFirst: (_, told) => {
+          told?.(ASKED);
+          told?.(ASKED, refusal);
+          return Promise.resolve({ filled: 0, left: 0 });
+        },
+      },
+      {
+        draftFirst: (_, told) => {
+          told?.(ASKED);
+          told?.(ASKED, refusal);
+          return Promise.resolve(0);
+        },
+      },
+    ] satisfies Partial<AgentPage>[]) {
+      const over = await run(
+        { page: { ...reading, ...refusing }, turns: [press] },
+        { newWords: false },
+      );
+      expect(over?.ending).toEqual({ why: 'sent' });
+    }
+  });
+
   it('is told by its own question where the page draws its form again, and not by another in its place', async () => {
     for (const [drawn, held] of [
       [{ id: 'e4', label: 'Why Northwind?', value: 'The routes.' }, false],
       [{ id: 'e1', label: 'Anything else for us?' }, true],
       [{ id: 'e4', label: 'Why Northwind?' }, true],
+      // Each page's IDs start again, so the next step's own question can have both.
+      [{ id: 'e1', label: 'Why Northwind?' }, true],
+      [{ id: 'e1', label: 'Why Northwind?', value: 'I sailed.' }, true],
     ] as const) {
       const { page } = inSteps();
       let put = false;
@@ -229,7 +357,7 @@ describe('an answer they haven’t approved', () => {
           put ? { address: ADDRESS, elements: [{ role: 'longText', ...drawn }] } : page.read(),
         fill: () => {
           put = true;
-          return Promise.resolve({ done: true });
+          return Promise.resolve({ done: true, value: 'The routes. ' });
         },
       };
       const remembered: Remembered = { newWords: false };
@@ -257,7 +385,7 @@ describe('an answer they haven’t approved', () => {
           }),
         fill: () => {
           held = { value: 'The routes.', ...(kinds[at] === true ? { newWords: true } : {}) };
-          return Promise.resolve({ done: true });
+          return Promise.resolve({ done: true, value: 'The routes.' });
         },
         click: (id) => {
           if (id === next.id) at += 1;

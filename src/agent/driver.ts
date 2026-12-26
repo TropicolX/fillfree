@@ -14,7 +14,7 @@ import { agrees, isAgreement } from '../questions/agreement';
 import { noAiAsked } from '../research/no-ai';
 import type { ClosedAsked, Picked } from '../writing/picks';
 import type { AgentElement, Came } from './action';
-import type { AgentPage, AskedField, Outcome } from './loop';
+import type { AgentPage, AskedField, NewAnswer, Outcome } from './loop';
 import type { Found } from './policy';
 import { elementOf, oneLine } from './view';
 
@@ -183,7 +183,11 @@ const cameFrom = ({ from, kept }: CodeStep): Came =>
 export type Names = Pick<Answers, 'company' | 'theirs'>;
 
 /** Why an action's outcome isn't known: the page moved on while it was done. */
-const MOVED_ON = 'the page moved on as it was done, so whether it took is not known';
+const MOVED_ON: Outcome = {
+  done: false,
+  why: 'the page moved on as it was done, so whether it took is not known',
+  movedOn: true,
+};
 
 /** What a page with no script of fillfree's answering says, as a frame gone does. */
 const noForm = () => new MessageError('NoReceiver', 'No form of fillfree’s here.');
@@ -374,6 +378,19 @@ function once<T>(
 const outcomeOf = (result: FillResult): Outcome =>
   result.done ? { done: true } : { done: false, why: WHY[result.why] };
 
+/** What came of a fill, with what the page says the field holds now. */
+const filledAs = (result: FillResult): Outcome =>
+  result.done ? { done: true, value: result.value } : outcomeOf(result);
+
+/** Puts in an answer the person hasn't approved, told as it goes in and once it has, or hasn't. */
+async function putNew(form: Pick<Where['form'], 'fill'>, field: Field, fit: Fit, told?: NewAnswer) {
+  const element = elementOf(field);
+  told?.(element);
+  const outcome = filledAs(await form.fill(field.id, fit));
+  told?.(element, outcome);
+  return outcome.done;
+}
+
 /**
  * What a model's words put into a field: typed, one of its choices, or a box ticked. The model's
  * answers are never sure, so each stays marked for the person to check. A field it can't put
@@ -538,13 +555,13 @@ export function drivenPage({
    * The run is told the page moved on, and reads the new one next.
    */
   const acting = async (act: (send: Send, at: Where) => Promise<Outcome>): Promise<Outcome> => {
-    if (where === undefined) return { done: false, why: MOVED_ON };
+    if (where === undefined) return MOVED_ON;
     try {
       return await act(createClient(PageContract, where.transport, { to: where.frame }), where);
     } catch (error) {
       if (!nobodyAnswered(error)) throw error;
       where = undefined;
-      return { done: false, why: MOVED_ON };
+      return MOVED_ON;
     }
   };
   /**
@@ -719,7 +736,7 @@ export function drivenPage({
     ...(picks === undefined && jobsLike === undefined
       ? {}
       : {
-          pickFirst: async (signal?: AbortSignal) => {
+          pickFirst: async (signal?: AbortSignal, told?: NewAnswer) => {
             // Years in the kind of role, then the page's closed questions as it is now, the
             // model's in the plan, each asked of their AI once a run however often it's read: a
             // list that shows its choices only once opened is opened to read them, as this is a
@@ -760,7 +777,7 @@ export function drivenPage({
                   const said = yearsWords(read, months);
                   const fitted = said === undefined ? undefined : fit(read, said);
                   if (fitted === undefined) continue;
-                  if (!(await form.fill(field.id, { ...fitted, sure: false })).done) continue;
+                  if (!(await putNew(form, field, { ...fitted, sure: false }, told))) continue;
                   modelChoseAt(readAt).add(words);
                   filled += 1;
                 }
@@ -807,11 +824,11 @@ export function drivenPage({
                   if (fit === 'as-is') continue;
                   answered.add(id);
                   if (field === undefined || fit === undefined) continue;
-                  if (!(await form.fill(id, fit)).done) continue;
+                  if (!(await putNew(form, field, fit, told))) continue;
                   modelChoseAt(readAt).add(questionOf(field));
                   went += 1;
+                  filled += 1;
                 }
-                filled += went;
                 if (stopped()) break;
                 for (const { one, words } of asking) {
                   if (answered.has(one.id) || left.has(words)) continue;
@@ -828,7 +845,7 @@ export function drivenPage({
     ...(drafts === undefined
       ? {}
       : {
-          draftFirst: async (signal?: AbortSignal) => {
+          draftFirst: async (signal?: AbortSignal, told?: NewAnswer) => {
             // The page's open questions as it is now, the model's in the plan, each written once
             // a run however often it's read (`runDrafts`); a draft code can't put in stays the
             // model's.
@@ -858,7 +875,7 @@ export function drivenPage({
                 const fit: Fit = { kind: 'text', text: words, sure: false };
                 // Never another company they're applying to, in words typed as theirs (SPEC 4.14).
                 if (leftoverTyped(field, fit, leftover).length > 0) continue;
-                if (!(await form.fill(id, fit)).done) continue;
+                if (!(await putNew(form, field, fit, told))) continue;
                 filled += 1;
                 const question = open.find((each) => each.id === id)?.question;
                 if (from !== undefined && question !== undefined) {
@@ -914,7 +931,7 @@ export function drivenPage({
         // Never another company they're applying to, in words typed as theirs (SPEC 4.14).
         const named = leftoverTyped(field, fitted.fit, leftoverFor(await answersAt(readAt)));
         if (named.length > 0) return { done: false, why: leftoverWhy(named) };
-        const outcome = outcomeOf(await form.fill(id, fitted.fit));
+        const outcome = filledAs(await form.fill(id, fitted.fit));
         if (outcome.done && CHOICES.has(field.kind)) modelChoseAt(readAt).add(questionOf(field));
         return outcome;
       }),

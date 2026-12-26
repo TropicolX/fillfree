@@ -35,8 +35,17 @@ import { oneLine, pageView, shownAs } from './view';
  * is stuck or looping, or has used its budget, and stops it.
  */
 
-/** What came of an action on the page. */
-export type Outcome = { done: true } | { done: false; why: string };
+/**
+ * What came of an action on the page: done, with what the field holds after a fill, or not. Where
+ * the page moved on as it was done, whether it took isn't known.
+ */
+export type Outcome = { done: true; value?: string } | { done: false; why: string; movedOn?: true };
+
+/**
+ * Hears of an answer the person hasn't approved, by its field: as it's on its way in, and again
+ * once it's known what came of it.
+ */
+export type NewAnswer = (field: Pick<AgentElement, 'id' | 'label'>, outcome?: Outcome) => void;
 
 /** The page the agent works on, through fillfree's script there. */
 export interface AgentPage {
@@ -61,16 +70,16 @@ export interface AgentPage {
   /**
    * Then the open questions the person's stories and notes cover, each written from one on their
    * AI as the side panel's draft is, and says how many it filled. Left out, the model answers them.
-   * A stop lets go of what's being written, and nothing more goes in.
+   * A stop lets go of what's being written, and nothing more goes in. `told` hears of each.
    */
-  draftFirst?(signal?: AbortSignal): Promise<number>;
+  draftFirst?(signal?: AbortSignal, told?: NewAnswer): Promise<number>;
   /**
    * Before those, the closed questions their resume answers, each picked from it on their AI, and
    * years in the kind of role, from the jobs their AI names: says how many it filled, and how many
    * it left, which are the person's, never the model's. Left out, the model answers the closed
-   * questions. A stop lets go of the picking, and nothing more goes in.
+   * questions. A stop lets go of the picking, and nothing more goes in. `told` hears of each.
    */
-  pickFirst?(signal?: AbortSignal): Promise<{ filled: number; left: number }>;
+  pickFirst?(signal?: AbortSignal, told?: NewAnswer): Promise<{ filled: number; left: number }>;
   /**
    * The questions here only the person can answer that nothing asked them before the start, in the
    * page's order, by their fields: the run stops for them once code has filled the rest. Left out,
@@ -528,8 +537,7 @@ export async function runAgent({
     // model is asked anything of the page (SPEC 4.14): both are new answers. Picked first, so a
     // question a pick brings up is written in the same turn.
     announce({ is: 'looking' });
-    const picked = (await page.pickFirst?.(signal)) ?? { filled: 0, left: 0 };
-    if (picked.filled > 0) fresh.wrote();
+    const picked = (await page.pickFirst?.(signal, fresh.putting)) ?? { filled: 0, left: 0 };
     if (stoppedBy(signal)) return { ending: { why: 'cancelled' }, log };
     if (picked.filled > 0) {
       const { filled } = picked;
@@ -539,8 +547,7 @@ export async function runAgent({
       );
     }
     announce({ is: 'looking' });
-    const drafted = (await page.draftFirst?.(signal)) ?? 0;
-    if (drafted > 0) fresh.wrote();
+    const drafted = (await page.draftFirst?.(signal, fresh.putting)) ?? 0;
     if (stoppedBy(signal)) return { ending: { why: 'cancelled' }, log };
     if (drafted > 0) {
       announce({ is: 'drafted', filled: drafted });
@@ -548,9 +555,9 @@ export async function runAgent({
         `fillfree wrote ${String(drafted)} answer${drafted === 1 ? '' : 's'} from what the person told it`,
       );
     }
-    // Read again where anything went in, or a question became the person's, so the model's view
-    // of the page says so.
-    if (picked.filled + picked.left + drafted > 0) {
+    // Read again where anything went in, or may have, or a question became the person's, so the
+    // model's view of the page says so.
+    if (picked.filled + picked.left + drafted > 0 || fresh.unread()) {
       shown = await read();
       if (shown.blocker !== undefined) {
         return { ending: { why: 'paused', pause: { why: shown.blocker } }, log };
@@ -701,7 +708,7 @@ export async function runAgent({
     // Each action told as it begins and ends, on the element it names as the page showed it.
     const tell = (single: OneAction, outcome?: Outcome) => {
       const on = 'id' in single ? shown.elements.find((each) => each.id === single.id) : undefined;
-      if (single.action === 'fill' && on !== undefined) fresh.putting(on);
+      if (single.action === 'fill' && on !== undefined) fresh.putting(on, outcome);
       const about = { action: single, ...(on === undefined ? {} : { element: on }) };
       announce(
         outcome === undefined ? { is: 'doing', ...about } : { is: 'done', ...about, outcome },
