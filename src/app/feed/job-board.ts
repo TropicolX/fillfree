@@ -54,6 +54,8 @@ export interface EveryJob {
   coming: readonly string[];
   /** Until they choose: who they are to the board, for whether to ask, and with which ticked. */
   offer?: BoardFor | undefined;
+  /** The countries they can work in as they are, as far as is known. */
+  theirs: readonly string[];
   /** When the board's files were written: none where there are none here. */
   at: number | undefined;
   /** When the ones they last looked at were: 0 before they first have. */
@@ -66,6 +68,7 @@ export const feedAlone = (kept: readonly Job[]): EveryJob => ({
   unlisted: [],
   places: [],
   coming: [],
+  theirs: [],
   at: undefined,
   seenAt: 0,
 });
@@ -155,7 +158,7 @@ export function jobBoard(
     const of = read.map(({ place, file }) => `${place} ${file?.of ?? ''}`).join(', ');
     return { ...listedOnBoard(files, kept), of, coming };
   };
-  const offer = async () => {
+  const who = async () => {
     try {
       const [theirs, workIn] = await Promise.all([profile(), settings.get('workIn')]);
       return boardFor(theirs, workIn);
@@ -176,10 +179,11 @@ export function jobBoard(
         return false;
       }),
     async read(kept) {
-      const [chosen, index, seenAt] = await Promise.all([
+      const [chosen, index, seenAt, them] = await Promise.all([
         settings.get('boardPlaces'),
         boardIndex(db),
         settings.get('boardSeenAt'),
+        who(),
       ]);
       const places = chosen ?? [];
       const { jobs: onBoard, kept: mine, unlisted, asks, of, coming } = await board(places, kept);
@@ -192,7 +196,8 @@ export function jobBoard(
         unlisted: [...unlisted],
         places,
         coming: places.filter((place) => coming.has(place)),
-        offer: chosen === null ? await offer() : undefined,
+        offer: chosen === null ? them : undefined,
+        theirs: them?.theirs ?? [],
         at: index?.at,
         seenAt,
       };
