@@ -104,22 +104,41 @@ export async function refreshBoard(
   return all;
 }
 
-/** A place's jobs as they were at the last refresh. Nothing where its files aren't here yet. */
-export async function boardFile(db: AppDb, place: string): Promise<BoardFile | undefined> {
+/** A place's jobs as they were at a refresh, and the names of the files they were in. */
+export interface PlaceFile {
+  of: string;
+  file: BoardFile;
+}
+
+/**
+ * A place's jobs as they were at the last refresh. Nothing where its files aren't here yet. Where
+ * they were `read` before and are still the same, that's given back: a file's name says what's in
+ * it, and a big one takes a while to open.
+ */
+export async function boardFile(
+  db: AppDb,
+  place: string,
+  read?: PlaceFile,
+): Promise<PlaceFile | undefined> {
   const kept = await db.transaction('r', db.board, async () => {
     const index = await boardIndex(db);
-    return index === undefined ? undefined : await db.board.bulkGet(filesOf(index, place));
+    if (index === undefined) return undefined;
+    const names = filesOf(index, place);
+    const of = names.join(' ');
+    return { of, rows: read?.of === of ? undefined : await db.board.bulkGet(names) };
   });
   if (kept === undefined) return undefined;
+  const { of, rows } = kept;
+  if (rows === undefined) return read;
   // The board has none there now.
-  if (kept.length === 0) return packed([]);
+  if (rows.length === 0) return { of, file: packed([]) };
   const [whole, changes] = await Promise.all(
-    kept.map((row) =>
+    rows.map((row) =>
       row !== undefined && 'bytes' in row ? opened(row.bytes) : Promise.resolve(undefined),
     ),
   );
   // A place's two files are kept together or not at all.
   if (whole === undefined) return undefined;
   const file = BoardFile.parse(whole);
-  return changes === undefined ? file : withChanges(file, Changes.parse(changes));
+  return { of, file: changes === undefined ? file : withChanges(file, Changes.parse(changes)) };
 }

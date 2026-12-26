@@ -21,32 +21,63 @@ export interface FitInUse {
 /** Each job's posting as kept, by the jobs' ids, in their order: none where it has none. */
 export type PostingsOf = (ids: readonly string[]) => Promise<readonly (KeptPosting | undefined)[]>;
 
+/** What a fit is worked out from, as kept. */
+type FitStores = Pick<AnswerSources, 'settings'> & {
+  profiles: Pick<ProfilesRepository, 'get' | 'count'>;
+  bank: Pick<BankRepository, 'nextRoleFor'>;
+};
+
 /**
- * The fit against the profile in use and what they said they want next, as of `now`: none where
- * there's no profile in use, or it has nothing to measure.
+ * Gives the fit against the profile in use and what they said they want next, as of `now`: none
+ * where there's no profile in use, or it has nothing to measure. While they're the same, and the day
+ * is, its `of` is the one given before, which is how the fits worked out by it are known to still be
+ * right (`BoardFits`).
  */
-export async function fitInUse(
-  stores: Pick<AnswerSources, 'settings'> & {
-    profiles: Pick<ProfilesRepository, 'get' | 'count'>;
-    bank: Pick<BankRepository, 'nextRoleFor'>;
-  },
-  now: Date,
-): Promise<FitInUse | undefined> {
-  const profile = await profileInUse(stores);
-  if (profile === undefined) return undefined;
-  const [wants, kept] = await Promise.all([
-    stores.bank.nextRoleFor(profile.id).then(
-      (next) => next?.words,
-      () => undefined,
-    ),
-    stores.profiles.count().catch(() => 1),
-  ]);
-  const of = fitter({ profile, ...(wants !== undefined && wants !== '' && { wants }), now });
-  return of && { of, ...(kept > 1 && { named: profile.name }) };
+export function fitKeeper(stores: FitStores): (now: Date) => Promise<FitInUse | undefined> {
+  let last: { from: string; of: FitOf | undefined } | undefined;
+  return async (now) => {
+    const profile = await profileInUse(stores);
+    if (profile === undefined) return undefined;
+    const [wants, kept] = await Promise.all([
+      stores.bank.nextRoleFor(profile.id).then(
+        (next) => next?.words,
+        () => undefined,
+      ),
+      stores.profiles.count().catch(() => 1),
+    ]);
+    const from = JSON.stringify([profile, wants, now.toDateString()]);
+    if (last?.from !== from) {
+      const said = wants !== undefined && wants !== '';
+      last = { from, of: fitter({ profile, ...(said && { wants }), now }) };
+    }
+    const { of } = last;
+    return of && { of, ...(kept > 1 && { named: profile.name }) };
+  };
 }
+
+/** The same, once. */
+export const fitInUse = (stores: FitStores, now: Date): Promise<FitInUse | undefined> =>
+  fitKeeper(stores)(now);
 
 /** What each job on the board asks, by its id, as its file has it: none where its file doesn't say. */
 export type BoardAsks = (id: string) => PostingAsks | undefined;
+
+/** A job's fit as the list has it: its score, where it has one, and what fits where it fits well. */
+export interface Scored {
+  score?: number;
+  /** For the one drawn as the best to say why. */
+  why?: readonly FitPoint[];
+}
+
+/** The board's part of a list's fit scores. */
+export interface BoardFits {
+  asks: BoardAsks;
+  /**
+   * The fits of the board's jobs worked out by `fit` before, by the jobs' ids, and where the next
+   * are kept: for as long as the board's files are the same.
+   */
+  worked: (fit: FitOf) => Map<string, Scored>;
+}
 
 /** How many jobs `askAll` works out at a time: the rows asked for meanwhile wait at most that. */
 const AT_A_TIME = 100;
@@ -70,10 +101,8 @@ export interface Tally {
  * none; so does every job of a look whose postings couldn't be read.
  */
 export class FitScores {
-  /** Each job asked for, by its id: its score, or null where it has none or isn't in yet. */
-  private readonly scores = new Map<string, number | null>();
-  /** What fits of each job that fits well, for the one drawn as the best to say why. */
-  private readonly why = new Map<string, readonly FitPoint[]>();
+  /** Each job asked for, by its id: with no score where it has none or isn't in yet. */
+  private readonly scores = new Map<string, Scored>();
   /** The jobs asked for whose postings are still being read. */
   private readonly pending = new Set<string>();
   private readonly listeners = new Set<() => void>();
@@ -82,7 +111,7 @@ export class FitScores {
   constructor(
     private readonly fit: FitOf,
     private readonly postingsOf: PostingsOf,
-    private readonly boardAsks: BoardAsks = () => undefined,
+    private readonly board?: BoardFits,
   ) {}
 
   /** Works out the fit of each of these jobs not asked for before, and says so once they're in. */
@@ -96,29 +125,40 @@ export class FitScores {
     if (wanted.length === 0) return false;
     // Asked once: a row drawn again while its posting is read doesn't read it twice.
     for (const { id } of wanted) {
-      this.scores.set(id, null);
+      this.scores.set(id, {});
       this.pending.add(id);
     }
     const kept = wanted.filter((job) => !isOnBoard(job)).map(({ id }) => id);
     const read = kept.length === 0 ? [] : await this.postingsOf(kept).catch(() => []);
     const postings = new Map(kept.map((id, at) => [id, read[at]]));
+    const worked = this.board?.worked(this.fit);
     for (const job of wanted) {
-      // One posting that can't be measured leaves that job without a score, not the rest, nor
-      // the page's count waiting on it.
-      try {
-        const parts = postings.get(job.id)?.parts ?? [];
-        const asks = parts.length === 0 ? this.boardAsks(job.id) : asksOf(job, parts);
-        const fit = asks === undefined ? undefined : this.fit(asks);
-        if (fit !== undefined) {
-          this.scores.set(job.id, fit.score);
-          if (fit.score >= STRONG_FIT) this.why.set(job.id, fit.fits);
-        }
-      } catch (error) {
-        logger.warn('Jobs: a job’s fit wasn’t worked out', error);
-      }
+      const parts = postings.get(job.id)?.parts ?? [];
+      const asks = () => (parts.length === 0 ? this.board?.asks(job.id) : asksOf(job, parts));
+      // One with a posting here is worked out from that, which can change without the files.
+      const inFile = parts.length === 0 ? worked : undefined;
+      const scored = inFile?.get(job.id) ?? this.scoredBy(asks);
+      this.scores.set(job.id, scored);
+      inFile?.set(job.id, scored);
       this.pending.delete(job.id);
     }
     return true;
+  }
+
+  /**
+   * A job's score, from what it asks. One that can't be measured leaves that job without one, not
+   * the rest, nor the page's count waiting on it.
+   */
+  private scoredBy(asksOfIt: () => PostingAsks | undefined): Scored {
+    try {
+      const asks = asksOfIt();
+      const fit = asks && this.fit(asks);
+      if (fit === undefined) return {};
+      return { score: fit.score, ...(fit.score >= STRONG_FIT && { why: fit.fits }) };
+    } catch (error) {
+      logger.warn('Jobs: a job’s fit wasn’t worked out', error);
+      return {};
+    }
   }
 
   private say(): void {
@@ -156,7 +196,7 @@ export class FitScores {
     let strong = 0;
     for (const { id } of jobs) {
       if (!this.scores.has(id) || this.pending.has(id)) return undefined;
-      const score = this.scores.get(id) ?? undefined;
+      const score = this.of(id);
       if (score === undefined) continue;
       scored += 1;
       if (score >= STRONG_FIT) strong += 1;
@@ -166,12 +206,12 @@ export class FitScores {
 
   /** A job's fit score, where it has one worked out. */
   of(id: string): number | undefined {
-    return this.scores.get(id) ?? undefined;
+    return this.scores.get(id)?.score;
   }
 
   /** What fits of a job that fits well, the strongest first: none for one that doesn't. */
   whyOf(id: string): readonly FitPoint[] {
-    return this.why.get(id) ?? [];
+    return this.scores.get(id)?.why ?? [];
   }
 
   /** For `useSyncExternalStore`: told each time more scores are in. */

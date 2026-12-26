@@ -2,7 +2,7 @@ import { Dexie } from 'dexie';
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { ShownAt } from '../../errors/Failure';
 import { expectReportIt } from '../../errors/report-it.fixture';
@@ -834,5 +834,27 @@ describe('jobBoard', () => {
     expect(board.asks(first ?? '')).toEqual(job('1').asks);
     await board.read([]);
     expect(board.asks(first ?? '')).toBeUndefined();
+  });
+
+  it('opens its files once, and has the fits worked out from them until they change', async () => {
+    await settings.set('boardPlaces', ['SE']);
+    await kept(2000, { SE: [job('1')] });
+    const opened = vi.spyOn(db.board, 'bulkGet');
+    const board = boardHere();
+    await board.read([]);
+    const worked = board.worked(fitOf);
+    const once = opened.mock.calls.length;
+    await board.read([]);
+    expect(opened).toHaveBeenCalledTimes(once);
+    expect(board.worked(fitOf)).toBe(worked);
+    // What a refresh brought is counted, and not listed yet.
+    await kept(3000, { SE: [job('1'), job('2')] });
+    await board.newBeside(new Set());
+    expect(board.worked(fitOf)).toBe(worked);
+    await board.read([]);
+    const next = board.worked(fitOf);
+    expect(next).not.toBe(worked);
+    // Nor are they another profile's.
+    expect(board.worked(() => undefined)).not.toBe(next);
   });
 });

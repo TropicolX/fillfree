@@ -68,7 +68,7 @@ import { letters } from '../../app/documents/letters';
 import { tailorings } from '../../app/documents/tailorings';
 import { closerReads } from '../../app/feed/closer-reads';
 import { jobBoard } from '../../app/feed/job-board';
-import { fitInUse } from '../../app/feed/fit-scores';
+import { fitKeeper } from '../../app/feed/fit-scores';
 import { employerAt } from '../../feed/add-employer';
 import { removeSearch, restoreSearch, saveSearch } from '../../jobs/saved-searches';
 import { pagesFor } from '../../app/pages';
@@ -303,6 +303,7 @@ async function start() {
   // The profile in use, the one forms get.
   const profileStores = { settings, profiles: new ProfilesRepository(getDb()) };
   const inUse = () => profileInUse(profileStores);
+  const fitNow = fitKeeper({ ...profileStores, bank });
   // Each job's resume, tailored to it: one for both pages, so a request a job's detail starts is
   // the one its Documents page follows.
   const resumesForJobs = tailorings({
@@ -699,7 +700,7 @@ async function start() {
         },
         takeOut: ({ id }) => queue.takeOut(id),
       },
-      fitAgainst: () => fitInUse({ ...profileStores, bank }, new Date()),
+      fitAgainst: () => fitNow(new Date()),
       homeCountry: async () => {
         const profile = await inUse();
         return profile && countryOfProfile(profile);
