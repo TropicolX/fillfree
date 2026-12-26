@@ -359,6 +359,56 @@ describe('reading a form as fields', () => {
     ]);
   });
 
+  it('asks a file input its own group’s question, not the words of the button drawn beside it', () => {
+    // Personio's, as measured live, in made-up words.
+    const root = page(`
+      <div role="group" aria-labelledby="cv">
+        <div id="cv">CV<span aria-hidden="true">*</span></div>
+        <div>
+          <button type="button">Add file</button>
+          <input type="file" style="display: none" aria-label="Upload CV">
+        </div>
+      </div>`);
+
+    expect(snapshotOf(root, new ElementIds())).toMatchObject([
+      { kind: 'file', label: 'CV', group: '', required: true },
+    ]);
+  });
+
+  it('keeps the button’s words for a file input whose group asks for more, or has no name', () => {
+    const upload = (words: string) =>
+      `<div><button type="button">${words}</button><input type="file" style="display: none"></div>`;
+    const root = page(`
+      <h2 id="papers">Your papers</h2>
+      <div role="group" aria-labelledby="papers">
+        ${upload('Upload your resume')}${upload('Upload sea charts')}
+      </div>
+      <fieldset><legend>One more</legend>${upload('Upload a licence')}</fieldset>
+      <div role="group">${upload('Upload a photo')}</div>`);
+
+    expect(snapshotOf(root, new ElementIds()).map(({ label }) => label)).toEqual([
+      'Upload your resume',
+      'Upload sea charts',
+      'Upload a licence',
+      'Upload a photo',
+    ]);
+  });
+
+  it('keeps the words set before a file input that aren’t a button, whatever its group', () => {
+    const root = page(`
+      <div role="group" aria-label="More about you">
+        <div><span>Boat licence</span><input type="file"></div>
+      </div>
+      <div role="group" aria-label="Contact">
+        <div><button type="button">Your phone</button><input name="phone"></div>
+      </div>`);
+
+    expect(snapshotOf(root, new ElementIds())).toMatchObject([
+      { kind: 'file', label: 'Boat licence', group: 'More about you' },
+      { kind: 'text', label: 'Your phone', group: 'Contact' },
+    ]);
+  });
+
   it('takes no unnamed radio for a box, though each is a group of one', () => {
     const root = page(`
       <fieldset>

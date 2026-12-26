@@ -25,6 +25,9 @@ function byIds(control: Element, attribute: string): string {
     .join(' ');
 }
 
+/** What a person presses: a button, or a link drawn as one. */
+const PRESSED = 'a, button, [role="button"]';
+
 const attribute = (element: Element, name: string) => element.getAttribute(name)?.trim() ?? '';
 
 /** An element's seen text, or none for no element. */
@@ -45,7 +48,7 @@ function covers(over: DOMRect, under: DOMRect): boolean {
  */
 function faceOf(control: Element): Element | undefined {
   if (!(control instanceof HTMLInputElement) || control.type !== 'file') return undefined;
-  const pressed = control.closest('a, button, [role="button"]');
+  const pressed = control.closest(PRESSED);
   if (pressed !== null) return pressed;
   const under = control.parentElement;
   if (under === null || under instanceof HTMLLabelElement) return undefined;
@@ -165,6 +168,17 @@ function groupOf(control: Element): string {
   return byIds(group, 'aria-labelledby') || attribute(group, 'aria-label');
 }
 
+/**
+ * Whether a file input is asked by the labelled group made for it alone, where the site draws its
+ * button beside the input: the button's words ("Add file", on Personio) say what pressing does,
+ * and the group's name what's asked. With no such group, those words may be all that names it.
+ */
+function askedByItsGroup(control: Element): boolean {
+  if (!(control instanceof HTMLInputElement) || control.type !== 'file') return false;
+  if (control.previousElementSibling?.matches(PRESSED) !== true) return false;
+  return asksOnly(control.closest('[role="group"]'), [control]) && groupOf(control) !== '';
+}
+
 /** Where a fieldset's question is written: its legend, or the label it starts with that names no control. */
 function askedOf(group: HTMLFieldSetElement): Element | undefined {
   const legend = group.querySelector(':scope > legend');
@@ -217,9 +231,9 @@ function placeholderOf(control: Element): string {
  * What a person reads for a control. Its label is the first a page gives of what a person can see:
  * the elements its `aria-labelledby` names, its own `<label>`s, its own words (a custom radio
  * button's), a label before it that names no control, its placeholder where that names what's
- * asked, the text set just before it. Only when none does, its `aria-label`
- * or its title, which a page never draws: a name nobody sees never beats one they do, so text a
- * page hides can't stand in for the question (SPEC 2.4).
+ * asked, the text set just before it. Only when none does, its `aria-label` or its title, which a
+ * page never draws: a name nobody sees never beats one they do, so text a page hides can't stand in
+ * for the question (SPEC 2.4). It has none where its group asks it.
  */
 export function questionOf(control: Element): Question {
   // A custom radio button's own words name it, and so do an answer button's.
@@ -232,8 +246,8 @@ export function questionOf(control: Element): Question {
     ownWords ||
     textOf(labelBefore(control)) ||
     placeholderOf(control) ||
-    textBefore(control) ||
-    attribute(control, 'aria-label') ||
-    attribute(control, 'title');
+    (askedByItsGroup(control)
+      ? ''
+      : textBefore(control) || attribute(control, 'aria-label') || attribute(control, 'title'));
   return { label, group: groupOf(control), hint: byIds(control, 'aria-describedby') };
 }
