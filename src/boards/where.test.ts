@@ -89,7 +89,10 @@ describe('where a job is posted, from its board', () => {
     expect(await at({ city: 'Ystad', country: 'Sweden' })).toEqual(['SE']);
     // A town named for a country isn't in it.
     expect(await at({ city: 'Lebanon', country: 'Sverige', country_code: 'SE' })).toEqual(['SE']);
+    // Nor is a country named for a state that state.
+    expect(await at({ city: 'Batumi', country: 'Georgia', country_code: 'GE' })).toEqual(['GE']);
     expect(await at(bergen, { city: 'Ystad', country: 'Skåne' })).toBeUndefined();
+    expect(await at(bergen, { city: 'Ystad' })).toBeUndefined();
     expect(await at()).toBeUndefined();
   });
 

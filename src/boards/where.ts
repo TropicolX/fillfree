@@ -106,7 +106,9 @@ export async function whereIsJob(
 ): Promise<string[] | undefined> {
   const places = (await placesOf(posting, send))?.filter((place) => place.trim() !== '');
   if (places === undefined || places.length === 0) return undefined;
-  const found = places.map((place) => countriesIn(afterState(place)));
+  // Recruitee's are countries alone, so its "Georgia" is never the state.
+  const { board } = posting;
+  const found = places.map((it) => countriesIn(board === 'recruitee' ? it : afterState(it)));
   if (found.some((codes) => codes.length === 0)) return undefined;
   return [...new Set(found.flat())];
 }

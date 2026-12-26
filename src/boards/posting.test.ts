@@ -128,6 +128,10 @@ describe('a posting, from its address', () => {
     expect(postingAt(`${page}?lang=en`)).toEqual({ ...job, applying: false });
     expect(postingAt(`${page}/c/new`)).toEqual({ ...job, applying: true });
     expect(postingAt(`${page}/c`)).toEqual({ ...job, applying: false });
+    // In another of the site's languages.
+    const inEnglish = page.replace('/o/', '/l/en/o/');
+    expect(postingAt(inEnglish)).toEqual({ ...job, applying: false });
+    expect(postingAt(`${inEnglish}/c/new`)).toEqual({ ...job, applying: true });
   });
 
   it('reads an employer’s board with no job, as its front page', () => {

@@ -122,13 +122,13 @@ function workday(url: URL, parts: readonly string[]): Posting | undefined {
 
 /**
  * Recruitee: the employer is the host's first name, its job `/o/<job>`, and that one's form at
- * `/c/new`. An employer with its jobs on a site of its own is led there from here, and there the
- * address names no employer.
+ * `/c/new`, both after `/l/<language>` in any but the site's first. An employer with its jobs on a
+ * site of its own is led there from here, and there the address names no employer.
  */
 function recruitee(url: URL, parts: readonly string[]): Posting | undefined {
   const company = RECRUITEE.exec(url.hostname)?.[1];
   if (company === undefined || RECRUITEES_OWN.has(company)) return undefined;
-  const [o, job, ...form] = parts;
+  const [o, job, ...form] = parts[0] === 'l' ? parts.slice(2) : parts;
   return onBoard('recruitee', company, o === 'o' ? job : undefined, form.join('/') === 'c/new');
 }
 

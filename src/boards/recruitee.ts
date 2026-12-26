@@ -118,6 +118,8 @@ export const recruiteePosting = (answer: unknown): Markup[] | undefined => {
   return offer && piecesOf(offer);
 };
 
-/** The countries of a job asked for alone, each place's in words. */
-export const recruiteeCountries = (answer: unknown): string[] | undefined =>
-  OneOffer.safeParse(answer).data?.offer.locations?.map(countryOf);
+/** The countries of a job asked for alone, in words, or nothing where a place of its has none. */
+export const recruiteeCountries = (answer: unknown): string[] | undefined => {
+  const countries = OneOffer.safeParse(answer).data?.offer.locations?.map(countryOf);
+  return countries?.includes('') === true ? undefined : countries;
+};
