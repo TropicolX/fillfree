@@ -835,7 +835,9 @@ describe('the countries their jobs are in, on the Jobs page', () => {
       await expect.poll(none).toBe(2);
       expect(held()).toBe(0);
       await where().fill('Germany');
-      await expect.poll(none).toBe(0);
+      // Past when it would be said: the words before it go for a moment first, whatever follows.
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      expect(none()).toBe(0);
       expect(held()).toBe(3);
 
       await expect.poll(() => arrive).toBeDefined();
