@@ -171,6 +171,21 @@ test('everywhere’s jobs come in one file, in place of the countries’', async
   await page.getByRole('link', { name: 'Jobs', exact: true }).click();
   await expect(page.getByText('42 jobs', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'all countries' })).toBeVisible();
+
+  // Every country is ticked with it, and one unticked is left out of the same file.
+  await page.getByRole('button', { name: 'all countries' }).click();
+  await expect(page.getByRole('option', { selected: false })).toHaveCount(0);
+  await page.getByRole('option', { name: /^Sweden/ }).click();
+  await expect(page.getByRole('option', { selected: false })).toHaveText([
+    /^Everywhere/,
+    /^Sweden/,
+  ]);
+  await done();
+  await expect(page.getByText('12 jobs', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('12 jobs', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'all countries but Sweden' })).toBeVisible();
+
   // The index may be asked about again as the page opens, and no other place's file is.
   expect(asked.filter((name) => name !== 'index.json')).toEqual([
     'everywhere-0123456789ab.json.gz',
