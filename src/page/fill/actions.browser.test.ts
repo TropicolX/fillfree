@@ -123,6 +123,9 @@ describe('what the agent may press, read', () => {
       expect(apartIn(`${search}${step(`<button>${words}</button>`)}`)).toEqual(['Go']);
     }
     expect(
+      apartIn(`${search}${step('<div role="button" tabindex="0">Submit application</div>')}`),
+    ).toEqual(['Go']);
+    expect(
       apartIn(`${search}<form id="last"><label>Why us? <input></label></form>
         <button form="last">Submit application</button>`),
     ).toEqual(['Go']);

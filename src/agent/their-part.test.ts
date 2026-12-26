@@ -233,6 +233,19 @@ describe('the end of a run, read from the form', () => {
     },
   );
 
+  it('keeps each step they went on with by hand as unread, though a later one is read', async () => {
+    const remembered: Remembered = { newWords: false };
+    const policy: Policy = { mode: 'auto-submit', sentToday: 0, dailyCap: 10 };
+    const one = formOf(NAME, PERMIT, NEXT);
+    const two = formOf(NAME, NOTICE, SUBMIT);
+
+    await run(one.page, [asks(PERMIT.id)], remembered, policy);
+    expect((await run(two.page, [PRESS], remembered, policy)).ending).toEqual(asked(NOTICE));
+    two.answer(NOTICE.id, 'One month');
+    expect((await run(two.page, [PRESS], remembered, policy)).ending).toEqual(ready());
+    expect(two.did).toEqual([]);
+  });
+
   it('forgets what was asked and left empty with the last job’s application', async () => {
     const { page } = formOf(NAME, SUBMIT);
     const words = 'Which days?';
@@ -270,6 +283,13 @@ describe('the end of a run, read from the form', () => {
     const theirs = formOf(NAME, NOTICE, PERMIT, add, SUBMIT);
     const asking = await run(theirs.page, [step({ action: 'click', id: add.id })]);
     expect(asking.ending).toEqual(asked(PERMIT));
+  });
+
+  it('asks what the form needs at its own submit, though its words aren’t ones known to send', async () => {
+    const send: AgentElement = { ...SUBMIT, label: 'Absenden' };
+    const { page } = formOf(NAME, NOTICE, send);
+
+    expect((await run(page, [PRESS])).ending).toEqual(asked(NOTICE));
   });
 
   it('asks what the form needs at any button that says it sends one, whichever form it’s in', async () => {
