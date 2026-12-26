@@ -1,0 +1,98 @@
+/* The pages of a long list (DESIGN 7, "The jobs in pages"): each number a 44px target, the one
+   they're on filled as a chosen tab is, with the ways before and after at the row's ends. */
+
+/* Its ends are the chevrons', level with what's over it: a pill's own room goes past them. */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0 calc(var(--space-2) * -1);
+  padding: 0;
+  list-style: none;
+}
+
+.link {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--target);
+  height: var(--target);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  color: var(--panel-text);
+  font: var(--type-button);
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+}
+
+/* Hover and press veil it with its own text colour, as a tab's do. */
+.link::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--own-veil, currentcolor);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-quick) var(--ease-out);
+}
+
+.link:hover::after {
+  opacity: var(--veil-hover);
+}
+
+.link:active::after {
+  opacity: var(--veil-press);
+}
+
+.link[aria-current] {
+  --own-veil: var(--primary-veil);
+
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.back {
+  gap: var(--space-1);
+  padding-inline: var(--space-2) var(--space-3);
+}
+
+.on {
+  gap: var(--space-1);
+  padding-inline: var(--space-3) var(--space-2);
+}
+
+/* At an end there's no way past it, its room kept so the others don't move. */
+.none {
+  visibility: hidden;
+}
+
+.gap {
+  min-width: var(--target);
+  color: var(--panel-muted);
+  font: var(--type-button);
+  text-align: center;
+}
+
+/* Too narrow for the words beside the numbers, a chevron is the way, still named. */
+@container (width < 33rem) {
+  .word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+.chevron {
+  flex: none;
+  width: var(--icon-log);
+  height: var(--icon-log);
+  fill: none;
+  stroke: currentcolor;
+}

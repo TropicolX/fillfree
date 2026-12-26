@@ -575,8 +575,8 @@ export function GlideScope({
   ready: boolean;
   pace?: 'base' | 'slow';
   /**
-   * What its parts are of, where they can change with none of it changing: a long list draws more
-   * rows as it scrolls. Then only a change to one of these moves them.
+   * What its parts are of, where they can change with none of it changing: a list turned to its
+   * next page. Then only a change to one of these moves them.
    */
   of?: readonly unknown[];
   children: ReactNode;
