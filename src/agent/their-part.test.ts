@@ -611,6 +611,41 @@ describe('the end of a run, read from the form', () => {
     });
   });
 
+  it('never sends one with an assessment that came up as it wrote the answers', async () => {
+    const start: AgentElement = {
+      id: 'e7',
+      role: 'button',
+      label: 'Start the timed test',
+      guarded: true,
+      assessment: true,
+    };
+    const { page, did } = formOf(NAME, start, SUBMIT);
+    let drafted = false;
+    const policy: Policy = { mode: 'auto-submit', sentToday: 0, dailyCap: 10 };
+
+    const { ending } = await run(
+      {
+        ...page,
+        read: async () => {
+          const shown = await page.read();
+          return drafted
+            ? { ...shown, assessments: [{ assessment: 'timed', label: start.label }] }
+            : { ...shown, elements: shown.elements.filter(({ id }) => id !== start.id) };
+        },
+        draftFirst: () => {
+          drafted = true;
+          return Promise.resolve(1);
+        },
+      },
+      [PRESS],
+      undefined,
+      policy,
+    );
+
+    expect(ending).toEqual(ready());
+    expect(did).toEqual([]);
+  });
+
   it('leaves an assessment they were told of to them, without stopping for it again', async () => {
     const task: AgentElement = {
       ...PERMIT,

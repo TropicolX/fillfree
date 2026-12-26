@@ -11,6 +11,7 @@ import {
   type RunEvent,
 } from '../../agent/loop';
 import { DEFAULT_POLICY, type NoAiHold, type Pause, type Policy } from '../../agent/policy';
+import { theirPart } from '../../agent/their-part';
 import { plantedOnPage } from '../../agent/view';
 import { actingOf, lineOf, type RunLine } from '../../agent/words';
 import type { Answers } from '../../engine/plan';
@@ -353,7 +354,8 @@ export function agentRun(
     /**
      * The person has dealt with every question the run stopped on, at the form's submit: the run is
      * over there, ready for them to submit, with what they left empty (`leftAtSubmit`). The page
-     * is read once more for that, as one skipped on its card may be answered on the page itself.
+     * is read once more for that, as one skipped on its card may be answered on the page itself,
+     * and an answer can bring another question up: then the stop stands, to carry on from.
      */
     dealtWith: async (skipped: readonly LeftEmpty[]) => {
       if (state.is !== 'ended' || state.ending.why !== 'asked' || state.closing === true) return;
@@ -362,6 +364,8 @@ export function agentRun(
       const asked = state;
       set({ ...asked, closing: true });
       const read = await readsPage?.().catch(() => undefined);
+      const over =
+        read === undefined || theirPart(remembered, DEFAULT_POLICY).stillOver(read.elements);
       const answered = new Set(
         read?.elements.flatMap((each) => (isEmpty(each) ? [] : [each.id])) ?? [],
       );
@@ -371,7 +375,7 @@ export function agentRun(
       const pause: Pause | undefined =
         left.length > 0 ? { why: 'ready-to-submit', action, left } : atSubmit.pause;
       // With every answer in, one the run sends itself is sent at their "Carry on".
-      if (pause === undefined) {
+      if (!over || pause === undefined) {
         set(asked);
         return;
       }

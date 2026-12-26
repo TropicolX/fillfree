@@ -230,15 +230,15 @@ export function theirPart(remembered: Remembered, policy: Policy) {
      * How the run ends where the model presses a submit, before the policy has its say: it asks
      * what's theirs, and where that's the form's own submit, or says it sends one, what the form
      * still needs. Where they've left any of it empty, or went on by hand from a step they were
-     * asked on, so nothing says they answered there, the submit is theirs. Nothing with every
-     * answer in.
+     * asked on, so nothing says they answered there, the submit is theirs, as with an assessment
+     * here they're not told of. Nothing with every answer in.
      */
     beforeSubmit: (submit: AgentElement, shown: Shown): Ending | undefined => {
       const { elements } = shown;
       const itsOwn = submitOf(elements)?.id === submit.id || SENDS_ONE.test(submit.label);
       const wanted = elements.filter((each) => isTheirs(each) || (itsOwn && isNeeded(each)));
       const empty = left(elements);
-      const known = empty.length === 0 && !unread(elements);
+      const known = empty.length === 0 && (remembered.unreadOf ?? []).length === 0;
       return ask(wanted.map(askedOf), shown, itsOwn) ?? (known ? undefined : ready(submit, empty));
     },
     /**
@@ -256,6 +256,15 @@ export function theirPart(remembered: Remembered, policy: Policy) {
         ask(wanted.map(askedOf), shown, true) ??
         (submit.locked === true ? undefined : ready(submit, left(elements)))
       );
+    },
+    /**
+     * Whether the page, read again after the run, is still at its form's end: its submit can be
+     * pressed, and nothing has come up since that's theirs or that the form needs.
+     */
+    stillOver: (elements: readonly AgentElement[]): boolean => {
+      const submit = submitOf(elements);
+      if (submit === undefined || submit.locked === true) return false;
+      return !elements.some((each) => isTheirs(each) || isNeeded(each));
     },
   };
 }

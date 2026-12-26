@@ -518,6 +518,25 @@ describe('the agent’s run in the side panel', () => {
     await sends.dealtWith(skipped.slice(1));
     expect(sends.shown().state).toBe(before);
 
+    // Something came up with what they answered on the page, or its submit can't be pressed now:
+    // the stop stands, for the run to go on from. Not for one the form doesn't need.
+    const more: AgentElement = { id: 'e5', role: 'text', label: 'Which team?' };
+    for (const [what, stands] of [
+      [[submit, { ...more, required: true }], true],
+      [[submit, { ...more, theirs: true }], true],
+      [[{ ...submit, locked: true }], true],
+      [[], true],
+      [[submit, more], false],
+    ] as const) {
+      const came = await over(() =>
+        Promise.resolve({ address: BOARD, elements: [notice, place, ...what] }),
+      );
+      const stop = came.shown().state;
+      await came.dealtWith(skipped);
+      if (stands) expect(came.shown().state).toBe(stop);
+      else expect(came.shown().state).toMatchObject({ ending: { pause: { left: skipped } } });
+    }
+
     // Gone back to the form meanwhile, it stays there.
     let reads: () => void = () => undefined;
     const slow = await over(
