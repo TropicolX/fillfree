@@ -282,9 +282,9 @@ describe('what the agent may press, read', () => {
 
     it('never takes an application’s own dialog for one, though it says it, beside a form', () => {
       const policy = tick('our policy on cookies');
-      const both = `${tick('terms')}${policy}`;
+      const both = `<p>Cookies</p>${tick('terms')}${policy}`;
       for (const inside of [
-        `${policy}${press('Absenden')}`,
+        `<p>Cookies</p>${policy}${press('Absenden')}`,
         `${ask('name')}${both}${press('Absenden')}`,
         ...[
           SEND,
@@ -298,6 +298,34 @@ describe('what the agent may press, read', () => {
         ].map((words) => `${both}${press(words)}`),
       ]) {
         expect(readOf(dialog(inside) + news).rest.beside, inside).toEqual(['email']);
+      }
+      // By what it keeps of its earlier steps, or by saying it only of a policy, over a posting.
+      const ticksToo = `${tick('terms')}${policy}`;
+      const link = '<p>See our <a href="#policy">policy on cookies</a>.</p>';
+      for (const words of ['Apply', 'Continue', 'Bewerbung absenden']) {
+        for (const inside of [
+          `${steps}<p>Cookies</p>${ticksToo}`,
+          `${hidden(ask('name') + ask('city'))}<p>Cookies</p>${ticksToo}`,
+          `<form>${steps}<p>Cookies</p>${ticksToo}</form>`,
+          `${steps}<p>Look it over</p>${link}`,
+          `<p>Look it over</p>${link}`,
+          ticksToo,
+          `${tick('terms')}${tick('news')}${link}`,
+          `${tick('terms')}${tick('news')}<button aria-label="Cookies">?</button>`,
+        ]) {
+          for (const beside of [`<main>${press('Apply')}</main>`, news]) {
+            const { rest } = readOf(beside + dialog(inside + press(words)));
+            const said = `${beside}${words}${inside}`;
+            expect(
+              rest.beside.filter((name) => name !== 'email'),
+              said,
+            ).toEqual([]);
+            expect(
+              rest.apart.filter((name) => name !== 'Subscribe'),
+              said,
+            ).toEqual([]);
+          }
+        }
       }
     });
 

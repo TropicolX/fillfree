@@ -110,19 +110,28 @@ const isTick = (control: Element) =>
   (control instanceof HTMLInputElement && control.type === 'checkbox') ||
   ['checkbox', 'switch'].includes(control.getAttribute('role') ?? '');
 
-/** Whether an element's own words, or the name it's given, say "cookie", as most languages do. */
+/** What a policy on cookies is named in: a link to it, or a box to tick that agrees to it. */
+const A_POLICYS = 'label, a, button, [role="link"], [role="button"]';
+
+/**
+ * Whether an element's own words, or the name it's given, say "cookie", as most languages do, and
+ * not as the name of a policy.
+ */
 const saysCookie = (element: Element) =>
-  /cookie/i.test(element.getAttribute('aria-label') ?? '') ||
-  [...element.childNodes].some((node) => node instanceof Text && /cookie/i.test(node.data));
+  (/cookie/i.test(element.getAttribute('aria-label') ?? '') ||
+    [...element.childNodes].some((node) => node instanceof Text && /cookie/i.test(node.data))) &&
+  around(element, A_POLICYS) === null;
 
 /**
  * Whether a dialog is a notice of cookies: it says so, and all a person sees it ask is ticks, or
- * nothing, as where it's closed. An application's own can say it too, of a policy to agree to, so
- * never one that asks for a single tick or has a button only an application has.
+ * nothing, as where it's closed. An application's own can say it too, so never one that asks for a
+ * single tick, has a button only an application has, or keeps more to fill in out of sight, as its
+ * earlier steps, than the one search a notice has for its partners.
  */
 function isNotice(dialog: Element): boolean {
   const inside = [...rendered(dialog)];
   if (!saysCookie(dialog) && !inside.some(saysCookie)) return false;
+  if (inside.filter((each) => isControl(each) && !isTick(each)).length > 1) return false;
   const seen = inside.filter((each) => (isControl(each) || isButtonLike(each)) && shown(each));
   const asked = seen.filter(isControl);
   if (asked.length === 1 || !asked.every(isTick)) return false;
