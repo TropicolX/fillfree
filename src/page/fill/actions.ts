@@ -113,7 +113,8 @@ const isTick = (control: Element) =>
 function isNotice(form: Element): boolean {
   const dialog = around(form, DIALOG);
   if (dialog === null) return false;
-  const isIts = (each: Element) => isButtonLike(each) && THE_APPLICATIONS.test(labelOf(each));
+  const isIts = (each: Element) =>
+    isButtonLike(each) && THE_APPLICATIONS.test(labelOf(each)) && shown(each);
   if ([...rendered(dialog)].some(isIts)) return false;
   const asked = [...rendered(form)].filter((each) => isControl(each) && shown(each));
   return asked.length > 1 && asked.every(isTick);
@@ -130,10 +131,15 @@ function noticesOn(): (form: Element | null) => boolean {
   };
 }
 
-/** Whether a person sees any of a form: one a page keeps closed until it's asked for has none. */
+/**
+ * Whether a person sees any of a form, or a button named to it from outside it: one a page keeps
+ * closed until it's asked for has none.
+ */
 const isOpen = (form: Element | null) =>
   form === null ||
-  [...rendered(form)].some((each) => (isControl(each) || isButtonLike(each)) && shown(each));
+  [...rendered(form), ...(form instanceof HTMLFormElement ? form.elements : [])].some(
+    (each) => (isControl(each) || isButtonLike(each)) && shown(each),
+  );
 
 /**
  * The application's form, where the page has others beside it, or the dialog it's in: never a
@@ -155,7 +161,8 @@ function applicationsForm(
   const steps = new Set<Element | null>();
   for (const element of elements.filter(isButtonLike)) {
     const label = labelOf(element);
-    if (!SENDS.test(label) && !APPLIES.test(label) && !A_STEP_ON.test(label)) continue;
+    const says = SENDS.test(label) || APPLIES.test(label) || A_STEP_ON.test(label);
+    if (!says || !shown(element)) continue;
     // One named to a form it's outside of is that form's. One alone in a form is what's round it:
     // the dialog's, or the form's in the dialog where that's what asks, or else the page's.
     const named = element instanceof HTMLButtonElement ? element.form : null;
