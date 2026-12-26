@@ -172,6 +172,11 @@ describe('the language something is written in', () => {
     expect(languageOf(`${posting}\n有${company}项目经验者优先`)).toBe('Chinese');
   });
 
+  it.each(['Japanese', 'Chinese'] as const)('is %s with a line in Korean in it', (language) => {
+    const posting = Array.from({ length: 4 }, () => POSTINGS[language]).join('\n');
+    expect(languageOf(`${posting}\n${POSTINGS.Korean}`)).toBe(language);
+  });
+
   it('is Japanese where it’s a table, all but a few letters of it Chinese characters', () => {
     const table =
       '募集職種：航路計画担当\n業務内容：航路計画、気象確認、潮汐資料の管理、月次報告\n応募資格：海運実務経験3年以上\n雇用形態：正社員（試用期間3ヶ月）\n勤務地：港湾事務所、最寄り駅から徒歩5分\n給与：年収450万円〜600万円、賞与年2回\n福利厚生：社会保険完備、交通費全額支給、退職金制度\n休日休暇：完全週休二日制、祝日、年末年始、有給休暇\n選考方法：書類選考、面接2回';

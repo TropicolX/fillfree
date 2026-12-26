@@ -76,7 +76,7 @@ const LETTERS: readonly (readonly [string | undefined, RegExp, number?])[] = [
   [undefined, /[ѓќѕ]/g],
   ['Serbian', /[ђћљњ]/g],
   ['Bulgarian', /ъ/g],
-  ['Korean', /\p{Script=Hangul}/gu, 10],
+  ['Korean', /\p{Script=Hangul}/gu, 2],
   // Characters Japanese writes another way: a posting in Chinese can name a company from there.
   ['Chinese', /[这這们們您你经經职验驗设發发开务员责业对對團团队]/g],
   ['Japanese', /[\p{Script=Hiragana}\p{Script=Katakana}]/gu],
@@ -94,8 +94,8 @@ const LETTERS: readonly (readonly [string | undefined, RegExp, number?])[] = [
  */
 const WORD = /[\p{L}\p{N}](?:\S*[\p{L}\p{N}])?/gu;
 /**
- * Whose letters they are: one in a hundred are its own, as a name from elsewhere isn't, or one in ten
- * of Korean, which is nearly all in them.
+ * Whose letters they are: one in a hundred are its own, as a name from elsewhere isn't, or half of
+ * Korean, which is nearly all in them: a posting in Japanese can have a line for who speaks it.
  */
 const byLetters = (letters: string): string | undefined =>
   LETTERS.find(
