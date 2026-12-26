@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { Named } from './gazetteer';
 import { countriesByTown, whereIn } from './where';
 
 const countries = (words: string) => whereIn(words).countries;
@@ -157,24 +158,36 @@ describe('whereIn', () => {
 });
 
 describe('countriesByTown', () => {
-  const TOWNS: Record<string, string> = { Kelpwick: 'DE', Harbourside: 'DE', Fjordvik: 'NO' };
-  const countryOf = (town: string) => TOWNS[town];
+  const NAMED: Record<string, Named> = {
+    Kelpwick: { country: 'DE', size: 60_000 },
+    Harbourside: { country: 'DE', size: 900 },
+    Fjordvik: { country: 'NO', size: 9000 },
+    Level: { country: 'HU', size: 2500 },
+  };
+  const named = (name: string) => NAMED[name];
 
   it.each([
     [['Kelpwick'], ['DE']],
     [['Kelpwick - Harbourside'], ['DE']],
     [['Fjordvik (Quay 4)'], ['NO']],
     [['12345 Kelpwick HQ'], ['DE']],
+    [['123 45 Kelpwick'], ['DE']],
+    [['Kelpwick 12345'], ['DE']],
     [['Remote / Fjordvik'], ['NO']],
     [
       ['Kelpwick', 'Fjordvik', 'Harbourside'],
       ['DE', 'NO'],
     ],
-    // One place is in one country: its first town's.
+    // One place is in one country: its biggest town's, wherever that comes in it.
     [['Kelpwick, Fjordvik'], ['DE']],
+    [['Fjordvik, Kelpwick'], ['DE']],
+    [['Harbourside - Fjordvik'], ['NO']],
+    // A floor's number, or a street's, isn't a town's.
+    [['Level 5, Nowhere'], []],
+    [['Kelpwick 12'], []],
     [['Head Office', 'Remote'], []],
     [[], []],
-  ])('gives each place its first town’s: %j', (places, expected) => {
-    expect(countriesByTown(places, countryOf)).toEqual(expected);
+  ])('gives each place its biggest town’s: %j', (places, expected) => {
+    expect(countriesByTown(places, named)).toEqual(expected);
   });
 });

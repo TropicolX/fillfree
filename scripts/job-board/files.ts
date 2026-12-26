@@ -54,12 +54,12 @@ function heldIn(folder: string): EmployerJobs[] {
   const finders = REGISTERS.map(
     (country) => [country, licensedAmong(registers[country]?.names ?? [])] as const,
   );
-  const countryOf = readTowns(folder);
+  const named = readTowns(folder);
   /** A job whose list names no country, nor a part of the world, with its towns'. */
   const placed = (job: BoardJob): BoardJob =>
     job.countries.length + job.regions.length > 0
       ? job
-      : { ...job, countries: countriesByTown(job.places, countryOf) };
+      : { ...job, countries: countriesByTown(job.places, named) };
   return known.map((employer) => {
     const jobs = (held.get(keyOf(employer))?.jobs ?? []).map(placed);
     const company = employer.company ?? employer.name;

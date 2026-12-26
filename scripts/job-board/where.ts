@@ -3,6 +3,7 @@ import { countryOfState, namesState } from '../../src/bank/states';
 import { plain } from '../../src/engine/fit';
 import type { Where } from '../../src/job-board/job';
 import { groupsIn, regionsIn } from '../../src/job-board/regions';
+import type { Named } from './gazetteer';
 import { countriesOfTownsIn, countryOfTown } from './towns';
 
 /*
@@ -155,21 +156,29 @@ export function whereIn(words: string): Where {
   };
 }
 
+/** What a word before a floor's, a building's or a street's number is: not a town ("Level 5"). */
+const NUMBERED_AFTER = /\p{L}\s*\d{1,3}\b/u;
+
 /**
  * The countries of a job whose places name none a reader of them knows (`whereIn`), by its towns:
- * the first in each place that `countryOf` has. "Bochum - Wattenscheid" is in Germany.
+ * the biggest in each place that `named` has. "Bochum - Wattenscheid" is in Germany.
  */
 export const countriesByTown = (
   places: readonly string[],
-  countryOf: (town: string) => string | undefined,
+  named: (name: string) => Named | undefined,
 ): string[] => {
   const each = places.flatMap((words) => words.split(BETWEEN_PLACES));
   return [
     ...new Set(
       each.flatMap((place) =>
-        partsOf(place)
-          .flatMap((part) => countryOf(part) ?? [])
-          .slice(0, 1),
+        place
+          .split(BETWEEN_PARTS)
+          .filter((part) => !NUMBERED_AFTER.test(part))
+          .flatMap(partsOf)
+          .flatMap((part) => named(part) ?? [])
+          .toSorted((one, other) => other.size - one.size)
+          .slice(0, 1)
+          .map(({ country }) => country),
       ),
     ),
   ];

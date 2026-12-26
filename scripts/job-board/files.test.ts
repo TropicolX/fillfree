@@ -96,7 +96,7 @@ describe('the board’s files', () => {
     filesOf(jobs);
     expect(jobsOf('unsaid')).toHaveLength(2);
 
-    writeFileSync(join(folder, 'gazetteer.json'), '{"readAt":0,"names":{"DE":["kelpwick"]}}');
+    writeFileSync(join(folder, 'gazetteer.json'), '{"readAt":0,"names":{"DE":{"kelpwick":9000}}}');
     filesOf(jobs);
     expect(jobsOf('DE')).toEqual([['Northwind Freight', '1']]);
     expect(jobsOf('SE')).toEqual([['Northwind Freight', '2']]);
