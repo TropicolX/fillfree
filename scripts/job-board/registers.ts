@@ -38,7 +38,8 @@ const Page = z.object({
   }),
 });
 
-async function ask(address: string, send: typeof fetch): Promise<Response> {
+/** What an address answers, or an error where it doesn't. */
+export async function ask(address: string, send: typeof fetch): Promise<Response> {
   const answer = await send(address, {
     headers: { 'user-agent': ASKED_BY },
     signal: AbortSignal.timeout(ANSWER_WAIT),

@@ -3,6 +3,7 @@ import { countryOfState, namesState } from '../../src/bank/states';
 import { plain } from '../../src/engine/fit';
 import type { Where } from '../../src/job-board/job';
 import { groupsIn, regionsIn } from '../../src/job-board/regions';
+import type { Named } from './gazetteer';
 import { countriesOfTownsIn, countryOfTown } from './towns';
 
 /*
@@ -92,15 +93,19 @@ function countriesNamed(part: string): string[] {
   return countriesIn(part).filter((code) => code !== 'EU');
 }
 
-/** The countries one place names, and where it names none, those of its towns. */
-function countriesOf(place: string): string[] {
-  const parts = place
+/** A place's parts by their names, without a number or what isn't one: "Remote - Oslo" is Oslo. */
+const partsOf = (place: string): string[] =>
+  place
     .split(BETWEEN_PARTS)
     .map((part) => part.replace(NUMBERED, ' ').replace(AROUND, ' ').replace(SMALL, ' '))
     .map((part) => part.replace(/\s+/g, ' ').replace(/^[\s.-]+|[\s-]+$/g, ''))
     // "Boston MA", "Northern VA".
     .flatMap((part) => (namesState(part.slice(-2)) ? part.split(/ (?=[A-Z]{2}$)/) : [part]))
     .filter((part) => part !== '');
+
+/** The countries one place names, and where it names none, those of its towns. */
+function countriesOf(place: string): string[] {
+  const parts = partsOf(place);
   const named = parts.flatMap((part, index) => {
     const state = countryByState(part, parts[index - 1]);
     // A state's or a country's name can be a town's: "Lebanon, PA", "Victoria, Texas".
@@ -150,3 +155,32 @@ export function whereIn(words: string): Where {
       .some((place) => REMOTE.test(place) && !NOT_REMOTE.test(place)),
   };
 }
+
+/** What a word before a floor's, a building's or a street's number is: not a town ("Level 5"). */
+const NUMBERED_AFTER = /\p{L}\s*\d{1,3}\b/u;
+
+/**
+ * The countries of a job whose places name none a reader of them knows (`whereIn`), by its towns:
+ * the biggest in each place that `named` has. "Bochum - Wattenscheid" is in Germany.
+ */
+export const countriesByTown = (
+  places: readonly string[],
+  named: (name: string) => Named | undefined,
+): string[] => {
+  // All of what's ruled out goes, as a place unknown to `whereIn` isn't told from other words.
+  const each = places.flatMap((words) => words.replace(RULED_OUT, ' ').split(BETWEEN_PLACES));
+  return [
+    ...new Set(
+      each.flatMap((place) =>
+        place
+          .split(BETWEEN_PARTS)
+          .filter((part) => !NUMBERED_AFTER.test(part))
+          .flatMap(partsOf)
+          .flatMap((part) => named(part) ?? [])
+          .toSorted((one, other) => other.size - one.size)
+          .slice(0, 1)
+          .map(({ country }) => country),
+      ),
+    ),
+  ];
+};

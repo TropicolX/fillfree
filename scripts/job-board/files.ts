@@ -1,8 +1,8 @@
 // Writes the files the extension downloads (`src/job-board`) from what a collection holds.
 //
 // Run: pnpm jobs:files <folder> [--fewer]
-// From the folder's `held.json`, `employers.json` and, where it has one, `registers.json`, it
-// writes `files/` beside them: what's to be hosted, each place's file and the index of them all. A
+// From the folder's `held.json`, `employers.json` and, where it has them, `registers.json` and
+// `gazetteer.json`, it writes `files/` beside them: what's to be hosted, each place's file and the index of them all. A
 // place whose jobs have changed a little keeps the file it had, with one of the changes beside it,
 // so it needs the last `files/` too.
 // Where more than a fifth of the jobs are gone it writes nothing, unless `--fewer` says that's right.
@@ -17,9 +17,11 @@ import { BoardFile, LAYOUT, packed } from '../../src/job-board/file';
 import { REGISTERS, type BoardJob, type EmployerJobs } from '../../src/job-board/job';
 import { BoardIndex, EVERYWHERE, placesOf } from '../../src/job-board/places';
 import { keyOf } from './collect';
+import { readTowns } from './gazetteer';
 import { readHeld, readKnown, writeWhole } from './known';
 import { licensedAmong } from './licensed';
 import { readRegisters } from './registers';
+import { countriesByTown } from './where';
 
 /**
  * How they're hosted (`worker/jobs/`), as Cloudflare reads it. Any page can ask for them, so the
@@ -52,8 +54,14 @@ function heldIn(folder: string): EmployerJobs[] {
   const finders = REGISTERS.map(
     (country) => [country, licensedAmong(registers[country]?.names ?? [])] as const,
   );
+  const named = readTowns(folder);
+  /** A job whose list names no country, nor a part of the world, with its towns'. */
+  const placed = (job: BoardJob): BoardJob =>
+    job.countries.length + job.regions.length > 0
+      ? job
+      : { ...job, countries: countriesByTown(job.places, named) };
   return known.map((employer) => {
-    const jobs = held.get(keyOf(employer))?.jobs ?? [];
+    const jobs = (held.get(keyOf(employer))?.jobs ?? []).map(placed);
     const company = employer.company ?? employer.name;
     // Only where it has jobs, as most have none in either country.
     const entries = finders

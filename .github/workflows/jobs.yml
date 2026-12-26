@@ -82,6 +82,9 @@ jobs:
       # Who can sponsor a visa, by each government's own register. Nothing else waits on it.
       - run: pnpm jobs:registers jobs
         continue-on-error: true
+      # Which country a town is in. Nothing else waits on it either.
+      - run: pnpm jobs:towns jobs
+        continue-on-error: true
       # Short of the job's own limit, which would leave no time to keep what was found.
       - run: pnpm jobs:collect jobs
         timeout-minutes: 300
