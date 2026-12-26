@@ -578,13 +578,30 @@ describe('the end of a run, read from the form', () => {
       ['it’s beside the application', [NAME], [{ ...APPLY, apart: true }]],
       ['it’s a link', [NAME], [{ ...APPLY, role: 'link' }]],
       ['it says something else', [NAME], [{ ...APPLY, label: 'Save for later' }]],
-      ['the form goes on to a next step', [NAME], [APPLY, { ...NEXT, id: 'e10' }]],
-      ['something else there sends it', [NAME], [APPLY, { ...SUBMIT, id: 'e10' }]],
-      ['all one says is “Send”', [NAME], [APPLY, { ...SUBMIT, id: 'e10', label: 'Send' }]],
     ])('leaves it as it is where %s', async (_, first, last) => {
       const { page, did } = formOf(...last);
       await run(page, [PRESS, STOP], await pastFirst(...first));
       expect(did).toEqual(['click e9']);
+    });
+
+    const GO_ON: AgentElement = { ...NEXT, id: 'e10' };
+    const SEND: AgentElement = { ...SUBMIT, id: 'e10' };
+    it.each<[string, AgentElement, object]>([
+      ['the form goes on to a next step', GO_ON, { why: 'stopped' }],
+      ['something else there sends it', SEND, { why: 'paused', element: SEND }],
+      ['all that says is “Send”', { ...SEND, label: 'Send' }, { why: 'paused' }],
+    ])('is not the form’s end where %s, and not pressed all the same', async (_, other, end) => {
+      const { page, did } = formOf(APPLY, other);
+      const pressed = await run(page, [PRESS], await pastFirst(NAME));
+      expect(pressed.ending).toMatchObject({ ...ready(), element: { id: APPLY.id } });
+      expect(did).toEqual([]);
+      expect((await run(page, [STOP], await pastFirst(NAME))).ending).toMatchObject(end);
+    });
+
+    it('stays the form’s own submit beside a “Next”, where the page says it is one', () => {
+      const own = { ...APPLY, submits: true };
+      const part = theirPart({ newWords: false, begunOf: ['First name'] }, DEFAULT_POLICY);
+      expect(submitOf(part.withSubmit([own, GO_ON]))).toEqual(own);
     });
 
     it('still takes it so once that step’s own question is answered', async () => {

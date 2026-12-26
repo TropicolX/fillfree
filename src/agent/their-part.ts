@@ -213,17 +213,17 @@ export function theirPart(remembered: Remembered, policy: Policy, every = false)
    * The page with its "Apply" as a submit, once the form is past the first of its pages to hold an
    * answer: once any question of that one is gone, as a later one can repeat some. In no form, and
    * with fewer than two questions before it, the page alone can't tell it from one that opens an
-   * application. Where a button there says it sends, that's the submit, and where one goes on to a
-   * next step, there's none yet.
+   * application. Where another button there says it sends, or goes on to a next step, the form ends
+   * elsewhere, so it's one beside it (`apart`), and no more pressed for them than any submit.
    */
   const withSubmit = (elements: readonly AgentElement[]): AgentElement[] => {
     const here = new Set(questionsOn(elements));
-    const isPast =
-      (remembered.begunOf ?? []).some((words) => !here.has(words)) &&
-      !elements.some((each) => goesOn(each) || saysItSends(each));
+    const isPast = (remembered.begunOf ?? []).some((words) => !here.has(words));
+    if (!isPast) return [...elements];
+    const endsElsewhere = elements.some((each) => goesOn(each) || saysItSends(each));
     return elements.map((each) =>
-      isPast && each.role === 'button' && each.apart !== true && APPLIES.test(each.label)
-        ? { ...each, submits: true }
+      each.role === 'button' && each.apart !== true && APPLIES.test(each.label)
+        ? { ...each, submits: true, ...(endsElsewhere && !each.submits && { apart: true }) }
         : each,
     );
   };
