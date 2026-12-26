@@ -37,6 +37,19 @@ describe('what “Where” asks for', () => {
     expect(read('Germany or')).toEqual([['DE'], ['or']]);
   });
 
+  it('reads a part of a country as that, and names no other country in it', () => {
+    expect(placeAsked('leeds, England')).toEqual({
+      countries: [{ code: 'GB', words: ['england'], part: true }],
+      words: ['leeds'],
+    });
+    expect(placeAsked('Northern Ireland').countries).toEqual([
+      { code: 'GB', words: ['northern', 'ireland'], part: true },
+    ]);
+    expect(placeAsked('Britain').countries).toEqual([
+      { code: 'GB', words: ['britain'], part: false },
+    ]);
+  });
+
   it('leaves a name still being typed as its words', () => {
     expect(read('united k')).toEqual([[], ['united', 'k']]);
     expect(read('united kingdom')).toEqual([['GB'], []]);

@@ -117,12 +117,36 @@ describe('what the Jobs page’s search finds', () => {
       job({ title: 'In the country', place: 'Batumi', countries: ['GE'] }),
       job({ title: 'In New Mexico', place: 'Taos, New Mexico', countries: ['US'] }),
       job({ title: 'In New South Wales', place: 'Dubbo, New South Wales', countries: ['AU'] }),
-      job({ title: 'In Wales', place: 'Barry', countries: ['GB'] }),
     ];
     expect(found(jobs, { where: 'georgia' })).toEqual(['In the state', 'In the country']);
     expect(found(jobs, { where: 'mexico' })).toEqual([]);
     expect(found(jobs, { where: 'new mexico' })).toEqual(['In New Mexico']);
     expect(found(jobs, { where: 'New South Wales' })).toEqual(['In New South Wales']);
+  });
+
+  it('finds a part of a country where the place says so, not everywhere in the country', () => {
+    const jobs = [
+      job({ title: 'In Wales', place: 'Barry, Wales', countries: ['GB'] }),
+      job({ title: 'In a town alone', place: 'Leeds', countries: ['GB'] }),
+      job({ title: 'Not from the job board', place: 'Wales, UK' }),
+      job({ title: 'In New South Wales', place: 'Dubbo, New South Wales', countries: ['AU'] }),
+      job({ title: 'In Ireland', place: 'Cork', countries: ['IE'] }),
+      job({ title: 'In Northern Ireland', place: 'Bangor, Northern Ireland', countries: ['GB'] }),
+    ];
+    expect(found(jobs, { where: 'wales' })).toEqual(['In Wales', 'Not from the job board']);
+    expect(found(jobs, { where: 'barry wales' })).toEqual(['In Wales']);
+    expect(found(jobs, { where: 'Wales or Ireland' })).toEqual([
+      'In Wales',
+      'Not from the job board',
+      'In Ireland',
+    ]);
+    expect(found(jobs, { where: 'northern ireland' })).toEqual(['In Northern Ireland']);
+    expect(found(jobs, { where: 'uk' })).toEqual([
+      'In Wales',
+      'In a town alone',
+      'Not from the job board',
+      'In Northern Ireland',
+    ]);
   });
 
   it('finds a way of working as the board says it, or where it doesn’t, as the place does', () => {

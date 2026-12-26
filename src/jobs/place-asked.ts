@@ -13,6 +13,8 @@ interface CountryAsked {
   code: string;
   /** Its name's words, as they were typed. */
   words: readonly string[];
+  /** Whether the name is only a part of it, as "Scotland" is. */
+  part: boolean;
 }
 
 export interface PlaceAsked {
@@ -27,6 +29,9 @@ const wordsOf = (text: string): string[] => plain(text).split(' ').filter(Boolea
 
 /** The most words a country's name is written in: "United States of America". */
 const LONGEST_NAME = 4;
+
+/** The names of parts of a country, each read as that country's. */
+const PART_OF_ONE = /^(?:england|northern ireland|scotland|wales)$/i;
 
 /** "New" just before, or with a compass word between: "New Mexico" and "New South Wales". */
 const AFTER_NEW = /(?:^| )new(?: (?:north|south|east|west))?$/i;
@@ -53,7 +58,9 @@ function countryAt(typed: readonly string[], at: number) {
   for (let long = LONGEST_NAME; long > 0; long--) {
     const name = typed.slice(at, at + long).join(' ');
     const code = countryCodeOf(name);
-    if (code !== undefined) return { country: { code, words: wordsOf(name) }, long };
+    if (code !== undefined) {
+      return { country: { code, words: wordsOf(name), part: PART_OF_ONE.test(name) }, long };
+    }
   }
   return undefined;
 }
@@ -68,10 +75,16 @@ function namedBy(job: Job): readonly string[] {
 
 /**
  * Whether a job is in a country asked for: as the job board says, or as its place's words do, so
- * "Atlanta, Georgia", in the US, is still found by "Georgia". Where the board says, the words are
- * read only if they have the name, as reading tens of thousands would hold the typing up.
+ * "Atlanta, Georgia", in the US, is still found by "Georgia". A part of a country is only ever in
+ * the words: the board says a job in Leeds is in the UK, not that it isn't in Scotland.
  */
-export const isIn = (job: Job, placeWords: readonly string[], asked: CountryAsked): boolean =>
-  job.countries?.includes(asked.code) === true ||
-  ((job.countries === undefined || asked.words.every((word) => placeWords.includes(word))) &&
-    namedBy(job).includes(asked.code));
+export function isIn(job: Job, placeWords: readonly string[], asked: CountryAsked): boolean {
+  const { code, words, part } = asked;
+  const says = job.countries;
+  const saysName = () => words.every((word) => placeWords.includes(word));
+  if (part) return saysName() && (says === undefined || says.includes(code));
+  if (says?.includes(code) === true) return true;
+  // Where the board says, the words are read only if they have the name: reading tens of thousands
+  // of places would hold the typing up.
+  return (says === undefined || saysName()) && namedBy(job).includes(code);
+}
