@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Employer } from '../feed/employer-board';
 import { employerBoard } from '../feed/employer-board';
 import type { Job } from '../jobs/job';
+import { asksOf } from '../jobs/fit/asks';
 import { packed } from './file';
 import type { BoardJob } from './job';
 import { isOnBoard, listedOnBoard, newestFirst } from './listed';
@@ -34,6 +35,9 @@ describe('the board’s jobs on the Jobs page', () => {
         pay: { currency: 'SEK', min: 100, per: 'month' },
         visa: 'yes',
         relocation: true,
+        asks: asksOf({ title: 'Software Engineer', company: 'Northwind Freight', place: '' }, [
+          { headings: ['What you’ll bring'], lines: ['1 year of experience'] },
+        ]),
         foundAt: 7_000,
       }),
       job('2'),
@@ -61,6 +65,7 @@ describe('the board’s jobs on the Jobs page', () => {
           remote: true,
           visa: 'yes',
           relocation: true,
+          years: 1,
         },
         application: { state: 'unknown' },
         alsoOn: [],

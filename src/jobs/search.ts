@@ -11,8 +11,16 @@ import { isIn, placeAsked } from './place-asked';
  * it's kept in, so back, a bookmark and a reload keep it.
  */
 
-/** A job's level, as its title says it. */
-export const LEVELS = ['intern', 'junior', 'mid', 'senior', 'lead', 'director'] as const;
+/** A job's level, as its title says it, or how little experience its posting asks for. */
+export const LEVELS = [
+  'intern',
+  'graduate',
+  'junior',
+  'mid',
+  'senior',
+  'lead',
+  'director',
+] as const;
 export type Level = (typeof LEVELS)[number];
 
 /** How far back "Posted" looks, each in days. */
@@ -60,8 +68,7 @@ const starts = (asked: readonly string[], words: readonly string[]) =>
 
 /**
  * The words of a title that say its level, the highest first, as "Senior Director" is a
- * director. A title with none is mid-level. No "manager": a berth or fleet manager may manage no
- * one.
+ * director. No "manager": a berth or fleet manager may manage no one.
  */
 const LEVEL_WORDS: readonly (readonly [Level, RegExp])[] = [
   ['intern', /\b(intern|interns|internship|co op|coop|placement|working student)\b/],
@@ -72,13 +79,29 @@ const LEVEL_WORDS: readonly (readonly [Level, RegExp])[] = [
     /\b(lead(?! gen)|principal|distinguished|staff( \w+){0,2} (engineer|developer|scientist|designer|architect|researcher))\b/,
   ],
   ['senior', /\b(senior|sr|snr)\b/],
-  ['junior', /\b(junior|jr|graduate|grad|entry level|apprentice|trainee)\b/],
+  // "College" and "university" alone are in the names of towns and employers.
+  [
+    'graduate',
+    /\b(grads?|graduates?|early careers?|early talent|campus|college program|20\d\d (start|intake))\b/,
+  ],
+  [
+    'junior',
+    /\b(junior|jr|entry level|apprentice|trainee|(engineer|developer|programmer|scientist) (i|1)|associate( \w+){0,3} (engineer|developer|programmer))\b/,
+  ],
 ];
 
-/** A job's level from its title's words. */
-export function levelOf(title: string): Level {
+/** "Software Engineer II": a rung past the first, whatever its posting asks for. */
+const PAST_FIRST = /\b(engineer|developer|programmer|scientist) (ii|iii|iv|v|[2-5])\b/;
+
+/**
+ * A job's level from its title's words, and where they say none, from the fewest years its posting
+ * asks for: a year or less is junior, and any more, or nothing said of it, mid-level.
+ */
+export function levelOf(title: string, years?: number): Level {
   const words = plain(title);
-  return LEVEL_WORDS.find(([, says]) => says.test(words))?.[0] ?? 'mid';
+  const says = LEVEL_WORDS.find(([, pattern]) => pattern.test(words))?.[0];
+  if (says !== undefined) return says;
+  return years !== undefined && years <= 1 && !PAST_FIRST.test(words) ? 'junior' : 'mid';
 }
 
 /** How a job is worked: as its source says, or where it doesn't, as its place does. */
@@ -109,14 +132,14 @@ interface Read {
   level: Level;
 }
 const read = new WeakMap<Job, Read>();
-function readOf(job: Job): Read {
+function readOf(job: ListedJob): Read {
   const known = read.get(job);
   if (known !== undefined) return known;
   const made = {
     role: wordsOf(`${job.title} ${job.company}`),
     place: wordsOf(job.place),
     working: workingOf(job),
-    level: levelOf(job.title),
+    level: levelOf(job.title, job.said?.years),
   };
   read.set(job, made);
   return made;

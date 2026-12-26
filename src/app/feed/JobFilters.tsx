@@ -28,6 +28,7 @@ const WAYS: readonly FilterOption<Workplace>[] = [
 
 const LEVELS: readonly FilterOption<Level>[] = [
   { id: 'intern', label: 'Intern' },
+  { id: 'graduate', label: 'New graduate' },
   { id: 'junior', label: 'Junior' },
   { id: 'mid', label: 'Mid-level' },
   { id: 'senior', label: 'Senior' },

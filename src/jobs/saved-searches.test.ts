@@ -54,6 +54,7 @@ describe('a saved search’s name', () => {
     ).toBe('Mid-level, $120,000+ a year, on Greenhouse');
     expect(nameFor({ showsPay: true, work: 'onsite' })).toBe('On site, shows pay');
     expect(nameFor({ moving: 'either', level: 'junior' })).toBe('Junior, visa or moving');
+    expect(nameFor({ moving: 'helps', level: 'graduate' })).toBe('New graduate, helps with moving');
     expect(nameFor({ foundOn: 'Greenhouse', posted: 'day' })).toBe('Past day, on Greenhouse');
   });
 

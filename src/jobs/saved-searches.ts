@@ -63,6 +63,7 @@ const WORK_WORDS = { remote: 'remote', hybrid: 'hybrid', onsite: 'on site' } as 
 
 const LEVEL_WORDS: Record<Level, string> = {
   intern: 'intern',
+  graduate: 'new graduate',
   junior: 'junior',
   mid: 'mid-level',
   senior: 'senior',
