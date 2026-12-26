@@ -513,12 +513,14 @@ export function JobsPage({
     toFirstField();
   };
 
-  /** A job looked for, as kept: in its place in the list, with what the board says of it. */
+  /** A job looked for, as kept: in its place in the list. */
   const find = async (job: Job) => {
     const kept = await lookUp(job);
-    const asKept = (each: ListedJob) =>
-      each.id === kept.id ? { ...kept, ...(each.said && { said: each.said }) } : each;
-    setShown((now) => (now.is === 'shown' ? { ...now, jobs: now.jobs.map(asKept) } : now));
+    setShown((now) =>
+      now.is === 'shown'
+        ? { ...now, jobs: now.jobs.map((each) => (each.id === kept.id ? kept : each)) }
+        : now,
+    );
   };
 
   if (shown.is === 'loading') {
