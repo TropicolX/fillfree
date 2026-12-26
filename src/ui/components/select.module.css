@@ -59,7 +59,7 @@
 .list {
   display: flex;
   flex-direction: column;
-  max-height: calc(var(--list-height) - 2 * var(--border-hairline));
+  max-height: calc(var(--space-1-5) + var(--list-height));
   overflow: auto;
   padding: var(--space-1-5);
   /* stylelint-disable-next-line declaration-property-value-disallowed-list -- focus is on an option, which shows the ring */

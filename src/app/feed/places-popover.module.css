@@ -24,7 +24,11 @@
 .list {
   position: relative;
   box-sizing: border-box;
-  flex: 0 1 var(--list-height);
+
+  /* What's between everywhere and the countries: its margin, with the line in it. */
+  --between: calc(2 * var(--space-1) + var(--border-hairline));
+
+  flex: 0 1 calc(var(--list-height) + var(--between));
   width: 100%;
   min-height: calc(2 * var(--target));
   overflow: auto;
@@ -36,7 +40,7 @@
 /* Over the countries, which it takes the place of, with a line between. */
 .everywhere:not(:last-child) {
   position: relative;
-  margin-block-end: calc(2 * var(--space-1) + var(--border-hairline));
+  margin-block-end: var(--between);
 }
 
 .everywhere:not(:last-child)::after {

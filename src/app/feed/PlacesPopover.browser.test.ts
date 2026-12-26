@@ -66,6 +66,29 @@ const scrolls = () => {
 };
 
 describe('the list of countries', () => {
+  it('cuts a row in half where there are more, everywhere over them', async () => {
+    root.unmount();
+    document.body.innerHTML = '';
+    const places = ['everywhere', 'AR', 'AT', 'AU', 'BE', 'BR', 'CA', 'CH', 'CL', 'CZ', 'DK'];
+    await open({
+      at: 2000,
+      jobs: places.length,
+      places: Object.fromEntries(places.map((place) => [place, { jobs: 1, file: place }])),
+    });
+    const list = page.getByRole('listbox', { name: 'Countries' });
+    await expect.element(list).toBeVisible();
+    const edge = () => list.element().getBoundingClientRect().bottom;
+    const rows = () => list.getByRole('option').elements();
+    const lastShown = () => {
+      const row = rows()
+        .map((option) => option.getBoundingClientRect())
+        .findLast(({ top }) => top < edge());
+      return row && (edge() - row.top) / row.height;
+    };
+    await expect.poll(lastShown).toBeCloseTo(0.5, 1);
+    expect(rows().at(-1)?.getBoundingClientRect().top).toBeGreaterThan(edge());
+  });
+
   it('is all that scrolls, with more than fit, in a short window too', async () => {
     const many = ['AR', 'AT', 'AU', 'BE', 'BR', 'CA', 'CH', 'CL', 'CZ', 'DK', 'ES', 'FI', 'FR'];
     const places = [...many, 'GR', 'IE', 'IN', 'IT', 'JP', 'MX', 'NL', 'NO', 'NZ', 'PL', 'PT'];
