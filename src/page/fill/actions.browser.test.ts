@@ -672,6 +672,14 @@ describe('the way on from a form, once every card is done (DESIGN 7)', () => {
         `<div role="dialog">${ask()}<button>Send</button></div><button disabled>Submit application</button>`,
       ),
     ).toBeUndefined();
+    // Never one that names it and doesn't send it, though it's a button of its form.
+    document.body.replaceChildren();
+    expect(
+      wayOnOf(
+        `<form id="own"><label>Name <input></label></form>
+        <button form="own">Submit application</button><button form="own">Save application</button>`,
+      ),
+    ).toBe('Submit application');
     // Even in the page's own footer, stuck to the window's foot.
     expect(
       wayOnOf(
@@ -721,7 +729,7 @@ describe('the way on from a form, once every card is done (DESIGN 7)', () => {
       const form = `<form>${asked}<button type="button">Weiter</button></form>`;
       expect(wayOnOf(form + button), words).toBeUndefined();
     }
-    for (const words of ['Submit feedback', 'Send', 'Apply', 'Next jobs', 'Save'])
+    for (const words of ['Submit feedback', 'Preview, then submit', 'Send', 'Apply', 'Next jobs'])
       expect(wayOnOf(`<main>${asked}<button>${words}</button></main>`), words).toBeUndefined();
     // Hidden questions don't count as more that the page asks.
     expect(
@@ -754,6 +762,12 @@ describe('the way on from a form, once every card is done (DESIGN 7)', () => {
     ).toBeUndefined();
     expect(wayOnOf(`<form><button type="button">Back</button></form>`)).toBeUndefined();
     expect(wayOnOf(`<form><button type="button" disabled>Next</button></form>`)).toBeUndefined();
+    // Of two that go on, the last, as a form's submit is.
+    expect(
+      wayOnOf(
+        `<form><button type="button">Review</button><button type="button">Next</button></form>`,
+      ),
+    ).toBe('Next');
   });
 });
 
