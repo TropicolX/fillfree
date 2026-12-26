@@ -129,6 +129,43 @@ describe('a file of the board’s jobs', () => {
     expect(BoardFile.safeParse({ ...packed([]), version: 2 }).success).toBe(false);
   });
 
+  it('leaves out an employer on a board it doesn’t know, and has the rest as they were', () => {
+    const { employers, ...rest } = packed([
+      { employer: HARBOUR, jobs: [PLAIN] },
+      { employer: NORTHWIND, jobs: [{ ...FULL, job: '2' }] },
+    ]);
+    const [first, second] = employers;
+    // Another board's could have a name that isn't one here, too.
+    const sent = [{ ...first, board: 'newer-board', name: 'harbour/ferries' }, second];
+    const file = BoardFile.parse(JSON.parse(JSON.stringify({ ...rest, employers: sent })));
+    expect(jobsIn(file)).toMatchObject([{ job: '2', at: 1, employer: NORTHWIND }]);
+    expect(asksIn(file)(1)).toEqual(asks);
+  });
+
+  it('passes over a licence from a register it doesn’t know', () => {
+    const licensed = { GB: 'Northwind Freight UK Ltd', SE: 'Northwind Freight AB' };
+    const jobs = [
+      { ...PLAIN, countries: ['SE', 'GB'] },
+      { ...PLAIN, countries: ['SE'] },
+    ];
+    const read = through([{ employer: { ...NORTHWIND, licensed }, jobs }]);
+    expect(read.map((one) => one.licensed)).toEqual([
+      { GB: 'Northwind Freight UK Ltd' },
+      undefined,
+    ]);
+  });
+
+  it.each([
+    ['says nothing of its board', { board: undefined }],
+    ['has no name', { name: '' }],
+    ['isn’t called anything', { company: undefined }],
+  ])('isn’t read where an employer %s', (_, broken) => {
+    const file = packed([{ employer: NORTHWIND, jobs: [PLAIN] }]);
+    const sent = { ...file, employers: [{ ...NORTHWIND, ...broken }] };
+    expect(BoardFile.safeParse(file).success).toBe(true);
+    expect(BoardFile.safeParse(sent).success).toBe(false);
+  });
+
   it('says what a job asks by its place in the file, after one that’s left out', () => {
     const { employers, jobs, ...rest } = packed([
       { employer: NORTHWIND, jobs: [PLAIN] },
