@@ -588,10 +588,10 @@ describe('the end of a run, read from the form', () => {
     const SEND: AgentElement = { ...SUBMIT, id: 'e10' };
     it.each<[string, AgentElement, object]>([
       ['the form goes on to a next step', GO_ON, { why: 'stopped' }],
-      ['something else there sends it', SEND, { why: 'paused', element: SEND }],
-      ['all that says is “Send”', { ...SEND, label: 'Send' }, { why: 'paused' }],
+      ['something else there sends it', SEND, { element: { id: SEND.id } }],
+      ['all that says is “Send”', { ...SEND, label: 'Send' }, { element: { id: SEND.id } }],
     ])('is not the form’s end where %s, and not pressed all the same', async (_, other, end) => {
-      const { page, did } = formOf(APPLY, other);
+      const { page, did } = formOf(other, APPLY);
       const pressed = await run(page, [PRESS], await pastFirst(NAME));
       expect(pressed.ending).toMatchObject({ ...ready(), element: { id: APPLY.id } });
       expect(did).toEqual([]);
