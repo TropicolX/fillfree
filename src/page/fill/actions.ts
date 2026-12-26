@@ -46,8 +46,8 @@ const A_STEP = /^(next|continue|save and continue|review|back|previous)( step)?$
 const A_STEP_ON = /^(next|continue|save and continue|review)( step)?$/i;
 /** A link's words that move an application on, where it isn't in a form or a dialog. */
 const MOVES_ON = /\b(apply|continue|next)\b/i;
-/** A button's words that name the application, whatever else is asked beside it. */
-const THE_APPLICATION = /\bapplication\b/i;
+/** A button's words that only an application has: a lone "Continue" can be a notice's too. */
+const THE_APPLICATIONS = /\bapplication\b|^(next|save and continue|review|back|previous)( step)?$/i;
 const DIALOG = '[role="dialog"], dialog';
 const IN_THE_FORM = `form, ${DIALOG}`;
 /** Where a page keeps what's the site's own: its search, its menu, its footer's newsletter. */
@@ -107,14 +107,15 @@ const isTick = (control: Element) =>
 /**
  * Whether it's a dialog, or a form in one, that's a notice over the page, as one of cookies: all
  * it asks is ticks, and more than one, as an application's own can ask for one to agree to. Never
- * one with a button that names the application.
+ * one in a dialog with a button only an application has (`THE_APPLICATIONS`), which can be outside
+ * its form, at the dialog's foot.
  */
 function isNotice(form: Element): boolean {
-  if (around(form, DIALOG) === null) return false;
-  const inside = [...rendered(form)];
-  if (inside.some((each) => isButtonLike(each) && THE_APPLICATION.test(labelOf(each))))
-    return false;
-  const asked = inside.filter((each) => isControl(each) && shown(each));
+  const dialog = around(form, DIALOG);
+  if (dialog === null) return false;
+  const isIts = (each: Element) => isButtonLike(each) && THE_APPLICATIONS.test(labelOf(each));
+  if ([...rendered(dialog)].some(isIts)) return false;
+  const asked = [...rendered(form)].filter((each) => isControl(each) && shown(each));
   return asked.length > 1 && asked.every(isTick);
 }
 
@@ -129,11 +130,16 @@ function noticesOn(): (form: Element | null) => boolean {
   };
 }
 
+/** Whether a person sees any of a form: one a page keeps closed until it's asked for has none. */
+const isOpen = (form: Element | null) =>
+  form === null ||
+  [...rendered(form)].some((each) => (isControl(each) || isButtonLike(each)) && shown(each));
+
 /**
  * The application's form, where the page has others beside it, or the dialog it's in: never a
- * notice, or one the site keeps for itself, then one whose button says it sends an application or
- * moves it a step on, and of those the one with the most to answer that a person sees, the first
- * where two have as many. None where that's what the page has in neither.
+ * notice, one that's closed, or one the site keeps for itself, then one whose button says it sends
+ * an application or moves it a step on, and of those the one with the most to answer, on its other
+ * steps too, the first where two have as many. None where that's what the page has in neither.
  */
 function applicationsForm(
   elements: readonly Element[],
@@ -143,23 +149,29 @@ function applicationsForm(
   const held = new Map<Element | null, number>();
   for (const control of controls) {
     const form = formOf(control);
-    held.set(form, (held.get(form) ?? 0) + (shown(control) ? 1 : 0));
+    held.set(form, (held.get(form) ?? 0) + 1);
   }
   const saying = new Set<Element | null>();
   const steps = new Set<Element | null>();
   for (const element of elements.filter(isButtonLike)) {
     const label = labelOf(element);
     if (!SENDS.test(label) && !APPLIES.test(label) && !A_STEP_ON.test(label)) continue;
-    // One named to a form it's outside of is that form's. One alone in a form is the page's.
+    // One named to a form it's outside of is that form's. One alone in a form is what's round it:
+    // the dialog's, or the form's in the dialog where that's what asks, or else the page's.
     const named = element instanceof HTMLButtonElement ? element.form : null;
-    const form = named ?? formOf(element);
-    const its = held.has(form) ? form : null;
+    const form = named ?? around(element, 'form');
+    const dialog = around(element, DIALOG);
+    const inDialog = [...held.keys()].find(
+      (each) => each !== null && dialog !== null && around(each, DIALOG) === dialog,
+    );
+    const its = form !== null && held.has(form) ? form : (inDialog ?? null);
     saying.add(its);
     if (A_STEP_ON.test(label)) steps.add(its);
   }
-  // A step of an application's can be nothing but ticks too, so one that moves a step on is a
-  // notice only beside another that says as much.
-  const asking = preferring([...held], ([form]) => !isNoticed(form) || steps.has(form));
+  const open = preferring([...held], ([form]) => isOpen(form));
+  // A step of an application's can be nothing but ticks too, so one that says "Continue" is a
+  // notice only beside another that sends or goes on.
+  const asking = preferring(open, ([form]) => !isNoticed(form) || steps.has(form));
   const telling = preferring(asking, ([form]) => saying.has(form));
   const forms = preferring(telling, ([form]) => !isNoticed(form));
   const most = Math.max(...forms.map(([, count]) => count));
