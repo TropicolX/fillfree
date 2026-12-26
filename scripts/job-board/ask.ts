@@ -28,6 +28,14 @@ export interface Pace {
   atOnce: number;
 }
 
+/** The domains on which each employer has a host of its own: their hosts are paced as one. */
+const EACH_ON_ITS_OWN = ['recruitee.com'];
+/** What a host is paced by: its own name, or the domain all its board's employers are on. */
+const pacedBy = (address: string): string => {
+  const { hostname } = new URL(address);
+  return EACH_ON_ITS_OWN.find((domain) => hostname.endsWith(`.${domain}`)) ?? hostname;
+};
+
 /**
  * Lever's robots.txt asks for a second between requests, and its EU host is given the same.
  * The others say nothing of a pace, so theirs is a guess on the slow side.
@@ -41,6 +49,7 @@ const PACES: Readonly<Record<string, Pace>> = {
   'jobs.lever.co': { gap: 1000, atOnce: 2 },
   'jobs.eu.lever.co': { gap: 1000, atOnce: 2 },
   'jobs.ashbyhq.com': { gap: 500, atOnce: 2 },
+  'recruitee.com': { gap: 400, atOnce: 3 },
 };
 /** Any other host's, until its own is known. */
 const CAREFUL: Pace = { gap: 2000, atOnce: 1 };
@@ -121,6 +130,15 @@ function askedToWait(answer: Response): number | undefined {
   return Number.isNaN(ms) ? undefined : Math.min(ms, LONGEST_WAIT);
 }
 
+/**
+ * Whether an employer's list led to another's, as it does once an employer has changed its name on
+ * a board where each has a host of its own. The one there now is asked for by its own name.
+ */
+const isAnothers = (address: string, from: string) =>
+  from !== '' &&
+  pacedBy(from) === pacedBy(address) &&
+  new URL(from).hostname !== new URL(address).hostname;
+
 async function once(address: string, what: Asked, send: typeof fetch): Promise<Try> {
   const accept = what === 'list' ? 'application/json' : 'text/html';
   try {
@@ -132,6 +150,7 @@ async function once(address: string, what: Asked, send: typeof fetch): Promise<T
     const lead = answer.headers.get('location');
     if (lead !== null) return { kind: 'answered', data: new URL(lead, address).href };
     if (answer.ok) {
+      if (isAnothers(address, answer.url)) return { kind: 'gone' };
       const data: unknown = await (what === 'list' ? answer.json() : answer.text());
       return { kind: 'answered', data };
     }
@@ -158,9 +177,9 @@ export function boardAsker(
 ): Ask {
   const hosts = new Map<string, Host>();
   const hostOf = (address: string) => {
-    const { hostname } = new URL(address);
-    const host = hosts.get(hostname) ?? new Host(paces[hostname] ?? CAREFUL, until);
-    hosts.set(hostname, host);
+    const name = pacedBy(address);
+    const host = hosts.get(name) ?? new Host(paces[name] ?? CAREFUL, until);
+    hosts.set(name, host);
     return host;
   };
 

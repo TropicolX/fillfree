@@ -79,6 +79,17 @@ describe('boardAsker', () => {
     );
   });
 
+  const THEIRS = { kind: 'answered', data: { jobs: [] } };
+  it.each([
+    ['its own address', 'https://harbour.recruitee.com/api/offers/', THEIRS],
+    ['a site of its own', 'https://jobs.harbour.example/api/offers/', THEIRS],
+    ['another employer’s address', 'https://tidewater.recruitee.com/api/offers/', { kind: 'gone' }],
+  ])('takes a list that comes from %s for what it is', async (_, led, came) => {
+    const send = vi.fn(() => Promise.resolve(Object.defineProperty(list(), 'url', { value: led })));
+    expect(await boardAsker(send)('https://harbour.recruitee.com/api/offers/')).toEqual(came);
+    expect(send).toHaveBeenCalledOnce();
+  });
+
   it.each([404, 410])('tells an employer that’s gone (%i), asking once', async (code) => {
     const { send, asked } = host(status(code));
     expect(await askAll(send, ['harbour'])).toEqual([{ kind: 'gone' }]);
@@ -141,6 +152,20 @@ describe('a host’s pace', () => {
       { name: 'c', after: 0 },
       { name: 'b', after: 5000 },
     ]);
+  });
+
+  it('is one for all of a board’s employers where each has a host of its own', async () => {
+    const times: number[] = [];
+    const ask = boardAsker(() => {
+      times.push(Date.now() - START);
+      return Promise.resolve(list());
+    });
+    const answers = ['harbour', 'kelpline', 'tidewater'].map((name) =>
+      ask(`https://${name}.recruitee.com/api/offers/`),
+    );
+    await vi.runAllTimersAsync();
+    await Promise.all(answers);
+    expect(times).toEqual([0, 400, 800]);
   });
 
   it('is a careful one where it isn’t known', async () => {

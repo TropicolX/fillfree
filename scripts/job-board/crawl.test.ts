@@ -102,6 +102,22 @@ describe('employersIn', () => {
     ]);
   });
 
+  it('names Recruitee’s employers by their hosts, and none by its own pages', async () => {
+    const { send } = index([
+      BEFORE,
+      row('https://harbour.recruitee.com/'),
+      row('https://harbour.recruitee.com/o/skipper/c/new'),
+      row('https://recruitee.com/pricing'),
+      row('https://support.recruitee.com/en/articles/1'),
+      row('https://tidewater.recruitee.com/l/en/o/deckhand', '302'),
+      row('https://recruiteers.com/a'),
+    ]);
+    expect(await employersIn(CRAWL, send)).toEqual([
+      { board: 'recruitee', name: 'harbour' },
+      { board: 'recruitee', name: 'tidewater' },
+    ]);
+  });
+
   it('leaves out pages that weren’t there, and pages that name nobody', async () => {
     const { send } = index([
       row('https://jobs.ashbyhq.com/gone', '404'),
