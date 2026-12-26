@@ -1,4 +1,6 @@
-import { snapshotOf } from './snapshot/fields';
+import { studiedAt } from '../boards/posting';
+import { fieldsOf } from './read';
+import type { Field } from './snapshot/fields';
 import type { ElementIds } from './snapshot/ids';
 
 /*
@@ -14,6 +16,8 @@ export interface Pace {
   still?: number;
   /** The longest a page that keeps changing goes unread. */
   atMost?: number;
+  /** The address of the page watched, which can change with no load. */
+  address?: () => string;
 }
 
 /**
@@ -22,8 +26,10 @@ export interface Pace {
  * again, and `turned` is called where most of the fields of the page it measures from are gone or
  * hidden and there are others: none counts as most of none, so a form that comes where there was
  * none counts too. A question added beside the others (a follow-up to an answer), a list opened,
- * or fields gone with nothing in their place is no new page. Returns what records a read, and
- * what stops the watch.
+ * or fields gone with nothing in their place is no new page. On a board, what's beside the
+ * application counts for nothing, as the panel leaves it out there (`ownFields`): a posting can
+ * have a box of the site's own, which stays as the form comes beside it. On any other site a form
+ * can be split over several, so all count. Returns what records a read, and what stops the watch.
  *
  * What it measures from is the page as the panel's newest look read it, and then each page it
  * has told of. Each look's read says when the look began (`at`). A read older than the newest
@@ -39,24 +45,34 @@ export function watchTurns(
   root: Document | Element,
   ids: ElementIds,
   turned: () => void,
-  { still = 300, atMost = 1_000 }: Pace = {},
+  { still = 300, atMost = 1_000, address = () => location.href }: Pace = {},
 ): {
-  read: (fields: readonly { id: string }[], at?: number) => void;
+  read: (fields: readonly Pick<Field, 'id' | 'apart'>[], at?: number) => void;
   fromNothing: () => void;
   stop: () => void;
 } {
   let known: readonly string[] = [];
+  /** Every field there was then, those left out as beside the application too: none is new after. */
+  let seen: readonly string[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
   let since: number | undefined;
+
+  /** Those a turn is measured from, by their IDs. */
+  const counted = (fields: readonly Pick<Field, 'id' | 'apart'>[]) => {
+    const onBoard = studiedAt(address()) !== undefined;
+    return fields.filter(({ apart }) => !onBoard || apart !== true).map(({ id }) => id);
+  };
 
   const look = () => {
     timer = undefined;
     since = undefined;
-    const now = snapshotOf(root, ids).map((field) => field.id);
+    const fields = fieldsOf(root, ids);
+    const now = counted(fields);
     const gone = known.filter((id) => !now.includes(id)).length;
     const mostGone = known.length === 0 || gone * 2 > known.length;
-    if (!mostGone || now.every((id) => known.includes(id))) return;
+    if (!mostGone || now.every((id) => seen.includes(id))) return;
     known = now;
+    seen = fields.map(({ id }) => id);
     turned();
   };
 
@@ -83,7 +99,8 @@ export function watchTurns(
       // Nothing is watched before the panel has read the page: until then there's nothing to compare.
       const first = newest === undefined;
       newest = at;
-      known = fields.map((field) => field.id);
+      known = counted(fields);
+      seen = fields.map(({ id }) => id);
       if (first) observe();
     },
     /**
