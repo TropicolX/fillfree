@@ -828,6 +828,16 @@ describe('the countries their jobs are in, on the Jobs page', () => {
       await expect.element(where()).toHaveFocus();
       await expect.element(page.getByText('No jobs match this search.')).not.toBeInTheDocument();
       expect(await settings.get('boardPlaces')).toEqual(['SE', 'DE']);
+
+      // Only a search for the one on its way waits for it, and says nothing of what it finds yet.
+      const none = () => page.getByText('No jobs match this search.').elements().length;
+      await where().fill('Oslo');
+      await expect.poll(none).toBe(2);
+      expect(held()).toBe(0);
+      await where().fill('Germany');
+      await expect.poll(none).toBe(0);
+      expect(held()).toBe(3);
+
       await expect.poll(() => arrive).toBeDefined();
       arrive?.(true);
 
