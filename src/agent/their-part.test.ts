@@ -93,7 +93,16 @@ async function run(
     onEvent: (event) => events.push(event),
     ...(policy === undefined ? {} : { policy }),
   });
-  return { ending, log, events, model };
+  // Where it asks, the submit it asks at is told by itself.
+  return ending.why === 'asked'
+    ? {
+        ending: { why: ending.why, ask: ending.ask },
+        atSubmit: ending.atSubmit,
+        log,
+        events,
+        model,
+      }
+    : { ending, atSubmit: undefined, log, events, model };
 }
 
 const asked = (...fields: AgentElement[]) => ({
@@ -602,6 +611,41 @@ describe('the end of a run, read from the form', () => {
     });
   });
 
+  it('never sends one with an assessment that came up as it wrote the answers', async () => {
+    const start: AgentElement = {
+      id: 'e7',
+      role: 'button',
+      label: 'Start the timed test',
+      guarded: true,
+      assessment: true,
+    };
+    const { page, did } = formOf(NAME, start, SUBMIT);
+    let drafted = false;
+    const policy: Policy = { mode: 'auto-submit', sentToday: 0, dailyCap: 10 };
+
+    const { ending } = await run(
+      {
+        ...page,
+        read: async () => {
+          const shown = await page.read();
+          return drafted
+            ? { ...shown, assessments: [{ assessment: 'timed', label: start.label }] }
+            : { ...shown, elements: shown.elements.filter(({ id }) => id !== start.id) };
+        },
+        draftFirst: () => {
+          drafted = true;
+          return Promise.resolve(1);
+        },
+      },
+      [PRESS],
+      undefined,
+      policy,
+    );
+
+    expect(ending).toEqual(ready());
+    expect(did).toEqual([]);
+  });
+
   it('leaves an assessment they were told of to them, without stopping for it again', async () => {
     const task: AgentElement = {
       ...PERMIT,
@@ -645,6 +689,82 @@ describe('the end of a run, read from the form', () => {
       why: 'asked',
       ask: { fields: [{ id: 'e5' }] },
     });
+  });
+});
+
+describe('a stop at the form’s submit', () => {
+  const readyAt = { why: 'ready-to-submit', action: { action: 'click', id: SUBMIT.id } };
+  const auto: Policy = { mode: 'auto-submit', sentToday: 0, dailyCap: 10 };
+
+  it('says the submit it’s at, and whether the run had come to its end', async () => {
+    const at = { submit: SUBMIT, pause: readyAt, left: [] };
+    const form = () => formOf(NAME, NOTICE, PERMIT, LINK, SUBMIT);
+
+    // Its AI stopped, went to press it, or could only go round in circles.
+    const nowhere = step({ action: 'click', id: 'e40' });
+    for (const turns of [[STOP], [PRESS], [nowhere, nowhere, nowhere]]) {
+      expect((await run(form().page, turns)).atSubmit).toEqual({ ...at, reached: true });
+    }
+    // On its way there: its AI asked, the page's reading did, or another button was pressed.
+    expect((await run(form().page, [asks(LINK.id)])).atSubmit).toEqual({ ...at, reached: false });
+    const reads = form();
+    reads.page.stopsFor = () => Promise.resolve([{ id: LINK.id, words: LINK.label }]);
+    expect((await run(reads.page, [])).atSubmit).toEqual({ ...at, reached: false });
+    const add: AgentElement = { id: 'e7', role: 'button', label: 'Save this job', submits: true };
+    const saves = formOf(NAME, PERMIT, add, SUBMIT);
+    const saved = await run(saves.page, [step({ action: 'click', id: add.id })]);
+    expect(saved.atSubmit).toEqual({ ...at, reached: false });
+  });
+
+  it('says what else holds the submit back, or nothing where the run would send it itself', async () => {
+    const stop = async (remembered: Remembered, policy: Policy) =>
+      (await run(formOf(NAME, NOTICE, SUBMIT).page, [STOP], remembered, policy)).atSubmit;
+
+    expect(await stop({ newWords: false }, auto)).not.toHaveProperty('pause');
+    // What's theirs on the page itself is what it asks now, not a step gone by.
+    const theirs = await run(formOf(NAME, PERMIT, SUBMIT).page, [STOP], undefined, auto);
+    expect(theirs.ending).toEqual(asked(PERMIT));
+    expect(theirs.atSubmit).not.toHaveProperty('pause');
+    expect(await stop({ newWords: true }, auto)).toMatchObject({
+      pause: { ...readyAt, held: 'new-words' },
+    });
+    expect(await stop({ newWords: false }, { ...auto, sentToday: 10 })).toMatchObject({
+      pause: { why: 'daily-cap' },
+    });
+    // They went on by hand from a step they were asked on: nothing says they answered there.
+    expect(
+      await stop({ newWords: false, askedOf: ['Which days?'], unreadOf: ['Which days?'] }, auto),
+    ).toMatchObject({ pause: readyAt });
+  });
+
+  it('says what earlier stops asked and they left empty, on steps before and here', async () => {
+    const remembered: Remembered = {
+      newWords: false,
+      askedOf: ['Which days?', LINK.label],
+      leftOf: ['Which days?', LINK.label],
+    };
+    const { page } = formOf(NAME, NOTICE, LINK, SUBMIT);
+
+    const { ending, atSubmit } = await run(page, [STOP], remembered);
+
+    expect(ending).toEqual(asked(NOTICE));
+    // Never what it asks now: that's theirs to answer yet.
+    expect(atSubmit?.left).toEqual([{ words: 'Which days?' }, { id: LINK.id, words: LINK.label }]);
+  });
+
+  it('is none where there’s no submit to press yet, or what it asks holds something already', async () => {
+    const stops = async (...elements: AgentElement[]) => {
+      const { ending, atSubmit } = await run(formOf(...elements).page, [asks(NOTICE.id)]);
+      expect(ending).toEqual(asked(NOTICE));
+      return atSubmit;
+    };
+
+    expect(await stops(NAME, NOTICE, SUBMIT)).toBeDefined();
+    expect(await stops(NAME, NOTICE, NEXT)).toBeUndefined();
+    expect(await stops(NAME, NOTICE, { ...SUBMIT, locked: true })).toBeUndefined();
+    // Its AI asks them to look at what's there, on the page.
+    expect(await stops(NAME, { ...NOTICE, value: 'One month' }, SUBMIT)).toBeUndefined();
+    expect(await stops(NAME, NOTICE, { ...LINK, value: 'example.com' }, SUBMIT)).toBeDefined();
   });
 });
 

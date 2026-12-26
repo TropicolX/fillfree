@@ -158,6 +158,10 @@ export function SidePanel({
   const stoppedAt = agent?.asked();
   const onStop =
     seen.is === 'application' && stoppedAt?.tabId === seen.tabId && stoppedAt.frame === seen.frame;
+  // Once they've dealt with the last of them, the run is over at the submit, and what they wrote
+  // there is still offered to keep.
+  const offered =
+    seen.is === 'application' && seen.storyOffer !== null && runSteps !== undefined && !working;
   const runPut = agent?.put();
   const undoRun =
     runPut !== undefined && onRunsTab && seen.frame === runPut.frame
@@ -375,7 +379,7 @@ export function SidePanel({
             shown={applying}
             {...(runSteps === undefined ? {} : { steps: runSteps })}
             {...(undoRun === undefined ? {} : { onUndo: undoRun })}
-            {...(onStop ? { form: { seen, actions } } : {})}
+            {...(onStop || offered ? { form: { seen, actions } } : {})}
             sends={finishSends}
             onBack={agent.back}
             onAgain={agent.again}

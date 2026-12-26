@@ -317,7 +317,7 @@ describe('a card skipped in the side panel', () => {
 
     app.skip('e3');
     app.skip('e3');
-    expect(application(app.seen()).aside).toEqual(['e3']);
+    expect(application(app.seen())).toMatchObject({ aside: ['e3'], skipped: ['e3'] });
     expect(asking(app)).toBe(HEARD);
     // Still the person's: only where it's answered has changed.
     expect(application(app.seen()).run).toMatchObject({ yours: 3 });
@@ -327,7 +327,7 @@ describe('a card skipped in the side panel', () => {
     expect(asking(app)).toBeUndefined();
 
     app.askAgain();
-    expect(application(app.seen()).aside).toEqual([]);
+    expect(application(app.seen())).toMatchObject({ aside: [], skipped: [] });
     expect(asking(app)).toBe(SPONSORSHIP);
   });
 
@@ -338,7 +338,12 @@ describe('a card skipped in the side panel', () => {
 
     app.skip('e4');
 
-    expect(application(app.seen())).toMatchObject({ aside: ['e3', 'e4'], said: null });
+    // The one the page wouldn't take is set aside for the page, and never skipped.
+    expect(application(app.seen())).toMatchObject({
+      aside: ['e3', 'e4'],
+      skipped: ['e4'],
+      said: null,
+    });
   });
 
   it('sets nothing aside while a run is on, or off an application', async () => {
@@ -362,7 +367,7 @@ describe('a card skipped in the side panel', () => {
 
     await app.again();
 
-    expect(application(app.seen())).toMatchObject({ aside: [], said: null });
+    expect(application(app.seen())).toMatchObject({ aside: [], skipped: [], said: null });
   });
 });
 

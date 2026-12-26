@@ -483,6 +483,8 @@ export type Seen =
        * page, or a list whose choices couldn't be read.
        */
       aside: readonly string[];
+      /** Those of them they skipped, at its card's "Skip": the rest are for the page. */
+      skipped: readonly string[];
       /**
        * What just went wrong with a question, until the next answer or skip: the page didn't take
        * its answer, or its list gave no choices when opened.

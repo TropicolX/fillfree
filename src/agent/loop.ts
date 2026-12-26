@@ -10,6 +10,7 @@ import {
   type Action,
   type AgentElement,
   type AskedField,
+  type LeftEmpty,
   type Refused,
 } from './action';
 import {
@@ -22,7 +23,7 @@ import {
   type Pause,
   type Policy,
 } from './policy';
-import { askedAs, askedOf, forgetAsked, submitOf, theirPart } from './their-part';
+import { askedAs, askedOf, forgetAsked, submitOf, theirPart, type Shown } from './their-part';
 import { oneLine, pageView, shownAs } from './view';
 
 /*
@@ -104,10 +105,25 @@ export type { AskedField };
  */
 export type Ask = { fields: readonly [AskedField, ...AskedField[]] } | { said: string };
 
+/**
+ * The form's submit where a run asks the person on the page it's on, and it can be pressed: once
+ * they've answered or skipped every question, the application may be ready for them to submit,
+ * with no more of the run (DESIGN 6, "The end, read from the form").
+ */
+export interface AtSubmit {
+  submit: AgentElement;
+  /** What the policy would stop a press of it for: none where the run would send it itself. */
+  pause?: Pause;
+  /** The run was at its end, with all it could fill in: not one that stopped on its way there. */
+  reached: boolean;
+  /** What earlier stops asked them and they left empty, on the steps before and here. */
+  left: readonly LeftEmpty[];
+}
+
 /** How a run ended. */
 export type Ending =
   | { why: 'stopped'; reason: string }
-  | { why: 'asked'; ask: Ask }
+  | { why: 'asked'; ask: Ask; atSubmit?: AtSubmit }
   | { why: 'stuck'; reason: string }
   | { why: 'budget' }
   | { why: 'cancelled' }
@@ -170,7 +186,7 @@ export const PAGE_MOST = 50;
 const toldOfPage = (address: string) => `*|${oneLine(address).slice(0, 200)}`;
 
 /** The assessments on a page that the person hasn't been stopped for. */
-function untoldOn(
+export function untoldOn(
   { address, assessments = [] }: Awaited<ReturnType<AgentPage['read']>>,
   { toldOf: told = [] }: Remembered,
 ): readonly Found[] {
@@ -420,7 +436,7 @@ export async function runAgent({
   let waits = 0;
   let unchanged = 0;
   let before = '';
-  const theirs = theirPart(remembered);
+  const theirs = theirPart(remembered, policy);
   /** Reads the page, remembering what's still theirs on it before anything there can end the run. */
   const read = async () => {
     const shown = await page.read();
@@ -438,8 +454,8 @@ export async function runAgent({
     return shown;
   };
   /** A run that can't go on: over as its form is, where it's at its end, or stuck. */
-  const stuck = (elements: readonly AgentElement[], reason: string) => ({
-    ending: theirs.end(elements) ?? ({ why: 'stuck', reason } as const),
+  const stuck = (shown: Shown, reason: string) => ({
+    ending: theirs.end(shown) ?? ({ why: 'stuck', reason } as const),
     log,
   });
   for (let turn = 1; ; turn += 1) {
@@ -536,13 +552,13 @@ export async function runAgent({
       id,
       words: shownAs(words),
     }));
-    const stopsFor = theirs.stopFor(onlyTheirs, shown.elements);
+    const stopsFor = theirs.stopFor(onlyTheirs, shown);
     if (stopsFor !== undefined) return { ending: stopsFor, log };
     const shape = shapeOf(shown);
     unchanged = shape === before ? unchanged + 1 : 0;
     before = shape;
     if (unchanged >= NO_PROGRESS) {
-      return stuck(shown.elements, 'The page has not changed in five turns.');
+      return stuck(shown, 'The page has not changed in five turns.');
     }
     announce({ is: 'looking' });
     const messages: Message[] = buildMessages({
@@ -582,7 +598,7 @@ export async function runAgent({
       }
       last = `it was a wait: ${check.why}`;
       waits += 1;
-      if (waits >= WAITS_IN_A_ROW) return stuck(shown.elements, THREE_WAITS);
+      if (waits >= WAITS_IN_A_ROW) return stuck(shown, THREE_WAITS);
       continue;
     }
     const { action } = check;
@@ -591,20 +607,20 @@ export async function runAgent({
     if (action.action === 'stop') {
       const { reason } = action;
       log.push({ turn, address: shown.address, codeFilled, action });
-      const end = theirs.end(shown.elements);
+      const end = theirs.end(shown);
       if (end === undefined) return { ending: { why: 'stopped', reason }, log };
       announce({ is: 'stopped', reason });
       return { ending: end, log };
     }
     if (action.action === 'ask_user') {
-      const ending = theirs.askOf(action, shown.elements);
+      const ending = theirs.askOf(action, shown);
       if ('asked' in ending) {
         const ids = ending.asked.join(', ');
         const why = `The person was asked ${ids} already: go on without asking again.`;
         log.push({ turn, address: shown.address, codeFilled, waited: why });
         last = `it was a wait: ${why}`;
         waits += 1;
-        if (waits >= WAITS_IN_A_ROW) return stuck(shown.elements, THREE_WAITS);
+        if (waits >= WAITS_IN_A_ROW) return stuck(shown, THREE_WAITS);
         continue;
       }
       log.push({ turn, address: shown.address, codeFilled, action });
@@ -618,7 +634,7 @@ export async function runAgent({
     // than send it with that question unanswered, and with it what the form still needs. One they
     // were asked and left empty isn't asked again, and the submit is then theirs.
     if (action.action === 'click' && element?.submits === true) {
-      const end = theirs.beforeSubmit(element, shown.elements);
+      const end = theirs.beforeSubmit(element, shown);
       if (end !== undefined) {
         log.push({ turn, address: shown.address, codeFilled, action });
         return { ending: end, log };
@@ -645,7 +661,7 @@ export async function runAgent({
       log.push({ turn, address: shown.address, codeFilled, waited: verdict.why });
       last = `it was a wait: ${verdict.why}`;
       waits += 1;
-      if (waits >= WAITS_IN_A_ROW) return stuck(shown.elements, THREE_WAITS);
+      if (waits >= WAITS_IN_A_ROW) return stuck(shown, THREE_WAITS);
       continue;
     }
     // A site fillfree may not use yet is the person's to allow, or to skip the job over. Asked
@@ -667,7 +683,7 @@ export async function runAgent({
     seen.set(key, times);
     if (times >= SAME_ACTION) {
       log.push({ turn, address: shown.address, codeFilled, action });
-      return stuck(shown.elements, 'The same action on the same page three times.');
+      return stuck(shown, 'The same action on the same page three times.');
     }
     const refused = check.refused ?? [];
     const submitting = action.action === 'click' && element?.submits === true;

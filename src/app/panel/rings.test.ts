@@ -43,6 +43,7 @@ const beside = (
   filled: [],
   unsure,
   aside: [],
+  skipped: [],
   said: null,
   opening: null,
   typed: [],
@@ -319,5 +320,35 @@ describe('keeping the rings in step with the panel', () => {
       'let go 7',
     ]);
     expect(listeners.size).toBe(0);
+  });
+
+  it('marks the submit once the agent’s run is over there, with what they left empty ringed (DESIGN 6)', () => {
+    // The panel's own run has filled nothing, so nothing of its is ringed.
+    const { panel, lineTo, said } = world(beside({ state: 'ready', fillable: 1, total: 2 }, []));
+    let asked: Rings | undefined = { tabId: 7, frame: 'top', ids: ['e3', 'e8'] };
+    let ready: Rings | undefined;
+    const listeners = new Set<() => void>();
+    const agent = {
+      acting: () => undefined,
+      asked: () => asked,
+      ready: () => ready,
+      subscribe: (listener: () => void) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+    };
+    const told = () => {
+      for (const listener of listeners) listener();
+    };
+
+    const stop = holdRings(panel, lineTo, agent);
+    asked = undefined;
+    ready = { tabId: 7, frame: 'top', ids: ['e8'], onward: true };
+    told();
+    ready = undefined;
+    told();
+    stop();
+
+    expect(said).toEqual(['open 7', 'ask top e3,e8', 'ask top e8 onward', 'let go 7']);
   });
 });

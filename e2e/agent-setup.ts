@@ -115,8 +115,10 @@ export async function idsOn(serviceWorker: Worker, site: StandIn) {
   const pressable = (await askPage(serviceWorker, site, 'readActions')) as {
     value: { actions: { id: string; submits: boolean }[] };
   };
+  const idOf = (question: string) => read.value.fields.find(({ label }) => label === question)?.id;
   return {
-    why: read.value.fields.find(({ label }) => label === QUESTION)?.id,
+    idOf,
+    why: idOf(QUESTION),
     submit: pressable.value.actions.find(({ submits }) => submits)?.id,
   };
 }

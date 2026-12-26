@@ -61,6 +61,9 @@ export type { PanelServices, Seen } from './seen';
 const LOOKS_FOR_A_FORM = 5;
 const BETWEEN_LOOKS = 600;
 
+/** The questions set aside, and which of those they skipped. */
+type Aside = Pick<Applying, 'aside' | 'skipped'>;
+
 /** What a look deals on an application's cards. */
 type Dealt = Pick<
   Applying,
@@ -671,6 +674,7 @@ export function createApplication({
           ...(stillIn.length > 0 ? { stillIn } : {}),
           unsure: [],
           aside: [],
+          skipped: [],
           said: null,
           opening: null,
           typed: [],
@@ -829,10 +833,10 @@ export function createApplication({
   }
 
   /** Sets questions aside, or brings them all back, unless a run or an answer is under way. */
-  const setAside = (aside: (now: readonly string[]) => readonly string[]) => {
+  const setAside = (change: (now: Aside) => Aside) => {
     if (seen.is !== 'application' || busy()) return;
     desk.began = true;
-    show({ ...seen, aside: aside(seen.aside), said: null });
+    show({ ...seen, ...change(seen), said: null });
     void settle();
   };
 
@@ -950,12 +954,15 @@ export function createApplication({
     /** Sets a card's question aside, to be answered on the page, letting its draft's request go. */
     skip: (id: string) => {
       draft.stop(id);
-      setAside((now) => (now.includes(id) ? now : [...now, id]));
+      setAside(({ aside, skipped }) => ({
+        aside: [...new Set([...aside, id])],
+        skipped: [...new Set([...skipped, id])],
+      }));
     },
     /** Brings back every question set aside, to be asked again, a list that gave nothing too. */
     askAgain: () => {
       for (const [id, choices] of desk.known) if (choices.length === 0) desk.known.delete(id);
-      setAside(() => []);
+      setAside(() => ({ aside: [], skipped: [] }));
     },
     /** Opens a card's list on the page to read its choices, when the person asks to see them. */
     open: async (id: string): Promise<void> => {

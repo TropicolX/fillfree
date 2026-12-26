@@ -140,6 +140,7 @@ describe('a look a run overtook, made again', () => {
     expect(application(app.seen())).toMatchObject({
       run: { state: 'filled', filled: 4, total: 5, yours: 1 },
       aside: ['e5'],
+      skipped: ['e5'],
       changeable: true,
       undoable: true,
     });

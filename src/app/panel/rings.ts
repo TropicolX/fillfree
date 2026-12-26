@@ -90,12 +90,13 @@ interface Followed {
 }
 
 /**
- * The agent's run as the rings follow it: what it's acting on now, if anything, and the fields
- * it stopped for the person on, while its card shows.
+ * The agent's run as the rings follow it: what it's acting on now, if anything, the fields it
+ * stopped for the person on, while its card shows, and the submit it left them at.
  */
 interface Acting {
   acting: () => AgentRing | undefined;
   asked?: () => Rings | undefined;
+  ready?: () => Rings | undefined;
   subscribe: (listener: () => void) => () => void;
 }
 
@@ -123,7 +124,7 @@ export function holdRings(
   const follow = () => {
     const rings = ringsOf(panel.seen());
     const acting = agent?.acting();
-    const stopped = acting === undefined ? agent?.asked?.() : undefined;
+    const stopped = acting === undefined ? (agent?.asked?.() ?? agent?.ready?.()) : undefined;
     // Where the agent is at work, or stopped for the person, the rings are its frame's: the
     // person's there, and its own.
     const its = acting ?? stopped;
@@ -146,8 +147,9 @@ export function holdRings(
     if (wanted === undefined) return;
     held ??= { tabId: wanted.tabId, frame: wanted.frame, line: lineTo(wanted.tabId), asked: '' };
     const doing = acting === undefined ? undefined : { id: acting.id, doing: acting.doing };
-    // The way on is the person's own run's: not while the agent is at work or stopped for them.
-    const onward = its === undefined && rings?.onward === true;
+    // The way on once a run is over, theirs or the agent's: not while it's at work, or stopped for
+    // their answers.
+    const onward = (its === undefined ? rings : stopped)?.onward === true;
     const asked = `${wanted.frame} ${wanted.ids.join(' ')} ${doing === undefined ? '' : `${doing.doing} ${doing.id}`}${onward ? ' onward' : ''}`;
     if (asked === held.asked) return;
     held.asked = asked;
