@@ -46,6 +46,9 @@ describe('the countries the job board’s jobs are in', () => {
     for (const typed of ['every', 'all', 'All countries', 'Anywhere', 'world']) {
       expect(ids(placesFound(placesToChoose(every, []), typed))).toEqual(['everywhere']);
     }
+    for (const typed of ['very', 'orld']) {
+      expect(placesFound(placesToChoose(every, []), typed)).toEqual([]);
+    }
   });
 
   it.each([
