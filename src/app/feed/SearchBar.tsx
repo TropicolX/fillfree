@@ -6,7 +6,7 @@ import styles from './search.module.css';
 /*
  * The Jobs page's search (SPEC 4.3; DESIGN 7, "Heads that step back once learned"): "Role or
  * company" and "Where" on one row, each named inside it while empty, with a mark at its start. The
- * filters are the list's, on its count line (`JobFilters`).
+ * filters are the list's, over it (`JobFilters`).
  */
 
 export function SearchBar({

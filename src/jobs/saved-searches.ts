@@ -88,8 +88,8 @@ export function nameFor(search: JobSearch): string {
     search.work === undefined ? undefined : WORK_WORDS[search.work],
     search.level === undefined ? undefined : LEVEL_WORDS[search.level],
     pay === undefined ? undefined : pay.charAt(0).toLowerCase() + pay.slice(1),
-    search.foundOn === undefined ? undefined : `on ${search.foundOn}`,
     search.posted === undefined ? undefined : POSTED_WORDS[search.posted],
+    search.foundOn === undefined ? undefined : `on ${search.foundOn}`,
   ].filter((part): part is string => part !== undefined && part !== '');
   const said = new Set<string>();
   const once = parts.filter((part) => {

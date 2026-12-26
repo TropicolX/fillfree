@@ -72,6 +72,7 @@ const job = (id: string, title: string, company: string, facts: Facts, createdAt
   ...facts,
   application: { state: 'unknown' },
   alsoOn: [],
+  listed: [`lever|northwind/${id}`],
 });
 
 /** A job's posting as the feed's refresh keeps it: each part's lines under its headings, or a list. */

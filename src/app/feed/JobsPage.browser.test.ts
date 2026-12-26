@@ -2906,7 +2906,7 @@ describe('the feed’s order', () => {
 
   const order = () => page.getByRole('button', { name: /first/ });
 
-  it('puts the filters on the count line, where a changing count never moves them, and under it where they don’t fit beside it', async () => {
+  it('has the filters over a line of the list’s own, there before a search, so nothing moves as they type', async () => {
     await page.viewport(1_280, 900);
     show(() => Promise.resolve(five()), 0, undefined, undefined, undefined, fitting());
     await expect.element(order()).toHaveTextContent('Best fit first');
@@ -2914,26 +2914,32 @@ describe('the feed’s order', () => {
       page.getByText(words, { exact: true }).and(page.getByRole('paragraph')).element();
     const filters = page.getByRole('group', { name: 'Filters' }).element();
     const pill = order().element();
+    const list = page.getByRole('list', { name: 'Jobs' }).element();
     const box = (it: Element) => it.getBoundingClientRect();
-    // Read as said: the count, the filters on what it counts, then the order.
+    const follows = (one: Element, other: Element) =>
+      (one.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
     const all = counted('5 jobs');
-    expect(all.compareDocumentPosition(filters) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(filters.compareDocumentPosition(pill) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // Drawn with the filters at the line's start, the count beside the order at its end.
-    expect(level(filters, all)).toBe(true);
+    expect(box(all).top).toBeGreaterThan(box(filters).bottom);
     expect(level(all, pill)).toBe(true);
-    expect(box(all).left).toBeGreaterThan(box(filters).right);
     expect(box(pill).left).toBeGreaterThan(box(all).right);
-    const left = box(filters).left;
+    expect(Math.round(box(all).left)).toBe(Math.round(box(filters).left));
+
+    const top = box(list).top;
     await userEvent.fill(page.getByRole('textbox', { name: 'Role or company' }), 'harbour');
     await expect.element(page.getByText('2 of 5 jobs', { exact: true })).toBeVisible();
-    expect(box(filters).left).toBe(left);
-
-    await page.viewport(700, 900);
+    expect(box(list).top).toBe(top);
+    // What to do with the search is between the count and the order, and is read there.
+    const clear = page.getByRole('button', { name: 'Clear search' }).element();
     const some = counted('2 of 5 jobs');
-    await expect.poll(() => box(filters).top > box(some).bottom).toBe(true);
+    expect(level(some, clear)).toBe(true);
+    expect(follows(filters, some)).toBe(true);
+    expect(follows(some, clear)).toBe(true);
+    expect(follows(clear, pill)).toBe(true);
+
+    // With no room there, it's under them.
+    await page.viewport(700, 900);
+    await expect.poll(() => box(clear).top > box(some).bottom).toBe(true);
     expect(level(some, pill)).toBe(true);
-    expect(Math.round(box(filters).left)).toBe(Math.round(box(some).left));
   });
   /** The rows' titles, in the list's order. */
   const titles = () =>

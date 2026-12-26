@@ -14,8 +14,8 @@ import { PayFilter } from './PayFilter';
 import styles from './search.module.css';
 
 /*
- * The Jobs list's filters (SPEC 4.3; DESIGN 7, "Heads that step back once learned"): pills on the
- * list's count line, in the order SPEC names them, a group named "Filters".
+ * The Jobs list's filters (SPEC 4.3; DESIGN 7, "Heads that step back once learned"): pills over
+ * the list, the ones used most first, a group named "Filters".
  */
 
 const WAYS: readonly FilterOption<Workplace>[] = [
@@ -41,12 +41,10 @@ const POSTED: readonly FilterOption<Posted>[] = [
 ];
 
 export function JobFilters({
-  className,
   search,
   jobs,
   onChange,
 }: {
-  className?: string | undefined;
   search: JobSearch;
   /** Every job, for what the filters offer. */
   jobs: readonly Job[];
@@ -70,11 +68,7 @@ export function JobFilters({
     short: value,
   }));
   return (
-    <div
-      role="group"
-      aria-label="Filters"
-      className={[styles['filters'], className].filter(Boolean).join(' ')}
-    >
+    <div role="group" aria-label="Filters" className={styles['filters']}>
       <FilterPill
         name="Way of working"
         any="Any way of working"
@@ -95,21 +89,21 @@ export function JobFilters({
       />
       <PayFilter search={search} currencies={currencies} onChange={set} />
       <FilterPill
-        name="Found on"
-        any="Anywhere"
-        options={foundOn}
-        value={search.foundOn}
-        onChange={(found) => {
-          set({ foundOn: found });
-        }}
-      />
-      <FilterPill
         name="Posted"
         any="Any time"
         options={POSTED}
         value={search.posted}
         onChange={(posted) => {
           set({ posted });
+        }}
+      />
+      <FilterPill
+        name="Found on"
+        any="Anywhere"
+        options={foundOn}
+        value={search.foundOn}
+        onChange={(found) => {
+          set({ foundOn: found });
         }}
       />
     </div>
