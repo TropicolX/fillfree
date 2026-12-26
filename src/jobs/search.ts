@@ -48,7 +48,8 @@ export interface JobSearch {
    */
   where?: string;
   work?: Workplace;
-  level?: Level;
+  /** A job of any of these, one at least. */
+  levels?: readonly Level[];
   moving?: Moving;
   /** At least this a year, in this currency. */
   pay?: { atLeast: number; currency: string };
@@ -167,7 +168,7 @@ export function finder(search: JobSearch, now: number): (job: ListedJob) => bool
   const { countries } = where;
   const since =
     search.posted === undefined ? undefined : now - POSTED[search.posted] * 24 * 60 * 60 * 1000;
-  const { work, level, moving, pay, foundOn } = search;
+  const { work, levels, moving, pay, foundOn } = search;
   const paid = search.showsPay === true || pay !== undefined;
   return (job) => {
     const known = readOf(job);
@@ -175,7 +176,7 @@ export function finder(search: JobSearch, now: number): (job: ListedJob) => bool
     if (countries.length > 0 && !countries.some((one) => isIn(job, known.place, one))) return false;
     if (remote && known.working !== 'remote') return false;
     if (work !== undefined && known.working !== work) return false;
-    if (level !== undefined && known.level !== level) return false;
+    if (levels?.includes(known.level) === false) return false;
     if (moving !== undefined && !MOVES[moving](job.said)) return false;
     if (paid && job.pay === undefined) return false;
     if (
@@ -199,11 +200,7 @@ export const matches = (job: ListedJob, search: JobSearch, now: number): boolean
   finder(search, now)(job);
 
 /** Whether anything is asked for: words of only spaces aren't. */
-export const isSet = (search: JobSearch): boolean =>
-  Object.values(search).some(
-    (value) =>
-      value !== undefined && value !== false && (typeof value !== 'string' || value.trim() !== ''),
-  );
+export const isSet = (search: JobSearch): boolean => searchQuery(search).toString() !== '';
 
 /** An amount as it's said: "$120,000", "£50,000". */
 const amount = (atLeast: number, currency: string) =>
@@ -240,13 +237,16 @@ export function searchFrom(query: URLSearchParams): JobSearch {
     const said = query.get(key)?.trim().slice(0, LONGEST).trim();
     return said === '' ? undefined : said;
   };
+  // Each on its own, and read in one order whatever order they were ticked or written in.
+  const asked = query.getAll('level');
+  const levels = LEVELS.filter((level) => asked.includes(level));
   const atLeast = amountOf(query.get('pay'));
   const currency = query.get('currency')?.toUpperCase();
   const search: JobSearch = {
     role: words('role'),
     where: words('where'),
     work: oneOf(Workplace.options, query.get('work')),
-    level: oneOf(LEVELS, query.get('level')),
+    levels: levels.length > 0 ? levels : undefined,
     moving: oneOf(MOVING, query.get('moving')),
     pay:
       atLeast !== undefined && currency !== undefined && /^[A-Z]{3}$/.test(currency)
@@ -268,7 +268,7 @@ export function searchQuery(search: JobSearch): URLSearchParams {
   put('role', search.role);
   put('where', search.where);
   put('work', search.work);
-  put('level', search.level);
+  for (const level of LEVELS) if (search.levels?.includes(level)) query.append('level', level);
   put('moving', search.moving);
   put('pay', search.pay === undefined ? undefined : String(search.pay.atLeast));
   put('currency', search.pay?.currency);

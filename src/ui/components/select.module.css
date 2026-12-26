@@ -67,7 +67,8 @@
 }
 
 /* Options are 44px targets; the one under the pointer or keyboard takes the menu's hover fill,
-   and the chosen one is bold, with a check. */
+   and the chosen one is bold, with a check. Where several are ticked, each one's box says so: its
+   words keep their weight, so the list keeps its width while it's open. */
 .item {
   display: flex;
   gap: var(--space-2);
@@ -90,7 +91,7 @@
   outline-color: transparent;
 }
 
-.item[data-selected] {
+.item[data-selected]:not([data-selection-mode='multiple']) {
   font: var(--type-body-strong);
 }
 

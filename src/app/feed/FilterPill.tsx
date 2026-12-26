@@ -7,6 +7,7 @@ import {
   Select,
   SelectValue,
 } from 'react-aria-components';
+import { ChoiceBox } from '../../ui/components/Choice';
 import select from '../../ui/components/select.module.css';
 import styles from './search.module.css';
 
@@ -65,13 +66,71 @@ export function FilterPill<T extends string>({
   );
 }
 
-/** A pill's floating list, under it, the chosen choice bold with a check. */
+/**
+ * A filter that takes several choices at once: its list stays open as they're ticked, and its pill
+ * says one by name, two as "Intern and junior", and more by how many, "3 levels". Its "any" choice
+ * unticks the others, and is ticked where none of them is.
+ */
+export function FilterPicks<T extends string>({
+  name,
+  any,
+  many,
+  options,
+  values,
+  onChange,
+}: {
+  name: string;
+  /** The choice that unsets it: "Any level". */
+  any: string;
+  /** What more than two are, counted: "levels". */
+  many: string;
+  options: readonly FilterOption<T>[];
+  values: readonly T[] | undefined;
+  /** What's ticked now, in the options' order; nothing where none is. */
+  onChange: (values: readonly T[] | undefined) => void;
+}) {
+  const chosen = options.filter(({ id }) => values?.includes(id));
+  const none = chosen.length === 0;
+  return (
+    <Select
+      aria-label={name}
+      selectionMode="multiple"
+      value={none ? [ANY] : chosen.map(({ id }) => id)}
+      onChange={(keys) => {
+        // "Any" pressed while others are ticked takes their place; they take its as one is ticked.
+        const ticked =
+          !none && keys.includes(ANY) ? [] : options.filter(({ id }) => keys.includes(id));
+        onChange(ticked.length === 0 ? undefined : ticked.map(({ id }) => id));
+      }}
+      className={styles['filter']}
+    >
+      <AriaButton className={styles['pill']} data-set={!none || undefined}>
+        <SelectValue className={styles['pillWords']}>
+          {() => (none ? name : pickedWords(chosen, many))}
+        </SelectValue>
+        <Chevron />
+      </AriaButton>
+      <PillList items={[{ id: ANY, label: any }, ...options]} ticks />
+    </Select>
+  );
+}
+
+function pickedWords(chosen: readonly FilterOption<string>[], many: string): string {
+  if (chosen.length > 2) return `${String(chosen.length)} ${many}`;
+  const [first = '', second] = chosen.map(({ short, label }) => short ?? label);
+  return second === undefined ? first : `${first} and ${second.toLowerCase()}`;
+}
+
+/** A pill's floating list, under it, each choice ticked in a box or the one chosen with a check. */
 export function PillList({
   items,
   note,
+  ticks = false,
 }: {
   items: readonly { id: string; label: string }[];
   note?: string | undefined;
+  /** Several can be chosen. */
+  ticks?: boolean;
 }) {
   const noted = useId();
   return (
@@ -85,8 +144,9 @@ export function PillList({
           <ListBoxItem id={option.id} className={select['item']} textValue={option.label}>
             {({ isSelected }) => (
               <>
+                {ticks && <ChoiceBox isSelected={isSelected} />}
                 <span className={select['itemLabel']}>{option.label}</span>
-                {isSelected && (
+                {isSelected && !ticks && (
                   <svg
                     className={select['check']}
                     viewBox="0 0 24 24"

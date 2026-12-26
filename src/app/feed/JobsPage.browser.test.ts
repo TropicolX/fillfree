@@ -1062,8 +1062,18 @@ describe('the Jobs page’s search', () => {
     await userEvent.click(pill(/Level/));
     await userEvent.click(page.getByRole('option', { name: 'Senior' }));
     expect(titles()).toEqual(['Senior Deckhand']);
-    await userEvent.click(pill(/Senior/));
+    expect(location.hash).toBe('#/jobs?level=senior');
+    // The list stays open for another, over the jobs each finds.
+    await userEvent.click(page.getByRole('option', { name: 'Mid-level' }));
+    expect(titles()).toHaveLength(3);
+    expect(location.hash).toBe('#/jobs?level=mid&level=senior');
+    await userEvent.keyboard('{Escape}');
+    await expect.element(pill(/Mid-level and senior/)).toBeVisible();
+    await userEvent.click(pill(/Mid-level and senior/));
     await userEvent.click(page.getByRole('option', { name: 'Any level' }));
+    expect(location.hash).toBe('#/jobs');
+    await userEvent.keyboard('{Escape}');
+    await expect.element(pill(/Level/)).toBeVisible();
 
     await userEvent.click(pill(/Found on/));
     await expect.element(page.getByRole('option', { name: 'Remote OK (2)' })).toBeVisible();
@@ -1217,6 +1227,7 @@ describe('the Jobs page’s saved searches', () => {
       page.getByRole('group', { name: 'Filters' }).getByRole('button', { name: /Level/ }),
     );
     await userEvent.click(page.getByRole('option', { name: 'Senior' }));
+    await userEvent.keyboard('{Escape}');
     await userEvent.click(page.getByRole('button', { name: 'Save this search' }));
 
     // Its name is filled in and selected, so typing replaces it.

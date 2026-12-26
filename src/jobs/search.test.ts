@@ -221,8 +221,13 @@ describe('what the Jobs page’s search finds', () => {
       expect([title, levelOf(title)]).toEqual([title, level]);
     }
     const jobs = [job({ title: 'Senior Fleet Planner' }), job({ title: 'Fleet Planner' })];
-    expect(found(jobs, { level: 'senior' })).toEqual(['Senior Fleet Planner']);
-    expect(found(jobs, { level: 'mid' })).toEqual(['Fleet Planner']);
+    expect(found(jobs, { levels: ['senior'] })).toEqual(['Senior Fleet Planner']);
+    expect(found(jobs, { levels: ['mid'] })).toEqual(['Fleet Planner']);
+    expect(found(jobs, { levels: ['intern', 'mid', 'senior'] })).toEqual([
+      'Senior Fleet Planner',
+      'Fleet Planner',
+    ]);
+    expect(found(jobs, { levels: ['intern', 'junior'] })).toEqual([]);
   });
 
   it('takes a job whose title says no level for a junior’s where a year or less is asked for', () => {
@@ -242,7 +247,7 @@ describe('what the Jobs page’s search finds', () => {
     }
     const board = job({ title: 'On the board', countries: ['SE'] });
     const asksOne = { ...board, said: { countries: [], regions: [], remote: false, years: 1 } };
-    expect(found([asksOne, job({ title: 'Not on it' })], { level: 'junior' })).toEqual([
+    expect(found([asksOne, job({ title: 'Not on it' })], { levels: ['junior'] })).toEqual([
       'On the board',
     ]);
   });
@@ -336,7 +341,7 @@ describe('what the Jobs page’s search finds', () => {
       job({ title: 'Senior Designer, on site', workplace: 'onsite', postedAt: NOW - DAY }),
     ];
     expect(
-      found(jobs, { role: 'designer', work: 'remote', level: 'senior', posted: 'week' }),
+      found(jobs, { role: 'designer', work: 'remote', levels: ['senior'], posted: 'week' }),
     ).toEqual(['Senior Designer']);
   });
 
@@ -403,7 +408,7 @@ describe('a search in the page’s address', () => {
       role: 'fleet planner',
       where: 'Ystad',
       work: 'hybrid',
-      level: 'senior',
+      levels: ['junior', 'senior'],
       moving: 'not-ruled-out',
       pay: { atLeast: 520_000, currency: 'SEK' },
       showsPay: true,
@@ -412,11 +417,22 @@ describe('a search in the page’s address', () => {
     };
     const query = searchQuery(search);
     expect(query.toString()).toBe(
-      'role=fleet+planner&where=Ystad&work=hybrid&level=senior&moving=not-ruled-out&pay=520000' +
-        '&currency=SEK&shows-pay=yes&found-on=Remote+OK&posted=week',
+      'role=fleet+planner&where=Ystad&work=hybrid&level=junior&level=senior&moving=not-ruled-out' +
+        '&pay=520000&currency=SEK&shows-pay=yes&found-on=Remote+OK&posted=week',
     );
     expect(searchFrom(query)).toEqual(search);
     expect(isSet(search)).toBe(true);
+  });
+
+  it('has each level on its own, in one order whatever order they’re in, and any it can’t read left out', () => {
+    expect(searchQuery({ levels: ['junior', 'intern', 'graduate'] }).toString()).toBe(
+      'level=intern&level=graduate&level=junior',
+    );
+    const mixed = new URLSearchParams('level=junior&level=boss&level=intern&level=junior');
+    expect(searchFrom(mixed)).toEqual({ levels: ['intern', 'junior'] });
+    expect(searchQuery({ levels: [] }).toString()).toBe('');
+    expect(isSet({ levels: [] })).toBe(false);
+    expect(isSet({ levels: ['mid'] })).toBe(true);
   });
 
   it('leaves out what isn’t asked for, or can’t be read', () => {

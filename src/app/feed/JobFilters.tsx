@@ -11,7 +11,7 @@ import {
   type Posted,
 } from '../../jobs/search';
 import { figure } from '../../lib/written-in';
-import { FilterPill, type FilterOption } from './FilterPill';
+import { FilterPicks, FilterPill, type FilterOption } from './FilterPill';
 import { PayFilter } from './PayFilter';
 import styles from './search.module.css';
 
@@ -32,8 +32,8 @@ const LEVELS: readonly FilterOption<Level>[] = [
   { id: 'junior', label: 'Junior' },
   { id: 'mid', label: 'Mid-level' },
   { id: 'senior', label: 'Senior' },
-  { id: 'lead', label: 'Lead, staff or principal' },
-  { id: 'director', label: 'Director or above' },
+  { id: 'lead', label: 'Lead, staff or principal', short: 'Lead' },
+  { id: 'director', label: 'Director or above', short: 'Director' },
 ];
 
 /** "Visa and moving": each choice in the list, and on the pill once chosen. */
@@ -90,13 +90,14 @@ export function JobFilters({
           set({ work });
         }}
       />
-      <FilterPill
+      <FilterPicks
         name="Level"
         any="Any level"
+        many="levels"
         options={LEVELS}
-        value={search.level}
-        onChange={(level) => {
-          set({ level });
+        values={search.levels}
+        onChange={(levels) => {
+          set({ levels });
         }}
       />
       {(moving !== undefined || search.moving !== undefined) && (
