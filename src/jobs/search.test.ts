@@ -175,10 +175,11 @@ describe('what the Jobs page’s search finds', () => {
       job({ title: 'Not Germany', place: 'Remote, anywhere excluding Germany' }),
       job({ title: 'Not the EU', place: 'Remote, worldwide (outside the EU), Kenya' }),
       job({ title: 'Not Austria', place: 'Remote, DACH (not available in Austria)' }),
+      job({ title: 'Not Europe', place: 'Remote, anywhere except Europe' }),
       job({ title: 'In the Nordics', place: 'Remote, Nordics' }),
     ];
     const from = (code: string) => found(jobs, { work: 'remote', from: code });
-    expect(from('US')).toEqual(['Not Germany', 'Not the EU']);
+    expect(from('US')).toEqual(['Not Germany', 'Not the EU', 'Not Europe']);
     expect(from('DE')).toEqual(['Not the US', 'Not the US, off the board', 'Not Austria']);
     expect(from('AT')).toEqual(['Not the US', 'Not the US, off the board', 'Not Germany']);
     expect(from('SE')).toEqual([
