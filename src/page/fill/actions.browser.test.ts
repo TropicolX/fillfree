@@ -153,6 +153,117 @@ describe('what the agent may press, read', () => {
     expect(besideIn(`${ask('name')}${ask('city')}${news}`)).toEqual(['news']);
   });
 
+  describe('beside a dialog', () => {
+    const ask = (name: string) => `<label>${name} <input name="${name}"></label>`;
+    const tick = (name: string) => `<label>${name} <input type="checkbox" name="${name}"></label>`;
+    const ticks = ['ads', 'maps', 'films', 'chat'].map(tick).join('');
+    const besideIn = (html: string) => {
+      const root = page(html);
+      const beside = besideTheApplication(root);
+      return [...root.querySelectorAll('input')].filter(beside).map(({ name }) => name);
+    };
+    const apartIn = (html: string) =>
+      actionsOf(page(html), new ElementIds())
+        .filter(({ apart }) => apart === true)
+        .map(({ label }) => label);
+
+    it.each(['Submit application', 'Bewerbung absenden'])(
+      'knows the application from a notice of cookies that asks more: %s',
+      (words) => {
+        const questions = `${ask('name')}${ask('city')}${tick('agree')}`;
+        const submit = `<button>${words}</button>`;
+        for (const says of ['Apply', 'Continue', 'Submit choices', 'Save']) {
+          const notice = `<div role="dialog">${ticks}<button>${says}</button></div>`;
+          // Read as ones that send, as they would be in the application's own.
+          const its = ['Apply', 'Submit choices'].includes(says) ? [says] : [];
+          for (const application of [
+            `<form>${questions}${submit}</form>`,
+            `<main>${questions}${submit}</main>`,
+            `<div role="dialog">${questions}${submit}</div>`,
+          ]) {
+            for (const html of [application + notice, notice + application]) {
+              expect(besideIn(html), html).toEqual(['ads', 'maps', 'films', 'chat']);
+              expect(apartIn(html), html).toEqual(its);
+            }
+          }
+        }
+      },
+    );
+
+    it('knows it from one that’s closed, whatever that asks', () => {
+      const closed = `<div role="dialog" style="display: none">${ask('a')}${ask('b')}${ask('c')}
+        <button>Apply</button></div>`;
+      const form = `<form>${ask('name')}${ask('city')}<button>Bewerbung absenden</button></form>`;
+      expect(apartIn(closed + form)).toEqual([]);
+      expect(besideIn(closed + form)).toEqual([]);
+    });
+
+    it('takes the dialog’s for the application’s where it’s in one, over a page with a form', () => {
+      const search = `<form>${ask('jobs')}<button>Go</button></form>`;
+      const dialog = `<div role="dialog">${ask('name')}<button>Submit application</button></div>`;
+      expect(besideIn(search + dialog)).toEqual(['jobs']);
+      expect(apartIn(search + dialog)).toEqual(['Go']);
+      // One of nothing but ticks, with no other: a last step to agree on.
+      const agree = `<div role="dialog">${tick('agree')}<button>Submit application</button></div>`;
+      expect(besideIn(agree)).toEqual([]);
+      expect(apartIn(agree)).toEqual([]);
+      // Nor one alone in a dialog that asks nothing, to say yes to sending it.
+      const sure = `<div role="dialog"><p>Send it?</p><button>Submit</button></div>`;
+      expect(
+        apartIn(`<form>${ask('name')}<button>Submit application</button></form>${sure}`),
+      ).toEqual([]);
+    });
+
+    it('knows a notice whose ticks are drawn as switches', () => {
+      const switches = '<button role="switch" aria-checked="false">Ads</button>'.repeat(3);
+      const notice = `<div role="dialog">${switches}<button>Apply</button></div>`;
+      const form = `<form>${ask('name')}<button>Bewerbung absenden</button></form>`;
+      expect(apartIn(form + notice)).not.toContain('Bewerbung absenden');
+      expect(besideIn(form + notice)).toEqual([]);
+    });
+
+    it('knows a notice that keeps a search of its own out of sight', () => {
+      const search = `<div style="display: none">${ask('partners')}</div>`;
+      const notice = `<div role="dialog">${ticks}${search}<button>Apply</button></div>`;
+      const form = `<form>${ask('name')}<button>Bewerbung absenden</button></form>`;
+      expect(apartIn(notice + form)).toEqual(['Apply']);
+    });
+
+    it('never takes a form of nothing but ticks for a notice', () => {
+      const agree = `<form>${tick('agree')}<button>Submit application</button></form>`;
+      const search = `<form>${ask('jobs')}<button>Go</button></form>`;
+      expect(besideIn(agree + search)).toEqual(['jobs']);
+      expect(apartIn(agree + search)).toEqual(['Go']);
+    });
+
+    it('goes by what a person sees, over a form that’s closed', () => {
+      const hidden = 'style="display: none"';
+      const closed = `<form ${hidden}>${ask('a')}${ask('b')}<button>Send</button></form>`;
+      const form = `<form>${ask('name')}<button>Bewerbung absenden</button></form>`;
+      expect(besideIn(closed + form)).toEqual(['a', 'b']);
+      expect(apartIn(closed + form)).toEqual([]);
+      // One that asks only for a file, through a box the page draws for it, is still a form.
+      const file = `<form><div>Drop it here</div><p><input type="file" name="file" ${hidden}></p>
+        <button>Submit application</button></form>`;
+      const search = `<form>${ask('jobs')}<button>Go</button></form>`;
+      expect(besideIn(search + file)).toEqual(['jobs']);
+      expect(apartIn(search + file)).toEqual(['Go']);
+    });
+
+    it('leaves a dialog the application opens its own, inside its form or out of it', () => {
+      const submit = '<button>Submit application</button>';
+      const add = `<div role="dialog">${ask('role')}${ask('from')}<button>Send</button></div>`;
+      const pick = `<div role="dialog">${tick('nights')}${tick('days')}</div>`;
+      for (const html of [
+        `<form>${ask('name')}${ask('city')}${ask('town')}${submit}</form>${add}`,
+        `<form>${ask('name')}${pick}${submit}</form>`,
+      ]) {
+        expect(besideIn(html), html).toEqual([]);
+        expect(apartIn(html), html).toEqual([]);
+      }
+    });
+  });
+
   it('knows a form round what a page draws in shadow roots', () => {
     const field = (label: string) => `<x-box data-in="<label>${label} <input></label>"></x-box>`;
     const button = (words: string) => `<x-box data-in="<button>${words}</button>"></x-box>`;

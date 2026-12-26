@@ -1,7 +1,16 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect } from './fixtures';
 import { idsOn, QUESTION, setUp, test } from './agent-setup';
-import { cardIn, GREENHOUSE, panelBeside, ringed, runStatus, siteSaw, type StandIn } from './sites';
+import {
+  answerBoards,
+  cardIn,
+  GREENHOUSE,
+  panelBeside,
+  ringed,
+  runStatus,
+  siteSaw,
+  type StandIn,
+} from './sites';
 
 /*
  * The agent hands over what only the person gets past (SPEC 4.9 and 2.4): a bot check, a site
@@ -245,5 +254,41 @@ test('counts what the run put in on the form’s view, with an answer given at i
   // Back to the form before the other: what the run put in and the answer, counted together.
   await panel.getByRole('button', { name: 'Back to the form' }).click();
   await expect(runStatus(panel)).toHaveText('Filled 13 of 16 fields. 3 left for you.');
+  expect((await siteSaw(job)).submissions).toBe(0);
+});
+
+test('hands over at the submit with a notice of cookies open that asks more than the form', async ({
+  context,
+  page,
+  extensionId,
+  serviceWorker,
+  openRouter,
+}) => {
+  await setUp(page, extensionId);
+  await answerBoards(context, {
+    'https://boards-api.greenhouse.io/v1/boards/practice-studio/jobs/4100': {
+      location: { name: 'Oslo, Norway' },
+    },
+  });
+  const { panel, job } = await panelBeside(context, extensionId, GREENHOUSE);
+  await job.evaluate(() => {
+    const tick = (partner: number) =>
+      `<label><input type="checkbox" /> Partner ${String(partner)}</label>`;
+    const ticks = Array.from({ length: 24 }, (_, partner) => tick(partner + 1)).join('');
+    const notice = `<div role="dialog" aria-label="Cookies">${ticks}<button>Apply</button></div>`;
+    document.body.insertAdjacentHTML('beforeend', notice);
+  });
+  const { why, submit: send } = await idsOn(serviceWorker, GREENHOUSE);
+  openRouter.agentSteps.push(
+    { action: 'fill', id: why, value: 'The harbour at first light.' },
+    { action: 'click', id: send },
+  );
+
+  await applyOn(panel, 'Ready to submit. Check it, then submit it yourself.');
+  await expect(job.getByLabel(QUESTION)).toHaveValue('The harbour at first light.');
+  // Nothing of the notice's is touched, and the button they're shown is the application's.
+  await expect(job.getByRole('dialog').getByRole('checkbox', { checked: true })).toHaveCount(0);
+  const submit = job.getByRole('button', { name: 'Submit application' });
+  await expect.poll(() => offMiddle(job, submit)).toBeLessThan(60);
   expect((await siteSaw(job)).submissions).toBe(0);
 });

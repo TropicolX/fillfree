@@ -46,7 +46,8 @@ const A_STEP = /^(next|continue|save and continue|review|back|previous)( step)?$
 const A_STEP_ON = /^(next|continue|save and continue|review)( step)?$/i;
 /** A link's words that move an application on, where it isn't in a form or a dialog. */
 const MOVES_ON = /\b(apply|continue|next)\b/i;
-const IN_THE_FORM = 'form, [role="dialog"], dialog';
+const DIALOG = '[role="dialog"], dialog';
+const IN_THE_FORM = `form, ${DIALOG}`;
 /** Where a page keeps what's the site's own: its search, its menu, its footer's newsletter. */
 const THE_SITES = 'header, footer, nav, search, [role="search"]';
 /**
@@ -94,18 +95,32 @@ function preferring<T>(all: readonly T[], passes: (each: T) => boolean): readonl
 
 const inTheSites = (element: Element) => around(element, THE_SITES) !== null;
 
+/** The form an element is in, or else the dialog: an application's, or one over the page. */
+const formOf = (element: Element) => around(element, 'form') ?? around(element, DIALOG);
+
+const isTick = (control: Element) =>
+  (control instanceof HTMLInputElement && control.type === 'checkbox') ||
+  ['checkbox', 'switch'].includes(control.getAttribute('role') ?? '');
+
+/** Whether it's a dialog that's a notice over the page, as one of cookies: all it asks is ticks. */
+function isNotice(form: Element | null): boolean {
+  if (form === null || form.matches('form')) return false;
+  const asked = [...rendered(form)].filter((each) => isControl(each) && shown(each));
+  return asked.length > 0 && asked.every(isTick);
+}
+
 /**
- * The application's form, where the page has others beside it: never one the site keeps for
- * itself, then one whose button says it sends an application or moves it a step on, and of those
- * the one with the most to answer, the first where two have as many. None where that's what the
- * page has in no form at all.
+ * The application's form, where the page has others beside it, or the dialog it's in: never a
+ * notice, or one the site keeps for itself, then one whose button says it sends an application or
+ * moves it a step on, and of those the one with the most to answer that a person sees, the first
+ * where two have as many. None where that's what the page has in neither.
  */
 function applicationsForm(elements: readonly Element[]): Element | null {
   const controls = preferring(elements.filter(isControl), (element) => !inTheSites(element));
   const held = new Map<Element | null, number>();
   for (const control of controls) {
-    const form = around(control, 'form');
-    held.set(form, (held.get(form) ?? 0) + 1);
+    const form = formOf(control);
+    held.set(form, (held.get(form) ?? 0) + (shown(control) ? 1 : 0));
   }
   const saying = new Set<Element | null>();
   for (const element of elements.filter(isButtonLike)) {
@@ -113,17 +128,18 @@ function applicationsForm(elements: readonly Element[]): Element | null {
     if (!SENDS.test(label) && !APPLIES.test(label) && !A_STEP_ON.test(label)) continue;
     // One named to a form it's outside of is that form's. One alone in a form is the page's.
     const named = element instanceof HTMLButtonElement ? element.form : null;
-    const form = named ?? around(element, 'form');
+    const form = named ?? formOf(element);
     saying.add(held.has(form) ? form : null);
   }
-  const forms = preferring([...held], ([form]) => saying.has(form));
+  const asking = preferring([...held], ([form]) => !isNotice(form));
+  const forms = preferring(asking, ([form]) => saying.has(form));
   const most = Math.max(...forms.map(([, count]) => count));
   return forms.find(([, count]) => count === most)?.[0] ?? null;
 }
 
 /**
- * Which of a page's controls aren't the application's: those in a form beside it
- * (`applicationsForm`), and those in no form where the site keeps its own, unless every one on the
+ * Which of a page's controls aren't the application's: those in a form or a notice beside it
+ * (`applicationsForm`), and those in neither where the site keeps its own, unless every one on the
  * page is there.
  */
 export function besideTheApplication(root: Document | Element): (control: Element) => boolean {
@@ -131,8 +147,9 @@ export function besideTheApplication(root: Document | Element): (control: Elemen
   const main = applicationsForm(elements);
   const own = new Set(preferring(elements.filter(isControl), (control) => !inTheSites(control)));
   return (control) => {
-    const form = around(control, 'form');
-    return form === null ? !own.has(control) : form !== main;
+    const form = formOf(control);
+    if (form !== null && form === main) return false;
+    return form?.matches('form') === true || isNotice(form) || !own.has(control);
   };
 }
 
@@ -177,10 +194,12 @@ export function actionsOf(root: Document | Element, ids: ElementIds): PageAction
   const start = root instanceof Document ? root.documentElement : root;
   const elements = [...rendered(start)];
   const main = applicationsForm(elements);
-  // In a form that has something of its own to answer: a submit alone in one is the form's beside.
+  // In a form or a notice that has something of its own to answer: a submit alone in one is the
+  // form's beside.
   const isApart = (element: Element) => {
-    const form = around(element, 'form');
-    return form !== null && form !== main && [...rendered(form)].some(isControl);
+    const form = formOf(element);
+    if (form === null || form === main || !(form.matches('form') || isNotice(form))) return false;
+    return [...rendered(form)].some(isControl);
   };
   return elements.flatMap((element): PageAction[] => {
     const link = isLink(element) && !isButtonLike(element);
