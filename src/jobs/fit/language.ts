@@ -65,42 +65,60 @@ const ENOUGH = 8;
 const DIFFERENT = 4;
 
 /**
- * Those told by letters of their own, each before one whose letters take in its own. The two with
- * no name are Belarusian, Kazakh and Mongolian, and Macedonian: `LANGUAGES` hasn't those, and they
- * share letters with ones it has.
+ * A language and the letters that tell it, where one in so many is one of them: 100, if unsaid.
+ * With none, it's any text in the script that the others before it aren't told by.
  */
-const LETTERS: readonly (readonly [string | undefined, RegExp, number?])[] = [
-  [undefined, /[ўәғқңөұүһ]/g],
-  ['Ukrainian', /[іїєґ]/g],
-  ['Russian', /[ыэ]/g],
-  [undefined, /[ѓќѕ]/g],
-  ['Serbian', /[ђћљњ]/g],
-  ['Bulgarian', /ъ/g],
-  ['Korean', /\p{Script=Hangul}/gu, 2],
-  // Characters Japanese writes another way: a posting in Chinese can name a company from there.
-  ['Chinese', /[这這们們您你经經职验驗设發发开务员责业对對團团队]/g],
-  ['Japanese', /[\p{Script=Hiragana}\p{Script=Katakana}]/gu],
-  ['Chinese', /\p{Script=Han}/gu],
-  ['Greek', /\p{Script=Greek}/gu],
-  ['Hebrew', /\p{Script=Hebrew}/gu],
-  ['Urdu', /[ٹڈڑںے]/g],
-  ['Persian', /[پچژگ]/g],
-  ['Arabic', /\p{Script=Arabic}/gu],
-  ['Thai', /\p{Script=Thai}/gu],
+type OwnLetters = readonly [language: string | undefined, own?: RegExp, oneIn?: number];
+/**
+ * The scripts, each with the languages written in it. A language is told by letters of its own, at
+ * about half the share they have of any text in it: a line of it, for whoever speaks it, isn't
+ * enough. It comes before one whose letters take in its own. Those with no name aren't among
+ * `LANGUAGES`: Kazakh and Mongolian, Belarusian, and Macedonian.
+ */
+const SCRIPTS: readonly (readonly [script: RegExp, languages: readonly OwnLetters[]])[] = [
+  [
+    /\p{Script=Cyrillic}/gu,
+    [
+      [undefined, /[әғқңөұүһ]/g, 30],
+      [undefined, /ў/g],
+      ['Ukrainian', /[іїєґ]/g, 30],
+      ['Russian', /[ыэ]/g],
+      [undefined, /[ѓќѕ]/g],
+      ['Serbian', /[ђћљњ]/g],
+      ['Bulgarian', /ъ/g],
+    ],
+  ],
+  [/\p{Script=Hangul}/gu, [['Korean']]],
+  [
+    /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/gu,
+    [
+      ['Japanese', /[\p{Script=Hiragana}\p{Script=Katakana}]/gu, 4],
+      // Characters Japanese writes another way: a posting in Chinese can name a company from there.
+      ['Chinese', /[这這们們您你经經职验驗设發发开务员责业对對團团队]/g],
+      // A table in Japanese is all but a few letters of it Chinese characters.
+      ['Japanese', /[\p{Script=Hiragana}\p{Script=Katakana}]/gu],
+      ['Chinese'],
+    ],
+  ],
+  [/\p{Script=Greek}/gu, [['Greek']]],
+  [/\p{Script=Hebrew}/gu, [['Hebrew']]],
+  [/\p{Script=Arabic}/gu, [['Urdu', /[ٹڈڑںے]/g, 30], ['Persian', /[پچژگ]/g], ['Arabic']]],
+  [/\p{Script=Thai}/gu, [['Thai']]],
 ];
 /**
  * A word whole, whatever marks are in it: cut at them, "U.S.", "we've", "K-5" and "401(k)" would each
  * leave behind what's a word in Czech.
  */
 const WORD = /[\p{L}\p{N}](?:\S*[\p{L}\p{N}])?/gu;
-/**
- * Whose letters they are: one in a hundred are its own, as a name from elsewhere isn't, or half of
- * Korean, which is nearly all in them: a posting in Japanese can have a line for who speaks it.
- */
-const byLetters = (letters: string): string | undefined =>
-  LETTERS.find(
-    ([, own, oneIn = 100]) => (letters.match(own)?.length ?? 0) * oneIn >= letters.length,
+/** Whose letters they are: of the script most of them are in, the first language told by its own. */
+function byLetters(letters: string): string | undefined {
+  const howMany = (those: RegExp) => letters.match(those)?.length ?? 0;
+  const written = SCRIPTS.map(([script, languages]) => ({ inIt: howMany(script), languages }));
+  const { languages } = written.reduce((most, it) => (it.inIt > most.inIt ? it : most));
+  return languages.find(
+    ([, own, oneIn = 100]) => own === undefined || howMany(own) * oneIn >= letters.length,
   )?.[0];
+}
 
 /**
  * The language a text is in, by its English name: none where it's English, or as much English. One

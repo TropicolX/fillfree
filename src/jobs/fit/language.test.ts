@@ -172,9 +172,27 @@ describe('the language something is written in', () => {
     expect(languageOf(`${posting}\n有${company}项目经验者优先`)).toBe('Chinese');
   });
 
-  it.each(['Japanese', 'Chinese'] as const)('is %s with a line in Korean in it', (language) => {
-    const posting = Array.from({ length: 4 }, () => POSTINGS[language]).join('\n');
-    expect(languageOf(`${posting}\n${POSTINGS.Korean}`)).toBe(language);
+  it.each([
+    ['Japanese', 'Korean'],
+    ['Japanese', 'Chinese'],
+    ['Japanese', 'Bulgarian'],
+    ['Chinese', 'Korean'],
+    ['Chinese', 'Japanese'],
+    ['Russian', 'Ukrainian'],
+    ['Russian', 'Kazakh'],
+    ['Bulgarian', 'Ukrainian'],
+    ['Arabic', 'Urdu'],
+    ['Persian', 'Urdu'],
+    ['Hebrew', 'Greek'],
+    ['Thai', 'Chinese'],
+  ] as const)('is %s with a line in %s in it', (language, line) => {
+    const lines = {
+      ...POSTINGS,
+      Chinese: '我们欢迎会说中文的员工，请您直接联系我们。',
+      Kazakh: 'Сіз паромдардың бағыттарын жоспарлайсыз және теңіздегі ауа райын қадағалайсыз.',
+    };
+    const posting = Array.from({ length: 6 }, () => lines[language]).join('\n');
+    expect(languageOf(`${posting}\n${lines[line]}`)).toBe(language);
   });
 
   it('is Japanese where it’s a table, all but a few letters of it Chinese characters', () => {
