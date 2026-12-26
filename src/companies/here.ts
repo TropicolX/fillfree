@@ -1,5 +1,5 @@
 import { postingAt } from '../boards/posting';
-import { jobOfTitle } from './job-named';
+import { jobOfTitle, titleNamesCompany } from './job-named';
 import { companiesIn, namedIn, sameCompany } from './names';
 
 /** The company an application is for, as fillfree knows it (SPEC 4.14's company names). */
@@ -26,7 +26,9 @@ export function companyHere(
 ): CompanyHere | undefined {
   const board = postingAt(address)?.company;
   const titled =
-    title === undefined || board === undefined ? undefined : jobOfTitle(title, address).company;
+    title !== undefined && titleNamesCompany(address)
+      ? jobOfTitle(title, address).company
+      : undefined;
   const name = [job, posting, titled].map((each) => each?.trim() ?? '').find((each) => each !== '');
   const names = companiesIn([
     ...(name === undefined ? [] : [name]),

@@ -73,8 +73,15 @@ const WRITTEN: Partial<Record<Board, RegExp>> = {
  */
 const RECRUITEE_FORM = {
   at: /^https:\/\/[^/]+\/(?:.+\/)?o\/[^/]+\/c\/new\/?(?:[?#]|$)/,
-  title: /^(?<named>(?<company>.+?)\s-\s.+)\s-\s[^-]+$/,
+  title: /^(?<named>(?<company>.+?)\s-\s.+)\s-\s.+$/,
 };
+
+/**
+ * Whether the title of the page at an address may name the company (`jobOfTitle`): one on a board,
+ * or Recruitee's form on any site. Not LinkedIn's, whose tab can still have the last job's title.
+ */
+export const titleNamesCompany = (address: string): boolean =>
+  postingAt(address) !== undefined || RECRUITEE_FORM.at.test(address);
 
 /** LinkedIn's: "(2) Harbour Pilot | Practice Studio | LinkedIn", how many are unread first. */
 const ON_LINKEDIN = /^(?:\(\d+\+?\)\s*)?(.+?)(?:\s\|\s([^|]+?))?\s\|\s*LinkedIn$/;

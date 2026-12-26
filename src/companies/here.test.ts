@@ -47,6 +47,15 @@ describe('the company an application is for', () => {
     ).toEqual({ name: 'Studio Nord', names: ['Studio Nord', 'harbour-ferries'] });
   });
 
+  it('is the one on Recruitee’s form on a site of the employer’s own, where no board names it', () => {
+    const title = 'Studio Nord - Deckhand - Application';
+    expect(companyHere('https://jobs.example.com/o/deckhand/c/new', { title })).toEqual({
+      name: 'Studio Nord',
+      names: ['Studio Nord'],
+    });
+    expect(companyHere('https://jobs.example.com/o/deckhand', { title })).toBeUndefined();
+  });
+
   it('is only to find by its board’s name, where nothing writes its name', () => {
     expect(companyHere(LEVER, {})).toEqual({ names: ['harbour-ferries'] });
     expect(companyHere('https://example.com/careers/deckhand', {})).toBeUndefined();

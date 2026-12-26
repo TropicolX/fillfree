@@ -151,7 +151,7 @@ describe('the job and company an application is kept under, from its page’s ti
     const job = { title: 'Harbour Pilot - Night', company: 'Studio Nord' };
     const page = 'https://practice-studio.recruitee.com/o/harbour-pilot';
     expect(jobOfTitle('Studio Nord - Harbour Pilot - Night', page)).toEqual(job);
-    for (const word of ['Application', 'Bewerbung', 'Søknadsskjema']) {
+    for (const word of ['Application', 'Bewerbung', 'Candidatar-se']) {
       expect(jobOfTitle(`Studio Nord - Harbour Pilot - Night - ${word}`, `${page}/c/new`)).toEqual(
         job,
       );

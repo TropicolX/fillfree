@@ -28,6 +28,14 @@ describe('the company of a job read from its page', () => {
     });
   });
 
+  it('is the one on Recruitee’s form on a site of the employer’s own', () => {
+    const page = {
+      title: 'Studio Nord - Harbour Pilot - Application',
+      address: 'https://jobs.example.com/o/harbour-pilot/c/new',
+    };
+    expect(withTitlesCompany(JOB, page)).toEqual({ ...JOB, company: 'Studio Nord' });
+  });
+
   it('stays as the page gave it', () => {
     const named = { ...JOB, company: 'Practice Studio Ltd' };
     expect(withTitlesCompany(named, PAGE)).toEqual(named);

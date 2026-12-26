@@ -1,5 +1,4 @@
-import { postingAt } from '../../boards/posting';
-import { jobOfTitle } from '../../companies/job-named';
+import { jobOfTitle, titleNamesCompany } from '../../companies/job-named';
 import type { JobOnPage } from './job';
 
 /**
@@ -7,6 +6,6 @@ import type { JobOnPage } from './job';
  * is on that company's own board, as the side panel's heading names it (`companyHere`).
  */
 export function withTitlesCompany(job: JobOnPage, page: { title: string; address: string }) {
-  if (job.company !== '' || postingAt(page.address) === undefined) return job;
+  if (job.company !== '' || !titleNamesCompany(page.address)) return job;
   return { ...job, company: jobOfTitle(page.title, page.address).company ?? '' };
 }
