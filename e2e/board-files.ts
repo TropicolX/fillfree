@@ -11,8 +11,11 @@ import { JOB_BOARD } from './fixtures';
 const HOUR = 3_600_000;
 const NOW = Math.floor(Date.now() / HOUR) * HOUR;
 
-/** How many jobs the index says each country has, whether or not there's a file of them here. */
+/** How many jobs the index says there are. */
+const ALL = 39_805;
+/** How many it says each place has, whether or not there's a file of them here. */
 const COUNTS: Record<string, number> = {
+  everywhere: ALL,
   US: 21_480,
   GB: 2_720,
   IN: 2_390,
@@ -114,7 +117,7 @@ export async function hostBoard(
     if ((await until?.(name)) === 'fails') {
       await route.fulfill({ status: 503, body: '' });
     } else if (name === 'index.json') {
-      await route.fulfill({ json: { at: NOW, jobs: 39_805, places } });
+      await route.fulfill({ json: { at: NOW, jobs: ALL, places } });
     } else {
       await route.fulfill({
         contentType: 'application/gzip',
