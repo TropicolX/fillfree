@@ -228,7 +228,14 @@ describe('a phone’s box that starts on a calling code', () => {
       expect([value, holdsValue(phone(value))]).toEqual([value, false]);
       expect(codeAlone(phone(value))).toBe(value.trim());
     }
-    expect(holdsValue(phone('+47', { label: 'Phone (with country code)' }))).toBe(false);
+    for (const label of [
+      'Phone (with country code)',
+      'Phone number, including the code',
+      'Telefonnummer mit Ländervorwahl',
+      'Numéro de téléphone (avec indicatif)',
+    ]) {
+      expect([label, holdsValue(phone('+47', { label }))]).toEqual([label, false]);
+    }
   });
 
   it('holds a number once it has more than the code', () => {
@@ -238,7 +245,18 @@ describe('a phone’s box that starts on a calling code', () => {
   });
 
   it('holds its answer where the code itself is what it asks for, or it’s no phone’s', () => {
-    expect(holdsValue(phone('+47', { label: 'Phone country code' }))).toBe(true);
+    for (const label of [
+      'Phone country code',
+      'Phone number country code',
+      'Country code for your phone number',
+      'Phone prefix',
+      'Ländervorwahl',
+      'Indicatif',
+      'Prefijo telefónico',
+      'Landskod',
+    ]) {
+      expect([label, holdsValue(phone('+47', { label }))]).toEqual([label, true]);
+    }
     const named = phone('+47', { limits: { autocomplete: 'section-1 tel-country-code' } });
     expect(holdsValue(named)).toBe(true);
     expect(holdsValue(field({ label: 'Tide', value: '+47' }))).toBe(true);
@@ -246,7 +264,10 @@ describe('a phone’s box that starts on a calling code', () => {
 
   it('takes a number with its country’s code, and none that leaves the country unsaid', () => {
     expect(fit(phone('+47'), '+44 7700 900123')).toMatchObject({ text: '+44 7700 900123' });
+    // As a resume often writes it.
+    expect(fit(phone('+47'), '(+44) 7700 900123')).toMatchObject({ text: '(+44) 7700 900123' });
     expect(fit(phone('+47'), '07700 900123')).toBeUndefined();
+    expect(fit(phone('+47'), '(07700) 900123')).toBeUndefined();
     // Nothing of the site's is in the way in an empty box.
     expect(fit(phone(''), '07700 900123')).toMatchObject({ text: '07700 900123' });
   });

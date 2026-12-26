@@ -121,6 +121,20 @@ export const isPlaceholder = (option: FieldOption) =>
   option.value === '' || asksToChoose(option.label);
 
 /**
+ * What a box for a calling code calls it, in the languages forms are often in: "Phone prefix",
+ * "Ländervorwahl", "Indicatif". One for a number that has the code in it says so before the word:
+ * "Phone (with country code)". Any other counts as the code's own box, which is left as it is.
+ */
+const A_CODE =
+  /\b(\w*(code|kode?|vorwahl|netnummer)|land(en)?nummer|prefix\w*|prefijo|prefisso|indicati\w+)\b/;
+const WITH_A_CODE = /\b(with|incl\w*|inkl\w*|mit|avec|con|com|med|met)\b/;
+const asksForACode = (label: string): boolean => {
+  const said = plain(label);
+  const at = said.search(A_CODE);
+  return at !== -1 && !WITH_A_CODE.test(said.slice(0, at));
+};
+
+/**
  * The country's calling code a phone's box holds and nothing else ("+47"), as a site with a list
  * of countries beside the box starts it: the number is still to come. Nothing for a box that asks
  * for the code itself.
@@ -129,7 +143,7 @@ export const codeAlone = ({ kind, label, value, limits }: Field): string | undef
   kind === 'tel' &&
   typeof value === 'string' &&
   /^\+\d{1,3}$/.test(value.trim()) &&
-  !(/\bcode\b/i.test(label) && !/\b(number|with|incl)/i.test(label)) &&
+  !asksForACode(label) &&
   limits.autocomplete?.includes('country-code') !== true
     ? value.trim()
     : undefined;
@@ -225,7 +239,7 @@ export function fit(field: Field, value: string): Fit | undefined {
   if (TEXT_KINDS.has(field.kind)) {
     // Where the box starts on a calling code, a number without one of its own would be read as
     // another country's: which country it's in is the person's to say.
-    if (codeAlone(field) !== undefined && !text.startsWith('+')) return undefined;
+    if (codeAlone(field) !== undefined && !/^\(?\s*\+\s*\d/.test(text)) return undefined;
     // A date goes in as the box's placeholder writes one, where it says.
     const written =
       field.limits.format === undefined ? undefined : asFormatted(text, field.limits.format);
