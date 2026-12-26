@@ -17,7 +17,7 @@ import { FIXTURE_ORIGIN } from './server';
  * `answerBoards`, and a live check lets them through.
  */
 export const BOARD_APIS =
-  /^https:\/\/(boards-api\.greenhouse\.io|api(\.eu)?\.lever\.co|api\.ashbyhq\.com|apply\.workable\.com\/api|[a-z0-9-]+\.recruitee\.com\/api|[a-z0-9.-]+\.teamtailor\.com\/jobs\.rss|[a-z0-9-]+\.jobs\.personio\.de\/xml)(?:[/?]|$)/;
+  /^https:\/\/(boards-api\.greenhouse\.io|api(\.eu)?\.lever\.co|api\.ashbyhq\.com|apply\.workable\.com\/api|[a-z0-9-]+\.recruitee\.com\/api|[a-z0-9.-]+\.teamtailor\.com\/jobs\.rss|[a-z0-9-]+\.jobs\.personio\.de\/xml|himalayas\.app\/jobs\/api)(?:[/?]|$)/;
 
 /**
  * The feed's other sources, which its refresh asks from the background every 20 minutes, the

@@ -70,6 +70,21 @@ it('“Open the listing” opens no panel, as there’s no form there to fill', 
   expect(openPanel).not.toHaveBeenCalled();
 });
 
+it.each<Job['application']>([{ state: 'unknown' }, { state: 'missing', at: 1 }])(
+  'one on Himalayas is applied to there by its own link, never looked for elsewhere, where it’s $state',
+  async (application) => {
+    const listing = 'https://himalayas.app/companies/practice/jobs/harbour-pilot?utm_source=api';
+    show({ source: 'himalayas', listing, application });
+    const apply = page.getByRole('link', { name: 'Apply on Himalayas: Harbour Pilot' });
+    await expect.element(apply).toHaveTextContent('Apply on Himalayas');
+    await expect.element(apply).toHaveAttribute('href', listing);
+    await expect.element(page.getByRole('button')).not.toBeInTheDocument();
+    await apply.click();
+    // A page with no form to fill.
+    expect(openPanel).not.toHaveBeenCalled();
+  },
+);
+
 it('opens no panel while it’s only looking for where to apply', async () => {
   const find = vi.fn(() => Promise.resolve());
   show({}, find);

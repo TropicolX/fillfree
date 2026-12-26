@@ -652,6 +652,25 @@ describe('the job board on the Jobs page', () => {
     expect(asked).toEqual([`${POSTING}1`]);
   });
 
+  it('opens one on Himalayas with its posting from there, applied to by its link', async () => {
+    await settings.set('boardPlaces', ['SE']);
+    employer = { board: 'himalayas', name: 'northwind', company: 'Northwind Freight' };
+    await kept(2000, { SE: [job('1')] });
+    const its = 'himalayas.app/jobs/api/companies/northwind/jobs/1';
+    postings.set(`https://${its}`, { job: { description: '<p>We sail every night.</p>' } });
+    show();
+    await open('Software Engineer 1');
+
+    await expect.element(page.getByText('We sail every night.')).toBeVisible();
+    expect(asked).toEqual([`https://${its}`]);
+    const listing = 'https://himalayas.app/companies/northwind/jobs/1?utm_source=api';
+    expect(await db.jobs.get('board|himalayas|northwind/1')).toMatchObject({ listing });
+    for (const name of ['Apply on Himalayas: Software Engineer 1', 'Himalayas (job board)']) {
+      await expect.element(page.getByRole('link', { name })).toHaveAttribute('href', listing);
+    }
+    await expect.element(page.getByRole('button', { name: /queue/ })).not.toBeInTheDocument();
+  });
+
   it('says its fit while its posting is asked for, and asks again where it can’t be had', async () => {
     await settings.set('boardPlaces', ['SE']);
     await kept(2000, { SE: [job('1')] });
@@ -668,7 +687,7 @@ describe('the job board on the Jobs page', () => {
       .toBeInTheDocument();
     answer?.();
     await expect
-      .element(page.getByText('fillfree couldn’t get the posting from the employer’s board.'))
+      .element(page.getByText('fillfree couldn’t get the posting from its board.'))
       .toBeVisible();
     await expectReportIt('E610', 'jobs');
 

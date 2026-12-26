@@ -116,11 +116,11 @@ describe('the board’s jobs on the Jobs page', () => {
   });
 
   it('go by the names the feed gives a job from the same board', async () => {
-    const employer: BoardEmployer = {
-      board: 'lever',
+    const employer = {
+      board: 'lever' as const,
       name: 'harbour',
       company: 'Harbour',
-      eu: true,
+      eu: true as const,
     };
     const [board] = listedOnBoard([fileOf([job('a-1')], employer)], []).jobs;
     const answer = [{ id: 'a-1', text: 'Software Engineer', categories: {}, hostedUrl: '' }];
@@ -130,6 +130,17 @@ describe('the board’s jobs on the Jobs page', () => {
       sourceId: board?.sourceId,
       listing: board?.listing,
     });
+  });
+
+  it('have their page on Himalayas where they’re from there, by its own link', () => {
+    const employer = { board: 'himalayas' as const, name: 'harbour', company: 'Harbour' };
+    expect(listedOnBoard([fileOf([job('route-engineer')], employer)], []).jobs).toMatchObject([
+      {
+        id: 'board|himalayas|harbour/route-engineer',
+        source: 'himalayas',
+        listing: 'https://himalayas.app/companies/harbour/jobs/route-engineer?utm_source=api',
+      },
+    ]);
   });
 
   it('say what each asks, from the file it’s in', () => {

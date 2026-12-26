@@ -98,8 +98,8 @@ export function BoardCard({
         <Asked id={title}>Where would you work?</Asked>
         <p className={styles['says']}>
           {index === undefined
-            ? 'Read from the employers’ own job boards.'
-            : `${figure(index.jobs)} open now, read from the employers’ own job boards.`}
+            ? 'From thousands of employers.'
+            : `${figure(index.jobs)} open now, from thousands of employers.`}
         </p>
       </div>
       {index === undefined ? (

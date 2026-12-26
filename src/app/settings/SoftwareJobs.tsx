@@ -31,7 +31,7 @@ export function SoftwareJobs({ board }: { board: Pick<JobBoard, 'now' | 'choose'
     <SettingsSection
       id="settings-software"
       title="Software jobs"
-      lead="Open jobs from thousands of employers’ own job boards, in the countries you’d work in. They’re matched to your profile in this browser, so your profile isn’t sent."
+      lead="Open jobs from thousands of employers, in the countries you’d work in. They’re matched to your profile in this browser, so your profile isn’t sent."
     >
       {now !== undefined && (
         <>

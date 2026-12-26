@@ -33,6 +33,7 @@ describe('where fillfree found a job, as a form asks it', () => {
       label: 'A job board',
     });
     expect(heardOn('remote-ok')?.words.en).toBe('Remote OK');
+    expect(heardOn('himalayas')?.words.en).toBe('Himalayas');
   });
 
   it('says nothing it can’t: an unknown source, or a list with no option that fits', () => {

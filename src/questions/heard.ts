@@ -89,6 +89,10 @@ const BY_SOURCE: Readonly<Record<string, Heard>> = {
     words: named('Remote OK'),
     options: [/\bremote ?ok\b/, ...JOB_BOARD, ...ONLINE],
   },
+  himalayas: {
+    words: named('Himalayas'),
+    options: [/\bhimalayas\b/, ...JOB_BOARD, ...ONLINE],
+  },
 };
 
 /** Where fillfree found a job from this source, or nothing for one it can't say. */

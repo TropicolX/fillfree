@@ -18,6 +18,16 @@ export function whereToApply(job: Job): string | undefined {
   return applicationOf(own) ?? job.listing;
 }
 
+/** The boards whose terms ask that their jobs are applied to by their own link, by each's `id`. */
+const BY_THEIR_LINK: ReadonlySet<string> = new Set(['himalayas']);
+
+/**
+ * Whether a job is applied to by its listing, on the board it was found on: its employer's page
+ * is never looked for, or given in the listing's place.
+ */
+export const appliedByListing = ({ source }: Pick<Job, 'source'>): boolean =>
+  BY_THEIR_LINK.has(source);
+
 /** No employer's board could be reached to look a job up: offline, or each one timed out. */
 export class BoardsUnreachable extends Error {
   override name = 'BoardsUnreachable';

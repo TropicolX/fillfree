@@ -138,6 +138,41 @@ test('the countries are named over the jobs, and changed there', async ({
   await expect(page.getByRole('button', { name: 'Sweden and Germany' })).toBeVisible();
 });
 
+test('a job on Himalayas opens with its posting, and is applied to there', async ({
+  context,
+  page,
+  extensionId,
+}) => {
+  const [first] = madeUp(1, 'Remote', { countries: ['SE'] });
+  const employer = { board: 'himalayas' as const, name: 'harbour', company: 'Harbour Ferries' };
+  const jobs = (first?.jobs ?? []).map((job) => ({ ...job, job: 'engineer', title: 'Engineer' }));
+  await hostBoard(context, { SE: [{ employer, jobs }] });
+  // As its API answers: for no other page, which only the site's leave gets past.
+  await context.route('https://himalayas.app/jobs/api/**', async (route) => {
+    const asked = new URL(route.request().url()).pathname;
+    await (asked === '/jobs/api/companies/harbour/jobs/engineer'
+      ? route.fulfill({ json: { job: { description: '<p>We sail every night.</p>' } } })
+      : route.fulfill({ status: 404, body: '' }));
+  });
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs`);
+  await putSetting(page, 'boardPlaces', ['SE']);
+  await page.reload();
+  const listing = 'https://himalayas.app/companies/harbour/jobs/engineer?utm_source=api';
+  const apply = page.getByRole('link', { name: 'Apply on Himalayas: Engineer' });
+  await expect(apply).toHaveAttribute('href', listing);
+
+  await page.getByRole('link', { name: 'Engineer', exact: true }).click();
+  await expect(page.getByText('We sail every night.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Himalayas (job board)' }).first()).toHaveAttribute(
+    'href',
+    listing,
+  );
+  await expect(apply.first()).toHaveAttribute('href', listing);
+  await page.mouse.move(0, 0);
+  await settled(page);
+  expect(await violations(page)).toEqual([]);
+});
+
 test('everywhere’s jobs come in one file, in place of the countries’', async ({
   context,
   page,
