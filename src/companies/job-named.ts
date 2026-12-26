@@ -29,6 +29,29 @@ export function jobNamed(title: string, names: readonly string[] = []): string {
   return job === '' ? whole : job;
 }
 
+/** Personio's words between a job and its company, in each language its pages can be in. */
+const JOBS_AT = [
+  'Jobs at',
+  'Jobs bei',
+  'Banen bij',
+  'Trabajos en',
+  'Treballs a',
+  'Empregos em',
+  'Postes à',
+  'Offerte di lavoro a',
+  'Posturi la',
+  'Jobb på',
+  'Jobber for',
+  'Job hos',
+  'Työpaikat –',
+  'Stanowiska w',
+  'Pracovní místa ve společnosti',
+  'Pracovné miesta v',
+  'Poslovi u',
+  'Állások',
+  'İş İlanları',
+];
+
 /**
  * How a board always writes its own page's title, and the company in it: "Job Application for
  * Harbour Pilot at Practice Studio", "Harbour Pilot @ Practice Studio". A company at the end is
@@ -40,7 +63,7 @@ const WRITTEN: Partial<Record<Board, RegExp>> = {
   ashby: /^.*\s@\s+(?<company>.+)$/,
   teamtailor: /^.+\s-\s+(?<company>.+)$/,
   // "Harbour Pilot | Jobs bei Practice Studio", or with no company, where its employer gave none.
-  personio: /^(?<named>.+)\s\|\sJobs\s(?:at|bei)\b\s*(?<company>.*)$/,
+  personio: new RegExp(`^(?<named>.+)\\s\\|\\s(?:${JOBS_AT.join('|')})(?:\\s+(?<company>.+))?$`),
   recruitee: /^(?<company>.+?)\s-\s/,
 };
 

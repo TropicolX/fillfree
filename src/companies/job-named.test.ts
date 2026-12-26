@@ -95,7 +95,7 @@ describe('the job and company an application is kept under, from its page’s ti
     expect(jobOfTitle('Officer at Sea', LEVER)).toEqual({ title: 'Officer at Sea' });
   });
 
-  it('are Personio’s, on a job’s page and its form’s, in either language of theirs', () => {
+  it('are Personio’s, on a job’s page and its form’s', () => {
     const PAGE = 'https://practice-studio.jobs.personio.de/job/2904417';
     const job = { title: 'Harbour Pilot | Night (m/w/d)', company: 'Studio Nord | Practice' };
     // Named another way than in its address, and with a bar of its own, as its job has.
@@ -110,6 +110,32 @@ describe('the job and company an application is kept under, from its page’s ti
     ).toEqual(job);
     // Where the employer gave its page no name.
     expect(jobOfTitle('Harbour Pilot | Jobs bei', PAGE)).toEqual({ title: 'Harbour Pilot' });
+  });
+
+  it.each([
+    'Banen bij Studio Nord',
+    'Trabajos en Studio Nord',
+    'Treballs a Studio Nord',
+    'Empregos em Studio Nord',
+    'Postes à Studio Nord',
+    'Offerte di lavoro a Studio Nord',
+    'Posturi la Studio Nord',
+    'Jobb på Studio Nord',
+    'Jobber for Studio Nord',
+    'Job hos Studio Nord',
+    'Työpaikat – Studio Nord',
+    'Stanowiska w Studio Nord',
+    'Pracovní místa ve společnosti Studio Nord',
+    'Pracovné miesta v Studio Nord',
+    'Poslovi u Studio Nord',
+    'Állások Studio Nord',
+    'İş İlanları Studio Nord',
+  ])('are Personio’s in each of its languages: %s', (after) => {
+    const page = 'https://practice-studio.jobs.personio.com/job/2904417';
+    expect(jobOfTitle(`Harbour Pilot | ${after}`, page)).toEqual({
+      title: 'Harbour Pilot',
+      company: 'Studio Nord',
+    });
   });
 
   it('are Teamtailor’s, the company after the last dash', () => {
