@@ -191,7 +191,8 @@ describe('what the agent may press, read', () => {
     /** Applications as pages draw them, with what's round each, and the button that sends it. */
     const applications: [string, string, string | undefined][] = [
       ['a form', `<form>${asked}${press(SEND)}</form>`, SEND],
-      ['no form', `<main>${asked}${press(SEND)}</main>`, undefined],
+      ['no form', `<main>${asked}${press(SEND)}</main>`, SEND],
+      ['a step in neither', `<main>${asked}${press('Next')}</main>`, 'Next'],
       ['a dialog', dialog(`${asked}${press(SEND)}`), SEND],
       [
         'another language',
@@ -209,9 +210,9 @@ describe('what the agent may press, read', () => {
       [
         'its button named to it',
         `<form id="own">${steps}</form><button form="own">${SEND}</button>${news}`,
-        undefined,
+        SEND,
       ],
-      ['its button loose', `<form>${steps}</form>${press(SEND)}${news}`, undefined],
+      ['its button loose', `<form>${steps}</form>${press(SEND)}${news}`, SEND],
       ['its button under it', dialog(`<form>${asked}</form><footer>${press(SEND)}</footer>`), SEND],
       ['a search above it', dialog(`${search}<form>${asked}</form>${press(SEND)}`), SEND],
       ['a search in it', dialog(`${search}${asked}${press(SEND)}`), SEND],
@@ -574,6 +575,381 @@ describe('the way on from a form, once every card is done (DESIGN 7)', () => {
     ).toBe('Submit application');
   });
 
+  it('is in no form where the application is in none, as Ashby’s and Workday’s are', () => {
+    const questions = `<div><label>Name <input></label></div><div><label>City <input></label></div>`;
+    const chat = `<div><label>Ask us <textarea></textarea></label><button>Send</button></div>`;
+    expect(
+      wayOnOf(
+        `<button>Submit your resume</button>
+        <main><div>${questions}</div><button>Submit application</button></main>${chat}
+        <footer><label>Email <input></label><button>Send me news</button></footer>`,
+      ),
+    ).toBe('Submit application');
+    // Even with its submit in a form of its own, under them.
+    expect(
+      wayOnOf(`<main>${questions}<form><button>Submit application</button></form></main>`),
+    ).toBe('Submit application');
+    // One question's own button that sends doesn't stand for the page's.
+    expect(
+      wayOnOf(
+        `<main><div><label>Phone <input></label><button>Send code</button></div>
+        ${questions}<button>Submit application</button></main>`,
+      ),
+    ).toBe('Submit application');
+    // A step of several, beside a form that isn't the application's.
+    expect(
+      wayOnOf(
+        `<form><label>Search <input></label><button>Go</button></form>
+        <main>${questions}<div><button>Back</button><button>Save and continue</button></div></main>`,
+      ),
+    ).toBe('Save and continue');
+    // However much more the site itself asks, in a search of its own or over the page.
+    const filters = `<label>Team <input></label><label>City <input></label><label>Tag <input></label>`;
+    for (const search of [`<form>${filters}<button>Go</button></form>`, `<nav>${filters}</nav>`]) {
+      expect(
+        wayOnOf(
+          `${search}<main>${questions}<button>Submit application</button></main>
+          <button>Send feedback</button>`,
+        ),
+      ).toBe('Submit application');
+    }
+    // The last step, which asks nothing: it's there to look over.
+    expect(wayOnOf(`<main><p>Review</p><button>Back</button><button>Submit</button></main>`)).toBe(
+      'Submit',
+    );
+    expect(
+      wayOnOf(`<main>${questions}<button disabled>Submit application</button></main>`),
+    ).toBeUndefined();
+    expect(wayOnOf(`<main>${questions}<button>Upload file</button></main>`)).toBeUndefined();
+  });
+
+  it('is the form’s where there’s one, though something beside it asks and sends too', () => {
+    expect(
+      wayOnOf(
+        `<form><label>Name <input></label><button type="button">Submit application</button></form>
+        <div><label>Ask us <textarea></textarea></label><button>Send</button></div>`,
+      ),
+    ).toBe('Submit application');
+  });
+
+  it('is the dialog’s where the application is in one, whatever the page behind it has', () => {
+    const questions = `<label>Name <input></label><label>City <input></label>`;
+    expect(
+      wayOnOf(
+        `<div role="dialog">${questions}<button>Submit application</button></div>
+        <div><label>Ask us <textarea></textarea></label><button>Send</button></div>`,
+      ),
+    ).toBe('Submit application');
+    // Nor a button on the page behind one that asks nothing more.
+    expect(
+      wayOnOf(
+        `<div role="dialog"><button>Submit application</button></div><button>Send feedback</button>`,
+      ),
+    ).toBe('Submit application');
+  });
+
+  it.each([
+    ['a button', `<button>Send feedback</button>`],
+    ['a chat', `<div><textarea aria-label="Ask us"></textarea><button>Send</button></div>`],
+    ['a newsletter', `<form><label>Email <input></label><button>Subscribe</button></form>`],
+    [
+      'the site’s newsletter in no form',
+      `<footer><label>Email <input></label><button>Send me news</button></footer>`,
+    ],
+    [
+      'the site’s search',
+      `<header><form role="search"><input aria-label="Search"><button>Go</button></form></header>`,
+    ],
+    [
+      'a notice of cookies',
+      `<div role="dialog">Cookies <label>Ads <input type="checkbox"></label>
+      <label>Maps <input type="checkbox"></label><button>Continue</button></div>`,
+    ],
+    [
+      'a notice with a form of its own',
+      `<dialog open><form method="dialog">Cookies <label>Ads <input type="checkbox"></label>
+      <label>Maps <input type="checkbox"></label><button>Submit choices</button></form></dialog>`,
+    ],
+    [
+      'a list of other jobs',
+      `<section><label>Place <input></label><button>Find</button><button>Apply</button></section>`,
+    ],
+    [
+      'a notice of cookies that’s closed',
+      `<div role="dialog" style="display: none">Cookies <label>Ads <input></label><label>Maps <input></label>
+      <label>Films <input></label><button>Save and continue</button></div>`,
+    ],
+  ])('is the application’s, not that of %s beside it', (_, beside) => {
+    const questions = `<div><label>Name <input></label></div><div><label>City <input></label></div>`;
+    const submit = `<button>Submit application</button>`;
+    for (const application of [
+      `<form>${questions}${submit}</form>`,
+      // Ashby's and Workday's, in no form.
+      `<main>${questions}${submit}</main>`,
+      // Its submit in a form of its own, under its questions.
+      `<main>${questions}<form>${submit}</form></main>`,
+      // The last step, which asks nothing: it's there to look over.
+      `<main><p>Review</p>${submit}</main>`,
+      `<div role="dialog">${questions}${submit}</div>`,
+    ]) {
+      expect(wayOnOf(application + beside), application).toBe('Submit application');
+      expect(wayOnOf(beside + application), application).toBe('Submit application');
+    }
+    const ticks = `<label>Radar <input type="checkbox"></label><label>Sonar <input type="checkbox"></label>`;
+    for (const step of [
+      `<main>${questions}<button>Next</button></main>`,
+      `<div role="dialog">${questions}<button>Next</button></div>`,
+      `<div role="dialog">${ticks}<button>Next</button></div>`,
+    ]) {
+      expect(wayOnOf(step + beside), step).toBe('Next');
+      expect(wayOnOf(beside + step), step).toBe('Next');
+    }
+  });
+
+  it('is the one that names the application, over a dialog’s or a form’s that says no such thing', () => {
+    const app = `<main><label>Name <input></label><button>Submit application</button></main>`;
+    const ask = (more = '') => `<label>Ask us <input></label>${more}`;
+    for (const beside of [
+      `<div role="dialog">${ask()}<button>Send</button></div>`,
+      `<div role="dialog">${ask('<label>Your email <input></label>')}<button>Send message</button></div>`,
+      `<form><button>Sign out</button></form>`,
+    ]) {
+      expect(wayOnOf(app + beside), beside).toBe('Submit application');
+      expect(wayOnOf(beside + app), beside).toBe('Submit application');
+    }
+    // Held back until it's done, it's still the one: never the other for want of it.
+    expect(
+      wayOnOf(
+        `<div role="dialog">${ask()}<button>Send</button></div><button disabled>Submit application</button>`,
+      ),
+    ).toBeUndefined();
+    // Never one that names it and doesn't send it, though it's a button of its form.
+    document.body.replaceChildren();
+    expect(
+      wayOnOf(
+        `<form id="own"><label>Name <input></label></form>
+        <button form="own">Submit application</button><button form="own">Save application</button>`,
+      ),
+    ).toBe('Submit application');
+    // Even in the page's own footer, stuck to the window's foot.
+    expect(
+      wayOnOf(
+        `<main><label>Name <input></label></main><footer><button>Submit application</button></footer>`,
+      ),
+    ).toBe('Submit application');
+  });
+
+  it('is never one that says more than that it sends the application', () => {
+    const asked = `<label>Name <input></label><label>City <input></label>`;
+    for (const more of [
+      'How do I submit my application?',
+      'Submit a general application',
+      'Submit another application',
+      'Submit application for another job',
+      'Finish application later',
+      'Send us your application questions',
+    ]) {
+      const button = `<button>${more}</button>`;
+      expect(wayOnOf(`<form>${asked}<button>Send</button></form>${button}`), more).toBe('Send');
+      expect(wayOnOf(`<main>${asked}<button>Submit application</button></main>${button}`)).toBe(
+        'Submit application',
+      );
+      expect(wayOnOf(`<main>${asked}${button}</main>`), more).toBeUndefined();
+    }
+    const chat = `<div role="dialog"><textarea aria-label="Ask us"></textarea><button>Send</button></div>`;
+    for (const words of [
+      'Submit your application',
+      'Send application',
+      'Send in my application',
+      'Finish the application',
+      'Complete this application',
+      'Submit job application',
+      'Submit Application →',
+    ])
+      expect(wayOnOf(`${chat}<main>${asked}<button>${words}</button></main>`)).toBe(words);
+  });
+
+  it('is nothing where an “Apply” may be the one, never a “Next” or a “Continue” elsewhere on the page', () => {
+    const asked = `<label>Name <input></label><label>City <input></label>`;
+    for (const words of ['Apply', 'Apply now', 'Click to apply'])
+      for (const beside of [
+        `<section><p>Jobs like it</p><button>Next</button></section>`,
+        `<div>We use cookies<button>Continue</button></div>`,
+        `<button>Submit</button>`,
+      ]) {
+        const application = `<main>${asked}<button>${words}</button></main>`;
+        expect(wayOnOf(application + beside), words).toBeUndefined();
+        expect(wayOnOf(beside + application), words).toBeUndefined();
+        expect(wayOnOf(application), words).toBeUndefined();
+      }
+    // One that goes with a question of its own, as a list of jobs' filter has, isn't it.
+    const filter = `<section><label>Place <input></label><button>Apply</button></section>`;
+    expect(wayOnOf(`<main>${asked}<button>Next</button></main>${filter}`)).toBe('Next');
+    // Nor is the site's own.
+    const site = `<header><button>Apply</button></header>`;
+    expect(wayOnOf(`${site}<main>${asked}<button>Next</button></main>`)).toBe('Next');
+  });
+
+  it('is never on the page behind a dialog that asks something, whatever the dialog’s own says', () => {
+    const asked = `<label>Name <input></label><label>City <input></label>`;
+    const behind = `<main><ul><li>Fleet Planner</li></ul><button>Next</button></main>`;
+    for (const words of ['Save & continue', 'Continue to review', 'Next →', 'Weiter'])
+      for (const over of [
+        `<div role="dialog">${asked}<button>${words}</button></div>`,
+        `<dialog open>${asked}<button>${words}</button></dialog>`,
+      ]) {
+        expect(wayOnOf(behind + over), words).toBeUndefined();
+        expect(wayOnOf(over + behind), words).toBeUndefined();
+      }
+    // A notice of cookies asks nothing of the application's, and nor does a closed dialog.
+    const ticks = `<label>Ads <input type="checkbox"></label><label>Maps <input type="checkbox"></label>`;
+    for (const over of [
+      `<div role="dialog">Cookies ${ticks}<button>OK</button></div>`,
+      `<div role="dialog" style="display: none">${asked}<button>OK</button></div>`,
+      `<div role="dialog"><p>Welcome</p><button>OK</button></div>`,
+    ])
+      expect(wayOnOf(`<main>${asked}<button>Next</button></main>${over}`), over).toBe('Next');
+  });
+
+  it('is found beside a tick or a field no one sees, as a submit is often drawn', () => {
+    const asked = `<div><label>Name <input></label></div><div><label>City <input></label></div>`;
+    const agree = `<label><input type="checkbox"> I agree</label>`;
+    for (const beside of [
+      agree,
+      `${agree}<label><input type="checkbox"> Write to me</label>`,
+      `<textarea name="check" style="display: none"></textarea>`,
+      `<input name="site" style="display: none">`,
+    ]) {
+      const foot = `<div>${beside}<button>Submit</button></div>`;
+      expect(wayOnOf(`<main>${asked}${foot}</main>`), beside).toBe('Submit');
+      // One question, and all it asks beside it.
+      expect(wayOnOf(`<main><label>Why us? <input></label>${foot}</main>`), beside).toBe('Submit');
+    }
+    // A newsletter's own stays its own beside an application of nothing but ticks.
+    expect(
+      wayOnOf(
+        `<main><p>${agree}</p><p>${agree}</p><button>Weiter</button></main>
+        <aside><label>Email <input></label><button>Submit</button></aside>`,
+      ),
+    ).toBeUndefined();
+    // What a notice of cookies asks is no more that the page asks.
+    expect(
+      wayOnOf(
+        `<main><div><label>Why us? <input></label><button>Submit</button></div></main>
+        <div role="dialog">Cookies ${agree}${agree}<button>Save choices</button></div>`,
+      ),
+    ).toBe('Submit');
+  });
+
+  it('is the one named to the form from outside it, whatever it says', () => {
+    // Each on a page of its own, as the button finds its form by its ID.
+    const named = (own: string, beside = '') => {
+      document.body.replaceChildren();
+      return wayOnOf(
+        `<form id="own"><label>Name <input></label><label>City <input></label></form>${own}${beside}`,
+      );
+    };
+    for (const words of ['Submit', 'Apply', 'Finish', 'Next', 'Apply now', 'Bewerben'])
+      expect(named(`<button form="own">${words}</button>`), words).toBe(words);
+    // Beside another of the form's, the one that says it sends.
+    for (const words of ['Submit', 'Apply', 'Finish', 'Complete'])
+      expect(
+        named(`<button form="own">${words}</button><button form="own">Save draft</button>`),
+        words,
+      ).toBe(words);
+    for (const words of ['Next', 'Continue', 'Save and continue'])
+      for (const beside of ['Save draft', 'Save for later', 'Back'])
+        expect(
+          named(`<button form="own">${words}</button><button form="own">${beside}</button>`),
+          `${words}, ${beside}`,
+        ).toBe(words);
+    expect(named(`<button form="own">Submit</button><button form="own">Next</button>`)).toBe(
+      'Submit',
+    );
+    expect(
+      named(`<button form="own">Bewerben</button><button form="own">Speichern</button>`),
+    ).toBeUndefined();
+    // Beside one that's loose, and one that isn't named to it is never it.
+    expect(named(`<button form="own">Submit</button>`, `<button>Next</button>`)).toBe('Submit');
+    expect(named('', `<button>Submit</button>`)).toBeUndefined();
+  });
+
+  it('is the page’s only “Submit”, whatever search of its own the site has', () => {
+    const search = `<form role="search"><input aria-label="Search"><button>Go</button></form>`;
+    const review = `<main><p>Look it over</p><button>Submit</button></main>`;
+    expect(wayOnOf(`<header>${search}</header>${review}`)).toBe('Submit');
+    expect(wayOnOf(`${search}${review}`)).toBe('Submit');
+    expect(wayOnOf(`${review}<footer>${search}</footer>`)).toBe('Submit');
+    // With no other on the page, the site's is as it was.
+    expect(wayOnOf(`<header>${search}</header><main><p>Look it over</p></main>`)).toBe('Go');
+    // One the site's isn't, though it asks nothing, may be the application's.
+    expect(wayOnOf(`<header>${search}</header><form><button>Senden</button></form>${review}`)).toBe(
+      'Senden',
+    );
+  });
+
+  it('is the form’s or the dialog’s as before, with one in neither that doesn’t name the application, or beside one that says it sends', () => {
+    const asked = `<label>Name <input></label>`;
+    for (const words of ['Send', 'Apply', 'Submit', 'Finish', 'Complete', 'Send your application'])
+      for (const loose of ['Submit', 'Next', 'Submit feedback', 'Start an application'])
+        expect(
+          wayOnOf(
+            `<div role="dialog">${asked}<button>${words}</button></div><button>${loose}</button>`,
+          ),
+          `${words}, ${loose}`,
+        ).toBe(words);
+    for (const words of ['Apply', 'Submit', 'Finish', 'Complete', 'Next', 'Send your application'])
+      expect(
+        wayOnOf(
+          `<div role="dialog">${asked}<button>${words}</button></div><button>Submit application</button>`,
+        ),
+        words,
+      ).toBe(words);
+  });
+
+  it('is one in no form that says only “Submit” or “Next” where there’s just the one', () => {
+    const asked = `<label>Name <input></label><label>City <input></label>`;
+    for (const words of ['Submit', 'Finish', 'Complete', 'Next', 'Continue', 'Save and continue']) {
+      const button = `<button>${words}</button>`;
+      expect(wayOnOf(`<main>${asked}${button}</main>`), words).toBe(words);
+      expect(wayOnOf(`<main><p>Look it over</p>${button}</main>`), words).toBe(words);
+      // One question and its button, all the page asks.
+      const one = `<div><label>Why us? <input></label>${button}</div>`;
+      expect(wayOnOf(`<main>${one}</main>`), words).toBe(words);
+      expect(
+        wayOnOf(`<main>${one}</main><footer><label>Email <input></label></footer>`),
+        words,
+      ).toBe(words);
+      // A page of other jobs has its own, and a newsletter's or a code's goes with its question.
+      expect(wayOnOf(`<main>${asked}${button}</main>${button}`), words).toBeUndefined();
+      for (const own of [button, `<p>${button}</p>`]) {
+        const code = `<div><label>Code <input></label>${own}</div>`;
+        expect(wayOnOf(`<main>${asked}</main>${code}`), words).toBeUndefined();
+      }
+      expect(wayOnOf(`<main>${asked}</main><footer>${button}</footer>`), words).toBeUndefined();
+      // Nor where a form's asked, whose own button says nothing fillfree knows.
+      const form = `<form>${asked}<button type="button">Weiter</button></form>`;
+      expect(wayOnOf(form + button), words).toBeUndefined();
+    }
+    for (const words of ['Submit feedback', 'Preview, then submit', 'Send', 'Apply', 'Next jobs'])
+      expect(wayOnOf(`<main>${asked}<button>${words}</button></main>`), words).toBeUndefined();
+    // Hidden questions don't count as more that the page asks.
+    expect(
+      wayOnOf(
+        `<main><div><label>Why us? <input></label><button>Submit</button></div>
+        <div style="display: none">${asked}</div></main>`,
+      ),
+    ).toBe('Submit');
+  });
+
+  it('is found in the shadow root its questions are in too', () => {
+    const root = page('<div></div><button>Send feedback</button>');
+    const shadow = root.querySelector('div')?.attachShadow({ mode: 'open' });
+    if (shadow === undefined) throw new Error('No shadow root');
+    shadow.innerHTML = `<label>Name <input></label><button>Submit application</button>`;
+    expect(wayOn(root, new ElementIds())?.label).toBe('Submit application');
+  });
+
   it('is nothing where the submit is held back, even with a next step or a send word by it', () => {
     expect(
       wayOnOf(
@@ -587,6 +963,13 @@ describe('the way on from a form, once every card is done (DESIGN 7)', () => {
       ),
     ).toBeUndefined();
     expect(wayOnOf(`<form><button type="button">Back</button></form>`)).toBeUndefined();
+    expect(wayOnOf(`<form><button type="button" disabled>Next</button></form>`)).toBeUndefined();
+    // Of two that go on, the last, as a form's submit is.
+    expect(
+      wayOnOf(
+        `<form><button type="button">Review</button><button type="button">Next</button></form>`,
+      ),
+    ).toBe('Next');
   });
 });
 

@@ -282,28 +282,97 @@ export function actionsOf(root: Document | Element, ids: ElementIds): PageAction
   });
 }
 
+/** A button that sends or goes on, as it's read and as it's on the page. */
+interface Way {
+  action: PageAction;
+  element: Element;
+}
+
+const isHeld = ({ element }: Way) => around(element, IN_THE_FORM) !== null;
+const goesOn = ({ action }: Way) => A_STEP_ON.test(action.label);
+const applies = ({ action }: Way) => APPLIES.test(action.label);
+/**
+ * Whether all it says is that it sends the application, as nothing beside one does. A help page's
+ * "How do I submit my application?" and another job's "Submit a general application" say more.
+ */
+const namesIt = ({ action }: Way) =>
+  /^(submit|send( in)?|finish|complete)( (my|your|the|this))?( job)? application\W*$/i.test(
+    action.label,
+  );
+/** Whether it says more than a message's "Send", or a newsletter's "Subscribe". */
+const tells = (way: Way) =>
+  goesOn(way) || /\b(submit|finish|complete|apply|application)\b/i.test(way.action.label);
+
+/**
+ * Whether a button goes with one question, as a newsletter's or a code's does, where the page asks
+ * more. A tick beside it doesn't count, as a submit is often drawn beside the one that agrees.
+ */
+function goesWithOne(element: Element, asked: readonly Element[]): boolean {
+  let box = element.parentElement;
+  for (let up = 0; up < BOX_UP && box !== null; up += 1, box = box.parentElement) {
+    const inBox = new Set(rendered(box));
+    const its = asked.filter((control) => inBox.has(control));
+    const written = its.filter((control) => !isTick(control)).length;
+    if (written > 0) return written === 1 && its.length < asked.length;
+  }
+  return false;
+}
+
+/**
+ * The buttons of an application that's in no form, as Ashby's and Workday's are, or named to its
+ * form from outside it, where none in one says it's an application's. One that says it sends an
+ * application is known by that alone. One that says only "Submit" or "Next" is known where the
+ * page has no form or dialog it could be in, the site's own aside, and no other that says so, as a
+ * list of jobs has a "Next" too. "Apply" counts as another, as it may be the submit or open a form.
+ */
+function inNoForm(root: Document | Element, ways: readonly Way[]): readonly Way[] {
+  const named = ways.filter(namesIt);
+  if (named.length > 0) return named;
+  if (ways.some((way) => isHeld(way) && !inTheSites(way.element))) return [];
+  const elements = [...rendered(root instanceof Document ? root.documentElement : root)];
+  const isNoticed = noticesOn(elements);
+  const form = applicationsForm(elements, isNoticed);
+  const onlySends = ({ action }: Way) => /^(submit|finish|complete|apply)$/i.test(action.label);
+  if (form !== null && !inTheSites(form)) {
+    const its = ways.filter(({ element }) => (element as HTMLButtonElement).form === form);
+    return its.length === 1 ? its : its.filter((way) => onlySends(way) || goesOn(way));
+  }
+  const asked = elements.filter(
+    (each) => isControl(each) && !isNoticed(each) && !inTheSites(each) && shown(each),
+  );
+  // An application in a dialog has its button there, though its words aren't ones fillfree knows.
+  if (asked.some((each) => around(each, OVER_THE_PAGE) !== null)) return [];
+  const only = ways.filter((way) => {
+    if (!goesOn(way) && !onlySends(way) && !applies(way)) return false;
+    return !inTheSites(way.element) && !goesWithOne(way.element, asked);
+  });
+  return only.length === 1 && !only.some(applies) ? only : [];
+}
+
 /**
  * The way on from a form once the person has done all fillfree asked (DESIGN 7, "The way on, once
  * every card is done"): its submit, or on a form with none, the button to its next step. Read
  * narrow, where `submits` is read wide: only a button in the form or a dialog, one that sends its
- * form before one that only says so, and of those the last, as a form's submit is at its end. A
+ * form before one that only says so, and of those the last, as a form's submit is at its end. Where
+ * none of those says it's an application's, one in no form that does comes first (`inNoForm`). A
  * submit held back until the form is done isn't it, and nor is anything else then. Never one of
  * a form beside it, or a notice's (`apart`).
  */
 export function wayOn(root: Document | Element, ids: ElementIds): PageAction | undefined {
-  const inForm = actionsOf(root, ids).filter((action) => {
+  const ways = actionsOf(root, ids).flatMap((action): Way[] => {
     const element = ids.elementOf(action.id);
-    if (action.role !== 'button' || action.apart === true || element === undefined) return false;
-    return around(element, IN_THE_FORM) !== null;
+    if (action.role !== 'button' || action.apart === true || element === undefined) return [];
+    const way = { action, element };
+    return action.submits || goesOn(way) || applies(way) ? [way] : [];
   });
-  const sends = inForm.filter((action) => action.submits);
-  const own = sends.filter((action) => {
-    const element = ids.elementOf(action.id);
-    return element !== undefined && sendsItsForm(element);
-  });
+  const held = ways.filter(isHeld);
+  const loose = held.some(tells) ? [] : inNoForm(root, ways);
+  const its = loose.length > 0 ? loose : held;
+  const sends = its.filter(({ action }) => action.submits);
+  const own = sends.filter(({ element }) => sendsItsForm(element));
   const last = (own.length > 0 ? own : sends).at(-1);
-  if (last !== undefined) return last.locked ? undefined : last;
-  return inForm.findLast((action) => !action.locked && A_STEP_ON.test(action.label));
+  if (last !== undefined) return last.action.locked ? undefined : last.action;
+  return its.findLast(({ action }) => !action.locked)?.action;
 }
 
 /** Where a press can land: a button or a link, or something inside one. */
