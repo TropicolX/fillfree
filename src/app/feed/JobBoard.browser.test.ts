@@ -5,7 +5,6 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { ShownAt } from '../../errors/Failure';
-import { DOT } from '../../lib/text';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import { packed } from '../../job-board/file';
 import type { BoardJob, EmployerJobs } from '../../job-board/job';
@@ -346,7 +345,7 @@ describe('the job board on the Jobs page', () => {
     expect(location.hash).toBe('#/jobs?moving=either&order=newest');
   });
 
-  it('says on a row and its page what its posting does of a visa and moving, after where it is', async () => {
+  it('says on a row and its page what its posting does of a visa and moving, checked where it offers any', async () => {
     await settings.set('boardPlaces', ['SE', 'DE']);
     await settings.set('workIn', ['SE']);
     const inKiel = { places: ['Kiel'], countries: ['DE'] };
@@ -357,15 +356,19 @@ describe('the job board on the Jobs page', () => {
     history.replaceState(null, '', '#/jobs?order=newest');
     show();
 
-    const who = (at: number) => row(at).getByText('Northwind Freight').element().closest('p');
     await expect.element(row(3)).toBeVisible();
-    expect([0, 1, 2, 3].map((at) => who(at)?.textContent)).toEqual([
-      `Northwind Freight${DOT}Ystad, Sweden${DOT}Sponsors a visa, helps with moving${DOT}via Lever`,
-      // They can work in Sweden, so it's no matter to them; its own page says it.
-      `Northwind Freight${DOT}Ystad, Sweden${DOT}via Lever`,
-      `Northwind Freight${DOT}Kiel${DOT}Doesn’t sponsor a visa${DOT}via Lever`,
-      `Northwind Freight${DOT}Kiel${DOT}via Lever`,
+    const said = (at: number) => row(at).getByText(/visa/).elements();
+    const check = (at: number) => said(at)[0]?.querySelector('svg');
+    expect(said(0).map(({ textContent }) => textContent)).toEqual([
+      'Sponsors a visa, helps with moving',
     ]);
+    expect(check(0)).not.toBeNull();
+    // They can work in Sweden, so it's no matter to them; its own page says it.
+    expect(said(1)).toEqual([]);
+    expect(said(2).map(({ textContent }) => textContent)).toEqual(['Doesn’t sponsor a visa']);
+    expect(check(2)).toBeNull();
+    expect(said(3)).toEqual([]);
+
     await open('Software Engineer 2');
     await expect
       .element(page.getByRole('article').getByText(/Doesn’t sponsor a visa/))
