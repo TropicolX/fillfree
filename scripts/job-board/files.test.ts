@@ -86,6 +86,24 @@ describe('the board’s files', () => {
     expect(jobsOf('unsaid')).toEqual([['Northwind Freight', '2']]);
   });
 
+  it('have a job whose list names no country in its town’s, where the folder has the towns', () => {
+    const jobs = [
+      job('1', { places: ['Kelpwick'] }),
+      job('2', { places: ['Kelpwick'], countries: ['SE'] }),
+      job('3', { places: ['Remote, Kelpwick'], regions: ['EU'] }),
+      job('4', { places: ['Head Office'] }),
+    ];
+    filesOf(jobs);
+    expect(jobsOf('unsaid')).toHaveLength(2);
+
+    writeFileSync(join(folder, 'gazetteer.json'), '{"readAt":0,"names":{"DE":["kelpwick"]}}');
+    filesOf(jobs);
+    expect(jobsOf('DE')).toEqual([['Northwind Freight', '1']]);
+    expect(jobsOf('SE')).toEqual([['Northwind Freight', '2']]);
+    expect(jobsOf('EU')).toEqual([['Northwind Freight', '3']]);
+    expect(jobsOf('unsaid')).toEqual([['Northwind Freight', '4']]);
+  });
+
   it('have every job once in the one for everywhere, whose changes are kept beside it too', () => {
     const was = many(200);
     filesOf([job('1', { countries: ['SE', 'GB'], regions: ['EU'] }), job('2'), ...was]);

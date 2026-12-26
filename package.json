@@ -37,6 +37,7 @@
     "jobs:check": "node --experimental-strip-types --disable-warning=ExperimentalWarning --import ./scripts/job-board/resolve.ts scripts/job-board/check.ts",
     "jobs:files": "node --experimental-strip-types --disable-warning=ExperimentalWarning --import ./scripts/job-board/resolve.ts scripts/job-board/files.ts",
     "jobs:registers": "node --experimental-strip-types --disable-warning=ExperimentalWarning --import ./scripts/job-board/resolve.ts scripts/job-board/registers.ts",
+    "jobs:towns": "node --experimental-strip-types --disable-warning=ExperimentalWarning --import ./scripts/job-board/resolve.ts scripts/job-board/gazetteer.ts",
     "jobs:collect": "node --experimental-strip-types --disable-warning=ExperimentalWarning --import ./scripts/job-board/resolve.ts scripts/job-board/run.ts",
     "ci:memory": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/ci/memory.ts",
     "notices": "wxt build && wxt build -b edge && wxt build -b firefox && node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/notices/notices.ts"

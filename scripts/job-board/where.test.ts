@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { whereIn } from './where';
+import { countriesByTown, whereIn } from './where';
 
 const countries = (words: string) => whereIn(words).countries;
 
@@ -154,4 +154,27 @@ describe('whereIn', () => {
       expect(countries(words)).toEqual([]);
     },
   );
+});
+
+describe('countriesByTown', () => {
+  const TOWNS: Record<string, string> = { Kelpwick: 'DE', Harbourside: 'DE', Fjordvik: 'NO' };
+  const countryOf = (town: string) => TOWNS[town];
+
+  it.each([
+    [['Kelpwick'], ['DE']],
+    [['Kelpwick - Harbourside'], ['DE']],
+    [['Fjordvik (Quay 4)'], ['NO']],
+    [['12345 Kelpwick HQ'], ['DE']],
+    [['Remote / Fjordvik'], ['NO']],
+    [
+      ['Kelpwick', 'Fjordvik', 'Harbourside'],
+      ['DE', 'NO'],
+    ],
+    // One place is in one country: its first town's.
+    [['Kelpwick, Fjordvik'], ['DE']],
+    [['Head Office', 'Remote'], []],
+    [[], []],
+  ])('gives each place its first town’s: %j', (places, expected) => {
+    expect(countriesByTown(places, countryOf)).toEqual(expected);
+  });
 });

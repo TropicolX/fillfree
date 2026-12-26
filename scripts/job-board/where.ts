@@ -92,15 +92,19 @@ function countriesNamed(part: string): string[] {
   return countriesIn(part).filter((code) => code !== 'EU');
 }
 
-/** The countries one place names, and where it names none, those of its towns. */
-function countriesOf(place: string): string[] {
-  const parts = place
+/** A place's parts by their names, without a number or what isn't one: "Remote - Oslo" is Oslo. */
+const partsOf = (place: string): string[] =>
+  place
     .split(BETWEEN_PARTS)
     .map((part) => part.replace(NUMBERED, ' ').replace(AROUND, ' ').replace(SMALL, ' '))
     .map((part) => part.replace(/\s+/g, ' ').replace(/^[\s.-]+|[\s-]+$/g, ''))
     // "Boston MA", "Northern VA".
     .flatMap((part) => (namesState(part.slice(-2)) ? part.split(/ (?=[A-Z]{2}$)/) : [part]))
     .filter((part) => part !== '');
+
+/** The countries one place names, and where it names none, those of its towns. */
+function countriesOf(place: string): string[] {
+  const parts = partsOf(place);
   const named = parts.flatMap((part, index) => {
     const state = countryByState(part, parts[index - 1]);
     // A state's or a country's name can be a town's: "Lebanon, PA", "Victoria, Texas".
@@ -150,3 +154,23 @@ export function whereIn(words: string): Where {
       .some((place) => REMOTE.test(place) && !NOT_REMOTE.test(place)),
   };
 }
+
+/**
+ * The countries of a job whose places name none a reader of them knows (`whereIn`), by its towns:
+ * the first in each place that `countryOf` has. "Bochum - Wattenscheid" is in Germany.
+ */
+export const countriesByTown = (
+  places: readonly string[],
+  countryOf: (town: string) => string | undefined,
+): string[] => {
+  const each = places.flatMap((words) => words.split(BETWEEN_PLACES));
+  return [
+    ...new Set(
+      each.flatMap((place) =>
+        partsOf(place)
+          .flatMap((part) => countryOf(part) ?? [])
+          .slice(0, 1),
+      ),
+    ),
+  ];
+};

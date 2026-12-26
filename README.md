@@ -33,3 +33,7 @@ Who’s licensed to sponsor a visa, on the job board, is from two public registe
 public sector information licensed under the
 [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/),
 and the Netherlands’ is published by the Immigration and Naturalisation Service (IND).
+
+Which country a town is in, on the job board, is from [GeoNames](https://www.geonames.org/), licensed
+under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Only towns’
+names are kept, and only those that mean one country.
