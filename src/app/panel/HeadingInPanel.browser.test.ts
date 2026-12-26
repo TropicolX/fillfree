@@ -50,18 +50,21 @@ function agentReady() {
 }
 
 /** The side panel at its narrowest, 320px, beside the form, its company known or not. */
-async function beside(company: string | undefined) {
+async function beside(
+  company: string | undefined,
+  { title = PAGE_TITLE, address = ADDRESS }: { title?: string; address?: string } = {},
+) {
   const form = [field('e1', 'First name')];
   const made = panel(form);
   made.world.beside = {
     is: 'application',
     tabId: 7,
     frame: 'board',
-    title: PAGE_TITLE,
+    title,
     fields: form,
-    address: ADDRESS,
+    address,
   };
-  if (company !== undefined) made.world.companies[ADDRESS] = { name: company, names: [company] };
+  if (company !== undefined) made.world.companies[address] = { name: company, names: [company] };
   const { agent, applied } = agentReady();
   const host = document.createElement('div');
   host.style.width = '320px';
@@ -96,6 +99,15 @@ describe('the job heading in the side panel', () => {
     await expect.element(heading()).toBeVisible();
     expect(heading().element().textContent).toBe('Harbour Pilot at Practice Studio');
     await expect.element(page.getByText('On this page', { exact: true })).toBeVisible();
+  });
+
+  it('names the job without what its board writes around it, the company known by another name', async () => {
+    await beside('Practice Studio Hamburg', {
+      title: 'Harbour Pilot | Jobs bei Practice Studio',
+      address: 'https://practice.jobs.personio.de/job/2904417/apply',
+    });
+    await expect.element(heading()).toBeVisible();
+    expect(heading().element().textContent).toBe('Harbour Pilot');
   });
 
   it('gives the agent the company and the job, for its heading as it applies', async () => {

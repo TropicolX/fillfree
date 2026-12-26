@@ -19,7 +19,7 @@ import { offering, type Typed } from './offering';
 import { placing } from './places';
 import { noteKeptFills } from './kept-fills';
 import { matching, type Matched } from './matching';
-import { jobNamed } from '../../companies/job-named';
+import { jobOfTitle } from '../../companies/job-named';
 import { proposedOf } from './proposed';
 import type { Applying, NoAiHere, PanelServices, Seen, ToldHere } from './seen';
 import type { NoAiChoice } from '../../companies/no-ai-choice';
@@ -662,7 +662,7 @@ export function createApplication({
           tabId,
           frame,
           title,
-          job: jobNamed(title, company?.names),
+          job: jobOfTitle(title, address ?? '', company?.names).title,
           ...(address === undefined ? {} : { site: siteNamed(address), address }),
           steps,
           ...(looksAgain && address !== undefined && formAt(address)

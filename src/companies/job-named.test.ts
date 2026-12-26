@@ -95,6 +95,115 @@ describe('the job and company an application is kept under, from its page’s ti
     expect(jobOfTitle('Officer at Sea', LEVER)).toEqual({ title: 'Officer at Sea' });
   });
 
+  it('are Personio’s, on a job’s page and its form’s', () => {
+    const PAGE = 'https://practice-studio.jobs.personio.de/job/2904417';
+    const job = { title: 'Harbour Pilot | Night (m/w/d)', company: 'Studio Nord | Practice' };
+    // Named another way than in its address, and with a bar of its own, as its job has.
+    expect(
+      jobOfTitle('Harbour Pilot | Night (m/w/d) | Jobs at Studio Nord | Practice', PAGE),
+    ).toEqual(job);
+    expect(
+      jobOfTitle(
+        'Harbour Pilot | Night (m/w/d) | Jobs bei Studio Nord | Practice',
+        `${PAGE}/apply`,
+      ),
+    ).toEqual(job);
+    // Where the employer gave its page no name.
+    expect(jobOfTitle('Harbour Pilot | Jobs bei', PAGE)).toEqual({ title: 'Harbour Pilot' });
+  });
+
+  it.each([
+    'Banen bij Studio Nord',
+    'Trabajos en Studio Nord',
+    'Treballs a Studio Nord',
+    'Empregos em Studio Nord',
+    'Postes à Studio Nord',
+    'Offerte di lavoro a Studio Nord',
+    'Posturi la Studio Nord',
+    'Jobb på Studio Nord',
+    'Jobber for Studio Nord',
+    'Job hos Studio Nord',
+    'Työpaikat – Studio Nord',
+    'Stanowiska w Studio Nord',
+    'Pracovní místa ve společnosti Studio Nord',
+    'Pracovné miesta v Studio Nord',
+    'Poslovi u Studio Nord',
+    'Állások Studio Nord',
+    'İş İlanları Studio Nord',
+  ])('are Personio’s in each of its languages: %s', (after) => {
+    const page = 'https://practice-studio.jobs.personio.com/job/2904417';
+    expect(jobOfTitle(`Harbour Pilot | ${after}`, page)).toEqual({
+      title: 'Harbour Pilot',
+      company: 'Studio Nord',
+    });
+  });
+
+  it('are Teamtailor’s, the company after the last dash', () => {
+    expect(
+      jobOfTitle(
+        'Harbour Pilot - Night - Studio Nord',
+        'https://practice-studio.teamtailor.com/jobs/4417702-harbour-pilot/applications/new',
+      ),
+    ).toEqual({ title: 'Harbour Pilot - Night', company: 'Studio Nord' });
+  });
+
+  it('are Recruitee’s, its form’s without the word for it in the page’s language', () => {
+    const job = { title: 'Harbour Pilot - Night', company: 'Studio Nord' };
+    const page = 'https://practice-studio.recruitee.com/o/harbour-pilot';
+    expect(jobOfTitle('Studio Nord - Harbour Pilot - Night', page)).toEqual(job);
+    for (const word of ['Application', 'Bewerbung', 'Candidatar-se']) {
+      expect(jobOfTitle(`Studio Nord - Harbour Pilot - Night - ${word}`, `${page}/c/new`)).toEqual(
+        job,
+      );
+    }
+    // On a site of the employer's own, in a language of the page's.
+    for (const form of ['/o/harbour-pilot/c/new?source=board', '/l/en/o/harbour-pilot/c/new/']) {
+      expect(
+        jobOfTitle(
+          'Studio Nord - Harbour Pilot - Night - Application',
+          `https://careers.studio-nord.example${form}`,
+        ),
+      ).toEqual(job);
+    }
+    // Its own company's name whole, where its address says it: it can hold a dash.
+    expect(
+      jobOfTitle('Smith - Jones - Harbour Pilot', 'https://smith-jones.recruitee.com/o/pilot'),
+    ).toEqual({ title: 'Harbour Pilot', company: 'Smith - Jones' });
+  });
+
+  it.each([
+    ['Nord-Pier - Harbour Pilot', 'https://nord.recruitee.com/o/harbour-pilot', 'Nord-Pier'],
+    [
+      'Harbour Pilot - Studio Nord, Ystad',
+      'https://studio-nord.teamtailor.com/jobs/4417702-harbour-pilot',
+      'Studio Nord, Ystad',
+    ],
+    ['Harbour Pilot | Jobs at Nord-Pier', 'https://nord.jobs.personio.de/job/12', 'Nord-Pier'],
+    ['Harbour Pilot - Nord-Pier', 'https://pier.teamtailor.com/jobs/4417702', 'Nord-Pier'],
+  ])(
+    'have the company whole where its address says only some of it: %s',
+    (title, page, company) => {
+      expect(jobOfTitle(title, page)).toEqual({ title: 'Harbour Pilot', company });
+    },
+  );
+
+  it.each([
+    ['Nord - Harbour Pilot', 'https://nord.teamtailor.com/jobs/4417702-harbour-pilot'],
+    ['Harbour Pilot - Nord', 'https://nord.recruitee.com/o/harbour-pilot'],
+  ])(
+    'have the company the address names, where a title is the other way round: %s',
+    (title, at) => {
+      expect(jobOfTitle(title, at)).toEqual({ title: 'Harbour Pilot', company: 'Nord' });
+    },
+  );
+
+  it('leave out the company by a name it’s known by already', () => {
+    const away = 'https://careers.practice-studio.example/jobs/7';
+    expect(jobOfTitle('Harbour Pilot at Practice Studio', away, ['Practice Studio Ltd'])).toEqual({
+      title: 'Harbour Pilot',
+    });
+  });
+
   it('are LinkedIn’s, without its name or how many messages wait', () => {
     const address = 'https://www.linkedin.com/jobs/view/4100000000/';
     const job = { title: 'Harbour Pilot', company: 'Practice Studio' };

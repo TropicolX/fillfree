@@ -1,5 +1,5 @@
 import { postingAt } from '../boards/posting';
-import { companyInTitle } from './in-title';
+import { jobOfTitle, titleNamesCompany } from './job-named';
 import { companiesIn, namedIn, sameCompany } from './names';
 
 /** The company an application is for, as fillfree knows it (SPEC 4.14's company names). */
@@ -12,7 +12,7 @@ export interface CompanyHere {
 
 /**
  * The company the application at this address is for: its job's company where fillfree knows its
- * job, else the name its posting gives it, else the one its page's title does (`companyInTitle`),
+ * job, else the name its posting gives it, else the one its page's title does (`jobOfTitle`),
  * with its board's own name for it ("harbour-ferries") to find it by too. None where none of them
  * is known.
  */
@@ -26,7 +26,9 @@ export function companyHere(
 ): CompanyHere | undefined {
   const board = postingAt(address)?.company;
   const titled =
-    title === undefined || board === undefined ? undefined : companyInTitle(title, board);
+    title !== undefined && titleNamesCompany(address)
+      ? jobOfTitle(title, address).company
+      : undefined;
   const name = [job, posting, titled].map((each) => each?.trim() ?? '').find((each) => each !== '');
   const names = companiesIn([
     ...(name === undefined ? [] : [name]),

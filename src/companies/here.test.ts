@@ -39,6 +39,30 @@ describe('the company an application is for', () => {
     expect(companyHere('https://example.com/careers/deckhand', { title })).toBeUndefined();
   });
 
+  it('is the one where its board always writes it, though its address names it another way', () => {
+    expect(
+      companyHere('https://harbour-ferries.jobs.personio.de/job/2904417/apply', {
+        title: 'Deckhand | Jobs bei Studio Nord',
+      }),
+    ).toEqual({ name: 'Studio Nord', names: ['Studio Nord', 'harbour-ferries'] });
+  });
+
+  it('is the one on Recruitee’s form on a site of the employer’s own, where no board names it', () => {
+    const title = 'Studio Nord - Deckhand - Application';
+    expect(companyHere('https://jobs.example.com/o/deckhand/c/new', { title })).toEqual({
+      name: 'Studio Nord',
+      names: ['Studio Nord'],
+    });
+    expect(companyHere('https://jobs.example.com/o/deckhand', { title })).toBeUndefined();
+  });
+
+  it('is never from LinkedIn’s title, which can still be the last job’s', () => {
+    const title = 'Deckhand | Studio Nord | LinkedIn';
+    expect(
+      companyHere('https://www.linkedin.com/jobs/view/4100000000/', { title }),
+    ).toBeUndefined();
+  });
+
   it('is only to find by its board’s name, where nothing writes its name', () => {
     expect(companyHere(LEVER, {})).toEqual({ names: ['harbour-ferries'] });
     expect(companyHere('https://example.com/careers/deckhand', {})).toBeUndefined();

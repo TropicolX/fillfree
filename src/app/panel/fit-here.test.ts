@@ -92,6 +92,9 @@ describe('the job’s fit at an application’s address', () => {
     ]) {
       expect((await fitAt(ADDRESS, title))?.score, title).toBe(2);
     }
+    // The company first, by another name: its one word would be the title's.
+    const form = 'https://harbourline.recruitee.com/o/harbour-pilot/c/new';
+    expect((await fitAt(form, 'Nordhamn - Harbour Pilot - Bewerbung'))?.score).toBe(2);
   });
 
   it('reads the posting from its board where the feed job has none kept', async () => {

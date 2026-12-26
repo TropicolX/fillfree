@@ -115,15 +115,13 @@ it('waits for the page, then for its form, with nothing to press till it’s kno
     is: 'application',
     tabId: 7,
     frame: 'board',
-    title: 'Harbour Pilot at Practice Studio',
+    title: 'Night Pilot at Practice Studio',
     fields: [],
     address: FORM_ADDRESS,
   };
   world.changed();
   await expect.element(status).toHaveTextContent('Waiting for the form to load…');
-  await expect
-    .element(page.getByRole('heading', { level: 1 }))
-    .toHaveTextContent('Harbour Pilot at Practice Studio');
+  await expect.element(page.getByRole('heading', { level: 1 })).toHaveTextContent('Night Pilot');
   expect(presses()).toEqual([]);
 
   // Its last look finds none: now it says so, with the way to look again.
