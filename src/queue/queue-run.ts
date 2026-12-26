@@ -76,8 +76,8 @@ export interface Learned {
   pressing: () => Promise<unknown>;
   /**
    * What's still theirs on the pages it has read (`Remembered`), so no run after it sends the
-   * application without that. Kept before each press, as that can turn the page, and as the run
-   * ends: a rate limit, a used-up allowance or a restart of the background runs it on by itself.
+   * application without that. Kept after each read, and as the run ends: a rate limit, a used-up
+   * allowance or a restart of the background runs it on by itself.
    */
   theirs: (what: Theirs) => Promise<unknown>;
 }
@@ -85,23 +85,14 @@ export interface Learned {
 /** What they left empty, and what isn't known answered, as a row keeps them. */
 export type Theirs = Pick<QueueItem, 'leftOf' | 'unreadOf'>;
 
-/**
- * The page, with what the run learns on it kept first: new words before the model is asked
- * about the page that shows them, and a submit before it's pressed. Where keeping a press
- * fails, it isn't pressed.
- */
-export function keptPage(page: AgentPage, learned: Learned): AgentPage {
+/** The page, with a submit kept as pressed before it is. Where keeping it fails, it isn't. */
+export function keptPage(page: AgentPage, learned: Pick<Learned, 'pressing'>): AgentPage {
   let elements: readonly AgentElement[] = [];
-  let toldNewWords = false;
   return {
     ...page,
     read: async () => {
       const shown = await page.read();
       elements = shown.elements;
-      if (!toldNewWords && elements.some(({ newWords }) => newWords === true)) {
-        await learned.newWords();
-        toldNewWords = true;
-      }
       return shown;
     },
     click: async (id) => {
@@ -199,8 +190,15 @@ export async function runQueued(
   let last: AgentState = { is: 'ready' };
   // Set from the press's own callback, which the type checker can't follow.
   const press: { unkept?: string } = {};
+  // Its row is told of new words once.
+  let toldNewWords = item.newWords === true;
   const keeping: Learned = {
     ...learned,
+    newWords: async () => {
+      if (toldNewWords) return;
+      await learned.newWords();
+      toldNewWords = true;
+    },
     pressing: () =>
       learned.pressing().catch((error: unknown) => {
         press.unkept = error instanceof AtCap ? 'daily-cap' : 'stopped-before-submit';
@@ -223,25 +221,24 @@ export async function runQueued(
       : { unreadOf: remembered.unreadOf.slice(-TOLD_MOST) }),
   });
   let onRow = JSON.stringify(theirsNow());
-  const keepTheirs = async () => {
+  /**
+   * After each read, before the model is asked: the background can be stopped as it's waited for.
+   * And as the run ends, which can come before a read.
+   */
+  const keepLearned = async () => {
+    if (remembered.newWords) await keeping.newWords();
     const what = theirsNow();
     const now = JSON.stringify(what);
     if (now === onRow) return;
     await learned.theirs(what);
     onRow = now;
   };
-  const onPage = (answers: Parameters<AgentServices['page']>[0]): AgentPage => {
-    const page = keptPage(services.page(answers), keeping);
-    return {
-      ...page,
-      click: async (id) => {
-        await keepTheirs();
-        return page.click(id);
-      },
-    };
-  };
   const run = agentRun(
-    { ...services, page: onPage },
+    {
+      ...services,
+      page: (answers) => keptPage(services.page(answers), keeping),
+      learned: keepLearned,
+    },
     goalFor(item.title),
     (state) => {
       last = state;
@@ -261,7 +258,7 @@ export async function runQueued(
   await started;
   const outcome: QueueOutcome =
     press.unkept === undefined ? outcomeOf(last) : { state: 'paused', why: press.unkept };
-  await keepTheirs();
+  await keepLearned();
   // Stopped for assessments: the row keeps them with the others it stopped for, the latest kept
   // where there are too many. Those of the page it stopped on are the latest, and never more than
   // it keeps, so "Carry on" goes on past them all (DESIGN 6, "An assessment").
