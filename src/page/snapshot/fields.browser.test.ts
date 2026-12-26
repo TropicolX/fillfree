@@ -425,6 +425,26 @@ describe('reading a form as fields', () => {
     );
   });
 
+  it('takes no file listed for another question, whose own input has gone', () => {
+    // Greenhouse takes an input away once it has a file.
+    const listed = '<div><p>alex-rivera.pdf</p><button aria-label="Remove">×</button></div>';
+    const upload = '<div><button type="button">Attach</button><input type="file"></div>';
+    const group = (id: string, inside: string) =>
+      `<div role="group" aria-labelledby="${id}"><div id="${id}">${id}</div>${inside}</div>`;
+    const root = page(`
+      <section>${group('Resume', listed)}${group('Letter', upload)}</section>
+      <div>
+        <fieldset><legend>Resume</legend>${listed}</fieldset>
+        <fieldset><legend>Letter</legend>${upload}</fieldset>
+      </div>
+      <section>
+        <div><label for="gone">Resume</label>${listed}</div>
+        <div><label for="letter">Letter</label><input type="file" id="letter"></div>
+      </section>`);
+
+    expect(snapshotOf(root, new ElementIds()).map(({ value }) => value)).toEqual([[], [], []]);
+  });
+
   it('takes a file’s name for none it holds on a page with no button', () => {
     const root = page('<div><p>yours.pdf</p><input type="file"></div>');
 

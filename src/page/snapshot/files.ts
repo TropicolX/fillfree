@@ -1,16 +1,23 @@
-import { asksOnly } from './question';
+import { askedIn, asksOnly } from './question';
 import { seenText } from './text';
 
 /** A file's name, as the whole of what an element says: no hint, such as "Accepted: .doc, .pdf". */
 const FILE_NAME =
   /^[^/\\]*[^/\\\s.,:;(]\.(?:pdf|docx?|pptx?|xlsx?|odt|rtf|txt|pages|md|png|jpe?g|webp|zip)$/i;
 
-/** The part of a form that asks for nothing but this input, or nothing: it's asked among others. */
+/**
+ * The part of a form that asks for this input and nothing else. It ends at the input's own group,
+ * and before another question's label: that question's input may be gone, as Greenhouse takes one
+ * away once it has a file.
+ */
 function blockOf(input: HTMLInputElement): Element | undefined {
+  const asked = askedIn(input);
   let block: Element | undefined;
   for (let at = input.parentElement; at !== null; at = at.parentElement) {
     if (at instanceof HTMLFormElement || !asksOnly(at, [input])) break;
+    if ([...at.querySelectorAll('label')].some((label) => !asked.includes(label))) break;
     block = at;
+    if (at.matches('fieldset, [role="group"]')) break;
   }
   return block;
 }
