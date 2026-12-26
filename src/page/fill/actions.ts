@@ -304,9 +304,10 @@ const tells = (way: Way) =>
 
 /**
  * The buttons of an application that's in no form, as Ashby's and Workday's are, where none in one
- * says it's an application's. One that names it is known by that alone. One that says only "Submit" or "Next" is known where the page has no
- * form it could be in and no other that says so, as a list of jobs has a "Next" too, and never by
- * a question of its own, as a newsletter's has, where the page asks more.
+ * says it's an application's. One that names it is known by that alone. One that says only "Submit"
+ * or "Next" is known where the page has no form it could be in, the site's own aside, and no other
+ * that says so, as a list of jobs has a "Next" too. Never by a question of its own, as a
+ * newsletter's is, where the page asks more.
  */
 function inNoForm(root: Document | Element, ways: readonly Way[]): readonly Way[] {
   const named = ways.filter(namesIt);
