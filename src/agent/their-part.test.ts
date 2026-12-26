@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { scriptedProvider, type ScriptStep } from '../ai/scripted-provider';
 import type { AgentElement } from './action';
 import { runAgent, type AgentPage, type Remembered, type RunEvent } from './loop';
-import { MODES, type Policy } from './policy';
-import { askAfresh, submitOf } from './their-part';
+import { DEFAULT_POLICY, MODES, type Policy } from './policy';
+import { askAfresh, submitOf, theirPart } from './their-part';
 
 /*
  * Where a run knows the form is done, whatever its model says of it, and asks the person each
@@ -495,6 +495,148 @@ describe('the end of a run, read from the form', () => {
     expect(two.did).toEqual([]);
   });
 
+  describe('past a page that held an answer', () => {
+    // A last step in no form, which asks one thing or none: the page can't tell its "Apply" from
+    // one that opens an application.
+    const APPLY: AgentElement = { id: 'e9', role: 'button', label: 'Apply' };
+    const READY = { ...ready(), element: { ...APPLY, submits: true } };
+    const PRESS_NEXT = step({ action: 'click', id: NEXT.id });
+    /** What runs remember once they've been on the first step, and gone on from it. */
+    const pastFirst = async (...first: AgentElement[]) => {
+      const remembered: Remembered = { newWords: false };
+      const { page } = formOf(...first, NEXT);
+      await run(page, [PRESS_NEXT, PRESS_NEXT, PRESS_NEXT], remembered);
+      return remembered;
+    };
+
+    it.each([
+      ['one question', [LINK, APPLY]],
+      ['none', [APPLY]],
+    ])('takes an “Apply” after %s as the submit, whoever comes to it', async (_, last) => {
+      const { page, did } = formOf(...last);
+      expect((await run(page, [PRESS], await pastFirst(NAME))).ending).toEqual(READY);
+      // The model stopping there is the form's end too.
+      expect((await run(page, [STOP], await pastFirst(NAME))).ending).toEqual(READY);
+      expect(did).toEqual([]);
+    });
+
+    const EMAIL: AgentElement = { ...NAME, id: 'e11', label: 'Email' };
+    it.each<[string, AgentElement[]]>([
+      ['a field worded as the first step’s', [{ ...NAME, id: 'e10' }]],
+      ['a newsletter’s field worded as one there', [{ ...EMAIL, required: false, apart: true }]],
+      ['a notice’s “Continue”', [{ ...NEXT, id: 'e10', label: 'Continue', apart: true }]],
+      ['a link to the next job', [{ ...NEXT, id: 'e10', role: 'link' }]],
+      ['a link that says “Send”', [{ ...SUBMIT, id: 'e10', role: 'link', label: 'Send' }]],
+      ['a newsletter’s filled form', [EMAIL, { ...SUBMIT, id: 'e10', label: 'Subscribe' }]],
+      ['another form’s submit', [{ ...SUBMIT, id: 'e10', label: 'Send', apart: true }]],
+      ['one that keeps it for later', [{ ...SUBMIT, id: 'e10', label: 'Save and finish later' }]],
+      ['one that sends feedback', [{ ...SUBMIT, id: 'e10', label: 'Send feedback' }]],
+    ])('takes it so beside %s', async (_, others) => {
+      const { page, did } = formOf(...others, APPLY);
+      expect((await run(page, [PRESS], await pastFirst(NAME, EMAIL))).ending).toEqual(READY);
+      expect(did).toEqual([]);
+    });
+
+    it('takes it so beside a newsletter’s field worded as the one question before', async () => {
+      const { page } = formOf({ ...EMAIL, required: false, apart: true }, APPLY);
+      expect((await run(page, [PRESS], await pastFirst(EMAIL))).ending).toEqual(READY);
+    });
+
+    it('presses it once where the mode sends, and asks whether it went', async () => {
+      const policy: Policy = { mode: 'auto-submit', sentToday: 0, dailyCap: 10 };
+      const { page, did } = formOf(APPLY);
+      const { ending } = await run(page, [PRESS], await pastFirst(NAME), policy);
+      expect(ending).toEqual({ why: 'sent' });
+      expect(did).toEqual(['click e9']);
+    });
+
+    it('asks what the form still needs at it first', async () => {
+      const { page } = formOf(NOTICE, APPLY);
+      const { ending, atSubmit } = await run(page, [PRESS], await pastFirst(NAME));
+      expect(ending).toEqual(asked(NOTICE));
+      expect(atSubmit?.submit.id).toBe(APPLY.id);
+    });
+
+    const TYPED: AgentElement = { ...NAME, came: { from: 'new' } };
+    const DONE: AgentElement = { ...LINK, answered: true };
+    it.each<[string, AgentElement[], AgentElement[]]>([
+      ['the page is the one with that answer', [NAME], [NAME, APPLY]],
+      [
+        'only a link of that page is gone',
+        [NAME, { ...NEXT, id: 'e12', role: 'link' }],
+        [NAME, APPLY],
+      ],
+      ['a question of that page needs no answer any more', [NAME, LINK], [NAME, DONE, APPLY]],
+      ['no page before held one', [LINK], [LINK, APPLY]],
+      ['a list there held a choice of its own', [{ ...TYPED, required: false }], [APPLY]],
+      [
+        'what held one is beside the application',
+        [LINK, { ...NAME, apart: true, required: false }],
+        [APPLY],
+      ],
+      ['what held one has no words', [{ ...NAME, label: '' }], [APPLY]],
+      ['it’s beside the application', [NAME], [{ ...APPLY, apart: true }]],
+      ['it’s a link', [NAME], [{ ...APPLY, role: 'link' }]],
+      ['it says something else', [NAME], [{ ...APPLY, label: 'Save for later' }]],
+    ])('leaves it as it is where %s', async (_, first, last) => {
+      const { page, did } = formOf(...last);
+      await run(page, [PRESS, STOP], await pastFirst(...first));
+      expect(did).toEqual(['click e9']);
+    });
+
+    const GO_ON: AgentElement = { ...NEXT, id: 'e10' };
+    const SEND: AgentElement = { ...SUBMIT, id: 'e10' };
+    it.each<[string, AgentElement, object]>([
+      ['the form goes on to a next step', GO_ON, { why: 'stopped' }],
+      ['something else there sends it', SEND, { element: { id: SEND.id } }],
+      ['all that says is “Send”', { ...SEND, label: 'Send' }, { element: { id: SEND.id } }],
+    ])('is not the form’s end where %s, and not pressed all the same', async (_, other, end) => {
+      const { page, did } = formOf(other, APPLY);
+      const pressed = await run(page, [PRESS], await pastFirst(NAME));
+      expect(pressed.ending).toMatchObject({ ...ready(), element: { id: APPLY.id } });
+      expect(did).toEqual([]);
+      expect((await run(page, [STOP], await pastFirst(NAME))).ending).toMatchObject(end);
+    });
+
+    it('stays the form’s own submit beside a “Next”, where the page says it is one', () => {
+      const own = { ...APPLY, submits: true };
+      const part = theirPart({ newWords: false, begunOf: ['First name'] }, DEFAULT_POLICY);
+      expect(submitOf(part.withSubmit([own, GO_ON]))).toEqual(own);
+    });
+
+    it('still takes it so once that step’s own question is answered', async () => {
+      const { page, did } = formOf(
+        { ...LINK, value: 'Sea charts', came: { from: 'saved' } },
+        APPLY,
+      );
+      const remembered = await pastFirst(NAME);
+      await run(page, [PRESS], remembered);
+      expect((await run(page, [PRESS], remembered)).ending).toEqual(READY);
+      expect(did).toEqual([]);
+    });
+
+    it('counts what they typed themselves, where the form needs it', async () => {
+      const { page } = formOf(APPLY);
+      expect((await run(page, [PRESS], await pastFirst(TYPED))).ending).toEqual(READY);
+    });
+
+    it('knows it no longer on another job’s page, or in a run started afresh', async () => {
+      const { page, did } = formOf(APPLY);
+      const remembered = await pastFirst(NAME);
+      await run(page, [PRESS, STOP], { ...remembered, job: 'greenhouse|northwind|1' });
+      expect(did).toEqual(['click e9']);
+      askAfresh(remembered);
+      await run(page, [PRESS, STOP], remembered);
+      expect(did).toEqual(['click e9', 'click e9']);
+    });
+
+    it('is still over there once they’ve dealt with what it stopped on', async () => {
+      const part = theirPart(await pastFirst(NAME), DEFAULT_POLICY);
+      expect(part.stillOver([{ ...NOTICE, value: 'One month' }, APPLY])).toBe(true);
+      expect(part.stillOver([NOTICE, APPLY])).toBe(false);
+    });
+  });
+
   it('holds all that was left empty or unread as unread for a run started afresh', () => {
     const remembered: Remembered = {
       newWords: true,
@@ -868,6 +1010,12 @@ describe('the button that sends a form', () => {
     expect(submitOf([NAME, SUBMIT, save])).toBe(SUBMIT);
     expect(submitOf([NAME, SUBMIT, news])).toBe(SUBMIT);
     expect(submitOf([NAME, NEXT, news])).toBeUndefined();
+  });
+
+  it('is never one that keeps the form for later, wherever it is', () => {
+    const later = { ...SUBMIT, id: 'e10', label: 'Save and finish later' };
+    expect(submitOf([NAME, SUBMIT, later])).toBe(SUBMIT);
+    expect(submitOf([NAME, NEXT, later])).toBeUndefined();
   });
 
   it('says it sends one, or stands on a page that holds an answer of theirs', () => {

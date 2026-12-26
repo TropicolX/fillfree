@@ -288,6 +288,36 @@ describe('one application’s run in the queue', () => {
     expect(row).toEqual({ leftOf: ['Why Northwind?'], unreadOf: [] });
   });
 
+  it('knows a later step’s “Apply” for the submit, by what its row kept of the first', async () => {
+    const log: string[] = [];
+    const on = (...elements: AgentElement[]): AgentPage => ({
+      ...application(log),
+      read: () => Promise.resolve({ address: ADDRESS, elements }),
+    });
+    const NAME: AgentElement = {
+      id: 'e1',
+      role: 'text',
+      label: 'First name',
+      value: 'Alex',
+      came: { from: 'profile' },
+    };
+    // More of them than a row can hold.
+    const more = Array.from({ length: TOLD_MOST }, (_, at): AgentElement => {
+      const number = String(at);
+      return { id: `e2${number}`, role: 'text', label: `Question ${number}` };
+    });
+    const row: Theirs = {};
+    const first = services([step({ action: 'stop', reason: 'Done.' })], on(NAME, ...more), log);
+    await runQueued(queued(), first.given, learnedIn(log, row));
+    expect(row).toEqual({ begunOf: more.map(({ label }) => label) });
+
+    const press = step({ action: 'click', id: 'e9' });
+    const last = services([press], on({ id: 'e9', role: 'button', label: 'Apply' }), log);
+    await runQueued(queued(row), last.given, learnedIn(log, row));
+    // Kept as pressed before it is, so it's never pressed again, and asked whether it went.
+    expect(log.slice(1)).toEqual(['asked the model', 'kept: a submit pressed', 'pressed e9']);
+  });
+
   it('leaves the submit to them where they went on by hand from a step they were asked on', async () => {
     const log: string[] = [];
     const words = 'Which days can you work?';

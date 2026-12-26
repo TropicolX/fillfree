@@ -123,6 +123,8 @@ export const QueueItem = z.object({
   leftOf: z.array(z.string().min(1).max(500)).max(TOLD_MOST).optional(),
   /** What was theirs and open on a page as it was last read (`Remembered.unreadOf`). */
   unreadOf: z.array(z.string().min(1).max(500)).max(TOLD_MOST).optional(),
+  /** The first answered page's questions (`Remembered.begunOf`), till its form is opened anew. */
+  begunOf: z.array(z.string().min(1).max(500)).max(TOLD_MOST).optional(),
   /**
    * That a run stopped for the application's one capture card, a story or a few taps (SPEC 4.14):
    * a run carried on asks it no other, as the side panel keeps one an application.

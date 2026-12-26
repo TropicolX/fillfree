@@ -7,6 +7,7 @@ import { around, rendered } from '../snapshot/rendered';
 import { shown } from '../snapshot/shown';
 import { nameOf } from './adds';
 import { locked, type FillResult } from './basics';
+import { A_STEP_ON } from './step-words';
 
 /*
  * The buttons and links the auto-apply agent may press on a page, read and pressed by fillfree's
@@ -44,8 +45,6 @@ const SENDS = /\b(submit|send|finish|complete)\b/i;
 const APPLIES = /\bapply\b/i;
 /** The whole of what a button says when it only moves a form of several steps on, or back. */
 const A_STEP = /^(next|continue|save and continue|review|back|previous)( step)?$/i;
-/** The same, where the button moves the form on, to its next step. */
-const A_STEP_ON = /^(next|continue|save and continue|review)( step)?$/i;
 /** A link's words that move an application on, where it isn't in a form or a dialog. */
 const MOVES_ON = /\b(apply|continue|next)\b/i;
 const IN_THE_FORM = 'form, [role="dialog"], dialog';

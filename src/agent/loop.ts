@@ -89,7 +89,8 @@ export interface AgentPage {
    * it stops for none.
    */
   stopsFor?(): Promise<readonly AskedField[]>;
-  click(id: string): Promise<Outcome>;
+  /** Presses a button or a link: `sends` where the run takes it for the application's submit. */
+  click(id: string, sends?: boolean): Promise<Outcome>;
   fill(id: string, value: string): Promise<Outcome>;
   scroll(direction: 'up' | 'down'): Promise<Outcome>;
   goTo(url: string): Promise<Outcome>;
@@ -181,6 +182,11 @@ export interface Remembered {
    * nothing says they answered, whoever went on from it, so the application is theirs to send.
    */
   unreadOf?: string[];
+  /**
+   * The application's questions on the first page that showed one answered, by the form's words.
+   * Past that page the form is open, so an "Apply" sends it, though nothing there says so.
+   */
+  begunOf?: string[];
 }
 
 /**
@@ -335,6 +341,7 @@ function memoryOf(
 async function perform(
   page: AgentPage,
   action: Action,
+  sends: boolean,
   refused: readonly Refused[],
   signal?: AbortSignal,
   tell: (action: OneAction, outcome?: Outcome) => void = () => undefined,
@@ -348,7 +355,7 @@ async function perform(
   };
   switch (action.action) {
     case 'click': {
-      const outcome = await one(action, () => page.click(action.id));
+      const outcome = await one(action, () => page.click(action.id, sends));
       return { outcome, told: `click ${action.id}: ${said(outcome)}` };
     }
     case 'fill': {
@@ -467,9 +474,9 @@ export async function runAgent({
    * end the run.
    */
   const read = async () => {
-    const shown = await page.read();
+    const found = await page.read();
     // Another job's application in the tab starts afresh; a new title or a new step doesn't.
-    const job = jobAt(shown.address);
+    const job = jobAt(found.address);
     if (job !== undefined) {
       if (remembered.job !== undefined && remembered.job !== job) {
         fresh.forget();
@@ -478,6 +485,7 @@ export async function runAgent({
       }
       remembered.job = job;
     }
+    const shown = { ...found, elements: theirs.withSubmit(found.elements) };
     fresh.read(shown.elements);
     theirs.note(shown.elements, untoldOn(shown, remembered).length > 0);
     await learned();
@@ -724,7 +732,7 @@ export async function runAgent({
         outcome === undefined ? { is: 'doing', ...about } : { is: 'done', ...about, outcome },
       );
     };
-    const { outcome, told } = await perform(page, action, refused, signal, tell).catch(
+    const { outcome, told } = await perform(page, action, submitting, refused, signal, tell).catch(
       (error: unknown) => {
         // A submit press that fails outright (a timeout, the page torn down) is still followed
         // by asking whether the application went, below: an error out of the run would leave a

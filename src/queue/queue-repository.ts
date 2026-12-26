@@ -240,7 +240,7 @@ export class QueueRepository extends EntityRepository<QueueItem, QueueInput> {
       | { newWords: true }
       | { pressedAt: number }
       | { captureAsked: true }
-      | Pick<QueueItem, 'leftOf' | 'unreadOf'>,
+      | Pick<QueueItem, 'leftOf' | 'unreadOf' | 'begunOf'>,
   ): Promise<QueueItem> {
     return this.update(id, what);
   }

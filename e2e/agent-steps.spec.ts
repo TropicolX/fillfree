@@ -1,6 +1,6 @@
 import { expect } from './fixtures';
 import { setUp, test } from './agent-setup';
-import { panelBeside, runStatus, siteSaw, WORKDAY } from './sites';
+import { ASHBY, panelBeside, runStatus, siteSaw, WORKDAY } from './sites';
 
 /*
  * fillfree's agent through an application of several steps (SPEC 4.9), from the side panel on the
@@ -48,4 +48,45 @@ test('moves through every step of an application, says each as it goes, and tell
   expect(await panel.evaluate(() => chrome.action.getBadgeText({}))).toBe(' ');
   await panel.getByRole('button', { name: 'Back to the form' }).click();
   await expect.poll(() => panel.evaluate(() => chrome.action.getBadgeText({}))).toBe('');
+});
+
+test('stops at the “Apply” of a last step that asks one thing, in no form, as at any submit', async ({
+  context,
+  page,
+  extensionId,
+  openRouter,
+}) => {
+  await setUp(page, extensionId);
+  const { panel, job } = await panelBeside(context, extensionId, ASHBY);
+  // An application of two steps in no form. Its last "Apply" reads as one on a job's page would.
+  await job.evaluate(() => {
+    const step = (...questions: string[]) =>
+      questions.map((words) => `<p><label>${words} <input type="text" /></label></p>`).join('');
+    const main = document.createElement('main');
+    main.innerHTML = `<h1>Harbour Pilot</h1>${step('First name', 'Last name')}
+      <button type="button">Next</button>`;
+    document.body.replaceChildren(main);
+    const pressed = (then: () => void) => {
+      main.querySelector('button')?.addEventListener('click', then);
+    };
+    pressed(() => {
+      main.innerHTML = `<h1>Harbour Pilot</h1>${step('A boat you’ve sailed')}
+        <button type="button">Apply</button><output>Not sent</output>`;
+      pressed(() => {
+        main.querySelector('output')?.replaceChildren('Sent');
+      });
+    });
+  });
+  await expect(panel.getByText('First name')).toBeVisible();
+  openRouter.agentSteps.push(
+    { action: 'click', on: 'Next' },
+    { action: 'click', on: 'Apply' },
+    { action: 'stop', reason: 'Done.' },
+  );
+
+  await panel.getByRole('button', { name: 'Fill and answer with my AI' }).click();
+
+  await expect(runStatus(panel)).toHaveText('Ready to submit. Check it, then submit it yourself.');
+  await expect(job.getByRole('textbox', { name: 'A boat you’ve sailed' })).toBeVisible();
+  await expect(job.getByRole('status')).toHaveText('Not sent');
 });
