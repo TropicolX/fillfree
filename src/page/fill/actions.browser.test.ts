@@ -744,6 +744,7 @@ describe('the way on from a form, once every card is done (DESIGN 7)', () => {
     for (const more of [
       'How do I submit my application?',
       'Submit a general application',
+      'Submit another application',
       'Submit application for another job',
       'Finish application later',
       'Send us your application questions',
