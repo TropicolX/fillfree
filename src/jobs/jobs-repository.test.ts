@@ -238,8 +238,7 @@ describe('the jobs fillfree keeps', () => {
       sourceId: 'northwind-freight/a1',
       title: 'Fleet Planner',
       company: 'Northwind Freight',
-      place: 'Ystad',
-      countries: ['SE'],
+      place: 'Ystad, Sweden',
       listing: 'https://jobs.lever.co/northwind-freight/a1',
       postedAt: 500,
       workplace: 'hybrid',
@@ -254,8 +253,8 @@ describe('the jobs fillfree keeps', () => {
         updatedAt: 500,
       }),
       match: '',
-      where: { regions: [], remote: false },
-      visa: 'yes',
+      onBoard: true,
+      said: { countries: ['SE'], regions: [], remote: false, visa: 'yes' },
     };
 
     it('is kept by the ID it’s listed by, at its place, and is no news', async () => {

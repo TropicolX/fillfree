@@ -2,20 +2,25 @@ import { type Employer, pageOf } from '../feed/employer-board';
 import type { PostingAsks } from '../jobs/fit/asks';
 import { boardId, foundOnBoard, type Job, listedKey, LONGEST_WORDS } from '../jobs/job';
 import { asksIn, type BoardFile, type FiledJob, jobsIn } from './file';
-import type { Where } from './job';
+import type { BoardFacts } from './job';
 
 /*
  * The board's jobs as the Jobs page lists them, beside the ones kept in the browser. None is kept
  * until it's opened, applied to or saved: until then it's drawn from its file, by a name of its own.
  */
 
-/** A job on the board, as the page lists it. */
-export interface OnBoard extends Job, Pick<FiledJob, 'foundAt' | 'visa' | 'relocation'> {
-  /** Where it can be done, beyond its places' own words and its countries. */
-  where: Pick<Where, 'regions' | 'remote'>;
+/** A job as the page lists it: where the board has it too, with what the board says of it. */
+export interface ListedJob extends Job {
+  said?: BoardFacts;
 }
 
-export const isOnBoard = (job: Job): job is OnBoard => 'where' in job;
+/** A job the page has from the board alone. */
+export interface OnBoard extends ListedJob, Pick<FiledJob, 'foundAt'> {
+  onBoard: true;
+  said: BoardFacts;
+}
+
+export const isOnBoard = (job: Job): job is OnBoard => 'onBoard' in job;
 
 /** As the feed names a job from the same employer's board, so one in both is known as one. */
 const sourceOf = ({ board, name }: Employer, job: string) => ({
@@ -23,9 +28,14 @@ const sourceOf = ({ board, name }: Employer, job: string) => ({
   sourceId: `${name}/${job}`,
 });
 
+const factsOf = ({ countries, regions, remote, visa, relocation }: FiledJob): BoardFacts => ({
+  ...{ countries, regions, remote },
+  ...(visa !== undefined && { visa }),
+  ...(relocation !== undefined && { relocation }),
+});
+
 function listed(filed: FiledJob): OnBoard {
-  const { employer, job, title, places, postedAt = 0, workplace, pay } = filed;
-  const { foundAt, visa, relocation } = filed;
+  const { employer, job, title, places, postedAt = 0, workplace, pay, foundAt } = filed;
   const source = sourceOf(employer, job);
   const key = listedKey(source);
   return {
@@ -42,10 +52,8 @@ function listed(filed: FiledJob): OnBoard {
     ...(workplace !== undefined && { workplace }),
     ...(pay !== undefined && { pay }),
     ...(foundAt !== undefined && { foundAt }),
-    ...(visa !== undefined && { visa }),
-    ...(relocation !== undefined && { relocation }),
-    countries: filed.countries,
-    where: { regions: filed.regions, remote: filed.remote },
+    onBoard: true,
+    said: factsOf(filed),
     application: { state: 'unknown' },
     alsoOn: [],
     // For finding it again once it's kept, which works it out then.
@@ -58,6 +66,8 @@ function listed(filed: FiledJob): OnBoard {
 export interface ListedOnBoard {
   /** Those not kept already, each once: one in two countries is in the file of each. */
   jobs: OnBoard[];
+  /** The kept ones that are listed, those on the board with what it says of them. */
+  kept: ListedJob[];
   /**
    * The kept ones that were found on the board and aren't in these files now, so aren't listed: taken
    * down since, or somewhere that's no longer chosen. None while a file is still to come, as they
@@ -76,24 +86,35 @@ export function listedOnBoard(
   files: readonly (BoardFile | undefined)[],
   kept: readonly Job[],
 ): ListedOnBoard {
-  const seen = new Set(kept.flatMap((job) => job.listed));
+  const mine = new Set(kept.flatMap((job) => job.listed));
+  /** What the board says of each kept one it has, by its name there. */
+  const said = new Map<string, BoardFacts>();
   const from = new Map<string, () => PostingAsks | undefined>();
   const jobs = files.flatMap((file) => {
     if (file === undefined) return [];
     const asks = asksIn(file);
     return jobsIn(file).flatMap((filed) => {
       const key = listedKey(sourceOf(filed.employer, filed.job));
-      from.set(boardId(key), () => asks(filed.at));
-      if (seen.has(key)) return [];
-      seen.add(key);
-      return [listed(filed)];
+      const id = boardId(key);
+      const again = from.has(id);
+      from.set(id, () => asks(filed.at));
+      if (again) return [];
+      if (!mine.has(key)) return [listed(filed)];
+      said.set(key, factsOf(filed));
+      return [];
     });
   });
   const whole = files.every((file) => file !== undefined);
   const isThere = (job: Job) => job.listed.some((key) => from.has(boardId(key)));
+  const unlisted = new Set(whole ? kept.filter((job) => foundOnBoard(job) && !isThere(job)) : []);
   return {
     jobs,
-    unlisted: new Set(whole ? kept.filter((job) => foundOnBoard(job) && !isThere(job)) : []),
+    kept: kept.flatMap((job) => {
+      if (unlisted.has(job)) return [];
+      const facts = job.listed.map((key) => said.get(key)).find((one) => one !== undefined);
+      return [facts === undefined ? job : { ...job, said: facts }];
+    }),
+    unlisted,
     asks: (id) => from.get(id)?.(),
   };
 }

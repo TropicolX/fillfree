@@ -53,11 +53,15 @@ describe('the board’s jobs on the Jobs page', () => {
         postedAt: 5 * HOUR,
         workplace: 'hybrid',
         pay: { currency: 'SEK', min: 100, per: 'month' },
-        visa: 'yes',
-        relocation: true,
         foundAt: 7_000,
-        countries: ['SE'],
-        where: { regions: ['europe'], remote: true },
+        onBoard: true,
+        said: {
+          countries: ['SE'],
+          regions: ['europe'],
+          remote: true,
+          visa: 'yes',
+          relocation: true,
+        },
         application: { state: 'unknown' },
         alsoOn: [],
         match: '',
@@ -66,9 +70,10 @@ describe('the board’s jobs on the Jobs page', () => {
       expect.objectContaining({ id: 'board|ashby|northwind/2', place: '', createdAt: 0 }),
     ]);
     // Said nowhere, so not said here.
-    for (const key of ['postedAt', 'workplace', 'pay', 'visa', 'relocation', 'foundAt']) {
+    for (const key of ['postedAt', 'workplace', 'pay', 'foundAt']) {
       expect(jobs[1]).not.toHaveProperty(key);
     }
+    expect(jobs[1]?.said).toEqual({ countries: [], regions: [], remote: false });
   });
 
   it('are each there once: not again from another country’s file, nor where it’s kept already', () => {
@@ -77,6 +82,21 @@ describe('the board’s jobs on the Jobs page', () => {
       [kept('mine', 'remote-ok|7', 'ashby|northwind/3')],
     );
     expect(jobs.map(({ sourceId }) => sourceId)).toEqual(['northwind/1', 'northwind/2']);
+  });
+
+  it('say what they do of one kept already too, by any name it’s kept by', () => {
+    const file = fileOf([
+      job('1', { countries: ['SE'], visa: 'no' }),
+      job('2', { countries: ['NO'], relocation: true }),
+    ]);
+    const mine = kept('mine', 'remote-ok|7', 'ashby|northwind/2');
+    const other = kept('other', 'remote-ok|8');
+    const listed = listedOnBoard([file, file], [mine, other]);
+    expect(listed.kept).toEqual([
+      { ...mine, said: { countries: ['NO'], regions: [], remote: false, relocation: true } },
+      other,
+    ]);
+    expect(listed.kept.some(isOnBoard)).toBe(false);
   });
 
   it('go by the names the feed gives a job from the same board', async () => {
@@ -117,8 +137,9 @@ describe('the board’s jobs on the Jobs page', () => {
     const mine = kept('mine', 'ashby|northwind/7');
     const all = [open, moved, gone, mine];
     const file = fileOf([job('1'), job('2')]);
-    const { jobs, unlisted } = listedOnBoard([file], all);
+    const { jobs, kept: listed, unlisted } = listedOnBoard([file], all);
     expect([...unlisted]).toEqual([gone]);
+    expect(listed.map(({ id }) => id)).toEqual([open.id, moved.id, mine.id]);
     expect(jobs).toEqual([]);
 
     // Where a file hasn't come, it could be in that one.

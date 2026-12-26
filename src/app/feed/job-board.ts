@@ -1,7 +1,7 @@
 import { partsHere, postingMarkup } from '../../boards/description';
 import { postingAt } from '../../boards/posting';
 import { boardFile, boardIndex, type PlaceFile } from '../../job-board/kept';
-import { isOnBoard, listedOnBoard, newestFirst } from '../../job-board/listed';
+import { isOnBoard, listedOnBoard, newestFirst, type ListedJob } from '../../job-board/listed';
 import { placesFor, type BoardIndex } from '../../job-board/places';
 import { isSoftware } from '../../job-board/software';
 import type { Job } from '../../jobs/job';
@@ -40,7 +40,7 @@ export interface BoardFor {
 /** Every job the page has, as read at one moment. */
 export interface EveryJob {
   /** The feed's and the board's, the newest first. */
-  jobs: Job[];
+  jobs: ListedJob[];
   /**
    * The kept ones that aren't on the board now, or not where they'd work: in no list, and still open
    * at their address.
@@ -182,13 +182,13 @@ export function jobBoard(
         settings.get('boardSeenAt'),
       ]);
       const places = chosen ?? [];
-      const { jobs: onBoard, unlisted, asks, of, coming } = await board(places, kept);
+      const { jobs: onBoard, kept: mine, unlisted, asks, of, coming } = await board(places, kept);
       if (of !== listed.of) {
         listed = { of, asks };
         worked = undefined;
       }
       return {
-        jobs: newestFirst([...kept.filter((job) => !unlisted.has(job)), ...onBoard]),
+        jobs: newestFirst([...mine, ...onBoard]),
         unlisted: [...unlisted],
         places,
         coming: places.filter((place) => coming.has(place)),

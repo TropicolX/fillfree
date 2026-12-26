@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { ListedJob } from '../job-board/listed';
 import { Job, SAVED_FROM_PAGE, type JobInput } from './job';
 import {
   currenciesAmong,
@@ -20,10 +21,13 @@ const NOW = Date.UTC(2026, 11, 10, 12);
 const DAY = 24 * 60 * 60 * 1000;
 
 let made = 0;
-/** A job as the feed keeps it, from the parts a test cares about. */
-function job(parts: Partial<JobInput> = {}): Job {
+/** A job as the feed keeps it, from the parts a test cares about; in `countries`, on the board. */
+function job({
+  countries,
+  ...parts
+}: Partial<JobInput> & { countries?: string[] } = {}): ListedJob {
   made += 1;
-  return Job.parse({
+  const kept = Job.parse({
     id: `j${String(made)}`,
     createdAt: 1,
     updatedAt: 1,
@@ -35,10 +39,12 @@ function job(parts: Partial<JobInput> = {}): Job {
     listing: `https://job-boards.greenhouse.io/northwind/jobs/${String(made)}`,
     ...parts,
   });
+  if (countries === undefined) return kept;
+  return { ...kept, said: { countries, regions: [], remote: false } };
 }
 
 /** Which of the jobs a search finds, by title. */
-const found = (jobs: readonly Job[], search: JobSearch) =>
+const found = (jobs: readonly ListedJob[], search: JobSearch) =>
   jobs.filter((each) => matches(each, search, NOW)).map(({ title }) => title);
 
 describe('what the Jobs page’s search finds', () => {

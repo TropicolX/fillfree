@@ -1,6 +1,6 @@
 import { countriesIn, countryCodeOf } from '../bank/standing';
 import { plain } from '../engine/fit';
-import type { Job } from './job';
+import type { ListedJob } from '../job-board/listed';
 
 /*
  * What "Where" asks for on the Jobs page (SPEC 4.3). Employers write a place their own way ("Berlin",
@@ -66,8 +66,8 @@ function countryAt(typed: readonly string[], at: number) {
 }
 
 /** The countries a job's place names in its own words, kept: they're slow to read for thousands. */
-const named = new WeakMap<Job, readonly string[]>();
-function namedBy(job: Job): readonly string[] {
+const named = new WeakMap<ListedJob, readonly string[]>();
+function namedBy(job: ListedJob): readonly string[] {
   const known = named.get(job) ?? countriesIn(job.place);
   named.set(job, known);
   return known;
@@ -78,9 +78,9 @@ function namedBy(job: Job): readonly string[] {
  * "Atlanta, Georgia", in the US, is still found by "Georgia". A part of a country is only ever in
  * the words: the board says a job in Leeds is in the UK, not that it isn't in Scotland.
  */
-export function isIn(job: Job, placeWords: readonly string[], asked: CountryAsked): boolean {
+export function isIn(job: ListedJob, placeWords: readonly string[], asked: CountryAsked): boolean {
   const { code, words, part } = asked;
-  const says = job.countries;
+  const says = job.said?.countries;
   const saysName = () => words.every((word) => placeWords.includes(word));
   if (part) return saysName() && (says === undefined || says.includes(code));
   if (says?.includes(code) === true) return true;
