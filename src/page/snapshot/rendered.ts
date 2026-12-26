@@ -17,21 +17,14 @@ function* from(element: Element): Generator<Element> {
   yield* rendered(element.shadowRoot ?? element);
 }
 
-/** The box round an element, as `rendered` lists them: the slot it's shown in, or its host. */
-function above(element: Element): Element | null {
-  const root = element.getRootNode();
-  const host = root instanceof ShadowRoot ? root.host : null;
-  return element.assignedSlot ?? element.parentElement ?? host;
-}
-
-/** Every box round an element, the nearest first. */
-export function* boxesRound(element: Element): Generator<Element> {
-  for (let box = above(element); box !== null; box = above(box)) yield box;
-}
-
-/** The nearest box a selector names round an element, or itself. */
+/**
+ * The nearest box a selector names round an element, or itself, as `rendered` lists them: up
+ * through the slot it's shown in, and out of the shadow roots it's in.
+ */
 export function around(element: Element, selector: string): Element | null {
   if (element.matches(selector)) return element;
-  for (const box of boxesRound(element)) if (box.matches(selector)) return box;
-  return null;
+  const root = element.getRootNode();
+  const host = root instanceof ShadowRoot ? root.host : null;
+  const up = element.assignedSlot ?? element.parentElement ?? host;
+  return up === null ? null : around(up, selector);
 }
