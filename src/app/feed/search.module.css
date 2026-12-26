@@ -139,6 +139,14 @@
     transform var(--duration-base) var(--ease-out);
 }
 
+/* What to know of a list's choices, under them, its words in line with theirs. */
+.note {
+  margin: 0;
+  padding: 0 calc(var(--space-1-5) + var(--space-3)) var(--space-3);
+  color: var(--panel-muted);
+  font: var(--type-small-wrap);
+}
+
 .popover[data-entering],
 .popover[data-exiting] {
   opacity: 0;
