@@ -37,9 +37,9 @@ LinkedIn, fillfree fills Easy Apply only when you ask it to.
 Settings, "Sites fillfree may use". Those requests ask only for listings. To find a job's own
 page, fillfree asks a board for the company by name.
 
-**Software jobs.** In Settings, "Software jobs", you can choose countries to see the open software
-jobs in. fillfree downloads those countries' jobs from jobs.fillfree.app, where I keep them as files
-that are the same for everyone, and works out which fit you in your browser. A request says which
+**Software jobs.** In Settings, "Software jobs", you can choose countries, or everywhere, to see the
+open software jobs in. fillfree downloads the jobs there from jobs.fillfree.app, where I keep them as
+files that are the same for everyone, and works out which fit you in your browser. A request says which
 file it wants and nothing about you. Cloudflare, which hosts them, sees your address to deliver
 them. As you open that part of Settings, it downloads the list of countries.
 

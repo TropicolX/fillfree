@@ -33,6 +33,20 @@
   outline: none;
 }
 
+/* Over the countries, which it takes the place of, with a line between. */
+.everywhere:not(:last-child) {
+  position: relative;
+  margin-block-end: calc(2 * var(--space-1) + var(--border-hairline));
+}
+
+.everywhere:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  inset: auto var(--space-3) calc(-1 * var(--space-1) - var(--border-hairline));
+  height: var(--border-hairline);
+  background: var(--panel-divider);
+}
+
 /* How many jobs it has, at the row's end, in figures that line up down the list. */
 .jobs {
   flex: none;

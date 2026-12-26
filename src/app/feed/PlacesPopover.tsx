@@ -8,13 +8,19 @@ import {
   Popover,
   VisuallyHidden,
 } from 'react-aria-components';
-import type { BoardIndex } from '../../job-board/places';
+import { EVERYWHERE, type BoardIndex } from '../../job-board/places';
 import { figure } from '../../lib/written-in';
 import { Button } from '../../ui/components/Button';
 import { ChoiceBox } from '../../ui/components/Choice';
 import { Field } from '../../ui/components/Field';
 import select from '../../ui/components/select.module.css';
-import { placesFound, placesToChoose, samePlaces, type PlaceOffered } from './board-places';
+import {
+  placesFound,
+  placesToChoose,
+  samePlaces,
+  tickedNow,
+  type PlaceOffered,
+} from './board-places';
 import styles from './places-popover.module.css';
 import search from './search.module.css';
 import { SearchMark } from './SearchBar';
@@ -86,6 +92,14 @@ function PlacesPanel({
   const [typed, setTyped] = useState('');
   const [led] = useState(first);
   const places = useMemo(() => placesToChoose(index, led), [index, led]);
+  const all = ticked.includes(EVERYWHERE);
+  // What "Everywhere" took the place of, for when it's unticked: a press of it costs no choices.
+  const [before, setBefore] = useState<readonly string[]>([]);
+  const tick = (keys: readonly string[]) => {
+    const now = tickedNow(ticked, keys);
+    if (now.includes(EVERYWHERE)) setBefore(ticked);
+    onTicked(all && now.length === 0 ? before : now);
+  };
   return (
     <>
       <Autocomplete inputValue={typed} onInputChange={setTyped}>
@@ -106,7 +120,7 @@ function PlacesPanel({
           escapeKeyBehavior="none"
           selectedKeys={ticked}
           onSelectionChange={(keys) => {
-            if (keys !== 'all') onTicked([...keys].map(String));
+            if (keys !== 'all') tick([...keys].map(String));
           }}
           renderEmptyState={() => (
             <p className={styles['none']}>No country by that name has software jobs right now.</p>
@@ -116,7 +130,11 @@ function PlacesPanel({
         </ListBox>
       </Autocomplete>
       <div className={styles['foot']}>
-        <p className={styles['line']}>Remote jobs open to the ones you tick come too.</p>
+        <p className={styles['line']}>
+          {all
+            ? 'Every country’s jobs, and new countries as they come.'
+            : 'Remote jobs open to the ones you tick come too.'}
+        </p>
         <Button variant="secondary" onPress={close}>
           Done
         </Button>
@@ -127,7 +145,11 @@ function PlacesPanel({
 
 function PlaceRow({ place }: { place: PlaceOffered }) {
   return (
-    <ListBoxItem id={place.id} textValue={place.name} className={select['item']}>
+    <ListBoxItem
+      id={place.id}
+      textValue={place.name}
+      className={`${select['item'] ?? ''} ${place.id === EVERYWHERE ? (styles['everywhere'] ?? '') : ''}`}
+    >
       {({ isSelected }) => (
         <>
           <ChoiceBox isSelected={isSelected} />

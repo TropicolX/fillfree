@@ -87,6 +87,12 @@ describe('Settings’ “Software jobs”', () => {
     await expect.element(page.getByText('Sweden, Germany, Norway and Finland')).toBeVisible();
   });
 
+  it('says it’s everywhere, as a sentence starts', async () => {
+    show({ places: ['everywhere'], index: INDEX });
+    await expect.element(page.getByText('Everywhere')).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Change countries' })).toBeVisible();
+  });
+
   it('says where the countries couldn’t be had, and tries again', async () => {
     let comes = false;
     show({ places: null, index: undefined }, () => {

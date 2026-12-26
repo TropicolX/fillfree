@@ -16,6 +16,9 @@ import { SettingsSection } from './SettingsSection';
  * them on.
  */
 
+/** Words with their first letter a capital, as they stand alone. */
+const asSentence = (words: string) => `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
+
 export function SoftwareJobs({ board }: { board: Pick<JobBoard, 'now' | 'choose' | 'ask'> }) {
   const now = useSyncExternalStore(board.now.subscribe, board.now.value);
   const index = now?.index;
@@ -34,7 +37,7 @@ export function SoftwareJobs({ board }: { board: Pick<JobBoard, 'now' | 'choose'
         <>
           {chosen.length > 0 && (
             <p data-glide data-fades-out className={shell['sectionText']}>
-              {placesWords(chosen, Infinity)}
+              {asSentence(placesWords(chosen, Infinity))}
             </p>
           )}
           {index !== undefined ? (
