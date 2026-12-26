@@ -240,14 +240,16 @@ describe('answers put in, until the page is read with them', () => {
   const took = (value: string) => ({ done: true, value }) as const;
 
   it('are let go only once every one of them is there', () => {
-    const remembered: Remembered = { newWords: false };
-    const fresh = newWordsIn(remembered);
-    fresh.putting(ASKED, took('The routes.'));
-    fresh.putting(OTHER, took('The boats.'));
+    for (const there of [field(ASKED, 'The routes.'), field(OTHER, 'The boats.')]) {
+      const remembered: Remembered = { newWords: false };
+      const fresh = newWordsIn(remembered);
+      fresh.putting(ASKED, took('The routes.'));
+      fresh.putting(OTHER, took('The boats.'));
 
-    fresh.read([field(ASKED, 'The routes.')]);
+      fresh.read([there]);
 
-    expect(remembered.newWords).toBe(true);
+      expect(remembered.newWords).toBe(true);
+    }
   });
 
   it('are found by their question, never by the same words under another', () => {
