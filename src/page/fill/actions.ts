@@ -29,7 +29,8 @@ export interface PageAction {
   submits: boolean;
   /**
    * One that may send, in a form of its own beside the application's: a newsletter's in the page's
-   * footer, a site's search. Never the application's submit (`applicationsForm`).
+   * footer, a site's search. Or any in a notice of cookies. Never the application's submit
+   * (`applicationsForm`).
    */
   apart?: true;
 }
@@ -46,10 +47,12 @@ const A_STEP = /^(next|continue|save and continue|review|back|previous)( step)?$
 const A_STEP_ON = /^(next|continue|save and continue|review)( step)?$/i;
 /** A link's words that move an application on, where it isn't in a form or a dialog. */
 const MOVES_ON = /\b(apply|continue|next)\b/i;
-/** A button's words that only an application has: a lone "Continue" can be a notice's too. */
-const THE_APPLICATIONS = /\bapplication\b|^(next|save and continue|review|back|previous)( step)?$/i;
-const DIALOG = '[role="dialog"], dialog';
-const IN_THE_FORM = `form, ${DIALOG}`;
+const IN_THE_FORM = 'form, [role="dialog"], dialog';
+/** The boxes a notice over the page is drawn in. */
+const OVER_THE_PAGE = '[role="dialog"], [role="alertdialog"], dialog';
+/** A button's words that an application has, and no notice of cookies. */
+const NO_NOTICES =
+  /\bapplication\b|^(submit|send|finish|complete|next|save and continue|review)( step)?$/i;
 /** Where a page keeps what's the site's own: its search, its menu, its footer's newsletter. */
 const THE_SITES = 'header, footer, nav, search, [role="search"]';
 /**
@@ -97,108 +100,99 @@ function preferring<T>(all: readonly T[], passes: (each: T) => boolean): readonl
 
 const inTheSites = (element: Element) => around(element, THE_SITES) !== null;
 
-/** The form an element is in, or else the dialog: an application's, or one over the page. */
-const formOf = (element: Element) => around(element, 'form') ?? around(element, DIALOG);
+/** Whether a button's words send an application, or move it a step on. */
+function sendsOrGoesOn(button: Element): boolean {
+  const label = labelOf(button);
+  return SENDS.test(label) || APPLIES.test(label) || A_STEP_ON.test(label);
+}
 
 const isTick = (control: Element) =>
   (control instanceof HTMLInputElement && control.type === 'checkbox') ||
   ['checkbox', 'switch'].includes(control.getAttribute('role') ?? '');
 
+/** Whether an element's own words, or the name it's given, say "cookie", as most languages do. */
+const saysCookie = (element: Element) =>
+  /cookie/i.test(element.getAttribute('aria-label') ?? '') ||
+  [...element.childNodes].some((node) => node instanceof Text && /cookie/i.test(node.data));
+
 /**
- * Whether it's a dialog, or a form in one, that's a notice over the page, as one of cookies: all
- * it asks is ticks, and more than one, as an application's own can ask for one to agree to. Never
- * one in a dialog with a button only an application has (`THE_APPLICATIONS`), which can be outside
- * its form, at the dialog's foot.
+ * Whether a dialog is a notice of cookies: it says so, and all a person sees it ask is ticks, or
+ * nothing, as where it's closed. An application's own can say it too, of a policy to agree to, so
+ * never one that asks for a single tick or has a button only an application has.
  */
-function isNotice(form: Element): boolean {
-  const dialog = around(form, DIALOG);
-  if (dialog === null) return false;
-  const isIts = (each: Element) =>
-    isButtonLike(each) && THE_APPLICATIONS.test(labelOf(each)) && shown(each);
-  if ([...rendered(dialog)].some(isIts)) return false;
-  const asked = [...rendered(form)].filter((each) => isControl(each) && shown(each));
-  return asked.length > 1 && asked.every(isTick);
+function isNotice(dialog: Element): boolean {
+  const inside = [...rendered(dialog)];
+  if (!saysCookie(dialog) && !inside.some(saysCookie)) return false;
+  const seen = inside.filter((each) => (isControl(each) || isButtonLike(each)) && shown(each));
+  const asked = seen.filter(isControl);
+  if (asked.length === 1 || !asked.every(isTick)) return false;
+  return !seen.some((each) => !isControl(each) && NO_NOTICES.test(labelOf(each)));
 }
 
-/** `isNotice` for a page's elements, each form or dialog looked at once however many ask of it. */
-function noticesOn(): (form: Element | null) => boolean {
+/**
+ * Which of a page's elements are in a notice of cookies (`isNotice`), each notice looked at once
+ * however many ask of it. None are where nothing else on the page asks, sends or goes on: that may
+ * be the application after all.
+ */
+function noticesOn(elements: readonly Element[]): (element: Element) => boolean {
   const known = new Map<Element, boolean>();
-  return (form) => {
-    if (form === null) return false;
-    const is = known.get(form) ?? isNotice(form);
-    known.set(form, is);
+  const inOne = (element: Element) => {
+    const dialog = around(element, OVER_THE_PAGE);
+    if (dialog === null) return false;
+    const is = known.get(dialog) ?? isNotice(dialog);
+    known.set(dialog, is);
     return is;
   };
+  const isTheirs = (each: Element) =>
+    isControl(each) || (isButtonLike(each) && sendsOrGoesOn(each));
+  const beside = elements.some((each) => isTheirs(each) && !inTheSites(each) && !inOne(each));
+  return beside ? inOne : () => false;
 }
 
 /**
- * Whether a person sees any of a form, or a button named to it from outside it: one a page keeps
- * closed until it's asked for has none.
- */
-const isOpen = (form: Element | null) =>
-  form === null ||
-  [...rendered(form), ...(form instanceof HTMLFormElement ? form.elements : [])].some(
-    (each) => (isControl(each) || isButtonLike(each)) && shown(each),
-  );
-
-/**
- * The application's form, where the page has others beside it, or the dialog it's in: never a
- * notice, one that's closed, or one the site keeps for itself, then one whose button says it sends
- * an application or moves it a step on, and of those the one with the most to answer, on its other
- * steps too, the first where two have as many. None where that's what the page has in neither.
+ * The application's form, where the page has others beside it: never a notice of cookies, or one
+ * the site keeps for itself, then one whose button says it sends an application or moves it a step
+ * on, and of those the one with the most to answer, the first where two have as many. None where
+ * that's what the page has in no form at all.
  */
 function applicationsForm(
   elements: readonly Element[],
-  isNoticed: (form: Element | null) => boolean,
+  isNoticed: (element: Element) => boolean,
 ): Element | null {
-  const controls = preferring(elements.filter(isControl), (element) => !inTheSites(element));
+  const asking = elements.filter((element) => isControl(element) && !isNoticed(element));
+  const controls = preferring(asking, (element) => !inTheSites(element));
   const held = new Map<Element | null, number>();
   for (const control of controls) {
-    const form = formOf(control);
+    const form = around(control, 'form');
     held.set(form, (held.get(form) ?? 0) + 1);
   }
   const saying = new Set<Element | null>();
-  const steps = new Set<Element | null>();
   for (const element of elements.filter(isButtonLike)) {
-    const label = labelOf(element);
-    const says = SENDS.test(label) || APPLIES.test(label) || A_STEP_ON.test(label);
-    if (!says || !shown(element)) continue;
-    // One named to a form it's outside of is that form's. One alone in a form is what's round it:
-    // the dialog's, or the form's in the dialog where that's what asks, or else the page's.
+    if (!sendsOrGoesOn(element) || isNoticed(element)) continue;
+    // One named to a form it's outside of is that form's. One alone in a form is the page's.
     const named = element instanceof HTMLButtonElement ? element.form : null;
     const form = named ?? around(element, 'form');
-    const dialog = around(element, DIALOG);
-    const inDialog = [...held.keys()].find(
-      (each) => each !== null && dialog !== null && around(each, DIALOG) === dialog,
-    );
-    const its = form !== null && held.has(form) ? form : (inDialog ?? null);
-    saying.add(its);
-    if (A_STEP_ON.test(label)) steps.add(its);
+    saying.add(held.has(form) ? form : null);
   }
-  const open = preferring([...held], ([form]) => isOpen(form));
-  // A step of an application's can be nothing but ticks too, so one that says "Continue" is a
-  // notice only beside another that sends or goes on.
-  const asking = preferring(open, ([form]) => !isNoticed(form) || steps.has(form));
-  const telling = preferring(asking, ([form]) => saying.has(form));
-  const forms = preferring(telling, ([form]) => !isNoticed(form));
+  const forms = preferring([...held], ([form]) => saying.has(form));
   const most = Math.max(...forms.map(([, count]) => count));
   return forms.find(([, count]) => count === most)?.[0] ?? null;
 }
 
 /**
- * Which of a page's controls aren't the application's: those in a form or a notice beside it
- * (`applicationsForm`), and those in neither where the site keeps its own, unless every one on the
- * page is there.
+ * Which of a page's controls aren't the application's: those in a notice of cookies (`noticesOn`)
+ * or a form beside it (`applicationsForm`), and those in no form where the site keeps its own,
+ * unless every one on the page is there.
  */
 export function besideTheApplication(root: Document | Element): (control: Element) => boolean {
   const elements = [...rendered(root instanceof Document ? root.documentElement : root)];
-  const isNoticed = noticesOn();
+  const isNoticed = noticesOn(elements);
   const main = applicationsForm(elements, isNoticed);
   const own = new Set(preferring(elements.filter(isControl), (control) => !inTheSites(control)));
   return (control) => {
-    const form = formOf(control);
-    if (form !== null && form === main) return false;
-    return form?.matches('form') === true || isNoticed(form) || !own.has(control);
+    if (isNoticed(control)) return true;
+    const form = around(control, 'form');
+    return form === null ? !own.has(control) : form !== main;
   };
 }
 
@@ -242,14 +236,12 @@ function submits(element: Element, label: string, link: boolean): boolean {
 export function actionsOf(root: Document | Element, ids: ElementIds): PageAction[] {
   const start = root instanceof Document ? root.documentElement : root;
   const elements = [...rendered(start)];
-  const isNoticed = noticesOn();
+  const isNoticed = noticesOn(elements);
   const main = applicationsForm(elements, isNoticed);
-  // In a form or a notice that has something of its own to answer: a submit alone in one is the
-  // form's beside.
+  // In a form that has something of its own to answer: a submit alone in one is the form's beside.
   const isApart = (element: Element) => {
-    const form = formOf(element);
-    if (form === null || form === main || !(form.matches('form') || isNoticed(form))) return false;
-    return [...rendered(form)].some(isControl);
+    const form = around(element, 'form');
+    return form !== null && form !== main && [...rendered(form)].some(isControl);
   };
   return elements.flatMap((element): PageAction[] => {
     const link = isLink(element) && !isButtonLike(element);
@@ -272,7 +264,7 @@ export function actionsOf(root: Document | Element, ids: ElementIds): PageAction
         label,
         locked: locked(element),
         submits: sending,
-        ...(sending && isApart(element) ? { apart: true } : {}),
+        ...(isNoticed(element) || (sending && isApart(element)) ? { apart: true } : {}),
       },
     ];
   });
@@ -284,7 +276,7 @@ export function actionsOf(root: Document | Element, ids: ElementIds): PageAction
  * narrow, where `submits` is read wide: only a button in the form or a dialog, one that sends its
  * form before one that only says so, and of those the last, as a form's submit is at its end. A
  * submit held back until the form is done isn't it, and nor is anything else then. Never one of
- * a form beside it (`apart`).
+ * a form beside it, or a notice's (`apart`).
  */
 export function wayOn(root: Document | Element, ids: ElementIds): PageAction | undefined {
   const inForm = actionsOf(root, ids).filter((action) => {
