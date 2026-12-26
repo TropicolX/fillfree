@@ -186,7 +186,7 @@ export const PAGE_MOST = 50;
 const toldOfPage = (address: string) => `*|${oneLine(address).slice(0, 200)}`;
 
 /** The assessments on a page that the person hasn't been stopped for. */
-function untoldOn(
+export function untoldOn(
   { address, assessments = [] }: Awaited<ReturnType<AgentPage['read']>>,
   { toldOf: told = [] }: Remembered,
 ): readonly Found[] {

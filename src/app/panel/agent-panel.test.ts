@@ -536,6 +536,20 @@ describe('the agent’s run in the side panel', () => {
       if (stands) expect(came.shown().state).toBe(stop);
       else expect(came.shown().state).toMatchObject({ ending: { pause: { left: skipped } } });
     }
+    // Nor with an assessment on it that they weren't told of, or a bot check: carried on, the run
+    // tells them.
+    const start = { id: 'e7', role: 'button', label: 'Start the timed test', assessment: true };
+    for (const came of [
+      { assessments: [{ assessment: 'timed', label: start.label }] },
+      { blocker: 'bot-check' },
+    ] as const) {
+      const held = await over(() =>
+        Promise.resolve({ address: BOARD, elements: [notice, place, start, submit], ...came }),
+      );
+      const stop = held.shown().state;
+      await held.dealtWith(skipped);
+      expect(held.shown().state).toBe(stop);
+    }
 
     // Gone back to the form meanwhile, it stays there.
     let reads: () => void = () => undefined;

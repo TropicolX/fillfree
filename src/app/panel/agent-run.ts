@@ -5,6 +5,7 @@ import type { NoRoute, Route } from '../../ai/router';
 import { isEmpty, type Action, type LeftEmpty } from '../../agent/action';
 import {
   runAgent,
+  untoldOn,
   type AgentPage,
   type Ending,
   type Remembered,
@@ -365,7 +366,10 @@ export function agentRun(
       set({ ...asked, closing: true });
       const read = await readsPage?.().catch(() => undefined);
       const over =
-        read === undefined || theirPart(remembered, DEFAULT_POLICY).stillOver(read.elements);
+        read === undefined ||
+        (read.blocker === undefined &&
+          untoldOn(read, remembered).length === 0 &&
+          theirPart(remembered, DEFAULT_POLICY).stillOver(read.elements));
       const answered = new Set(
         read?.elements.flatMap((each) => (isEmpty(each) ? [] : [each.id])) ?? [],
       );
