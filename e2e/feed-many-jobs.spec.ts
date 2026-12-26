@@ -1,14 +1,14 @@
 import type { Page } from '@playwright/test';
 import { putSetting } from './onboarding-steps';
 import { expect, test } from './fixtures';
-import { framesScrolling, slowAndTimed, slowest } from './press-times';
+import { framesScrolling, slowAndTimed, slowest, slowestTurn, TURNED_WITHIN } from './press-times';
 import { putRecord } from './storage';
 
 /*
  * The Jobs page with 6,000 jobs, each with its posting kept and a profile in use, so each row
  * drawn works out its fit. Timed on a processor slowed four times, as an ordinary laptop is next
  * to the machines this runs on: each key typed into the search and each filter chosen shows its
- * answer within 200 ms, and the list scrolls with its frames on time.
+ * answer within 200 ms, and a page turned shows within 300, scrolling with its frames on time.
  */
 
 const COUNT = 6000;
@@ -114,7 +114,7 @@ function keepJobs(page: Page, count: number) {
   );
 }
 
-test('the Jobs page answers each key and filter within 200 ms and scrolls 6,000 jobs on time, on a slower processor @timed', async ({
+test('the Jobs page answers each key and filter within 200 ms and turns the pages of 6,000 jobs, on a slower processor @timed', async ({
   page,
   extensionId,
 }) => {
@@ -157,11 +157,14 @@ test('the Jobs page answers each key and filter within 200 ms and scrolls 6,000 
   await page.getByRole('option', { name: 'Any way of working' }).click();
   await expect(count('6,000 jobs')).toBeVisible();
 
-  // Every frame timed over a third of the list, each row drawn as it comes near the screen.
-  const frames = await framesScrolling(page, 180_000);
-  // At 60 frames a second a frame is 16.7 ms: nearly all on time, and none long enough to see.
+  // Every frame timed down a page of the list and up. At 60 frames a second a frame is 16.7 ms: nearly all
+  // on time, and none long enough to see.
+  const frames = await framesScrolling(page, 2_400);
   expect(frames[Math.floor(frames.length * 0.95)]).toBeLessThan(25);
   expect(frames.at(-1)).toBeLessThan(100);
-  await page.keyboard.press('End');
+
+  // Each page shows soon after its press, and the far end of the list is one press away.
+  expect(await slowestTurn(page, ['Next', '3', 'Next'])).toBeLessThan(TURNED_WITHIN);
+  await page.getByRole('navigation', { name: 'Pages' }).getByRole('link', { name: '240' }).click();
   await expect(rows.last()).toHaveAttribute('aria-posinset', '6000');
 });

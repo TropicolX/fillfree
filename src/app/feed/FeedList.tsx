@@ -18,7 +18,6 @@ import { QueueAction, QueuedMark, queueOffered, type Queueing } from './QueueAct
 import { SentAction } from './SentAction';
 import ways from '../../ui/components/row-ways.module.css';
 import styles from './feed.module.css';
-import { useWindowed } from './window';
 import { DOT } from '../../lib/text';
 import { movingOnRow, payShort, postedWords } from './job-words';
 
@@ -27,10 +26,10 @@ import { movingOnRow, payShort, postedWords } from './job-words';
  * there's a profile to measure, the job, who and where, each source it's on with a link back to
  * its listing there (as some sources' terms ask), and "New" on those first kept since the person
  * last looked; then what it pays and when it was posted, and its ways. Beside an open job, the
- * rows are for picking one, without their ways (DESIGN 7, "Beside an open job"). Only the rows near
- * the screen are drawn, and their fits worked out as they are. The best of them has a taller card
- * (DESIGN 7, "The best job set as the best job"). What a press changes about them moves
- * (DESIGN 5.4, "The jobs list moves with its search").
+ * rows are for picking one, without their ways (DESIGN 7, "Beside an open job"). It's one page of
+ * them, their fits worked out as they're drawn (DESIGN 7, "The jobs in pages"). The best of them has
+ * a taller card (DESIGN 7, "The best job set as the best job"). What a press changes about them
+ * moves (DESIGN 5.4, "The jobs list moves with its search").
  */
 
 const NOWHERE_KNOWN: readonly string[] = [];
@@ -121,6 +120,8 @@ function Standing({ children }: { children: ReactNode }) {
 
 export function FeedList({
   jobs,
+  before,
+  count,
   theirs = NOWHERE_KNOWN,
   isNew,
   readAt,
@@ -137,7 +138,12 @@ export function FeedList({
   focusOn,
   onFocused,
 }: {
+  /** This page's jobs. */
   jobs: readonly ListedJob[];
+  /** How many are on the pages before it. */
+  before: number;
+  /** How many are on every page. */
+  count: number;
   /** The countries they can work in as they are, as far as is known. */
   theirs?: readonly string[];
   /** Whether a job came since the person's last look, and so says "New". None do without it. */
@@ -150,7 +156,7 @@ export function FeedList({
   current?: string | undefined;
   /** Whether a job is open beside the list, whose rows are then for picking one. */
   picking?: boolean;
-  /** A job whose title takes focus once its row is drawn: the one just closed. */
+  /** A job whose title takes focus once its row is drawn: the one just closed, or a page's first. */
   focusOn?: string | undefined;
   /** Says the job's title has taken focus, or that it has no row to take it. */
   onFocused?: () => void;
@@ -174,25 +180,20 @@ export function FeedList({
   const [{ row: height, more }] = useState(heights);
   const bestAt = best === undefined ? -1 : jobs.findIndex(({ id }) => id === best);
   const taller = bestAt === -1 ? 0 : more;
-  // As if each were a row: the card is under a row taller, less than what's drawn past the screen.
-  const { from, to } = useWindowed(list, jobs.length, height);
   useGlide();
   useEffect(() => {
-    void scores?.ask(jobs.slice(from, to));
-  }, [scores, jobs, from, to]);
+    void scores?.ask(jobs);
+  }, [scores, jobs]);
   // Drawn again as more scores are in.
   useSyncExternalStore(scores?.subscribe ?? NO_SCORES, scores?.version ?? (() => 0));
-  // Back from a job, its title takes focus where its row is drawn, without moving the list: the
-  // list is put back where it was first.
+  // A title takes focus without moving the list: it's been put where it's to be first.
   useEffect(() => {
     if (focusOn === undefined) return;
-    const at = jobs.findIndex(({ id }) => id === focusOn);
-    if (at !== -1 && (at < from || at >= to)) return;
     list.current
       ?.querySelector<HTMLElement>(`a[href="${CSS.escape(addressOf(focusOn))}"]`)
       ?.focus({ preventScroll: true });
     onFocused?.();
-  }, [focusOn, jobs, from, to, addressOf, onFocused]);
+  }, [focusOn, addressOf, onFocused]);
   return (
     <ol
       ref={list}
@@ -200,8 +201,7 @@ export function FeedList({
       aria-label="Jobs"
       style={{ height: jobs.length * height + taller }}
     >
-      {jobs.slice(from, to).map((job, at) => {
-        const index = from + at;
+      {jobs.map((job, index) => {
         const score = scores?.of(job.id);
         const gone = sent.get(job.id);
         const inQueue = queued.get(job.id);
@@ -221,8 +221,8 @@ export function FeedList({
             style={{ top: index * height + (bestAt !== -1 && index > bestAt ? more : 0) }}
             data-glide
             data-fades-out
-            aria-setsize={jobs.length}
-            aria-posinset={index + 1}
+            aria-setsize={count}
+            aria-posinset={before + index + 1}
           >
             {fitColumn && (
               <div className={styles['fit']}>

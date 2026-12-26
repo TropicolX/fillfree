@@ -17,8 +17,10 @@
 }
 
 /* What's over the list (DESIGN 7, "Filters for moving and starting out"): the filters, with the
-   whole width to themselves, then the list's own line. */
+   whole width to themselves, then the list's own line. A page turned shows from here, a step from
+   the window's top. */
 .overList {
+  scroll-margin-block-start: var(--space-4);
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -71,7 +73,29 @@
   grid-area: order;
 }
 
-/* Rows of one height, placed where they'd be, so only those near the screen are drawn. */
+/* The line under a list of more than one page: which of the jobs are on this one, then the pages at
+   its end, under it where the list is too narrow for both. */
+.pages {
+  container-type: inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+  margin-block-start: var(--space-4);
+}
+
+.pages > nav {
+  margin-inline-start: auto;
+}
+
+.range,
+.onPage {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-body);
+}
+
+/* Rows of one height, each placed by how many are over it. */
 .list {
   position: relative;
   container: jobs / inline-size;

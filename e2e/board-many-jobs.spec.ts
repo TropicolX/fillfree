@@ -2,13 +2,13 @@ import { hostBoard, madeUp } from './board-files';
 import { CALENDARS, fillDashboard } from './dashboard-content';
 import { expect, test } from './fixtures';
 import { putSetting } from './onboarding-steps';
-import { framesScrolling, slowAndTimed, slowest } from './press-times';
+import { framesScrolling, slowAndTimed, slowest, slowestTurn, TURNED_WITHIN } from './press-times';
 
 /*
  * The Jobs page with 50,000 of the job board's jobs (SPEC 4.3b), more than the board has, all of
  * them chosen and each with its fit worked out. Timed on a processor slowed four times, as
- * `feed-many-jobs` is with the feed's: each key and each filter shows its answer within 200 ms, and
- * the list scrolls with its frames on time.
+ * `feed-many-jobs` is with the feed's: each key and each filter shows its answer within 200 ms, and a
+ * page turned shows within 300, scrolling with its frames on time.
  */
 
 /** How long a press may take to show its answer before it feels slow. */
@@ -29,7 +29,7 @@ const JOBS = [
 
 test.use({ grantedSites: [`${CALENDARS}/*`] });
 
-test('the Jobs page answers each key and filter within 200 ms and scrolls 50,000 jobs on time, on a slower processor @timed', async ({
+test('the Jobs page answers each key and filter within 200 ms and turns the pages of 50,000 jobs, on a slower processor @timed', async ({
   context,
   page,
   extensionId,
@@ -93,11 +93,17 @@ test('the Jobs page answers each key and filter within 200 ms and scrolls 50,000
     await page.keyboard.press('Escape');
   }
 
-  const frames = await framesScrolling(page, 180_000);
-  // At 60 frames a second a frame is 16.7 ms: nearly all on time, and none long enough to see.
+  // Every frame timed down a page of the list and up. At 60 frames a second a frame is 16.7 ms: nearly all
+  // on time, and none long enough to see.
+  const frames = await framesScrolling(page, 2_400);
   expect(frames[Math.floor(frames.length * 0.95)]).toBeLessThan(25);
   expect(frames.at(-1)).toBeLessThan(100);
-  // And the far end of the list is one key away.
-  await page.keyboard.press('End');
+
+  // Each page shows soon after its press, and the far end of the list is one press away.
+  expect(await slowestTurn(page, ['Next', '3', 'Next'])).toBeLessThan(TURNED_WITHIN);
+  await page
+    .getByRole('navigation', { name: 'Pages' })
+    .getByRole('link', { name: /^2,00\d$/ })
+    .click();
   await expect(rows.last()).toHaveAttribute('aria-posinset', /^50\d\d\d$/);
 });

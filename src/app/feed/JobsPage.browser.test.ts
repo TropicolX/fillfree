@@ -591,25 +591,6 @@ describe('the feed’s page', () => {
     await expect.element(rows()).toHaveLength(2);
   });
 
-  it('draws only the rows near the screen of a long list, and the rest as it scrolls', async () => {
-    const many = Array.from({ length: 5_000 }, (_, at) => job(at, 5_000 - at));
-    show(() => Promise.resolve(many));
-    await expect.element(page.getByText('5,000 jobs')).toBeVisible();
-
-    const drawn = rows().elements();
-    expect(drawn.length).toBeLessThan(60);
-    expect(drawn[0]?.getAttribute('aria-setsize')).toBe('5000');
-    scrollTo(0, 96 * 2_000);
-    await expect
-      .poll(() =>
-        rows()
-          .elements()
-          .map((each) => Number(each.getAttribute('aria-posinset'))),
-      )
-      .toContain(2_001);
-    expect(rows().elements().length).toBeLessThan(60);
-  });
-
   it('draws its head as a band while the jobs are read', async () => {
     show(() => new Promise(() => undefined));
     await expect.element(page.getByRole('heading', { level: 1 })).toHaveTextContent('Jobs');
@@ -1188,6 +1169,156 @@ describe('the Jobs page’s search', () => {
   });
 });
 
+describe('the list’s pages', () => {
+  const sixty = () => Promise.resolve(Array.from({ length: 60 }, (_, at) => job(at, 5_000 - at)));
+  const pages = () => page.getByRole('navigation', { name: 'Pages' });
+  const to = (name: string) => pages().getByRole('link', { name, exact: true });
+  /** The first row's place in the whole list, how many rows are drawn, and how many jobs there are. */
+  const drawn = () => {
+    const all = rows().elements();
+    const first = all[0];
+    return [first?.getAttribute('aria-posinset'), all.length, first?.getAttribute('aria-setsize')];
+  };
+  const onFirst = ['1', 25, '60'];
+  const onSecond = ['26', 25, '60'];
+
+  beforeEach(() => {
+    history.replaceState(null, '', '#/jobs');
+  });
+  afterEach(() => {
+    history.replaceState(null, '', '#/jobs');
+  });
+
+  it('shows 25 jobs to a page, which they are, and how far in the list that is', async () => {
+    show(sixty);
+    await expect.element(page.getByText('1 to 25 of 60 jobs')).toBeVisible();
+    await expect.element(page.getByText(/^\s·\sPage 1 of 3$/)).toBeVisible();
+    expect(drawn()).toEqual(onFirst);
+    await expect.element(to('1')).toHaveAttribute('aria-current', 'page');
+
+    await userEvent.click(to('3'));
+    await expect.element(page.getByText('51 to 60 of 60 jobs')).toBeVisible();
+    expect(location.hash).toBe('#/jobs?page=3');
+    expect(drawn()).toEqual(['51', 10, '60']);
+    await expect.element(page.getByText(/^\s·\sPage 3 of 3$/)).toBeVisible();
+  });
+
+  it('says one job alone on the last page as one', async () => {
+    history.replaceState(null, '', '#/jobs?page=2');
+    show(() => Promise.resolve(Array.from({ length: 26 }, (_, at) => job(at, 5_000 - at))));
+    await expect.element(page.getByText('26 of 26 jobs')).toBeVisible();
+  });
+
+  it('says nothing of pages where there’s one', async () => {
+    show(() => Promise.resolve(Array.from({ length: 25 }, (_, at) => job(at, 5_000 - at))));
+    await expect.element(page.getByText('25 jobs', { exact: true })).toBeVisible();
+    expect(rows().elements()).toHaveLength(25);
+    expect(pages().query()).toBeNull();
+    expect(document.body.textContent).not.toMatch(/Page 1/);
+  });
+
+  it('shows a page turned from its top, at its first job, and says which it is', async () => {
+    show(sixty);
+    await expect.element(to('Next')).toBeVisible();
+    scrollTo(0, document.documentElement.scrollHeight);
+    await userEvent.click(to('Next'));
+
+    await expect.element(page.getByRole('link', { name: 'Fleet Planner 25' })).toHaveFocus();
+    expect(drawn()).toEqual(onSecond);
+    // What's over the list, a step from the window's top.
+    const over = page.getByRole('group', { name: 'Filters' }).element();
+    expect(Math.round(over.getBoundingClientRect().top)).toBe(16);
+    await expect
+      .poll(() => document.querySelector('[role="status"]')?.textContent)
+      .toBe('60 jobs. Page 2 of 3');
+  });
+
+  it('doesn’t take the view down to the list where it’s in view already', async () => {
+    history.replaceState(null, '', '#/jobs?page=2');
+    show(() => Promise.resolve(Array.from({ length: 26 }, (_, at) => job(at, 5_000 - at))));
+    await expect.element(to('Previous')).toBeVisible();
+    expect(scrollY).toBe(0);
+    await userEvent.click(to('Previous'));
+    await expect.element(page.getByRole('link', { name: 'Fleet Planner 0' })).toHaveFocus();
+    expect(scrollY).toBe(0);
+  });
+
+  it('goes back to the page before with the browser’s back, taking the focus from nothing', async () => {
+    show(sixty);
+    await userEvent.click(to('2'));
+    await expect.element(page.getByText('26 to 50 of 60 jobs')).toBeVisible();
+    await expect.element(page.getByRole('link', { name: 'Fleet Planner 25' })).toHaveFocus();
+
+    const where = page.getByRole('textbox', { name: 'Where' });
+    where.element().focus();
+    history.back();
+    await expect.element(page.getByText('1 to 25 of 60 jobs')).toBeVisible();
+    expect(location.hash).toBe('#/jobs');
+    await expect.element(where).toHaveFocus();
+  });
+
+  it('opens at the page its address has, the last where there are fewer, and the first for none', async () => {
+    history.replaceState(null, '', '#/jobs?page=2');
+    show(sixty);
+    await expect.poll(drawn).toEqual(onSecond);
+    location.hash = '#/jobs?page=99';
+    await expect.poll(drawn).toEqual(['51', 10, '60']);
+    await expect.element(to('Previous')).toHaveAttribute('href', '#/jobs?page=2');
+    for (const none of ['0', '-2', '1.5', 'two', '']) {
+      location.hash = `#/jobs?page=${none}`;
+      await expect.poll(drawn).toEqual(onFirst);
+      location.hash = '#/jobs?page=2';
+      await expect.poll(drawn).toEqual(onSecond);
+    }
+  });
+
+  it('starts again from the first page with a new search, and with it cleared', async () => {
+    history.replaceState(null, '', '#/jobs?page=2');
+    show(sixty);
+    await expect.poll(drawn).toEqual(onSecond);
+    await userEvent.fill(page.getByRole('textbox', { name: 'Role or company' }), 'planner');
+    await expect.poll(drawn).toEqual(onFirst);
+    expect(location.hash).toBe('#/jobs?role=planner');
+
+    await userEvent.click(to('2'));
+    await expect.poll(drawn).toEqual(onSecond);
+    expect(location.hash).toBe('#/jobs?role=planner&page=2');
+    await userEvent.click(page.getByRole('button', { name: 'Clear search' }));
+    await expect.poll(drawn).toEqual(onFirst);
+    expect(location.hash).toBe('#/jobs');
+  });
+
+  it('shows new jobs from the first page, where they are', async () => {
+    let kept = await sixty();
+    history.replaceState(null, '', '#/jobs?page=2');
+    const { arrive } = show(() => Promise.resolve(kept));
+    await expect.poll(drawn).toEqual(onSecond);
+    kept = [job(100, 6_000), ...kept];
+    arrive(1);
+    await userEvent.click(page.getByRole('button', { name: 'Show 1 new job' }));
+    await expect.element(page.getByRole('link', { name: 'Fleet Planner 100' })).toBeVisible();
+    expect(drawn()).toEqual(['1', 25, '61']);
+    expect(location.hash).toBe('#/jobs');
+  });
+
+  it('turns the pages beside an open job, which stays open', async () => {
+    await page.viewport(1_600, 900);
+    try {
+      history.replaceState(null, '', '#/jobs/j3');
+      show(sixty);
+      const open = page.getByRole('article', { name: 'Fleet Planner 3' });
+      await expect.element(open).toBeVisible();
+      await userEvent.click(to('Next'));
+      await expect.poll(drawn).toEqual(onSecond);
+      expect(location.hash).toBe('#/jobs/j3?page=2');
+      await expect.element(open).toBeVisible();
+      await expect.element(page.getByRole('link', { name: 'Fleet Planner 25' })).toHaveFocus();
+    } finally {
+      await page.viewport(414, 896);
+    }
+  });
+});
+
 describe('the Jobs page’s saved searches', () => {
   afterEach(() => {
     history.replaceState(null, '', `${location.pathname}${location.search}`);
@@ -1388,6 +1519,9 @@ describe('a job’s detail', () => {
     });
   const article = () => page.getByRole('article', { name: 'Harbour Pilot' });
   /** Where the page is scrolled `rows` rows down the list, from where the list starts. */
+  /** A hundred jobs, Harbour Pilot the eleventh of their second page. */
+  const many = Array.from({ length: 100 }, (_, at) => listed(1_200 - 35 + at));
+
   const rowsDown = (rows: number) =>
     Math.round(
       page.getByRole('list', { name: 'Jobs' }).element().getBoundingClientRect().top + scrollY,
@@ -1395,18 +1529,17 @@ describe('a job’s detail', () => {
     96 * rows;
 
   it('opens at its title in the list’s place, and back puts the list where it was, at its title', async () => {
-    const many = Array.from({ length: 2_000 }, (_, at) => listed(at));
-    history.replaceState(null, '', '#/jobs');
+    history.replaceState(null, '', '#/jobs?page=2');
     show(() => Promise.resolve(many));
-    await expect.element(page.getByText('2,000 jobs', { exact: true })).toBeVisible();
-    // The list scrolled a long way down.
-    const down = rowsDown(1_195);
+    await expect.element(page.getByText('100 jobs', { exact: true })).toBeVisible();
+    // Its second page, scrolled some way down.
+    const down = rowsDown(5);
     scrollTo(0, down);
     const title = page.getByRole('link', { name: 'Harbour Pilot' });
     await userEvent.click(title);
 
     await expect.element(article()).toBeVisible();
-    expect(location.hash).toBe('#/jobs/j1200');
+    expect(location.hash).toBe('#/jobs/j1200?page=2');
     expect(scrollY).toBe(0);
     await expect.element(article().getByRole('heading', { name: 'Harbour Pilot' })).toHaveFocus();
     // Nothing between the way back and the job's title: its line says where it was found, each
@@ -1439,7 +1572,7 @@ describe('a job’s detail', () => {
 
     await userEvent.click(article().getByRole('link', { name: 'Back to jobs' }));
     await expect.element(title).toHaveFocus();
-    expect(location.hash).toBe('#/jobs');
+    expect(location.hash).toBe('#/jobs?page=2');
     expect(scrollY).toBe(down);
   });
 
@@ -1910,17 +2043,16 @@ describe('a job’s detail', () => {
   it('opens beside the list from 1440px, the list where it was with the job chosen, and closes', async () => {
     await page.viewport(1_600, 900);
     try {
-      const many = Array.from({ length: 2_000 }, (_, at) => listed(at));
-      history.replaceState(null, '', '#/jobs');
+      history.replaceState(null, '', '#/jobs?page=2');
       show(() => Promise.resolve(many));
-      await expect.element(page.getByText('2,000 jobs', { exact: true })).toBeVisible();
-      const down = rowsDown(1_195);
+      await expect.element(page.getByText('100 jobs', { exact: true })).toBeVisible();
+      const down = rowsDown(5);
       scrollTo(0, down);
       const title = page.getByRole('link', { name: 'Harbour Pilot' });
       await userEvent.click(title);
 
       await expect.element(article()).toBeVisible();
-      expect(location.hash).toBe('#/jobs/j1200');
+      expect(location.hash).toBe('#/jobs/j1200?page=2');
       await expect.element(article().getByRole('heading', { name: 'Harbour Pilot' })).toHaveFocus();
       // The list stays where it was, the open job chosen in it.
       await expect.element(page.getByRole('list', { name: 'Jobs' })).toBeVisible();
@@ -1942,7 +2074,7 @@ describe('a job’s detail', () => {
 
       await userEvent.click(next.getByRole('link', { name: 'Close' }));
       await expect.element(next).not.toBeInTheDocument();
-      expect(location.hash).toBe('#/jobs');
+      expect(location.hash).toBe('#/jobs?page=2');
       expect(scrollY).toBe(down);
       await expect.element(page.getByRole('link', { name: 'Fleet Planner 1201' })).toHaveFocus();
     } finally {
@@ -2146,15 +2278,14 @@ describe('a job’s detail', () => {
     const jobs = page.getByRole('list', { name: 'Jobs' });
     await page.viewport(1_600, 900);
     try {
-      const many = Array.from({ length: 2_000 }, (_, at) => listed(at));
-      history.replaceState(null, '', '#/jobs');
+      history.replaceState(null, '', '#/jobs?page=2');
       show(() => Promise.resolve(many));
-      await expect.element(page.getByText('2,000 jobs', { exact: true })).toBeVisible();
-      scrollTo(0, 96 * 1_195);
+      await expect.element(page.getByText('100 jobs', { exact: true })).toBeVisible();
+      scrollTo(0, 96 * 7);
       await userEvent.click(page.getByRole('link', { name: 'Harbour Pilot' }));
       await expect.element(article()).toBeVisible();
       // The list scrolled on beside the job.
-      scrollTo(0, 96 * 1_300);
+      scrollTo(0, 96 * 12);
       await settled();
 
       // Narrower, the job takes the list's place, from its top.
@@ -2166,14 +2297,14 @@ describe('a job’s detail', () => {
       // Wider again, the list comes back where it was.
       await page.viewport(1_600, 900);
       await expect.element(jobs).toBeVisible();
-      expect(scrollY).toBe(96 * 1_300);
+      expect(scrollY).toBe(96 * 12);
 
       // And back from the job when narrow, too.
       await page.viewport(414, 896);
       await expect.element(jobs).not.toBeInTheDocument();
       await userEvent.click(article().getByRole('link', { name: 'Back to jobs' }));
       await expect.element(jobs).toBeVisible();
-      expect(scrollY).toBe(96 * 1_300);
+      expect(scrollY).toBe(96 * 12);
     } finally {
       await page.viewport(414, 896);
     }
@@ -2971,6 +3102,27 @@ describe('the feed’s order', () => {
     expect(location.hash).toBe('#/jobs');
   });
 
+  it('keeps the best job’s card to the first page, where another order starts too', async () => {
+    const thirty = Array.from({ length: 30 }, (_, at) => job(at + 1, 500 - at));
+    history.replaceState(null, '', '#/jobs?page=2');
+    show(() => Promise.resolve(thirty), 0, undefined, undefined, undefined, fitting());
+    await expect.element(order()).toHaveTextContent('Best fit first');
+    await expect.element(rows()).toHaveLength(5);
+    const best = () => document.querySelectorAll('ol[aria-label="Jobs"] > [class*="best"]');
+    expect(best()).toHaveLength(0);
+
+    await userEvent.click(order());
+    await userEvent.click(page.getByRole('option', { name: 'Newest first' }));
+    await expect.element(rows()).toHaveLength(25);
+    expect(titles().slice(0, 2)).toEqual(numbers(1, 2));
+    expect(location.hash).toBe('#/jobs?order=newest');
+
+    await userEvent.click(order());
+    await userEvent.click(page.getByRole('option', { name: 'Best fit first' }));
+    await expect.poll(() => titles()[0]).toBe('Fleet Planner 6');
+    expect(best()).toHaveLength(1);
+  });
+
   it('opens newest first where none fits well, holding the rows until every fit is in', async () => {
     let open: () => void = () => undefined;
     const gate = new Promise<void>((done) => {
@@ -3460,21 +3612,15 @@ describe('the feed’s list as a press changes it', () => {
     expect(getComputedStyle(pane).backgroundColor).toBe(token('--panel'));
   });
 
-  it('draws the rows a scroll brings near at once, even just after a key press', async () => {
-    const many = Array.from({ length: 500 }, (_, at) => job(at, 5_000 - at));
-    show(() => Promise.resolve(many));
-    await expect.element(page.getByText('500 jobs')).toBeVisible();
+  it('shows the next page’s rows at once, with nothing of the last one’s on its way', async () => {
+    history.replaceState(null, '', '#/jobs');
+    show(() => Promise.resolve(Array.from({ length: 60 }, (_, at) => job(at, 5_000 - at))));
+    await expect.element(page.getByText('60 jobs', { exact: true })).toBeVisible();
 
-    await userEvent.keyboard('{Shift}');
-    scrollTo(0, 96 * 200);
-    await expect
-      .poll(() =>
-        rows()
-          .elements()
-          .map((each) => Number(each.getAttribute('aria-posinset'))),
-      )
-      .toContain(201);
+    await userEvent.click(page.getByRole('link', { name: 'Next' }));
+    await expect.element(page.getByRole('link', { name: 'Fleet Planner 25' })).toBeVisible();
 
     for (const row of rows().elements()) expect(going(row)).toEqual([]);
+    expect(document.querySelectorAll('ol[aria-label="Jobs"] > li')).toHaveLength(25);
   });
 });

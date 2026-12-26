@@ -35,6 +35,7 @@ import { EmptyFeed } from './EmptyFeed';
 import type { CloserReads } from './closer-reads';
 import styles from './feed.module.css';
 import { FeedList } from './FeedList';
+import { ListPages } from './ListPages';
 import { useBestJob, useFitOrder, type JobsOrder } from './fit-order';
 import { FitScores, type FitInUse, type PostingsOf } from './fit-scores';
 import { cameToBoard, feedAlone, type EveryJob, type JobBoard } from './job-board';
@@ -61,6 +62,8 @@ import { atCompanyOf } from './at-company';
 import type { Card } from '../applications/board';
 import type { GoalServices } from '../applications/WeeklyGoal';
 import { logger } from '../../lib/logger';
+import { pageOf } from '../../lib/pages';
+import { DOT } from '../../lib/text';
 import { figure } from '../../lib/written-in';
 
 /*
@@ -70,10 +73,14 @@ import { figure } from '../../lib/written-in';
  * first of all, with no list yet to move, come in by themselves.
  * Opening it is looking at the feed, so the rail's count goes, and what's new since the last
  * look says so.
- * Over the list, its search: the list shows what it finds, and the count line how many of all.
+ * Over the list, its search: the list shows what it finds, a page at a time, and the count line how
+ * many of all.
  */
 
 const NONE: readonly ListedJob[] = [];
+
+/** How many jobs a page of the list has (DESIGN 7, "The jobs in pages"). */
+const A_PAGE = 25;
 
 /** What a search that finds nothing says. */
 const NOTHING_FOUND = 'No jobs match this search.';
@@ -86,15 +93,15 @@ const EMPTIED_FOR = 100;
 
 /**
  * Words for a polite live region: what the count line says, once it has held for `SAY_AFTER`,
- * and only after the search has changed, so opening the page says nothing. The region is emptied
- * first, at once rather than with the next render, which could fold it into the words; so a new
- * search with the same count is said again.
+ * and only after the search or the page has changed, so opening the page says nothing. The region
+ * is emptied first, at once rather than with the next render, which could fold it into the words;
+ * so a new search with the same count is said again.
  */
-function useSaidOnceSettled(words: string, search: JobSearch): string {
+function useSaidOnceSettled(words: string, search: JobSearch, page: number): string {
   const [said, setSaid] = useState('');
-  const opened = useRef(search);
+  const opened = useRef({ search, page });
   useEffect(() => {
-    if (search === opened.current) return;
+    if (search === opened.current.search && page === opened.current.page) return;
     let refill: ReturnType<typeof setTimeout> | undefined;
     const timer = setTimeout(() => {
       flushSync(() => {
@@ -108,7 +115,7 @@ function useSaidOnceSettled(words: string, search: JobSearch): string {
       clearTimeout(timer);
       clearTimeout(refill);
     };
-  }, [words, search]);
+  }, [words, search, page]);
   return said;
 }
 
@@ -232,7 +239,7 @@ export function JobsPage({
   const kept = useSyncExternalStore(fresh.subscribe, fresh.count);
   const inQueue = useSyncExternalStore(queued.subscribe, queued.value);
   const { sent, read: boardRead } = useSent(board);
-  const { search, order: chosen, setSearch, setOrder } = useJobsAddress();
+  const { search, order: chosen, page: asked, setSearch, setOrder, toFirstPage } = useJobsAddress();
   const searching = isSet(search);
   const all = shown.is === 'shown' ? shown.jobs : NONE;
   const readAt = shown.is === 'shown' ? shown.readAt : 0;
@@ -264,6 +271,9 @@ export function JobsPage({
   const fitted = boardRead ? inFitOrder : undefined;
   const listed = order === undefined ? undefined : byFit ? fitted : found;
   const best = useBestJob(byFit ? listed : undefined, scores, sent);
+  const onThis = pageOf(asked, found.length, A_PAGE);
+  const { page, pages, from, to } = onThis;
+  const onPage = useMemo(() => listed?.slice(from, to), [listed, from, to]);
   // "New" only where it tells one job from another: where every job read is new, as on a first
   // look, no row says it.
   const lastLook = shown.is === 'shown' ? shown.since : 0;
@@ -319,7 +329,10 @@ export function JobsPage({
   const returned = useCallback(() => {
     setReturning(undefined);
   }, []);
-  const addressOf = useCallback((id: string) => jobsAddress(search, id, chosen), [search, chosen]);
+  const addressOf = useCallback(
+    (id: string) => jobsAddress(search, { open: id, order: chosen, page }),
+    [search, chosen, page],
+  );
 
   useEffect(() => {
     if (!listShown) return;
@@ -364,6 +377,18 @@ export function JobsPage({
       setReturning(was);
     }
   }, [open, shown.is, wide, beside]);
+
+  // A page turned to by a press shows from the list's top, with focus on its first job's title. One
+  // that back turns to is where the browser had it.
+  const over = useRef<HTMLDivElement>(null);
+  const turningTo = useRef<number>(undefined);
+  useLayoutEffect(() => {
+    if (turningTo.current !== page) return;
+    turningTo.current = undefined;
+    // Never down to it, from the end of a page short enough to show it already.
+    if ((over.current?.getBoundingClientRect().top ?? 0) < 0) over.current?.scrollIntoView();
+    setReturning(onPage?.[0]?.id);
+  }, [page, onPage]);
 
   // Every job, and that they've been seen as they were read, not after: one kept in between is still
   // new, and comes in with "Show new jobs".
@@ -461,7 +486,6 @@ export function JobsPage({
   );
   // They carry on from where they named the country that's now among theirs: the place they typed,
   // or the filter for a remote job from it.
-  const over = useRef<HTMLDivElement>(null);
   const toCountry = () => {
     const typed = countriesAsked({ where: search.where ?? '' }).length > 0;
     if (typed) bar.current?.querySelectorAll('input').item(1).focus();
@@ -478,9 +502,11 @@ export function JobsPage({
   const awaited = found.length === 0 && choice.awaited === true;
   const offered = toAdd && `${toAdd.title} ${toAdd.has}`;
   const foundNone = awaited ? '' : (offered ?? NOTHING_FOUND);
+  const pageLine = pages > 1 ? `Page ${figure(page)} of ${figure(pages)}` : undefined;
   const said = useSaidOnceSettled(
-    found.length === 0 ? foundNone : [countLine, offered].filter(Boolean).join('. '),
+    found.length === 0 ? foundNone : [countLine, pageLine, offered].filter(Boolean).join('. '),
     search,
+    page,
   );
   const asking = card !== undefined;
   useEffect(() => {
@@ -547,6 +573,8 @@ export function JobsPage({
       </PageBody>
     );
   }
+  // A job open beside the list stays open as its pages are turned.
+  const pageAddress = (to: number) => jobsAddress(search, { open, order: chosen, page: to });
   const detail = (id: string) => (
     <JobDetail
       key={id}
@@ -559,7 +587,7 @@ export function JobsPage({
       postings={postings}
       board={ofBoard}
       readAt={shown.readAt}
-      back={jobsAddress(search, undefined, chosen)}
+      back={jobsAddress(search, { order: chosen, page })}
       beside={beside}
       arrived={arrived?.job === id ? arrived.how : undefined}
       heading={named}
@@ -662,6 +690,7 @@ export function JobsPage({
               <div className={styles['counted']}>
                 <p className={styles['count']}>{countLine}</p>
                 {newCount > 0 && <p className={styles['newCount']}>{figure(newCount)} new</p>}
+                {pageLine !== undefined && <p className={styles['onPage']}>{DOT + pageLine}</p>}
               </div>
               <VisuallyHidden role="status">{said}</VisuallyHidden>
               <VisuallyHidden role="status">{listedNow}</VisuallyHidden>
@@ -685,7 +714,13 @@ export function JobsPage({
                   )}
                   {takesWords(search) && <OtherBoards search={search} country={shown.country} />}
                   {waiting > 0 && (
-                    <Button variant="secondary" onPress={() => void showNew()}>
+                    <Button
+                      variant="secondary"
+                      onPress={() => {
+                        toFirstPage();
+                        void showNew();
+                      }}
+                    >
                       {waiting === 1 ? 'Show 1 new job' : `Show ${figure(waiting)} new jobs`}
                     </Button>
                   )}
@@ -721,29 +756,41 @@ export function JobsPage({
                   </NothingFound>
                 )}
               </div>
-            ) : listed === undefined ? (
+            ) : onPage === undefined ? (
               <Rows
                 waiting={order === 'fit' ? 'Putting the best fits first' : 'Working out each fit'}
               />
             ) : (
-              <FeedList
-                jobs={listed}
-                theirs={shown.every.theirs}
-                isNew={tellsApart ? isNew : undefined}
-                readAt={shown.readAt}
-                scores={shown.scores}
-                best={best}
-                fitColumn={fitColumn}
-                addressOf={addressOf}
-                current={open}
-                picking={beside}
-                focusOn={returning}
-                onFocused={returned}
-                find={find}
-                queued={inQueue}
-                sent={sent}
-                queueing={queueing}
-              />
+              <div>
+                <FeedList
+                  jobs={onPage}
+                  before={from}
+                  count={found.length}
+                  theirs={shown.every.theirs}
+                  isNew={tellsApart ? isNew : undefined}
+                  readAt={shown.readAt}
+                  scores={shown.scores}
+                  best={best}
+                  fitColumn={fitColumn}
+                  addressOf={addressOf}
+                  current={open}
+                  picking={beside}
+                  focusOn={returning}
+                  onFocused={returned}
+                  find={find}
+                  queued={inQueue}
+                  sent={sent}
+                  queueing={queueing}
+                />
+                <ListPages
+                  at={onThis}
+                  count={found.length}
+                  addressOf={pageAddress}
+                  onTurn={(to) => {
+                    turningTo.current = to;
+                  }}
+                />
+              </div>
             )}
             {beside && detail(open)}
           </div>
