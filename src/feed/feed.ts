@@ -6,8 +6,7 @@ import { WHO_IS_HIRING } from './who-is-hiring';
 
 /*
  * The feed's sources (SPEC 4.3): the employers' own boards the person reads, then the sources
- * every person gets. Himalayas, and the other boards whose terms tie applying to their own link,
- * are left out.
+ * every person gets. Himalayas isn't among them: its jobs come with the job board's files.
  */
 
 /** Every source the feed reads, for these employers. */

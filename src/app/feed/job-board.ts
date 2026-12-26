@@ -1,4 +1,5 @@
 import { partsHere, postingMarkup } from '../../boards/description';
+import { himalayasMarkup } from '../../boards/himalayas';
 import { postingAt } from '../../boards/posting';
 import { boardFile, boardIndex, type PlaceFile } from '../../job-board/kept';
 import { isOnBoard, listedOnBoard, newestFirst, type ListedJob } from '../../job-board/listed';
@@ -19,7 +20,7 @@ import type { BoardAsks, BoardFits, FitOf, Scored } from './fit-scores';
  * The job board as the Jobs page has it (DESIGN 7, "The job board on the Jobs page"): the jobs in
  * the countries they chose, from the files the background keeps, among the ones the feed kept. A
  * job is kept as the feed's are once it's opened or queued, with its posting read from its
- * employer's own board, so everything made for a job is made for it too.
+ * board, so everything made for a job is made for it too.
  */
 
 /** What they chose, and what the board has: as the index says, once the background has asked. */
@@ -110,7 +111,7 @@ export interface JobBoard extends BoardFits {
   /** They've looked at the board as it was written at a moment. */
   seen: (at: number) => void;
   /**
-   * Keeps a job on the board, as it's opened, and reads its posting from its employer's board: the
+   * Keeps a job on the board, as it's opened, and reads its posting from where it was found: the
    * id it's kept by, which is another where it's a job kept already, and its posting as kept. None
    * where the board couldn't be read.
    */
@@ -223,7 +224,9 @@ export function jobBoard(
     async open(job) {
       const kept = await jobs.keepFromBoard(job);
       const posting = postingAt(job.listing);
-      if (posting !== undefined) {
+      if (job.source === 'himalayas') {
+        await keepPosting(kept, job, { fetch: () => himalayasMarkup(job.listing, send) });
+      } else if (posting !== undefined) {
         await keepPosting(kept, job, { fetch: () => postingMarkup(posting, send) });
       }
       return { id: kept.id, posting: await db.postings.get(kept.id) };

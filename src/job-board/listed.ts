@@ -1,8 +1,9 @@
-import { type Employer, pageOf } from '../feed/employer-board';
+import { himalayasPage } from '../boards/himalayas';
+import { pageOf } from '../feed/employer-board';
 import type { PostingAsks } from '../jobs/fit/asks';
 import { boardId, foundOnBoard, type Job, listedKey, LONGEST_WORDS } from '../jobs/job';
 import { asksIn, type BoardFile, type FiledJob, jobsIn } from './file';
-import type { BoardFacts } from './job';
+import type { BoardEmployer, BoardFacts } from './job';
 import { isLeftOut } from './places';
 
 /*
@@ -27,10 +28,14 @@ export interface OnBoard extends ListedJob, Pick<FiledJob, 'foundAt'> {
 export const isOnBoard = (job: Job): job is OnBoard => 'onBoard' in job;
 
 /** As the feed names a job from the same employer's board, so one in both is known as one. */
-const sourceOf = ({ board, name }: Employer, job: string) => ({
+const sourceOf = ({ board, name }: BoardEmployer, job: string) => ({
   source: board,
   sourceId: `${name}/${job}`,
 });
+
+/** A job's own page on its board. */
+const listingOf = ({ board, ...employer }: BoardEmployer, job: string): string =>
+  board === 'himalayas' ? himalayasPage(employer.name, job) : pageOf({ board, ...employer }, job);
 
 const factsOf = (filed: FiledJob): Said => {
   const { countries, regions, remote, visa, relocation, years, licensed } = filed;
@@ -56,7 +61,7 @@ function listed(filed: FiledJob): OnBoard {
     title,
     company: employer.company,
     place: places.join('; ').slice(0, LONGEST_WORDS),
-    listing: pageOf(employer, job),
+    listing: listingOf(employer, job),
     ...(postedAt > 0 && { postedAt }),
     ...(workplace !== undefined && { workplace }),
     ...(pay !== undefined && { pay }),

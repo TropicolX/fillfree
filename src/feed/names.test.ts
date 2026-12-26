@@ -25,6 +25,14 @@ describe('where a listing was found', () => {
     );
   });
 
+  it.each([
+    ['remote-ok', 'Remote OK (job board)'],
+    ['himalayas', 'Himalayas (job board)'],
+    ['lever', 'Lever'],
+  ])('says beside a job what %s is, where its name could be said of the job', (source, name) => {
+    expect(foundOnName({ source, listing: 'https://jobs.example/1' })).toBe(name);
+  });
+
   it('is the site of the page a job was saved from, without its “www.”', () => {
     expect(
       listedName({

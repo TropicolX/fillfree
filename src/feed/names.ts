@@ -15,6 +15,7 @@ const NAMES: Readonly<Record<string, string>> = {
   'hacker-news': 'Hacker News',
   'hn-who-is-hiring': 'Hacker News',
   'remote-ok': 'Remote OK',
+  himalayas: 'Himalayas',
 };
 
 /** A source's name to show, or its `id` for one fillfree no longer reads. */
@@ -38,11 +39,12 @@ export const listedName = ({ source, listing }: { source: string; listing: strin
 
 /**
  * A board's name where, beside a job, it would read as something said of the job: "Remote OK"
- * reads as a promise that working remotely is fine. Its own name still comes first, as its terms
- * ask it to be named.
+ * reads as a promise that working remotely is fine, and "Himalayas" as where the job is. Its own
+ * name still comes first, as its terms ask it to be named.
  */
 const SAID_AS: Readonly<Record<string, string>> = {
   'remote-ok': 'Remote OK (job board)',
+  himalayas: 'Himalayas (job board)',
 };
 
 /**

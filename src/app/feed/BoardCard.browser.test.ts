@@ -83,7 +83,7 @@ describe('the card that asks where they’d work', () => {
   it('offers theirs ticked, the biggest where they can work, and how many jobs each has', async () => {
     await show();
     await expect
-      .element(page.getByText('27,310 open now, read from the employers’ own job boards.'))
+      .element(page.getByText('27,310 open now, from thousands of employers.'))
       .toBeVisible();
     expect(names()).toEqual([
       '✓ Sweden260 jobs',

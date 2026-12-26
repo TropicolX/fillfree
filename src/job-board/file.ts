@@ -1,9 +1,15 @@
 import { z } from 'zod';
 import type { DegreeLevel } from '../engine/degrees';
-import { Employer } from '../feed/employer-board';
 import { PER, type Pay } from '../jobs/facts';
 import { keyOf, titleWords, wordsOf, type PostingAsks, type Term } from '../jobs/fit/asks';
-import { REGISTERS, type BoardJob, type EmployerJobs, type Licences, type Region } from './job';
+import {
+  BoardEmployer,
+  REGISTERS,
+  type BoardJob,
+  type EmployerJobs,
+  type Licences,
+  type Region,
+} from './job';
 
 /*
  * The job board's jobs as a file: written by the collector, and read by the extension. A country
@@ -67,14 +73,14 @@ const Row = z.tuple([
 ]);
 type Row = z.infer<typeof Row>;
 
-const BOARDS: ReadonlySet<string> = new Set(Employer.shape.board.options);
+const BOARDS: ReadonlySet<string> = new Set(BoardEmployer.shape.board.options);
 /**
  * An employer in a file, with its entry on each register by its country's code. The files are
  * written by the newest collector, and read by copies of fillfree that may be older: an employer on
  * a board this one doesn't know is nothing here, in its place, as the rows go by the places.
  */
 const FiledEmployer = z.union([
-  Employer.extend({ licensed: z.record(z.string(), z.string()).optional() }),
+  BoardEmployer.extend({ licensed: z.record(z.string(), z.string()).optional() }),
   z.object({ board: z.string().refine((it) => !BOARDS.has(it)) }).transform(() => undefined),
 ]);
 
@@ -177,7 +183,7 @@ export function asksIn({ words, jobs }: BoardFile): (at: number) => PostingAsks 
 
 /** A job in a file: whose it is, and its place there, by which `asksIn` says what it asks. */
 export interface FiledJob extends Omit<BoardJob, 'asks'> {
-  employer: Employer;
+  employer: BoardEmployer;
   /** The fewest years its posting asks for, where it says. */
   years?: number;
   /** Its employer's entry on the register of licensed sponsors in each of its countries. */

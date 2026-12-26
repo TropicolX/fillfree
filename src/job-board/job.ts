@@ -1,11 +1,12 @@
-import type { Employer } from '../feed/employer-board';
+import { z } from 'zod';
+import { Employer } from '../feed/employer-board';
 import type { Facts } from '../jobs/facts';
 import type { PostingAsks } from '../jobs/fit/asks';
 import type { Support } from '../jobs/support';
 
 /*
- * A job on the job board (SPEC 4.3b): software jobs from employers' own boards, collected
- * by `scripts/job-board` and put in files the extension downloads.
+ * A job on the job board (SPEC 4.3b): software jobs from employers' own boards, and from Himalayas,
+ * collected by `scripts/job-board` and put in files the extension downloads.
  */
 
 /** A part of the world a job can be done from, where its employer names no country. */
@@ -28,7 +29,7 @@ export type Licences = Partial<Record<(typeof REGISTERS)[number], string>>;
 /** What the board says of a job that other sources don’t: where it can be done, and moving there. */
 export interface BoardFacts extends Where, Support {}
 
-/** A software job. Its page is its employer's board's, by the names both go by there. */
+/** A software job. Its page is its board's, by the names it and its employer go by there. */
 export interface BoardJob extends Facts, BoardFacts {
   /** The board's own name for it. */
   job: string;
@@ -44,10 +45,11 @@ export interface BoardJob extends Facts, BoardFacts {
   asks?: PostingAsks;
 }
 
-/** An employer as the board's files have it. */
-export interface BoardEmployer extends Employer {
-  licensed?: Licences | undefined;
-}
+/** An employer as the board's files have it: on a board of its own, or one it shares. */
+export const BoardEmployer = Employer.extend({
+  board: z.enum([...Employer.shape.board.options, 'himalayas']),
+});
+export type BoardEmployer = z.infer<typeof BoardEmployer> & { licensed?: Licences | undefined };
 
 /** An employer, and the jobs its board has. */
 export interface EmployerJobs {
