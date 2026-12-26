@@ -15,7 +15,7 @@ import { isOnBoard, type ListedJob } from '../../job-board/listed';
 import { foundOnBoard, type Job } from '../../jobs/job';
 import { savedAs, searchOf } from '../../jobs/saved-searches';
 import { takesWords } from '../../jobs/other-boards';
-import { countriesAsked, finder, isSet, type JobSearch } from '../../jobs/search';
+import { countriesAsked, finder, isSet, readAhead, type JobSearch } from '../../jobs/search';
 import { Highlighter } from '../../ui/components/Brand';
 import { BrandFields } from '../../ui/components/BrandFields';
 import { Button } from '../../ui/components/Button';
@@ -420,11 +420,14 @@ export function JobsPage({
     };
   }, [readEvery, seenAt, jobBoard, fitAgainst, postings, homeCountry, cameSince]);
 
-  // Every job's fit, for the head's count, after the rows on screen have asked for theirs.
+  // Every job's fit, for the head's count, after the rows on screen have asked for theirs. Then its
+  // words, so a search's first key is answered as soon as the rest.
   useEffect(() => {
-    if (scores === undefined) return;
     const gone = new AbortController();
-    void scores.askAll(all, gone.signal);
+    void (async () => {
+      await scores?.askAll(all, gone.signal);
+      await readAhead(all, gone.signal);
+    })();
     return () => {
       gone.abort();
     };

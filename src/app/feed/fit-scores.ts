@@ -105,6 +105,8 @@ export class FitScores {
   private readonly scores = new Map<string, Scored>();
   /** The jobs asked for whose postings are still being read. */
   private readonly pending = new Set<string>();
+  /** The last tally, kept until more fits are in: the page asks for it each time it's drawn. */
+  private counted: { jobs: readonly Job[]; tally: Tally | undefined } | undefined;
   private readonly listeners = new Set<() => void>();
   private seenCount = 0;
 
@@ -142,6 +144,7 @@ export class FitScores {
       inFile?.set(job.id, scored);
       this.pending.delete(job.id);
     }
+    this.counted = undefined;
     return true;
   }
 
@@ -192,6 +195,11 @@ export class FitScores {
 
   /** Of these jobs, how many have a score, and how many fit well: none until every one is in. */
   tally(jobs: readonly Job[]): Tally | undefined {
+    if (this.counted?.jobs !== jobs) this.counted = { jobs, tally: this.count(jobs) };
+    return this.counted.tally;
+  }
+
+  private count(jobs: readonly Job[]): Tally | undefined {
     let scored = 0;
     let strong = 0;
     for (const { id } of jobs) {

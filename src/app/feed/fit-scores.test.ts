@@ -219,6 +219,26 @@ describe('every job’s fit, for the page’s count', () => {
     expect(scores.tally(jobs)).toEqual({ scored: 2, strong: 1 });
   });
 
+  it('counts a list once, however often it’s asked, until more fits are in', async () => {
+    const scores = new FitScores(tidal, (ids) =>
+      Promise.resolve(ids.map((id) => posting(id, 'Tidal modelling'))),
+    );
+    const jobs = many(3);
+    await scores.askAll(jobs);
+    const looked = vi.spyOn(scores, 'of');
+    const first = scores.tally(jobs);
+    expect(first).toEqual({ scored: 3, strong: 3 });
+    expect(scores.tally(jobs)).toBe(first);
+    expect(looked).toHaveBeenCalledTimes(3);
+
+    // Another list is counted for itself, and one waiting on a job once that's in.
+    const more = many(4);
+    expect(scores.tally(jobs.slice(1))).toEqual({ scored: 2, strong: 2 });
+    expect(scores.tally(more)).toBeUndefined();
+    await scores.ask(more);
+    expect(scores.tally(more)).toEqual({ scored: 4, strong: 4 });
+  });
+
   it('lets the page draw as it goes, and says how far it is five times a second at most', async () => {
     const listed = many(2000).map(({ id }) => onBoard(id));
     let reads = 0;

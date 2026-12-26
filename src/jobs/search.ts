@@ -166,6 +166,24 @@ function readOf(job: ListedJob): Read {
   return made;
 }
 
+/** How long `readAhead` reads before it lets the page draw, in milliseconds. */
+const A_WHILE = 8;
+
+/**
+ * Reads what a search does of each job before there is one, a little at a time: read all at once
+ * for the first key, tens of thousands would hold it up. Stops once `signal` is.
+ */
+export async function readAhead(jobs: readonly ListedJob[], signal?: AbortSignal): Promise<void> {
+  let drawn = performance.now();
+  for (const job of jobs) {
+    if (signal?.aborted === true) return;
+    readOf(job);
+    if (performance.now() - drawn < A_WHILE) continue;
+    await new Promise((resolve) => setTimeout(resolve));
+    drawn = performance.now();
+  }
+}
+
 /**
  * What a search finds, as of a moment for "Posted": its words read once, as it's asked of every
  * job.
