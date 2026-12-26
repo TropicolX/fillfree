@@ -1,4 +1,5 @@
 import type { Topic } from '../../engine/classify';
+import { codeAlone } from '../../engine/fit';
 import type { Step } from '../../engine/plan';
 import type { Assessment } from '../../questions/assessment';
 import { nameOf } from './assessment-words';
@@ -194,7 +195,10 @@ export function whyLeft(step: Step): string {
       if (step.topic === 'years') {
         return step.why === 'missing' ? 'Your profile doesn’t say how long.' : 'Yours to answer.';
       }
-      return step.why === 'missing' ? 'Not in your profile.' : NO_FIT;
+      if (step.why === 'missing') return 'Not in your profile.';
+      return codeAlone(step.field) === undefined
+        ? NO_FIT
+        : 'This field takes a number with its country code.';
     case 'upload':
       return 'A file to attach.';
     case 'model':

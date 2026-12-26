@@ -570,6 +570,15 @@ describe('why a form can’t take the words typed in a card', () => {
     expect(problemWith(yours(field('Years at sea', { kind: 'number', limits })), typed)).toBe(said);
   });
 
+  it('says a phone’s box that starts on a calling code takes a number with one', () => {
+    const phone = yours(field('Phone number', { kind: 'tel', value: '+47' }));
+
+    expect(problemWith(phone, '912 34 567')).toBe(
+      'This field takes a number with its country code, such as +47.',
+    );
+    expect(problemWith(phone, '+47 912 34 567')).toBeUndefined();
+  });
+
   it('says so plainly when the field takes none of it for a reason it can’t name', () => {
     // A choice asked as words: no option of the list says it.
     const port = yours(field('Port', { kind: 'select', options: [choice('Dover')] }));

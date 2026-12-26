@@ -7,11 +7,12 @@
     <!--
       A stand-in for an application page on an employer's own host at recruitee.com, written from
       scratch for fillfree's tests. It has the real page's skeleton: a form the server draws, its
-      name and contact fields in a fieldset under a legend, each field named by a label that ends in
-      a star; a phone's country in a button that opens a list, beside a telephone box that starts on
-      that country's calling code; file inputs laid unseen over the site's own drop area; and a real
-      submit button. The employer, the job, the words and the styles are made up. Tests serve it
-      under the real hostname; nothing reaches the real site.
+      name and contact fields in a fieldset under a legend, each field named by a label that ends
+      in a star; a phone's country in a button that opens a list, beside a telephone box that
+      starts on that country's calling code and puts a plus before a number typed with none; file
+      inputs laid unseen over the site's own drop area; and a real submit button. The employer,
+      the job, the words and the styles are made up. Tests serve it under the real hostname;
+      nothing reaches the real site.
     -->
     <style>
       body {
@@ -124,6 +125,7 @@
       const form = document.querySelector('#offer-application-form');
       window.practiceStudio = { submissions: 0, state: {} };
       form.addEventListener('input', ({ target }) => {
+        if (target.type === 'tel' && /^\d/.test(target.value)) target.value = `+${target.value}`;
         window.practiceStudio.state[target.name] =
           target.type === 'file' ? (target.files[0]?.name ?? '') : target.value;
       });

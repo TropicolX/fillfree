@@ -121,9 +121,24 @@ export const isPlaceholder = (option: FieldOption) =>
   option.value === '' || asksToChoose(option.label);
 
 /**
+ * The country's calling code a phone's box holds and nothing else ("+47"), as a site with a list
+ * of countries beside the box starts it: the number is still to come. Nothing for a box that asks
+ * for the code itself.
+ */
+export const codeAlone = ({ kind, label, value, limits }: Field): string | undefined =>
+  kind === 'tel' &&
+  typeof value === 'string' &&
+  /^\+\d{1,3}$/.test(value.trim()) &&
+  !(/\bcode\b/i.test(label) && !/\b(number|with|incl)/i.test(label)) &&
+  limits.autocomplete?.includes('country-code') !== true
+    ? value.trim()
+    : undefined;
+
+/**
  * Whether a field holds something already: words, a tick, or a choice that's more than "Select…"
- * (a list's value is its chosen option's words, a placeholder's too). Nothing in it is ever
- * replaced, since the page can't tell the person's own input from a default.
+ * (a list's value is its chosen option's words, a placeholder's too), or than a phone's calling
+ * code. Nothing in it is ever replaced, since the page can't tell the person's own input from a
+ * default.
  */
 export const holdsValue = (field: Field): boolean => {
   if (field.options.length > 0) {
@@ -132,7 +147,7 @@ export const holdsValue = (field: Field): boolean => {
   return Array.isArray(field.value)
     ? field.value.length > 0
     : typeof field.value === 'string'
-      ? field.value.trim() !== ''
+      ? field.value.trim() !== '' && codeAlone(field) === undefined
       : field.value;
 };
 
@@ -208,6 +223,9 @@ export function fit(field: Field, value: string): Fit | undefined {
   const text = value.trim();
   if (field.locked || text === '') return undefined;
   if (TEXT_KINDS.has(field.kind)) {
+    // Where the box starts on a calling code, a number without one of its own would be read as
+    // another country's: which country it's in is the person's to say.
+    if (codeAlone(field) !== undefined && !text.startsWith('+')) return undefined;
     // A date goes in as the box's placeholder writes one, where it says.
     const written =
       field.limits.format === undefined ? undefined : asFormatted(text, field.limits.format);
