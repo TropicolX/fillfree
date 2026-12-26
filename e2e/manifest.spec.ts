@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { OPTIONAL_HOSTS, REQUIRED_HOSTS } from '../src/permissions/hosts';
+import { NOT_APPLICATIONS, OPTIONAL_HOSTS, REQUIRED_HOSTS } from '../src/permissions/hosts';
 
 /**
  * Every permission the built extension asks for at install, and why. Adding one means adding its
@@ -39,7 +39,7 @@ interface Manifest {
   optional_permissions?: string[];
   host_permissions?: string[];
   optional_host_permissions?: string[];
-  content_scripts?: { matches?: string[] }[];
+  content_scripts?: { matches?: string[]; exclude_matches?: string[] }[];
   web_accessible_resources?: unknown[];
   externally_connectable?: unknown;
   icons?: Record<string, string>;
@@ -91,6 +91,13 @@ for (const build of ['chrome-mv3', 'edge-mv3', 'firefox-mv3']) {
         (pattern) => !manifest.host_permissions?.includes(pattern),
       );
       expect(outside).toEqual([]);
+    });
+
+    test('puts its page reader into no page of a board’s own', () => {
+      expect(NOT_APPLICATIONS).toContain('https://app.recruitee.com/*');
+      for (const { exclude_matches: left = [] } of manifest.content_scripts ?? []) {
+        expect([...left].sort()).toEqual([...NOT_APPLICATIONS].sort());
+      }
     });
 
     test('has no <all_urls>, and all-sites patterns only where they are optional (SPEC 2.7)', () => {
