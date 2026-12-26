@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { positions } from '../boards/personio.fixture';
 import { feed, feedAnswer } from '../boards/teamtailor.fixture';
 import { employerAt } from './add-employer';
 
@@ -11,17 +12,18 @@ function boards(answering: string[], jobs = 0) {
     text: 'Harbour Pilot',
     categories: { location: 'Oslo, Norway' },
   }));
+  const held = (address: string) => {
+    if (address.includes('teamtailor')) return feedAnswer(feed([]));
+    if (address.includes('personio')) return feedAnswer(positions([]));
+    return new Response(
+      JSON.stringify(address.includes('lever') ? lever : { jobs: [], offers: [] }),
+    );
+  };
   const send: typeof fetch = (input) => {
     const address =
       typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     return Promise.resolve(
-      answering.includes(address)
-        ? address.endsWith('/jobs.rss?per_page=1000')
-          ? feedAnswer(feed([]))
-          : new Response(
-              JSON.stringify(address.includes('lever') ? lever : { jobs: [], offers: [] }),
-            )
-        : new Response('Not Found', { status: 404 }),
+      answering.includes(address) ? held(address) : new Response('Not Found', { status: 404 }),
     );
   };
   return send;
@@ -36,6 +38,7 @@ describe('an employer added from its jobs page', () => {
       'https://apply.workable.com/api/v1/widget/accounts/kelpline?details=true',
       'https://pellworm-tides.recruitee.com/api/offers/',
       'https://kelpline.teamtailor.com/jobs.rss?per_page=1000',
+      'https://kelpline-ports.jobs.personio.de/xml',
     ]);
 
     expect(await employerAt('jobs.lever.co/northwind-freight', send)).toEqual({
@@ -64,6 +67,11 @@ describe('an employer added from its jobs page', () => {
     expect(await employerAt('kelpline.teamtailor.com/jobs/4417702-skipper', send)).toEqual({
       is: 'employer',
       employer: { board: 'teamtailor', name: 'kelpline', company: 'Kelpline' },
+      open: 0,
+    });
+    expect(await employerAt('kelpline-ports.jobs.personio.com', send)).toEqual({
+      is: 'employer',
+      employer: { board: 'personio', name: 'kelpline-ports', company: 'Kelpline Ports' },
       open: 0,
     });
   });

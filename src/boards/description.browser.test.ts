@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PostingPartSchema, partsOf, postingParts, type Markup } from './description';
 import type { Posting } from './posting';
+import { position, positions } from './personio.fixture';
 import { feed, feedAnswer, item } from './teamtailor.fixture';
 
 /* A made-up employer's posting, in answers shaped as each board's public API gives them. */
@@ -170,6 +171,19 @@ describe('a posting’s words, from its board', () => {
       { headings: ['The night run'], lines: ['Fish & chips.'] },
     ]);
     expect(await postingParts({ ...posting('teamtailor'), job: '13' }, send)).toBeUndefined();
+  });
+
+  it('reads Personio’s from its employer’s feed, by the job’s ID', async () => {
+    const send = boards({
+      'https://coastal-crossings.jobs.personio.de/xml': positions([
+        position({ id: '11' }),
+        position({ id: '12', parts: [['The night run', '<p>Fish &amp; chips.</p>']] }),
+      ]),
+    });
+    expect(await postingParts({ ...posting('personio'), job: '12' }, send)).toEqual([
+      { headings: ['The night run'], lines: ['Fish & chips.'] },
+    ]);
+    expect(await postingParts({ ...posting('personio'), job: '13' }, send)).toBeUndefined();
   });
 
   it('is nothing where the board doesn’t answer, doesn’t know the shape, or isn’t read', async () => {

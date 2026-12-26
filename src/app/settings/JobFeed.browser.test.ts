@@ -149,7 +149,7 @@ describe('settings’ “Job feed”', () => {
     await expect
       .element(field())
       .toHaveAccessibleDescription(
-        'That isn’t a jobs page on Greenhouse, Lever, Ashby, Workable, Recruitee or Teamtailor.',
+        'That isn’t a jobs page on Greenhouse, Lever, Ashby, Workable, Recruitee, Teamtailor or Personio.',
       );
     await add('jobs.ashbyhq.com/nobody');
     await expect
@@ -197,7 +197,7 @@ describe('settings’ “Job feed”', () => {
     await expect
       .element(page.getByRole('alert'))
       .toHaveTextContent(
-        'That isn’t a jobs page on Greenhouse, Lever, Ashby, Workable, Recruitee or Teamtailor.',
+        'That isn’t a jobs page on Greenhouse, Lever, Ashby, Workable, Recruitee, Teamtailor or Personio.',
       );
     await expect.element(field()).toHaveFocus();
   });

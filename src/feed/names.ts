@@ -11,6 +11,7 @@ const NAMES: Readonly<Record<string, string>> = {
   workable: 'Workable',
   recruitee: 'Recruitee',
   teamtailor: 'Teamtailor',
+  personio: 'Personio',
   'hacker-news': 'Hacker News',
   'hn-who-is-hiring': 'Hacker News',
   'remote-ok': 'Remote OK',

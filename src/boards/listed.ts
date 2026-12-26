@@ -25,7 +25,7 @@ export interface Listed extends Facts {
   offices?: readonly string[];
   /**
    * Its posting's markup, where the board's list gives it with the job: Lever's, Ashby's,
-   * Recruitee's and Teamtailor's do, and Greenhouse's in full.
+   * Recruitee's, Teamtailor's and Personio's do, and Greenhouse's in full.
    */
   posting?: readonly Markup[];
   /** When the board last changed its posting, where the list says. */

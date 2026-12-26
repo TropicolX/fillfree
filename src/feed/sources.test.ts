@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { postingAt } from '../boards/posting';
+import { position, positions } from '../boards/personio.fixture';
 import { feed, feedAnswer, item } from '../boards/teamtailor.fixture';
 import { employerBoard } from './employer-board';
 import { heardOn } from '../questions/heard';
@@ -218,6 +219,19 @@ const BOARDS = {
     facts: { postedAt: Date.UTC(2026, 10, 25, 10, 30), workplace: 'hybrid' },
     posting: { posting: [{ markup: '<p>Plan the routes.</p>' }] },
   },
+  personio: {
+    at: 'https://northwind-freight.jobs.personio.de/xml',
+    answer: positions([
+      position({ name: 'Fleet Planner', offices: ['Ystad, Sweden', 'Hybrid'] }),
+      position({ id: '2904418', name: ' ' }),
+    ]),
+    page: 'https://northwind-freight.jobs.personio.de/job/2904417',
+    job: '2904417',
+    facts: { postedAt: Date.UTC(2026, 10, 25, 10, 30), workplace: 'hybrid' },
+    posting: {
+      posting: [{ markup: '<p>Plan the routes.</p>', under: ['What you’ll do'] }],
+    },
+  },
 } as const;
 
 describe('an employer’s own board, as a source of the feed', () => {
@@ -301,19 +315,17 @@ describe('an employer’s own board, as a source of the feed', () => {
 
   it('names each board as the feed shows it, and says it’s an employer’s own page', () => {
     expect(
-      (['greenhouse', 'lever', 'ashby', 'workable', 'recruitee', 'teamtailor'] as const).map(
-        (board) => [
-          employerBoard({ board, ...NORTHWIND }).terms.name,
-          sourceName(board),
-          heardOn(board)?.words.en,
-        ],
-      ),
-    ).toEqual(
-      ['Greenhouse', 'Lever', 'Ashby', 'Workable', 'Recruitee', 'Teamtailor'].map((name) => [
-        name,
-        name,
-        'Your careers page',
+      (
+        ['greenhouse', 'lever', 'ashby', 'workable', 'recruitee', 'teamtailor', 'personio'] as const
+      ).map((board) => [
+        employerBoard({ board, ...NORTHWIND }).terms.name,
+        sourceName(board),
+        heardOn(board)?.words.en,
       ]),
+    ).toEqual(
+      ['Greenhouse', 'Lever', 'Ashby', 'Workable', 'Recruitee', 'Teamtailor', 'Personio'].map(
+        (name) => [name, name, 'Your careers page'],
+      ),
     );
   });
 

@@ -15,6 +15,7 @@ const ASKED = [
   'https://apply.workable.com/api/v1/widget/accounts/practice-studio?details=true',
   'https://practice-studio.recruitee.com/api/offers/',
   'https://practice-studio.teamtailor.com/jobs.rss?per_page=1000',
+  'https://practice-studio.jobs.personio.de/xml',
   'https://hacker-news.firebaseio.com/v0/jobstories.json',
   'https://hn.algolia.com/api/v1/search_by_date?tags=story,author_whoishiring&hitsPerPage=10',
   'https://remoteok.com/api',

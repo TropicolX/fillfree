@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Posting } from './posting';
+import { position, positions } from './personio.fixture';
 import { feed, feedAnswer, item } from './teamtailor.fixture';
 import { whereIsJob } from './where';
 
@@ -120,6 +121,22 @@ describe('where a job is posted, from its board', () => {
     expect(await whereIsJob(posting('teamtailor'), boards({}))).toBeUndefined();
     const front = { board: 'teamtailor', company: 'practice-studio', applying: false } as const;
     expect(await whereIsJob(front, boards({}))).toBeUndefined();
+  });
+
+  it('reads the offices of a Personio job from its feed, where each names a country', async () => {
+    const at = (offices: readonly [string, ...string[]], job = '12') =>
+      whereIsJob(
+        posting('personio', { job }),
+        boards({
+          'https://practice-studio.jobs.personio.de/xml': positions([
+            position({ id: '11', offices: ['Kiel, Germany'] }),
+            position({ id: '12', offices }),
+          ]),
+        }),
+      );
+    expect(await at(['Ystad, Sweden', 'Kiel, Germany'])).toEqual(['SE', 'DE']);
+    expect(await at(['Ystad, Sweden', 'Harbour office'])).toBeUndefined();
+    expect(await at(['Ystad, Sweden'], '13')).toBeUndefined();
   });
 
   it('knows nothing where any place names no country, so no question is answered for only some', async () => {

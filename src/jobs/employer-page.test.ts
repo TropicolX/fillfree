@@ -72,6 +72,12 @@ describe('where a job is applied to', () => {
       posting: { board: 'teamtailor', company: 'brightwater', job: '4417702' },
       address: `${teamtailor}/applications/new`,
     });
+    const personio = 'https://brightwater.jobs.personio.com/job/2904417';
+    expect(await applicationFor(listing({ listing: personio }), send, at)).toMatchObject({
+      state: 'found',
+      posting: { board: 'personio', company: 'brightwater', job: '2904417' },
+      address: 'https://brightwater.jobs.personio.de/job/2904417/apply',
+    });
     expect(asked).toEqual([]);
   });
 

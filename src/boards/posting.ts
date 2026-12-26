@@ -4,7 +4,14 @@
  * own page.
  */
 export type Board =
-  'greenhouse' | 'lever' | 'ashby' | 'workable' | 'workday' | 'recruitee' | 'teamtailor';
+  | 'greenhouse'
+  | 'lever'
+  | 'ashby'
+  | 'workable'
+  | 'workday'
+  | 'recruitee'
+  | 'teamtailor'
+  | 'personio';
 
 /** A posting as its address names it. */
 export interface Posting {
@@ -29,6 +36,8 @@ const WORKDAY_SITE = /^wd\d+\.myworkdaysite\.com$/;
 const RECRUITEE = /^([a-z0-9-]+)\.recruitee\.com$/;
 /** Those in North America and Australia have hosts a name further: `northwind.na`. */
 const TEAMTAILOR = /^(?!(?:na|au)\.)([a-z0-9-]+(?:\.(?:na|au))?)\.teamtailor\.com$/;
+/** An employer's page is the same on either. */
+const PERSONIO = /^([a-z0-9-]+)\.jobs\.personio\.(?:de|com)$/;
 /** The names Recruitee and Teamtailor keep for pages of their own. */
 const THEIR_OWN = new Set([
   'www',
@@ -148,6 +157,14 @@ function teamtailor(url: URL, parts: readonly string[]): Posting | undefined {
   return onBoard('teamtailor', company, id, form.join('/') === 'applications/new');
 }
 
+/** Personio: the employer is the host's first name, its job `/job/<id>`, its form `/apply` on. */
+function personio(url: URL, parts: readonly string[]): Posting | undefined {
+  const [job, id, form] = parts;
+  const isJob = job === 'job' && /^\d+$/.test(id ?? '');
+  const company = PERSONIO.exec(url.hostname)?.[1];
+  return onBoard('personio', company, isJob ? id : undefined, form === 'apply');
+}
+
 /** A part of an address as it's written, or as it stands when it isn't properly encoded. */
 function decoded(part: string): string {
   try {
@@ -174,7 +191,8 @@ export function postingAt(address: string): Posting | undefined {
     workable(url, parts) ??
     workday(url, parts) ??
     recruitee(url, parts) ??
-    teamtailor(url, parts)
+    teamtailor(url, parts) ??
+    personio(url, parts)
   );
 }
 
@@ -222,8 +240,8 @@ export function thanksAt(address: string): boolean {
 
 /**
  * The job's application form, where `address` is its posting on a board and the form is a page of
- * its own there (Lever's, Ashby's, Workable's, Recruitee's and Teamtailor's are): nothing for the
- * form itself, a posting that holds its form (Greenhouse's), or an address on no board.
+ * its own there, as on every board but Greenhouse, whose posting holds it. Nothing for the form
+ * itself, or an address on no board.
  */
 export function formAway(address: string): string | undefined {
   const posting = postingAt(address);
@@ -270,5 +288,6 @@ export function applicationOf(posting: Posting): string | undefined {
   if (board === 'recruitee') return `https://${company}.recruitee.com/o/${job}/c/new`;
   if (board === 'teamtailor')
     return `https://${company}.teamtailor.com/jobs/${job}/applications/new`;
+  if (board === 'personio') return `https://${company}.jobs.personio.de/job/${job}/apply`;
   return undefined;
 }

@@ -6,6 +6,7 @@ import { line, MarkupPart, PayParts, placesOf, postingOf, type Listed } from './
 import { boardNamesFor, titlesAmong } from './names';
 import type { Board, Posting } from './posting';
 import { offersAt, recruiteeList } from './recruitee';
+import { personioList, positionsAt } from './personio';
 import { jobsAt, teamtailorList } from './teamtailor';
 
 const LeverMarkup = {
@@ -179,7 +180,7 @@ const ashbyPay = (pay: z.infer<typeof Ashby>['jobs'][number]['compensation']) =>
  * found 18 on Ashby, 14 on Lever, 4 on Greenhouse and none on Workable): where it is, and how to
  * read its answer, which is checked as anything from the network is. A job a board has taken
  * off its list isn't one. Their hosts are among the sites fillfree may use without asking
- * (SPEC 2.7), but Recruitee's and Teamtailor's, whose lists any page may read.
+ * (SPEC 2.7), but Recruitee's, Teamtailor's and Personio's, whose lists any page may read.
  */
 const BOARDS: readonly {
   board: Board;
@@ -261,6 +262,7 @@ const BOARDS: readonly {
   },
   { board: 'recruitee', at: offersAt, read: recruiteeList },
   { board: 'teamtailor', at: jobsAt, read: teamtailorList },
+  { board: 'personio', at: positionsAt, read: personioList },
 ];
 /** The boards an employer is looked for on by its name (`findOnBoards`). */
 const LOOKED_ON: ReadonlySet<Board> = new Set(['ashby', 'lever', 'greenhouse', 'workable']);
