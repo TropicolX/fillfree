@@ -1,3 +1,8 @@
+import { createReadStream, createWriteStream } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pipeline } from 'node:stream/promises';
 import type { Listed } from '../../src/boards/lookup';
 import { postingAt } from '../../src/boards/posting';
 import { Employer } from '../../src/feed/employer-board';
@@ -18,7 +23,7 @@ const FEED = 'https://www.workable.com/boards/workable.xml';
 /** How long it has to come whole, in milliseconds: it's more than a hundred megabytes. */
 const LONGEST = 10 * 60 * 1000;
 
-/** The feed as it comes, a piece at a time. */
+/** The feed's text, a piece at a time. */
 export type Feed = () => Promise<AsyncIterable<string>>;
 
 /** An employer in the feed, by its own name, and its software jobs. */
@@ -33,14 +38,34 @@ export interface Fed {
   jobs: BoardJob[];
 }
 
-/** Asks for the feed, which Workable gives only compressed. */
+/** A file's text, a piece at a time, and the folder it's in gone once it's been read. */
+async function* readOnce(folder: string, file: string): AsyncGenerator<string> {
+  try {
+    for await (const piece of createReadStream(file, 'utf8')) yield String(piece);
+  } finally {
+    await rm(folder, { recursive: true });
+  }
+}
+
+/**
+ * Downloads the feed, which Workable gives only compressed, and gives its text once all of it is
+ * here. It's cut off after about a minute, and it takes longer than that to work out its jobs.
+ */
 export async function workableFeed(send: typeof fetch = fetch): Promise<AsyncIterable<string>> {
   const answer = await send(FEED, {
     headers: { 'accept-encoding': 'gzip', 'user-agent': ASKED_BY },
     signal: AbortSignal.timeout(LONGEST),
   });
   if (!answer.ok || answer.body === null) throw new Error(`HTTP ${String(answer.status)}`);
-  return answer.body.pipeThrough(new TextDecoderStream());
+  const folder = await mkdtemp(join(tmpdir(), 'workable-'));
+  const file = join(folder, 'feed.xml');
+  try {
+    await pipeline(answer.body, createWriteStream(file));
+  } catch (error) {
+    await rm(folder, { recursive: true });
+    throw error;
+  }
+  return readOnce(folder, file);
 }
 
 /** Each job's part of the feed. One cut short is an error: the jobs not in it would look closed. */
