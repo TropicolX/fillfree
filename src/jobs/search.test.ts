@@ -278,9 +278,16 @@ describe('what the Jobs page’s search finds', () => {
       job({ title: 'By its name', place: 'Remote, Middle East' }),
       { ...board('On the board', ['US']), place: 'Remote - US & Middle East' },
       job({ title: 'Ruled out', place: 'Remote, worldwide except the Middle East' }),
+      job({ title: 'Less one country', place: 'Remote, Middle East (excluding Iran)' }),
       job({ title: 'Its words apart', place: 'Middle River; East Anglia' }),
+      job({ title: 'Europe, less one', place: 'Remote, Europe (excluding the UK)' }),
     ];
-    expect(found(named, { where: 'Middle East' })).toEqual(['By its name', 'On the board']);
+    expect(found(named, { where: 'Middle East' })).toEqual([
+      'By its name',
+      'On the board',
+      'Less one country',
+    ]);
+    expect(found(named, { where: 'Europe' })).toEqual(['Ruled out', 'Europe, less one']);
     const anywhere = [job({ title: 'Anywhere', place: 'Remote, anywhere' })];
     expect(found(anywhere, { where: 'Europe' })).toEqual(['Anywhere']);
     expect(found(anywhere, { where: 'Nordics' })).toEqual([]);

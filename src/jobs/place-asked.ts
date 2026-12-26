@@ -115,13 +115,15 @@ const readIn = (words: string): Places => ({
 /** What a place rules out, to the end of its brackets: "Remote, worldwide except the US". */
 const RULED_OUT = /\b(?:except|exclud(?:es|ing)|outside|not (?:available )?in)\b([^()[\];|]*)/i;
 const ruledOutBy = (place: string) => readIn(RULED_OUT.exec(place)?.[1] ?? '');
+/** What's left of a place's words without that. */
+const ruledIn = (place: string) => place.replace(RULED_OUT, '');
 
 /** The places a job's own words name, kept: they're slow to read for thousands. */
 const named = new WeakMap<ListedJob, Places>();
 function namedBy(job: ListedJob): Places {
   const known = named.get(job);
   if (known !== undefined) return known;
-  const { countries, regions } = readIn(job.place.replace(RULED_OUT, ''));
+  const { countries, regions } = readIn(ruledIn(job.place));
   const out = ruledOutBy(job.place);
   const left = { countries: countries.filter((code) => !cover(out, code)), regions };
   named.set(job, left);
@@ -169,7 +171,8 @@ export function isInPart(job: ListedJob, placeWords: readonly string[], asked: P
   if (part.size === 0) return isAnywhere(job);
   const { countries, regions } = whereOf(job);
   if (countries.some((code) => part.has(code))) return true;
-  if (hasName(placeWords, asked.words)) return !RULED_OUT.test(job.place);
+  // Named only in what it rules out, it isn't there.
+  if (hasName(placeWords, asked.words)) return hasName(wordsOf(ruledIn(job.place)), asked.words);
   const isWider = regions.length > 0 || isAnywhere(job);
   return isWider && [...part].some((code) => isOpenTo(job, code));
 }
