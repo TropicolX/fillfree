@@ -144,6 +144,14 @@
   overflow-wrap: anywhere;
 }
 
+/* What to do about a search that found nothing: the way on, then a quieter one. */
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  align-items: center;
+}
+
 /* With no button, the code line sits close under the words, as under any error's. */
 .errorWithCode .errorText:last-child {
   margin-bottom: 0;

@@ -3,6 +3,7 @@ import type { BoardIndex } from '../../job-board/places';
 import {
   firstPlaces,
   placesFound,
+  placesToAdd,
   placesToChoose,
   placesWords,
   tickedNow,
@@ -152,5 +153,46 @@ describe('the countries the job board’s jobs are in', () => {
     expect(placesWords(['SE', 'DE', 'NO', 'FI'], Infinity)).toBe(
       'Sweden, Germany, Norway and Finland',
     );
+  });
+});
+
+describe('a country named in “Where” that isn’t one of theirs', () => {
+  const add = (where: string, chosen: readonly string[], of = INDEX) =>
+    placesToAdd(where, chosen, of);
+
+  it('is offered, with how many jobs it has', () => {
+    expect(add('berlin germany', ['SE'])).toEqual({
+      ids: ['DE'],
+      title: 'Germany isn’t one of your countries.',
+      has: 'It has 60 software jobs.',
+      add: 'Add Germany',
+    });
+    expect(add('uk', ['SE'], index({ GB: 2_619 }))).toMatchObject({
+      title: 'The United Kingdom isn’t one of your countries.',
+      has: 'It has 2,619 software jobs.',
+      add: 'Add the United Kingdom',
+    });
+    expect(add('Sweden', ['DE'], index({ SE: 1 }))?.has).toBe('It has 1 software job.');
+    // By a part of it, which has no jobs of its own to count.
+    expect(add('Scotland', ['SE'])?.add).toBe('Add the United Kingdom');
+  });
+
+  it('is offered with the others that aren’t, each once, and none that is', () => {
+    expect(add('Sweden, Germany, France or Germany', ['SE'])).toEqual({
+      ids: ['DE', 'FR'],
+      title: 'Germany and France aren’t among your countries.',
+      has: 'Each has software jobs.',
+      add: 'Add them',
+    });
+    expect(add('Sweden or Germany', ['SE'])?.ids).toEqual(['DE']);
+  });
+
+  it('isn’t offered where it’s theirs, has no jobs, or is no country', () => {
+    expect(add('Germany', ['SE', 'DE'])).toBeUndefined();
+    expect(add('Germany', ['everywhere'])).toBeUndefined();
+    expect(add('Norway', ['SE'])).toBeUndefined();
+    expect(add('Ystad', ['SE'])).toBeUndefined();
+    // They've turned the job board off, or not said yet: the card asks that.
+    expect(add('Germany', [])).toBeUndefined();
   });
 });

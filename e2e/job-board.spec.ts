@@ -37,6 +37,36 @@ test('software jobs come to the Jobs page once countries are chosen in Settings'
   expect(asked).toHaveLength(before);
 });
 
+test('a country named in “Where” that isn’t theirs is offered, and its jobs come once added', async ({
+  context,
+  page,
+  extensionId,
+}) => {
+  const files = {
+    SE: madeUp(3, 'Ystad', { countries: ['SE'] }),
+    DE: madeUp(4, 'Kiel', { countries: ['DE'] }),
+  };
+  const asked = await hostBoard(context, files);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
+  await putSetting(page, 'boardPlaces', ['SE']);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs`);
+  await expect(page.getByText('3 jobs', { exact: true })).toBeVisible();
+  const where = page.getByRole('textbox', { name: 'Where', exact: true });
+  await where.fill('Germany');
+  await expect(
+    page.getByText('Germany isn’t one of your countries.', { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText('It has 1,140 software jobs.', { exact: true })).toBeVisible();
+  expect(await violations(page)).toEqual([]);
+  expect(asked.some((name) => name.startsWith('DE'))).toBe(false);
+
+  await page.getByRole('button', { name: 'Add Germany' }).click();
+  // Each says only its town, and is found by its country all the same.
+  await expect(page.getByText('4 of 7 jobs', { exact: true }).first()).toBeVisible();
+  await expect(where).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Sweden and Germany' })).toBeVisible();
+});
+
 test('the Jobs page asks where they’d work once, and lists the jobs there', async ({
   context,
   page,
