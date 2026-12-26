@@ -368,7 +368,7 @@ describe('the agent’s queue', () => {
     const theirs = {
       leftOf: ['Which days?'],
       unreadOf: ['Do you have a work permit?'],
-      begunOf: 'First name',
+      begunOf: ['First name'],
     };
 
     await kept.learned(only.id, theirs);
@@ -389,7 +389,7 @@ describe('the agent’s queue', () => {
       toldOf: ['timed|Start the 30-minute test'],
       askedOf: ['Do you have a work permit?', 'Which days?'],
     };
-    const theirs = { leftOf: ['Which days?', 'City'], unreadOf: most, begunOf: 'First name' };
+    const theirs = { leftOf: ['Which days?', 'City'], unreadOf: most, begunOf: ['First name'] };
     const first = await kept.start(only.id, place, 5_000, { opened: true });
     expect(first).not.toHaveProperty('unreadOf');
     await kept.learned(only.id, { ...theirs, newWords: true });

@@ -522,15 +522,22 @@ describe('the end of a run, read from the form', () => {
 
     const EMAIL: AgentElement = { ...NAME, id: 'e11', label: 'Email' };
     it.each<[string, AgentElement[]]>([
+      ['a field worded as the first step’s', [{ ...NAME, id: 'e10' }]],
+      ['a newsletter’s field worded as one there', [{ ...EMAIL, required: false, apart: true }]],
       ['a notice’s “Continue”', [{ ...NEXT, id: 'e10', label: 'Continue', apart: true }]],
       ['a link to the next job', [{ ...NEXT, id: 'e10', role: 'link' }]],
       ['a link that says “send”', [{ ...SUBMIT, id: 'e10', role: 'link', label: 'Send feedback' }]],
       ['a newsletter’s filled form', [EMAIL, { ...SUBMIT, id: 'e10', label: 'Subscribe' }]],
       ['another form’s submit', [{ ...SUBMIT, id: 'e10', label: 'Send', apart: true }]],
-    ])('takes it so beside %s, which is no part of the form', async (_, others) => {
-      const { page, did } = formOf(APPLY, ...others);
-      expect((await run(page, [PRESS], await pastFirst(NAME))).ending).toEqual(READY);
+    ])('takes it so beside %s', async (_, others) => {
+      const { page, did } = formOf(...others, APPLY);
+      expect((await run(page, [PRESS], await pastFirst(NAME, EMAIL))).ending).toEqual(READY);
       expect(did).toEqual([]);
+    });
+
+    it('takes it so beside a newsletter’s field worded as the one question before', async () => {
+      const { page } = formOf({ ...EMAIL, required: false, apart: true }, APPLY);
+      expect((await run(page, [PRESS], await pastFirst(EMAIL))).ending).toEqual(READY);
     });
 
     it('presses it once where the mode sends, and asks whether it went', async () => {
@@ -549,8 +556,10 @@ describe('the end of a run, read from the form', () => {
     });
 
     const TYPED: AgentElement = { ...NAME, came: { from: 'new' } };
+    const DONE: AgentElement = { ...LINK, answered: true };
     it.each<[string, AgentElement[], AgentElement[]]>([
       ['the page is the one with that answer', [NAME], [NAME, APPLY]],
+      ['a question of that page needs no answer any more', [NAME, LINK], [NAME, DONE, APPLY]],
       ['no page before held one', [LINK], [LINK, APPLY]],
       ['a list there held a choice of its own', [{ ...TYPED, required: false }], [APPLY]],
       [

@@ -301,10 +301,15 @@ describe('one application’s run in the queue', () => {
       value: 'Alex',
       came: { from: 'profile' },
     };
+    // More of them than a row can hold.
+    const more = Array.from({ length: TOLD_MOST }, (_, at): AgentElement => {
+      const number = String(at);
+      return { id: `e2${number}`, role: 'text', label: `Question ${number}` };
+    });
     const row: Theirs = {};
-    const first = services([step({ action: 'stop', reason: 'Done.' })], on(NAME), log);
+    const first = services([step({ action: 'stop', reason: 'Done.' })], on(NAME, ...more), log);
     await runQueued(queued(), first.given, learnedIn(log, row));
-    expect(row).toEqual({ begunOf: 'First name' });
+    expect(row).toEqual({ begunOf: more.map(({ label }) => label) });
 
     const press = step({ action: 'click', id: 'e9' });
     const last = services([press], on({ id: 'e9', role: 'button', label: 'Apply' }), log);

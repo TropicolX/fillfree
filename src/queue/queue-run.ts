@@ -204,7 +204,7 @@ export async function runQueued(
     ...(item.askedOf === undefined ? {} : { askedOf: [...item.askedOf] }),
     ...(item.leftOf === undefined ? {} : { leftOf: [...item.leftOf] }),
     ...(item.unreadOf === undefined ? {} : { unreadOf: [...item.unreadOf] }),
-    ...(item.begunOf === undefined ? {} : { begunOf: item.begunOf }),
+    ...(item.begunOf === undefined ? {} : { begunOf: [...item.begunOf] }),
   };
   /** What's theirs, as the row keeps it: the latest, where there's too much. */
   const theirsNow = (): Theirs => ({
@@ -212,7 +212,7 @@ export async function runQueued(
     ...(remembered.unreadOf === undefined
       ? {}
       : { unreadOf: remembered.unreadOf.slice(-TOLD_MOST) }),
-    ...(remembered.begunOf === undefined ? {} : { begunOf: remembered.begunOf }),
+    ...(remembered.begunOf === undefined ? {} : { begunOf: remembered.begunOf.slice(-TOLD_MOST) }),
   });
   let onRow = JSON.stringify(theirsNow());
   /**

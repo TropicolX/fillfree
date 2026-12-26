@@ -183,10 +183,10 @@ export interface Remembered {
    */
   unreadOf?: string[];
   /**
-   * The first question of the application a page showed answered, by the form's words. Past that
-   * page the form is open, so an "Apply" there sends it, though nothing on the page says so.
+   * The application's questions on the first page that showed one answered, by the form's words.
+   * Past that page the form is open, so an "Apply" sends it, though nothing there says so.
    */
-  begunOf?: string;
+  begunOf?: string[];
 }
 
 /**

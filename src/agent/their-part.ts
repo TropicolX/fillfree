@@ -32,6 +32,18 @@ function nameOf(field: AskedField, elements: readonly AgentElement[]): string {
   return askedAs(own === undefined ? field : askedOf(own));
 }
 
+/**
+ * The words of an application's own question, and of nothing else on its page. Not told by
+ * `isAside`, which can change as the page is answered: "To" is a question no more once they say
+ * they still work there.
+ */
+const questionOf = (each: AgentElement): string | undefined => {
+  if (each.role === 'button' || each.role === 'link' || each.apart === true) return undefined;
+  return askedOf(each).words || undefined;
+};
+const questionsOn = (elements: readonly AgentElement[]): string[] =>
+  elements.map(questionOf).filter((words) => words !== undefined);
+
 /** What a run remembers of what they were asked, as the queue's row keeps it too. */
 type Asked = Pick<Remembered, 'askedOf' | 'leftOf' | 'unreadOf' | 'begunOf'>;
 
@@ -192,17 +204,16 @@ export function theirPart(remembered: Remembered, policy: Policy, every = false)
 
   /**
    * The page with its "Apply" as a submit, once the form is past the first of its pages to hold an
-   * answer. In no form, and with fewer than two questions before it, the page alone can't tell it
-   * from one that opens an application. Where a button there says it sends, that's the submit, and
-   * where one goes on to a next step, there's none yet.
+   * answer: once any question of that one is gone, as a later one can repeat some. In no form, and
+   * with fewer than two questions before it, the page alone can't tell it from one that opens an
+   * application. Where a button there says it sends, that's the submit, and where one goes on to a
+   * next step, there's none yet.
    */
   const withSubmit = (elements: readonly AgentElement[]): AgentElement[] => {
-    const { begunOf } = remembered;
+    const here = new Set(questionsOn(elements));
     const isPast =
-      begunOf !== undefined &&
-      !elements.some(
-        (each) => askedOf(each).words === begunOf || goesOn(each) || saysItSends(each),
-      );
+      (remembered.begunOf ?? []).some((words) => !here.has(words)) &&
+      !elements.some((each) => goesOn(each) || saysItSends(each));
     return elements.map((each) =>
       isPast && each.role === 'button' && each.apart !== true && APPLIES.test(each.label)
         ? { ...each, submits: true }
@@ -237,14 +248,13 @@ export function theirPart(remembered: Remembered, policy: Policy, every = false)
       if (unread.length > 0 || remembered.unreadOf !== undefined) remembered.unreadOf = unread;
       // A job's page can have a list of its own, which holds a choice from the start: that's no
       // answer, as one the form needs is, or one fillfree knew.
-      const answered = elements.find(
+      const isAnswered = elements.some(
         (each) =>
           each.came !== undefined &&
           (each.came.from !== 'new' || each.required === true) &&
-          !isAside(each) &&
-          askedOf(each).words !== '',
+          questionOf(each) !== undefined,
       );
-      if (answered !== undefined) remembered.begunOf ??= askedOf(answered).words;
+      if (isAnswered) remembered.begunOf ??= questionsOn(elements);
     },
     /**
      * The stop for what the page's own reading says only they can answer, and with it whatever
