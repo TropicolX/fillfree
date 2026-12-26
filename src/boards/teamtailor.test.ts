@@ -97,6 +97,25 @@ describe('an employer’s jobs on Teamtailor', () => {
     expect(readList('teamtailor', feed(jobs))?.map(({ job }) => job)).toEqual(['12', '15']);
   });
 
+  it('are its own on a domain of its own too, by the IDs that lead there', () => {
+    const at = (link: string) => item({ link });
+    const jobs = [
+      at('https://careers.northwind.example/jobs/12-fleet-planner'),
+      at('https://careers.northwind.example/sv/jobs/15-skeppare'),
+    ];
+    const list = readList('teamtailor', feed(jobs));
+    expect(list?.map(({ job }) => job)).toEqual(['12', '15']);
+    expect(list?.[0]).toMatchObject({ title: 'Fleet Planner', countries: ['SE'] });
+  });
+
+  it('can’t be told where it lists only its brands’, each on a site of its own', () => {
+    const at = (link: string) => item({ link });
+    const tidewater = at('https://tidewater.teamtailor.com/jobs/13-skipper');
+    const brightwater = at('https://jobs.brightwater.example/jobs/14-skipper');
+    expect(readList('teamtailor', feed([brightwater, tidewater]))).toBeUndefined();
+    expect(readList('teamtailor', feed([tidewater]))).toBeUndefined();
+  });
+
   it('are none that can be read where the answer is another', () => {
     expect(readList('teamtailor', feed([]))).toEqual([]);
     expect(readList('teamtailor', '<html><head></head></html>')).toBeUndefined();

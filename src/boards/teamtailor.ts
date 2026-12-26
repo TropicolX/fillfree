@@ -14,19 +14,37 @@ import { allIn, readXml, saidIn, type XmlElement } from './xml';
 export const jobsAt = (company: string) =>
   `https://${company}.teamtailor.com/jobs.rss?per_page=1000`;
 
+const hostOf = (link: string) => (URL.canParse(link) ? new URL(link).hostname : '');
+
 /**
- * The jobs in a feed that are its employer's own, by their IDs there. One with sites for its brands
- * lists all of theirs on its own, and those have no page on it.
+ * The host a feed's own jobs are on: its site's on Teamtailor, or a domain of the employer's own
+ * where all of them are on one. One with sites for its brands lists theirs too, and those have no
+ * page on its own; where it lists only theirs, on several, nothing says which are its.
+ */
+function ownHost(site: string, hosts: ReadonlySet<string>): string | undefined {
+  if (hosts.size === 0 || hosts.has(site)) return site;
+  const [only = ''] = hosts;
+  return hosts.size > 1 || only.endsWith('.teamtailor.com') ? undefined : only;
+}
+
+/**
+ * The jobs in a feed that are its employer's own, by their IDs there, or nothing where the answer
+ * isn't a feed or nothing says which are. One on the employer's own domain has the same ID on its
+ * site on Teamtailor, which leads there.
  */
 function jobsIn(answer: unknown): Map<string, XmlElement> | undefined {
   const feed = typeof answer === 'string' ? readXml(answer) : undefined;
   if (feed?.name !== 'rss') return undefined;
-  const [site] = allIn(feed, 'channel');
-  const employer = postingAt(saidIn(site, 'link'))?.company;
+  const [channel] = allIn(feed, 'channel');
+  const site = hostOf(saidIn(channel, 'link'));
+  const items = allIn(channel, 'item').map((item) => ({ item, link: saidIn(item, 'link') }));
+  const own = ownHost(site, new Set(items.map(({ link }) => hostOf(link))));
+  if (own === undefined) return undefined;
   return new Map(
-    allIn(site, 'item').flatMap((item) => {
-      const { company, job } = postingAt(saidIn(item, 'link')) ?? {};
-      return job === undefined || company !== employer ? [] : [[job, item]];
+    items.flatMap(({ item, link }) => {
+      if (hostOf(link) !== own) return [];
+      const job = postingAt(link.replace(own, site))?.job;
+      return job === undefined ? [] : [[job, item]];
     }),
   );
 }
