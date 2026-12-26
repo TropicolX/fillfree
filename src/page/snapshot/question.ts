@@ -180,7 +180,8 @@ function groupOf(control: Element): string {
  */
 function askedByItsGroup(control: Element): boolean {
   if (!(control instanceof HTMLInputElement) || control.type !== 'file') return false;
-  if (control.previousElementSibling?.matches(PRESSED) !== true) return false;
+  const button = control.previousElementSibling;
+  if (button?.matches(PRESSED) !== true || seenText(button) === '') return false;
   const group = groupAround(control);
   if (group === null || group instanceof HTMLFieldSetElement) return false;
   return asksOnly(group, [control]) && byIds(group, 'aria-labelledby') !== '';

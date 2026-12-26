@@ -406,6 +406,9 @@ describe('reading a form as fields', () => {
       <div role="group" aria-labelledby="more">
         <div><span>Boat licence</span><input type="file"></div>
       </div>
+      <div role="group" aria-labelledby="more">
+        <span>Sea chart</span><button type="button"><svg></svg></button><input type="file">
+      </div>
       <h2 id="contact">Contact</h2>
       <div role="group" aria-labelledby="contact">
         <div><button type="button">Your phone</button><input name="phone"></div>
@@ -413,6 +416,7 @@ describe('reading a form as fields', () => {
 
     expect(snapshotOf(root, new ElementIds())).toMatchObject([
       { kind: 'file', label: 'Boat licence', group: 'More about you' },
+      { kind: 'file', label: 'Sea chart', group: 'More about you' },
       { kind: 'text', label: 'Your phone', group: 'Contact' },
     ]);
   });
