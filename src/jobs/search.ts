@@ -43,8 +43,8 @@ export interface JobSearch {
   /** Words found in the title or the company. */
   role?: string;
   /**
-   * Words found in the place: a country's name finds every job there, and "remote" the jobs said to
-   * be remote.
+   * Words found in the place: a country's name finds every job there, and "remote" the jobs that
+   * can be done from home.
    */
   where?: string;
   work?: Workplace;
@@ -140,16 +140,23 @@ interface Read {
   role: string[];
   place: string[];
   working: Workplace | undefined;
+  /**
+   * Whether it can be done from home, which the board says too of one that names an office beside
+   * "Remote", or is "Home based": a hybrid job may be both.
+   */
+  remote: boolean;
   level: Level;
 }
 const read = new WeakMap<Job, Read>();
 function readOf(job: ListedJob): Read {
   const known = read.get(job);
   if (known !== undefined) return known;
+  const working = workingOf(job);
   const made = {
     role: wordsOf(`${job.title} ${job.company}`),
     place: wordsOf(job.place),
-    working: workingOf(job),
+    working,
+    remote: working === 'remote' || job.said?.remote === true,
     level: levelOf(job.title, job.said?.years),
   };
   read.set(job, made);
@@ -174,8 +181,8 @@ export function finder(search: JobSearch, now: number): (job: ListedJob) => bool
     const known = readOf(job);
     if (!starts(role, known.role) || !starts(place, known.place)) return false;
     if (countries.length > 0 && !countries.some((one) => isIn(job, known.place, one))) return false;
-    if (remote && known.working !== 'remote') return false;
-    if (work !== undefined && known.working !== work) return false;
+    if ((remote || work === 'remote') && !known.remote) return false;
+    if (work !== undefined && work !== 'remote' && known.working !== work) return false;
     if (levels?.includes(known.level) === false) return false;
     if (moving !== undefined && !MOVES[moving](job.said)) return false;
     if (paid && job.pay === undefined) return false;
