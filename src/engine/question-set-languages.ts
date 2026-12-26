@@ -15,6 +15,8 @@ const of = (kind: FieldKind, topic: Topic, ...asked: readonly string[]): SetQues
 const text = (topic: Topic, ...asked: readonly string[]) => of('text', topic, ...asked);
 
 const GERMAN: readonly SetQuestion[] = [
+  ...text('start-date', 'Ab welchem Tag bist du verfügbar?'),
+  ...of('longText', 'question', 'Welche Datumsformate machst du im Dienst verfügbar?'),
   ...text(
     'start-date',
     'Wann wärst du verfügbar?',
@@ -160,6 +162,7 @@ const GERMAN: readonly SetQuestion[] = [
 ];
 
 const FRENCH: readonly SetQuestion[] = [
+  ...of('longText', 'question', 'Quand le service était-il indisponible, et pourquoi ?'),
   ...of(
     'longText',
     'question',
