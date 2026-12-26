@@ -93,15 +93,15 @@ const EMPTIED_FOR = 100;
 
 /**
  * Words for a polite live region: what the count line says, once it has held for `SAY_AFTER`,
- * and only after the search or the page has changed, so opening the page says nothing. The region
- * is emptied first, at once rather than with the next render, which could fold it into the words;
- * so a new search with the same count is said again.
+ * and only after the search has changed, or been read again as a page is turned, so opening the page
+ * says nothing. The region is emptied first, at once rather than with the next render, which could
+ * fold it into the words; so a new search with the same count is said again.
  */
-function useSaidOnceSettled(words: string, search: JobSearch, page: number): string {
+function useSaidOnceSettled(words: string, search: JobSearch): string {
   const [said, setSaid] = useState('');
-  const opened = useRef({ search, page });
+  const opened = useRef(search);
   useEffect(() => {
-    if (search === opened.current.search && page === opened.current.page) return;
+    if (search === opened.current) return;
     let refill: ReturnType<typeof setTimeout> | undefined;
     const timer = setTimeout(() => {
       flushSync(() => {
@@ -115,7 +115,7 @@ function useSaidOnceSettled(words: string, search: JobSearch, page: number): str
       clearTimeout(timer);
       clearTimeout(refill);
     };
-  }, [words, search, page]);
+  }, [words, search]);
   return said;
 }
 
@@ -506,7 +506,6 @@ export function JobsPage({
   const said = useSaidOnceSettled(
     found.length === 0 ? foundNone : [countLine, pageLine, offered].filter(Boolean).join('. '),
     search,
-    page,
   );
   const asking = card !== undefined;
   useEffect(() => {
