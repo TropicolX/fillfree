@@ -1,6 +1,6 @@
 import type { Worker } from '@playwright/test';
 import { expect } from './fixtures';
-import { API, chooseMode, IN_OSLO, setUp } from './agent-setup';
+import { API, chooseMode, IN_OSLO, keepAnswer, setUp } from './agent-setup';
 import { lineUp, rowsOf, test } from './queue-steps';
 import { answerBoards } from './sites';
 import { putRecord } from './storage';
@@ -46,6 +46,7 @@ test('a mixed queue tells of each pause and sums itself up once, with nothing of
 }) => {
   test.setTimeout(150_000);
   await setUp(page, extensionId);
+  await keepAnswer(page);
   await chooseMode(page, extensionId, 'Submit for me', '1');
   const jobs = [1, 2, 3];
   await answerBoards(

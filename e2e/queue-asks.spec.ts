@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect } from './fixtures';
-import { setUp } from './agent-setup';
+import { API, IN_OSLO, setUp } from './agent-setup';
 import { lineUpOnly, rowsOf, startApplying, test } from './queue-steps';
 import { answerBoards } from './sites';
 
@@ -16,7 +16,7 @@ import { answerBoards } from './sites';
 const WHY = 'What draws you to working on the water?';
 
 /** The second job as its board gives it: the job, and no form. */
-const NO_FORM = { id: 4102, title: 'Harbour Pilot 2' };
+const NO_FORM = { id: 4102, title: 'Harbour Pilot 2', ...IN_OSLO };
 
 /** How each row stands, as "state why". */
 const standing = async (page: Page) =>
@@ -43,6 +43,7 @@ test('a queue asks what its boards show before it starts, and pauses only the ap
   test.setTimeout(180_000);
   await setUp(page, extensionId);
   await answerBoards(context, {
+    [`${API}/4101`]: IN_OSLO,
     'https://boards-api.greenhouse.io/v1/boards/practice-studio/jobs/4102?questions=true': NO_FORM,
   });
   await page.goto(`chrome-extension://${extensionId}/dashboard.html`);
@@ -55,21 +56,27 @@ test('a queue asks what its boards show before it starts, and pauses only the ap
   await before.getByRole('button', { name: 'Skip this question' }).click();
   await expect(before).toBeHidden();
 
+  // The model's turns in each, once it's asked: its answer to the why, then that it's done.
+  const answer = { action: 'fill', on: WHY, value: 'The harbour at first light.' };
+  const stop = { action: 'stop', reason: 'Every answer is in.' };
+  openRouter.agentSteps.push(answer, stop, answer, stop);
   await startApplying(page);
   await settled(page);
 
-  // The first ran to the model's last turn without stopping; the second stopped for the question
-  // its page asked, before its model was asked anything.
-  expect(await standing(page)).toEqual(['paused stopped', 'paused asked']);
-  expect(openRouter.seen.agentRequests).toHaveLength(1);
+  // The first ran to its form's end without stopping; the second stopped for the question its
+  // page asked, before its model was asked anything, and for its work rights with it, as its
+  // board says no place for the job.
+  expect(await standing(page)).toEqual(['paused ready-to-submit', 'paused asked']);
+  expect(openRouter.seen.agentRequests).toHaveLength(2);
   await expect(page.getByRole('region', { name: /^Needs you/ })).toContainText(
-    `It needs you for this: “${WHY}”`,
+    'It needs you for 3 questions on the page.',
   );
 
-  // Carried on, it doesn't stop for the same question again: its model answers it.
+  // Carried on, it doesn't stop for the same questions again: its model answers the why, and the
+  // rest are theirs, at the submit.
   await page.getByRole('button', { name: 'Carry on: Harbour Pilot 2' }).click();
   await expect
     .poll(() => standing(page), { timeout: 90_000, intervals: [500] })
-    .toEqual(['paused stopped', 'paused stopped']);
-  expect(openRouter.seen.agentRequests).toHaveLength(2);
+    .toEqual(['paused ready-to-submit', 'paused ready-to-submit']);
+  expect(openRouter.seen.agentRequests).toHaveLength(4);
 });

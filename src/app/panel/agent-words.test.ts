@@ -307,6 +307,28 @@ describe('what the panel says of the agent’s run', () => {
     );
   });
 
+  it('says what they were asked and left empty at the submit, as a line and on the finish (DESIGN 6)', () => {
+    const ready = (...words: string[]) =>
+      ended({
+        why: 'paused',
+        pause: {
+          why: 'ready-to-submit',
+          action: CLICK,
+          left: words.map((each, at) => ({ id: `e${String(at)}`, words: each })),
+        },
+      });
+
+    expect(agentStatus(ready('Notice period'))).toBe(
+      'Ready to submit. You left “Notice period” empty. Check the form, then submit it yourself.',
+    );
+    expect(agentFinishOf(ready('Notice period', 'Start date'))?.next).toBe(
+      'You left 2 questions empty. Check the form, then submit it yourself.',
+    );
+    expect(agentFinishOf(ready(''))?.next).toBe(
+      'You left a question empty. Check the form, then submit it yourself.',
+    );
+  });
+
   it('is a finish at the submit and once sent, what’s done over what’s theirs, as the card shows it too, and nowhere else', () => {
     expect(
       agentFinishOf(ended({ why: 'paused', pause: { why: 'ready-to-submit', action: CLICK } })),

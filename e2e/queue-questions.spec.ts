@@ -94,8 +94,18 @@ test('asks what only the person can answer before the queue starts, all in one s
   }
   await expect(before).toBeHidden();
   expect((await rowsOf(page)).map(({ state }) => state)).toEqual(['waiting', 'waiting']);
+  const why = {
+    on: 'What draws you to working on the water?',
+    value: 'The harbour at first light.',
+  };
+  openRouter.agentSteps.push({ action: 'fill', ...why }, { action: 'fill', ...why });
+  // Both runs' first turns are waited for, so each has one of those.
+  const turns = Promise.withResolvers<undefined>();
+  openRouter.agentHold = turns.promise;
 
   await page.getByRole('button', { name: 'Start applying' }).click();
+  await expect.poll(() => openRouter.seen.agentRequests.length, { timeout: 30_000 }).toBe(2);
+  turns.resolve(undefined);
 
   await expect
     .poll(
@@ -105,12 +115,12 @@ test('asks what only the person can answer before the queue starts, all in one s
       { timeout: 120_000, intervals: [500] },
     )
     .toBe(0);
-  // Each ran to the model's last turn, as the stand-in's script ends: none stopped to ask.
+  // Each ran to its form's end, its why written by the model: none stopped to ask.
   expect((await rowsOf(page)).map(({ state, why }) => `${state} ${String(why)}`)).toEqual([
-    'paused stopped',
-    'paused stopped',
+    'paused ready-to-submit',
+    'paused ready-to-submit',
   ]);
-  expect(openRouter.seen.agentRequests).toHaveLength(2);
+  expect(openRouter.seen.agentRequests).toHaveLength(4);
   // What was answered before it started went into both forms, each in its own tab, as the
   // person said it (one tab read proves only one of them).
   const answered = await Promise.all(

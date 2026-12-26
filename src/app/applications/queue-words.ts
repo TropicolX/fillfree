@@ -2,7 +2,7 @@ import { AI_STOPPED_THE_RUN } from '../../errors/ai';
 import { ERRORS } from '../../errors/errors';
 import type { QueueItem } from '../../queue/item';
 import { clockTime } from '../clock';
-import { quoted } from '../panel/agent-words';
+import { leftEmpty, quoted } from '../panel/agent-words';
 import { named } from '../panel/assessment-words';
 
 /*
@@ -26,10 +26,10 @@ export const GROUP_TITLES: Readonly<Record<Group, string>> = {
   done: 'Done',
 };
 
-/** Paused as ready for the person to submit: every answer is in. */
+/** Paused as ready for the person to submit: every answer is in, or left empty by them. */
 const READY = new Set(['ready-to-submit', 'daily-cap']);
 
-/** Whether an application is in "Ready to submit": paused with every answer in. */
+/** Whether an application is in "Ready to submit": paused with nothing left but their submit. */
 export const isReady = ({ state, why }: Pick<QueueItem, 'state' | 'why'>) =>
   state === 'paused' && READY.has(why ?? '');
 
@@ -72,7 +72,9 @@ function pausedWords(
 ): string {
   switch (why) {
     case 'ready-to-submit':
-      return 'Every answer is in. Check it, then submit it yourself.';
+      return question === undefined
+        ? 'Every answer is in. Check it, then submit it yourself.'
+        : leftEmpty(question, questions ?? 1);
     case 'daily-cap':
       return 'That’s today’s limit of applications fillfree sends for you. Check it, then submit it yourself.';
     case 'review':

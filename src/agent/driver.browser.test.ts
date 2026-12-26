@@ -21,7 +21,7 @@ import {
   type Puts,
   type Where,
 } from './driver';
-import { runAgent, type AgentPage } from './loop';
+import { runAgent, type AgentPage, type Ending } from './loop';
 
 /*
  * The agent's loop driving a real page: the Lever stand-in in a frame of its own,
@@ -113,18 +113,43 @@ function onLever(
 
 const step = (action: object): ScriptStep => ({ value: { step: action } });
 
+/** The questions a run stopped for, in the form's words; none where it ended another way. */
+const askedIn = (ending: Ending): string[] =>
+  ending.why === 'asked' && 'fields' in ending.ask
+    ? ending.ask.fields.map(({ words }) => words)
+    : [];
+
 /**
- * The person answers the Lever stand-in's two questions only they can, on the page, as they
- * would before letting fillfree send it: a run never comes to a submit with one unanswered
- * (SPEC 2.4).
+ * The person answers the Lever stand-in's two questions only they can, on the page, and the rest
+ * the form needs that a test's person has no answer kept for, as they would before letting
+ * fillfree send it: a run asks for each that's empty as it comes to the submit (SPEC 2.4).
  */
 function answerTheirs(page: Document) {
+  const resume = new DataTransfer();
+  resume.items.add(new File(['A made-up resume.'], 'resume.pdf', { type: 'application/pdf' }));
+  const file = page.querySelector<HTMLInputElement>('input[type="file"][name="resume"]');
+  if (file !== null) file.files = resume.files;
+  const place = page.querySelector<HTMLInputElement>('input[name="location"]');
+  if (place !== null) place.value = 'Ystad, SWE';
+  page.querySelector<HTMLInputElement>(LANGUAGE)?.click();
   for (const [field, choice] of [
     ['field0', 'Yes'],
     ['field1', 'No'],
   ] as const) {
     page.querySelector<HTMLInputElement>(`input[name$="[${field}]"][value="${choice}"]`)?.click();
   }
+}
+
+/** One of the languages the Lever stand-in asks for. */
+const LANGUAGE = 'input[type="checkbox"][value="Swedish"]';
+
+/**
+ * Takes the two questions off the Lever stand-in that `answerTheirs` answers with something new,
+ * for a form auto-submit may send: it holds one with an answer the person hasn't kept.
+ */
+function asksNothingNew(page: Document) {
+  page.querySelector('[data-qa="location-question"]')?.remove();
+  page.querySelector(LANGUAGE)?.closest('ul')?.closest('li')?.remove();
 }
 
 /**
@@ -382,7 +407,14 @@ describe('the agent’s loop on a real page', () => {
 
     const run = await runAgent({ goal: GOAL, page: driver, model, budget: BUDGET });
 
-    expect(run.ending).toEqual({ why: 'stopped', reason: 'Everything I can answer is in.' });
+    // It stopped at the form's end, so the person's asked what the form still needs, and only that.
+    expect(askedIn(run.ending)).toEqual([
+      'Resume/CV',
+      'Current location',
+      'Are you legally authorised to work in the country this job is based in?',
+      'Will you now or in the future need sponsorship to work there?',
+      'Which languages do you work in?',
+    ]);
     // Code went first: the name, the email and the start date saved on "answer once".
     const named = (name: string) => page.querySelector<HTMLInputElement>(`[name="${name}"]`);
     expect(named('name')?.value).toBe('Linnea Haverkamp');
@@ -500,10 +532,9 @@ describe('the agent’s loop on a real page', () => {
     expect(run.log[0]?.waited).toBe(
       `${shown?.id ?? ''} starts an assessment: it's the person's to do.`,
     );
-    expect(run.ending).toEqual({
-      why: 'asked',
-      ask: { fields: [{ id: shown?.id, words: 'Start the 30-minute test' }] },
-    });
+    // They were told of it, so the run goes on, and never asks for it again.
+    expect(askedIn(run.ending)).toContain('Which languages do you work in?');
+    expect(askedIn(run.ending)).not.toContain('Start the 30-minute test');
     expect(JSON.stringify(model.requests)).not.toContain('30-minute');
     // Pressed by fillfree's script anyway, it isn't: the page takes no click from it.
     expect(await driver.click(shown?.id ?? '')).toMatchObject({ done: false });
@@ -602,6 +633,7 @@ describe('the agent’s loop on a real page', () => {
 
   it('ends a submit the site takes, with no answer in the browser, with one application and the person asked', async () => {
     const { page: shown, driver } = onLever(() => Promise.resolve());
+    asksNothingNew(shown);
     answerTheirs(shown);
     // The stand-in as it is at its own address, an employer's board on Lever, where auto-submit
     // may press a submit. Its button counts the application, as the site's server would, and
@@ -1343,6 +1375,7 @@ describe('the agent’s loop on a real page', () => {
 
   it('sends a form in auto-submit where the model only ticked a box agreeing to the employer’s terms', async () => {
     const { page: shown, driver } = onLever(() => Promise.resolve());
+    asksNothingNew(shown);
     answerTheirs(shown);
     askAlso(shown);
     const page: AgentPage = {
@@ -1525,6 +1558,7 @@ describe('the agent’s loop on a real page', () => {
       company: { name: 'Practice Studio', names: ['Practice Studio'] },
     };
     const { page: shown, driver } = onLever(() => Promise.resolve(), kept);
+    asksNothingNew(shown);
     answerTheirs(shown);
     const page: AgentPage = {
       ...driver,

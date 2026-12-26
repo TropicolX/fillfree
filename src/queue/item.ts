@@ -79,7 +79,8 @@ export const QueueItem = z.object({
   /**
    * Where the agent paused for questions only the person can answer, for the queue's page to show:
    * the first, as the form words it, or its AI's words where it named no field on the page
-   * (`byAi`); and how many there are, where more than one. Gone once the application moves on.
+   * (`byAi`); and how many there are, where more than one. Where it's ready to submit, the ones
+   * they were asked and left empty. Gone once the application moves on.
    */
   question: z.string().min(1).max(500).optional(),
   questions: z.number().int().min(2).optional(),
@@ -113,8 +114,8 @@ export const QueueItem = z.object({
    */
   toldOf: z.array(z.string().min(1).max(500)).max(TOLD_MOST).optional(),
   /**
-   * The questions its runs stopped for as nothing asked them before the start, as a run remembers
-   * them, the latest last: a run carried on answers them (`Remembered.askedOf`). Kept as it moves on.
+   * The questions its runs stopped for, as a run remembers them (`Remembered.askedOf`), the latest
+   * last: a run carried on never asks them again. Kept as it moves on.
    */
   askedOf: z.array(z.string().min(1).max(500)).max(TOLD_MOST).optional(),
   /**

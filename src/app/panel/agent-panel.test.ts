@@ -186,6 +186,52 @@ describe('the agent’s run in the side panel', () => {
     expect(panel.shown().state).toMatchObject({ ending: { why: 'stopped', reason: 'Done.' } });
   });
 
+  it('never asks again what they left empty as it carries on, and may from a fresh start (DESIGN 6)', async () => {
+    let pressing = false;
+    const page: AgentPage = {
+      ...blank(),
+      read: async () => {
+        // A press as a run is on starts nothing, and takes nothing from what it remembers.
+        if (pressing) panel.apply(7, 'Harbour Pilot');
+        return {
+          ...(await blank().read()),
+          elements: [
+            { id: 'e1', role: 'text', label: 'Notice period', required: true },
+            { id: 'e2', role: 'button', label: 'Submit application', submits: true },
+          ],
+        };
+      },
+    };
+    const stop = step({ action: 'stop', reason: 'Done.' });
+    const model = scriptedProvider([stop, stop, stop]);
+    const panel = agentPanel(() => ({
+      route: () => Promise.resolve({ ok: true, provider: model }),
+      answers: () => Promise.resolve({ profile: undefined, saved: [], workIn: null }),
+      page: () => page,
+      mayUse: () => Promise.resolve(true),
+    }));
+    const over = async (requests: number) => {
+      await expect.poll(() => model.requests.length).toBe(requests);
+      await expect.poll(() => panel.shown().state.is).toBe('ended');
+      const { state } = panel.shown();
+      return state.is === 'ended' ? state.ending : undefined;
+    };
+    const words = 'Notice period';
+
+    panel.apply(7, 'Harbour Pilot');
+    expect(await over(1)).toEqual({ why: 'asked', ask: { fields: [{ id: 'e1', words }] } });
+    pressing = true;
+    panel.carryOn();
+    expect(await over(2)).toMatchObject({
+      why: 'paused',
+      pause: { why: 'ready-to-submit', left: [{ id: 'e1', words }] },
+    });
+    pressing = false;
+    panel.back();
+    panel.apply(7, 'Harbour Pilot');
+    expect(await over(3)).toMatchObject({ why: 'asked' });
+  });
+
   it('rings the fields a stop is for while its card shows, in the frame the form was found in, shows each, and rings none once it goes (DESIGN 6)', async () => {
     const page: AgentPage = {
       ...blank(),

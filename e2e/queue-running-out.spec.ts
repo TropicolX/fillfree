@@ -1,7 +1,7 @@
 import type { Worker } from '@playwright/test';
 import { clockTime } from '../src/app/clock';
 import { expect, extensionWorker } from './fixtures';
-import { API, IN_OSLO, setUp } from './agent-setup';
+import { API, IN_OSLO, keepAnswer, setUp } from './agent-setup';
 import { putSetting } from './onboarding-steps';
 import { lineUp, rowsOf, skipWaits, stopWorker, test } from './queue-steps';
 import { answerBoards, GREENHOUSE, panelBeside, runStatus } from './sites';
@@ -45,6 +45,7 @@ test('with every free allowance used up, the queue rests with one notification, 
 }) => {
   test.setTimeout(120_000);
   await setUp(page, extensionId);
+  await keepAnswer(page);
   const jobs = [1, 2];
   await answerBoards(
     context,

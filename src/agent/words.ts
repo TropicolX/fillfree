@@ -21,6 +21,8 @@ export interface RunLine {
 
 /** The longest a label or a value is shown in a line, in characters. */
 const LONGEST = 60;
+/** The longest its AI's reason for stopping is, as the status line shows one where it's the end. */
+const LONGEST_REASON = 160;
 
 const cut = (words: string) => cutAtWord(oneLine(words), LONGEST);
 
@@ -50,6 +52,10 @@ export function lineOf(event: Told): RunLine | undefined {
   if (event.is === 'picked') {
     const answers = event.filled === 1 ? 'answer' : 'answers';
     return { icon: 'done', text: `Chose ${String(event.filled)} ${answers} from your resume` };
+  }
+  if (event.is === 'stopped') {
+    const reason = cutAtWord(oneLine(event.reason), LONGEST_REASON);
+    return { icon: 'done', text: 'Your AI stopped here', detail: `“${reason}”` };
   }
   const { action, element } = event;
   if (event.is === 'doing') {

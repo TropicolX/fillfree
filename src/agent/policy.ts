@@ -1,7 +1,7 @@
 import { postingAt } from '../boards/posting';
 import type { Blocker } from '../page/fill/handovers';
 import type { Assessment } from '../questions/assessment';
-import type { Action, AgentElement } from './action';
+import type { Action, AgentElement, AskedField } from './action';
 
 /*
  * The agent's policy (SPEC 4.9), in code, so no model answer or page text can get
@@ -40,9 +40,15 @@ export type Pause =
   /**
    * Ready for the person to submit. In auto-submit, `held` says why it didn't submit itself: a
    * site that isn't a job board fillfree knows, or an answer that isn't from the profile or saved
-   * answers (`newWords`).
+   * answers (`newWords`). `left` is what they were asked and left empty, in the page's order, which
+   * is never sent for them, in any mode.
    */
-  | { why: 'ready-to-submit'; action: Action; held?: 'not-a-board' | 'new-words' }
+  | {
+      why: 'ready-to-submit';
+      action: Action;
+      held?: 'not-a-board' | 'new-words';
+      left?: readonly AskedField[];
+    }
   | { why: 'daily-cap'; action: Action }
   | { why: Blocker }
   /**

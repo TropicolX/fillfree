@@ -1,0 +1,360 @@
+import { describe, expect, it } from 'vitest';
+import { scriptedProvider, type ScriptStep } from '../ai/scripted-provider';
+import type { AgentElement } from './action';
+import { runAgent, type AgentPage, type Remembered, type RunEvent } from './loop';
+import { MODES, type Policy } from './policy';
+import { submitOf } from './their-part';
+
+/*
+ * Where a run knows the form is done, whatever its model says of it, and asks the person each
+ * thing once (DESIGN 6, "The end, read from the form").
+ */
+
+const ADDRESS = 'https://job-boards.greenhouse.io/northwind/jobs/4417702';
+const NAME: AgentElement = {
+  id: 'e1',
+  role: 'text',
+  label: 'First name',
+  value: 'Alex',
+  required: true,
+  came: { from: 'profile' },
+};
+const NOTICE: AgentElement = { id: 'e2', role: 'text', label: 'Notice period', required: true };
+const PERMIT: AgentElement = {
+  id: 'e3',
+  role: 'choice',
+  label: 'Do you have a work permit?',
+  guarded: true,
+  theirs: true,
+};
+const LINK: AgentElement = { id: 'e4', role: 'text', label: 'Portfolio link' };
+const NEXT: AgentElement = { id: 'e8', role: 'button', label: 'Next' };
+const SUBMIT: AgentElement = {
+  id: 'e9',
+  role: 'button',
+  label: 'Submit application',
+  submits: true,
+};
+
+/** A page with these on it, and what the run did there. */
+function formOf(...given: AgentElement[]) {
+  const elements = given.map((each) => ({ ...each }));
+  const did: string[] = [];
+  const done = (what: string) => {
+    did.push(what);
+    return Promise.resolve({ done: true } as const);
+  };
+  const page: AgentPage = {
+    read: () =>
+      Promise.resolve({ address: ADDRESS, elements: elements.map((each) => ({ ...each })) }),
+    codeFirst: () => Promise.resolve(0),
+    click: (id) => done(`click ${id}`),
+    fill: (id) => done(`fill ${id}`),
+    scroll: () => done('scroll'),
+    goTo: () => done('go'),
+    sent: () => Promise.resolve('sent'),
+  };
+  const answer = (id: string, value: string) => {
+    const element = elements.find((each) => each.id === id);
+    if (element === undefined) return;
+    element.value = value;
+    delete element.theirs;
+  };
+  const lock = (id: string) => {
+    const element = elements.find((each) => each.id === id);
+    if (element !== undefined) element.locked = true;
+  };
+  return { page, did, answer, lock };
+}
+
+const step = (action: object): ScriptStep => ({ value: { step: action } });
+const STOP = step({ action: 'stop', reason: 'The form is filled up to its submit button.' });
+const PRESS = step({ action: 'click', id: SUBMIT.id });
+const asks = (...ids: string[]) => step({ action: 'ask_user', ids, question: 'What is it?' });
+
+/** Runs it with the model's turns, on what earlier runs remembered. */
+async function run(
+  page: AgentPage,
+  turns: ScriptStep[],
+  remembered: Remembered = { newWords: false },
+  policy?: Policy,
+) {
+  const events: RunEvent[] = [];
+  const model = scriptedProvider(turns);
+  const { ending, log } = await runAgent({
+    goal: 'Fill the application.',
+    page,
+    model,
+    budget: { turns: 20, ms: 60_000 },
+    remembered,
+    onEvent: (event) => events.push(event),
+    ...(policy === undefined ? {} : { policy }),
+  });
+  return { ending, log, events, model };
+}
+
+const asked = (...fields: AgentElement[]) => ({
+  why: 'asked',
+  ask: { fields: fields.map(({ id, label }) => ({ id, words: label })) },
+});
+const ready = (...left: AgentElement[]) => ({
+  why: 'paused',
+  pause: {
+    why: 'ready-to-submit',
+    action: { action: 'click', id: SUBMIT.id },
+    ...(left.length === 0 ? {} : { left: left.map(({ id, label }) => ({ id, words: label })) }),
+  },
+  element: SUBMIT,
+});
+const stopped = { why: 'stopped', reason: 'The form is filled up to its submit button.' };
+
+describe('the end of a run, read from the form', () => {
+  it('is ready to submit where the model stops with every answer in, its reason told', async () => {
+    const { page, did } = formOf(NAME, LINK, SUBMIT);
+
+    const { ending, events } = await run(page, [STOP]);
+
+    expect(ending).toEqual(ready());
+    expect(events.at(-1)).toEqual({ is: 'stopped', reason: stopped.reason });
+    expect(did).toEqual([]);
+  });
+
+  it('asks what the form still needs once, all at one stop, and is ready with what they skip', async () => {
+    const box: AgentElement = {
+      id: 'e5',
+      role: 'checkbox',
+      label: 'I agree to the terms',
+      value: 'not ticked',
+      required: true,
+    };
+    const locked: AgentElement = { ...NOTICE, id: 'e6', label: 'Reference', locked: true };
+    const { page, answer, lock } = formOf(NAME, NOTICE, PERMIT, LINK, box, locked, SUBMIT);
+    const remembered: Remembered = { newWords: false };
+
+    const first = await run(page, [STOP], remembered);
+    answer(PERMIT.id, 'Yes');
+    const carried = await run(page, [STOP], remembered);
+    const again = await run(page, [PRESS], remembered);
+    lock(NOTICE.id);
+    const since = await run(page, [STOP], remembered);
+
+    // Not the link, which the form doesn't need, nor the one nobody can change.
+    expect(first.ending).toEqual(asked(NOTICE, PERMIT, box));
+    expect(carried.ending).toEqual(ready(NOTICE, box));
+    expect(again.ending).toEqual(ready(NOTICE, box));
+    // One the form has shut since isn't theirs to go back to.
+    expect(since.ending).toEqual(ready(box));
+  });
+
+  it.each(MODES)(
+    'asks at a press of the submit too, and never sends what they left empty: %s',
+    async (mode) => {
+      const { page, did, answer } = formOf(NAME, NOTICE, PERMIT, SUBMIT);
+      const remembered: Remembered = { newWords: false };
+      const policy: Policy = { mode, sentToday: 0, dailyCap: 10 };
+
+      const first = await run(page, [PRESS], remembered, policy);
+      answer(PERMIT.id, 'Yes');
+      const carried = await run(page, [PRESS], remembered, policy);
+
+      expect(first.ending).toEqual(asked(NOTICE, PERMIT));
+      expect(carried.ending).toEqual(ready(NOTICE));
+      expect(did).toEqual([]);
+    },
+  );
+
+  it('sends it where the mode does, once they answer every one', async () => {
+    const { page, did, answer } = formOf(NAME, NOTICE, SUBMIT);
+    const remembered: Remembered = { newWords: false };
+    const policy: Policy = { mode: 'auto-submit', sentToday: 0, dailyCap: 10 };
+
+    await run(page, [PRESS], remembered, policy);
+    answer(NOTICE.id, 'One month');
+    const carried = await run(page, [PRESS], remembered, policy);
+
+    expect(carried.ending).toEqual({ why: 'sent' });
+    expect(did).toEqual(['click e9']);
+  });
+
+  it('asks only what’s theirs at a button that may send but isn’t the form’s own submit', async () => {
+    const add: AgentElement = { id: 'e7', role: 'button', label: 'Save this job', submits: true };
+    const { page } = formOf(NAME, NOTICE, add, SUBMIT);
+    const pressed = await run(page, [step({ action: 'click', id: add.id })]);
+    expect(pressed.ending).toMatchObject({ why: 'paused', pause: { why: 'ready-to-submit' } });
+
+    const theirs = formOf(NAME, NOTICE, PERMIT, add, SUBMIT);
+    const asking = await run(theirs.page, [step({ action: 'click', id: add.id })]);
+    expect(asking.ending).toEqual(asked(PERMIT));
+  });
+
+  it('asks what’s theirs alone with what the model asks for, and never again for either', async () => {
+    const { page } = formOf(NAME, NOTICE, PERMIT, LINK, SUBMIT);
+    const remembered: Remembered = { newWords: false };
+
+    const first = await run(page, [asks(LINK.id)], remembered);
+    expect(first.ending).toEqual(asked(PERMIT, LINK));
+
+    // Asked again, it's a wait the model is told of; the rest it named is asked.
+    const second = await run(page, [asks(LINK.id), asks(LINK.id, NOTICE.id)], remembered);
+    expect(second.log[0]?.waited).toBe(
+      'The person was asked e4 already: go on without asking again.',
+    );
+    expect(second.ending).toEqual(asked(NOTICE));
+
+    // Three in a row and the run can't go on: the form is at its end all the same.
+    const third = await run(page, [asks(LINK.id), asks(NOTICE.id), asks(PERMIT.id)], remembered);
+    expect(third.ending).toEqual(ready(NOTICE, PERMIT, LINK));
+  });
+
+  it('asks what else is theirs at the stop for what the page asks of them, in its order', async () => {
+    const visa: AgentElement = { ...PERMIT, id: 'e5', label: 'Will you need a visa?' };
+    const { page } = formOf(NAME, NOTICE, PERMIT, visa, LINK, SUBMIT);
+    // The page says the visa and the link are theirs, and code read that the permit and visa are.
+    page.stopsFor = () =>
+      Promise.resolve([visa, LINK].map(({ id, label }) => ({ id, words: label })));
+    const remembered: Remembered = { newWords: false };
+
+    const { ending } = await run(page, [], remembered);
+    expect(ending).toEqual(asked(PERMIT, visa, LINK));
+
+    // Carried on: none again, as they were told of all three.
+    const carried = await run(page, [asks(PERMIT.id), STOP], remembered);
+    expect(carried.ending).toEqual(asked(NOTICE));
+  });
+
+  it('tells the model what they left empty, so it doesn’t ask again', async () => {
+    const task: AgentElement = { ...LINK, id: 'e5', label: 'Sort this list', assessment: true };
+    const { page, answer } = formOf(NAME, NOTICE, LINK, task, NEXT);
+    const remembered: Remembered = { newWords: false };
+    const first = await run(page, [asks(NOTICE.id, LINK.id, task.id)], remembered);
+    expect(first.ending).toEqual(asked(NOTICE, LINK, task));
+    answer(LINK.id, 'example.com');
+    const carried = await run(page, [STOP], remembered);
+
+    const saw = ({ model }: typeof first) =>
+      (model.requests[0]?.messages ?? []).map(({ content }) => content).join('\n');
+    expect(saw(first)).not.toContain('left them empty');
+    // Not the one they answered, nor the assessment, which its AI may not do either.
+    expect(saw(carried)).toContain(
+      'The person was asked these and left them empty: e2 "Notice period"\n',
+    );
+    expect(saw(carried)).toContain('Never ask again for one they left empty');
+  });
+
+  it('asks again on a step before the last only for what the form won’t go on without', async () => {
+    const { page, answer } = formOf(NAME, NOTICE, LINK, NEXT);
+    const remembered: Remembered = { newWords: false };
+
+    const first = await run(page, [asks(NOTICE.id, LINK.id)], remembered);
+    const carried = await run(page, [asks(LINK.id), asks(NOTICE.id, LINK.id)], remembered);
+
+    expect(first.ending).toEqual(asked(NOTICE, LINK));
+    expect(carried.ending).toEqual(asked(NOTICE));
+    // The model stopping there is no end: there's more of the form to come.
+    expect((await run(page, [STOP], remembered)).ending).toEqual(stopped);
+    // One they answered may need them again, as where the form won't take what they said.
+    answer(LINK.id, 'example');
+    expect((await run(page, [asks(LINK.id)], remembered)).ending).toEqual(asked(LINK));
+  });
+
+  it('is the model’s own stop where the page has no application to submit', async () => {
+    const search: AgentElement = { id: 'e5', role: 'text', label: 'Search jobs', required: true };
+    const find: AgentElement = { id: 'e6', role: 'button', label: 'Search', submits: true };
+    const { page } = formOf(search, find);
+
+    const { ending, events } = await run(page, [STOP]);
+
+    expect(ending).toEqual(stopped);
+    expect(events.map(({ is }) => is)).not.toContain('stopped');
+  });
+
+  it('asks what’s needed where the submit is held back until then, and isn’t ready while it is', async () => {
+    const { page } = formOf(NAME, NOTICE, { ...SUBMIT, locked: true });
+    const remembered: Remembered = { newWords: false };
+
+    expect((await run(page, [STOP], remembered)).ending).toEqual(asked(NOTICE));
+    expect((await run(page, [STOP], remembered)).ending).toEqual(stopped);
+  });
+
+  it('is ready where the run can only go round in circles at the end of the form', async () => {
+    const { page } = formOf(NAME, LINK, SUBMIT);
+    const nowhere = step({ action: 'click', id: 'e40' });
+    const down = step({ action: 'scroll', direction: 'down' });
+    const up = step({ action: 'scroll', direction: 'up' });
+
+    expect((await run(page, [nowhere, nowhere, nowhere])).ending).toEqual(ready());
+    expect((await run(page, [down, down, down])).ending).toEqual(ready());
+    expect(
+      (await run(page, [down, up, down, up, step({ action: 'fill', id: 'e4', value: 'x' })]))
+        .ending,
+    ).toEqual(ready());
+    // With no submit there, it's stuck, as it says.
+    const middle = formOf(NAME, LINK, NEXT);
+    expect((await run(middle.page, [nowhere, nowhere, nowhere])).ending).toMatchObject({
+      why: 'stuck',
+    });
+  });
+
+  it('leaves an assessment they were told of to them, without stopping for it again', async () => {
+    const task: AgentElement = {
+      ...PERMIT,
+      id: 'e5',
+      role: 'longText',
+      label: 'Sort this list',
+      assessment: true,
+    };
+    const start: AgentElement = {
+      id: 'e6',
+      role: 'button',
+      label: 'Start the test',
+      guarded: true,
+      assessment: true,
+    };
+    const { page } = formOf(NAME, task, start, SUBMIT);
+
+    expect((await run(page, [PRESS])).ending).toEqual(ready(task));
+    expect((await run(page, [asks(start.id), STOP])).ending).toEqual(ready(task));
+    const goesOn = await run(page, [step({ action: 'click', id: start.id }), PRESS]);
+    expect(goesOn.ending).toEqual(ready(task));
+    // With no submit there, the way on is theirs.
+    const only = formOf(NAME, start);
+    expect((await run(only.page, [asks(start.id)])).ending).toEqual(asked(start));
+    expect((await run(only.page, [step({ action: 'click', id: start.id })])).ending).toEqual(
+      asked(start),
+    );
+  });
+
+  it('remembers a question with no words by where it is', async () => {
+    const bare = [
+      { ...NOTICE, label: '' },
+      { ...NOTICE, id: 'e5', label: '' },
+    ];
+    const { page } = formOf(NAME, ...bare, SUBMIT);
+    const remembered: Remembered = { newWords: false };
+
+    expect((await run(page, [asks('e2')], remembered)).ending).toMatchObject({ why: 'asked' });
+    expect(remembered.askedOf).toEqual(['e2']);
+    expect((await run(page, [STOP], remembered)).ending).toMatchObject({
+      why: 'asked',
+      ask: { fields: [{ id: 'e5' }] },
+    });
+  });
+});
+
+describe('the button that sends a form', () => {
+  const link: AgentElement = { id: 'e5', role: 'link', label: 'Send us a note', submits: true };
+  const other: AgentElement = { id: 'e6', role: 'button', label: 'Weiter', submits: true };
+
+  it('is the last of its buttons, or of its links where it has no button', () => {
+    expect(submitOf([SUBMIT, link])).toBe(SUBMIT);
+    expect(submitOf([{ ...SUBMIT, id: 'e7' }, SUBMIT])).toBe(SUBMIT);
+    expect(submitOf([NAME, link])).toBe(link);
+    expect(submitOf([NAME, NEXT])).toBeUndefined();
+  });
+
+  it('says it sends one, or stands on a page that holds an answer of theirs', () => {
+    expect(submitOf([LINK, SUBMIT])).toBe(SUBMIT);
+    expect(submitOf([NAME, other])).toBe(other);
+    expect(submitOf([LINK, other])).toBeUndefined();
+  });
+});

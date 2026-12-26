@@ -1,6 +1,6 @@
 import type { BrowserContext, Page } from '@playwright/test';
 import { expect } from './fixtures';
-import { API, chooseMode, IN_OSLO, QUESTION, setUp } from './agent-setup';
+import { API, chooseMode, IN_OSLO, keepAnswer, QUESTION, setUp } from './agent-setup';
 import { lineUp, rowsOf, skipWaits, test } from './queue-steps';
 import { answerBoards } from './sites';
 import { putRecord } from './storage';
@@ -75,6 +75,7 @@ test('“review before submit”: 20 run to their submit and wait for the person
 }) => {
   test.setTimeout(300_000);
   await ready(page, extensionId, context);
+  await keepAnswer(page);
   // The first turn asked meets "too many requests"; one asks the person a question only they
   // can answer; the rest press their submit.
   openRouter.agentLimited = 1;
@@ -109,6 +110,7 @@ test('“Submit for me” with a limit of 10: 10 are sent, the other 10 wait for
 }) => {
   test.setTimeout(300_000);
   await ready(page, extensionId, context, ['Submit for me', '10']);
+  await keepAnswer(page);
   openRouter.agentSteps.push(...JOBS.map(() => SUBMIT));
 
   await lineUp(page, JOBS);

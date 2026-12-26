@@ -1,4 +1,4 @@
-import type { AgentElement } from '../agent/action';
+import type { AgentElement, AskedField } from '../agent/action';
 import type { AgentPage, Remembered } from '../agent/loop';
 import { agentRun, goalFor, type AgentServices, type AgentState } from '../app/panel/agent-run';
 import type { Assessment } from '../questions/assessment';
@@ -30,9 +30,9 @@ export interface QueueOutcome {
   /** The code of the error it stopped on, as the side panel showed it, where it had one. */
   code?: string;
   /**
-   * Where it paused for questions only the person can answer: the first, as the form words it,
-   * or its AI's words where it named no field (`byAi`); and how many there are, where more than
-   * one.
+   * Where it paused for questions only the person can answer, or ready to submit with some they
+   * were asked and left empty: the first, as the form words it, or its AI's words where it named
+   * no field (`byAi`); and how many there are, where more than one.
    */
   question?: string;
   questions?: number;
@@ -45,12 +45,24 @@ export interface QueueOutcome {
   assessments?: Assessment[];
   /** The assessments its runs have stopped for, for the next run to go on past (DESIGN 6). */
   toldOf?: string[];
-  /** The questions its runs have stopped for as nothing asked them before the start. */
+  /** The questions its runs have stopped for, for the next run never to ask again. */
   askedOf?: string[];
 }
 
 /** A failure's code, kept with how it ended, where it has one. */
 const coded = ({ code }: { code?: string }) => (code === undefined ? {} : { code });
+
+/** How a row names a question with no words of its own: a row keeps none without some. */
+const NO_WORDS = 'A question with no words';
+
+/** Questions as a row keeps them: the first, as the form words it, and how many, if several. */
+const questionsOf = ([first, ...rest]: readonly AskedField[] = []) =>
+  first === undefined
+    ? {}
+    : {
+        question: first.words || NO_WORDS,
+        ...(rest.length === 0 ? {} : { questions: rest.length + 1 }),
+      };
 
 /** Words as they are where they fit, else cut at a word to `most`, with "…". */
 const upTo = (words: string, most: number): string =>
@@ -107,12 +119,11 @@ export function outcomeOf(state: AgentState): QueueOutcome {
         const { ask } = ending;
         const asked = { state: 'paused', why: 'asked' } as const;
         if ('said' in ask) return { ...asked, question: ask.said, byAi: true };
-        const { length } = ask.fields;
-        return {
-          ...asked,
-          question: ask.fields[0].words,
-          ...(length > 1 ? { questions: length } : {}),
-        };
+        return { ...asked, ...questionsOf(ask.fields) };
+      }
+      if (ending.why === 'paused' && ending.pause.why === 'ready-to-submit') {
+        // With what they were asked and left empty, for the row to say.
+        return { state: 'paused', why: 'ready-to-submit', ...questionsOf(ending.pause.left) };
       }
       if (ending.why === 'paused' && ending.pause.why === 'site-access') {
         return { state: 'paused', why: 'site-access', site: ending.pause.url };
@@ -218,8 +229,8 @@ export async function runQueued(
   // where there are too many. Those of the page it stopped on are the latest, and never more than
   // it keeps, so "Carry on" goes on past them all (DESIGN 6, "An assessment").
   const { toldOf, askedOf } = remembered;
-  // Stopped for questions nothing asked before the start: the row keeps them so, carried on, the
-  // run answers them.
+  // Stopped for the person's answers: the row keeps the questions, so a run carried on asks none
+  // of them again.
   if (outcome.why === 'asked' && askedOf !== undefined) {
     return { ...outcome, askedOf: askedOf.slice(-TOLD_MOST) };
   }

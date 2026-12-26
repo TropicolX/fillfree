@@ -1,5 +1,15 @@
 import { expect } from './fixtures';
-import { API, backUp, chooseMode, idsOn, IN_OSLO, QUESTION, setUp, test } from './agent-setup';
+import {
+  API,
+  backUp,
+  chooseMode,
+  idsOn,
+  IN_OSLO,
+  needsNoAnswer,
+  QUESTION,
+  setUp,
+  test,
+} from './agent-setup';
 import {
   answerBoards,
   GREENHOUSE,
@@ -28,6 +38,7 @@ test('“Submit for me” sends what fillfree’s own answers filled, keeps it a
   await answerBoards(context, { [`${API}/4100`]: IN_OSLO, [`${API}/4200`]: IN_OSLO });
 
   const first = await panelBeside(context, extensionId, GREENHOUSE);
+  await needsNoAnswer(first.job);
   const { submit } = await idsOn(serviceWorker, GREENHOUSE);
   openRouter.agentSteps.push({ action: 'click', id: submit });
   // Under the button, what it will do here in the mode chosen: send it.
@@ -72,6 +83,7 @@ test('“Submit for me” sends what fillfree’s own answers filled, keeps it a
   await first.job.close();
   await first.panel.close();
   const second = await panelBeside(context, extensionId, GREENHOUSE_EDUCATION);
+  await needsNoAnswer(second.job);
   const next = await idsOn(serviceWorker, GREENHOUSE_EDUCATION);
   openRouter.agentSteps.push({ action: 'click', id: next.submit });
   await second.panel.getByRole('button', { name: 'Apply with my AI' }).click();

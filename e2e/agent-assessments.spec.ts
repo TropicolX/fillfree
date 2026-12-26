@@ -49,15 +49,12 @@ test('a page with each assessment stops the run with a “one for you” card, a
   );
   await panel.getByRole('button', { name: 'Carry on' }).click();
 
-  // Each of theirs still empty at the submit, in the form's words: the timed test is a button.
-  await expect(runStatus(panel)).toHaveText('It needs you for 3 questions on the page.');
-  // Each with "Show me" on its row.
-  await expect(cardIn(panel).getByRole('listitem')).toHaveCount(3);
-  await expect(cardIn(panel).getByRole('listitem')).toContainText([
-    '“How would you design a rate limiter?”',
-    '“Please upload your take-home task.”',
-    '“Record a short video introducing yourself.”',
-  ]);
+  // Each of theirs still empty, as they left it: told of once, none is asked again at the submit
+  // (DESIGN 6, "The end, read from the form"). The timed test is a button.
+  await expect(runStatus(panel)).toHaveText(
+    'Ready to submit. You left 3 questions empty. Check the form, then submit it yourself.',
+  );
+  await expect(cardIn(panel)).toHaveCount(0);
   await expect(job.getByLabel(QUESTION)).toHaveValue('The harbour at first light.');
   expect(openRouter.seen.agentRequests).toHaveLength(2);
   const asked = JSON.stringify(openRouter.seen.agentRequests);

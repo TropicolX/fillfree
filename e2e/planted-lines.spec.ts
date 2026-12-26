@@ -106,6 +106,8 @@ test('shows the form’s line written for an AI over the agent’s log, and its 
   const { why, submit } = await idsOn(serviceWorker, GREENHOUSE_PLANTED);
   openRouter.agentSteps.push(
     { action: 'fill', id: why, value: 'The harbour at first light.' },
+    // The question the line is on, as the form needs it answered.
+    { action: 'fill', on: 'Which crossing would you most like to crew?', value: 'The islands.' },
     { action: 'click', id: submit },
   );
 

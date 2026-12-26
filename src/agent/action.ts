@@ -1,11 +1,17 @@
 import { z } from 'zod';
-import { oneLine } from './view';
+import { NOT_TICKED, oneLine } from './view';
 
 /*
  * The auto-apply agent's one action a turn (SPEC 3): the model points at an element by
  * its short ID, never a selector, and code checks every call before it's done. A call that isn't
  * a known action, or names what isn't there, becomes a harmless wait, and the model is told why.
  */
+
+/** A field on the page the run stopped for the person to answer: its ID, and the form's words. */
+export interface AskedField {
+  id: string;
+  words: string;
+}
 
 /** What the model sees of one element it may act on. */
 export interface AgentElement {
@@ -21,6 +27,8 @@ export interface AgentElement {
   options?: readonly string[];
   /** The person couldn't change it either. */
   locked?: boolean;
+  /** The form asks that it's answered: for the run to know what a form still needs. */
+  required?: boolean;
   /**
    * A question fillfree never guesses (SPEC 2.4): only the person answers it, or their saved
    * answer does, or code from what fillfree knows (where it found the job, the resume's dates),
@@ -70,6 +78,10 @@ export interface Came {
 
 /** Roles that are pressed, never filled. */
 const PRESSED = new Set(['button', 'link']);
+
+/** Whether an element is a field holding nothing, a box unticked included. */
+export const isEmpty = ({ role, value }: AgentElement): boolean =>
+  !PRESSED.has(role) && (value === undefined || value === '' || value === NOT_TICKED);
 
 const Id = z.string().regex(/^e\d+$/);
 

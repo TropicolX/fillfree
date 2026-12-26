@@ -6,6 +6,10 @@ import type { AgentElement } from './action';
 const LONGEST = 200;
 const MOST_CHOICES = 30;
 
+/** What a box holds, as the model is shown it. */
+const TICKED = 'ticked';
+export const NOT_TICKED = 'not ticked';
+
 /** Words as one line: page text can hold line breaks, and the view is a line an element. */
 export const oneLine = (words: string) => words.replace(/\s+/g, ' ').trim();
 
@@ -21,8 +25,8 @@ export function elementOf(field: Field): AgentElement {
     ? field.value.join(', ')
     : typeof field.value === 'boolean'
       ? field.value
-        ? 'ticked'
-        : 'not ticked'
+        ? TICKED
+        : NOT_TICKED
       : field.value;
   const label = field.group === '' ? field.label : `${field.group}: ${field.label}`;
   return {
@@ -34,6 +38,7 @@ export function elementOf(field: Field): AgentElement {
       ? {}
       : { options: field.options.map(({ label: each }) => each) }),
     ...(field.locked ? { locked: true } : {}),
+    ...(field.required ? { required: true } : {}),
   };
 }
 

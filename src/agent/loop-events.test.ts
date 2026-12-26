@@ -47,6 +47,7 @@ function application(): AgentPage {
 const short = (event: RunEvent) => {
   if (event.is === 'code') return `code ${event.topic} from ${event.from}`;
   if (event.is === 'looking') return 'looking';
+  if (event.is === 'stopped') return `stopped: ${event.reason}`;
   if (event.is === 'drafted' || event.is === 'picked') return `${event.is} ${String(event.filled)}`;
   const took = event.is === 'done' ? String(event.outcome.done) : '';
   return [event.is, event.action.action, event.element?.id ?? '-', took].filter(Boolean).join(' ');
@@ -314,8 +315,8 @@ describe('the agent’s run, as it happens', () => {
 
   it('stops once for what nothing asked before the start, and answers it when carried on', async () => {
     const asked = [
-      { id: 'e4', words: 'What do you hope to learn?' },
       { id: 'e2', words: 'Why Northwind?' },
+      { id: 'e4', words: 'What do you hope to learn?' },
     ];
     const page = (): AgentPage => ({
       ...application(),

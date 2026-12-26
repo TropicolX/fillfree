@@ -115,7 +115,7 @@ describe('one application’s run in the queue', () => {
     const outcome = await runQueued(queued(), given, learnedIn(log));
 
     expect(log).toEqual(['kept: new words', 'asked the model', 'asked the model']);
-    expect(outcome).toEqual({ state: 'paused', why: 'stopped' });
+    expect(outcome).toEqual({ state: 'paused', why: 'ready-to-submit' });
   });
 
   it('keeps a submit as pressed before pressing it, and never runs that application again', async () => {
@@ -214,10 +214,20 @@ describe('one application’s run in the queue', () => {
       askedOf: ['Why Northwind?'],
     });
     expect(log).toEqual([]);
-    // Carried on with what its row kept: the model is asked, and writes it as the run goes on.
+    // Carried on with what its row kept: the model is asked, and writes it as the run goes on. Left
+    // empty by both, the row says so, and it's ready for the person's own submit.
     const next = services([step({ action: 'stop', reason: 'Done.' })], onPage, log);
-    await runQueued(queued({ askedOf: stopped.askedOf ?? [] }), next.given, learnedIn(log));
+    const carried = await runQueued(
+      queued({ askedOf: stopped.askedOf ?? [] }),
+      next.given,
+      learnedIn(log),
+    );
     expect(log).toEqual(['asked the model']);
+    expect(carried).toEqual({
+      state: 'paused',
+      why: 'ready-to-submit',
+      question: 'Why Northwind?',
+    });
   });
 
   it('stops for an assessment before its model is asked, keeping it on its row; carried on, goes past it (SPEC 2.4)', async () => {
@@ -250,14 +260,14 @@ describe('one application’s run in the queue', () => {
     });
     expect(log).toEqual([]);
     // Carried on with what its row kept: the model is asked, shown none of the test's words, and
-    // the submit hands it over with the question still the person's.
+    // the submit is the person's, with the question they left named.
     const next = services([step({ action: 'click', id: 'e9' })], onPage, log);
     const carried = await runQueued(
       queued({ toldOf: stopped.toldOf ?? [] }),
       next.given,
       learnedIn(log),
     );
-    expect(carried).toEqual({ state: 'paused', why: 'asked', question: label });
+    expect(carried).toEqual({ state: 'paused', why: 'ready-to-submit', question: label });
     expect(log).toEqual(['asked the model']);
     expect(JSON.stringify(next.model.requests)).not.toContain('rate limiter');
   });
@@ -298,7 +308,7 @@ describe('one application’s run in the queue', () => {
     expect(told.at(-1)).toMatch(/^timed\|Timed task 30 and more/);
     expect(told.slice(-30).every((each) => each.startsWith('timed|'))).toBe(true);
     expect(told).not.toContain('test|Question 0');
-    expect(carried).toEqual({ state: 'paused', why: 'stopped' });
+    expect(carried).toEqual({ state: 'paused', why: 'ready-to-submit' });
     expect(log).toEqual(['asked the model']);
   });
 
@@ -337,7 +347,7 @@ describe('one application’s run in the queue', () => {
     const told = stopped.toldOf ?? [];
     expect(told.slice(-41)).toEqual(step1.map(({ label }) => `test|${label}`));
     expect(new Set(told).size).toBe(told.length);
-    expect(carried).toEqual({ state: 'paused', why: 'stopped' });
+    expect(carried).toEqual({ state: 'paused', why: 'ready-to-submit' });
     expect(log).toEqual(['asked the model']);
   });
 
@@ -366,7 +376,7 @@ describe('one application’s run in the queue', () => {
     expect(PAGE_MOST).toBeLessThanOrEqual(TOLD_MOST);
     expect(QueueItem.shape.assessments.parse(stopped.assessments)).toHaveLength(ASSESSMENTS_MOST);
     expect(QueueItem.shape.toldOf.parse(stopped.toldOf)).toEqual([`*|${ADDRESS}`]);
-    expect(carried).toEqual({ state: 'paused', why: 'stopped' });
+    expect(carried).toEqual({ state: 'paused', why: 'ready-to-submit' });
     expect(log).toEqual(['asked the model']);
   });
 
@@ -383,6 +393,29 @@ describe('one application’s run in the queue', () => {
       [
         ended({ why: 'paused', pause: { why: 'ready-to-submit', action } }),
         { state: 'paused', why: 'ready-to-submit' },
+      ],
+      [
+        // What they were asked and left empty, as a stop's questions are kept: one with no words
+        // of its own has some a row can keep.
+        ended({
+          why: 'paused',
+          pause: {
+            why: 'ready-to-submit',
+            action,
+            left: [
+              { id: 'e4', words: 'Office' },
+              { id: 'e5', words: 'Start date' },
+            ],
+          },
+        }),
+        { state: 'paused', why: 'ready-to-submit', question: 'Office', questions: 2 },
+      ],
+      [
+        ended({
+          why: 'paused',
+          pause: { why: 'ready-to-submit', action, left: [{ id: 'e4', words: '' }] },
+        }),
+        { state: 'paused', why: 'ready-to-submit', question: 'A question with no words' },
       ],
       [
         ended({ why: 'paused', pause: { why: 'bot-check' } }),

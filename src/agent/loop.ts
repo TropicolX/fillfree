@@ -3,7 +3,15 @@ import { buildMessages } from '../ai/prompt';
 import type { Message, Provider } from '../ai/provider';
 import { postingAt } from '../boards/posting';
 import type { CodeFill } from '../engine/run';
-import { checked, Turn, type Action, type AgentElement, type Refused } from './action';
+import {
+  checked,
+  isEmpty,
+  Turn,
+  type Action,
+  type AgentElement,
+  type AskedField,
+  type Refused,
+} from './action';
 import {
   DEFAULT_POLICY,
   judged,
@@ -14,6 +22,7 @@ import {
   type Pause,
   type Policy,
 } from './policy';
+import { askedAs, askedOf, submitOf, theirPart } from './their-part';
 import { oneLine, pageView, shownAs } from './view';
 
 /*
@@ -86,11 +95,7 @@ export interface Budget {
   ms: number;
 }
 
-/** A field on the page the run stopped for the person to answer: its ID, and the form's words. */
-export interface AskedField {
-  id: string;
-  words: string;
-}
+export type { AskedField };
 
 /**
  * What a run stopped for the person asks of them: the fields on the page they're to answer, in
@@ -131,8 +136,9 @@ export interface Remembered {
   /** The job the tab's application is for, by its board's address, once a page named one. */
   job?: string;
   /**
-   * The questions the person was stopped for as nothing asked them before the start, as the row
-   * shows each (`shownAs`): carried on, the run answers them (`AgentPage.stopsFor`).
+   * The questions the runs stopped for, each by the form's words (`askedAs`), answered since or
+   * not: no run stops for one again, as one they left empty is one they skipped (DESIGN 6, "The
+   * end, read from the form"). Those nothing asked before the start, the run then answers.
    */
   askedOf?: string[];
 }
@@ -193,6 +199,8 @@ export type RunEvent =
   | { is: 'picked'; filled: number }
   /** Waiting on the person's AI, whatever it's asked, until the next of these. */
   | { is: 'looking' }
+  /** Why the model stopped, where the run then ends as its form does, not as the model says. */
+  | { is: 'stopped'; reason: string }
   | { is: 'doing'; action: OneAction; element?: AgentElement }
   | { is: 'done'; action: OneAction; element?: AgentElement; outcome: Outcome };
 
@@ -203,6 +211,7 @@ const STOPPED = Symbol('stopped');
 const SAME_ACTION = 3;
 /** This many waits in a row is a run that can't go on. */
 const WAITS_IN_A_ROW = 3;
+const THREE_WAITS = 'Three answers in a row were waits.';
 /** The page unchanged for this many turns is a run making no progress. */
 const NO_PROGRESS = 5;
 
@@ -214,9 +223,9 @@ const SYSTEM =
   "as the person's: where one is all that's left, ask the person. " +
   'Ask the person when something needs them, naming the fields you need them for by their ' +
   "IDs: they're shown each field as the form words it, and your question only where no field " +
-  'on the page is what you need. Stop when the form is filled up to its submit button. The ' +
-  'goal and what has been done so far are in the block for this run; the page is in its own ' +
-  'block.';
+  'on the page is what you need. Never ask again for one they left empty: answer it if you can, ' +
+  'or go on without it. Stop when the form is filled up to its submit button. The goal and what ' +
+  'has been done so far are in the block for this run; the page is in its own block.';
 
 /** The marked block code's memory of the run goes in: it holds page text, so it's data too. */
 const THIS_RUN = 'fillfree: this run';
@@ -234,7 +243,14 @@ const shapeOf = ({ address, elements }: { address: string; elements: AgentElemen
  * page text, so the memory goes to the model as a marked block, never in its instructions, and
  * each of those is on one line and quoted, as in the page's view.
  */
-function memoryOf(goal: string, done: readonly string[], elements: AgentElement[], last: string) {
+function memoryOf(
+  goal: string,
+  done: readonly string[],
+  elements: AgentElement[],
+  asked: readonly string[],
+  last: string,
+) {
+  const named = ({ id, label }: AgentElement) => `${id} ${JSON.stringify(shownAs(label))}`;
   const left = elements
     .filter(
       ({ role, value, locked, guarded, assessment }) =>
@@ -244,11 +260,17 @@ function memoryOf(goal: string, done: readonly string[], elements: AgentElement[
         assessment !== true &&
         !value,
     )
-    .map(({ id, label }) => `${id} ${JSON.stringify(shownAs(label))}`);
+    .map(named);
+  const skipped = elements.filter(
+    (each) => each.assessment !== true && isEmpty(each) && asked.includes(askedAs(askedOf(each))),
+  );
   return [
     `Goal: ${oneLine(goal)}`,
     `Done so far: ${done.length === 0 ? 'nothing yet.' : done.map(oneLine).join('; ')}`,
     `Still empty on this page: ${left.length === 0 ? 'nothing.' : left.join(', ')}`,
+    skipped.length === 0
+      ? ''
+      : `The person was asked these and left them empty: ${skipped.map(named).join(', ')}`,
     last === '' ? '' : `Your last answer: ${oneLine(last)}`,
   ]
     .filter((line) => line !== '')
@@ -312,21 +334,6 @@ async function perform(
     case 'stop':
       return { outcome: { done: true }, told: action.action };
   }
-}
-
-/** An element of the page as a stop for the person names it: as the form words it. */
-const askedOf = ({ id, label }: AgentElement): AskedField => ({ id, words: shownAs(label) });
-
-/**
- * What the AI's ask of the person asks: the fields it named that are on the page, in the page's
- * order, in the form's words; or its own words, where it named none of them.
- */
-function askOf(
-  { ids, question }: Extract<Action, { action: 'ask_user' }>,
-  elements: readonly AgentElement[],
-): Ask {
-  const [first, ...rest] = elements.filter(({ id }) => ids.includes(id)).map(askedOf);
-  return first === undefined ? { said: question } : { fields: [first, ...rest] };
 }
 
 /**
@@ -394,6 +401,12 @@ export async function runAgent({
   let waits = 0;
   let unchanged = 0;
   let before = '';
+  const theirs = theirPart(remembered);
+  /** A run that can't go on: over as its form is, where it's at its end, or stuck. */
+  const stuck = (elements: readonly AgentElement[], reason: string) => ({
+    ending: theirs.end(elements) ?? ({ why: 'stuck', reason } as const),
+    log,
+  });
   for (let turn = 1; ; turn += 1) {
     if (signal?.aborted === true) return { ending: { why: 'cancelled' }, log };
     if (turn > budget.turns || now() - started >= budget.ms) {
@@ -496,27 +509,27 @@ export async function runAgent({
     // What's left that only the person can answer, never asked them before the start, stops the
     // run for them once, all of the page's at one stop, before its model is asked anything of the
     // page (SPEC 4.14). Carried on, the run answers them.
-    const stoppedFor = remembered.askedOf ?? [];
-    const unasked = ((await page.stopsFor?.()) ?? [])
-      .map(({ id, words }) => ({ id, words: shownAs(words) }))
-      .filter(({ words }) => !stoppedFor.includes(words));
-    const [first, ...rest] = unasked;
-    if (first !== undefined) {
-      remembered.askedOf = [...stoppedFor, ...unasked.map(({ words }) => words)];
-      return { ending: { why: 'asked', ask: { fields: [first, ...rest] } }, log };
-    }
+    const onlyTheirs = ((await page.stopsFor?.()) ?? []).map(({ id, words }) => ({
+      id,
+      words: shownAs(words),
+    }));
+    const stopsFor = theirs.stopFor(onlyTheirs, shown.elements);
+    if (stopsFor !== undefined) return { ending: stopsFor, log };
     const shape = shapeOf(shown);
     unchanged = shape === before ? unchanged + 1 : 0;
     before = shape;
     if (unchanged >= NO_PROGRESS) {
-      return { ending: { why: 'stuck', reason: 'The page has not changed in five turns.' }, log };
+      return stuck(shown.elements, 'The page has not changed in five turns.');
     }
     announce({ is: 'looking' });
     const messages: Message[] = buildMessages({
       system: SYSTEM,
       task: 'Answer with the next action.',
       pages: [
-        { source: THIS_RUN, text: memoryOf(goal, done, shown.elements, last) },
+        {
+          source: THIS_RUN,
+          text: memoryOf(goal, done, shown.elements, remembered.askedOf ?? [], last),
+        },
         { source: shown.address, text: pageView(shown.elements) },
       ],
     });
@@ -538,38 +551,54 @@ export async function runAgent({
     const check = checked(answer, shown.elements);
     if (!check.ok) {
       log.push({ turn, address: shown.address, codeFilled, waited: check.why });
-      // Pressing what starts an assessment: the way on is the person's, so the run hands the
-      // application over to them, as at a submit with a question of theirs (SPEC 2.4).
-      if (check.handOver !== undefined) {
+      // Pressing what starts an assessment: where there's no submit, the way on is the person's, so
+      // the run hands the application over to them, as at a submit with a question of theirs (SPEC
+      // 2.4). They were told of it, so with a submit there, the run goes on without it.
+      if (check.handOver !== undefined && submitOf(shown.elements) === undefined) {
         return { ending: { why: 'asked', ask: { fields: [askedOf(check.handOver)] } }, log };
       }
       last = `it was a wait: ${check.why}`;
       waits += 1;
-      if (waits >= WAITS_IN_A_ROW) {
-        return { ending: { why: 'stuck', reason: 'Three answers in a row were waits.' }, log };
-      }
+      if (waits >= WAITS_IN_A_ROW) return stuck(shown.elements, THREE_WAITS);
       continue;
     }
     const { action } = check;
+    // Whether the form is done is read from the form, never taken from the model's word (DESIGN
+    // 6, "The end, read from the form"); its reason is still told.
     if (action.action === 'stop') {
+      const { reason } = action;
       log.push({ turn, address: shown.address, codeFilled, action });
-      return { ending: { why: 'stopped', reason: action.reason }, log };
+      const end = theirs.end(shown.elements);
+      if (end === undefined) return { ending: { why: 'stopped', reason }, log };
+      announce({ is: 'stopped', reason });
+      return { ending: end, log };
     }
     if (action.action === 'ask_user') {
+      const ending = theirs.askOf(action, shown.elements);
+      if ('asked' in ending) {
+        const ids = ending.asked.join(', ');
+        const why = `The person was asked ${ids} already: go on without asking again.`;
+        log.push({ turn, address: shown.address, codeFilled, waited: why });
+        last = `it was a wait: ${why}`;
+        waits += 1;
+        if (waits >= WAITS_IN_A_ROW) return stuck(shown.elements, THREE_WAITS);
+        continue;
+      }
       log.push({ turn, address: shown.address, codeFilled, action });
-      return { ending: { why: 'asked', ask: askOf(action, shown.elements) }, log };
+      return { ending, log };
     }
     // The policy, in code, before anything is done: a wait, a stop for the person, or go on.
     const element =
       'id' in action ? shown.elements.find((each) => each.id === action.id) : undefined;
     // A question fillfree never guesses with no saved answer is the person's (SPEC 2.4): as the
     // run comes to the submit, in every mode, it hands the application over and asks them, rather
-    // than send it with that question unanswered.
+    // than send it with that question unanswered, and with it what the form still needs. One they
+    // were asked and left empty isn't asked again, and the submit is then theirs.
     if (action.action === 'click' && element?.submits === true) {
-      const [first, ...rest] = shown.elements.filter(({ theirs }) => theirs === true).map(askedOf);
-      if (first !== undefined) {
+      const end = theirs.beforeSubmit(element, shown.elements);
+      if (end !== undefined) {
         log.push({ turn, address: shown.address, codeFilled, action });
-        return { ending: { why: 'asked', ask: { fields: [first, ...rest] } }, log };
+        return { ending: end, log };
       }
     }
     let verdict = judged(action, element, shown.address, policy, remembered.newWords);
@@ -593,9 +622,7 @@ export async function runAgent({
       log.push({ turn, address: shown.address, codeFilled, waited: verdict.why });
       last = `it was a wait: ${verdict.why}`;
       waits += 1;
-      if (waits >= WAITS_IN_A_ROW) {
-        return { ending: { why: 'stuck', reason: 'Three answers in a row were waits.' }, log };
-      }
+      if (waits >= WAITS_IN_A_ROW) return stuck(shown.elements, THREE_WAITS);
       continue;
     }
     // A site fillfree may not use yet is the person's to allow, or to skip the job over. Asked
@@ -617,10 +644,7 @@ export async function runAgent({
     seen.set(key, times);
     if (times >= SAME_ACTION) {
       log.push({ turn, address: shown.address, codeFilled, action });
-      return {
-        ending: { why: 'stuck', reason: 'The same action on the same page three times.' },
-        log,
-      };
+      return stuck(shown.elements, 'The same action on the same page three times.');
     }
     const refused = check.refused ?? [];
     const submitting = action.action === 'click' && element?.submits === true;
