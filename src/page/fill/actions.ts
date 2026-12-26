@@ -322,8 +322,8 @@ function goesWithOne(element: Element, asked: readonly Element[]): boolean {
  * The buttons of an application that's in no form, as Ashby's and Workday's are, or named to its
  * form from outside it, where none in one says it's an application's. One that says it sends an
  * application is known by that alone. One that says only "Submit" or "Next" is known where the
- * page has no form it could be in, the site's own aside, and no other that says so, as a list of
- * jobs has a "Next" too. "Apply" counts as another, as it may be the submit or open a form.
+ * page has no form or dialog it could be in, the site's own aside, and no other that says so, as a
+ * list of jobs has a "Next" too. "Apply" counts as another, as it may be the submit or open a form.
  */
 function inNoForm(root: Document | Element, ways: readonly Way[]): readonly Way[] {
   const named = ways.filter(namesIt);
@@ -335,11 +335,13 @@ function inNoForm(root: Document | Element, ways: readonly Way[]): readonly Way[
   const onlySends = ({ action }: Way) => /^(submit|finish|complete|apply)$/i.test(action.label);
   if (form !== null && !inTheSites(form)) {
     const its = ways.filter(({ element }) => (element as HTMLButtonElement).form === form);
-    return its.length === 1 ? its : its.filter(onlySends);
+    return its.length === 1 ? its : its.filter((way) => onlySends(way) || goesOn(way));
   }
   const asked = elements.filter(
     (each) => isControl(each) && !isNoticed(each) && !inTheSites(each) && shown(each),
   );
+  // An application in a dialog has its button there, though its words aren't ones fillfree knows.
+  if (asked.some((each) => around(each, OVER_THE_PAGE) !== null)) return [];
   const only = ways.filter((way) => {
     if (!goesOn(way) && !onlySends(way) && !applies(way)) return false;
     return !inTheSites(way.element) && !goesWithOne(way.element, asked);

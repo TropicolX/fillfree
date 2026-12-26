@@ -790,6 +790,27 @@ describe('the way on from a form, once every card is done (DESIGN 7)', () => {
     expect(wayOnOf(`${site}<main>${asked}<button>Next</button></main>`)).toBe('Next');
   });
 
+  it('is never on the page behind a dialog that asks something, whatever the dialog’s own says', () => {
+    const asked = `<label>Name <input></label><label>City <input></label>`;
+    const behind = `<main><ul><li>Fleet Planner</li></ul><button>Next</button></main>`;
+    for (const words of ['Save & continue', 'Continue to review', 'Next →', 'Weiter'])
+      for (const over of [
+        `<div role="dialog">${asked}<button>${words}</button></div>`,
+        `<dialog open>${asked}<button>${words}</button></dialog>`,
+      ]) {
+        expect(wayOnOf(behind + over), words).toBeUndefined();
+        expect(wayOnOf(over + behind), words).toBeUndefined();
+      }
+    // A notice of cookies asks nothing of the application's, and nor does a closed dialog.
+    const ticks = `<label>Ads <input type="checkbox"></label><label>Maps <input type="checkbox"></label>`;
+    for (const over of [
+      `<div role="dialog">Cookies ${ticks}<button>OK</button></div>`,
+      `<div role="dialog" style="display: none">${asked}<button>OK</button></div>`,
+      `<div role="dialog"><p>Welcome</p><button>OK</button></div>`,
+    ])
+      expect(wayOnOf(`<main>${asked}<button>Next</button></main>${over}`), over).toBe('Next');
+  });
+
   it('is found beside a tick or a field no one sees, as a submit is often drawn', () => {
     const asked = `<div><label>Name <input></label></div><div><label>City <input></label></div>`;
     const agree = `<label><input type="checkbox"> I agree</label>`;
@@ -836,6 +857,15 @@ describe('the way on from a form, once every card is done (DESIGN 7)', () => {
         named(`<button form="own">${words}</button><button form="own">Save draft</button>`),
         words,
       ).toBe(words);
+    for (const words of ['Next', 'Continue', 'Save and continue'])
+      for (const beside of ['Save draft', 'Save for later', 'Back'])
+        expect(
+          named(`<button form="own">${words}</button><button form="own">${beside}</button>`),
+          `${words}, ${beside}`,
+        ).toBe(words);
+    expect(named(`<button form="own">Submit</button><button form="own">Next</button>`)).toBe(
+      'Submit',
+    );
     expect(
       named(`<button form="own">Bewerben</button><button form="own">Speichern</button>`),
     ).toBeUndefined();
