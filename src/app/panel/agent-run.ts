@@ -52,6 +52,8 @@ export interface AgentServices {
    * failed): the tracker keeps its record. One that fails never changes how the run ended.
    */
   finished?: (ending: Ending | undefined) => Promise<unknown>;
+  /** Hears that a page was read, once what the run remembers has what it shows (`runAgent`). */
+  learned?: () => Promise<void>;
   /** What the agent is acting on now, to ring on the page, or nothing once it's done. */
   acting?: (acting: { id: string; doing: 'filling' | 'pressing' } | undefined) => void;
   /**
@@ -324,6 +326,7 @@ export function agentRun(
           signal: stop.signal,
           onEvent: heard,
           remembered,
+          ...(services.learned === undefined ? {} : { learned: services.learned }),
           every,
           ...(approved === undefined ? {} : { approved }),
           ...(services.heldBy === undefined ? {} : { heldBy: services.heldBy }),

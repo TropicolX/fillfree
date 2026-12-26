@@ -120,7 +120,7 @@ describe('one application’s run in the queue', () => {
     expect(outcome).toEqual({ state: 'paused', why: 'ready-to-submit' });
   });
 
-  it('keeps new words no read shows: as the run is over, and before it presses anything', async () => {
+  it('keeps new words no read shows: as the run is over, and before its model is asked again', async () => {
     const fill = step({ action: 'fill', id: 'e2', value: 'The routes.' });
     // Stopped as its AI's answer goes in, before the page is read again.
     const log: string[] = [];
@@ -165,8 +165,9 @@ describe('one application’s run in the queue', () => {
 
     expect(log).toEqual([
       'asked the model',
-      'asked the model',
+      // The background can be stopped as the model is waited for, and the run carried on after.
       'kept: new words',
+      'asked the model',
       'pressed e5',
       'asked the model',
     ]);
@@ -401,7 +402,7 @@ describe('one application’s run in the queue', () => {
       expect(since).toEqual({ unreadOf: [] });
     });
 
-    it('is on it before anything’s pressed, or nothing is', async () => {
+    it('is on it before its model is asked, or it isn’t', async () => {
       const log: string[] = [];
       const unwritten: Learned = {
         ...learnedIn(log),
@@ -409,7 +410,7 @@ describe('one application’s run in the queue', () => {
       };
       const run = services([NEXT, LIMITED], asking(log), log);
       await expect(runQueued(queued(), run.given, unwritten)).rejects.toThrow('not be written');
-      expect(log).toEqual(['asked the model']);
+      expect(log).toEqual([]);
     });
 
     it('is never more than a row can hold, the latest kept', async () => {

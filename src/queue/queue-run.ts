@@ -76,8 +76,9 @@ export interface Learned {
   pressing: () => Promise<unknown>;
   /**
    * What's still theirs on the pages it has read (`Remembered`), so no run after it sends the
-   * application without that. Kept before each press, as that can turn the page, and as the run
-   * ends: a rate limit, a used-up allowance or a restart of the background runs it on by itself.
+   * application without that. Kept after each read, before each press, as that can turn the page,
+   * and as the run ends: a rate limit, a used-up allowance or a restart of the background runs it
+   * on by itself.
    */
   theirs: (what: Theirs) => Promise<unknown>;
 }
@@ -85,19 +86,14 @@ export interface Learned {
 /** What they left empty, and what isn't known answered, as a row keeps them. */
 export type Theirs = Pick<QueueItem, 'leftOf' | 'unreadOf'>;
 
-/**
- * The page, with what the run learns on it kept first: new words before the model is asked
- * about the page that shows them, and a submit before it's pressed. Where keeping a press
- * fails, it isn't pressed.
- */
-export function keptPage(page: AgentPage, learned: Learned): AgentPage {
+/** The page, with a submit kept as pressed before it is. Where keeping it fails, it isn't. */
+export function keptPage(page: AgentPage, learned: Pick<Learned, 'pressing'>): AgentPage {
   let elements: readonly AgentElement[] = [];
   return {
     ...page,
     read: async () => {
       const shown = await page.read();
       elements = shown.elements;
-      if (elements.some(({ newWords }) => newWords === true)) await learned.newWords();
       return shown;
     },
     click: async (id) => {
@@ -226,7 +222,10 @@ export async function runQueued(
       : { unreadOf: remembered.unreadOf.slice(-TOLD_MOST) }),
   });
   let onRow = JSON.stringify(theirsNow());
-  /** New words too, where the run is over, or its page has gone on, before a read shows them. */
+  /**
+   * After each read, before the model is asked: the background can be stopped as it's waited for.
+   * And before each press and as the run ends, as either can come before a read.
+   */
   const keepLearned = async () => {
     if (remembered.newWords) await keeping.newWords();
     const what = theirsNow();
@@ -246,7 +245,7 @@ export async function runQueued(
     };
   };
   const run = agentRun(
-    { ...services, page: onPage },
+    { ...services, page: onPage, learned: keepLearned },
     goalFor(item.title),
     (state) => {
       last = state;

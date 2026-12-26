@@ -400,6 +400,7 @@ export async function runAgent({
   mayUse = () => Promise.resolve(true),
   approved,
   remembered = { newWords: false },
+  learned = () => Promise.resolve(),
   every = false,
   now = Date.now,
   signal,
@@ -420,6 +421,11 @@ export async function runAgent({
   approved?: Action;
   /** What earlier runs on this application remembered, kept up to date for the next. */
   remembered?: Remembered;
+  /**
+   * Hears that a page was read, once `remembered` has what it shows, before anything else is done:
+   * the browser can stop the background while the model is asked.
+   */
+  learned?: () => Promise<void>;
   /** The person asked it to keep filling: what the form can do without is asked for too. */
   every?: boolean;
   now?: () => number;
@@ -474,6 +480,7 @@ export async function runAgent({
     }
     fresh.read(shown.elements);
     theirs.note(shown.elements, untoldOn(shown, remembered).length > 0);
+    await learned();
     return shown;
   };
   /** A run that can't go on: over as its form is, where it's at its end, or stuck. */
