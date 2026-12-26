@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
@@ -103,6 +103,27 @@ function comingFrom(element: Element): Keyframe | undefined {
   return undefined;
 }
 
+/**
+ * Presses it, with whatever that moves held where it starts, from the change that starts it: a move
+ * lasts a moment, and a busy browser can be past it before it's read. Once read, it's let go.
+ */
+async function pressAndHold(name: string): Promise<() => void> {
+  const hold = () => {
+    for (const each of document.getAnimations()) each.pause();
+  };
+  const changes = new MutationObserver(hold);
+  changes.observe(document.body, { attributes: true, childList: true, subtree: true });
+  const letGo = () => {
+    changes.disconnect();
+    for (const each of document.getAnimations()) each.finish();
+  };
+  onTestFinished(() => {
+    changes.disconnect();
+  });
+  await press(name);
+  return letGo;
+}
+
 /** What the page says as `during` runs, every change of it. */
 async function saidDuring(during: () => Promise<void>): Promise<string[]> {
   const said: string[] = [];
@@ -128,17 +149,17 @@ describe('a way in’s presses', () => {
     show();
     await userEvent.fill(box(), LEADS);
 
-    await press('Next');
+    const letGo = await pressAndHold('Next');
     expect(comingFrom(heard().element())).toMatchObject({
       transform: 'translateX(12px)',
       opacity: '0.4',
     });
     expect(comingFrom(asked(FIRST).element())).toBeUndefined();
-    for (const each of document.getAnimations()) each.finish();
+    letGo();
 
     await page.getByRole('button', { name: /^Remove Two leads/u }).click();
     await page.getByRole('button', { name: /^Remove I put/u }).click();
-    await press('These are right');
+    await pressAndHold('These are right');
     await expect
       .element(page.getByRole('alert'))
       .toHaveTextContent('Nothing kept from that. Change it, or skip this one.');
@@ -152,7 +173,7 @@ describe('a way in’s presses', () => {
     await press('Next');
     for (const each of document.getAnimations()) each.finish();
 
-    await press('These are right');
+    await pressAndHold('These are right');
     await expect.element(asked(SECOND)).toHaveFocus();
     expect(comingFrom(asked(SECOND).element())).toMatchObject({ transform: 'translateX(12px)' });
     expect(comingFrom(box().element())).toMatchObject({ transform: 'translateX(12px)' });
@@ -167,16 +188,12 @@ describe('a way in’s presses', () => {
     const foot = () => document.body.firstElementChild?.getBoundingClientRect().bottom ?? 0;
     await userEvent.fill(box(), LEADS);
 
-    await press('Next');
-    // Held where they start, the links are still on the page's own ground.
-    for (const each of document.getAnimations()) {
-      each.pause();
-      each.currentTime = 0;
-    }
+    const letGo = await pressAndHold('Next');
+    // The links are still on the page's own ground.
     expect(foot()).toBeGreaterThanOrEqual(skip.element().getBoundingClientRect().bottom);
     const held = foot();
 
-    for (const each of document.getAnimations()) each.finish();
+    letGo();
     await expect.poll(foot).toBeLessThan(held);
     expect(foot()).toBeGreaterThanOrEqual(skip.element().getBoundingClientRect().bottom);
   });

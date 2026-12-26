@@ -1,3 +1,4 @@
+import type { BrowserContext, Page } from '@playwright/test';
 import { violations } from './accessibility';
 import { hostBoard, madeUp } from './board-files';
 import { CALENDARS, fillDashboard } from './dashboard-content';
@@ -9,16 +10,21 @@ import { putSetting, settled } from './onboarding-steps';
 
 test.use({ grantedSites: [`${CALENDARS}/*`] });
 
+/** The Jobs page at an address of its list, with a hundred jobs of the board's and the feed's few. */
+async function openJobs(page: Page, context: BrowserContext, extensionId: string, at = '') {
+  await fillDashboard(page, context, extensionId);
+  await hostBoard(context, { DE: madeUp(100, 'Kiel, Germany', { countries: ['DE'] }) });
+  await putSetting(page, 'boardPlaces', ['DE']);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs${at}`);
+  await page.reload();
+}
+
 test('the Jobs list turns page by page, and a job, back and a reload keep the page', async ({
   context,
   page,
   extensionId,
 }) => {
-  await fillDashboard(page, context, extensionId);
-  await hostBoard(context, { DE: madeUp(100, 'Kiel, Germany', { countries: ['DE'] }) });
-  await putSetting(page, 'boardPlaces', ['DE']);
-  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs`);
-  await page.reload();
+  await openJobs(page, context, extensionId);
   const rows = page.getByRole('list', { name: 'Jobs' }).getByRole('listitem');
   const pages = page.getByRole('navigation', { name: 'Pages' });
   /** Whether the first row is this one of the whole list. */
@@ -62,10 +68,20 @@ test('the Jobs list turns page by page, and a job, back and a reload keep the pa
   await startsAt(1);
   await expect(page).toHaveURL(/#\/jobs\?role=engineer$/);
 
-  // The last page has only a few jobs, so it's quick to look over.
   await page.getByRole('button', { name: 'Clear search' }).click();
   await pages.getByRole('link', { name: '5', exact: true }).click();
   await startsAt(101);
+});
+
+test('a page of the Jobs list has nothing a screen reader or the eye would miss', async ({
+  context,
+  page,
+  extensionId,
+}) => {
+  // The last has only a few jobs, so it's quick to look over.
+  await openJobs(page, context, extensionId, '?page=5');
+  const first = page.getByRole('list', { name: 'Jobs' }).getByRole('listitem').first();
+  await expect(first).toHaveAttribute('aria-posinset', '101');
   await page.mouse.move(2, 2);
   await settled(page);
   expect(await violations(page)).toEqual([]);

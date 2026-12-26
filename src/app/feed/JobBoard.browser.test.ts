@@ -955,6 +955,8 @@ describe('the countries their jobs are in, on the Jobs page', () => {
     show();
     await expect.element(card().getByText('Getting the countries')).toBeInTheDocument();
     await expect.element(shown()).toBeDisabled();
+    // The card is there before the countries are asked for.
+    await expect.poll(() => answer).toBeDefined();
     answer?.(false);
     await expect.element(card()).not.toBeInTheDocument();
     await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
@@ -970,6 +972,7 @@ describe('the countries their jobs are in, on the Jobs page', () => {
       });
     show();
     await expect.element(card()).toBeVisible();
+    await expect.poll(() => answer).toBeDefined();
     answer?.(false);
     await expect.element(card()).not.toBeInTheDocument();
     await new Promise((resolve) => setTimeout(resolve, 100));
