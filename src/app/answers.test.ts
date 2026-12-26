@@ -3,7 +3,7 @@ import type { Standing } from '../bank/standing';
 import type { KeptFile } from '../files/kept-file';
 import { Profile } from '../profiles/profile';
 import { heardOn } from '../questions/heard';
-import { answersOf, queuedAnswers, queueAnswersOf, withOwn } from './answers';
+import { answersOf, answersWithKept, queuedAnswers, withOwn } from './answers';
 
 /* What the engine is given to fill a form with, read from where a made-up person's answers are kept. */
 
@@ -109,7 +109,7 @@ describe('what the person has told fillfree', () => {
     });
   });
 
-  it('has the answers they kept from forms too, for a queue’s runs, and none where those can’t be read', async () => {
+  it('has the answers they kept from forms too, for their AI’s runs, and none where those can’t be read', async () => {
     const kept = [{ question: 'Have you ever been convicted of a criminal offence?', words: 'No' }];
     const keeping = { ...sources().bank, keptAnswers: () => Promise.resolve(kept) };
     const broken = {
@@ -117,14 +117,14 @@ describe('what the person has told fillfree', () => {
       keptAnswers: () => Promise.reject(new Error('The database is shut.')),
     };
 
-    expect(await queueAnswersOf({ ...sources(), bank: keeping })).toEqual({
+    expect(await answersWithKept({ ...sources(), bank: keeping })).toEqual({
       profile,
       profiles: [profile, another],
       saved,
       workIn: ['SE'],
       kept,
     });
-    expect(await queueAnswersOf({ ...sources(), bank: broken })).toMatchObject({ kept: [] });
+    expect(await answersWithKept({ ...sources(), bank: broken })).toMatchObject({ kept: [] });
   });
 });
 

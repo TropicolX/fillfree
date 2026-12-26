@@ -356,7 +356,7 @@ export function startQuestions({
 }: {
   /** A job's form, read from its board where the board gives it (`questionsOf`). */
   formOf: QuestionSources['formOf'];
-  /** What the person has told fillfree, as the queue's runs fill with it (`queueAnswersOf`). */
+  /** What the person has told fillfree, as the queue's runs fill with it (`answersWithKept`). */
   answers: () => Promise<Answers>;
   /** Where the job at an address is posted, from its board (`whereIsJob`). */
   whereIs: (address: string) => Promise<readonly string[] | undefined>;

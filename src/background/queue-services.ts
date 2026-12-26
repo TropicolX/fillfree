@@ -2,10 +2,11 @@ import { chatGptAccount } from '../ai/chatgpt/browser-account';
 import { Connections, forWork, providerFor } from '../ai/connections';
 import { UsageLog } from '../ai/usage-log';
 import { runOnYourAi } from '../ai/your-ai';
-import { profileInUse, queuedAnswers, queueAnswersOf } from '../app/answers';
+import { answersWithKept, profileInUse, queuedAnswers } from '../app/answers';
 import { agentPolicy } from '../app/panel/agent-policy';
 import type { AgentServices } from '../app/panel/agent-run';
 import { agentServices } from '../app/panel/agent-services';
+import { noteUses } from '../app/panel/noted-uses';
 import { jobReads, type JobReads } from '../app/job-reads';
 import { applicationAt } from '../app/panel/drafts';
 import { runAsks } from '../app/run-asks';
@@ -72,7 +73,7 @@ export function queueServices(): (item: QueueItem, tabId: number) => AgentServic
   /** The person's answers, for the item's job and the company it's for (`queuedAnswers`). */
   const answersFor = async (item: QueueItem): Promise<Answers> => {
     const [told, job, theirs] = await Promise.all([
-      queueAnswersOf(sources),
+      answersWithKept(sources),
       item.jobId === undefined ? undefined : jobs.get(item.jobId).catch(() => undefined),
       theirsIn(
         { records, queue, jobs, profiles: sources.profiles, bank: sources.bank },
@@ -166,18 +167,15 @@ export function queueServices(): (item: QueueItem, tabId: number) => AgentServic
       mayUse: access.has,
       ring: () => undefined,
       // Each bank entry its runs' drafts and kept answers came from names the application (SPEC
-      // 4.14), once its record is kept. One deleted meanwhile has nothing to note it on.
+      // 4.14), once its record is kept.
       keepRecord: async (input) => {
         const record = await records.keep(input);
         const row = await queue.get(item.id).catch((error: unknown) => {
           logger.warn('Queue: the entries an application’s drafts told weren’t read', error);
           return undefined;
         });
-        for (const entryId of new Set((row?.entriesUsed ?? []).map(({ entryId }) => entryId))) {
-          await sources.bank.recordUse(entryId, record.id).catch((error: unknown) => {
-            logger.warn('Queue: an entry’s use in an application wasn’t kept', error);
-          });
-        }
+        const used = (row?.entriesUsed ?? []).map(({ entryId }) => entryId);
+        await noteUses(used, record.id, sources.bank);
         return record;
       },
       companyAt: reads.companyAt,
