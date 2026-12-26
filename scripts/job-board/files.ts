@@ -14,7 +14,7 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 import { changesSince } from '../../src/job-board/changes';
 import { BoardFile, LAYOUT, packed } from '../../src/job-board/file';
 import type { BoardJob, EmployerJobs } from '../../src/job-board/job';
-import { BoardIndex, placesOf } from '../../src/job-board/places';
+import { BoardIndex, EVERYWHERE, placesOf } from '../../src/job-board/places';
 import { keyOf } from './collect';
 import { readHeld, readKnown, writeWhole } from './known';
 
@@ -51,9 +51,9 @@ function heldIn(folder: string): EmployerJobs[] {
   }));
 }
 
-/** Each place's jobs, by employer, in the employers' order. */
+/** Each place's jobs, and everywhere's, by employer, in the employers' order. */
 function byPlace(employers: readonly EmployerJobs[]): Map<string, EmployerJobs[]> {
-  const places = new Map<string, EmployerJobs[]>();
+  const places = new Map([[EVERYWHERE, employers.filter(({ jobs }) => jobs.length > 0)]]);
   for (const { employer, jobs: all } of employers) {
     const own = new Map<string, BoardJob[]>();
     for (const job of all) {
@@ -131,8 +131,8 @@ export function writeFiles(folder: string, now = Date.now(), { fewer = false } =
   for (const file of readdirSync(to)) {
     if (file.endsWith('.gz') && !named.has(file)) rmSync(join(to, file));
   }
-  const count = Object.keys(places).length;
-  return `${String(total)} jobs in ${String(count)} places, ${String(rewritten)} written whole`;
+  const count = Object.keys(places).length - 1;
+  return `${String(total)} jobs in ${String(count)} places, ${String(rewritten)} files written whole`;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

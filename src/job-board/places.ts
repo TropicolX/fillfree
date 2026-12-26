@@ -4,13 +4,17 @@ import type { Region, Where } from './job';
 /*
  * The job board's files, one for each place its jobs are in: a country by its code, a part of the
  * world by its name (`Region`), or nowhere said. A job in several is in the file of each, so
- * someone who chooses a country has all of its jobs from one file.
+ * someone who chooses a country has all of its jobs from one file. One more has every job once, for
+ * someone who'd work anywhere: the others together have a job in several places several times over.
  */
 
 /** The place of the jobs whose employer says nowhere they are. */
 export const NOWHERE_SAID = 'unsaid';
 
-/** The places whose files a job is in. */
+/** The file with every job. */
+export const EVERYWHERE = 'everywhere';
+
+/** The places whose files a job is in, beside the one with every job. */
 export function placesOf({ countries, regions }: Where): string[] {
   const places = [...countries, ...regions];
   return places.length === 0 ? [NOWHERE_SAID] : places;
