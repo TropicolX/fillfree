@@ -30,31 +30,32 @@ permissions:
 concurrency:
   group: jobs
 
+env:
+  # The files the last run on main left, by its artifact, for `jq` to find in the list of them. One is
+  # gone after a month: then a run starts afresh. Never one from a pull request, whose fork can have a
+  # `main` of its own: its files would be put up as ours.
+  LEFT: >-
+    [.artifacts[] | select((.expired | not) and (.workflow_run
+    | .head_branch == "main" and .head_repository_id == .repository_id))]
+    | max_by(.created_at)
+
 jobs:
-  # What the last run on main left, and whether to go on. A run by hand always does. A scheduled one
-  # does where those files are over three hours old: a run takes most of an hour, so that's one about
-  # every four.
+  # A run by hand always goes on. A scheduled one does where the last on main left its files over
+  # three hours ago: they take most of an hour, so that's one about every four.
   due:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      last: ${{ steps.due.outputs.last }}
       now: ${{ steps.due.outputs.now }}
     steps:
-      # By its artifact, which is gone after a month: then this one starts afresh. Never one from a
-      # pull request, whose fork can have a `main` of its own: its files would be put up as ours.
       - id: due
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=jobs&per_page=100" --jq '
-            [.artifacts[] | select((.expired | not) and (.workflow_run
-              | .head_branch == "main" and .head_repository_id == .repository_id))]
-            | max_by(.created_at)
-            | "last=\(.workflow_run.id // "")",
-              "now=" + if env.GITHUB_EVENT_NAME != "schedule" or . == null
-                or (.created_at | fromdateiso8601) < now - 3 * 3600 then "yes" else "no" end
-            ' >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_EVENT_NAME" != schedule ]; then echo "now=yes" >> "$GITHUB_OUTPUT"; exit 0; fi
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=jobs&per_page=100" --jq "$LEFT"'
+            | "now=" + if . == null or (.created_at | fromdateiso8601) < now - 3 * 3600
+              then "yes" else "no" end' >> "$GITHUB_OUTPUT"
 
   collect:
     needs: due
@@ -70,10 +71,11 @@ jobs:
         id: last
         env:
           GH_TOKEN: ${{ github.token }}
-          LAST: ${{ needs.due.outputs.last }}
         run: |
           mkdir jobs
-          if [ -n "$LAST" ]; then gh run download "$LAST" --name jobs --dir jobs; fi
+          last=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=jobs&per_page=100" \
+            --jq "$LEFT"' | .workflow_run.id // empty')
+          if [ -n "$last" ]; then gh run download "$last" --name jobs --dir jobs; fi
       # The employers already known can still be read on a day the crawls can't.
       - run: pnpm jobs:find jobs
         continue-on-error: true
