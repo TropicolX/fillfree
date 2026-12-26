@@ -88,6 +88,9 @@ let reads: number;
 let lookedAt: number | undefined;
 /** What comes of asking the background for the files. */
 let came: () => Promise<boolean>;
+/** How often it was asked, and whose jobs they are. */
+let asks: number;
+let inUse: Profile | undefined;
 beforeEach(() => {
   db = new AppDb(crypto.randomUUID());
   settings = new SettingsRepository(db);
@@ -97,6 +100,8 @@ beforeEach(() => {
   reads = 0;
   lookedAt = undefined;
   came = () => Promise.reject(new Error('No background here.'));
+  asks = 0;
+  inUse = PROFILE;
   history.replaceState(null, '', '#/jobs');
 });
 afterEach(async () => {
@@ -179,7 +184,15 @@ const send: typeof fetch = async (input) => {
   return answer === undefined ? new Response(null, { status: 404 }) : Response.json(answer);
 };
 
-const boardHere = () => jobBoard(db, settings, { ask: () => came(), send });
+const boardHere = () =>
+  jobBoard(db, settings, {
+    profile: () => Promise.resolve(inUse),
+    ask: () => {
+      asks += 1;
+      return came();
+    },
+    send,
+  });
 
 function show(over: Partial<JobBoard> = {}) {
   const jobs = new JobsRepository(db);
@@ -236,6 +249,13 @@ const titles = () =>
     .elements()
     .map((row) => row.querySelector('a')?.textContent);
 
+/** The countries ticked on the card. */
+const ticks = () =>
+  page
+    .getByRole('button', { pressed: true })
+    .elements()
+    .map((chip) => chip.querySelector('span')?.textContent);
+
 const open = (title: string) => list().getByRole('link', { name: title, exact: true }).click();
 
 describe('the job board on the Jobs page', () => {
@@ -270,17 +290,6 @@ describe('the job board on the Jobs page', () => {
       .element(page.getByText('Its board gave only the title, so there’s no fit to work out.'))
       .toBeVisible();
     expect(asked).toEqual([]);
-  });
-
-  it('lists none before they’ve chosen a country', async () => {
-    await kept(2000, { SE: [job('1')] });
-    show();
-    await expect
-      .element(page.getByText('Your first jobs land here after the next read.'))
-      .toBeVisible();
-    await expect.element(page.getByText(/^No software jobs/)).not.toBeInTheDocument();
-    // So they've not looked at it either: the first they choose won't all be new.
-    expect(await settings.get('boardSeenAt')).toBe(0);
   });
 
   it('opens one with its posting from its employer’s board, and keeps it', async () => {
@@ -511,6 +520,142 @@ describe('the job board on the Jobs page', () => {
 });
 
 describe('the countries their jobs are in, on the Jobs page', () => {
+  const card = () => page.getByRole('region', { name: 'Where would you work?' });
+  const chip = (name: string) => card().getByRole('button', { name });
+  const shown = () => card().getByRole('button', { name: 'Show the jobs' });
+
+  it('asks where once, and lists the jobs there as their files come', async () => {
+    const places = { SE: [job('1'), job('2')], DE: [job('3')] };
+    await kept(2000, places, []);
+    await settings.set('workIn', ['SE']);
+    let arrive: (() => void) | undefined;
+    came = async () => {
+      if ((await settings.get('boardPlaces')) === null) return true;
+      await new Promise<void>((resolve) => {
+        arrive = resolve;
+      });
+      await kept(2000, places);
+      return true;
+    };
+    await fromFeed(NOW - 2 * HOUR);
+    show();
+
+    // Theirs is ticked already, and nothing's fetched for it yet.
+    await expect.element(chip('Sweden 2 jobs')).toHaveAttribute('aria-pressed', 'true');
+    await expect.element(chip('Germany 1 job')).toHaveAttribute('aria-pressed', 'false');
+    await expect.element(page.getByText(/^From 1 board\./)).toBeVisible();
+    await chip('Germany 1 job').click();
+    await shown().click();
+    await expect.element(card().getByRole('button', { name: 'Getting the jobs…' })).toBeVisible();
+    await expect.poll(() => settings.get('boardPlaces')).toEqual(['SE', 'DE']);
+    await expect.poll(() => arrive).toBeDefined();
+    // As they left them, once it's kept too, and said here alone.
+    expect(ticks()).toEqual(['Sweden', 'Germany']);
+    await expect.element(page.getByText(/^Getting the jobs in/)).not.toBeInTheDocument();
+    arrive?.();
+
+    await expect.element(card()).not.toBeInTheDocument();
+    await expect.element(page.getByText('4 jobs', { exact: true })).toBeVisible();
+    await expect.element(page.getByText(/in Sweden and Germany, and from your feed/)).toBeVisible();
+    await expect.element(page.getByText('4 jobs listed.')).toBeInTheDocument();
+    await expect.element(page.getByRole('textbox', { name: 'Role or company' })).toHaveFocus();
+  });
+
+  it('asks someone whose work isn’t software nothing, and someone with no profile yet', async () => {
+    await kept(2000, { SE: [job('1')] });
+    inUse = Profile.parse({ ...PROFILE, headline: 'Ward nurse' });
+    show();
+    await expect
+      .element(page.getByText('Your first jobs land here after the next read.'))
+      .toBeVisible();
+    await expect.element(page.getByText(/^No software jobs/)).not.toBeInTheDocument();
+    await expect.element(card()).not.toBeInTheDocument();
+    expect(asks).toBe(0);
+    // They've not looked at it either: the first they choose won't all be new.
+    expect(await settings.get('boardSeenAt')).toBe(0);
+    root?.unmount();
+    document.body.innerHTML = '';
+
+    inUse = undefined;
+    show();
+    await expect.element(card()).toBeVisible();
+  });
+
+  it('goes with “Not now”, says where it is, and isn’t asked again', async () => {
+    await kept(2000, { SE: [job('1')] });
+    show();
+    await card().getByRole('button', { name: 'Not now' }).click();
+    await expect.element(card()).not.toBeInTheDocument();
+    await expect
+      .element(
+        page.getByText('You can turn software jobs on in Settings, under Jobs and reminders.'),
+      )
+      .toBeVisible();
+    await expect.poll(() => settings.get('boardPlaces')).toEqual([]);
+    expect(await settings.get('boardSeenAt')).toBe(0);
+    root?.unmount();
+    document.body.innerHTML = '';
+    show();
+    await expect
+      .element(page.getByText('Your first jobs land here after the next read.'))
+      .toBeVisible();
+    await expect.element(card()).not.toBeInTheDocument();
+  });
+
+  it('isn’t offered while the board can’t be reached', async () => {
+    let answer: ((came: boolean) => void) | undefined;
+    came = () =>
+      new Promise((resolve) => {
+        answer = resolve;
+      });
+    show();
+    await expect.element(card().getByText('Getting the countries')).toBeInTheDocument();
+    await expect.element(shown()).toBeDisabled();
+    answer?.(false);
+    await expect.element(card()).not.toBeInTheDocument();
+    await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('says where the jobs they chose couldn’t be had, and gets those or others', async () => {
+    await kept(2000, { SE: [job('1')], DE: [job('2')] }, []);
+    await settings.set('workIn', ['SE']);
+    came = () => Promise.resolve(false);
+    show();
+    await shown().click();
+    await expect
+      .element(card().getByRole('alert'))
+      .toHaveTextContent(
+        'The job board couldn’t be reached. Check your connection, then try again.',
+      );
+    await expectReportIt('E611', 'jobs');
+    const before = asks;
+    await card().getByRole('button', { name: 'Try again' }).click();
+    await expect.poll(() => asks).toBe(before + 1);
+    await expect.element(card().getByRole('alert')).toBeVisible();
+
+    // Others ticked are what it gets next.
+    await chip('Sweden 1 job').click();
+    await chip('Germany 1 job').click();
+    await expect.element(card().getByRole('alert')).not.toBeInTheDocument();
+    came = async () => {
+      await kept(2000, { SE: [job('1')], DE: [job('2')] });
+      return true;
+    };
+    await shown().click();
+    await expect.poll(titles).toEqual(['Software Engineer 2']);
+    await expect.element(card()).not.toBeInTheDocument();
+    expect(await settings.get('boardPlaces')).toEqual(['DE']);
+  });
+
+  it('is asked again where what they chose couldn’t be kept', async () => {
+    await kept(2000, { SE: [job('1')] });
+    await settings.set('workIn', ['SE']);
+    show({ choose: () => Promise.reject(new Error('Full.')) });
+    await shown().click();
+    await expect.element(page.getByText(/Code E10[0-9]/)).toBeVisible();
+    await expect.element(shown()).toBeEnabled();
+  });
+
   it('names them in the head, and changes them there, with the list as it was until a new one’s jobs come', async () => {
     const places = { SE: [job('1')], DE: [job('2')] };
     await kept(2000, places, ['SE']);

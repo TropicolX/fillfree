@@ -14,16 +14,11 @@ import { Button } from '../../ui/components/Button';
 import { ChoiceBox } from '../../ui/components/Choice';
 import { Field } from '../../ui/components/Field';
 import select from '../../ui/components/select.module.css';
-import {
-  placesFound,
-  placesToChoose,
-  samePlaces,
-  tickedNow,
-  type PlaceOffered,
-} from './board-places';
+import { placesFound, placesToChoose, samePlaces, type PlaceOffered } from './board-places';
 import styles from './places-popover.module.css';
 import search from './search.module.css';
 import { SearchMark } from './SearchBar';
+import { useTicks } from './use-ticks';
 
 /*
  * Every country the job board has jobs in, to tick (DESIGN 7, "The job board on the Jobs page",
@@ -93,13 +88,7 @@ function PlacesPanel({
   const [led] = useState(first);
   const places = useMemo(() => placesToChoose(index, led), [index, led]);
   const all = ticked.includes(EVERYWHERE);
-  // What "Everywhere" took the place of, for when it's unticked: a press of it costs no choices.
-  const [before, setBefore] = useState<readonly string[]>([]);
-  const tick = (keys: readonly string[]) => {
-    const now = tickedNow(ticked, keys);
-    if (now.includes(EVERYWHERE)) setBefore(ticked);
-    onTicked(all && now.length === 0 ? before : now);
-  };
+  const tick = useTicks(ticked, onTicked);
   return (
     <>
       <Autocomplete inputValue={typed} onInputChange={setTyped}>
@@ -120,7 +109,7 @@ function PlacesPanel({
           escapeKeyBehavior="none"
           selectedKeys={ticked}
           onSelectionChange={(keys) => {
-            if (keys !== 'all') tick([...keys].map(String));
+            if (keys !== 'all') tick(keys);
           }}
           renderEmptyState={() => (
             <p className={styles['none']}>No country by that name has software jobs right now.</p>

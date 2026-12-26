@@ -4,11 +4,19 @@ import styles from './asked.module.css';
 /** The most characters of a question set as a headline: past it, it's read, not glanced at. */
 const HEADLINE = 110;
 
-/** Whose the question is, a label over it: "One for you". */
-export function ForYou({ as: Tag = 'p', id }: { as?: 'p' | 'h3'; id: string }) {
+/** Whose the question is, a label over it: "One for you", or what it's about. */
+export function ForYou({
+  as: Tag = 'p',
+  id,
+  children = 'One for you',
+}: {
+  as?: 'p' | 'h3';
+  id?: string;
+  children?: string;
+}) {
   return (
     <Tag id={id} className={styles['forYou']}>
-      One for you
+      {children}
     </Tag>
   );
 }

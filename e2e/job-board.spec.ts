@@ -37,6 +37,38 @@ test('software jobs come to the Jobs page once countries are chosen in Settings'
   expect(asked).toHaveLength(before);
 });
 
+test('the Jobs page asks where they’d work once, and lists the jobs there', async ({
+  context,
+  page,
+  extensionId,
+}) => {
+  const files = {
+    SE: madeUp(30, 'Ystad, Sweden', { countries: ['SE'] }),
+    DE: madeUp(20, 'Kiel, Germany', { countries: ['DE'] }),
+  };
+  const asked = await hostBoard(context, files);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs`);
+  await putSetting(page, 'workIn', ['SE']);
+  await page.reload();
+  const card = page.getByRole('region', { name: 'Where would you work?' });
+  // Theirs is ticked, and only the list of countries has been asked for.
+  await expect(card.getByRole('button', { name: 'Sweden 260 jobs' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  expect(new Set(asked)).toEqual(new Set(['index.json']));
+  expect(await violations(page)).toEqual([]);
+  await card.getByRole('button', { name: /^Germany/ }).click();
+  await card.getByRole('button', { name: 'Show the jobs' }).click();
+  await expect(page.getByText('50 jobs', { exact: true })).toBeVisible();
+  await expect(card).toHaveCount(0);
+  await expect(page.getByRole('textbox', { name: 'Role or company' })).toBeFocused();
+
+  await page.reload();
+  await expect(page.getByText('50 jobs', { exact: true })).toBeVisible();
+  await expect(card).toHaveCount(0);
+});
+
 test('the countries are named over the jobs, and changed there', async ({
   context,
   page,

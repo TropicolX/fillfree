@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { BoardIndex } from '../../job-board/places';
-import { placesFound, placesToChoose, placesWords, tickedNow } from './board-places';
+import {
+  firstPlaces,
+  placesFound,
+  placesToChoose,
+  placesWords,
+  tickedNow,
+  withPicked,
+} from './board-places';
 
 const index = (places: Record<string, number>): BoardIndex => ({
   at: 1,
@@ -64,6 +71,45 @@ describe('the countries the job board’s jobs are in', () => {
     const jobs = { US: 9, DE: 8, GB: 7, AE: 6, PT: 5, IR: 4, VE: 3, AL: 2, DZ: 1, AD: 1, WF: 1 };
     const places = placesToChoose(index({ ...jobs, everywhere: 50 }), []);
     expect(ids(placesFound(places, typed))).toEqual(found.split(' '));
+  });
+
+  it('are offered first as the ones they can work in, ticked, then the biggest', () => {
+    const first = firstPlaces(INDEX, ['SE']);
+    expect(first.ticked).toEqual(['SE']);
+    expect(ids(first.offered)).toEqual('SE US GB DE IN CA'.split(' '));
+    expect(ids(firstPlaces(INDEX, []).offered)).toEqual('US GB DE IN CA AU'.split(' '));
+    expect(firstPlaces(INDEX, []).ticked).toEqual([]);
+  });
+
+  it('are offered from the EU before the others, unticked, where they can work in all of it', () => {
+    const first = firstPlaces(INDEX, ['NZ', 'EU']);
+    expect(first.ticked).toEqual(['NZ']);
+    expect(ids(first.offered)).toEqual('NZ DE PL FR SE US'.split(' '));
+  });
+
+  it('are every one of theirs, however many, with everywhere after them', () => {
+    const theirs = 'SE NO DK FI DE FR NL BE IT ES'.split(' ');
+    const first = firstPlaces(index({ SE: 3, US: 9, everywhere: 12 }), theirs);
+    expect(first.ticked).toEqual(theirs);
+    expect(ids(first.offered)).toEqual([...theirs, 'everywhere']);
+  });
+
+  it('have the ones picked from every one in place of the last not picked', () => {
+    const { offered } = firstPlaces(INDEX, ['SE']);
+    const picked = (...places: string[]) => ids(withPicked(INDEX, offered, places));
+    expect(picked('SE', 'NZ', 'CA')).toEqual('SE US GB DE CA NZ'.split(' '));
+    // Unpicked there, one offered stays offered.
+    expect(picked('US')).toEqual(ids(offered));
+    const many = 'NZ FR PL NO DK FI IT ES'.split(' ');
+    expect(picked('SE', ...many)).toEqual(['SE', ...many]);
+    // Everywhere is always offered, last.
+    const every = index({ SE: 3, US: 9, DE: 2, everywhere: 12 });
+    const first = firstPlaces(every, ['SE']).offered;
+    expect(ids(first)).toEqual('SE US DE everywhere'.split(' '));
+    expect(ids(withPicked(every, first, ['FR', 'NO', 'IT']))).toEqual(
+      'FR NO IT everywhere'.split(' '),
+    );
+    expect(ids(withPicked(every, first, ['everywhere']))).toEqual(ids(first));
   });
 
   it.each([

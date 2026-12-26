@@ -2,11 +2,11 @@ import type { Listed } from '../../src/boards/lookup';
 import { postingAt } from '../../src/boards/posting';
 import { Employer } from '../../src/feed/employer-board';
 import type { BoardJob } from '../../src/job-board/job';
+import { isSoftware } from '../../src/job-board/software';
 import { factsOf, momentOf } from '../../src/jobs/facts';
 import { ASKED_BY, type Ask } from './ask';
 import { keyOf, workedOut, type Held } from './collect';
 import { namedInList } from './company';
-import { isSoftware } from '../../src/job-board/software';
 
 /*
  * Workable's feed: every job on its own job board, in one file it makes for other boards to read.

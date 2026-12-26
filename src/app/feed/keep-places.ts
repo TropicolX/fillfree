@@ -17,3 +17,18 @@ export async function keepPlaces(
     return false;
   }
 }
+
+/**
+ * The same from the Jobs page, where choosing none takes the way to choose with it: says where to
+ * find it again.
+ */
+export async function keepOnJobs(
+  board: Pick<JobBoard, 'choose'>,
+  places: readonly string[],
+): Promise<boolean> {
+  const kept = await keepPlaces(board, places);
+  if (kept && places.length === 0) {
+    showToast({ text: 'You can turn software jobs on in Settings, under Jobs and reminders.' });
+  }
+  return kept;
+}
