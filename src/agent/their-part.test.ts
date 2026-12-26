@@ -526,7 +526,7 @@ describe('the end of a run, read from the form', () => {
       ['a newsletter’s field worded as one there', [{ ...EMAIL, required: false, apart: true }]],
       ['a notice’s “Continue”', [{ ...NEXT, id: 'e10', label: 'Continue', apart: true }]],
       ['a link to the next job', [{ ...NEXT, id: 'e10', role: 'link' }]],
-      ['a link that says “send”', [{ ...SUBMIT, id: 'e10', role: 'link', label: 'Send feedback' }]],
+      ['a link that says “Send”', [{ ...SUBMIT, id: 'e10', role: 'link', label: 'Send' }]],
       ['a newsletter’s filled form', [EMAIL, { ...SUBMIT, id: 'e10', label: 'Subscribe' }]],
       ['another form’s submit', [{ ...SUBMIT, id: 'e10', label: 'Send', apart: true }]],
       ['one that keeps it for later', [{ ...SUBMIT, id: 'e10', label: 'Save and finish later' }]],
