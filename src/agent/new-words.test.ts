@@ -24,6 +24,9 @@ const NOTHING: ScriptStep = step({ action: 'stop', reason: 'Nothing more to do.'
 /** The question on the form's first step. */
 const ASKED = { id: 'e1', label: 'Why Northwind?' };
 
+/** What the page says of an answer it turned down, or one it had no time to say it took. */
+const REFUSED = { done: false, why: 'the page did not take it', refused: true } as const;
+
 type Read = Awaited<ReturnType<AgentPage['read']>>;
 
 /** A form's first step, with a question on it, then its last, with only the submit. */
@@ -247,6 +250,36 @@ describe('answers put in, until the page is read with them', () => {
     expect(remembered.newWords).toBe(true);
   });
 
+  it('are let go where the page turned one down with its field still there, not where that’s gone', () => {
+    // A form can go on to its next step by itself as it's answered, its field gone before it can
+    // say it took: there may be another under the same ID, or asking the same.
+    for (const [shown, held] of [
+      [{ ...ASKED }, false],
+      [{ ...ASKED, value: 'The rou' }, false],
+      [{ id: 'e2', label: 'Anything else for us?' }, true],
+      [{ id: 'e1', label: 'Anything else for us?' }, true],
+      [{ id: 'e2', label: 'Why Northwind?' }, true],
+    ] as const) {
+      const remembered: Remembered = { newWords: false };
+      const fresh = newWordsIn(remembered);
+      fresh.putting(ASKED, REFUSED);
+
+      fresh.read([{ role: 'longText', ...shown }]);
+
+      expect(remembered.newWords).toBe(held);
+    }
+  });
+
+  it('are let go where one never went in, though its field has gone', () => {
+    const remembered: Remembered = { newWords: false };
+    const fresh = newWordsIn(remembered);
+    fresh.putting(ASKED, { done: false, why: 'it is no longer on the page' });
+
+    fresh.read([SUBMIT]);
+
+    expect(remembered.newWords).toBe(false);
+  });
+
   it('count for nothing once it’s another application, whatever its page then shows', () => {
     const remembered: Remembered = { newWords: true };
     const fresh = newWordsIn(remembered);
@@ -296,7 +329,7 @@ describe('an answer they haven’t approved', () => {
     const { page } = inSteps();
     const refusing: AgentPage = {
       ...page,
-      fill: () => Promise.resolve({ done: false, why: 'the page did not take it' }),
+      fill: () => Promise.resolve(REFUSED),
     };
     for (const newWords of [false, true]) {
       const remembered: Remembered = { newWords };
@@ -307,7 +340,6 @@ describe('an answer they haven’t approved', () => {
   });
 
   it('isn’t one a page turned down as it was picked or written, though its AI submits next', async () => {
-    const refusal = { done: false, why: 'the page did not take it' } as const;
     const { page } = inSteps();
     const reading: AgentPage = {
       ...page,
@@ -320,14 +352,14 @@ describe('an answer they haven’t approved', () => {
       {
         pickFirst: (_, told) => {
           told?.(ASKED);
-          told?.(ASKED, refusal);
+          told?.(ASKED, REFUSED);
           return Promise.resolve({ filled: 0, left: 0 });
         },
       },
       {
         draftFirst: (_, told) => {
           told?.(ASKED);
-          told?.(ASKED, refusal);
+          told?.(ASKED, REFUSED);
           return Promise.resolve(0);
         },
       },

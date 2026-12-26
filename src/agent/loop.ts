@@ -37,9 +37,12 @@ import { oneLine, pageView, shownAs } from './view';
 
 /**
  * What came of an action on the page: done, with what the field holds after a fill, or not. Where
- * the page moved on as it was done, whether it took isn't known.
+ * the page moved on as it was done, whether it took isn't known. Nor is it quite where the page
+ * `refused` it: a form that goes on to its next step by itself takes the field away before it can
+ * say it took.
  */
-export type Outcome = { done: true; value?: string } | { done: false; why: string; movedOn?: true };
+export type Outcome =
+  { done: true; value?: string } | { done: false; why: string; movedOn?: true; refused?: true };
 
 /**
  * Hears of an answer the person hasn't approved, by its field: as it's on its way in, and again

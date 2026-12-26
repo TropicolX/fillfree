@@ -21,7 +21,7 @@ import {
   type Puts,
   type Where,
 } from './driver';
-import { runAgent, type AgentPage, type Ending, type NewAnswer } from './loop';
+import { runAgent, type AgentPage, type Ending, type NewAnswer, type Remembered } from './loop';
 import { newWordsIn } from './new-words';
 import { submitOf } from './their-part';
 
@@ -1799,6 +1799,64 @@ describe('the agent’s page, telling of its new answers', () => {
       [LANGUAGES, false],
       [OFFICE, undefined],
     ]);
+  });
+
+  it('holds the submit for an answer whose own press took the form on to its last step', async () => {
+    show(`
+      <form>
+        <fieldset id="step"><legend>Have you crewed a night crossing?</legend>
+          <button type="button" aria-pressed="false">Yes</button>
+          <button type="button" aria-pressed="false">No</button>
+        </fieldset>
+        <script>
+          for (const each of document.querySelectorAll('#step button')) {
+            each.addEventListener('click', () => {
+              document.getElementById('step').outerHTML = '<button>Submit application</button>';
+            });
+          }
+        </script>
+      </form>`);
+    let sent = 0;
+    document.querySelector('form')?.addEventListener('submit', (event) => {
+      event.preventDefault();
+      sent += 1;
+    });
+    const where = lineTo(FRAME);
+    const driver = drivenPage({
+      locate: () => Promise.resolve(where),
+      answers: PERSON,
+      wait: () => Promise.resolve(),
+    });
+    // As on Lever's own address, where it may send.
+    const page: AgentPage = {
+      ...driver,
+      read: async () => ({ ...(await driver.read()), address: LEVER }),
+    };
+    const remembered: Remembered = { newWords: false };
+    /** A run for one turn that does what the model says to the one with these words. */
+    const turn = async (words: string, action: object) => {
+      const { elements } = await page.read();
+      const id = elements.find(({ label }) => label.includes(words))?.id;
+      return runAgent({
+        goal: GOAL,
+        page,
+        model: scriptedProvider([step({ ...action, id })]),
+        budget: { ...BUDGET, turns: 1 },
+        policy: AUTO,
+        remembered,
+      });
+    };
+
+    const { log } = await turn('night crossing', { action: 'fill', value: 'Yes' });
+    // The step's gone before its button can say it's pressed, so it's told as turned down.
+    expect(log[0]?.outcome).toMatchObject({ done: false, refused: true });
+    const { ending } = await turn('Submit application', { action: 'click' });
+
+    expect(ending).toMatchObject({
+      why: 'paused',
+      pause: { why: 'ready-to-submit', held: 'new-words' },
+    });
+    expect(sent).toBe(0);
   });
 
   it('counts the picks that went in before the page moved on', async () => {

@@ -376,7 +376,13 @@ function once<T>(
 }
 
 const outcomeOf = (result: FillResult): Outcome =>
-  result.done ? { done: true } : { done: false, why: WHY[result.why] };
+  result.done
+    ? { done: true }
+    : {
+        done: false,
+        why: WHY[result.why],
+        ...(result.why === 'refused' ? { refused: true } : {}),
+      };
 
 /** What came of a fill, with what the page says the field holds now. */
 const filledAs = (result: FillResult): Outcome =>
