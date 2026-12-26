@@ -50,6 +50,10 @@ describe('the language something is written in', () => {
     expect(LANGUAGES).toContain(language);
   });
 
+  it('is told in capitals too', () => {
+    expect(languageOf(POSTINGS.German.toUpperCase())).toBe('German');
+  });
+
   it('is none for English, as whoever reads fillfree reads it', () => {
     expect(languageOf(ENGLISH)).toBeUndefined();
   });
@@ -57,6 +61,9 @@ describe('the language something is written in', () => {
   it('is none for one that’s in English as well, but for a few of its words', () => {
     expect(languageOf(`${POSTINGS.German}\n${ENGLISH}`)).toBeUndefined();
     expect(languageOf(`${POSTINGS.Japanese}\n${ENGLISH}`)).toBeUndefined();
+    // Twice as much in German as in English could still be both.
+    const [first = ''] = ENGLISH.split('. ');
+    expect(languageOf(`${POSTINGS.German}\n${first}`)).toBeUndefined();
     expect(languageOf(`${POSTINGS.German}\nWe work with the pilots of Kelpwick.`)).toBe('German');
     expect(languageOf(`${POSTINGS.Japanese} ECDIS, AIS`)).toBe('Japanese');
   });
