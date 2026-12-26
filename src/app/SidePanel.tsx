@@ -282,6 +282,12 @@ export function SidePanel({
   // job" would say otherwise.
   const opening =
     idle && fromMenu === undefined && pressed.save?.is !== 'saving' && seen.is === 'elsewhere';
+  const allowSite = (address: string) =>
+    onAllowSite(address).then((allowed) => {
+      // Allowed, the page is read as beside any site they allowed.
+      if (allowed) void application.again();
+      return allowed;
+    });
   const body = useRef<HTMLElement>(null);
   useEffect(() => (body.current === null ? undefined : glideRows(body.current)), []);
   return (
@@ -348,7 +354,7 @@ export function SidePanel({
         )}
         {idle && fromMenu === undefined && seen.is === 'loading' && <PageLoading job={seen.job} />}
         {idle && fromMenu === undefined && seen.is === 'opened' && (
-          <OpenedPage job={seen.job} hidden={seen.hidden} />
+          <OpenedPage job={seen.job} hidden={seen.hidden} allow={seen.allow} onAllow={allowSite} />
         )}
         {applying.state.is === 'ready' && fromMenu === undefined && seen.is === 'ask' && (
           <AskHere
@@ -362,17 +368,7 @@ export function SidePanel({
           />
         )}
         {applying.state.is === 'ready' && fromMenu === undefined && seen.is === 'allow' && (
-          <AllowHere
-            key={seen.address}
-            address={seen.address}
-            onAllow={(address) =>
-              onAllowSite(address).then((allowed) => {
-                // Allowed, the page is read as beside any site they allowed.
-                if (allowed) void application.again();
-                return allowed;
-              })
-            }
-          />
+          <AllowHere key={seen.address} address={seen.address} onAllow={allowSite} />
         )}
         {agent !== undefined && applying.state.is !== 'ready' && (
           <AgentView

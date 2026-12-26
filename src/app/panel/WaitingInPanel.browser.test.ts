@@ -7,7 +7,7 @@ import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { SidePanel } from '../SidePanel';
 import { OpenedPage } from './OpenedPage';
-import { panel, settled } from './application-world';
+import { field, panel, settled } from './application-world';
 
 /* The side panel while the page beside it loads, and then while that page draws its form. */
 
@@ -67,14 +67,70 @@ it('says what gets fillfree reading, under the job, where the page opened has no
   await expect.element(page.getByText('Waiting for the form to load…')).toBeInTheDocument();
 });
 
+it('asks for the site itself under the job, and reads its form once it’s allowed', async () => {
+  const { app, world } = panel([]);
+  const address = 'https://careers.practice-studio.example/jobs/harbour-pilot/apply';
+  const job = { title: 'Harbour Pilot', company: 'Practice Studio', address };
+  world.beside = { is: 'opened', tabId: 7, job, hidden: true, allow: address };
+  const asked: string[] = [];
+  const answers = [false, true];
+  const host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+  root.render(
+    createElement(SidePanel, {
+      application: app,
+      onAddResume: () => undefined,
+      onAllowSite: (site: string) => {
+        asked.push(site);
+        const yes = answers.shift() === true;
+        if (yes) {
+          world.beside = {
+            is: 'application',
+            tabId: 7,
+            frame: 'top',
+            title: 'Harbour Pilot at Practice Studio',
+            fields: [field('email', 'Email')],
+            address,
+          };
+        }
+        return Promise.resolve(yes);
+      },
+    }),
+  );
+  await expect.element(page.getByRole('heading', { level: 1 })).toHaveTextContent('Harbour Pilot');
+  await expect
+    .element(page.getByRole('heading', { level: 2 }))
+    .toHaveTextContent('allow fillfree here.');
+  await expect
+    .element(page.getByRole('status'))
+    .toHaveTextContent(
+      'Once you allow careers.practice-studio.example, fillfree can read the form there. You can take it back in Settings.',
+    );
+
+  const allow = page.getByRole('button', { name: 'Allow this site' });
+  await allow.click();
+  await expect
+    .element(page.getByRole('status'))
+    .toHaveTextContent(
+      'You didn’t allow careers.practice-studio.example, so fillfree hasn’t read the form there. To fill it, try again and say yes when your browser asks.',
+    );
+
+  await allow.click();
+  await expect.element(page.getByText(/^On this page/)).toBeInTheDocument();
+  await expect.element(page.getByRole('status').first()).toMatchTextContent(/^Ready to fill/);
+  expect(asked).toEqual([address, address]);
+});
+
 it('sends them to the icon in each browser’s way, as Firefox’s closes an open sidebar', async () => {
   const job = { title: 'Harbour Pilot', company: 'Practice Studio', address: FORM_ADDRESS };
   const host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
-  root.render(createElement(OpenedPage, { job, hidden: true, build: 'firefox' }));
+  const onAllow = () => Promise.resolve(true);
+  root.render(createElement(OpenedPage, { job, hidden: true, onAllow, build: 'firefox' }));
   await expect.element(page.getByText(/^Once you see the form, close this sidebar/)).toBeVisible();
-  root.render(createElement(OpenedPage, { job, hidden: true, build: 'edge' }));
+  root.render(createElement(OpenedPage, { job, hidden: true, onAllow, build: 'edge' }));
   await expect
     .element(page.getByText(/^Once you see the form, click fillfree’s icon/))
     .toBeVisible();
