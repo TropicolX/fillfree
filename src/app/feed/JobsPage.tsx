@@ -716,6 +716,7 @@ export function JobsPage({
             ) : (
               <FeedList
                 jobs={listed}
+                theirs={shown.every.theirs}
                 isNew={tellsApart ? isNew : undefined}
                 readAt={shown.readAt}
                 scores={shown.scores}

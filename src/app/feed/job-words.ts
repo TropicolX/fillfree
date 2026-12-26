@@ -1,8 +1,11 @@
+import { REGIONS } from '../../bank/standing';
+import type { BoardFacts } from '../../job-board/job';
 import type { Pay, Workplace } from '../../jobs/facts';
 import { range } from '../../lib/text';
 
 /*
- * A job's facts as its detail says them: its pay, when it was posted and how it's worked.
+ * A job's facts as its row and its detail say them: its pay, when it was posted, how it's worked,
+ * and what its posting says of a visa and moving.
  */
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -88,3 +91,29 @@ export function postedWords(postedAt: number, now: number): string {
 /** How a job is worked, in the words of the search's "Way of working". */
 export const workplaceWords = (workplace: Workplace): string =>
   ({ remote: 'Remote', hybrid: 'Hybrid', onsite: 'On site' })[workplace];
+
+/**
+ * What its posting says of a visa and moving: "Sponsors a visa, helps with moving"; that it doesn't
+ * sponsor one, unless that's left out.
+ */
+export function movingWords(said: BoardFacts | undefined, saysNo = true): string {
+  const moving = said?.relocation === true;
+  if (said?.visa === undefined || (said.visa === 'no' && !saysNo)) {
+    return moving ? 'Helps with moving' : '';
+  }
+  const visa = said.visa === 'yes' ? 'Sponsors a visa' : 'Doesn’t sponsor a visa';
+  return moving ? `${visa}, helps with moving` : visa;
+}
+
+/**
+ * The same, as its row says it: that it doesn't sponsor one is only for someone who'd need it, as
+ * none of its countries is one of theirs to work in, or in a region of theirs, where those are
+ * known.
+ */
+export function movingOnRow(said: BoardFacts | undefined, theirs: readonly string[]): string {
+  const countries = said?.countries ?? [];
+  const known = theirs.length > 0 && countries.length > 0;
+  const canWorkIn = (country: string) =>
+    theirs.some((id) => id === country || REGIONS[id]?.members.includes(country) === true);
+  return movingWords(said, known && !countries.some(canWorkIn));
+}

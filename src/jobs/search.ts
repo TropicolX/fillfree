@@ -91,6 +91,13 @@ const LEVEL_WORDS: readonly (readonly [Level, RegExp])[] = [
   ],
 ];
 
+/**
+ * Who hires graduates, or runs what they join: "Campus Recruiter", "Early Careers Program Manager".
+ * Not a graduate's own job as a manager, or one that says it's hired for on campus.
+ */
+const HIRES_GRADUATES =
+  /\b(recruiters?|sourcer|talent acquisition|(careers?|talent|campus|recruiting|recruitment)( program(me)?)? (manager|partner|coordinator|specialist|advis[eo]r))\b/;
+
 /** "Software Engineer II": a rung past the first, whatever its posting asks for. */
 const PAST_FIRST = /\b(engineer|developer|programmer|scientist) (ii|iii|iv|v|[2-5])\b/;
 
@@ -100,7 +107,10 @@ const PAST_FIRST = /\b(engineer|developer|programmer|scientist) (ii|iii|iv|v|[2-
  */
 export function levelOf(title: string, years?: number): Level {
   const words = plain(title);
-  const says = LEVEL_WORDS.find(([, pattern]) => pattern.test(words))?.[0];
+  const says = LEVEL_WORDS.find(
+    ([level, pattern]) =>
+      pattern.test(words) && !(level === 'graduate' && HIRES_GRADUATES.test(words)),
+  )?.[0];
   if (says !== undefined) return says;
   return years !== undefined && years <= 1 && !PAST_FIRST.test(words) ? 'junior' : 'mid';
 }
