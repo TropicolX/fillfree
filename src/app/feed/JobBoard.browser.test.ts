@@ -317,6 +317,18 @@ describe('the job board on the Jobs page', () => {
     expect(await settings.get('boardPlaces')).toEqual(['everywhere']);
   });
 
+  it('puts one left out of every country back from a search that names it', async () => {
+    await settings.set('boardPlaces', ['everywhere', 'but:DE', 'but:FR']);
+    const inKiel = { places: ['Kiel'], countries: ['DE'] };
+    await kept(2000, { everywhere: [job('1'), job('2', inKiel)], DE: [job('2', inKiel)] });
+    show();
+    await expect.poll(titles).toEqual(['Software Engineer 1']);
+    await page.getByRole('textbox', { name: 'Where' }).fill('Germany');
+    await page.getByRole('button', { name: 'Add Germany' }).click();
+    await expect.poll(titles).toEqual(['Software Engineer 2']);
+    expect(await settings.get('boardPlaces')).toEqual(['everywhere', 'but:FR']);
+  });
+
   it('says where they’re getting the jobs in every country but one', async () => {
     await settings.set('boardPlaces', ['everywhere', 'but:DE']);
     came = () => new Promise(() => undefined);

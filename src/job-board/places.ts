@@ -30,10 +30,10 @@ export const leftOutOf = (chosen: readonly string[]): string[] =>
 
 /**
  * Whether a job is only in places left out: one in two countries is still in the other, and one
- * open to a wider part of the world isn't only in any of its countries.
+ * open to a wider part of the world is in that, which can't be left out.
  */
 export const isLeftOut = (where: Where, out: ReadonlySet<string>): boolean =>
-  out.size > 0 && where.regions.length === 0 && placesOf(where).every((place) => out.has(place));
+  placesOf(where).every((place) => out.has(place));
 
 /** The places whose files a job is in, beside the one with every job. */
 export function placesOf({ countries, regions }: Where): string[] {
