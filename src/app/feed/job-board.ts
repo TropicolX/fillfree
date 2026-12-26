@@ -1,7 +1,7 @@
 import { partsHere, postingMarkup } from '../../boards/description';
 import { postingAt } from '../../boards/posting';
 import type { BoardFile } from '../../job-board/file';
-import { boardFile, boardIndex } from '../../job-board/kept';
+import { boardFile, boardIndex, type PlaceFile } from '../../job-board/kept';
 import { isOnBoard, listedOnBoard, newestFirst } from '../../job-board/listed';
 import { placesFor, type BoardIndex } from '../../job-board/places';
 import { isSoftware } from '../../job-board/software';
@@ -14,7 +14,7 @@ import type { Profile } from '../../profiles/profile';
 import type { AppDb } from '../../storage/db';
 import type { SettingsRepository } from '../../storage/settings';
 import { live, type Live } from '../live';
-import type { BoardAsks } from './fit-scores';
+import type { BoardAsks, BoardFits, FitOf, Scored } from './fit-scores';
 
 /*
  * The job board as the Jobs page has it (DESIGN 7, "The job board on the Jobs page"): the jobs in
@@ -89,7 +89,7 @@ export function boardFor(profile: Profile | undefined, workIn: readonly string[]
 }
 
 /** The board's part of the Jobs page, each a stand-in in tests. */
-export interface JobBoard {
+export interface JobBoard extends BoardFits {
   /** What they chose and what there is, kept read: nothing until it's first read. */
   now: Live<BoardNow | undefined>;
   /** Keeps the countries they chose: none is no job board. */
@@ -115,19 +115,6 @@ export interface JobBoard {
   open: (job: Job) => Promise<{ id: string; posting: KeptPosting | undefined }>;
 }
 
-/** A place's file, and whether it's come: one that can't be read is asked for again another day. */
-const fileOf = (
-  db: AppDb,
-  place: string,
-): Promise<{ place: string; came: boolean; file?: BoardFile | undefined }> =>
-  boardFile(db, place).then(
-    (file) => ({ place, came: file !== undefined, file }),
-    (error: unknown) => {
-      logger.warn('Jobs: a place’s file on the job board couldn’t be read', place, error);
-      return { place, came: true };
-    },
-  );
-
 export function jobBoard(
   db: AppDb,
   settings: Pick<SettingsRepository, 'get' | 'set'>,
@@ -145,18 +132,31 @@ export function jobBoard(
 ): JobBoard {
   const jobs = new JobsRepository(db);
   const keepPosting = postingKeeper(db, (pieces) => Promise.resolve(partsHere(pieces)));
-  let asksNow: BoardAsks = () => undefined;
+  /** The files last read, by place, as the page is opened again far more often than they change. */
+  let here = new Map<string, PlaceFile>();
+  /** What the jobs in the files listed last ask, and their fits as worked out since, by whose. */
+  let listed: { files: readonly (BoardFile | undefined)[]; asks: BoardAsks } = {
+    files: [],
+    asks: () => undefined,
+  };
+  let worked: { fit: FitOf; fits: Map<string, Scored> } | undefined;
+  /** A place's file, and whether it's come: one that can't be read is asked for another day. */
+  const fileOf = async (place: string) => {
+    try {
+      const file = await boardFile(db, place, here.get(place));
+      return { place, came: file !== undefined, file };
+    } catch (error) {
+      logger.warn('Jobs: a place’s file on the job board couldn’t be read', place, error);
+      return { place, came: true, file: undefined };
+    }
+  };
   /** What the files kept hold, in the places chosen, beside the jobs the feed kept. */
   const board = async (places: readonly string[], kept: readonly Job[]) => {
-    const files = await Promise.all(placesFor(places).map((place) => fileOf(db, place)));
-    const coming = new Set(files.filter(({ came }) => !came).map(({ place }) => place));
-    return {
-      ...listedOnBoard(
-        files.map(({ file }) => file),
-        kept,
-      ),
-      coming,
-    };
+    const read = await Promise.all(placesFor(places).map(fileOf));
+    here = new Map(read.flatMap(({ place, file }) => (file === undefined ? [] : [[place, file]])));
+    const coming = new Set(read.filter(({ came }) => !came).map(({ place }) => place));
+    const files = read.map(({ file }) => file?.file);
+    return { ...listedOnBoard(files, kept), files, coming };
   };
   const offer = async () => {
     try {
@@ -185,8 +185,14 @@ export function jobBoard(
         settings.get('boardSeenAt'),
       ]);
       const places = chosen ?? [];
-      const { jobs: onBoard, unlisted, asks, coming } = await board(places, kept);
-      asksNow = asks;
+      const { jobs: onBoard, unlisted, asks, files, coming } = await board(places, kept);
+      const same =
+        files.length === listed.files.length &&
+        files.every((file, at) => file === listed.files[at]);
+      if (!same) {
+        listed = { files, asks };
+        worked = undefined;
+      }
       return {
         jobs: newestFirst([...kept.filter((job) => !unlisted.has(job)), ...onBoard]),
         unlisted: [...unlisted],
@@ -197,7 +203,11 @@ export function jobBoard(
         seenAt,
       };
     },
-    asks: (id) => asksNow(id),
+    asks: (id) => listed.asks(id),
+    worked(fit) {
+      if (worked?.fit !== fit) worked = { fit, fits: new Map() };
+      return worked.fits;
+    },
     async newBeside(listed) {
       // With none of the feed's: those are counted apart, and one kept already is no news.
       const { jobs } = await board((await settings.get('boardPlaces')) ?? [], []);

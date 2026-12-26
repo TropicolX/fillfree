@@ -5,7 +5,15 @@ import type { KeptPosting } from '../../jobs/postings';
 import { Profile } from '../../profiles/profile';
 import type { ProfilesRepository } from '../../profiles/profiles-repository';
 import type { SettingsRepository } from '../../storage/settings';
-import { FitScores, fitInUse, type FitOf, type PostingsOf } from './fit-scores';
+import {
+  fitInUse,
+  fitKeeper,
+  FitScores,
+  type BoardAsks,
+  type FitOf,
+  type PostingsOf,
+  type Scored,
+} from './fit-scores';
 
 /* The list's fit scores, over stand-in postings and a stand-in fit. */
 
@@ -38,6 +46,13 @@ const fit: FitOf = (asks) => ({
   gaps: [],
   words: [],
 });
+
+/** The board, with the fits worked out before, by whichever fit. */
+const boardOf = (asks: BoardAsks, before = new Map<string, Scored>()) => ({
+  asks,
+  worked: () => before,
+});
+const onBoard = (id: string) => ({ ...job(id), where: {} }) as unknown as Job;
 
 describe('the list’s fit scores', () => {
   it('works out each job’s fit from its posting once, reading the postings it needs in one go', async () => {
@@ -99,15 +114,38 @@ describe('the list’s fit scores', () => {
         asked.push([...ids]);
         return Promise.resolve(ids.map((id) => posting(id, 'Tidal modelling', 'Sonar mapping')));
       },
-      (id) => (id === 'b1' ? { title: [], terms: [term], languages: [] } : undefined),
+      boardOf((id) => (id === 'b1' ? { title: [], terms: [term], languages: [] } : undefined)),
     );
-    const onBoard = (id: string) => ({ ...job(id), where: {} }) as unknown as Job;
     await scores.ask([onBoard('b1'), job('a'), onBoard('b2')]);
 
     expect(asked).toEqual([['a']]);
     // The second's file doesn't say what it asks.
     expect(['b1', 'a', 'b2'].map((id) => scores.of(id))).toEqual([10, 20, undefined]);
     expect(scores.tally([onBoard('b1'), job('a'), onBoard('b2')])?.scored).toBe(2);
+  });
+
+  it('works out a job on the board once for every list, and one with a posting for each', async () => {
+    const term = { key: 'sonar', shown: 'Sonar', weight: 1, asked: true };
+    const why = [{ kind: 'terms', terms: ['Sonar'] }] as const;
+    const measured = vi.fn<FitOf>(() => ({ score: 80, fits: why, gaps: [], words: [] }));
+    const board = boardOf((id) =>
+      id === 'none' ? undefined : { title: [], terms: [term], languages: [] },
+    );
+    const jobs = [onBoard('b1'), onBoard('none'), job('a')];
+    const listed = async () => {
+      const scores = new FitScores(
+        measured,
+        (ids) => Promise.resolve(ids.map((id) => posting(id, 'Tidal modelling'))),
+        board,
+      );
+      await scores.ask(jobs);
+      return [scores.tally(jobs), scores.whyOf('b1'), scores.of('none')];
+    };
+    const first = await listed();
+    expect(first).toEqual([{ scored: 2, strong: 2 }, why, undefined]);
+    expect(measured).toHaveBeenCalledTimes(2);
+    expect(await listed()).toEqual(first);
+    expect(measured).toHaveBeenCalledTimes(3);
   });
 
   it('gives no score to a posting kept with no parts', async () => {
@@ -182,7 +220,7 @@ describe('every job’s fit, for the page’s count', () => {
   });
 
   it('lets the page draw as it goes, and says how far it is five times a second at most', async () => {
-    const onBoard = many(2000).map((each) => ({ ...each, where: {} }) as unknown as Job);
+    const listed = many(2000).map(({ id }) => onBoard(id));
     let reads = 0;
     const scores = new FitScores(
       tidal,
@@ -190,7 +228,7 @@ describe('every job’s fit, for the page’s count', () => {
         reads += 1;
         return Promise.resolve([]);
       },
-      () => ({ title: [], terms: [], languages: [] }),
+      boardOf(() => ({ title: [], terms: [], languages: [] })),
     );
     // Every look at the clock finds 13 ms gone: a hundred jobs take longer than a frame.
     let clock = 0;
@@ -199,10 +237,10 @@ describe('every job’s fit, for the page’s count', () => {
     const drawing = setInterval(() => {
       drawn += 1;
     });
-    await scores.askAll(onBoard);
+    await scores.askAll(listed);
     clearInterval(drawing);
 
-    expect(scores.tally(onBoard)).toEqual({ scored: 2000, strong: 0 });
+    expect(scores.tally(listed)).toEqual({ scored: 2000, strong: 0 });
     expect(reads).toBe(0);
     expect(drawn).toBeGreaterThan(5);
     // Twenty hundreds in 520 ms: twice on the way, and once they're all in.
@@ -239,30 +277,33 @@ describe('the fit against the profile in use', () => {
   /** The stores with `inUse` as the profile in use, and what was asked of the bank. */
   const stores = (inUse: string | null, kept = 1) => {
     const asked: string[] = [];
-    const profile = Profile.parse({
-      id: 'p',
-      createdAt: 0,
-      updatedAt: 0,
-      name: 'Pilotage roles',
-      headline: 'Fleet planner',
-      skills: [
-        { id: 's1', name: 'Route planning' },
-        { id: 's2', name: 'Tidal modelling' },
-      ],
-    });
+    const now = { headline: 'Fleet planner', wants: 'Planning ferry routes', kept };
+    const profile = () =>
+      Profile.parse({
+        id: 'p',
+        createdAt: 0,
+        updatedAt: 0,
+        name: 'Pilotage roles',
+        headline: now.headline,
+        skills: [
+          { id: 's1', name: 'Route planning' },
+          { id: 's2', name: 'Tidal modelling' },
+        ],
+      });
     return {
       asked,
+      now,
       settings: {
         get: () => Promise.resolve(inUse),
       } as unknown as Pick<SettingsRepository, 'get'>,
       profiles: {
-        get: (id: string) => Promise.resolve(id === 'p' ? profile : undefined),
-        count: () => Promise.resolve(kept),
+        get: (id: string) => Promise.resolve(id === 'p' ? profile() : undefined),
+        count: () => Promise.resolve(now.kept),
       } as unknown as Pick<ProfilesRepository, 'get' | 'count'>,
       bank: {
         nextRoleFor: (id: string) => {
           asked.push(id);
-          return Promise.resolve({ words: 'Planning ferry routes' } as BankEntry);
+          return Promise.resolve({ words: now.wants } as BankEntry);
         },
       },
     };
@@ -285,5 +326,27 @@ describe('the fit against the profile in use', () => {
   it('names the profile only where more than one is kept', async () => {
     expect((await fitInUse(stores('p'), new Date('2026-12-11')))?.named).toBeUndefined();
     expect((await fitInUse(stores('p', 2), new Date('2026-12-11')))?.named).toBe('Pilotage roles');
+  });
+
+  it('gives the same fit again until the profile, what they want next or the day is another', async () => {
+    const inUse = stores('p');
+    const fitNow = fitKeeper(inUse);
+    const at = (day: string) => fitNow(new Date(`${day}T09:00:00`)).then((fit) => fit?.of);
+    const first = await at('2026-12-11');
+    expect(first).toBeDefined();
+    inUse.now.kept = 2;
+    expect(await at('2026-12-11')).toBe(first);
+
+    const others = [first];
+    const next = async (day: string) => {
+      const of = await at(day);
+      expect(others).not.toContain(of);
+      others.push(of);
+    };
+    await next('2026-12-12');
+    inUse.now.headline = 'Tide modeller';
+    await next('2026-12-12');
+    inUse.now.wants = '';
+    await next('2026-12-12');
   });
 });

@@ -393,7 +393,7 @@ export function JobsPage({
           homeCountry?.().catch(() => undefined),
           cameSince?.().catch(() => undefined),
         ]);
-        const scores = fit && new FitScores(fit.of, postings, jobBoard?.asks);
+        const scores = fit && new FitScores(fit.of, postings, jobBoard);
         if (!gone.signal.aborted) {
           const readAt = Date.now();
           setShown({

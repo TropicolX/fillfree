@@ -835,4 +835,22 @@ describe('jobBoard', () => {
     await board.read([]);
     expect(board.asks(first ?? '')).toBeUndefined();
   });
+
+  it('has the fits worked out before until its files change, or they’re by another', async () => {
+    await settings.set('boardPlaces', ['SE']);
+    await kept(2000, { SE: [job('1')] });
+    const board = boardHere();
+    await board.read([]);
+    const worked = board.worked(fitOf);
+    await board.read([]);
+    expect(board.worked(fitOf)).toBe(worked);
+    // What a refresh brought is counted, and not listed yet.
+    await kept(3000, { SE: [job('1'), job('2')] });
+    await board.newBeside(new Set());
+    expect(board.worked(fitOf)).toBe(worked);
+    await board.read([]);
+    const next = board.worked(fitOf);
+    expect(next).not.toBe(worked);
+    expect(board.worked(() => undefined)).not.toBe(next);
+  });
 });

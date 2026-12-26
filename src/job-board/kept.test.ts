@@ -73,8 +73,8 @@ function hosting() {
 }
 
 const jobsOf = async (place: string) => {
-  const file = await boardFile(db, place);
-  return file === undefined ? undefined : jobsIn(file).map(({ job }) => job);
+  const here = await boardFile(db, place);
+  return here === undefined ? undefined : jobsIn(here.file).map(({ job }) => job);
 };
 const names = async () => (await db.board.toCollection().primaryKeys()).sort();
 
@@ -126,6 +126,28 @@ describe('the board’s files in the browser', () => {
     await refreshBoard(db, ['SE'], site.send);
     expect(await jobsOf('SE')).toEqual(['3']);
     expect(await names()).toEqual(['SE-2', 'index.json']);
+  });
+
+  it('are given back as they were read while they’re the same, and read again once they aren’t', async () => {
+    const site = hosting();
+    const first = packed(held('1'));
+    site.put({ SE: { jobs: 1, file: 'SE-1' } }, { 'SE-1': first });
+    await refreshBoard(db, ['SE'], site.send);
+    const read = await boardFile(db, 'SE');
+    expect(read?.file).toEqual(first);
+    expect(await boardFile(db, 'SE', read)).toBe(read);
+    // A place with no jobs has no files, which is the same too.
+    const none = await boardFile(db, 'GB', read);
+    expect(none?.file.jobs).toEqual([]);
+    expect(await boardFile(db, 'GB', none)).toBe(none);
+
+    site.put(
+      { SE: { jobs: 2, file: 'SE-1', changes: 'SE-changes-2' } },
+      { 'SE-changes-2': changesSince(first, held('1', '2')) },
+    );
+    await refreshBoard(db, ['SE'], site.send);
+    const next = await boardFile(db, 'SE', read);
+    expect(next && jobsIn(next.file).map(({ job }) => job)).toEqual(['1', '2']);
   });
 
   it('come and go with the place, as it’s chosen or has no jobs', async () => {
