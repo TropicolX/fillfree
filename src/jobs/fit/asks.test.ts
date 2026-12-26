@@ -208,6 +208,16 @@ describe('what a posting asks for', () => {
     expect(asked('Experience with German ports')).toEqual([]);
   });
 
+  it('asks for the language it’s written in, whatever part says most of it, and only once', () => {
+    const intro =
+      'Wir sind ein kleines Team am Hafen und planen mit den Lotsen die Routen der Fähren.';
+    const about = part('About us', intro, 'Du bist bei uns auf der See zu Hause.');
+    const asked = (...lines: string[]) =>
+      asksOf(JOB, [about, part('Requirements', ...lines)])?.languages;
+    expect(asked('Erfahrung mit ECDIS')).toEqual(['German']);
+    expect(asked('Fluent Norwegian', 'Fluent German')).toEqual(['German', 'Norwegian']);
+  });
+
   it('takes no word for how well a language is spoken as a term, but in a phrase that names more', () => {
     const terms = (...lines: string[]) =>
       termsOf([part('Requirements', ...lines)])?.map(([shown]) => shown);

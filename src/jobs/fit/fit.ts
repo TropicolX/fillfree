@@ -2,6 +2,7 @@ import { degreeLevel, type DegreeLevel } from '../../engine/degrees';
 import { yearsWith } from '../../engine/years';
 import type { Profile } from '../../profiles/profile';
 import { keyOf, wordsOf, type PostingAsks, type Term } from './asks';
+import { languageOf } from './language';
 
 /*
  * A job's fit against a profile: a number from 0 to 100, what fits, what it asks for that the
@@ -116,7 +117,7 @@ const hasSubstance = ({ experience, skills, summary, headline }: Profile): boole
  */
 export function fitter({ profile, wants, now }: FitAgainst) {
   if (!hasSubstance(profile)) return undefined;
-  const has = phrasesIn([
+  const texts = [
     profile.headline,
     profile.summary,
     ...profile.experience.flatMap((role) => [role.title, role.summary, ...role.highlights]),
@@ -128,7 +129,8 @@ export function fitter({ profile, wants, now }: FitAgainst) {
     ]),
     ...profile.certifications.map((certification) => certification.name),
     ...profile.education.flatMap((school) => [school.degree, school.field, ...school.highlights]),
-  ]);
+  ];
+  const has = phrasesIn(texts);
   const titles = [
     ...profile.experience.map((role) => ({ title: role.title, from: 'role' as const })),
     { title: profile.headline, from: 'headline' as const },
@@ -140,7 +142,9 @@ export function fitter({ profile, wants, now }: FitAgainst) {
     .map((school) => degreeLevel(school.degree))
     .filter((level) => level !== undefined)
     .map((level) => DEGREES.indexOf(level));
-  const languages = new Set(profile.languages.map((language) => keyOf(wordsOf(language.name))));
+  // One they wrote their profile in is theirs too, where they don't list it.
+  const spoken = [...profile.languages.map(({ name }) => name), languageOf(texts.join('\n')) ?? ''];
+  const languages = new Set(spoken.map((name) => keyOf(wordsOf(name))));
   /**
    * How much of a term the profile has: all of it, as a phrase; half, where it has at least half
    * of a longer term's words ("SaaS sales" for "B2B SaaS sales"); or none.
