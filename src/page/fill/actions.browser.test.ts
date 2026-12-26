@@ -140,6 +140,7 @@ describe('what the agent may press, read', () => {
       `<form>${asked}<button type="button">Go</button></form>`,
       `<form>${asked}<label>Phone <input></label><button>Apply</button></form>${asked}`,
       `<div role="dialog">${asked}</div>`,
+      `<div role="alertdialog">${asked}</div>`,
       `<div hidden>${asked}</div>`,
     ])
       expect(applies(others), others).toBe(false);

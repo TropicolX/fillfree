@@ -214,18 +214,13 @@ export function besideTheApplication(root: Document | Element): (control: Elemen
  * tells it from one that opens it: past two questions in no form either, and not ticks alone, as
  * a notice of cookies drawn in no dialog has. Nowhere, where the application is in a form.
  */
-function appliesPast(
-  root: Element,
-  elements: readonly Element[],
-  isNoticed: (element: Element) => boolean,
-  form: Element | null,
-): number {
+function appliesPast(root: Element, elements: readonly Element[], form: Element | null): number {
   if (form !== null) return Infinity;
   // A question can be several controls: a yes or a no, a list and the box typed in to search it.
   const ids = new ElementIds();
   const asked = snapshotOf(root, ids).flatMap(({ id }) => ids.elementOf(id) ?? []);
   const loose = asked.filter(
-    (each) => !isNoticed(each) && !inTheSites(each) && around(each, IN_THE_FORM) === null,
+    (each) => !inTheSites(each) && around(each, `form, ${OVER_THE_PAGE}`) === null,
   );
   const [second, written] = [loose[1], loose.find((each) => !isTick(each))];
   if (second === undefined || written === undefined) return Infinity;
@@ -276,7 +271,7 @@ export function actionsOf(root: Document | Element, ids: ElementIds): PageAction
   const isNoticed = noticesOn(elements);
   const main = applicationsForm(elements, isNoticed);
   let past: number | undefined;
-  const isPast = (at: number) => at > (past ??= appliesPast(start, elements, isNoticed, main));
+  const isPast = (at: number) => at > (past ??= appliesPast(start, elements, main));
   // In a form that has something of its own to answer: a submit alone in one is the form's beside.
   const isApart = (element: Element) => {
     const form = around(element, 'form');
@@ -439,9 +434,8 @@ export function sendingPress(target: EventTarget | null | undefined): boolean {
     return false;
   const page = element.ownerDocument.documentElement;
   const elements = [...rendered(page)];
-  const isNoticed = noticesOn(elements);
-  const form = applicationsForm(elements, isNoticed);
-  return elements.indexOf(element) > appliesPast(page, elements, isNoticed, form);
+  const form = applicationsForm(elements, noticesOn(elements));
+  return elements.indexOf(element) > appliesPast(page, elements, form);
 }
 
 /**
