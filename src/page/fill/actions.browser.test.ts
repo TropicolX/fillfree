@@ -199,6 +199,11 @@ describe('what the agent may press, read', () => {
         'Bewerbung absenden',
       ],
       ['a step', `<form>${asked}${press('Next')}</form>${news}`, 'Next'],
+      [
+        'a chat beside it',
+        `<form>${asked}${press('Bewerbung absenden')}</form><div>${ask('chat')}</div>`,
+        'Bewerbung absenden',
+      ],
       ['a step in no form', dialog(`${asked}${press('Continue')}`), 'Continue'],
       ['its other steps', `<form>${steps}<p>Look it over</p>${press(SEND)}</form>${news}`, SEND],
       [
