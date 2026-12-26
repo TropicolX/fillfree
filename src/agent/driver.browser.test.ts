@@ -889,7 +889,9 @@ describe('the agent’s loop on a real page', () => {
     expect(await driver.pickFirst?.(stop.signal)).toEqual({ filled: 0, left: 0 });
     const { elements } = await driver.read();
     const office = elements.find(({ label }) => label.includes('Which office'));
-    expect(office?.value).toBe('Select...');
+    // Still on its “Select...”, so it holds nothing.
+    expect(office?.role).toBe('select');
+    expect(office).not.toHaveProperty('value');
     expect(office).not.toHaveProperty('guarded');
     expect(elements.find(({ label }) => label.includes('Which languages'))).not.toHaveProperty(
       'guarded',

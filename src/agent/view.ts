@@ -1,4 +1,5 @@
 import { findPlantedInstructions, type PlantedInstruction } from '../ai/planted-instructions';
+import { holdsValue } from '../engine/fit';
 import type { Field } from '../page/snapshot/fields';
 import type { AgentElement } from './action';
 
@@ -19,15 +20,16 @@ export const shownAs = (words: string) => {
   return line.length > LONGEST ? `${line.slice(0, LONGEST - 1)}…` : line;
 };
 
+/** What a field holds, in words: nothing for a list still on its "Select…", which asks for one. */
+function heldBy(field: Field): string {
+  if (typeof field.value === 'boolean') return field.value ? TICKED : NOT_TICKED;
+  if (field.options.some(({ chosen }) => chosen) && !holdsValue(field)) return '';
+  return Array.isArray(field.value) ? field.value.join(', ') : field.value;
+}
+
 /** A field the page reader read, as the model sees it: its question with its group's, if any. */
 export function elementOf(field: Field): AgentElement {
-  const value = Array.isArray(field.value)
-    ? field.value.join(', ')
-    : typeof field.value === 'boolean'
-      ? field.value
-        ? TICKED
-        : NOT_TICKED
-      : field.value;
+  const value = heldBy(field);
   const label = field.group === '' ? field.label : `${field.group}: ${field.label}`;
   return {
     id: field.id,
