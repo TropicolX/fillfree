@@ -118,8 +118,8 @@ const GERMAN: Wordings = {
   relocation: [part('umzug|umziehen|umzuziehen|wohnortwechsel')],
   'start-date': [
     part('kündigungsfrist|eintrittsdatum|eintrittstermin|startdatum|starttermin|frühestmöglich'),
-    word('verfügbarkeit|^\\P{L}*verfügbar (ab|zum)'),
-    freeWhen('wann|datum|frühestens|bist du|du bist|sind sie|ich bin', 'verfügbar|zur verfügung'),
+    word('verfügbarkeit|^\\P{L}*verfügbar (ab|zum)|(bist du|sind sie)( \\p{L}+){0,3} verfügbar'),
+    freeWhen('wann|datum|frühestens|du bist|ich bin', 'verfügbar|zur verfügung'),
     word(
       'wann (kannst|könntest|können|könnten) (du|sie)( \\p{L}+){0,3} (anfangen|starten|beginnen)',
     ),
@@ -197,7 +197,7 @@ const FRENCH: Wordings = {
   'start-date': [
     word("date (de début|d['’]entrée|de démarrage|de prise de poste)|préavis|prise de poste"),
     word(
-      'disponibilité|^\\P{L}*disponible (à partir|dès)|quand (pourriez|pouvez)[^?]{0,30}(commencer|démarrer)',
+      'disponibilité|^\\P{L}*disponible (à partir|dès)|quand (pourriez|pouvez|seriez|êtes)[^?]{0,30}(commencer|démarrer|disponible)',
     ),
     freeWhen('quand|date|vous êtes|je suis', 'disponible'),
   ],

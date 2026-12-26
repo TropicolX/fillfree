@@ -162,6 +162,7 @@ const GERMAN: readonly SetQuestion[] = [
 ];
 
 const FRENCH: readonly SetQuestion[] = [
+  ...text('start-date', 'Quand seriez-vous prêt à commencer ?'),
   ...of('longText', 'question', 'Quand le service était-il indisponible, et pourquoi ?'),
   ...of(
     'longText',
