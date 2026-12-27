@@ -160,7 +160,15 @@ class Known {
   toReadAgain = false;
   #bySaid = new Map<string, string>();
 
-  constructor(last: Site, mayStay: (name: string) => boolean, now: number) {
+  constructor(
+    last: Site,
+    listed: ReadonlySet<string>,
+    mayStay: (name: string) => boolean,
+    now: number,
+  ) {
+    /** What came of a page is remembered while it's listed, so that the others get their turn. */
+    const isRemembered = (name: string, since: number) =>
+      listed.has(name) || now - since < OTHER_LASTS;
     this.jobs = new Map(
       Object.entries(last.jobs).filter(
         ([name, { until = Infinity }]) => until > now && mayStay(name),
@@ -169,14 +177,27 @@ class Known {
     this.others = new Map(
       Object.entries(last.others).filter(
         ([name, { seenAt, of }]) =>
-          // An old one is kept while it's listed, so those never read come before it.
-          (now - seenAt < OTHER_LASTS || mayStay(name)) && (of === undefined || this.jobs.has(of)),
+          isRemembered(name, seenAt) && (of === undefined || this.jobs.has(of)),
       ),
     );
     this.refused = new Map(
-      Object.entries(last.refused).filter(([, refusedAt]) => now - refusedAt < OTHER_LASTS),
+      Object.entries(last.refused).filter(([name, refusedAt]) => isRemembered(name, refusedAt)),
     );
     for (const [name, { job }] of this.jobs) this.#bySaid.set(saidBy(job), name);
+  }
+
+  /** When a page was last asked for, whatever came of it: 0 where it never was. */
+  askedAt(name: string): number {
+    const { readAt = 0 } = this.jobs.get(name) ?? {};
+    const { seenAt = 0 } = this.others.get(name) ?? {};
+    return Math.max(readAt, seenAt, this.refused.get(name) ?? 0);
+  }
+
+  /** Whether it's long enough since a page was read. */
+  isDue(name: string, now: number): boolean {
+    const { readAt = 0 } = this.jobs.get(name) ?? {};
+    const { seenAt = 0 } = this.others.get(name) ?? {};
+    return now - readAt >= JOB_LASTS && now - seenAt >= OTHER_LASTS;
   }
 
   /** The job that says the same as this one, on another page. */
@@ -242,19 +263,16 @@ export async function readSite(
   const at = (name: string) => `${site}/${name}`;
   /** One that isn't listed may be in a list that couldn't be read, if it can still be asked for. */
   const mayStay = (name: string) => listed.has(name) || (!list.whole && rules.mayAsk(at(name)));
-  const known = new Known(last, mayStay, now);
+  const known = new Known(last, listed, mayStay, now);
   const kinds = new Kinds();
   for (const name of Object.keys(last.jobs)) kinds.isJob(at(name));
 
-  const readAt = (address: string) => known.jobs.get(nameIn(address))?.readAt ?? 0;
-  const seenAt = (address: string) => known.others.get(nameIn(address))?.seenAt ?? 0;
-  const refusedAt = (address: string) => known.refused.get(nameIn(address)) ?? 0;
   const unlisted = [...known.jobs.keys()].filter((name) => !listed.has(name)).map(at);
   const toRead = [...pages, ...unlisted]
     .filter((address) => address.length <= LONGEST_ADDRESS)
-    .filter((address) => now - seenAt(address) >= OTHER_LASTS)
-    .filter((address) => now - readAt(address) >= JOB_LASTS)
-    .sort((a, b) => refusedAt(a) - refusedAt(b) || seenAt(a) - seenAt(b) || readAt(a) - readAt(b));
+    .filter((address) => known.isDue(nameIn(address), now))
+    // From the one it's longest since, so each gets its turn, however many refuse or have no job.
+    .sort((a, b) => known.askedAt(nameIn(a)) - known.askedAt(nameIn(b)));
   const within = { gap, until: began + LONGEST };
   let left = MOST_PAGES;
   let refused = 0;
@@ -273,7 +291,7 @@ export async function readSite(
       refused += 1;
       known.refused.set(name, now);
       // One that hasn't been read for a month may have closed since.
-      if (now - readAt(address) >= OTHER_LASTS) known.drop(name);
+      if (now - (known.jobs.get(name)?.readAt ?? 0) >= OTHER_LASTS) known.drop(name);
       continue;
     }
     refused = 0;

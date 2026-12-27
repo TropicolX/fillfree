@@ -236,11 +236,14 @@ describe('a page of a careers site', () => {
     expect(third.addresses).toEqual([MAP]);
   });
 
-  it('is looked at in its turn, after no more than the rest of its kind once each', async () => {
-    const others = many(30);
+  it.each([
+    { others: 'had no job', length: 30, page: NO_JOB },
+    { others: 'refuse', length: 20, page: failed('HTTP 500') },
+  ])('gets its turn, however many of its kind before it $others', async ({ length, page }) => {
+    const others = many(length);
     const last = `${SITE}/jobs/9999-software-engineer`;
     const web = {
-      ...all(others, () => NO_JOB),
+      ...all(others, () => page),
       [MAP]: pages(...others, last),
       [last]: jobPage('Software Engineer'),
     };
@@ -409,8 +412,11 @@ describe('a careers site read again', () => {
     // It's a job now, and no longer one of the others.
     expect(there.last.others).toStrictEqual({});
 
+    // One that’s no longer listed is forgotten by then, also where a list can’t be read.
     const unlisted = { ...WEB, [MAP]: pages(DEVELOPER) };
-    expect((await read(unlisted, { now: NOW + 31 * DAY, last })).last.others).toStrictEqual({});
+    const robots = `Sitemap: ${MAP}\nSitemap: ${SITE}/news.xml`;
+    const forgotten = await read(unlisted, { now: NOW + 31 * DAY, last, robots });
+    expect(forgotten.last.others).toStrictEqual({});
   });
 
   it('is read in another language where the page it knew is gone', async () => {
