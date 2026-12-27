@@ -118,6 +118,16 @@ describe('a fill on a form that takes jobs and schools one at a time', () => {
     ]);
   });
 
+  it('promises the rest where they opened one themself and left it for the fill', async () => {
+    const { app, open, isIn, says } = await beside();
+    open('Experience');
+    await app.again();
+    expect(says()).toBe('Ready to fill 4 of 5 fields, and add 2 jobs and a school.');
+
+    await app.fill();
+    expect(isIn('Experience')).toEqual(ALL_IN.Experience);
+  });
+
   it('promises no more jobs while one of theirs is open that needs an answer from them', async () => {
     const { app, opened, says, seen } = await beside({ needs: ['Title', 'Industry', 'School'] });
     await app.fill();
