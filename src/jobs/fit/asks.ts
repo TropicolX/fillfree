@@ -1,11 +1,11 @@
 import type { PostingPart } from '../../boards/description';
 import { degreeLevel, type DegreeLevel } from '../../engine/degrees';
 import { languageOf } from './language';
+import { languagesSaid } from './languages-asked';
 import {
   CUT_AT,
   isAdverb,
   isTimeSpan,
-  languageNamed,
   LANGUAGES,
   placeWords,
   saysLittle,
@@ -53,12 +53,16 @@ const WEIGHT: Record<Kind, number> = { asks: 2, role: 1, bonus: 0.5, other: 0 };
 /** Headings over what a posting asks for, as they're written folded ("You'll bring" too). */
 const ASKS =
   /\b(requirements?|qualifications?|what you('?ll| will)? (need|bring|have)|you (have|bring|are|might|should|will need)|who you are|about you|your (expertise|experience|background|profile|skills)|we('?d| would) love|looking for|ideal candidate|must haves?|minimum|basic|skills|what it takes|to be successful|competenc)/;
+/** What headings call what a posting would like but doesn't need. */
+const LIKED =
+  'nice[ -]to[ -]haves?|bonus|preferred|pluses|plus|desirable|good to have|extra credit|ideally';
 /** Headings over what a posting would like but doesn't need. */
-const BONUS =
-  /\b(nice to haves?|bonus|preferred|pluses|plus|not required|desirable|good to have|extra credit|ideally)\b/;
+const BONUS = new RegExp(`\\b(?:${LIKED}|not required)\\b`);
 /** Headings over what isn't the job: the company, its pay and benefits, its legal notices. */
 const OTHER =
   /\b(about (us|the company|the team)|who we are(?! (looking|seeking|hiring))|our (mission|values|culture|commitment|story)|benefits?|perks?|we offer|take care|compensation|pay|salary|equal|inclusion|belonging|diversity|accommodations?|location|how to apply|interview|privacy|eeo|life at|why (join|work)|disclosure|notices?|referral)\b/;
+/** A heading on pay, whose "basic" and "bonus" are no one's skills. */
+const PAY = /\b(salary|wages?|pay|compensation|commission|incentives?)\b/;
 /** Headings over the company, which some postings put over the job too, as the only one. */
 const COMPANY = /\b(about (us|the company)|who we are)\b/;
 
@@ -111,14 +115,42 @@ export const keyOf = (words: readonly string[]): string =>
     .map(stem)
     .join(' ');
 
+/** A heading's part that opens with a word for needing it, or for only liking it. */
+const NEEDED_PART = /^\W*(?:required|minimum|basic|essential|mandatory|must[ -]haves?)\b/;
+const LIKED_PART = new RegExp(
+  `^\\W*(?:what(?:['’]s| is| would be) )?(?:any |some |an? )?(?:${LIKED})\\b`,
+);
+/** What makes a part of a heading no more than liked, wherever it's said in it. */
+const SOFT = new RegExp(
+  `\\b(?:${LIKED}|desired|additional|optional|extra|good to know|even better|stand out|advantage(?:ous)?|beneficial|helpful|useful)\\b`,
+);
+/** What names what's asked for without a word for asking: "Experience and preferred skills". */
+const NAMED = /\b(?:experience|education|knowledge)\b/;
+
+/**
+ * Whether a heading with a word for liking is over what's needed too, read by the parts it joins:
+ * "Required and Preferred Skills", "Qualifications / nice to haves". What's said first goes for the
+ * rest, so "Preferred skills and qualifications" is only liked, and so is all of one that says not:
+ * "Desirable (not essential)".
+ */
+function isOverBoth(heading: string): boolean {
+  if (/\bnot\b/.test(heading) || PAY.test(heading)) return false;
+  const [first = '', ...rest] = heading.split(/[,/&+]|\band\b|\bor\b/);
+  if (rest.length === 0) return false;
+  if (NEEDED_PART.test(first) || rest.some((part) => NEEDED_PART.test(part))) return true;
+  const asked = (ASKS.test(first) || NAMED.test(first)) && !SOFT.test(first);
+  return asked && rest.some((part) => LIKED_PART.test(part));
+}
+
 /** How a part counts, by the heading nearest its words, and whether it's all the posting has. */
 function kindOf(headings: readonly string[], alone: boolean): Kind {
-  const words = wordsOf((headings.at(-1) ?? '').replaceAll('’', "'"));
+  const heading = (headings.at(-1) ?? '').replaceAll('’', "'");
+  const words = wordsOf(heading);
   const nearest = words.join(' ');
   if (nearest === '') return 'role';
   // A part for one country, as benefits and notices are given country by country.
   if (words.every((word) => placeWords(wordsOf).has(word))) return 'other';
-  if (BONUS.test(nearest)) return 'bonus';
+  if (BONUS.test(nearest)) return isOverBoth(heading.toLowerCase()) ? 'asks' : 'bonus';
   if (OTHER.test(nearest)) return alone && COMPANY.test(nearest) ? 'role' : 'other';
   return ASKS.test(nearest) ? 'asks' : 'role';
 }
@@ -149,14 +181,15 @@ export function linesOf(parts: readonly PostingPart[]): PostingLine[] {
   });
 }
 
-/**
- * The lines that say what it asks in years, a degree and languages: those under what it asks,
- * else all of them, less any that would only like it.
- */
-export function sayingLines(lines: readonly PostingLine[]): PostingLine[] {
+/** The lines that say what it asks: those under what it asks, else all that aren't a bonus. */
+export function askingLines(lines: readonly PostingLine[]): PostingLine[] {
   const asking = lines.filter(({ kind }) => kind === 'asks');
-  return (asking.length > 0 ? asking : lines).filter(({ line }) => !WOULD_LIKE.test(line));
+  return asking.length > 0 ? asking : lines.filter(({ kind }) => kind !== 'bonus');
 }
+
+/** Those that say what it asks in years and a degree: less any that would only like it. */
+export const sayingLines = (lines: readonly PostingLine[]): PostingLine[] =>
+  askingLines(lines).filter(({ line }) => !WOULD_LIKE.test(line));
 
 /** Something a line says, and where in it. */
 export interface Said<T> {
@@ -259,21 +292,9 @@ const degreeIn = (lines: readonly string[]): DegreeLevel | undefined =>
     .flatMap((line) => degreesSaid(line).map(({ says }) => says))
     .sort((a, b) => LEVELS.indexOf(a) - LEVELS.indexOf(b))[0];
 
-const FLUENT =
-  /\b(fluen(t|cy)|native|bilingual|proficien(t|cy)|business[- ]level|professional working|speak|speaking|written and spoken|spoken and written)\b/i;
-
-/** Each language a line asks someone to speak, but English, which anyone reading fillfree does. */
-export function languagesSaid(line: string): Said<string>[] {
-  if (!FLUENT.test(line)) return [];
-  return LANGUAGES.filter((name) => name !== 'English').flatMap((name) => {
-    const match = new RegExp(`\\b${name}\\b`).exec(line);
-    return match === null ? [] : [saidAt(languageNamed(name), match)];
-  });
-}
-
 /** The languages lines ask someone to speak, each once. */
-const languagesIn = (lines: readonly string[]): string[] => [
-  ...new Set(lines.flatMap((line) => languagesSaid(line).map(({ says }) => says))),
+const languagesIn = (lines: readonly PostingLine[]): string[] => [
+  ...new Set(lines.flatMap(({ line }) => languagesSaid(line).map(({ says }) => says))),
 ];
 
 /** Level words in a title, which say how senior, not what the job is. */
@@ -337,7 +358,10 @@ export function asksOf(
     ...(years !== undefined && { years }),
     ...(degree !== undefined && { degree }),
     languages: [
-      ...new Set([...(writtenIn === undefined ? [] : [writtenIn]), ...languagesIn(said)]),
+      ...new Set([
+        ...(writtenIn === undefined ? [] : [writtenIn]),
+        ...languagesIn(askingLines(lines)),
+      ]),
     ],
   };
 }

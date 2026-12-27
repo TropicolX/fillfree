@@ -206,6 +206,126 @@ describe('what a posting asks for', () => {
       'German',
     ]);
     expect(asked('Experience with German ports')).toEqual([]);
+    expect(asked('Fluent Norwegian and English. Danish is a plus')).toEqual(['Norwegian']);
+  });
+
+  it('reads nothing it asks from a part that’s a bonus, where no part says what it asks', () => {
+    const lines = ['Fluent Norwegian', '5+ years at sea', 'A master’s degree'];
+    const asks = asksOf(JOB, [part('The job', 'Route planning'), part('Nice to have', ...lines)]);
+    expect(asks).toMatchObject({ languages: [] });
+    expect(asks).not.toHaveProperty('years');
+    expect(asks).not.toHaveProperty('degree');
+  });
+
+  describe('under a heading over what’s needed and what’s liked', () => {
+    const LINES = ['5+ years at sea', 'A bachelor’s degree', 'Fluent German and English'];
+    const under = (heading: string) => {
+      const asks = asksOf(JOB, [part('The job', 'Route planning'), part(heading, ...LINES)]);
+      return [asks?.years, asks?.degree, asks?.languages];
+    };
+    const ASKED = [5, 'bachelor', ['German']];
+    const NOTHING = [undefined, undefined, []];
+    const NEEDED = ['Required', 'Minimum', 'Basic', 'Essential', 'Must have', 'Mandatory'];
+    const PLAIN = ['Qualifications', 'Skills', 'Requirements', 'Your profile', 'What you’ll need'];
+    const LIKED = ['Preferred', 'Nice to have', 'Desirable', 'Bonus', 'Good to have'];
+    const SOFT = [
+      ...[
+        'Desired',
+        'Additional',
+        'Optional',
+        'Extra',
+        'Even better',
+        'Good to know',
+        'Beneficial',
+      ],
+      ...['Advantageous', 'Helpful', 'Useful'],
+    ];
+    const JOINS = [' and ', ' or ', ' & ', '/', ' / ', ', '];
+    const pairs = (some: readonly string[], made: (one: string, liked: string) => string[]) =>
+      some.flatMap((one) => LIKED.flatMap((liked) => made(one, liked)));
+
+    it('reads what it asks, however they’re joined', () => {
+      const both = JOINS.flatMap((join) => [
+        ...pairs(NEEDED, (needed, liked) => [
+          `${needed}${join}${liked} qualifications`,
+          `${liked}${join}${needed.toLowerCase()} qualifications`,
+          `${needed} skills${join}${liked.toLowerCase()} skills`,
+        ]),
+        ...pairs(PLAIN, (plain, liked) => [
+          `${plain}${join}${liked}`,
+          `${plain}${join}${liked.toLowerCase()} skills`,
+        ]),
+      ]);
+      for (const heading of [
+        ...both,
+        'Requirements and nice to haves',
+        'Must-haves and nice-to-haves',
+        'What you’ll need and what’s nice to have',
+        'Required (and preferred) skills',
+        'Skills, experience and nice to haves',
+        'Experience and preferred qualifications',
+        'Experience at sea and preferred qualifications',
+        'Knowledge and preferred skills',
+        'Education, knowledge and preferred skills',
+        'What you’ll need and what’s a plus',
+        'What you’ll need and what is a plus',
+        'Requirements and what would be a plus',
+      ]) {
+        expect(under(heading), heading).toEqual(ASKED);
+      }
+    });
+
+    it('reads nothing where all of it is only liked, or it’s on pay', () => {
+      const liked = [
+        ...pairs(NEEDED, (needed, like) => {
+          const need = needed.toLowerCase();
+          return [
+            like,
+            `${like} (not ${need})`,
+            `${like}, not ${need}`,
+            `${like}, but not strictly ${need}`,
+            `Not ${need}, ${like.toLowerCase()}`,
+            `Not strictly ${need} and ${like.toLowerCase()}`,
+            `${like} requirements`,
+          ];
+        }),
+        ...JOINS.flatMap((join) =>
+          pairs(PLAIN, (plain, like) => [
+            `${like} ${plain.toLowerCase()}${join}experience`,
+            `${like} experience${join}${plain.toLowerCase()}`,
+            `${like} skills${join}nice to haves`,
+            `${plain}${join}experience ${like.toLowerCase()}`,
+          ]),
+        ),
+        ...SOFT.flatMap((soft) =>
+          JOINS.flatMap((join) => [
+            `${soft}${join}nice to have`,
+            `${soft} skills${join}nice to have`,
+            `${soft} experience${join}preferred skills`,
+          ]),
+        ),
+      ];
+      for (const heading of [
+        ...liked,
+        'Bonus: basic knowledge of tides',
+        'Nice-to-haves',
+        'Basic skills preferred',
+        'Working hours and bonus',
+        'Working hours and a bonus',
+        'Our benefits and nice to haves',
+        'Extras / nice to have',
+        'Advantages / nice to have',
+        'Skills that are an advantage / nice to have',
+        'How to stand out / nice to have',
+        'Skills to stand out / nice to have',
+        'Handy at sea / nice to have',
+        'Basic salary and bonus',
+        'Minimum wage and bonus',
+        'Basic pay, plus commission',
+      ]) {
+        expect(under(heading), heading).toEqual(NOTHING);
+      }
+    });
   });
 
   it('asks for the language it’s written in, whatever part says most of it, and only once', () => {
