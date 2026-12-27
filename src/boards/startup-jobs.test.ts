@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  readStartupJob,
+  askStartupJob,
   readStartupJobs,
   readStartupJobsFeed,
-  startupJobAt,
   startupJobsAt,
   startupJobsId,
   startupJobsPage,
@@ -103,12 +102,37 @@ describe('Startup Jobs’ API', () => {
     expect(readStartupJobs({ error: 'unauthorized' })).toBe(undefined);
   });
 
-  it('gives one job, asked for by its name there', () => {
-    expect(startupJobAt(`${NAME}?utm_source=mine&utm_medium=api`)).toBe(
-      'https://api.startup.jobs/v1/jobs/7012345',
-    );
-    expect(readStartupJob({ data: inApi() })?.listed.title).toBe('Dock Scheduler');
-    expect(readStartupJob({ error: 'not found' })).toBe(undefined);
+  it('gives one job’s posting, asked for by its number with a key', async () => {
+    const sent: [unknown, RequestInit | undefined][] = [];
+    const answering = (answer: () => Response) =>
+      askStartupJob('7012345', 'sj_harbour', (address, init) => {
+        sent.push([address, init]);
+        return new Promise((resolve) => {
+          resolve(answer());
+        });
+      });
+    const one = inApi({ description_html: '<p>Plan the berths.</p>' });
+    expect(await answering(() => Response.json({ data: one }))).toEqual({
+      status: 200,
+      posting: [{ markup: '<p>Plan the berths.</p>' }],
+    });
+    expect(sent).toEqual([
+      [
+        'https://api.startup.jobs/v1/jobs/7012345',
+        expect.objectContaining({
+          credentials: 'omit',
+          headers: { authorization: 'Bearer sj_harbour' },
+        }),
+      ],
+    ]);
+    const closed = () => Response.json({ error: 'not found' }, { status: 404 });
+    expect((await answering(closed)).status).toBe(404);
+    // Neither is its posting, nor a sign that it's gone.
+    expect((await answering(() => new Response('<html>'))).posting).toBeUndefined();
+    const offline = () => {
+      throw new TypeError('Failed to fetch');
+    };
+    expect(await answering(offline)).toEqual({ status: 0 });
   });
 });
 
