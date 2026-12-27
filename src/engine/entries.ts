@@ -4,7 +4,7 @@ import type { Profile } from '../profiles/profile';
 import { classify } from './classify';
 import { degreeLevel } from './degrees';
 import { holdsValue, plain } from './fit';
-import { nearSchools, otherAmong } from './schools';
+import { nearSchools, otherAmong, schoolAmong } from './schools';
 
 /*
  * A job or a school a form asks about a part at a time, in a numbered group: "Work Experience 2",
@@ -133,32 +133,55 @@ function askedPart(field: Field, parts: readonly (readonly [RegExp, unknown])[])
   return parts.find(([part]) => part.test(asked))?.[0];
 }
 
+/** Words a label may put around the one thing it asks for: "Employer’s Name", "Position Held". */
+const AROUND = new Set(['name', 'job', 'held', 'attended', 'of', 'or', 'and', 'the', 'your', 's']);
+
+/**
+ * Whether a label asks for a part and nothing else: "School or University". Only what's answered to
+ * one of these names an entry: "May we contact this employer?" and "Company Phone" are about it.
+ */
+const asksOnlyFor = (part: RegExp, label: string): boolean => {
+  const asked = plain(label);
+  return part.test(asked) && asked.split(' ').every((word) => part.test(word) || AROUND.has(word));
+};
+
 /** The words a field holds, a list's those of its choice; nothing where it's still to answer. */
 const heldIn = (field: Field): string =>
   holdsValue(field) && typeof field.value === 'string' ? field.value : '';
 
+/** What a field in a group says of an entry: that it's the one, could be it, or isn't. */
+type Says = 'same' | 'near' | 'other';
+
+const sameOr = (same: boolean): Says => (same ? 'same' : 'other');
+
 /**
- * Whether what a field in a group holds is this entry's: nothing where it can't be told, as a
- * date, or the words the profile leaves out. A title is the job's only word for word, since a
- * person may have been "Deckhand" and "Senior Deckhand" at one company.
+ * What a field in a group holds says of a job: nothing where it can't be told, as from a date, or
+ * the words the profile leaves out. A title is the job's only word for word, since a person may
+ * have been "Deckhand" and "Senior Deckhand" at one company.
  */
-function saysJob(field: Field, held: string, job: Job): boolean | undefined {
-  const part = askedPart(field, JOB_PARTS);
-  if (part === TITLE && job.title !== '') return plain(held) === plain(job.title);
-  if (part === COMPANY && job.company !== '') return sameCompany(held, job.company);
+function saysJob(field: Field, held: string, job: Job): Says | undefined {
+  const { title, company } = job;
+  if (asksOnlyFor(TITLE, field.label) && title !== '') return sameOr(plain(held) === plain(title));
+  if (asksOnlyFor(COMPANY, field.label) && company !== '')
+    return sameOr(sameCompany(held, company));
   return undefined;
 }
 
-/** As `saysJob`. A school's choice for one its list doesn't have names none. */
-function saysSchool(field: Field, held: string, school: School): boolean | undefined {
-  const part = askedPart(field, SCHOOL_PARTS);
-  if (part === SCHOOL_NAME && school.institution !== '' && otherAmong([held]) === undefined) {
-    return nearSchools([held], school.institution).length > 0;
+/**
+ * As `saysJob`. A school with a name like theirs could be theirs or another one ("Saltmarsh State
+ * University"), and a list's choice for one it doesn't have names none.
+ */
+function saysSchool(field: Field, held: string, school: School): Says | undefined {
+  if (asksOnlyFor(SCHOOL_NAME, field.label)) {
+    const { institution } = school;
+    if (institution === '' || otherAmong([held]) !== undefined) return undefined;
+    if (schoolAmong([held], institution) !== undefined) return 'same';
+    return nearSchools([held], institution).length > 0 ? 'near' : 'other';
   }
   // One school may be there twice, once for each degree: only a level both are known by tells.
-  if (part !== DEGREE) return undefined;
+  if (askedPart(field, SCHOOL_PARTS) !== DEGREE) return undefined;
   const [level, theirs] = [degreeLevel(held), degreeLevel(school.degree)];
-  return level === undefined || theirs === undefined ? undefined : level === theirs;
+  return level === undefined || theirs === undefined ? undefined : sameOr(level === theirs);
 }
 
 /** Which of the profile's entries each numbered group of a form is, and those it has none for. */
@@ -198,7 +221,7 @@ function placed<T>(
   form: readonly Field[],
   kind: Numbered['kind'],
   entries: readonly T[],
-  says: (field: Field, held: string, entry: T) => boolean | undefined,
+  says: (field: Field, held: string, entry: T) => Says | undefined,
 ): { at: ReadonlyMap<number, number>; left: number[] } {
   const groups = new Map<number, Field[]>();
   for (const field of form) {
@@ -206,36 +229,47 @@ function placed<T>(
     if (numbered?.kind !== kind) continue;
     groups.set(numbered.number, [...(groups.get(numbered.number) ?? []), field]);
   }
-  /** What a group holds that says it's an entry, or that it isn't. */
-  const said = (number: number, entry: T): boolean[] =>
+  /** What a group's fields say of an entry. */
+  const said = (number: number, entry: T): Says[] =>
     (groups.get(number) ?? []).flatMap((field) => {
       const held = heldIn(field);
       return (held === '' ? undefined : says(field, held, entry)) ?? [];
     });
   const at = new Map<number, number>();
   const left = new Map(entries.entries());
-  const others: number[] = [];
+  /**
+   * The entry left that the most of what a group holds says it is, with nothing saying it isn't.
+   * Entries alike, as a job held twice, are told apart by the group's number alone (`only` is false).
+   */
+  const bestFor = (number: number) => {
+    const could = [...left].flatMap(([index, entry]) => {
+      const all = said(number, entry);
+      return all.length > 0 && all.every((each) => each === 'same') ? [{ index, all }] : [];
+    });
+    const most = Math.max(0, ...could.map(({ all }) => all.length));
+    const best = could.filter(({ all }) => all.length === most).map(({ index }) => index);
+    const only = best.length === 1;
+    return { number, most, only, index: only ? best[0] : best.find((each) => each === number - 1) };
+  };
   const naming = [...groups.keys()].filter((number) =>
     entries.some((entry) => said(number, entry).length > 0),
   );
-  for (const number of naming) {
-    const could = [...left].flatMap(([index, entry]) => {
-      const all = said(number, entry);
-      return all.length > 0 && all.every(Boolean) ? [{ index, says: all.length }] : [];
-    });
-    const most = Math.max(...could.map((each) => each.says));
-    const best = could.filter((each) => each.says === most).map(({ index }) => index);
-    // Two alike, as a job held twice, are told apart by the group's number alone.
-    const own = best.includes(number - 1) ? number - 1 : best.length === 1 ? best[0] : undefined;
-    if (own === undefined) others.push(number);
-    else {
-      at.set(number, own);
-      left.delete(own);
-    }
+  // Those that can be only one entry first, and of those the ones that say the most: each one
+  // placed may settle another.
+  let others = naming;
+  while (others.length > 0) {
+    const could = others.map(bestFor).toSorted((one, other) => other.most - one.most);
+    const next = could.find(({ only }) => only) ?? could.find(({ index }) => index !== undefined);
+    if (next?.index === undefined) break;
+    at.set(next.number, next.index);
+    left.delete(next.index);
+    others = others.filter((number) => number !== next.number);
   }
   for (const number of others) {
-    const near = [...left].find(([, entry]) => said(number, entry).includes(true))?.[0];
-    const taken = near ?? (left.has(number - 1) ? number - 1 : [...left.keys()][0]);
+    const near = [...left].find(([, entry]) =>
+      said(number, entry).some((each) => each !== 'other'),
+    );
+    const taken = near?.[0] ?? (left.has(number - 1) ? number - 1 : [...left.keys()][0]);
     if (taken !== undefined) left.delete(taken);
   }
   // Every number to the last one counts, though a page may not show the group of each.

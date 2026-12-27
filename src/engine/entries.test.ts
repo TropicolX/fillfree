@@ -384,6 +384,123 @@ describe('a group that names a job or a school already', () => {
     expect(toDo([field('School', SCHOOL, list('Other')), degree])).toEqual(filled);
   });
 
+  it('is told by a field that asks for the name alone, not by one that only mentions it', () => {
+    const about = (group: string, held: Record<string, string>) =>
+      Object.entries(held).map(([label, value]) => field(label, group, { value }));
+    const filled = [
+      'Work Experience 1 / Role Description: code: Brought ferries into a tidal harbour.',
+    ];
+    const description = field('Role Description', JOB, { kind: 'longText' });
+
+    expect(
+      toDo([
+        ...about(JOB, {
+          'May we contact this employer?': 'Yes',
+          'Is this your current position?': 'Yes',
+          'Company Phone': '555 0100',
+          'Reason for leaving this role': 'Moved',
+          'Name of your manager at this company': 'Purser',
+        }),
+        description,
+      ]),
+    ).toEqual(filled);
+    expect(
+      toDo([
+        ...about(SCHOOL, {
+          'Did you graduate from this school?': 'Yes',
+          'College Town': 'Kelpwick',
+        }),
+        field('Degree', SCHOOL),
+      ]),
+    ).toEqual(['Education 1 / Degree: code: BSc']);
+    // Asked in any of these ways, it's the name.
+    for (const [label, value] of [
+      ['Title', 'Deckhand'],
+      ['Position Held', 'Deckhand'],
+      ['Job Title / Role', 'Deckhand'],
+      ['Employer’s Name', 'Ystad Ferries'],
+      ['Name of the Organization', 'Ystad Ferries'],
+      ['Company or Employer', 'Ystad Ferries'],
+    ]) {
+      expect(toDo([...about(JOB, { [label ?? '']: value ?? '' }), description])).toEqual([
+        'Work Experience 1 / Role Description: code: Kept the night log\nTrained new crew',
+      ]);
+    }
+  });
+
+  it('is a school only by its own name: one like it is as good as another, and takes its place', () => {
+    const near = { institution: 'University of Saltmarsh', degree: 'BSc', field: 'Oceanography' };
+    const itself = {
+      institution: 'Saltmarsh State University',
+      degree: 'MSc',
+      field: 'Navigation',
+    };
+    const fields = [
+      field('School', SCHOOL, { value: 'Saltmarsh State University, Sweden' }),
+      field('Field of Study', SCHOOL),
+      field('School', 'Education 2'),
+    ];
+
+    expect(toDo(fields, schooled(near, itself))).toEqual([
+      'Education 1 / Field of Study: code: Navigation',
+      'Education 2 / School: code: University of Saltmarsh',
+    ]);
+    expect(
+      toDo(
+        fields,
+        schooled({ institution: 'Fjordside University' }, near, { institution: 'Harbour Academy' }),
+      ),
+    ).toEqual([
+      'Education 1 / Field of Study: person (missing)',
+      'Education 2 / School: code: Fjordside University',
+    ]);
+    const { school } = entriesToAdd(fields.slice(0, 2), Profile.parse(schooled(near).profile));
+    expect(school).toEqual([]);
+  });
+
+  it('is settled by what the other groups name, whichever comes first', () => {
+    const twice: Answers = {
+      ...answers,
+      profile: Profile.parse({
+        ...profile,
+        experience: [
+          { id: 'x1', title: 'Deckhand', company: 'Kelpline', start: '2019' },
+          { id: 'x2', title: 'Deckhand', company: 'Ystad Ferries', start: '2017' },
+          { id: 'x3', title: 'Deckhand', company: 'Nordhamn', start: '2015' },
+        ],
+      }),
+    };
+    const job = (number: number, company: string) => [
+      field('Job Title', `Work Experience ${String(number)}`, { value: 'Deckhand' }),
+      field('Company', `Work Experience ${String(number)}`, { value: company }),
+    ];
+
+    // By its number alone the first would be Kelpline’s, which the second says it is.
+    expect(toDo([...job(1, ''), ...job(2, 'Kelpline'), ...job(3, 'Nordhamn')], twice)).toEqual([
+      'Work Experience 1 / Company: code: Ystad Ferries',
+    ]);
+    // With two left that could be either, each has its number’s, and the last what’s left.
+    expect(toDo([...job(4, ''), ...job(1, ''), ...job(2, 'Nordhamn')], twice)).toEqual([
+      'Work Experience 4 / Company: code: Ystad Ferries',
+      'Work Experience 1 / Company: code: Kelpline',
+    ]);
+  });
+
+  it('is the one it says the most about, before a group that says less of the same one', () => {
+    const fields = [
+      field('Job Title', JOB, { value: 'Deckhand' }),
+      field('Company', JOB),
+      field('Job Title', NEXT, { value: 'Deckhand' }),
+      field('Company', NEXT, { value: 'Ystad Ferries' }),
+      field('Role Description', NEXT, { kind: 'longText' }),
+    ];
+
+    expect(toDo(fields)).toEqual([
+      'Work Experience 1 / Company: person (missing)',
+      'Work Experience 2 / Role Description: code: Kept the night log\nTrained new crew',
+    ]);
+  });
+
   it('tells two degrees at one school apart by their level, and two alike by the group’s number', () => {
     const both = schooled(
       { institution: 'Saltmarsh University', degree: 'BSc', field: 'Oceanography' },

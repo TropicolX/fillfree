@@ -162,7 +162,7 @@ describe('a list in a group that names a school', () => {
   const group = 'Education 1';
   const STUDIED = ['Nautical Science', 'Oceanography'];
   /** The panel once a run has filled the rest and opened the list of what they studied there. */
-  async function ran(school: string) {
+  async function ran(school: string, studied = STUDIED) {
     const made = await opened(
       [
         field('e1', 'School', { group, value: school }),
@@ -180,7 +180,7 @@ describe('a list in a group that names a school', () => {
         }),
       },
     );
-    made.world.lists['e2'] = STUDIED.map((label) => ({ label, value: label, chosen: false }));
+    made.world.lists['e2'] = studied.map((label) => ({ label, value: label, chosen: false }));
     // Words typed into it do nothing: it has to be opened.
     made.world.refuses = ['e2'];
     made.world.beforeFill = () => {
@@ -194,6 +194,12 @@ describe('a list in a group that names a school', () => {
 
   it('is given what they studied at that one, whatever number the group has', async () => {
     const { fields } = await ran('Fjordside University');
+
+    expect(fields[1]?.value).toBe('Oceanography');
+  });
+
+  it('is given it where the list has nothing of the first one’s', async () => {
+    const { fields } = await ran('Fjordside University', ['Geology', 'Oceanography']);
 
     expect(fields[1]?.value).toBe('Oceanography');
   });
