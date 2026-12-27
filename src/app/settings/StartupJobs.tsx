@@ -194,8 +194,8 @@ export function StartupJobs({
         <Failure error={ERRORS.settingSaved} step="settings" className={styles['problem']} />
       )}
       <p className={styles['who']}>
-        With your key, it sees the countries you chose and the postings asked for, and nothing of
-        your profile.
+        With your key, Startup Jobs sees the countries you chose and the postings asked for, and
+        nothing of your profile.
       </p>
     </div>
   );
