@@ -249,9 +249,7 @@ describe('a person’s details asked for in another language', () => {
   it('count in a group only where it shows it’s about them, by a name or an email it asks for', () => {
     // Which of these is an employer, a school or something else isn't told by its name.
     for (const group of ['Aktuelle Position', 'Letzter Job', 'Dernier job', 'Sonstiges']) {
-      const form = ['Name', 'Ort', 'PLZ', 'Telefon', 'Lieu'].map((label) =>
-        field(label, { group }),
-      );
+      const form = ['Name', 'Nom', 'Ort', 'PLZ', 'Telefon'].map((label) => field(label, { group }));
       // "Name" is English too, and read there as it was.
       expect(form.map((each) => classify(each, form).topic)).toEqual([
         'full-name',
@@ -274,6 +272,12 @@ describe('a person’s details asked for in another language', () => {
         'city',
       ]);
     }
+    // With no group, there's nothing else for them to be about.
+    expect(['Ort', 'Nom', 'Telefon'].map((label) => classify(field(label)).topic)).toEqual([
+      'city',
+      'full-name',
+      'phone',
+    ]);
     // One half of a name in words that say so only beside the other shows nothing.
     const half = ['First', 'Ort'].map((label) => field(label, { group: 'Über dich' }));
     expect(half.map((each) => classify(each, half).topic)).toEqual(['unknown', 'unknown']);
@@ -295,6 +299,11 @@ describe('a person’s details asked for in another language', () => {
       const city = field('City', { group });
       expect([name, classify(city, [field(name, { group }), city]).topic]).toEqual([name, 'city']);
     }
+    const apprentice = ['Vorname', 'Ort'].map((label) => field(label, { group: 'Ausbildung' }));
+    expect(apprentice.map((each) => classify(each, apprentice).topic)).toEqual([
+      'first-name',
+      'city',
+    ]);
     const internship = ['Entreprise', 'Ville'].map((label) => field(label, { group }));
     expect(internship.map((each) => classify(each, internship).topic)).toEqual([
       'unknown',
