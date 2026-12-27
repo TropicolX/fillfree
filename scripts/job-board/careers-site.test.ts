@@ -224,32 +224,42 @@ describe('a page of a careers site', () => {
     expect((await read(next, { now: NOW + DAY, last })).jobs).toEqual(jobs);
   });
 
-  it('isn’t looked at once five of its kind were no job’s', async () => {
+  it('waits for the next time once five of its kind were no job’s', async () => {
     const posts = many(9, 'blog');
     const web = { ...WEB, [MAP]: pages(...posts, ENGINEER), ...all(posts, () => NO_JOB) };
     const { last, jobs, addresses } = await read(web);
-    expect(addresses.filter((address) => address.includes('/blog/'))).toHaveLength(5);
+    expect(addresses).toEqual([MAP, ...posts.slice(0, 5), ENGINEER]);
     expect(jobs).toEqual(['jobs/1-software-engineer']);
-    expect((await read(web, { now: NOW + DAY, last })).addresses).toEqual([MAP]);
+    const next = await read(web, { now: NOW + DAY, last });
+    expect(next.addresses).toEqual([MAP, ...posts.slice(5)]);
+    const third = await read(web, { now: NOW + 2 * DAY, last: next.last });
+    expect(third.addresses).toEqual([MAP]);
   });
 
   it('is looked at where those of its kind were jobs’ that closed, or gone', async () => {
     const some = many(20);
-    const title = (i: number) => `Software Engineer ${String(i)}`;
-    const closed = { validThrough: '2027-01-05' };
     const web = {
       [MAP]: pages(...some),
-      ...all(some, (i) =>
-        i < 6 ? { kind: 'gone' } : jobPage(title(i), i < 12 ? closed : undefined),
-      ),
+      ...all(some, (i) => {
+        // One that's gone can lead to another page, or to itself with a slash at its end.
+        if (i < 6) return { ...NO_JOB, from: `${SITE}/search` };
+        if (i < 7) return { ...jobPage('Software Engineer'), from: `${some[i] ?? ''}/` };
+        const closed = i < 13 && { validThrough: '2027-01-05' };
+        return jobPage(`Software Engineer ${String(i)}`, { ...closed });
+      }),
     };
-    const { last, jobs } = await read(web);
-    expect(jobs).toHaveLength(8);
-    // The next time too, when none of those is read again.
-    const none = { ...last, jobs: {} };
-    expect((await read(web, { now: NOW + DAY, last: none })).jobs).toHaveLength(8);
-    const gone = await read({ [MAP]: pages(...some.slice(0, 6)) });
-    expect((await read(web, { now: NOW + DAY, last: gone.last })).jobs).toHaveLength(8);
+    const { last, jobs, asked } = await read(web);
+    expect([asked.length, jobs.length]).toEqual([21, 8]);
+    expect(Object.values(last.others).filter(({ gone }) => gone)).toHaveLength(6);
+  });
+
+  it('counts as none of its kind where it only led to itself, written otherwise', async () => {
+    const some = many(9);
+    const web = {
+      [MAP]: pages(...some),
+      ...all(some, (i) => ({ ...NO_JOB, from: `${some[i] ?? ''}/` })),
+    };
+    expect((await read(web)).addresses).toHaveLength(6);
   });
 
   it('is looked at where one of its kind was a job’s, whatever the others were', async () => {
@@ -260,13 +270,11 @@ describe('a page of a careers site', () => {
     };
     const { last, addresses } = await read(web);
     expect(addresses).toHaveLength(10);
-    // The next time too, when that one isn't read again.
-    const added = `${SITE}/jobs/10-software-engineer`;
-    const next = { ...web, [MAP]: pages(...some, added) };
-    expect((await read(next, { now: NOW + DAY, last })).addresses).toEqual([MAP, added]);
-    const closed = { ...web, [some[2] ?? '']: jobPage('Cook') };
-    const { last: other } = await read(closed);
-    expect((await read(next, { now: NOW + DAY, last: other })).addresses).toEqual([MAP, added]);
+    // The next time too, though that one isn't listed any more.
+    const added = many(17).slice(9);
+    const later = { [MAP]: pages(...added), ...all(added, () => NO_JOB) };
+    const next = await read(later, { now: NOW + DAY, last });
+    expect(next.addresses).toEqual([MAP, ...added]);
   });
 });
 

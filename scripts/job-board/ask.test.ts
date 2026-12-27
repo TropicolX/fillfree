@@ -67,13 +67,13 @@ describe('boardAsker', () => {
     );
   });
 
-  it('says where a file came from, where asking for it led to another address', async () => {
+  it.each(['file', 'page'] as const)('says where a %s came from, where it led', async (what) => {
     const moved = 'https://careers.northwind.example/robots.txt';
     const from = (url: string) => () =>
       Object.defineProperty(new Response('User-agent: *'), 'url', { value: url });
     const { send } = host(from(moved), from(at('there')));
     const ask = boardAsker(send);
-    const answers = Promise.all([ask(at('gone'), 'file'), ask(at('there'), 'file')]);
+    const answers = Promise.all([ask(at('gone'), what), ask(at('there'), what)]);
     await vi.runAllTimersAsync();
     const answered = { kind: 'answered', data: 'User-agent: *' };
     expect(await answers).toEqual([{ ...answered, from: moved }, answered]);

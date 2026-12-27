@@ -27,7 +27,7 @@ const LONGEST = 20 * 60 * 1000;
 const JOB_LASTS = 14 * DAY;
 /** How long before a page with no job to keep is looked at again, or one that refuses is let go. */
 const OTHER_LASTS = 30 * DAY;
-/** How many pages of one kind are tried before none of that kind is taken for a job's. */
+/** How many pages of one kind are tried in a run, where none is a job's, before the rest wait. */
 const ENOUGH_OTHERS = 5;
 /** How many of its pages in a row can be refused before a site is left for the run. */
 const ENOUGH_REFUSED = 3;
@@ -49,8 +49,8 @@ interface Kept {
 interface Other {
   /** When that was. */
   seenAt: number;
-  /** What it was: no job's at all, a job's that isn't kept, or gone. */
-  was: 'no job' | 'a job' | 'gone';
+  /** Whether it was gone. */
+  gone?: true;
   /** The job it says the same as, by its name, where it's another page of one. */
   of?: string;
 }
@@ -127,7 +127,7 @@ function keptFrom(
   return { company, job, ...(until !== undefined && { until }) };
 }
 
-/** Which kinds of a site's pages have been a job's, by how their addresses are written. */
+/** Which kinds of a site's pages are jobs', by how their addresses are written. */
 class Kinds {
   #jobs = new Set<string>();
   #others = new Map<string, number>();
@@ -227,11 +227,12 @@ export async function readSite(
   const list = await listOf(site, rules, ask, began + LONGEST / 2);
   if ('why' in list) return list;
   const wasThere = (name: string) =>
-    Object.hasOwn(last.jobs, name) || (last.others[name]?.was ?? 'gone') !== 'gone';
+    Object.hasOwn(last.jobs, name) ||
+    (Object.hasOwn(last.others, name) && last.others[name]?.gone !== true);
   /** A page that's gone can still be listed, beside the same job's in another language. */
   const isGone = (address: string) => {
     const other = last.others[nameIn(address)];
-    return other?.was === 'gone' && now - other.seenAt < OTHER_LASTS;
+    return other?.gone === true && now - other.seenAt < OTHER_LASTS;
   };
   const there = list.pages.filter((address) => !isGone(address));
   const pages = softwareAmong(there, wasThere);
@@ -241,11 +242,7 @@ export async function readSite(
   const mayStay = (name: string) => listed.has(name) || (!list.whole && rules.mayAsk(at(name)));
   const known = new Known(last, mayStay, now);
   const kinds = new Kinds();
-  for (const name of known.jobs.keys()) kinds.isJob(at(name));
-  for (const [name, { was }] of known.others) {
-    if (was === 'a job') kinds.isJob(at(name));
-    else if (was === 'no job') kinds.isOther(at(name));
-  }
+  for (const name of Object.keys(last.jobs)) kinds.isJob(at(name));
 
   const readAt = (address: string) => known.jobs.get(nameIn(address))?.readAt ?? 0;
   const refusedAt = (address: string) => known.refused.get(nameIn(address)) ?? 0;
@@ -278,21 +275,23 @@ export async function readSite(
     refused = 0;
     known.refused.delete(name);
     if (answer.kind !== 'answered') {
-      known.setAside(name, { seenAt: now, was: 'gone' });
+      known.setAside(name, { seenAt: now, gone: true });
       continue;
     }
 
     const said = jobOnPage(String(answer.data));
     if (said === undefined) {
-      kinds.isOther(address);
-      known.setAside(name, { seenAt: now, was: 'no job' });
+      // A closed job's can lead to the site's search page, and not say that it's gone.
+      const isGone = answer.from !== undefined && shapeOf(answer.from) !== shapeOf(address);
+      if (!isGone) kinds.isOther(address);
+      known.setAside(name, { seenAt: now, ...(isGone && { gone: true }) });
       continue;
     }
     kinds.isJob(address);
     const kept = keptFrom(said, name, now);
     const of = kept && known.sameAs(name, kept.job);
     if (kept === undefined || of !== undefined) {
-      known.setAside(name, { seenAt: now, was: 'a job', ...(of !== undefined && { of }) });
+      known.setAside(name, { seenAt: now, ...(of !== undefined && { of }) });
       continue;
     }
     const foundAt = known.jobs.get(name)?.job.foundAt ?? now;

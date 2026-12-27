@@ -10,7 +10,7 @@ import { heldIn } from '../../src/boards/lookup';
 
 /** What came of asking: a list's data, a page's or a file's text, or where an address leads. */
 export type Answer =
-  /** `from` is the address a file came from, where asking for it led to another. */
+  /** `from` is the address a file or a page came from, where asking for it led to another. */
   | { kind: 'answered'; data: unknown; from?: string }
   /** The board has no such employer, or no longer. */
   | { kind: 'gone' }
@@ -210,12 +210,10 @@ async function once(address: string, what: Asked, send: typeof fetch): Promise<T
     if (lead !== null) return { kind: 'answered', data: new URL(lead, address).href };
     if (answer.ok) {
       if (isAnothers(address, answer.url)) return { kind: 'gone' };
-      if (what === 'file') {
-        const led = answer.url !== '' && answer.url !== new URL(address).href;
-        return { kind: 'answered', data: await textOf(answer), ...(led && { from: answer.url }) };
-      }
-      const data = await (what === 'list' ? heldIn(answer) : answer.text());
-      return { kind: 'answered', data };
+      if (what === 'list') return { kind: 'answered', data: await heldIn(answer) };
+      const data = await (what === 'file' ? textOf(answer) : answer.text());
+      const led = answer.url !== '' && answer.url !== new URL(address).href;
+      return { kind: 'answered', data, ...(led && { from: answer.url }) };
     }
     if (answer.status === 404 || answer.status === 410) return { kind: 'gone' };
     const why = `HTTP ${String(answer.status)}`;
