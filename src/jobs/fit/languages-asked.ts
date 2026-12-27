@@ -11,20 +11,29 @@ import { languageNamed, LANGUAGES } from './words';
 const FLUENT =
   /\b(fluen(t|cy)|native|bilingual|proficien(t|cy)|business[- ]level|professional working|speak|speaking|written and spoken|spoken and written)\b/i;
 
-/** "Plus" as what a language is, "a strong plus", and not as another "and": "German plus English". */
-const PLUS = '(?:an? (?:[\\w-]+ )?plus|(?:is|are) plus|plus(?=\\s*(?:$|[.,;!)]))|pluses)';
+/** The end of what's said of something: nothing after it but the end of a line, or of a clause. */
+const LAST = '(?=\\s*(?:$|[.,;!)]))';
+/**
+ * What a language can be to someone, as a word for it that others use too: "a strong plus", and not
+ * "German plus English"; "an asset", and not "asset management".
+ */
+const A_PLUS = `(?:(?:an?|of) (?:[\\w-]+ )?|(?:is|are) )(?:plus|asset|bonus|merit|advantage|benefit)(?! [a-z]*(?:manage|class|scheme|claim))|(?:plus|asset|bonus|merit|advantage|benefit)${LAST}|pluses|bonus points`;
 
 /** What's said of a language someone needn't have. */
 const LIKED = new RegExp(
   `\\b(?:${[
-    PLUS,
-    'bonus|asset|merit|meritorious|advantage(?:s|ous)?|benefit|beneficial|useful|helpful',
-    'preferred|preferabl[ey]|preference|ideally|desir(?:ed|able)|appreciated|valued|welcome',
+    A_PLUS,
+    'meritorious|advantages|advantageous',
+    `(?:is|are|be|highly|very|also|most) (?:beneficial|useful|helpful|appreciated|valued|welcome)|(?:beneficial|useful|helpful|appreciated|valued|welcome)${LAST}`,
+    'preferred|preferabl[ey]|preference|ideally|desir(?:ed|able)',
     '(?<!not )optional|(?:nice|good) to have|would be (?:great|good|nice)',
     "(?:not(?! (?:only|just))|\\w+n[’']t) (?:\\w+ )?(?:be )?(?:an? )?(?:\\w+ )?(?:required?|requirement|necessary|needed|need|essential|mandatory|must)",
   ].join('|')})\\b`,
   'i',
 );
+/** A sentence that opens by saying it of all that follows: "Ideally, you speak German". */
+const OPENS_LIKED =
+  /(?:^|[.;!?•|]\s)\s*(?:ideally|preferably|desirable|preferred|optional|(?:nice|good) to have|(?:a )?(?:plus|bonus))\s*[,:][^.;!?•|]*$/i;
 
 const NAMES = LANGUAGES.join('|');
 const NAMED = new RegExp(`\\b(?:${NAMES})\\b`, 'g');
@@ -50,7 +59,7 @@ const SUCH_AS = /\b(?:e\.g|such as|including|particularly|especially|one of)\b[^
 /** A bracket after "another language", say, with some of them in it. */
 const LANGUAGE_IN_BRACKETS = /\blanguages? \([^()]*$/i;
 /** What a comma or a dash can come before and still say it of the clause: "German, a plus". */
-const SAYS_OF_IT = `(?:[\\w-]+ )?${PLUS}|(?:an? )?(?:\\w+ )?(?:asset|bonus|advantage|nice to have|optional|not required)\\b`;
+const SAYS_OF_IT = `(?:[\\w-]+ )?(?:${A_PLUS})|(?:\\w+ )?(?:nice to have|optional|not required)\\b`;
 /**
  * Where one clause of a line ends, its lists and what's in its brackets left out. Not at a comma or
  * a dash before no more than what it says of the clause, unless that begins with a language of its
@@ -63,6 +72,8 @@ const ENDS = new RegExp(
     `(?:,|\\s[-–—])\\s+(?!(?!(?:${NAMES})\\b)(?:${SAYS_OF_IT}))`,
     '\\s(?:but|while|whereas)\\s',
     '\\sand (?=(?:preferably|ideally)\\b)',
+    // Past what's said of one, "and" goes on to another: "German is a must and English a plus".
+    '(?<=\\b(?:required|essential|mandatory|necessary|needed|must|plus|asset|bonus|advantage|preferred|desirable|optional)) and\\s',
   ].join('|'),
   'g',
 );
@@ -95,7 +106,7 @@ const listsBlank = (text: string): string =>
 
 /** Whether the clause a place is in says it's only liked. */
 const liked = (text: string, at: number): boolean =>
-  LIKED.test(clauseAt(listsBlank(text), at).words);
+  OPENS_LIKED.test(text.slice(0, at)) || LIKED.test(clauseAt(listsBlank(text), at).words);
 
 /** Whether a language named at a place in a text is needed, `before` being what leads up to it. */
 function needed(text: string, at: number, before: string): boolean {
