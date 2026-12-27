@@ -104,6 +104,29 @@ const form = [
 ];
 
 describe('planning a form', () => {
+  it('fills a form in another language, telling half a name by the other half beside it', () => {
+    const german = [
+      field('Vorname'),
+      field('Name'),
+      field('E-Mail', { kind: 'email' }),
+      field('Telefon'),
+      field('Wohnort'),
+      field('Lebenslauf', { kind: 'file' }),
+      field('Verfügbar ab'),
+      field('Gehaltsvorstellung'),
+    ];
+    expect(outcomes(plan(german, answers()))).toEqual({
+      Vorname: 'code: Linnea',
+      Name: 'code: Haverkamp',
+      'E-Mail': 'code: linnea.h@example.com',
+      Telefon: 'code: +46 70 123 45 67',
+      Wohnort: 'code: Ystad',
+      Lebenslauf: 'upload',
+      'Verfügbar ab': 'person (never-guessed)',
+      Gehaltsvorstellung: 'person (never-guessed)',
+    });
+  });
+
   it('fills what the profile and saved answers say, and leaves only the open questions to a model', () => {
     const steps = plan(form, answers());
     expect(outcomes(steps)).toEqual({

@@ -223,6 +223,15 @@ const WORDINGS: readonly SetQuestion[] = [
   ),
   // "Important" isn't "import", and a resume asked for plainly is still the resume.
   ...of('file', 'resume', 'Important: attach your resume', 'Resume (PDF preferred)'),
+  // A job's own words beside it, near those a site says it reads a file with in other languages.
+  ...of(
+    'file',
+    'resume',
+    'Resume/CV for Data Analyst',
+    'Resume: Automation Engineer',
+    'Resume: Compilation Engineer',
+    'Attach your resume. An automatic confirmation follows.',
+  ),
 
   // What's never guessed (SPEC 2.4): a saved answer, or the person.
   ...of(

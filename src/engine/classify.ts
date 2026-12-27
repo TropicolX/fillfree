@@ -4,6 +4,14 @@ import { languageOf } from '../questions/language';
 import { askedFor, asksElse } from './asks-for';
 import { fileAsked } from './file-asked';
 import { NEVER_GUESSED_WORDINGS } from './never-guessed-languages';
+import {
+  asksEmail,
+  DETAILS_ELSEWHERE,
+  isAboutThem,
+  isEntryElsewhere,
+  nameAsked,
+  SOMEONE_ELSEWHERE,
+} from './profile-languages';
 import { yearsAsked } from './years';
 
 /**
@@ -578,6 +586,22 @@ const YEARS_KINDS: ReadonlySet<FieldKind> = new Set([
   'switch',
 ]);
 
+/** What a job or a school has of its own as well as the person. */
+const AN_ENTRY_HAS: ReadonlySet<ProfileTopic> = new Set([
+  'full-name',
+  'first-name',
+  'last-name',
+  'email',
+  'phone',
+  'website',
+  'location',
+  'city',
+  'region',
+  'country',
+  'postal-code',
+  'address',
+]);
+
 /** What a field's own type says it takes, when its words don't say. */
 const KIND_TOPICS: Partial<Record<FieldKind, ProfileTopic>> = { email: 'email', tel: 'phone' };
 
@@ -611,17 +635,17 @@ const SOMEONE_ELSE =
  * What a field asks for. The never-guessed questions are checked first, by what the field and its
  * group ask, then by the page's autocomplete token. A field about someone else is never the
  * person's. Then the page's token for anything else; a file is the resume or the cover letter only
- * when it says so, and never one the site asks for to fill its own form from; then the profile fields, by what they ask or else by their type, in a field of
- * a kind that takes one; then an open question; else unknown. Reading too much as never guessed is
- * the safe side: it only means the person is asked.
+ * when it says so, and never one the site asks for to fill its own form from; then the profile
+ * fields, by what they ask or else by their type, in a field of a kind that takes one; then an open
+ * question; else unknown. Reading too much as never guessed is the safe side: it only means the
+ * person is asked. `form` is the fields it's among, as half of a name can say so only beside the
+ * other ("First", "Last").
  */
-export function classify(field: Field): Classification {
-  // Its words, less a colon or a mark after them: "Name:" asks for the name.
-  const asked = field.label
-    .toLowerCase()
-    .trim()
-    .replace(/[\s:*]+$/, '');
-  const topic = topicOf(field, asked, `${asked} ${field.group.toLowerCase()}`);
+export function classify(field: Field, form: readonly Field[] = []): Classification {
+  const asked = wordsOf(field);
+  // A name's other half is asked in the same group: someone else's name has one of its own.
+  const beside = form.filter(({ group }) => group === field.group).map(wordsOf);
+  const topic = topicOf(field, asked, `${asked} ${field.group.toLowerCase()}`, beside);
   return { topic, neverGuessed: isNeverGuessed(topic) };
 }
 
@@ -640,7 +664,14 @@ function profileAsked(asked: string): ProfileTopic | undefined {
   return topic !== undefined && asksElse(topic, asked) ? undefined : topic;
 }
 
-function topicOf(field: Field, asked: string, context: string): Topic {
+/** What a field asks, less a colon or a mark after it: "Name:" asks for the name. */
+const wordsOf = ({ label }: Field) =>
+  label
+    .toLowerCase()
+    .trim()
+    .replace(/[\s:*]+$/, '');
+
+function topicOf(field: Field, asked: string, context: string, labels: readonly string[]): Topic {
   if (asksWorkWithout(asked)) return 'work-authorization';
   const never = askedIn(NEVER_GUESSED_ASKED, context) ?? askedIn(NEVER_GUESSED_ELSEWHERE, context);
   if (never !== undefined) return never;
@@ -648,7 +679,9 @@ function topicOf(field: Field, asked: string, context: string): Topic {
   if (token !== undefined && isNeverGuessed(token)) return token;
   // Before someone else's: its options can name a referral.
   if (asksHowHeard(asked)) return 'how-heard';
-  if (SOMEONE_ELSE.test(context)) return isOpen(field, asked) ? 'question' : 'unknown';
+  if (SOMEONE_ELSE.test(context) || SOMEONE_ELSEWHERE.test(context)) {
+    return isOpen(field, asked) ? 'question' : 'unknown';
+  }
   if (token !== undefined) return token;
   if (field.kind === 'file') {
     // By its own label where that says which file, else by its group's question: a file input's
@@ -677,9 +710,19 @@ function topicOf(field: Field, asked: string, context: string): Topic {
   if (PROFILE_KINDS.has(field.kind) && DIAL_CODE.test(asked)) return 'phone-code';
   // Only the profile is ruled out: "tell us about your previous experience" is still a question.
   if (PROFILE_KINDS.has(field.kind) && !NOT_THE_VALUE.test(asked)) {
-    const byWords = NOT_ASKING_FOR.test(asked) ? undefined : profileAsked(asked);
+    const group = field.group.trim().toLowerCase();
+    // Another language's words count where the group shows it's about them.
+    const elsewhere = isAboutThem(group, labels);
+    const byWords = NOT_ASKING_FOR.test(asked)
+      ? undefined
+      : ((elsewhere ? nameAsked(asked, labels) : undefined) ??
+        profileAsked(asked) ??
+        (asksEmail(asked) ? 'email' : undefined) ??
+        (elsewhere ? askedIn(DETAILS_ELSEWHERE, asked) : undefined));
     const profile = byWords ?? KIND_TOPICS[field.kind];
-    if (profile !== undefined) return profile;
+    // In a past job's group or a school's, a name, a town or a phone is that job's.
+    const its = isEntryElsewhere(group, labels);
+    if (profile !== undefined && !(its && AN_ENTRY_HAS.has(profile))) return profile;
   }
   return isOpen(field, asked) ? 'question' : 'unknown';
 }
