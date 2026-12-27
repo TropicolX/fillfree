@@ -266,10 +266,11 @@ function placed<T>(
     others = others.filter((number) => number !== next.number);
   }
   for (const number of others) {
-    const near = [...left].find(([, entry]) =>
-      said(number, entry).some((each) => each !== 'other'),
+    const near = [...left].flatMap(([index, entry]) =>
+      said(number, entry).some((each) => each !== 'other') ? [index] : [],
     );
-    const taken = near?.[0] ?? (left.has(number - 1) ? number - 1 : [...left.keys()][0]);
+    const could = near.length > 0 ? near : [...left.keys()];
+    const taken = could.includes(number - 1) ? number - 1 : could[0];
     if (taken !== undefined) left.delete(taken);
   }
   // Every number to the last one counts, though a page may not show the group of each.

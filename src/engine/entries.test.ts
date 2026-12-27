@@ -622,6 +622,35 @@ describe('a group that names a job or a school already', () => {
     ).toEqual(['Work Experience 1 / Job Title: code: Harbour Pilot']);
   });
 
+  it('gives one it can’t place its number’s entry of those it’s like, so the one before has its own', () => {
+    const there: Answers = {
+      ...answers,
+      profile: Profile.parse({
+        ...profile,
+        experience: ['Harbour Pilot', 'Deckhand', 'Purser'].map((title, index) => ({
+          id: `x${String(index)}`,
+          title,
+          company: index === 2 ? 'Kelpline' : 'Ystad Ferries',
+          start: '2017',
+        })),
+      }),
+    };
+    const other = (group: string) => [
+      field('Job Title', group, { value: 'Senior Deckhand' }),
+      field('Company', group, { value: 'Ystad Ferries' }),
+    ];
+
+    expect(toDo([field('Job Title', JOB), ...other(NEXT)], there)).toEqual([
+      'Work Experience 1 / Job Title: code: Harbour Pilot',
+    ]);
+    // Its number’s is at another company: it’s one of the two at this one.
+    const last = other('Work Experience 3');
+    expect(toDo([field('Job Title', JOB), field('Job Title', NEXT), ...last], there)).toEqual([
+      'Work Experience 1 / Job Title: code: Deckhand',
+      'Work Experience 2 / Job Title: code: Purser',
+    ]);
+  });
+
   it('adds the next school past a numbered one, which asks for a school in the same words', () => {
     const two = schooled(
       { institution: 'Saltmarsh University' },
