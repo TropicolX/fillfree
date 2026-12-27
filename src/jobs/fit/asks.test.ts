@@ -217,6 +217,35 @@ describe('what a posting asks for', () => {
     expect(asks).not.toHaveProperty('degree');
   });
 
+  it('reads what it asks from a part over both what’s needed and what’s liked', () => {
+    const lines = ['5+ years at sea', 'A bachelor’s degree', 'Fluent German and English'];
+    const under = (heading: string) => {
+      const asks = asksOf(JOB, [part('The job', 'Route planning'), part(heading, ...lines)]);
+      return [asks?.years, asks?.degree, asks?.languages];
+    };
+    const asked = [5, 'bachelor', ['German']];
+    const nothing = [undefined, undefined, []];
+    for (const heading of [
+      'Required and Preferred Qualifications',
+      'Required/Preferred Work Experience',
+      'Minimum & preferred qualifications',
+      'Requirements and nice to haves',
+      'Must haves and nice to haves',
+      'Essential skills and preferred attributes',
+    ]) {
+      expect(under(heading), heading).toEqual(asked);
+    }
+    for (const heading of [
+      'Preferred qualifications',
+      'Preferred requirements',
+      'Preferred qualifications/requirements',
+      'Nice to have (not required)',
+      'Some nice to have requirements',
+    ]) {
+      expect(under(heading), heading).toEqual(nothing);
+    }
+  });
+
   it('asks for the language it’s written in, whatever part says most of it, and only once', () => {
     const intro =
       'Wir sind ein kleines Team am Hafen und planen mit den Lotsen die Routen der Fähren.';
