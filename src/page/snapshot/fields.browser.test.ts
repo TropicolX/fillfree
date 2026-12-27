@@ -804,6 +804,33 @@ describe('reading a form as fields', () => {
     ]);
   });
 
+  it('reads a site’s radio buttons drawn around the browser’s own as one question', () => {
+    // As Workable draws a yes or no: the browser's own can't be reached, and says nothing.
+    const option = (value: string, words: string, chosen: boolean) => `
+      <div role="radio" aria-labelledby="q w-${value}" aria-checked="${String(chosen)}" aria-required="true" tabindex="0">
+        <label><input type="radio" name="q1" value="${value}" aria-hidden="true" tabindex="-1" style="opacity: 0">
+          <span id="w-${value}">${words}</span></label>
+      </div>`;
+    const root = page(`
+      <span id="q">Will you need sponsorship?</span>
+      <fieldset role="radiogroup" aria-labelledby="q">
+        ${option('true', 'YES', false)}${option('false', 'NO', true)}
+      </fieldset>`);
+
+    expect(snapshotOf(root, new ElementIds())).toMatchObject([
+      {
+        kind: 'choice',
+        label: 'Will you need sponsorship?',
+        required: true,
+        value: 'NO',
+        options: [
+          { label: 'YES', chosen: false },
+          { label: 'NO', chosen: true },
+        ],
+      },
+    ]);
+  });
+
   it('reads custom controls by their roles and states', () => {
     const root = page(`
       <p id="notice-q">Notice period</p>

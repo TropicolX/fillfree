@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Harbour Pilot - Practice Studio - Application</title>
+    <!--
+      A stand-in for an application page at apply.workable.com, written from scratch for fillfree's
+      tests. It has the real page's skeleton: each field named by its aria-labelledby, with its star
+      in words before that; a yes or no as a fieldset with the radiogroup role, no legend, and its
+      question outside it; each answer a box with the radio role, named by the question and its own
+      word, drawn around the browser's own radio button, which no one can see or reach; and that
+      button is what takes a press, one on the box around it changing nothing. The employer, the
+      job, the words and the styles are made up. Tests serve it under the real hostname; nothing
+      reaches the real site.
+    -->
+    <style>
+      body {
+        max-width: 640px;
+        margin: 32px auto 120px;
+        padding: 0 16px;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+      }
+      form > div {
+        margin: 24px 0;
+      }
+      fieldset {
+        display: flex;
+        gap: 12px;
+        margin: 8px 0 0;
+        padding: 0;
+        border: 0;
+      }
+      input:not([type='radio'], [type='file']),
+      button {
+        display: block;
+        box-sizing: border-box;
+        min-height: 44px;
+        padding: 8px 12px;
+        border: 1px solid #55585e;
+        border-radius: 4px;
+        font: inherit;
+      }
+      [role='radio'] {
+        position: relative;
+      }
+      [role='radio'] label {
+        display: block;
+        padding: 10px 16px;
+        border: 1px solid #55585e;
+        border-radius: 4px;
+      }
+      [role='radio'][aria-checked='true'] label {
+        color: #fff;
+        background: #1c3f8f;
+      }
+      [role='radio'] input {
+        position: absolute;
+        opacity: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Harbour Pilot</h1>
+    <form data-ui="application-form" novalidate>
+      <div>
+        <label>
+          <span
+            ><strong>*</strong><span id="firstname_label"><strong>First name</strong></span></span
+          >
+          <input id="firstname" name="firstname" aria-labelledby="firstname_label" required />
+        </label>
+      </div>
+      <div>
+        <label>
+          <span
+            ><strong>*</strong><span id="lastname_label"><strong>Last name</strong></span></span
+          >
+          <input id="lastname" name="lastname" aria-labelledby="lastname_label" required />
+        </label>
+      </div>
+      <div>
+        <label>
+          <span
+            ><strong>*</strong><span id="email_label"><strong>Email</strong></span></span
+          >
+          <input id="email" name="email" type="email" aria-labelledby="email_label" required />
+        </label>
+      </div>
+      <button type="submit">Submit application</button>
+    </form>
+    <script>
+      const form = document.querySelector('form');
+      window.practiceStudio = { submissions: 0, state: {} };
+
+      // Each yes or no as the real page's script draws it.
+      const asked = { QA_1: 'Are you willing to relocate?', QA_2: 'Do you hold a boat licence?' };
+      for (const [name, question] of Object.entries(asked)) {
+        const answer = (value, word) => `
+          <div role="radio" id="wrapper_${name}_${value}" data-ui="option" aria-checked="false"
+            aria-labelledby="${name}_label radio_label_${name}_${value}" aria-required="true"
+            tabindex="0">
+            <label>
+              <input type="radio" name="${name}" value="${value}" aria-hidden="true" tabindex="-1"
+                aria-required="true" required />
+              <span id="radio_label_${name}_${value}">${word}</span>
+            </label>
+          </div>`;
+        const block = document.createElement('div');
+        block.innerHTML = `
+          <span><strong>*</strong><span id="${name}_label"><strong>${question}</strong></span></span>
+          <div>
+            <fieldset role="radiogroup" data-ui="${name}" aria-labelledby="${name}_label">
+              ${answer('true', 'YES')}${answer('false', 'NO')}
+            </fieldset>
+          </div>`;
+        form.lastElementChild.before(block);
+      }
+
+      form.addEventListener('input', ({ target }) => {
+        window.practiceStudio.state[target.name] = target.value;
+      });
+      form.addEventListener('change', ({ target }) => {
+        if (target.type !== 'radio') return;
+        const chosen = target.closest('[role="radio"]');
+        for (const each of chosen.parentElement.querySelectorAll('[role="radio"]')) {
+          each.setAttribute('aria-checked', String(each === chosen));
+        }
+      });
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        window.practiceStudio.submissions += 1;
+      });
+    </script>
+  </body>
+</html>

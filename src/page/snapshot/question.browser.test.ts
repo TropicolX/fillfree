@@ -201,6 +201,52 @@ describe('reading what a control asks', () => {
     });
   });
 
+  it('reads the question of a fieldset with no legend from the label it’s given, drawn before its aria-label', () => {
+    const root = page(`
+      <p id="sponsor-q">Will you need sponsorship?</p>
+      <fieldset aria-labelledby="sponsor-q" aria-label="Sponsorship">
+        <label><input type="radio" name="sponsor" value="yes"> Yes</label>
+      </fieldset>
+      <fieldset aria-label="Notice period">
+        <label><input type="radio" name="notice" value="none"> None</label>
+      </fieldset>
+      <fieldset aria-labelledby="sponsor-q">
+        <legend>Which harbour?</legend>
+        <label><input type="radio" name="harbour" value="north"> North</label>
+      </fieldset>`);
+
+    expect(questionOf(control(root, '[value=yes]')).group).toBe('Will you need sponsorship?');
+    expect(questionOf(control(root, '[value=none]')).group).toBe('Notice period');
+    expect(questionOf(control(root, '[value=north]')).group).toBe('Which harbour?');
+  });
+
+  it('reads a choice by its own words where it’s named by its group’s question too', () => {
+    const root = page(`
+      <p id="q">Will you need sponsorship?</p>
+      <div role="radiogroup" aria-labelledby="q">
+        <div role="radio" id="site" aria-labelledby="q w1"><span id="w1">YES</span></div>
+        <label><input type="radio" aria-labelledby="q w2"><span id="w2">NO</span></label>
+        <div role="radio" id="unnamed" aria-labelledby="q">Maybe</div>
+      </div>
+      <fieldset aria-labelledby="q">
+        <label><input type="checkbox" aria-labelledby="w3 q"><span id="w3">I’m not sure</span></label>
+        <input type="text" aria-labelledby="q w4"><span id="w4">Tell us more</span>
+      </fieldset>`);
+
+    expect(questionOf(control(root, '#site'))).toEqual({
+      label: 'YES',
+      group: 'Will you need sponsorship?',
+      hint: '',
+    });
+    expect(questionOf(control(root, '[type=radio]')).label).toBe('NO');
+    expect(questionOf(control(root, '[type=checkbox]')).label).toBe('I’m not sure');
+    // One named by the question alone has no other name, and a box to write in keeps all of its.
+    expect(questionOf(control(root, '#unnamed')).label).toBe('Will you need sponsorship?');
+    expect(questionOf(control(root, '[type=text]')).label).toBe(
+      'Will you need sponsorship? Tell us more',
+    );
+  });
+
   it('takes a label that names no control for the question of the control after it, over a placeholder', () => {
     // As Ashby writes a typeahead: a label whose `for` is an id nothing has, a line about it,
     // then the box, which has no name of its own but the words it shows while empty.

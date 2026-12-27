@@ -308,6 +308,84 @@ describe('answering a yes or no asked as two buttons', () => {
   });
 });
 
+describe('a question asked with a site’s own radio buttons', () => {
+  /** A yes or no as Workable draws it: a press reaches the browser's own radio button or nothing. */
+  function drawnAround({ deaf = false, says = 'aria-checked', disabled = '' } = {}) {
+    const root = page(`
+      <span id="q">Will you need sponsorship?</span>
+      <fieldset role="radiogroup" aria-labelledby="q">
+        ${['Yes', 'No']
+          .map(
+            (words) => `
+              <div role="radio" aria-labelledby="q w-${words}" ${says}="false">
+                <label><input type="radio" name="q1" aria-hidden="true" ${disabled}>
+                  <span id="w-${words}">${words}</span></label>
+              </div>`,
+          )
+          .join('')}
+      </fieldset>`);
+    const radios = [...root.querySelectorAll('[role="radio"]')];
+    for (const radio of radios) {
+      radio.querySelector('input')?.addEventListener('change', () => {
+        if (deaf) return;
+        for (const each of radios) each.setAttribute(says, String(each === radio));
+      });
+    }
+    const { ids, field } = read(root);
+    const asked = field('Will you need sponsorship?');
+    const no = asked.options.find((each) => each.label === 'No');
+    if (no === undefined) throw new Error('no choice "No"');
+    return {
+      press: () => fill(asked, { kind: 'option', option: no, sure: true }, ids),
+      said: () => radios.map((radio) => radio.getAttribute(says)),
+    };
+  }
+
+  it('is answered through the browser’s own inside it, which is what takes the press', async () => {
+    const { press, said } = drawnAround();
+
+    expect(await press()).toEqual({ done: true, value: 'No' });
+    expect(said()).toEqual(['false', 'true']);
+  });
+
+  it('isn’t answered where the button never says it’s chosen', async () => {
+    expect(await drawnAround({ deaf: true }).press()).toEqual({ done: false, why: 'refused' });
+  });
+
+  it('is taken as answered where a button never says either way', async () => {
+    const { press } = drawnAround({ deaf: true, says: 'data-on' });
+
+    expect(await press()).toEqual({ done: true, value: 'No' });
+  });
+
+  it('is locked where the browser’s own is', async () => {
+    expect(await drawnAround({ disabled: 'disabled' }).press()).toEqual({
+      done: false,
+      why: 'locked',
+    });
+  });
+
+  it('is answered by a press on the button itself where there’s none inside it', async () => {
+    const root = page(`
+      <p id="q">Notice period</p>
+      <div role="radiogroup" aria-labelledby="q"><div role="radio" aria-checked="false">None</div></div>`);
+    const radio = root.querySelector('[role="radio"]');
+    radio?.addEventListener('click', () => {
+      setTimeout(() => {
+        radio.setAttribute('aria-checked', 'true');
+      }, 60);
+    });
+    const { ids, field } = read(root);
+    const [none] = field('Notice period').options;
+    if (none === undefined) throw new Error('no option');
+
+    expect(
+      await fill(field('Notice period'), { kind: 'option', option: none, sure: true }, ids),
+    ).toEqual({ done: true, value: 'None' });
+    expect(radio?.getAttribute('aria-checked')).toBe('true');
+  });
+});
+
 describe('attaching a file', () => {
   const BYTES = new Uint8Array([37, 80, 68, 70, 0, 255, 128, 10]);
   const resume = (name = 'linnea-haverkamp.pdf', type = 'application/pdf') =>
