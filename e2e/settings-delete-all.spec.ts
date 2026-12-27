@@ -10,12 +10,13 @@ import { markEveryStore, readStore, recordCounts } from './storage';
 
 /**
  * The alarms fillfree sets, as `src/background/` names them (`FEED_ALARM`, `BOARD_ALARM`,
- * `CALENDARS_ALARM`, `QUEUE_ALARM`, `RESUME_ALARM`, `REMINDER_ALARM`). Written out: those modules
- * reach the UI's style sheets, which this folder's type check doesn't read. A name changed there
- * fails this test rather than drift.
+ * `STARTUP_JOBS_ALARM`, `CALENDARS_ALARM`, `QUEUE_ALARM`, `RESUME_ALARM`, `REMINDER_ALARM`).
+ * Written out: those modules reach the UI's style sheets, which this folder's type check doesn't
+ * read. A name changed there fails this test rather than drift.
  */
 const FEED_ALARM = 'feed-refresh';
 const BOARD_ALARM = 'board-refresh';
+const STARTUP_JOBS_ALARM = 'startup-jobs';
 const CALENDARS_ALARM = 'calendars-read';
 const QUEUE_ALARM = 'queue-tick';
 const RESUME_ALARM = 'fillfree-queue-resume';
@@ -107,7 +108,15 @@ test('“Delete all my data” leaves nothing fillfree kept, and it starts again
   await expect
     .poll(async () => [...(await keptElsewhere(page)).alarms].sort())
     .toEqual(
-      [FEED_ALARM, BOARD_ALARM, CALENDARS_ALARM, REMINDER_ALARM, RESUME_ALARM, QUEUE_ALARM].sort(),
+      [
+        FEED_ALARM,
+        BOARD_ALARM,
+        STARTUP_JOBS_ALARM,
+        CALENDARS_ALARM,
+        REMINDER_ALARM,
+        RESUME_ALARM,
+        QUEUE_ALARM,
+      ].sort(),
     );
   expect(await keptElsewhere(page)).toMatchObject({
     local: { kept: true },
@@ -156,7 +165,7 @@ test('“Delete all my data” leaves nothing fillfree kept, and it starts again
     session: {},
     // The feed's refresh, the job board's, the calendars' read and the reminders' stay, as a fresh
     // install has them; the queue's are gone.
-    alarms: [FEED_ALARM, BOARD_ALARM, CALENDARS_ALARM, REMINDER_ALARM].sort(),
+    alarms: [FEED_ALARM, BOARD_ALARM, STARTUP_JOBS_ALARM, CALENDARS_ALARM, REMINDER_ALARM].sort(),
     notifications: [],
     pageStorage: 0,
     // Only the sites it needs from install: a site allowed later is asked for in the browser's own

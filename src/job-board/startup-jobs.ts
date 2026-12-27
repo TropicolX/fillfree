@@ -37,7 +37,7 @@ export const KeptStartupJob = z.object({
 });
 export type KeptStartupJob = z.infer<typeof KeptStartupJob>;
 
-/** How far the reading of one country's jobs has got, or every country's, or the feed's. */
+/** How far the reading of one country's jobs has got, or every country's, from its API or its feed. */
 const Progress = z.object({
   /** When the last reading of all of it that was finished began. */
   wholeAt: z.number().optional(),
@@ -52,7 +52,7 @@ type Progress = z.infer<typeof Progress>;
 export const STARTUP_JOBS = 'startup-jobs';
 export const StartupJobsRead = z.object({
   name: z.literal(STARTUP_JOBS),
-  /** By country, or `EVERYWHERE`, or `FEED`. */
+  /** By country, or `EVERYWHERE`: of its API's by the place alone, and of its feed's by `inFeed`. */
   read: z.record(z.string(), Progress),
   /** Whether their key was refused the last time it was used. */
   refused: z.boolean(),
@@ -61,8 +61,10 @@ export const StartupJobsRead = z.object({
 });
 type StartupJobsRead = z.infer<typeof StartupJobsRead>;
 
-const FEED = 'feed';
-const AN_HOUR = 60 * 60 * 1000;
+/** What the feed's jobs in a place are known by, as they're news on their own. */
+const inFeed = (place: string) => `feed:${place}`;
+const A_MINUTE = 60 * 1000;
+const AN_HOUR = 60 * A_MINUTE;
 const A_DAY = 24 * AN_HOUR;
 /** How often a country's new ones are read: its API has most of them a day late. */
 const NEW_EVERY = 2 * AN_HOUR;
@@ -122,12 +124,24 @@ export async function startupJobsNow(db: AppDb): Promise<StartupJobsRead> {
     : { name: STARTUP_JOBS, read: {}, refused: false };
 }
 
-/** Changes how it stands: how far one reading has got, and whether their key was taken. */
-const note = (db: AppDb, of: string, how: Progress, refused?: boolean) =>
+/**
+ * Changes how it stands: how far some readings have got, whether their key was taken, and when what's
+ * kept last changed, each where it's said.
+ */
+const note = (
+  db: AppDb,
+  how: Readonly<Record<string, Progress>>,
+  { refused, changedAt }: { refused?: boolean; changedAt?: number | undefined } = {},
+) =>
   db.transaction('rw', db.board, async () => {
     const before = await startupJobsNow(db);
-    const read = { ...before.read, [of]: how };
-    await db.board.put({ ...before, read, refused: refused ?? before.refused });
+    const read = { ...before.read, ...how };
+    await db.board.put({
+      ...before,
+      read,
+      refused: refused ?? before.refused,
+      ...(changedAt !== undefined && { changedAt }),
+    });
   });
 
 /**
@@ -163,7 +177,10 @@ export function startupJobsReader({
    * Keeps the software jobs among some, and says how many there were and how many are new. On a first
    * reading they all come at once, so none is news: only later ones are kept with when they came.
    */
-  async function keep(jobs: readonly OnStartupJobs[], isFirst: boolean) {
+  async function keep(
+    jobs: readonly OnStartupJobs[],
+    isNews: (job: Pick<BoardJob, 'countries'>) => boolean,
+  ) {
     const software = jobs.flatMap((one) => {
       const id = startupJobsId(one.listed.job);
       return id !== undefined && isSoftware(one.listed.title) ? [{ id, ...one }] : [];
@@ -176,8 +193,8 @@ export function startupJobsReader({
         const { id, employer, listed } = one;
         // The feed says less of a job than its API did.
         if (had !== undefined && listed.posting === undefined) return { ...had, readAt: at };
-        const foundAt = had === undefined ? (isFirst ? undefined : at) : had.job.foundAt;
         const job = await workedOut(one, parts);
+        const foundAt = had === undefined ? (isNews(job) ? at : undefined) : had.job.foundAt;
         return {
           id,
           employer,
@@ -197,12 +214,14 @@ export function startupJobsReader({
       logger.warn('Startup Jobs: its feed couldn’t be read', whyNot(answer));
       return;
     }
-    const { wholeAt } = (await startupJobsNow(db)).read[FEED] ?? {};
+    const { read } = await startupJobsNow(db);
+    const before = places.filter((place) => read[inFeed(place)] !== undefined);
     const theirs = jobs.filter(({ listed: { countries = [] } }) =>
       places.some((place) => isIn(place, { countries: [...countries] })),
     );
-    await keep(theirs, wholeAt === undefined);
-    await note(db, FEED, { wholeAt: now() });
+    const { fresh } = await keep(theirs, (job) => before.some((place) => isIn(place, job)));
+    const how = Object.fromEntries(places.map((place) => [inFeed(place), { wholeAt: now() }]));
+    await note(db, how, { changedAt: fresh > 0 ? now() : undefined });
   }
 
   /** Reads on in one country's jobs, if it's time to, and says how that went. */
@@ -217,7 +236,12 @@ export function startupJobsReader({
     /** When this reading of all of it began: none where only what's new is read. */
     const since = left?.since ?? (isPast(wholeAt) ? now() : undefined);
     if (since === undefined && now() - newAt < NEW_EVERY) return 'read';
+    /** Where this one's cut short, the next goes on from there, and reads all that's left. */
+    const began = since ?? now();
     let next = left?.next;
+    /** How many have come that whoever's looking hasn't been told of, and when they last were. */
+    let untold = 0;
+    let toldAt = began;
     for (;;) {
       const country = place === EVERYWHERE ? undefined : place;
       const answer = await ask(startupJobsAt(country, next), withKey);
@@ -226,16 +250,28 @@ export function startupJobsReader({
         logger.warn('Startup Jobs: a page couldn’t be read', place, whyNot(answer));
         const isRefused = answer === 401;
         // Where it had got to may mean nothing there any more, so it begins again.
-        if (isRefused || answer === 400) await note(db, place, { wholeAt, newAt }, isRefused);
+        if (isRefused || answer === 400) {
+          await note(db, { [place]: { wholeAt, newAt } }, { refused: isRefused });
+        }
         return isRefused ? 'refused' : 'stopped';
       }
-      const { all, fresh } = await keep(page.jobs, wholeAt === undefined);
+      const { all, fresh } = await keep(page.jobs, () => wholeAt !== undefined);
       ({ next } = page);
+      untold += fresh;
       // The newest come first, so past a page of ones that were here there's nothing new.
       const goesOn = next !== undefined && (since !== undefined || all === 0 || fresh > 0);
       if (goesOn) {
-        if (since !== undefined)
-          await note(db, place, { wholeAt, newAt, under: { since, next } }, false);
+        // A whole country can take minutes, so whoever's looking hears of it now and then.
+        const tells = untold > 0 && now() - toldAt >= A_MINUTE;
+        await note(
+          db,
+          { [place]: { wholeAt, newAt, under: { since: began, next } } },
+          { refused: false, changedAt: tells ? now() : undefined },
+        );
+        if (tells) {
+          untold = 0;
+          toldAt = now();
+        }
         continue;
       }
       if (since !== undefined) {
@@ -244,7 +280,12 @@ export function startupJobsReader({
           .filter(({ job, readAt }) => isIn(place, job) && readAt < since)
           .delete();
       }
-      await note(db, place, { wholeAt: since ?? wholeAt, newAt: now() }, false);
+      // Read whole, any may have closed or say something else now.
+      await note(
+        db,
+        { [place]: { wholeAt: since ?? wholeAt, newAt: now() } },
+        { refused: false, changedAt: since !== undefined || untold > 0 ? now() : undefined },
+      );
       return 'read';
     }
   }
@@ -261,17 +302,19 @@ export function startupJobsReader({
   return async () => {
     const places = askedFor((await chosen()) ?? []);
     const oldest = now() - KEPT_FOR;
-    await db.startupJobs
+    const gone = await db.startupJobs
       .filter(({ job, readAt }) => readAt < oldest || !places.some((place) => isIn(place, job)))
       .delete();
+    if (gone > 0) await note(db, {}, { changedAt: now() });
     const before = await startupJobsNow(db);
     // One that's chosen again later is read as for the first time.
-    const left = Object.entries(before.read).filter(([of]) => [FEED, ...places].includes(of));
+    const theirs = new Set(places.flatMap((place) => [place, inFeed(place)]));
+    const left = Object.entries(before.read).filter(([of]) => theirs.has(of));
     if (left.length < Object.keys(before.read).length) {
       await db.board.put({ ...before, read: Object.fromEntries(left) });
     }
     if (places.length === 0) return;
-    const theirs = await key();
-    if (theirs === undefined || !(await readEach(places, theirs))) await readFeed(places);
+    const withKey = await key();
+    if (withKey === undefined || !(await readEach(places, withKey))) await readFeed(places);
   };
 }

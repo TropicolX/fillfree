@@ -69,6 +69,11 @@ function startupJobs(theirKey?: string) {
       }
     },
   };
+  /** Each time it said what's kept had changed. */
+  const told: number[] = [];
+  db.board.hook('updating', (changes) => {
+    if ('changedAt' in changes) told.push(changes.changedAt as number);
+  });
   const run = startupJobsReader({
     db,
     chosen: () => Promise.resolve(site.chosen),
@@ -107,7 +112,7 @@ function startupJobs(theirKey?: string) {
     await run();
     return [...asked];
   };
-  return { ...site, site, readAfter };
+  return { ...site, site, readAfter, told: () => told };
 }
 
 const ids = async () => (await db.startupJobs.toArray()).map(({ id }) => id).sort();
@@ -159,7 +164,7 @@ describe('Startup Jobs with a key', () => {
     put('SE', [one(1)], [one(2)]);
     put('DE', [one(3, inGermany)]);
     expect(await readAfter()).toEqual(['SE', 'SE after 1', 'DE']);
-    expect(waited).toEqual([3200, 3200]);
+    expect(waited).toEqual([4000, 4000]);
     expect(await ids()).toEqual(['1', '2', '3']);
   });
 
@@ -238,6 +243,32 @@ describe('Startup Jobs with a key', () => {
     expect(await readAfter(HOUR)).toEqual([]);
   });
 
+  it('keeps what it had read, however often it’s cut short', async () => {
+    const { put, pages, readAfter } = startupJobs('sj_harbour');
+    for (const cut of ['SE after 1', 'SE after 2', 'none']) {
+      put('SE', [one(1)], [one(2)], [one(3)]);
+      pages.set(cut, 503);
+      await readAfter(20 * 60_000);
+    }
+    expect(await ids()).toEqual(['1', '2', '3']);
+  });
+
+  it('reads the rest where a look for what’s new was cut short', async () => {
+    const { put, pages, readAfter } = startupJobs('sj_harbour');
+    put('SE', [one(1)], [one(2)]);
+    await readAfter();
+    put('SE', [one(4)], [one(3)], [one(1)]);
+    pages.set('SE after 1', 503);
+    await readAfter(2 * HOUR);
+    expect(await ids()).toEqual(['1', '2', '4']);
+    // Its first page is here by now, so begun again it would stop there.
+    put('SE', [one(4)], [one(3)], [one(1)]);
+    expect(await readAfter(20 * 60_000)).toEqual(['SE after 1', 'SE after 2']);
+    // That's all of it, so the one that wasn't there has closed.
+    expect(await ids()).toEqual(['1', '3', '4']);
+    expect((await found())['3']).toBe(clock - 4000);
+  });
+
   it('begins again where that was a day ago, or its place there is lost', async () => {
     const { put, pages, readAfter } = startupJobs('sj_harbour');
     put('SE', [one(1)], [one(2)]);
@@ -275,6 +306,46 @@ describe('Startup Jobs with a key', () => {
   });
 });
 
+describe('when what’s kept of Startup Jobs changed, for whoever’s looking', () => {
+  it('is as a new one came, or one may have closed, and not at a look that found nothing', async () => {
+    const { put, pages, readAfter } = startupJobs('sj_harbour');
+    const changedAt = async () => (await standing())?.changedAt;
+    put('SE', [one(1)]);
+    await readAfter();
+    const first = await changedAt();
+    expect(first).toBe(clock);
+    await readAfter(2 * HOUR);
+    expect(await changedAt()).toBe(first);
+    put('SE', [one(2), one(1)]);
+    await readAfter(2 * HOUR);
+    expect(await changedAt()).toBe(clock);
+    await readAfter(DAY);
+    expect(await changedAt()).toBe(clock);
+    // A week on, with none of them read since.
+    pages.clear();
+    await readAfter(8 * DAY);
+    expect(await ids()).toEqual([]);
+    expect(await changedAt()).toBe(clock);
+  });
+
+  it('is every minute or so through a long reading', async () => {
+    const { put, readAfter, told } = startupJobs('sj_harbour');
+    put('SE', ...Array.from({ length: 40 }, (_, at) => [one(at + 1)]));
+    await readAfter();
+    // Forty pages, four seconds apart: 156 seconds.
+    expect(told()).toEqual([START + 60_000, START + 120_000, START + 156_000]);
+  });
+
+  it('is as the feed brings one', async () => {
+    const { pages, readAfter } = startupJobs();
+    pages.set('feed', feedOf(inFeed({ title: 'Software Engineer at Kelpline Ports' })));
+    await readAfter();
+    expect((await standing())?.changedAt).toBe(START);
+    await readAfter(HOUR);
+    expect((await standing())?.changedAt).toBe(START);
+  });
+});
+
 describe('Startup Jobs without a key', () => {
   const job = (id: number, end = 'Ystad, Sweden', title = 'Software Engineer at Kelpline Ports') =>
     inFeed({
@@ -301,6 +372,23 @@ describe('Startup Jobs without a key', () => {
     pages.set('feed', feedOf(job(4, 'Remote, Sweden')));
     await readAfter(HOUR);
     expect(await found()).toStrictEqual({ 1: undefined, 4: START + HOUR });
+  });
+
+  it('takes none for news in a country chosen since, or chosen again', async () => {
+    const { pages, readAfter, site } = startupJobs();
+    pages.set('feed', feedOf(job(1), job(2, 'Kiel, Germany')));
+    await readAfter();
+    site.chosen = ['SE', 'DE'];
+    await readAfter(HOUR);
+    expect(await found()).toStrictEqual({ 1: undefined, 2: undefined });
+    pages.set('feed', feedOf(job(1), job(2, 'Kiel, Germany'), job(3, 'Kiel, Germany')));
+    await readAfter(HOUR);
+    expect(await found()).toStrictEqual({ 1: undefined, 2: undefined, 3: START + 2 * HOUR });
+    site.chosen = [];
+    await readAfter(HOUR);
+    site.chosen = ['SE'];
+    await readAfter(HOUR);
+    expect(await found()).toStrictEqual({ 1: undefined });
   });
 
   it('keeps what its API said of a job, and that it’s still there', async () => {
