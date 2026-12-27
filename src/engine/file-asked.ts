@@ -34,6 +34,29 @@ const SITE_READS_ELSEWHERE = new RegExp(
   ].join('|'),
   'u',
 );
+/*
+ * What's said of any box, with the same words: that it must be filled in, at a label's end or in
+ * brackets ("CV (skal udfyldes)"), and that someone meets the requirements ("uppfyller kraven").
+ */
+const MUST_BE_FILLED = new RegExp(
+  `(?<!\\p{L})(?:${[
+    '(?:bitte|unbedingt) ausfüllen|ausfüllen (?:ist )?(?:erforderlich|pflicht)',
+    '(?:à|doit être|doivent être) (?:remplir|rempli[es]{0,2}|compléter|complét[ées]{1,3})',
+    'remplissage (?:est )?obligatoire|remplir obligatoirement',
+    '(?:a|por) (?:rellenar|completar)|debe (?:rellenar|completar)se|rellen(?:o|ado) obligatorio',
+    'verplicht invullen|invullen (?:is )?verplicht',
+    'preenchimento (?:é )?obrigatório|(?:a|por) preencher|deve ser preenchid[oa]',
+    'compilazione (?:è )?obbligatoria|da compilare',
+    '(?:måste|ska|skall) fyllas i|obligatoriskt att fylla i',
+    '(?:må|skal) fylles ut|obligatorisk å fylle ut|(?:må|skal) udfyldes',
+    'täytettävä|täytetään|on täytettävä',
+    '(?:do|wymaga) (?:wypełnienia|uzupełnienia)|(?:należy|trzeba) (?:wypełnić|uzupełnić)',
+    '(?:nutno|nutné|třeba|povinné) vyplnit|povinné vyplnění|k vyplnění',
+  ].join('|')})(?=[\\s*]*(?:[).,;:!\\]]|$))`,
+  'gu',
+);
+const MEETS_REQUIREMENTS =
+  /u?[po]pfyll\p{L}*|(rempli|preench|täyt)\p{L}* (\p{L}+ )?(critères|conditions|exigences|requisitos|vaatimu\p{L}+)/gu;
 const COVER_LETTERS =
   /anschreiben|(motivations|bewerbungs)schreiben|lettre de motivation|carta de (presentación|motivación|apresentação|motivação)|(motivatie|sollicitatie)brief|lettera (di presentazione|di motivazione|motivazionale)|personligt brev|(følge|motivations|motivasjons|søknads)brev|saatekirje|hakemuskirje|list motywacyjny|(průvodní|motivační) dopis/u;
 // "Curriculum" with no accent is English's too, for what a school teaches.
@@ -45,7 +68,8 @@ const RESUMES =
  * own form ("unknown"), or nothing where they say none.
  */
 export function fileAsked(words: string): 'resume' | 'cover-letter' | 'unknown' | undefined {
-  if (SITE_READS_IT.test(words) || SITE_READS_ELSEWHERE.test(words)) return 'unknown';
+  const less = words.replace(MUST_BE_FILLED, ' ').replace(MEETS_REQUIREMENTS, ' ');
+  if (SITE_READS_IT.test(words) || SITE_READS_ELSEWHERE.test(less)) return 'unknown';
   if (/\bcover letter\b/.test(words) || COVER_LETTERS.test(words)) return 'cover-letter';
   // Letters past ASCII count as letters, so "résumé" is a word of its own.
   return /(?<![\p{L}\p{N}])(resume|résumé|cv|curriculum vitae)(?![\p{L}\p{N}])/u.test(words) ||
