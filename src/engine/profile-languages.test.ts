@@ -297,7 +297,7 @@ describe('a person’s details asked for in another language', () => {
         'om tiedot dane informacje szczegóły údaje informace optional facultatif facultative',
         'opcional optioneel opzionale facoltativo valfritt frivilligt valgfritt valinnainen',
         'opcjonalne volitelné nepovinné erforderlich pflichtfeld obligatoire obligatorio',
-        'obligatório vereist verplicht obbligatorio obligatoriskt påkrævet pakollinen wymagane',
+        'obrigatório vereist verplicht obbligatorio obligatoriskt påkrævet pakollinen wymagane',
         'povinné',
       ].flatMap((words) => words.split(' ').map((word) => `Ausbildung ${word} Studium`)),
     ].flatMap((each) => each.split(', '));

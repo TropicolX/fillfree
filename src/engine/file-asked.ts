@@ -1,4 +1,4 @@
-import { madeOf, WHOSE, word, wordsOf } from './label-words';
+import { madeOf, WHETHER, WHOSE, word, wordsOf } from './label-words';
 
 /**
  * A file a site asks for so that it can fill its own form from it: "Autofill from resume",
@@ -36,51 +36,47 @@ const SITE_READS_ELSEWHERE = new RegExp(
   ].join('|'),
   'u',
 );
-/** The file's own name, in what's said of its box. */
-const THE_FILE = [
-  'cv|résumé|curriculum|currículum|currículo|vitae|lebenslauf|ansioluettelo|życiorys|životopis',
-];
-
 /*
  * What's said of any box with the same words: that it must be filled in ("CV (skal udfyldes)"). A
  * part of a label says that where it has nothing else to say: a word for filling in, one for
- * having to, in any order, and at most the file's own name and what's beside them. "Moins de champs
- * à remplir" has more to say, so it's not of this box. A small word has to stand right before the
+ * having to or needing to, in any order, and at most the file's own name and what's beside them, as
+ * "this field" is. "Moins de champs à remplir" has more to say, so it's not of this box. A small word has to stand right before the
  * filling in to say it: "da compilare" is to be filled in, and "compila da CV" is from the CV. By
  * language, only the words the ones above match: filling in, having to, that small word, beside.
  */
 const MUST_BE_FILLED = (
   [
-    ['ausfüllen', 'bitte|unbedingt|erforderlich|pflicht', '', 'ist'],
+    ['ausfüllen', 'bitte|unbedingt|pflicht', '', 'ist|dieses|feld'],
     [
       'rempli\\p{L}*|compléter',
-      'doit|doivent|obligatoire|obligatoirement|veuillez',
+      'doit|doivent|obligatoirement|veuillez',
       'à',
-      'être|est|champ',
+      'être|est|ce|champs?',
     ],
-    ['rellen\\p{L}*|completar\\p{L}*', 'favor|debe|obligatorio|hay', 'a|por', 'se|es|que|campo|de'],
-    ['invullen', 'verplicht|graag', '', 'is'],
-    ['preench\\p{L}*', 'favor|deve|obrigatório', 'a|por', 'é|ser|campo|de'],
-    ['compila\\p{L}*', 'deve|obbligatoria|va', 'da', 'è|essere|campo'],
-    ['i?fyll\\p{L}*', 'måste|ska|skall|obligatoriskt', '', 'i|att|vara'],
-    ['(?:ut)?fyll\\p{L}*|udfyld\\p{L}*', 'må|skal|obligatorisk', '', 'ut|å|at|være'],
-    ['täyt\\p{L}*', 'täytettävä|pakollinen|pitää', '', 'on|kenttä'],
+    ['rellen\\p{L}*|completar\\p{L}*', 'favor|debe|hay', 'a|por', 'se|es|que|este|campo|de'],
+    ['invullen', 'graag', '', 'is|dit|veld'],
+    ['preench\\p{L}*', 'favor|deve', 'a|por', 'é|ser|este|campo|de'],
+    ['compila\\p{L}*', 'deve|va', 'da', 'è|essere|questo|campo'],
+    ['i?fyll\\p{L}*', 'måste|ska|skall', '', 'i|att|vara|detta|fält|fältet'],
+    ['(?:ut)?fyll\\p{L}*|udfyld\\p{L}*', 'må|skal', '', 'ut|å|at|være|dette|felt|feltet'],
+    ['täyt\\p{L}*', 'täytettävä|pitää', '', 'on|tämä|kenttä'],
     [
       '(?:wypełni|uzupełni)\\p{L}*',
       'wymaga|należy|trzeba|musi|proszę|obowiązkowe',
       'do',
-      'być|jest|pole',
+      'być|jest|to|pole',
     ],
-    ['vypl[nň]\\p{L}*', 'nutno|nutné|třeba|povinné|musí|prosím', 'k', 'být|pole'],
+    ['vypl[nň]\\p{L}*', 'nutno|nutné|třeba|musí|prosím', 'k', 'být|toto|pole'],
   ] as const
 ).map(([filling, having, to, beside]) => ({
   filling: word([filling]),
-  having: word([having]),
+  having: word([having, WHETHER]),
   to: word([to]),
-  beside: word([having, to, beside, ...THE_FILE, ...WHOSE]),
+  beside: word([having, WHETHER, to, beside, 'cv|résumé|curriculum|vitae', ...WHOSE]),
 }));
 const saysItMustBeFilled = (part: string): boolean => {
-  const said = wordsOf(part);
+  // Less the file's own name, by any it's known by.
+  const said = wordsOf(part.replace(COVER_LETTERS, ' ').replace(RESUMES, ' '));
   return MUST_BE_FILLED.some(
     ({ filling, having, to, beside }) =>
       madeOf(said, filling, beside) &&

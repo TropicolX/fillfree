@@ -7,8 +7,8 @@
 export const WHETHER = `(?:${[
   'optional|facultatif|facultative|opcional|optioneel|opzionale|facoltativo|valfritt?|frivilligt?',
   'valgfritt?|valinnainen|opcjonaln[ey]|volitelné|nepovinné|erforderlich|pflichtfeld|obligatoire',
-  'obligatorio|obligatório|vereist|verplicht|obbligatorio|obligatoriskt?|påkrævet|pakollinen',
-  'wymagane|povinné',
+  'obligatorio|obrigatóri[oa]|vereist|verplicht|obbligatori[oa]|obligatoriskt?|påkrævet',
+  'pakollinen|wymagane|povinné',
 ].join('|')})`;
 
 /** Whose something is: theirs, as a form says "your" or, in their own voice, "my". */
