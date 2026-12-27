@@ -772,10 +772,10 @@ describe('a group that names a job or a school already', () => {
       return [field('Title', group, { lines }), field('Company', group, { lines })];
     };
 
-    it('fills the one that’s open with the first that isn’t in yet', () => {
+    it('fills the one that’s open with the last that isn’t in yet, as each goes on top', () => {
       expect(toDo(open())).toEqual([
-        'Experience 1 / Title: code: Harbour Pilot',
-        'Experience 1 / Company: code: Practice Studio',
+        'Experience 1 / Title: code: Deckhand',
+        'Experience 1 / Company: code: Ystad Ferries',
       ]);
       expect(toDo(open(pilot))).toEqual([
         'Experience 2 / Title: code: Deckhand',
@@ -830,7 +830,7 @@ describe('a group that names a job or a school already', () => {
       const three = Profile.parse({ ...profile, experience: [...profile.experience, purser] });
       const adds = [{ section: 'Experience', lines: [] }];
       const { job } = entriesToAdd(open(line({ title: 'Purser' })), three, adds);
-      expect(job.map(({ title }) => title)).toEqual(['Deckhand']);
+      expect(job.map(({ title }) => title)).toEqual(['Harbour Pilot']);
     });
   });
 
