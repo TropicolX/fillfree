@@ -20,8 +20,14 @@ export type Answer =
 /** An employer's list, a page or a file on its site, or where one of its addresses leads. */
 export type Asked = 'list' | 'page' | 'file' | 'lead';
 
-/** Asks a board for one of those. */
-export type Ask = (address: string, what?: Asked) => Promise<Answer>;
+/**
+ * Asks a board for one of those. `gap` is how long its host asks to be left between two requests, in
+ * milliseconds, where that's longer than its pace.
+ */
+export type Ask = (address: string, what?: Asked, gap?: number) => Promise<Answer>;
+
+/** Why something wasn't asked for once a run's time was up. */
+export const OUT_OF_TIME = 'out of time';
 
 /** Who the boards are told is asking. */
 export const ASKED_BY = 'job-board-collector/1.0';
@@ -107,7 +113,7 @@ class Host {
   }
 
   /** Runs a request in its turn, or fails it where the host has been given up on. */
-  async turn(request: () => Promise<Try>): Promise<Try> {
+  async turn(request: () => Promise<Try>, gap = 0): Promise<Try> {
     if (this.#running < this.#pace.atOnce) this.#running += 1;
     // The one that finishes hands its place over.
     else await new Promise<void>((go) => this.#waiting.push(go));
@@ -115,8 +121,8 @@ class Host {
       // Another's turn, or a rest, can put the time off again while this one waits.
       while (this.#next > Date.now()) await sleep(this.#next - Date.now());
       if (this.#givenUp) return { kind: 'failed', why: 'the host stopped answering' };
-      if (Date.now() >= this.#until) return { kind: 'failed', why: 'out of time' };
-      this.#next = Date.now() + this.#pace.gap;
+      if (Date.now() >= this.#until) return { kind: 'failed', why: OUT_OF_TIME };
+      this.#next = Date.now() + Math.max(this.#pace.gap, gap);
       const tried = await request();
       this.#note(tried);
       return tried;
@@ -233,10 +239,10 @@ export function boardAsker(
     return host;
   };
 
-  return async (address, what = 'list') => {
+  return async (address, what = 'list', gap) => {
     const host = hostOf(address);
     for (let tries = 0; ; tries += 1) {
-      const tried = await host.turn(() => once(address, what, send));
+      const tried = await host.turn(() => once(address, what, send), gap);
       if (tried.kind !== 'again') return tried;
       const wait = WAITS[tries];
       if (wait === undefined) return { kind: 'failed', why: tried.why };

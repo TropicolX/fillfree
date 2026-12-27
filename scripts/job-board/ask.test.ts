@@ -162,6 +162,15 @@ describe('a host’s pace', () => {
     expect(times()).toEqual([0, 100, 200]);
   });
 
+  it('is longer where the host asks for that, and never shorter', async () => {
+    const { send, times } = host(list);
+    const ask = boardAsker(send, { [HOST]: { gap: 100, atOnce: 1 } });
+    const answers = [300, 50, 0].map((gap) => ask(at('a'), 'page', gap));
+    await vi.runAllTimersAsync();
+    await Promise.all(answers);
+    expect(times()).toEqual([0, 300, 400]);
+  });
+
   it('has no more under way at once than it can take', async () => {
     let running = 0;
     let most = 0;
