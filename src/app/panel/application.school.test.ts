@@ -158,6 +158,64 @@ describe('a school a form’s list has only near names for', () => {
   });
 });
 
+describe('a list in a group that names a school', () => {
+  const group = 'Education 1';
+  const STUDIED = ['Nautical Science', 'Oceanography'];
+  /** The panel once a run has filled the rest and opened the list of what they studied there. */
+  async function ran(school: string, studied = STUDIED) {
+    const made = await opened(
+      [
+        field('e1', 'School', { group, value: school }),
+        field('e2', 'Field of study', { group, kind: 'combobox' }),
+        field('e3', 'Email', { kind: 'email' }),
+      ],
+      {
+        ...PERSON,
+        profile: Profile.parse({
+          ...PERSON.profile,
+          education: [
+            { id: 's1', institution: 'University of Saltmarsh', field: 'Nautical Science' },
+            { id: 's2', institution: 'Fjordside University', field: 'Oceanography' },
+          ],
+        }),
+      },
+    );
+    made.world.lists['e2'] = studied.map((label) => ({ label, value: label, chosen: false }));
+    // Words typed into it do nothing: it has to be opened.
+    made.world.refuses = ['e2'];
+    made.world.beforeFill = () => {
+      if (made.world.opened.length > 0) made.world.refuses = [];
+    };
+    await made.app.fill();
+    await settled();
+    expect(made.world.opened).toEqual(['e2']);
+    return made;
+  }
+
+  it('is given what they studied at that one, whatever number the group has', async () => {
+    const { fields } = await ran('Fjordside University');
+
+    expect(fields[1]?.value).toBe('Oceanography');
+  });
+
+  it('is given it where the list has nothing of the first one’s', async () => {
+    const { fields } = await ran('Fjordside University', ['Geology', 'Oceanography']);
+
+    expect(fields[1]?.value).toBe('Oceanography');
+  });
+
+  it('is asked with its choices where it’s none of theirs, and given nothing', async () => {
+    const { app, fields } = await ran('Kestrel Bay College');
+
+    const { steps, aside } = application(app.seen());
+    expect(cardNow(steps, aside)).toMatchObject({
+      id: 'e2',
+      ask: { with: 'buttons', choices: STUDIED.map((label) => ({ label })) },
+    });
+    expect(fields[1]?.value).toBe('');
+  });
+});
+
 describe('a list that doesn’t have what they studied', () => {
   it('is opened, and asked with its choices', async () => {
     const { app, world } = await opened([field('e1', 'Discipline', { kind: 'combobox' })], STUDENT);
