@@ -24,13 +24,14 @@ const LIKED = new RegExp(
 
 const NAMES = LANGUAGES.join('|');
 const NAMED = new RegExp(`\\b(?:${NAMES})\\b`, 'g');
-/** One in a list: a name, or what stands for any ("another European language"). */
-const ITEM = `(?:(?:in|fluent|native) )?(?:(?:${NAMES})\\b|(?:an?|another|any|other|any other|additional)(?: [\\w-]+)? languages?\\b)`;
-/** A list of them, with what joins the last: "French, German or Italian", "English/Spanish". */
-const LIST = new RegExp(
-  `${ITEM}(?:, ${ITEM})*(?:,? (and/or|or|and|&) |\\s?(/)\\s?)${ITEM}(?:\\s?/\\s?${ITEM})*`,
-  'g',
-);
+const ONE = `(?:(?:in|fluent|native) )?(?:${NAMES})\\b`;
+/** What stands for any of them, last in a list: "or another European language". */
+const ANY = '(?:an?|another|any|other|any other|additional)(?: [\\w-]+)? languages?\\b';
+const JOINED = '(?:,? (?:and/or|or|and|&) |\\s?/\\s?)';
+/** One, or a list of them: "French, German or Italian", "English/Spanish". */
+const LIST = new RegExp(`${ONE}(?:(?:, |${JOINED})${ONE})*(?:${JOINED}${ANY})?`, 'g');
+/** Whether a list has more than commas in it: those alone can be two clauses, "German, French a plus". */
+const isJoined = (list: string): boolean => /[&/]|\b(?:and|or)\b/.test(list);
 /** Words before some names given as examples: any of them will do, or none. */
 const SUCH_AS = /\b(?:e\.g|such as|including|particularly|especially|one of)\b[^;]*$/i;
 /** A bracket after "another language", say, with some of them in it. */
@@ -55,22 +56,28 @@ function clauseAt(text: string, at: number): string {
 }
 
 /** Whether one of a list will do: it says "or", or has a slash and English isn't one of them. */
-const anyWillDo = ([list, or, slash]: RegExpMatchArray): boolean =>
-  or?.includes('or') === true || (slash !== undefined && !/\bEnglish\b/.test(list));
+const anyWillDo = (list: string): boolean =>
+  /\bor\b/.test(list) || (list.includes('/') && !/\bEnglish\b/.test(list));
 
 /** Whether the clause a place is in says it's only liked. */
 const liked = (text: string, at: number): boolean =>
-  LIKED.test(clauseAt(text.replace(LIST, blank), at));
+  LIKED.test(
+    clauseAt(
+      text.replace(LIST, (list) => (isJoined(list) ? blank(list) : list)),
+      at,
+    ),
+  );
 
 /** Whether a language named at a place in a text is needed, `before` being what leads up to it. */
 function needed(text: string, at: number, before: string): boolean {
   const lists = [...text.matchAll(LIST)];
-  const list = lists.find(({ index, 0: said }) => index <= at && at < index + said.length);
-  if (list !== undefined && anyWillDo(list)) return false;
+  const list = lists.find(({ index, 0: said }) => index <= at && at < index + said.length)?.[0];
+  const joined = list !== undefined && isJoined(list);
+  if (joined && anyWillDo(list)) return false;
   const lead = before + text.slice(0, at);
   const several = (text.match(NAMED)?.length ?? 0) > 1;
   if (several && SUCH_AS.test(lead)) return false;
-  if (several && list === undefined && LANGUAGE_IN_BRACKETS.test(lead)) return false;
+  if (several && !joined && LANGUAGE_IN_BRACKETS.test(lead)) return false;
   return !liked(text, at);
 }
 

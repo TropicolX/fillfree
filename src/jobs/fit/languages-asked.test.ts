@@ -72,6 +72,8 @@ describe('the languages a line of a posting needs', () => {
     expect(asked('Fluent German and English; French is a plus')).toEqual(['German']);
     expect(asked('Fluent German and English (French is a plus)')).toEqual(['German']);
     expect(asked('Native German. French is a plus')).toEqual(['German']);
+    expect(asked('Fluent Danish, German is a plus')).toEqual(['Danish']);
+    expect(asked('Fluent English and Danish, other languages are a plus')).toEqual(['Danish']);
     expect(asked('Fluent German, ideally living in Kelpwick')).toEqual(['German']);
     expect(asked('Fluent in Norwegian and Danish (native preferred)')).toEqual([
       'Norwegian',
@@ -86,6 +88,8 @@ describe('the languages a line of a posting needs', () => {
       'Fluent in French or German',
       'Fluent in French, German or Italian',
       'Fluent French and/or German',
+      'Fluent in English and Swedish or Spanish',
+      'Fluent in Swedish or Danish and English',
       'Fluent in French or in German',
       'Fluent French or fluent German',
       'Fluent English or Spanish',
