@@ -206,6 +206,15 @@ describe('what a posting asks for', () => {
       'German',
     ]);
     expect(asked('Experience with German ports')).toEqual([]);
+    expect(asked('Fluent Norwegian and English. Danish is a plus')).toEqual(['Norwegian']);
+  });
+
+  it('reads nothing it asks from a part that’s a bonus, where no part says what it asks', () => {
+    const lines = ['Fluent Norwegian', '5+ years at sea', 'A master’s degree'];
+    const asks = asksOf(JOB, [part('The job', 'Route planning'), part('Nice to have', ...lines)]);
+    expect(asks).toMatchObject({ languages: [] });
+    expect(asks).not.toHaveProperty('years');
+    expect(asks).not.toHaveProperty('degree');
   });
 
   it('asks for the language it’s written in, whatever part says most of it, and only once', () => {

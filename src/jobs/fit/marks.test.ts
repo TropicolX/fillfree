@@ -118,6 +118,15 @@ describe('a posting’s marks', () => {
     ).toEqual([['Five years', false, '1.2']]);
   });
 
+  it('marks a language where the line needs it, whatever else it would only like', () => {
+    const line = 'Fluent Norwegian and English. Danish is a plus';
+    const gaps = [
+      { kind: 'language', language: 'Norwegian' },
+      { kind: 'language', language: 'Danish' },
+    ] as const;
+    expect(marked([part('What you bring', line)], { gaps })).toEqual([['Norwegian', false, '0.0']]);
+  });
+
   it('never marks one thing over another: the next place it’s said, or none', () => {
     expect(
       marked([part('What you bring', 'Design systems', 'Design reviews')], {
