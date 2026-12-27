@@ -392,13 +392,22 @@ describe('a careers site read again', () => {
     expect(kept.jobs).toEqual(next.jobs);
   });
 
-  it('drops a job whose page has refused for a month', async () => {
-    const { last } = await read(WEB);
-    const web = { ...WEB, [ENGINEER]: failed() };
-    const next = await read(web, { now: NOW + 15 * DAY, last });
-    expect(next.jobs).toHaveLength(2);
+  it('drops the jobs whose pages couldn’t be read for a month, asked again or not', async () => {
+    const some = many(9);
+    const { last, jobs } = await read({
+      [MAP]: pages(...some),
+      ...all(some, (i) => jobPage(`Software Engineer ${String(i)}`)),
+    });
+    expect(jobs).toHaveLength(9);
+    // The first is open still, and the others refuse: three of them in a row are enough in a run.
+    const web = {
+      [MAP]: pages(...some),
+      ...all(some, (i) => (i === 0 ? jobPage('Software Engineer 0') : failed())),
+    };
+    const next = await read(web, { now: NOW + 29 * DAY, last });
+    expect(next.jobs).toHaveLength(9);
     const later = await read(web, { now: NOW + 30 * DAY, last: next.last });
-    expect(later.jobs).toEqual(['jobs/2-backend-developer']);
+    expect(later.jobs).toEqual(['jobs/0-software-engineer']);
   });
 
   it('looks again for a page that was gone a month ago, if it’s still listed', async () => {

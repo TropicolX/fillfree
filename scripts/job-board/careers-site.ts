@@ -25,7 +25,9 @@ const LONGEST = 20 * 60 * 1000;
 
 /** How long before a job's page is read again, for what may have changed on it. */
 const JOB_LASTS = 14 * DAY;
-/** How long before a page with no job to keep is looked at again, or one that refuses is let go. */
+/** How long a job is kept where its page can't be read again. */
+const GIVEN_UP_AFTER = 30 * DAY;
+/** How long before a page with no job to keep is looked at again. */
 const OTHER_LASTS = 30 * DAY;
 /** How many pages of one kind are tried in a run, where none is a job's, before the rest wait. */
 const ENOUGH_OTHERS = 5;
@@ -290,8 +292,6 @@ export async function readSite(
     if (answer.kind === 'failed') {
       refused += 1;
       known.refused.set(name, now);
-      // One that hasn't been read for a month may have closed since.
-      if (now - (known.jobs.get(name)?.readAt ?? 0) >= OTHER_LASTS) known.drop(name);
       continue;
     }
     refused = 0;
@@ -318,6 +318,10 @@ export async function readSite(
     }
     const foundAt = known.jobs.get(name)?.job.foundAt ?? now;
     known.keep(name, { ...kept, job: { ...kept.job, foundAt }, readAt: now });
+  }
+  // One whose page couldn't be read for so long may have closed since.
+  for (const [name, { readAt }] of known.jobs) {
+    if (now - readAt >= GIVEN_UP_AFTER) known.drop(name);
   }
   return {
     host: new URL(site).host,
