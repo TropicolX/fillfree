@@ -1,7 +1,7 @@
 import { partsHere, postingMarkup } from '../../boards/description';
 import { himalayasMarkup } from '../../boards/himalayas';
 import { postingAt } from '../../boards/posting';
-import { startupJobsMarkup } from '../../boards/startup-jobs';
+import { askStartupJob } from '../../boards/startup-jobs';
 import { boardFile, boardIndex, type PlaceFile } from '../../job-board/kept';
 import { isOnBoard, listedOnBoard, newestFirst, type ListedJob } from '../../job-board/listed';
 import { EVERYWHERE, leftOutOf, placesFor, type BoardIndex } from '../../job-board/places';
@@ -284,7 +284,9 @@ export function jobBoard(
         return { id: kept.id, posting: (await db.postings.get(kept.id)) ?? none };
       }
       if (key !== undefined) {
-        await keepPosting(kept, job, { fetch: () => startupJobsMarkup(job.listing, key, send) });
+        // Read again or let go within days, from when it was read (`openedStartupJobs`).
+        const fetch = async () => (await askStartupJob(job.sourceId, key, send)).posting;
+        await keepPosting(kept, job, { readAt: Date.now(), fetch });
       } else if (job.source === 'himalayas') {
         await keepPosting(kept, job, { fetch: () => himalayasMarkup(job.listing, send) });
       } else if (posting !== undefined) {

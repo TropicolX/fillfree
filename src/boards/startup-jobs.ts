@@ -3,7 +3,6 @@ import { countryCodeOf } from '../bank/standing';
 import { factsOf, momentOf, payOf, PER, workplaceOf, type Pay } from '../jobs/facts';
 import type { Markup } from './description';
 import { line, MarkupPart, postingOf, type Listed } from './listed';
-import { ask } from './lookup';
 import { allIn, readXml, saidIn } from './xml';
 
 /*
@@ -55,9 +54,6 @@ export function startupJobsAt(country?: string, next?: number): string {
   if (next !== undefined) asked.set('starting_after', String(next));
   return `${API}?${asked.toString()}`;
 }
-
-/** Where to ask for one job, by its name there. */
-export const startupJobAt = (job: string): string => `${API}/${startupJobsId(job) ?? ''}`;
 
 /** The line each of its postings ends with, which its terms ask to be kept with the rest. */
 export const SIGNED = 'Originally posted on startup.jobs';
@@ -177,23 +173,33 @@ export function readStartupJobs(answer: unknown): StartupJobsPage | undefined {
   return { jobs, ...(next != null && { next }) };
 }
 
-/** The job in its API's answer at `startupJobAt`. */
-export const readStartupJob = (answer: unknown): OnStartupJobs | undefined =>
+/** The job in its API's answer for one. */
+const readStartupJob = (answer: unknown): OnStartupJobs | undefined =>
   jobFrom(z.object({ data: z.unknown() }).safeParse(answer).data?.data);
 
-/**
- * The posting of the job at a page there, asked for with their key: nothing where it's closed, or
- * can't be had.
- */
-export async function startupJobsMarkup(
-  page: string,
+/** How long one job has to come. */
+const ONE_WAIT = 10_000;
+
+/** Asks for one job's posting, by its number there and with a key: the status is 0 for no answer. */
+export async function askStartupJob(
+  id: string,
   key: string,
   send: typeof fetch,
-): Promise<readonly Markup[] | undefined> {
-  const job = nameIn(page);
-  if (job === undefined) return undefined;
-  const answer = await ask(startupJobAt(job), send, undefined, key);
-  return readStartupJob(answer)?.listed.posting;
+): Promise<{ status: number; posting?: readonly Markup[] | undefined }> {
+  try {
+    const answer = await send(`${API}/${id}`, {
+      credentials: 'omit',
+      headers: { authorization: `Bearer ${key}` },
+      signal: AbortSignal.timeout(ONE_WAIT),
+    });
+    const { ok, status } = answer;
+    return {
+      status,
+      posting: ok ? readStartupJob(await answer.json())?.listed.posting : undefined,
+    };
+  } catch {
+    return { status: 0 };
+  }
 }
 
 /** A company's name as addresses there have it: "kelpline-ports". */

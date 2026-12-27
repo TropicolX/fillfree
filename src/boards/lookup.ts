@@ -281,22 +281,14 @@ export const heldIn = async (answer: Response): Promise<unknown> =>
 
 /**
  * A board's answer as data (`heldIn`), or nothing: no such employer, no answer in time, or one in
- * neither shape. Asked with a `key`, where it takes one.
+ * neither shape.
  */
-export async function ask(
-  address: string,
-  send: typeof fetch,
-  wait = ASK_WAIT,
-  key?: string,
-): Promise<unknown> {
+export async function ask(address: string, send: typeof fetch, wait = ASK_WAIT): Promise<unknown> {
   try {
     // No cookies: a job board never learns who is looking.
     const answer = await send(address, {
       credentials: 'omit',
-      headers: {
-        accept: 'application/json',
-        ...(key !== undefined && { authorization: `Bearer ${key}` }),
-      },
+      headers: { accept: 'application/json' },
       signal: AbortSignal.timeout(wait),
     });
     return answer.ok ? await heldIn(answer) : undefined;

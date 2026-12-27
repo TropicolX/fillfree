@@ -317,7 +317,10 @@ describe('workableFeed', () => {
       });
       return Promise.resolve(new Response(body));
     };
-    await expect(workableFeed(cut)).rejects.toThrow('terminated');
+    // Often, as now and then it breaks before its file is there.
+    for (let time = 0; time < 40; time += 1) {
+      await expect(workableFeed(cut)).rejects.toThrow('terminated after 0 MB in 0 s');
+    }
     expect(readdirSync(folder)).toEqual([]);
   });
 });
