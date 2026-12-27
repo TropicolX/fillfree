@@ -533,6 +533,12 @@ describe('AppDb', () => {
         title: 'Αίτηση',
         company: 'Πλοηγός - Practice Studio',
       },
+      {
+        id: 'a part of the job',
+        address: `${page}7/apply/`,
+        title: 'Harbour Pilot - Αθήνα - Practice Studio - Application',
+        company: 'Αθήνα - Practice Studio',
+      },
     ];
     await v29.table('records').bulkPut(kept.map((each) => ({ ...each, updatedAt: 1 })));
     v29.close();
@@ -548,6 +554,10 @@ describe('AppDb', () => {
     expect(named['known']).toMatchObject({ title: job.title, company: 'Practice Studio Ltd' });
     expect(named['in the company']).toMatchObject(job);
     expect(named['for the job']).toMatchObject({ title: 'Πλοηγός', company: 'Practice Studio' });
+    expect(named['a part of the job']).toMatchObject({
+      title: 'Harbour Pilot - Αθήνα',
+      company: 'Practice Studio',
+    });
     for (const [at, id] of [
       [2, 'right'],
       [3, 'hand'],

@@ -19,8 +19,8 @@ export interface Migration {
 /**
  * Names each application kept from its page by its job and company, as its page's title has them:
  * the one `pageTitle` finds in what was kept, or none where that's right already. A company it has
- * stays, unless that's a part of the page's title too. Not one they added or imported, which has
- * the title they gave it, nor one saved from the feed, which has its job's own.
+ * stays, unless it was read from that title too. Not one they added or imported, which has the
+ * title they gave it, nor one saved from the feed, which has its job's own.
  */
 async function nameByJob(
   tx: Transaction,
@@ -50,9 +50,8 @@ async function nameByJob(
         if (page === undefined) return;
         const named = jobOfTitle(page, address);
         record.title = named.title;
-        if (named.company !== undefined && (company === undefined || page !== title)) {
-          record.company = named.company;
-        }
+        const itsOwn = typeof company === 'string' && !page.includes(company);
+        if (named.company !== undefined && !itsOwn) record.company = named.company;
       },
     );
 }

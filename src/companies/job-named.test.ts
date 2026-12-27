@@ -119,6 +119,17 @@ describe('the job and company an application is kept under, from its page’s ti
       });
     });
 
+    it('with a part of the job’s in other letters', () => {
+      expect(jobOfTitle('Harbour Pilot - Αθήνα - Practice Studio', PAGE)).toEqual({
+        title: 'Harbour Pilot - Αθήνα',
+        company: 'Practice Studio',
+      });
+      expect(jobOfTitle('Πλοηγός - Αθήνα - Practice Studio - Αίτηση', `${PAGE}/apply/`)).toEqual({
+        title: 'Πλοηγός - Αθήνα',
+        company: 'Practice Studio',
+      });
+    });
+
     it('where its address names no company', () => {
       expect(
         jobOfTitle(
