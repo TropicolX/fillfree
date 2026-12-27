@@ -456,7 +456,7 @@ describe('fillfree’s script on a job site, asked by fillfree’s own pages', (
       const list = (block: HTMLElement) => {
         block.insertAdjacentHTML(
           'beforeend',
-          `<p class="name">${NAME}</p><button type="button">Remove</button>`,
+          `<div><p class="name">${NAME}</p><button type="button">Remove</button></div>`,
         );
       };
       // Its input still has the file, and emptying that does nothing to the site's own copy.
@@ -476,6 +476,17 @@ describe('fillfree’s script on a job site, asked by fillfree’s own pages', (
         });
       });
       expect(lets.result).toEqual({ done: true });
+    });
+
+    it('takes no file of another box for the one it emptied', async () => {
+      const out = await taken((_, block) => {
+        block.insertAdjacentHTML(
+          'afterend',
+          `<div><label for="more">More files</label><input id="more" type="file">
+            <p>${NAME}</p><button type="button">Remove</button></div>`,
+        );
+      });
+      expect(out.result).toEqual({ done: true });
     });
 
     it('finds it in a form the site draws in a shadow root', async () => {

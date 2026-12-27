@@ -15,7 +15,7 @@ import { personOn } from './person/linkedin-person';
 import type { Marks } from './layer/marks';
 import { fieldsOf } from './read';
 import { snapshotOf, type Field } from './snapshot/fields';
-import { shownFile, staysShown } from './snapshot/files';
+import { shownFile, staysBeside } from './snapshot/files';
 import type { ElementIds } from './snapshot/ids';
 
 /**
@@ -117,11 +117,13 @@ export function pageHandlers(
     emptyField: async ({ id, was }) => {
       const field = snapshotOf(page, ids).find((each) => each.id === id);
       const result = field === undefined ? GONE : await empty(field, was, ids);
-      if (result.done && field?.kind !== 'file') return result;
       if (!result.done && result.why !== 'gone' && result.why !== 'changed') return result;
-      // A site may hold a file apart from its input, and shows it by its name: one it took out of
-      // there, or one it goes on holding once the input is emptied.
-      const file = result.done ? await staysShown(page, was) : shownFile(page, was);
+      // A site may hold a file apart from its input, and shows it by its name: one it goes on
+      // holding once the input is emptied, or one it took out of there, whose input may be gone.
+      const input = ids.elementOf(id);
+      const emptied = input instanceof HTMLInputElement && input.type === 'file';
+      if (result.done && !emptied) return result;
+      const file = result.done && emptied ? await staysBeside(input, was) : shownFile(page, was);
       return file === undefined ? result : { done: false, why: 'not-yet', at: ids.idOf(file) };
     },
     lookUp: async ({ id, words }) => {
