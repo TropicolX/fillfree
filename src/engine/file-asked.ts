@@ -1,3 +1,5 @@
+import { madeOf, WHOSE, word, wordsOf } from './label-words';
+
 /**
  * A file a site asks for so that it can fill its own form from it: "Autofill from resume",
  * "Import your CV to prefill". It names a resume and isn't the resume question: a resume given
@@ -34,29 +36,69 @@ const SITE_READS_ELSEWHERE = new RegExp(
   ].join('|'),
   'u',
 );
+/** The file's own name, in what's said of its box. */
+const THE_FILE = [
+  'cv|résumé|curriculum|currículum|currículo|vitae|lebenslauf|ansioluettelo|życiorys|životopis',
+];
+
 /*
- * What's said of any box, with the same words: that it must be filled in, at a label's end or in
- * brackets ("CV (skal udfyldes)"), and that someone meets the requirements ("uppfyller kraven").
+ * What's said of any box with the same words: that it must be filled in ("CV (skal udfyldes)"). A
+ * part of a label says that where it has nothing else to say: a word for filling in and one for
+ * having to, in any order, and at most the file's own name and what's beside them. "Moins de champs
+ * à remplir" has more to say, so it's not of this box. By language: filling in, having to, beside.
  */
-const MUST_BE_FILLED = new RegExp(
-  `(?<!\\p{L})(?:${[
-    '(?:bitte|unbedingt) ausfüllen|ausfüllen (?:ist )?(?:erforderlich|pflicht)',
-    '(?:à|doit être|doivent être) (?:remplir|rempli[es]{0,2}|compléter)',
-    'remplissage (?:est )?obligatoire|remplir obligatoirement',
-    '(?:a|por) (?:rellenar|completar)|debe (?:rellenar|completar)se|rellen(?:o|ado) obligatorio',
-    'verplicht invullen|invullen (?:is )?verplicht',
-    'preenchimento (?:é )?obrigatório|(?:a|por) preencher|deve ser preenchid[oa]',
-    'compilazione (?:è )?obbligatoria|da compilare',
-    '(?:måste|ska|skall) fyllas i|obligatoriskt att fylla i',
-    '(?:må|skal) fylles ut|obligatorisk å fylle ut|(?:må|skal) udfyldes',
-    'täytettävä',
-    '(?:do|wymaga) (?:wypełnienia|uzupełnienia)|(?:należy|trzeba) (?:wypełnić|uzupełnić)',
-    '(?:nutno|nutné|třeba|povinné) vyplnit|povinné vyplnění|k vyplnění',
-  ].join('|')})(?=[\\s*]*(?:[).,;:!\\]]|$))`,
-  'gu',
-);
+const MUST_BE_FILLED = (
+  [
+    [
+      'ausfüllen|ausgefüllt|auszufüllen',
+      'bitte|unbedingt|erforderlich|pflicht|muss|müssen|auszufüllen',
+      'ist|werden',
+    ],
+    [
+      'remplir|rempli(?:e|s|es)?|remplissage|compléter|complété(?:e|s|es)?',
+      'à|doit|doivent|obligatoire|obligatoirement|veuillez',
+      'être|est|champ',
+    ],
+    [
+      'rellenar|rellenarse|completar|completarse|relleno|rellenado',
+      'a|por|debe|obligatorio|hay',
+      'se|es|que|favor|campo|de',
+    ],
+    ['invullen|ingevuld', 'verplicht|moet|graag', 'is|worden'],
+    ['preencher|preenchid[oa]|preenchimento', 'a|por|deve|obrigatório', 'é|ser|favor|campo|de'],
+    ['compilare|compilat[oa]|compilazione', 'da|deve|obbligatoria|va', 'è|essere|campo'],
+    ['fyllas?|ifyllas?|ifyllt', 'måste|ska|skall|obligatoriskt', 'i|att|vara'],
+    [
+      'fylle|fylles|utfylles|utfylt|udfylde|udfyldes|udfyldt',
+      'må|skal|obligatorisk',
+      'ut|å|at|være',
+    ],
+    ['täytettävä|täyttää', 'täytettävä|pakollinen|pitää', 'on|kenttä'],
+    [
+      '(?:wypełni|uzupełni)(?:enia|enie|ć|on[eay])',
+      'do|wymaga|należy|trzeba|musi|proszę|obowiązkowe',
+      'być|jest|pole',
+    ],
+    ['vyplnit|vyplnění|vyplněn[oý]?', 'nutno|nutné|třeba|povinné|k|musí|prosím', 'být|je|pole'],
+  ] as const
+).map(([filling, having, beside]) => ({
+  filling: word([filling]),
+  having: word([having]),
+  beside: word([having, beside, ...THE_FILE, ...WHOSE]),
+}));
+const saysItMustBeFilled = (part: string): boolean => {
+  const said = wordsOf(part);
+  return MUST_BE_FILLED.some(
+    ({ filling, having, beside }) =>
+      madeOf(said, filling, beside) && said.some((each) => having.test(each)),
+  );
+};
+/** The parts of a label, each with what sets it apart: brackets, a colon, a dash between spaces. */
+const PARTS = /([()[\]:;,.!*]|\s\p{Pd}\s)/u;
+
+/** What's said of them with the same words: that they meet the requirements ("uppfyller kraven"). */
 const MEETS_REQUIREMENTS =
-  /u?[po]pfyll\p{L}*|(rempli|preench|täyt)\p{L}* (\p{L}+ )?(critères|conditions|exigences|requisitos|vaatimu\p{L}+)/gu;
+  /u?[po]pfyll\p{L}*|(rempli|preench|täyt)\p{L}* (\p{L}+ ){0,2}(critères|conditions|exigences|requisitos|vaatimu\p{L}+)/gu;
 const COVER_LETTERS =
   /anschreiben|(motivations|bewerbungs)schreiben|lettre de motivation|carta de (presentación|motivación|apresentação|motivação)|(motivatie|sollicitatie)brief|lettera (di presentazione|di motivazione|motivazionale)|personligt brev|(følge|motivations|motivasjons|søknads)brev|saatekirje|hakemuskirje|list motywacyjny|(průvodní|motivační) dopis/u;
 // "Curriculum" with no accent is English's too, for what a school teaches.
@@ -68,7 +110,11 @@ const RESUMES =
  * own form ("unknown"), or nothing where they say none.
  */
 export function fileAsked(words: string): 'resume' | 'cover-letter' | 'unknown' | undefined {
-  const less = words.replace(MUST_BE_FILLED, ' ').replace(MEETS_REQUIREMENTS, ' ');
+  const less = words
+    .split(PARTS)
+    .map((part) => (saysItMustBeFilled(part) ? ' ' : part))
+    .join('')
+    .replace(MEETS_REQUIREMENTS, ' ');
   if (SITE_READS_IT.test(words) || SITE_READS_ELSEWHERE.test(less)) return 'unknown';
   if (/\bcover letter\b/.test(words) || COVER_LETTERS.test(words)) return 'cover-letter';
   // Letters past ASCII count as letters, so "résumé" is a word of its own.

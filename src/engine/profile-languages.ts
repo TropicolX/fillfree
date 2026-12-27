@@ -1,6 +1,7 @@
 import { LETTER } from '../questions/wording';
 import type { ProfileTopic } from './classify';
-import { madeOf, namesAnEntry, WHETHER, WHOSE, word, wordsOf } from './entry-groups';
+import { namesAnEntry } from './entry-groups';
+import { madeOf, WHETHER, WHOSE, word, wordsOf } from './label-words';
 
 /*
  * How forms in other languages ask for what's in a profile's contact details, in the languages a
