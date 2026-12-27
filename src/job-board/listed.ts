@@ -1,4 +1,5 @@
 import { himalayasPage } from '../boards/himalayas';
+import { newGradPage } from '../boards/new-grad';
 import { pageOf } from '../feed/employer-board';
 import type { PostingAsks } from '../jobs/fit/asks';
 import { boardId, foundOnBoard, type Job, listedKey, LONGEST_WORDS } from '../jobs/job';
@@ -33,9 +34,12 @@ const sourceOf = ({ board, name }: BoardEmployer, job: string) => ({
   sourceId: `${name}/${job}`,
 });
 
-/** A job's own page on its board. */
-const listingOf = ({ board, ...employer }: BoardEmployer, job: string): string =>
-  board === 'himalayas' ? himalayasPage(employer.name, job) : pageOf({ board, ...employer }, job);
+/** A job's own page on its board, or its employer's where a list only links to that. */
+function listingOf({ board, ...employer }: BoardEmployer, job: string): string {
+  if (board === 'himalayas') return himalayasPage(employer.name, job);
+  if (board === 'new-grad') return newGradPage(job);
+  return pageOf({ board, ...employer }, job);
+}
 
 const factsOf = (filed: FiledJob): Said => {
   const { countries, regions, remote, visa, relocation, years, licensed } = filed;

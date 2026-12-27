@@ -5,7 +5,7 @@ import { Failure } from '../../errors/Failure';
 import { asksOf } from '../../jobs/fit/asks';
 import { STRONG_FIT } from '../../jobs/fit/fit';
 import { marksIn } from '../../jobs/fit/marks';
-import { whereToApply } from '../../jobs/employer-page';
+import { goesOn, whereToApply } from '../../jobs/employer-page';
 import type { ListedJob } from '../../job-board/listed';
 import type { Job } from '../../jobs/job';
 import type { KeptPosting } from '../../jobs/postings';
@@ -57,6 +57,10 @@ const factsOf = ({ pay, postedAt, said }: ListedJob, readAt: number) =>
   [pay && payWords(pay), postedAt !== undefined && postedWords(postedAt, readAt), movingWords(said)]
     .filter(Boolean)
     .join(DOT);
+
+/** "Northwind Freight’s own page", or its employer's where that isn't known. */
+const ownPage = ({ company }: Job) =>
+  company === '' ? 'Its employer’s own page' : `${company}’s own page`;
 
 export function JobDetail({
   job,
@@ -211,7 +215,11 @@ export function JobDetail({
   // say what they do. Nothing about sending, as the panel's "Apply with my AI" may send it in
   // "Submit for me", and its own caption says what it does in their mode.
   const hint =
-    job !== 'gone' && learned === false && sent === undefined && whereToApply(job) !== undefined
+    job !== 'gone' &&
+    learned === false &&
+    sent === undefined &&
+    !goesOn(job) &&
+    whereToApply(job) !== undefined
       ? 'Apply opens its form in a new tab. Press fillfree’s icon there to fill it in.'
       : undefined;
   const fitPart =
@@ -233,7 +241,9 @@ export function JobDetail({
       <p className={styles['fitWords']}>Its posting says too little to work out a fit.</p>
     ) : (
       <p className={styles['fitWords']}>
-        Its board gave only the title, so there’s no fit to work out.
+        {goesOn(job)
+          ? `The list it’s on gives only the title, so there’s no fit to work out. ${ownPage(job)} has the rest.`
+          : 'Its board gave only the title, so there’s no fit to work out.'}
       </p>
     );
   const rest =

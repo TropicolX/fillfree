@@ -577,6 +577,26 @@ describe('what the Jobs page’s search finds', () => {
   });
 });
 
+describe('the level of a job on the New Grad list', () => {
+  it('is a new graduate’s, whatever its title says, but for an internship or a rank', () => {
+    const titled = (title: string, source = 'new-grad') => job({ title, source });
+    const jobs = [
+      titled('Software Engineer'),
+      titled('Junior Developer'),
+      titled('Software Engineer II, New Grad'),
+      titled('Software Engineer Intern'),
+      titled('Senior Software Engineer'),
+      titled('Platform Engineer', 'lever'),
+    ];
+    expect(found(jobs, { levels: ['graduate'] })).toEqual([
+      'Software Engineer',
+      'Junior Developer',
+      'Software Engineer II, New Grad',
+    ]);
+    expect(found(jobs, { levels: ['intern', 'senior'] })).toHaveLength(2);
+  });
+});
+
 describe('sponsoring a visa, and help with moving', () => {
   const on = (title: string, said: Pick<Said, 'visa' | 'relocation' | 'licensed'>): ListedJob => ({
     ...job({ title }),

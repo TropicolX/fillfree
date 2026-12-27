@@ -1,3 +1,4 @@
+import { NEW_GRAD_LIST } from '../../boards/new-grad';
 import { foundOnName } from '../../feed/names';
 import type { Job } from '../../jobs/job';
 import styles from './feed.module.css';
@@ -8,7 +9,10 @@ import styles from './feed.module.css';
 
 const BOARDS = new Intl.ListFormat('en-GB', { type: 'conjunction' });
 
-/** Each board the job is on, by name, as a list in words, each name a link to its listing there. */
+/**
+ * Each board the job is on, by name, as a list in words, each name a link to its listing there, or
+ * to a list that has none of each.
+ */
 export function FoundOn({ job }: { job: Job }) {
   const listed = [job, ...job.alsoOn];
   // The names, in order, between the list's own words: the nth name is the nth board's.
@@ -22,7 +26,7 @@ export function FoundOn({ job }: { job: Job }) {
         return (
           <a
             key={`${source}|${sourceId}`}
-            href={listing}
+            href={source === 'new-grad' ? NEW_GRAD_LIST : listing}
             target="_blank"
             rel="noreferrer"
             className={styles['source']}
