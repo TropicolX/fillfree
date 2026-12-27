@@ -80,7 +80,7 @@ describe('a run on a form that takes jobs and schools one at a time', () => {
   });
 
   it('finishes the one the person has open, and then the rest', async () => {
-    const { run, open, isIn } = form();
+    const { run, open, isIn, pressed } = form();
     open('Experience', { Title: 'Deckhand', Industry: 'Ferries' });
 
     const { added = [] } = await run();
@@ -90,6 +90,8 @@ describe('a run on a form that takes jobs and schools one at a time', () => {
       'Harbour Pilot / Practice Studio',
       'Deckhand / Ystad Ferries',
     ]);
+    // With no press of “Add” for that one.
+    expect(pressed.slice(0, 2)).toEqual(['Update Experience', 'Add Experience']);
     // What was in it before the run is told, as it may be theirs.
     expect(added.map(({ held }) => held.map(([, value]) => value))).toEqual([
       ['Deckhand', 'Ferries'],
