@@ -3,8 +3,12 @@ import { join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const ROOT = resolve(import.meta.dirname, '..');
-/** Where a resume's own lines are read: a dot there is the person's, between two of their cells. */
-const READING = new Set(['src/resume/blocks.ts', 'src/resume/dates.ts']);
+/** Where others' lines are read, a resume's or a job board's: a dot there is theirs. */
+const READING = new Set([
+  'src/resume/blocks.ts',
+  'src/resume/dates.ts',
+  'src/boards/startup-jobs.ts',
+]);
 
 function files(path: string): string[] {
   const full = resolve(ROOT, path);
