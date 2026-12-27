@@ -488,9 +488,64 @@ describe('a group that names a job or a school already', () => {
       'Work Experience 3 / Job Title: code: Deckhand',
     ]);
     // With two left that could be either, each has its number’s, and the last what’s left.
-    expect(toDo([...job(4, ''), ...job(1, ''), ...job(2, 'Nordhamn')], twice)).toEqual([
-      'Work Experience 4 / Company: code: Ystad Ferries',
+    expect(toDo([...job(3, ''), ...job(1, ''), ...job(2, 'Nordhamn')], twice)).toEqual([
+      'Work Experience 3 / Company: code: Ystad Ferries',
       'Work Experience 1 / Company: code: Kelpline',
+    ]);
+  });
+
+  it('stays the same one once its words are in, where the profile has two alike', () => {
+    const years: Answers = {
+      ...answers,
+      profile: Profile.parse({
+        ...profile,
+        experience: [
+          { id: 'x1', title: 'Deckhand', company: 'Ystad Ferries', start: '2019' },
+          { id: 'x2', title: 'Deckhand', company: 'Ystad Ferries', start: '2015' },
+          { id: 'x3', title: 'Purser', company: 'Kelpline', start: '2012' },
+        ],
+      }),
+    };
+    /** When each of three jobs began, by a plan of the first, theirs, and of two with nothing in. */
+    const starts = (title: string, company: string) => {
+      const form = [1, 2, 3].flatMap((number) => {
+        const [name, theirs] = [`Work Experience ${String(number)}`, number === 1];
+        return [
+          field('Job Title', name, { value: theirs ? title : '' }),
+          field('Company', name, { value: theirs ? company : '' }),
+          field('From', name, { limits: { format: 'YYYY' } }),
+        ];
+      });
+      const began = (steps: readonly Step[]) =>
+        outcomes(steps).filter((line) => line.includes('From'));
+      const first = plan(form, years);
+      // As the form stands once the titles and companies are filled, and nothing else is.
+      const filled = first.map((step) =>
+        step.by === 'code' && step.field.label !== 'From'
+          ? { ...step.field, value: fitWords(step.fit) }
+          : step.field,
+      );
+      expect(began(plan(filled, years))).toEqual(began(first));
+      return began(first);
+    };
+
+    // The person's own first one is the last of the profile's, or like it, or none of them.
+    const inOrder = [
+      'Work Experience 2 / From: code: 2019',
+      'Work Experience 3 / From: code: 2015',
+    ];
+    expect(starts('Purser', 'Kelpline')).toEqual([
+      'Work Experience 1 / From: code: 2012',
+      ...inOrder,
+    ]);
+    expect(starts('Cook', 'Kelpline')).toEqual([
+      'Work Experience 1 / From: person (missing)',
+      ...inOrder,
+    ]);
+    expect(starts('Cook', 'Nordhamn')).toEqual([
+      'Work Experience 1 / From: person (missing)',
+      'Work Experience 2 / From: code: 2015',
+      'Work Experience 3 / From: code: 2012',
     ]);
   });
 

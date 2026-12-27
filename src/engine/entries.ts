@@ -237,10 +237,7 @@ function placed<T>(
     });
   const at = new Map<number, number>();
   const left = new Map(entries.entries());
-  /**
-   * The entry left that the most of what a group holds says it is, with nothing saying it isn't.
-   * Entries alike, as a job held twice, are told apart by the group's number alone (`only` is false).
-   */
+  /** The entries left that the most of what a group holds says it is, with nothing saying it isn't. */
   const bestFor = (number: number) => {
     const could = [...left].flatMap(([index, entry]) => {
       const all = said(number, entry);
@@ -248,23 +245,27 @@ function placed<T>(
     });
     const most = Math.max(0, ...could.map(({ all }) => all.length));
     const best = could.filter(({ all }) => all.length === most).map(({ index }) => index);
-    const only = best.length === 1;
-    return { number, most, only, index: only ? best[0] : best.find((each) => each === number - 1) };
+    return { number, most, best };
+  };
+  const place = (number: number, index: number) => {
+    at.set(number, index);
+    left.delete(index);
   };
   const naming = [...groups.keys()].filter((number) =>
     entries.some((entry) => said(number, entry).length > 0),
   );
+  const toPlace = () => naming.filter((number) => !at.has(number)).map(bestFor);
   // Those that can be only one entry first, and of those the ones that say the most: each one
   // placed may settle another.
-  let others = naming;
-  while (others.length > 0) {
-    const could = others.map(bestFor).toSorted((one, other) => other.most - one.most);
-    const next = could.find(({ only }) => only) ?? could.find(({ index }) => index !== undefined);
-    if (next?.index === undefined) break;
-    at.set(next.number, next.index);
-    left.delete(next.index);
-    others = others.filter((number) => number !== next.number);
+  const surest = () =>
+    toPlace()
+      .toSorted((one, other) => other.most - one.most)
+      .find(({ best }) => best.length === 1);
+  for (let next = surest(); next !== undefined; next = surest()) {
+    for (const index of next.best) place(next.number, index);
   }
+  // Then those that can be none, each taking the place of one.
+  const others = toPlace().flatMap(({ number, best }) => (best.length === 0 ? [number] : []));
   for (const number of others) {
     const near = [...left].flatMap(([index, entry]) =>
       said(number, entry).some((each) => each !== 'other') ? [index] : [],
@@ -273,13 +274,14 @@ function placed<T>(
     const taken = could.includes(number - 1) ? number - 1 : could[0];
     if (taken !== undefined) left.delete(taken);
   }
+  // Then the rest by their numbers, in the profile's order: those that name none, and those that
+  // could be more than one, as a job held twice, so each stays the same once its words are in.
   // Every number to the last one counts, though a page may not show the group of each.
   const last = Math.max(0, ...groups.keys());
   for (let number = 1; number <= last && left.size > 0; number += 1) {
-    const [next] = left.keys();
-    if (naming.includes(number) || next === undefined) continue;
-    at.set(number, next);
-    left.delete(next);
+    if (at.has(number) || others.includes(number)) continue;
+    const [index] = naming.includes(number) ? bestFor(number).best : left.keys();
+    if (index !== undefined) place(number, index);
   }
   return { at, left: [...left.keys()] };
 }
