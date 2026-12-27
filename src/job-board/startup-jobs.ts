@@ -12,7 +12,7 @@ import { heldIn } from '../boards/lookup';
 import { logger } from '../lib/logger';
 import type { AppDb } from '../storage/db';
 import type { BoardJob } from './job';
-import { EVERYWHERE } from './places';
+import { EVERYWHERE, isLeftOut, leftOutOf } from './places';
 import { isSoftware } from './software';
 import { workedOutOf } from './worked-out';
 
@@ -136,6 +136,27 @@ export async function startupJobsRefused(db: AppDb): Promise<boolean> {
   const kept = await db.board.get(STARTUP_JOBS);
   return kept !== undefined && 'refused' in kept && kept.refused;
 }
+
+/** What's kept of it, in the places chosen: how many jobs, and whether more are on the way. */
+export async function startupJobsHere(
+  db: AppDb,
+  chosen: readonly string[],
+): Promise<{ jobs: number; coming: boolean }> {
+  const kept = await db.board.get(STARTUP_JOBS);
+  const read = kept !== undefined && 'read' in kept ? kept.read : {};
+  const out = new Set(leftOutOf(chosen));
+  return {
+    jobs: await db.startupJobs.filter(({ job }) => !isLeftOut(job, out)).count(),
+    coming: askedFor(chosen).some((place) => read[place]?.wholeAt === undefined),
+  };
+}
+
+/** Has a key tried again, where the one before it was refused. */
+export const forgetRefusal = (db: AppDb): Promise<void> =>
+  db.transaction('rw', db.board, async () => {
+    const kept = await db.board.get(STARTUP_JOBS);
+    if (kept !== undefined && 'refused' in kept) await db.board.put({ ...kept, refused: false });
+  });
 
 /** When what's kept of it last changed: 0 before any came. */
 export async function startupJobsChangedAt(db: AppDb): Promise<number> {

@@ -895,6 +895,7 @@ describe('the job board on the Jobs page', () => {
     // Its terms have it read again or let go within days of that.
     expect((await db.postings.toArray())[0]?.readAt).toBeGreaterThan(NOW);
     await expect.element(page.getByText('Originally posted on startup.jobs')).toBeVisible();
+    await expect.element(page.getByText('Add a Startup Jobs key')).not.toBeInTheDocument();
     await expect
       .element(page.getByRole('link', { name: 'startup.jobs', exact: true }))
       .toHaveAttribute('href', 'https://startup.jobs/');
@@ -988,15 +989,18 @@ describe('the job board on the Jobs page', () => {
     expect(asked).toEqual([`${POSTING}1`]);
   });
 
-  it('asks Startup Jobs for no posting without a key it takes', async () => {
+  it('asks Startup Jobs for no posting without a key it takes, and has the way to add one', async () => {
     await settings.set('boardPlaces', ['SE']);
     await kept(2000, { SE: [] });
     const { asks: _, ...alone } = job('1');
     await keptThere(2000, [{ ...alone, job: 'sj-71' }]);
     show();
     await open('Software Engineer 1');
-    const words = 'Its board gave only the title, so there’s no fit to work out.';
+    const words =
+      'Without a key, Startup Jobs gives only the title. A key is free, and brings its posting and how well it fits you.';
     await expect.element(page.getByText(words)).toBeVisible();
+    const add = page.getByRole('link', { name: 'Add a Startup Jobs key' });
+    await expect.element(add).toHaveAttribute('href', '#/settings/jobs?focus=startup-jobs');
     root?.unmount();
     document.body.innerHTML = '';
 
@@ -1005,6 +1009,21 @@ describe('the job board on the Jobs page', () => {
     show();
     await expect.element(page.getByText(words)).toBeVisible();
     expect(asked).toEqual([]);
+  });
+
+  it('has the fit of one a key brought before, and says its posting takes one', async () => {
+    await settings.set('boardPlaces', ['SE']);
+    await kept(2000, { SE: [] });
+    await keptThere(2000, [{ ...job('1'), job: 'sj-71' }]);
+    show();
+    await open('Software Engineer 1');
+    const words = 'Startup Jobs gives its posting only with a key, which is free.';
+    await expect.element(page.getByText(words)).toBeVisible();
+    await expect
+      .element(page.getByText(fitFrom('Software Engineer 1')).first())
+      .toBeInTheDocument();
+    await expect.element(page.getByRole('link', { name: 'Add a Startup Jobs key' })).toBeVisible();
+    await expect.element(page.getByText(/^Without a key/)).not.toBeInTheDocument();
   });
 
   it('shows the posting another source gave of one on the New Grad list, with its fit', async () => {

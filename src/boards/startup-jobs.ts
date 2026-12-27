@@ -202,6 +202,20 @@ export async function askStartupJob(
   }
 }
 
+/** Asks for one job with a key, to see whether it's taken: the status, 0 for no answer. */
+export async function tryStartupJobsKey(key: string, send: typeof fetch): Promise<number> {
+  try {
+    const answer = await send(`${API}?limit=1`, {
+      credentials: 'omit',
+      headers: { authorization: `Bearer ${key}` },
+      signal: AbortSignal.timeout(ONE_WAIT),
+    });
+    return answer.status;
+  } catch {
+    return 0;
+  }
+}
+
 /** A company's name as addresses there have it: "kelpline-ports". */
 const slugOf = (company: string) =>
   company

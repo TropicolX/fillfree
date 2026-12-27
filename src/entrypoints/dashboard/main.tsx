@@ -73,6 +73,7 @@ import { employerAt } from '../../feed/add-employer';
 import { removeSearch, restoreSearch, saveSearch } from '../../jobs/saved-searches';
 import { pagesFor } from '../../app/pages';
 import { standingOf } from '../../app/settings/standing';
+import { startupJobsKey } from '../../app/settings/startup-jobs-key';
 import { Shell } from '../../app/Shell';
 import { ThemeProvider } from '../../app/theme';
 import { STARTUP_JOBS_KEY } from '../../job-board/startup-jobs';
@@ -205,6 +206,9 @@ async function start() {
     { once: true },
   );
   const secrets = new SecretStore();
+  /** Has the background get what's wanted of the job board and isn't here: whether all of it came. */
+  const askForBoard = async () =>
+    (await createClient(BoardNews, runtimeTransport)('boardWanted', {})).came;
   const deps = { secrets, chatgpt: chatGptAccount(), languageModel: browserLanguageModel() };
   const connections = new Connections(settings, secrets);
   const usage = new UsageLog(getDb());
@@ -657,11 +661,12 @@ async function start() {
       },
       employerAt: (address) => employerAt(address),
     },
+    startupJobs: startupJobsKey({ db: getDb(), settings, secrets, ask: askForBoard }),
     feed: {
       jobs: () => jobs.newestFirst(),
       jobBoard: jobBoard(getDb(), settings, {
         profile: inUse,
-        ask: async () => (await createClient(BoardNews, runtimeTransport)('boardWanted', {})).came,
+        ask: askForBoard,
         startupJobsKey: () => secrets.get(STARTUP_JOBS_KEY),
       }),
       seenAt: () => settings.get('feedSeenAt'),

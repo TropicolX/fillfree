@@ -48,6 +48,10 @@ const NOT_ERRORS = new Map([
     'a key refused on the field it was typed in asks them to change what they typed',
   ],
   [
+    'Startup Jobs didn’t accept this key. Check that the whole key was copied.',
+    'the same, of a key for Startup Jobs',
+  ],
+  [
     'This computer can’t run it. fillfree checked for you.',
     'Chrome’s card on the AI step, saying the computer can’t run it before anything was asked of it',
   ],
