@@ -115,6 +115,57 @@ describe('a run on a form that takes jobs and schools one at a time', () => {
     ]);
   });
 
+  describe('where the site writes into the open one from the resume', () => {
+    /** A run on such a form, with a job open for the site to write these words into. */
+    async function written(words: Record<string, string>, like: Parameters<typeof form>[0] = {}) {
+      const made = form(like);
+      const { page, open, opened, email } = made;
+      open('Experience');
+      const read = page.read;
+      let attached = false;
+      page.read = async () => [
+        { ...email, id: 'cv', kind: 'file', label: 'Resume', value: attached ? ['cv.pdf'] : [] },
+        ...(await read()),
+      ];
+      page.attach = () => {
+        attached = true;
+        for (const part of opened.Experience ?? []) part.value = words[part.label] ?? '';
+        return Promise.resolve({ done: true, value: 'cv.pdf' });
+      };
+      const resume = { name: 'cv.pdf', type: 'application/pdf', data: 'AAAA' };
+      const { added = [] } = await runOn(page, { ...IN_TURN, resume }, { wait: now });
+      return { ...made, added };
+    }
+
+    it('puts it away once each part it needs holds something, in the profile’s words or the site’s', async () => {
+      const { isIn, added } = await written(
+        // “Industry” is a part the form needs and the profile doesn't have.
+        { Title: 'Harbour Pilot', Company: 'Practice Studio', Industry: 'Shipping' },
+        { needs: ['Title', 'Industry', 'School'] },
+      );
+      expect(isIn('Experience')).toEqual(['Harbour Pilot / Practice Studio']);
+      expect(added[0]).toMatchObject({ kind: 'job', index: 0 });
+    });
+
+    it('fills it as the job the site’s words name, and then the others', async () => {
+      const { isIn, added } = await written({ Title: 'Deckhand', Company: 'Ystad Ferries' });
+      expect(isIn('Experience').toSorted()).toEqual([
+        'Cook / Kelpline',
+        'Deckhand / Ystad Ferries',
+        'Harbour Pilot / Practice Studio',
+      ]);
+      expect(added[0]?.words).toBe('Deckhand, Ystad Ferries');
+    });
+
+    it('says to look at a part left in the site’s words, as the profile’s don’t fit', async () => {
+      const { added } = await written(
+        { Title: 'Harbour Pilot', Company: 'Practice Studio Ltd' },
+        { short: ['Company'] },
+      );
+      expect(added[0]?.check).toEqual(['Company']);
+    });
+  });
+
   it('leaves open one the profile doesn’t have, and still goes through the other kind', async () => {
     const { run, open, isIn, opened } = form();
     open('Experience', { Title: 'Lighthouse Keeper' });

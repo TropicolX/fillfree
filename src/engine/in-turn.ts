@@ -74,12 +74,18 @@ export async function addInTurn(
   profile: Profile,
   {
     planned,
+    asItIs,
     goThrough,
     onFilled,
     onAdded,
     stopped,
   }: {
     planned: (fields: readonly Field[]) => Step[];
+    /**
+     * The same with nothing taken for empty: `planned` takes the site's own words so, for the
+     * profile's to go in over them, and a part that holds either is filled.
+     */
+    asItIs: (fields: readonly Field[]) => Step[];
     /** Fills these steps, telling `onFilled` of each. */
     goThrough: (
       steps: readonly Step[],
@@ -119,11 +125,13 @@ export async function addInTurn(
     const went = await goThrough(steps, (step, value, told) => {
       fills.push({ step, value, told });
     });
-    const after = planned(await page.read()).filter(({ field }) => isOpen(field));
+    const now = await page.read();
+    const after = planned(now).filter(({ field }) => isOpen(field));
+    const needsMore = waits(asItIs(now).filter(({ field }) => isOpen(field)));
     // Asked again before the press: they may have stopped it as the last part went in.
     const over = went.stopped || stopped();
     const away =
-      over || waits(after) ? undefined : await page.putAway(first.field.id).catch(() => undefined);
+      over || needsMore ? undefined : await page.putAway(first.field.id).catch(() => undefined);
     if (away?.done !== true) {
       for (const { step, value, told } of fills) onFilled?.(step, value, told);
       turns.filled.push(...went.filled);

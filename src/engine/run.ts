@@ -463,7 +463,8 @@ export async function runOn(
   // over exactly those, where the profile has some.
   let written = new Map<string, Written>();
   // Planned as the person left the form: a field that still holds exactly what the site wrote
-  // is planned as it was before that, in every plan after the resume, one after an "Add" too.
+  // is planned as it was before that, in every plan after the resume, one after an "Add" too. Which
+  // job a group is stays by the words it holds, the site's too.
   const planned = (fields: readonly Field[]) =>
     plan(
       fields.map((each) => {
@@ -471,6 +472,7 @@ export async function runOn(
         return wrote?.words === each.value ? { ...each, value: wrote.before } : each;
       }),
       answers,
+      fields,
     );
   // The resume goes in first: what a site writes into the form from it must be there before
   // anything else is filled, or it would be written over fillfree's own fills.
@@ -524,6 +526,7 @@ export async function runOn(
       ? undefined
       : await addInTurn({ read: page.read, adds, add, putAway }, answers.profile, {
           planned,
+          asItIs: (fields) => plan(fields, answers),
           goThrough: (some, told) =>
             goThrough(page, answers, some, { stopped, wait, onFilled: told }, written),
           onFilled,
