@@ -99,6 +99,20 @@ describe('the languages a line of a posting needs', () => {
     expect(asked('Fluent German plus English')).toEqual(['German']);
     expect(asked('Fluent German, plus experience in sales')).toEqual(['German']);
     expect(asked('Fluent German at C1 level plus good English skills')).toEqual(['German']);
+    // Beside one that's only liked, whatever stands between them.
+    for (const line of [
+      'Fluent German, French a plus',
+      'Fluent German, French nice to have',
+      'Fluent German, French optional',
+      'Fluent in German and ideally English',
+      'Fluent in German and English and preferably French',
+      // Insisting on it isn't saying it's not needed.
+      'Fluent German is not only required but essential',
+      'Fluent German is not just required, it is essential',
+      'Fluent German is not optional',
+    ]) {
+      expect([line, ...asked(line)]).toEqual([line, 'German']);
+    }
     // Past its “and”, a list goes no further than the comma.
     expect(asked('Fluent in German and English, French is a plus')).toEqual(['German']);
     expect(asked('Fluent in German and English, Dutch is an advantage')).toEqual(['German']);
@@ -120,6 +134,9 @@ describe('the languages a line of a posting needs', () => {
     const lines = [
       'Fluent in French or German',
       'Fluent in French, German or Italian',
+      'Fluent in German (C1) or French (C1)',
+      'Fluent in German (written and spoken) or French',
+      'Fluent in German (C1), French (C1) and/or another language',
       'Fluent French and/or German',
       'Fluent in English and Swedish or Spanish',
       'Fluent in Swedish or Danish and English',
@@ -157,6 +174,9 @@ describe('the languages a line of a posting needs', () => {
     expect(asked('Fluent in Mandarin/Chinese')).toEqual(['Chinese']);
     expect(asked('Fluent in Farsi/Persian')).toEqual(['Persian']);
     expect(asked('Fluent in Tagalog or Filipino')).toEqual(['Filipino']);
+    expect(asked('Fluent in Mandarin (HSK 5) or Chinese')).toEqual(['Chinese']);
+    // Only what the “or” is between.
+    expect(asked('Fluent German (C1) and French (B2) or Italian (B2)')).toEqual(['German']);
     expect(asked('Fluent in Tagalog or another Asian language')).toEqual([]);
     expect(asked('Fluent in two languages (Swedish and Danish)')).toEqual(['Swedish', 'Danish']);
   });

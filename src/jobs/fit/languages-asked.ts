@@ -20,8 +20,8 @@ const LIKED = new RegExp(
     PLUS,
     'bonus|asset|merit|meritorious|advantage(?:s|ous)?|benefit|beneficial|useful|helpful',
     'preferred|preferabl[ey]|preference|ideally|desir(?:ed|able)|appreciated|valued|welcome',
-    'optional|(?:nice|good) to have|would be (?:great|good|nice)',
-    "(?:not|\\w+n[’']t) (?:\\w+ )?(?:be )?(?:an? )?(?:\\w+ )?(?:required?|requirement|necessary|needed|need|essential|mandatory|must)",
+    '(?<!not )optional|(?:nice|good) to have|would be (?:great|good|nice)',
+    "(?:not(?! (?:only|just))|\\w+n[’']t) (?:\\w+ )?(?:be )?(?:an? )?(?:\\w+ )?(?:required?|requirement|necessary|needed|need|essential|mandatory|must)",
   ].join('|')})\\b`,
   'i',
 );
@@ -38,22 +38,31 @@ const JOINED = '(?:,? (?:and/or|or|and|&) |\\s?/\\s?)';
  * alone starts something else: "German and English, French is a plus".
  */
 const LIST = new RegExp(`${ONE}(?:, ${ONE})*(?:${JOINED}${ONE})*(?:${JOINED}${ANY})?`, 'g');
+/** The same with "or", whatever's in the brackets after each: "German (C1) or French (C1)". */
+const CHOICE = new RegExp(
+  `${ONE}(?: _+)?(?:, ${ONE}(?: _+)?)*,? (?:and/)?or (?:${ONE}|${ANY})`,
+  'g',
+);
 /** Whether a list has more than commas in it: those alone can be two clauses, "German, French a plus". */
 const isJoined = (list: string): boolean => /[&/]|\b(?:and|or)\b/.test(list);
 /** Words before some names given as examples: any of them will do, or none. */
 const SUCH_AS = /\b(?:e\.g|such as|including|particularly|especially|one of)\b[^;]*$/i;
 /** A bracket after "another language", say, with some of them in it. */
 const LANGUAGE_IN_BRACKETS = /\blanguages? \([^()]*$/i;
+/** What a comma or a dash can come before and still say it of the clause: "German, a plus". */
+const SAYS_OF_IT = `(?:[\\w-]+ )?${PLUS}|(?:an? )?(?:\\w+ )?(?:asset|bonus|advantage|nice to have|optional|not required)\\b`;
 /**
- * Where one clause of a line ends, its lists and what's in its brackets left out: not at a comma or
- * a dash before no more than what it says of the clause, as in "German, a plus".
+ * Where one clause of a line ends, its lists and what's in its brackets left out. Not at a comma or
+ * a dash before no more than what it says of the clause, unless that begins with a language of its
+ * own: "German, French a plus" is two.
  */
 const ENDS = new RegExp(
   [
     '[;!?•|]',
     '\\.(?=\\s|$)',
-    `(?:,|\\s[-–—])\\s+(?!(?:[\\w-]+ )?${PLUS}|(?:an? )?(?:\\w+ )?(?:asset|bonus|advantage|nice to have|optional|not required)\\b)`,
+    `(?:,|\\s[-–—])\\s+(?!(?!(?:${NAMES})\\b)(?:${SAYS_OF_IT}))`,
     '\\s(?:but|while|whereas)\\s',
+    '\\sand (?=(?:preferably|ideally)\\b)',
   ].join('|'),
   'g',
 );
@@ -94,6 +103,10 @@ function needed(text: string, at: number, before: string): boolean {
   const list = lists.find(({ index, 0: said }) => index <= at && at < index + said.length)?.[0];
   const joined = list !== undefined && isJoined(list);
   if (joined && anyWillDo(list)) return false;
+  const isChoice = [...text.matchAll(CHOICE)].some(
+    ({ index, 0: said }) => index <= at && at < index + said.length && anyWillDo(said),
+  );
+  if (isChoice) return false;
   const lead = before + text.slice(0, at);
   const several = (text.match(NAMED)?.length ?? 0) > 1;
   // Not where how well they're spoken comes between: "strong skills such as fluent German".
