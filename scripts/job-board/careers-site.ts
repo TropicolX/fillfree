@@ -1,6 +1,6 @@
 import type { BoardJob } from '../../src/job-board/job';
 import { isSoftware } from '../../src/job-board/software';
-import { GIVEN_UP, OUT_OF_TIME, type Answer, type Ask } from './ask';
+import { GIVEN_UP, wasAsked, type Ask } from './ask';
 import { workedOut } from './collect';
 import { namedInList } from './company';
 import { jobOnPage, type JobPage } from './job-page';
@@ -246,10 +246,6 @@ class Known {
   }
 }
 
-/** Whether a page was asked for, whatever came of it. */
-const wasAsked = (answer: Answer) =>
-  answer.kind !== 'failed' || (answer.why !== OUT_OF_TIME && answer.why !== GIVEN_UP);
-
 /** Two lists as one, each having every other turn for as long as both last. */
 const inTurns = <T>(some: readonly T[], others: readonly T[]): T[] => [
   ...some.flatMap((one, i) => [one, ...others.slice(i, i + 1)]),
@@ -308,7 +304,9 @@ export async function readSite(
     if (refused >= ENOUGH_REFUSED) break;
     const answer = left > 0 ? await ask(address, 'page', within) : undefined;
     if (answer === undefined || !wasAsked(answer)) {
-      more = true;
+      const isLeftAlone = answer?.kind === 'failed' && answer.why === GIVEN_UP;
+      // Once some of its pages refused, that's one more way for the site to refuse.
+      more = !isLeftAlone || refused === 0;
       break;
     }
     left -= 1;

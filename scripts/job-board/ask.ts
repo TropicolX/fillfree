@@ -37,6 +37,9 @@ export type Ask = (address: string, what?: Asked, within?: Within) => Promise<An
 export const OUT_OF_TIME = 'out of time';
 /** Or its host had left too much before it unanswered. */
 export const GIVEN_UP = 'the host stopped answering';
+/** Whether something was asked for, whatever came of it. */
+export const wasAsked = (answer: { kind: string; why?: string }): boolean =>
+  answer.kind !== 'failed' || (answer.why !== OUT_OF_TIME && answer.why !== GIVEN_UP);
 
 /** Who the boards are told is asking. */
 export const ASKED_BY = 'job-board-collector/1.0';
@@ -258,8 +261,8 @@ export function boardAsker(
     for (let tries = 0; ; tries += 1) {
       const tried = await host.turn(() => once(address, what, send), within);
       if (tried.kind !== 'again') {
-        const isLate = tried.kind === 'failed' && tried.why === OUT_OF_TIME;
-        return isLate && last !== undefined ? { kind: 'failed', why: last } : tried;
+        // One that was sent once, and couldn't be again, has failed as it did.
+        return !wasAsked(tried) && last !== undefined ? { kind: 'failed', why: last } : tried;
       }
       last = tried.why;
       const wait = WAITS[tries];

@@ -66,6 +66,10 @@ describe('the pages that look like software jobs', () => {
     expect(among(versions, [], [english])).toEqual([german]);
     expect(among(versions, [], versions)).toEqual([english]);
     expect(among(versions, [german], [german])).toEqual([german]);
+    // Nor is there another beside a known one, where each language has its own number.
+    const apart = 'de/de/job/R8/Software-Engineer';
+    expect(among([english, apart], [english], [english])).toEqual([english]);
+    expect(among([english, apart], [], [english])).toEqual([english, apart]);
   });
 
   it('come in one language where that’s said after the site’s jobs or careers', () => {

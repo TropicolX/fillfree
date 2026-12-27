@@ -1,6 +1,6 @@
 import { gzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { boardAsker, OUT_OF_TIME, type Pace } from './ask';
+import { boardAsker, GIVEN_UP, OUT_OF_TIME, type Pace } from './ask';
 
 const HOST = 'boards.example';
 const at = (name: string) => `https://${HOST}/${name}/jobs`;
@@ -368,7 +368,10 @@ describe('a busy host', () => {
       Array.from({ length: 100 }, (_, index) => `employer-${String(index)}`),
     );
     expect(asked).toHaveLength(12);
-    expect(new Set(answers.map(({ kind }) => kind))).toEqual(new Set(['failed']));
+    // Those it was asked for failed as they did, and the rest weren't asked for.
+    const why = answers.map((one) => (one.kind === 'failed' ? one.why : one.kind));
+    const failed = Array.from({ length: 12 }, () => 'HTTP 429');
+    expect(why).toEqual([...failed, ...Array.from({ length: 88 }, () => GIVEN_UP)]);
   });
 
   it.each([

@@ -106,7 +106,12 @@ export function softwareAmong(
       some.slice(0, 1)
     );
   });
-  const inEnglish = new Set(each.filter(isInEnglish).filter(hasnt).map(titleIn));
+  const inEnglish = new Set(
+    each
+      .filter(isInEnglish)
+      .filter((address) => isKnown(nameIn(address)) || hasnt(address))
+      .map(titleIn),
+  );
   return each.filter(
     (address) =>
       isKnown(nameIn(address)) || !isInAnother(address) || !inEnglish.has(titleIn(address)),

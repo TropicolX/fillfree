@@ -85,6 +85,27 @@ const WEB: Web = {
   [ENGINEER]: jobPage('Software Engineer'),
   [DEVELOPER]: jobPage('Backend Developer'),
 };
+/**
+ * Reads the site as it's really asked, by the lists its robots.txt names: a host is left alone once
+ * too much goes unanswered. What isn't on the web fails.
+ */
+async function reallyAsked(
+  web: Web,
+  lists: string[],
+  { now = NOW, last = NEW } = {},
+): Promise<Site> {
+  vi.setSystemTime(now);
+  const ask = boardAsker((address) => {
+    const answer = web[new Request(address).url];
+    const body = answer?.kind === 'answered' ? String(answer.data) : undefined;
+    return Promise.resolve(new Response(body, { status: body === undefined ? 500 : 200 }));
+  });
+  const robots = lists.map((list) => `Sitemap: ${list}`).join('\n');
+  const came = readSite(SITE, rulesIn(robots, SITE), last, ask, now);
+  await vi.runAllTimersAsync();
+  const site = await came;
+  return 'why' in site ? last : site;
+}
 /** So many pages that look like software jobs'. */
 const many = (length: number, folder = 'jobs') =>
   Array.from({ length }, (_, i) => `${SITE}/${folder}/${String(i)}-software-engineer`);
@@ -174,18 +195,9 @@ describe('an employer’s careers site', () => {
     async (before) => {
       const bad = [1, 2, 3, 4, 5].map((name) => `${SITE}/${String(name)}.xml`);
       const first = [`${SITE}/0.xml`].slice(0, before);
-      const robots = [...first, ...bad, MAP].map((map) => `Sitemap: ${map}`).join('\n');
-      const map = `<urlset><url><loc>${ENGINEER}</loc></url></urlset>`;
-      const { data } = jobPage('Software Engineer') as { data: string };
-      const web = new Map([...[...first, MAP].map((one) => [one, map] as const), [ENGINEER, data]]);
-      // As it's really asked, since a host is left alone once too much goes unanswered.
-      const ask = boardAsker((address) => {
-        const body = web.get(new Request(address).url);
-        return Promise.resolve(new Response(body, { status: body === undefined ? 500 : 200 }));
-      });
-      const came = readSite(SITE, rulesIn(robots, SITE), NEW, ask, NOW);
-      await vi.runAllTimersAsync();
-      expect(await came).toMatchObject({ jobs: { 'jobs/1-software-engineer': {} } });
+      const web = { ...WEB, [`${SITE}/0.xml`]: pages(ENGINEER) };
+      const { jobs } = await reallyAsked(web, [...first, ...bad, MAP]);
+      expect(Object.keys(jobs)).toEqual(['jobs/1-software-engineer', 'jobs/2-backend-developer']);
     },
   );
 
@@ -499,6 +511,26 @@ describe('a careers site read again', () => {
     expect(Object.keys(last.jobs)).toHaveLength(151);
   });
 
+  it.each([1, 4])(
+    'drops all its jobs after a month of failing, as %i of its lists do',
+    async (n) => {
+      const some = many(8);
+      const list = { [MAP]: pages(...some) };
+      const web = { ...list, ...all(some, (i) => jobPage(`Software Engineer ${String(i)}`)) };
+      const lists = [MAP, ...many(n, 'failing')];
+      let last = await reallyAsked(web, lists);
+      expect(Object.keys(last.jobs)).toHaveLength(8);
+      for (const day of [15, 22, 29]) {
+        last = await reallyAsked(list, lists, { now: NOW + day * DAY, last });
+        // It was asked, and refused: there's nothing to go on with sooner.
+        expect(last).not.toHaveProperty('more');
+        expect(Object.keys(last.jobs)).toHaveLength(8);
+      }
+      last = await reallyAsked(list, lists, { now: NOW + 30 * DAY, last });
+      expect(last.jobs).toEqual({});
+    },
+  );
+
   it('gives up on what refused after a month, also where there’s more to read', async () => {
     const { last } = await read(WEB);
     const added = many(160, 'open');
@@ -705,6 +737,19 @@ describe('a careers site with more pages than there’s time for', () => {
       expect(Object.keys(last.refused)).toEqual([]);
     },
   );
+
+  it.each([
+    [OUT_OF_TIME, true],
+    [GIVEN_UP, undefined],
+  ])('is gone on with after a refusal only where the time was up: %s', async (why, more) => {
+    const { last, addresses } = await read({
+      ...WEB,
+      [ENGINEER]: failed('HTTP 500'),
+      [DEVELOPER]: failed(why),
+    });
+    expect(addresses).toEqual([MAP, ENGINEER, DEVELOPER]);
+    expect(last.more).toBe(more);
+  });
 
   it('is left alone, not gone on with, once it refuses three pages in a row', async () => {
     const some = many(12);
