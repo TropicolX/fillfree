@@ -3,7 +3,7 @@ import { degreeLevel, sameDegree } from '../../engine/degrees';
 import { plain } from '../../engine/fit';
 import { placeAmong, type Place } from '../../engine/place';
 import { buttonChoice, shownChoice } from '../snapshot/choice';
-import { isListButton } from '../snapshot/controls';
+import { isListButton, isPickOnly } from '../snapshot/controls';
 import type { Field, FieldOption } from '../snapshot/fields';
 import type { ElementIds } from '../snapshot/ids';
 import { seen } from '../snapshot/shown';
@@ -164,13 +164,21 @@ export function waitFor(box: Element, input: Element, ms: number): () => boolean
  * Shuts a list as a person does, with Escape, and by leaving its field if it still says it's
  * open or shows options. Greenhouse's lists, measured, aren't shut by an Escape sent as a script
  * sends one, and open again as its key comes up, "Loading..." before their options show;
- * leaving the field shuts them.
+ * leaving the field shuts them. Workable's take the focus to a box of their own as they open, and
+ * only an Escape there shuts them: the field had the focus first, so what has it now is the list's.
  */
 export async function shutList(box: Element, input: HTMLElement) {
   key(input, 'Escape');
   await later(25);
-  const open = [box, input].some((each) => each.getAttribute('aria-expanded') === 'true');
-  if (open || optionsShown(box, input).length > 0) leave(input);
+  const open = () =>
+    [box, input].some((each) => each.getAttribute('aria-expanded') === 'true') ||
+    optionsShown(box, input).length > 0;
+  const focused = input.ownerDocument.activeElement;
+  if (focused !== null && focused !== input && open()) {
+    key(focused, 'Escape');
+    await later(25);
+  }
+  if (open()) leave(input);
 }
 
 /**
@@ -305,11 +313,12 @@ export async function typeAhead(
   place?: Place,
   search?: string,
 ): Promise<FillResult> {
-  if (isListButton(box) && box instanceof HTMLElement) return chooseByWords(box, text, place);
+  if (isListButton(box) && box instanceof HTMLElement) return chooseByWords(box, box, text, place);
   const input = inputOf(box);
   if (input === null) return { done: false, why: 'not-yet' };
   // In ARIA 1.1's pattern a wrapper is the combobox, and its input the one that can be locked.
   if (locked(input)) return { done: false, why: 'locked' };
+  if (isPickOnly(input)) return chooseByWords(box, input, text, place);
   // A list finds what holds the words typed, so a country is typed by its full name: "UK" would
   // find no "United Kingdom".
   const country = countryCodeOf(text);
@@ -386,16 +395,17 @@ async function chooseDegree(
 }
 
 /**
- * Words for a list asked as a button, where nothing can be typed: it's opened, and the one option
- * that says them is pressed, the same words or the same country by its code, or with a place,
- * the place by its parts. Nothing is chosen where no one option says them.
+ * Words for a list nothing can be typed into, as one asked as a button: it's opened, and the one
+ * option that says them is pressed, the same words or the same country by its code, or with a
+ * place, the place by its parts. Nothing is chosen where no one option says them.
  */
 async function chooseByWords(
-  button: HTMLElement,
+  box: Element,
+  input: HTMLElement,
   text: string,
   place?: Place,
 ): Promise<FillResult> {
-  const options = await openList(button, button);
+  const options = await openList(box, input);
   const town = place?.city.trim() ?? '';
   const option =
     place === undefined || town === ''
@@ -407,10 +417,10 @@ async function chooseByWords(
           ) ?? -1
         ];
   if (option === undefined) {
-    await shutList(button, button);
+    await shutList(box, input);
     return { done: false, why: 'refused' };
   }
-  const value = await pressAndRead(button, button, option);
+  const value = await pressAndRead(box, input, option);
   return value === '' ? { done: false, why: 'refused' } : { done: true, value };
 }
 
@@ -422,12 +432,12 @@ const SETTLED = 150;
  * for you" cards ask it): the words are typed as `typeAhead` types them, the list is read once
  * it has answered (a site's own list says when; any other once its options have stayed as they
  * are a moment), and the words come out again and the list is shut, so nothing is filled. Each
- * option once, by its words. Nothing for a box that's gone, locked, or isn't one.
+ * option once, by its words. Nothing for a box that's gone, locked, only picked from, or isn't one.
  */
 export async function lookUp(field: Field, words: string, ids: ElementIds): Promise<FieldOption[]> {
   const box = ids.elementOf(field.id);
   const input = box === undefined ? null : inputOf(box);
-  if (box === undefined || input === null || locked(input)) return [];
+  if (box === undefined || input === null || locked(input) || isPickOnly(input)) return [];
   const answered = await typeWords(box, input, words.trim());
   const more = waitFor(box, input, siteListOf(input)?.wait ?? LIST_WAIT);
   let shown: string[] = [];

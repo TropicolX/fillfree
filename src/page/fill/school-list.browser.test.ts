@@ -181,7 +181,7 @@ describe('a school in a searched list', () => {
     const ids = new ElementIds();
     const [field] = snapshotOf(root, ids);
     if (field === undefined) throw new Error('no field');
-    input.readOnly = true;
+    input.disabled = true;
     const fitted: Fit = { kind: 'text', text: 'University of Ystad', sure: true, school: true };
     expect(await fill(field, fitted, ids)).toEqual({ done: false, why: 'locked' });
     expect(searches).toEqual([]);
@@ -193,7 +193,7 @@ describe('a school in a list whose wrapper is the combobox', () => {
     const root = document.createElement('div');
     root.innerHTML = `
       <span id="asks">School</span>
-      <div role="combobox" aria-labelledby="asks" aria-expanded="false"><input readonly></div>`;
+      <div role="combobox" aria-labelledby="asks" aria-expanded="false"><input disabled></div>`;
     document.body.append(root);
     const { result, took } = await choose(root, 'University of Ystad');
     expect(result).toEqual({ done: false, why: 'locked' });
