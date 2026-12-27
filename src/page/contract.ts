@@ -4,6 +4,7 @@ import type { Contract } from '../messaging/protocol';
 import { Answered, Document } from '../tracker/record';
 import type { EmptyResult } from './fill/empty';
 import type { FillResult } from './fill/basics';
+import type { PutAway } from './fill/entries';
 import type { Blocker, Sent } from './fill/handovers';
 import { PersonOnPageSchema } from './person/linkedin-person';
 import { JobOnPageSchema } from './posting/job';
@@ -251,6 +252,27 @@ export const PageContract = {
   pressAdd: {
     request: z.object({ id: z.string() }),
     response: FillResultSchema,
+  },
+  /**
+   * Puts away the job or school that's open, on a form that takes them one at a time, with the
+   * form's own button ("Update"): done with the line it's shown as then and the section that's in,
+   * or why it's still open. It's named by the ID of one of its fields, and asked only in a run the
+   * person started, once its fields are filled. It never sends the form.
+   */
+  putAway: {
+    request: z.object({ id: z.string() }),
+    response: z.discriminatedUnion('done', [
+      z.object({ done: z.literal(true), section: z.string(), line: EntryLineSchema }),
+      z.object({ done: z.literal(false), why: z.enum(['gone', 'refused']) }),
+    ]) satisfies z.ZodType<PutAway>,
+  },
+  /**
+   * Takes out a job or a school a run put away, for an undo, with its line's own button: only
+   * where a line still says exactly what that one's did. One the person has changed is theirs.
+   */
+  takeOut: {
+    request: z.object({ section: z.string(), line: EntryLineSchema }),
+    response: EmptyResultSchema,
   },
   /**
    * The buttons and links the auto-apply agent may press, as a person sees them, each with its

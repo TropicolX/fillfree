@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { entryAround, linesBeside } from './entries';
+import { entryAround, linesBeside, sectionNamed } from './entries';
 
 /* A site that takes jobs and schools one at a time, and shows those that are in as words. */
 
@@ -68,6 +68,17 @@ describe('a form that takes jobs one at a time', () => {
     expect(job?.group).toBe('Experience 2');
     expect(job?.lines).toHaveLength(1);
     expect(entryAround(at('school'), WORKABLE)).toEqual({ group: 'Education 1', lines: [] });
+  });
+
+  it('is found by the name fillfree has for it, on that site alone', () => {
+    form({ jobs: [PILOT] });
+
+    expect(sectionNamed(document, 'Experience', WORKABLE)?.lines()).toHaveLength(1);
+    expect(sectionNamed(document, 'Education', WORKABLE)?.lines()).toEqual([]);
+    expect(sectionNamed(document, 'Languages', WORKABLE)).toBeUndefined();
+    expect(sectionNamed(document, 'Experience')).toBeUndefined();
+    document.body.replaceChildren();
+    expect(sectionNamed(document, 'Experience', WORKABLE)).toBeUndefined();
   });
 
   it('is none of these: a field outside a section, one beside the open job, and another site', () => {

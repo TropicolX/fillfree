@@ -17,6 +17,9 @@ interface Known {
   line: string;
   /** A part of that one, whose `data-ui` says which: "title", "field_of_study". */
   part: string;
+  /** The button that puts away the one that's open, and the one on a line that takes it out. */
+  save: string;
+  remove: string;
 }
 
 const KNOWN: readonly Known[] = [
@@ -31,40 +34,83 @@ const KNOWN: readonly Known[] = [
     editor: '[data-ui="editor"]',
     line: '[data-ui="group"]',
     part: 'dd[data-ui]',
+    save: '[data-ui="save-section"]',
+    remove: '[data-ui="remove-section"]',
   },
 ];
 
 /** A job or a school a form has in already, as the parts its line says, each by the site's name. */
 export type EntryLine = { label: string; value: string }[];
 
-/** The part of a site's form an element is in, where it takes jobs or schools one at a time. */
-function sectionAround(element: Element, host: string) {
-  const known = KNOWN.find((each) => each.hosts.includes(host));
+/** A part of a site's form that takes jobs or schools one at a time, as it stands when asked. */
+export interface Section {
+  /** What it takes, as fillfree calls its groups. */
+  name: string;
+  /** Those that are in already, from the top. */
+  lines: () => EntryLine[];
+  /** What holds the fields of the one that's open, where one is. */
+  editor: () => Element | null;
+  /** The button that puts that one away, under the others. */
+  save: () => Element | null;
+  /** What shows the one at a place among the lines, and the button that takes it out. */
+  shown: (at: number) => Element | undefined;
+  remove: (at: number) => Element | null;
+}
+
+function sectionIn(known: Known, name: string, around: Element): Section {
+  const lines = () => [...around.querySelectorAll(known.line)];
+  const editor = () => around.querySelector(known.editor);
+  return {
+    name,
+    lines: () =>
+      lines().map((line) =>
+        [...line.querySelectorAll(known.part)].map((part) => ({
+          label: part.getAttribute('data-ui') ?? '',
+          value: seenText(part),
+        })),
+      ),
+    editor,
+    save: () => editor()?.querySelector(known.save) ?? null,
+    shown: (at) => lines()[at],
+    remove: (at) => lines()[at]?.querySelector(known.remove) ?? null,
+  };
+}
+
+const knownAt = (host: string) => KNOWN.find((each) => each.hosts.includes(host));
+
+/** The part of a form an element is in, where it takes jobs or schools one at a time. */
+export function sectionAround(
+  element: Element,
+  host = element.ownerDocument.location.hostname,
+): Section | undefined {
+  const known = knownAt(host);
   for (const [name, section] of known?.sections ?? []) {
     const around = element.closest(section);
-    if (known !== undefined && around !== null) return { known, name, around };
+    if (known !== undefined && around !== null) return sectionIn(known, name, around);
   }
   return undefined;
+}
+
+/** The part of a page's form that takes these one at a time, by fillfree's name for it. */
+export function sectionNamed(
+  page: Document,
+  name: string,
+  host = page.location.hostname,
+): Section | undefined {
+  const known = knownAt(host);
+  const [, section] = known?.sections.find(([each]) => each === name) ?? [];
+  const around = section === undefined ? null : page.querySelector(section);
+  return known === undefined || around === null ? undefined : sectionIn(known, name, around);
 }
 
 /**
  * The jobs or schools that are in already, in the part of the form a button adds to: nothing for a
  * button of any other form, where each keeps its fields.
  */
-export function linesBeside(
+export const linesBeside = (
   button: Element,
   host = button.ownerDocument.location.hostname,
-): EntryLine[] | undefined {
-  const section = sectionAround(button, host);
-  if (section === undefined) return undefined;
-  const { known, around } = section;
-  return [...around.querySelectorAll(known.line)].map((line) =>
-    [...line.querySelectorAll(known.part)].map((part) => ({
-      label: part.getAttribute('data-ui') ?? '',
-      value: seenText(part),
-    })),
-  );
-}
+): EntryLine[] | undefined => sectionAround(button, host)?.lines();
 
 /** How many jobs and schools a page's form has in already, where it takes them one at a time. */
 export function linesOn(root: Document | Element, host: string): number {
@@ -85,8 +131,7 @@ export function entryAround(
   host = control.ownerDocument.location.hostname,
 ): { group: string; lines: EntryLine[] } | undefined {
   const section = sectionAround(control, host);
-  const lines = linesBeside(control, host);
-  if (section === undefined || lines === undefined) return undefined;
-  if (control.closest(section.known.editor) === null) return undefined;
+  if (section?.editor()?.contains(control) !== true) return undefined;
+  const lines = section.lines();
   return { group: `${section.name} ${String(lines.length + 1)}`, lines };
 }

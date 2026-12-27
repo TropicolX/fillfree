@@ -3,6 +3,7 @@ import type { Handlers } from '../messaging/protocol';
 import type { PageContract } from './contract';
 import { fromBase64 } from '../files/kept-file';
 import { empty, stillHolds, type EmptyResult } from './fill/empty';
+import { putAway, takeOut } from './fill/entries';
 import { attach, fill } from './fill/fill';
 import { listChoices, lookUp } from './fill/lists';
 import { tick } from './fill/tick';
@@ -14,6 +15,7 @@ import { postingOn } from './posting/read';
 import { personOn } from './person/linkedin-person';
 import type { Marks } from './layer/marks';
 import { fieldsOf } from './read';
+import { sectionNamed } from './sites/entries';
 import { snapshotOf, type Field } from './snapshot/fields';
 import { shownFile } from './snapshot/files';
 import type { ElementIds } from './snapshot/ids';
@@ -131,6 +133,8 @@ export function pageHandlers(
     },
     readAdds: () => ({ adds: addsOf(page, ids) }),
     pressAdd: ({ id }) => pressAdd(page, id, ids),
+    putAway: ({ id }) => putAway(ids.elementOf(id)),
+    takeOut: ({ section, line }) => takeOut(sectionNamed(page, section), line, ids),
     // The agent never works on LinkedIn (SPEC 2.4): its buttons aren't read for it there either.
     readActions: () => ({
       actions: isLinkedIn(page.location.hostname) ? [] : actionsOf(page, ids),
