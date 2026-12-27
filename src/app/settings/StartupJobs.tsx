@@ -25,7 +25,8 @@ const NOT_TAKEN = 'Startup Jobs didn’t accept this key. Check that the whole k
 const TAKEN_NO_MORE = 'Startup Jobs doesn’t accept your key any more. Paste a new one.';
 
 /** What their key has brought. */
-function broughtWords({ jobs, coming }: StartupJobsNow): string {
+function broughtWords({ isRead, jobs, coming }: StartupJobsNow): string {
+  if (!isRead) return 'Choose countries to see its jobs.';
   const count = `${figure(jobs)} ${jobs === 1 ? 'job' : 'jobs'}`;
   if (coming)
     return jobs === 0 ? 'Its jobs are on their way.' : `${count} so far, with more coming.`;
@@ -52,18 +53,19 @@ export function StartupJobs({
   const [trying, setTrying] = useState(false);
   const [wrong, setWrong] = useState<string | ErrorEntry>();
   const [unsaved, setUnsaved] = useState(false);
+  const [removed, setRemoved] = useState(false);
   useGlide();
 
-  const isRead = now !== undefined;
+  const isKnown = now !== undefined;
   useEffect(() => {
-    if (!opened || !isRead) return;
+    if (!opened || !isKnown) return;
     // After the page it's on, which gives its own heading the keyboard as they come to it.
     queueMicrotask(() => {
       // In the middle, as the section it's in says over it what it's part of.
       part.current?.scrollIntoView({ block: 'center' });
       title.current?.focus({ preventScroll: true });
     });
-  }, [opened, isRead]);
+  }, [opened, isKnown]);
 
   const save = async () => {
     if (trying) return;
@@ -92,6 +94,7 @@ export function StartupJobs({
 
   const remove = async () => {
     setUnsaved(false);
+    setRemoved(true);
     try {
       const putBack = await startupJobs.remove();
       title.current?.focus();
@@ -110,6 +113,9 @@ export function StartupJobs({
   };
 
   if (now === undefined) return null;
+  // With no country it's read for, it's here only for a key they have or came to add: that still
+  // brings the posting of a job they've kept. One just removed leaves it where the keyboard is.
+  if (!now.isRead && now.key === 'none' && !opened && !removed) return null;
   const error = wrong ?? (now.key === 'refused' && typed === '' ? TAKEN_NO_MORE : undefined);
   const words = typeof error === 'string' ? error : error?.words;
   return (
@@ -136,8 +142,10 @@ export function StartupJobs({
       ) : (
         <>
           <p className={shell['sectionText']}>
-            Its newest jobs come by themselves. A key of your own brings all of its last two weeks,
-            each with its posting. It’s free with an account there.
+            {now.isRead
+              ? 'Its newest jobs come by themselves. A key of your own brings all of its last two weeks, each with its posting.'
+              : 'A key of your own brings the posting of a job you’ve kept from there. Once you’ve chosen countries, it brings all of its last two weeks.'}{' '}
+            It’s free with an account there.
           </p>
           <form
             ref={form}
@@ -186,8 +194,8 @@ export function StartupJobs({
         <Failure error={ERRORS.settingSaved} step="settings" className={styles['problem']} />
       )}
       <p className={styles['who']}>
-        It’s asked from this browser, so it sees the countries you chose and nothing of your
-        profile.
+        With your key, it sees the countries you chose and the postings asked for, and nothing of
+        your profile.
       </p>
     </div>
   );

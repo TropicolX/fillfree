@@ -220,6 +220,25 @@ describe('Startup Jobs with a key', () => {
     expect(await found()).toStrictEqual({ 1: undefined, 2: undefined, 3: came, 4: clock });
   });
 
+  it('takes none for news where what it read before has gone, after a week without a key', async () => {
+    const there = startupJobs('sj_harbour');
+    there.put('SE', [one(1), one(2)]);
+    await there.readAfter();
+    there.site.key = undefined;
+    await there.readAfter(8 * DAY);
+    expect(await ids()).toEqual([]);
+
+    // Two of them were there before, and nothing here can tell which.
+    there.site.key = 'sj_harbour';
+    there.put('SE', [one(1), one(2), one(3)]);
+    await there.readAfter(HOUR);
+    expect(await found()).toEqual({ 1: undefined, 2: undefined, 3: undefined });
+    // From then on it's as ever.
+    there.put('SE', [one(1), one(2), one(3), one(4)]);
+    await there.readAfter(8 * HOUR);
+    expect(await found()).toMatchObject({ 3: undefined, 4: clock });
+  });
+
   it('lets go of the ones that closed, once all of its country has been read', async () => {
     const { put, pages, readAfter, site } = startupJobs('sj_harbour');
     site.chosen = ['SE', 'DE'];

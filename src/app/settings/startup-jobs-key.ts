@@ -20,6 +20,8 @@ import { live, type Live } from '../live';
 /** Their key as it stands, and what's here from Startup Jobs. */
 export interface StartupJobsNow {
   key: 'none' | 'kept' | 'refused';
+  /** Whether they've chosen a country its jobs are read for. */
+  isRead: boolean;
   jobs: number;
   /** Whether a country they chose is still to be read whole. */
   coming: boolean;

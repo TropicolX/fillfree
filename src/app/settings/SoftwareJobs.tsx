@@ -27,7 +27,7 @@ export function SoftwareJobs({
   opened = false,
 }: {
   board: Pick<JobBoard, 'now' | 'choose' | 'ask'>;
-  /** Their own key for Startup Jobs, once they've chosen countries to read it for. */
+  /** Their own key for Startup Jobs, which says itself when it has a place here. */
   startupJobs?: StartupJobsKey | undefined;
   /** The page was opened for that key. */
   opened?: boolean;
@@ -77,9 +77,7 @@ export function SoftwareJobs({
               Choose countries
             </Button>
           )}
-          {startupJobs !== undefined && chosen.length > 0 && (
-            <StartupJobs startupJobs={startupJobs} opened={opened} />
-          )}
+          {startupJobs !== undefined && <StartupJobs startupJobs={startupJobs} opened={opened} />}
         </>
       )}
     </SettingsSection>

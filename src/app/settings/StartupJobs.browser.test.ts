@@ -21,8 +21,8 @@ let changed: () => void;
 let tried: string[];
 let comes: () => ReturnType<StartupJobsKey['keep']>;
 let removes: () => ReturnType<StartupJobsKey['remove']>;
-const NONE: StartupJobsNow = { key: 'none', jobs: 3, coming: false };
-const KEPT: StartupJobsNow = { key: 'kept', jobs: 244, coming: false };
+const NONE: StartupJobsNow = { key: 'none', isRead: true, jobs: 3, coming: false };
+const KEPT: StartupJobsNow = { key: 'kept', isRead: true, jobs: 244, coming: false };
 const stands = (at: StartupJobsNow) => {
   now = at;
   changed();
@@ -92,11 +92,13 @@ const save = () => page.getByRole('button', { name: 'Save key' });
 
 describe('Settings’ key for Startup Jobs', () => {
   it('is offered once they’ve chosen countries to read it for', async () => {
+    now = { ...NONE, isRead: false };
     show({ places: [] });
     await expect.element(page.getByRole('button', { name: 'Choose countries' })).toBeVisible();
     await expect.element(part()).not.toBeInTheDocument();
-    show();
+    stands(NONE);
     await expect.element(part()).toBeVisible();
+    await expect.element(part()).toMatchTextContent(/Its newest jobs come by themselves\./);
     await expect.element(field()).toHaveAttribute('type', 'password');
     await expect
       .element(page.getByRole('link', { name: 'Get a key' }))
@@ -209,6 +211,38 @@ describe('Settings’ key for Startup Jobs', () => {
       .toBeVisible();
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect.element(page.getByRole('button', { name: 'Remove key' })).toBeVisible();
+  });
+
+  it('is there for a job they’ve kept from there, with no country chosen', async () => {
+    const none = { isRead: false, jobs: 0 };
+    now = { ...NONE, ...none };
+    comes = () => {
+      stands({ ...KEPT, ...none });
+      return Promise.resolve('kept');
+    };
+    removes = () => {
+      stands({ ...NONE, ...none });
+      return Promise.resolve(() => Promise.resolve());
+    };
+    show({ places: ['unsaid'], opened: true });
+    await expect.element(heading()).toHaveFocus();
+    await expect
+      .element(part())
+      .toMatchTextContent(/brings the posting of a job you’ve kept from there\./);
+    await expect.element(part()).not.toMatchTextContent(/Its newest jobs/);
+    await field().fill('sj_harbour');
+    await save().click();
+    await expect
+      .element(part().getByRole('status'))
+      .toMatchTextContent(/^Your key is saved\. Choose countries to see its jobs\.$/);
+
+    // Opened for nothing now: a key they have can still be removed, and the keyboard keeps its place.
+    root.unmount();
+    root = createRoot(document.body.appendChild(document.createElement('div')));
+    show({ places: ['unsaid'] });
+    await page.getByRole('button', { name: 'Remove key' }).click();
+    await expect.element(heading()).toHaveFocus();
+    await expect.element(field()).toBeVisible();
   });
 
   it('says so where one couldn’t be removed', async () => {

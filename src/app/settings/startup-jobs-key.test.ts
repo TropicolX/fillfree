@@ -38,6 +38,7 @@ const send: typeof fetch = (input, init) => {
 };
 const service = () => startupJobsKey({ db, settings, secrets, ask, send });
 
+const DAY = 24 * 60 * 60 * 1000;
 /** Startup Jobs' own row, as the background keeps how its reading stands. */
 const stands = (over: { read?: Record<string, { wholeAt?: number }>; refused?: boolean } = {}) =>
   db.board.put({ name: STARTUP_JOBS, read: {}, refused: false, ...over });
@@ -116,26 +117,38 @@ describe('a person’s own key for Startup Jobs', () => {
   });
 
   it('says how it stands, with the jobs here from the countries chosen', async () => {
+    const at = Date.now();
     await settings.set('boardPlaces', ['SE', 'NO']);
-    await standsAt({ key: 'none', jobs: 0, coming: true });
+    await standsAt({ key: 'none', isRead: true, jobs: 0, coming: true });
     await secrets.set(STARTUP_JOBS_KEY, 'sj_harbour');
     await inCountry('1', 'SE');
     await inCountry('2', 'NO');
     // Its feed was read for both, and with the key only one has been.
-    const feeds = { 'feed:SE': { wholeAt: 5 }, 'feed:NO': { wholeAt: 5 } };
-    await stands({ read: { ...feeds, SE: { wholeAt: 6 }, NO: {} } });
-    await standsAt({ key: 'kept', jobs: 2, coming: true });
-    await stands({ read: { SE: { wholeAt: 6 }, NO: { wholeAt: 7 } } });
-    await standsAt({ key: 'kept', jobs: 2, coming: false });
+    const feeds = { 'feed:SE': { wholeAt: at }, 'feed:NO': { wholeAt: at } };
+    await stands({ read: { ...feeds, SE: { wholeAt: at }, NO: {} } });
+    await standsAt({ key: 'kept', isRead: true, jobs: 2, coming: true });
+    await stands({ read: { SE: { wholeAt: at }, NO: { wholeAt: at - 6 * DAY } } });
+    await standsAt({ key: 'kept', isRead: true, jobs: 2, coming: false });
+    // What a reading that long ago brought goes, so its country is read as for the first time.
+    await stands({ read: { SE: { wholeAt: at }, NO: { wholeAt: at - 8 * DAY } } });
+    await standsAt({ key: 'kept', isRead: true, jobs: 2, coming: true });
     await stands({ refused: true });
-    await standsAt({ key: 'refused', jobs: 2, coming: true });
+    await standsAt({ key: 'refused', isRead: true, jobs: 2, coming: true });
   });
 
   it('counts none in a country left out of everywhere', async () => {
     await settings.set('boardPlaces', ['everywhere', 'but:DE']);
     await inCountry('1', 'SE');
     await inCountry('2', 'DE');
-    await stands({ read: { everywhere: { wholeAt: 6 } } });
-    await standsAt({ key: 'none', jobs: 1, coming: false });
+    await stands({ read: { everywhere: { wholeAt: Date.now() } } });
+    await standsAt({ key: 'none', isRead: true, jobs: 1, coming: false });
+  });
+
+  it('says where it’s read for no place they chose', async () => {
+    await standsAt({ key: 'none', isRead: false, jobs: 0, coming: false });
+    // The jobs that name no country are the board's alone: Startup Jobs is asked by country.
+    await settings.set('boardPlaces', ['unsaid']);
+    await secrets.set(STARTUP_JOBS_KEY, 'sj_harbour');
+    await standsAt({ key: 'kept', isRead: false, jobs: 0, coming: false });
   });
 });
