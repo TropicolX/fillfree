@@ -286,6 +286,10 @@
   color: var(--panel-text);
 }
 
+.asksFor {
+  color: var(--panel-muted);
+}
+
 .movingMark {
   flex: none;
   width: var(--icon-log);

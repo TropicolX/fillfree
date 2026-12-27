@@ -55,6 +55,39 @@ const boardOf = (asks: BoardAsks, before = new Map<string, Scored>()) => ({
 const onBoard = (id: string) => ({ ...job(id), onBoard: true }) as unknown as Job;
 
 describe('the list’s fit scores', () => {
+  it('says the first language each asks for that isn’t theirs', async () => {
+    const lacks =
+      (...languages: string[]): FitOf =>
+      () => ({
+        score: 40,
+        fits: [],
+        gaps: [
+          ...languages.map((language) => ({ kind: 'language' as const, language })),
+          { kind: 'degree', asked: 'bachelor' },
+        ],
+        words: [],
+      });
+    const asksFor = async (of: FitOf) => {
+      const scores = new FitScores(of, (ids) =>
+        Promise.resolve(ids.map((id) => posting(id, 'Route planning'))),
+      );
+      await scores.ask([job('a')]);
+      return scores.asksFor('a');
+    };
+
+    expect(await asksFor(lacks('German', 'Danish'))).toBe('German');
+    const scores = new FitScores(lacks(), (ids) =>
+      Promise.resolve([posting(ids[0] ?? '', 'Fluent German'), posting(ids[1] ?? '', 'Go')]),
+    );
+    await scores.ask([job('a'), job('b')]);
+    expect(['a', 'b', 'c'].map((id) => scores.languagesOf(id))).toEqual([
+      ['German'],
+      undefined,
+      undefined,
+    ]);
+    expect(await asksFor(lacks())).toBeUndefined();
+  });
+
   it('works out each job’s fit from its posting once, reading the postings it needs in one go', async () => {
     const asked: string[][] = [];
     const kept = new Map([
@@ -309,6 +342,7 @@ describe('the fit against the profile in use', () => {
           { id: 's1', name: 'Route planning' },
           { id: 's2', name: 'Tidal modelling' },
         ],
+        languages: [{ id: 'l1', name: 'Norsk' }],
       });
     return {
       asked,
@@ -338,6 +372,7 @@ describe('the fit against the profile in use', () => {
   it('measures against the profile in use and what they want next', async () => {
     const inUse = stores('p');
     const fit = await fitInUse(inUse, new Date('2026-12-11'));
+    expect(fit?.speaks).toEqual(['Norwegian']);
     const asks = { title: ['fleet', 'planner'], terms: [], languages: [] };
     expect(fit?.of(asks)?.score).toEqual(expect.any(Number));
     expect(inUse.asked).toEqual(['p']);

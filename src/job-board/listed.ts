@@ -13,8 +13,8 @@ import { isLeftOut } from './places';
  * until it's opened, applied to or saved: until then it's drawn from its file, by a name of its own.
  */
 
-/** What the board says of a job, the years its posting asks for, and its employer's licences. */
-export type Said = BoardFacts & Pick<FiledJob, 'years' | 'licensed'>;
+/** What the board says of a job, what its posting asks for, and its employer's licences. */
+export type Said = BoardFacts & Pick<FiledJob, 'years' | 'languages' | 'licensed'>;
 
 /** A job as the page lists it: where the board has it too, with what the board says of it. */
 export interface ListedJob extends Job {
@@ -47,12 +47,13 @@ function listingOf({ board, ...employer }: BoardEmployer, job: string): string {
 }
 
 const factsOf = (filed: FiledJob): Said => {
-  const { countries, regions, remote, visa, relocation, years, licensed } = filed;
+  const { countries, regions, remote, visa, relocation, years, languages, licensed } = filed;
   return {
     ...{ countries, regions, remote },
     ...(visa !== undefined && { visa }),
     ...(relocation !== undefined && { relocation }),
     ...(years !== undefined && { years }),
+    ...(languages !== undefined && { languages }),
     ...(licensed !== undefined && { licensed }),
   };
 };

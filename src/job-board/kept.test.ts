@@ -9,7 +9,7 @@ import { jobsIn, packed } from './file';
 import type { BoardJob, EmployerJobs } from './job';
 import { boardFile, boardIndex, refreshBoard } from './kept';
 import type { BoardIndex } from './places';
-import { STARTUP_JOBS } from './startup-jobs';
+import { STARTUP_JOBS, STARTUP_JOBS_CHANGED } from './startup-jobs';
 
 /* The job board's files kept in the browser, from a stand-in for where they're hosted. */
 
@@ -132,11 +132,11 @@ describe('the board’s files in the browser', () => {
   it('leave how far the reading of Startup Jobs has got as it was', async () => {
     const site = hosting();
     const reading = { name: STARTUP_JOBS, read: { SE: { wholeAt: 7 } }, refused: false } as const;
-    await db.board.put(reading);
+    await db.board.bulkPut([reading, { name: STARTUP_JOBS_CHANGED, changedAt: 9 }]);
     site.put({ SE: { jobs: 1, file: 'SE-1' } }, { 'SE-1': packed(held('1')) });
     await refreshBoard(db, ['SE'], site.send);
     await refreshBoard(db, [], site.send);
-    expect(await names()).toEqual(['index.json', STARTUP_JOBS]);
+    expect(await names()).toEqual(['index.json', STARTUP_JOBS, STARTUP_JOBS_CHANGED]);
     expect(await db.board.get(STARTUP_JOBS)).toEqual(reading);
   });
 

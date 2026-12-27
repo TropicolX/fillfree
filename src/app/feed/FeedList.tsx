@@ -62,16 +62,32 @@ function Check({ className }: { className: string | undefined }) {
 /**
  * What a job's posting says of a visa and moving, on a line of its own under who and where, as so
  * few do: checked where it offers something, and muted where all it says is no, or where it says
- * nothing and its employer could sponsor one.
+ * nothing and its employer could sponsor one. Then the language it asks for that isn't theirs
+ * (DESIGN 7, "The language a job needs").
  */
-function Moving({ said, theirs }: { said: Said | undefined; theirs: readonly string[] }) {
+function Moving({
+  said,
+  theirs,
+  asksFor,
+}: {
+  said: Said | undefined;
+  theirs: readonly string[];
+  asksFor: string | undefined;
+}) {
   const words = movingOnRow(said, theirs);
-  if (words === '') return null;
+  if (words === '' && asksFor === undefined) return null;
   const offers = said?.visa === 'yes' || said?.relocation === true;
   return (
     <p className={styles['moving']} data-offers={offers || undefined}>
       {offers && <Check className={styles['movingMark']} />}
-      <span>{words}</span>
+      <span>
+        {words}
+        {asksFor !== undefined && (
+          <span className={styles['asksFor']}>
+            {`${words === '' ? '' : DOT}Asks for ${asksFor}`}
+          </span>
+        )}
+      </span>
     </p>
   );
 }
@@ -263,7 +279,7 @@ export function FeedList({
                   <FoundOn job={job} />
                 </span>
               </p>
-              <Moving said={job.said} theirs={theirs} />
+              <Moving said={job.said} theirs={theirs} asksFor={scores?.asksFor(job.id)} />
               {/* Beside an open job, the pane says all that fits. */}
               {isBest && !picking && <Why fits={scores?.whyOf(job.id) ?? []} />}
             </div>
