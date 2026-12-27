@@ -2,9 +2,9 @@
 //
 // Run: pnpm jobs:files <folder> [--fewer]
 // From the folder's `held.json`, `employers.json` and, where it has them, `himalayas.json`,
-// `new-grad.json`, `registers.json` and `gazetteer.json`, it writes `files/` beside them: what's to be hosted, each
-// place's file and the index of them all. A place whose jobs have changed a little keeps the file it
-// had, with one of the changes beside it, so it needs the last `files/` too.
+// `new-grad.json`, `registers.json` and `gazetteer.json`, it writes `files/` beside them: what's to
+// be hosted, each place's file and the index of them all. A place whose jobs have changed a little
+// keeps the file it had, with one of the changes beside it, so it needs the last `files/` too.
 // Where more than a fifth of the jobs are gone it writes nothing, unless `--fewer` says that's right.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
