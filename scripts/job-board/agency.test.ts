@@ -155,6 +155,7 @@ describe('a posting', () => {
     'Un de nos clientèles',
     'Mit unserem Team betreust du Kunden.',
     'Unser Kundendienst sucht dich.',
+    'In unserem Kunden-Support hilfst du.',
     'Unser Ziel ist, dass jeder Kunde lacht.',
     'In onze teams staat de klant centraal.',
     'Onze klantenservice zoekt je.',
@@ -164,6 +165,30 @@ describe('a posting', () => {
     'Vår kundtjänst söker dig.',
   ])('is the employer’s own: %s', (words) => {
     expect(said(`<p>${words}</p>`)).toBe(false);
+  });
+
+  it.each([
+    '<h3>Our client</h3><p>A ferry line in Haarlem.</p>',
+    '<h3>About our client</h3>\n<p>A ferry line.</p>',
+    '<ul><li>Work on site with our client</li><li>Cook</li></ul>',
+    '<table><tr><td>For our client</td><td>Pellworth</td></tr></table>',
+    'About our client&lt;br/&gt;Pellworth',
+  ])('is for a client where a line ends with it: %s', (markup) => {
+    expect(said(markup)).toBe(true);
+  });
+
+  it.each(['br', 'div', 'h1', 'h6', 'li', 'ol', 'p', 'section', 'td', 'th', 'tr', 'ul'])(
+    'has a line end where a <%s> starts or ends, and not at a word’s own tag',
+    (tag) => {
+      expect(said(`About our client</${tag}>Pellworth`)).toBe(true);
+      expect(said(`About our client<${tag.toUpperCase()} class="a">Pellworth`)).toBe(true);
+      expect(said('About our client</b>Pellworth')).toBe(false);
+    },
+  );
+
+  it('goes on past the ends of lines in its markup', () => {
+    expect(said('<p>You’ll look after our client\nonboarding.</p>')).toBe(false);
+    expect(said('<p>For\none of our\nbiggest clients</p>')).toBe(true);
   });
 
   it('is read through its tags, escaped or not', () => {

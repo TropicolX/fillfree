@@ -15,7 +15,9 @@ const ENTITIES: ReadonlyMap<string, string> = new Map(
     mdash: '\u2014',
     hellip: '…',
     aelig: 'æ',
+    AElig: 'Æ',
     oslash: 'ø',
+    Oslash: 'Ø',
     szlig: 'ß',
   }),
 );
@@ -49,7 +51,8 @@ export const inCharacters = (words: string): string =>
       // Past the last character there is, it's left as written: anyone writes these.
       return point <= 0x10ffff ? String.fromCodePoint(point) : whole;
     }
-    return ENTITIES.get(name.toLowerCase()) ?? marked(name) ?? whole;
+    // As it's written first, as a letter's name has its case: then any way, for "&AMP;".
+    return ENTITIES.get(name) ?? ENTITIES.get(name.toLowerCase()) ?? marked(name) ?? whole;
   });
 
 /** HTML as plain words: no tags, its entities as the characters they stand for. */

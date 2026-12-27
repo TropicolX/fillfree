@@ -83,7 +83,7 @@ const PROGRAMS = 'android|api|desktop|email|game|ios|mobile|native|thin|web';
  * What a client that's a company comes before: what it does, or where it is, or what's its. "Our
  * client services team" and "our client onboarding" are an employer's own.
  */
-const DOES = String.raw`(?=['’]s |\s?[,.:;()!]|\s[–—-]|\s(?:are|based|ha[sv]e?|in|is|looks|needs|offers|operates|provides|requires|seeks|wants|wh(?:o|ich|ose)|with)(?!\p{L})|\s?$)`;
+const DOES = String.raw`(?=['’]s |\s?[\n,.:;()!]|\s[–—-]|\s(?:are|based|ha[sv]e?|in|is|looks|needs|offers|operates|provides|requires|seeks|wants|wh(?:o|ich|ose)|with)(?!\p{L})|\s?$)`;
 
 /**
  * A posting's words for whose job it is. It's one client it speaks of: many employers say what they
@@ -104,15 +104,20 @@ const CLIENTS = new RegExp(
     String.raw`nasz(?:ego|emu|ym)? klient(?:a|owi|em)?`,
     String.raw`vår kunds?`,
   ]
-    .map((words) => String.raw`(?<!\p{L})${words}(?!\p{L})`)
+    .map((words) => String.raw`(?<!\p{L})${words}(?!-?\p{L})`)
     .join('|'),
   'iu',
 );
 
-/** A posting's words, near enough: its tags out, and its entities as what they stand for. */
-const wordsOf = ({ markup }: Markup): string =>
+/** What starts or ends a line of a posting: a heading's words aren't the paragraph's after it. */
+const LINES = /<\/?(?:br|div|h[1-6]|li|ol|p|section|t[dhr]|ul)\b[^<>]*>/gi;
+
+/** A posting's words, near enough: line by line, without its tags or entities. */
+const wordsOf = ({ markup }: Markup): string => {
   // Once for what's escaped, tags and all, then again for the entities in its words.
-  inCharacters(inCharacters(markup).replace(/<[^<>]*>/g, ' ')).replace(/\s+/g, ' ');
+  const lines = inCharacters(markup).replace(/\s+/g, ' ').replace(LINES, '\n');
+  return inCharacters(lines.replace(/<[^<>]*>/g, ' ')).replace(/[^\S\n]+/g, ' ');
+};
 
 /** Whether a posting is for a client of whoever wrote it. */
 export const isForClient = (posting: readonly Markup[]): boolean =>

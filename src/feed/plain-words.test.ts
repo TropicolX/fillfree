@@ -7,6 +7,7 @@ describe('words with their entities', () => {
     ['F&uuml;r &Uuml;bersee', 'Für Übersee'],
     ['int&eacute;rim, &agrave; Orl&eacute;ans', 'intérim, à Orléans'],
     ['V&aring;r k&ouml;k, &oslash;st, gro&szlig;', 'Vår kök, øst, groß'],
+    ['&Oslash;stkyst &AElig;gir', 'Østkyst Ægir'],
     [
       'Fran&ccedil;ois, Espa&ntilde;a, R&ecirc;ve, &Scaron;ibenik',
       'François, España, Rêve, Šibenik',
