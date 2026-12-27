@@ -24,6 +24,14 @@ const A_PLUS = [
   'pluses|bonus points',
 ].join('|');
 const GOOD = '(?:beneficial|useful|helpful|appreciated|valued|welcome)';
+/** The same as one word before the end: "French - preferred", and not "preferred experience". */
+const WANTED = '(?:preferred|desired|desirable)';
+/** What's said of something liked, after its verb: "a plus", "highly valued", "nice". */
+const SAID_LIKED = `(?:(?:an?|of) (?:[\\w-]+ )?${THING}|(?:[\\w-]+ )?(?:${GOOD}|${WANTED}|optional|nice|great|good|required))\\b`;
+/** The same of one thing alone: "is a plus", "would be nice". */
+const IS_LIKED = `(?:is|would be|will be) ${SAID_LIKED}`;
+/** A word before it says how well a language is spoken, in the same part of a sentence. */
+const AFTER_FLUENT = '(?<=\\b(?:[Ff]luen(?:t|cy)|[Nn]ative|[Ss]peak(?:ing)?)\\b[^.;,]*)';
 
 /** What's said of a language someone needn't have. */
 const LIKED = new RegExp(
@@ -47,12 +55,22 @@ const ONE = `(?:(?:in|fluent|native) )?(?:${NAMES})\\b`;
 /** What stands for any of them, last in a list: "or another European language". */
 const ANY = '(?:an?|another|any|other|any other|additional)(?: [\\w-]+)? languages?\\b';
 const ANOTHER = new RegExp(ANY);
+const OTHERS = '(?:any |other |additional |further )+(?:[\\w-]+ )?languages';
 const JOINED = '(?:,? (?:and/or|or|and|&) |\\s?/\\s?)';
 /**
- * One, or a list of them: "French, German or Italian", "English/Spanish". Past its "and", a comma
- * alone starts something else: "German and English, French is a plus".
+ * Not where "is" goes on to say something of the last name alone: "fluent German and French is a
+ * plus" is two, though "German and French is a plus" is one.
  */
-const LIST = new RegExp(`${ONE}(?:, ${ONE})*(?:${JOINED}${ONE})*(?:${JOINED}${ANY})?`, 'g');
+const NOT_ALONE = `(?:(?! ${IS_LIKED})|${AFTER_FLUENT.replace('(?<=', '(?<!')})`;
+/**
+ * One, or a list of them: "French, German or Italian", "English/Spanish". A comma starts something
+ * else past its "and", and before one where there's a single name so far: "German and English,
+ * French is a plus", "German, and French is a plus".
+ */
+const LIST = new RegExp(
+  `${ONE}(?:(?:, ${ONE})+(?:${JOINED}${ONE}${NOT_ALONE})*|(?:(?!, and )${JOINED}${ONE}${NOT_ALONE})*)(?:${JOINED}${ANY}(?! (?:is|are|would|will)\\b))?`,
+  'g',
+);
 /** The same with "or", whatever's in the brackets after each: "German (C1) or French (C1)". */
 const CHOICE = new RegExp(
   `${ONE}(?: _+)?(?:, ${ONE}(?: _+)?)*,? (?:and/)?or (?:${ONE}|${ANY})`,
@@ -62,11 +80,15 @@ const CHOICE = new RegExp(
 const isJoined = (list: string): boolean => /[&/]|\b(?:and|or)\b/.test(list);
 /** Words before some names given as examples: any of them will do, or none. */
 const SUCH_AS =
-  /\b(?:e\.g|such as|including|particularly|especially|(?:one|one or more|any|either|some) of)\b[^;]*$/i;
+  /\b(?:e\.g|such as|including|particularly|especially|(?:(?:one|two|three)(?: or more)?|any|either|some) of|(?:one|another|additional|other|second|third) (?:[\w-]+ )?language(?=:))\b[^;]*$/i;
 /** A bracket after "another language", say, with some of them in it. */
 const LANGUAGE_IN_BRACKETS = /\blanguages? \([^()]*$/i;
 /** What a comma or a dash can come before and still say it of the clause: "German, a plus". */
-const SAYS_OF_IT = `(?:[\\w-]+ )?(?:${A_PLUS})|(?:\\w+ )?(?:nice to have|optional|not required)\\b`;
+const SAYS_OF_IT = [
+  `(?:[\\w-]+ )?(?:${A_PLUS})`,
+  '(?:\\w+ )?(?:nice to have|optional|not required)\\b',
+  `(?:\\w+ )?(?:${WANTED}|${GOOD})${LAST}`,
+].join('|');
 /**
  * Where one clause of a line ends, its lists and what's in its brackets left out. Not at a comma or
  * a dash before no more than what it says of the clause, unless that begins with a language of its
@@ -80,9 +102,9 @@ const ENDS = new RegExp(
     '\\s(?:but|while|whereas)\\s',
     '\\sand (?=(?:preferably|ideally)\\b)',
     // Past what's said of one, "and" goes on to another: "German is a must and English a plus".
-    '(?<=\\b(?:required|requirement|essential|mandatory|necessary|needed|must|plus|asset|bonus|advantage|preferred|desirable|optional)) and\\s',
-    // Or to one other thing with its own "is": "German and experience in sales is a plus".
-    `\\sand (?=(?:[\\w-]+ ){1,6}(?:is|would be|will be) (?:(?:an?|of) (?:[\\w-]+ )?${THING}|(?:[\\w-]+ )?${GOOD})\\b)`,
+    '(?<=\\b(?:required|requirement|essential|mandatory|necessary|needed|must|plus|asset|bonus|advantage|have|nice|optional|welcome|useful|helpful|beneficial|valued|appreciated|preferred|desired|desirable)) and\\s',
+    // Or to something else with its own "is": "fluent German and experience in sales is a plus".
+    `${AFTER_FLUENT},? and (?=(?:[\\w-]+ ){1,6}${IS_LIKED}|${OTHERS} are ${SAID_LIKED})`,
   ].join('|'),
   'g',
 );
@@ -156,7 +178,10 @@ export function languagesSaid(line: string): Said<string>[] {
   const onlyLiked = brackets.flatMap(({ index, 0: all }) => {
     if (!saysLiked(all)) return [];
     const { from } = clauseAt(listsBlank(outside), index);
-    const before = [...outside.slice(0, index).matchAll(LIST)].at(-1);
+    // The last list with an "and" in it, or the last name of one with commas alone.
+    const names = [...outside.slice(0, index).matchAll(NAMED)].at(-1);
+    const list = [...outside.slice(0, index).matchAll(LIST)].at(-1);
+    const before = list !== undefined && isJoined(list[0]) ? list : names;
     return before === undefined || before.index < from ? [] : [before];
   });
   const said = new Map<string, Said<string>>();

@@ -70,6 +70,7 @@ describe('the languages a line of a posting needs', () => {
       'Fluent German would be of great benefit to the crew',
       'Fluent German welcome',
       'Fluent English. German and French is a plus',
+      'Fluent English. German and other languages will be beneficial',
       'Fluent English, with a preference for German',
       'Fluent German (nice to have)',
       'Bilingual English/French — an asset at sea',
@@ -193,6 +194,9 @@ describe('the languages a line of a posting needs', () => {
       'Fluent in any of the following languages: Swedish, Danish, Finnish',
       'Fluent in either of these: Swedish, Danish',
       'Fluent in some of these: Swedish, Danish',
+      'Fluent in two or more of the following: Swedish, Danish, Finnish',
+      'Fluent in at least one additional language: Swedish, Danish, Finnish',
+      'Fluent in English and one other European language: Swedish, Danish, Finnish',
       'Fluent in more languages, including Swedish, Danish',
       'Fluent in more languages, particularly Swedish, Danish',
       'Fluent in more languages, especially Swedish, Danish',
@@ -218,5 +222,84 @@ describe('the languages a line of a posting needs', () => {
     expect(asked('Fluent German (C1) and French (B2) or Italian (B2)')).toEqual(['German']);
     expect(asked('Fluent in Tagalog or another Asian language')).toEqual([]);
     expect(asked('Fluent in two languages (Swedish and Danish)')).toEqual(['Swedish', 'Danish']);
+  });
+
+  /** Each of these said as one thing, the first letter a capital. */
+  const said = (...parts: string[]) => {
+    const line = parts.join('');
+    return line.charAt(0).toUpperCase() + line.slice(1);
+  };
+
+  it('are the one it needs beside one it would like, whatever joins the two', () => {
+    const needed = [
+      ...['fluent German', 'fluent in German', 'you speak fluent German', 'fluent German (C1)'],
+      ...['fluent German is required', 'fluent German required', 'fluent German is a must'],
+      ...['fluent German and English', 'fluent German (C1) and English (C1)'],
+    ];
+    const alone = [
+      ...[
+        'French is a plus',
+        'French is an advantage',
+        'French is preferred',
+        'French is optional',
+      ],
+      ...['French is nice to have', 'French is not required', 'French is welcome'],
+      ...['French would be an asset', 'French would be nice', 'other languages are a plus'],
+      ...['knowledge of French is an advantage', 'experience at sea would be an advantage'],
+      ...['any other European language is a plus'],
+    ];
+    // With no verb of its own, one after a bare “and” could be said of both: “German and French a
+    // plus”. And one that opens with “ideally” can go on to all that follows.
+    const short = ['French a plus', 'French preferred', 'French nice to have', 'French (a plus)'];
+    const opens = ['ideally French', 'preferably French'];
+    const joins = ['; ', '. ', ', ', ', and ', ' but ', ', but ', ' - ', ' – ', ' while '];
+    const wrong: string[] = [];
+    let count = 0;
+    const check = (line: string) => {
+      count += 1;
+      const languages = asked(line);
+      if (languages.join() !== 'German') wrong.push(`${line}: ${languages.join(', ')}`);
+    };
+    for (const one of needed) {
+      for (const other of [...alone, ...short, ...opens]) {
+        for (const join of joins) check(said(one, join, other));
+        if (!short.includes(other)) check(said(one, ' and ', other));
+        if (opens.includes(other)) continue;
+        for (const join of [...joins, ' and ']) check(said(other, join, one));
+      }
+    }
+    expect(wrong).toEqual([]);
+    expect(count).toBeGreaterThan(3000);
+  });
+
+  it('are none where the one it names is only liked, whatever sets the words for it apart', () => {
+    const wrong: string[] = [];
+    for (const one of [
+      'fluent German',
+      'fluent in German',
+      'German (fluent)',
+      'fluent German (C1)',
+    ]) {
+      for (const liked of [
+        ...[
+          'a plus',
+          'a strong plus',
+          'an advantage',
+          'an asset',
+          'a bonus',
+          'preferred',
+          'desirable',
+        ],
+        ...['highly preferred', 'optional', 'nice to have', 'not required', 'welcome'],
+      ]) {
+        for (const [before, after] of [
+          ...[[' '], [', '], [' - '], [' – '], [': '], [' is '], [' (', ')']],
+        ]) {
+          const line = said(one, before ?? '', liked, after ?? '');
+          if (asked(line).length > 0) wrong.push(line);
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
   });
 });
