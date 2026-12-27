@@ -364,7 +364,7 @@ describe('a group that names a job or a school already', () => {
       kind: 'select',
       value: chosen,
       options: ['Select…', 'Fjordside University', 'Example Maritime Academy, Sweden', 'Other'].map(
-        (label) => ({ label, value: label, chosen: label === chosen }),
+        (label) => ({ label, value: label.toUpperCase(), chosen: label === chosen }),
       ),
     });
     const degree = field('Degree', SCHOOL);
@@ -376,7 +376,11 @@ describe('a group that names a job or a school already', () => {
     expect(toDo([field('School', SCHOOL, list('Fjordside University')), degree])).toEqual([
       'Education 1 / Degree: person (missing)',
     ]);
-    // The choice for a school its list doesn't have names none, so the group is its number's.
+    // Still to choose from, it names none, and nor does its choice for a school it doesn't have.
+    expect(toDo([field('School', SCHOOL, list('Select…')), degree])).toEqual([
+      'Education 1 / School: code: Example Maritime Academy, Sweden',
+      ...filled,
+    ]);
     expect(toDo([field('School', SCHOOL, list('Other')), degree])).toEqual(filled);
   });
 
@@ -408,6 +412,54 @@ describe('a group that names a job or a school already', () => {
     ]);
   });
 
+  it('goes by what the profile says alone: what it leaves out tells nothing', () => {
+    const thin: Answers = {
+      ...answers,
+      profile: Profile.parse({
+        ...profile,
+        experience: [
+          { id: 'x1', title: 'Deckhand', company: '', start: '2019' },
+          { id: 'x2', title: 'Deckhand', company: 'Ystad Ferries', start: '2017' },
+          { id: 'x3', title: '', company: 'Kelpline', start: '2015' },
+        ],
+        education: [
+          { id: 's1', institution: '', degree: 'Seafarer’s Certificate', start: '2014' },
+          { id: 's2', institution: 'Harbour Academy', degree: 'Officer Training', start: '2011' },
+        ],
+      }),
+    };
+    const dated = (...held: Field[]) => {
+      const [{ group } = { group: '' }] = held;
+      return toDo([...held, field('From', group, { limits: { format: 'YYYY' } })], thin);
+    };
+    const title = (value: string) => field('Job Title', JOB, { value });
+    const company = (value: string) => field('Company', JOB, { value });
+
+    // The one that says both, before the one that says only the title.
+    expect(dated(title('Deckhand'), company('Ystad Ferries'))).toEqual([
+      'Work Experience 1 / From: code: 2017',
+    ]);
+    expect(dated(title('Deckhand'), company('Pike and Harrow'))).toEqual([
+      'Work Experience 1 / From: code: 2019',
+    ]);
+    expect(dated(title('Purser'), company('Kelpline'))).toEqual([
+      'Work Experience 1 / From: code: 2015',
+    ]);
+    // A title none of them says isn't the one that leaves its title out.
+    expect(dated(title('Lighthouse Keeper'))).toEqual([
+      'Work Experience 1 / From: person (missing)',
+    ]);
+    const school = field('School', SCHOOL, { value: 'Harbour Academy' });
+    // A degree of no level that's known, and a state that reads as one, tell nothing either.
+    expect(
+      dated(
+        school,
+        field('Degree', SCHOOL, { value: 'BSc' }),
+        field('State', SCHOOL, { value: 'MA' }),
+      ),
+    ).toEqual(['Education 1 / From: code: 2011']);
+  });
+
   it('leaves for an “Add” the entries no group is, and as many as it did for a group it can’t place', () => {
     const toAdd = (...held: string[]) => {
       const { job } = entriesToAdd(
@@ -424,6 +476,32 @@ describe('a group that names a job or a school already', () => {
     expect(toAdd('Deckhand')).toEqual(['Harbour Pilot']);
     expect(toAdd('Lighthouse Keeper')).toEqual(['Deckhand']);
     expect(toAdd('Deckhand', 'Lighthouse Keeper')).toEqual([]);
+    // One a school's group takes the place of is a school, whatever its number.
+    const schools = [field('School', 'Education 2'), field('Job Title', JOB)];
+    expect(entriesToAdd(schools, profile).job.map(({ title }) => title)).toEqual(['Deckhand']);
+  });
+
+  it('gives one it can’t place its number’s entry, so the group before it still has its own', () => {
+    expect(
+      toDo([field('Job Title', JOB), field('Job Title', NEXT, { value: 'Lighthouse Keeper' })]),
+    ).toEqual(['Work Experience 1 / Job Title: code: Harbour Pilot']);
+  });
+
+  it('adds the next school past a numbered one, which asks for a school in the same words', () => {
+    const two = schooled(
+      { institution: 'Saltmarsh University' },
+      { institution: 'Fjordside University' },
+    );
+    const { school } = entriesToAdd([field('School', SCHOOL)], Profile.parse(two.profile));
+    expect(school.map(({ institution }) => institution)).toEqual(['Fjordside University']);
+  });
+
+  it('takes a number that isn’t a place in a list for what it is, at once', () => {
+    const began = performance.now();
+    expect(toDo([field('Company', 'Job 948213377')])).toEqual([
+      'Job 948213377 / Company: person (missing)',
+    ]);
+    expect(performance.now() - began).toBeLessThan(1000);
   });
 
   it('is known by the form as it stands, for a field planned by itself or as if it were empty', () => {

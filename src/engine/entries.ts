@@ -133,12 +133,9 @@ function askedPart(field: Field, parts: readonly (readonly [RegExp, unknown])[])
   return parts.find(([part]) => part.test(asked))?.[0];
 }
 
-/** What a field shows it holds: its words, or those of the choice made in it; nothing where empty. */
-function heldIn(field: Field): string {
-  if (!holdsValue(field)) return '';
-  const chosen = field.options.find((option) => option.chosen)?.label;
-  return chosen ?? (typeof field.value === 'string' ? field.value : '');
-}
+/** The words a field holds, a list's those of its choice; nothing where it's still to answer. */
+const heldIn = (field: Field): string =>
+  holdsValue(field) && typeof field.value === 'string' ? field.value : '';
 
 /**
  * Whether what a field in a group holds is this entry's: nothing where it can't be told, as a
@@ -218,13 +215,10 @@ function placed<T>(
   const at = new Map<number, number>();
   const left = new Map(entries.entries());
   const others: number[] = [];
-  const unnamed: number[] = [];
-  // Every number to the last one counts, though a page may not show the group of each.
-  for (let number = 1; number <= Math.max(0, ...groups.keys()); number += 1) {
-    if (entries.every((entry) => said(number, entry).length === 0)) {
-      unnamed.push(number);
-      continue;
-    }
+  const naming = [...groups.keys()]
+    .filter((number) => entries.some((entry) => said(number, entry).length > 0))
+    .toSorted((one, other) => one - other);
+  for (const number of naming) {
     const could = [...left].flatMap(([index, entry]) => {
       const all = said(number, entry);
       return all.length > 0 && all.every(Boolean) ? [{ index, says: all.length }] : [];
@@ -244,9 +238,11 @@ function placed<T>(
     const taken = near ?? (left.has(number - 1) ? number - 1 : [...left.keys()][0]);
     if (taken !== undefined) left.delete(taken);
   }
-  for (const number of unnamed) {
+  // Every number to the last one counts, though a page may not show the group of each.
+  const last = Math.max(0, ...groups.keys());
+  for (let number = 1; number <= last && left.size > 0; number += 1) {
     const [next] = left.keys();
-    if (next === undefined) break;
+    if (naming.includes(number) || next === undefined) continue;
     at.set(number, next);
     left.delete(next);
   }

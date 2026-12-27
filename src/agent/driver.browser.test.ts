@@ -1463,6 +1463,33 @@ describe('the agent’s loop on a real page', () => {
     expect(after.find(({ label }) => label.includes('Email'))).not.toHaveProperty('came');
   });
 
+  it('knows a job’s answers for the profile’s by the job its group names, whatever its number', async () => {
+    show(`<form><fieldset><legend>Work Experience 1</legend>
+      <label>Job Title <input type="text" value="Deckhand"></label>
+      <label>Company <input type="text" value="Coastal Crossings"></label>
+      <label>From <input type="text" placeholder="MM/YYYY" value="01/2020"></label>
+      <label>To <input type="text" placeholder="MM/YYYY" value="12/2024"></label></fieldset>
+      <button>Submit application</button></form>`);
+    const where = lineTo(FRAME);
+    const driver = drivenPage({
+      locate: () => Promise.resolve(where),
+      answers: SAILOR,
+      wait: () => Promise.resolve(),
+    });
+
+    const { elements } = await driver.read();
+
+    // "12/2024" is when the first of the profile's jobs began, not when this one ended.
+    expect(
+      elements.flatMap(({ label, came }) => (came === undefined ? [] : [[label, came.from]])),
+    ).toEqual([
+      ['Work Experience 1: Job Title', 'profile'],
+      ['Work Experience 1: Company', 'profile'],
+      ['Work Experience 1: From', 'profile'],
+      ['Work Experience 1: To', 'new'],
+    ]);
+  });
+
   it('shows the model a self-ID question code answered as answered, never what it holds', async () => {
     show(greenhouse);
     const where = lineTo(FRAME);

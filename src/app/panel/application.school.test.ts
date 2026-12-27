@@ -158,6 +158,46 @@ describe('a school a form’s list has only near names for', () => {
   });
 });
 
+describe('a list in a group that names one of their schools', () => {
+  it('is opened, and given what they studied there, whatever number the group has', async () => {
+    const twice: Answers = {
+      ...PERSON,
+      profile: Profile.parse({
+        ...PERSON.profile,
+        education: [
+          { id: 's1', institution: 'University of Saltmarsh', field: 'Nautical Science' },
+          { id: 's2', institution: 'Fjordside University', field: 'Oceanography' },
+        ],
+      }),
+    };
+    const group = 'Education 1';
+    const { app, world, fields } = await opened(
+      [
+        field('e1', 'School', { group, value: 'Fjordside University' }),
+        field('e2', 'Field of study', { group, kind: 'combobox' }),
+        field('e3', 'Email', { kind: 'email' }),
+      ],
+      twice,
+    );
+    world.lists['e2'] = ['Nautical Science', 'Oceanography'].map((label) => ({
+      label,
+      value: label,
+      chosen: false,
+    }));
+    // Typed into it does nothing: it has to be opened.
+    world.refuses = ['e2'];
+    world.beforeFill = () => {
+      if (world.opened.length > 0) world.refuses = [];
+    };
+
+    await app.fill();
+    await settled();
+
+    expect(world.opened).toEqual(['e2']);
+    expect(fields[1]?.value).toBe('Oceanography');
+  });
+});
+
 describe('a list that doesn’t have what they studied', () => {
   it('is opened, and asked with its choices', async () => {
     const { app, world } = await opened([field('e1', 'Discipline', { kind: 'combobox' })], STUDENT);
