@@ -14,11 +14,11 @@ export function whereToApply(job: Job): string | undefined {
     const { posting, address } = job.application;
     return applicationOf(posting) ?? address;
   }
-  // The New Grad list's own link goes on to the employer's page.
-  if (onlyGoesOn(job.listing)) return job.listing;
   const own = postingAt(job.listing);
-  if (own?.job === undefined) return undefined;
-  return applicationOf(own) ?? job.listing;
+  if (own?.job !== undefined) return applicationOf(own) ?? job.listing;
+  if (appliedByListing(job)) return undefined;
+  // The New Grad list's own link goes on to the employer's page, wherever else the job was found.
+  return [job, ...job.alsoOn].map(({ listing }) => listing).find(onlyGoesOn);
 }
 
 /** The boards whose terms ask that their jobs are applied to by their own link, by each's `id`. */
