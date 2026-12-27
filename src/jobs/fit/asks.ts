@@ -117,7 +117,11 @@ export const keyOf = (words: readonly string[]): string =>
 
 /** A heading's part that opens with a word for needing it, or for only liking it. */
 const NEEDED_PART = /^\W*(?:required|minimum|basic|essential|mandatory|must[ -]haves?)\b/;
-const LIKED_PART = new RegExp(`^\\W*(?:what's |what is |any |some )?(?:${LIKED})\\b`);
+const LIKED_PART = new RegExp(
+  `^\\W*(?:what(?:['’]s| is| would be) )?(?:any |some |an? )?(?:${LIKED})\\b`,
+);
+/** One that may be on money rather than on skills. */
+const BONUS_PART = /^\W*(?:an? )?bonus\b/;
 /** What makes a part of a heading no more than liked, wherever it's said in it. */
 const SOFT = new RegExp(`\\b(?:${LIKED}|desired|additional)\\b`);
 
@@ -132,7 +136,8 @@ function isOverBoth(heading: string): boolean {
   const [first = '', ...rest] = heading.split(/[,/&+]|\band\b|\bor\b/);
   if (rest.length === 0) return false;
   if (NEEDED_PART.test(first) || rest.some((part) => NEEDED_PART.test(part))) return true;
-  return ASKS.test(first) && !SOFT.test(first) && rest.some((part) => LIKED_PART.test(part));
+  if (SOFT.test(first) || OTHER.test(first)) return false;
+  return rest.some((part) => LIKED_PART.test(part) && (!BONUS_PART.test(part) || ASKS.test(first)));
 }
 
 /** How a part counts, by the heading nearest its words, and whether it's all the posting has. */

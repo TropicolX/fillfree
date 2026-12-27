@@ -251,6 +251,11 @@ describe('what a posting asks for', () => {
         'What you’ll need and what’s nice to have',
         'Required (and preferred) skills',
         'Skills, experience and nice to haves',
+        'Experience and preferred qualifications',
+        'Education, knowledge and preferred skills',
+        'At sea and nice to haves',
+        'What you’ll need and what’s a plus',
+        'Requirements and what would be a plus',
       ]) {
         expect(under(heading), heading).toEqual(ASKED);
       }
@@ -286,6 +291,8 @@ describe('what a posting asks for', () => {
         'Desired skills and pluses',
         'Basic skills preferred',
         'Working hours and bonus',
+        'Working hours and a bonus',
+        'Our benefits and nice to haves',
         'Additional skills / nice to have',
         'Basic salary and bonus',
         'Minimum wage and bonus',
