@@ -74,13 +74,19 @@ const slugOf = (company: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, '-')
     .replace(/^-|-$/g, '');
 
+const employerOf = (company: string): BoardEmployer => ({
+  board: 'new-grad',
+  name: slugOf(company),
+  company,
+});
+
 /** An open software job in the list, and whose it is: none for any other. */
 function keptFrom(one: z.infer<typeof InList>): Kept['jobs'][number] | undefined {
   const job = nameIn(one.url);
   if (job === undefined || !one.active || !one.is_visible || !isSoftware(one.title)) return;
   const company = namedInList({ name: one.company_name });
-  const employer = { board: 'new-grad', name: slugOf(one.company_name), company };
-  if (company === undefined || !BoardEmployer.safeParse(employer).success) return;
+  // Named as it will be in the files, so none gets there with a name nothing can be asked by.
+  if (company === undefined || !BoardEmployer.safeParse(employerOf(company)).success) return;
   const visa = VISAS[one.sponsorship ?? ''];
   const places = one.locations.map((place) => place.trim()).filter((place) => place !== '');
   const listed = {
@@ -132,13 +138,9 @@ export function onNewGrad(folder: string, now: number): EmployerJobs[] {
   if (now - readAt > KEPT_FOR) return [];
   const employers = new Map<string, { employer: BoardEmployer; jobs: BoardJob[] }>();
   for (const { company, job } of jobs) {
-    const name = slugOf(company);
-    const theirs = employers.get(name) ?? {
-      employer: { board: 'new-grad', name, company },
-      jobs: [],
-    };
-    theirs.jobs.push(job);
-    employers.set(name, theirs);
+    const employer = employerOf(company);
+    const { jobs: theirs } = employers.get(employer.name) ?? { jobs: [] };
+    employers.set(employer.name, { employer, jobs: [...theirs, job] });
   }
   return [...employers.values()];
 }

@@ -96,11 +96,13 @@ describe('the New Grad list', () => {
       listed('4k7', { company_name: '' }),
       // A name with nothing in it to make an address of.
       listed('4k9', { company_name: '!!!' }),
+      // Nor in what's left of one once it's cut to the employer's.
+      listed('4ka', { company_name: '!!! - Careers' }),
       { url: 'https://go.vansh.nyc/4k8' },
     ]);
 
     expect(await readNewGrad(folder, ask, NOW)).toBe(
-      '1 software jobs on the New Grad list, of 5 open there',
+      '1 software jobs on the New Grad list, of 6 open there',
     );
     expect(onNewGrad(folder, NOW).flatMap(({ jobs }) => jobs.map(({ job }) => job))).toEqual([
       '4k2',
