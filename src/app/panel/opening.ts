@@ -1,20 +1,74 @@
-import { plan } from '../../engine/plan';
+import { plan, type Answers, type Step } from '../../engine/plan';
+import { broughtUp, fillBroughtUp, stepsLeft, type FormPage } from '../../engine/run';
+import { withKnown } from './answering';
 import { cardNow, cardsFor, dealsCards } from './cards';
 import type { Desk } from './desk';
+import { noteKeptFills } from './kept-fills';
+import type { Applying } from './seen';
+import { filledOf, withFill } from './start';
 
-/** Reading a shut list's choices by opening it on the page, when asked and ahead of its card. */
+/**
+ * What's done ahead of the card to come: a question the last answer brought up filled, where it's
+ * one fillfree can answer, and a shut list's choices read by opening it on the page.
+ */
 export function opening(
   desk: Desk,
   searchSchool: (id: string, school: string) => Promise<boolean>,
 ) {
   /**
+   * Fills what an answer brought up in the form shown, where code can answer it: `had` is the form
+   * before that answer. It's told as a run's fills are, and an undo takes it out as it does those.
+   */
+  async function fillNew(asked: Applying, answers: Answers, had: readonly Step[]): Promise<void> {
+    const form = desk.formIn(asked.tabId, asked.frame);
+    const { choices } = form;
+    // What a list opened here showed is kept as its card's would be, so it isn't opened again.
+    const page: FormPage = {
+      ...form,
+      ...(choices === undefined
+        ? {}
+        : {
+            choices: async (id) => {
+              const showed = await choices(id);
+              if (showed.length > 0) desk.known.set(id, showed);
+              return showed;
+            },
+          }),
+    };
+    const planned = (fields: Parameters<typeof plan>[0]) => plan(withKnown(desk, fields), answers);
+    let shown = asked;
+    const { filled, fields } = await fillBroughtUp(page, answers, had, {
+      read: () => page.read(),
+      planned,
+      onFilled: (step, value, { other }) => {
+        desk.put.push([step.field.id, value]);
+        shown = withFill(shown, step, { other, at: desk.now() });
+      },
+    });
+    const steps = planned(fields);
+    desk.show({
+      ...shown,
+      steps,
+      undoable: desk.put.length > 0,
+      run: {
+        state: 'filled',
+        filled: filledOf(shown.filled, shown),
+        total: steps.length,
+        yours: stepsLeft(steps).length,
+      },
+    });
+    const kept = filled.map(({ step }) => step);
+    await noteKeptFills(desk.records, asked, kept, steps);
+  }
+
+  /**
    * Opens a question's list on the page to read its choices, and shuts it: every list on
    * Greenhouse holds none until then. With choices, the question is planned again and its card
-   * offers them. With none, it's a box that lists only what's typed into it, and its card
-   * searches it, where the page can look things up. Where it can't, it's set aside for the
-   * page: quietly where fillfree opened it ahead of its card, which the person never saw, and
-   * said to be unread where they asked to see its choices (`wanted`). Says whether it dealt
-   * with one.
+   * offers them, unless one of them is what they've saved, which goes in. With none, it's a box
+   * that lists only what's typed into it, and its card searches it, where the page can look things
+   * up. Where it can't, it's set aside for the page: quietly where fillfree opened it ahead of its
+   * card, which the person never saw, and said to be unread where they asked to see its choices
+   * (`wanted`). Says whether it dealt with one.
    */
   async function open(id: string, wanted = false): Promise<boolean> {
     const asked = desk.seen();
@@ -32,6 +86,14 @@ export function opening(
       const choices = (await form.choices?.(id)) ?? [];
       desk.known.set(id, choices);
       const opened = plan([{ ...step.field, options: [...choices] }], answers)[0] ?? step;
+      if (opened.by === 'code') {
+        await fillNew(
+          asked,
+          answers,
+          asked.steps.filter((each) => each !== step),
+        );
+        return;
+      }
       const offers = cardsFor([opened]).some(({ ask }) => ask.with !== 'opening');
       const typed = !offers && form.lookUp !== undefined;
       desk.show({
@@ -51,9 +113,16 @@ export function opening(
   /**
    * Once the person has started something here, opens the list the card to come asks of, and
    * the next one's if that gave nothing, so each card arrives with its choices. A list of schools
-   * that didn't have theirs is searched for the ones it could be.
+   * that didn't have theirs is searched for the ones it could be. After an answer, given the form
+   * as it was before it (`had`), what that brought up is filled first, where fillfree can.
    */
-  async function settle(): Promise<void> {
+  async function settle(had?: readonly Step[]): Promise<void> {
+    const asked = desk.seen();
+    const answers = desk.held;
+    if (had !== undefined && asked.is === 'application' && answers !== undefined && !desk.busy()) {
+      const next = broughtUp(asked.steps, had, answers);
+      if (next.length > 0 && !(await desk.alone(() => fillNew(asked, answers, had)))) return;
+    }
     for (;;) {
       const seen = desk.seen();
       if (!desk.began || seen.is !== 'application' || desk.busy()) return;

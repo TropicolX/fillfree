@@ -41,9 +41,10 @@ function searchFor(
 
 /**
  * A card's answer put into the form: the person's choice or words, or a file they chose.
- * `settle` is what's done once an answer is in, so the card to come has what it asks with.
+ * `settle` is what's done once an answer is in, given the form as it was before it, so the card to
+ * come has what it asks with.
  */
-export function answering(desk: Desk, settle: () => Promise<void>) {
+export function answering(desk: Desk, settle: (had: readonly Step[]) => Promise<void>) {
   /**
    * Puts the person's answer to a card into its field (SPEC 2.3's "one for you" cards), once
    * fillfree has done what it can, then reads the form again: an answer can bring up a question
@@ -146,7 +147,7 @@ export function answering(desk: Desk, settle: () => Promise<void>) {
         });
       }
     });
-    if (stands) await settle();
+    if (stands) await settle(asked.steps);
   }
 
   /**
@@ -167,7 +168,7 @@ export function answering(desk: Desk, settle: () => Promise<void>) {
     desk.began = true;
     if (file.size > KEPT_FILE_LIMIT) {
       desk.show({ ...asked, aside: [...asked.aside, id], said: { id, what: 'too-big' } });
-      await settle();
+      await settle(asked.steps);
       return;
     }
     const stands = await desk.alone(async () => {
@@ -211,7 +212,7 @@ export function answering(desk: Desk, settle: () => Promise<void>) {
         },
       });
     });
-    if (stands) await settle();
+    if (stands) await settle(asked.steps);
   }
 
   return { answer, attach };

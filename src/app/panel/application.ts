@@ -33,7 +33,7 @@ import { oneTapping } from './one-tap';
 import { fromResume } from '../../writing/from-resume';
 import { fromTaps } from '../../writing/from-taps';
 import { standing } from './standing';
-import { done, filledOf, startOf, withStill } from './start';
+import { done, filledOf, startOf, withFill, withStill } from './start';
 import { noting } from './noting';
 import { tapping } from './tapping';
 import { telling } from './telling';
@@ -760,6 +760,7 @@ export function createApplication({
       show(filling);
       const result = await runOn(formIn(filling.tabId, filling.frame), answers, {
         pace: pace(),
+        wait,
         stopped: () => stopping,
         onAttached: (step, name) => {
           desk.put.push([step.field.id, name]);
@@ -778,26 +779,7 @@ export function createApplication({
         onFilled: (step, value, { other }) => {
           desk.put.push([step.field.id, value]);
           if (step.kept !== undefined) keptIn.push(step);
-          filling = {
-            ...filling,
-            steps: filling.steps.map((each) =>
-              each.field.id === step.field.id ? done(each) : each,
-            ),
-            filled: [
-              ...filling.filled,
-              {
-                topic: step.topic,
-                from: step.from,
-                at: now(),
-                id: step.field.id,
-                ...(other === undefined ? {} : { other }),
-              },
-            ],
-            unsure:
-              step.fit.sure && other === undefined
-                ? filling.unsure
-                : [...filling.unsure, step.field.id],
-          };
+          filling = withFill(filling, step, { other, at: now() });
           show(filling);
         },
       });
