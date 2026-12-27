@@ -28,6 +28,7 @@ import { heldNotice, pauseNotice } from '../app/applications/queue-notices';
 import { feedSources } from '../feed/feed';
 import { refresh } from '../feed/refresh';
 import { refreshBoard } from '../job-board/kept';
+import { openedStartupJobs } from '../job-board/opened-startup-jobs';
 import { STARTUP_JOBS_KEY, startupJobsReader } from '../job-board/startup-jobs';
 import { JobsRepository } from '../jobs/jobs-repository';
 import { PLACE_AND_PAY_TAKE_AT_MOST } from '../jobs/place-and-pay';
@@ -156,14 +157,22 @@ export default defineBackground(() => {
     refresh: (places) => refreshBoard(getDb(), places),
   });
   // Startup Jobs' jobs in those countries too, from its feed or with a key of theirs.
+  const onStartupJobs = {
+    db: getDb(),
+    key: () => secrets.get(STARTUP_JOBS_KEY),
+    parts: backgroundMarkupReader(),
+  };
+  const readOpened = openedStartupJobs(onStartupJobs);
+  const readListed = startupJobsReader({
+    ...onStartupJobs,
+    chosen: () => settings.get('boardPlaces'),
+  });
   const readStartupJobs = startStartupJobs(
     browser.alarms,
-    startupJobsReader({
-      db: getDb(),
-      chosen: () => settings.get('boardPlaces'),
-      key: () => secrets.get(STARTUP_JOBS_KEY),
-      parts: backgroundMarkupReader(),
-    }),
+    async () => {
+      await readOpened();
+      await readListed();
+    },
     () => browser.runtime.getPlatformInfo(),
   );
   listen(BoardNews, {

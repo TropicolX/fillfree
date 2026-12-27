@@ -27,6 +27,8 @@ export const KeptPosting = z
     stamp: z.string().regex(/^[0-9a-f]{64}$/),
     /** When its source last changed it, where the source fetches it apart (`PostingToFetch`). */
     revision: z.string().max(100).exactOptional(),
+    /** When it was read, where its source has it read again or let go in time. */
+    readAt: z.number().int().positive().exactOptional(),
     /** Which reading of markup kept it (`POSTING_READER`); none for the first. */
     reader: z.number().int().positive().exactOptional(),
     /**
@@ -55,6 +57,8 @@ async function stampOf(pieces: readonly Markup[]): Promise<string> {
  */
 export interface PostingToFetch {
   revision?: string;
+  /** When it's fetched, where its source has it read again or let go in time. */
+  readAt?: number;
   fetch: () => Promise<readonly Markup[] | undefined>;
 }
 
@@ -92,22 +96,27 @@ export function postingKeeper(
     const same = before?.from === from && before.reader === POSTING_READER ? before : undefined;
     let pieces: readonly Markup[];
     let revision: string | undefined;
+    let readAt: number | undefined;
     if ('fetch' in posting) {
       if (posting.revision !== undefined && same?.revision === posting.revision) return;
       const fetched = await posting.fetch();
       if (fetched === undefined) return;
       pieces = fetched;
-      revision = posting.revision;
+      ({ revision, readAt } = posting);
     } else {
       pieces = posting;
     }
     const stamp = await stampOf(pieces);
-    if (same?.stamp === stamp && same.revision === revision) return;
+    if (same?.stamp === stamp && same.revision === revision) {
+      if (readAt !== undefined) await db.postings.update(job.id, { readAt });
+      return;
+    }
     const fields = {
       jobId: job.id,
       from,
       stamp,
       ...(revision !== undefined && { revision }),
+      ...(readAt !== undefined && { readAt }),
       reader: POSTING_READER,
     };
     const read = KeptPosting.safeParse({ ...fields, parts: await parse(pieces) });

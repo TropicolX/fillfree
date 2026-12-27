@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { countryCodeOf } from '../bank/standing';
 import { factsOf, momentOf, payOf, PER, workplaceOf, type Pay } from '../jobs/facts';
+import type { Markup } from './description';
 import { line, MarkupPart, postingOf, type Listed } from './listed';
 import { allIn, readXml, saidIn } from './xml';
 
@@ -52,9 +53,6 @@ export function startupJobsAt(country?: string, next?: number): string {
   if (next !== undefined) asked.set('starting_after', String(next));
   return `${API}?${asked.toString()}`;
 }
-
-/** Where to ask for one job, by its name there. */
-export const startupJobAt = (job: string): string => `${API}/${startupJobsId(job) ?? ''}`;
 
 /** What it writes for a currency beside its amounts, where that isn't the currency's own code. */
 const CURRENCIES: Readonly<Record<string, string>> = {
@@ -171,9 +169,34 @@ export function readStartupJobs(answer: unknown): StartupJobsPage | undefined {
   return { jobs, ...(next != null && { next }) };
 }
 
-/** The job in its API's answer at `startupJobAt`. */
-export const readStartupJob = (answer: unknown): OnStartupJobs | undefined =>
+/** The job in its API's answer for one. */
+const readStartupJob = (answer: unknown): OnStartupJobs | undefined =>
   jobFrom(z.object({ data: z.unknown() }).safeParse(answer).data?.data);
+
+/** How long one job has to come. */
+const ONE_WAIT = 10_000;
+
+/** Asks for one job's posting, by its number there and with a key: the status is 0 for no answer. */
+export async function askStartupJob(
+  id: string,
+  key: string,
+  send: typeof fetch,
+): Promise<{ status: number; posting?: readonly Markup[] | undefined }> {
+  try {
+    const answer = await send(`${API}/${id}`, {
+      credentials: 'omit',
+      headers: { authorization: `Bearer ${key}` },
+      signal: AbortSignal.timeout(ONE_WAIT),
+    });
+    const { ok, status } = answer;
+    return {
+      status,
+      posting: ok ? readStartupJob(await answer.json())?.listed.posting : undefined,
+    };
+  } catch {
+    return { status: 0 };
+  }
+}
 
 /** A company's name as addresses there have it: "kelpline-ports". */
 const slugOf = (company: string) =>
