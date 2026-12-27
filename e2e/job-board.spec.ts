@@ -138,6 +138,40 @@ test('the countries are named over the jobs, and changed there', async ({
   await expect(page.getByRole('button', { name: 'Sweden and Germany' })).toBeVisible();
 });
 
+test('a job on the New Grad list says it has no posting, and is applied to by the list’s link', async ({
+  context,
+  page,
+  extensionId,
+}) => {
+  const [first] = madeUp(1, 'Kelpwick, WA', { countries: ['US'] });
+  const employer = { board: 'new-grad' as const, name: 'harbour', company: 'Harbour Ferries' };
+  const jobs = (first?.jobs ?? []).map(({ asks: _, ...job }) => ({
+    ...job,
+    job: '4k2',
+    title: 'Engineer',
+  }));
+  await hostBoard(context, { US: [{ employer, jobs }] });
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs`);
+  await putSetting(page, 'boardPlaces', ['US']);
+  await page.reload();
+  const apply = page.getByRole('link', { name: 'Apply: Engineer' });
+  await expect(apply).toHaveAttribute('href', 'https://go.vansh.nyc/4k2');
+
+  await page.getByRole('link', { name: 'Engineer', exact: true }).click();
+  await expect(
+    page.getByText(
+      'The list it’s on gives only the title, so there’s no fit to work out. The rest is on its page at Harbour Ferries.',
+    ),
+  ).toBeVisible();
+  await expect(page.getByRole('link', { name: 'the New Grad list' }).first()).toHaveAttribute(
+    'href',
+    'https://github.com/vanshb03/New-Grad-2027',
+  );
+  await page.mouse.move(0, 0);
+  await settled(page);
+  expect(await violations(page)).toEqual([]);
+});
+
 test('a job on Himalayas opens with its posting, and is applied to there', async ({
   context,
   page,

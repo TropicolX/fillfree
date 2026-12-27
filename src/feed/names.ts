@@ -46,6 +46,7 @@ export const listedName = ({ source, listing }: { source: string; listing: strin
 const SAID_AS: Readonly<Record<string, string>> = {
   'remote-ok': 'Remote OK (job board)',
   himalayas: 'Himalayas (job board)',
+  'new-grad': 'the New Grad list',
 };
 
 /**

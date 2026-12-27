@@ -58,9 +58,9 @@ const factsOf = ({ pay, postedAt, said }: ListedJob, readAt: number) =>
     .filter(Boolean)
     .join(DOT);
 
-/** "Northwind Freight’s own page", or its employer's where that isn't known. */
-const ownPage = ({ company }: Job) =>
-  company === '' ? 'Its employer’s own page' : `${company}’s own page`;
+/** Where the rest of a job is that its list gives only the title of. */
+const restIsOn = ({ company }: Job) =>
+  company === '' ? 'its employer’s page' : `its page at ${company}`;
 
 export function JobDetail({
   job,
@@ -242,7 +242,7 @@ export function JobDetail({
     ) : (
       <p className={styles['fitWords']}>
         {goesOn(job)
-          ? `The list it’s on gives only the title, so there’s no fit to work out. ${ownPage(job)} has the rest.`
+          ? `The list it’s on gives only the title, so there’s no fit to work out. The rest is on ${restIsOn(job)}.`
           : 'Its board gave only the title, so there’s no fit to work out.'}
       </p>
     );

@@ -678,7 +678,7 @@ describe('the job board on the Jobs page', () => {
     // Its name in the list's own links, and nothing of what it asks.
     await kept(2000, { US: [{ ...alone, job: '4k2' }] });
     show();
-    await expect.element(row(0)).toMatchTextContent(/via New Grad list/);
+    await expect.element(row(0)).toMatchTextContent(/via the New Grad list/);
     const apply = page.getByRole('link', { name: 'Apply: Software Engineer' });
     await expect.element(apply).toHaveAttribute('href', 'https://go.vansh.nyc/4k2');
     await open('Software Engineer');
@@ -686,14 +686,14 @@ describe('the job board on the Jobs page', () => {
     await expect
       .element(
         page.getByText(
-          'The list it’s on gives only the title, so there’s no fit to work out. Northwind Freight’s own page has the rest.',
+          'The list it’s on gives only the title, so there’s no fit to work out. The rest is on its page at Northwind Freight.',
         ),
       )
       .toBeVisible();
     expect(asked).toEqual([]);
     await expect.element(apply).toHaveAttribute('href', 'https://go.vansh.nyc/4k2');
     await expect
-      .element(page.getByRole('link', { name: 'New Grad list' }))
+      .element(page.getByRole('link', { name: 'the New Grad list' }))
       .toHaveAttribute('href', 'https://github.com/vanshb03/New-Grad-2027');
     await expect.element(page.getByText(/opens its form/)).not.toBeInTheDocument();
     await expect.element(page.getByRole('button', { name: /queue/ })).not.toBeInTheDocument();
