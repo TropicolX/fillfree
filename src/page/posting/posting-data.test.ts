@@ -74,6 +74,24 @@ describe('a posting in a page’s data', () => {
     });
   });
 
+  it('leaves an escape as it is, and out a backslash that only carries a line on', () => {
+    const data = script(POSTING).replace(
+      '<p>Keep the night watch.</p>',
+      '<p>Keep \\\nthe\\u0020night \\\\\n\\"watch\\".</p>',
+    );
+
+    expect(postingIn([data])?.description).toBe(
+      '<p>Keep \nthe night \\\n"watch".</p><ul><li>Two weeks on, two off</li></ul>',
+    );
+  });
+
+  it('gives up at once on one cut short, however many quotes it has', () => {
+    const cut = `{"@type":"JobPosting","description":"${'\\"Aye\\", '.repeat(100_000)}`;
+    const start = performance.now();
+    expect(postingIn([cut])).toBeUndefined();
+    expect(performance.now() - start).toBeLessThan(2000);
+  });
+
   it('finds it as a page’s main entity', () => {
     const data = { '@type': 'WebPage', mainEntity: { ...POSTING, title: 'Deck Cadet' } };
 

@@ -153,18 +153,23 @@ function* nodesIn(value: unknown): Generator<Node> {
   }
 }
 
-/** A string in JSON, its quotes with it. */
-const STRING = /"[^"\\]*(?:\\[\s\S][^"\\]*)*"/g;
+/**
+ * A string in JSON, its quotes with it. One that's never closed is taken to the end, so a script cut
+ * short is gone through once, and not again from every quote in it.
+ */
+const STRING = /"[^"\\]*(?:\\[\s\S][^"\\]*)*"?/g;
 
 /**
  * A script with the line breaks and tabs in its strings escaped. JSON doesn't allow them as they
- * are, but many sites put a posting's words in as somebody typed them.
+ * are, but many sites put a posting's words in as somebody typed them. An escape is left as it is,
+ * and a backslash before a line break goes, as it only says that the line goes on.
  */
 const withBreaksEscaped = (script: string) =>
   script.replace(STRING, (words) =>
     words.replace(
-      /\p{Cc}/gu,
-      (control) => `\\u${control.charCodeAt(0).toString(16).padStart(4, '0')}`,
+      /(\\\P{Cc})|\\?(\p{Cc})/gu,
+      (_, escape: string | undefined, control: string) =>
+        escape ?? `\\u${control.charCodeAt(0).toString(16).padStart(4, '0')}`,
     ),
   );
 
