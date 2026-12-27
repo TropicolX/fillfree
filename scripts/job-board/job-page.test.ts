@@ -135,6 +135,17 @@ describe('the job on a page of an employer’s own site', () => {
     expect(inTown?.countries).toBeUndefined();
   });
 
+  it('may be done from the country a three-letter code is for, where it’s remote', () => {
+    const remote = {
+      jobLocationType: 'TELECOMMUTE',
+      applicantLocationRequirements: { name: 'DEU' },
+    };
+    expect(jobOnPage(pageOf({ ...POSTING, ...remote }))?.listed).toMatchObject({
+      places: ['Remote (Germany)'],
+      countries: ['DE'],
+    });
+  });
+
   it.each([
     ["''", 'Northwind &amp; Sons'],
     ['NWFNWFUS', 'Northwind &amp; Sons'],

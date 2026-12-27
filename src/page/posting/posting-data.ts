@@ -86,9 +86,24 @@ const LONG_CODES = new Map(
   ].flatMap((some) => some.split(',').map((pair) => [pair.slice(0, 3), pair.slice(4)] as const)),
 );
 
+/** What some systems put where there's nothing to say, in the languages seen. */
+const UNSAID = new Set([
+  'un specified',
+  'unspecified',
+  'not specified',
+  'non spécifié',
+  'nie specyficzny',
+  'n/a',
+  'null',
+  'undefined',
+]);
+
+/** Whether a name says anything: not only marks or numbers, nor what stands for none. */
+const isSaid = (name: string): boolean => /\p{L}/u.test(name) && !UNSAID.has(name.toLowerCase());
+
 /** A country as an address has it: a name, or a two-letter code. The first, where it's a list. */
 function countryIn(value: unknown): string {
-  const said = nameOf(listOf(value)[0]);
+  const said = listOf(value).map(nameOf).find(isSaid) ?? '';
   return LONG_CODES.get(said) ?? said;
 }
 
@@ -103,24 +118,12 @@ function countryOf(value: unknown): string {
   }
 }
 
-/** What some systems put where an address has nothing to say, in the languages seen. */
-const UNSAID = new Set([
-  'un specified',
-  'unspecified',
-  'not specified',
-  'non spécifié',
-  'nie specyficzny',
-  'n/a',
-  'null',
-  'undefined',
-]);
-
 /** The parts of a town or a region as an address has it: "Leith, Scotland" is two. */
 const partsOf = (value: unknown): string[] =>
   listOf(value)
     .flatMap((each) => wordsOf(each).split(','))
     .map((part) => part.trim())
-    .filter((part) => /\p{L}/u.test(part) && !UNSAID.has(part.toLowerCase()));
+    .filter(isSaid);
 
 /**
  * What's in capitals wherever it's written: a state's or a country's code ("NSW", "DE-BY"), a part
@@ -128,8 +131,11 @@ const partsOf = (value: unknown): string[] =>
  */
 const IN_CAPITALS =
   /^(?:\p{Lu}{1,3}(?:-[\p{Lu}\d]{1,3})?|APAC|EMEA|LATAM|DACH|CABA|CDMX|PACA|(?=.*\d)(?!.*\p{L}{5}).*)$/u;
-/** Words in the middle of a town's name that never are: "City of London". */
-const JOINING = /(?<= )(?:Am|An|And|De|Der|Of|Sur|The|Upon)(?= )/g;
+/**
+ * Words in the middle of a name that never are: "City of London". Some end a country's: "Korea,
+ * Republic of", "Iran (Islamic Republic of)".
+ */
+const JOINING = /(?<= )(?:(?:Am|An|And|De|Der|Of|Sur|The|Upon)(?= )|(?:Of|The)(?=\)|$))/g;
 /**
  * A name all in capitals, as it's otherwise written: "NEW YORK" is "New York". Two letters at the
  * end are a state's code ("AUSTIN TX").
@@ -141,7 +147,7 @@ const uncapped = (name: string): string =>
         .toLowerCase()
         .replace(/(?<![\p{L}\p{M}\p{N}'’])\p{L}/gu, (letter) => letter.toUpperCase())
         .replace(JOINING, (word) => word.toLowerCase())
-        .replace(/ \p{L}{2}$/u, (code) => code.toUpperCase())
+        .replace(/ (?!of$)\p{L}{2}$/u, (code) => code.toUpperCase())
         .normalize('NFC');
 
 /** The countries of the United Kingdom, which say more than its own name does. */
@@ -155,7 +161,7 @@ const plain = (name: string): string =>
 function placeOf(value: unknown): string {
   if (!isNode(value)) return wordsOf(value);
   const address = value['address'];
-  if (!isNode(address)) return wordsOf(address) || nameOf(value);
+  if (!isNode(address)) return [wordsOf(address), nameOf(value)].find(isSaid) ?? '';
   const country = uncapped(countryOf(address['addressCountry']));
   const parts = [...partsOf(address['addressLocality']), ...partsOf(address['addressRegion'])]
     .map(uncapped)
@@ -174,7 +180,7 @@ function placesIn(posting: Node): PostingData['places'] {
     return { words: placeOf(place), country: countryIn(address['addressCountry']) };
   });
   return [
-    ...new Map(places.filter(({ words }) => words !== '').map((one) => [one.words, one])).values(),
+    ...new Map(places.filter(({ words }) => isSaid(words)).map((one) => [one.words, one])).values(),
   ];
 }
 
@@ -195,9 +201,9 @@ function fromIn(posting: Node): PostingData['from'] {
             words: nameOf(place),
             country: isA(place, 'State') ? countryOfItsState(nameOf(place)) : '',
           }
-        : { words: countryOf(place), country: nameOf(place) },
+        : { words: countryOf(place), country: countryIn(place) },
     )
-    .filter(({ words }) => words !== '');
+    .filter(({ words }) => isSaid(words));
 }
 
 /** Where a job is that's done from any of these, or that doesn't say. */
@@ -303,10 +309,11 @@ export function postingIn(scripts: readonly string[]): PostingData | undefined {
     if (!isA(node, 'JobPosting')) continue;
     const title = wordsOf(node['title']);
     if (title === '') continue;
+    const company = nameOf(whole(listOf(node['hiringOrganization'])[0]));
     const closesAt = momentOf(node['validThrough']);
     return {
       title,
-      company: nameOf(whole(listOf(node['hiringOrganization'])[0])),
+      company: UNSAID.has(company.toLowerCase()) ? '' : company,
       place: placesOf(node),
       places: placesIn(node),
       from: fromIn(node),
