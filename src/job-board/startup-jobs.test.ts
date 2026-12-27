@@ -238,6 +238,22 @@ describe('Startup Jobs with a key', () => {
     expect(await readAfter(HOUR)).toEqual([]);
   });
 
+  it('reads the rest where a look for what’s new was cut short', async () => {
+    const { put, pages, readAfter } = startupJobs('sj_harbour');
+    put('SE', [one(1)], [one(2)]);
+    await readAfter();
+    put('SE', [one(4)], [one(3)], [one(1)]);
+    pages.set('SE after 1', 503);
+    await readAfter(2 * HOUR);
+    expect(await ids()).toEqual(['1', '2', '4']);
+    // Its first page is here by now, so begun again it would stop there.
+    put('SE', [one(4)], [one(3)], [one(1)]);
+    expect(await readAfter(20 * 60_000)).toEqual(['SE after 1', 'SE after 2']);
+    // That's all of it, so the one that wasn't there has closed.
+    expect(await ids()).toEqual(['1', '3', '4']);
+    expect((await found())['3']).toBe(clock - 3200);
+  });
+
   it('begins again where that was a day ago, or its place there is lost', async () => {
     const { put, pages, readAfter } = startupJobs('sj_harbour');
     put('SE', [one(1)], [one(2)]);
@@ -301,6 +317,23 @@ describe('Startup Jobs without a key', () => {
     pages.set('feed', feedOf(job(4, 'Remote, Sweden')));
     await readAfter(HOUR);
     expect(await found()).toStrictEqual({ 1: undefined, 4: START + HOUR });
+  });
+
+  it('takes none for news in a country chosen since, or chosen again', async () => {
+    const { pages, readAfter, site } = startupJobs();
+    pages.set('feed', feedOf(job(1), job(2, 'Kiel, Germany')));
+    await readAfter();
+    site.chosen = ['SE', 'DE'];
+    await readAfter(HOUR);
+    expect(await found()).toStrictEqual({ 1: undefined, 2: undefined });
+    pages.set('feed', feedOf(job(1), job(2, 'Kiel, Germany'), job(3, 'Kiel, Germany')));
+    await readAfter(HOUR);
+    expect(await found()).toStrictEqual({ 1: undefined, 2: undefined, 3: START + 2 * HOUR });
+    site.chosen = [];
+    await readAfter(HOUR);
+    site.chosen = ['SE'];
+    await readAfter(HOUR);
+    expect(await found()).toStrictEqual({ 1: undefined });
   });
 
   it('keeps what its API said of a job, and that it’s still there', async () => {
