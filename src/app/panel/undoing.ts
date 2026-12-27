@@ -1,3 +1,4 @@
+import type { Step } from '../../engine/plan';
 import type { Desk } from './desk';
 import { askedBy } from './run-words';
 import type { Applying, LeftIn } from './seen';
@@ -27,12 +28,20 @@ export const undoing = (desk: Desk, pace: () => number) =>
     const stuck: LeftIn[] = [];
     /** The fields that still hold something of it, which a file with no box of its own has none of. */
     const holding: string[] = [];
-    /** A field still holds what fillfree put in: said by its question, in the form's order. */
+    /**
+     * What's still in, shown at `id` and said by the question of the field that holds it, in the
+     * form's order. Said once, though it may have gone in twice: they took it out themself, and
+     * another fill put it back.
+     */
+    const leftIn = (id: string, step: Step | undefined, asked = '') => {
+      if (stuck.some((each) => each.id === id)) return;
+      stuck.unshift({ id, asked: step === undefined ? asked : askedBy(step.field) });
+      if (step !== undefined) holding.unshift(step.field.id);
+    };
+    /** A field still holds what fillfree put in. */
     const stillIn = (id: string) => {
       const step = before.steps.find((each) => each.field.id === id);
-      if (step === undefined) return;
-      stuck.unshift({ id, asked: askedBy(step.field) });
-      holding.unshift(id);
+      if (step !== undefined) leftIn(id, step);
     };
     /**
      * A file the site took out of its input is still with it, shown at `at`: said by the question
@@ -45,8 +54,7 @@ export const undoing = (desk: Desk, pace: () => number) =>
           Array.isArray(value) &&
           value.some((each) => spaced(each) === spaced(name)),
       );
-      stuck.unshift({ id: at, asked: step === undefined ? name : askedBy(step.field) });
-      if (step !== undefined) holding.unshift(step.field.id);
+      leftIn(at, step, name);
     };
     const pending = desk.put.toReversed();
     const apart = Math.min(pace(), MOST / pending.length);

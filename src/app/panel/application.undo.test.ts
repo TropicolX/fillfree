@@ -235,21 +235,30 @@ describe('undoing a fill from the side panel', () => {
     expect(statusOf(application(app.seen()).run)).toBe('Filled 3 of 4 fields. 1 left for you.');
   });
 
+  it('says a field that’s still filled once, though two fills put it in', async () => {
+    const { app, world, fields } = await filled();
+    // They empty it on the page, and fill the form again.
+    fields[0] = field('e1', 'First name');
+    await app.fill();
+    world.stuck = ['e1'];
+
+    await app.undo();
+
+    const seen = application(app.seen());
+    expect(world.emptied).toHaveLength(4);
+    expect(seen.undone).toEqual([{ id: 'e1', asked: 'First name' }]);
+    expect(statusOf(seen.run)).toBe('Ready to fill 2 of 4 fields. 1 is filled already.');
+  });
+
   describe('with a file the site took out of its input', () => {
     // Two spaces, which the page's own list draws as one.
     const NAME = 'linnea  haverkamp.pdf';
     const RESUME = { name: NAME, type: 'application/pdf', data: 'AAAA' };
 
-    /** The panel once a run attached the resume, whose box the site then swapped for `after`. */
-    async function swapped(after: Field[], stuck: string[] = []) {
-      const form = [field('e1', 'First name'), field('e2', 'Resume', { kind: 'file', value: [] })];
-      const made = await opened(form, { ...PERSON, resume: RESUME });
-      const { app, world, fields } = made;
-      world.beforeFill = () => {
-        fields.splice(1, 1, ...after);
-      };
-      world.taken = { [NAME]: 'e9' };
-      world.stuck = stuck;
+    type Made = Awaited<ReturnType<typeof opened>>;
+
+    /** A fill through to its end, with every wait for the file over at once. */
+    async function fillWhole({ app, world }: Made) {
       const run = { over: false };
       const filling = app.fill().then(() => {
         run.over = true;
@@ -259,6 +268,26 @@ describe('undoing a fill from the side panel', () => {
         for (const pass of world.waiting.splice(0)) pass();
       }
       await filling;
+    }
+
+    /**
+     * The panel once a run attached the resume, whose box the site then swapped for `after`, and
+     * an undo; `between`, what the person did between the two.
+     */
+    async function swapped(
+      after: Field[],
+      { stuck = [], between }: { stuck?: string[]; between?: (made: Made) => Promise<void> } = {},
+    ) {
+      const form = [field('e1', 'First name'), field('e2', 'Resume', { kind: 'file', value: [] })];
+      const made = await opened(form, { ...PERSON, resume: RESUME });
+      const { app, world, fields } = made;
+      world.beforeFill = () => {
+        fields.splice(1, 1, ...after);
+      };
+      world.taken = { [NAME]: 'e9' };
+      world.stuck = stuck;
+      await fillWhole(made);
+      await between?.(made);
       await app.undo();
       return application(app.seen());
     }
@@ -273,8 +302,24 @@ describe('undoing a fill from the side panel', () => {
       expect(statusOf(seen.run)).toBe('Ready to fill 1 of 3 fields. 1 is filled already.');
     });
 
+    it('says it once, though it went in twice: the person took it out, and filled again', async () => {
+      const listed = field('e7', 'Resume', { kind: 'file', value: ['linnea haverkamp.pdf'] });
+      const seen = await swapped([listed], {
+        between: async (made) => {
+          made.fields.splice(1, 1, field('e8', 'Resume', { kind: 'file', value: [] }));
+          made.world.beforeFill = () => undefined;
+          await fillWhole(made);
+          expect(made.world.attached).toHaveLength(2);
+          made.fields.splice(1, 1, listed);
+        },
+      });
+
+      expect(seen).toMatchObject({ undone: [{ id: 'e9', asked: 'Resume' }], emptied: 1 });
+      expect(statusOf(seen.run)).toBe('Ready to fill 1 of 2 fields. 1 is filled already.');
+    });
+
     it('says it by the file’s name where the box has gone', async () => {
-      const seen = await swapped([], ['e1']);
+      const seen = await swapped([], { stuck: ['e1'] });
 
       expect(seen).toMatchObject({
         undone: [
