@@ -115,6 +115,32 @@ describe('a run on a form that takes jobs and schools one at a time', () => {
     ]);
   });
 
+  it('puts away one the site wrote into from the resume, in the profile’s words or its own', async () => {
+    const { page, open, isIn, opened, email } = form({ needs: ['Title', 'Industry', 'School'] });
+    open('Experience');
+    const read = page.read;
+    let attached = false;
+    page.read = async () => [
+      { ...email, id: 'cv', kind: 'file', label: 'Resume', value: attached ? ['cv.pdf'] : [] },
+      ...(await read()),
+    ];
+    page.attach = () => {
+      attached = true;
+      const [title, company, industry] = opened.Experience ?? [];
+      if (title !== undefined) title.value = 'Harbour Pilot';
+      if (company !== undefined) company.value = 'Practice Studio';
+      // A part the form needs and the profile doesn't have.
+      if (industry !== undefined) industry.value = 'Shipping';
+      return Promise.resolve({ done: true, value: 'cv.pdf' });
+    };
+    const resume = { name: 'cv.pdf', type: 'application/pdf', data: 'AAAA' };
+
+    const { added = [] } = await runOn(page, { ...IN_TURN, resume }, { wait: now });
+
+    expect(isIn('Experience')).toEqual(['Harbour Pilot / Practice Studio']);
+    expect(added[0]).toMatchObject({ kind: 'job', index: 0 });
+  });
+
   it('leaves open one the profile doesn’t have, and still goes through the other kind', async () => {
     const { run, open, isIn, opened } = form();
     open('Experience', { Title: 'Lighthouse Keeper' });

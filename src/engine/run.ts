@@ -518,6 +518,7 @@ export async function runOn(
       ? undefined
       : await addInTurn({ read: page.read, adds, add, putAway }, answers.profile, {
           planned,
+          asItIs: (fields) => plan(fields, answers),
           goThrough: (some, told) =>
             goThrough(page, answers, some, { stopped, wait, onFilled: told }, written),
           onFilled,
