@@ -54,7 +54,7 @@ const MUST_BE_FILLED = (
       'être|est|ce|champs?',
     ],
     ['rellen\\p{L}*|completar\\p{L}*', 'favor|debe|hay', 'a|por', 'se|es|que|este|campo|de'],
-    ['invullen', 'graag', '', 'is|dit|veld'],
+    ['invullen', 'graag', '', 'is|veld'],
     ['preench\\p{L}*', 'favor|deve', 'a|por', 'é|ser|este|campo|de'],
     ['compila\\p{L}*', 'deve|va', 'da', 'è|essere|questo|campo'],
     ['i?fyll\\p{L}*', 'måste|ska|skall', '', 'i|att|vara|detta|fält|fältet'],
