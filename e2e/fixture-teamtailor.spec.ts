@@ -1,6 +1,7 @@
 import { expect, test } from './fixtures';
 import { giveResume } from './onboarding-steps';
-import { panelBeside, runStatus, siteSaw, TEAMTAILOR } from './sites';
+import { cardIn, panelBeside, runStatus, siteSaw, TEAMTAILOR } from './sites';
+import { clearStore } from './storage';
 
 /*
  * The stand-in for an employer's posting on Teamtailor, and fillfree on it: a site it came allowed
@@ -37,4 +38,29 @@ test('says to open the form on the posting, and reads it once it’s drawn there
       candidate_resume_remote_url: 'alex-rivera.pdf',
     },
   });
+});
+
+test('takes a resume chosen on its card, and doesn’t ask for it again while the site sends it off', async ({
+  context,
+  page,
+  extensionId,
+}) => {
+  // The profile is there, and no file of the resume is, so a run has none to attach.
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+  await giveResume(page, 'alex-rivera.pdf');
+  await clearStore(page, 'fillfree', 'files');
+  const { panel, job } = await panelBeside(context, extensionId, TEAMTAILOR);
+  await job.getByRole('button', { name: 'Apply for this job' }).click();
+  await panel.getByRole('button', { name: 'Fill it' }).click();
+  await expect(runStatus(panel)).toHaveText(/^Filled 4 of 6 fields\. 2 left for you\./);
+
+  await expect(cardIn(panel).getByRole('heading')).toHaveText(/^Upload CV/);
+  await cardIn(panel)
+    .locator('input[type="file"]')
+    .setInputFiles('src/resume/fixtures/alex-rivera.pdf');
+
+  await expect(job.getByRole('link', { name: 'alex-rivera.pdf' })).toBeVisible();
+  await expect(runStatus(panel)).toHaveText(/^Filled 5 of 6 fields\. 1 left for you\./);
+  await expect(cardIn(panel).getByRole('heading')).toHaveText(/privacy policy/);
+  expect((await siteSaw(job)).submissions).toBe(0);
 });
