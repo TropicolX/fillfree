@@ -18,15 +18,11 @@ const fromFeed = (said: Parameters<typeof inFeed>[0]) =>
   readStartupJobsFeed(feedOf(inFeed(said)))?.[0];
 
 describe('Startup Jobs’ API', () => {
-  it('is asked for a country’s jobs in engineering, a page at a time', () => {
-    expect(startupJobsAt('SE')).toBe(
-      'https://api.startup.jobs/v1/jobs?role=engineering&country=SE&limit=50',
-    );
-    const since = new Date('2026-12-26T10:00:00Z');
-    expect(startupJobsAt('SE', { since, from: 'a+b' })).toBe(
-      'https://api.startup.jobs/v1/jobs?role=engineering&country=SE&limit=50' +
-        '&posted_after=2026-12-26T10%3A00%3A00.000Z&starting_after=a%2Bb',
-    );
+  it('is asked for a country’s jobs in engineering, or every country’s, a page at a time', () => {
+    const all = 'https://api.startup.jobs/v1/jobs?role=engineering&limit=50';
+    expect(startupJobsAt()).toBe(all);
+    expect(startupJobsAt('SE')).toBe(`${all}&country=SE`);
+    expect(startupJobsAt('SE', 'a+b')).toBe(`${all}&country=SE&starting_after=a%2Bb`);
   });
 
   it('gives each job, by its address there as it was given', () => {

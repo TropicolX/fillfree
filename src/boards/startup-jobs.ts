@@ -42,14 +42,14 @@ function nameIn(address: string): string | undefined {
   return NUMBERED.test(name) ? name : undefined;
 }
 
-/** Where to ask for a page of a country's jobs in engineering, the newest first. */
-export function startupJobsAt(
-  country: string,
-  { since, from }: { since?: Date; from?: string } = {},
-): string {
-  const asked = new URLSearchParams({ role: 'engineering', country, limit: String(A_PAGE) });
-  if (since !== undefined) asked.set('posted_after', since.toISOString());
-  if (from !== undefined) asked.set('starting_after', from);
+/**
+ * Where to ask for a page of its jobs in engineering, the newest first: a country's by its code, or
+ * every country's, and the page after another by that one's `next`.
+ */
+export function startupJobsAt(country?: string, next?: string): string {
+  const asked = new URLSearchParams({ role: 'engineering', limit: String(A_PAGE) });
+  if (country !== undefined) asked.set('country', country);
+  if (next !== undefined) asked.set('starting_after', next);
   return `${API}?${asked.toString()}`;
 }
 
