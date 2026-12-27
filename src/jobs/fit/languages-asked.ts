@@ -61,7 +61,8 @@ const CHOICE = new RegExp(
 /** Whether a list has more than commas in it: those alone can be two clauses, "German, French a plus". */
 const isJoined = (list: string): boolean => /[&/]|\b(?:and|or)\b/.test(list);
 /** Words before some names given as examples: any of them will do, or none. */
-const SUCH_AS = /\b(?:e\.g|such as|including|particularly|especially|one of)\b[^;]*$/i;
+const SUCH_AS =
+  /\b(?:e\.g|such as|including|particularly|especially|(?:one|one or more|any|either|some) of)\b[^;]*$/i;
 /** A bracket after "another language", say, with some of them in it. */
 const LANGUAGE_IN_BRACKETS = /\blanguages? \([^()]*$/i;
 /** What a comma or a dash can come before and still say it of the clause: "German, a plus". */
@@ -79,7 +80,9 @@ const ENDS = new RegExp(
     '\\s(?:but|while|whereas)\\s',
     '\\sand (?=(?:preferably|ideally)\\b)',
     // Past what's said of one, "and" goes on to another: "German is a must and English a plus".
-    '(?<=\\b(?:required|essential|mandatory|necessary|needed|must|plus|asset|bonus|advantage|preferred|desirable|optional)) and\\s',
+    '(?<=\\b(?:required|requirement|essential|mandatory|necessary|needed|must|plus|asset|bonus|advantage|preferred|desirable|optional)) and\\s',
+    // Or to one other thing with its own "is": "German and experience in sales is a plus".
+    `\\sand (?=(?:[\\w-]+ ){1,6}(?:is|would be|will be) (?:(?:an?|of) (?:[\\w-]+ )?${THING}|(?:[\\w-]+ )?${GOOD})\\b)`,
   ].join('|'),
   'g',
 );
