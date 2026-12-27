@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Field } from '../page/snapshot/fields';
 import { Profile } from '../profiles/profile';
-import { entriesToAdd, numberedOf } from './entries';
+import { entriesAdded, entriesToAdd, numberedOf } from './entries';
 import { plan, type Answers, type Step } from './plan';
 import { fitWords } from './fit';
 
@@ -812,10 +812,9 @@ describe('a group that names a job or a school already', () => {
 
     it('leaves for its “Add” those that aren’t in, by what the button says is', () => {
       const left = (...lines: { label: string; value: string }[][]) => {
-        const add = { section: 'Experience', lines };
-        return entriesToAdd([], profile, [{ section: 'Education' }, add]).job.map(
-          ({ title }) => title,
-        );
+        const adds = [{ section: 'Education' }, { section: 'Experience', lines }];
+        expect(entriesAdded([], profile, adds)).toEqual(entriesToAdd([], profile, adds));
+        return entriesToAdd([], profile, adds).job.map(({ title }) => title);
       };
 
       expect(left()).toEqual(['Harbour Pilot', 'Deckhand']);
@@ -827,8 +826,11 @@ describe('a group that names a job or a school already', () => {
         profile.education,
       );
       // With one open, its own fields say what's in, and what the button said before is old.
+      const purser = { id: 'x3', title: 'Purser', company: 'Kelpline', start: '2015' };
+      const three = Profile.parse({ ...profile, experience: [...profile.experience, purser] });
       const adds = [{ section: 'Experience', lines: [] }];
-      expect(entriesToAdd(open(deckhand), profile, adds).job).toEqual([]);
+      const { job } = entriesToAdd(open(line({ title: 'Purser' })), three, adds);
+      expect(job.map(({ title }) => title)).toEqual(['Deckhand']);
     });
   });
 

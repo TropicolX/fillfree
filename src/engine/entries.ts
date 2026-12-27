@@ -406,7 +406,7 @@ export function entriesToAdd(
     fields.filter((field) => numberedOf(field) === undefined).map(askedKind),
   );
   const linesOf = (kind: Entry['kind']) =>
-    adds.find(({ section, lines }) => lines !== undefined && sectionKind(section) === kind)?.lines;
+    adds.find(({ section }) => sectionKind(section) === kind)?.lines;
   const { left } = entriesOn(fields, profile, { job: linesOf('job'), school: linesOf('school') });
   const missing = <T>(kind: Entry['kind'], entries: readonly T[]) =>
     unnumbered.has(kind) ? [] : entries.filter((_, index) => left[kind].includes(index));
