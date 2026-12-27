@@ -7,7 +7,7 @@ import { STRONG_FIT } from '../../jobs/fit/fit';
 import { marksIn } from '../../jobs/fit/marks';
 import { onlyGoesOn } from '../../boards/new-grad';
 import { STARTUP_JOBS } from '../../job-board/startup-jobs';
-import { whereToApply } from '../../jobs/employer-page';
+import { onItsOwnSite, opensItsForm, whereToApply } from '../../jobs/employer-page';
 import type { ListedJob } from '../../job-board/listed';
 import type { Job } from '../../jobs/job';
 import type { KeptPosting } from '../../jobs/postings';
@@ -229,15 +229,15 @@ export function JobDetail({
   // What Apply does, where it opens a form, until they've applied from fillfree once: the others
   // say what they do. Nothing about sending, as the panel's "Apply with my AI" may send it in
   // "Submit for me", and its own caption says what it does in their mode.
-  // One of the New Grad list's links goes on to a page that may not have the form on it.
   const applyAt = job === 'gone' ? undefined : whereToApply(job);
-  const opensForm = applyAt !== undefined && !onlyGoesOn(applyAt);
   const hint =
-    learned === false && sent === undefined && opensForm
+    learned === false && sent === undefined && job !== 'gone' && opensItsForm(job)
       ? 'Apply opens its form in a new tab. Press fillfree’s icon there to fill it in.'
       : undefined;
   // On the New Grad list alone, which has no postings, with or without a resume to measure.
   const noneThere = applyAt !== undefined && onlyGoesOn(applyAt) && parts?.length === 0;
+  // The board's file says what the posting on its employer's own site asks, and not its words.
+  const readItAt = job !== 'gone' && parts?.length === 0 ? onItsOwnSite(job) : undefined;
   // Startup Jobs gives a posting only with a key of theirs, and its fit is worked out from that:
   // one from before it was removed can still be here.
   const needsKey = job !== 'gone' && job.source === STARTUP_JOBS && parts?.length === 0;
@@ -262,7 +262,7 @@ export function JobDetail({
           <CloserReadView jobId={job.id} reads={reads} named={fit.named} />
         )}
       </>
-    ) : parts === undefined ? null : hasPosting ? (
+    ) : parts === undefined ? null : hasPosting || readItAt !== undefined ? (
       <p className={styles['fitWords']}>Its posting says too little to work out a fit.</p>
     ) : (
       <p className={styles['fitWords']}>
@@ -301,6 +301,14 @@ export function JobDetail({
         )}
         {needsKey && jobFit !== undefined && (
           <NeedsKey words="Startup Jobs gives its posting only with a key, which is free." />
+        )}
+        {readItAt !== undefined && (
+          <div className={styles['fitState']}>
+            <p className={styles['fitWords']}>The whole posting is on {restIsOn(job)}.</p>
+            <ButtonLink variant="link" href={readItAt} target="_blank" rel="noreferrer">
+              Read it there
+            </ButtonLink>
+          </div>
         )}
         {hasPosting && (
           <div className={styles['detailPosting']}>

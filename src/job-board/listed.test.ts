@@ -153,6 +153,22 @@ describe('the board’s jobs on the Jobs page', () => {
     ]);
   });
 
+  it('have their page on their employer’s own site where they’re from there', () => {
+    const employer = {
+      board: 'careers' as const,
+      name: 'careers.harbour.example',
+      company: 'Harbour',
+    };
+    const one = 'us/en/job/R7/Software-Engineer?team=2';
+    expect(listedOnBoard([fileOf([job(one)], employer)], []).jobs).toMatchObject([
+      {
+        id: `board|careers|careers.harbour.example/${one}`,
+        source: 'careers',
+        listing: `https://careers.harbour.example/${one}`,
+      },
+    ]);
+  });
+
   it('have their page on Himalayas where they’re from there, by its own link', () => {
     const employer = { board: 'himalayas' as const, name: 'harbour', company: 'Harbour' };
     expect(listedOnBoard([fileOf([job('route-engineer')], employer)], []).jobs).toMatchObject([

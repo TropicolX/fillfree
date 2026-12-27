@@ -1,3 +1,4 @@
+import { CAREERS } from '../boards/careers';
 import { SAVED_FROM_PAGE } from '../jobs/job';
 
 /*
@@ -18,6 +19,7 @@ const NAMES: Readonly<Record<string, string>> = {
   himalayas: 'Himalayas',
   'new-grad': 'New Grad list',
   'startup-jobs': 'Startup Jobs',
+  [CAREERS]: 'Employers’ own sites',
 };
 
 /** A source's name to show, or its `id` for one fillfree no longer reads. */
@@ -53,7 +55,10 @@ const SAID_AS: Readonly<Record<string, string>> = {
 /**
  * Where a listing was found, as a job says it ("See it on …", the row's link):
  * `listedName`, with what the board is where its name alone could be taken for something else.
- * The search's "Found on" keeps `listedName`, as its pill already says what the names are.
+ * One on its employer's own site is on that site. The search's "Found on" keeps `listedName`, as
+ * its pill already says what the names are, and has one for all of those sites.
  */
 export const foundOnName = (listed: { source: string; listing: string }): string =>
-  SAID_AS[listed.source] ?? listedName(listed);
+  listed.source === CAREERS
+    ? siteOf(listed.listing)
+    : (SAID_AS[listed.source] ?? listedName(listed));

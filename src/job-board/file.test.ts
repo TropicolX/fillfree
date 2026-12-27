@@ -125,6 +125,16 @@ describe('a file of the board’s jobs', () => {
     expect(asksIn(file)(1)).toEqual(asks);
   });
 
+  it('keeps an employer on its own careers site by the site’s name', () => {
+    const employer = {
+      board: 'careers' as const,
+      name: 'careers.northwind.example',
+      company: 'Northwind Freight',
+    };
+    const job = { ...PLAIN, job: 'us/en/job/R7/Software-Engineer?team=2' };
+    expect(through([{ employer, jobs: [job] }])).toEqual([{ ...job, employer }]);
+  });
+
   it('isn’t read where its layout is another', () => {
     expect(BoardFile.safeParse({ ...packed([]), version: 2 }).success).toBe(false);
   });

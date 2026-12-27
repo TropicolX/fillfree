@@ -3,8 +3,9 @@ import type { Posting } from '../boards/posting';
 import { Pay, Workplace } from './facts';
 import { matchOf, placesFit } from './match';
 
+const LONGEST_ADDRESS = 2000;
 /** An address of a web page: never a script's, a file's or anything else's. */
-const WebAddress = z.url({ protocol: /^https?$/ }).max(2000);
+const WebAddress = z.url({ protocol: /^https?$/ }).max(LONGEST_ADDRESS);
 const Moment = z.number().int().nonnegative();
 
 /** The most places a job's title is kept in, for the person to choose from. */
@@ -71,10 +72,13 @@ export const Application = z.discriminatedUnion('state', [
 ]);
 export type Application = z.infer<typeof Application>;
 
+/** A source's own name for a listing: on some, where it is on the site, so as long as an address. */
+const SourceId = z.string().min(1).max(LONGEST_ADDRESS);
+
 /** One listing of a job on a source: the source, its own name for it, and its address there. */
 const Listed = z.object({
   source: z.string().min(1).max(60),
-  sourceId: z.string().min(1).max(300),
+  sourceId: SourceId,
   listing: WebAddress,
 });
 
@@ -113,7 +117,7 @@ export const JobFields = z.object({
   /** Where fillfree learned of it: a feed's name, an employer's board, or a page the person saved. */
   source: z.string().min(1).max(60),
   /** The listing as its source names it. */
-  sourceId: z.string().min(1).max(300),
+  sourceId: SourceId,
   title: z.string().min(1).max(300),
   company: z.string().max(300),
   /** Where the source says the job is, in its own words. */

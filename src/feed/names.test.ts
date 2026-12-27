@@ -31,8 +31,17 @@ describe('where a listing was found', () => {
     ['lever', 'Lever'],
     ['new-grad', 'the New Grad list'],
     ['startup-jobs', 'Startup Jobs'],
+    // Its employer's own site, by its name.
+    ['careers', 'jobs.example'],
   ])('says beside a job what %s is, where its name could be said of the job', (source, name) => {
     expect(foundOnName({ source, listing: 'https://jobs.example/1' })).toBe(name);
+  });
+
+  it('is one name for every employer’s own site, as a list to pick from has', () => {
+    for (const site of ['careers.northwind.example', 'jobs.brightwater.example']) {
+      const listing = `https://${site}/jobs/1`;
+      expect(listedName({ source: 'careers', listing })).toBe('Employers’ own sites');
+    }
   });
 
   it('is the site of the page a job was saved from, without its “www.”', () => {

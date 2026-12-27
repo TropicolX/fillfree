@@ -843,6 +843,49 @@ describe('the job board on the Jobs page', () => {
     await expect.element(page.getByRole('button', { name: /queue/ })).not.toBeInTheDocument();
   });
 
+  it('opens one on its employer’s own site with its fit, and the way to its posting there', async () => {
+    await settings.set('boardPlaces', ['SE']);
+    employer = {
+      board: 'careers',
+      name: 'careers.northwind.example',
+      company: 'Northwind Freight',
+    };
+    await kept(2000, { SE: [{ ...job('1'), job: 'jobs/1' }] });
+    show();
+    const there = 'https://careers.northwind.example/jobs/1';
+    await expect.element(row(0)).toMatchTextContent(/via careers\.northwind\.example/);
+    const apply = page.getByRole('link', { name: 'Apply: Software Engineer 1' });
+    await expect.element(apply).toHaveAttribute('href', there);
+    await open('Software Engineer 1');
+
+    await expect
+      .element(page.getByText(fitFrom('Software Engineer 1')).first())
+      .toBeInTheDocument();
+    await expect
+      .element(page.getByText('The whole posting is on its page at Northwind Freight.'))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole('link', { name: 'Read it there' }))
+      .toHaveAttribute('href', there);
+    await expect.element(apply).toHaveAttribute('href', there);
+    expect(asked).toEqual([]);
+    await expect.element(page.getByText(/opens its form/)).not.toBeInTheDocument();
+    await expect.element(page.getByRole('button', { name: /queue/ })).not.toBeInTheDocument();
+  });
+
+  it('says a posting on its employer’s own site asked for too little to work out a fit', async () => {
+    await settings.set('boardPlaces', ['SE']);
+    employer = { board: 'careers', name: 'jobs.northwind.example', company: 'Northwind Freight' };
+    const { asks: _, ...alone } = job('1');
+    await kept(2000, { SE: [alone] });
+    show();
+    await open('Software Engineer 1');
+    await expect
+      .element(page.getByText('Its posting says too little to work out a fit.'))
+      .toBeVisible();
+    await expect.element(page.getByRole('link', { name: 'Read it there' })).toBeVisible();
+  });
+
   it('lists Startup Jobs’ jobs among the others, less the ones on their employer’s own board', async () => {
     await settings.set('boardPlaces', ['SE']);
     employer = { ...NORTHWIND, company: 'Kelpline Ports' };

@@ -1,3 +1,4 @@
+import { CAREERS } from '../boards/careers';
 import { findOnBoards } from '../boards/lookup';
 import { onlyGoesOn } from '../boards/new-grad';
 import { applicationOf, postingAt } from '../boards/posting';
@@ -17,8 +18,22 @@ export function whereToApply(job: Job): string | undefined {
   const own = postingAt(job.listing);
   if (own?.job !== undefined) return applicationOf(own) ?? job.listing;
   if (appliedByListing(job)) return undefined;
-  // The New Grad list's own link goes on to the employer's page, wherever else the job was found.
-  return [job, ...job.alsoOn].map(({ listing }) => listing).find(onlyGoesOn);
+  // Its page on its employer's own site, wherever else it was found, and then the New Grad list's
+  // own link, which goes on to that page.
+  return onItsOwnSite(job) ?? [job, ...job.alsoOn].map(({ listing }) => listing).find(onlyGoesOn);
+}
+
+/** A job's page on its employer's own careers site, where it was found on one. */
+export const onItsOwnSite = (job: Job): string | undefined =>
+  [job, ...job.alsoOn].find(({ source }) => source === CAREERS)?.listing;
+
+/**
+ * Whether a job is applied to at a page known to be its form. The New Grad list's link goes on to
+ * one that isn't, and a page on its employer's own site may only lead to its form.
+ */
+export function opensItsForm(job: Job): boolean {
+  const address = whereToApply(job);
+  return address !== undefined && !onlyGoesOn(address) && address !== onItsOwnSite(job);
 }
 
 /** The boards whose terms ask that their jobs are applied to by their own link, by each's `id`. */

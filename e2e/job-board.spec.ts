@@ -172,6 +172,39 @@ test('a job on the New Grad list says it has no posting, and is applied to by th
   expect(await violations(page)).toEqual([]);
 });
 
+test('a job on its employer’s own site shows its fit, and leads there', async ({
+  context,
+  page,
+  extensionId,
+}) => {
+  const [first] = madeUp(1, 'Ystad, Sweden', { countries: ['SE'] });
+  const site = 'careers.harbour-ferries.example';
+  const employer = { board: 'careers' as const, name: site, company: 'Harbour Ferries' };
+  const jobs = (first?.jobs ?? []).map((job) => ({ ...job, job: 'jobs/7', title: 'Engineer' }));
+  await hostBoard(context, { SE: [{ employer, jobs }] });
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs`);
+  await putSetting(page, 'boardPlaces', ['SE']);
+  await page.reload();
+  const apply = page.getByRole('link', { name: 'Apply: Engineer' });
+  await expect(apply).toHaveAttribute('href', `https://${site}/jobs/7`);
+  await page.getByRole('button', { name: 'Found on' }).click();
+  await expect(page.getByRole('option', { name: /^Employers’ own sites/ })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('link', { name: 'Engineer', exact: true }).click();
+  await expect(
+    page.getByText('The whole posting is on its page at Harbour Ferries.'),
+  ).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Read it there' })).toHaveAttribute(
+    'href',
+    `https://${site}/jobs/7`,
+  );
+  await expect(page.getByRole('link', { name: site }).first()).toBeVisible();
+  await page.mouse.move(0, 0);
+  await settled(page);
+  expect(await violations(page)).toEqual([]);
+});
+
 test('a job on Himalayas opens with its posting, and is applied to there', async ({
   context,
   page,
