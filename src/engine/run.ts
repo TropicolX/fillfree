@@ -2,6 +2,7 @@ import type { AddButton } from '../page/fill/adds';
 import type { EmptyResult } from '../page/fill/empty';
 import type { FillResult } from '../page/fill/basics';
 import type { PutAway } from '../page/fill/entries';
+import type { EntryLine } from '../page/sites/entries';
 import type { Field, FieldOption } from '../page/snapshot/fields';
 import { isNeverGuessed } from './classify';
 import { entriesToAdd, sectionKind } from './entries';
@@ -61,6 +62,11 @@ export interface FormPage {
    * and leaves it so.
    */
   putAway?: (id: string) => Promise<PutAway>;
+  /**
+   * Takes out a job or a school a run put away, for an undo, where its section still shows exactly
+   * this line. Left out by a page that can't.
+   */
+  takeOut?: (section: string, line: EntryLine) => Promise<EmptyResult>;
 }
 
 /** A step code fills, from the profile or a saved answer. */

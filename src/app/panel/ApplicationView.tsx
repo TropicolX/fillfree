@@ -151,6 +151,7 @@ function Run({
     undoable,
     undone,
     emptied = 0,
+    tookOut,
     changeable,
     noAi,
     told,
@@ -271,7 +272,7 @@ function Run({
     if (dealt && cardId === undefined) name.current?.focus();
   }, [dealt, cardId]);
   const entries = narrate(filled, clockTime);
-  const undid = undone === null ? '' : emptiedWords(emptied, undone.length);
+  const undid = undone === null ? '' : emptiedWords(emptied, undone.length, tookOut);
   // A send by hand is said in the place of the line that there's no form; while it is, the job is
   // kept, so it isn't offered to save: kept at its form's address, it isn't found at this one.
   const sent = steps.length === 0 ? sentByHand : undefined;

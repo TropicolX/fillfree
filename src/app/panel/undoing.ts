@@ -1,11 +1,19 @@
 import type { Step } from '../../engine/plan';
+import type { EmptyResult } from '../../page/fill/empty';
 import type { Desk } from './desk';
 import { askedBy } from './run-words';
 import type { Applying, LeftIn } from './seen';
-import { emptied, withStill } from './start';
+import { addedId, emptied, withStill } from './start';
 
 /** The most an undo takes in all, however many fields it empties, so long as the page keeps up. */
 const MOST = 1200;
+
+/** One thing an undo takes out, and how to say it's still in: at `at`, where the page says so. */
+interface Pending {
+  id: string;
+  takeOut: () => Promise<EmptyResult>;
+  stillIn: (at?: string) => void;
+}
 
 /** A file's name as a page draws it, with each run of spaces as one. */
 const spaced = (name: string) => name.replace(/\s+/g, ' ').trim();
@@ -22,8 +30,9 @@ const spaced = (name: string) => name.replace(/\s+/g, ' ').trim();
 export const undoing = (desk: Desk, pace: () => number) =>
   async function undo(began?: () => void): Promise<boolean> {
     const before = desk.seen();
-    if (before.is !== 'application' || desk.busy() || desk.put.length === 0) return false;
-    const { empty } = desk.formIn(before.tabId, before.frame);
+    if (before.is !== 'application' || desk.busy()) return false;
+    if (desk.put.length + desk.added.length === 0) return false;
+    const { empty, takeOut } = desk.formIn(before.tabId, before.frame);
     if (empty === undefined) return false;
     const stuck: LeftIn[] = [];
     /** The fields that still hold something of it, which a file with no box of its own has none of. */
@@ -56,7 +65,32 @@ export const undoing = (desk: Desk, pace: () => number) =>
       );
       leftIn(at, step, name);
     };
-    const pending = desk.put.toReversed();
+    // The jobs and schools it put in whole, then the fields, each kind from the last.
+    const whole = desk.added.toReversed();
+    const pending: Pending[] = [
+      ...(takeOut === undefined
+        ? []
+        : whole.map((added): Pending => {
+            const id = addedId(added);
+            const told = before.filled.find((each) => each.id === id);
+            const words = told?.from === 'added' ? told.words : '';
+            return {
+              id,
+              takeOut: () => takeOut(added.section, added.line),
+              stillIn: (at = id) => {
+                leftIn(at, undefined, words);
+              },
+            };
+          })),
+      ...desk.put.toReversed().map(([id, was]): Pending => ({
+        id,
+        takeOut: () => empty(id, was),
+        stillIn: (at) => {
+          if (at === undefined) stillIn(id);
+          else stillTaken(was, at);
+        },
+      })),
+    ];
     const apart = Math.min(pace(), MOST / pending.length);
     // The form as the undo leaves it, field by field: nothing else is shown until it's over.
     const out: string[] = [];
@@ -70,7 +104,7 @@ export const undoing = (desk: Desk, pace: () => number) =>
       desk.show(going);
     };
     const stands = await desk.alone(async () => {
-      showInHand(pending[0]?.[0]);
+      showInHand(pending[0]?.id);
       began?.();
       let reached = 0;
       // The first is seen in hand before it goes, and each that went before the next: one the page
@@ -78,41 +112,48 @@ export const undoing = (desk: Desk, pace: () => number) =>
       let beat = apart > 0;
       try {
         for (; reached < pending.length; reached += 1) {
-          const [id, was] = pending[reached] ?? ['', ''];
+          const each = pending[reached];
+          if (each === undefined) break;
+          const { id } = each;
           if (beat) await desk.wait(apart);
-          const result = await empty(id, was);
+          const result = await each.takeOut();
           beat = apart > 0 && result.done;
           // Gone from the page, or changed by the person since: nothing of fillfree's is left there.
-          if (!result.done && result.at !== undefined) stillTaken(was, result.at);
-          else if (!result.done && result.why !== 'gone' && result.why !== 'changed') stillIn(id);
+          const theirs = !result.done && (result.why === 'gone' || result.why === 'changed');
+          if (!result.done && !theirs) each.stillIn(result.at);
           if (result.done) {
             out.push(id);
             going = {
               ...going,
               steps: going.steps.map((step) => (step.field.id === id ? emptied(step) : step)),
-              filled: going.filled.filter((each) => each.id !== id),
+              filled: going.filled.filter((told) => told.id !== id),
             };
           }
-          showInHand(pending[reached + 1]?.[0] ?? id);
+          showInHand(pending[reached + 1]?.id ?? id);
         }
       } catch {
         // The page stopped answering partway. What it hadn't reached is still in the form, the
         // one it was on included, and is said so: an undo cut short is never called done. If
         // the page itself has gone, the look that follows says that instead.
-        for (const [id] of pending.slice(reached)) stillIn(id);
+        for (const each of pending.slice(reached)) each.stillIn();
       }
       // Whatever it left in, the look to come begins the form afresh.
       desk.put = [];
+      desk.added = [];
       desk.answered = [];
     });
-    const tried = new Set(pending.map(([id]) => id));
+    const tried = new Set(pending.map(({ id }) => id));
+    const took = whole.filter((added) => out.includes(addedId(added)));
+    const jobs = took.filter(({ kind }) => kind === 'job').length;
+    const tookOut = { jobs, schools: took.length - jobs };
     /** The form as it's looked at afresh, with what the undo did said over it. */
     const undone = (found: Applying): Applying => {
       // What it left in counts as filled in the form's lines, with what the agent's runs put in and
       // this undo didn't try: not what the person changed of either.
       const left = [...(found.stillIn ?? []).filter((id) => !tried.has(id)), ...holding];
       const run = withStill(found.run, left.length, found.steps.length);
-      return { ...found, run, stillIn: left, undone: stuck, emptied: out.length };
+      const emptiedOut = out.length - took.length;
+      return { ...found, run, stillIn: left, undone: stuck, emptied: emptiedOut, tookOut };
     };
     // Looked at afresh either way: by now, where nothing changed beside the panel meanwhile, with
     // what it did there from the first, or the rows would come in once without it and again with.
@@ -142,9 +183,10 @@ export const undoingRun = (desk: Desk, undo: (began?: () => void) => Promise<boo
     if (seen.is !== 'application' || seen.tabId !== run.tabId || seen.frame !== run.frame) {
       return false;
     }
-    const before = desk.put;
+    const { put, added } = desk;
     desk.put = run.put.map(([id, was]) => [id, was]);
+    desk.added = [];
     const took = await undo(began);
-    if (!took) desk.put = before;
+    if (!took) Object.assign(desk, { put, added });
     return took;
   };

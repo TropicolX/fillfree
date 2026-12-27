@@ -39,13 +39,15 @@ const PARTS: Record<Kind, string[]> = {
 
 /**
  * Such a form in memory, with an email box of its own. `needs` are the parts it won't put one away
- * without; a part in `refuses` takes nothing, and one in `others` a list's "Other".
+ * without; a part in `refuses` takes nothing, and one in `others` a list's "Other". A line in
+ * `stuck`, by its first words, never comes out.
  */
 export function formInTurn({
   needs = ['Title', 'School'],
   refuses = [],
   others = [],
-}: { needs?: string[]; refuses?: string[]; others?: string[] } = {}) {
+  stuck = [],
+}: { needs?: string[]; refuses?: string[]; others?: string[]; stuck?: string[] } = {}) {
   const lines: Record<Kind, EntryLine[]> = { Experience: [], Education: [] };
   const opened: Partial<Record<Kind, Field[]>> = {};
   const email: Field = {
@@ -124,6 +126,24 @@ export function formInTurn({
       opened[kind] = undefined;
       return Promise.resolve({ done: true, section: kind, line });
     },
+    empty: (id, was) => {
+      const target = all().find((each) => each.id === id);
+      if (target === undefined) return Promise.resolve({ done: false, why: 'gone' });
+      if (target.value !== was) return Promise.resolve({ done: false, why: 'changed' });
+      target.value = '';
+      return Promise.resolve({ done: true });
+    },
+    takeOut: (section, line) => {
+      const kind = section as Kind;
+      const same = (each: EntryLine) => JSON.stringify(each) === JSON.stringify(line);
+      const at = lines[kind].findIndex(same);
+      if (at === -1) return Promise.resolve({ done: false, why: 'changed' });
+      const id = `line of ${line[0]?.value ?? ''}`;
+      if (stuck.includes(id)) return Promise.resolve({ done: false, why: 'not-yet', at: id });
+      pressed.push(`Delete ${kind}`);
+      lines[kind] = lines[kind].toSpliced(at, 1);
+      return Promise.resolve({ done: true });
+    },
   };
   /** Those that are in, from the top, each by its first two parts. */
   const isIn = (kind: Kind) =>
@@ -133,5 +153,5 @@ export function formInTurn({
         .map(({ value }) => value)
         .join(' / '),
     );
-  return { page, pressed, tried, open, isIn, opened, email, fields, adds };
+  return { page, pressed, tried, open, isIn, opened, lines, email, fields, adds };
 }

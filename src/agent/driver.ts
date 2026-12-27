@@ -521,11 +521,13 @@ export function drivenPage({
       }
       return result;
     };
-    const { attach } = form;
+    // Its run puts no whole job away yet, on a form that takes them one at a time: what goes into
+    // the one that's open is kept field by field, as all it fills is.
+    const { attach, putAway: _, ...page } = form;
     return {
       ...at,
       form: {
-        ...form,
+        ...page,
         fill: async (id, fit, over) => kept(id, await form.fill(id, fit, over)),
         ...(attach === undefined
           ? {}

@@ -149,6 +149,8 @@ export function formIn(
     attach: (id, file) => send('attachFile', { id, file }),
     adds: async () => (await send('readAdds', {})).adds,
     add: (id) => send('pressAdd', { id }),
+    putAway: (id) => send('putAway', { id }),
+    takeOut: (section, line) => send('takeOut', { section, line }),
     empty: (id, was) => send('emptyField', { id, was }),
     show: async (id) => (await send('showField', { id })).shown,
   };

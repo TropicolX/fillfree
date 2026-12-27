@@ -1,8 +1,10 @@
-import { entriesAdded } from '../../engine/entries';
+import { entriesAdded, entryLine } from '../../engine/entries';
+import type { AddedEntry } from '../../engine/in-turn';
 import type { Answers, Step } from '../../engine/plan';
 import { codeSteps, mayAttach, mayOpen, stepsLeft, type CodeStep } from '../../engine/run';
 import type { AddButton } from '../../page/fill/adds';
-import type { RunState } from './run-words';
+import type { Filled } from '../onboarding/narrate';
+import type { Adding, RunState } from './run-words';
 import type { Applying } from './seen';
 
 /**
@@ -68,20 +70,46 @@ export function withStill(run: RunState, still: number, total: number): RunState
  * `filled`, and what it put in before that and is still there.
  */
 export const filledOf = (
-  filled: readonly unknown[],
+  filled: readonly Filled[],
   { stillIn = [] }: { stillIn?: readonly string[] },
-) => filled.length + stillIn.length;
+) => filled.filter(({ from }) => from !== 'added').length + stillIn.length;
+
+/** The jobs and schools a run put in whole, on a form that takes them one at a time. */
+export const addedIn = (filled: readonly Filled[]): Adding => {
+  const whole = filled.filter(({ from }) => from === 'added');
+  const jobs = whole.filter(({ topic }) => topic === 'work-history').length;
+  return { jobs, schools: whole.length - jobs };
+};
 
 /** Where a form stands once something has gone into it, with `filled` put in on this visit. */
 export const filledRun = (
-  filled: readonly unknown[],
+  filled: readonly Filled[],
   shown: { stillIn?: readonly string[] },
   steps: readonly Step[],
-): Extract<RunState, { state: 'filled' }> => ({
-  state: 'filled',
-  filled: filledOf(filled, shown),
-  total: steps.length,
-  yours: stepsLeft(steps).length,
+): Extract<RunState, { state: 'filled' }> => {
+  const yours = stepsLeft(steps).length;
+  const added = addedIn(filled);
+  return {
+    state: 'filled',
+    // Never more than are done on the page as it stands: a job begun by one run and finished by the
+    // next went with its fields.
+    filled: Math.min(filledOf(filled, shown), steps.length - yours),
+    total: steps.length,
+    yours,
+    ...(added.jobs + added.schools === 0 ? {} : { added }),
+  };
+};
+
+/** The same, where the person stopped it there. */
+export const stoppedAt = ({
+  filled,
+  total,
+  added,
+}: Extract<RunState, { state: 'filled' }>): RunState => ({
+  state: 'stopped',
+  filled,
+  total,
+  ...(added === undefined ? {} : { added }),
 });
 
 /** A form's steps with these of its fields filled since it was read, by their IDs. */
@@ -111,6 +139,26 @@ export const withFill = (
   ],
   unsure: step.fit.sure && other === undefined ? shown.unsure : [...shown.unsure, step.field.id],
 });
+
+/** The panel's form once a run has put a whole job or school in: in the log, and in the count. */
+export const withAdded = (
+  shown: Applying,
+  { kind, index, check }: AddedEntry,
+  { profile, at }: { profile: Answers['profile']; at: Date },
+): Applying => {
+  const entry = (kind === 'job' ? profile?.experience : profile?.education)?.[index];
+  const topic = kind === 'job' ? 'work-history' : 'education-history';
+  const words = entry === undefined ? '' : entryLine(entry);
+  const id = addedId({ kind, index });
+  return {
+    ...shown,
+    filled: [...shown.filled, { topic, from: 'added', words, check, at, id }],
+  };
+};
+
+/** What the log calls a whole job or school by, which has no field on the page: no field's ID. */
+export const addedId = ({ kind, index }: Pick<AddedEntry, 'kind' | 'index'>): string =>
+  `${kind} ${String(index)}`;
 
 /** A step once its field is filled: nobody's any more. */
 export const done = ({ field, topic }: Step): Step => ({

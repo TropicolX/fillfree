@@ -10,6 +10,12 @@ import { ERRORS } from '../../errors/errors';
  * employer's form alike, so the real thing reads as the practice did.
  */
 
+/** How many jobs and schools a run adds, or has added. */
+export interface Adding {
+  jobs: number;
+  schools: number;
+}
+
 /** Where a run is. */
 export type RunState =
   /** Nothing to fill a form with: no resume read and no answer saved. */
@@ -26,7 +32,7 @@ export type RunState =
       state: 'ready';
       fillable: number;
       total: number;
-      adding?: { jobs: number; schools: number };
+      adding?: Adding;
       from?: string;
       still?: number;
     }
@@ -37,8 +43,12 @@ export type RunState =
    */
   | { state: 'undoing'; out: readonly string[]; topic?: Topic }
   /** The person stopped it, with fields still to fill. */
-  | { state: 'stopped'; filled: number; total: number }
-  | { state: 'filled'; filled: number; total: number; yours: number };
+  | { state: 'stopped'; filled: number; total: number; added?: Adding }
+  /**
+   * With `added`, the jobs and schools it put in whole, on a form that takes them one at a time:
+   * no fields of the form once they're in, so counted apart.
+   */
+  | { state: 'filled'; filled: number; total: number; yours: number; added?: Adding };
 
 const fields = (count: number) => (count === 1 ? 'field' : 'fields');
 
@@ -47,7 +57,7 @@ const counted = (count: number, one: string) =>
   count === 1 ? `a ${one}` : `${String(count)} ${one}s`;
 
 /** The jobs and schools a run adds, in words: "2 jobs and a school". */
-const addingWords = ({ jobs, schools }: { jobs: number; schools: number }) =>
+const addingWords = ({ jobs, schools }: Adding) =>
   [jobs > 0 ? counted(jobs, 'job') : '', schools > 0 ? counted(schools, 'school') : '']
     .filter(Boolean)
     .join(' and ');
@@ -77,8 +87,13 @@ export function statusOf(run: RunState): string {
       return 'Filling the form.';
     case 'undoing':
       return 'Emptying what fillfree filled.';
-    case 'stopped':
-      return `Stopped after ${String(run.filled)} of ${String(run.total)} ${fields(run.total)}.`;
+    case 'stopped': {
+      const count = `${String(run.filled)} of ${String(run.total)} ${fields(run.total)}`;
+      if (run.added === undefined) return `Stopped after ${count}.`;
+      const { jobs, schools } = run.added;
+      const joined = jobs > 0 && schools > 0 ? ', ' : ' and ';
+      return `Stopped after ${count}${joined}${addingWords(run.added)}.`;
+    }
     case 'filled': {
       const finish = finishOf(run);
       return finish === undefined
@@ -111,19 +126,38 @@ export interface Finish {
   shown: { words: string; marked: string };
 }
 
-/** What a run filled, in a sentence: "Filled all 7 fields.", "Filled 6 of 7 fields." */
-const filledWords = ({ filled, total }: { filled: number; total: number }) =>
-  filled === total
-    ? `Filled all ${String(total)} ${fields(total)}.`
-    : `Filled ${String(filled)} of ${String(total)} ${fields(total)}.`;
+/**
+ * What a run filled, in a sentence: "Filled all 7 fields.", "Filled 6 of 7 fields, and added 2
+ * jobs and a school."
+ */
+const filledWords = ({
+  filled,
+  total,
+  added,
+}: {
+  filled: number;
+  total: number;
+  added?: Adding;
+}): string => {
+  const adding = added === undefined ? '' : addingWords(added);
+  if (adding !== '' && filled === 0) return `Added ${adding}.`;
+  const count =
+    filled === total
+      ? `Filled all ${String(total)} ${fields(total)}`
+      : `Filled ${String(filled)} of ${String(total)} ${fields(total)}`;
+  return adding === '' ? `${count}.` : `${count}, and added ${adding}.`;
+};
 
 /** A run's finish: it has filled what it could, and left nothing on the panel for the person. */
 export function finishOf(run: RunState): Finish | undefined {
   if (run.state !== 'filled' || run.yours !== 0) return undefined;
-  const { filled, total } = run;
+  const { filled, total, added } = run;
+  const done = { done: filledWords(run), next: 'Check it before you go on.' };
+  if (added !== undefined && filled === 0) {
+    return { ...done, shown: { words: `${addingWords(added)} `, marked: 'added.' } };
+  }
   return {
-    done: filledWords(run),
-    next: 'Check it before you go on.',
+    ...done,
     shown: {
       words: filled === total ? `all ${String(total)} ` : `${String(filled)} of ${String(total)} `,
       marked: 'filled.',
@@ -131,13 +165,19 @@ export function finishOf(run: RunState): Finish | undefined {
   };
 }
 
-/** What an undo did, once it's over: how many fields it emptied, and what it left alone. */
-export function emptiedWords(emptied: number, stillIn: number): string {
-  const count = `Emptied ${String(emptied)} ${fields(emptied)}.`;
+/**
+ * What an undo did, once it's over: how many fields it emptied, the jobs and schools it took out
+ * (`tookOut`), and what it left alone.
+ */
+export function emptiedWords(emptied: number, stillIn: number, tookOut?: Adding): string {
+  const count = emptied === 0 ? '' : `Emptied ${String(emptied)} ${fields(emptied)}`;
+  const out = tookOut === undefined ? '' : addingWords(tookOut);
+  const did =
+    out === '' ? count : count === '' ? `Took out ${out}` : `${count}, and took out ${out}`;
   // What it couldn't empty is said on a card of its own, under this.
-  if (stillIn > 0) return emptied === 0 ? '' : count;
-  const did = emptied === 0 ? 'Nothing here was still as fillfree left it.' : count;
-  return `${did} What you changed or answered yourself is as it was.`;
+  if (stillIn > 0) return did === '' ? '' : `${did}.`;
+  const said = did === '' ? 'Nothing here was still as fillfree left it' : did;
+  return `${said}. What you changed or answered yourself is as it was.`;
 }
 
 /** What a field asks, as the panel names it: its own words, its group's, or that it has none. */

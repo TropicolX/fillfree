@@ -75,6 +75,32 @@ describe('the side panel’s log of a run', () => {
     ).toEqual(['Filled your email', 'Said where you found the job', 'Filled your phone']);
   });
 
+  it('tells a job put in whole on a line of its own, and under it what to look at', () => {
+    const added = (words: string, ...check: string[]): Filled => ({
+      topic: 'work-history',
+      from: 'added',
+      words,
+      check,
+      at: at(2),
+    });
+    const told = narrate(
+      [
+        fromProfile('email'),
+        added('Deckhand, Ystad Ferries', 'Start date', 'Company', 'Title'),
+        added('Harbour Pilot, Practice Studio'),
+        fromProfile('phone'),
+      ],
+      time,
+    );
+
+    expect(told.map(({ text, detail }) => [text, detail])).toEqual([
+      ['Filled your email', undefined],
+      ['Added Deckhand, Ystad Ferries', 'Check “Start date”, “Company” and “Title”.'],
+      ['Added Harbour Pilot, Practice Studio', undefined],
+      ['Filled your phone', undefined],
+    ]);
+  });
+
   it('says on a line of its own that a list didn’t have their school, and what it chose', () => {
     expect(
       lines([

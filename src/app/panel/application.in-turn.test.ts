@@ -1,0 +1,180 @@
+import { describe, expect, it } from 'vitest';
+import { formInTurn, IN_TURN } from '../../engine/in-turn-form';
+import { narrate } from '../onboarding/narrate';
+import { application, panel, PERSON, settled } from './application-world';
+import { statusOf } from './run-words';
+
+/*
+ * The side panel beside a form that takes jobs and schools one at a time: what it says as a run
+ * puts each in whole, and an undo that takes them out again.
+ */
+
+/** The panel beside such a form, with three jobs and a school on the person's profile. */
+async function beside(like?: Parameters<typeof formInTurn>[0]) {
+  const form = formInTurn(like);
+  const { app, world } = panel(form.fields(), { ...PERSON, ...IN_TURN });
+  if (world.beside.is !== 'application') throw new Error('not an application');
+  world.page = form.page;
+  // Each look reads the form as it is by then.
+  world.beside = Object.defineProperties(
+    { ...world.beside },
+    {
+      fields: { get: form.fields, enumerable: true },
+      adds: { get: form.adds, enumerable: true },
+    },
+  );
+  app.start();
+  await settled();
+  const seen = () => application(app.seen());
+  const log = () =>
+    narrate(seen().filled, () => '09:00').map(({ text, detail }) =>
+      [text, detail].join(' ').trim(),
+    );
+  return { ...form, app, world, seen, log, says: () => statusOf(seen().run) };
+}
+
+const ALL_IN = {
+  Experience: ['Harbour Pilot / Practice Studio', 'Deckhand / Ystad Ferries', 'Cook / Kelpline'],
+  Education: ['Example Maritime Academy / '],
+};
+
+describe('a fill on a form that takes jobs and schools one at a time', () => {
+  it('says how many it adds before, and how many it added after, apart from the fields', async () => {
+    const { app, isIn, says, seen } = await beside();
+    expect(says()).toBe('Ready to fill 1 of 1 field, and add 3 jobs and a school.');
+
+    await app.fill();
+
+    expect(isIn('Experience')).toEqual(ALL_IN.Experience);
+    expect(isIn('Education')).toEqual(ALL_IN.Education);
+    expect(says()).toBe(
+      'Filled all 1 field, and added 3 jobs and a school. Check it before you go on.',
+    );
+    expect(seen()).toMatchObject({ undoable: true, proposed: [] });
+  });
+
+  it('tells each whole in the log, with what to look at in the form’s words', async () => {
+    const { app, log } = await beside({ refuses: ['Company'] });
+
+    await app.fill();
+
+    expect(log()).toEqual([
+      'Filled your email',
+      'Added Cook, Kelpline Check “Company”.',
+      'Added Deckhand, Ystad Ferries Check “Start date” and “Company”.',
+      'Added Harbour Pilot, Practice Studio Check “Company”.',
+      'Added Example Maritime Academy',
+    ]);
+  });
+
+  it('counts one that’s left open by its fields, and asks what the form needs for it', async () => {
+    const { app, says, seen } = await beside({ needs: ['Title', 'Industry', 'School'] });
+
+    await app.fill();
+
+    expect(says()).toBe('Filled 4 of 5 fields, and added a school. 1 left for you.');
+    const left = seen().steps.filter(({ by }) => by === 'person');
+    expect(left.map(({ field: { group, label } }) => `${group}, ${label}`)).toEqual([
+      'Experience 1, Industry',
+    ]);
+  });
+
+  it('stopped, says how far it got, and the next fill goes on from there', async () => {
+    const { app, world, opened, isIn, says, seen, log, page } = await beside();
+    // The person stops it two parts into the second job.
+    const { fill } = page;
+    page.fill = async (...given) => {
+      const result = await fill(...given);
+      if (opened.Experience?.[1]?.value === 'Ystad Ferries') app.stop();
+      return result;
+    };
+    await app.fill();
+    expect(says()).toBe('Stopped after 3 of 5 fields and a job.');
+    expect(seen().proposed.map(({ asked, value }) => `${asked}: ${value}`)).toContain(
+      'Experience: Harbour Pilot, Practice Studio',
+    );
+
+    page.fill = fill;
+    world.page = page;
+    await app.fill();
+
+    expect(isIn('Experience')).toEqual(ALL_IN.Experience);
+    expect(says()).toBe(
+      'Filled all 1 field, and added 3 jobs and a school. Check it before you go on.',
+    );
+    expect(log().filter((line) => line.startsWith('Added'))).toHaveLength(4);
+    // The one it began in the first and finished in the second is its own to take out.
+    await app.undo();
+    expect(isIn('Experience')).toEqual([]);
+  });
+});
+
+describe('an undo of jobs and schools put in whole', () => {
+  it('takes them out from the last, then empties the fields, and says both', async () => {
+    const { app, isIn, pressed, email, says, seen } = await beside();
+    await app.fill();
+    pressed.length = 0;
+
+    await app.undo();
+
+    expect(pressed).toEqual([
+      'Delete Education',
+      'Delete Experience',
+      'Delete Experience',
+      'Delete Experience',
+    ]);
+    expect(isIn('Experience')).toEqual([]);
+    expect(email.value).toBe('');
+    expect(seen()).toMatchObject({
+      undone: [],
+      emptied: 1,
+      tookOut: { jobs: 3, schools: 1 },
+      undoable: false,
+      filled: [],
+    });
+    expect(says()).toBe('Ready to fill 1 of 1 field, and add 3 jobs and a school.');
+  });
+
+  it('leaves one whose line has changed since, and one the person had begun themself', async () => {
+    const { app, open, lines, isIn, seen } = await beside();
+    open('Experience', { Title: 'Deckhand' });
+    await app.fill();
+    // They put another company on the cook's line.
+    lines.Experience = lines.Experience.map((line) =>
+      line[0]?.value === 'Cook'
+        ? line.map((part) =>
+            part.label === 'Company' ? { ...part, value: 'Kelpline Ports' } : part,
+          )
+        : line,
+    );
+
+    await app.undo();
+
+    expect(isIn('Experience')).toEqual(['Cook / Kelpline Ports', 'Deckhand / Ystad Ferries']);
+    expect(seen()).toMatchObject({ undone: [], tookOut: { jobs: 1, schools: 1 } });
+  });
+
+  it('says one that won’t come out by the words the log had, and where it is', async () => {
+    const { app, isIn, seen } = await beside({ stuck: ['line of Deckhand'] });
+    await app.fill();
+
+    await app.undo();
+
+    expect(isIn('Experience')).toEqual(['Deckhand / Ystad Ferries']);
+    expect(seen()).toMatchObject({
+      undone: [{ id: 'line of Deckhand', asked: 'Deckhand, Ystad Ferries' }],
+      tookOut: { jobs: 2, schools: 1 },
+      // It's no field of the form, so it isn't counted as one.
+      stillIn: [],
+    });
+  });
+
+  it('takes out nothing of a run of the agent’s on the page', async () => {
+    const { app, isIn } = await beside();
+    await app.fill();
+
+    await app.undoRun({ tabId: 7, frame: 'board', put: [['email', 'linnea.h@example.com']] });
+
+    expect(isIn('Experience')).toEqual(ALL_IN.Experience);
+  });
+});
