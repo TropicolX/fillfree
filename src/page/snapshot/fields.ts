@@ -2,6 +2,7 @@ import { buttonChoice, shownChoice } from './choice';
 import { answerButtons, controlsOf, isListButton, isPickOnly } from './controls';
 import { filesIn } from './files';
 import type { ElementIds } from './ids';
+import { entryAround, type EntryLine } from '../sites/entries';
 import { siteListOf } from '../sites/lists';
 import { askedBefore, askedIn, questionOf, textBefore } from './question';
 import { seenText } from './text';
@@ -76,6 +77,11 @@ export interface Field {
    * the site keeps its own (`besideTheApplication`). Said as the page is read for fillfree.
    */
   apart?: true;
+  /**
+   * The jobs or schools a form has in already, for a field of one more, where the form takes them
+   * one at a time and shows those as words (`entryAround`).
+   */
+  lines?: EntryLine[];
 }
 
 const INPUT_KINDS: Record<string, FieldKind> = {
@@ -526,17 +532,19 @@ export function snapshotOf(root: Document | Element, ids: ElementIds): Field[] {
   const controls = controlsOf(root, ids);
   // A group's members are only the ones a person can see, like every control.
   const seenControls = new Set(controls.map(({ element }) => element));
+  const add = (field: Field, control: Element) =>
+    fields.push({ ...field, ...entryAround(control) });
   for (const { id, element } of controls) {
     if (grouped.has(element)) continue;
     const members = groupOf(element, top, seenControls)?.filter((member) =>
       seenControls.has(member),
     );
     if (members === undefined) {
-      fields.push(loneField(element, id, seenControls));
+      add(loneField(element, id, seenControls), element);
       continue;
     }
     for (const member of members) grouped.add(member);
-    fields.push(isLoneRadio(members) ? acknowledgement(members[0], id) : groupField(members, ids));
+    add(isLoneRadio(members) ? acknowledgement(members[0], id) : groupField(members, ids), element);
   }
   return fields;
 }

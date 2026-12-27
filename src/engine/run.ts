@@ -1,3 +1,4 @@
+import type { AddButton } from '../page/fill/adds';
 import type { EmptyResult } from '../page/fill/empty';
 import type { FillResult } from '../page/fill/basics';
 import type { Field, FieldOption } from '../page/snapshot/fields';
@@ -49,7 +50,7 @@ export interface FormPage {
    * The form's own buttons that add a group of questions, each with what it adds ("Work
    * Experience"). Left out by a page that can't.
    */
-  adds?: () => Promise<readonly { id: string; section: string }[]>;
+  adds?: () => Promise<readonly AddButton[]>;
   /** Presses one of those buttons, in a run, and waits for its new questions. */
   add?: (id: string) => Promise<FillResult>;
 }
@@ -163,14 +164,14 @@ async function makeRoom(
 ): Promise<Step[]> {
   const { profile } = answers;
   if (page.adds === undefined || page.add === undefined || profile === undefined) return steps;
-  const missing = entriesToAdd(
-    steps.map((step) => step.field),
-    profile,
-  );
-  if (missing.job.length === 0 && missing.school.length === 0) return steps;
+  const fields = steps.map((step) => step.field);
+  const none = (left: ReturnType<typeof entriesToAdd>) =>
+    left.job.length === 0 && left.school.length === 0;
+  if (none(entriesToAdd(fields, profile))) return steps;
   // A page whose buttons can't be read, or pressed, adds nothing: the run still fills the rest,
   // as a look that can't read them still reads the form.
   const adds = await page.adds().catch(() => []);
+  const missing = entriesToAdd(fields, profile, adds);
   const press = (id: string) => page.add?.(id).catch(() => undefined);
   let added = 0;
   for (const kind of ['job', 'school'] as const) {

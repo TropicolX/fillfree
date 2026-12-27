@@ -760,6 +760,78 @@ describe('a group that names a job or a school already', () => {
     expect(school.map(({ institution }) => institution)).toEqual(['Fjordside University']);
   });
 
+  describe('on a form that takes them one at a time, and shows those that are in as words', () => {
+    const line = (parts: Record<string, string>) =>
+      Object.entries(parts).map(([label, value]) => ({ label, value }));
+    const pilot = line({ title: 'Harbour Pilot', company: 'Practice Studio', period: 'Present' });
+    const deckhand = line({ title: 'Deckhand', company: 'Ystad Ferries', summary: 'Night log' });
+    const keeper = line({ title: 'Lighthouse Keeper' });
+    /** The one that's open, after those that are in. */
+    const open = (...lines: { label: string; value: string }[][]) => {
+      const group = `Experience ${String(lines.length + 1)}`;
+      return [field('Title', group, { lines }), field('Company', group, { lines })];
+    };
+
+    it('fills the one that’s open with the first that isn’t in yet', () => {
+      expect(toDo(open())).toEqual([
+        'Experience 1 / Title: code: Harbour Pilot',
+        'Experience 1 / Company: code: Practice Studio',
+      ]);
+      expect(toDo(open(pilot))).toEqual([
+        'Experience 2 / Title: code: Deckhand',
+        'Experience 2 / Company: code: Ystad Ferries',
+      ]);
+      // Whichever is in, and whatever its place.
+      expect(toDo(open(deckhand))).toEqual([
+        'Experience 2 / Title: code: Harbour Pilot',
+        'Experience 2 / Company: code: Practice Studio',
+      ]);
+      expect(toDo(open(deckhand, pilot))).toEqual([
+        'Experience 3 / Title: person (missing)',
+        'Experience 3 / Company: person (missing)',
+      ]);
+    });
+
+    it('knows a school by its line, and two degrees there by theirs', () => {
+      const both = schooled(
+        { institution: 'Saltmarsh University', degree: 'BSc', field: 'Oceanography' },
+        { institution: 'Saltmarsh University', degree: 'MSc', field: 'Navigation' },
+      );
+      const bachelor = line({
+        school: 'Saltmarsh University',
+        field_of_study: 'Oceanography',
+        degree: 'BSc',
+      });
+      const master = line({ school: 'Saltmarsh University', degree: 'MSc' });
+      const next = (...lines: { label: string; value: string }[][]) =>
+        toDo([field('Degree', `Education ${String(lines.length + 1)}`, { lines })], both);
+
+      expect(next(bachelor)).toEqual(['Education 2 / Degree: code: MSc']);
+      expect(next(master)).toEqual(['Education 2 / Degree: code: BSc']);
+    });
+
+    it('leaves for its “Add” those that aren’t in, by what the button says is', () => {
+      const left = (...lines: { label: string; value: string }[][]) => {
+        const add = { section: 'Experience', lines };
+        return entriesToAdd([], profile, [{ section: 'Education' }, add]).job.map(
+          ({ title }) => title,
+        );
+      };
+
+      expect(left()).toEqual(['Harbour Pilot', 'Deckhand']);
+      expect(left(deckhand)).toEqual(['Harbour Pilot']);
+      expect(left(deckhand, pilot)).toEqual([]);
+      // One the profile doesn't have takes the place of one, as a group does.
+      expect(left(keeper)).toEqual(['Deckhand']);
+      expect(entriesToAdd([], profile, [{ section: 'Experience', lines: [pilot] }]).school).toEqual(
+        profile.education,
+      );
+      // With one open, its own fields say what's in, and what the button said before is old.
+      const adds = [{ section: 'Experience', lines: [] }];
+      expect(entriesToAdd(open(deckhand), profile, adds).job).toEqual([]);
+    });
+  });
+
   it('takes a number that isn’t a place in a list for what it is, at once', () => {
     const began = performance.now();
     expect(toDo([field('Company', 'Job 948213377')])).toEqual([
