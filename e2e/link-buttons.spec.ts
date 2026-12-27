@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { openGallery, settleInView } from './gallery';
-import { settled } from './onboarding-steps';
+import { settled, storedSetting } from './onboarding-steps';
 
 /** A link button's look: its colour, its underline, and whether a veil is drawn over it. */
 const look = (button: Locator) =>
@@ -120,6 +120,8 @@ test("every link's focus is its words highlighted, with small corners, and moves
   const at = async (step: string) => {
     await page.goto(`chrome-extension://${extensionId}/onboarding.html#/${step}`);
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+    // Kept as the step they're on, which the dashboard goes by: gone before that, it's the last one.
+    await expect.poll(() => storedSetting(page, 'onboardingStep')).toBe(step);
     // Measured in its own fonts, which swap in once loaded, once what rises in has stopped.
     await settled(page);
   };
