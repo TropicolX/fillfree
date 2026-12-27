@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
@@ -123,6 +123,8 @@ describe('the panel’s head while a card asks', () => {
     ]);
 
     await expect.element(card().getByRole('heading')).toHaveTextContent(FORM()[4]?.label ?? '');
+    // Kept as each is made: one that's over by the time it's looked for has left `getAnimations`.
+    const animate = vi.spyOn(Element.prototype, 'animate');
     await skip().click();
     await expect.element(card()).not.toBeInTheDocument();
     await expect.element(heading()).toHaveFocus();
@@ -132,10 +134,10 @@ describe('the panel’s head while a card asks', () => {
     await expect.element(said).toBeVisible();
     // Only heard till now, it comes in where it is, not down from the top of the panel.
     const row = said.element().closest('[data-glide-rows] > *');
-    const moves = row?.getAnimations().map(({ effect }) => effect as KeyframeEffect) ?? [];
-    expect(moves.map((move) => move.getKeyframes().map(({ opacity }) => opacity)[0])).toEqual([
-      '0.4',
-    ]);
+    const moves = animate.mock.results.filter((_, at) => animate.mock.contexts[at] === row);
+    expect(
+      moves.map(({ value }) => ((value as Animation).effect as KeyframeEffect).getKeyframes()[0]),
+    ).toMatchObject([{ opacity: '0.4' }]);
   });
 
   it('waits till a fill has been seen finished, then makes way for its question in one go', async () => {

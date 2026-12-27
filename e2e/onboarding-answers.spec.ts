@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test, withMotion } from './fixtures';
+import { holdMoment, playing } from './motion';
 import {
   giveResume,
   MORE_ABOUT_YOU as MORE,
@@ -1288,19 +1289,6 @@ test('where they can work can wait for a form, and everywhere else with it', asy
   await expect(question(page, 'Would you move for a job?')).toBeVisible();
 });
 
-/** How many of the page's animations, by the names their keyframes are given, match `pattern`. */
-const playing = (page: Page, pattern: string) =>
-  page.evaluate(
-    (source) =>
-      document
-        .getAnimations()
-        .filter(
-          (animation) =>
-            animation instanceof CSSAnimation && new RegExp(source).test(animation.animationName),
-        ).length,
-    pattern,
-  );
-
 test('an answer lands with the small moment, then the next card is the only one', async ({
   page,
   extensionId,
@@ -1312,6 +1300,7 @@ test('an answer lands with the small moment, then the next card is the only one'
   await page.getByRole('button', { name: 'Open to it' }).evaluate((pill) => {
     pill.setAttribute('data-pressed-here', '');
   });
+  const letGo = await holdMoment(page);
   await page.keyboard.press('1');
   await expect(question(page, 'When could you start?')).toBeFocused();
 
@@ -1328,6 +1317,7 @@ test('an answer lands with the small moment, then the next card is the only one'
   expect(await playing(page, '_in_')).toBe(3);
   // The card answered is a picture, out of reach: its keys and buttons are gone.
   await expect(page.locator('[inert]')).toHaveCount(1);
+  await letGo();
   await page.keyboard.press('2');
   await expect(question(page, 'What salary are you after?')).toBeFocused();
 

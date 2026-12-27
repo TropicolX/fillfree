@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test, withMotion } from './fixtures';
+import { playing } from './motion';
 import { giveResume, putSetting, storedSetting } from './onboarding-steps';
 import { readStore } from './storage';
 
@@ -187,19 +188,6 @@ test("removes skills the AI filled in that aren't the person's, from the keyboar
   ).toEqual(['prototyping', 'design systems']);
   expect(await storedSetting(page, 'resumeImport')).toMatchObject({ unsure: [] });
 });
-
-/** The animations on the page whose names match `pattern`, as CSS modules name them. */
-const playing = (page: Page, pattern: string) =>
-  page.evaluate(
-    (source) =>
-      document
-        .getAnimations()
-        .filter(
-          (animation) =>
-            animation instanceof CSSAnimation && new RegExp(source).test(animation.animationName),
-        ).length,
-    pattern,
-  );
 
 test('a fix lands with the small moment: the highlight wipes away and the check pops', async ({
   page,

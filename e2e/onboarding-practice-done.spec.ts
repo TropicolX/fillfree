@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test, withMotion } from './fixtures';
+import { playing } from './motion';
 import { giveResume, settled } from './onboarding-steps';
 
 /*
@@ -7,19 +8,6 @@ import { giveResume, settled } from './onboarding-steps';
  * long it took, the fields filled from the profile, the answers of theirs that went in (now
  * saved), and nothing sent anywhere; then on to "you're set".
  */
-
-/** How many of the page's animations, by the names their keyframes are given, match `pattern`. */
-const playing = (page: Page, pattern: string) =>
-  page.evaluate(
-    (source) =>
-      document
-        .getAnimations()
-        .filter(
-          (animation) =>
-            animation instanceof CSSAnimation && new RegExp(source).test(animation.animationName),
-        ).length,
-    pattern,
-  );
 
 /** A picture of `element` as it's drawn now: its width, and its pixels as RGBA. */
 async function pixelsOf(page: Page, element: Locator): Promise<{ width: number; data: number[] }> {
