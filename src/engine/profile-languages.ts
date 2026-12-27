@@ -256,12 +256,12 @@ export const SOMEONE_ELSEWHERE = new RegExp(
  * Experience 1" does in English (`entries.ts`): a town in it is that job's, not the person's.
  */
 const NOT_THEIRS = `(?:${[
-  '(?:berufs|arbeits)(?:erfahrung(?:en)?|stationen)|berufspraxis|erfahrung|werdegang',
+  '(?:berufs|arbeits)(?:erfahrung(?:en)?|stationen)|berufspraxis|erfahrung(?:en)?|werdegang',
   'beschäftigung|anstellung|arbeitsverhältnis(?:se)?|tätigkeit(?:en)?|praktik(?:um|a)|stelle',
   'ausbildung(?:en)?|(?:schul)?bildung|bildungsweg|studium|(?:hoch)?schule|abschluss',
   'arbeitgeber|employeur|empleador|werkgever|empregador|datore di lavoro|arbetsgivare',
   'arbeidsgiver|arbejdsgiver|työnantaja|pracodawca|zaměstnavatel',
-  'expériences?(?: professionnelles?)?|parcours(?: professionnel| scolaire)?|emploi|postes?',
+  'expériences?(?: professionnelles?)?|parcours(?: professionnel| scolaire)?|emplois?|postes?',
   'stages?|formations?|études|diplômes?|scolarité|école',
   'experiencias?(?: (?:laboral|profesional)(?:es)?)?|(?:historial|vida) laboral|empleo|puestos?',
   'trabajos?|prácticas|educación|estudios|formación|escuela',
@@ -280,10 +280,17 @@ const NOT_THEIRS = `(?:${[
   '(?:pracovní )?(?:zkušenosti?|praxe)|zaměstnání|práce|pozice|stáž|vzdělání|škola',
 ].join('|')})`;
 const AND = ' ?(?:[&/+,]|und|et|y|e|en|och|og|ja|i|a) ';
+/** Whose they are: theirs, as the form says "your" or, in their own voice, "my". */
+const WHOSE = `(?:${[
+  '(?:dein|ihr|mein)e?|vos|votre|tes|ton|ta|mes|mon|ma|tus?|sus?|mis?|jouw|uw|je|mijn',
+  '(?:[oa]s? )?(?:teu|tua|seu|sua|meu|minha)s?',
+  '(?:(?:il|la|i|le) )?(?:tuo|tua|tuoi|tue|suo|sua|suoi|sue|mio|mia|miei|mie)',
+  'din|ditt|dit|dina|dine|min|mitt|mit|mina|mine|twoj[ea]|twój|moj[ea]|mój|vaše|váš|můj',
+].join('|')})`;
 /** Which of them: the last, the one they're in, the one before, the highest, or what kind. */
 const WHICH = `(?:${[
-  '(?:letzt|aktuell|jetzig|derzeitig|vorherig|früher|bisherig|höchst)e[rs]?',
-  'dernier|dernière|actuel(?:le)?|précédente?',
+  '(?:weiter|letzt|aktuell|jetzig|derzeitig|vorherig|früher|bisherig|höchst)e[rs]?',
+  'dernier|dernière|actuel(?:le)?s?|précédente?s?|autres?',
   'últim[oa]|actual|anterior|atual|ultim[oa]|attuale|precedente',
   'laatste|huidige|vorige|hoogste',
   'senaste|nuvarande|tidigare|högsta|siste|nåværende|tidligere|høyeste|seneste|nuværende|højeste',
@@ -295,7 +302,7 @@ const WHICH = `(?:${[
 ].join('|')})`;
 /** One of them by itself or two together, with "your", a number, or which one it is. */
 const ENTRY = new RegExp(
-  `^(?:\\d+\\. ?)?${YOUR}(?:${WHICH} )?${NOT_THEIRS}(?:${AND}${NOT_THEIRS})?(?: ${WHICH})?(?: ?[#(]?\\d+\\)?)?$`,
+  `^(?:\\d+\\. ?)?(?:${WHOSE} )?(?:${WHICH} )?${NOT_THEIRS}(?:${AND}${NOT_THEIRS})?(?: ${WHICH})?(?: ?[#(]?\\d+\\)?)?$`,
   'u',
 );
 
