@@ -44,7 +44,7 @@ const answering = (data: unknown) => {
 describe('the New Grad list', () => {
   it('gives its open software jobs by employer, with where, when and what it says of a visa', async () => {
     const { ask, asked } = answering([
-      listed('4k2'),
+      listed('4k2', { locations: [' Seattle, WA', ''] }),
       listed('4k3', { title: 'Backend Engineer', sponsorship: 'Offers Sponsorship' }),
       listed('5a1', {
         company_name: ' Harbour Ferries, Inc. ',
@@ -94,11 +94,13 @@ describe('the New Grad list', () => {
       listed('4k5', { title: 'Marketing Associate' }),
       listed('4k6', { url: 'https://jobs.example.com/4k6' }),
       listed('4k7', { company_name: '' }),
+      // A name with nothing in it to make an address of.
+      listed('4k9', { company_name: '!!!' }),
       { url: 'https://go.vansh.nyc/4k8' },
     ]);
 
     expect(await readNewGrad(folder, ask, NOW)).toBe(
-      '1 software jobs on the New Grad list, of 4 open there',
+      '1 software jobs on the New Grad list, of 5 open there',
     );
     expect(onNewGrad(folder, NOW).flatMap(({ jobs }) => jobs.map(({ job }) => job))).toEqual([
       '4k2',

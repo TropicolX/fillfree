@@ -90,7 +90,8 @@ function keptFrom(one: z.infer<typeof InList>): Kept['jobs'][number] | undefined
     places,
     ...(typeof one.date_posted === 'number' && { postedAt: one.date_posted * 1000 }),
   };
-  const { asks: _, ...found } = workedOut(listed, company);
+  // With no posting it asks for nothing that's known.
+  const found = workedOut(listed, company);
   return { company, job: { ...found, ...(visa !== undefined && { visa }) } };
 }
 
