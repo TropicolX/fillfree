@@ -20,6 +20,8 @@ let waited: number[];
 /** What its API gives for a job, by its number: a status, or the job. */
 let there: Map<string, unknown>;
 let key: string | undefined;
+/** What they do while it’s asked. */
+let meanwhile: () => Promise<unknown>;
 beforeEach(() => {
   db = new AppDb(crypto.randomUUID());
   clock = START;
@@ -27,6 +29,7 @@ beforeEach(() => {
   waited = [];
   there = new Map();
   key = 'sj_harbour';
+  meanwhile = () => Promise.resolve();
 });
 afterEach(async () => {
   db.close();
@@ -36,15 +39,14 @@ afterEach(async () => {
 const words = (pieces: readonly { markup: string }[]) =>
   Promise.resolve(pieces.map(({ markup }) => ({ headings: [], lines: [markup] })));
 
-const send = ((address: string, init?: RequestInit) => {
+const send = (async (address: string, init?: RequestInit) => {
   asked.push({ address, key: new Headers(init?.headers).get('authorization') });
+  await meanwhile();
   const answer = there.get(address.split('/').at(-1) ?? '') ?? 404;
-  if (answer === 0) return Promise.reject(new TypeError('Failed to fetch'));
-  return Promise.resolve(
-    typeof answer === 'number'
-      ? new Response('', { status: answer })
-      : Response.json({ data: answer }),
-  );
+  if (answer === 0) throw new TypeError('Failed to fetch');
+  return typeof answer === 'number'
+    ? new Response('', { status: answer })
+    : Response.json({ data: answer });
 }) as typeof fetch;
 const goOver = () =>
   openedStartupJobs({
@@ -157,6 +159,19 @@ describe('a job opened from Startup Jobs', () => {
     await goOver();
     expect(await db.postings.count()).toBe(0);
     expect(await db.jobs.count()).toBe(1);
+  });
+
+  it('stays as they’ve just opened it again, while it was being asked for', async () => {
+    const id = await open();
+    await applied(id);
+    clock += 5 * DAY;
+    meanwhile = async () => {
+      clock += 1;
+      await open('We sail at noon.');
+    };
+    await goOver();
+    expect(asked).toHaveLength(1);
+    expect(await lines(id)).toEqual(['We sail at noon.']);
   });
 
   it('stays without a posting while it’s listed there, and goes after', async () => {
