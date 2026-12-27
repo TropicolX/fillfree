@@ -7,6 +7,8 @@ import { isSoftware } from '../../src/job-board/software';
 
 /** A folder that's a language's or a region's: "/us/en/job/1", "/careers/de/1". */
 const VERSION = /^(?:[a-z]{2}(?:[-_][a-z]{2})?|global|intl)$/i;
+/** One of those that says only where, in English as likely as not: "/us/job/1". */
+const PLACE = /^(?:us|uk|gb|ca|au|nz|ie|global|intl)$/i;
 /** The one folder those can come after. */
 const SECTION = /^(?:careers?|jobs?|karriere|stellen|carrieres?|emplois?|vacatures|empleos?)$/i;
 
@@ -26,7 +28,7 @@ const versionless = (address: string) =>
 const isInEnglish = (address: string) => /\/(?:en|[a-z]{2}[-_]en|en[-_][a-z]{2})\//i.test(address);
 /** Whether a page is a version in another language, by its address. */
 const isInAnother = (address: string) =>
-  foldersOf(address).version.length > 0 && !isInEnglish(address);
+  foldersOf(address).version.some((folder) => !PLACE.test(folder)) && !isInEnglish(address);
 
 /** A folder's words: "software-engineer_7" is "software engineer 7". */
 const wordsOf = (folder: string): string => {
@@ -45,14 +47,15 @@ const plainWords = (words: string): string[] => words.split(' ').filter((word) =
 /**
  * The software job's title an address has, in small letters. A title is the folder with the most
  * words, or as a place can be longer, the last with more than one ("/New-York-NY-USA/Web-Developer")
- * or with any ("/new-york/developer").
+ * or with any ("/new-york/developer"). Where more than one of those is software, the last is the
+ * job's own, and the others a folder of such jobs ("/software-engineering/data-engineer").
  */
 function titleIn(address: string): string | undefined {
   const said = foldersOf(address).rest.map(wordsOf);
   const counts = said.map((words) => plainWords(words).length);
   const most = Math.max(...counts);
   const last = [0, 1].map((few) => counts.findLastIndex((count) => count > few));
-  const title = said.find(
+  const title = said.findLast(
     (words, index) => (counts[index] === most || last.includes(index)) && isSoftware(words),
   );
   return title === undefined ? undefined : plainWords(title).join(' ').toLowerCase();

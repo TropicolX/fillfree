@@ -89,6 +89,24 @@ describe('the pages that look like software jobs', () => {
     ]);
   });
 
+  it('are each their own where a folder of them is named for software', () => {
+    const names = [
+      'en/jobs/software-engineering/data-engineer/R1',
+      'de/jobs/software-engineering/web-developer/R2',
+      'de/jobs/software-engineering/backend-developer/R3',
+    ];
+    expect(among(names)).toEqual(names);
+  });
+
+  it('aren’t in another language for a folder that only says where', () => {
+    const names = [
+      'us/job/R1/Software-Engineer',
+      'global/job/R3/Software-Engineer',
+      'ca/en/job/R2/Software-Engineer',
+    ];
+    expect(among([...names, 'us/es/job/R4/Software-Engineer'])).toEqual(names);
+  });
+
   it('are told apart by what an address asks for', () => {
     const names = ['software-engineer?id=1', 'software-engineer?id=2'];
     expect(among(names)).toEqual(names);
