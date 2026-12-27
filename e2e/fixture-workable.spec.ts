@@ -9,7 +9,7 @@ import { cardIn, panelBeside, runStatus, siteSaw, WORKABLE } from './sites';
  * schools go in one at a time.
  */
 
-/** The school and the latest job on the resume, as the site has them once each is updated. */
+/** The school and the jobs on the resume, as the site has them once each is put away. */
 const SCHOOL = {
   school: 'Example State University',
   field_of_study: 'Design',
@@ -22,6 +22,12 @@ const LATEST = {
   company: 'Parcel',
   start_date: '01/2021',
   current: true,
+};
+const BEFORE = {
+  title: 'Product Designer',
+  company: 'Tessel',
+  start_date: '01/2017',
+  end_date: '01/2021',
 };
 
 test('fills a yes or no and a dropdown from what it knows, and asks the others on cards', async ({
@@ -40,20 +46,19 @@ test('fills a yes or no and a dropdown from what it knows, and asks the others o
   // Its page's title is "Harbour Pilot - Practice Studio - Application".
   await expect(panel.getByRole('heading', { name: 'Harbour Pilot', exact: true })).toBeVisible();
   await expect(runStatus(panel)).toHaveText(
-    'Ready to fill 5 of 8 fields, and add a job and a school.',
+    'Ready to fill 5 of 8 fields, and add 2 jobs and a school.',
   );
   await panel.getByRole('button', { name: 'Fill it' }).click();
-  await expect(runStatus(panel)).toHaveText('Filled 15 of 20 fields. 4 left for you.');
+  // The school and both jobs go in from the one press, the latest on top as the page has them.
+  await expect(runStatus(panel)).toHaveText(
+    'Filled 5 of 8 fields, and added 2 jobs and a school. 3 left for you.',
+  );
+  await expect(job.getByRole('button', { name: 'Update' })).toHaveCount(0);
   await expect(answer('Are you willing to relocate? YES')).toBeChecked();
   await expect(dropdown('Which country do you live in?')).toHaveValue('United States');
 
-  // What the resume doesn't say of the job that's open is asked as that job's.
-  const card = cardIn(panel);
-  await expect(card.getByText('Experience 1', { exact: true })).toBeVisible();
-  await expect(card.getByRole('heading')).toHaveText('Industry');
-  await card.getByRole('button', { name: 'Skip' }).click();
-
   // Asked by its question, with the page's own two words to answer it.
+  const card = cardIn(panel);
   await expect(card.getByRole('heading')).toHaveText('Do you hold a boat licence?');
   await card.getByRole('button', { name: 'NO', exact: true }).click();
   await expect(answer('Do you hold a boat licence? NO')).toBeChecked();
@@ -67,19 +72,16 @@ test('fills a yes or no and a dropdown from what it knows, and asks the others o
   await expect(anyOpen).toHaveCount(0);
 
   // A photo is theirs to give, under its question's name and not its button's.
-  await expect(runStatus(panel)).toHaveText('Filled 17 of 20 fields. 2 left for you.');
+  await expect(runStatus(panel)).toHaveText(
+    'Filled 7 of 8 fields, and added 2 jobs and a school. 1 left for you.',
+  );
   await expect(panel.getByText('Photo', { exact: true })).toBeVisible();
 
-  // The job and the school are open with every part in, and go in as the person updates each.
-  for (const section of ['Education', 'Experience']) {
-    await job.getByRole('button', { name: 'Update' }).first().click();
-    await expect(job.getByRole('button', { name: `Add ${section}` })).toBeEnabled();
-  }
   expect(await siteSaw(job)).toMatchObject({
     submissions: 0,
     state: {
       education: [SCHOOL],
-      experience: [LATEST],
+      experience: [LATEST, BEFORE],
       firstname: 'Alex',
       lastname: 'Rivera',
       email: 'alex.rivera@example.com',
@@ -91,7 +93,7 @@ test('fills a yes or no and a dropdown from what it knows, and asks the others o
   });
 });
 
-test('adds the job that isn’t in yet, where the person has put one in themself', async ({
+test('adds the job that isn’t in yet, and an undo takes out that one alone', async ({
   context,
   page,
   extensionId,
@@ -109,8 +111,21 @@ test('adds the job that isn’t in yet, where the person has put one in themself
     'Ready to fill 4 of 8 fields, and add a job and a school.',
   );
   await panel.getByRole('button', { name: 'Fill it' }).click();
-  await expect(job.getByLabel('Title')).toHaveValue('Product Designer');
-  await expect(job.getByLabel('Company')).toHaveValue('Tessel');
+  await expect(runStatus(panel)).toHaveText(
+    'Filled 4 of 8 fields, and added a job and a school. 4 left for you.',
+  );
+  // The rows on the page, from the top, each by its title.
+  const jobs = () => job.locator('[data-ui="experience"] dd[data-ui="title"]').allTextContents();
+  expect(await jobs()).toEqual(['Product Designer', 'Senior Product Designer']);
+
+  await panel.getByRole('button', { name: 'Undo the fill' }).click();
+
+  // The country's list has no way to be cleared, so that field is said under the line.
+  await expect(
+    panel.getByText('Emptied 3 fields, and took out a job and a school.', { exact: true }),
+  ).toBeVisible();
+  expect(await jobs()).toEqual(['Senior Product Designer']);
+  await expect(job.locator('[data-ui="education"] dd')).toHaveCount(0);
 });
 
 test('offers the next job once the person has put the open one away', async ({

@@ -813,6 +813,7 @@ describe('a group that names a job or a school already', () => {
     it('leaves for its “Add” those that aren’t in, by what the button says is', () => {
       const left = (...lines: { label: string; value: string }[][]) => {
         const adds = [{ section: 'Education' }, { section: 'Experience', lines }];
+        expect(entriesAdded([], profile, adds)).toEqual(entriesToAdd([], profile, adds));
         return entriesToAdd([], profile, adds).job.map(({ title }) => title);
       };
 
@@ -831,25 +832,6 @@ describe('a group that names a job or a school already', () => {
       const { job } = entriesToAdd(open(line({ title: 'Purser' })), three, adds);
       expect(job.map(({ title }) => title)).toEqual(['Deckhand']);
     });
-  });
-
-  it('says a run adds the next one alone where a form takes them one at a time, and none while one is open', () => {
-    const adding = (fields: Field[], lines?: Field['lines']) => {
-      const adds = [
-        { section: 'Experience', ...(lines === undefined ? {} : { lines }) },
-        { section: 'Education', ...(lines === undefined ? {} : { lines: [] }) },
-      ];
-      const { job, school } = entriesAdded(fields, profile, adds);
-      return [...job.map(({ title }) => title), ...school.map(({ institution }) => institution)];
-    };
-
-    expect(adding([])).toEqual(['Harbour Pilot', 'Deckhand', 'Example Maritime Academy']);
-    expect(adding([], [])).toEqual(['Harbour Pilot', 'Example Maritime Academy']);
-    const pilot = [{ label: 'title', value: 'Harbour Pilot' }];
-    expect(adding([], [pilot])).toEqual(['Deckhand', 'Example Maritime Academy']);
-    expect(adding([field('Title', 'Experience 1', { lines: [] })], [])).toEqual([
-      'Example Maritime Academy',
-    ]);
   });
 
   it('takes a number that isn’t a place in a list for what it is, at once', () => {

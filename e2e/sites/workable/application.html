@@ -173,7 +173,7 @@
           add.setAttribute('aria-disabled', String(add.disabled));
           section.querySelector('ul')?.remove();
           const list = document.createElement('ul');
-          for (const entry of entries) {
+          for (const [at, entry] of entries.entries()) {
             const { start_date: from, end_date: to, current, ...words } = entry;
             const until = current ? 'Present' : to;
             const period = [from, until].filter(Boolean).join(' - ');
@@ -186,6 +186,17 @@
               line.querySelector('span').textContent = value;
               list.lastElementChild.firstElementChild.append(line);
             }
+            // The real row's "Edit" is left out: nothing here needs it. "Delete" asks nothing first.
+            const remove = document.createElement('a');
+            remove.dataset.ui = 'remove-section';
+            remove.setAttribute('role', 'button');
+            remove.setAttribute('aria-label', `Delete ${entry[needed]}`);
+            remove.tabIndex = 0;
+            remove.addEventListener('click', () => {
+              entries.splice(at, 1);
+              draw(section.querySelector('[data-ui="editor"]') ?? undefined);
+            });
+            list.lastElementChild.firstElementChild.append(remove);
           }
           if (editor !== undefined) {
             list.prepend(document.createElement('li'));
