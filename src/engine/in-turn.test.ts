@@ -67,6 +67,20 @@ describe('a run on a form that takes jobs and schools one at a time', () => {
     expect(added.slice(2).map(({ check }) => check)).toEqual([['Company'], ['School']]);
   });
 
+  it('says a part the profile has that a field can’t take, which goes in empty', async () => {
+    const { run, isIn } = form({ short: ['Company'] });
+
+    const { added = [] } = await run();
+
+    expect(isIn('Experience')).toContain('Deckhand / ');
+    expect(added.map(({ check }) => check)).toEqual([
+      ['Company'],
+      ['Start date', 'Company'],
+      ['Company'],
+      [],
+    ]);
+  });
+
   it('adds only those that aren’t in yet, and none a second time', async () => {
     const { run, isIn, pressed } = form();
     await run();

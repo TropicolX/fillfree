@@ -25,7 +25,10 @@ export interface AddedEntry {
   /** Where it's in, and the line it's shown as there: how an undo finds it. */
   section: string;
   line: EntryLine;
-  /** The parts the person should look at, by the form's words: one bent to fit, or refused. */
+  /**
+   * The parts the person should look at, by the form's words: one bent to fit, one refused, or one
+   * the profile has that the field can't take, as a list without their degree.
+   */
   check: string[];
   /** What its fields held before the run came to it, by their IDs: it was open already. */
   held: (readonly [id: string, value: string])[];
@@ -137,6 +140,9 @@ export async function addInTurn(
       check: [
         ...fills.filter(({ step, told }) => !step.fit.sure || told.other !== undefined),
         ...went.missed,
+        ...after
+          .filter((step) => step.by === 'person' && step.why === 'no-fit')
+          .map((step) => ({ step })),
       ].map(({ step }) => step.field.label),
       held: held.map(({ id, value }) => [id, String(value)]),
     };
