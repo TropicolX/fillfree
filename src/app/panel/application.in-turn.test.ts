@@ -234,6 +234,28 @@ describe('an undo of jobs and schools put in whole', () => {
     expect(seen()).toMatchObject({ emptied: 1, tookOut: { jobs: 3, schools: 1 } });
   });
 
+  it('takes out one an earlier run began, with its box ticked by then', async () => {
+    const current = 'I currently work here';
+    const { app, opened, isIn, page, seen } = await beside({ ticks: [current] });
+    const { fill } = page;
+    page.fill = async (...given) => {
+      const result = await fill(...given);
+      const box = opened.Experience?.find(({ label }) => label === current);
+      if (box?.value === true) app.stop();
+      return result;
+    };
+    await app.fill();
+    expect(isIn('Experience')).toEqual(['Deckhand / Ystad Ferries', 'Cook / Kelpline']);
+    page.fill = fill;
+    await app.fill();
+    expect(isIn('Experience')).toEqual(ALL_IN.Experience);
+
+    await app.undo();
+
+    expect(isIn('Experience')).toEqual([]);
+    expect(seen()).toMatchObject({ undone: [], tookOut: { jobs: 3, schools: 1 } });
+  });
+
   it('leaves one an earlier run began, where the person has changed it since', async () => {
     const { app, opened, isIn, page } = await beside();
     const { fill } = page;

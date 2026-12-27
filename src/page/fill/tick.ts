@@ -14,6 +14,10 @@ export const TICKED = 'Ticked';
 /** What a tick says a group of boxes holds: the ticked ones' words, a line each. */
 export const ticksOf = (labels: readonly string[]) => labels.join('\n');
 
+/** What a field holds as it's read, in the words a fill says it put there: a ticked box, "Ticked". */
+export const saidOf = (value: Field['value']): string =>
+  value === true ? TICKED : Array.isArray(value) ? ticksOf(value) : String(value);
+
 /** How long a box may take to show the change once pressed. */
 const TICK_WAIT = 500;
 

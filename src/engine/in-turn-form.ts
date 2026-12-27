@@ -20,7 +20,13 @@ export const IN_TURN: Answers = {
     name: 'Harbour work',
     contact: { fullName: 'Linnea Haverkamp', email: 'linnea.h@example.com' },
     experience: [
-      { id: 'x1', title: 'Harbour Pilot', company: 'Practice Studio', start: '2021-03' },
+      {
+        id: 'x1',
+        title: 'Harbour Pilot',
+        company: 'Practice Studio',
+        start: '2021-03',
+        current: true,
+      },
       { id: 'x2', title: 'Deckhand', company: 'Ystad Ferries', start: '2017' },
       { id: 'x3', title: 'Cook', company: 'Kelpline', start: '2015-06' },
     ],
@@ -40,7 +46,8 @@ const PARTS: Record<Kind, string[]> = {
 /**
  * Such a form in memory, with an email box of its own. `needs` are the parts it won't put one away
  * without; a part in `refuses` takes nothing, one in `others` a list's "Other", and one in `short`
- * no more than three letters. A line in `stuck`, by its first words, never comes out.
+ * no more than three letters. A line in `stuck`, by its first words, never comes out. `ticks` are
+ * boxes to tick beside a job's parts, each read as ticked or not and filled as "Ticked".
  */
 export function formInTurn({
   needs = ['Title', 'School'],
@@ -48,7 +55,8 @@ export function formInTurn({
   others = [],
   short = [],
   stuck = [],
-}: Partial<Record<'needs' | 'refuses' | 'others' | 'short' | 'stuck', string[]>> = {}) {
+  ticks = [],
+}: Partial<Record<'needs' | 'refuses' | 'others' | 'short' | 'stuck' | 'ticks', string[]>> = {}) {
   const lines: Record<Kind, EntryLine[]> = { Experience: [], Education: [] };
   const opened: Partial<Record<Kind, Field[]>> = {};
   const email: Field = {
@@ -69,8 +77,10 @@ export function formInTurn({
   /** Opens one, with these words in it. */
   const open = (kind: Kind, words: Partial<Record<string, string>> = {}) => {
     ids += 1;
-    opened[kind] = PARTS[kind].map((label) => ({
+    const boxes = kind === 'Experience' ? ticks : [];
+    opened[kind] = [...PARTS[kind], ...boxes].map((label) => ({
       ...email,
+      ...(boxes.includes(label) ? { kind: 'checkbox' as const } : {}),
       id: `${label} ${String(ids)}`,
       label,
       required: needs.includes(label),
@@ -78,7 +88,7 @@ export function formInTurn({
         ...(label === 'Start date' ? { format: 'MM/YYYY' } : {}),
         ...(short.includes(label) ? { maxLength: 3 } : {}),
       },
-      value: words[label] ?? '',
+      value: words[label] ?? (boxes.includes(label) ? false : ''),
     }));
   };
   const all = () => [email, ...(opened.Experience ?? []), ...(opened.Education ?? [])];
@@ -102,10 +112,11 @@ export function formInTurn({
       tried.push(target.label);
       if (refuses.includes(target.label)) return Promise.resolve({ done: false, why: 'refused' });
       const other = others.includes(target.label);
-      target.value = other ? 'Other' : fitWords(fit);
+      const said = other ? 'Other' : fitWords(fit);
+      target.value = target.kind === 'checkbox' ? true : said;
       return Promise.resolve({
         done: true,
-        value: target.value,
+        value: said,
         ...(other ? { other } : {}),
       });
     },

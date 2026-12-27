@@ -1,6 +1,7 @@
 import type { AddButton } from '../page/fill/adds';
 import type { FillResult } from '../page/fill/basics';
 import type { PutAway } from '../page/fill/entries';
+import { saidOf } from '../page/fill/tick';
 import type { EntryLine } from '../page/sites/entries';
 import type { Field } from '../page/snapshot/fields';
 import type { Profile } from '../profiles/profile';
@@ -160,7 +161,7 @@ export async function addInTurn(
           .filter((step) => (step.by === 'person' && step.why === 'no-fit') || inSitesWords(step))
           .map((step) => ({ step })),
       ].map(({ step }) => step.field.label),
-      held: held.map(({ field: { id, value } }) => [id, String(value)]),
+      held: held.map(({ field: { id, value } }) => [id, saidOf(value)]),
     };
     turns.added.push(added);
     await onAdded(added);
