@@ -313,7 +313,11 @@ describe('Startup Jobs with a key', () => {
     };
     expect(await cutBy(() => (site.key = undefined))).toEqual(['1']);
     expect(await cutBy(() => (site.chosen = ['DE']))).toEqual(['1']);
-    expect(await cutBy(() => Promise.all([wipe(), (site.chosen = null)]))).toEqual([]);
+    const deleteAll = () => {
+      site.chosen = null;
+      return wipe();
+    };
+    expect(await cutBy(deleteAll)).toEqual([]);
     expect(await cutBy(wipe)).toEqual([]);
     expect(await standing()).toBeUndefined();
     // Begun again after a restore, all of it's read, and none is news.
