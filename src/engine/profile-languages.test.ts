@@ -185,6 +185,17 @@ describe('a person’s details asked for in another language', () => {
       'Eure Ausbildung, Vuestra experiencia, La vostra formazione, Er utbildning, Ert jobb',
       'Era utbildningar, Deres uddannelse, Jeres erfaring, Expériences antérieures',
       'Andere Ausbildung, Sonstige Erfahrung, Weitere relevante Erfahrung',
+      'Berufserfahrung:, Berufserfahrung *, Formation (facultatif), Ausbildung – optional',
+      'Ausbildung/Studium, Schule/Ausbildung, Berufserfahrung/Praktika, Ausbildung (Schule)',
+      'Expérience n°1, Berufserfahrung Nr. 1, Berufserfahrung - 1, Experiencia nº 2, Lavoro no. 1',
+      'Schul- und Berufsausbildung, Berufs- und Praxiserfahrung, Ausbildung und Studium und Praktika',
+      'Details zu Ihrer letzten Stelle, Angaben zum Arbeitgeber, Informationen über deinen Abschluss',
+      'Détails de l’emploi, Informations sur l’employeur, Expérience de travail, Datos del empleo',
+      'Información sobre los estudios, Detalles de la formación, Gegevens van het dienstverband',
+      'Informatie over je opleiding, Dados do emprego, Informações sobre a formação, Dati del lavoro',
+      'Dettagli dell’impiego, Informazioni sul lavoro, Informazioni sulla formazione',
+      'Uppgifter om anställning, Opplysninger om utdanning, Oplysninger om uddannelse',
+      'Informace o zaměstnání, Údaje o škole',
     ].flatMap((each) => each.split(', '));
     const labels = ['Ort', 'Lieu', 'City', 'Name'];
     const taken = groups.filter((group) => {
