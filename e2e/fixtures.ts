@@ -20,13 +20,14 @@ export const BOARD_APIS =
   /^https:\/\/(boards-api\.greenhouse\.io|api(\.eu)?\.lever\.co|api\.ashbyhq\.com|apply\.workable\.com\/api|[a-z0-9-]+\.recruitee\.com\/api|[a-z0-9.-]+\.teamtailor\.com\/jobs\.rss|[a-z0-9-]+\.jobs\.personio\.de\/xml|himalayas\.app\/jobs\/api)(?:[/?]|$)/;
 
 /**
- * The feed's other sources, which its refresh asks from the background every 20 minutes, the
- * first a minute after a test's browser starts: Hacker News, Algolia's API for it, and Remote OK.
+ * The feed's other sources, which the background asks every 20 minutes, the first a minute after
+ * a test's browser starts: Hacker News, Algolia's API for it, Remote OK, and Startup Jobs' feed
+ * and API, once countries are chosen.
  * A context's routes reach the extension's service worker too, so nothing a test runs reaches
  * them, or the boards' APIs.
  */
 export const FEED_APIS =
-  /^https:\/\/(hacker-news\.firebaseio\.com|hn\.algolia\.com|remoteok\.com)\//;
+  /^https:\/\/(hacker-news\.firebaseio\.com|hn\.algolia\.com|remoteok\.com|(api\.)?startup\.jobs)\//;
 
 /** Where the job board's files are hosted, which the Jobs page's card has the background ask for. */
 export const JOB_BOARD = /^https:\/\/jobs\.fillfree\.app\//;

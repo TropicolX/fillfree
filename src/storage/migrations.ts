@@ -273,6 +273,8 @@ export const MIGRATIONS: readonly Migration[] = [
           : undefined,
       ),
   },
+  // Startup Jobs' jobs in the countries they chose (SPEC 4.3b), by each one's number there.
+  { version: 31, stores: { startupJobs: 'id' } },
 ];
 
 /** Declares every version on `db`, oldest first. Call it in the constructor, before the db opens. */

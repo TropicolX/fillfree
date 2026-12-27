@@ -34,6 +34,11 @@ export const REQUIRED_HOSTS = [
   },
   { pattern: 'https://remoteok.com/*', use: 'RemoteOK jobs, for the feed' },
   { pattern: 'https://himalayas.app/*', use: 'Himalayas jobs, for the feed' },
+  { pattern: 'https://startup.jobs/*', use: 'Startup Jobs’ newest jobs, for the feed' },
+  {
+    pattern: 'https://api.startup.jobs/*',
+    use: 'Startup Jobs’ jobs, for the feed, with a key of yours',
+  },
   // Applying: autofill, Ask AI, the agent and spotting a finished application (SPEC 4.7 to 4.11).
   { pattern: 'https://*.myworkdayjobs.com/*', use: 'Applying on Workday' },
   { pattern: 'https://*.myworkdaysite.com/*', use: 'Applying on Workday' },

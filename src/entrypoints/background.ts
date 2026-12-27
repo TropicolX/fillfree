@@ -21,12 +21,14 @@ import { QueueNews, queueAlarm, queueSession, queueWindows } from '../background
 import { allowanceBack, queueHold, resumeAlarm } from '../background/queue-allowance';
 import { notifyQueue, openQueueOnClick, sumUp } from '../background/queue-notices';
 import { notifyReminder, openReminderOnClick, startReminders } from '../background/reminders';
+import { startStartupJobs } from '../background/startup-jobs';
 import { startTotalsSend } from '../background/totals-send';
 import { queueServices } from '../background/queue-services';
 import { heldNotice, pauseNotice } from '../app/applications/queue-notices';
 import { feedSources } from '../feed/feed';
 import { refresh } from '../feed/refresh';
 import { refreshBoard } from '../job-board/kept';
+import { STARTUP_JOBS_KEY, startupJobsReader } from '../job-board/startup-jobs';
 import { JobsRepository } from '../jobs/jobs-repository';
 import { PLACE_AND_PAY_TAKE_AT_MOST } from '../jobs/place-and-pay';
 import { postingKeeper } from '../jobs/postings';
@@ -153,7 +155,24 @@ export default defineBackground(() => {
     chosen: () => settings.get('boardPlaces'),
     refresh: (places) => refreshBoard(getDb(), places),
   });
-  listen(BoardNews, { boardWanted: async () => ({ came: await wantBoard() }) });
+  // Startup Jobs' jobs in those countries too, from its feed or with a key of theirs.
+  const readStartupJobs = startStartupJobs(
+    browser.alarms,
+    startupJobsReader({
+      db: getDb(),
+      chosen: () => settings.get('boardPlaces'),
+      key: () => secrets.get(STARTUP_JOBS_KEY),
+      parts: backgroundMarkupReader(),
+    }),
+    () => browser.runtime.getPlatformInfo(),
+  );
+  listen(BoardNews, {
+    boardWanted: async () => {
+      // It takes minutes with a key, so nothing waits on it.
+      void readStartupJobs();
+      return { came: await wantBoard() };
+    },
+  });
   // The calendars, read every hour for interviews (SPEC 4.12).
   const reading = calendars({
     settings,
