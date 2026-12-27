@@ -61,10 +61,7 @@ describe('the New Grad list', () => {
     const all = onNewGrad(folder, NOW);
     expect(all.map(({ employer }) => employer)).toEqual([
       { board: 'new-grad', name: 'northwind-freight', company: 'Northwind Freight' },
-      expect.objectContaining({
-        board: 'new-grad',
-        name: expect.stringMatching(/^harbour-ferries/),
-      }),
+      { board: 'new-grad', name: 'harbour-ferries-inc', company: 'Harbour Ferries, Inc.' },
     ]);
     const [northwind, harbour] = all;
     expect(northwind?.jobs.map(({ job, visa }) => [job, visa])).toEqual([
