@@ -65,7 +65,8 @@ export async function workableFeed(send: typeof fetch = fetch): Promise<AsyncIte
   } catch (error) {
     const why = error instanceof Error ? error.message : 'unknown';
     const seconds = Math.round((Date.now() - began) / 1000);
-    const { size } = await stat(file);
+    // One that fails early can do so before its file is there.
+    const { size } = await stat(file).catch(() => ({ size: 0 }));
     await rm(folder, { recursive: true });
     const far = `${String(Math.round(size / 1e6))} MB in ${String(seconds)} s`;
     throw new Error(`${why} after ${far}`, { cause: error });
