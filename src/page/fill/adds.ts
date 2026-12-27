@@ -79,7 +79,7 @@ const isButton = (element: Element) =>
  * does), an input that does, or a link with somewhere to go. fillfree never sends a form, so no
  * such element is an add button, whatever it's called.
  */
-function sendsOrLeaves(element: Element): boolean {
+export function sendsOrLeaves(element: Element): boolean {
   const sender = element.closest('button, input[type="submit"], input[type="image"]');
   return (
     (sender instanceof HTMLButtonElement && sender.type === 'submit' && sender.form !== null) ||
