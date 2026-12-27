@@ -1,7 +1,7 @@
 import type { Markup, PostingPart } from '../boards/description';
 import { askStartupJob } from '../boards/startup-jobs';
-import type { Job } from '../jobs/job';
 import { postingKeeper } from '../jobs/postings';
+import { logger } from '../lib/logger';
 import type { AppDb } from '../storage/db';
 import { STARTUP_JOBS } from './startup-jobs';
 
@@ -52,29 +52,41 @@ export function openedStartupJobs({
 }): () => Promise<void> {
   const keep = postingKeeper(db, parts);
 
-  /** Whether a posting has been read again, isn't there any more, or couldn't be asked for. */
-  async function readAgain(job: Job, sourceId: string): Promise<'read' | 'gone' | 'unread'> {
+  type Came = 'read' | 'gone' | 'unread';
+  /** Reads a posting again: whether it has been, isn't there any more, or couldn't be. */
+  async function readAgain(id: string, sourceId: string): Promise<Came> {
     const withKey = await key();
     if (withKey === undefined) return 'unread';
     const { status, posting } = await askStartupJob(sourceId, withKey, send);
     await wait(APART);
     if (posting === undefined) return status === 404 ? 'gone' : 'unread';
+    // As it's kept now: another source may have been joined to it while it was asked for.
+    const job = await db.jobs.get(id);
+    if (job === undefined) return 'gone';
     const listing = { source: STARTUP_JOBS, sourceId };
     await keep(job, listing, { readAt: now(), fetch: () => Promise.resolve(posting) });
+    // What their AI made of its old words has those in it.
+    const stamp = (await db.postings.get(id))?.stamp;
+    await db.reads.filter((read) => read.jobId === id && read.posting !== stamp).delete();
     return 'read';
   }
 
-  async function goOver(job: Job, from: string): Promise<void> {
+  async function goOver(id: string, from: string): Promise<void> {
     const sourceId = from.slice(OURS.length);
     const theirs = async () => {
-      const posting = await db.postings.get(job.id);
+      const posting = await db.postings.get(id);
       return posting?.from === from ? posting : undefined;
     };
     const posting = await theirs();
     if (posting !== undefined) {
       const age = now() - (posting.readAt ?? 0);
       if (age < AGAIN_AFTER) return;
-      const came = (await isUsed(db, job.id)) ? await readAgain(job, sourceId) : 'unread';
+      const again = async (): Promise<Came> =>
+        (await isUsed(db, id)) ? readAgain(id, sourceId) : 'unread';
+      const came = await again().catch((error: unknown): Came => {
+        logger.warn('Startup Jobs: an opened job’s posting couldn’t be read again', error);
+        return 'unread';
+      });
       if (came === 'read' || (came === 'unread' && age < KEPT_FOR)) return;
     }
     const tables = [db.jobs, db.postings, db.reads, db.startupJobs, ...MADE_IN];
@@ -82,21 +94,25 @@ export function openedStartupJobs({
       // They may have opened it again, or made something of it, while it was asked for.
       if ((await theirs())?.readAt !== posting?.readAt) return;
       if (posting !== undefined) {
-        await db.postings.delete(job.id);
+        await db.postings.delete(id);
         // What their AI made of it has its words.
-        await db.reads.filter(({ jobId }) => jobId === job.id).delete();
+        await db.reads.filter(({ jobId }) => jobId === id).delete();
       } else if ((await db.startupJobs.get(sourceId)) !== undefined) {
         // Its posting never came, and what's kept of it is as fresh as the list it's on.
         return;
       }
-      if (job.alsoOn.length === 0 && !(await isUsed(db, job.id))) await db.jobs.delete(job.id);
+      const isOnlyTheirs = (await db.jobs.get(id))?.alsoOn.length === 0;
+      if (isOnlyTheirs && !(await isUsed(db, id))) await db.jobs.delete(id);
     });
   }
 
   return async () => {
-    for (const job of await db.jobs.where('listed').startsWith(OURS).toArray()) {
-      const from = job.listed.find((one) => one.startsWith(OURS));
-      if (from !== undefined) await goOver(job, from);
+    for (const { id, listed } of await db.jobs.where('listed').startsWith(OURS).toArray()) {
+      const from = listed.find((one) => one.startsWith(OURS));
+      if (from === undefined) continue;
+      await goOver(id, from).catch((error: unknown) => {
+        logger.warn('Startup Jobs: an opened job couldn’t be gone over', error);
+      });
     }
   };
 }

@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { inApi } from '../boards/startup-jobs.fixture';
 import { JobsRepository } from '../jobs/jobs-repository';
 import { postingKeeper } from '../jobs/postings';
@@ -29,6 +29,7 @@ beforeEach(() => {
   waited = [];
   there = new Map();
   key = 'sj_harbour';
+  parts = words;
   meanwhile = () => Promise.resolve();
 });
 afterEach(async () => {
@@ -38,6 +39,8 @@ afterEach(async () => {
 
 const words = (pieces: readonly { markup: string }[]) =>
   Promise.resolve(pieces.map(({ markup }) => ({ headings: [], lines: [markup] })));
+/** What reads a posting's markup as it's read again. */
+let parts: typeof words;
 
 const send = (async (address: string, init?: RequestInit) => {
   asked.push({ address, key: new Headers(init?.headers).get('authorization') });
@@ -52,23 +55,24 @@ const goOver = () =>
   openedStartupJobs({
     db,
     key: () => Promise.resolve(key),
-    parts: words,
+    parts: (pieces) => parts([...pieces]),
     send,
     now: () => clock,
     wait: (time) => Promise.resolve(waited.push(time)),
   })();
 
 /** Keeps a job as it's opened from the board, with its posting where that came. */
-async function open(posting: string | null = 'We sail every night.') {
+async function open(posting: string | null = 'We sail every night.', sourceId = '71') {
+  const listed = { ...LISTED, sourceId };
   const kept = await new JobsRepository(db).keep({
-    ...LISTED,
+    ...listed,
     title: 'Fleet Planner',
-    company: 'Kelpline Ports',
-    listing: 'https://startup.jobs/fleet-planner-71',
+    company: sourceId === '71' ? 'Kelpline Ports' : 'Harbour Ferries',
+    listing: `https://startup.jobs/fleet-planner-${sourceId}`,
   });
   const markup = posting === null ? undefined : [{ markup: posting }];
   const fetch = () => Promise.resolve(markup);
-  await postingKeeper(db, words)(kept, LISTED, { readAt: clock, fetch });
+  await postingKeeper(db, words)(kept, listed, { readAt: clock, fetch });
   return kept.id;
 }
 /** Marks it as listed there still, as the background reads the list. */
@@ -171,6 +175,83 @@ describe('a job opened from Startup Jobs', () => {
     };
     await goOver();
     expect(asked).toHaveLength(1);
+    expect(await lines(id)).toEqual(['We sail at noon.']);
+  });
+
+  it('keeps nothing their AI made of its old words, once it has new ones', async () => {
+    const id = await open();
+    await applied(id);
+    const { stamp } = (await db.postings.get(id)) ?? {};
+    await db.table('reads').bulkPut([
+      { key: 'its', jobId: id, posting: stamp },
+      { key: 'other', jobId: 'other', posting: 'other' },
+    ]);
+    const reads = () => db.table('reads').toCollection().primaryKeys();
+    there.set('71', inApi({ description_html: 'We sail every night.' }));
+    clock += 5 * DAY;
+    await goOver();
+    expect(await reads()).toEqual(['its', 'other']);
+    there.set('71', inApi({ description_html: 'We sail every day.' }));
+    clock += 5 * DAY;
+    await goOver();
+    expect(await reads()).toEqual(['other']);
+  });
+
+  it('goes over the rest where one’s posting can’t be read, and lets that go in time too', async () => {
+    const id = await open();
+    await applied(id);
+    await open('We sail at dawn.', '72');
+    there.set('71', inApi({ description_html: 'We sail every day.' }));
+    parts = () => Promise.reject(new Error('Nothing answers.'));
+    clock += 7 * DAY - 1;
+    await goOver();
+    expect(await db.postings.count()).toBe(2);
+    clock += 1;
+    await goOver();
+    expect(await db.postings.count()).toBe(0);
+    expect((await db.jobs.toArray()).map((job) => job.id)).toEqual([id]);
+  });
+
+  it('goes over the rest where one can’t be let go', async () => {
+    const id = await open();
+    await open('We sail at dawn.', '72');
+    clock += 7 * DAY;
+    vi.spyOn(db.postings, 'delete').mockRejectedValueOnce(new Error('No room.'));
+    await goOver();
+    expect((await db.postings.toArray()).map(({ jobId }) => jobId)).toEqual([id]);
+  });
+
+  it('stays where another source was found to have it, as the ones before it were asked for', async () => {
+    await applied(await open());
+    const second = await open('We sail at dawn.', '72');
+    there.set('71', inApi({ description_html: 'We sail every day.' }));
+    clock += 7 * DAY;
+    meanwhile = () =>
+      new JobsRepository(db).keep({
+        ...{ source: 'remote-ok', sourceId: '7', title: 'Fleet Planner' },
+        ...{ company: 'Harbour Ferries', listing: 'https://remoteok.com/remote-jobs/7' },
+      });
+    await goOver();
+    expect(asked).toHaveLength(1);
+    expect(await db.jobs.get(second)).toMatchObject({ alsoOn: [{ source: 'remote-ok' }] });
+    expect(await db.postings.get(second)).toBeUndefined();
+  });
+
+  it('gives way to its employer’s own posting, found while it was asked for', async () => {
+    const id = await open();
+    await applied(id);
+    there.set('71', inApi({ description_html: 'We sail every day.' }));
+    clock += 5 * DAY;
+    meanwhile = async () => {
+      const own = { source: 'lever', sourceId: 'kelpline/7c1' };
+      const kept = await new JobsRepository(db).keep({
+        ...own,
+        ...{ title: 'Fleet Planner', company: 'Kelpline Ports' },
+        listing: 'https://jobs.lever.co/kelpline/7c1',
+      });
+      await postingKeeper(db, words)(kept, own, [{ markup: 'We sail at noon.' }]);
+    };
+    await goOver();
     expect(await lines(id)).toEqual(['We sail at noon.']);
   });
 
