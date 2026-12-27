@@ -1,7 +1,7 @@
 import type { Field } from '../snapshot/fields';
 import type { ElementIds } from '../snapshot/ids';
 import { seenText } from '../snapshot/text';
-import { announce, locked, setValue } from './basics';
+import { announce, locked, putWords, setValue } from './basics';
 import { clearList, inputOf } from './lists';
 import { isTicked, setTicked, TICKED, ticksOf } from './tick';
 
@@ -159,7 +159,6 @@ export async function empty(field: Field, was: string, ids: ElementIds): Promise
     return { done: false, why: 'not-yet' };
   }
   if (element.value !== was) return { done: false, why: 'changed' };
-  setValue(element, '');
-  announce(element);
+  putWords(element, '');
   return element.value === '' ? { done: true } : { done: false, why: 'not-yet' };
 }
