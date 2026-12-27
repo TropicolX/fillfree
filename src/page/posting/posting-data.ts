@@ -1,3 +1,4 @@
+import { countryOfState } from '../../bank/states';
 import { factsOf, momentOf, payOf, type Facts } from '../../jobs/facts';
 
 /*
@@ -15,7 +16,13 @@ export interface PostingData {
   company: string;
   /** Each place it names, as its address gives it; none as `''`. */
   place: string;
+  /** Those places one by one, however many, each with its country as the address has it, or `''`. */
+  places: { words: string; country: string }[];
+  /** The places a remote one may be done from, where it says, in the same way. */
+  from: PostingData['places'];
   facts: Facts;
+  /** When it says it closes, where it does. */
+  closesAt?: number;
   /** Its description, as markup or as text; none as `''`. */
   description: string;
 }
@@ -70,9 +77,9 @@ const nameOf = (value: unknown): string =>
 /** A country as an address gives it: its name, or a two-letter code read as its name in English. */
 function countryOf(value: unknown): string {
   const said = nameOf(value);
-  if (!/^[A-Z]{2}$/.test(said)) return said;
+  if (!/^[a-z]{2}$/i.test(said)) return said;
   try {
-    return new Intl.DisplayNames(['en'], { type: 'region' }).of(said) ?? said;
+    return new Intl.DisplayNames(['en'], { type: 'region' }).of(said.toUpperCase()) ?? said;
   } catch {
     return said;
   }
@@ -91,21 +98,47 @@ function placeOf(value: unknown): string {
   return parts.length > 0 ? parts.join(', ') : nameOf(value);
 }
 
+/** The places a posting names, each once. */
+function placesIn(posting: Node): PostingData['places'] {
+  const places = listOf(posting['jobLocation']).map((place) => {
+    const address = isNode(place) && isNode(place['address']) ? place['address'] : {};
+    return { words: placeOf(place), country: nameOf(address['addressCountry']) };
+  });
+  return [
+    ...new Map(places.filter(({ words }) => words !== '').map((one) => [one.words, one])).values(),
+  ];
+}
+
+/**
+ * The country a state is in, by its name or its code alone, as it's known to be one here: "CA" is
+ * California, and "Georgia", a country's name too, is left to whoever reads the words.
+ */
+const countryOfItsState = (state: string): string =>
+  countryOfState(state, '+1') ?? countryOfState(state, '+61') ?? '';
+
+/** Where a remote job may be done from, where its posting says: a country, unless it says a state. */
+function fromIn(posting: Node): PostingData['from'] {
+  if (!remote(posting)) return [];
+  return listOf(posting['applicantLocationRequirements'])
+    .map((place) =>
+      isNode(place) && place['@type'] !== undefined && !isA(place, 'Country')
+        ? {
+            words: nameOf(place),
+            country: isA(place, 'State') ? countryOfItsState(nameOf(place)) : '',
+          }
+        : { words: countryOf(place), country: nameOf(place) },
+    )
+    .filter(({ words }) => words !== '');
+}
+
+/** Where a job is that's done from any of these, or that doesn't say. */
+export const remoteFrom = (from: PostingData['from']): string =>
+  from.length > 0 ? `Remote (${from.map(({ words }) => words).join(', ')})` : 'Remote';
+
 /** Each place a posting names, or where a remote one may be done from. */
 function placesOf(posting: Node): string {
-  const places = [
-    ...new Set(
-      listOf(posting['jobLocation'])
-        .map(placeOf)
-        .filter((place) => place !== ''),
-    ),
-  ];
-  if (places.length === 0 && remote(posting)) {
-    const from = listOf(posting['applicantLocationRequirements'])
-      .map(countryOf)
-      .filter((place) => place !== '');
-    return from.length > 0 ? `Remote (${from.join(', ')})` : 'Remote';
-  }
+  const places = placesIn(posting).map(({ words }) => words);
+  if (places.length === 0 && remote(posting)) return remoteFrom(fromIn(posting));
   const named = places.slice(0, MOST_PLACES).join('; ');
   const more = places.length - MOST_PLACES;
   return more > 0 ? `${named}; and ${String(more)} more` : named;
@@ -201,10 +234,14 @@ export function postingIn(scripts: readonly string[]): PostingData | undefined {
     if (!isA(node, 'JobPosting')) continue;
     const title = wordsOf(node['title']);
     if (title === '') continue;
+    const closesAt = momentOf(node['validThrough']);
     return {
       title,
       company: nameOf(whole(listOf(node['hiringOrganization'])[0])),
       place: placesOf(node),
+      places: placesIn(node),
+      from: fromIn(node),
+      ...(closesAt !== undefined && { closesAt }),
       facts: factsOf({
         postedAt: momentOf(node['datePosted']),
         workplace: remote(node) ? 'remote' : undefined,
