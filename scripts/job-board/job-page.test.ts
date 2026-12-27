@@ -86,6 +86,25 @@ describe('the job on a page of an employer’s own site', () => {
     });
   });
 
+  it('is where people may apply from where it’s remote, whichever office it’s under', () => {
+    const remote = {
+      ...POSTING,
+      jobLocationType: 'TELECOMMUTE',
+      applicantLocationRequirements: [{ '@type': 'Country', name: 'Sweden' }, { name: 'DE' }],
+    };
+    expect(jobOnPage(pageOf(remote))?.listed).toMatchObject({
+      workplace: 'remote',
+      place: 'Haarlem, Netherlands',
+      places: ['Remote (Sweden, Germany)'],
+      countries: ['SE', 'DE'],
+    });
+    // Its own office's, where it isn't remote or doesn't say.
+    const { jobLocationType: _, ...inOffice } = remote;
+    expect(jobOnPage(pageOf(inOffice))?.listed.countries).toEqual(['NL']);
+    const { applicantLocationRequirements: __, ...anywhere } = remote;
+    expect(jobOnPage(pageOf(anywhere))?.listed.places).toEqual(['Haarlem, Netherlands']);
+  });
+
   it('gives a posting in plain words a paragraph a line', () => {
     const description = 'Bring ships in.\n\nYou have <5 years &amp; sea legs.\n';
     expect(jobOnPage(pageOf({ ...POSTING, description }))?.listed.posting).toEqual([

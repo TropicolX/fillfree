@@ -1,7 +1,7 @@
 import type { Markup } from '../../src/boards/description';
 import { everyCode, type Listed } from '../../src/boards/listed';
 import { COUNTRY_CODES, countryCodeOf } from '../../src/bank/standing';
-import { postingIn } from '../../src/page/posting/posting-data';
+import { postingIn, remoteFrom } from '../../src/page/posting/posting-data';
 
 /*
  * The job on a page of an employer's own site, from the page's own data: what search engines read a
@@ -46,14 +46,17 @@ function markupOf(description: string): Markup {
 export function jobOnPage(page: string): JobPage | undefined {
   const said = postingIn(dataOn(page));
   if (said === undefined) return undefined;
-  const { title, company, place, places, facts, closesAt, description } = said;
-  const countries = everyCode(places.map(({ country }) => codeOf(country)));
+  const { title, company, place, places, from, facts, closesAt, description } = said;
+  // A remote one is where people may apply from, whichever office it's under.
+  const named = from.length > 0 ? from : places.map(({ country }) => country);
+  const countries = everyCode(named.map(codeOf));
+  const each = from.length > 0 ? [remoteFrom(from)] : places.map(({ words }) => words);
   return {
     company,
     listed: {
       title,
       place,
-      ...(places.length > 0 && { places: places.map(({ words }) => words) }),
+      ...(each.length > 0 && { places: each }),
       ...(countries !== undefined && { countries }),
       ...facts,
       ...(description !== '' && { posting: [markupOf(description)] }),

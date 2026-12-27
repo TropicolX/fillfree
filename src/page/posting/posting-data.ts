@@ -17,6 +17,8 @@ export interface PostingData {
   place: string;
   /** Those places one by one, however many, each with its country as the address has it, or `''`. */
   places: { words: string; country: string }[];
+  /** The places a remote one may be done from, by name, where it says. */
+  from: string[];
   facts: Facts;
   /** When it says it closes, where it does. */
   closesAt?: number;
@@ -106,15 +108,22 @@ function placesIn(posting: Node): PostingData['places'] {
   ];
 }
 
+/** Where a remote job may be done from, by name, where its posting says. */
+const fromIn = (posting: Node): string[] =>
+  remote(posting)
+    ? listOf(posting['applicantLocationRequirements'])
+        .map(countryOf)
+        .filter((place) => place !== '')
+    : [];
+
+/** Where a job is that's done from any of these, or that doesn't say. */
+export const remoteFrom = (from: readonly string[]): string =>
+  from.length > 0 ? `Remote (${from.join(', ')})` : 'Remote';
+
 /** Each place a posting names, or where a remote one may be done from. */
 function placesOf(posting: Node): string {
   const places = placesIn(posting).map(({ words }) => words);
-  if (places.length === 0 && remote(posting)) {
-    const from = listOf(posting['applicantLocationRequirements'])
-      .map(countryOf)
-      .filter((place) => place !== '');
-    return from.length > 0 ? `Remote (${from.join(', ')})` : 'Remote';
-  }
+  if (places.length === 0 && remote(posting)) return remoteFrom(fromIn(posting));
   const named = places.slice(0, MOST_PLACES).join('; ');
   const more = places.length - MOST_PLACES;
   return more > 0 ? `${named}; and ${String(more)} more` : named;
@@ -216,6 +225,7 @@ export function postingIn(scripts: readonly string[]): PostingData | undefined {
       company: nameOf(whole(listOf(node['hiringOrganization'])[0])),
       place: placesOf(node),
       places: placesIn(node),
+      from: fromIn(node),
       ...(closesAt !== undefined && { closesAt }),
       facts: factsOf({
         postedAt: momentOf(node['datePosted']),
