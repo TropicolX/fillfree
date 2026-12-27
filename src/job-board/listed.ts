@@ -2,7 +2,8 @@ import { himalayasPage } from '../boards/himalayas';
 import { newGradPage } from '../boards/new-grad';
 import { pageOf } from '../feed/employer-board';
 import type { PostingAsks } from '../jobs/fit/asks';
-import { boardId, foundOnBoard, type Job, listedKey, LONGEST_WORDS } from '../jobs/job';
+import { boardId, canBeOne, foundOnBoard, type Job, listedKey, LONGEST_WORDS } from '../jobs/job';
+import { companyKey, matchOf } from '../jobs/match';
 import { asksIn, type BoardFile, type FiledJob, jobsIn } from './file';
 import type { BoardEmployer, BoardFacts } from './job';
 import { isLeftOut } from './places';
@@ -81,10 +82,32 @@ function listed(filed: FiledJob): OnBoard {
   };
 }
 
+/**
+ * The board's jobs that they've kept from another source: the ones that would be joined to one kept
+ * (`JobsRepository.join`). None where there are two it could be, as a job shown twice only repeats
+ * it, and one taken for another is hidden.
+ */
+function keptElsewhere(jobs: readonly OnBoard[], kept: readonly Job[]): OnBoard[] {
+  // One with no company is never known as another (`matchOf`), nor is one of the board's not kept.
+  const named = kept.filter(({ match }) => match !== '');
+  const byMatch = Map.groupBy(named, ({ match }) => match);
+  // Working out a title's key for every job on the board would be slow: few are at these companies.
+  const companies = new Set(named.map(({ company }) => companyKey(company)));
+  const same = jobs.flatMap((job) => {
+    if (!companies.has(companyKey(job.company))) return [];
+    const [one, ...more] = (byMatch.get(matchOf(job)) ?? []).filter((each) => canBeOne(each, job));
+    return one === undefined || more.length > 0 ? [] : [{ one, job }];
+  });
+  const once = [...Map.groupBy(same, ({ one }) => one).values()].filter(({ length }) => length < 2);
+  return once.flat().map(({ job }) => job);
+}
+
 /** The board's jobs, beside the ones kept. */
 export interface ListedOnBoard {
   /** Those not kept already, each once: one in two countries is in the file of each. */
   jobs: OnBoard[];
+  /** Those they've kept from another source, and not from the board: in neither list. */
+  elsewhere: OnBoard[];
   /** The kept ones that are listed, those on the board with what it says of them. */
   kept: ListedJob[];
   /**
@@ -110,7 +133,7 @@ export function listedOnBoard(
   /** What the board says of each kept one it has, by its name there. */
   const said = new Map<string, Said>();
   const from = new Map<string, () => PostingAsks | undefined>();
-  const jobs = files.flatMap((file) => {
+  const found = files.flatMap((file) => {
     if (file === undefined) return [];
     const asks = asksIn(file);
     return jobsIn(file).flatMap((filed) => {
@@ -126,10 +149,13 @@ export function listedOnBoard(
     });
   });
   const whole = files.every((file) => file !== undefined);
+  const elsewhere = keptElsewhere(found, kept);
+  const known = new Set(elsewhere);
   const isThere = (job: Job) => job.listed.some((key) => from.has(boardId(key)));
   const unlisted = new Set(whole ? kept.filter((job) => foundOnBoard(job) && !isThere(job)) : []);
   return {
-    jobs,
+    jobs: known.size === 0 ? found : found.filter((job) => !known.has(job)),
+    elsewhere,
     kept: kept.flatMap((job) => {
       if (unlisted.has(job)) return [];
       const facts = job.listed.map((key) => said.get(key)).find((one) => one !== undefined);

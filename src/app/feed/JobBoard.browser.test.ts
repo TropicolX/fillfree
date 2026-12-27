@@ -901,32 +901,51 @@ describe('the job board on the Jobs page', () => {
     await expect.element(page.getByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
   });
 
-  it('opens the one the feed kept, where it’s the same job from another board', async () => {
+  it('opens the one the feed kept since, where it’s the same job from another board', async () => {
     await settings.set('boardPlaces', ['SE']);
-    await kept(2000, { SE: [job('1')] });
-    const mine = await keepSame();
+    await kept(2000, { SE: [job('1', { visa: 'yes' })] });
     postings.set(`${POSTING}1`, POSTED);
-    history.replaceState(null, '', '#/jobs/board%7Clever%7Cnorthwind%2F1');
     show();
+    await expect.element(page.getByText('1 job', { exact: true })).toBeVisible();
+    const mine = await keepSame();
+    location.hash = '#/jobs/board%7Clever%7Cnorthwind%2F1';
 
     await expect.poll(() => location.hash).toBe(`#/jobs/${mine.id}`);
     await expect.element(page.getByText('We sail every night.')).toBeVisible();
     expect(await db.jobs.count()).toBe(1);
     location.hash = '#/jobs';
     await expect.element(page.getByText('1 job', { exact: true })).toBeVisible();
+    // As the board has it still.
+    await expect.element(page.getByText('Sponsors a visa')).toBeInTheDocument();
+  });
+
+  it('opens the one the feed kept that’s listed, where the board has two it could be', async () => {
+    await settings.set('boardPlaces', ['SE']);
+    await kept(2000, { SE: [job('1'), job('2', { title: 'Software Engineer 1' })] });
+    postings.set(`${POSTING}1`, POSTED);
+    const mine = await keepSame();
+    show();
+    await expect.element(page.getByText('3 jobs', { exact: true })).toBeVisible();
+    location.hash = '#/jobs/board%7Clever%7Cnorthwind%2F1';
+
+    await expect.poll(() => location.hash).toBe(`#/jobs/${mine.id}`);
+    await expect.element(page.getByText('We sail every night.')).toBeVisible();
+    location.hash = '#/jobs';
+    await expect.element(page.getByText('2 jobs', { exact: true })).toBeVisible();
   });
 
   it('stays with another opened while that one’s board was asked', async () => {
     await settings.set('boardPlaces', ['SE']);
     await kept(2000, { SE: [job('1'), job('2')] });
-    await keepSame();
     postings.set(`${POSTING}1`, POSTED);
     let answer: (() => void) | undefined;
     held = new Promise((resolve) => {
       answer = resolve;
     });
-    history.replaceState(null, '', '#/jobs/board%7Clever%7Cnorthwind%2F1');
     show();
+    await expect.element(page.getByText('2 jobs', { exact: true })).toBeVisible();
+    await keepSame();
+    location.hash = '#/jobs/board%7Clever%7Cnorthwind%2F1';
     await expect.poll(() => asked).toEqual([`${POSTING}1`]);
 
     const second = '#/jobs/board%7Clever%7Cnorthwind%2F2';
@@ -1502,10 +1521,40 @@ describe('jobBoard', () => {
     const [first] = jobs.map(({ id }) => id);
 
     await kept(3000, { SE: [job('2'), job('3'), job('4')] });
-    expect(await board.newBeside(new Set(jobs.map(({ id }) => id)))).toBe(2);
+    expect(await board.newBeside(jobs)).toBe(2);
     expect(board.asks(first ?? '')).toEqual(job('1').asks);
     await board.read([]);
     expect(board.asks(first ?? '')).toBeUndefined();
+  });
+
+  it('joins the employer’s own listing to one they’ve kept, and has no news of it', async () => {
+    await settings.set('boardPlaces', ['SE']);
+    await kept(2000, { SE: [job('2')] });
+    const mine = await keepSame();
+    const board = boardHere();
+    const { jobs } = await board.read([mine]);
+    expect(jobs.map(({ id }) => id)).toEqual([mine.id, 'board|lever|northwind/2']);
+
+    await kept(3000, { SE: [job('1'), job('2')] });
+    expect(await board.newBeside(jobs)).toBe(0);
+    expect(await db.jobs.get(mine.id)).toEqual(mine);
+    const again = await board.read([mine]);
+    expect(again.jobs.map(({ id }) => id)).toEqual([mine.id, 'board|lever|northwind/2']);
+    const listing = 'https://jobs.lever.co/northwind/1';
+    expect(again.jobs[0]).toMatchObject({ listing, said: { countries: ['SE'] } });
+    expect(await db.jobs.toArray()).toMatchObject([
+      { id: mine.id, listing, alsoOn: [{ source: 'remote-ok' }] },
+    ]);
+  });
+
+  it('lists what it can where one couldn’t be joined', async () => {
+    await settings.set('boardPlaces', ['SE']);
+    await kept(3000, { SE: [job('1'), job('2')] });
+    const mine = await keepSame();
+    vi.spyOn(JobsRepository.prototype, 'join').mockRejectedValueOnce(new Error('No room.'));
+    const { jobs } = await boardHere().read([mine]);
+    expect(jobs.map(({ id }) => id)).toEqual([mine.id, 'board|lever|northwind/2']);
+    expect(jobs[0]?.listing).toBe(mine.listing);
   });
 
   it('opens its files once, and has the fits worked out from them until they change', async () => {
@@ -1521,7 +1570,7 @@ describe('jobBoard', () => {
     expect(board.worked(fitOf)).toBe(worked);
     // What a refresh brought is counted, and not listed yet.
     await kept(3000, { SE: [job('1'), job('2')] });
-    await board.newBeside(new Set());
+    await board.newBeside([]);
     expect(board.worked(fitOf)).toBe(worked);
     await board.read([]);
     const next = board.worked(fitOf);

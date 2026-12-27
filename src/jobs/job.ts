@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { Posting } from '../boards/posting';
 import { Pay, Workplace } from './facts';
-import { matchOf } from './match';
+import { matchOf, placesFit } from './match';
 
 /** An address of a web page: never a script's, a file's or anything else's. */
 const WebAddress = z.url({ protocol: /^https?$/ }).max(2000);
@@ -145,3 +145,12 @@ export type JobInput = Omit<z.input<typeof Job>, 'id' | 'createdAt' | 'updatedAt
 
 /** A listing as a source gives it: a job, less what fillfree finds out for itself. */
 export type Listing = Omit<JobInput, 'application' | 'alsoOn'>;
+
+/**
+ * Whether a kept job and a listing with its company and title (`match`) can be one job: from
+ * another source, as one source's two listings are two jobs, and in a place that can be the same.
+ */
+export const canBeOne = (job: Job, { source, place }: Pick<Listing, 'source' | 'place'>): boolean =>
+  job.alsoOn.length < MOST_LISTINGS &&
+  ![job, ...job.alsoOn].some((each) => each.source === source) &&
+  placesFit(job.place, place ?? '');
