@@ -183,9 +183,21 @@ const isChoice = (control: Element) =>
   (control instanceof HTMLInputElement && ['radio', 'checkbox'].includes(control.type));
 
 /**
- * What the elements a control's `aria-labelledby` names say. A radio button or a box may name its
- * group's question there as well as its own words, as each of Workable's does: then it's its own
- * words, which are what tell it from the others.
+ * Whether an id is of the button a file input is given its file by, whose words say what pressing
+ * does ("Choose file"), and not what's asked. One that says the site reads the file, as "Autofill
+ * from resume" does, tells what the box is for.
+ */
+function isItsButton(control: Element, id: string): boolean {
+  if (!(control instanceof HTMLInputElement) || control.type !== 'file') return false;
+  const words = byIds(control, 'aria-labelledby', [id]).toLowerCase();
+  const root = control.getRootNode() as Document | ShadowRoot;
+  return root.getElementById(id)?.matches(PRESSED) === true && fileAsked(words) !== 'unknown';
+}
+
+/**
+ * What the elements a control's `aria-labelledby` names say. Workable's name more than what tells
+ * the control from others: each radio button its group's question before its own words, and each
+ * file input its button after the question. Those are left out, unless they're all there is.
  */
 function labelledBy(control: Element): string {
   const ids = idsIn(control, 'aria-labelledby');
@@ -194,7 +206,7 @@ function labelledBy(control: Element): string {
     byIds(
       control,
       'aria-labelledby',
-      ids.filter((id) => !its.includes(id)),
+      ids.filter((id) => !its.includes(id) && !isItsButton(control, id)),
     ) || byIds(control, 'aria-labelledby')
   );
 }
