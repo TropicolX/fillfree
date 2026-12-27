@@ -61,6 +61,13 @@ describe('the languages a line of a posting needs', () => {
       'Fluent German (nice to have)',
       'Bilingual English/French — an asset at sea',
       'Fluent German, a strong plus',
+      'Fluent English. German a very-big plus',
+      'Fluent English. German is plus for the night watch',
+      'Fluent English. German would be plus',
+      'Fluent English, German: strong plus',
+      'Fluent English (German: plus)',
+      'Fluent German (plus)',
+      'Fluent English; German and Danish are pluses',
       'Fluent German, not required',
       'Fluent German, a bonus',
       'Fluent German, an advantage',
@@ -85,6 +92,18 @@ describe('the languages a line of a posting needs', () => {
       'Norwegian',
       'Danish',
     ]);
+    // “Plus” as another “and”.
+    expect(asked('Fluent German plus English')).toEqual(['German']);
+    expect(asked('Fluent German, plus experience in sales')).toEqual(['German']);
+    expect(asked('Fluent German at C1 level plus good English skills')).toEqual(['German']);
+    // Past its “and”, a list goes no further than the comma.
+    expect(asked('Fluent in German and English, French is a plus')).toEqual(['German']);
+    expect(asked('Fluent in German and English, Dutch is an advantage')).toEqual(['German']);
+    // A bracket says it of what's named last before it, one or a list, and in its own clause.
+    expect(asked('Fluent German (C1) and French (nice to have)')).toEqual(['German']);
+    expect(asked('Fluent German (required) and French (a plus)')).toEqual(['German']);
+    expect(asked('Fluent German and French (a plus)')).toEqual([]);
+    expect(asked('Fluent German; references (optional)')).toEqual(['German']);
     // A bracket that goes on to something else isn't about the language.
     expect(asked('Fluent German (we offer a relocation bonus and a berth)')).toEqual(['German']);
     expect(asked('Fluent German while French is a plus')).toEqual(['German']);
@@ -123,6 +142,19 @@ describe('the languages a line of a posting needs', () => {
     ];
     expect(askedIn(lines)).toEqual(lines.map((line) => [line]));
     expect(asked('Fluent in languages such as Swedish')).toEqual(['Swedish']);
+    // “Such as” before how well they're spoken is of something else.
+    for (const line of [
+      'Excellent communication skills, including fluent German and English',
+      'Strong skills such as writing. Fluent German and English',
+      'Especially strong communicator, fluent in German and English',
+    ]) {
+      expect([line, ...asked(line)]).toEqual([line, 'German']);
+    }
+    // Two names of one language are no choice, but for one more of any.
+    expect(asked('Fluent in Mandarin/Chinese')).toEqual(['Chinese']);
+    expect(asked('Fluent in Farsi/Persian')).toEqual(['Persian']);
+    expect(asked('Fluent in Tagalog or Filipino')).toEqual(['Filipino']);
+    expect(asked('Fluent in Tagalog or another Asian language')).toEqual([]);
     expect(asked('Fluent in two languages (Swedish and Danish)')).toEqual(['Swedish', 'Danish']);
   });
 });

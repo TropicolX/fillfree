@@ -11,10 +11,14 @@ import { languageNamed, LANGUAGES } from './words';
 const FLUENT =
   /\b(fluen(t|cy)|native|bilingual|proficien(t|cy)|business[- ]level|professional working|speak|speaking|written and spoken|spoken and written)\b/i;
 
+/** "Plus" as what a language is, "a strong plus", and not as another "and": "German plus English". */
+const PLUS = '(?:an? (?:[\\w-]+ )?plus|(?:is|are|be) plus|plus(?=\\s*(?:$|[.,;!)]))|pluses)';
+
 /** What's said of a language someone needn't have. */
 const LIKED = new RegExp(
   `\\b(?:${[
-    'plus|bonus|asset|merit|meritorious|advantage(?:s|ous)?|benefit|beneficial|useful|helpful',
+    PLUS,
+    'bonus|asset|merit|meritorious|advantage(?:s|ous)?|benefit|beneficial|useful|helpful',
     'preferred|preferabl[ey]|preference|ideally|desir(?:ed|able)|appreciated|valued|welcome',
     'optional|(?:nice|good) to have|would be (?:great|good|nice)',
     "(?:not|\\w+n[’']t) (?:\\w+ )?(?:be )?(?:an? )?(?:\\w+ )?(?:required?|requirement|necessary|needed|need|essential|mandatory|must)",
@@ -27,9 +31,13 @@ const NAMED = new RegExp(`\\b(?:${NAMES})\\b`, 'g');
 const ONE = `(?:(?:in|fluent|native) )?(?:${NAMES})\\b`;
 /** What stands for any of them, last in a list: "or another European language". */
 const ANY = '(?:an?|another|any|other|any other|additional)(?: [\\w-]+)? languages?\\b';
+const ANOTHER = new RegExp(ANY);
 const JOINED = '(?:,? (?:and/or|or|and|&) |\\s?/\\s?)';
-/** One, or a list of them: "French, German or Italian", "English/Spanish". */
-const LIST = new RegExp(`${ONE}(?:(?:, |${JOINED})${ONE})*(?:${JOINED}${ANY})?`, 'g');
+/**
+ * One, or a list of them: "French, German or Italian", "English/Spanish". Past its "and", a comma
+ * alone starts something else: "German and English, French is a plus".
+ */
+const LIST = new RegExp(`${ONE}(?:, ${ONE})*(?:${JOINED}${ONE})*(?:${JOINED}${ANY})?`, 'g');
 /** Whether a list has more than commas in it: those alone can be two clauses, "German, French a plus". */
 const isJoined = (list: string): boolean => /[&/]|\b(?:and|or)\b/.test(list);
 /** Words before some names given as examples: any of them will do, or none. */
@@ -40,33 +48,45 @@ const LANGUAGE_IN_BRACKETS = /\blanguages? \([^()]*$/i;
  * Where one clause of a line ends, its lists and what's in its brackets left out: not at a comma or
  * a dash before no more than what it says of the clause, as in "German, a plus".
  */
-const ENDS =
-  /[;!?•|]|\.(?=\s|$)|(?:,|\s[-–—])\s+(?!(?:an? )?(?:\w+ )?(?:plus|asset|bonus|advantage|nice to have|optional|not required)\b)|\s(?:but|while|whereas)\s/g;
+const ENDS = new RegExp(
+  [
+    '[;!?•|]',
+    '\\.(?=\\s|$)',
+    `(?:,|\\s[-–—])\\s+(?!(?:[\\w-]+ )?${PLUS}|(?:an? )?(?:\\w+ )?(?:asset|bonus|advantage|nice to have|optional|not required)\\b)`,
+    '\\s(?:but|while|whereas)\\s',
+  ].join('|'),
+  'g',
+);
 
 const blank = (text: string) => '_'.repeat(text.length);
 
 /** The stretch of a text around a place in it, between the breaks before and after. */
-function clauseAt(text: string, at: number): string {
+function clauseAt(text: string, at: number): { from: number; words: string } {
   let from = 0;
   for (const { index, 0: mark } of text.matchAll(ENDS)) {
-    if (index >= at) return text.slice(from, index);
+    if (index >= at) return { from, words: text.slice(from, index) };
     from = index + mark.length;
   }
-  return text.slice(from);
+  return { from, words: text.slice(from) };
 }
 
-/** Whether one of a list will do: it says "or", or has a slash and English isn't one of them. */
-const anyWillDo = (list: string): boolean =>
-  /\bor\b/.test(list) || (list.includes('/') && !/\bEnglish\b/.test(list));
+/**
+ * Whether one of a list will do: it says "or", or has a slash and English isn't one of them. Two
+ * names of one language are no choice: "Mandarin/Chinese".
+ */
+function anyWillDo(list: string): boolean {
+  const names = new Set((list.match(NAMED) ?? []).map(languageNamed));
+  if (names.size === 1 && !ANOTHER.test(list)) return false;
+  return /\bor\b/.test(list) || (list.includes('/') && !names.has('English'));
+}
+
+/** A text with its lists blank, whose own commas end no clause. */
+const listsBlank = (text: string): string =>
+  text.replace(LIST, (list) => (isJoined(list) ? blank(list) : list));
 
 /** Whether the clause a place is in says it's only liked. */
 const liked = (text: string, at: number): boolean =>
-  LIKED.test(
-    clauseAt(
-      text.replace(LIST, (list) => (isJoined(list) ? blank(list) : list)),
-      at,
-    ),
-  );
+  LIKED.test(clauseAt(listsBlank(text), at).words);
 
 /** Whether a language named at a place in a text is needed, `before` being what leads up to it. */
 function needed(text: string, at: number, before: string): boolean {
@@ -76,7 +96,9 @@ function needed(text: string, at: number, before: string): boolean {
   if (joined && anyWillDo(list)) return false;
   const lead = before + text.slice(0, at);
   const several = (text.match(NAMED)?.length ?? 0) > 1;
-  if (several && SUCH_AS.test(lead)) return false;
+  // Not where how well they're spoken comes between: "strong skills such as fluent German".
+  const examples = SUCH_AS.exec(lead)?.[0];
+  if (several && examples !== undefined && !FLUENT.test(examples)) return false;
   if (several && !joined && LANGUAGE_IN_BRACKETS.test(lead)) return false;
   return !liked(text, at);
 }
@@ -96,7 +118,14 @@ export function languagesSaid(line: string): Said<string>[] {
   if (!FLUENT.test(line)) return [];
   // What's in a bracket is read by itself, and the words around it without it.
   const brackets = [...line.matchAll(/\([^()]*\)/g)];
-  const outside = line.replace(/\([^()]*\)/g, (each) => (saysLiked(each) ? each : blank(each)));
+  const outside = line.replace(/\([^()]*\)/g, blank);
+  // One that says "a plus" says it of what's named last before it, in its own clause.
+  const onlyLiked = brackets.flatMap(({ index, 0: all }) => {
+    if (!saysLiked(all)) return [];
+    const { from } = clauseAt(listsBlank(outside), index);
+    const before = [...outside.slice(0, index).matchAll(LIST)].at(-1);
+    return before === undefined || before.index < from ? [] : [before];
+  });
   const said = new Map<string, Said<string>>();
   for (const { index, 0: name } of line.matchAll(NAMED)) {
     const says = languageNamed(name);
@@ -104,6 +133,8 @@ export function languagesSaid(line: string): Said<string>[] {
   }
   return [...said.values()].filter(({ says, from: at }) => {
     if (says === 'English') return false;
+    if (onlyLiked.some(({ index, 0: list }) => index <= at && at < index + list.length))
+      return false;
     const inside = brackets.find(({ index, 0: all }) => index < at && at < index + all.length);
     if (inside === undefined) return needed(outside, at, '');
     const { index, 0: all } = inside;
