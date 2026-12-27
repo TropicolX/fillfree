@@ -260,6 +260,32 @@ export async function settledRead(
   return last;
 }
 
+/** How many of a form's boxes for a resume or a cover letter have none yet. */
+const toGive = (steps: readonly Step[]): number =>
+  steps.filter((step) => step.by === 'upload').length;
+
+/**
+ * The form as it was left, once as many files as it was given (`given`) show in it that didn't in
+ * the plan `before` them. A site may send a file off as it's put in and draw its box empty until
+ * that's done (Teamtailor does), so a read before then would count the file as still to give. Read
+ * again until each box has its file, for as long as a form is waited on to settle: a site that
+ * never shows one is left as it reads.
+ */
+export async function withFiles(
+  read: () => Promise<Step[]>,
+  { before, left, given }: { before: readonly Step[]; left: Step[]; given: number },
+  { wait, stopped = () => false }: Required<Pick<RunWay, 'wait'>> & Pick<RunWay, 'stopped'>,
+): Promise<Step[]> {
+  let after = left;
+  const taking = () => toGive(after) > toGive(before) - given;
+  for (let waited = 0; taking() && waited < SETTLE_LIMIT; waited += SETTLE_STEP) {
+    if (stopped()) break;
+    await wait(SETTLE_STEP);
+    after = await read();
+  }
+  return after;
+}
+
 /** What a site wrote into a field, and what the field held before: nothing, or a calling code. */
 interface Written {
   words: string;
@@ -466,6 +492,9 @@ export async function runOn(
           read: () => settledRead(page, wait),
           planned,
         });
+  const read = async () => plan(await page.read(), answers);
+  const left = more === undefined ? await read() : plan(more.fields, answers);
+  const given = [attached, letter].filter((file) => file !== undefined && 'name' in file).length;
   return {
     before,
     filled: [...went.filled, ...(more?.filled ?? [])],
@@ -473,6 +502,6 @@ export async function runOn(
     ...(attached === undefined ? {} : { attached }),
     ...(letter === undefined ? {} : { letter }),
     stopped: went.stopped || more?.stopped === true,
-    after: plan(more?.fields ?? (await page.read()), answers),
+    after: await withFiles(read, { before, left, given }, { wait, stopped }),
   };
 }

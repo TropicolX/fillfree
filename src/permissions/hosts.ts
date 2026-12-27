@@ -17,6 +17,14 @@ export const REQUIRED_HOSTS = [
   },
   { pattern: 'https://*.recruitee.com/*', use: 'Recruitee job boards, for the feed and applying' },
   {
+    pattern: 'https://*.teamtailor.com/*',
+    use: 'Teamtailor job boards, for the feed and applying',
+  },
+  {
+    pattern: 'https://*.jobs.personio.de/*',
+    use: 'Personio job boards, for the feed and applying',
+  },
+  {
     pattern: 'https://hacker-news.firebaseio.com/*',
     use: 'Hacker News’ “Who is hiring” and Y Combinator’s jobs, for the feed',
   },
@@ -36,6 +44,7 @@ export const REQUIRED_HOSTS = [
   { pattern: 'https://jobs.lever.co/*', use: 'Applying on Lever' },
   { pattern: 'https://jobs.eu.lever.co/*', use: 'Applying on Lever in the EU' },
   { pattern: 'https://jobs.ashbyhq.com/*', use: 'Applying on Ashby' },
+  { pattern: 'https://*.jobs.personio.com/*', use: 'Applying on Personio' },
   {
     pattern: 'https://www.linkedin.com/*',
     use: 'Easy Apply, Ask AI and saving a job or person, each when you start it',
@@ -58,6 +67,9 @@ export const APPLICATION_PAGES = [
   'https://jobs.ashbyhq.com/*',
   'https://apply.workable.com/*',
   'https://*.recruitee.com/*',
+  'https://*.teamtailor.com/*',
+  'https://*.jobs.personio.de/*',
+  'https://*.jobs.personio.com/*',
   'https://*.myworkdayjobs.com/*',
   'https://*.myworkdaysite.com/*',
 ] as const;
@@ -79,12 +91,15 @@ export const BOARDS_OWN: ReadonlySet<string> = new Set([
   'support',
 ]);
 
+/** Where those boards are: Teamtailor has hosts of its own in North America and Australia. */
+const BOARDS_AT = ['recruitee.com', 'teamtailor.com', 'na.teamtailor.com', 'au.teamtailor.com'];
+
 /**
  * The pages `APPLICATION_PAGES` covers that are never an application, as they're a board's own:
  * fillfree's page reader isn't put there, and the side panel reads nothing there by itself.
  */
-export const NOT_APPLICATIONS = ['', ...[...BOARDS_OWN].map((name) => `${name}.`)].map(
-  (name) => `https://${name}recruitee.com/*`,
+export const NOT_APPLICATIONS = BOARDS_AT.flatMap((board) =>
+  ['', ...[...BOARDS_OWN].map((name) => `${name}.`)].map((name) => `https://${name}${board}/*`),
 );
 
 /** Whether a pattern as they're written here (a host, or `*.` and a domain, with any path) covers a URL. */

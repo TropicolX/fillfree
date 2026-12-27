@@ -20,6 +20,8 @@ const SPEC_HOSTS = [
   'https://api.ashbyhq.com/*',
   'https://apply.workable.com/*',
   'https://*.recruitee.com/*',
+  'https://*.teamtailor.com/*',
+  'https://*.jobs.personio.de/*',
   'https://hacker-news.firebaseio.com/*',
   'https://hn.algolia.com/*',
   'https://remoteok.com/*',
@@ -33,6 +35,7 @@ const SPEC_HOSTS = [
   'https://jobs.lever.co/*',
   'https://jobs.eu.lever.co/*',
   'https://jobs.ashbyhq.com/*',
+  'https://*.jobs.personio.com/*',
   'https://www.linkedin.com/*',
 ];
 
@@ -73,6 +76,7 @@ describe('site access in the manifest', () => {
       expect([address, isApplicationPage(address)]).toEqual([address, true]);
     }
     expect(isApplicationPage('https://myworkdayjobs.com/acme')).toBe(true);
+    expect(isApplicationPage('https://ferries.na.teamtailor.com/jobs/4100-pilot')).toBe(true);
     for (const elsewhere of [
       // Fetched, never read as a page.
       'https://boards-api.greenhouse.io/v1/boards/acme/jobs',
@@ -84,6 +88,12 @@ describe('site access in the manifest', () => {
       'https://recruitee.com/features',
       'https://app.recruitee.com/candidates/4100',
       'https://auth.recruitee.com/login',
+      'https://www.teamtailor.com/pricing',
+      'https://app.teamtailor.com/companies/4100',
+      'https://app.na.teamtailor.com/companies/4100',
+      // Personio's own site and app are beside its employers' boards, not among them.
+      'https://www.personio.de/preise',
+      'https://ferries.personio.de/login',
       // The same host over plain http, which no pattern lists.
       'http://jobs.lever.co/acme',
       'chrome-extension://abcdefghijklmnop/sidepanel.html',

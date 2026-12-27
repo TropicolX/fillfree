@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Harbour Pilot - Practice Studio</title>
+    <!--
+      A stand-in for a posting on an employer's own host at teamtailor.com, written from scratch for
+      fillfree's tests. It has the real page's skeleton: no form at first, but an empty frame that
+      "Apply for this job" draws one in, at the same address; its fields named by labels and by what
+      a browser would fill in them, a phone's country in a button that opens a list, an address in a
+      typeahead, an unseen file input inside the site's own drop area, a box to agree in and a submit
+      input; and below it all, once with the posting and still with the form, a box for whoever works
+      there to sign in with. The employer, the job, the words and the styles are made up. Tests serve
+      it under the real hostname; nothing reaches the real site.
+    -->
+    <style>
+      body {
+        max-width: 640px;
+        margin: 32px auto 120px;
+        padding: 0 16px;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+      }
+      turbo-frame {
+        display: block;
+      }
+      .field {
+        margin: 16px 0;
+      }
+      .field > label {
+        display: block;
+      }
+      input:not([type='file'], [type='checkbox']),
+      textarea,
+      button,
+      [role='textbox'] {
+        box-sizing: border-box;
+        min-height: 44px;
+        padding: 8px 12px;
+        border: 1px solid #55585e;
+        border-radius: 4px;
+        font: inherit;
+      }
+      .drop {
+        position: relative;
+        padding: 32px;
+        border: 1px solid #55585e;
+        text-align: center;
+      }
+      .drop input {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        opacity: 0;
+      }
+      footer {
+        margin-top: 64px;
+      }
+      footer input {
+        position: absolute;
+        opacity: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="main-content" tabindex="-1">
+      <h1>Harbour Pilot</h1>
+      <p>Bring ships in safely, in every weather, with a crew that looks out for each other.</p>
+      <button type="button" id="apply">Apply for this job</button>
+      <turbo-frame id="application_form"></turbo-frame>
+    </main>
+    <footer>
+      <h2>Already working at Practice Studio?</h2>
+      <form action="/auto_join" method="post">
+        <input
+          type="email"
+          name="full_email"
+          aria-label="Email address without domain"
+          autocomplete="off"
+          tabindex="-1"
+          required
+        />
+        <div contenteditable="true" role="textbox" aria-label="Email address without domain"></div>
+        <button type="submit" aria-label="Log in">Log in</button>
+      </form>
+    </footer>
+    <template id="form">
+      <form id="job-application-form" action="/applications" method="post" novalidate>
+        <input type="hidden" name="candidate[referrer]" />
+        <h2>Fill out the form below</h2>
+        <div class="field">
+          <label for="candidate_first_name">First name <span aria-hidden="true">*</span></label>
+          <input
+            id="candidate_first_name"
+            name="candidate[first_name]"
+            type="text"
+            autocomplete="given-name"
+            maxlength="50"
+          />
+        </div>
+        <div class="field">
+          <label for="candidate_last_name">Last name <span aria-hidden="true">*</span></label>
+          <input
+            id="candidate_last_name"
+            name="candidate[last_name]"
+            type="text"
+            autocomplete="family-name"
+            maxlength="50"
+          />
+        </div>
+        <div class="field">
+          <label for="candidate_email">Email <span aria-hidden="true">*</span></label>
+          <input id="candidate_email" name="candidate[email]" type="email" autocomplete="email" />
+        </div>
+        <div class="field">
+          <label for="candidate_phone">Phone</label>
+          <button
+            type="button"
+            aria-label="Selected country"
+            aria-haspopup="dialog"
+            aria-expanded="false"
+          >
+            Norway
+          </button>
+          <input
+            id="candidate_phone"
+            name="candidate[phone]"
+            type="tel"
+            autocomplete="tel"
+            aria-label="Phone number with country code"
+            placeholder="+47 406 12 345"
+          />
+        </div>
+        <div class="field">
+          <label for="candidate_resume_remote_url"
+            >Upload CV <span aria-hidden="true">*</span></label
+          >
+          <div class="drop">
+            <input
+              id="candidate_resume_remote_url"
+              type="file"
+              accept=".doc,.docx,.pptx,.pdf,.pages,.txt,.rtf"
+              aria-label="Drag a file here or upload it, Upload CV"
+              required
+            />
+            <div aria-hidden="true">Drag a file here or upload it</div>
+          </div>
+        </div>
+        <div class="field">
+          <input name="candidate[consent_given]" type="hidden" value="0" />
+          <input
+            id="candidate_consent_given"
+            name="candidate[consent_given]"
+            type="checkbox"
+            value="1"
+          />
+          <label for="candidate_consent_given"
+            >I’ve read the privacy policy, and agree that Practice Studio keeps my details.</label
+          >
+        </div>
+        <input type="submit" name="commit" value="Submit application" />
+      </form>
+    </template>
+    <script>
+      window.practiceStudio = { submissions: 0, state: {} };
+      document.querySelector('#apply').addEventListener('click', ({ currentTarget }) => {
+        currentTarget.hidden = true;
+        document
+          .querySelector('turbo-frame')
+          .append(document.querySelector('#form').content.cloneNode(true));
+      });
+      document.addEventListener('input', ({ target }) => {
+        if (target.closest('#job-application-form') === null) return;
+        const said = target.type === 'checkbox' ? String(target.checked) : target.value;
+        window.practiceStudio.state[target.name || target.id] =
+          target.type === 'file' ? (target.files[0]?.name ?? '') : said;
+      });
+      // A file is sent up at once: an empty input is drawn for the next, and the file's name comes
+      // beside it once it's up.
+      document.addEventListener('change', ({ target }) => {
+        if (target.type !== 'file' || target.files.length === 0) return;
+        const { name } = target.files[0];
+        const drop = target.closest('.drop');
+        const next = target.cloneNode();
+        // A copy holds the files too.
+        next.value = '';
+        target.replaceWith(next);
+        const row = document.createElement('div');
+        row.innerHTML = '<span>Uploading…</span>';
+        drop.after(row);
+        setTimeout(() => {
+          row.innerHTML =
+            '<a href="javascript:void(0);" target="_blank"></a><button type="button" title="Clear selected files">×</button>';
+          row.firstElementChild.textContent = name;
+        }, 1500);
+      });
+      document.addEventListener('submit', (event) => {
+        event.preventDefault();
+        window.practiceStudio.submissions += 1;
+      });
+    </script>
+  </body>
+</html>
