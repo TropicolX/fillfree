@@ -153,6 +153,7 @@ describe('Startup Jobs’ feed', () => {
     expect(at('Remote · $48,000 per year')).toEqual(['', undefined, 'remote', 48000]);
     expect(at('Japan · ¥5,000,000 per year')).toEqual(['Japan', ['JP'], undefined, 5000000]);
     // Its words alone, where it says no place.
+    expect(at('Remote work is not possible')).toEqual(['', undefined, undefined, undefined]);
     expect(at('Come and plan the berths, with us')).toEqual(['', undefined, undefined, undefined]);
   });
 
@@ -160,6 +161,7 @@ describe('Startup Jobs’ feed', () => {
     const odd = [{ link: 'https://kelpline.example/7012345' }, { title: 'Dock Scheduler' }];
     expect(readStartupJobsFeed(feedOf(...odd.map(inFeed), inFeed()))).toHaveLength(1);
     expect(readStartupJobsFeed(feedOf())).toEqual([]);
+    expect(readStartupJobsFeed(feedOf(...odd.map(inFeed)))).toBe(undefined);
     for (const none of ['<html><p>Busy</p></html>', { jobs: [] }, undefined]) {
       expect(readStartupJobsFeed(none)).toBe(undefined);
     }

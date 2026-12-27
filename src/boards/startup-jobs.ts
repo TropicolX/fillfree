@@ -190,7 +190,7 @@ const slugOf = (company: string) =>
  */
 function endOf(words: string): Pick<Listed, 'place' | 'countries' | 'workplace' | 'pay'> {
   const [where = '', salary = ''] = (/\n(.+)$/.exec(words)?.[1] ?? '').split(' · ');
-  const [, remote, place = ''] = /^(Remote)?(?:, )?(.*)$/.exec(where) ?? [];
+  const [, remote, place = ''] = /^(?:(Remote)(?:, |$))?(.*)$/.exec(where) ?? [];
   const country = countryCodeOf(place.split(', ').at(-1) ?? '');
   const pay = startupJobsPay(salary, country);
   return {
@@ -202,13 +202,14 @@ function endOf(words: string): Pick<Listed, 'place' | 'countries' | 'workplace' 
 }
 
 /**
- * The jobs in its feed, none with its posting: nothing where it isn't one. A title there ends with
- * whose job it is: "Dock Scheduler at Kelpline Ports".
+ * The jobs in its feed, none with its posting: nothing where it's in another shape. A title there
+ * ends with whose job it is: "Dock Scheduler at Kelpline Ports".
  */
 export function readStartupJobsFeed(file: unknown): OnStartupJobs[] | undefined {
   const channel = typeof file === 'string' ? allIn(readXml(file), 'channel')[0] : undefined;
   if (channel === undefined) return undefined;
-  return allIn(channel, 'item').flatMap((item) => {
+  const items = allIn(channel, 'item');
+  const jobs = items.flatMap((item) => {
     const job = nameIn(saidIn(item, 'link'));
     const [, title, company] = /^(.+) at (.+)$/.exec(saidIn(item, 'title')) ?? [];
     if (job === undefined || title === undefined || company === undefined) return [];
@@ -220,4 +221,5 @@ export function readStartupJobsFeed(file: unknown): OnStartupJobs[] | undefined 
     };
     return [{ employer: { name: slugOf(company), company }, listed }];
   });
+  return jobs.length === 0 && items.length > 0 ? undefined : jobs;
 }
