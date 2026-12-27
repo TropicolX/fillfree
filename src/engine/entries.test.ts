@@ -834,6 +834,18 @@ describe('a group that names a job or a school already', () => {
     });
   });
 
+  it('says none can be added while one that isn’t theirs is open, only where it’s one at a time', () => {
+    const adding = (fields: Field[], section: string) =>
+      entriesAdded(fields, profile, [{ section, lines: [] }]).job.map(({ title }) => title);
+    const keeper = { value: 'Lighthouse Keeper' };
+
+    expect(
+      adding([field('Title', 'Experience 1', { ...keeper, lines: [] })], 'Experience'),
+    ).toEqual([]);
+    // A form that keeps the fields of each has room for another beside it.
+    expect(adding([field('Job Title', JOB, keeper)], 'Work Experience')).toEqual(['Deckhand']);
+  });
+
   it('takes a number that isn’t a place in a list for what it is, at once', () => {
     const began = performance.now();
     expect(toDo([field('Company', 'Job 948213377')])).toEqual([
