@@ -138,6 +138,7 @@ describe('the job on a page of an employer’s own site', () => {
   it.each([
     ["''", 'Northwind &amp; Sons'],
     ['NWFNWFUS', 'Northwind &amp; Sons'],
+    ['Posted on:04/ 1/2027', 'Northwind &amp; Sons'],
   ])('is of whoever its site is, where its data has %s for a name', (name, site) => {
     const page = pageOf({ ...POSTING, hiringOrganization: { name } });
     const tag = `<meta content="${site}" property="og:site_name">`;

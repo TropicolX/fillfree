@@ -26,8 +26,11 @@ const IS_DATA = /\btype\s*=\s*["']?application\/ld(?:\+|&#x2b;|&#43;)json\b/i;
 const dataOn = (page: string): string[] =>
   [...page.matchAll(SCRIPT)].flatMap(([, tag = '', held = '']) => (IS_DATA.test(tag) ? held : []));
 
-/** A name that says nothing: only marks, or a system's own code for a company ("KLPKLPUS"). */
-const SAYS_NOTHING = /^(?:[^\p{L}\p{N}]+|([A-Z]{3,4})\1[A-Z]{2})$/u;
+/**
+ * A name that says nothing of whose job it is: only marks, a system's own code for a company
+ * ("KLPKLPUS"), or something with a date ("Posting Date: 04/01/2027").
+ */
+const SAYS_NOTHING = /^(?:[^\p{L}\p{N}]+|([A-Z]{3,4})\1[A-Z]{2}|.*\d\/ ?\d{1,2}\/ ?\d{4}.*)$/u;
 /** What a page calls its site, for whoever shares it: `''` where it doesn't. */
 function siteOn(page: string): string {
   const tags = page.match(/<meta\b[^<>]*>/gi) ?? [];
