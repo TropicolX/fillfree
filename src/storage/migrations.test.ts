@@ -478,6 +478,7 @@ describe('AppDb', () => {
       { id: 'away', title },
       { id: 'feed', address: `${page}6`, title: `${title} Ltd`, jobId: 'job-1' },
       { id: 'filled', address: `${page}7`, title, jobId: 'job-1' },
+      { id: 'elsewhere', address: 'https://harbour.example/pilot', title: 'Harbour Pilot' },
     ];
     await v27.table('jobs').put({ id: 'job-1', title: `${title} Ltd` });
     await v27.table('records').bulkPut(kept.map((each) => ({ ...each, updatedAt: 1 })));
@@ -496,6 +497,8 @@ describe('AppDb', () => {
     // Saved from the feed, under its job's own title, until its page's took its place.
     expect(named['feed']).toEqual({ ...kept[6], updatedAt: 1 });
     expect(named['filled']).toMatchObject(job);
+    // Where the title says no company, it has none, not an empty one.
+    expect(named['elsewhere']).toStrictEqual({ ...kept[8], updatedAt: 1 });
     for (const id of ['hand', 'sheet', 'away']) {
       expect(named[id]?.title, id).toBe(title);
       expect(named[id]?.company, id).toBeUndefined();
@@ -517,6 +520,19 @@ describe('AppDb', () => {
         address: 'https://practice-studio.teamtailor.com/jobs/4417702-harbour-pilot',
         title: 'Harbour Pilot - Night - Application',
       },
+      // In Greek, the page's title was cut in two at the wrong dash.
+      {
+        id: 'in the company',
+        address: `${page}5/apply/`,
+        title: 'SG - Harbour Pilot',
+        company: 'Practice Studio - Αίτηση',
+      },
+      {
+        id: 'for the job',
+        address: `${page}6/apply/`,
+        title: 'Αίτηση',
+        company: 'Πλοηγός - Practice Studio',
+      },
     ];
     await v29.table('records').bulkPut(kept.map((each) => ({ ...each, updatedAt: 1 })));
     v29.close();
@@ -530,6 +546,8 @@ describe('AppDb', () => {
     const job = { title: 'SG - Harbour Pilot', company: 'Practice Studio' };
     expect(named['form']).toEqual({ ...kept[0], ...job, updatedAt: 1 });
     expect(named['known']).toMatchObject({ title: job.title, company: 'Practice Studio Ltd' });
+    expect(named['in the company']).toMatchObject(job);
+    expect(named['for the job']).toMatchObject({ title: 'Πλοηγός', company: 'Practice Studio' });
     for (const [at, id] of [
       [2, 'right'],
       [3, 'hand'],

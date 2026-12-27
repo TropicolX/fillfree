@@ -17,13 +17,14 @@ export interface Migration {
 }
 
 /**
- * Names each application kept from its page by its job and company, as its page's title has them,
- * where `wrong` says its title is a page's. Not one they added or imported, which has the title
- * they gave it, nor one saved from the feed, which has its job's own.
+ * Names each application kept from its page by its job and company, as its page's title has them:
+ * the one `pageTitle` finds in what was kept, or none where that's right already. A company it has
+ * stays, unless that's a part of the page's title too. Not one they added or imported, which has
+ * the title they gave it, nor one saved from the feed, which has its job's own.
  */
 async function nameByJob(
   tx: Transaction,
-  wrong: (title: string, address: string) => boolean,
+  pageTitle: (title: string, address: string, company: string) => string | undefined,
 ): Promise<void> {
   const jobs = new Map<unknown, unknown>();
   await tx.table('jobs').each((job: { id: unknown; title: unknown }) => {
@@ -41,14 +42,17 @@ async function nameByJob(
         byHand?: unknown;
         imported?: unknown;
       }) => {
-        const { address, title } = record;
+        const { address, title, company } = record;
         if (typeof address !== 'string' || typeof title !== 'string') return;
         if (record.byHand !== undefined || record.imported !== undefined) return;
         if (record.jobId !== undefined && jobs.get(record.jobId) === title) return;
-        if (!wrong(title, address)) return;
-        const named = jobOfTitle(title, address);
+        const page = pageTitle(title, address, typeof company === 'string' ? company : '');
+        if (page === undefined) return;
+        const named = jobOfTitle(page, address);
         record.title = named.title;
-        if (named.company !== undefined) record.company ??= named.company;
+        if (named.company !== undefined && (company === undefined || page !== title)) {
+          record.company = named.company;
+        }
       },
     );
 }
@@ -250,20 +254,24 @@ export const MIGRATIONS: readonly Migration[] = [
     // "Job Application for Harbour Pilot at Practice Studio", and no company.
     version: 28,
     stores: {},
-    upgrade: (tx) => nameByJob(tx, () => true),
+    upgrade: (tx) => nameByJob(tx, (title) => title),
   },
   // The job board's files for the places the person chose (SPEC 4.3b), and their index, by name.
   { version: 29, stores: { board: 'name' } },
   {
     // Those kept from a form on Workable had its page's whole title too, "Harbour Pilot - Practice
-    // Studio - Application". Only those, as a name that's right already can have a dash of its own.
+    // Studio - Application", or had it cut in two at the wrong dash, which a form in Greek did: its
+    // last word went with the company, or was taken for the job. Only those, as a name that's right
+    // already can have a dash of its own.
     version: 30,
     stores: {},
     upgrade: (tx) =>
-      nameByJob(
-        tx,
-        (title, address) =>
-          postingAt(address)?.board === 'workable' && WORKABLE_FORM.test(title.trim()),
+      nameByJob(tx, (title, address, company) =>
+        postingAt(address)?.board === 'workable'
+          ? [title, `${title} - ${company}`, `${company} - ${title}`].find((whole) =>
+              WORKABLE_FORM.test(whole.trim()),
+            )
+          : undefined,
       ),
   },
 ];
