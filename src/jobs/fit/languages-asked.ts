@@ -29,9 +29,16 @@ const WANTED = '(?:preferred|desired|desirable)';
 /** What's said of something liked, after its verb: "a plus", "highly valued", "nice". */
 const SAID_LIKED = `(?:(?:an?|of) (?:[\\w-]+ )?${THING}|(?:[\\w-]+ )?(?:${GOOD}|${WANTED}|optional|nice|great|good|required))\\b`;
 /** The same of one thing alone: "is a plus", "would be nice". */
-const IS_LIKED = `(?:is|would be|will be) ${SAID_LIKED}`;
-/** A word before it says how well a language is spoken, in the same part of a sentence. */
-const AFTER_FLUENT = '(?<=\\b(?:[Ff]luen(?:t|cy)|[Nn]ative|[Ss]peak(?:ing)?)\\b[^.;,]*)';
+const IS_LIKED = `(?:is|would be|will be|can be)(?: (?:considered|seen as|regarded as))? ${SAID_LIKED}`;
+/**
+ * Someone is said to speak a language before it, in the same part of a sentence: "fluent German".
+ * Not where speaking it is the thing itself: "fluency in German", "the ability to speak German".
+ */
+const AFTER_FLUENT = `(?<=\\b(?:${[
+  '(?<!\\b[Bb]eing )(?:[Ff]luent|[Pp]roficient)',
+  '[Nn]ative',
+  '(?<!\\b(?:[Aa]bility|[Bb]eing able) to )[Ss]peak',
+].join('|')})\\b[^.;,]*)`;
 
 /** What's said of a language someone needn't have. */
 const LIKED = new RegExp(
@@ -128,9 +135,16 @@ function anyWillDo(list: string): boolean {
   return /\bor\b/.test(list) || (list.includes('/') && !names.has('English'));
 }
 
-/** A text with its lists blank, whose own commas end no clause. */
+/** The start of a sentence, or of one part of it. */
+const STARTS = /(?:^|[.;!?•|]\s)\s*$/;
+/**
+ * A text with its lists blank, whose own commas end no clause: those with an "and" in them, and one
+ * that a sentence starts with, "Spanish, French a plus", as nothing is said before its first name.
+ */
 const listsBlank = (text: string): string =>
-  text.replace(LIST, (list) => (isJoined(list) ? blank(list) : list));
+  text.replace(LIST, (list, at: number) =>
+    isJoined(list) || STARTS.test(text.slice(0, at)) ? blank(list) : list,
+  );
 
 /** Whether the clause a place is in says it's only liked. */
 const liked = (text: string, at: number): boolean =>

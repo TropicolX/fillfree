@@ -71,6 +71,17 @@ describe('the languages a line of a posting needs', () => {
       'Fluent German welcome',
       'Fluent English. German and French is a plus',
       'Fluent English. German and other languages will be beneficial',
+      // Where speaking them is itself what's liked.
+      'Fluency in German and English is a plus',
+      'Fluency in German and French is preferred',
+      'Ability to speak German and French is a plus',
+      'Being able to speak German and French is a plus',
+      'Speaking German and French is a plus',
+      'Being fluent in German and English is preferred',
+      // A list a sentence starts with, with commas alone.
+      'Fluent in English. German, French, Danish a plus',
+      'Fluent in English; German, French preferred',
+      'Fluent in English; German, French are a plus',
       'Fluent English, with a preference for German',
       'Fluent German (nice to have)',
       'Bilingual English/French — an asset at sea',
@@ -235,6 +246,7 @@ describe('the languages a line of a posting needs', () => {
       ...['fluent German', 'fluent in German', 'you speak fluent German', 'fluent German (C1)'],
       ...['fluent German is required', 'fluent German required', 'fluent German is a must'],
       ...['fluent German and English', 'fluent German (C1) and English (C1)'],
+      ...['proficient in German', 'proficient in German and fluent in English'],
     ];
     const alone = [
       ...[
@@ -246,7 +258,8 @@ describe('the languages a line of a posting needs', () => {
       ...['French is nice to have', 'French is not required', 'French is welcome'],
       ...['French would be an asset', 'French would be nice', 'other languages are a plus'],
       ...['knowledge of French is an advantage', 'experience at sea would be an advantage'],
-      ...['any other European language is a plus'],
+      ...['any other European language is a plus', 'French is considered an advantage'],
+      ...['French can be an advantage', 'French will be seen as a plus'],
     ];
     // With no verb of its own, one after a bare “and” could be said of both: “German and French a
     // plus”. And one that opens with “ideally” can go on to all that follows.
