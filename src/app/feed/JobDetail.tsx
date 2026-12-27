@@ -5,6 +5,7 @@ import { Failure } from '../../errors/Failure';
 import { asksOf } from '../../jobs/fit/asks';
 import { STRONG_FIT } from '../../jobs/fit/fit';
 import { marksIn } from '../../jobs/fit/marks';
+import { onlyGoesOn } from '../../boards/new-grad';
 import { whereToApply } from '../../jobs/employer-page';
 import type { ListedJob } from '../../job-board/listed';
 import type { Job } from '../../jobs/job';
@@ -57,6 +58,10 @@ const factsOf = ({ pay, postedAt, said }: ListedJob, readAt: number) =>
   [pay && payWords(pay), postedAt !== undefined && postedWords(postedAt, readAt), movingWords(said)]
     .filter(Boolean)
     .join(DOT);
+
+/** Where the rest of a job is that its list gives only the title of. */
+const restIsOn = ({ company }: Job) =>
+  company === '' ? 'its employer’s page' : `its page at ${company}`;
 
 export function JobDetail({
   job,
@@ -210,12 +215,21 @@ export function JobDetail({
   // What Apply does, where it opens a form, until they've applied from fillfree once: the others
   // say what they do. Nothing about sending, as the panel's "Apply with my AI" may send it in
   // "Submit for me", and its own caption says what it does in their mode.
+  // One of the New Grad list's links goes on to a page that may not have the form on it.
+  const applyAt = job === 'gone' ? undefined : whereToApply(job);
+  const opensForm = applyAt !== undefined && !onlyGoesOn(applyAt);
   const hint =
-    job !== 'gone' && learned === false && sent === undefined && whereToApply(job) !== undefined
+    learned === false && sent === undefined && opensForm
       ? 'Apply opens its form in a new tab. Press fillfree’s icon there to fill it in.'
       : undefined;
+  // On the New Grad list alone, which has no postings, with or without a resume to measure.
+  const noneThere = applyAt !== undefined && onlyGoesOn(applyAt) && parts?.length === 0;
   const fitPart =
-    job === 'gone' ? null : fit === undefined ? (
+    job === 'gone' ? null : noneThere ? (
+      <p className={styles['fitWords']}>
+        {`The list it’s on gives only the title, so there’s no fit to work out. The rest is on ${restIsOn(job)}.`}
+      </p>
+    ) : fit === undefined ? (
       <div className={styles['fitState']}>
         <p className={styles['fitWords']}>Add your resume to see how each job fits you.</p>
         <ButtonLink variant="link" href={resumeVisit}>

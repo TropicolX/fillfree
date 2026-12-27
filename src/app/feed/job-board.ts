@@ -224,6 +224,11 @@ export function jobBoard(
     async open(job) {
       const kept = await jobs.keepFromBoard(job);
       const posting = postingAt(job.listing);
+      // The New Grad list has no postings: only another source of the same job may have given one.
+      if (job.source === 'new-grad') {
+        const none = { jobId: kept.id, from: job.source, stamp: '', parts: [] };
+        return { id: kept.id, posting: (await db.postings.get(kept.id)) ?? none };
+      }
       if (job.source === 'himalayas') {
         await keepPosting(kept, job, { fetch: () => himalayasMarkup(job.listing, send) });
       } else if (posting !== undefined) {

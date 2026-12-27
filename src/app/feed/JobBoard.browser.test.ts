@@ -671,6 +671,51 @@ describe('the job board on the Jobs page', () => {
     await expect.element(page.getByRole('button', { name: /queue/ })).not.toBeInTheDocument();
   });
 
+  it('opens one on the New Grad list with the way to its employer’s page, and no posting or fit', async () => {
+    await settings.set('boardPlaces', ['US']);
+    employer = { board: 'new-grad', name: 'northwind', company: 'Northwind Freight' };
+    const { asks: _, ...alone } = job('1', { title: 'Software Engineer', countries: ['US'] });
+    // Its name in the list's own links, and nothing of what it asks.
+    await kept(2000, { US: [{ ...alone, job: '4k2' }] });
+    show();
+    await expect.element(row(0)).toMatchTextContent(/via the New Grad list/);
+    const apply = page.getByRole('link', { name: 'Apply: Software Engineer' });
+    await expect.element(apply).toHaveAttribute('href', 'https://go.vansh.nyc/4k2');
+    await open('Software Engineer');
+
+    await expect
+      .element(
+        page.getByText(
+          'The list it’s on gives only the title, so there’s no fit to work out. The rest is on its page at Northwind Freight.',
+        ),
+      )
+      .toBeVisible();
+    expect(asked).toEqual([]);
+    await expect.element(apply).toHaveAttribute('href', 'https://go.vansh.nyc/4k2');
+    await expect
+      .element(page.getByRole('link', { name: 'the New Grad list' }))
+      .toHaveAttribute('href', 'https://github.com/vanshb03/New-Grad-2027');
+    await expect.element(page.getByText(/opens its form/)).not.toBeInTheDocument();
+    await expect.element(page.getByRole('button', { name: /queue/ })).not.toBeInTheDocument();
+  });
+
+  it('shows the posting another source gave of one on the New Grad list, with its fit', async () => {
+    await settings.set('boardPlaces', ['US']);
+    employer = { board: 'new-grad', name: 'northwind', company: 'Northwind Freight' };
+    const { asks: _, ...alone } = job('1', { title: 'Software Engineer', countries: ['US'] });
+    await kept(2000, { US: [{ ...alone, job: '4k2' }] });
+    const { id: jobId } = await keepFirst();
+    await db.postings.put({ jobId, from: 'remote-ok|9', stamp: '0'.repeat(64), parts: PARTS });
+    show();
+    await open('Software Engineer');
+
+    await expect.element(page.getByText('Tidal modelling').first()).toBeVisible();
+    await expect.element(page.getByText(/gives only the title/)).not.toBeInTheDocument();
+    await expect
+      .element(page.getByText('Everything it asks for is in your profile.'))
+      .toBeVisible();
+  });
+
   it('says its fit while its posting is asked for, and asks again where it can’t be had', async () => {
     await settings.set('boardPlaces', ['SE']);
     await kept(2000, { SE: [job('1')] });

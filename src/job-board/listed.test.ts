@@ -132,6 +132,17 @@ describe('the board’s jobs on the Jobs page', () => {
     });
   });
 
+  it('go on to their employer’s page where they’re from the New Grad list, by its link', () => {
+    const employer = { board: 'new-grad' as const, name: 'harbour', company: 'Harbour' };
+    expect(listedOnBoard([fileOf([job('4k2')], employer)], []).jobs).toMatchObject([
+      {
+        id: 'board|new-grad|harbour/4k2',
+        source: 'new-grad',
+        listing: 'https://go.vansh.nyc/4k2',
+      },
+    ]);
+  });
+
   it('have their page on Himalayas where they’re from there, by its own link', () => {
     const employer = { board: 'himalayas' as const, name: 'harbour', company: 'Harbour' };
     expect(listedOnBoard([fileOf([job('route-engineer')], employer)], []).jobs).toMatchObject([

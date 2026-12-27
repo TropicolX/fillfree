@@ -145,6 +145,16 @@ const IN_A_YEAR: Readonly<Record<Pay['per'], number>> = {
 /** Pay as a year's, the top of its range where it has one. */
 export const yearly = ({ min, max, per }: Pay): number => (max ?? min ?? 0) * IN_A_YEAR[per];
 
+/** A rank or an internship, which a list of new graduates' jobs has a few of. */
+const NOT_A_GRADUATE: ReadonlySet<Level> = new Set(['intern', 'senior', 'lead', 'director']);
+
+/** A job's level. One on the New Grad list is a new graduate's, whatever else its title says. */
+function levelIn(job: ListedJob): Level {
+  const level = levelOf(job.title, job.said?.years);
+  const isOnTheList = [job, ...job.alsoOn].some(({ source }) => source === 'new-grad');
+  return isOnTheList && !NOT_A_GRADUATE.has(level) ? 'graduate' : level;
+}
+
 /** What the search reads of a job, worked out once a job: the list follows every key pressed. */
 interface Read {
   role: string[];
@@ -167,7 +177,7 @@ function readOf(job: ListedJob): Read {
     place: wordsOf(job.place),
     working,
     remote: working === 'remote' || job.said?.remote === true,
-    level: levelOf(job.title, job.said?.years),
+    level: levelIn(job),
   };
   read.set(job, made);
   return made;

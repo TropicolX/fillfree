@@ -37,6 +37,10 @@ and the Netherlands’ is published by the Immigration and Naturalisation Servic
 Some of the remote jobs on the job board are from [Himalayas](https://himalayas.app/), each applied to
 by its own link there.
 
+Some of the new graduates’ jobs on the job board are from the
+[New Grad 2027 list](https://github.com/vanshb03/New-Grad-2027), copyright (c) 2025 Vansh Bataviya,
+under the [MIT License](https://github.com/vanshb03/New-Grad-2027/blob/dev/LICENSE.txt).
+
 Which country a town or a region is in, on the job board, is from
 [GeoNames](https://www.geonames.org/), licensed under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Only the names that mean one country are

@@ -262,4 +262,19 @@ describe('where a job is applied to, without looking anything up', () => {
     expect(whereToApply(job({}))).toBeUndefined();
     expect(whereToApply(job({ application: { state: 'missing', at: 1 } }))).toBeUndefined();
   });
+
+  it('is by the New Grad list’s link, wherever else the job was found', () => {
+    const goesOn = 'https://go.vansh.nyc/4k2';
+    const onTheList = listing({ source: 'new-grad', sourceId: '4k2', listing: goesOn });
+    expect(whereToApply(job(onTheList))).toBe(goesOn);
+    expect(whereToApply(job({ alsoOn: [onTheList] }))).toBe(goesOn);
+    expect(
+      whereToApply(job({ alsoOn: [onTheList], application: { state: 'missing', at: 1 } })),
+    ).toBe(goesOn);
+    // The employer's own board comes first, and a board that asks for its own link keeps it.
+    expect(
+      whereToApply(job({ listing: 'https://jobs.lever.co/northwind/b2', alsoOn: [onTheList] })),
+    ).toBe('https://jobs.lever.co/northwind/b2/apply');
+    expect(whereToApply(job({ source: 'himalayas', alsoOn: [onTheList] }))).toBeUndefined();
+  });
 });

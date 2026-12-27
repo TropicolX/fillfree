@@ -16,6 +16,7 @@ const NAMES: Readonly<Record<string, string>> = {
   'hn-who-is-hiring': 'Hacker News',
   'remote-ok': 'Remote OK',
   himalayas: 'Himalayas',
+  'new-grad': 'New Grad list',
 };
 
 /** A source's name to show, or its `id` for one fillfree no longer reads. */
@@ -45,6 +46,7 @@ export const listedName = ({ source, listing }: { source: string; listing: strin
 const SAID_AS: Readonly<Record<string, string>> = {
   'remote-ok': 'Remote OK (job board)',
   himalayas: 'Himalayas (job board)',
+  'new-grad': 'the New Grad list',
 };
 
 /**
