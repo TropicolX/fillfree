@@ -53,27 +53,16 @@ const WEIGHT: Record<Kind, number> = { asks: 2, role: 1, bonus: 0.5, other: 0 };
 /** Headings over what a posting asks for, as they're written folded ("You'll bring" too). */
 const ASKS =
   /\b(requirements?|qualifications?|what you('?ll| will)? (need|bring|have)|you (have|bring|are|might|should|will need)|who you are|about you|your (expertise|experience|background|profile|skills)|we('?d| would) love|looking for|ideal candidate|must haves?|minimum|basic|skills|what it takes|to be successful|competenc)/;
-/** What headings call what a posting would like but doesn't need, and what it does need. */
+/** What headings call what a posting would like but doesn't need. */
 const LIKED =
   'nice[ -]to[ -]haves?|bonus|preferred|pluses|plus|desirable|good to have|extra credit|ideally';
-const NEEDED =
-  "required|minimum|basic|essential|mandatory|must[ -]haves?|requirements?|you(?:'ll| will)? need";
 /** Headings over what a posting would like but doesn't need. */
 const BONUS = new RegExp(`\\b(?:${LIKED}|not required)\\b`);
-/** How a heading joins two things: "and", "/", a comma. */
-const JOINED = '\\s*\\(?(?:[,/&+]|\\band\\b|\\bor\\b)\\s*';
-/**
- * Headings over both, which join the two: "Required and Preferred Qualifications", "Requirements /
- * nice to haves". Not "Preferred requirements", which are only liked, nor one that says not:
- * "Desirable (not essential)".
- */
-const BOTH = new RegExp(
-  `(?<!\\b(?:${LIKED}) )\\b(?:${NEEDED})(?: [\\w-]+){0,3}${JOINED}(?:[\\w'-]+ ){0,3}(?:${LIKED})\\b` +
-    `|\\b(?:${LIKED})${JOINED}(?:${NEEDED})\\b`,
-);
 /** Headings over what isn't the job: the company, its pay and benefits, its legal notices. */
 const OTHER =
   /\b(about (us|the company|the team)|who we are(?! (looking|seeking|hiring))|our (mission|values|culture|commitment|story)|benefits?|perks?|we offer|take care|compensation|pay|salary|equal|inclusion|belonging|diversity|accommodations?|location|how to apply|interview|privacy|eeo|life at|why (join|work)|disclosure|notices?|referral)\b/;
+/** A heading on pay, whose "basic" and "bonus" are no one's skills. */
+const PAY = /\b(salary|wages?|pay|compensation|commission|incentives?)\b/;
 /** Headings over the company, which some postings put over the job too, as the only one. */
 const COMPANY = /\b(about (us|the company)|who we are)\b/;
 
@@ -126,6 +115,26 @@ export const keyOf = (words: readonly string[]): string =>
     .map(stem)
     .join(' ');
 
+/** A heading's part that opens with a word for needing it, or for only liking it. */
+const NEEDED_PART = /^\W*(?:required|minimum|basic|essential|mandatory|must[ -]haves?)\b/;
+const LIKED_PART = new RegExp(`^\\W*(?:what's |what is |any |some )?(?:${LIKED})\\b`);
+/** What makes a part of a heading no more than liked, wherever it's said in it. */
+const SOFT = new RegExp(`\\b(?:${LIKED}|desired|additional)\\b`);
+
+/**
+ * Whether a heading with a word for liking is over what's needed too, read by the parts it joins:
+ * "Required and Preferred Skills", "Qualifications / nice to haves". What's said first goes for the
+ * rest, so "Preferred skills and qualifications" is only liked, and so is all of one that says not:
+ * "Desirable (not essential)".
+ */
+function isOverBoth(heading: string): boolean {
+  if (/\bnot\b/.test(heading) || PAY.test(heading)) return false;
+  const [first = '', ...rest] = heading.split(/[,/&+]|\band\b|\bor\b/);
+  if (rest.length === 0) return false;
+  if (NEEDED_PART.test(first) || rest.some((part) => NEEDED_PART.test(part))) return true;
+  return ASKS.test(first) && !SOFT.test(first) && rest.some((part) => LIKED_PART.test(part));
+}
+
 /** How a part counts, by the heading nearest its words, and whether it's all the posting has. */
 function kindOf(headings: readonly string[], alone: boolean): Kind {
   const heading = (headings.at(-1) ?? '').replaceAll('’', "'");
@@ -134,9 +143,7 @@ function kindOf(headings: readonly string[], alone: boolean): Kind {
   if (nearest === '') return 'role';
   // A part for one country, as benefits and notices are given country by country.
   if (words.every((word) => placeWords(wordsOf).has(word))) return 'other';
-  if (BONUS.test(nearest)) {
-    return BOTH.test(heading.toLowerCase()) && !/\bnot\b/.test(nearest) ? 'asks' : 'bonus';
-  }
+  if (BONUS.test(nearest)) return isOverBoth(heading.toLowerCase()) ? 'asks' : 'bonus';
   if (OTHER.test(nearest)) return alone && COMPANY.test(nearest) ? 'role' : 'other';
   return ASKS.test(nearest) ? 'asks' : 'role';
 }
