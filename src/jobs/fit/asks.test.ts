@@ -270,6 +270,7 @@ describe('what a posting asks for', () => {
         'Preferred qualifications/requirements',
         'Preferred requirements and nice to haves',
         'Bonus: basic knowledge of tides',
+        'Nice-to-haves',
       ]) {
         expect(under(heading), heading).toEqual(NOTHING);
       }
