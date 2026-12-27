@@ -53,12 +53,24 @@ const WEIGHT: Record<Kind, number> = { asks: 2, role: 1, bonus: 0.5, other: 0 };
 /** Headings over what a posting asks for, as they're written folded ("You'll bring" too). */
 const ASKS =
   /\b(requirements?|qualifications?|what you('?ll| will)? (need|bring|have)|you (have|bring|are|might|should|will need)|who you are|about you|your (expertise|experience|background|profile|skills)|we('?d| would) love|looking for|ideal candidate|must haves?|minimum|basic|skills|what it takes|to be successful|competenc)/;
+/** What headings call what a posting would like but doesn't need, and what it does need. */
+const LIKED =
+  'nice[ -]to[ -]haves?|bonus|preferred|pluses|plus|desirable|good to have|extra credit|ideally';
+const NEEDED =
+  "required|minimum|basic|essential|mandatory|must[ -]haves?|requirements?|you(?:'ll| will)? need";
 /** Headings over what a posting would like but doesn't need. */
-const BONUS =
-  /\b(nice to haves?|bonus|preferred|pluses|plus|not required|desirable|good to have|extra credit|ideally)\b/;
-/** A word for needing it in such a heading, which is over both: "Required and Preferred Skills". */
-const NEEDS_TOO =
-  /\b((?<!not )required|minimum|basic|essential|must[ -]haves?|requirements? (and|or)|you('?ll| will)? need)\b/;
+const BONUS = new RegExp(`\\b(?:${LIKED}|not required)\\b`);
+/**
+ * Headings over both, which join the two: "Required and Preferred Qualifications", "Requirements /
+ * nice to haves". Not "Preferred requirements", which are only liked, nor one that says not:
+ * "Desirable (not essential)".
+ */
+const JOINED = '\\s*\\(?(?:[,/&+]|\\band\\b|\\bor\\b)\\s*';
+const BOTH = new RegExp(
+  `(?<!\\b(?:${LIKED}) )\\b(?:${NEEDED})(?: [\\w-]+){0,3}${JOINED}(?:[\\w'-]+ ){0,3}(?:${LIKED})\\b` +
+    `|\\b(?:${LIKED})${JOINED}(?:${NEEDED})\\b`,
+);
+const SAYS_NOT = /\b(?:not|optional|\w+n't)\b/;
 /** Headings over what isn't the job: the company, its pay and benefits, its legal notices. */
 const OTHER =
   /\b(about (us|the company|the team)|who we are(?! (looking|seeking|hiring))|our (mission|values|culture|commitment|story)|benefits?|perks?|we offer|take care|compensation|pay|salary|equal|inclusion|belonging|diversity|accommodations?|location|how to apply|interview|privacy|eeo|life at|why (join|work)|disclosure|notices?|referral)\b/;
@@ -116,12 +128,15 @@ export const keyOf = (words: readonly string[]): string =>
 
 /** How a part counts, by the heading nearest its words, and whether it's all the posting has. */
 function kindOf(headings: readonly string[], alone: boolean): Kind {
-  const words = wordsOf((headings.at(-1) ?? '').replaceAll('’', "'"));
+  const heading = (headings.at(-1) ?? '').replaceAll('’', "'");
+  const words = wordsOf(heading);
   const nearest = words.join(' ');
   if (nearest === '') return 'role';
   // A part for one country, as benefits and notices are given country by country.
   if (words.every((word) => placeWords(wordsOf).has(word))) return 'other';
-  if (BONUS.test(nearest)) return NEEDS_TOO.test(nearest) ? 'asks' : 'bonus';
+  if (BONUS.test(nearest)) {
+    return BOTH.test(heading.toLowerCase()) && !SAYS_NOT.test(nearest) ? 'asks' : 'bonus';
+  }
   if (OTHER.test(nearest)) return alone && COMPANY.test(nearest) ? 'role' : 'other';
   return ASKS.test(nearest) ? 'asks' : 'role';
 }
