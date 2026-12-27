@@ -342,8 +342,8 @@ function workedHereStep(field: Field, answers: Answers): Step {
  * answers say, with no model call (SPEC 2.3); the never-guessed questions with no saved answer
  * and the assessments are the person's (2.4); open questions and fields the engine can't place
  * are left for the model; the resume and cover letter are uploads; and nothing locked or filled
- * already is touched. `form` is the whole form as it stands, where `fields` isn't: one of its
- * fields, or all of them as if they were empty. A job or a school it names already is known by it.
+ * already is touched. `form` is the form as it stands, for fields planned as if they were empty: a
+ * job or a school it names already is known by that.
  */
 export function plan(
   fields: readonly Field[],

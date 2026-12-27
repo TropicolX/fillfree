@@ -91,8 +91,7 @@ export function opening(
       desk.show({ ...asked, opening: id });
       const choices = (await form.choices?.(id)) ?? [];
       desk.known.set(id, choices);
-      const fields = asked.steps.map(({ field }) => field);
-      const opened = plan([{ ...step.field, options: [...choices] }], answers, fields)[0] ?? step;
+      const opened = plan([{ ...step.field, options: [...choices] }], answers)[0] ?? step;
       // One of its choices, that is: words from the profile were tried in it already.
       if (opened.by === 'code' && !triesList(opened)) {
         await fillNew(

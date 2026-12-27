@@ -450,14 +450,17 @@ describe('a group that names a job or a school already', () => {
       'Work Experience 1 / From: person (missing)',
     ]);
     const school = field('School', SCHOOL, { value: 'Harbour Academy' });
-    // A degree of no level that's known, and a state that reads as one, tell nothing either.
+    // Nor does a degree of no level that's known, or a state that reads as one.
+    expect(dated(school, field('Degree', SCHOOL, { value: 'BSc' }))).toEqual([
+      'Education 1 / From: code: 2011',
+    ]);
     expect(
-      dated(
-        school,
-        field('Degree', SCHOOL, { value: 'BSc' }),
+      toDo([
+        field('School', SCHOOL, { value: 'Example Maritime Academy' }),
         field('State', SCHOOL, { value: 'MA' }),
-      ),
-    ).toEqual(['Education 1 / From: code: 2011']);
+        field('Degree', SCHOOL),
+      ]),
+    ).toEqual(['Education 1 / Degree: code: BSc']);
   });
 
   it('leaves for an “Add” the entries no group is, and as many as it did for a group it can’t place', () => {

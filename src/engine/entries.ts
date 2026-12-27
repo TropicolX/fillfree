@@ -215,9 +215,9 @@ function placed<T>(
   const at = new Map<number, number>();
   const left = new Map(entries.entries());
   const others: number[] = [];
-  const naming = [...groups.keys()]
-    .filter((number) => entries.some((entry) => said(number, entry).length > 0))
-    .toSorted((one, other) => one - other);
+  const naming = [...groups.keys()].filter((number) =>
+    entries.some((entry) => said(number, entry).length > 0),
+  );
   for (const number of naming) {
     const could = [...left].flatMap(([index, entry]) => {
       const all = said(number, entry);
