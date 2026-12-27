@@ -6,6 +6,9 @@ import { emptied, withStill } from './start';
 /** The most an undo takes in all, however many fields it empties, so long as the page keeps up. */
 const MOST = 1200;
 
+/** A file's name as a page draws it, with each run of spaces as one. */
+const spaced = (name: string) => name.replace(/\s+/g, ' ').trim();
+
 /**
  * Takes out of the page what the runs on this visit put in (SPEC 5's trust item, "can stop or
  * undo it"), the last first, each only where its field still holds exactly that: a field the
@@ -38,7 +41,9 @@ export const undoing = (desk: Desk, pace: () => number) =>
     const stillTaken = (name: string, at: string) => {
       const step = before.steps.find(
         ({ field: { kind, value } }) =>
-          kind === 'file' && Array.isArray(value) && value.includes(name),
+          kind === 'file' &&
+          Array.isArray(value) &&
+          value.some((each) => spaced(each) === spaced(name)),
       );
       stuck.unshift({ id: at, asked: step === undefined ? name : askedBy(step.field) });
       if (step !== undefined) holding.unshift(step.field.id);

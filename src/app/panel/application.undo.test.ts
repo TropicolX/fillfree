@@ -236,7 +236,8 @@ describe('undoing a fill from the side panel', () => {
   });
 
   describe('with a file the site took out of its input', () => {
-    const NAME = 'linnea-haverkamp.pdf';
+    // Two spaces, which the page's own list draws as one.
+    const NAME = 'linnea  haverkamp.pdf';
     const RESUME = { name: NAME, type: 'application/pdf', data: 'AAAA' };
 
     /** The panel once a run attached the resume, whose box the site then swapped for `after`. */
@@ -265,7 +266,7 @@ describe('undoing a fill from the side panel', () => {
     it('says it’s still in, by the question of the box that lists it now', async () => {
       const seen = await swapped([
         field('e6', 'Cover letter', { kind: 'file', value: [] }),
-        field('e7', 'Resume', { kind: 'file', value: [NAME] }),
+        field('e7', 'Resume', { kind: 'file', value: ['linnea haverkamp.pdf'] }),
       ]);
 
       expect(seen).toMatchObject({ undone: [{ id: 'e9', asked: 'Resume' }], emptied: 1 });
