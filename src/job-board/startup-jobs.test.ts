@@ -233,7 +233,13 @@ describe('Startup Jobs with a key', () => {
     expect(await found()).toStrictEqual({ 1: undefined, 2: undefined, 3: undefined });
     // Eight hours from when it began, as that's how old its first page is.
     expect(await readAfter(7 * HOUR)).toEqual([]);
+    put('SE', [one(1)], [one(2)], [one(4)]);
+    pages.set('SE after 2', 503);
     expect(await readAfter(40 * 60_000)).toHaveLength(3);
+    put('SE', [one(1)], [one(2)], [one(4)]);
+    // One that's new since the first reading is news, though this one was cut short.
+    expect(await readAfter(20 * 60_000)).toEqual(['SE after 2']);
+    expect(await found()).toStrictEqual({ 1: undefined, 2: undefined, 4: clock });
   });
 
   it('keeps what it had read, however often it’s cut short', async () => {
@@ -260,6 +266,8 @@ describe('Startup Jobs with a key', () => {
       await db.startupJobs.clear();
       await db.board.clear();
       const { put, pages, readAfter } = startupJobs('sj_harbour');
+      // The feed's read where the key's refused, and none of it says how far its API was read.
+      pages.set('feed', feedOf(inFeed({ title: 'Cook at Kelpline' })));
       put('SE', [one(1)], [one(2)]);
       await readAfter();
       put('SE', [one(4)], [one(3)], [one(1)]);

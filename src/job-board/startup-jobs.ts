@@ -233,9 +233,9 @@ export function startupJobsReader({
    */
   async function readPlace(place: string, withKey: string): Promise<'on' | 'refused' | 'stop'> {
     const { wholeAt, under } = mine.read[place] ?? {};
+    if (now() - (wholeAt ?? 0) < EVERY) return 'on';
     // One left for a day begins again: what's come since would be before where it got to.
     const left = under !== undefined && now() - under.since < A_DAY ? under : undefined;
-    if (left === undefined && now() - (wholeAt ?? 0) < EVERY) return 'on';
     const { since } = left ?? { since: now() };
     const got = (progress: Progress) => ({ ...mine.read, [place]: progress });
     let next = left?.next;
