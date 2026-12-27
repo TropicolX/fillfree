@@ -1,3 +1,4 @@
+import { gunzipSync } from 'node:zlib';
 import { heldIn } from '../../src/boards/lookup';
 
 /*
@@ -7,16 +8,17 @@ import { heldIn } from '../../src/boards/lookup';
  * is told from a board that didn't answer, since only the first has no jobs to show.
  */
 
-/** What came of asking a board: a list's data, a page's HTML, or where an address leads. */
+/** What came of asking: a list's data, a page's or a file's text, or where an address leads. */
 export type Answer =
-  | { kind: 'answered'; data: unknown }
+  /** `from` is the address a file came from, where asking for it led to another. */
+  | { kind: 'answered'; data: unknown; from?: string }
   /** The board has no such employer, or no longer. */
   | { kind: 'gone' }
   /** It didn't answer, or not with a list, however often it was asked. */
   | { kind: 'failed'; why: string };
 
-/** An employer's list, a page of its own, or where one of its addresses leads. */
-export type Asked = 'list' | 'page' | 'lead';
+/** An employer's list, a page or a file on its site, or where one of its addresses leads. */
+export type Asked = 'list' | 'page' | 'file' | 'lead';
 
 /** Asks a board for one of those. */
 export type Ask = (address: string, what?: Asked) => Promise<Answer>;
@@ -64,6 +66,8 @@ const CAREFUL: Pace = { gap: 2000, atOnce: 1 };
 
 /** How long a request has to answer, in milliseconds: the longest lists are megabytes. */
 const ANSWER_WAIT = 30_000;
+/** The longest a packed file can be once it's unpacked: a sitemap is 50 MB at most. */
+const LONGEST_FILE = 100_000_000;
 /** How long to wait before asking again, the first time, the second and the third. */
 const WAITS = [2000, 10_000, 30_000] as const;
 /** The longest a host is waited for on its own word. */
@@ -163,11 +167,26 @@ const isAnothers = (address: string, from: string) =>
   pacedBy(from) === pacedBy(address) &&
   new URL(from).hostname !== new URL(address).hostname;
 
+const ACCEPTS: Readonly<Record<Asked, string>> = {
+  list: 'application/json',
+  page: 'text/html',
+  file: '*/*',
+  lead: 'text/html',
+};
+
+/** A file's text, unpacked where it's kept packed, as many long ones are ("sitemap.xml.gz"). */
+async function textOf(answer: Response): Promise<string> {
+  const bytes = Buffer.from(await answer.arrayBuffer());
+  const packed = bytes[0] === 0x1f && bytes[1] === 0x8b;
+  return new TextDecoder().decode(
+    packed ? gunzipSync(bytes, { maxOutputLength: LONGEST_FILE }) : bytes,
+  );
+}
+
 async function once(address: string, what: Asked, send: typeof fetch): Promise<Try> {
-  const accept = what === 'list' ? 'application/json' : 'text/html';
   try {
     const answer = await send(address, {
-      headers: { accept, 'user-agent': ASKED_BY },
+      headers: { accept: ACCEPTS[what], 'user-agent': ASKED_BY },
       ...(what === 'lead' && { redirect: 'manual' }),
       signal: AbortSignal.timeout(ANSWER_WAIT),
     });
@@ -175,6 +194,10 @@ async function once(address: string, what: Asked, send: typeof fetch): Promise<T
     if (lead !== null) return { kind: 'answered', data: new URL(lead, address).href };
     if (answer.ok) {
       if (isAnothers(address, answer.url)) return { kind: 'gone' };
+      if (what === 'file') {
+        const led = answer.url !== '' && answer.url !== new URL(address).href;
+        return { kind: 'answered', data: await textOf(answer), ...(led && { from: answer.url }) };
+      }
       const data = await (what === 'list' ? heldIn(answer) : answer.text());
       return { kind: 'answered', data };
     }

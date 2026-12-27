@@ -1,3 +1,4 @@
+import { gzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { boardAsker, type Pace } from './ask';
 
@@ -46,6 +47,35 @@ describe('boardAsker', () => {
     const xml = { headers: { 'content-type': 'application/rss+xml; charset=utf-8' } };
     const { send } = host(() => new Response('<rss></rss>', xml));
     expect(await askAll(send, ['harbour'])).toEqual([{ kind: 'answered', data: '<rss></rss>' }]);
+  });
+
+  it('gives a file’s text, unpacked where it’s kept packed', async () => {
+    const file = '<urlset></urlset><!-- Föhrhafen -->';
+    const { send } = host(
+      () => new Response(file),
+      () => new Response(gzipSync(file)),
+    );
+    const ask = boardAsker(send);
+    const answers = Promise.all([ask(at('plain'), 'file'), ask(at('packed'), 'file')]);
+    await vi.runAllTimersAsync();
+    const answered = { kind: 'answered', data: file };
+    expect(await answers).toEqual([answered, answered]);
+    expect(send).toHaveBeenCalledWith(
+      at('plain'),
+      expect.objectContaining({ headers: expect.objectContaining({ accept: '*/*' }) as unknown }),
+    );
+  });
+
+  it('says where a file came from, where asking for it led to another address', async () => {
+    const moved = 'https://careers.northwind.example/robots.txt';
+    const from = (url: string) => () =>
+      Object.defineProperty(new Response('User-agent: *'), 'url', { value: url });
+    const { send } = host(from(moved), from(at('there')));
+    const ask = boardAsker(send);
+    const answers = Promise.all([ask(at('gone'), 'file'), ask(at('there'), 'file')]);
+    await vi.runAllTimersAsync();
+    const answered = { kind: 'answered', data: 'User-agent: *' };
+    expect(await answers).toEqual([{ ...answered, from: moved }, answered]);
   });
 
   it('says who asks, and nothing of whom for', async () => {
