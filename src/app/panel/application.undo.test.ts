@@ -302,6 +302,15 @@ describe('undoing a fill from the side panel', () => {
       expect(statusOf(seen.run)).toBe('Ready to fill 1 of 3 fields. 1 is filled already.');
     });
 
+    it('says the box it was put in, where another lists a file of the same name', async () => {
+      const seen = await swapped([
+        field('e3', 'More files', { kind: 'file', value: [NAME] }),
+        field('e2', 'Resume', { kind: 'file', value: [NAME] }),
+      ]);
+
+      expect(seen).toMatchObject({ undone: [{ id: 'e9', asked: 'Resume' }] });
+    });
+
     it('says it once, though it went in twice: the person took it out, and filled again', async () => {
       const listed = field('e7', 'Resume', { kind: 'file', value: ['linnea haverkamp.pdf'] });
       const seen = await swapped([listed], {
