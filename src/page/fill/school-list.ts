@@ -5,7 +5,7 @@ import {
   schoolAmong,
   schoolSearches,
 } from '../../engine/schools';
-import { isListButton } from '../snapshot/controls';
+import { isListButton, isPickOnly } from '../snapshot/controls';
 import { seenText } from '../snapshot/text';
 import { siteListOf } from '../sites/lists';
 import { announce, later, locked, setValue, type FillResult } from './basics';
@@ -66,15 +66,15 @@ async function choose(
   return other ? { done: true, value, other: true } : { done: true, value };
 }
 
-/** A school in a list asked as a button, where nothing can be typed: from all it shows once open. */
-async function fromButton(button: HTMLElement, school: string): Promise<FillResult> {
-  const options = await openList(button, button);
+/** A school in a list nothing can be typed into, as a button: from all it shows once open. */
+async function fromAll(box: Element, input: HTMLElement, school: string): Promise<FillResult> {
+  const options = await openList(box, input);
   const labels = labelsOf(options);
   const same = schoolAmong(labels, school);
   const at = same ?? (mayBeListed(labels, school) ? undefined : otherAmong(labels));
   const option = at === undefined ? undefined : options[at];
-  if (option !== undefined) return choose(button, button, option, same === undefined);
-  await shutList(button, button);
+  if (option !== undefined) return choose(box, input, option, same === undefined);
+  await shutList(box, input);
   return { done: false, why: 'refused' };
 }
 
@@ -86,11 +86,12 @@ async function fromButton(button: HTMLElement, school: string): Promise<FillResu
  */
 export async function chooseSchool(box: Element, school: string): Promise<FillResult> {
   if (isListButton(box) && box instanceof HTMLElement) {
-    return locked(box) ? { done: false, why: 'locked' } : fromButton(box, school);
+    return locked(box) ? { done: false, why: 'locked' } : fromAll(box, box, school);
   }
   const input = inputOf(box);
   if (input === null) return { done: false, why: 'not-yet' };
   if (locked(input)) return { done: false, why: 'locked' };
+  if (isPickOnly(input)) return fromAll(box, input, school);
   const shown: string[] = [];
   const found = async (words: string, among: (labels: readonly string[]) => number | undefined) => {
     const options = await shownFor(box, input, words, among);

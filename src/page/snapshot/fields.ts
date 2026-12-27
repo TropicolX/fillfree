@@ -1,5 +1,5 @@
 import { buttonChoice, shownChoice } from './choice';
-import { answerButtons, controlsOf, isListButton } from './controls';
+import { answerButtons, controlsOf, isListButton, isPickOnly } from './controls';
 import { filesIn } from './files';
 import type { ElementIds } from './ids';
 import { siteListOf } from '../sites/lists';
@@ -134,6 +134,26 @@ const starDrawn = (control: Element, together?: readonly Element[]) =>
     ),
   );
 
+/** A field no one can see that a site's own dropdown sends its choice in, and must have one. */
+const SENT_REQUIRED = 'input[required][aria-hidden="true"]';
+
+/**
+ * Whether a site's own dropdown says it must be answered only on the field it sends, hidden beside
+ * it, as Workable's do: their star stands outside the label. It's this one's while what holds them
+ * both holds no other question.
+ */
+function sentRequired(element: Element, kind: FieldKind, seen: ReadonlySet<Element>): boolean {
+  if (kind !== 'combobox') return false;
+  const others = [...seen].filter((each) => each !== element);
+  let at = element.parentElement;
+  while (at !== null && !(at instanceof HTMLFormElement)) {
+    if (others.some((each) => at?.contains(each))) return false;
+    if (at.querySelector(SENT_REQUIRED) !== null) return true;
+    at = at.parentElement;
+  }
+  return false;
+}
+
 /**
  * A box for words that a date picker (react-datepicker, Ashby's) reads a date from: the page keeps
  * the day it reads, never the words, so it's a date field.
@@ -234,7 +254,7 @@ const native = (element: Element) => element as Partial<HTMLInputElement>;
 
 const locked = (element: Element) =>
   native(element).disabled === true ||
-  native(element).readOnly === true ||
+  (native(element).readOnly === true && !isPickOnly(element)) ||
   flag(element, 'aria-disabled') ||
   flag(element, 'aria-readonly');
 
@@ -431,12 +451,12 @@ function groupField(members: Element[], ids: ElementIds): Field {
   };
 }
 
-function loneField(element: Element, id: string): Field {
-  const seen = questionOf(element);
+function loneField(element: Element, id: string, seen: ReadonlySet<Element>): Field {
+  const asked = questionOf(element);
   // A control with no question of its own that a person can see answers its group's: a file
   // input whose only label is its button's hidden word ("Attach"), in a group "Resume/CV", as
   // Greenhouse's newer form has it (measured 2026-12-01).
-  const question = seen.label === '' ? { ...seen, label: seen.group, group: '' } : seen;
+  const question = asked.label === '' ? { ...asked, label: asked.group, group: '' } : asked;
   const kind = kindOf(element);
   const options = optionsOf(element);
   return {
@@ -451,7 +471,8 @@ function loneField(element: Element, id: string): Field {
       isMarked(question.label) ||
       native(element).required === true ||
       flag(element, 'aria-required') ||
-      starDrawn(element),
+      starDrawn(element) ||
+      sentRequired(element, kind, seen),
     locked: locked(element),
     limits: limitsOf(element),
     ...byDefault([element]),
@@ -511,7 +532,7 @@ export function snapshotOf(root: Document | Element, ids: ElementIds): Field[] {
       seenControls.has(member),
     );
     if (members === undefined) {
-      fields.push(loneField(element, id));
+      fields.push(loneField(element, id, seenControls));
       continue;
     }
     for (const member of members) grouped.add(member);

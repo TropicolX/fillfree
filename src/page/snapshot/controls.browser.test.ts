@@ -121,6 +121,31 @@ describe('finding the controls on a page', () => {
 
     expect(named(root)).toEqual(['school', 'choice']);
   });
+
+  it('leaves out a dropdown’s open list, and the box that searches it', () => {
+    const list = (id: string) =>
+      `<ul role="listbox" id="${id}-list"><li role="option" id="${id}-0">Fjordvik</li></ul>`;
+    const root = page(`
+      <input name="harbour" role="combobox" readonly aria-controls="harbour-list">
+      <div><input type="search" name="search" aria-activedescendant="harbour-0">${list('harbour')}</div>
+      <input name="town" role="combobox" aria-owns="other town-list" aria-activedescendant="town-0">
+      ${list('town')}
+      <button type="button" name="pier" aria-haspopup="listbox" aria-controls="pier-list">Pier 4</button>
+      ${list('pier')}
+    `);
+
+    expect(named(root)).toEqual(['harbour', 'town', 'pier']);
+  });
+
+  it('keeps a list that’s always there, and the box that narrows it', () => {
+    const root = page(`
+      <input type="search" name="narrow" aria-controls="ports" aria-activedescendant="ports-0">
+      <ul role="listbox" id="ports"><li role="option" id="ports-0">Fjordvik</li></ul>
+      <input name="on-nothing" aria-activedescendant="gone">
+    `);
+
+    expect(named(root)).toEqual(['narrow', 'ports', 'on-nothing']);
+  });
 });
 
 describe('naming the controls', () => {

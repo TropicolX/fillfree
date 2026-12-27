@@ -10,7 +10,9 @@
       in words before that; a yes or no as a fieldset with the radiogroup role, no legend, and its
       question outside it; each answer a box with the radio role, named by the question and its own
       word, drawn around the browser's own radio button, which no one can see or reach; and that
-      button is what takes a press, one on the box around it changing nothing. The employer, the
+      button is what takes a press, one on the box around it changing nothing; and a dropdown as a
+      read-only text field with the combobox role, whose list is drawn only while it's open, with a
+      box to search it that takes the focus, and only there an Escape shuts it. The employer, the
       job, the words and the styles are made up. Tests serve it under the real hostname; nothing
       reaches the real site.
     -->
@@ -42,6 +44,21 @@
         border: 1px solid #55585e;
         border-radius: 4px;
         font: inherit;
+      }
+      .sent {
+        position: absolute;
+        opacity: 0;
+        pointer-events: none;
+      }
+      .open {
+        padding: 8px;
+        border: 1px solid #55585e;
+        border-radius: 4px;
+      }
+      .open ul {
+        margin: 8px 0 0;
+        padding: 0;
+        list-style: none;
       }
       [role='radio'] {
         position: relative;
@@ -116,6 +133,64 @@
               ${answer('true', 'YES')}${answer('false', 'NO')}
             </fieldset>
           </div>`;
+        form.lastElementChild.before(block);
+      }
+
+      // Each dropdown as the real page's script draws it, beside a hidden field that's sent.
+      const picked = {
+        CA_1: ['Which country do you live in?', ['Canada', 'United Kingdom', 'United States']],
+        CA_2: ['Which harbour would you work from?', ['Kelpwick', 'Fjordvik', 'Pellworth']],
+      };
+      for (const [name, [question, choices]] of Object.entries(picked)) {
+        const block = document.createElement('div');
+        block.innerHTML = `
+          <span><strong>*</strong><span id="${name}_label"><strong>${question}</strong></span></span>
+          <div data-ui="${name}" data-input-type="select">
+            <label>
+              <input id="input_${name}_input" role="combobox" aria-haspopup="listbox"
+                aria-expanded="false" aria-owns="input_${name}_listbox"
+                aria-controls="input_${name}_listbox" aria-autocomplete="list" autocomplete="off"
+                aria-labelledby="${name}_label" placeholder="Select an option…" type="text"
+                readonly="true" />
+            </label>
+            <input class="sent" name="${name}" required tabindex="-1" aria-hidden="true" />
+          </div>`;
+        const [field, sent] = block.querySelectorAll('input');
+        let open;
+        // The real one's list stays on the page for some 0.3 seconds as it fades.
+        const shut = () => {
+          setTimeout((going) => going.remove(), 300, open);
+          open = undefined;
+          field.setAttribute('aria-expanded', 'false');
+          field.focus();
+        };
+        const show = () => {
+          open = document.createElement('div');
+          open.className = 'open';
+          open.innerHTML = `
+            <input type="search" placeholder="Search" aria-activedescendant="${name}_0" />
+            <ul role="listbox" tabindex="-1" id="input_${name}_listbox">
+              ${choices.map((each, at) => `<li role="option" id="${name}_${at}">${each}</li>`).join('')}
+            </ul>`;
+          open.addEventListener('keydown', ({ key }) => {
+            if (key === 'Escape') shut();
+          });
+          open.addEventListener('click', ({ target }) => {
+            const option = target.closest('[role="option"]');
+            if (option === null) return;
+            field.value = option.textContent;
+            sent.value = option.textContent;
+            window.practiceStudio.state[name] = option.textContent;
+            shut();
+          });
+          block.append(open);
+          field.setAttribute('aria-expanded', 'true');
+          open.querySelector('input').focus();
+        };
+        field.addEventListener('click', () => (open === undefined ? show() : shut()));
+        field.addEventListener('keydown', ({ key }) => {
+          if (key === 'ArrowDown' && open === undefined) show();
+        });
         form.lastElementChild.before(block);
       }
 

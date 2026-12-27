@@ -54,6 +54,17 @@ export const isListButton = (element: Element): boolean =>
   element.getAttribute('aria-haspopup') === 'listbox' &&
   element.closest(NOT_A_QUESTION) === null;
 
+/** A combobox that opens a list, as one with nothing said of what it opens does: not a calendar. */
+const OPENS_A_LIST = '[role="combobox"]:not([aria-haspopup="dialog"], [aria-haspopup="grid"])';
+
+/**
+ * Whether a text field is there only to open its list: read-only in a combobox, as Workable's
+ * dropdowns are, it takes no typing, and what's chosen is picked. That isn't a lock: a list the
+ * person can't change says so by being disabled or `aria-readonly`.
+ */
+export const isPickOnly = (input: Element): boolean =>
+  input instanceof HTMLInputElement && input.readOnly && input.closest(OPENS_A_LIST) !== null;
+
 /** Whether an element holds an answer a person gives: a field, a box to tick, a list to pick from. */
 export function isControl(element: Element): boolean {
   if (element instanceof HTMLInputElement) return !NOT_ANSWERS.has(element.type);
@@ -66,6 +77,34 @@ export function isControl(element: Element): boolean {
     element.isContentEditable &&
     !(element.parentElement?.isContentEditable ?? false)
   );
+}
+
+/** Whether an element is a dropdown that says a list is the one it opens and picks from. */
+const opens = (element: Element, list: Element): boolean =>
+  list.id !== '' &&
+  (element.matches(OPENS_A_LIST) || isListButton(element)) &&
+  ['aria-controls', 'aria-owns'].some((name) =>
+    (element.getAttribute(name) ?? '').split(/\s+/).includes(list.id),
+  );
+
+/**
+ * The list an element shows or searches: a list box is its own, and a text field's is the one
+ * holding the choice it's on, as for the search box in a Workable dropdown's open list.
+ */
+function listAt(element: Element): Element | null {
+  if (element.getAttribute('role') === 'listbox') return element;
+  const on = element.getAttribute('aria-activedescendant') ?? '';
+  return element.ownerDocument.getElementById(on)?.closest('[role="listbox"]') ?? null;
+}
+
+/**
+ * Whether an element is only part of another field's open dropdown: its list, or the box that
+ * searches it. What's picked there is that field's answer, so it asks nothing itself.
+ */
+function partOfDropdown(element: Element, among: readonly Element[]): boolean {
+  const list = listAt(element);
+  if (list === null || opens(element, list)) return false;
+  return among.some((other) => opens(other, list));
 }
 
 /**
@@ -86,5 +125,6 @@ export function controlsOf(root: Document | Element, ids: ElementIds): Control[]
   };
   return found
     .filter((element) => !insideAnother(element) && shown(element) && !isSitesOwn(element))
+    .filter((element) => !partOfDropdown(element, found))
     .map((element) => ({ id: ids.idOf(element), element }));
 }

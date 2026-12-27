@@ -903,6 +903,38 @@ describe('reading a form as fields', () => {
     ]);
   });
 
+  it('reads “required” off the hidden field a site’s own dropdown sends its choice in', () => {
+    const dropdown = (label: string, sent: string) => `
+      <div>
+        <label><span>${label}</span><input role="combobox" readonly aria-haspopup="listbox"></label>
+        ${sent}
+      </div>`;
+    const twin = '<input required tabindex="-1" aria-hidden="true" style="opacity: 0">';
+    const root = page(`
+      <form>
+        ${dropdown('Harbour', twin)}
+        ${dropdown('Pier', twin.replace('required', ''))}
+        ${dropdown('Lock', '<label hidden>Which one? <input name="which" required></label>')}
+        <div><label>Notes <input name="notes"></label>${twin}</div>
+        <div><label>Town <input role="combobox"></label><label>Boat <input name="boat"></label>${twin}</div>
+      </form>
+      <form>${dropdown('Berth', '')}${twin}</form>`);
+
+    expect(
+      snapshotOf(root, new ElementIds()).map(({ label, required }) => [label, required]),
+    ).toEqual([
+      ['Harbour', true],
+      ['Pier', false],
+      // A question of its own that isn't shown yet.
+      ['Lock', false],
+      // Only a dropdown's, and only where the hidden field can be no other question's.
+      ['Notes', false],
+      ['Town', false],
+      ['Boat', false],
+      ['Berth', false],
+    ]);
+  });
+
   it('marks a field the person can’t change, and leaves the page as it was', () => {
     const root = page(`
       <label>Job id <input name="job" value="R-1042" readonly></label>
