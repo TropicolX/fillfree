@@ -122,6 +122,34 @@ describe('a run', () => {
     ]);
   });
 
+  it('asks no board until Workable’s feed is here, or can’t be had', async () => {
+    for (const comes of [true, false]) {
+      const asked: string[] = [];
+      let settle: () => void = () => undefined;
+      const feed: Feed = () =>
+        new Promise((resolve, reject) => {
+          settle = () => {
+            if (comes) feedOf({})().then(resolve, reject);
+            else reject(new Error('HTTP 503'));
+          };
+        });
+      const running = run(
+        folder,
+        (address) => {
+          asked.push(address);
+          return Promise.resolve(busy);
+        },
+        NOW,
+        feed,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(asked).toEqual([]);
+      settle();
+      await running;
+      expect(asked).toHaveLength(3);
+    }
+  });
+
   it('takes Workable’s employers from its feed, and asks the boards of the rest', async () => {
     const at = join(folder, 'employers.json');
     const onWorkable = (name: string) => ({ board: 'workable', name });

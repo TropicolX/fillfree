@@ -37,6 +37,10 @@ export async function run(
   const listed = new Set(known.map(keyOf));
   const before = new Map([...readHeld(folder)].filter(([key]) => listed.has(key)));
 
+  // It's cut off after about a minute, and working out the boards' jobs would hold it up, so none is
+  // asked until it's here.
+  const text = feed();
+  await text.catch(() => undefined);
   // The other boards needn't wait while Workable is asked whose jobs are in its feed. Without the
   // feed, its employers' boards are asked as any other's are.
   const others = dueNow(
@@ -46,7 +50,7 @@ export async function run(
   );
   let unread: string | undefined;
   const [fed, elsewhere] = await Promise.all([
-    fromWorkable(feed, before, ask).catch((error: unknown) => {
+    fromWorkable(() => text, before, ask).catch((error: unknown) => {
       unread = error instanceof Error ? error.message : 'unknown';
       return new Map<string, Fed>();
     }),
