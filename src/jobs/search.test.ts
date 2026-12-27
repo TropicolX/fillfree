@@ -585,7 +585,7 @@ describe('the level of a job on the New Grad list', () => {
       titled('Junior Developer'),
       titled('Software Engineer II, New Grad'),
       titled('Software Engineer Intern'),
-      titled('Senior Software Engineer'),
+      titled('Senior Harbour Engineer'),
       titled('Platform Engineer', 'lever'),
     ];
     expect(found(jobs, { levels: ['graduate'] })).toEqual([
