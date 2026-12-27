@@ -24,7 +24,7 @@ export const inApi = (said: Record<string, unknown> = {}): Record<string, unknow
 });
 
 /** A page of its API's answer. */
-export const apiPage = (jobs: readonly unknown[], next: string | null = null) => ({
+export const apiPage = (jobs: readonly unknown[], next: number | null = null) => ({
   data: jobs,
   total_count: 90,
   has_more: next !== null,

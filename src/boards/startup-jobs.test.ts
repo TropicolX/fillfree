@@ -22,7 +22,7 @@ describe('Startup Jobs’ API', () => {
     const all = 'https://api.startup.jobs/v1/jobs?role=engineering&limit=50';
     expect(startupJobsAt()).toBe(all);
     expect(startupJobsAt('SE')).toBe(`${all}&country=SE`);
-    expect(startupJobsAt('SE', 'a+b')).toBe(`${all}&country=SE&starting_after=a%2Bb`);
+    expect(startupJobsAt('SE', 7012345)).toBe(`${all}&country=SE&starting_after=7012345`);
   });
 
   it('gives each job, by its address there as it was given', () => {
@@ -51,8 +51,8 @@ describe('Startup Jobs’ API', () => {
   });
 
   it('says what the next page is asked for by, only where there’s one', () => {
-    expect(readStartupJobs(apiPage([inApi()], 'after-this'))?.next).toBe('after-this');
-    expect(readStartupJobs({ ...apiPage([], 'after-this'), has_more: false })).toEqual({
+    expect(readStartupJobs(apiPage([inApi()], 7012345))?.next).toBe(7012345);
+    expect(readStartupJobs({ ...apiPage([], 7012345), has_more: false })).toEqual({
       jobs: [],
     });
   });

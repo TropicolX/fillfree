@@ -46,10 +46,10 @@ function nameIn(address: string): string | undefined {
  * Where to ask for a page of its jobs in engineering, the newest first: a country's by its code, or
  * every country's, and the page after another by that one's `next`.
  */
-export function startupJobsAt(country?: string, next?: string): string {
+export function startupJobsAt(country?: string, next?: number): string {
   const asked = new URLSearchParams({ role: 'engineering', limit: String(A_PAGE) });
   if (country !== undefined) asked.set('country', country);
-  if (next !== undefined) asked.set('starting_after', next);
+  if (next !== undefined) asked.set('starting_after', String(next));
   return `${API}?${asked.toString()}`;
 }
 
@@ -127,7 +127,7 @@ const OneJob = z.object({
 const Page = z.object({
   data: z.array(z.unknown()),
   has_more: z.boolean(),
-  next_cursor: z.string().nullish(),
+  next_cursor: z.number().nullish(),
 });
 
 /** A job as its API gives it: none for one in another shape, or with no address there. */
@@ -158,7 +158,7 @@ function jobFrom(one: unknown): OnStartupJobs | undefined {
 /** A page of its API's answer: its jobs, and what the next is asked for by, where there's one. */
 export interface StartupJobsPage {
   jobs: OnStartupJobs[];
-  next?: string;
+  next?: number;
 }
 
 /** The jobs in its API's answer at `startupJobsAt`: nothing where that's in another shape. */
