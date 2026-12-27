@@ -124,11 +124,13 @@ export async function addInTurn(
     const went = await goThrough(steps, (step, value, told) => {
       fills.push({ step, value, told });
     });
-    const after = asItIs(await page.read()).filter(({ field }) => isOpen(field));
+    const now = await page.read();
+    const after = planned(now).filter(({ field }) => isOpen(field));
+    const needsMore = waits(asItIs(now).filter(({ field }) => isOpen(field)));
     // Asked again before the press: they may have stopped it as the last part went in.
     const over = went.stopped || stopped();
     const away =
-      over || waits(after) ? undefined : await page.putAway(first.field.id).catch(() => undefined);
+      over || needsMore ? undefined : await page.putAway(first.field.id).catch(() => undefined);
     if (away?.done !== true) {
       for (const { step, value, told } of fills) onFilled?.(step, value, told);
       turns.filled.push(...went.filled);
