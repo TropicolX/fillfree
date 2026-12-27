@@ -57,11 +57,8 @@ const ANY = '(?:an?|another|any|other|any other|additional)(?: [\\w-]+)? languag
 const ANOTHER = new RegExp(ANY);
 const OTHERS = '(?:any |other |additional |further )+(?:[\\w-]+ )?languages';
 const JOINED = '(?:,? (?:and/or|or|and|&) |\\s?/\\s?)';
-/**
- * Not where "is" goes on to say something of the last name alone: "fluent German and French is a
- * plus" is two, though "German and French is a plus" is one.
- */
-const NOT_ALONE = `(?:(?! ${IS_LIKED})|${AFTER_FLUENT.replace('(?<=', '(?<!')})`;
+/** The last of a list has nothing said of it alone: "fluent German and French is a plus" is two. */
+const NOT_ALONE = `(?! ${IS_LIKED})`;
 /**
  * One, or a list of them: "French, German or Italian", "English/Spanish". A comma starts something
  * else past its "and", and before one where there's a single name so far: "German and English,
@@ -104,7 +101,7 @@ const ENDS = new RegExp(
     // Past what's said of one, "and" goes on to another: "German is a must and English a plus".
     '(?<=\\b(?:required|requirement|essential|mandatory|necessary|needed|must|plus|asset|bonus|advantage|have|nice|optional|welcome|useful|helpful|beneficial|valued|appreciated|preferred|desired|desirable)) and\\s',
     // Or to something else with its own "is": "fluent German and experience in sales is a plus".
-    `${AFTER_FLUENT},? and (?=(?:[\\w-]+ ){1,6}${IS_LIKED}|${OTHERS} are ${SAID_LIKED})`,
+    `${AFTER_FLUENT} and (?=(?:[\\w-]+ ){1,6}${IS_LIKED}|${OTHERS} are ${SAID_LIKED})`,
   ].join('|'),
   'g',
 );
