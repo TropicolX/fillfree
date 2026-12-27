@@ -812,7 +812,7 @@ export function createApplication({
       // Counted against the form as the run left it, as an answer on a card is: the page may
       // ask more than when the panel looked, as a form's own "Add" makes it.
       const run = filledRun(filling.filled, filling, result.after);
-      void totals?.count(`fields filled: ${site}`, run.filled - earlier);
+      void totals?.count(`fields filled: ${site}`, filledOf(filling.filled, filling) - earlier);
       if (!result.stopped) {
         void totals?.count(`fills finished: ${site}`);
         void totals?.count(`fields left: ${site}`, run.yours);

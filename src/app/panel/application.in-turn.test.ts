@@ -211,6 +211,11 @@ describe('a fill on a form that takes jobs and schools one at a time', () => {
       'Filled all 1 field, and added 3 jobs and a school. Check it before you go on.',
     );
     expect(log().filter((line) => line.startsWith('Added'))).toHaveLength(4);
+    // The second filled no field that's still there: the first one's count stands.
+    expect(world.counted.filter(([what]) => what.startsWith('fields filled'))).toEqual([
+      ['fields filled: another site', 3],
+      ['fields filled: another site', 0],
+    ]);
     // The one it began in the first and finished in the second is its own to take out.
     await app.undo();
     expect(isIn('Experience')).toEqual([]);
@@ -305,6 +310,30 @@ describe('an undo of jobs and schools put in whole', () => {
       // It's no field of the form, so it isn't counted as one.
       stillIn: [],
     });
+  });
+
+  it('ends though a look overtook it and none came out', async () => {
+    const { app, lookLands, says, seen } = await beside(
+      {
+        stuck: [
+          'line of Cook',
+          'line of Deckhand',
+          'line of Harbour Pilot',
+          'line of Example Maritime Academy',
+        ],
+      },
+      'linnea@example.com',
+    );
+    await app.fill();
+    const lands = lookLands();
+    const undoing = app.undo();
+    lands();
+    await undoing;
+    await settled();
+
+    expect(says()).toBe('Nothing left to fill here.');
+    expect(seen()).toMatchObject({ undoable: false, filled: [] });
+    expect(seen().undone).toHaveLength(4);
   });
 
   it('takes out nothing of a run of the agent’s on the page', async () => {
