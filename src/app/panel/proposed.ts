@@ -1,8 +1,8 @@
 import { isNeverGuessed, type Topic } from '../../engine/classify';
-import { entriesAdded, entryLine, sectionKind } from '../../engine/entries';
+import { entryLine, sectionKind } from '../../engine/entries';
 import { fitWords } from '../../engine/fit';
 import type { Answers, Step } from '../../engine/plan';
-import { mayAttach, mayOpen } from '../../engine/run';
+import { mayAttach, mayOpen, willAdd } from '../../engine/run';
 import { savedWords } from '../../engine/saved-fit';
 import type { AddButton } from '../../page/fill/adds';
 import { askedBy } from './run-words';
@@ -56,15 +56,10 @@ export function proposedOf(
 /** The jobs and schools a run adds, a row each, under the section the form's button adds. */
 function entryRows(
   steps: readonly Step[],
-  { profile }: Answers,
+  answers: Answers,
   adds: readonly AddButton[],
 ): Proposed[] {
-  if (profile === undefined) return [];
-  const added = entriesAdded(
-    steps.map((step) => step.field),
-    profile,
-    adds,
-  );
+  const added = willAdd(steps, answers, adds);
   return (['job', 'school'] as const).flatMap((kind) => {
     const button = adds.find((each) => sectionKind(each.section) === kind);
     if (button === undefined) return [];

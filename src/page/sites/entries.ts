@@ -42,6 +42,10 @@ const KNOWN: readonly Known[] = [
 /** A job or a school a form has in already, as the parts its line says, each by the site's name. */
 export type EntryLine = { label: string; value: string }[];
 
+/** Whether two lines say the same. */
+export const sameLine = (one: EntryLine, other: EntryLine): boolean =>
+  JSON.stringify(one) === JSON.stringify(other);
+
 /** A part of a site's form that takes jobs or schools one at a time, as it stands when asked. */
 export interface Section {
   /** What it takes, as fillfree calls its groups. */

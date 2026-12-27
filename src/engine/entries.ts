@@ -434,22 +434,24 @@ export function entriesToAdd(
 /**
  * The entries a run adds to a form: those it has no group for, of a kind it has an add button
  * for. As a run presses them (`makeRoom` in `run.ts`, `addInTurn` in `in-turn.ts`), so the panel can
- * say so before it. None where one that isn't the profile's is open on a form that takes them one at
- * a time: there's no opening another until the person is done with it.
+ * say so before it. None of a kind that has one open the run can't put away, on a form that takes
+ * them one at a time, as there's no opening another till then: one that isn't the profile's, or one
+ * with a part it needs among those left for the person (`forThem`).
  */
 export function entriesAdded(
   fields: readonly Field[],
   profile: Profile,
   adds: readonly Adds[],
+  forThem: readonly Field[] = [],
 ): { job: readonly Job[]; school: readonly School[] } {
   const missing = entriesToAdd(fields, profile, adds);
   const { of } = entriesOn(fields, profile);
+  const inTheOpen = (kind: Entry['kind']) => (field: Field) =>
+    field.lines !== undefined && of(field)?.kind === kind;
   const canAdd = (kind: Entry['kind']) =>
     adds.some((each) => sectionKind(each.section) === kind) &&
-    !fields.some((field) => {
-      const entry = field.lines === undefined ? undefined : of(field);
-      return entry?.kind === kind && entry.index === undefined;
-    });
+    !fields.filter(inTheOpen(kind)).some((field) => of(field)?.index === undefined) &&
+    !forThem.filter(inTheOpen(kind)).some(({ required }) => required);
   return { job: canAdd('job') ? missing.job : [], school: canAdd('school') ? missing.school : [] };
 }
 

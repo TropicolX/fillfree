@@ -1,7 +1,6 @@
-import { entriesAdded } from '../../engine/entries';
 import type { AddedEntry } from '../../engine/in-turn';
 import type { Answers, Step } from '../../engine/plan';
-import { codeSteps, mayAttach, mayOpen, stepsLeft, type CodeStep } from '../../engine/run';
+import { codeSteps, mayAttach, mayOpen, stepsLeft, willAdd, type CodeStep } from '../../engine/run';
 import type { AddButton } from '../../page/fill/adds';
 import type { Filled } from '../onboarding/narrate';
 import type { Adding, RunState } from './run-words';
@@ -27,14 +26,7 @@ export function startOf(
     // One resume and one cover letter a form: the first input that takes each.
     new Set(steps.filter((step) => mayAttach(step, answers)).map((step) => step.topic)).size;
   // The jobs and schools a run adds with the form's own "Add", and fills.
-  const added =
-    answers.profile === undefined
-      ? { job: [], school: [] }
-      : entriesAdded(
-          steps.map((step) => step.field),
-          answers.profile,
-          adds,
-        );
+  const added = willAdd(steps, answers, adds);
   const adding =
     added.job.length + added.school.length > 0
       ? { adding: { jobs: added.job.length, schools: added.school.length } }
@@ -144,9 +136,14 @@ export const withFill = (
 export const withAdded = (shown: Applying, added: AddedEntry, at: Date): Applying => {
   const { kind, words, check } = added;
   const topic = kind === 'job' ? 'work-history' : 'education-history';
+  const id = addedId(added);
   return {
     ...shown,
-    filled: [...shown.filled, { topic, from: 'added', words, check, at, id: addedId(added) }],
+    // Once, though it may go in again: they took it out on the page, and the next fill put it back.
+    filled: [
+      ...shown.filled.filter((told) => told.id !== id),
+      { topic, from: 'added', words, check, at, id },
+    ],
   };
 };
 

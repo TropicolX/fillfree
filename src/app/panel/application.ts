@@ -34,6 +34,7 @@ import { fromResume } from '../../writing/from-resume';
 import { fromTaps } from '../../writing/from-taps';
 import { standing } from './standing';
 import {
+  addedId,
   done,
   filledOf,
   filledRun,
@@ -542,7 +543,7 @@ export function createApplication({
       const { tabId, frame, title } = beside;
       const found = plan(beside.fields, read);
       const stands = again
-        ? standing(desk, seen, { tabId, frame, address, steps: found })
+        ? standing(desk, seen, { tabId, frame, address, steps: found, adds: beside.adds ?? [] })
         : undefined;
       if (stands === undefined) {
         desk.began = false;
@@ -797,7 +798,8 @@ export function createApplication({
           const ours = added.held.every(([id, value]) =>
             desk.put.some(([each, was]) => each === id && was === value),
           );
-          if (ours) desk.added.push(added);
+          const others = desk.added.filter((each) => addedId(each) !== addedId(added));
+          desk.added = ours ? [...others, added] : others;
           filling = withAdded(filling, added, now());
           show(filling);
         },

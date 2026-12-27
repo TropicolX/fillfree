@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { formInTurn, IN_TURN } from '../../engine/in-turn-form';
 import { narrate } from '../onboarding/narrate';
+import type { Beside } from './beside';
 import { application, panel, PERSON, settled } from './application-world';
 import { statusOf } from './run-words';
 
@@ -27,11 +28,20 @@ async function beside(like?: Parameters<typeof formInTurn>[0], email = '') {
   app.start();
   await settled();
   const seen = () => application(app.seen());
+  /** Has the panel look at the page again, and gives what lets that look land. */
+  const lookLands = () => {
+    const held = Promise.withResolvers<Beside>();
+    world.pending.push(held.promise);
+    void app.again();
+    return () => {
+      held.resolve(world.beside);
+    };
+  };
   const log = () =>
     narrate(seen().filled, () => '09:00').map(({ text, detail }) =>
       [text, detail].join(' ').trim(),
     );
-  return { ...form, app, world, seen, log, says: () => statusOf(seen().run) };
+  return { ...form, app, world, seen, lookLands, log, says: () => statusOf(seen().run) };
 }
 
 const ALL_IN = {
@@ -106,6 +116,65 @@ describe('a fill on a form that takes jobs and schools one at a time', () => {
     expect(left.map(({ field: { group, label } }) => `${group}, ${label}`)).toEqual([
       'Experience 1, Industry',
     ]);
+  });
+
+  it('promises no more jobs while one of theirs is open that needs an answer from them', async () => {
+    const { app, opened, says, seen } = await beside({ needs: ['Title', 'Industry', 'School'] });
+    await app.fill();
+    await app.again();
+    expect(says()).toBe('Nothing here fillfree can fill. 1 left for you.');
+    expect(seen().proposed).toEqual([]);
+
+    // They answer it, and the next fill can put it away and go on.
+    const industry = opened.Experience?.[2];
+    if (industry !== undefined) industry.value = 'Shipping';
+    await app.again();
+    expect(says()).toBe('Ready to add 2 jobs.');
+  });
+
+  it('counts a job once that they took out on the page and the next fill put back', async () => {
+    const { app, lines, isIn, says, seen, log } = await beside();
+    await app.fill();
+    lines.Experience = lines.Experience.filter(([title]) => title?.value !== 'Harbour Pilot');
+
+    await app.fill();
+
+    expect(isIn('Experience')).toEqual(ALL_IN.Experience);
+    expect(says()).toBe(
+      'Filled all 1 field, and added 3 jobs and a school. Check it before you go on.',
+    );
+    expect(log().filter((line) => line.startsWith('Added Harbour Pilot'))).toHaveLength(1);
+    await app.undo();
+    expect(isIn('Experience')).toEqual([]);
+    expect(seen()).toMatchObject({ emptied: 1, tookOut: { jobs: 3, schools: 1 } });
+  });
+
+  it('keeps what it added, and its undo, where a look at the page landed after it', async () => {
+    const { app, lookLands, isIn, says, seen, log } = await beside({}, 'linnea@example.com');
+    const lands = lookLands();
+    await app.fill();
+    lands();
+    await settled();
+    await settled();
+
+    expect(says()).toBe('Added 3 jobs and a school. Check it before you go on.');
+    expect(log()).toHaveLength(4);
+    await app.undo();
+    expect(isIn('Experience')).toEqual([]);
+    expect(seen()).toMatchObject({ emptied: 0, tookOut: { jobs: 3, schools: 1 } });
+  });
+
+  it('lets go of what it added where such a look finds one of them gone', async () => {
+    const { app, lookLands, lines, seen, log } = await beside({}, 'linnea@example.com');
+    const lands = lookLands();
+    await app.fill();
+    lines.Experience = [];
+    lands();
+    await settled();
+    await settled();
+
+    expect(seen().undoable).toBe(false);
+    expect(log()).toEqual([]);
   });
 
   it('stopped, says how far it got, and the next fill goes on from there', async () => {
