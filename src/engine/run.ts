@@ -2,9 +2,10 @@ import type { AddButton } from '../page/fill/adds';
 import type { EmptyResult } from '../page/fill/empty';
 import type { FillResult } from '../page/fill/basics';
 import type { PutAway } from '../page/fill/entries';
+import type { EntryLine } from '../page/sites/entries';
 import type { Field, FieldOption } from '../page/snapshot/fields';
 import { isNeverGuessed } from './classify';
-import { entriesOn, entriesToAdd, sectionKind } from './entries';
+import { entriesAdded, entriesOn, entriesToAdd, sectionKind } from './entries';
 import { accepts, codeAlone, holdsValue, type Fit } from './fit';
 import { addInTurn, inTheOpenOne, opensOne, type AddedEntry } from './in-turn';
 import { plan, type Answers, type FileToAttach, type Step } from './plan';
@@ -61,6 +62,11 @@ export interface FormPage {
    * and leaves it so.
    */
   putAway?: (id: string) => Promise<PutAway>;
+  /**
+   * Takes out a job or a school a run put away, for an undo, where its section still shows exactly
+   * this line. Left out by a page that can't.
+   */
+  takeOut?: (section: string, line: EntryLine) => Promise<EmptyResult>;
 }
 
 /** A step code fills, from the profile or a saved answer. */
@@ -116,6 +122,23 @@ export const mayOpen = (step: Step, answers: Answers): boolean =>
     isNeverGuessed(step.topic) &&
     listCouldTake(step.field, step.topic, answers.saved, answers.workIn, answers.jobIn)) ||
     (step.topic === 'how-heard' && answers.heard !== undefined));
+
+/** The profile's jobs and schools a run adds to a form, by how it's planned (`entriesAdded`). */
+export const willAdd = (
+  steps: readonly Step[],
+  answers: Answers,
+  adds: readonly AddButton[],
+): ReturnType<typeof entriesAdded> =>
+  answers.profile === undefined
+    ? { job: [], school: [] }
+    : entriesAdded(
+        steps.map(({ field }) => field),
+        answers.profile,
+        adds,
+        stepsLeft(steps)
+          .filter(({ by }) => by !== 'code')
+          .map(({ field }) => field),
+      );
 
 /** The file of the person's a step's field asks for: the resume, or this job's cover letter. */
 export const fileFor = (step: Step, answers: Answers): FileToAttach | undefined =>

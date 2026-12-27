@@ -78,6 +78,39 @@ describe('a run’s state in a sentence', () => {
       { state: 'filled', filled: 6, total: 9, yours: 0 } as const,
       'Filled 6 of 9 fields. Check it before you go on.',
     ],
+    // The jobs and schools it put in whole, on a form that takes them one at a time.
+    [
+      {
+        state: 'filled',
+        filled: 5,
+        total: 8,
+        yours: 3,
+        added: { jobs: 2, schools: 1 },
+      } as const,
+      'Filled 5 of 8 fields, and added 2 jobs and a school. 3 left for you.',
+    ],
+    [
+      {
+        state: 'filled',
+        filled: 8,
+        total: 8,
+        yours: 0,
+        added: { jobs: 1, schools: 0 },
+      } as const,
+      'Filled all 8 fields, and added a job. Check it before you go on.',
+    ],
+    [
+      { state: 'filled', filled: 0, total: 3, yours: 3, added: { jobs: 2, schools: 0 } } as const,
+      'Added 2 jobs. 3 left for you.',
+    ],
+    [
+      { state: 'stopped', filled: 5, total: 8, added: { jobs: 2, schools: 1 } } as const,
+      'Stopped after 5 of 8 fields, 2 jobs and a school.',
+    ],
+    [
+      { state: 'stopped', filled: 5, total: 8, added: { jobs: 0, schools: 1 } } as const,
+      'Stopped after 5 of 8 fields and a school.',
+    ],
   ])('%o', (run, words) => {
     expect(statusOf(run)).toBe(words);
   });
@@ -113,6 +146,17 @@ describe('a run’s finish', () => {
       done: 'Filled 6 of 9 fields.',
       next: 'Check it before you go on.',
       shown: { words: '6 of 9 ', marked: 'filled.' },
+    });
+    const added = { jobs: 2, schools: 1 };
+    expect(finishOf({ state: 'filled', filled: 9, total: 9, yours: 0, added })?.shown).toEqual({
+      words: 'all 9 ',
+      marked: 'filled.',
+    });
+    // Nothing on the form but those: the card says them.
+    expect(finishOf({ state: 'filled', filled: 0, total: 2, yours: 0, added })).toEqual({
+      done: 'Added 2 jobs and a school.',
+      next: 'Check it before you go on.',
+      shown: { words: '2 jobs and a school ', marked: 'added.' },
     });
   });
 
@@ -301,5 +345,16 @@ describe('what an undo says it did', () => {
     [0, 7, ''],
   ])('with %i emptied and %i still filled in', (emptied, stillIn, words) => {
     expect(emptiedWords(emptied, stillIn)).toBe(words);
+  });
+
+  it('says the jobs and schools it took out after the fields it emptied', () => {
+    const rest = 'What you changed or answered yourself is as it was.';
+    const some = { jobs: 2, schools: 1 };
+    expect(emptiedWords(5, 0, some)).toBe(
+      `Emptied 5 fields, and took out 2 jobs and a school. ${rest}`,
+    );
+    expect(emptiedWords(0, 0, some)).toBe(`Took out 2 jobs and a school. ${rest}`);
+    expect(emptiedWords(5, 0, { jobs: 0, schools: 0 })).toBe(`Emptied 5 fields. ${rest}`);
+    expect(emptiedWords(0, 1, some)).toBe('Took out 2 jobs and a school.');
   });
 });

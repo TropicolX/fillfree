@@ -772,10 +772,10 @@ describe('a group that names a job or a school already', () => {
       return [field('Title', group, { lines }), field('Company', group, { lines })];
     };
 
-    it('fills the one that’s open with the first that isn’t in yet', () => {
+    it('fills the one that’s open with the last that isn’t in yet, as each goes on top', () => {
       expect(toDo(open())).toEqual([
-        'Experience 1 / Title: code: Harbour Pilot',
-        'Experience 1 / Company: code: Practice Studio',
+        'Experience 1 / Title: code: Deckhand',
+        'Experience 1 / Company: code: Ystad Ferries',
       ]);
       expect(toDo(open(pilot))).toEqual([
         'Experience 2 / Title: code: Deckhand',
@@ -813,6 +813,7 @@ describe('a group that names a job or a school already', () => {
     it('leaves for its “Add” those that aren’t in, by what the button says is', () => {
       const left = (...lines: { label: string; value: string }[][]) => {
         const adds = [{ section: 'Education' }, { section: 'Experience', lines }];
+        expect(entriesAdded([], profile, adds)).toEqual(entriesToAdd([], profile, adds));
         return entriesToAdd([], profile, adds).job.map(({ title }) => title);
       };
 
@@ -829,27 +830,20 @@ describe('a group that names a job or a school already', () => {
       const three = Profile.parse({ ...profile, experience: [...profile.experience, purser] });
       const adds = [{ section: 'Experience', lines: [] }];
       const { job } = entriesToAdd(open(line({ title: 'Purser' })), three, adds);
-      expect(job.map(({ title }) => title)).toEqual(['Deckhand']);
+      expect(job.map(({ title }) => title)).toEqual(['Harbour Pilot']);
     });
   });
 
-  it('says a run adds the next one alone where a form takes them one at a time, and none while one is open', () => {
-    const adding = (fields: Field[], lines?: Field['lines']) => {
-      const adds = [
-        { section: 'Experience', ...(lines === undefined ? {} : { lines }) },
-        { section: 'Education', ...(lines === undefined ? {} : { lines: [] }) },
-      ];
-      const { job, school } = entriesAdded(fields, profile, adds);
-      return [...job.map(({ title }) => title), ...school.map(({ institution }) => institution)];
-    };
+  it('says none can be added while one that isn’t theirs is open, only where it’s one at a time', () => {
+    const adding = (fields: Field[], section: string) =>
+      entriesAdded(fields, profile, [{ section, lines: [] }]).job.map(({ title }) => title);
+    const keeper = { value: 'Lighthouse Keeper' };
 
-    expect(adding([])).toEqual(['Harbour Pilot', 'Deckhand', 'Example Maritime Academy']);
-    expect(adding([], [])).toEqual(['Harbour Pilot', 'Example Maritime Academy']);
-    const pilot = [{ label: 'title', value: 'Harbour Pilot' }];
-    expect(adding([], [pilot])).toEqual(['Deckhand', 'Example Maritime Academy']);
-    expect(adding([field('Title', 'Experience 1', { lines: [] })], [])).toEqual([
-      'Example Maritime Academy',
-    ]);
+    expect(
+      adding([field('Title', 'Experience 1', { ...keeper, lines: [] })], 'Experience'),
+    ).toEqual([]);
+    // A form that keeps the fields of each has room for another beside it.
+    expect(adding([field('Job Title', JOB, keeper)], 'Work Experience')).toEqual(['Deckhand']);
   });
 
   it('takes a number that isn’t a place in a list for what it is, at once', () => {

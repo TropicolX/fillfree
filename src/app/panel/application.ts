@@ -33,7 +33,17 @@ import { oneTapping } from './one-tap';
 import { fromResume } from '../../writing/from-resume';
 import { fromTaps } from '../../writing/from-taps';
 import { standing } from './standing';
-import { done, filledOf, filledRun, startOf, withFill, withStill } from './start';
+import {
+  addedId,
+  done,
+  filledOf,
+  filledRun,
+  startOf,
+  stoppedAt,
+  withAdded,
+  withFill,
+  withStill,
+} from './start';
 import { noting } from './noting';
 import { tapping } from './tapping';
 import { telling } from './telling';
@@ -209,6 +219,7 @@ export function createApplication({
     began: false,
     known: new Map(),
     put: [],
+    added: [],
     answered: [],
     adds: [],
   };
@@ -532,12 +543,13 @@ export function createApplication({
       const { tabId, frame, title } = beside;
       const found = plan(beside.fields, read);
       const stands = again
-        ? standing(desk, seen, { tabId, frame, address, steps: found })
+        ? standing(desk, seen, { tabId, frame, address, steps: found, adds: beside.adds ?? [] })
         : undefined;
       if (stands === undefined) {
         desk.began = false;
         desk.known = new Map();
         desk.put = [];
+        desk.added = [];
         desk.answered = [];
       }
       // With the choices of the lists opened there, which a read of the page doesn't give.
@@ -780,22 +792,38 @@ export function createApplication({
           filling = withFill(filling, step, { other, at: now() });
           show(filling);
         },
+        onAdded: (added) => {
+          // One the person had begun stays in at an undo: what it held is theirs, unless an earlier
+          // run put all of it there.
+          const ours = added.held.every(([id, value]) =>
+            desk.put.some(([each, was]) => each === id && was === value),
+          );
+          const others = desk.added.filter((each) => addedId(each) !== addedId(added));
+          desk.added = ours ? [...others, added] : others;
+          filling = withAdded(filling, added, now());
+          show(filling);
+        },
       });
+      // What's in already on a form that takes jobs one at a time is said by its own buttons.
+      if (result.added !== undefined) {
+        const { adds } = formIn(filling.tabId, filling.frame);
+        desk.adds = (await adds?.().catch(() => undefined)) ?? desk.adds;
+      }
       // Counted against the form as the run left it, as an answer on a card is: the page may
       // ask more than when the panel looked, as a form's own "Add" makes it.
       const run = filledRun(filling.filled, filling, result.after);
-      void totals?.count(`fields filled: ${site}`, run.filled - earlier);
+      void totals?.count(`fields filled: ${site}`, filledOf(filling.filled, filling) - earlier);
       if (!result.stopped) {
         void totals?.count(`fills finished: ${site}`);
         void totals?.count(`fields left: ${site}`, run.yours);
       }
       show({
         ...filling,
-        undoable: desk.put.length > 0,
+        undoable: desk.put.length + desk.added.length > 0,
         undone: null,
         steps: result.after,
         proposed: proposedOf(result.after, answers, desk.adds),
-        run: result.stopped ? { state: 'stopped', filled: run.filled, total: run.total } : run,
+        run: result.stopped ? stoppedAt(run) : run,
       });
       await noteKeptFills(desk.records, filling, keptIn, planned);
     }).finally(() => {

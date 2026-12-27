@@ -1,4 +1,4 @@
-import { sectionAround, type EntryLine, type Section } from '../sites/entries';
+import { sameLine, sectionAround, type EntryLine, type Section } from '../sites/entries';
 import { sendsOrLeaves } from './adds';
 import { later, locked } from './basics';
 import type { ElementIds } from '../snapshot/ids';
@@ -34,13 +34,11 @@ function press(button: Element | null): boolean {
   return true;
 }
 
-const same = (one: EntryLine, other: EntryLine) => JSON.stringify(one) === JSON.stringify(other);
-
 /** The line that's there now and wasn't before: of two alike, one counts for one. */
 function newIn(lines: readonly EntryLine[], before: readonly EntryLine[]): EntryLine | undefined {
   const old = [...before];
   return lines.find((line) => {
-    const at = old.findIndex((each) => same(each, line));
+    const at = old.findIndex((each) => sameLine(each, line));
     if (at !== -1) old.splice(at, 1);
     return at === -1;
   });
@@ -72,7 +70,7 @@ export async function takeOut(
 ): Promise<EmptyResult> {
   if (section === undefined) return { done: false, why: 'gone' };
   const before = section.lines();
-  const at = before.findIndex((each) => same(each, line));
+  const at = before.findIndex((each) => sameLine(each, line));
   if (at === -1) return { done: false, why: 'changed' };
   press(section.remove(at));
   const out = await comesTrue(() => section.lines().length < before.length);

@@ -2,6 +2,7 @@ import type { UsageApplication } from '../../ai/usage-log';
 import type { Mode } from '../../agent/policy';
 import type { Counted } from '../../totals/totals';
 import type { Answers } from '../../engine/plan';
+import type { FormPage } from '../../engine/run';
 import type { BankEntry, StoryFields } from '../../bank/entry';
 import type { Settled } from '../../bank/settle';
 import type { CompanyHere } from '../../companies/here';
@@ -66,6 +67,8 @@ export interface World {
   picks: [string, string, string][];
   /** Whether the page can look things up in such a box; it can, unless a test says. */
   canLookUp: boolean;
+  /** A page of the test's own, in place of the one that holds `fields`. */
+  page: FormPage | null;
   /** Each tick asked for, as the field's ID and then the words of each box named. */
   ticks: string[][];
   /** Each file put into a file input, as its field's ID and the file's name. */

@@ -19,6 +19,11 @@ export type Filled = { topic: Topic; at: Date; id?: string } &
      * `ticked` where the answer was a box ticked, which the log says in that word.
      */
     | { from: 'person'; asked: string; ticked?: true }
+    /**
+     * A whole job or school, put into a form that takes them one at a time: which, and its parts to
+     * look at, in the form's words. It's no field of the form now.
+     */
+    | { from: 'added'; words: string; check: readonly string[] }
   );
 
 /** The profile's fields that are words: the resume and the cover letter are files, told apart. */
@@ -100,13 +105,27 @@ const listed = (words: readonly string[]) =>
  * The side panel's log of a run, as it goes (SPEC 4.1's big moment: "the log narrates"): the fields
  * from the profile a group at a time ("Filled your email and phone"), a name's parts as one name,
  * each saved answer on its own line ("Used your saved sponsorship answer"), and the resume's file
- * on its own with the paperclip ("Attached your resume"). The newest line grows as the next field
+ * on its own with the paperclip ("Attached your resume"). A job a form takes whole is a line of
+ * its own too ("Added Deckhand, Ystad Ferries"). The newest line grows as the next field
  * of its group fills, so the log keeps pace with the form.
  */
 export function narrate(filled: readonly Filled[], time: (at: Date) => string): LogEntry[] {
-  const lines: { group?: string; words: string[]; text?: string; file?: true; at: Date }[] = [];
+  const lines: {
+    group?: string;
+    words: string[];
+    text?: string;
+    detail?: string;
+    file?: true;
+    at: Date;
+  }[] = [];
   for (const each of filled) {
     const { topic, from, at } = each;
+    if (each.from === 'added') {
+      const check = each.check.map((label) => `“${quoted(label)}”`);
+      const detail = check.length === 0 ? {} : { detail: `Check ${listed(check)}.` };
+      lines.push({ words: [], text: `Added ${each.words}`, ...detail, at });
+      continue;
+    }
     if (each.from === 'person') {
       const did = each.ticked === true ? 'Ticked' : 'Filled in';
       lines.push({ words: [], text: `${did} “${quoted(each.asked)}”`, at });
@@ -145,10 +164,11 @@ export function narrate(filled: readonly Filled[], time: (at: Date) => string): 
     if (!last.words.includes(words)) last.words.push(words);
     last.at = at;
   }
-  return lines.map(({ words, text, file, at }, index) => ({
+  return lines.map(({ words, text, detail, file, at }, index) => ({
     id: String(index),
     icon: file === true ? 'attached' : 'done',
     text: text ?? `Filled your ${listed(words)}`,
+    ...(detail === undefined ? {} : { detail }),
     time: time(at),
   }));
 }

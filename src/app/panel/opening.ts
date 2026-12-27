@@ -55,7 +55,7 @@ export function opening(
       ...shown,
       steps,
       opening: null,
-      undoable: desk.put.length > 0,
+      undoable: desk.put.length + desk.added.length > 0,
       run: filledRun(shown.filled, shown, steps),
     });
     const kept = filled.map(({ step }) => step);

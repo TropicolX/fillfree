@@ -1,6 +1,7 @@
 import type { AddButton } from '../page/fill/adds';
 import type { FillResult } from '../page/fill/basics';
 import type { PutAway } from '../page/fill/entries';
+import { saidOf } from '../page/fill/tick';
 import type { EntryLine } from '../page/sites/entries';
 import type { Field } from '../page/snapshot/fields';
 import type { Profile } from '../profiles/profile';
@@ -12,7 +13,8 @@ import type { CodeStep, RunResult, RunWay } from './run';
 /*
  * A form that takes the person's jobs and schools one at a time (page/sites/entries.ts): each is
  * opened with the form's own "Add", filled, and put away with its own button, and only then can
- * the next be opened.
+ * the next be opened. The last on the profile goes in first, since such a form puts each new one
+ * on top, so the newest ends there.
  */
 
 /** A job or a school a run put into a form that takes them one at a time. */
@@ -159,7 +161,7 @@ export async function addInTurn(
           .filter((step) => (step.by === 'person' && step.why === 'no-fit') || inSitesWords(step))
           .map((step) => ({ step })),
       ].map(({ step }) => step.field.label),
-      held: held.map(({ field: { id, value } }) => [id, String(value)]),
+      held: held.map(({ field: { id, value } }) => [id, saidOf(value)]),
     };
     turns.added.push(added);
     await onAdded(added);

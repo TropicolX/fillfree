@@ -91,6 +91,7 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
     searched: [],
     picks: [],
     canLookUp: true,
+    page: null,
     ticks: [],
     attached: [],
     kept: [],
@@ -345,7 +346,7 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
         : Promise.resolve(world.profiles),
     formIn: (tabId, frame) => {
       world.forms.push([tabId, frame]);
-      return page;
+      return world.page ?? page;
     },
     reload: (tabId) => world.reloaded.push(tabId),
     go: (tabId, address) => {

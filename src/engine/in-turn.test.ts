@@ -15,7 +15,7 @@ function form(like?: Parameters<typeof formInTurn>[0]) {
 }
 
 describe('a run on a form that takes jobs and schools one at a time', () => {
-  it('puts each in, in the profile’s order, once the rest of the form is filled', async () => {
+  it('puts each in, the newest last so it’s on top, once the rest of the form is filled', async () => {
     const { run, isIn, pressed, email } = form();
     const heard: string[] = [];
 
@@ -25,14 +25,14 @@ describe('a run on a form that takes jobs and schools one at a time', () => {
     });
 
     expect(isIn('Experience')).toEqual([
-      'Cook / Kelpline',
-      'Deckhand / Ystad Ferries',
       'Harbour Pilot / Practice Studio',
+      'Deckhand / Ystad Ferries',
+      'Cook / Kelpline',
     ]);
     expect(isIn('Education')).toEqual(['Example Maritime Academy / ']);
     expect(email.value).toBe('linnea.h@example.com');
     // A job is told whole, and its fields, which are gone, aren't.
-    expect(heard).toEqual(['Email', 'job 0', 'job 1', 'job 2', 'school 0']);
+    expect(heard).toEqual(['Email', 'job 2', 'job 1', 'job 0', 'school 0']);
     expect(result.filled.map(({ step }) => step.field.label)).toEqual(['Email']);
     expect(result.stopped).toBe(false);
     expect(result.after.map(({ field }) => field.label)).toEqual(['Email']);
@@ -100,8 +100,8 @@ describe('a run on a form that takes jobs and schools one at a time', () => {
     const { added = [] } = await run();
 
     expect(isIn('Experience')).toEqual([
-      'Cook / Kelpline',
       'Harbour Pilot / Practice Studio',
+      'Cook / Kelpline',
       'Deckhand / Ystad Ferries',
     ]);
     // With no press of “Add” for that one.
@@ -240,7 +240,7 @@ describe('a run on a form that takes jobs and schools one at a time', () => {
     expect(wait).not.toHaveBeenCalled();
 
     expect(result.stopped).toBe(true);
-    expect(isIn('Experience')).toEqual(['Harbour Pilot / Practice Studio']);
+    expect(isIn('Experience')).toEqual(['Cook / Kelpline']);
     expect(opened.Experience?.map(({ value }) => value).slice(0, 2)).toEqual([
       'Deckhand',
       'Ystad Ferries',
@@ -288,17 +288,15 @@ describe('a run on a form that takes jobs and schools one at a time', () => {
     page.putAway = async (id) => {
       const away = await putAway?.(id);
       if (away?.done !== true) return { done: false, why: 'gone' };
-      // Its line shows another of their jobs than the one that went in.
-      const [title, company] = away.line;
-      if (title !== undefined) title.value = 'Cook';
-      if (company !== undefined) company.value = 'Kelpline';
+      // Its line shows another title than the one that went in.
+      for (const part of away.line) part.value = 'Something else';
       return away;
     };
 
     const { added = [] } = await run();
 
     expect(added.map(({ kind, index }) => `${kind} ${String(index)}`)).toEqual([
-      'job 0',
+      'job 2',
       'school 0',
     ]);
     // The second time round it was opened again, and left as it was opened.
@@ -312,7 +310,7 @@ describe('a run on a form that takes jobs and schools one at a time', () => {
     await run();
 
     expect(pressed.slice(0, 2)).toEqual(['Add Experience', 'Add Experience']);
-    expect(opened.Experience?.[0]?.value).toBe('Harbour Pilot');
+    expect(opened.Experience?.[0]?.value).toBe('Cook');
     expect(opened.Education?.[0]?.value).toBe('Example Maritime Academy');
   });
 });

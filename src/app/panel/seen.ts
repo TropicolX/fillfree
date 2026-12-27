@@ -34,7 +34,7 @@ import type { Beside, Turned } from './beside';
 import type { KeptOffer } from './cards';
 import type { FitHere } from './fit-here';
 import type { Proposed } from './proposed';
-import type { RunState } from './run-words';
+import type { Adding, RunState } from './run-words';
 import type { Wheres } from './story';
 import type { AboutFacts } from './about-you';
 import type { SkillFacts } from './skill-check';
@@ -689,6 +689,8 @@ export type Seen =
       undone: readonly LeftIn[] | null;
       /** How many fields the last undo emptied, while `undone` says how it went. */
       emptied?: number;
+      /** The jobs and schools it took out, on a form that takes them one at a time. */
+      tookOut?: Adding;
     };
 
 /** A field an undo couldn't take fillfree's answer out of: its ID and its question. */

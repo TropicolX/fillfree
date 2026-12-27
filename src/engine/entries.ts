@@ -210,7 +210,9 @@ export interface EntriesOn {
  * words, and one added twice is worse than one left to add by hand.
  *
  * Where a form takes them one at a time, those that are in already are lines of words: each is a
- * group too, before the one that's open. `lines` are those, for a form with none open.
+ * group too, before the one that's open. That one is the last entry left, not the first, where it
+ * names none: such a form puts each new one on top, so the newest goes in last. `lines` are those
+ * that are in, for a form with none open.
  */
 export function entriesOn(
   form: readonly Field[],
@@ -234,8 +236,20 @@ export function entriesOn(
     }
     return groups;
   };
-  const jobs = placed(groupsOf('job'), profile?.experience ?? [], saysJob);
-  const schools = placed(groupsOf('school'), profile?.education ?? [], saysSchool);
+  /** The number of the one that's open. */
+  const openOf = (kind: Entry['kind']) => {
+    const open = form.find(
+      (field) => field.lines !== undefined && numberedOf(field)?.kind === kind,
+    );
+    return open === undefined ? undefined : numberedOf(open)?.number;
+  };
+  const jobs = placed(groupsOf('job'), profile?.experience ?? [], saysJob, openOf('job'));
+  const schools = placed(
+    groupsOf('school'),
+    profile?.education ?? [],
+    saysSchool,
+    openOf('school'),
+  );
   return {
     of: (field) => {
       const numbered = numberedOf(field);
@@ -252,6 +266,7 @@ function placed<T>(
   groups: ReadonlyMap<number, readonly Part[]>,
   entries: readonly T[],
   says: (part: Part, entry: T) => Says | undefined,
+  open?: number,
 ): { at: ReadonlyMap<number, number>; left: number[] } {
   /** What a group's parts say of an entry. */
   const said = (number: number, entry: T): Says[] =>
@@ -307,7 +322,7 @@ function placed<T>(
   // group of each.
   const last = Math.max(0, ...groups.keys());
   for (let number = 1; number <= last && left.size > 0; number += 1) {
-    const [next] = left.keys();
+    const next = number === open ? [...left.keys()].at(-1) : [...left.keys()][0];
     if (next === undefined || at.has(number) || passed.has(number)) continue;
     const { best } = bestFor(number);
     if (!naming.includes(number) || best.includes(next)) place(number, next);
@@ -418,23 +433,26 @@ export function entriesToAdd(
 
 /**
  * The entries a run adds to a form: those it has no group for, of a kind it has an add button
- * for. As `makeRoom` in `run.ts` presses them, so the panel can say so before a run: only the next
- * one where the form takes them one at a time, and none while one is open there.
+ * for. As a run presses them (`makeRoom` in `run.ts`, `addInTurn` in `in-turn.ts`), so the panel can
+ * say so before it. None of a kind that has one open the run can't put away, on a form that takes
+ * them one at a time, as there's no opening another till then: one that isn't the profile's, or one
+ * with a part it needs among those left for the person (`forThem`).
  */
 export function entriesAdded(
   fields: readonly Field[],
   profile: Profile,
   adds: readonly Adds[],
+  forThem: readonly Field[] = [],
 ): { job: readonly Job[]; school: readonly School[] } {
   const missing = entriesToAdd(fields, profile, adds);
-  const goingIn = <T>(kind: Entry['kind'], entries: readonly T[]): readonly T[] => {
-    const button = adds.find((each) => sectionKind(each.section) === kind);
-    if (button === undefined) return [];
-    if (button.lines === undefined) return entries;
-    const isOpen = fields.some((field) => numberedOf(field)?.kind === kind);
-    return isOpen ? [] : entries.slice(0, 1);
-  };
-  return { job: goingIn('job', missing.job), school: goingIn('school', missing.school) };
+  const { of } = entriesOn(fields, profile);
+  const inTheOpen = (kind: Entry['kind']) => (field: Field) =>
+    field.lines !== undefined && of(field)?.kind === kind;
+  const canAdd = (kind: Entry['kind']) =>
+    adds.some((each) => sectionKind(each.section) === kind) &&
+    !fields.filter(inTheOpen(kind)).some((field) => of(field)?.index === undefined) &&
+    !forThem.filter(inTheOpen(kind)).some(({ required }) => required);
+  return { job: canAdd('job') ? missing.job : [], school: canAdd('school') ? missing.school : [] };
 }
 
 /** A job or a school in a line, as a row of what goes in names it: "Deckhand, Ystad Ferries". */

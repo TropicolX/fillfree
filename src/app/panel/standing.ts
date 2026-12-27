@@ -1,5 +1,7 @@
+import { sectionKind } from '../../engine/entries';
 import type { Step } from '../../engine/plan';
 import { stepsLeft } from '../../engine/run';
+import { sameLine } from '../../page/sites/entries';
 import type { Desk } from './desk';
 import type { Applying, Seen } from './seen';
 
@@ -15,12 +17,13 @@ const holds = (step: Step) => step.by === 'nobody' && step.why === 'filled';
  * What was done at the form the panel shows and still stands, for a look made again because a run
  * or an answer overtook it: what the run filled and its undo, the questions set aside and the
  * answer that can be gone back to. None where the look found another form, another page of it, or
- * the same one loaded again: every field filled here must still hold something.
+ * the same one loaded again: every field filled here must still hold something, and every job put in
+ * whole still be on its line.
  */
 export function standing(
-  { put, answered }: Pick<Desk, 'put' | 'answered'>,
+  { put, added, answered }: Pick<Desk, 'put' | 'added' | 'answered'>,
   seen: Seen,
-  found: Pick<Applying, 'tabId' | 'frame' | 'address' | 'steps'>,
+  found: Pick<Applying, 'tabId' | 'frame' | 'address' | 'steps'> & Pick<Desk, 'adds'>,
 ): Standing | undefined {
   if (seen.is !== 'application') return undefined;
   if (seen.tabId !== found.tabId || seen.frame !== found.frame) return undefined;
@@ -33,7 +36,14 @@ export function standing(
       (step) => step.field.id === field.id && step.field.label === field.label && holds(step),
     ),
   );
-  if (were.length === 0 || !still) return undefined;
+  // A job or a school put in whole is still there by its line.
+  const stillIn = added.every(({ kind, line }) =>
+    found.adds.some(
+      ({ section, lines = [] }) =>
+        sectionKind(section) === kind && lines.some((each) => sameLine(each, line)),
+    ),
+  );
+  if (were.length + added.length === 0 || !still || !stillIn) return undefined;
   const { run, filled, unsure, aside, skipped, typed, undoable, changeable } = seen;
   const total = found.steps.length;
   return {

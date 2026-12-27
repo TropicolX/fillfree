@@ -1,3 +1,4 @@
+import type { AddedEntry } from '../../engine/in-turn';
 import type { Answers, Step } from '../../engine/plan';
 import type { FieldOption } from '../../page/snapshot/fields';
 import type { Applying, PanelServices, Seen } from './seen';
@@ -52,6 +53,11 @@ export interface Desk {
    * An undo takes out those, and only those: an answer given on a card is the person's.
    */
   put: [id: string, was: string][];
+  /**
+   * The jobs and schools a run on this visit put into a form that takes them one at a time, in
+   * order, for an undo to take out. One the person had begun is theirs, and isn't here.
+   */
+  added: AddedEntry[];
   /**
    * The answers given on cards on this visit, the last one last: each question as it was asked,
    * and what the fill said its field held. The last can be gone back to and changed.
