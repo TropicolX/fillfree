@@ -119,8 +119,6 @@ export class FitScores {
   private readonly scores = new Map<string, Scored>();
   /** What each was listed as when it was last asked for. */
   private readonly askedAs = new Map<string, string>();
-  /** The jobs asked for whose postings are still being read. */
-  private readonly pending = new Set<string>();
   /** The last tally, kept until more fits are in: the page asks for it each time it's drawn. */
   private counted: { jobs: readonly Job[]; tally: Tally | undefined } | undefined;
   private readonly listeners = new Set<() => void>();
@@ -142,10 +140,7 @@ export class FitScores {
     const wanted = jobs.filter((job) => this.askedAs.get(job.id) !== listedAs(job));
     if (wanted.length === 0) return false;
     // Asked once: a row drawn again while its posting is read doesn't read it twice.
-    for (const job of wanted) {
-      this.askedAs.set(job.id, listedAs(job));
-      this.pending.add(job.id);
-    }
+    for (const job of wanted) this.askedAs.set(job.id, listedAs(job));
     const kept = wanted.filter((job) => !isOnBoard(job)).map(({ id }) => id);
     const read = kept.length === 0 ? [] : await this.postingsOf(kept).catch(() => []);
     const postings = new Map(kept.map((id, at) => [id, read[at]]));
@@ -161,7 +156,6 @@ export class FitScores {
       const scored = inFile?.get(as) ?? this.scoredBy(asks);
       this.scores.set(job.id, scored);
       inFile?.set(as, scored);
-      this.pending.delete(job.id);
     }
     this.counted = undefined;
     return true;
@@ -228,7 +222,7 @@ export class FitScores {
     let scored = 0;
     let strong = 0;
     for (const { id } of jobs) {
-      if (!this.askedAs.has(id) || this.pending.has(id)) return undefined;
+      if (!this.scores.has(id)) return undefined;
       const score = this.of(id);
       if (score === undefined) continue;
       scored += 1;

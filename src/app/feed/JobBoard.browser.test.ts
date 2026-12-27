@@ -954,6 +954,26 @@ describe('the job board on the Jobs page', () => {
     expect(asked).toEqual([its]);
   });
 
+  it('asks its employer’s board for one opened from Himalayas that they’ve kept from there', async () => {
+    await settings.set('boardPlaces', ['SE']);
+    employer = { board: 'himalayas', name: 'northwind', company: 'Northwind Freight' };
+    await kept(2000, { SE: [job('1')] });
+    postings.set(`${POSTING}7`, POSTED);
+    show();
+    await expect.element(page.getByText('1 job', { exact: true })).toBeVisible();
+    await new JobsRepository(db).keep({
+      source: 'lever',
+      sourceId: 'northwind/7',
+      title: 'Software Engineer 1',
+      company: 'Northwind Freight',
+      listing: 'https://jobs.lever.co/northwind/7',
+    });
+    await open('Software Engineer 1');
+
+    await expect.element(page.getByText('We sail every night.')).toBeVisible();
+    expect(new Set(asked)).toEqual(new Set([`${POSTING}7`]));
+  });
+
   it('has the fit of one they’ve kept once its country comes, with the page open', async () => {
     await settings.set('boardPlaces', ['DE']);
     await kept(2000, { DE: [job('2')], SE: [job('1')] });
