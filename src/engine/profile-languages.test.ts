@@ -196,6 +196,17 @@ describe('a person’s details asked for in another language', () => {
       'Dettagli dell’impiego, Informazioni sul lavoro, Informazioni sulla formazione',
       'Uppgifter om anställning, Opplysninger om utdanning, Oplysninger om uddannelse',
       'Informace o zaměstnání, Údaje o škole',
+      // Whatever joins two of them, says what it's about, or that it needn't be answered.
+      ...[
+        'und et y e en och og ja i a daten infos details détails informations sur des datos detalles',
+        'información sobre del el los gegevens informatie over van het dados detalhes informações',
+        'dettagli dati informazioni di dei il gli lo uppgifter opplysninger oplysninger informasjon',
+        'om tiedot dane informacje szczegóły údaje informace optional facultatif facultative',
+        'opcional optioneel opzionale facoltativo valfritt frivilligt valgfritt valinnainen',
+        'opcjonalne volitelné nepovinné erforderlich pflichtfeld obligatoire obligatorio',
+        'obligatório vereist verplicht obbligatorio obligatoriskt påkrævet pakollinen wymagane',
+        'povinné',
+      ].flatMap((words) => words.split(' ').map((word) => `Ausbildung ${word} Studium`)),
     ].flatMap((each) => each.split(', '));
     const labels = ['Ort', 'Lieu', 'City', 'Name'];
     const taken = groups.filter((group) => {

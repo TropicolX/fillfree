@@ -334,7 +334,6 @@ const ENTRY = new RegExp(`^(?:${BESIDES} )*${NOT_THEIRS}(?: (?:${BESIDES}|${NOT_
 const bare = (group: string): string =>
   group
     .normalize('NFKC')
-    .toLowerCase()
     .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
     .trim();
 
