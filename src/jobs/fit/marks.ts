@@ -1,9 +1,9 @@
 import type { PostingPart } from '../../boards/description';
 import {
+  askingLines,
   BREAKS,
   degreesSaid,
   keyOf,
-  languagesSaid,
   linesOf,
   sayingLines,
   wordsOf,
@@ -12,6 +12,7 @@ import {
   type Said,
 } from './asks';
 import type { FitPoint, Gap, JobFit } from './fit';
+import { languagesSaid } from './languages-asked';
 
 /*
  * Where a posting says what its fit names (DESIGN 7, "Its fit marked in the posting"): each thing
@@ -94,6 +95,7 @@ export function marksIn(
   const asked = ({ kind }: PostingLine) => kind === 'asks' || kind === 'bonus';
   const askedFirst = [...lines.filter(asked), ...lines.filter((line) => !asked(line))];
   const saying = sayingLines(lines);
+  const asking = askingLines(lines);
   const marks: Mark[] = [];
   const mark = (among: readonly PostingLine[], runs: (line: string) => Run[], has: boolean) => {
     for (const { line, part, at } of among) {
@@ -114,7 +116,10 @@ export function marksIn(
       if (point.kind === 'title') continue;
       if (point.kind === 'terms') {
         for (const term of point.terms) mark(askedFirst, (line) => runsOf(line, term), has);
-      } else mark(saying, (line) => saysAsk(point, line), has);
+      } else {
+        const among = point.kind === 'language' ? asking : saying;
+        mark(among, (line) => saysAsk(point, line), has);
+      }
     }
   };
   markAll(fits, true);

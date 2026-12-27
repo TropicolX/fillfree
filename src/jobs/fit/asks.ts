@@ -1,11 +1,11 @@
 import type { PostingPart } from '../../boards/description';
 import { degreeLevel, type DegreeLevel } from '../../engine/degrees';
 import { languageOf } from './language';
+import { languagesSaid } from './languages-asked';
 import {
   CUT_AT,
   isAdverb,
   isTimeSpan,
-  languageNamed,
   LANGUAGES,
   placeWords,
   saysLittle,
@@ -149,14 +149,15 @@ export function linesOf(parts: readonly PostingPart[]): PostingLine[] {
   });
 }
 
-/**
- * The lines that say what it asks in years, a degree and languages: those under what it asks,
- * else all of them, less any that would only like it.
- */
-export function sayingLines(lines: readonly PostingLine[]): PostingLine[] {
+/** The lines that say what it asks: those under what it asks, else all that aren't a bonus. */
+export function askingLines(lines: readonly PostingLine[]): PostingLine[] {
   const asking = lines.filter(({ kind }) => kind === 'asks');
-  return (asking.length > 0 ? asking : lines).filter(({ line }) => !WOULD_LIKE.test(line));
+  return asking.length > 0 ? asking : lines.filter(({ kind }) => kind !== 'bonus');
 }
+
+/** Those that say what it asks in years and a degree: less any that would only like it. */
+export const sayingLines = (lines: readonly PostingLine[]): PostingLine[] =>
+  askingLines(lines).filter(({ line }) => !WOULD_LIKE.test(line));
 
 /** Something a line says, and where in it. */
 export interface Said<T> {
@@ -259,21 +260,9 @@ const degreeIn = (lines: readonly string[]): DegreeLevel | undefined =>
     .flatMap((line) => degreesSaid(line).map(({ says }) => says))
     .sort((a, b) => LEVELS.indexOf(a) - LEVELS.indexOf(b))[0];
 
-const FLUENT =
-  /\b(fluen(t|cy)|native|bilingual|proficien(t|cy)|business[- ]level|professional working|speak|speaking|written and spoken|spoken and written)\b/i;
-
-/** Each language a line asks someone to speak, but English, which anyone reading fillfree does. */
-export function languagesSaid(line: string): Said<string>[] {
-  if (!FLUENT.test(line)) return [];
-  return LANGUAGES.filter((name) => name !== 'English').flatMap((name) => {
-    const match = new RegExp(`\\b${name}\\b`).exec(line);
-    return match === null ? [] : [saidAt(languageNamed(name), match)];
-  });
-}
-
 /** The languages lines ask someone to speak, each once. */
-const languagesIn = (lines: readonly string[]): string[] => [
-  ...new Set(lines.flatMap((line) => languagesSaid(line).map(({ says }) => says))),
+const languagesIn = (lines: readonly PostingLine[]): string[] => [
+  ...new Set(lines.flatMap(({ line }) => languagesSaid(line).map(({ says }) => says))),
 ];
 
 /** Level words in a title, which say how senior, not what the job is. */
@@ -337,7 +326,10 @@ export function asksOf(
     ...(years !== undefined && { years }),
     ...(degree !== undefined && { degree }),
     languages: [
-      ...new Set([...(writtenIn === undefined ? [] : [writtenIn]), ...languagesIn(said)]),
+      ...new Set([
+        ...(writtenIn === undefined ? [] : [writtenIn]),
+        ...languagesIn(askingLines(lines)),
+      ]),
     ],
   };
 }

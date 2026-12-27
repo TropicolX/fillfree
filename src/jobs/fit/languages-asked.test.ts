@@ -1,0 +1,108 @@
+import { describe, expect, it } from 'vitest';
+import { languagesSaid } from './languages-asked';
+
+const asked = (line: string) => languagesSaid(line).map(({ says }) => says);
+const askedIn = (lines: readonly string[]) => lines.map((line) => [line, ...asked(line)]);
+
+describe('the languages a line of a posting needs', () => {
+  it('are those it says someone speaks, but English', () => {
+    expect(
+      askedIn(['Fluent Norwegian and English', 'You speak Dutch, written and spoken']),
+    ).toEqual([
+      ['Fluent Norwegian and English', 'Norwegian'],
+      ['You speak Dutch, written and spoken', 'Dutch'],
+    ]);
+    expect(asked('Fluent in both French and Dutch')).toEqual(['French', 'Dutch']);
+    expect(asked('Bilingual (English/Spanish)')).toEqual(['Spanish']);
+    expect(asked('Languages (all fluent): Danish, Swedish and Finnish')).toEqual([
+      'Danish',
+      'Swedish',
+      'Finnish',
+    ]);
+    expect(asked('Experience with German ports')).toEqual([]);
+  });
+
+  it('are said where the line names them', () => {
+    const line = 'Native or near-native Mandarin';
+    expect(languagesSaid(line)).toEqual([{ says: 'Chinese', from: 22, to: 30 }]);
+    const inside = 'Good languages (fluent Greek)';
+    expect(languagesSaid(inside)).toEqual([{ says: 'Greek', from: 23, to: 28 }]);
+  });
+
+  it('are none it would only like, whatever it says of others beside them', () => {
+    const lines = [
+      'Fluent English; German is a strong plus',
+      'Fluent English. German is an advantage',
+      'Fluency in English, German would be an asset',
+      'Fluent English (German is a bonus)',
+      'Fluent English - German is welcome',
+      'Fluent English, but German isn’t required',
+      'Fluent English. German is not a must',
+      'Fluent English. German is not strictly necessary',
+      'Fluent English. German would be great',
+      'Fluent English. German is nice to have',
+      'Fluent English. German is good to have',
+      'Fluent English and preferably German',
+      'Fluent English. German is of benefit',
+      'Fluent English. German is beneficial',
+      'Fluent English. German is advantageous',
+      'Fluent English. German is useful',
+      'Fluent English. German is helpful',
+      'Fluent English. German is valued',
+      'Fluent English. German is highly appreciated',
+      'Fluent English. German is meritorious',
+      'Fluent English. German is a merit',
+      'Fluent English. German is optional',
+      'Fluent English. Ideally German too',
+      'Fluency in German is desired',
+      'Fluency in German is desirable',
+      'Fluent German preferred',
+      'Fluent English, with a preference for German',
+      'Fluent German (nice to have)',
+      'Bilingual English/French — an asset at sea',
+      'Fluent German, a strong plus',
+      'Fluent German, not required',
+      'Fluent English. A second language (German) is useful',
+      'German (C1) is a plus, fluent English a must',
+    ];
+    expect(askedIn(lines)).toEqual(lines.map((line) => [line]));
+  });
+
+  it('are still those it needs beside one it would only like', () => {
+    expect(asked('Fluent German and English; French is a plus')).toEqual(['German']);
+    expect(asked('Fluent German and English (French is a plus)')).toEqual(['German']);
+    expect(asked('Native German. French is a plus')).toEqual(['German']);
+    expect(asked('Fluent German, ideally living in Kelpwick')).toEqual(['German']);
+    expect(asked('Fluent in Norwegian and Danish (native preferred)')).toEqual([
+      'Norwegian',
+      'Danish',
+    ]);
+    // What it's first named for counts: a team's or a market's name after it doesn't.
+    expect(asked('Fluent English. German is a plus, as our German crews speak it')).toEqual([]);
+  });
+
+  it('are none of several where one will do', () => {
+    const lines = [
+      'Fluent in French or German',
+      'Fluent in French, German or Italian',
+      'Fluent French and/or German',
+      'Fluent in French or in German',
+      'Fluent French or fluent German',
+      'Fluent English or Spanish',
+      'Fluent Czech/Slovak',
+      'You speak German or another European language',
+      'Fluent Portuguese or additional languages',
+      'Fluent in Spanish, Arabic, or Persian (Farsi)',
+      'Fluent English and one Nordic language (Swedish, Norwegian, or Danish)',
+      'Proficient in another language (Spanish, German, Italian)',
+      'Fluent in a Nordic language, such as Swedish and Danish',
+      'Fluent in one of Swedish, Danish, Finnish',
+      'Fluent in more languages, including Swedish, Danish',
+      'Fluent in more languages, particularly Swedish, Danish',
+      'Fluent in more languages, especially Swedish, Danish',
+      'Fluent in a Nordic language (e.g. Swedish, Danish)',
+    ];
+    expect(askedIn(lines)).toEqual(lines.map((line) => [line]));
+    expect(asked('Fluent in languages such as Swedish')).toEqual(['Swedish']);
+  });
+});
