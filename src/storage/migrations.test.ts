@@ -502,6 +502,43 @@ describe('AppDb', () => {
     }
   });
 
+  it('names an application kept from a form on Workable by its job, and leaves a name that’s right', async () => {
+    const name = crypto.randomUUID();
+    const v29 = new AppDb(name, MIGRATIONS.slice(0, 29));
+    const page = 'https://apply.workable.com/practice-studio/j/';
+    const title = 'SG - Harbour Pilot - Practice Studio - Application';
+    const kept = [
+      { id: 'form', address: `${page}1/apply/`, title },
+      { id: 'known', address: `${page}2/apply/`, title, company: 'Practice Studio Ltd' },
+      { id: 'right', address: `${page}3`, title: 'SG - Harbour Pilot', company: 'Practice Studio' },
+      { id: 'hand', address: `${page}4/apply/`, title, byHand: { stage: 'applied' } },
+      {
+        id: 'elsewhere',
+        address: 'https://practice-studio.teamtailor.com/jobs/4417702-harbour-pilot',
+        title: 'Harbour Pilot - Night - Application',
+      },
+    ];
+    await v29.table('records').bulkPut(kept.map((each) => ({ ...each, updatedAt: 1 })));
+    v29.close();
+
+    const upgraded = track(new AppDb(name));
+    const named = Object.fromEntries(
+      (await upgraded.records.toArray()).map((record) => [record.id, record]),
+    );
+
+    expect(upgraded.verno).toBe(LATEST);
+    const job = { title: 'SG - Harbour Pilot', company: 'Practice Studio' };
+    expect(named['form']).toEqual({ ...kept[0], ...job, updatedAt: 1 });
+    expect(named['known']).toMatchObject({ title: job.title, company: 'Practice Studio Ltd' });
+    for (const [at, id] of [
+      [2, 'right'],
+      [3, 'hand'],
+      [4, 'elsewhere'],
+    ] as const) {
+      expect(named[id], id).toEqual({ ...kept[at], updatedAt: 1 });
+    }
+  });
+
   it('moves saved answers into the answer bank as they were, then drops their old table', async () => {
     const name = crypto.randomUUID();
     const v4 = new AppDb(name, MIGRATIONS.slice(0, 4));

@@ -53,6 +53,16 @@ const JOBS_AT = [
 ];
 
 /**
+ * What Workable adds to a form's title once it's drawn, "Harbour Pilot - Practice Studio -
+ * Application", in each language it can be read in (from the page's own words, 2026-12-27).
+ */
+const ON_A_FORM =
+  '(?:Application|Ansøgning|Bewerbung|Αίτηση|Solicitud|Candidatur[ae]|Sollicitatie)';
+
+/** A title of a form on Workable, by what it ends in. */
+export const WORKABLE_FORM = new RegExp(`\\s-\\s${ON_A_FORM}$`);
+
+/**
  * How a board always writes its own page's title, and the company in it: "Job Application for
  * Harbour Pilot at Practice Studio", "Harbour Pilot @ Practice Studio". A company at the end is
  * after the last "at", "@" or dash, as a job's title can have one of its own. Where the board adds
@@ -62,6 +72,10 @@ const WRITTEN: Partial<Record<Board, RegExp>> = {
   greenhouse: /^job application for\s.*\sat\s+(?<company>.+)$/i,
   ashby: /^.*\s@\s+(?<company>.+)$/,
   teamtailor: /^.+\s-\s+(?<company>.+)$/,
+  // The company is the last part but for that, as a job can have a dash: "SG - Harbour Pilot - …".
+  workable: new RegExp(
+    `^(?<named>.+\\s-\\s(?!${ON_A_FORM}$)(?<company>.+?))(?:\\s-\\s${ON_A_FORM})?$`,
+  ),
   // "Harbour Pilot | Jobs bei Practice Studio", or with no company, where its employer gave none.
   personio: new RegExp(`^(?<named>.+)\\s\\|\\s(?:${JOBS_AT.join('|')})(?:\\s+(?<company>.+))?$`),
   recruitee: /^(?<company>.+?)\s-\s/,
@@ -114,14 +128,16 @@ export function jobOfTitle(
         ? undefined
         : WRITTEN[posting.board]
   )?.exec(whole)?.groups;
-  const inTitle = name === undefined ? undefined : companyInTitle(whole, name);
+  // Without the board's own words, which a name in other letters can be taken to go with.
+  const less = written?.['named'] ?? whole;
+  const inTitle = name === undefined ? undefined : companyInTitle(less, name);
   // The board's pattern's, where it has the address's name in it, which can be only some of it.
   const whose = written?.['company']?.trim();
   const company =
     whose !== undefined && (inTitle === undefined || whose.includes(inTitle)) ? whose : inTitle;
   const names = companiesIn([company, ...known, name].filter((each) => each !== undefined));
   return {
-    title: jobNamed(written?.['named'] ?? whole, names),
+    title: jobNamed(less, names),
     ...(company === undefined ? {} : { company }),
   };
 }

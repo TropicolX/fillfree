@@ -21,6 +21,8 @@ test('fills a yes or no and a dropdown from what it knows, and asks the others o
   const dropdown = (name: string) => job.getByRole('combobox', { name });
   const anyOpen = job.getByRole('listbox');
 
+  // Its page's title is "Harbour Pilot - Practice Studio - Application".
+  await expect(panel.getByRole('heading', { name: 'Harbour Pilot', exact: true })).toBeVisible();
   await expect(runStatus(panel)).toHaveText('Ready to fill 5 of 7 fields.');
   await panel.getByRole('button', { name: 'Fill it' }).click();
   await expect(runStatus(panel)).toHaveText('Filled 5 of 7 fields. 2 left for you.');
