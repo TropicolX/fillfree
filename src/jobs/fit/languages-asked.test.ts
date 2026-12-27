@@ -62,6 +62,12 @@ describe('the languages a line of a posting needs', () => {
       'Bilingual English/French — an asset at sea',
       'Fluent German, a strong plus',
       'Fluent German, not required',
+      'Fluent German, a bonus',
+      'Fluent German, an advantage',
+      'Fluent German, nice to have',
+      'Fluent German, optional',
+      'Fluent English. Danish, Swedish and Finnish are a plus',
+      'Fluent English. Danish, Swedish & Finnish are a plus',
       'Fluent English. A second language (German) is useful',
       'German (C1) is a plus, fluent English a must',
     ];
@@ -79,6 +85,11 @@ describe('the languages a line of a posting needs', () => {
       'Norwegian',
       'Danish',
     ]);
+    // A bracket that goes on to something else isn't about the language.
+    expect(asked('Fluent German (we offer a relocation bonus and a berth)')).toEqual(['German']);
+    expect(asked('Fluent German while French is a plus')).toEqual(['German']);
+    expect(asked('Fluent German whereas French is a plus')).toEqual(['German']);
+    expect(asked('Fluent German but French is a plus')).toEqual(['German']);
     // What it's first named for counts: a team's or a market's name after it doesn't.
     expect(asked('Fluent English. German is a plus, as our German crews speak it')).toEqual([]);
   });
@@ -92,6 +103,9 @@ describe('the languages a line of a posting needs', () => {
       'Fluent in Swedish or Danish and English',
       'Fluent in French or in German',
       'Fluent French or fluent German',
+      'Native French or native German',
+      'Fluent French or a Nordic language',
+      'Fluent French or any other Nordic language',
       'Fluent English or Spanish',
       'Fluent Czech/Slovak',
       'You speak German or another European language',
@@ -105,8 +119,10 @@ describe('the languages a line of a posting needs', () => {
       'Fluent in more languages, particularly Swedish, Danish',
       'Fluent in more languages, especially Swedish, Danish',
       'Fluent in a Nordic language (e.g. Swedish, Danish)',
+      'Fluent in more tongues, e.g. Swedish, Danish',
     ];
     expect(askedIn(lines)).toEqual(lines.map((line) => [line]));
     expect(asked('Fluent in languages such as Swedish')).toEqual(['Swedish']);
+    expect(asked('Fluent in two languages (Swedish and Danish)')).toEqual(['Swedish', 'Danish']);
   });
 });
