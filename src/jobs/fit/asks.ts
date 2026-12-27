@@ -70,7 +70,6 @@ const BOTH = new RegExp(
   `(?<!\\b(?:${LIKED}) )\\b(?:${NEEDED})(?: [\\w-]+){0,3}${JOINED}(?:[\\w'-]+ ){0,3}(?:${LIKED})\\b` +
     `|\\b(?:${LIKED})${JOINED}(?:${NEEDED})\\b`,
 );
-const SAYS_NOT = /\b(?:not|\w+n't)\b/;
 /** Headings over what isn't the job: the company, its pay and benefits, its legal notices. */
 const OTHER =
   /\b(about (us|the company|the team)|who we are(?! (looking|seeking|hiring))|our (mission|values|culture|commitment|story)|benefits?|perks?|we offer|take care|compensation|pay|salary|equal|inclusion|belonging|diversity|accommodations?|location|how to apply|interview|privacy|eeo|life at|why (join|work)|disclosure|notices?|referral)\b/;
@@ -135,7 +134,7 @@ function kindOf(headings: readonly string[], alone: boolean): Kind {
   // A part for one country, as benefits and notices are given country by country.
   if (words.every((word) => placeWords(wordsOf).has(word))) return 'other';
   if (BONUS.test(nearest)) {
-    return BOTH.test(heading.toLowerCase()) && !SAYS_NOT.test(nearest) ? 'asks' : 'bonus';
+    return BOTH.test(heading.toLowerCase()) && !/\bnot\b/.test(nearest) ? 'asks' : 'bonus';
   }
   if (OTHER.test(nearest)) return alone && COMPANY.test(nearest) ? 'role' : 'other';
   return ASKS.test(nearest) ? 'asks' : 'role';
