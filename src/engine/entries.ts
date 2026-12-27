@@ -210,9 +210,7 @@ export interface EntriesOn {
  * words, and one added twice is worse than one left to add by hand.
  *
  * Where a form takes them one at a time, those that are in already are lines of words: each is a
- * group too, before the one that's open. That one is the last entry left, not the first, where it
- * names none: such a form puts each new one on top, so the newest goes in last. `lines` are those
- * that are in, for a form with none open.
+ * group too, before the one that's open. `lines` are those, for a form with none open.
  */
 export function entriesOn(
   form: readonly Field[],
@@ -236,20 +234,8 @@ export function entriesOn(
     }
     return groups;
   };
-  /** The number of the one that's open. */
-  const openOf = (kind: Entry['kind']) => {
-    const open = form.find(
-      (field) => field.lines !== undefined && numberedOf(field)?.kind === kind,
-    );
-    return open === undefined ? undefined : numberedOf(open)?.number;
-  };
-  const jobs = placed(groupsOf('job'), profile?.experience ?? [], saysJob, openOf('job'));
-  const schools = placed(
-    groupsOf('school'),
-    profile?.education ?? [],
-    saysSchool,
-    openOf('school'),
-  );
+  const jobs = placed(groupsOf('job'), profile?.experience ?? [], saysJob);
+  const schools = placed(groupsOf('school'), profile?.education ?? [], saysSchool);
   return {
     of: (field) => {
       const numbered = numberedOf(field);
@@ -266,7 +252,6 @@ function placed<T>(
   groups: ReadonlyMap<number, readonly Part[]>,
   entries: readonly T[],
   says: (part: Part, entry: T) => Says | undefined,
-  open?: number,
 ): { at: ReadonlyMap<number, number>; left: number[] } {
   /** What a group's parts say of an entry. */
   const said = (number: number, entry: T): Says[] =>
@@ -322,7 +307,7 @@ function placed<T>(
   // group of each.
   const last = Math.max(0, ...groups.keys());
   for (let number = 1; number <= last && left.size > 0; number += 1) {
-    const next = number === open ? [...left.keys()].at(-1) : [...left.keys()][0];
+    const [next] = left.keys();
     if (next === undefined || at.has(number) || passed.has(number)) continue;
     const { best } = bestFor(number);
     if (!naming.includes(number) || best.includes(next)) place(number, next);

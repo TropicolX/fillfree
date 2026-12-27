@@ -12,8 +12,7 @@ import type { CodeStep, RunResult, RunWay } from './run';
 /*
  * A form that takes the person's jobs and schools one at a time (page/sites/entries.ts): each is
  * opened with the form's own "Add", filled, and put away with its own button, and only then can
- * the next be opened. The last on the profile goes in first, since such a form puts each new one
- * on top, so the newest ends there.
+ * the next be opened.
  */
 
 /** A job or a school a run put into a form that takes them one at a time. */
