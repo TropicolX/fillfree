@@ -134,15 +134,52 @@ describe('a job’s fit against a profile', () => {
 
   it('says what it asks that the profile doesn’t show, and how many years their roles add up to', () => {
     const newer = profileOf({ experience: [role('Fleet Planner', '2024-06')] });
+    // A language first, as it costs the most.
     expect(fitOf(newer)?.gaps).toEqual([
+      { kind: 'language', language: 'Norwegian' },
       { kind: 'years', asked: 5, have: 2 },
       { kind: 'degree', asked: 'bachelor' },
-      { kind: 'language', language: 'Norwegian' },
     ]);
     const undated = profileOf({
       experience: [{ ...role('Fleet Planner', '2024-06'), start: null }],
     });
-    expect(fitOf(undated)?.gaps[0]).toEqual({ kind: 'years', asked: 5 });
+    expect(fitOf(undated)?.gaps[1]).toEqual({ kind: 'years', asked: 5 });
+  });
+
+  it('halves the number of a job in a language that isn’t theirs, once however many it asks', () => {
+    const only = { ...ASKS, years: undefined, degree: undefined };
+    const asksFor = (...languages: string[]) => fitOf(PLANNER, { ...only, languages });
+    expect(asksFor('Norwegian')?.score).toBe(100);
+    // All 15 of what it asks are gone too, and the rest is halved: never a strong fit.
+    expect(asksFor('German')?.score).toBe(43);
+    expect(asksFor('German', 'Finnish')?.score).toBe(43);
+    // One of the two: 92.5 without the halving.
+    expect(asksFor('Norwegian', 'German')?.score).toBe(46);
+  });
+
+  it('says a language holds it back most where speaking it would give back the most', () => {
+    const asks = { ...ASKS, languages: ['German'] };
+    const german = { kind: 'asks', gap: { kind: 'language', language: 'German' } };
+    expect(fitOf(PLANNER, asks)?.held).toEqual(german);
+    // Half its terms are missing too, which costs less than the language does.
+    expect(fitOf(profileOf({ ...PLANNER, skills: [] }), asks)?.held).toEqual(german);
+    // With none of its terms or its title, speaking it would give back next to nothing.
+    const other = profileOf({ ...PLANNER, experience: [role('Deckhand', '2018-01')], skills: [] });
+    expect(fitOf(other, asks)?.held).toEqual({ kind: 'terms' });
+    // With one of four terms, it's by the language's own points that it would give back the most.
+    const terms = ['ECDIS', 'Tidal models', 'Dredging', 'Mooring'].map((shown) => term(shown, 1));
+    const alone = { ...asks, terms, years: undefined, degree: undefined };
+    const oneTerm = profileOf({ ...other, skills: PLANNER.skills });
+    const [without, speaking] = [
+      oneTerm,
+      profileOf({ ...oneTerm, languages: [{ id: 'g', name: 'German' }] }),
+    ].map((profile) => fitOf(profile, alone));
+    const every = profileOf({
+      ...oneTerm,
+      skills: terms.map(({ shown }) => ({ id: shown, name: shown })),
+    });
+    expect([without?.score, speaking?.score, fitOf(every, alone)?.score]).toEqual([13, 41, 30]);
+    expect(without?.held).toEqual(german);
   });
 
   it('takes the language a profile is written in as theirs, listed or not', () => {

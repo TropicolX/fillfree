@@ -3,7 +3,8 @@ import { yearsWith } from '../../engine/years';
 import type { Profile } from '../../profiles/profile';
 import { keyOf, wordsOf, type PostingAsks, type Term } from './asks';
 import { languageOf } from './language';
-import { languageNamed, languagesNamed } from './words';
+import { languagesSpoken } from './spoken';
+import { languageNamed } from './words';
 
 /*
  * A job's fit against a profile: a number from 0 to 100, what fits, what it asks for that the
@@ -70,6 +71,11 @@ const MOST_POINTS = 3;
 const MOST_WORDS = 8;
 /** How much of the number each part is. */
 const SHARE = { terms: 60, title: 25, asks: 15 };
+/**
+ * How much is left of the number for a job in a language they don't have: nothing else on a
+ * profile makes up for it, and no job like that is a strong fit.
+ */
+const WITHOUT_LANGUAGE = 0.5;
 /**
  * How much of the terms' part a share of their weight earns: each term counts for less than the
  * last, as a resume says much of what a posting asks in other words. Half of them earns three
@@ -143,11 +149,7 @@ export function fitter({ profile, wants, now }: FitAgainst) {
     .map((school) => degreeLevel(school.degree))
     .filter((level) => level !== undefined)
     .map((level) => DEGREES.indexOf(level));
-  // One they wrote their profile in is theirs too, where they don't list it.
-  const listed = profile.languages.flatMap(({ name }) => [name, ...languagesNamed(name)]);
-  const spoken = [...listed, languageOf(texts.join('\n')) ?? ''];
-  const languageKey = (name: string) => keyOf(wordsOf(languageNamed(name)));
-  const languages = new Set(spoken.map(languageKey));
+  const languages = languagesSpoken(profile, languageOf(texts.join('\n')));
   /**
    * How much of a term the profile has: all of it, as a phrase; half, where it has at least half
    * of a longer term's words ("SaaS sales" for "B2B SaaS sales"); or none.
@@ -224,15 +226,18 @@ export function fitter({ profile, wants, now }: FitAgainst) {
         gaps.push({ kind: 'degree', asked: degree });
       }
     }
+    const lacking: Gap[] = [];
     for (const language of asks.languages) {
       asked += 1;
-      if (languages.has(languageKey(language))) {
+      if (languages.has(languageNamed(language))) {
         met += 1;
         fits.push({ kind: 'language', language });
       } else {
-        gaps.push({ kind: 'language', language });
+        lacking.push({ kind: 'language', language });
       }
     }
+    // First, as it costs the most.
+    gaps.unshift(...lacking);
 
     const parts = [
       { part: 'terms', most: SHARE.terms, share: termShare },
@@ -241,13 +246,22 @@ export function fitter({ profile, wants, now }: FitAgainst) {
     ] as const;
     const known = parts.filter((part) => part.share !== undefined);
     const out = known.reduce((sum, { most }) => sum + most, 0);
-    const score = Math.round(
-      (known.reduce((sum, { most, share = 0 }) => sum + most * share, 0) / out) * 100,
-    );
+    const earned = known.reduce((sum, { most, share = 0 }) => sum + most * share, 0);
+    const [language] = lacking;
+    const left = language === undefined ? 1 : WITHOUT_LANGUAGE;
+    const score = Math.round((earned / out) * left * 100);
     // The part that cost it the most points; the first of them where two cost it the same.
     const cost = ({ most, share = 0 }: (typeof known)[number]) => most * (1 - share);
     const costliest = known.reduce((most, part) => (cost(part) > cost(most) ? part : most));
-    const held = score === 100 ? undefined : heldBy(costliest.part, titleShare, gaps[0]);
+    // What speaking all it asks for would give back, the half that's gone and the languages' own
+    // share, against what making up that part would, without them.
+    const held =
+      language !== undefined &&
+      earned * (1 - left) + (SHARE.asks * lacking.length) / asked >= cost(costliest) * left
+        ? heldBy('asks', titleShare, language)
+        : score === 100
+          ? undefined
+          : heldBy(costliest.part, titleShare, gaps[0]);
     return {
       score,
       ...(held !== undefined && { held }),
