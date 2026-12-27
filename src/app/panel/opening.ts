@@ -1,5 +1,5 @@
 import { plan, type Answers, type Step } from '../../engine/plan';
-import { broughtUp, fillBroughtUp, stepsLeft, type FormPage } from '../../engine/run';
+import { broughtUp, fillBroughtUp, stepsLeft, triesList, type FormPage } from '../../engine/run';
 import { withKnown } from './answering';
 import { cardNow, cardsFor, dealsCards } from './cards';
 import type { Desk } from './desk';
@@ -86,7 +86,8 @@ export function opening(
       const choices = (await form.choices?.(id)) ?? [];
       desk.known.set(id, choices);
       const opened = plan([{ ...step.field, options: [...choices] }], answers)[0] ?? step;
-      if (opened.by === 'code') {
+      // One of its choices, that is: words from the profile were tried in it already.
+      if (opened.by === 'code' && !triesList(opened)) {
         await fillNew(
           asked,
           answers,

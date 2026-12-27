@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Answers } from '../../engine/plan';
 import type { Field, FieldOption } from '../../page/snapshot/fields';
+import { Profile } from '../../profiles/profile';
 import { application, field, opened, PERSON, settled } from './application-world';
 import { cardNow } from './cards';
 
@@ -163,6 +164,31 @@ describe('a question a card’s answer brings up', () => {
 });
 
 describe('a list opened for its card', () => {
+  it.each([
+    ['searched on its card', true, { typed: ['place'], aside: [] }],
+    ['set aside where the page can’t be searched', false, { typed: [], aside: ['place'] }],
+  ])(
+    'that opens empty, and refused what the profile has, is %s and not typed into again',
+    async (_, canLookUp, kept) => {
+      const PLACED: Answers = {
+        ...ANSWERS,
+        profile: Profile.parse({
+          ...PERSON.profile,
+          contact: { ...PERSON.profile?.contact, location: { city: 'Kelpwick', country: 'NO' } },
+        }),
+      };
+      const place = field('place', 'Current location', { kind: 'combobox' });
+      const made = await asking([field('e1', 'First name'), place], {}, PLACED);
+      Object.assign(made.world, { canLookUp, refuses: ['place'] });
+
+      await made.app.fill();
+      await settled();
+
+      expect(made.world.fills).toEqual(['e1', 'place']);
+      expect(application(made.app.seen())).toMatchObject({ ...kept, opening: null });
+    },
+  );
+
   it('has a saved answer put in where one of its choices says it, rather than being searched', async () => {
     const made = await asking([LICENCE()], { licence: RACE });
     // The page takes a moment to have the list's choices: none the first time it's opened.
