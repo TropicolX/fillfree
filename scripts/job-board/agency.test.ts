@@ -74,6 +74,8 @@ describe('a front page', () => {
     "<META content='Kelpline: a \"small\" recruitment agency' property='og:description' />",
     '<meta property=og:site_name content="Kelpline Recruitment Agency">',
     '<meta name="twitter:title" content="Kelpline Recruitment&#32;Agency">',
+    '<meta name="description" content="Jobs > Kelpline, a recruitment agency">',
+    "<meta content='Jobs > Kelpline, a recruitment agency' name='description'>",
   ])('says so in what’s shown of it elsewhere too: %s', (tag) => {
     expect(isForOthers(titled('Home', tag))).toBe(true);
   });
@@ -116,6 +118,15 @@ describe('a posting', () => {
     'You’ll build our client’s booking desk.',
     'A role with our client – a ferry line.',
     'You’ll be placed with our client',
+    'For our client we are looking for a cook.',
+    'Our client will train you.',
+    'Our client currently seeks a cook.',
+    'Our client a ferry line',
+    'Our client an old ferry line',
+    'Our client builds ferries.',
+    'Our client develops ports.',
+    'Our client specialises in ferries.',
+    'Our client specializes in ferries.',
     'For one of our clients in Haarlem we need a cook.',
     'With some of our biggest clients',
     'Notre client final recherche un cuisinier.',
@@ -148,6 +159,8 @@ describe('a posting', () => {
     'You’ll build our web client in React.',
     'Our Android client is written in Kotlin.',
     'You’ll look after our client onboarding.',
+    'You’ll test our client web app.',
+    'You’ll lead our client analytics.',
     'You’ll work with our clients and their crews.',
     'Vous accompagnez notre clientèle.',
     'Vous rejoindrez notre service client.',

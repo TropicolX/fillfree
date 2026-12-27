@@ -56,7 +56,8 @@ const BUILT_FOR_THEM =
   /\b(?:haleymarketing\.com|vincere(?:-digital)?\.io|staffingfuture\.co|shazamme\.io|bullhornstaffing)|\bset_bullhorn_api|\/plugins\/[\w-]*bullhorn/i;
 
 const TITLE = /<title\b[^<>]*>([^<]*)/i;
-const META = /<meta\b[^<>]*>/gi;
+/** What it says can have a ">" of its own: "Jobs > Haarlem". */
+const META = /<meta\b(?:[^<>"']|"[^"<]*"|'[^'<]*')*>/gi;
 const IS_SAYING =
   /\b(?:name|property)\s*=\s*["']?(?:og:|twitter:)?(?:title|description|site_name)\b/i;
 const CONTENT = /\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)')/i;
@@ -83,7 +84,7 @@ const PROGRAMS = 'android|api|desktop|email|game|ios|mobile|native|thin|web';
  * What a client that's a company comes before: what it does, or where it is, or what's its. "Our
  * client services team" and "our client onboarding" are an employer's own.
  */
-const DOES = String.raw`(?=['’]s |\s?[\n,.:;()!]|\s[–—-]|\s(?:are|based|ha[sv]e?|in|is|looks|needs|offers|operates|provides|requires|seeks|wants|wh(?:o|ich|ose)|with)(?!\p{L})|\s?$)`;
+const DOES = String.raw`(?=['’]s |\s?[\n,.:;()!]|\s[–—-]|\s(?:an?|are|based|builds|currently|develops|ha[sv]e?|in|is|looks|needs|offers|operates|provides|requires|seeks|speciali[sz]es|wants|we|wh(?:o|ich|ose)|will|with)(?!\p{L})|\s?$)`;
 
 /**
  * A posting's words for whose job it is. It's one client it speaks of: many employers say what they
