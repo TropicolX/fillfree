@@ -232,7 +232,7 @@ const pause = (ms: number) =>
   });
 
 /** Between two looks at a form that may still be changing, and how long that may go on. */
-const SETTLE_STEP = 400;
+export const SETTLE_STEP = 400;
 const SETTLE_LIMIT = 6000;
 
 /** What each field holds, to tell one read of a form from the next. */
@@ -285,11 +285,107 @@ function siteWrote(began: readonly Field[], settled: readonly Field[]): Map<stri
   return wrote;
 }
 
+/** What going through some of a form's steps did. */
+type Went = Pick<RunResult, 'filled' | 'missed' | 'stopped'>;
+
+/**
+ * Fills each of these steps that code answers, one after another, opening a list where it may, and
+ * over what the site wrote there itself (`written`).
+ */
+async function goThrough(
+  page: FormPage,
+  answers: Answers,
+  steps: readonly Step[],
+  { pace = 0, onFilling, onFilled, stopped = () => false, wait = pause }: RunWay,
+  written?: ReadonlyMap<string, Written>,
+): Promise<Went> {
+  const filled: Went['filled'] = [];
+  const missed: Went['missed'] = [];
+  for (const planned of steps) {
+    // Asked before anything is done to the page for this field: opening its list counts.
+    if (stopped()) return { filled, missed, stopped: true };
+    const step = await withChoices(planned, page, answers);
+    if (step.by !== 'code') continue;
+    onFilling?.(step);
+    const result = await page.fill(step.field.id, step.fit, written?.get(step.field.id)?.words);
+    if (!result.done) {
+      missed.push({ step, why: result.why });
+      continue;
+    }
+    filled.push({ step, value: result.value });
+    onFilled?.(step, result.value, otherIn(step, result));
+    if (pace > 0) await wait(pace);
+  }
+  return { filled, missed, stopped: false };
+}
+
+/** A step code answers, or may once its list is open. */
+const forCode = (step: Step, answers: Answers) => step.by === 'code' || mayOpen(step, answers);
+
+/** The fields of a plan that code had its go at, or that held something: not to be tried again. */
+const pastIn = (steps: readonly Step[], answers: Answers): string[] =>
+  steps
+    .filter((step) => forCode(step, answers) || (step.by === 'nobody' && step.why !== 'locked'))
+    .map((step) => step.field.id);
+
+/**
+ * The questions code can answer in `steps` that it couldn't in `had`, the form as it was planned
+ * before an answer went in: one drawn only once another is answered (Greenhouse asks for a race
+ * after "No" to Hispanic or Latino), or one that was locked, or had nothing to choose from.
+ */
+export function broughtUp(steps: readonly Step[], had: readonly Step[], answers: Answers): Step[] {
+  const past = new Set(pastIn(had, answers));
+  return steps.filter((step) => forCode(step, answers) && !past.has(step.field.id));
+}
+
+/** A question an answer brings up can bring up another: how many times that's followed. */
+const MOST_FOLLOWED = 5;
+
+/**
+ * Fills the questions the answers just put in brought up (`broughtUp`), and what those bring up in
+ * turn. `had` is the form as it was planned before those answers: nothing in it that code had its
+ * go at, or that held something, is touched again. The form is read with `read` and planned with
+ * `planned` each time round, and the last read is given back.
+ */
+export async function fillBroughtUp(
+  page: FormPage,
+  answers: Answers,
+  had: readonly Step[],
+  {
+    read,
+    planned,
+    ...way
+  }: RunWay & {
+    read: () => Promise<readonly Field[]>;
+    planned: (fields: readonly Field[]) => Step[];
+  },
+): Promise<Went & { fields: readonly Field[] }> {
+  const seen = [...had];
+  const went: Went = { filled: [], missed: [], stopped: false };
+  let fields = await read();
+  for (let round = 0; round < MOST_FOLLOWED; round += 1) {
+    const steps = planned(fields);
+    const next = broughtUp(steps, seen, answers);
+    if (next.length === 0) break;
+    seen.push(...steps);
+    const { filled, missed, stopped } = await goThrough(page, answers, next, way);
+    went.filled.push(...filled);
+    went.missed.push(...missed);
+    went.stopped = stopped;
+    if (filled.length === 0) break;
+    // Stopped, the form is read as it was left, with no wait for more.
+    fields = await (stopped ? page.read() : read());
+    if (stopped) break;
+  }
+  return { ...went, fields };
+}
+
 /**
  * Fills a form with what the person has told fillfree (SPEC 4.7; the practice run's loop, for a
  * form reached through its page): the form read and planned, then each field code answers filled
- * one after another, `pace` apart, with no model asked (SPEC 2.3). A list that shows its choices
- * only once opened is opened where a saved answer may be one of them, and planned again with them.
+ * one after another, `pace` apart, with no model asked (SPEC 2.3), and then what those answers
+ * brought up (`fillBroughtUp`). A list that shows its choices only once opened is opened where a
+ * saved answer may be one of them, and planned again with them.
  * Where the form asks for a resume as a file and fillfree kept the person's, it's attached first,
  * then their cover letter for this job, where they kept one and the form asks for that.
  * A fill that doesn't go in is noted and the run goes on. What's left after, in the form read again, is the person's or a
@@ -302,9 +398,6 @@ export async function runOn(
 ): Promise<RunResult> {
   const began = await page.read();
   const before = plan(began, answers);
-  const filled: RunResult['filled'] = [];
-  const missed: RunResult['missed'] = [];
-  let halted = false;
   let attached: RunResult['attached'];
   let letter: RunResult['letter'];
   let steps = before;
@@ -326,7 +419,7 @@ export async function runOn(
   const resumeStep = before.find((step) => step.topic === 'resume' && mayAttach(step, answers));
   if (resumeStep !== undefined && page.attach !== undefined && answers.resume !== undefined) {
     if (stopped()) {
-      return { before, filled, missed, stopped: true, after: before };
+      return { before, filled: [], missed: [], stopped: true, after: before };
     }
     const result = await page.attach(resumeStep.field.id, answers.resume);
     if (result.done) {
@@ -347,8 +440,8 @@ export async function runOn(
     if (stopped()) {
       return {
         before,
-        filled,
-        missed,
+        filled: [],
+        missed: [],
         ...(attached === undefined ? {} : { attached }),
         stopped: true,
         after: steps,
@@ -362,31 +455,24 @@ export async function runOn(
   }
   // After the resume, which a site may make its own groups from, and before anything is filled.
   steps = await makeRoom(page, steps, answers, { stopped, wait, planned });
-  for (const planned of steps) {
-    // Asked before anything is done to the page for this field: opening its list counts.
-    if (stopped()) {
-      halted = true;
-      break;
-    }
-    const step = await withChoices(planned, page, answers);
-    if (step.by !== 'code') continue;
-    onFilling?.(step);
-    const result = await page.fill(step.field.id, step.fit, written.get(step.field.id)?.words);
-    if (!result.done) {
-      missed.push({ step, why: result.why });
-      continue;
-    }
-    filled.push({ step, value: result.value });
-    onFilled?.(step, result.value, otherIn(step, result));
-    if (pace > 0) await wait(pace);
-  }
+  const way = { pace, onFilling, onFilled, stopped, wait };
+  const went = await goThrough(page, answers, steps, way, written);
+  // What went in may have brought up more to answer, a moment later on some pages.
+  const more =
+    went.stopped || went.filled.length === 0
+      ? undefined
+      : await fillBroughtUp(page, answers, steps, {
+          ...way,
+          read: () => settledRead(page, wait),
+          planned,
+        });
   return {
     before,
-    filled,
-    missed,
+    filled: [...went.filled, ...(more?.filled ?? [])],
+    missed: [...went.missed, ...(more?.missed ?? [])],
     ...(attached === undefined ? {} : { attached }),
     ...(letter === undefined ? {} : { letter }),
-    stopped: halted,
-    after: plan(await page.read(), answers),
+    stopped: went.stopped || more?.stopped === true,
+    after: plan(more?.fields ?? (await page.read()), answers),
   };
 }
