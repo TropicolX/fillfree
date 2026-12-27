@@ -2,7 +2,7 @@
 //
 // Run: pnpm jobs:files <folder> [--fewer]
 // From the folder's `held.json`, `employers.json` and, where it has them, `himalayas.json`,
-// `registers.json` and `gazetteer.json`, it writes `files/` beside them: what's to be hosted, each
+// `new-grad.json`, `registers.json` and `gazetteer.json`, it writes `files/` beside them: what's to be hosted, each
 // place's file and the index of them all. A place whose jobs have changed a little keeps the file it
 // had, with one of the changes beside it, so it needs the last `files/` too.
 // Where more than a fifth of the jobs are gone it writes nothing, unless `--fewer` says that's right.
@@ -22,6 +22,7 @@ import { readTowns } from './gazetteer';
 import { onHimalayas } from './himalayas';
 import { readHeld, readKnown, writeWhole } from './known';
 import { licensedAmong } from './licensed';
+import { LICENCE, onNewGrad } from './new-grad';
 import { readRegisters } from './registers';
 import { countriesByTown } from './where';
 
@@ -77,10 +78,12 @@ function heldIn(folder: string, now: number): EmployerJobs[] {
       jobs.map(({ title }) => matchOf({ company, title })),
     ),
   );
-  const shared = onHimalayas(folder, now).map(({ employer, jobs }) => ({
-    employer,
-    jobs: jobs.filter(({ title }) => !theirs.has(matchOf({ company: employer.company, title }))),
-  }));
+  const shared = [...onHimalayas(folder, now), ...onNewGrad(folder, now)].map(
+    ({ employer, jobs }) => ({
+      employer,
+      jobs: jobs.filter(({ title }) => !theirs.has(matchOf({ company: employer.company, title }))),
+    }),
+  );
   return [...own, ...shared].map(({ employer, jobs: all }) => {
     const jobs = all.map(placed);
     // Only where it has jobs, as most have none in either country.
@@ -164,6 +167,7 @@ export function writeFiles(folder: string, now = Date.now(), { fewer = false } =
   writeWhole(index, { at: now, jobs: total, places } satisfies BoardIndex);
   writeFileSync(join(folder, 'files', '_headers'), HEADERS);
   writeFileSync(join(folder, 'files', 'robots.txt'), ROBOTS);
+  writeFileSync(join(folder, 'files', 'licences.txt'), LICENCE);
 
   // The last index's stay: someone may have fetched it a moment ago, and be about to ask for them.
   const named = new Set(

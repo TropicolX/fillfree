@@ -7,13 +7,15 @@
 // It asks for three hours at most, those with jobs first (`due.ts`): the rest wait for the next run.
 // Workable's employers come from its feed (`workable.ts`), new ones too, and only the boards of those
 // not in it are asked. Himalayas, where many employers share one board, is read beside them into
-// `himalayas.json` (`himalayas.ts`).
+// `himalayas.json` (`himalayas.ts`), and so is the New Grad list, into `new-grad.json`
+// (`new-grad.ts`).
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { boardAsker, type Ask } from './ask';
 import { collect, heldNow, keyOf, together } from './collect';
 import { dueNow } from './due';
 import { readHimalayas } from './himalayas';
+import { readNewGrad } from './new-grad';
 import { readHeld, readKnown, stillKnown, withNames, writeKnown, writeWhole } from './known';
 import { fromWorkable, workableFeed, type Fed, type Feed } from './workable';
 
@@ -106,6 +108,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     run(folder, ask),
     readHimalayas(folder, ask).catch(
       (error: unknown) => `Himalayas’ jobs are as they were: ${String(error)}`,
+    ),
+    readNewGrad(folder, ask).catch(
+      (error: unknown) => `The New Grad list’s jobs are as they were: ${String(error)}`,
     ),
   ]);
   console.log(said.join('\n'));
