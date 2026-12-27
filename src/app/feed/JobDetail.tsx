@@ -6,6 +6,7 @@ import { asksOf } from '../../jobs/fit/asks';
 import { STRONG_FIT } from '../../jobs/fit/fit';
 import { marksIn } from '../../jobs/fit/marks';
 import { onlyGoesOn } from '../../boards/new-grad';
+import { STARTUP_JOBS } from '../../job-board/startup-jobs';
 import { whereToApply } from '../../jobs/employer-page';
 import type { ListedJob } from '../../job-board/listed';
 import type { Job } from '../../jobs/job';
@@ -19,6 +20,7 @@ import { FitScore } from '../../ui/components/Progress';
 import type { Letters } from '../documents/letters';
 import type { Tailorings } from '../documents/tailorings';
 import { HeadWays, useThingTitle } from '../PageHead';
+import { ADD_STARTUP_JOBS_KEY } from '../router';
 import { ThingHead, ThingPage } from '../ThingHead';
 import { WrittenForAnAI } from '../WrittenForAnAI';
 import { ApplyAction } from './ApplyAction';
@@ -62,6 +64,18 @@ const factsOf = ({ pay, postedAt, said }: ListedJob, readAt: number) =>
 /** Where the rest of a job is that its list gives only the title of. */
 const restIsOn = ({ company }: Job) =>
   company === '' ? 'its employer’s page' : `its page at ${company}`;
+
+/** What a job on Startup Jobs is without for want of a key, and the way to add one. */
+function NeedsKey({ words }: { words: string }) {
+  return (
+    <div className={styles['fitState']}>
+      <p className={styles['fitWords']}>{words}</p>
+      <ButtonLink variant="link" href={ADD_STARTUP_JOBS_KEY}>
+        Add a Startup Jobs key
+      </ButtonLink>
+    </div>
+  );
+}
 
 export function JobDetail({
   job,
@@ -224,8 +238,13 @@ export function JobDetail({
       : undefined;
   // On the New Grad list alone, which has no postings, with or without a resume to measure.
   const noneThere = applyAt !== undefined && onlyGoesOn(applyAt) && parts?.length === 0;
+  // Startup Jobs gives a posting only with a key of theirs, and its fit is worked out from that:
+  // one from before it was removed can still be here.
+  const needsKey = job !== 'gone' && job.source === STARTUP_JOBS && parts?.length === 0;
   const fitPart =
-    job === 'gone' ? null : noneThere ? (
+    job === 'gone' ? null : needsKey && jobFit === undefined ? (
+      <NeedsKey words="Without a key, Startup Jobs gives only the title. A key is free, and brings its posting and how well it fits you." />
+    ) : noneThere ? (
       <p className={styles['fitWords']}>
         {`The list it’s on gives only the title, so there’s no fit to work out. The rest is on ${restIsOn(job)}.`}
       </p>
@@ -279,6 +298,9 @@ export function JobDetail({
               </Button>
             )}
           </div>
+        )}
+        {needsKey && jobFit !== undefined && (
+          <NeedsKey words="Startup Jobs gives its posting only with a key, which is free." />
         )}
         {hasPosting && (
           <div className={styles['detailPosting']}>

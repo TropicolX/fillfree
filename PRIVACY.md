@@ -9,8 +9,8 @@ why, and what you can do about it. It describes fillfree as it's built now, and 
 
 Everything fillfree keeps is in your browser, in storage only fillfree can read: your profile and
 resume, the answers and stories you give it, the jobs it finds, your applications and what each
-one sent, and your settings. The keys and sign-ins for your AI are kept in a database of their own,
-which a backup never includes.
+one sent, and your settings. The keys and sign-ins for your AI, and your key for Startup Jobs, are
+kept in a database of their own, which a backup never includes.
 
 ## What goes where
 
@@ -43,6 +43,13 @@ jobs.fillfree.app, where I keep them as files that are the same for everyone, an
 fit you in your browser. A request says which file it wants and nothing about you. Cloudflare, which
 hosts them, sees your address to deliver them. It downloads the list of countries as the Jobs page
 asks you where you'd work, until you've answered, and as you open that part of Settings.
+
+**Startup Jobs.** For the countries you chose, fillfree also reads jobs from startup.jobs, straight
+from your browser. Without a key it reads the site's public feed, which is the same for everyone. In
+Settings, "Software jobs", you can add a key of your own, from an account there, and fillfree tries
+it with one request before saving it. From then on its requests carry your key, so Startup Jobs can
+tell they're yours: they say which countries you chose, and which job a posting is asked for. They
+say nothing of your profile, and your key goes to Startup Jobs alone.
 
 **A company's own website.** For a "why us" answer, fillfree reads a company's website only after
 you've allowed it on that site.
@@ -93,6 +100,8 @@ or another kind of AI.
 - **Settings, "Anonymous totals"**: turn them off, which deletes what's counted and not sent yet,
   and see each report this browser sent in the last 30 days. In Firefox, its add-ons manager turns
   them off too.
+- **Settings, "Software jobs"**: "Remove key" deletes your key for Startup Jobs, and "Change
+  countries" changes what's read, or stops it.
 - **Settings, "Your data"**: download a backup (without your keys), restore one, or "Delete all my
   data", which deletes everything fillfree keeps, keys and sign-ins included.
 - **Settings, "Sites fillfree may use"**: take back a site you allowed.

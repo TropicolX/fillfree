@@ -783,6 +783,12 @@ export const ERRORS = {
       'The job board’s files couldn’t be downloaded: its index, or a country’s jobs. There’s no connection, or its host is down.',
     words: 'The job board couldn’t be reached. Check your connection, then try again.',
   },
+  startupJobsUnreached: {
+    code: 'E612',
+    cause:
+      'A Startup Jobs key was pasted in Settings, and Startup Jobs didn’t say whether it takes it: it couldn’t be reached, took too long, or answered with something else. The key wasn’t kept.',
+    words: 'Startup Jobs didn’t answer, so the key isn’t saved. Try again in a minute.',
+  },
 } as const satisfies Readonly<Record<string, ErrorEntry>>;
 
 /** The title and the line before the list, in the dialog `ERRORS.dataLeft` ends. */

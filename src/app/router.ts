@@ -71,7 +71,10 @@ export type SettingsPart = (typeof SETTINGS_PARTS)[number];
  * The address of a part of Settings, the first at Settings' own, opened at one of its sections
  * where `focus` names it.
  */
-export const settingsAt = (part: SettingsPart, focus?: 'feed' | 'calendars'): string =>
+export const settingsAt = (
+  part: SettingsPart,
+  focus?: 'feed' | 'calendars' | 'startup-jobs',
+): string =>
   `${part === SETTINGS_PARTS[0] ? hrefOf('settings') : hrefOf('settings', part)}${
     focus === undefined ? '' : `?focus=${focus}`
   }`;
@@ -82,6 +85,9 @@ export const settingsPartOf = (open: string | undefined): SettingsPart =>
 
 /** Settings, opened at its "Job feed": where the boards the Jobs page reads are picked. */
 export const CHANGE_FEED = settingsAt('jobs', 'feed');
+
+/** Settings, opened where a key for Startup Jobs is pasted. */
+export const ADD_STARTUP_JOBS_KEY = settingsAt('jobs', 'startup-jobs');
 
 function subscribe(onChange: () => void): () => void {
   addEventListener('hashchange', onChange);

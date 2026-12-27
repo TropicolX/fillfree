@@ -39,6 +39,7 @@ import type { NotAskedServices } from './settings/QuestionsNotAsked';
 import type { ReminderServices } from './settings/Reminders';
 import type { AnonymousTotalsServices } from './settings/AnonymousTotals';
 import type { SavedAnswersServices } from './settings/SavedAnswersSetting';
+import type { StartupJobsKey } from './settings/startup-jobs-key';
 import type { JobFeedServices } from './settings/JobFeed';
 import type { ModelChange } from './settings/ChangeModel';
 import type { DataServices } from './settings/YourData';
@@ -141,6 +142,8 @@ export interface PageServices {
   browser: string | undefined;
   /** The feed's jobs, and its new ones (SPEC 4.3). */
   feed: FeedServices;
+  /** Their own key for Startup Jobs, for the job board: none where there's no way to keep one. */
+  startupJobs?: StartupJobsKey;
   /** The agent's queue, as it works through it (SPEC 4.9). */
   queue: Live<readonly Lined[] | undefined>;
   /** Every application on the tracker's board, read again as they change (SPEC 4.11). */

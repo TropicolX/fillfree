@@ -9,6 +9,8 @@ import { PlacesPopover } from '../feed/PlacesPopover';
 import { useBoardFiles } from '../feed/use-board-files';
 import shell from '../shell.module.css';
 import { SettingsSection } from './SettingsSection';
+import { StartupJobs } from './StartupJobs';
+import type { StartupJobsKey } from './startup-jobs-key';
 
 /*
  * Settings' "Software jobs" (DESIGN 7, "The job board on the Jobs page"): the countries whose jobs
@@ -19,7 +21,17 @@ import { SettingsSection } from './SettingsSection';
 /** Words with their first letter a capital, as they stand alone. */
 const asSentence = (words: string) => `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
 
-export function SoftwareJobs({ board }: { board: Pick<JobBoard, 'now' | 'choose' | 'ask'> }) {
+export function SoftwareJobs({
+  board,
+  startupJobs,
+  opened = false,
+}: {
+  board: Pick<JobBoard, 'now' | 'choose' | 'ask'>;
+  /** Their own key for Startup Jobs, which says itself when it has a place here. */
+  startupJobs?: StartupJobsKey | undefined;
+  /** The page was opened for that key. */
+  opened?: boolean;
+}) {
   const now = useSyncExternalStore(board.now.subscribe, board.now.value);
   const index = now?.index;
   const { files, again } = useBoardFiles(
@@ -65,6 +77,7 @@ export function SoftwareJobs({ board }: { board: Pick<JobBoard, 'now' | 'choose'
               Choose countries
             </Button>
           )}
+          {startupJobs !== undefined && <StartupJobs startupJobs={startupJobs} opened={opened} />}
         </>
       )}
     </SettingsSection>

@@ -12,7 +12,7 @@ import { heldIn } from '../boards/lookup';
 import { logger } from '../lib/logger';
 import type { AppDb } from '../storage/db';
 import type { BoardJob } from './job';
-import { EVERYWHERE } from './places';
+import { EVERYWHERE, isLeftOut, leftOutOf } from './places';
 import { isSoftware } from './software';
 import { workedOutOf } from './worked-out';
 
@@ -101,6 +101,13 @@ export interface StartupJobsDeps {
 const askedFor = (chosen: readonly string[]): string[] =>
   chosen.includes(EVERYWHERE) ? [EVERYWHERE] : chosen.filter((place) => /^[A-Z]{2}$/.test(place));
 
+/**
+ * When a country was last read whole: never, where that's so long ago that what it brought has gone,
+ * so it's read as for the first time.
+ */
+const readWhole = ({ wholeAt }: Progress = {}, now: number) =>
+  wholeAt !== undefined && wholeAt >= now - KEPT_FOR ? wholeAt : undefined;
+
 const isIn = (place: string, { countries }: Pick<BoardJob, 'countries'>) =>
   place === EVERYWHERE || countries.includes(place);
 
@@ -136,6 +143,33 @@ export async function startupJobsRefused(db: AppDb): Promise<boolean> {
   const kept = await db.board.get(STARTUP_JOBS);
   return kept !== undefined && 'refused' in kept && kept.refused;
 }
+
+/**
+ * What's kept of it, in the places chosen: whether it's read for any of them, how many jobs, and
+ * whether more are on the way.
+ */
+export async function startupJobsHere(
+  db: AppDb,
+  chosen: readonly string[],
+  now = Date.now(),
+): Promise<{ isRead: boolean; jobs: number; coming: boolean }> {
+  const kept = await db.board.get(STARTUP_JOBS);
+  const read = kept !== undefined && 'read' in kept ? kept.read : {};
+  const out = new Set(leftOutOf(chosen));
+  const places = askedFor(chosen);
+  return {
+    isRead: places.length > 0,
+    jobs: await db.startupJobs.filter(({ job }) => !isLeftOut(job, out)).count(),
+    coming: places.some((place) => readWhole(read[place], now) === undefined),
+  };
+}
+
+/** Has a key tried again, where the one before it was refused. */
+export const forgetRefusal = (db: AppDb): Promise<void> =>
+  db.transaction('rw', db.board, async () => {
+    const kept = await db.board.get(STARTUP_JOBS);
+    if (kept !== undefined && 'refused' in kept) await db.board.put({ ...kept, refused: false });
+  });
 
 /** When what's kept of it last changed: 0 before any came. */
 export async function startupJobsChangedAt(db: AppDb): Promise<number> {
@@ -277,7 +311,8 @@ export function startupJobsReader({
    * where it's no longer theirs to read, their key's refused, or it's asked too often.
    */
   async function readPlace(place: string, withKey: string): Promise<'on' | 'refused' | 'stop'> {
-    const { wholeAt, under } = mine.read[place] ?? {};
+    const { under } = mine.read[place] ?? {};
+    const wholeAt = readWhole(mine.read[place], now());
     if (now() - (wholeAt ?? 0) < EVERY) return 'on';
     // One left for a day begins again: what's come since would be before where it got to.
     const left = under !== undefined && now() - under.since < A_DAY ? under : undefined;

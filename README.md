@@ -36,7 +36,7 @@ and the Netherlands’ is published by the Immigration and Naturalisation Servic
 
 Some of the remote jobs on the job board are from [Himalayas](https://himalayas.app/), each applied to
 by its own link there. Some of its startups’ jobs are from [Startup Jobs](https://startup.jobs/), each
-linked to its page there, and asked for by the extension itself.
+linked to its page there, and asked for by the extension itself, with your own key where you add one.
 
 Some of the new graduates’ jobs on the job board are from the
 [New Grad 2027 list](https://github.com/vanshb03/New-Grad-2027), copyright (c) 2025 Vansh Bataviya,

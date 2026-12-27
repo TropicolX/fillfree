@@ -92,6 +92,7 @@ export function SettingsPage({
   reminders,
   totals,
   calendars,
+  startupJobs,
   sites,
   microphone,
   standing,
@@ -127,7 +128,13 @@ export function SettingsPage({
     ),
     jobs: (
       <>
-        {feed.jobBoard !== undefined && <SoftwareJobs board={feed.jobBoard} />}
+        {feed.jobBoard !== undefined && (
+          <SoftwareJobs
+            board={feed.jobBoard}
+            startupJobs={startupJobs}
+            opened={focus === 'startup-jobs'}
+          />
+        )}
         <JobFeed {...employers} opened={focus === 'feed'} />
         <Reminders {...reminders} />
         <CalendarsSetting {...calendars} opened={focus === 'calendars'} />

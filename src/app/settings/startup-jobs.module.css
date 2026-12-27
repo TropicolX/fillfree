@@ -1,0 +1,63 @@
+/* Startup Jobs, under the countries in Settings' "Software jobs". */
+
+.part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  align-items: flex-start;
+  width: 100%;
+  max-width: var(--measure-list);
+  padding-top: var(--space-5);
+  border-top: var(--border-hairline) solid var(--card-edge);
+  margin-top: var(--space-3);
+}
+
+.title {
+  margin: 0;
+  color: var(--panel-text);
+  font: var(--type-body-strong);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  align-self: stretch;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: center;
+}
+
+/* Who sees what: there to be found, and under everything they'd do here. */
+.who {
+  margin: 0;
+  color: var(--panel-muted);
+  font: var(--type-small);
+}
+
+/* Said, and not shown: the field shows the same words under it. */
+.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.problem {
+  margin: 0;
+  color: var(--error-text);
+  font: var(--type-small);
+}
