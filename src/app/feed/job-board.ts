@@ -6,7 +6,11 @@ import { boardFile, boardIndex, type PlaceFile } from '../../job-board/kept';
 import { isOnBoard, listedOnBoard, newestFirst, type ListedJob } from '../../job-board/listed';
 import { EVERYWHERE, leftOutOf, placesFor, type BoardIndex } from '../../job-board/places';
 import { isSoftware } from '../../job-board/software';
-import { STARTUP_JOBS, startupJobsNow } from '../../job-board/startup-jobs';
+import {
+  STARTUP_JOBS,
+  startupJobsChangedAt,
+  startupJobsRefused,
+} from '../../job-board/startup-jobs';
 import { besides, startupJobsFile, type StartupJobsFile } from '../../job-board/startup-jobs-file';
 import type { Job } from '../../jobs/job';
 import { JobsRepository } from '../../jobs/jobs-repository';
@@ -202,7 +206,7 @@ export function jobBoard(
   };
   /** Their key for Startup Jobs, unless it was refused the last time it was used. */
   const startupJobsKeyTaken = async () =>
-    (await startupJobsNow(db)).refused ? undefined : startupJobsKey();
+    (await startupJobsRefused(db)) ? undefined : startupJobsKey();
   const who = async () => {
     try {
       const [theirs, workIn] = await Promise.all([profile(), settings.get('workIn')]);
@@ -212,21 +216,14 @@ export function jobBoard(
       return undefined;
     }
   };
-  /** As it was last read, which stands while nothing the page shows of it is another. */
-  let was: BoardNow | undefined;
   return {
     now: live<BoardNow | undefined>(async () => {
-      const [places, index, { changedAt = 0 }] = await Promise.all([
+      const [places, index, startupJobs] = await Promise.all([
         settings.get('boardPlaces'),
         boardIndex(db),
-        startupJobsNow(db),
+        startupJobsChangedAt(db),
       ]);
-      const now = { places, index, at: { files: index?.at ?? 0, startupJobs: changedAt } };
-      // How far the reading of Startup Jobs has got is kept a page at a time, and is no news here.
-      if (was === undefined || String(places) !== String(was.places) || !sameAt(now.at, was.at)) {
-        was = now;
-      }
-      return was;
+      return { places, index, at: { files: index?.at ?? 0, startupJobs } };
     }, undefined),
     choose: (places) => settings.set('boardPlaces', [...places]),
     ask: () =>

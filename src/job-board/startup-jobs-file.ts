@@ -4,7 +4,7 @@ import { packed, type BoardFile } from './file';
 import type { EmployerJobs } from './job';
 import type { PlaceFile } from './kept';
 import { EVERYWHERE } from './places';
-import { STARTUP_JOBS, startupJobsNow } from './startup-jobs';
+import { STARTUP_JOBS, startupJobsChangedAt } from './startup-jobs';
 
 /*
  * Startup Jobs' jobs as the Jobs page reads them: a file like the hosted ones, made from what this
@@ -20,7 +20,7 @@ export interface StartupJobsFile extends PlaceFile {
 /** Its jobs as they're kept now: what was `read` before, where they haven't changed since. */
 export const startupJobsFile = (db: AppDb, read?: StartupJobsFile): Promise<StartupJobsFile> =>
   db.transaction('r', db.board, db.startupJobs, async () => {
-    const at = (await startupJobsNow(db)).changedAt ?? 0;
+    const at = await startupJobsChangedAt(db);
     if (read?.at === at) return read;
     const held = new Map<string, EmployerJobs & { jobs: EmployerJobs['jobs'][number][] }>();
     for (const { employer, job } of await db.startupJobs.toArray()) {

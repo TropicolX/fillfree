@@ -10,7 +10,7 @@ import { inApi } from '../../boards/startup-jobs.fixture';
 import { packed } from '../../job-board/file';
 import type { BoardEmployer, BoardJob, EmployerJobs } from '../../job-board/job';
 import { asksOf } from '../../jobs/fit/asks';
-import { STARTUP_JOBS } from '../../job-board/startup-jobs';
+import { STARTUP_JOBS, STARTUP_JOBS_CHANGED } from '../../job-board/startup-jobs';
 import { fitter } from '../../jobs/fit/fit';
 import { JobsRepository } from '../../jobs/jobs-repository';
 import { Profile } from '../../profiles/profile';
@@ -169,7 +169,10 @@ async function keptThere(changedAt: number, jobs: BoardJob[], { refused = false 
     await db.startupJobs.bulkPut(
       jobs.map((each) => ({ id: each.job.replace(/\D/g, ''), employer, job: each, readAt: NOW })),
     );
-    await db.board.put({ name: STARTUP_JOBS, read: {}, refused, changedAt });
+    await db.board.bulkPut([
+      { name: STARTUP_JOBS, read: {}, refused },
+      { name: STARTUP_JOBS_CHANGED, changedAt },
+    ]);
   });
 }
 
@@ -983,15 +986,14 @@ describe('the job board on the Jobs page', () => {
       return { ...one, ...over, job: `sj-${id}` };
     };
     await settings.set('boardPlaces', ['SE']);
+    await settings.set('boardSeenAt', 5000);
+    await settings.set('startupJobsSeenAt', 800);
     await kept(5000, { SE: [job('5')] });
     await keptThere(1000, [there('3')]);
     history.replaceState(null, '', '#/jobs?order=newest');
     show();
     await expect.element(page.getByText('2 jobs')).toBeVisible();
     await expect.poll(() => settings.get('startupJobsSeenAt')).toBe(1000);
-    // How far the reading has got is no news.
-    const before = await db.board.get(STARTUP_JOBS);
-    await db.board.put({ ...before, read: { SE: { newAt: 9 } } } as never);
     // Found after they last looked at Startup Jobs, though before the files they've seen.
     await keptThere(2000, [there('1', { foundAt: 1500 })]);
     const ways = page.getByRole('button', { name: 'Show 1 new job' });

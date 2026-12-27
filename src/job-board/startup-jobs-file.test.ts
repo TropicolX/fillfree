@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AppDb } from '../storage/db';
 import { asksIn, jobsIn, packed } from './file';
 import type { BoardEmployer, BoardJob } from './job';
-import { STARTUP_JOBS } from './startup-jobs';
+import { STARTUP_JOBS_CHANGED } from './startup-jobs';
 import { besides, startupJobsFile } from './startup-jobs-file';
 
 /* Startup Jobs' jobs as a file beside the hosted ones, from what the browser keeps. */
@@ -47,7 +47,7 @@ async function keep(at: number, ...rows: [typeof KELPLINE, BoardJob][]) {
       readAt: at,
     })),
   );
-  await db.board.put({ name: STARTUP_JOBS, read: {}, refused: false, changedAt: at });
+  await db.board.put({ name: STARTUP_JOBS_CHANGED, changedAt: at });
 }
 
 describe('the file of Startup Jobs’ jobs', () => {

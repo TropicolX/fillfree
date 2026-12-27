@@ -4,7 +4,12 @@ import type { AppDb } from '../storage/db';
 import { Changes, withChanges } from './changes';
 import { BoardFile, LAYOUT, packed } from './file';
 import { BoardIndex } from './places';
-import { STARTUP_JOBS, StartupJobsRead } from './startup-jobs';
+import {
+  STARTUP_JOBS,
+  STARTUP_JOBS_CHANGED,
+  StartupJobsChanged,
+  StartupJobsRead,
+} from './startup-jobs';
 
 /*
  * The job board's files, kept in the browser: the index, and the files of the places the person
@@ -20,12 +25,13 @@ const LONGEST = 2 * 60 * 1000;
 
 /**
  * A row of the `board` table: the index as it's true of the files kept, a file by its name, or how
- * far the reading of Startup Jobs has got, which is no file of the board's.
+ * far the reading of Startup Jobs has got and when it last changed, which are no file of the board's.
  */
 export const KeptBoard = z.union([
   z.object({ name: z.literal(INDEX), index: BoardIndex }),
   z.object({ name: z.string(), bytes: z.instanceof(Uint8Array) }),
   StartupJobsRead,
+  StartupJobsChanged,
 ]);
 export type KeptBoard = z.infer<typeof KeptBoard>;
 
@@ -98,7 +104,10 @@ export async function refreshBoard(
     }
   }
 
-  const named = new Set([INDEX, STARTUP_JOBS, ...places.flatMap((place) => filesOf(index, place))]);
+  const named = new Set([
+    ...[INDEX, STARTUP_JOBS, STARTUP_JOBS_CHANGED],
+    ...places.flatMap((place) => filesOf(index, place)),
+  ]);
   const gone = [...here].filter((name) => !named.has(name));
   // Whoever is showing them would read them all again.
   if (index.at === before?.at && came.length === 0 && gone.length === 0) return all;
