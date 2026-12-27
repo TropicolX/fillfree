@@ -223,7 +223,11 @@ export function JobDetail({
       ? 'Apply opens its form in a new tab. Press fillfree’s icon there to fill it in.'
       : undefined;
   const fitPart =
-    job === 'gone' ? null : fit === undefined ? (
+    job === 'gone' ? null : goesOn(job) ? (
+      <p className={styles['fitWords']}>
+        {`The list it’s on gives only the title, so there’s no fit to work out. The rest is on ${restIsOn(job)}.`}
+      </p>
+    ) : fit === undefined ? (
       <div className={styles['fitState']}>
         <p className={styles['fitWords']}>Add your resume to see how each job fits you.</p>
         <ButtonLink variant="link" href={resumeVisit}>
@@ -241,9 +245,7 @@ export function JobDetail({
       <p className={styles['fitWords']}>Its posting says too little to work out a fit.</p>
     ) : (
       <p className={styles['fitWords']}>
-        {goesOn(job)
-          ? `The list it’s on gives only the title, so there’s no fit to work out. The rest is on ${restIsOn(job)}.`
-          : 'Its board gave only the title, so there’s no fit to work out.'}
+        Its board gave only the title, so there’s no fit to work out.
       </p>
     );
   const rest =
