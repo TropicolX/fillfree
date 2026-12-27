@@ -690,6 +690,32 @@ describe('a group that names a job or a school already', () => {
     expect(entriesToAdd(schools, profile).job.map(({ title }) => title)).toEqual(['Deckhand']);
   });
 
+  it('leaves none for an “Add” that a group could be, though which it is can’t be told', () => {
+    const twice = (...titles: string[]) =>
+      Profile.parse({
+        ...profile,
+        experience: titles.map((title, at) => ({
+          id: `x${String(at)}`,
+          title,
+          company: ['Kelpline', 'Nordhamn', 'Practice Studio'][at],
+          start: String(2020 - at),
+        })),
+      });
+    const toAdd = (theirs: Profile, ...held: string[]) => {
+      const groups = held.map((value, index) =>
+        field('Job Title', `Work Experience ${String(index + 1)}`, { value }),
+      );
+      return entriesToAdd(groups, theirs).job.map(({ company }) => company);
+    };
+
+    // The group is one of the two cooks, so one is left to add, and the pilot.
+    const last = twice('Harbour Pilot', 'Cook', 'Cook');
+    expect(toAdd(last, 'Cook')).toEqual(['Kelpline', 'Practice Studio']);
+    expect(toAdd(last, 'Cook', 'Cook')).toEqual(['Kelpline']);
+    // Both are other groups' by their numbers, and this one still has a place.
+    expect(toAdd(twice('Cook', 'Cook', 'Harbour Pilot'), '', '', 'Cook')).toEqual([]);
+  });
+
   it('gives one it can’t place its number’s entry, so the group before it still has its own', () => {
     expect(
       toDo([field('Job Title', JOB), field('Job Title', NEXT, { value: 'Lighthouse Keeper' })]),

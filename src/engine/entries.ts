@@ -264,7 +264,9 @@ function placed<T>(
   for (let next = surest(); next !== undefined; next = surest()) {
     for (const index of next.best) place(next.number, index);
   }
-  // Then those that can be none, each taking the place of one.
+  // Then those that can be none, each taking the place of one, as every group does: an entry is
+  // left for the form's "Add" only where there's no group for it.
+  const passed = new Set<number>();
   const others = toPlace().flatMap(({ number, best }) => (best.length === 0 ? [number] : []));
   for (const number of others) {
     const near = [...left].flatMap(([index, entry]) =>
@@ -273,16 +275,20 @@ function placed<T>(
     const could = near.length > 0 ? near : [...left.keys()];
     const taken = could.includes(number - 1) ? number - 1 : could[0];
     if (taken !== undefined) left.delete(taken);
+    passed.add(number);
   }
   // Then the rest by their numbers, in the profile's order: those that name none, and one that could
   // be a few, as a job held twice, where its number's is one of them. So each stays the same once
-  // its words are in, and any other is the person's: which of the few it is would be a guess. Every
-  // number to the last one counts, though a page may not show the group of each.
+  // its words are in, and any other is the person's, in the place of one it could be: which of the
+  // few it is would be a guess. Every number to the last one counts, though a page may not show the
+  // group of each.
   const last = Math.max(0, ...groups.keys());
   for (let number = 1; number <= last && left.size > 0; number += 1) {
     const [next] = left.keys();
-    if (next === undefined || at.has(number)) continue;
-    if (!naming.includes(number) || bestFor(number).best.includes(next)) place(number, next);
+    if (next === undefined || at.has(number) || passed.has(number)) continue;
+    const { best } = bestFor(number);
+    if (!naming.includes(number) || best.includes(next)) place(number, next);
+    else left.delete(best[0] ?? next);
   }
   return { at, left: [...left.keys()] };
 }
