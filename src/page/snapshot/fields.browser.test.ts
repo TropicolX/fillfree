@@ -217,6 +217,32 @@ describe('reading a form as fields', () => {
     ]);
   });
 
+  it.each([
+    ['Photo', 'Choose file', 'Photo'],
+    // Its button is all that names it, or says which file, or that the site reads it.
+    ['', 'Choose file', 'Choose file'],
+    ['Attachment', 'Upload resume', 'Attachment Upload resume'],
+    ['Resume', 'Autofill from resume', 'Resume Autofill from resume'],
+  ])('names a file box asked for by “%s”, with a button “%s”', (asked, pressed, label) => {
+    const root = page(`
+      <div><strong id="asked">${asked}</strong>
+        <label role="button" tabindex="0" for="file" id="pressed">${pressed}</label>
+        <input type="file" id="file" aria-labelledby="asked pressed">
+      </div>`);
+
+    expect(snapshotOf(root, new ElementIds())).toMatchObject([{ kind: 'file', label }]);
+  });
+
+  it('names a box that isn’t for a file by all its page says, a button’s words too', () => {
+    const root = page(`
+      <strong id="asked">Tide table</strong><button type="button" id="pressed">for Ystad</button>
+      <input aria-labelledby="asked pressed">`);
+
+    expect(snapshotOf(root, new ElementIds())).toMatchObject([
+      { kind: 'text', label: 'Tide table for Ystad' },
+    ]);
+  });
+
   it('reads “required” from a star the stylesheet draws on a question’s label, which is in no text', () => {
     // As Ashby marks a question: a class on its label, and the star drawn after it.
     const root = page(`
