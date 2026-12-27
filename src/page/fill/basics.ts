@@ -31,6 +31,26 @@ export function announce(element: Element) {
 }
 
 /**
+ * Puts words into a text field, or takes them out with none, and tells the page. A box that writes
+ * its own shape round what's typed, as each of Workable's dates does, listens for the key going
+ * down and gives back what it had to a change with none. So where a field still holds what it held
+ * before, a key goes down in it and the words are put in once more. One that holds others by then
+ * took them, and may have written them its own way, as a phone's mask does.
+ */
+export function putWords(field: HTMLInputElement | HTMLTextAreaElement, words: string) {
+  const held = field.value;
+  const put = () => {
+    setValue(field, words);
+    announce(field);
+  };
+  put();
+  if (field.value === words || field.value !== held) return;
+  const key = words === '' ? 'Backspace' : words.charAt(0);
+  field.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+  put();
+}
+
+/**
  * Takes focus off a field as a person's leaving it does, and makes sure the page hears it. In a
  * tab that isn't the focused window, as when the person pressed Fill in the side panel, the browser
  * moves focus without a blur event, so a list that shuts when its field is left (react-select's do)

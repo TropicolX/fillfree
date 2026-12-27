@@ -42,6 +42,25 @@ function heard(element: Element | null) {
   return counts;
 }
 
+/**
+ * A box that writes its own shape round what's typed, as Workable's dates do: a change that no key
+ * going down came before is given back what it held. The keys it heard.
+ */
+function takesKeys(input: HTMLInputElement | null) {
+  const keys: string[] = [];
+  let [held, typed] = [input?.value ?? '', false];
+  input?.addEventListener('keydown', ({ key }) => {
+    keys.push(key);
+    typed = true;
+  });
+  input?.addEventListener('input', () => {
+    if (typed) held = input.value;
+    else input.value = held;
+    typed = false;
+  });
+  return keys;
+}
+
 describe('filling a field on the page', () => {
   it('types words into a text field and a text area, and tells the page', async () => {
     const root = page(`
@@ -223,6 +242,52 @@ describe('filling a field on the page', () => {
     const { ids, field } = read(root);
     expect(await fill(field('Cover note'), text('Hello'), ids)).toMatchObject({ done: true });
     expect(words).toBe('Hello');
+  });
+
+  it('presses a key first in a box that takes a change only after one, and in no other', async () => {
+    const root = page('<label>Start date <input></label><label>Town <input></label>');
+    const { ids, field } = read(root);
+    const [date, town] = root.querySelectorAll('input');
+    const keys = takesKeys(date ?? null);
+    const others: string[] = [];
+    town?.addEventListener('keydown', ({ key }) => others.push(key));
+
+    expect(await fill(field('Start date'), text('03/2021'), ids)).toEqual({
+      done: true,
+      value: '03/2021',
+    });
+    expect(date?.value).toBe('03/2021');
+    expect(keys).toEqual(['0']);
+    await fill(field('Town'), text('Ystad'), ids);
+    expect(others).toEqual([]);
+  });
+
+  it('presses a key in such a box over what it holds, and none where the page writes it its own way', async () => {
+    const root = page('<label>Start date <input value="03/2021"></label>');
+    const { ids, field } = read(root);
+    const input = root.querySelector('input');
+    const keys = takesKeys(input);
+
+    expect(await fill(field('Start date'), text('02/1998'), ids)).toEqual({
+      done: true,
+      value: '02/1998',
+    });
+    expect(input?.value).toBe('02/1998');
+    expect(keys).toEqual(['0']);
+
+    const phones = page('<label>Phone <input value="+1 555 0100"></label>');
+    const phone = phones.querySelector('input');
+    const pressed: string[] = [];
+    phone?.addEventListener('keydown', ({ key }) => pressed.push(key));
+    phone?.addEventListener('input', () => {
+      phone.value = phone.value.replace('+1555', '+1 555 ');
+    });
+    const again = read(phones);
+    expect(await fill(again.field('Phone'), text('+15550200'), again.ids)).toEqual({
+      done: true,
+      value: '+1 555 0200',
+    });
+    expect(pressed).toEqual([]);
   });
 
   it('says so when an editor takes no typing, even with a draft in it', async () => {
