@@ -418,7 +418,8 @@ export function entriesToAdd(
 
 /**
  * The entries a run adds to a form: those it has no group for, of a kind it has an add button
- * for. As `makeRoom` in `run.ts` presses them, so the panel can say so before a run.
+ * for. As `makeRoom` in `run.ts` presses them, so the panel can say so before a run: only the next
+ * one where the form takes them one at a time, and none while one is open there.
  */
 export function entriesAdded(
   fields: readonly Field[],
@@ -426,8 +427,14 @@ export function entriesAdded(
   adds: readonly Adds[],
 ): { job: readonly Job[]; school: readonly School[] } {
   const missing = entriesToAdd(fields, profile, adds);
-  const has = (kind: Entry['kind']) => adds.some((each) => sectionKind(each.section) === kind);
-  return { job: has('job') ? missing.job : [], school: has('school') ? missing.school : [] };
+  const goingIn = <T>(kind: Entry['kind'], entries: readonly T[]): readonly T[] => {
+    const button = adds.find((each) => sectionKind(each.section) === kind);
+    if (button === undefined) return [];
+    if (button.lines === undefined) return entries;
+    const isOpen = fields.some((field) => numberedOf(field)?.kind === kind);
+    return isOpen ? [] : entries.slice(0, 1);
+  };
+  return { job: goingIn('job', missing.job), school: goingIn('school', missing.school) };
 }
 
 /** A job or a school in a line, as a row of what goes in names it: "Deckhand, Ystad Ferries". */

@@ -40,7 +40,7 @@ test('fills a yes or no and a dropdown from what it knows, and asks the others o
   // Its page's title is "Harbour Pilot - Practice Studio - Application".
   await expect(panel.getByRole('heading', { name: 'Harbour Pilot', exact: true })).toBeVisible();
   await expect(runStatus(panel)).toHaveText(
-    'Ready to fill 5 of 8 fields, and add 2 jobs and a school.',
+    'Ready to fill 5 of 8 fields, and add a job and a school.',
   );
   await panel.getByRole('button', { name: 'Fill it' }).click();
   await expect(runStatus(panel)).toHaveText('Filled 15 of 20 fields. 4 left for you.');
