@@ -83,25 +83,30 @@ export const shapeOf = (address: string): string =>
 /**
  * The pages that look like software jobs', each in one of its languages: the one `isKnown` already
  * by its name on the site, else the English one, else one its address doesn't say is in another
- * language, else the first. A new page in another language with the title of an English one is taken
- * for the same job, as some sites number each language apart.
+ * language, else the first. One that `hasRefused` is only taken where they all have. A new page in
+ * another language with the title of an English one is taken for the same job, as some sites number
+ * each language apart.
  */
 export function softwareAmong(
   pages: readonly string[],
   isKnown: (name: string) => boolean,
+  hasRefused: (name: string) => boolean = () => false,
 ): string[] {
   const versions = Map.groupBy(
     pages.filter((address) => titleIn(address) !== undefined),
     versionless,
   );
-  const each = [...versions.values()].flatMap(
-    (all) =>
+  const hasnt = (address: string) => !hasRefused(nameIn(address));
+  const each = [...versions.values()].flatMap((all) => {
+    const some = all.some(hasnt) ? all.filter(hasnt) : all;
+    return (
       all.find((address) => isKnown(nameIn(address))) ??
-      all.find(isInEnglish) ??
-      all.find((address) => !isInAnother(address)) ??
-      all.slice(0, 1),
-  );
-  const inEnglish = new Set(each.filter(isInEnglish).map(titleIn));
+      some.find(isInEnglish) ??
+      some.find((address) => !isInAnother(address)) ??
+      some.slice(0, 1)
+    );
+  });
+  const inEnglish = new Set(each.filter(isInEnglish).filter(hasnt).map(titleIn));
   return each.filter(
     (address) =>
       isKnown(nameIn(address)) || !isInAnother(address) || !inEnglish.has(titleIn(address)),

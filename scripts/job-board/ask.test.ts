@@ -154,6 +154,14 @@ describe('boardAsker', () => {
     expect(await askAll(send, ['harbour'])).toEqual([{ kind: 'failed', why: 'HTTP 500' }]);
     expect(asked).toHaveLength(4);
   });
+
+  it('gives up on one that’s asked for once at its first', async () => {
+    const { send, asked } = host(status(500), list);
+    const answer = boardAsker(send)(at('harbour'), 'list', { once: true });
+    await vi.runAllTimersAsync();
+    expect(await answer).toEqual({ kind: 'failed', why: 'HTTP 500' });
+    expect(asked).toHaveLength(1);
+  });
 });
 
 describe('a host’s pace', () => {

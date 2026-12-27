@@ -1,6 +1,6 @@
 import type { BoardJob } from '../../src/job-board/job';
 import { isSoftware } from '../../src/job-board/software';
-import { OUT_OF_TIME, type Ask } from './ask';
+import { GIVEN_UP, OUT_OF_TIME, type Answer, type Ask } from './ask';
 import { workedOut } from './collect';
 import { namedInList } from './company';
 import { jobOnPage, type JobPage } from './job-page';
@@ -96,7 +96,9 @@ async function listOf(
     if (file === undefined) break;
     if (read.has(file) || (new URL(file).origin === site && !mayAsk(file))) continue;
     read.add(file);
-    const answer = await ask(file, 'file', { gap, until });
+    // Asked for again and again, a few that always fail would have the host given up on.
+    const once = pages.size > 0 || toRead.length > 0;
+    const answer = await ask(file, 'file', { gap, until, once });
     const list = answer.kind === 'answered' ? readSitemap(String(answer.data)) : undefined;
     if (list === undefined) {
       missed += 1;
@@ -244,6 +246,10 @@ class Known {
   }
 }
 
+/** Whether a page was asked for, whatever came of it. */
+const wasAsked = (answer: Answer) =>
+  answer.kind !== 'failed' || (answer.why !== OUT_OF_TIME && answer.why !== GIVEN_UP);
+
 /** Two lists as one, each having every other turn for as long as both last. */
 const inTurns = <T>(some: readonly T[], others: readonly T[]): T[] => [
   ...some.flatMap((one, i) => [one, ...others.slice(i, i + 1)]),
@@ -272,7 +278,7 @@ export async function readSite(
     return other?.gone === true && now - other.seenAt < OTHER_LASTS;
   };
   const there = list.pages.filter((address) => !isGone(address));
-  const pages = softwareAmong(there, wasThere);
+  const pages = softwareAmong(there, wasThere, (name) => Object.hasOwn(last.refused, name));
   const listed = new Set(pages.map(nameIn));
   const at = (name: string) => `${site}/${name}`;
   /** One that isn't listed may be in a list that couldn't be read, if it can still be asked for. */
@@ -301,7 +307,7 @@ export async function readSite(
     if (kinds.isNone(address)) continue;
     if (refused >= ENOUGH_REFUSED) break;
     const answer = left > 0 ? await ask(address, 'page', within) : undefined;
-    if (answer === undefined || (answer.kind === 'failed' && answer.why === OUT_OF_TIME)) {
+    if (answer === undefined || !wasAsked(answer)) {
       more = true;
       break;
     }

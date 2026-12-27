@@ -26,6 +26,8 @@ export interface Within {
   gap?: number | undefined;
   /** When it's too late to ask, where that's before the run's time is up. */
   until?: number;
+  /** Whether it's asked for once alone: one that goes unanswered is otherwise asked for again. */
+  once?: boolean;
 }
 
 /** Asks a board for one of those. */
@@ -33,6 +35,8 @@ export type Ask = (address: string, what?: Asked, within?: Within) => Promise<An
 
 /** Why something wasn't asked for: the run's time was up, or its own. */
 export const OUT_OF_TIME = 'out of time';
+/** Or its host had left too much before it unanswered. */
+export const GIVEN_UP = 'the host stopped answering';
 
 /** Who the boards are told is asking. */
 export const ASKED_BY = 'job-board-collector/1.0';
@@ -130,7 +134,7 @@ class Host {
         if (this.#next >= end) return { kind: 'failed', why: OUT_OF_TIME };
         await sleep(this.#next - Date.now());
       }
-      if (this.#givenUp) return { kind: 'failed', why: 'the host stopped answering' };
+      if (this.#givenUp) return { kind: 'failed', why: GIVEN_UP };
       if (Date.now() >= end) return { kind: 'failed', why: OUT_OF_TIME };
       this.#next = Date.now() + Math.max(this.#pace.gap, gap);
       const tried = await request();
@@ -259,7 +263,7 @@ export function boardAsker(
       }
       last = tried.why;
       const wait = WAITS[tries];
-      if (wait === undefined) return { kind: 'failed', why: last };
+      if (wait === undefined || within.once === true) return { kind: 'failed', why: last };
       await sleep(wait);
     }
   };

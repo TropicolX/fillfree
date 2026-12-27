@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { OUT_OF_TIME, type Answer, type Asked } from './ask';
+import { boardAsker, GIVEN_UP, OUT_OF_TIME, type Answer, type Asked } from './ask';
 import { readSite, type Site } from './careers-site';
 import { rulesIn } from './robots';
 
@@ -47,17 +47,20 @@ afterEach(() => {
 /** Reads the site, and gives what was asked for, in order, and what it has. */
 async function read(web: Web, { now = NOW, last = NEW, robots = '' } = {}) {
   const asked: { address: string; what: Asked | undefined; gap: number | undefined }[] = [];
+  /** The lists it would ask for again, were they to go unanswered. */
+  const insisted: string[] = [];
   /** When it can next be asked, as the pause it asks for goes by. */
   let next = 0;
   const came = await readSite(
     SITE,
     rulesIn(robots, SITE),
     last,
-    (address, what, { gap = 0, until = Infinity } = {}) => {
+    (address, what, { gap = 0, until = Infinity, once = false } = {}) => {
       if (next >= until) return Promise.resolve(failed(OUT_OF_TIME));
       vi.setSystemTime(Math.max(Date.now(), next));
       next = Date.now() + gap;
       asked.push({ address, what, gap });
+      if (what === 'file' && !once) insisted.push(address);
       return Promise.resolve(web[address] ?? { kind: 'gone' });
     },
     now,
@@ -69,6 +72,7 @@ async function read(web: Web, { now = NOW, last = NEW, robots = '' } = {}) {
     last: site ?? last,
     jobs: Object.keys(site?.jobs ?? {}),
     asked,
+    insisted,
     addresses: asked.map(({ address }) => address),
   };
 }
@@ -164,6 +168,35 @@ describe('an employer’s careers site', () => {
     expect(addresses.filter((address) => address.endsWith('.xml'))).toHaveLength(16);
     expect(jobs).toHaveLength(2);
   });
+
+  it.each([0, 1])(
+    'is read by the list after five that fail, with %i before them',
+    async (before) => {
+      const bad = [1, 2, 3, 4, 5].map((name) => `${SITE}/${String(name)}.xml`);
+      const first = [`${SITE}/0.xml`].slice(0, before);
+      const robots = [...first, ...bad, MAP].map((map) => `Sitemap: ${map}`).join('\n');
+      const map = `<urlset><url><loc>${ENGINEER}</loc></url></urlset>`;
+      const { data } = jobPage('Software Engineer') as { data: string };
+      const web = new Map([...[...first, MAP].map((one) => [one, map] as const), [ENGINEER, data]]);
+      // As it's really asked, since a host is left alone once too much goes unanswered.
+      const ask = boardAsker((address) => {
+        const body = web.get(new Request(address).url);
+        return Promise.resolve(new Response(body, { status: body === undefined ? 500 : 200 }));
+      });
+      const came = readSite(SITE, rulesIn(robots, SITE), NEW, ask, NOW);
+      await vi.runAllTimersAsync();
+      expect(await came).toMatchObject({ jobs: { 'jobs/1-software-engineer': {} } });
+    },
+  );
+
+  it('is asked for a list again and again only where it has none to go by without it', async () => {
+    const [first = '', second = ''] = ['a', 'b'].map((name) => `${SITE}/${name}.xml`);
+    const robots = `Sitemap: ${first}\nSitemap: ${second}`;
+    expect((await read(WEB)).insisted).toEqual([MAP]);
+    expect((await read({ ...WEB, [first]: failed() }, { robots })).insisted).toEqual([second]);
+    const web = { ...WEB, [first]: pages(ENGINEER) };
+    expect((await read(web, { robots })).insisted).toEqual([]);
+  });
 });
 
 describe('a page of a careers site', () => {
@@ -206,6 +239,27 @@ describe('a page of a careers site', () => {
     const web = { [MAP]: pages(german, english) };
     expect((await read(web, { now: NOW + DAY, last })).addresses).toEqual([MAP]);
   });
+
+  it.each(['R7', 'R8'])(
+    'is asked for in another language, by %s there, where the English one refused',
+    async (id) => {
+      const english = `${SITE}/us/en/job/R7/Software-Engineer`;
+      const german = `${SITE}/de/de/job/${id}/Software-Engineer`;
+      const web = {
+        [MAP]: pages(english, german),
+        [english]: failed('HTTP 500'),
+        [german]: jobPage('Software Engineer'),
+      };
+      const { last, jobs } = await read(web);
+      expect(jobs).toEqual([]);
+      const next = await read(web, { now: NOW + DAY, last });
+      expect(next.jobs).toEqual([`de/de/job/${id}/Software-Engineer`]);
+      // One that's known stays, whatever it answers for a while.
+      const later = { now: NOW + 15 * DAY, last: next.last };
+      const refusing = { ...web, [german]: failed('HTTP 500') };
+      expect((await read(refusing, later)).jobs).toEqual(next.jobs);
+    },
+  );
 
   it('is one job with another that says the same', async () => {
     const again = `${SITE}/stellen/1-softwareentwickler`;
@@ -636,18 +690,21 @@ describe('a careers site with more pages than there’s time for', () => {
     expect(Object.keys(later.last.refused)).toEqual(names.slice(2, 4));
   });
 
-  it('keeps what it read before the run’s time was up', async () => {
-    const some = many(9);
-    const { last, addresses } = await read({
-      [MAP]: pages(...some),
-      ...all(some, (i) =>
-        i < 2 ? jobPage(`Software Engineer ${String(i)}`) : failed(OUT_OF_TIME),
-      ),
-    });
-    expect(addresses).toHaveLength(4);
-    expect(Object.keys(last.jobs)).toHaveLength(2);
-    expect(last.more).toBe(true);
-  });
+  it.each([OUT_OF_TIME, GIVEN_UP])(
+    'keeps what it read before there was no asking: %s',
+    async (why) => {
+      const some = many(9);
+      const { last, addresses } = await read({
+        [MAP]: pages(...some),
+        ...all(some, (i) => (i < 2 ? jobPage(`Software Engineer ${String(i)}`) : failed(why))),
+      });
+      expect(addresses).toHaveLength(4);
+      expect(Object.keys(last.jobs)).toHaveLength(2);
+      // None of the others was asked for, so none has refused.
+      expect(last).toMatchObject({ more: true, refused: {} });
+      expect(Object.keys(last.refused)).toEqual([]);
+    },
+  );
 
   it('is left alone, not gone on with, once it refuses three pages in a row', async () => {
     const some = many(12);
