@@ -1,10 +1,12 @@
 import type { AddButton } from '../page/fill/adds';
 import type { EmptyResult } from '../page/fill/empty';
 import type { FillResult } from '../page/fill/basics';
+import type { PutAway } from '../page/fill/entries';
 import type { Field, FieldOption } from '../page/snapshot/fields';
 import { isNeverGuessed } from './classify';
 import { entriesToAdd, sectionKind } from './entries';
 import { accepts, codeAlone, holdsValue, type Fit } from './fit';
+import { addInTurn, inTheOpenOne, opensOne, type AddedEntry } from './in-turn';
 import { plan, type Answers, type FileToAttach, type Step } from './plan';
 import { listCouldTake } from './saved-fit';
 
@@ -53,6 +55,12 @@ export interface FormPage {
   adds?: () => Promise<readonly AddButton[]>;
   /** Presses one of those buttons, in a run, and waits for its new questions. */
   add?: (id: string) => Promise<FillResult>;
+  /**
+   * Puts away the job or school a field is part of, on a form that takes them one at a time, with
+   * the form's own button. Left out by a page that can't, where a run fills the one that's open
+   * and leaves it so.
+   */
+  putAway?: (id: string) => Promise<PutAway>;
 }
 
 /** A step code fills, from the profile or a saved answer. */
@@ -146,7 +154,7 @@ async function withChoices(step: Step, page: FormPage, answers: Answers): Promis
  * Makes room in the form, with its own "Add", for each job and school the profile holds past the
  * numbered groups the form has (`entries.ts`), a press each, and plans the form again with
  * `planned`. A kind the form has no add button for is left, and so is the rest of one whose press
- * brought nothing.
+ * brought nothing, and one that's gone through in turn once the rest is filled (`addInTurn`).
  */
 async function makeRoom(
   page: FormPage,
@@ -176,6 +184,7 @@ async function makeRoom(
   let added = 0;
   for (const kind of ['job', 'school'] as const) {
     const button = adds.find((each) => sectionKind(each.section) === kind);
+    if (button !== undefined && page.putAway !== undefined && opensOne(button)) continue;
     for (let each = 0; button !== undefined && each < missing[kind].length; each += 1) {
       if (stopped() || (await press(button.id))?.done !== true) break;
       added += 1;
@@ -197,6 +206,8 @@ export interface RunWay {
   onFilled?: (step: CodeStep, value: string, told: { other?: string }) => void;
   /** The resume or the cover letter was just attached to this step's field. */
   onAttached?: (step: Step, name: string) => void;
+  /** A job or a school was just put into a form that takes them one at a time, whole. */
+  onAdded?: (added: AddedEntry) => void;
   /** Asked before each field; true stops the run there. */
   stopped?: () => boolean;
   /** How the run waits out its pace; a test's own, to run without a clock. */
@@ -221,6 +232,11 @@ export interface RunResult {
   attached?: Attached;
   /** The cover letter's field, where a run tried to attach it, as `attached` says the resume's. */
   letter?: Attached;
+  /**
+   * The jobs and schools it put into a form that takes them one at a time, in order. Their fields
+   * went with them, so they aren't in `filled`.
+   */
+  added?: AddedEntry[];
   /** The person stopped it before it had tried every field it planned. */
   stopped: boolean;
   /** The form read and planned again as the run left it: `stepsLeft` of this is what's still to do. */
@@ -414,14 +430,23 @@ export async function fillBroughtUp(
  * brought up (`fillBroughtUp`). A list that shows its choices only once opened is opened where a
  * saved answer may be one of them, and planned again with them.
  * Where the form asks for a resume as a file and fillfree kept the person's, it's attached first,
- * then their cover letter for this job, where they kept one and the form asks for that.
+ * then their cover letter for this job, where they kept one and the form asks for that. Where it
+ * takes jobs and schools one at a time, they go in once the rest of it is filled (`addInTurn`).
  * A fill that doesn't go in is noted and the run goes on. What's left after, in the form read again, is the person's or a
  * model's. The run never submits anything: it only fills.
  */
 export async function runOn(
   page: FormPage,
   answers: Answers,
-  { pace = 0, onFilling, onFilled, onAttached, stopped = () => false, wait = pause }: RunWay = {},
+  {
+    pace = 0,
+    onFilling,
+    onFilled,
+    onAttached,
+    onAdded,
+    stopped = () => false,
+    wait = pause,
+  }: RunWay = {},
 ): Promise<RunResult> {
   const began = await page.read();
   const before = plan(began, answers);
@@ -483,26 +508,45 @@ export async function runOn(
   // After the resume, which a site may make its own groups from, and before anything is filled.
   steps = await makeRoom(page, steps, answers, { stopped, wait, planned });
   const way = { pace, onFilling, onFilled, stopped, wait };
-  const went = await goThrough(page, answers, steps, way, written);
+  const { adds, add, putAway } = page;
+  const inTurn = adds !== undefined && add !== undefined && putAway !== undefined;
+  /** All but the job or the school that's open, where those are gone through in turn. */
+  const rest = (all: Step[]) => (inTurn ? all.filter(({ field }) => !inTheOpenOne(field)) : all);
+  const went = await goThrough(page, answers, rest(steps), way, written);
+  const turns =
+    !inTurn || answers.profile === undefined
+      ? undefined
+      : await addInTurn({ read: page.read, adds, add, putAway }, answers.profile, {
+          planned,
+          goThrough: (some, told) =>
+            goThrough(page, answers, some, { stopped, wait, onFilled: told }, written),
+          onFilled,
+          onAdded: async (added) => {
+            onAdded?.(added);
+            if (pace > 0) await wait(pace);
+          },
+          stopped,
+        });
   // What went in may have brought up more to answer, a moment later on some pages.
   const more =
-    went.stopped || went.filled.length === 0
+    went.stopped || turns?.stopped === true || went.filled.length === 0
       ? undefined
       : await fillBroughtUp(page, answers, steps, {
           ...way,
           read: () => settledRead(page, wait),
-          planned,
+          planned: (fields) => rest(planned(fields)),
         });
   const read = async () => plan(await page.read(), answers);
   const left = more === undefined ? await read() : plan(more.fields, answers);
   const given = [attached, letter].filter((file) => file !== undefined && 'name' in file).length;
   return {
     before,
-    filled: [...went.filled, ...(more?.filled ?? [])],
-    missed: [...went.missed, ...(more?.missed ?? [])],
+    filled: [...went.filled, ...(turns?.filled ?? []), ...(more?.filled ?? [])],
+    missed: [...went.missed, ...(turns?.missed ?? []), ...(more?.missed ?? [])],
     ...(attached === undefined ? {} : { attached }),
     ...(letter === undefined ? {} : { letter }),
-    stopped: went.stopped || more?.stopped === true,
+    ...(turns === undefined || turns.added.length === 0 ? {} : { added: turns.added }),
+    stopped: went.stopped || turns?.stopped === true || more?.stopped === true,
     after: await withFiles(read, { before, left, given }, { wait, stopped }),
   };
 }

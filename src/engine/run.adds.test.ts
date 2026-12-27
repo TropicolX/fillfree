@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Field } from '../page/snapshot/fields';
 import { Profile } from '../profiles/profile';
 import type { Answers } from './plan';
@@ -132,6 +132,22 @@ describe('a run on a form that takes jobs one at a time', () => {
 });
 
 describe('a run making room for the profile’s jobs and schools', () => {
+  it('puts none away on a form that keeps the fields of each, though the page could', async () => {
+    const { page, pressed, fields } = form([], ADDS);
+    const putAway = vi.fn(() => Promise.resolve({ done: false, why: 'gone' } as const));
+
+    const result = await runOn({ ...page, putAway }, answers, { wait: now });
+
+    expect(putAway).not.toHaveBeenCalled();
+    expect(pressed).toEqual(['add-job', 'add-job', 'add-school']);
+    expect(held(fields)).toMatchObject({ t1: 'Harbour Pilot', t2: 'Deckhand' });
+    expect(result).not.toHaveProperty('added');
+    // Nor is a button that brings nothing there pressed a second time.
+    const dead = form([], ADDS, ['add-job']);
+    await runOn({ ...dead.page, putAway }, answers, { wait: now });
+    expect(dead.pressed).toEqual(['add-job', 'add-school']);
+  });
+
   it('presses each section’s “Add” once for each entry the form has no group for, then fills them', async () => {
     const { page, pressed, fields } = form([field('e1', 'Email')], ADDS);
 
