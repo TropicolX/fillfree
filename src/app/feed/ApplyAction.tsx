@@ -14,13 +14,14 @@ type Presses = Pick<ButtonLinkProps, 'onPress' | 'onPressStart'>;
 /*
  * A job's way to apply, in its row of the feed: a board is where a job is found, never where it's
  * applied to. Where the employer's page is known it's "Apply", to that page, and the same press
- * opens the side panel, which fills its form. Where it isn't, it's looked for at the person's
- * press, on the employers' boards, and kept with the job. Where it's not there, or could be any of
- * several, the listing is where the person goes on from: a page to read, with no form for the panel
- * to fill, so the panel stays as it is. One found on a board whose terms ask for its own link is
- * applied to there, by its name: "Apply on Himalayas", a page with no form either. In a row it's
- * the row's one quiet button, at its end; on the job's detail, where it's the page's way on, and on
- * the best job's card, it's the primary button.
+ * opens the side panel, which fills its form, or on the employer's own site goes on with them to
+ * it. Where it isn't, it's looked for at the person's press, on the employers' boards, and kept
+ * with the job. Where it's not there, or could be any of several, the listing is where the person
+ * goes on from: a page to read, with no form for the panel to fill, so the panel stays as it is.
+ * One found on a board whose terms ask for its own link is applied to there, by its name: "Apply on
+ * Himalayas", a page with no form either. In a row it's the row's one quiet button, at its end; on
+ * the job's detail, where it's the page's way on, and on the best job's card, it's the primary
+ * button.
  */
 export function ApplyAction({
   job,

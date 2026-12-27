@@ -1,8 +1,7 @@
 import { useContext, useLayoutEffect, useRef, useState } from 'react';
 import { ERRORS, withCode } from '../../errors/errors';
 import { ErrorCode, ShownAt } from '../../errors/Failure';
-import { onlyGoesOn } from '../../boards/new-grad';
-import { whereToApply } from '../../jobs/employer-page';
+import { opensItsForm, whereToApply } from '../../jobs/employer-page';
 import type { Job } from '../../jobs/job';
 import { logger } from '../../lib/logger';
 import type { QueueItem } from '../../queue/item';
@@ -22,8 +21,8 @@ import styles from './feed.module.css';
  */
 export function queueOffered(job: Job, queued: QueueItem['state'] | undefined): boolean {
   const address = whereToApply(job);
-  // The queue goes to an address it knows, with leave to be there.
-  if (address === undefined || onlyGoesOn(address)) return false;
+  // The queue goes to a form it knows, with leave to be there.
+  if (address === undefined || !opensItsForm(job)) return false;
   return queueable(address).ok && queued !== 'ended';
 }
 

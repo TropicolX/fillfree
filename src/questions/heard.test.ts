@@ -10,6 +10,7 @@ const options = (...labels: string[]) => labels.map((label) => ({ label }));
 describe('where fillfree found a job, as a form asks it', () => {
   it('says an employer’s own board is their careers page, and finds the option that says so', () => {
     const heard = heardOn('greenhouse');
+    expect(heardOn('careers')).toBe(heard);
     expect(heard?.words.en).toBe('Your careers page');
     expect(
       heard &&

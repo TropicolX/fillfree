@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { postingAt } from '../boards/posting';
-import { applicationFor, BoardsUnreachable, whereToApply } from './employer-page';
+import { applicationFor, BoardsUnreachable, opensItsForm, whereToApply } from './employer-page';
 import { Application, Job, type Listing } from './job';
 
 /* Made-up listings, and employers' boards that answer as the real ones do. */
@@ -191,20 +191,20 @@ describe('a job looked up where no board can be reached', () => {
   });
 });
 
-describe('where a job is applied to, without looking anything up', () => {
-  const job = (more: Partial<Job>) =>
-    Job.parse({
-      id: 'j1',
-      createdAt: 1,
-      updatedAt: 1,
-      source: 'remote-ok',
-      sourceId: '1',
-      title: 'Fleet Planner',
-      company: 'Northwind Freight',
-      listing: 'https://remoteok.com/remote-jobs/1',
-      ...more,
-    });
+const job = (more: Partial<Job>) =>
+  Job.parse({
+    id: 'j1',
+    createdAt: 1,
+    updatedAt: 1,
+    source: 'remote-ok',
+    sourceId: '1',
+    title: 'Fleet Planner',
+    company: 'Northwind Freight',
+    listing: 'https://remoteok.com/remote-jobs/1',
+    ...more,
+  });
 
+describe('where a job is applied to, without looking anything up', () => {
   it('is the employer’s page found for it, or the form on the employer’s own board it’s listed on', () => {
     expect(
       whereToApply(
@@ -276,5 +276,34 @@ describe('where a job is applied to, without looking anything up', () => {
       whereToApply(job({ listing: 'https://jobs.lever.co/northwind/b2', alsoOn: [onTheList] })),
     ).toBe('https://jobs.lever.co/northwind/b2/apply');
     expect(whereToApply(job({ source: 'himalayas', alsoOn: [onTheList] }))).toBeUndefined();
+  });
+
+  it('is its page on its employer’s own site, before the New Grad list’s link to it', () => {
+    const page = 'https://careers.northwind.example/jobs/1';
+    const onItsSite = listing({ source: 'careers', sourceId: '1', listing: page });
+    const onTheList = listing({ source: 'new-grad', listing: 'https://go.vansh.nyc/4k2' });
+    expect(whereToApply(job(onItsSite))).toBe(page);
+    expect(whereToApply(job({ alsoOn: [onTheList, onItsSite] }))).toBe(page);
+    expect(
+      whereToApply(job({ listing: 'https://jobs.lever.co/northwind/b2', alsoOn: [onItsSite] })),
+    ).toBe('https://jobs.lever.co/northwind/b2/apply');
+    expect(whereToApply(job({ source: 'himalayas', alsoOn: [onItsSite] }))).toBeUndefined();
+  });
+});
+
+describe('whether where a job’s applied to is its form', () => {
+  const lever = 'https://jobs.lever.co/northwind/b2';
+  it.each([
+    ['on its employer’s board', { listing: lever }, true],
+    ['on its employer’s own site', { source: 'careers', listing: 'https://a.example/1' }, false],
+    ['by a link that goes on to one', { listing: 'https://go.vansh.nyc/4k2' }, false],
+    ['where that isn’t known', {}, false],
+  ])('is known for one %s: %o', (_, over, known) => {
+    expect(opensItsForm(job(over))).toBe(known);
+  });
+
+  it('is, on its employer’s board, for one on its own site too', () => {
+    const alsoOn = [listing({ source: 'careers', listing: 'https://a.example/1' })];
+    expect(opensItsForm(job({ listing: lever, alsoOn }))).toBe(true);
   });
 });
