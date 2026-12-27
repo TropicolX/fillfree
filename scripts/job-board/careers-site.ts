@@ -194,13 +194,8 @@ class Known {
     return now - readAt >= GIVEN_UP_AFTER;
   }
 
-  /**
-   * Whose turn is first, by the lowest: the jobs that are given up on otherwise, then the pages never
-   * asked for, then from the one it's longest since, whatever came of it. So each has its turn,
-   * however many refuse or have no job.
-   */
-  turnOf(name: string, now: number): number {
-    if (this.isStale(name, now)) return -1;
+  /** When a page was last asked for, whatever came of it: 0 where it never was. */
+  askedAt(name: string): number {
     const { readAt = 0 } = this.jobs.get(name) ?? {};
     const { seenAt = 0 } = this.others.get(name) ?? {};
     return Math.max(readAt, seenAt, this.refused.get(name) ?? 0);
@@ -249,6 +244,12 @@ class Known {
   }
 }
 
+/** Two lists as one, each having every other turn for as long as both last. */
+const inTurns = <T>(some: readonly T[], others: readonly T[]): T[] => [
+  ...some.flatMap((one, i) => [one, ...others.slice(i, i + 1)]),
+  ...others.slice(some.length),
+];
+
 /** What a site has now, by its origin, from what it had the last time. */
 export async function readSite(
   site: string,
@@ -281,10 +282,17 @@ export async function readSite(
   for (const name of Object.keys(last.jobs)) kinds.isJob(at(name));
 
   const unlisted = [...known.jobs.keys()].filter((name) => !listed.has(name)).map(at);
-  const toRead = [...pages, ...unlisted]
+  // From the one it's longest since, so each gets its turn, however many refuse or have no job.
+  const due = [...pages, ...unlisted]
     .filter((address) => address.length <= LONGEST_ADDRESS)
     .filter((address) => known.isDue(nameIn(address), now))
-    .sort((a, b) => known.turnOf(nameIn(a), now) - known.turnOf(nameIn(b), now));
+    .sort((a, b) => known.askedAt(nameIn(a)) - known.askedAt(nameIn(b)));
+  // The jobs that are given up on otherwise can't wait for theirs, nor all go before the others.
+  const isStale = (address: string) => known.isStale(nameIn(address), now);
+  const toRead = inTurns(
+    due.filter(isStale),
+    due.filter((address) => !isStale(address)),
+  );
   const within = { gap, until: began + LONGEST };
   let left = MOST_PAGES;
   let refused = 0;

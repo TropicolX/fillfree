@@ -431,6 +431,20 @@ describe('a careers site read again', () => {
     ]);
   });
 
+  it('is read for new jobs, also where the ones it has can’t all be read again in a month', async () => {
+    const some = many(150);
+    const web = all(some, (i) => jobPage(`Software Engineer ${String(i)}`));
+    let { last } = await read({ ...web, [MAP]: pages(...some) });
+    // A run has time for three pages now, and they’ve all waited for a month.
+    const now = { ...WEB, ...web, [MAP]: pages(...some, DEVELOPER) };
+    const robots = 'User-agent: *\nCrawl-delay: 300';
+    const next = await read(now, { now: NOW + 30 * DAY, last, robots });
+    expect(next.addresses).toEqual([MAP, some[0], DEVELOPER, some[1]]);
+    expect(next.jobs).toHaveLength(151);
+    ({ last } = await read(now, { now: NOW + 31 * DAY, last: next.last, robots }));
+    expect(Object.keys(last.jobs)).toHaveLength(151);
+  });
+
   it('gives up on what refused after a month, also where there’s more to read', async () => {
     const { last } = await read(WEB);
     const added = many(160, 'open');
