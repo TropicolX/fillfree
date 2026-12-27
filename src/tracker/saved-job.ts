@@ -15,7 +15,7 @@ import { pageOf, RecordsRepository } from './records-repository';
  * address is one application, so a job saved again is the same one.
  */
 
-/** The longest a source's own name for a listing is kept (`JobFields.sourceId`). */
+/** The longest address a saved page is named by. A longer one is named by its hash. */
 const LONGEST_NAME = 300;
 
 /** Words cut to what's kept, at a space where there's one near the end. */

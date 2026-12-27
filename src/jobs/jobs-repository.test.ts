@@ -279,6 +279,18 @@ describe('the jobs fillfree keeps', () => {
       expect(await jobs.list()).toHaveLength(1);
     });
 
+    it('is kept where its name is the whole of a long address on its employer’s site', async () => {
+      const page = `careers.northwind.example/ja/job/${'%E8%88%B9'.repeat(200)}`;
+      const listing = { source: 'careers', sourceId: page, listing: `https://${page}` };
+      const id = boardId(`careers|${page}`);
+      const longest = { ...ON_BOARD, ...listing, id };
+      const alone = new JobsRepository(freshDb());
+      expect(await alone.keepFromBoard(longest)).toMatchObject({ id, sourceId: page });
+      const beside = new JobsRepository(freshDb());
+      await beside.keep(LISTING);
+      expect(await beside.join(longest)).toMatchObject({ alsoOn: [listing] });
+    });
+
     it('is the job it’s kept as already, where the feed found it first', async () => {
       const jobs = new JobsRepository(freshDb(), { newId: () => 'mine' });
       await jobs.keep(LISTING);
