@@ -6,7 +6,8 @@ import type { Support } from '../jobs/support';
 
 /*
  * A job on the job board (SPEC 4.3b): software jobs from employers' own boards, from Himalayas and
- * from the New Grad list, collected by `scripts/job-board` and put in files the extension downloads.
+ * from the New Grad list, collected by `scripts/job-board` and put in files the extension downloads,
+ * and from Startup Jobs, which each browser reads for itself.
  */
 
 /** A part of the world a job can be done from, where its employer names no country. */
@@ -47,7 +48,7 @@ export interface BoardJob extends Facts, BoardFacts {
 
 /** An employer as the board's files have it: on a board of its own, or one it shares. */
 export const BoardEmployer = Employer.extend({
-  board: z.enum([...Employer.shape.board.options, 'himalayas', 'new-grad']),
+  board: z.enum([...Employer.shape.board.options, 'himalayas', 'new-grad', 'startup-jobs']),
 });
 export type BoardEmployer = z.infer<typeof BoardEmployer> & { licensed?: Licences | undefined };
 

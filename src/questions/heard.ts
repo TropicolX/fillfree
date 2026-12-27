@@ -97,6 +97,10 @@ const BY_SOURCE: Readonly<Record<string, Heard>> = {
     words: named('GitHub'),
     options: [/\bgithub\b/, ...JOB_BOARD, ...ONLINE],
   },
+  'startup-jobs': {
+    words: named('Startup Jobs'),
+    options: [/\bstartup\.?\s?jobs\b/, ...JOB_BOARD, ...ONLINE],
+  },
 };
 
 /** Where fillfree found a job from this source, or nothing for one it can't say. */

@@ -17,6 +17,7 @@ const NAMES: Readonly<Record<string, string>> = {
   'remote-ok': 'Remote OK',
   himalayas: 'Himalayas',
   'new-grad': 'New Grad list',
+  'startup-jobs': 'Startup Jobs',
 };
 
 /** A source's name to show, or its `id` for one fillfree no longer reads. */

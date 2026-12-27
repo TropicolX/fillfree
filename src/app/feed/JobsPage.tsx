@@ -38,7 +38,7 @@ import { FeedList } from './FeedList';
 import { ListPages } from './ListPages';
 import { useBestJob, useFitOrder, type JobsOrder } from './fit-order';
 import { FitScores, type FitInUse, type PostingsOf } from './fit-scores';
-import { cameToBoard, feedAlone, type EveryJob, type JobBoard } from './job-board';
+import { cameToBoard, feedAlone, NEVER, type EveryJob, type JobBoard } from './job-board';
 import { useBoardCard } from './use-board-card';
 import { useBoardChoice } from './use-board-choice';
 import { useBoardNews } from './use-board-news';
@@ -277,7 +277,7 @@ export function JobsPage({
   // "New" only where it tells one job from another: where every job read is new, as on a first
   // look, no row says it.
   const lastLook = shown.is === 'shown' ? shown.since : 0;
-  const lastBoard = shown.is === 'shown' ? shown.every.seenAt : 0;
+  const lastBoard = shown.is === 'shown' ? shown.every.seenAt : NEVER;
   const isNew = useCallback(
     (job: Job) =>
       isOnBoard(job) ? cameToBoard(job, lastBoard) : job.createdAt > lastLook && !foundOnBoard(job),
@@ -402,7 +402,7 @@ export function JobsPage({
           return undefined;
         })) ?? feedAlone(kept);
       fresh.seen(kept.find((job) => !foundOnBoard(job))?.createdAt ?? since);
-      if (every.at !== undefined && every.places.length > 0) jobBoard?.seen(every.at);
+      if (every.places.length > 0) jobBoard?.seen(every.at);
       return every;
     },
     [jobs, jobBoard, fresh],

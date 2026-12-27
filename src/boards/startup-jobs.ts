@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import { countryCodeOf } from '../bank/standing';
 import { factsOf, momentOf, payOf, PER, workplaceOf, type Pay } from '../jobs/facts';
+import type { Markup } from './description';
 import { line, MarkupPart, postingOf, type Listed } from './listed';
+import { ask } from './lookup';
 import { allIn, readXml, saidIn } from './xml';
 
 /*
@@ -11,7 +13,8 @@ import { allIn, readXml, saidIn } from './xml';
  * where they're from, which stays in them wherever they're shown.
  */
 
-const STARTUP_JOBS = 'https://startup.jobs/';
+/** Its own front page, which its terms ask for a link to. */
+export const STARTUP_JOBS = 'https://startup.jobs/';
 const API = 'https://api.startup.jobs/v1/jobs';
 
 /** The most jobs its API gives at once. */
@@ -55,6 +58,9 @@ export function startupJobsAt(country?: string, next?: number): string {
 
 /** Where to ask for one job, by its name there. */
 export const startupJobAt = (job: string): string => `${API}/${startupJobsId(job) ?? ''}`;
+
+/** The line each of its postings ends with, which its terms ask to be kept with the rest. */
+export const SIGNED = 'Originally posted on startup.jobs';
 
 /** What it writes for a currency beside its amounts, where that isn't the currency's own code. */
 const CURRENCIES: Readonly<Record<string, string>> = {
@@ -174,6 +180,21 @@ export function readStartupJobs(answer: unknown): StartupJobsPage | undefined {
 /** The job in its API's answer at `startupJobAt`. */
 export const readStartupJob = (answer: unknown): OnStartupJobs | undefined =>
   jobFrom(z.object({ data: z.unknown() }).safeParse(answer).data?.data);
+
+/**
+ * The posting of the job at a page there, asked for with their key: nothing where it's closed, or
+ * can't be had.
+ */
+export async function startupJobsMarkup(
+  page: string,
+  key: string,
+  send: typeof fetch,
+): Promise<readonly Markup[] | undefined> {
+  const job = nameIn(page);
+  if (job === undefined) return undefined;
+  const answer = await ask(startupJobAt(job), send, undefined, key);
+  return readStartupJob(answer)?.listed.posting;
+}
 
 /** A company's name as addresses there have it: "kelpline-ports". */
 const slugOf = (company: string) =>

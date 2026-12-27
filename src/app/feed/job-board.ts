@@ -1,10 +1,13 @@
 import { partsHere, postingMarkup } from '../../boards/description';
 import { himalayasMarkup } from '../../boards/himalayas';
 import { postingAt } from '../../boards/posting';
+import { startupJobsMarkup } from '../../boards/startup-jobs';
 import { boardFile, boardIndex, type PlaceFile } from '../../job-board/kept';
 import { isOnBoard, listedOnBoard, newestFirst, type ListedJob } from '../../job-board/listed';
 import { EVERYWHERE, leftOutOf, placesFor, type BoardIndex } from '../../job-board/places';
 import { isSoftware } from '../../job-board/software';
+import { STARTUP_JOBS, startupJobsNow } from '../../job-board/startup-jobs';
+import { besides, startupJobsFile, type StartupJobsFile } from '../../job-board/startup-jobs-file';
 import type { Job } from '../../jobs/job';
 import { JobsRepository } from '../../jobs/jobs-repository';
 import { countryOfProfile } from '../../jobs/other-boards';
@@ -23,11 +26,26 @@ import type { BoardAsks, BoardFits, FitOf, Scored } from './fit-scores';
  * board, so everything made for a job is made for it too.
  */
 
+/**
+ * When what the board has was last written, each 0 where there's none here: the hosted files, and
+ * Startup Jobs' jobs, which this browser reads for itself.
+ */
+export interface BoardAt {
+  files: number;
+  startupJobs: number;
+}
+export const NEVER: BoardAt = { files: 0, startupJobs: 0 };
+
+/** Whether nothing's been written between the two. */
+export const sameAt = (one: BoardAt, other: BoardAt): boolean =>
+  one.files === other.files && one.startupJobs === other.startupJobs;
+
 /** What they chose, and what the board has: as the index says, once the background has asked. */
 export interface BoardNow {
   /** The countries they chose: null until they say. */
   places: readonly string[] | null;
   index: BoardIndex | undefined;
+  at: BoardAt;
 }
 
 /** Who the board is offered to. */
@@ -57,10 +75,10 @@ export interface EveryJob {
   offer?: BoardFor | undefined;
   /** The countries they can work in as they are, as far as is known. */
   theirs: readonly string[];
-  /** When the board's files were written: none where there are none here. */
-  at: number | undefined;
-  /** When the ones they last looked at were: 0 before they first have. */
-  seenAt: number;
+  /** When what the board has of them was written. */
+  at: BoardAt;
+  /** When what they last looked at was: 0 before they first have. */
+  seenAt: BoardAt;
 }
 
 /** The feed's jobs alone, where the page has no job board, or it can't be read. */
@@ -70,16 +88,18 @@ export const feedAlone = (kept: readonly Job[]): EveryJob => ({
   places: [],
   coming: [],
   theirs: [],
-  at: undefined,
-  seenAt: 0,
+  at: NEVER,
+  seenAt: NEVER,
 });
 
 /**
  * Whether a job came to the board after what they last looked at was written. On a first look they
  * all came at once, and no one of them is news.
  */
-export const cameToBoard = (job: Job, seenAt: number): boolean =>
-  seenAt > 0 && isOnBoard(job) && (job.foundAt ?? 0) > seenAt;
+export function cameToBoard(job: Job, { files, startupJobs }: BoardAt): boolean {
+  const seenAt = job.source === STARTUP_JOBS ? startupJobs : files;
+  return seenAt > 0 && isOnBoard(job) && (job.foundAt ?? 0) > seenAt;
+}
 
 /** Who someone is to the board: from their profile, and the countries they said they can work in. */
 export function boardFor(profile: Profile | undefined, workIn: readonly string[] | null): BoardFor {
@@ -109,7 +129,7 @@ export interface JobBoard extends BoardFits {
   /** How many jobs the board has now that aren't among the ones listed, by their ids. */
   newBeside: (listed: ReadonlySet<string>) => Promise<number>;
   /** They've looked at the board as it was written at a moment. */
-  seen: (at: number) => void;
+  seen: (at: BoardAt) => void;
   /**
    * Keeps a job on the board, as it's opened, and reads its posting from where it was found: the
    * id it's kept by, which is another where it's a job kept already, and its posting as kept. None
@@ -124,12 +144,15 @@ export function jobBoard(
   {
     profile,
     ask,
+    startupJobsKey,
     send = fetch,
   }: {
     /** The profile in use, where there's one. */
     profile: () => Promise<Profile | undefined>;
     /** Asks the background for the files. */
     ask: () => Promise<boolean>;
+    /** Their key for Startup Jobs, where they've given one. */
+    startupJobsKey: () => Promise<string | undefined>;
     send?: typeof fetch;
   },
 ): JobBoard {
@@ -137,6 +160,9 @@ export function jobBoard(
   const keepPosting = postingKeeper(db, (pieces) => Promise.resolve(partsHere(pieces)));
   /** The files last read, by place, as the page is opened again far more often than they change. */
   let here = new Map<string, PlaceFile>();
+  let startupJobs: StartupJobsFile | undefined;
+  /** Those of Startup Jobs that the files haven't, for the files and the places they were read of. */
+  let rest: PlaceFile | undefined;
   /** What the jobs listed last ask, in the files they were in, and their fits worked out since. */
   let listed: { of: string; asks: BoardAsks } = { of: '', asks: () => undefined };
   let worked: { fit: FitOf; fits: Map<string, Scored> } | undefined;
@@ -156,14 +182,27 @@ export function jobBoard(
     here = new Map(read.flatMap(({ place, file }) => (file === undefined ? [] : [[place, file]])));
     const coming = new Set(read.filter(({ came }) => !came).map(({ place }) => place));
     const files = read.map(({ file }) => file?.file);
+    startupJobs = await startupJobsFile(db, startupJobs);
     const out = leftOutOf(places);
-    const of = [...read.map(({ place, file }) => `${place} ${file?.of ?? ''}`), ...out].join(', ');
+    const of = [
+      ...read.map(({ place, file }) => `${place} ${file?.of ?? ''}`),
+      ...out,
+      startupJobs.of,
+    ].join(', ');
+    if (rest?.of !== of) {
+      const hosted = files.filter((file) => file !== undefined);
+      rest = { of, file: besides(startupJobs.file, places, hosted) };
+    }
     return {
-      ...listedOnBoard(files, kept, new Set(out)),
+      ...listedOnBoard([...files, rest.file], kept, new Set(out)),
       of,
+      at: startupJobs.at,
       coming: coming.has(EVERYWHERE) ? places : places.filter((place) => coming.has(place)),
     };
   };
+  /** Their key for Startup Jobs, unless it was refused the last time it was used. */
+  const startupJobsKeyTaken = async () =>
+    (await startupJobsNow(db)).refused ? undefined : startupJobsKey();
   const who = async () => {
     try {
       const [theirs, workIn] = await Promise.all([profile(), settings.get('workIn')]);
@@ -173,11 +212,22 @@ export function jobBoard(
       return undefined;
     }
   };
+  /** As it was last read, which stands while nothing the page shows of it is another. */
+  let was: BoardNow | undefined;
   return {
-    now: live<BoardNow | undefined>(
-      async () => ({ places: await settings.get('boardPlaces'), index: await boardIndex(db) }),
-      undefined,
-    ),
+    now: live<BoardNow | undefined>(async () => {
+      const [places, index, { changedAt = 0 }] = await Promise.all([
+        settings.get('boardPlaces'),
+        boardIndex(db),
+        startupJobsNow(db),
+      ]);
+      const now = { places, index, at: { files: index?.at ?? 0, startupJobs: changedAt } };
+      // How far the reading of Startup Jobs has got is kept a page at a time, and is no news here.
+      if (was === undefined || String(places) !== String(was.places) || !sameAt(now.at, was.at)) {
+        was = now;
+      }
+      return was;
+    }, undefined),
     choose: (places) => settings.set('boardPlaces', [...places]),
     ask: () =>
       ask().catch((error: unknown) => {
@@ -185,14 +235,16 @@ export function jobBoard(
         return false;
       }),
     async read(kept) {
-      const [chosen, index, seenAt, them] = await Promise.all([
+      const [chosen, index, filesSeenAt, startupJobsSeenAt, them] = await Promise.all([
         settings.get('boardPlaces'),
         boardIndex(db),
         settings.get('boardSeenAt'),
+        settings.get('startupJobsSeenAt'),
         who(),
       ]);
       const places = chosen ?? [];
-      const { jobs: onBoard, kept: mine, unlisted, asks, of, coming } = await board(places, kept);
+      const read = await board(places, kept);
+      const { jobs: onBoard, kept: mine, unlisted, asks, of, coming } = read;
       if (of !== listed.of) {
         listed = { of, asks };
         worked = undefined;
@@ -204,8 +256,8 @@ export function jobBoard(
         coming,
         offer: chosen === null ? them : undefined,
         theirs: them?.theirs ?? [],
-        at: index?.at,
-        seenAt,
+        at: { files: index?.at ?? 0, startupJobs: read.at },
+        seenAt: { files: filesSeenAt, startupJobs: startupJobsSeenAt },
       };
     },
     asks: (id) => listed.asks(id),
@@ -218,18 +270,25 @@ export function jobBoard(
       const { jobs } = await board((await settings.get('boardPlaces')) ?? [], []);
       return jobs.filter(({ id }) => !listed.has(id)).length;
     },
-    seen(at) {
-      void settings.set('boardSeenAt', at).catch(() => undefined);
+    seen({ files, startupJobs }) {
+      if (files > 0) void settings.set('boardSeenAt', files).catch(() => undefined);
+      if (startupJobs > 0) {
+        void settings.set('startupJobsSeenAt', startupJobs).catch(() => undefined);
+      }
     },
     async open(job) {
       const kept = await jobs.keepFromBoard(job);
       const posting = postingAt(job.listing);
-      // The New Grad list has no postings: only another source of the same job may have given one.
-      if (job.source === 'new-grad') {
+      const key = job.source === STARTUP_JOBS ? await startupJobsKeyTaken() : undefined;
+      // The New Grad list has no postings, and Startup Jobs gives them only with a key of theirs:
+      // only another source of the same job may have given one.
+      if (job.source === 'new-grad' || (job.source === STARTUP_JOBS && key === undefined)) {
         const none = { jobId: kept.id, from: job.source, stamp: '', parts: [] };
         return { id: kept.id, posting: (await db.postings.get(kept.id)) ?? none };
       }
-      if (job.source === 'himalayas') {
+      if (key !== undefined) {
+        await keepPosting(kept, job, { fetch: () => startupJobsMarkup(job.listing, key, send) });
+      } else if (job.source === 'himalayas') {
         await keepPosting(kept, job, { fetch: () => himalayasMarkup(job.listing, send) });
       } else if (posting !== undefined) {
         await keepPosting(kept, job, { fetch: () => postingMarkup(posting, send) });

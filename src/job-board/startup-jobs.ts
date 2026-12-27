@@ -56,6 +56,8 @@ export const StartupJobsRead = z.object({
   read: z.record(z.string(), Progress),
   /** Whether their key was refused the last time it was used. */
   refused: z.boolean(),
+  /** When a reading last brought a job, or let one go. */
+  changedAt: z.number().optional(),
 });
 type StartupJobsRead = z.infer<typeof StartupJobsRead>;
 
@@ -66,8 +68,8 @@ const A_DAY = 24 * AN_HOUR;
 const NEW_EVERY = 2 * AN_HOUR;
 /** The longest a job is kept without being read again. */
 const KEPT_FOR = 7 * A_DAY;
-/** Its API takes 20 asks a minute. */
-const APART = 3200;
+/** Its API takes 20 asks a minute, and a few are left for the jobs they open meanwhile. */
+const APART = 4000;
 /** How long an answer has to come. */
 const LONGEST = 30_000;
 
@@ -113,7 +115,7 @@ const whyNot = (answer: { data: unknown } | number): string =>
   typeof answer === 'number' ? `HTTP ${String(answer)}` : 'in another shape';
 
 /** How the reading stands, as it's kept. */
-async function standing(db: AppDb): Promise<StartupJobsRead> {
+export async function startupJobsNow(db: AppDb): Promise<StartupJobsRead> {
   const kept = await db.board.get(STARTUP_JOBS);
   return kept !== undefined && 'read' in kept
     ? kept
@@ -123,7 +125,7 @@ async function standing(db: AppDb): Promise<StartupJobsRead> {
 /** Changes how it stands: how far one reading has got, and whether their key was taken. */
 const note = (db: AppDb, of: string, how: Progress, refused?: boolean) =>
   db.transaction('rw', db.board, async () => {
-    const before = await standing(db);
+    const before = await startupJobsNow(db);
     const read = { ...before.read, [of]: how };
     await db.board.put({ ...before, read, refused: refused ?? before.refused });
   });
@@ -195,7 +197,7 @@ export function startupJobsReader({
       logger.warn('Startup Jobs: its feed couldn’t be read', whyNot(answer));
       return;
     }
-    const { wholeAt } = (await standing(db)).read[FEED] ?? {};
+    const { wholeAt } = (await startupJobsNow(db)).read[FEED] ?? {};
     const theirs = jobs.filter(({ listed: { countries = [] } }) =>
       places.some((place) => isIn(place, { countries: [...countries] })),
     );
@@ -208,7 +210,7 @@ export function startupJobsReader({
     place: string,
     withKey: string,
   ): Promise<'read' | 'refused' | 'stopped'> {
-    const { wholeAt, newAt = 0, under } = (await standing(db)).read[place] ?? {};
+    const { wholeAt, newAt = 0, under } = (await startupJobsNow(db)).read[place] ?? {};
     const isPast = (at = 0) => now() - at > A_DAY;
     // One left for a day begins again: what's come since would be before where it got to.
     const left = isPast(under?.since) ? undefined : under;
@@ -262,7 +264,7 @@ export function startupJobsReader({
     await db.startupJobs
       .filter(({ job, readAt }) => readAt < oldest || !places.some((place) => isIn(place, job)))
       .delete();
-    const before = await standing(db);
+    const before = await startupJobsNow(db);
     // One that's chosen again later is read as for the first time.
     const left = Object.entries(before.read).filter(([of]) => [FEED, ...places].includes(of));
     if (left.length < Object.keys(before.read).length) {

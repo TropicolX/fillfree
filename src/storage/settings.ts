@@ -147,6 +147,8 @@ const SETTINGS = {
    * When the job board's files were written that they last looked at: a job found after it is new.
    */
   boardSeenAt: { schema: z.number().int().nonnegative(), fallback: 0 },
+  /** The same of Startup Jobs' jobs, which this browser reads at a time of their own. */
+  startupJobsSeenAt: { schema: z.number().int().nonnegative(), fallback: 0 },
   /** When the person last looked at the feed: a job first kept after it is new (SPEC 4.3). */
   feedSeenAt: { schema: z.number().int().nonnegative(), fallback: 0 },
   /** The searches the person saved on the Jobs page (SPEC 4.3), in the order they saved them. */
