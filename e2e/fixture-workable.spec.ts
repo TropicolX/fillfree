@@ -21,9 +21,9 @@ test('fills a yes or no and a dropdown from what it knows, and asks the others o
   const dropdown = (name: string) => job.getByRole('combobox', { name });
   const anyOpen = job.getByRole('listbox');
 
-  await expect(runStatus(panel)).toHaveText('Ready to fill 5 of 7 fields.');
+  await expect(runStatus(panel)).toHaveText('Ready to fill 5 of 8 fields.');
   await panel.getByRole('button', { name: 'Fill it' }).click();
-  await expect(runStatus(panel)).toHaveText('Filled 5 of 7 fields. 2 left for you.');
+  await expect(runStatus(panel)).toHaveText('Filled 5 of 8 fields. 3 left for you.');
   await expect(answer('Are you willing to relocate? YES')).toBeChecked();
   await expect(dropdown('Which country do you live in?')).toHaveValue('United States');
 
@@ -41,7 +41,9 @@ test('fills a yes or no and a dropdown from what it knows, and asks the others o
   await expect(dropdown('Which harbour would you work from?')).toHaveValue('Fjordvik');
   await expect(anyOpen).toHaveCount(0);
 
-  await expect(runStatus(panel)).toHaveText('Filled all 7 fields. Check it before you go on.');
+  // A photo is theirs to give, under its question's name and not its button's.
+  await expect(runStatus(panel)).toHaveText('Filled 7 of 8 fields. 1 left for you.');
+  await expect(panel.getByText('Photo', { exact: true })).toBeVisible();
   expect(await siteSaw(job)).toEqual({
     submissions: 0,
     state: {

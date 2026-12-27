@@ -194,6 +194,20 @@
         form.lastElementChild.before(block);
       }
 
+      // Its box for a file, named by its question and by the button that's drawn for it.
+      form.lastElementChild.insertAdjacentHTML(
+        'beforebegin',
+        `<div>
+          <span id="photo_label"><strong>Photo</strong></span> <span>(Optional)</span>
+          <div>
+            <label tabindex="0" role="button" for="photo" id="description_photo">Choose file</label>
+            <span>or drag and drop here</span>
+          </div>
+          <input class="sent" type="file" id="photo" name="photo" tabindex="-1"
+            aria-labelledby="photo_label description_photo" accept=".jpg,.png" />
+        </div>`,
+      );
+
       form.addEventListener('input', ({ target }) => {
         window.practiceStudio.state[target.name] = target.value;
       });
