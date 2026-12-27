@@ -11,21 +11,24 @@ const NAMES = words([
   'arbeiten arbeits beruf berufs berufsleben berufsstation berufsstationen hochschul schul',
   'akademie akademien arbeitsverhältnis arbeitsverhältnisse arbeitsverhältnisses betrieb',
   'betriebe betriebes betriebs firma firmen ehrenamt gymnasien gymnasium qualifikation',
-  'qualifikationen studiengang studiengänge universität universitäten hintergrund',
+  'qualifikationen studiengang studiengänge universität universitäten ausbildungsbetrieb',
+  'ausbildungsbetriebe ausbildungseinrichtung ausbildungseinrichtungen ausbildungsstätte',
+  'ausbildungsstätten bildungsbetrieb bildungsbetriebe bildungseinrichtung',
+  'bildungseinrichtungen bildungsstätte bildungsstätten hintergrund',
   // French
   'carrière carrières emploi emplois employeur employeurs entreprise entreprises expérience',
   'expériences parcours poste postes société sociétés travail alternance alternances',
   'apprentissage apprentissages bénévolat compagnie compagnies stage stages collège',
   'collèges diplôme diplômes formation formations lycée lycées scolarité université',
   'universités école écoles établissement établissements études académique académiques',
-  'cursus',
+  'cursus fonction fonctions',
   // Spanish
   'carrera carreras empleo empleos experiencia experiencias laboral laborales prácticas',
   'puesto puestos trabajo trabajos trayectoria trayectorias compañía compañías educación',
   'empleador empleadores empresa empresas estudios formaciones formación voluntariado',
   'colegio colegios escuela escuelas instituto institutos titulaciones titulación título',
-  'títulos universidad universidades académica académicas académico académicos',
-  'instituciones institución',
+  'títulos universidad universidades académica académicas académico académicos funciones',
+  'función instituciones institución organizaciones organización posiciones posición',
   // Dutch
   'baan banen dienstbetrekking dienstbetrekkingen dienstverband dienstverbanden ervaring',
   'ervaringen werk werkervaring werkervaringen arbeidsgeschiedenis arbeidsverleden bedrijf',
@@ -38,12 +41,13 @@ const NAMES = words([
   'estágios experiência experiências trabalho trabalhos colégio colégios curso cursos',
   'educação escola escolaridade escolas faculdade faculdades formação formações',
   'universidade acadêmica acadêmicas acadêmico acadêmicos graduação graduações instituição',
-  'instituições trajetória',
+  'instituições trajetória função funções organização organizações posição posições',
   // Italian
   'azienda aziende carriera datore datori esperienza esperienze impieghi impiego lavorativa',
   'lavorative lavorativi lavori lavoro tirocini tirocinio formazione formazioni impresa',
   'imprese istituti istituto istruzione licei liceo scuola scuole societa società studi',
-  'università accademica accademici accademico laurea lauree volontariato',
+  'università accademica accademici accademico laurea lauree organizzazione organizzazioni',
+  'posizione posizioni ruoli ruolo volontariato',
   // Swedish
   'anställning anställningar anställningen arbete arbeten arbetserfarenhet',
   'arbetserfarenheter arbetslivserfarenhet arbetslivserfarenheter erfarenhet erfarenheter',
@@ -134,8 +138,9 @@ const BESIDE = words([
   'aktualna aktualne aktualny inna inne inny kolejna kolejne kolejny obecna obecne obecny',
   'ostatni ostatnia ostatnie poprzedni poprzednia poprzednie wcześniejsza wcześniejsze',
   'wcześniejszy druga druge drugi historia najnowsza najnowsze najnowszy najwyższe pierwsza',
-  'pierwsze pierwszy przebieg zawodowa zawodowe zawodowy další druhá druhé druhý dřívější',
-  'jiná jiné jiný nejvyšší poslední pracovní první předchozí současná současné současný',
+  'pierwsze pierwszy przebieg zawodowa zawodowe zawodowy střední vysoká vyšší wyższa wyższe',
+  'další druhá druhé druhý dřívější jiná jiné jiný nejvyšší poslední pracovní první',
+  'předchozí současná současné současný',
   // "And", "or", what it's about, or an article.
   'a albo e ed eller en et i ja lub nebo o och oder of og oppure ou sowie tai u und y či',
   'angaben das daten dem der des detail details die info informationen infos zu zum zur',
@@ -173,6 +178,8 @@ describe('a group’s name in another language', () => {
     'auslandserfahrung, führungserfahrung, hochschulabschluss, realschule, nebentätigkeit',
     'schulischer hintergrund, historial académico, vida laboral, datos laborales, meest recente baan',
     'información académica, dati lavorativi, dane pracodawcy, informacje o wykształceniu',
+    'nebenjob, minijobs, bildungseinrichtung, ausbildungsbetrieb, dernière fonction, función',
+    'posición 1, posição 1, posizione 1, ruolo, organización, vysoká škola, studia wyższe',
     'údaje o zaměstnavateli, työnantajan tiedot, przebieg zatrudnienia, senaste arbetsgivare',
   ])('is one however it’s put: %s', (names) => {
     expect(names.split(', ').filter((name) => !namesAnEntry(name))).toEqual([]);
@@ -188,6 +195,8 @@ describe('a group’s name in another language', () => {
     'personal details',
     'work',
     'your job',
+    'job',
+    'position 1',
   ])('isn’t one with a word that’s neither: %s', (name) => {
     expect(namesAnEntry(name)).toBe(false);
   });

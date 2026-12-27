@@ -6,6 +6,7 @@ import { fileAsked } from './file-asked';
 import { NEVER_GUESSED_WORDINGS } from './never-guessed-languages';
 import {
   DETAILS_ELSEWHERE,
+  isAboutThem,
   isEntryElsewhere,
   nameAsked,
   SOMEONE_ELSEWHERE,
@@ -708,12 +709,17 @@ function topicOf(field: Field, asked: string, context: string, labels: readonly 
   if (PROFILE_KINDS.has(field.kind) && DIAL_CODE.test(asked)) return 'phone-code';
   // Only the profile is ruled out: "tell us about your previous experience" is still a question.
   if (PROFILE_KINDS.has(field.kind) && !NOT_THE_VALUE.test(asked)) {
+    const group = field.group.trim().toLowerCase();
+    // Another language's words count where the group shows it's about them.
+    const elsewhere = isAboutThem(group, labels);
     const byWords = NOT_ASKING_FOR.test(asked)
       ? undefined
-      : (nameAsked(asked, labels) ?? profileAsked(asked) ?? askedIn(DETAILS_ELSEWHERE, asked));
+      : ((elsewhere ? nameAsked(asked, labels) : undefined) ??
+        profileAsked(asked) ??
+        (elsewhere ? askedIn(DETAILS_ELSEWHERE, asked) : undefined));
     const profile = byWords ?? KIND_TOPICS[field.kind];
     // In a past job's group or a school's, a name, a town or a phone is that job's.
-    const its = isEntryElsewhere(field.group.trim().toLowerCase(), labels);
+    const its = isEntryElsewhere(group, labels);
     if (profile !== undefined && !(its && AN_ENTRY_HAS.has(profile))) return profile;
   }
   return isOpen(field, asked) ? 'question' : 'unknown';

@@ -250,13 +250,39 @@ export const SOMEONE_ELSEWHERE = new RegExp(
 );
 
 const FULL_NAMES = [...namesOf('full-name'), WHOLE('full name|legal name|first and last name')];
+const EMAILS = [...namesOf('email'), WHOLE('e-?mail(?: address)?')];
+
+/** Whether labels ask for a person's name, in words a company's or a school's name isn't. */
+const askWho = (labels: readonly string[]) => {
+  const among = (names: readonly RegExp[]) =>
+    labels.some((label) => names.some((name) => name.test(label)));
+  return (
+    among([...FIRST_NAMES, ...LAST_NAMES, ...FULL_NAMES, APELIDO]) ||
+    HALVES.some(([first, last]) => among([first]) && among([last]))
+  );
+};
+
+/**
+ * Whether a group shows it's about the person applying, by what it asks: it has no name of its own,
+ * or it asks for a name that only a person has, or an email. "Ort" in a group fillfree can't tell
+ * may be an employer's or a school's town, and is left rather than guessed.
+ */
+export const isAboutThem = (group: string, labels: readonly string[]): boolean =>
+  group === '' ||
+  askWho(labels) ||
+  labels.some((label) => EMAILS.some((email) => email.test(label)));
+
+/** A form's step in English, and an internship in French: a step where it asks for an email. */
+const STEP = /^stage \d+$/;
+/** Only ever a step, though "of" is "or" in Dutch. */
+const STEP_OF = /^stage \d+ of \d+$/;
 
 /**
  * Whether a group is about a job or a school of theirs, by its name and its labels. One that asks
- * for a first or a last name is about a person, whatever it's called: "Stage 1" is an internship
- * in French, and the first step of a form in English.
+ * for a first or a last name is about a person, whatever it's called.
  */
-export function isEntryElsewhere(group: string, labels: readonly string[]): boolean {
-  const names = [...FIRST_NAMES, ...LAST_NAMES, ...FULL_NAMES];
-  return namesAnEntry(group) && !labels.some((label) => names.some((name) => name.test(label)));
-}
+export const isEntryElsewhere = (group: string, labels: readonly string[]): boolean =>
+  namesAnEntry(group) &&
+  !askWho(labels) &&
+  !STEP_OF.test(group) &&
+  !(STEP.test(group) && isAboutThem(group, labels));

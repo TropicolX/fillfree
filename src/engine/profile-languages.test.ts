@@ -241,8 +241,51 @@ describe('a person’s details asked for in another language', () => {
       'Candidature stage',
       'Bewerbung Ausbildung',
     ]) {
-      expect(classify(field('Ort', { group })).topic).toBe('city');
+      const form = ['E-Mail', 'Ort'].map((label) => field(label, { group }));
+      expect(form.map((each) => classify(each, form).topic)).toEqual(['email', 'city']);
     }
+  });
+
+  it('count in a group only where it shows it’s about them, by a name or an email it asks for', () => {
+    // Which of these is an employer, a school or something else isn't told by its name.
+    for (const group of ['Aktuelle Position', 'Letzter Job', 'Dernier job', 'Sonstiges']) {
+      const form = ['Name', 'Ort', 'PLZ', 'Telefon', 'Lieu'].map((label) =>
+        field(label, { group }),
+      );
+      // "Name" is English too, and read there as it was.
+      expect(form.map((each) => classify(each, form).topic)).toEqual([
+        'full-name',
+        ...['unknown', 'unknown', 'unknown', 'unknown'],
+      ]);
+    }
+    for (const labels of [
+      ['Vorname'],
+      ['Family name'],
+      ['Nom complet'],
+      ['Apelido'],
+      ['First', 'Last'],
+      ['E-Mail'],
+      ['Courriel'],
+      ['Email address'],
+    ]) {
+      const form = [...labels, 'Ort'].map((label) => field(label, { group: 'Über dich' }));
+      expect([labels, form.map((each) => classify(each, form).topic).at(-1)]).toEqual([
+        labels,
+        'city',
+      ]);
+    }
+    // One half of a name in words that say so only beside the other shows nothing.
+    const half = ['First', 'Ort'].map((label) => field(label, { group: 'Über dich' }));
+    expect(half.map((each) => classify(each, half).topic)).toEqual(['unknown', 'unknown']);
+  });
+
+  it('are theirs in a form’s step in English, though a step is an internship in French', () => {
+    for (const group of ['Stage 2', 'Stage 2 of 3', 'STAGE 1 OF 2 ']) {
+      const form = ['Email', 'Phone', 'City'].map((label) => field(label, { group }));
+      expect(form.map((each) => classify(each, form).topic)).toEqual(['email', 'phone', 'city']);
+    }
+    const step = ['Phone', 'City'].map((label) => field(label, { group: 'Stage 2 of 3' }));
+    expect(step.map((each) => classify(each, step).topic)).toEqual(['phone', 'city']);
   });
 
   it('are theirs in a group that asks for a first or a last name, whatever it’s called', () => {

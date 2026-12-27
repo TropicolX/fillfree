@@ -26,17 +26,17 @@ const JOB_OR_SCHOOL = word([
   'berufs|arbeits|hochschul|schul|berufs(?:leben|station(?:en)?)|arbeit(?:en)?|beruf',
   'arbeitsverhältnis(?:se|ses)?|firm(?:a|en)|betriebe?s?|akademien?',
   'universität(?:en)?|gymnasi(?:um|en)|studieng(?:ang|änge)|qualifikation(?:en)?|ehrenamt',
-  'hintergrund',
+  '\\p{L}+jobs?|(?:bildungs|ausbildungs)(?:einrichtung(?:en)?|stätten?|betriebe?)|hintergrund',
   // French
   'expériences?|parcours|carrières?|travail|emplois?|postes?|employeurs?|entreprises?|sociétés?',
   'compagnies?|stages?|alternances?|apprentissages?|bénévolat',
   'formations?|études|diplômes?|scolarité|écoles?|universités?|lycées?|collèges?|établissements?',
-  'académiques?|cursus',
+  'académiques?|cursus|fonctions?',
   // Spanish
   'experiencias?|laboral(?:es)?|trayectorias?|empleos?|puestos?|trabajos?|prácticas|carreras?',
   'empleador(?:es)?|empresas?|compañías?|voluntariado|educación|estudios|formaci(?:ón|ones)',
   'escuelas?|universidad(?:es)?|institutos?|colegios?|títulos?|titulaci(?:ón|ones)',
-  'instituci(?:ón|ones)|académic[oa]s?',
+  'instituci(?:ón|ones)|académic[oa]s?|posici(?:ón|ones)|funci(?:ón|ones)|organizaci(?:ón|ones)',
   // Dutch
   '(?:\\p{L}*werk)?ervaring(?:en)?|werk|dienstverband(?:en)?|dienstbetrekking(?:en)?|baan|banen',
   '(?:werk|arbeids)(?:verleden|geschiedenis)|loopbaan|functies?|werkgevers?|bedrij(?:f|ven)',
@@ -46,10 +46,11 @@ const JOB_OR_SCHOOL = word([
   'experiências?|empregos?|trabalhos?|cargos?|estágios?|empregador(?:es)?|companhias?',
   'educação|escolaridade|formaç(?:ão|ões)|escolas?|universidades?|faculdades?|colégios?|cursos?',
   'gradua(?:ção|ções)|institui(?:ção|ções)|acad[êé]mic[oa]s?|trajetória',
+  'posiç(?:ão|ões)|funç(?:ão|ões)|organizaç(?:ão|ões)',
   // Italian
   'esperienz[ae]|impieg(?:o|hi)|lavor[oi]|lavorativ[aei]|tirocinio?|carriera|dator[ei]|aziend[ae]',
   'societ[àa]|impres[ae]|istruzione|formazion[ei]|studi|scuol[ae]|università|istitut[oi]|lice[oi]',
-  'laure[ae]|volontariato|accademic[aoi]',
+  'laure[ae]|volontariato|accademic[aoi]|posizion[ei]|ruol[oi]|organizzazion[ei]',
   // Swedish
   '(?:arbetslivs|arbets|yrkes)?erfarenhet(?:er)?|anställning(?:ar|en)?|jobb|arbeten?',
   'praktik|tjänst(?:er)?|befattning(?:ar)?|arbetsgivare|företag(?:et)?|karriär|bakgrund',
@@ -106,6 +107,7 @@ const BESIDES = word([
   'viimeisin|nykyinen|edellinen|aiempi|aiemmat|aikaisempi|muut?|korkein|ylin|ensimmäinen|toinen',
   'ostatni[ea]?|obecn[aey]|aktualn[aey]|poprzedni[ea]?|wcześniejsz[aey]|inn[aey]|kolejn[aey]',
   'najwyższe|najnowsz[aey]|pierwsz[aey]|drug[aie]|zawodow[aey]|przebieg|historia',
+  'vysoká|střední|vyšší|wyższ[ea]',
   'poslední|současn[áéý]|předchozí|dřívější|další|jin[áéý]|nejvyšší|první|druh[áéý]|pracovní',
   // "And", "or", what it's about, or an article.
   'und|sowie|et|y|e|ed|en|och|og|ja|i|a|oder|ou|o|u|oppure|of|eller|tai|lub|albo|nebo|či',
