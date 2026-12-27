@@ -23,7 +23,7 @@ const COMPLETING =
 const SITE_READS_ELSEWHERE = new RegExp(
   [
     'automatis(?:ch|kt?)\\b|autom[aá]ti(?:quement|camente|cky)|automatycznie|automaattisesti',
-    'erk[ea]nn|formul[aiáä]|\\bmodulo\\b|skj?ema|lomak',
+    '(?<!an)erk(?:enn(?!tn)|ann)|formul(?:ar|är|ár|ář|air|ier)|\\bmodulo\\b|skj?ema|lomak',
     'import(?!an)\\p{L}+|autocomplet|analysier|analyser|anali[sz]ar|analizza',
     'aus(?:zu|ge)?füll|\\bfüll.*\\baus\\b|befüll|(?:aus|ein)(?:zu|ge)?lesen|über(?:nehm|nomm|trag)',
     `rempli|complét(er|ez)${COMPLETING}|extrai`,

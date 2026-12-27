@@ -219,6 +219,12 @@ describe('a file asked for in another language', () => {
     'CV (ce champ est important)',
     'CV, information om dig',
     'CV för rollen inom automation',
+    // Words with a form or a reading in them that are neither.
+    'Resume/CV for Formulation Scientist',
+    'Upload CV - Formula Student Team',
+    'CV (inkl. Computerkenntnisse)',
+    'Lebenslauf inkl. anerkannte Abschlüsse',
+    'Lebenslauf und Anerkennungsbescheid',
     'Lebenslauf anhängen. Eine automatische Bestätigung folgt',
     'Joignez votre CV. Une confirmation automatique suit',
   ])('is the resume where nothing says the site reads it: %s', (label) => {
