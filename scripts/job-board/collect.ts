@@ -1,3 +1,4 @@
+import type { Markup, PostingPart } from '../../src/boards/description';
 import type { Listed } from '../../src/boards/listed';
 import { listAt, readList, restAt, withRest } from '../../src/boards/lookup';
 import { shownName } from '../../src/feed/add-employer';
@@ -52,10 +53,22 @@ function whereOf({
   return { countries, regions, remote, places: remote || offices.length === 0 ? said : offices };
 }
 
+/**
+ * A posting in parts, or as if there were none where it can't be read: a broken style in one of its
+ * own is an error to jsdom, which a browser passes over, and a run reads tens of thousands.
+ */
+function partsOf(posting: readonly Markup[]): PostingPart[] {
+  try {
+    return readPosting(posting);
+  } catch {
+    return [];
+  }
+}
+
 /** A job a company's board lists, with what its posting says worked out. */
 export function workedOut(listed: Listed, company: string): BoardJob {
   const { job, title, posting = [] } = listed;
-  const parts = readPosting(posting);
+  const parts = partsOf(posting);
   return { job, title, ...whereOf(listed), ...workedOutOf(listed, company, parts) };
 }
 
