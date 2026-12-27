@@ -1,0 +1,142 @@
+import type { EntryLine } from '../page/sites/entries';
+import type { Field } from '../page/snapshot/fields';
+import { Profile } from '../profiles/profile';
+import { fitWords } from './fit';
+import type { Answers } from './plan';
+import type { FormPage } from './run';
+
+/*
+ * For the tests: a form that takes a made-up person's jobs and schools one at a time, as Workable
+ * does. "Add" opens the fields of one, "Update" puts it away on top as a line, and only then does
+ * "Add" open the next.
+ */
+
+/** Three jobs, the newest first, and a school. */
+export const IN_TURN: Answers = {
+  profile: Profile.parse({
+    id: 'p1',
+    createdAt: 1,
+    updatedAt: 1,
+    name: 'Harbour work',
+    contact: { fullName: 'Linnea Haverkamp', email: 'linnea.h@example.com' },
+    experience: [
+      { id: 'x1', title: 'Harbour Pilot', company: 'Practice Studio', start: '2021-03' },
+      { id: 'x2', title: 'Deckhand', company: 'Ystad Ferries', start: '2017' },
+      { id: 'x3', title: 'Cook', company: 'Kelpline', start: '2015-06' },
+    ],
+    education: [{ id: 's1', institution: 'Example Maritime Academy' }],
+  }),
+  saved: [],
+  workIn: null,
+};
+
+type Kind = 'Experience' | 'Education';
+const KINDS = ['Experience', 'Education'] as const;
+const PARTS: Record<Kind, string[]> = {
+  Experience: ['Title', 'Company', 'Industry', 'Start date'],
+  Education: ['School', 'Degree'],
+};
+
+/**
+ * Such a form in memory, with an email box of its own. `needs` are the parts it won't put one away
+ * without; a part in `refuses` takes nothing, one in `others` a list's "Other", and one in `short`
+ * no more than three letters.
+ */
+export function formInTurn({
+  needs = ['Title', 'School'],
+  refuses = [],
+  others = [],
+  short = [],
+}: { needs?: string[]; refuses?: string[]; others?: string[]; short?: string[] } = {}) {
+  const lines: Record<Kind, EntryLine[]> = { Experience: [], Education: [] };
+  const opened: Partial<Record<Kind, Field[]>> = {};
+  const email: Field = {
+    id: 'email',
+    kind: 'text',
+    label: 'Email',
+    group: '',
+    hint: '',
+    value: '',
+    options: [],
+    required: true,
+    locked: false,
+    limits: {},
+  };
+  let ids = 0;
+  const tried: string[] = [];
+  const pressed: string[] = [];
+  /** Opens one, with these words in it. */
+  const open = (kind: Kind, words: Partial<Record<string, string>> = {}) => {
+    ids += 1;
+    opened[kind] = PARTS[kind].map((label) => ({
+      ...email,
+      id: `${label} ${String(ids)}`,
+      label,
+      required: needs.includes(label),
+      limits: {
+        ...(label === 'Start date' ? { format: 'MM/YYYY' } : {}),
+        ...(short.includes(label) ? { maxLength: 3 } : {}),
+      },
+      value: words[label] ?? '',
+    }));
+  };
+  const all = () => [email, ...(opened.Experience ?? []), ...(opened.Education ?? [])];
+  /** The form as it's read now, and its two buttons. */
+  const fields = (): Field[] => [
+    { ...email },
+    ...KINDS.flatMap((kind) =>
+      (opened[kind] ?? []).map((each) => ({
+        ...each,
+        group: `${kind} ${String(lines[kind].length + 1)}`,
+        lines: lines[kind],
+      })),
+    ),
+  ];
+  const adds = () => KINDS.map((section) => ({ id: section, section, lines: lines[section] }));
+  const page: FormPage = {
+    read: () => Promise.resolve(fields()),
+    fill: (id, fit) => {
+      const target = all().find((each) => each.id === id);
+      if (target === undefined) return Promise.resolve({ done: false, why: 'gone' });
+      tried.push(target.label);
+      if (refuses.includes(target.label)) return Promise.resolve({ done: false, why: 'refused' });
+      const other = others.includes(target.label);
+      target.value = other ? 'Other' : fitWords(fit);
+      return Promise.resolve({
+        done: true,
+        value: target.value,
+        ...(other ? { other } : {}),
+      });
+    },
+    adds: () => Promise.resolve(adds()),
+    add: (id) => {
+      const kind = id as Kind;
+      pressed.push(`Add ${kind}`);
+      if (opened[kind] !== undefined) return Promise.resolve({ done: false, why: 'refused' });
+      open(kind);
+      return Promise.resolve({ done: true, value: kind });
+    },
+    putAway: (id) => {
+      const kind = KINDS.find((each) => opened[each]?.some((field) => field.id === id));
+      const parts = kind === undefined ? [] : (opened[kind] ?? []);
+      pressed.push(`Update ${String(kind)}`);
+      if (kind === undefined) return Promise.resolve({ done: false, why: 'gone' });
+      if (parts.some(({ required, value }) => required && value === '')) {
+        return Promise.resolve({ done: false, why: 'refused' });
+      }
+      const line = parts.map(({ label, value }) => ({ label, value: String(value) }));
+      lines[kind] = [line, ...lines[kind]];
+      opened[kind] = undefined;
+      return Promise.resolve({ done: true, section: kind, line });
+    },
+  };
+  /** Those that are in, from the top, each by its first two parts. */
+  const isIn = (kind: Kind) =>
+    lines[kind].map((line) =>
+      line
+        .slice(0, 2)
+        .map(({ value }) => value)
+        .join(' / '),
+    );
+  return { page, pressed, tried, open, isIn, opened, email, fields, adds };
+}
