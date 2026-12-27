@@ -67,6 +67,8 @@ export interface Scored {
   score?: number;
   /** For the one drawn as the best to say why. */
   why?: readonly FitPoint[];
+  /** The first language it asks for that isn't theirs. */
+  asksFor?: string;
 }
 
 /** The board's part of a list's fit scores. */
@@ -157,7 +159,12 @@ export class FitScores {
       const asks = asksOfIt();
       const fit = asks && this.fit(asks);
       if (fit === undefined) return {};
-      return { score: fit.score, ...(fit.score >= STRONG_FIT && { why: fit.fits }) };
+      const [first] = fit.gaps;
+      return {
+        score: fit.score,
+        ...(fit.score >= STRONG_FIT && { why: fit.fits }),
+        ...(first?.kind === 'language' && { asksFor: first.language }),
+      };
     } catch (error) {
       logger.warn('Jobs: a job’s fit wasn’t worked out', error);
       return {};
@@ -220,6 +227,11 @@ export class FitScores {
   /** What fits of a job that fits well, the strongest first: none for one that doesn't. */
   whyOf(id: string): readonly FitPoint[] {
     return this.scores.get(id)?.why ?? [];
+  }
+
+  /** The first language a job asks for that isn't theirs, once its fit is worked out. */
+  asksFor(id: string): string | undefined {
+    return this.scores.get(id)?.asksFor;
   }
 
   /** For `useSyncExternalStore`: told each time more scores are in. */
