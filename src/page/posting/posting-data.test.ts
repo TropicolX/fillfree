@@ -32,6 +32,7 @@ describe('a posting in a page’s data', () => {
       title: 'Second Officer, Coastal Fleet',
       company: 'Harbour Ferries',
       place: 'Rotterdam, South Holland, Netherlands',
+      places: [{ words: 'Rotterdam, South Holland, Netherlands', country: 'NL' }],
       facts: {
         postedAt: Date.parse('2026-12-01'),
         pay: { currency: 'EUR', min: 60000, max: 70000, per: 'year' },

@@ -158,8 +158,8 @@ export function shownWords(element: Element): string {
 export function jobInData(page: Document): JobOnPage | undefined {
   const posting = postingIn(dataOf(page));
   if (posting === undefined) return undefined;
-  const { description, ...said } = posting;
-  return { ...said, parts: partsOf(markupOf(description)), from: 'data' };
+  const { title, company, place, facts, description } = posting;
+  return { title, company, place, facts, parts: partsOf(markupOf(description)), from: 'data' };
 }
 
 /** A heading that thanks them, as no job's title does: "Thank you for your interest in Northwind!". */

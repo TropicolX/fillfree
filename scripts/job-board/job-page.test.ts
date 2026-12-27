@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest';
+import { jobOnPage } from './job-page';
+
+const POSTING = {
+  '@context': 'https://schema.org',
+  '@type': 'JobPosting',
+  title: 'Harbour Pilot',
+  hiringOrganization: { '@type': 'Organization', name: 'Northwind Freight' },
+  jobLocation: {
+    '@type': 'Place',
+    address: { '@type': 'PostalAddress', addressLocality: 'Haarlem', addressCountry: 'NL' },
+  },
+  datePosted: '2027-01-04',
+  description: '<p>Bring ships in.</p>',
+};
+const pageOf = (posting: object, tag = '<script type="application/ld+json">') =>
+  `<!doctype html><title>Jobs</title><script>var n = 1;</script>${tag}${JSON.stringify(posting)}</script>`;
+const place = (addressLocality: string, addressCountry: unknown) => ({
+  address: { addressLocality, addressCountry },
+});
+
+describe('the job on a page of an employer’s own site', () => {
+  it('is what the page’s data says it is', () => {
+    expect(jobOnPage(pageOf(POSTING))).toStrictEqual({
+      company: 'Northwind Freight',
+      listed: {
+        title: 'Harbour Pilot',
+        place: 'Haarlem, Netherlands',
+        places: ['Haarlem, Netherlands'],
+        countries: ['NL'],
+        postedAt: Date.parse('2027-01-04'),
+        posting: [{ markup: '<p>Bring ships in.</p>', escaped: true }],
+      },
+    });
+  });
+
+  it.each([
+    "<script type='application/ld+json'>",
+    '<SCRIPT id="job" TYPE = "application/ld+json; charset=utf-8" defer>',
+    '<script type=application/ld+json>',
+    '<script type="application/ld&#x2B;json">',
+  ])('is found however its script is written: %s', (tag) => {
+    expect(jobOnPage(pageOf(POSTING, tag))?.listed.title).toBe('Harbour Pilot');
+  });
+
+  it('is none where the page’s data names none', () => {
+    expect(jobOnPage('<title>Harbour Pilot</title>')).toBeUndefined();
+    expect(jobOnPage(pageOf({ '@type': 'Organization', name: 'Northwind' }))).toBeUndefined();
+    expect(jobOnPage(pageOf(POSTING, '<script type="text/template">'))).toBeUndefined();
+  });
+
+  it('is in the countries its places’ addresses name, by a code or a name', () => {
+    const jobLocation = [
+      place('Leith', { '@type': 'Country', name: 'United Kingdom' }),
+      place('Haarlem', 'nl'),
+      place('Kelpwick', 'GB'),
+    ];
+    expect(jobOnPage(pageOf({ ...POSTING, jobLocation }))?.listed).toMatchObject({
+      places: ['Leith, United Kingdom', 'Haarlem, Netherlands', 'Kelpwick, United Kingdom'],
+      countries: ['GB', 'NL'],
+    });
+  });
+
+  it('says none of its countries where one isn’t known', () => {
+    const jobLocation = [place('Haarlem', 'NL'), place('Kelpwick', 'Kelpland')];
+    const { listed } = jobOnPage(pageOf({ ...POSTING, jobLocation })) ?? {};
+    expect(listed?.places).toEqual(['Haarlem, Netherlands', 'Kelpwick, Kelpland']);
+    expect(listed).not.toHaveProperty('countries');
+  });
+
+  it('says no places or posting where the data gives none', () => {
+    const bare = { '@type': 'JobPosting', title: 'Harbour Pilot' };
+    expect(jobOnPage(pageOf(bare))).toStrictEqual({
+      company: '',
+      listed: { title: 'Harbour Pilot', place: '' },
+    });
+  });
+
+  it('gives a posting in plain words a paragraph a line', () => {
+    const description = 'Bring ships in.\n\nYou have a licence &amp; sea legs.\n';
+    expect(jobOnPage(pageOf({ ...POSTING, description }))?.listed.posting).toEqual([
+      { markup: '<p>Bring ships in.</p><p>You have a licence &amp; sea legs.</p>' },
+    ]);
+  });
+
+  it('is open through the day it closes on', () => {
+    const { until } = jobOnPage(pageOf({ ...POSTING, validThrough: '2027-02-01' })) ?? {};
+    expect(until).toBe(Date.parse('2027-02-02'));
+  });
+});
