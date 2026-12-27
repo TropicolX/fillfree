@@ -310,7 +310,7 @@ function answersIn(
   modelChose: ReadonlySet<string>,
 ) {
   const coded = new Map(
-    plan(fields.map(emptied), known).flatMap((step) =>
+    plan(fields.map(emptied), known, fields).flatMap((step) =>
       step.by === 'code' ? [[step.field.id, step] as const] : [],
     ),
   );

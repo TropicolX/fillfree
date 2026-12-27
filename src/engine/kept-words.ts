@@ -1,6 +1,6 @@
 import { sameAsked } from '../bank/kept';
 import type { Field } from '../page/snapshot/fields';
-import { entryOf } from './entries';
+import { numberedOf } from './entries';
 
 /*
  * The words an answer to a field is kept under for the next form that asks the same (SPEC 4.2),
@@ -24,12 +24,12 @@ const wordsOf = ({ label, group }: Field): string => label || group;
  * job's "Start Date" isn't when they could start, so nothing there is kept.
  */
 export function keptWords(field: Field, form: readonly Field[]): string | undefined {
-  if (TICKS.has(field.kind) || entryOf(field) !== undefined) return undefined;
+  if (TICKS.has(field.kind) || numberedOf(field) !== undefined) return undefined;
   const words = wordsOf(field);
   // A job's or school's field keeps nothing, so it takes no other's place.
   const shared = form.some(
     (each) =>
-      each.id !== field.id && entryOf(each) === undefined && sameAsked(wordsOf(each), words),
+      each.id !== field.id && numberedOf(each) === undefined && sameAsked(wordsOf(each), words),
   );
   return words === '' || shared ? undefined : words;
 }

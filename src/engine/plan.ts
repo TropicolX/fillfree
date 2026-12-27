@@ -14,8 +14,9 @@ import {
   asksForEnd,
   asksIfCurrent,
   asksWhichSchool,
-  entryOf,
+  entriesOn,
   entryWords,
+  type EntriesOn,
   type Entry,
 } from './entries';
 import { dialFit, fit, holdsValue, lacksItsCode, type Fit } from './fit';
@@ -134,7 +135,7 @@ export type Step = { field: Field; topic: Topic } & Outcome;
 /** A field in a numbered job's or school's group, filled from that entry of the profile. */
 function entryStep(field: Field, entry: Entry, answers: Answers): Step {
   const topic = entry.kind === 'job' ? 'work-history' : 'education-history';
-  const job = entry.kind === 'job' ? answers.profile?.experience[entry.index] : undefined;
+  const job = entry.kind === 'job' ? answers.profile?.experience[entry.index ?? -1] : undefined;
   // A job's "I currently work here": ticked for the job the profile has no end for, and left
   // unticked, which already says so, for one that has ended.
   if (entry.kind === 'job' && asksIfCurrent(field)) {
@@ -191,12 +192,12 @@ function keptStep(step: Step, answers: Answers, form: readonly Field[]): Step | 
       };
 }
 
-function stepFor(field: Field, answers: Answers, form: readonly Field[]): Step {
-  const step = ownStep(field, answers, form);
+function stepFor(field: Field, answers: Answers, form: readonly Field[], entries: EntriesOn): Step {
+  const step = ownStep(field, answers, form, entries);
   return keptStep(step, answers, form) ?? step;
 }
 
-function ownStep(field: Field, answers: Answers, form: readonly Field[]): Step {
+function ownStep(field: Field, answers: Answers, form: readonly Field[], entries: EntriesOn): Step {
   const { topic } = classify(field, form);
   if (field.locked) return { field, topic, by: 'nobody', why: 'locked' };
   if (holdsValue(field)) return { field, topic, by: 'nobody', why: 'filled' };
@@ -204,7 +205,7 @@ function ownStep(field: Field, answers: Answers, form: readonly Field[]): Step {
   const assessment = assessmentIn(field);
   if (assessment !== undefined)
     return { field, topic, by: 'person', why: 'assessment', assessment };
-  const entry = entryOf(field);
+  const entry = entries.of(field);
   // In a job's or a school's group, a never-guessed question is about that entry: a past job's
   // "Start Date" or "Starting Salary" isn't when the person could start now, nor the pay they
   // ask for, so no saved answer goes in. It's the person's, as never-guessed.
@@ -341,10 +342,17 @@ function workedHereStep(field: Field, answers: Answers): Step {
  * answers say, with no model call (SPEC 2.3); the never-guessed questions with no saved answer
  * and the assessments are the person's (2.4); open questions and fields the engine can't place
  * are left for the model; the resume and cover letter are uploads; and nothing locked or filled
- * already is touched.
+ * already is touched. `form` is the whole form as it stands, where `fields` isn't: one of its
+ * fields, or all of them as if they were empty. A job or a school it names already is known by it.
  */
-export const plan = (fields: readonly Field[], answers: Answers): Step[] =>
-  fields.map((field) => stepFor(field, answers, fields));
+export function plan(
+  fields: readonly Field[],
+  answers: Answers,
+  form: readonly Field[] = fields,
+): Step[] {
+  const entries = entriesOn(form, answers.profile);
+  return fields.map((field) => stepFor(field, answers, fields, entries));
+}
 
 /** How many of a form's fields are left for the model once code has done what it can. */
 export const forTheModel = (steps: readonly Step[]): number =>

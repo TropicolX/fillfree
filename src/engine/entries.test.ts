@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Field } from '../page/snapshot/fields';
 import { Profile } from '../profiles/profile';
-import { entryOf } from './entries';
+import { entriesToAdd, numberedOf } from './entries';
 import { plan, type Answers, type Step } from './plan';
 import { fitWords } from './fit';
 
@@ -77,18 +77,21 @@ const outcomes = (steps: readonly Step[]) =>
     return `${step.field.group} / ${step.field.label}: ${what}`;
   });
 
-describe('which entry a group is', () => {
-  it('reads a job or a school by its group’s words and number, counted from 0', () => {
-    expect(entryOf(field('Company', 'Work Experience 1'))).toEqual({ kind: 'job', index: 0 });
-    expect(entryOf(field('Company', 'Employment History 3'))).toEqual({ kind: 'job', index: 2 });
-    expect(entryOf(field('Company', 'Experience #2'))).toEqual({ kind: 'job', index: 1 });
-    expect(entryOf(field('School', 'Education 2'))).toEqual({ kind: 'school', index: 1 });
+describe('a numbered group', () => {
+  it('is a job’s or a school’s by its words, with its number', () => {
+    expect(numberedOf(field('Company', 'Work Experience 1'))).toEqual({ kind: 'job', number: 1 });
+    expect(numberedOf(field('Company', 'Employment History 3'))).toEqual({
+      kind: 'job',
+      number: 3,
+    });
+    expect(numberedOf(field('Company', 'Experience #2'))).toEqual({ kind: 'job', number: 2 });
+    expect(numberedOf(field('School', 'Education 2'))).toEqual({ kind: 'school', number: 2 });
   });
 
   it('is none for a group with no number, another group, or none', () => {
-    expect(entryOf(field('Company', 'Work Experience'))).toBeUndefined();
-    expect(entryOf(field('Company', 'References 1'))).toBeUndefined();
-    expect(entryOf(field('Company', ''))).toBeUndefined();
+    expect(numberedOf(field('Company', 'Work Experience'))).toBeUndefined();
+    expect(numberedOf(field('Company', 'References 1'))).toBeUndefined();
+    expect(numberedOf(field('Company', ''))).toBeUndefined();
   });
 });
 
@@ -295,6 +298,146 @@ describe('a numbered job or school, planned', () => {
 
     expect(outcomes(steps)).toEqual(['Work Experience / Current company: code: Practice Studio']);
     expect(steps[0]?.topic).toBe('current-company');
+  });
+});
+
+describe('a group that names a job or a school already', () => {
+  const JOB = 'Work Experience 1';
+  const NEXT = 'Work Experience 2';
+  const SCHOOL = 'Education 1';
+  /** What code or the person does with each field that holds nothing, as `outcomes` says it. */
+  const toDo = (fields: readonly Field[], held: Answers = answers) =>
+    outcomes(plan(fields, held)).filter((line) => !line.endsWith('nobody (filled)'));
+  /** A copy of the person with other schools. */
+  const schooled = (...education: object[]): Answers => ({
+    ...answers,
+    profile: Profile.parse({
+      ...profile,
+      education: education.map((each, index) => ({ id: `e${String(index)}`, ...each })),
+    }),
+  });
+
+  it('is filled from that one, and the group with none from the next of the rest', () => {
+    const fields = [
+      field('Job Title', JOB, { value: 'Deckhand' }),
+      field('Company', JOB, { value: 'Ystad Ferries AB' }),
+      field('Role Description', JOB, { kind: 'longText' }),
+      field('Job Title', NEXT),
+      field('Company', NEXT),
+    ];
+
+    expect(toDo(fields)).toEqual([
+      'Work Experience 1 / Role Description: code: Kept the night log\nTrained new crew',
+      'Work Experience 2 / Job Title: code: Harbour Pilot',
+      'Work Experience 2 / Company: code: Practice Studio',
+    ]);
+  });
+
+  it('is theirs to fill where the profile doesn’t have it, or only one part of it is the same', () => {
+    const rest = [
+      field('From', JOB, { limits: { format: 'MM/YYYY' } }),
+      field('I currently work here', JOB, { kind: 'checkbox', value: false }),
+      field('Company', NEXT),
+    ];
+    const theirs = [
+      'Work Experience 1 / From: person (missing)',
+      'Work Experience 1 / I currently work here: person (missing)',
+    ];
+
+    expect(toDo([field('Job Title', JOB, { value: 'Lighthouse Keeper' }), ...rest])).toEqual([
+      ...theirs,
+      // It takes the place of the job of its number all the same.
+      'Work Experience 2 / Company: code: Ystad Ferries',
+    ]);
+    // Another title at a company they were at is another job there, and takes that one's place.
+    expect(
+      toDo([
+        field('Job Title', JOB, { value: 'Senior Deckhand' }),
+        field('Company', JOB, { value: 'Ystad Ferries' }),
+        ...rest,
+      ]),
+    ).toEqual([...theirs, 'Work Experience 2 / Company: code: Practice Studio']);
+  });
+
+  it('is told by the choice a list shows, and by nothing in a list that hasn’t got one', () => {
+    const list = (chosen: string): Partial<Field> => ({
+      kind: 'select',
+      value: chosen,
+      options: ['Select…', 'Fjordside University', 'Example Maritime Academy, Sweden', 'Other'].map(
+        (label) => ({ label, value: label, chosen: label === chosen }),
+      ),
+    });
+    const degree = field('Degree', SCHOOL);
+    const filled = ['Education 1 / Degree: code: BSc'];
+
+    expect(
+      toDo([field('School', SCHOOL, list('Example Maritime Academy, Sweden')), degree]),
+    ).toEqual(filled);
+    expect(toDo([field('School', SCHOOL, list('Fjordside University')), degree])).toEqual([
+      'Education 1 / Degree: person (missing)',
+    ]);
+    // The choice for a school its list doesn't have names none, so the group is its number's.
+    expect(toDo([field('School', SCHOOL, list('Other')), degree])).toEqual(filled);
+  });
+
+  it('tells two degrees at one school apart by their level, and two alike by the group’s number', () => {
+    const both = schooled(
+      { institution: 'Saltmarsh University', degree: 'BSc', field: 'Oceanography' },
+      { institution: 'Saltmarsh University', degree: 'MSc', field: 'Navigation' },
+    );
+    const at = (group: string, degree: string) => [
+      field('School', group, { value: 'Saltmarsh University' }),
+      field('Degree', group, { value: degree }),
+      field('Field of Study', group),
+    ];
+
+    expect(toDo(at(SCHOOL, 'Master’s degree'), both)).toEqual([
+      'Education 1 / Field of Study: code: Navigation',
+    ]);
+    expect(toDo(at('Education 2', ''), both)).toEqual([
+      'Education 2 / Degree: code: MSc',
+      'Education 2 / Field of Study: code: Navigation',
+    ]);
+    // A third group at the same school is one of the two, and which can't be told.
+    expect(toDo(at('Education 3', ''), both)).toEqual([
+      'Education 3 / Degree: person (missing)',
+      'Education 3 / Field of Study: person (missing)',
+    ]);
+    expect(toDo(at(SCHOOL, 'PhD'), both)).toEqual([
+      'Education 1 / Field of Study: person (missing)',
+    ]);
+  });
+
+  it('leaves for an “Add” the entries no group is, and as many as it did for a group it can’t place', () => {
+    const toAdd = (...held: string[]) => {
+      const { job } = entriesToAdd(
+        held.map((value, index) =>
+          field('Job Title', `Work Experience ${String(index + 1)}`, { value }),
+        ),
+        profile,
+      );
+      return job.map(({ title }) => title);
+    };
+
+    expect(toAdd()).toEqual(['Harbour Pilot', 'Deckhand']);
+    expect(toAdd('')).toEqual(['Deckhand']);
+    expect(toAdd('Deckhand')).toEqual(['Harbour Pilot']);
+    expect(toAdd('Lighthouse Keeper')).toEqual(['Deckhand']);
+    expect(toAdd('Deckhand', 'Lighthouse Keeper')).toEqual([]);
+  });
+
+  it('is known by the form as it stands, for a field planned by itself or as if it were empty', () => {
+    const title = field('Job Title', JOB, { value: 'Deckhand' });
+    const company = field('Company', JOB);
+    const form = [title, company];
+
+    expect(outcomes(plan([company], answers, form))).toEqual([
+      'Work Experience 1 / Company: code: Ystad Ferries',
+    ]);
+    expect(outcomes(plan([{ ...title, value: '' }, company], answers, form))).toEqual([
+      'Work Experience 1 / Job Title: code: Deckhand',
+      'Work Experience 1 / Company: code: Ystad Ferries',
+    ]);
   });
 });
 

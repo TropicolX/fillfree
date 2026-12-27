@@ -1,6 +1,6 @@
 import type { BankEntry } from '../../bank/entry';
 import type { Standing, StandingTopic } from '../../bank/standing';
-import { entryOf } from '../../engine/entries';
+import { numberedOf } from '../../engine/entries';
 import { isNeverGuessed, type Topic } from '../../engine/classify';
 import { yearsAsked } from '../../engine/years';
 import type { Answers } from '../../engine/plan';
@@ -170,7 +170,7 @@ export function asksOf(
   const cards = new Map<StandingTopic, Set<string>>();
   const rest: OwnAsked[] = [];
   for (const each of asked) {
-    if (entryOf(each.field) !== undefined) continue;
+    if (numberedOf(each.field) !== undefined) continue;
     const card = each.why === 'never-guessed' ? cardOf(each) : undefined;
     const topic = card !== undefined && !saved.includes(card) ? card : undefined;
     if (topic === undefined) {

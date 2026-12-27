@@ -128,6 +128,21 @@ describe('a run making room for the profile’s jobs and schools', () => {
     expect(pressed).toEqual(['add-job']);
   });
 
+  it('adds the job the form doesn’t name yet, and fills the new group from it', async () => {
+    const title = { ...field('own', 'Job Title', 'Work Experience 1'), value: 'Deckhand' };
+    const { page, fields } = form([title], [{ id: 'add-job', section: 'Work Experience' }]);
+    // The page numbers its next group after the one it has.
+    const next = 'Work Experience 2';
+    const add = () => {
+      fields.push(field('t2', 'Job Title', next), field('c2', 'Company', next));
+      return Promise.resolve({ done: true as const, value: 'Work Experience' });
+    };
+
+    await runOn({ ...page, add }, answers, { wait: now });
+
+    expect(held(fields)).toEqual({ own: 'Deckhand', t2: 'Harbour Pilot', c2: 'Practice Studio' });
+  });
+
   it('adds nothing for a kind the form has no add button for, or past a press that brought nothing', async () => {
     const { page, pressed } = form(
       [],
