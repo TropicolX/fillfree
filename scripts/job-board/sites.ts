@@ -27,9 +27,21 @@ export const readSites = (folder: string): Sites =>
     ? Sites.parse(JSON.parse(readFileSync(at(folder), 'utf8')))
     : { read: [], hosts: [] };
 
-/** How many companies one employer's jobs are under at most, as each part of it has a name. */
+/** First words that many companies' names share, in the languages boards were seen to have them in. */
+const COMMON =
+  /^(?:an|client|confidential|công|empresa|for|hire|hiring|https?|job|our|state|the|university|บริษัท|.)$/u;
+/**
+ * What a company goes by, near enough: the first word of its name, or all of it where that's a common
+ * one. An employer's own companies share it: "Kelpline GmbH" and "Kelpline Ports (France) SAS".
+ */
+function goesBy(company: string): string {
+  const [first = company] = company.match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+  return COMMON.test(first) ? company : first;
+}
+
+/** How many names one employer's jobs are under at most, as parts of it have names of their own. */
 const FEW = 3;
-/** The share of a site's jobs that are one company's where it has more: the site is still its own. */
+/** The share of a site's jobs that are under one name where it has more: the site is still its own. */
 const MOST = 0.8;
 
 /**
@@ -38,7 +50,10 @@ const MOST = 0.8;
  * it as plain. A job is only kept where its page says who's hiring, so a board like that gives none.
  */
 function isOneEmployers({ jobs, companies }: Seen): boolean {
-  return companies.size <= FEW || Math.max(...companies.values()) > jobs * MOST;
+  const names = [...Map.groupBy(companies, ([company]) => goesBy(company)).values()].map((theirs) =>
+    theirs.reduce((sum, [, many]) => sum + many, 0),
+  );
+  return names.length <= FEW || Math.max(...names) > jobs * MOST;
 }
 
 /** A host without the "www." that many answer with and without. */

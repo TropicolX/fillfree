@@ -18,7 +18,12 @@ const seen = (host: string, more: Partial<Seen> = {}): Seen => ({
 });
 /** So many companies, with as many jobs each. */
 const companies = (...jobs: number[]) =>
-  new Map(jobs.map((many, i) => [`company ${String(i)}`, many]));
+  new Map(jobs.map((many, i) => [`${String(i)}fold freight`, many]));
+/** Companies by these names, with two jobs each. */
+const named = (...names: string[]) => ({
+  jobs: names.length * 2,
+  companies: new Map(names.map((name) => [name, 2])),
+});
 
 describe('a careers site', () => {
   it.each([
@@ -26,6 +31,20 @@ describe('a careers site', () => {
     ['one whose pages don’t say whose it is', { companies: new Map() }],
     ['one with a name for each of three parts', { companies: companies(4, 3, 3) }],
     ['one with a few jobs under other names', { jobs: 100, companies: companies(81, 7, 6, 6) }],
+    [
+      'one with a name for each of its companies',
+      named(
+        'kelpline gmbh',
+        'kelpline',
+        'kelpline (france) sas',
+        'kelpline-ports ltd',
+        'tidewater',
+      ),
+    ],
+    [
+      'one with a sign before its name, or marks in it',
+      named('“bätköp” ab', 'bätköp oy', 'bätköp-varv', 'bätköp & co', 'tidewater'),
+    ],
   ])('is %s', (_, more) => {
     expect(careersAmong([seen('careers.northwind.example', more)])).toEqual([
       'careers.northwind.example',
@@ -35,11 +54,30 @@ describe('a careers site', () => {
   it.each([
     ['one with no software job', { software: 0 }],
     ['a board of four companies’ jobs', { companies: companies(3, 3, 2, 2) }],
+    [
+      'a board of companies whose names start with one letter',
+      named('s & p', 's-freight', 's. tidewater', 's kelpline'),
+    ],
+    [
+      'a board of companies named in letters without words',
+      named('公司一', '公司二', '公司三', '公司四'),
+    ],
     ['one where the most of its jobs isn’t enough', { companies: companies(8, 1, 1, 0) }],
     ['an employer’s page on a board', { page: 'https://jobs.lever.co/northwind/1-2-3' }],
     ['one seen without a secure address', { page: 'http://northwind.recruitee.com/o/cook' }],
   ])('isn’t %s', (_, more) => {
     expect(careersAmong([seen('careers.northwind.example', more)])).toEqual([]);
+  });
+
+  it.each(
+    'a an client confidential công empresa for hire hiring http https job our state the university บริษัท'.split(
+      ' ',
+    ),
+  )('isn’t a board of companies for each of their names starting with “%s”', (word) => {
+    const board = named(
+      ...['northwind', 'tidewater', 'kelpline', 'pike'].map((one) => `${word} ${one}`),
+    );
+    expect(careersAmong([seen('careers.northwind.example', board)])).toEqual([]);
   });
 
   it('is there once, by the host that had more software jobs', () => {
