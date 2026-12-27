@@ -1,4 +1,5 @@
 import type { PostingPart } from '../../boards/description';
+import { SIGNED, STARTUP_JOBS } from '../../boards/startup-jobs';
 import type { Mark } from '../../jobs/fit/marks';
 import { MarkedText } from './MarkedText';
 import styles from './posting.module.css';
@@ -37,6 +38,16 @@ function headingsFrom(part: PostingPart, before: PostingPart | undefined) {
     : part.headings.slice(from).map((text, at) => ({ text, depth: from + at }));
 }
 
+/** The line a posting from Startup Jobs ends with, its name a link there, as its terms ask. */
+const SignedByStartupJobs = () => (
+  <>
+    {SIGNED.slice(0, -'startup.jobs'.length)}
+    <a href={STARTUP_JOBS} target="_blank" rel="noreferrer">
+      startup.jobs
+    </a>
+  </>
+);
+
 export function PostingView({
   parts,
   marks = [],
@@ -47,14 +58,18 @@ export function PostingView({
 }) {
   // What they have is drawn one after another, down the posting.
   const has = marks.filter((mark) => mark.has);
-  const marked = ({ text, at }: Line, part: number) => (
-    <MarkedText
-      text={text}
-      marks={marks
-        .filter((mark) => mark.part === part && mark.at === at)
-        .map((mark) => (mark.has ? { ...mark, drawn: has.indexOf(mark) + 1 } : mark))}
-    />
-  );
+  const marked = ({ text, at }: Line, part: number) =>
+    text === SIGNED ? (
+      <SignedByStartupJobs key={at} />
+    ) : (
+      <MarkedText
+        key={at}
+        text={text}
+        marks={marks
+          .filter((mark) => mark.part === part && mark.at === at)
+          .map((mark) => (mark.has ? { ...mark, drawn: has.indexOf(mark) + 1 } : mark))}
+      />
+    );
   return (
     <div className={styles['posting']}>
       {parts.map((part, at) => (

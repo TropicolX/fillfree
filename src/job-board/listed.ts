@@ -1,5 +1,6 @@
 import { himalayasPage } from '../boards/himalayas';
 import { newGradPage } from '../boards/new-grad';
+import { startupJobsId, startupJobsPage } from '../boards/startup-jobs';
 import { pageOf } from '../feed/employer-board';
 import type { PostingAsks } from '../jobs/fit/asks';
 import { boardId, canBeOne, foundOnBoard, type Job, listedKey, LONGEST_WORDS } from '../jobs/job';
@@ -29,16 +30,20 @@ export interface OnBoard extends ListedJob, Pick<FiledJob, 'foundAt'> {
 
 export const isOnBoard = (job: Job): job is OnBoard => 'onBoard' in job;
 
-/** As the feed names a job from the same employer's board, so one in both is known as one. */
+/**
+ * As the feed names a job from the same employer's board, so one in both is known as one. One on
+ * Startup Jobs goes by its number, as its feed and its API write its address differently.
+ */
 const sourceOf = ({ board, name }: BoardEmployer, job: string) => ({
   source: board,
-  sourceId: `${name}/${job}`,
+  sourceId: board === 'startup-jobs' ? (startupJobsId(job) ?? job) : `${name}/${job}`,
 });
 
 /** A job's own page on its board, or its employer's where a list only links to that. */
 function listingOf({ board, ...employer }: BoardEmployer, job: string): string {
   if (board === 'himalayas') return himalayasPage(employer.name, job);
   if (board === 'new-grad') return newGradPage(job);
+  if (board === 'startup-jobs') return startupJobsPage(job);
   return pageOf({ board, ...employer }, job);
 }
 

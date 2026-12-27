@@ -3,7 +3,7 @@ import { askStartupJob } from '../boards/startup-jobs';
 import { postingKeeper } from '../jobs/postings';
 import { logger } from '../lib/logger';
 import type { AppDb } from '../storage/db';
-import { STARTUP_JOBS } from './startup-jobs';
+import { APART, KEPT_FOR, STARTUP_JOBS } from './startup-jobs';
 
 /*
  * What's kept of Startup Jobs' jobs as they're opened: the job, and its posting. Its terms have what
@@ -14,10 +14,6 @@ import { STARTUP_JOBS } from './startup-jobs';
 const A_DAY = 24 * 60 * 60 * 1000;
 /** How old a posting is when it's read again: two days are left for when it can't be. */
 const AGAIN_AFTER = 5 * A_DAY;
-/** The longest one's kept without being read again. */
-const KEPT_FOR = 7 * A_DAY;
-/** Its API takes 20 asks a minute. */
-const APART = 3200;
 
 /** What each of its jobs is listed by (`listedKey`), before its number there. */
 const OURS = `${STARTUP_JOBS}|`;

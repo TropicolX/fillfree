@@ -35,6 +35,15 @@ describe('where fillfree found a job, as a form asks it', () => {
     expect(heardOn('remote-ok')?.words.en).toBe('Remote OK');
     expect(heardOn('himalayas')?.words.en).toBe('Himalayas');
     expect(heardOn('new-grad')?.words.en).toBe('GitHub');
+    expect(heardOn('startup-jobs')?.words.en).toBe('Startup Jobs');
+  });
+
+  it('picks Startup Jobs however a list writes it, before any job board', () => {
+    const heard = heardOn('startup-jobs');
+    for (const label of ['Startup Jobs', 'startup.jobs', 'StartupJobs']) {
+      const options = [{ label: 'Job board' }, { label }];
+      expect(heard && heardOption(options, heard)).toEqual({ label });
+    }
   });
 
   it('says nothing it can’t: an unknown source, or a list with no option that fits', () => {

@@ -30,6 +30,7 @@ describe('where a listing was found', () => {
     ['himalayas', 'Himalayas (job board)'],
     ['lever', 'Lever'],
     ['new-grad', 'the New Grad list'],
+    ['startup-jobs', 'Startup Jobs'],
   ])('says beside a job what %s is, where its name could be said of the job', (source, name) => {
     expect(foundOnName({ source, listing: 'https://jobs.example/1' })).toBe(name);
   });

@@ -1,14 +1,21 @@
 import { canBeAsked, partsHere, postingMarkup } from '../../boards/description';
 import { himalayasMarkup } from '../../boards/himalayas';
 import { postingAt } from '../../boards/posting';
+import { askStartupJob } from '../../boards/startup-jobs';
 import { boardFile, boardIndex, type PlaceFile } from '../../job-board/kept';
 import { isOnBoard, listedOnBoard, newestFirst, type ListedJob } from '../../job-board/listed';
 import { EVERYWHERE, leftOutOf, placesFor, type BoardIndex } from '../../job-board/places';
 import { isSoftware } from '../../job-board/software';
+import {
+  STARTUP_JOBS,
+  startupJobsChangedAt,
+  startupJobsRefused,
+} from '../../job-board/startup-jobs';
+import { besides, startupJobsFile, type StartupJobsFile } from '../../job-board/startup-jobs-file';
 import type { Job } from '../../jobs/job';
 import { JobsRepository } from '../../jobs/jobs-repository';
 import { countryOfProfile } from '../../jobs/other-boards';
-import { postingKeeper, type KeptPosting } from '../../jobs/postings';
+import { postingKeeper, type KeptPosting, type PostingToFetch } from '../../jobs/postings';
 import { logger } from '../../lib/logger';
 import type { Profile } from '../../profiles/profile';
 import type { AppDb } from '../../storage/db';
@@ -23,11 +30,26 @@ import type { BoardAsks, BoardFits, FitOf, Scored } from './fit-scores';
  * board, so everything made for a job is made for it too.
  */
 
+/**
+ * When what the board has was last written, each 0 where there's none here: the hosted files, and
+ * Startup Jobs' jobs, which this browser reads for itself.
+ */
+export interface BoardAt {
+  files: number;
+  startupJobs: number;
+}
+export const NEVER: BoardAt = { files: 0, startupJobs: 0 };
+
+/** Whether nothing's been written between the two. */
+export const sameAt = (one: BoardAt, other: BoardAt): boolean =>
+  one.files === other.files && one.startupJobs === other.startupJobs;
+
 /** What they chose, and what the board has: as the index says, once the background has asked. */
 export interface BoardNow {
   /** The countries they chose: null until they say. */
   places: readonly string[] | null;
   index: BoardIndex | undefined;
+  at: BoardAt;
 }
 
 /** Who the board is offered to. */
@@ -57,10 +79,10 @@ export interface EveryJob {
   offer?: BoardFor | undefined;
   /** The countries they can work in as they are, as far as is known. */
   theirs: readonly string[];
-  /** When the board's files were written: none where there are none here. */
-  at: number | undefined;
-  /** When the ones they last looked at were: 0 before they first have. */
-  seenAt: number;
+  /** When what the board has of them was written. */
+  at: BoardAt;
+  /** When what they last looked at was: 0 before they first have. */
+  seenAt: BoardAt;
 }
 
 /** The feed's jobs alone, where the page has no job board, or it can't be read. */
@@ -70,32 +92,22 @@ export const feedAlone = (kept: readonly Job[]): EveryJob => ({
   places: [],
   coming: [],
   theirs: [],
-  at: undefined,
-  seenAt: 0,
+  at: NEVER,
+  seenAt: NEVER,
 });
 
 /**
  * Whether a job came to the board after what they last looked at was written. On a first look they
  * all came at once, and no one of them is news.
  */
-export const cameToBoard = (job: Job, seenAt: number): boolean =>
-  seenAt > 0 && isOnBoard(job) && (job.foundAt ?? 0) > seenAt;
+export function cameToBoard(job: Job, { files, startupJobs }: BoardAt): boolean {
+  const seenAt = job.source === STARTUP_JOBS ? startupJobs : files;
+  return seenAt > 0 && isOnBoard(job) && (job.foundAt ?? 0) > seenAt;
+}
 
-/** Where a job's posting can be asked for, of what it's listed on: its employer's own board first. */
-function askedAt(job: Job) {
-  const listings = [job, ...job.alsoOn];
-  const employers = listings.flatMap((listing) => {
-    const posting = postingAt(listing.listing);
-    if (posting === undefined || !canBeAsked(posting)) return [];
-    return [{ listing, markup: (send: typeof fetch) => postingMarkup(posting, send) }];
-  });
-  const himalayas = listings
-    .filter(({ source }) => source === 'himalayas')
-    .map((listing) => ({
-      listing,
-      markup: (send: typeof fetch) => himalayasMarkup(listing.listing, send),
-    }));
-  return [...employers, ...himalayas];
+/** A listing a job's posting can be asked for by, and how. */
+interface Asked extends PostingToFetch {
+  listing: Pick<Job, 'source' | 'sourceId'>;
 }
 
 /** Who someone is to the board: from their profile, and the countries they said they can work in. */
@@ -126,7 +138,7 @@ export interface JobBoard extends BoardFits {
   /** How many jobs the board has now that aren't among the ones listed. */
   newBeside: (listed: readonly Job[]) => Promise<number>;
   /** They've looked at the board as it was written at a moment. */
-  seen: (at: number) => void;
+  seen: (at: BoardAt) => void;
   /**
    * Keeps a job on the board, as it's opened, and reads its posting from where it was found: the
    * job as it's kept, which is another where it's one kept already, and its posting as kept. None
@@ -141,12 +153,15 @@ export function jobBoard(
   {
     profile,
     ask,
+    startupJobsKey,
     send = fetch,
   }: {
     /** The profile in use, where there's one. */
     profile: () => Promise<Profile | undefined>;
     /** Asks the background for the files. */
     ask: () => Promise<boolean>;
+    /** Their key for Startup Jobs, where they've given one. */
+    startupJobsKey: () => Promise<string | undefined>;
     send?: typeof fetch;
   },
 ): JobBoard {
@@ -154,6 +169,9 @@ export function jobBoard(
   const keepPosting = postingKeeper(db, (pieces) => Promise.resolve(partsHere(pieces)));
   /** The files last read, by place, as the page is opened again far more often than they change. */
   let here = new Map<string, PlaceFile>();
+  let startupJobs: StartupJobsFile | undefined;
+  /** Those of Startup Jobs that the files haven't, for what they were read of. */
+  let rest: PlaceFile | undefined;
   /** What the jobs listed last ask, in the files they were in, and their fits worked out since. */
   let listed: { of: string; asks: BoardAsks } = { of: '', asks: () => undefined };
   let worked: { fit: FitOf; fits: Map<string, Scored> } | undefined;
@@ -173,13 +191,55 @@ export function jobBoard(
     here = new Map(read.flatMap(({ place, file }) => (file === undefined ? [] : [[place, file]])));
     const coming = new Set(read.filter(({ came }) => !came).map(({ place }) => place));
     const files = read.map(({ file }) => file?.file);
+    startupJobs = await startupJobsFile(db, startupJobs);
     const out = leftOutOf(places);
-    const of = [...read.map(({ place, file }) => `${place} ${file?.of ?? ''}`), ...out].join(', ');
+    const of = [
+      ...read.map(({ place, file }) => `${place} ${file?.of ?? ''}`),
+      ...out,
+      startupJobs.of,
+    ].join(', ');
+    const keys = kept.flatMap((job) => (isOnBoard(job) ? [] : job.listed));
+    const theirs = keys.filter((key) => key.startsWith(`${STARTUP_JOBS}|`));
+    const restOf = [of, ...theirs].join(', ');
+    if (rest?.of !== restOf) {
+      const hosted = files.filter((file) => file !== undefined);
+      const file = besides(startupJobs.file, places, hosted, new Set(theirs));
+      rest = { of: restOf, file };
+    }
     return {
-      ...listedOnBoard(files, kept, new Set(out)),
+      ...listedOnBoard([...files, rest.file], kept, new Set(out)),
       of,
+      at: startupJobs.at,
       coming: coming.has(EVERYWHERE) ? places : places.filter((place) => coming.has(place)),
     };
+  };
+  /** Their key for Startup Jobs, unless it was refused the last time it was used. */
+  const startupJobsKeyTaken = async () =>
+    (await startupJobsRefused(db)) ? undefined : startupJobsKey();
+  /**
+   * Where a job's posting can be asked for, of what it's listed on: its employer's own board first,
+   * then the others as it's kept. Startup Jobs gives one only with a key of theirs, and the New Grad
+   * list has none.
+   */
+  const askedAt = async (job: Job): Promise<Asked[]> => {
+    const listings = [job, ...job.alsoOn];
+    const employers = listings.flatMap((listing) => {
+      const posting = postingAt(listing.listing);
+      if (posting === undefined || !canBeAsked(posting)) return [];
+      return [{ listing, fetch: () => postingMarkup(posting, send) }];
+    });
+    const isThere = listings.some(({ source }) => source === STARTUP_JOBS);
+    const key = isThere ? await startupJobsKeyTaken() : undefined;
+    const others = listings.flatMap((listing): Asked[] => {
+      if (listing.source === 'himalayas') {
+        return [{ listing, fetch: () => himalayasMarkup(listing.listing, send) }];
+      }
+      if (listing.source !== STARTUP_JOBS || key === undefined) return [];
+      const fetch = async () => (await askStartupJob(listing.sourceId, key, send)).posting;
+      // Read again or let go within days, from when it was read (`openedStartupJobs`).
+      return [{ listing, readAt: Date.now(), fetch }];
+    });
+    return [...employers, ...others];
   };
   /**
    * The same, with each of the board's jobs they've kept from elsewhere joined to that one. One that
@@ -213,10 +273,14 @@ export function jobBoard(
     }
   };
   return {
-    now: live<BoardNow | undefined>(
-      async () => ({ places: await settings.get('boardPlaces'), index: await boardIndex(db) }),
-      undefined,
-    ),
+    now: live<BoardNow | undefined>(async () => {
+      const [places, index, startupJobs] = await Promise.all([
+        settings.get('boardPlaces'),
+        boardIndex(db),
+        startupJobsChangedAt(db),
+      ]);
+      return { places, index, at: { files: index?.at ?? 0, startupJobs } };
+    }, undefined),
     choose: (places) => settings.set('boardPlaces', [...places]),
     ask: () =>
       ask().catch((error: unknown) => {
@@ -224,18 +288,18 @@ export function jobBoard(
         return false;
       }),
     async read(kept) {
-      const [chosen, index, seenAt, them] = await Promise.all([
+      const [chosen, index, filesSeenAt, startupJobsSeenAt, them] = await Promise.all([
         settings.get('boardPlaces'),
         boardIndex(db),
         settings.get('boardSeenAt'),
+        settings.get('startupJobsSeenAt'),
         who(),
       ]);
       const places = chosen ?? [];
-      const { jobs: onBoard, kept: mine, unlisted, asks, of, coming } = await joined(places, kept);
-      if (of !== listed.of) {
-        listed = { of, asks };
-        worked = undefined;
-      }
+      const read = await joined(places, kept);
+      const { jobs: onBoard, kept: mine, unlisted, asks, of, coming } = read;
+      if (of !== listed.of) worked = undefined;
+      listed = { of, asks };
       return {
         jobs: newestFirst([...mine, ...onBoard]),
         unlisted: [...unlisted],
@@ -243,8 +307,8 @@ export function jobBoard(
         coming,
         offer: chosen === null ? them : undefined,
         theirs: them?.theirs ?? [],
-        at: index?.at,
-        seenAt,
+        at: { files: index?.at ?? 0, startupJobs: read.at },
+        seenAt: { files: filesSeenAt, startupJobs: startupJobsSeenAt },
       };
     },
     asks: (job) => listed.asks(job),
@@ -256,18 +320,19 @@ export function jobBoard(
       const { jobs } = await board((await settings.get('boardPlaces')) ?? [], listed);
       return jobs.length;
     },
-    seen(at) {
-      void settings.set('boardSeenAt', at).catch(() => undefined);
+    seen({ files, startupJobs }) {
+      if (files > 0) void settings.set('boardSeenAt', files).catch(() => undefined);
+      if (startupJobs > 0) {
+        void settings.set('startupJobsSeenAt', startupJobs).catch(() => undefined);
+      }
     },
     async open(job) {
       const kept = await jobs.keepFromBoard(job);
-      const from = askedAt(kept);
-      // Himalayas is asked only where the employer's own board gave none: its wouldn't be kept.
-      for (const { listing, markup } of from) {
-        await keepPosting(kept, listing, { fetch: () => markup(send) });
-      }
+      const from = await askedAt(kept);
+      // Each after the first is asked only where those before it gave none: its wouldn't be kept.
+      for (const { listing, ...posting } of from) await keepPosting(kept, listing, posting);
       const posting = await db.postings.get(kept.id);
-      // The New Grad list has no postings: only another source of the same job may have given one.
+      // None gives it: only another source of the same job may have.
       const none = { jobId: kept.id, from: job.source, stamp: '', parts: [] };
       return { job: kept, posting: posting ?? (from.length === 0 ? none : undefined) };
     },

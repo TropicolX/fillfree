@@ -12,7 +12,8 @@ import { allIn, readXml, saidIn } from './xml';
  * where they're from, which stays in them wherever they're shown.
  */
 
-const STARTUP_JOBS = 'https://startup.jobs/';
+/** Its own front page, which its terms ask for a link to. */
+export const STARTUP_JOBS = 'https://startup.jobs/';
 const API = 'https://api.startup.jobs/v1/jobs';
 
 /** The most jobs its API gives at once. */
@@ -53,6 +54,9 @@ export function startupJobsAt(country?: string, next?: number): string {
   if (next !== undefined) asked.set('starting_after', String(next));
   return `${API}?${asked.toString()}`;
 }
+
+/** The line each of its postings ends with, which its terms ask to be kept with the rest. */
+export const SIGNED = 'Originally posted on startup.jobs';
 
 /** What it writes for a currency beside its amounts, where that isn't the currency's own code. */
 const CURRENCIES: Readonly<Record<string, string>> = {

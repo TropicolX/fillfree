@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { logger } from '../../lib/logger';
 import { samePlaces } from './board-places';
-import type { BoardNow, EveryJob, JobBoard } from './job-board';
+import { sameAt, type BoardNow, type EveryJob, type JobBoard } from './job-board';
 
 /** The board's place where the page has none: nothing to read. */
 export const NO_BOARD = { subscribe: () => () => undefined, value: () => undefined };
@@ -32,7 +32,7 @@ export function useBoardNews(
       shownAt.current = now;
       return;
     }
-    if (now.index?.at === shown.at) return;
+    if (sameAt(now.at, shown.at)) return;
     let live = true;
     board.newBeside(shown.jobs).then(
       (count) => {

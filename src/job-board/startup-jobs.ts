@@ -57,9 +57,20 @@ export const StartupJobsRead = z.object({
 });
 type StartupJobsRead = z.infer<typeof StartupJobsRead>;
 
+/**
+ * When what's kept last changed: a row of its own, as how far a reading has got is written a page at
+ * a time, which is no news to whoever lists them.
+ */
+export const STARTUP_JOBS_CHANGED = 'startup-jobs-changed';
+export const StartupJobsChanged = z.object({
+  name: z.literal(STARTUP_JOBS_CHANGED),
+  changedAt: z.number(),
+});
+
 /** What the feed's jobs in a place are known by, as they're news on their own. */
 const inFeed = (place: string) => `feed:${place}`;
-const AN_HOUR = 60 * 60 * 1000;
+const A_MINUTE = 60 * 1000;
+const AN_HOUR = 60 * A_MINUTE;
 const A_DAY = 24 * AN_HOUR;
 /**
  * How often a country's are read, each time all of them. Its API has most a day late, and not in the
@@ -67,9 +78,9 @@ const A_DAY = 24 * AN_HOUR;
  */
 const EVERY = 8 * AN_HOUR;
 /** The longest a job is kept without being read again. */
-const KEPT_FOR = 7 * A_DAY;
-/** Its API takes 20 asks a minute. */
-const APART = 3200;
+export const KEPT_FOR = 7 * A_DAY;
+/** Its API takes 20 asks a minute, and a few are left for the jobs they open meanwhile. */
+export const APART = 4000;
 /** How long an answer has to come. */
 const LONGEST = 30_000;
 
@@ -120,6 +131,18 @@ interface Answer {
 const whyNot = ({ status, data }: Answer): string =>
   data !== undefined ? 'in another shape' : status === 0 ? 'no answer' : `HTTP ${String(status)}`;
 
+/** Whether their key was refused the last time it was used. */
+export async function startupJobsRefused(db: AppDb): Promise<boolean> {
+  const kept = await db.board.get(STARTUP_JOBS);
+  return kept !== undefined && 'refused' in kept && kept.refused;
+}
+
+/** When what's kept of it last changed: 0 before any came. */
+export async function startupJobsChangedAt(db: AppDb): Promise<number> {
+  const kept = await db.board.get(STARTUP_JOBS_CHANGED);
+  return kept !== undefined && 'changedAt' in kept ? kept.changedAt : 0;
+}
+
 /**
  * Gives what reads on in Startup Jobs, for the places chosen: with no key, its feed; with one, every
  * page of each country. Each page is kept as it comes, with where the next is, so a reading that's
@@ -137,6 +160,9 @@ export function startupJobsReader({
   let askedAt = 0;
   /** How the reading stands, as this last wrote it. */
   let mine: StartupJobsRead = { name: STARTUP_JOBS, read: {}, refused: false };
+  /** Whether what's kept has changed since that was last said, and when it last was. */
+  let untold = false;
+  let toldAt = 0;
 
   /** Asks, at the pace it takes. */
   async function ask(address: string, withKey?: string): Promise<Answer> {
@@ -159,24 +185,43 @@ export function startupJobsReader({
   /** The places chosen now, as they're asked for: another's may be by the time an answer's here. */
   const wanted = async () => askedFor((await chosen()) ?? []);
 
+  /** Whether it stands as this last wrote it: not once all's been deleted, or a backup restored. */
+  const isMine = async () =>
+    JSON.stringify(await db.board.get(STARTUP_JOBS)) === JSON.stringify(mine);
+
+  /** Says that what's kept has changed, where it has. */
+  const tell = () =>
+    db.transaction('rw', db.board, async () => {
+      if (!untold || !(await isMine())) return;
+      toldAt = now();
+      await db.board.put({ name: STARTUP_JOBS_CHANGED, changedAt: toldAt });
+      untold = false;
+    });
+
   /**
-   * Writes what a page brought and how far that is, both or neither, and says whether it did: not
-   * where all's been deleted or a backup restored since the last, as it stands otherwise then.
+   * Writes what a page brought and how far that is, both or neither, and says whether it did: only
+   * where it still stands as this last wrote it.
    */
-  const write = (
+  async function write(
     how: Partial<Omit<StartupJobsRead, 'name'>>,
     rows: readonly KeptStartupJob[] = [],
     closed?: (one: KeptStartupJob) => boolean,
-  ): Promise<boolean> =>
-    db.transaction('rw', db.board, db.startupJobs, async () => {
-      if (JSON.stringify(await db.board.get(STARTUP_JOBS)) !== JSON.stringify(mine)) return false;
+  ): Promise<boolean> {
+    const wrote = await db.transaction('rw', db.board, db.startupJobs, async () => {
+      if (!(await isMine())) return false;
       const next = { ...mine, ...how };
+      const before = await db.startupJobs.count();
       await db.startupJobs.bulkPut(rows);
-      if (closed !== undefined) await db.startupJobs.filter(closed).delete();
+      if ((await db.startupJobs.count()) > before) untold = true;
+      if (closed !== undefined && (await db.startupJobs.filter(closed).delete()) > 0) untold = true;
       await db.board.put(next);
       mine = next;
       return true;
     });
+    // Whoever lists them reads them all again for it, so in a long reading it's said now and then.
+    if (now() - toldAt >= A_MINUTE) await tell();
+    return wrote;
+  }
 
   /**
    * The software jobs among some, as they're kept. On a first reading they all come at once, so none
@@ -283,13 +328,15 @@ export function startupJobsReader({
   return async () => {
     const places = await wanted();
     const oldest = now() - KEPT_FOR;
-    await db.startupJobs
+    const gone = await db.startupJobs
       .filter(({ job, readAt }) => readAt < oldest || !places.some((place) => isIn(place, job)))
       .delete();
     if (places.length === 0) {
-      await db.board.delete(STARTUP_JOBS);
+      await db.board.bulkDelete([STARTUP_JOBS, STARTUP_JOBS_CHANGED]);
       return;
     }
+    untold = gone > 0;
+    toldAt = now();
     // Written before anything's asked for, so whatever's deleted meanwhile is seen to be.
     mine = await db.transaction('rw', db.board, async () => {
       const kept = await db.board.get(STARTUP_JOBS);
@@ -303,5 +350,6 @@ export function startupJobsReader({
     });
     const withKey = await key();
     if (withKey === undefined || !(await readEach(places, withKey))) await readFeed(places);
+    await tell();
   };
 }
