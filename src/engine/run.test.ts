@@ -689,12 +689,14 @@ describe('a run on a form that asks for a cover letter as a file', () => {
   });
 
   it('waits for a file the site is still sending off, so it isn’t asked for again', async () => {
-    const files = () => [...WITH_FILE(), fileField('e5', 'Another resume')];
-    const slow = await runOn(sendsFilesOff(files(), 9).page, withLetter, noWait);
+    const both = sendsFilesOff([...WITH_FILE(), fileField('e5', 'Another resume')], 9);
 
-    expect(slow.attached).toMatchObject({ name: 'linnea-haverkamp.pdf' });
-    // A second box for one is still to do: only the box each file went in is waited on.
-    expect(leftOn(slow)).toEqual(['Another resume']);
+    // A second box for one is still to do: only as many files as went in are waited on.
+    expect(leftOn(await runOn(both.page, withLetter, noWait))).toEqual(['Another resume']);
+    expect(both.seen.reads).toBe(10);
+
+    const letter = sendsFilesOff([fileField('e4', 'Cover letter')], 9);
+    expect(leftOn(await runOn(letter.page, withLetter, noWait))).toEqual([]);
   });
 
   it('waits no more than a form takes to settle, and not at all once stopped', async () => {
@@ -708,6 +710,12 @@ describe('a run on a form that asks for a cover letter as a file', () => {
     const stopping = sendsFilesOff([fileField('e3', 'Resume/CV', '.pdf,.docx')], Infinity);
     await runOn(stopping.page, withResume, { ...noWait, stopped: () => (asked += 1) > 1 });
     expect(stopping.seen.reads).toBe(3);
+
+    // Nor for one the page turned down: there's nothing on its way.
+    const turned = sendsFilesOff([fileField('e3', 'Resume/CV', '.pdf,.docx')], Infinity);
+    const attach = () => Promise.resolve({ done: false, why: 'refused' } as const);
+    await runOn({ ...turned.page, attach }, withResume, noWait);
+    expect(turned.seen.reads).toBe(2);
   });
 
   it('attaches no letter once stopped after the resume, and keeps the resume’s word', async () => {

@@ -260,23 +260,23 @@ export async function settledRead(
   return last;
 }
 
-/** How many of a form's boxes for one kind of file have none yet. */
-const toGive = (steps: readonly Step[], topic: Step['topic']): number =>
-  steps.filter((step) => step.topic === topic && step.by === 'upload').length;
+/** How many of a form's boxes for a resume or a cover letter have none yet. */
+const toGive = (steps: readonly Step[]): number =>
+  steps.filter((step) => step.by === 'upload').length;
 
 /**
- * The form as the run left it, once each file it was given (`given`) shows in it. A site may send
+ * The form as the run left it, once as many files as it was given (`given`) show in it. A site may send
  * a file off as it's put in and draw its box empty until that's done (Teamtailor does), so a read
  * before then would count the file as still to give. Read again until each box has its file, for
  * as long as a form is waited on to settle: a site that never shows one is left as it reads.
  */
 async function withFiles(
   read: () => Promise<Step[]>,
-  { before, left, given }: { before: Step[]; left: Step[]; given: readonly Step['topic'][] },
+  { before, left, given }: { before: Step[]; left: Step[]; given: number },
   { wait, stopped }: Required<Pick<RunWay, 'wait' | 'stopped'>>,
 ): Promise<Step[]> {
   let after = left;
-  const taking = () => given.some((topic) => toGive(after, topic) >= toGive(before, topic));
+  const taking = () => toGive(after) > toGive(before) - given;
   for (let waited = 0; taking() && waited < SETTLE_LIMIT; waited += SETTLE_STEP) {
     if (stopped()) break;
     await wait(SETTLE_STEP);
@@ -493,9 +493,7 @@ export async function runOn(
         });
   const read = async () => plan(await page.read(), answers);
   const left = more === undefined ? await read() : plan(more.fields, answers);
-  const given = [attached, letter].flatMap((file) =>
-    file !== undefined && 'name' in file ? [file.step.topic] : [],
-  );
+  const given = [attached, letter].filter((file) => file !== undefined && 'name' in file).length;
   return {
     before,
     filled: [...went.filled, ...(more?.filled ?? [])],
