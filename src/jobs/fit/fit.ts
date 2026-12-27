@@ -253,9 +253,11 @@ export function fitter({ profile, wants, now }: FitAgainst) {
     // The part that cost it the most points; the first of them where two cost it the same.
     const cost = ({ most, share = 0 }: (typeof known)[number]) => most * (1 - share);
     const costliest = known.reduce((most, part) => (cost(part) > cost(most) ? part : most));
-    // What the language would give back, against what making up that part would, without it.
+    // What speaking all it asks for would give back, the half that's gone and the languages' own
+    // share, against what making up that part would, without them.
     const held =
-      language !== undefined && earned * (1 - left) >= cost(costliest) * left
+      language !== undefined &&
+      earned * (1 - left) + (SHARE.asks * lacking.length) / asked >= cost(costliest) * left
         ? heldBy('asks', titleShare, language)
         : score === 100
           ? undefined

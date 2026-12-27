@@ -166,6 +166,20 @@ describe('a job’s fit against a profile', () => {
     // With none of its terms or its title, speaking it would give back next to nothing.
     const other = profileOf({ ...PLANNER, experience: [role('Deckhand', '2018-01')], skills: [] });
     expect(fitOf(other, asks)?.held).toEqual({ kind: 'terms' });
+    // With one of four terms, it's by the language's own points that it would give back the most.
+    const terms = ['ECDIS', 'Tidal models', 'Dredging', 'Mooring'].map((shown) => term(shown, 1));
+    const alone = { ...asks, terms, years: undefined, degree: undefined };
+    const oneTerm = profileOf({ ...other, skills: PLANNER.skills });
+    const [without, speaking] = [
+      oneTerm,
+      profileOf({ ...oneTerm, languages: [{ id: 'g', name: 'German' }] }),
+    ].map((profile) => fitOf(profile, alone));
+    const every = profileOf({
+      ...oneTerm,
+      skills: terms.map(({ shown }) => ({ id: shown, name: shown })),
+    });
+    expect([without?.score, speaking?.score, fitOf(every, alone)?.score]).toEqual([13, 41, 30]);
+    expect(without?.held).toEqual(german);
   });
 
   it('takes the language a profile is written in as theirs, listed or not', () => {

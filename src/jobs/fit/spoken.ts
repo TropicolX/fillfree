@@ -67,8 +67,16 @@ export const LANGUAGE_NAMES: Readonly<
 };
 
 /** How well a language is spoken, where that's too little to work in it: "A2", "Basic", "Learning". */
-const TOO_LITTLE =
-  /(?<!\p{L})(?:a1|a2|basic|beginner|elementary|limited|learning|novice|grundkenntnisse|anfänger|débutant|notions|básico|principiante|grundläggande|grunnleggende)(?!\p{L})/iu;
+const TOO_LITTLE = new RegExp(
+  `(?<!\\p{L})(?:${[
+    ...['a1', 'a2', 'basics?', 'beginners?', 'elementary', 'limited', 'learning', 'novice'],
+    ...['grundkenntnisse', 'grundlagen', 'anfänger(?:in)?', 'basiskennis'],
+    ...['grundläggande', 'nybörjare', 'grunnleggende', 'grundlæggende', 'begyn[nd]er'],
+    ...['débutante?', 'élémentaire', 'limitée?', 'notions'],
+    ...['básic[oa]s?', 'elemental', 'elementare', 'principiante', 'iniciante', 'noções'],
+  ].join('|')})(?!\\p{L})`,
+  'iu',
+);
 
 /** A script with no spaces between its words, so a name in it has none round it. */
 const NO_SPACES = /[\p{Script=Han}\p{Script=Hangul}\p{Script=Thai}]/u;

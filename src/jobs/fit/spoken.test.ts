@@ -45,25 +45,47 @@ describe('the languages someone could work in', () => {
 
   it('are none they’ve only begun, in whatever words, but the one they wrote it in', () => {
     const begun = [
-      ['German', 'A1'],
-      ['German', 'A2 (Goethe-Institut)'],
-      ['German', 'Basic'],
-      ['German', 'Beginner'],
-      ['German', 'Elementary proficiency'],
-      ['German', 'Limited working proficiency'],
-      ['German', 'Still learning'],
-      ['German', 'Novice'],
-      ['Deutsch', 'Grundkenntnisse'],
-      ['Deutsch', 'Anfänger'],
-      ['Allemand', 'Débutant'],
-      ['Allemand', 'Notions'],
-      ['Alemán', 'Básico'],
-      ['Tedesco', 'Principiante'],
-      ['Tyska', 'Grundläggande'],
-      ['Tysk', 'Grunnleggende'],
-      ['German (A2)', ''],
-    ] satisfies [string, string][];
-    for (const each of begun) expect([each, spoken([each])]).toEqual([each, []]);
+      'A1',
+      'A2 (Goethe-Institut)',
+      'Basic',
+      'Basics',
+      'Beginner',
+      'Beginners’ course',
+      'Elementary proficiency',
+      'Limited working proficiency',
+      'Still learning',
+      'Novice',
+      'Grundkenntnisse',
+      'Grundlagen',
+      'Anfänger',
+      'Anfängerin',
+      'Basiskennis',
+      'Débutant',
+      'Débutante',
+      'Élémentaire',
+      'Niveau limité',
+      'Compétence professionnelle limitée',
+      'Notions',
+      'Básico',
+      'Básica',
+      'Conocimientos básicos',
+      'Elemental',
+      'Noções básicas',
+      'Noções',
+      'Iniciante',
+      'Principiante',
+      'Elementare',
+      'Grundläggande',
+      'Nybörjare',
+      'Grunnleggende',
+      'Begynner',
+      'Grundlæggende',
+      'Begynder',
+    ];
+    // Named as a posting names it, so it's known for a language whatever the words are in.
+    for (const each of begun) expect([each, spoken([['German', each]])]).toEqual([each, []]);
+    expect(spoken(['German (A2)'])).toEqual([]);
+    expect(spoken([['Allemand', 'Débutant']], 'French')).toEqual(['French']);
     expect(spoken([['German', 'A2']], 'German')).toEqual(['German']);
     expect(spoken([['German', 'B1']])).toEqual(['German']);
     expect(spoken([['German', 'Professional working proficiency']])).toEqual(['German']);
