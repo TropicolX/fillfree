@@ -13,7 +13,7 @@ import type { Desk } from './desk';
 import { applicationAt } from './drafts';
 import { askedBy } from './run-words';
 import type { Applying } from './seen';
-import { filledOf } from './start';
+import { filledRun } from './start';
 
 /** A page's fields, each shut list with the choices opening it showed on this visit. */
 export const withKnown = (desk: Desk, fields: readonly Field[]): Field[] =>
@@ -73,8 +73,6 @@ export function answering(desk: Desk, settle: (had: readonly Step[]) => Promise<
       const form = desk.formIn(asked.tabId, asked.frame);
       const result = await form.fill(id, fitted, back?.was);
       const steps = plan(withKnown(desk, await form.read()), answers);
-      const total = steps.length;
-      desk.total = total;
       // Whether the answer is in the form now, as the panel goes on to say: a change the page
       // took, or a new answer whose field no longer asks.
       const took =
@@ -115,12 +113,7 @@ export function answering(desk: Desk, settle: (had: readonly Step[]) => Promise<
           found: null,
           changing: null,
           said: result.done ? null : { id, what: 'unchanged' },
-          run: {
-            state: 'filled',
-            filled: filledOf(asked.filled, asked),
-            total,
-            yours: stepsLeft(steps).length,
-          },
+          run: filledRun(asked.filled, asked, steps),
         });
       } else {
         if (result.done && took) desk.answered = [...desk.answered, { step, was: result.value }];
@@ -138,12 +131,7 @@ export function answering(desk: Desk, settle: (had: readonly Step[]) => Promise<
           changeable: desk.answered.length > 0,
           aside: took ? asked.aside : [...asked.aside, id],
           said: took ? null : { id, what: 'refused' },
-          run: {
-            state: 'filled',
-            filled: filledOf(filled, asked),
-            total,
-            yours: stepsLeft(steps).length,
-          },
+          run: filledRun(filled, asked, steps),
         });
       }
     });
@@ -205,7 +193,6 @@ export function answering(desk: Desk, settle: (had: readonly Step[]) => Promise<
       const filled: readonly Filled[] = took
         ? [...asked.filled, { topic: step.topic, from: 'file', at: desk.now() }]
         : asked.filled;
-      desk.total = steps.length;
       desk.show({
         ...asked,
         steps,
@@ -213,12 +200,7 @@ export function answering(desk: Desk, settle: (had: readonly Step[]) => Promise<
         resumeKept,
         aside: took ? asked.aside : [...asked.aside, id],
         said: took ? null : { id, what: 'unattached' },
-        run: {
-          state: 'filled',
-          filled: filledOf(filled, asked),
-          total: desk.total,
-          yours: stepsLeft(steps).length,
-        },
+        run: filledRun(filled, asked, steps),
       });
     });
     if (stands) await settle(asked.steps);

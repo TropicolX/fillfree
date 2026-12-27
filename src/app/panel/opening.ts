@@ -1,11 +1,11 @@
 import { plan, type Answers, type Step } from '../../engine/plan';
-import { broughtUp, fillBroughtUp, stepsLeft, triesList, type FormPage } from '../../engine/run';
+import { broughtUp, fillBroughtUp, triesList, type FormPage } from '../../engine/run';
 import { withKnown } from './answering';
 import { cardNow, cardsFor, dealsCards } from './cards';
 import type { Desk } from './desk';
 import { noteKeptFills } from './kept-fills';
 import type { Applying } from './seen';
-import { filledOf, withFill } from './start';
+import { filledRun, withFill } from './start';
 
 /**
  * What's done ahead of the card to come: a question the last answer brought up filled, where it's
@@ -56,12 +56,7 @@ export function opening(
       steps,
       opening: null,
       undoable: desk.put.length > 0,
-      run: {
-        state: 'filled',
-        filled: filledOf(shown.filled, shown),
-        total: steps.length,
-        yours: stepsLeft(steps).length,
-      },
+      run: filledRun(shown.filled, shown, steps),
     });
     const kept = filled.map(({ step }) => step);
     await noteKeptFills(desk.records, asked, kept, steps);

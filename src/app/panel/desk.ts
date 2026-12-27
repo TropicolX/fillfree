@@ -37,8 +37,6 @@ export interface Desk {
 
   /** The answers the plan on screen was made with. */
   held: Answers | undefined;
-  /** The form's size, as it was last read. */
-  total: number;
   /**
    * Whether the person has pressed anything in the panel for this page. Until they have, the
    * panel only reads the page: it opens no list there (SPEC 4.7: nothing before they say).
