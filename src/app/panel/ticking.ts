@@ -1,4 +1,4 @@
-import { plan } from '../../engine/plan';
+import { plan, type Step } from '../../engine/plan';
 import { stepsLeft } from '../../engine/run';
 import type { FieldOption } from '../../page/snapshot/fields';
 import type { Filled } from '../onboarding/narrate';
@@ -14,9 +14,10 @@ const TICKED = new Set(['checkbox', 'switch', 'checkboxes']);
 /**
  * A box ticked at the person's press on its card: a consent, a switch, or the boxes they chose
  * of a "tick all that apply" group. And unticked, where a tick is the answer gone back to.
- * `settle` is what's done after, so the card to come has what it asks with.
+ * `settle` is what's done after, given the form as it was before, so the card to come has what it
+ * asks with.
  */
-export function ticking(desk: Desk, settle: () => Promise<void>) {
+export function ticking(desk: Desk, settle: (had: readonly Step[]) => Promise<void>) {
   /**
    * Ticks a card's box on the page, or the boxes named of its group, then reads the form again.
    * A tick the page doesn't take is said, and its question set aside for the page. Nothing is
@@ -63,7 +64,7 @@ export function ticking(desk: Desk, settle: () => Promise<void>) {
         },
       });
     });
-    if (stands) await settle();
+    if (stands) await settle(asked.steps);
   }
 
   /**
@@ -108,7 +109,7 @@ export function ticking(desk: Desk, settle: () => Promise<void>) {
         },
       });
     });
-    if (stands) await settle();
+    if (stands) await settle(asked.steps);
   }
 
   return { tick, untick };

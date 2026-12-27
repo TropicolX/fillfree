@@ -19,7 +19,8 @@
       (job 4800), two lists of the employer's own, which harbour and a licence; and on another
       (job 4900), a list asking years in this type of role; and on another (job 5100), a question
       in German too short to tell its language; and on another (job 5200), an open question whose
-      box takes 600 characters, with a rule in the line under it. The employer,
+      box takes 600 characters, with a rule in the line under it. On all of them, a list asking for
+      a race that's drawn only once "No" is chosen to being Hispanic or Latino. The employer,
       the job and every question are made up, and so are the words and styles, but for the page's
       title, set out as the real one is, and the class names the page reader keys on. Tests serve it
       under the real hostname; nothing reaches the real site.
@@ -573,6 +574,21 @@
         <script type="application/json">
           ["Yes", "No", "Decline To Self Identify"]
         </script>
+        <template data-drawn-on="No">
+          <div class="field" data-select="race">
+            <label id="race-label" for="race">Please identify your race</label>
+            <script type="application/json">
+              [
+                "American Indian or Alaska Native",
+                "Asian",
+                "Black or African American",
+                "White",
+                "Two or More Races",
+                "Decline To Self Identify"
+              ]
+            </script>
+          </div>
+        </template>
       </div>
       <div class="field" data-select="veteran_status">
         <label id="veteran_status-label" for="veteran_status">Veteran Status</label>
@@ -671,6 +687,21 @@
           const options = JSON.parse(field.querySelector('script').textContent);
           const required = 'required' in field.dataset;
           field.querySelector('script').remove();
+          // A question drawn under this one while a choice of it stands. Measured on the real page:
+          // about 11 ms after the choice is made, and gone as another is.
+          const more = field.querySelector('template');
+          let drawn = null;
+          const drawMore = (label) => {
+            drawn?.remove();
+            drawn = null;
+            if (more === null || label !== more.dataset.drawnOn) return;
+            setTimeout(() => {
+              if (chosen !== label || drawn !== null) return;
+              drawn = more.content.firstElementChild.cloneNode(true);
+              field.after(drawn);
+              select(drawn);
+            }, 11);
+          };
 
           const make = (tag, className, attributes = {}) => {
             const element = document.createElement(tag);
@@ -833,6 +864,7 @@
             typed.set('');
             box.dataset.value = '';
             close();
+            drawMore(label);
           }
 
           function clear() {
@@ -843,6 +875,7 @@
             shown.id = `react-select-${name}-placeholder`;
             shown.textContent = 'Select...';
             input.setAttribute('aria-describedby', shown.id);
+            drawMore(null);
           }
 
           control.addEventListener('mousedown', (event) => {

@@ -35,6 +35,9 @@ const field = (id: string, label: string, more: Partial<Field> = {}): Field => (
   ...more,
 });
 
+/** Waits over at once: a form in memory has changed by the time it's read. */
+const noWait = { wait: () => Promise.resolve() };
+
 /**
  * A form held in memory, read and filled as a page is: a fill puts its words, or its option's,
  * in the field, unless `refuse` says why not. What it was asked is kept. With `lists`, it can be
@@ -89,7 +92,7 @@ describe('running a form through its page', () => {
   it('fills what the profile answers, in the form’s order, and says what it left', async () => {
     const { page, asked, reads } = form(APPLICATION());
 
-    const run = await runOn(page, answers);
+    const run = await runOn(page, answers, noWait);
 
     expect(asked.map(({ id, fit }) => [id, fit.kind === 'text' ? fit.text : ''])).toEqual([
       ['e1', 'Linnea'],
@@ -103,8 +106,9 @@ describe('running a form through its page', () => {
     ]);
     expect(run).toMatchObject({ missed: [], stopped: false });
     expect(run.before).toHaveLength(5);
-    // Read once to plan and once after: what's left is the person's question and the open one.
-    expect(reads()).toBe(2);
+    // Read once to plan, and after until it holds still: what's left is the person's question and
+    // the open one.
+    expect(reads()).toBe(3);
     expect(stepsLeft(run.after).map(({ field: left, by }) => [left.label, by])).toEqual([
       ['Will you now or in the future require visa sponsorship?', 'person'],
       ['What draws you to working on the water?', 'model'],
@@ -116,6 +120,7 @@ describe('running a form through its page', () => {
     const told: string[] = [];
 
     await runOn(page, answers, {
+      ...noWait,
       pace: 100,
       onFilling: (step) => told.push(`filling ${step.field.label}`),
       onFilled: (step, value) => told.push(`filled ${step.field.label}: ${value}`),
@@ -135,6 +140,8 @@ describe('running a form through its page', () => {
       'filling Email',
       'filled Email: linnea.h@example.com',
       'waited 100',
+      // And once more for what those brought up, if anything.
+      'waited 400',
     ]);
   });
 
@@ -163,6 +170,7 @@ describe('running a form through its page', () => {
       page,
       { ...answers, profile },
       {
+        ...noWait,
         onFilled: (step, value, more) => told.push([step.field.label, value, more]),
       },
     );
@@ -177,7 +185,7 @@ describe('running a form through its page', () => {
   it('stops before the next field when asked, and says so', async () => {
     const { page, asked } = form(APPLICATION());
 
-    const run = await runOn(page, answers, { stopped: () => asked.length === 1 });
+    const run = await runOn(page, answers, { ...noWait, stopped: () => asked.length === 1 });
 
     expect(asked.map(({ id }) => id)).toEqual(['e1']);
     expect(run.stopped).toBe(true);
@@ -195,6 +203,7 @@ describe('running a form through its page', () => {
     const told: string[] = [];
 
     const run = await runOn(page, answers, {
+      ...noWait,
       onFilled: (step) => told.push(step.field.label),
     });
 
@@ -209,7 +218,7 @@ describe('running a form through its page', () => {
   it('with nothing to fill a form with, asks the page to fill nothing', async () => {
     const { page, asked } = form(APPLICATION());
 
-    const run = await runOn(page, { profile: undefined, saved: [], workIn: null });
+    const run = await runOn(page, { profile: undefined, saved: [], workIn: null }, noWait);
 
     expect(asked).toEqual([]);
     expect(run.filled).toEqual([]);
@@ -222,7 +231,7 @@ describe('running a form through its page', () => {
     if (first !== undefined) first.value = 'Lin';
     const { page, asked } = form(fields);
 
-    await runOn(page, answers);
+    await runOn(page, answers, noWait);
 
     expect(asked.map(({ id }) => id)).toEqual(['e2', 'e3']);
     expect(first?.value).toBe('Lin');
@@ -260,6 +269,7 @@ describe('a run meeting lists that show their choices only once opened', () => {
     const told: string[] = [];
 
     const run = await runOn(page, saidOnce, {
+      ...noWait,
       onFilled: (step, value) => told.push(`${step.topic} from ${step.from}: ${value}`),
     });
 
@@ -292,6 +302,7 @@ describe('a run meeting lists that show their choices only once opened', () => {
     const told: string[] = [];
 
     await runOn(page, heard === undefined ? saidOnce : { ...saidOnce, heard }, {
+      ...noWait,
       onFilled: (step, value) => told.push(`${step.topic} from ${step.from}: ${value}`),
     });
 
@@ -310,7 +321,7 @@ describe('a run meeting lists that show their choices only once opened', () => {
       { ...CHOICES, e3: ['Prefer to self-describe'] },
     );
 
-    const run = await runOn(page, saidOnce);
+    const run = await runOn(page, saidOnce, noWait);
 
     expect(opened).toEqual(['e2', 'e3']);
     expect(asked.map(({ id }) => id)).toEqual(['e1', 'e2']);
@@ -320,14 +331,14 @@ describe('a run meeting lists that show their choices only once opened', () => {
 
   it('opens no list on a page that can’t, and none that holds a choice already', async () => {
     const plain = form(LISTS());
-    await runOn(plain.page, saidOnce);
+    await runOn(plain.page, saidOnce, noWait);
     expect(plain.asked.map(({ id }) => id)).toEqual(['e1']);
 
     const fields = LISTS();
     const relocate = fields[1];
     if (relocate !== undefined) relocate.value = 'No';
     const chosen = form(fields, {}, CHOICES);
-    await runOn(chosen.page, saidOnce);
+    await runOn(chosen.page, saidOnce, noWait);
     expect(chosen.opened).toEqual(['e3']);
     expect(relocate?.value).toBe('No');
   });
@@ -335,7 +346,7 @@ describe('a run meeting lists that show their choices only once opened', () => {
   it('stops before opening the next list, as before the next fill', async () => {
     const { page, asked, opened } = form(LISTS(), {}, CHOICES);
 
-    const run = await runOn(page, saidOnce, { stopped: () => asked.length === 1 });
+    const run = await runOn(page, saidOnce, { ...noWait, stopped: () => asked.length === 1 });
 
     expect(opened).toEqual([]);
     expect(asked.map(({ id }) => id)).toEqual(['e1']);
@@ -411,7 +422,6 @@ const WITH_FILE = () => [
   fileField('e3', 'Resume/CV', '.pdf,.docx'),
   fileField('e4', 'Cover letter'),
 ];
-const noWait = { wait: () => Promise.resolve() };
 
 describe('a run on a form that asks for the resume as a file', () => {
   it('attaches the resume first, then fills, and tells of it', async () => {
@@ -454,8 +464,9 @@ describe('a run on a form that asks for the resume as a file', () => {
     expect(fields[0]?.value).toBe('Linnea');
     expect(run.filled.map(({ step }) => step.field.id)).toEqual(['e1', 'e2']);
     // Read until two reads running held the same: changed at the second read, the same at the
-    // third, with a wait before each of those two.
-    expect(waited).toEqual([400, 400]);
+    // third, with a wait before each of those two. The last is after the fills, for what they
+    // brought up.
+    expect(waited).toEqual([400, 400, 400]);
   });
 
   it('leaves what the site wrote where the profile has nothing for it, and anything there before the run', async () => {

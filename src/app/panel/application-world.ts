@@ -2,7 +2,7 @@ import { fitWords } from '../../engine/fit';
 import { BankEntry } from '../../bank/entry';
 import { settle } from '../../bank/settle';
 import type { Answers } from '../../engine/plan';
-import type { FormPage } from '../../engine/run';
+import { SETTLE_STEP, type FormPage } from '../../engine/run';
 import { MessageError } from '../../messaging/protocol';
 import type { Field } from '../../page/snapshot/fields';
 import { Profile } from '../../profiles/profile';
@@ -652,7 +652,9 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
     wait: (ms) =>
       new Promise<void>((over) => {
         world.waited.push(ms);
-        world.waiting.push(over);
+        // A form here changes at once or not at all, so a wait for it to settle is over at once.
+        if (ms === SETTLE_STEP) over();
+        else world.waiting.push(over);
       }),
   };
   const app = createApplication(services);

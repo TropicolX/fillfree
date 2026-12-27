@@ -1,8 +1,9 @@
 import { entriesAdded } from '../../engine/entries';
 import type { Answers, Step } from '../../engine/plan';
-import { codeSteps, mayAttach, mayOpen, stepsLeft } from '../../engine/run';
+import { codeSteps, mayAttach, mayOpen, stepsLeft, type CodeStep } from '../../engine/run';
 import type { AddButton } from '../../page/fill/adds';
 import type { RunState } from './run-words';
+import type { Applying } from './seen';
 
 /**
  * Where a form stands before any run: what code can fill of it, if anything. A list a run may
@@ -77,6 +78,27 @@ export const withFilled = (steps: readonly Step[], ids: readonly string[]): Step
 
 /** A step once an undo has emptied its field: open again, for the look after it to plan. */
 export const emptied = ({ field, topic }: Step): Step => ({ field, topic, by: 'model' });
+
+/** The panel's form once a run has filled one of its steps: done, and in the log. */
+export const withFill = (
+  shown: Applying,
+  step: CodeStep,
+  { other, at }: { other?: string | undefined; at: Date },
+): Applying => ({
+  ...shown,
+  steps: shown.steps.map((each) => (each.field.id === step.field.id ? done(each) : each)),
+  filled: [
+    ...shown.filled,
+    {
+      topic: step.topic,
+      from: step.from,
+      at,
+      id: step.field.id,
+      ...(other === undefined ? {} : { other }),
+    },
+  ],
+  unsure: step.fit.sure && other === undefined ? shown.unsure : [...shown.unsure, step.field.id],
+});
 
 /** A step once its field is filled: nobody's any more. */
 export const done = ({ field, topic }: Step): Step => ({

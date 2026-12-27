@@ -125,6 +125,13 @@ export const RECRUITEE: StandIn = {
   address: 'https://practice-studio.recruitee.com/o/harbour-pilot/c/new',
 };
 
+/** An application on Workable, where a yes or no is the site's own radio buttons. */
+export const WORKABLE: StandIn = {
+  origin: 'https://apply.workable.com',
+  file: 'workable/application.html',
+  address: 'https://apply.workable.com/practice-studio/j/7C1D2E3F4A/apply/',
+};
+
 /**
  * A Workday careers site's application, a run of steps at one address. Not measured: it's built
  * from what's public, since the real site stops a visit at a bot check.
