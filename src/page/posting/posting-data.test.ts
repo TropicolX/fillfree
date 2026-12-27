@@ -61,6 +61,37 @@ describe('a posting in a page’s data', () => {
     });
   });
 
+  it('reads one whose words hold line breaks and tabs as they were typed', () => {
+    const typed = 'Keep the night watch.\n\nTwo weeks on,\ttwo off: "\\o/"';
+    const data = script({ ...POSTING, description: 'TYPED' })
+      .replaceAll(',', ',\n\t')
+      .replace('TYPED', () => typed.replaceAll('\\', '\\\\').replaceAll('"', '\\"'));
+
+    expect(() => JSON.parse(data) as unknown).toThrow('control character');
+    expect(postingIn([data])).toMatchObject({
+      title: 'Second Officer, Coastal Fleet',
+      description: typed,
+    });
+  });
+
+  it('leaves an escape as it is, and out a backslash that only carries a line on', () => {
+    const data = script(POSTING).replace(
+      '<p>Keep the night watch.</p>',
+      '<p>Keep \\\nthe\\u0020night \\\\\n\\"watch\\".</p>',
+    );
+
+    expect(postingIn([data])?.description).toBe(
+      '<p>Keep \nthe night \\\n"watch".</p><ul><li>Two weeks on, two off</li></ul>',
+    );
+  });
+
+  it('gives up at once on one cut short, however many quotes it has', () => {
+    const cut = `{"@type":"JobPosting","description":"${'\\"Aye\\", '.repeat(100_000)}`;
+    const start = performance.now();
+    expect(postingIn([cut])).toBeUndefined();
+    expect(performance.now() - start).toBeLessThan(2000);
+  });
+
   it('finds it as a page’s main entity', () => {
     const data = { '@type': 'WebPage', mainEntity: { ...POSTING, title: 'Deck Cadet' } };
 
