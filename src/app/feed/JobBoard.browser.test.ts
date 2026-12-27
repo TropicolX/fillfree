@@ -925,6 +925,34 @@ describe('the job board on the Jobs page', () => {
     expect(await db.postings.get(jobId)).toMatchObject({ from: 'startup-jobs|71' });
   });
 
+  it('asks the one it was kept from, of Startup Jobs and Himalayas, and the other without a key', async () => {
+    await settings.set('boardPlaces', ['SE']);
+    await kept(2000, { SE: [] });
+    await keptThere(2000, [{ ...job('1'), job: 'sj-71' }]);
+    const { id: jobId } = await keepFirst();
+    employer = { board: 'himalayas', name: 'kelpline', company: 'Kelpline Ports' };
+    await kept(3000, { SE: [job('1')] });
+    const onHimalayas = 'https://himalayas.app/jobs/api/companies/kelpline/jobs/1';
+    postings.set(onHimalayas, { job: { description: '<p>We sail every night.</p>' } });
+    show();
+    await open('Software Engineer 1');
+    await expect.element(page.getByText('We sail every night.')).toBeVisible();
+    expect(asked).toEqual([onHimalayas]);
+    root?.unmount();
+    document.body.innerHTML = '';
+
+    await db.postings.delete(jobId);
+    asked = [];
+    startupJobsKey = 'sj_harbour';
+    const there = 'https://api.startup.jobs/v1/jobs/71';
+    postings.set(there, {
+      data: inApi({ id: 71, description_html: '<p>We sail every day.</p>' }),
+    });
+    show();
+    await expect.element(page.getByText('We sail every day.')).toBeVisible();
+    expect(asked).toEqual([there]);
+  });
+
   it('still lists one from Startup Jobs they’ve opened, once its employer’s own board has it', async () => {
     await settings.set('boardPlaces', ['SE']);
     await kept(2000, { SE: [] });
@@ -952,6 +980,8 @@ describe('the job board on the Jobs page', () => {
     expect(news).toBe(0);
     expect(jobs).toMatchObject([{ id: mine.id, source: 'lever', said: { countries: ['SE'] } }]);
     postings.set(`${POSTING}1`, POSTED);
+    // Its employer's own board comes before Startup Jobs, key or not.
+    startupJobsKey = 'sj_harbour';
     show();
     await open('Software Engineer 1');
     await expect.element(page.getByText('We sail every night.')).toBeVisible();

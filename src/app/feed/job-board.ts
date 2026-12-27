@@ -218,31 +218,28 @@ export function jobBoard(
     (await startupJobsRefused(db)) ? undefined : startupJobsKey();
   /**
    * Where a job's posting can be asked for, of what it's listed on: its employer's own board first,
-   * then Himalayas, then Startup Jobs, which gives one only with a key of theirs. The New Grad list
-   * has none.
+   * then the others as it's kept. Startup Jobs gives one only with a key of theirs, and the New Grad
+   * list has none.
    */
   const askedAt = async (job: Job): Promise<Asked[]> => {
     const listings = [job, ...job.alsoOn];
-    const on = (its: string) => listings.filter(({ source }) => source === its);
     const employers = listings.flatMap((listing) => {
       const posting = postingAt(listing.listing);
       if (posting === undefined || !canBeAsked(posting)) return [];
       return [{ listing, fetch: () => postingMarkup(posting, send) }];
     });
-    const himalayas = on('himalayas').map((listing) => ({
-      listing,
-      fetch: () => himalayasMarkup(listing.listing, send),
-    }));
-    const there = on(STARTUP_JOBS);
-    const key = there.length === 0 ? undefined : await startupJobsKeyTaken();
-    if (key === undefined) return [...employers, ...himalayas];
-    const startupJobs = there.map((listing) => ({
-      listing,
+    const isThere = listings.some(({ source }) => source === STARTUP_JOBS);
+    const key = isThere ? await startupJobsKeyTaken() : undefined;
+    const others = listings.flatMap((listing): Asked[] => {
+      if (listing.source === 'himalayas') {
+        return [{ listing, fetch: () => himalayasMarkup(listing.listing, send) }];
+      }
+      if (listing.source !== STARTUP_JOBS || key === undefined) return [];
+      const fetch = async () => (await askStartupJob(listing.sourceId, key, send)).posting;
       // Read again or let go within days, from when it was read (`openedStartupJobs`).
-      readAt: Date.now(),
-      fetch: async () => (await askStartupJob(listing.sourceId, key, send)).posting,
-    }));
-    return [...employers, ...himalayas, ...startupJobs];
+      return [{ listing, readAt: Date.now(), fetch }];
+    });
+    return [...employers, ...others];
   };
   /**
    * The same, with each of the board's jobs they've kept from elsewhere joined to that one. One that
