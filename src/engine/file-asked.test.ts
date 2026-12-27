@@ -91,6 +91,7 @@ describe('a file asked for in another language', () => {
     'CV (povinné vyplnění)',
     'CV (musí být vyplněno)',
     'Životopis musí být vyplněn',
+    'Životopis (prosím vyplňte)',
     'Anexe seu CV – preenchimento obrigatório',
     'Déposez votre CV : à remplir',
     'Anexe seu CV, preenchimento obrigatório',
