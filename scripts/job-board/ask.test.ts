@@ -1,6 +1,6 @@
 import { gzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { boardAsker, type Pace } from './ask';
+import { boardAsker, OUT_OF_TIME, type Pace } from './ask';
 
 const HOST = 'boards.example';
 const at = (name: string) => `https://${HOST}/${name}/jobs`;
@@ -312,6 +312,17 @@ describe('a busy host', () => {
       { kind: 'failed', why: 'out of time' },
       { kind: 'failed', why: 'out of time' },
     ]);
+  });
+
+  it('isn’t waited for past the end of the run', async () => {
+    const { send, times } = host(list);
+    const ask = boardAsker(send, { [HOST]: { gap: 100, atOnce: 1 } }, Date.now() + 5_000);
+    const began = Date.now();
+    const answers = Promise.all([0, 60_000, 0].map((gap) => ask(at('a'), 'page', gap)));
+    await vi.runAllTimersAsync();
+    expect((await answers).at(-1)).toEqual({ kind: 'failed', why: OUT_OF_TIME });
+    expect(times()).toEqual([0, 100]);
+    expect(Date.now() - began).toBeLessThan(5_000);
   });
 
   it('is left alone for good once it goes on not answering', async () => {

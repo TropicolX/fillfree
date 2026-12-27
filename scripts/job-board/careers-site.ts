@@ -3,7 +3,7 @@ import { isSoftware } from '../../src/job-board/software';
 import { OUT_OF_TIME, type Ask } from './ask';
 import { workedOut } from './collect';
 import { namedInList } from './company';
-import { jobOnPage } from './job-page';
+import { jobOnPage, type JobPage } from './job-page';
 import type { Rules } from './robots';
 import { likeliest, nameIn, shapeOf, softwareAmong } from './site-pages';
 import { readSitemap } from './sitemap';
@@ -25,7 +25,7 @@ const LONGEST = 20 * 60 * 1000;
 
 /** How long before a job's page is read again, for what may have changed on it. */
 const JOB_LASTS = 14 * DAY;
-/** How long before a page that isn't a software job's is looked at again. */
+/** How long before a page with no job to keep is looked at again, or one that refuses is let go. */
 const OTHER_LASTS = 30 * DAY;
 /** How many pages of one kind are tried before none of that kind is taken for a job's. */
 const ENOUGH_OTHERS = 5;
@@ -45,6 +45,16 @@ interface Kept {
   until?: number;
 }
 
+/** A page that looks like a software job's, and had none to keep when it was read. */
+interface Other {
+  /** When that was. */
+  seenAt: number;
+  /** What it was: no job's at all, a job's that isn't kept, or gone. */
+  was: 'no job' | 'a job' | 'gone';
+  /** The job it says the same as, by its name, where it's another page of one. */
+  of?: string;
+}
+
 /** What's kept of a site. */
 export interface Site {
   /** The host its pages are on: the one it's known by, or that with its "www." or without. */
@@ -54,9 +64,11 @@ export interface Site {
   triedAt: number;
   /** Its software jobs, by where each is on the site: "jobs/1-harbour-pilot". */
   jobs: Record<string, Kept>;
-  /** Its pages that look like a software job's and aren't, and when that was seen. */
-  others: Record<string, number>;
-  /** Whether there were more pages to read than there was time for. */
+  /** Its other pages that were read, by the same. */
+  others: Record<string, Other>;
+  /** Its pages that refused when they were last asked for, and when. */
+  refused: Record<string, number>;
+  /** Whether there are pages to read that there was no time for. */
   more?: true;
 }
 
@@ -65,18 +77,19 @@ export interface Unread {
   why: string;
 }
 
-/** The pages a site lists, and whether that's all of them. */
+/** The pages a site lists, whether that's all of them, and how many files it was asked for. */
 async function listOf(
   site: string,
   { sitemaps, mayAsk, gap }: Rules,
   ask: Ask,
-): Promise<{ pages: string[]; whole: boolean } | Unread> {
+  most: number,
+): Promise<{ pages: string[]; whole: boolean; asked: number } | Unread> {
   let toRead = likeliest(sitemaps.length > 0 ? sitemaps : [`${site}/sitemap.xml`], site);
   const read = new Set<string>();
   const pages = new Set<string>();
   let why = 'no list of its pages';
   let missed = 0;
-  while (read.size < MOST_FILES) {
+  while (read.size < most) {
     const file = toRead.shift();
     if (file === undefined) break;
     if (read.has(file) || (new URL(file).origin === site && !mayAsk(file))) continue;
@@ -97,14 +110,16 @@ async function listOf(
     }
   }
   if (pages.size === 0) return { why };
-  return { pages: [...pages], whole: missed === 0 && toRead.length === 0 };
+  return { pages: [...pages], whole: missed === 0 && toRead.length === 0, asked: read.size };
 }
 
-/** What a page of a site says, as it's kept: none where it isn't a software job's, or is closed. */
-function keptFrom(page: string, name: string, now: number): Omit<Kept, 'readAt'> | undefined {
-  const { listed, company: said, until } = jobOnPage(page) ?? {};
-  if (listed === undefined || !isSoftware(listed.title)) return undefined;
-  if (until !== undefined && until <= now) return undefined;
+/** What a job's page says, as it's kept: none where it isn't a software job, or is closed. */
+function keptFrom(
+  { listed, company: said, until }: JobPage,
+  name: string,
+  now: number,
+): Omit<Kept, 'readAt'> | undefined {
+  if (!isSoftware(listed.title) || (until !== undefined && until <= now)) return undefined;
   const company = namedInList({ name: said });
   if (company === undefined) return undefined;
   // Copied out: words cut from a page keep all of it.
@@ -116,11 +131,6 @@ function keptFrom(page: string, name: string, now: number): Omit<Kept, 'readAt'>
 class Kinds {
   #jobs = new Set<string>();
   #others = new Map<string, number>();
-
-  constructor(jobs: Iterable<string>, others: Iterable<string>) {
-    for (const address of jobs) this.isJob(address);
-    for (const address of others) this.isOther(address);
-  }
 
   isJob(address: string): void {
     this.#jobs.add(shapeOf(address));
@@ -138,6 +148,71 @@ class Kinds {
   }
 }
 
+/** What a job's page says that tells it from another, where a site has one for each language. */
+const saidBy = ({ title, places }: BoardJob) => JSON.stringify([title, places]);
+
+/** What's known of a site's pages as a run goes on. */
+class Known {
+  readonly jobs: Map<string, Kept>;
+  readonly others: Map<string, Other>;
+  readonly refused: Map<string, number>;
+  /** Whether a page put aside for a job is to be read after all, as the job has changed or gone. */
+  toReadAgain = false;
+  #bySaid = new Map<string, string>();
+
+  constructor(last: Site, isListed: (name: string) => boolean, whole: boolean, now: number) {
+    this.jobs = new Map(
+      Object.entries(last.jobs).filter(
+        ([name, { until = Infinity }]) => until > now && (isListed(name) || !whole),
+      ),
+    );
+    this.others = new Map(
+      Object.entries(last.others).filter(
+        ([, { seenAt, of }]) =>
+          now - seenAt < OTHER_LASTS && (of === undefined || this.jobs.has(of)),
+      ),
+    );
+    this.refused = new Map(
+      Object.entries(last.refused).filter(([name]) => isListed(name) || this.jobs.has(name)),
+    );
+    for (const [name, { job }] of this.jobs) this.#bySaid.set(saidBy(job), name);
+  }
+
+  /** The job that says the same as this one, on another page. */
+  sameAs(name: string, job: BoardJob): string | undefined {
+    const same = this.#bySaid.get(saidBy(job));
+    return same === name ? undefined : same;
+  }
+
+  keep(name: string, kept: Kept): void {
+    const says = saidBy(kept.job);
+    this.#unsay(name, says);
+    this.jobs.set(name, kept);
+    this.#bySaid.set(says, name);
+  }
+
+  drop(name: string): void {
+    this.#unsay(name);
+    this.jobs.delete(name);
+  }
+
+  /** Puts a page aside, with its job where it was one's. */
+  setAside(name: string, other: Other): void {
+    this.drop(name);
+    this.others.set(name, other);
+  }
+
+  /** Forgets what a job said, where it says something else now, and which pages said the same. */
+  #unsay(name: string, now?: string): void {
+    const last = this.jobs.get(name);
+    if (last === undefined || saidBy(last.job) === now) return;
+    this.#bySaid.delete(saidBy(last.job));
+    for (const [other, { of }] of this.others) {
+      if (of === name) this.toReadAgain = this.others.delete(other);
+    }
+  }
+}
+
 /** What a site has now, by its origin, from what it had the last time. */
 export async function readSite(
   site: string,
@@ -146,71 +221,82 @@ export async function readSite(
   ask: Ask,
   now: number,
 ): Promise<Site | Unread> {
-  const list = await listOf(site, rules, ask);
+  /** How many requests there's time for, one of them for a page. */
+  const most = Math.floor(LONGEST / (rules.gap ?? 1));
+  if (most < 2) return { why: 'it asks for longer pauses than there’s time for' };
+  const list = await listOf(site, rules, ask, Math.min(MOST_FILES, most - 1));
   if ('why' in list) return list;
-  const isKnown = (name: string) =>
-    Object.hasOwn(last.jobs, name) || Object.hasOwn(last.others, name);
-  const pages = softwareAmong(list.pages, isKnown);
-  const there = new Set(pages.map(nameIn));
-  const jobs = new Map(
-    Object.entries(last.jobs).filter(
-      ([name, { until = Infinity }]) => until > now && (there.has(name) || !list.whole),
-    ),
-  );
-  const others = new Map(
-    Object.entries(last.others).filter(([, seenAt]) => now - seenAt < OTHER_LASTS),
-  );
+  const wasThere = (name: string) =>
+    Object.hasOwn(last.jobs, name) || (last.others[name]?.was ?? 'gone') !== 'gone';
+  const pages = softwareAmong(list.pages, wasThere);
+  const listed = new Set(pages.map(nameIn));
+  const known = new Known(last, (name) => listed.has(name), list.whole, now);
   const at = (name: string) => `${site}/${name}`;
-  const kinds = new Kinds([...jobs.keys()].map(at), [...others.keys()].map(at));
+  const kinds = new Kinds();
+  for (const name of known.jobs.keys()) kinds.isJob(at(name));
+  for (const [name, { was }] of known.others) {
+    if (was === 'a job') kinds.isJob(at(name));
+    else if (was === 'no job') kinds.isOther(at(name));
+  }
 
-  const { host } = new URL(site);
-  const readAt = (address: string) => jobs.get(nameIn(address))?.readAt ?? 0;
-  const toRead = pages
+  const readAt = (address: string) => known.jobs.get(nameIn(address))?.readAt ?? 0;
+  const refusedAt = (address: string) => known.refused.get(nameIn(address)) ?? 0;
+  /** Those a list that couldn't be read may still have. */
+  const unlisted = [...known.jobs.keys()].filter((name) => !listed.has(name)).map(at);
+  const toRead = [...pages, ...unlisted.filter(rules.mayAsk)]
     .filter((address) => address.length <= LONGEST_ADDRESS)
-    .filter((address) => !others.has(nameIn(address)) && now - readAt(address) >= JOB_LASTS)
-    .sort((a, b) => readAt(a) - readAt(b));
-  const most = Math.min(MOST_PAGES, Math.floor(LONGEST / (rules.gap ?? 1)));
-  /** One job's two pages, where a site has one for each of its languages, say the same. */
-  const said = ({ title, places }: BoardJob) => JSON.stringify([title, places]);
-  const bySaid = new Map([...jobs].map(([name, { job }]) => [said(job), name]));
-  let asked = 0;
+    .filter((address) => !known.others.has(nameIn(address)) && now - readAt(address) >= JOB_LASTS)
+    .sort((a, b) => refusedAt(a) - refusedAt(b) || readAt(a) - readAt(b));
+  let left = Math.min(MOST_PAGES, most - list.asked);
   let refused = 0;
   let more = false;
   for (const address of toRead) {
     if (kinds.isNone(address)) continue;
     if (refused >= ENOUGH_REFUSED) break;
-    const answer = asked < most ? await ask(address, 'page', rules.gap) : undefined;
+    const answer = left > 0 ? await ask(address, 'page', rules.gap) : undefined;
     if (answer === undefined || (answer.kind === 'failed' && answer.why === OUT_OF_TIME)) {
       more = true;
       break;
     }
-    asked += 1;
+    left -= 1;
+    const name = nameIn(address);
     if (answer.kind === 'failed') {
       refused += 1;
+      known.refused.set(name, now);
+      // One that hasn't been read for a month may have closed since.
+      if (now - readAt(address) >= OTHER_LASTS) known.drop(name);
       continue;
     }
     refused = 0;
-
-    const name = nameIn(address);
-    const kept = answer.kind === 'answered' ? keptFrom(String(answer.data), name, now) : undefined;
-    if (kept === undefined) kinds.isOther(address);
-    else kinds.isJob(address);
-    const twin = kept && bySaid.get(said(kept.job));
-    if (kept === undefined || (twin !== undefined && twin !== name)) {
-      jobs.delete(name);
-      others.set(name, now);
+    known.refused.delete(name);
+    if (answer.kind !== 'answered') {
+      known.setAside(name, { seenAt: now, was: 'gone' });
       continue;
     }
-    const foundAt = jobs.get(name)?.job.foundAt ?? now;
-    jobs.set(name, { ...kept, job: { ...kept.job, foundAt }, readAt: now });
-    bySaid.set(said(kept.job), name);
+
+    const said = jobOnPage(String(answer.data));
+    if (said === undefined) {
+      kinds.isOther(address);
+      known.setAside(name, { seenAt: now, was: 'no job' });
+      continue;
+    }
+    kinds.isJob(address);
+    const kept = keptFrom(said, name, now);
+    const of = kept && known.sameAs(name, kept.job);
+    if (kept === undefined || of !== undefined) {
+      known.setAside(name, { seenAt: now, was: 'a job', ...(of !== undefined && { of }) });
+      continue;
+    }
+    const foundAt = known.jobs.get(name)?.job.foundAt ?? now;
+    known.keep(name, { ...kept, job: { ...kept.job, foundAt }, readAt: now });
   }
   return {
-    host,
+    host: new URL(site).host,
     readAt: now,
     triedAt: now,
-    jobs: Object.fromEntries(jobs),
-    others: Object.fromEntries(others),
-    ...(more && { more }),
+    jobs: Object.fromEntries(known.jobs),
+    others: Object.fromEntries(known.others),
+    refused: Object.fromEntries(known.refused),
+    ...((more || known.toReadAgain) && { more: true }),
   };
 }

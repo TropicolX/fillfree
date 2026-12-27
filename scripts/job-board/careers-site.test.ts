@@ -37,7 +37,7 @@ const NO_JOB = text('<title>Our software engineers</title>');
 
 /** What there is on the web, by address; there's nothing at any other. */
 type Web = Record<string, Answer>;
-const NEW: Site = { readAt: 0, triedAt: 0, jobs: {}, others: {} };
+const NEW: Site = { readAt: 0, triedAt: 0, jobs: {}, others: {}, refused: {} };
 
 /** Reads the site, and gives what was asked for, in order, and what it has. */
 async function read(web: Web, { now = NOW, last = NEW, robots = '' } = {}) {
@@ -214,6 +214,23 @@ describe('a page of a careers site', () => {
     expect((await read(web, { now: NOW + DAY, last })).addresses).toEqual([MAP]);
   });
 
+  it('is looked at where those of its kind were jobs’ that closed, or gone', async () => {
+    const some = many(20);
+    const title = (i: number) => `Software Engineer ${String(i)}`;
+    const closed = { validThrough: '2027-01-05' };
+    const web = {
+      [MAP]: pages(...some),
+      ...all(some, (i) =>
+        i < 6 ? { kind: 'gone' } : jobPage(title(i), i < 12 ? closed : undefined),
+      ),
+    };
+    const { last, jobs } = await read(web);
+    expect(jobs).toHaveLength(8);
+    // The next time too, when none of those is read again.
+    const none = { ...last, jobs: {} };
+    expect((await read(web, { now: NOW + DAY, last: none })).jobs).toHaveLength(8);
+  });
+
   it('is looked at where one of its kind was a job’s, whatever the others were', async () => {
     const some = many(9);
     const web = {
@@ -229,7 +246,90 @@ describe('a page of a careers site', () => {
   });
 });
 
+describe('a job with a second page', () => {
+  const again = `${SITE}/jobs/9-software-engineer`;
+  const web = { ...WEB, [again]: jobPage('Software Engineer'), [MAP]: pages(ENGINEER, again) };
+  const both = ['jobs/1-software-engineer', 'jobs/9-software-engineer'];
+
+  it('is kept by that one once the first isn’t listed', async () => {
+    const { last, jobs } = await read(web);
+    expect(jobs).toEqual(both.slice(0, 1));
+    const next = await read({ ...web, [MAP]: pages(again) }, { now: NOW + DAY, last });
+    expect(next.jobs).toEqual(both.slice(1));
+  });
+
+  it.each([
+    ['is gone', { kind: 'gone' } as const, both.slice(1)],
+    ['is another job’s', jobPage('Data Engineer'), both],
+  ])('is kept by that one once the first %s', async (_, first, kept) => {
+    const { last } = await read({ ...web, [MAP]: pages(ENGINEER) });
+    // The new one is read before the first is looked at again.
+    const now = NOW + 15 * DAY;
+    const next = await read({ ...web, [ENGINEER]: first }, { now, last });
+    expect(next.addresses).toEqual([MAP, again, ENGINEER]);
+    expect(next.last.more).toBe(true);
+    const third = await read({ ...web, [ENGINEER]: first }, { now, last: next.last });
+    expect(third.jobs.toSorted()).toEqual(kept);
+    expect(third.last).not.toHaveProperty('more');
+  });
+
+  it('leaves its other pages to be read, though they’re all the same job', async () => {
+    const twins = many(6, 'stellen');
+    const { last } = await read({
+      ...web,
+      ...all(twins, () => jobPage('Software Engineer')),
+      [MAP]: pages(ENGINEER, ...twins),
+    });
+    const only = `${SITE}/stellen/77-data-engineer`;
+    const more = {
+      ...web,
+      [MAP]: pages(ENGINEER, ...twins, only),
+      [only]: jobPage('Data Engineer'),
+    };
+    expect((await read(more, { now: NOW + DAY, last })).jobs).toHaveLength(2);
+  });
+});
+
 describe('a careers site read again', () => {
+  it('looks again at a job it no longer lists, where a list of it is missing', async () => {
+    const { last } = await read(WEB);
+    const web = { ...WEB, [MAP]: files(`${SITE}/jobs.xml`, `${SITE}/more.xml`) };
+    const listing = {
+      ...web,
+      [`${SITE}/jobs.xml`]: pages(ENGINEER),
+      [DEVELOPER]: { kind: 'gone' },
+    };
+    const next = await read(listing as Web, { now: NOW + 15 * DAY, last });
+    expect(next.addresses).toContain(DEVELOPER);
+    expect(next.jobs).toEqual(['jobs/1-software-engineer']);
+    const kept = await read(listing as Web, {
+      now: NOW + 15 * DAY,
+      last,
+      robots: 'User-agent: *\nDisallow: /jobs/2',
+    });
+    expect(kept.addresses).not.toContain(DEVELOPER);
+  });
+
+  it('drops a job whose page has refused for a month', async () => {
+    const { last } = await read(WEB);
+    const web = { ...WEB, [ENGINEER]: failed() };
+    const next = await read(web, { now: NOW + 15 * DAY, last });
+    expect(next.jobs).toHaveLength(2);
+    const later = await read(web, { now: NOW + 30 * DAY, last: next.last });
+    expect(later.jobs).toEqual(['jobs/2-backend-developer']);
+  });
+
+  it('is read in another language where the page it knew is gone', async () => {
+    const [german = '', dutch = ''] = ['de', 'nl'].map(
+      (one) => `${SITE}/${one}/job/R7/Software-Engineer`,
+    );
+    const { last } = await read({ [MAP]: pages(german) });
+    const web = { [MAP]: pages(dutch, german), [dutch]: jobPage('Software Engineer') };
+    expect((await read(web, { now: NOW + DAY, last })).jobs).toEqual([
+      'nl/job/R7/Software-Engineer',
+    ]);
+  });
+
   it('is asked only for the jobs that are new, and drops the ones it no longer lists', async () => {
     const { last } = await read(WEB);
     const added = `${SITE}/jobs/3-data-engineer`;
@@ -314,8 +414,44 @@ describe('a careers site with more pages than there’s time for', () => {
     };
     const robots = 'User-agent: *\nCrawl-delay: 60';
     const { asked, last } = await read(web, { robots });
-    expect(asked.filter(({ what }) => what === 'page')).toHaveLength(20);
+    // Its list is one of the twenty there's time for.
+    expect(asked.filter(({ what }) => what === 'page')).toHaveLength(19);
     expect(last.more).toBe(true);
+    const lists = Array.from({ length: 30 }, (_, i) => `${SITE}/${String(i)}.xml`);
+    const listing = { [MAP]: files(...lists), ...all(lists, () => pages(...some)) };
+    const slow = await read({ ...web, ...listing }, { robots: robots.replace('60', '300') });
+    expect(slow.asked.map(({ what }) => what)).toEqual(['file', 'file', 'file', 'page']);
+  });
+
+  it('isn’t asked at all where its pauses leave no time for a page', async () => {
+    const { came, asked } = await read(WEB, { robots: 'User-agent: *\nCrawl-delay: 601' });
+    expect(came).toEqual({ why: 'it asks for longer pauses than there’s time for' });
+    expect(asked).toEqual([]);
+  });
+
+  it('starts with other pages than the ones that refused the last time', async () => {
+    const some = many(8);
+    const web = {
+      [MAP]: pages(...some),
+      ...all(some, (i) => (i < 4 ? failed('HTTP 500') : jobPage(`Software Engineer ${String(i)}`))),
+    };
+    const { last, addresses, jobs } = await read(web);
+    expect([addresses.length, jobs]).toEqual([4, []]);
+    const next = await read(web, { now: NOW + DAY, last });
+    expect(next.jobs).toHaveLength(4);
+    // The one it hadn't come to, then those that refused, from the longest ago.
+    expect(next.addresses).toEqual([MAP, ...some.slice(3), ...some.slice(0, 3)]);
+    // One that answers after all is read as any other, and one that's no longer listed forgotten.
+    const better = {
+      ...web,
+      [MAP]: pages(...some.slice(1)),
+      [some[1] ?? '']: jobPage('Software Engineer 1'),
+    };
+    const third = await read(better, { now: NOW + 2 * DAY, last: next.last });
+    expect(third.jobs).toHaveLength(5);
+    expect(Object.keys(third.last.refused)).toEqual(
+      some.slice(2, 4).map((one) => one.slice(SITE.length + 1)),
+    );
   });
 
   it('keeps what it read before the run’s time was up', async () => {

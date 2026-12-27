@@ -119,7 +119,10 @@ class Host {
     else await new Promise<void>((go) => this.#waiting.push(go));
     try {
       // Another's turn, or a rest, can put the time off again while this one waits.
-      while (this.#next > Date.now()) await sleep(this.#next - Date.now());
+      while (this.#next > Date.now()) {
+        if (this.#next >= this.#until) return { kind: 'failed', why: OUT_OF_TIME };
+        await sleep(this.#next - Date.now());
+      }
       if (this.#givenUp) return { kind: 'failed', why: 'the host stopped answering' };
       if (Date.now() >= this.#until) return { kind: 'failed', why: OUT_OF_TIME };
       this.#next = Date.now() + Math.max(this.#pace.gap, gap);
