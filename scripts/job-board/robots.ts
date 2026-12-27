@@ -42,29 +42,32 @@ function groupsIn(robots: string): Group[] {
       if (naming) last?.names.push(agent);
       else groups.push({ names: [agent], rules: [] });
       naming = true;
-      // A sitemap is the whole site's, wherever it's named.
-    } else if (name !== 'sitemap') {
+    } else if (name === 'crawl-delay') {
       naming = false;
-      if (name === 'crawl-delay' && last !== undefined && Number(value) > 0) {
-        last.delay = Number(value) * 1000;
-      }
+      if (last !== undefined && Number(value) > 0) last.delay = Number(value) * 1000;
+    } else if (name === 'allow' || name === 'disallow') {
+      naming = false;
       // One that's empty rules nothing out.
-      if ((name === 'allow' || name === 'disallow') && value !== '') {
-        last?.rules.push({ allows: name === 'allow', path: value });
-      }
+      if (value !== '') last?.rules.push({ allows: name === 'allow', path: value });
     }
+    // Any other line is no part of a group, wherever it is: a sitemap is the whole site's.
   }
   return groups;
 }
 
-/** A path as addresses write it, so "/büro" and "/b%C3%BCro" are one. */
-const written = (path: string) => {
-  try {
-    return encodeURI(decodeURI(path));
-  } catch {
-    return path;
-  }
-};
+/** The characters that mean the same with an escape and without. */
+const PLAIN = /[\w.~!$'()-]/;
+/**
+ * A path in one way of writing it, whichever a site or a rule has: "/büro" as "/b%C3%BCro", and
+ * "%7e" as "~". A star that's escaped stays so, as in a rule it's only a star.
+ */
+const written = (path: string) =>
+  encodeURI(path.toWellFormed())
+    .replace(/%25([\da-f]{2})/gi, '%$1')
+    .replace(/%[\da-f]{2}/gi, (code) => {
+      const letter = String.fromCharCode(Number.parseInt(code.slice(1), 16));
+      return PLAIN.test(letter) ? letter : code.toUpperCase();
+    });
 
 /**
  * Whether a rule is about a path: it's how the path starts, "*" standing for anything in it, and "$"
@@ -96,12 +99,13 @@ export function rulesIn(robots: string, site: string): Rules {
   const ours = named.length > 0 ? named : groups.filter(({ names }) => names.includes('*'));
   const rules = ours
     .flatMap((group) => group.rules)
-    .toSorted((a, b) => b.path.length - a.path.length || Number(b.allows) - Number(a.allows));
+    .map((rule) => ({ ...rule, long: written(rule.path).length }))
+    .toSorted((a, b) => b.long - a.long || Number(b.allows) - Number(a.allows));
   const gap = ours.map(({ delay }) => delay).find((delay) => delay !== undefined);
   return {
     mayAsk: (address) => {
       const { pathname, search } = new URL(address);
-      const path = written(pathname + search);
+      const path = written(pathname + search).replaceAll('*', '%2A');
       return rules.find((rule) => isAbout(rule.path, path))?.allows ?? true;
     },
     sitemaps: linesOf(robots)

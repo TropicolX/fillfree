@@ -54,12 +54,25 @@ describe('what a robots.txt lets the collector ask for', () => {
     expect(allowed(robots, '/büro/1', '/b%C3%BCro/1', '/küste', '/hafen')).toEqual(['/hafen']);
   });
 
+  it.each([
+    ['an escape in small letters', 'Disallow: /a%2fb', '/a%2Fb'],
+    ['a letter that needs no escape', 'Disallow: /a%2D%62', '/a-b/1'],
+    ['an escaped dollar, which is no end', 'Disallow: /a%24', '/a$/1'],
+    ['an escape that spells no letter beside it', 'Disallow: /search?q=%2F', '/search?q=%2F%E9'],
+    ['a star in the page’s own address', 'Disallow: /a%2Ab', '/a*b'],
+    ['an escaped star, which is only a star', 'Disallow: /\nAllow: /a%2Ab', '/aXXb'],
+    ['a longer rule with fewer escapes', 'Disallow: /büro/x\nAllow: /b%C3%BCro', '/büro/x1'],
+  ])('keeps out by %s', (_, rules, path) => {
+    expect(allowed(`User-agent: *\n${rules}`, path)).toEqual([]);
+  });
+
   it('goes by the rules that name the collector, where there are some', () => {
     const robots = `User-agent: *
       Disallow: /
 
       User-agent: Job-Board-Collector
       Sitemap: ${SITE}/sitemap.xml
+      Host: northwind.example
       User-agent: Another-One
       Disallow: /drafts`;
     expect(allowed(robots, '/jobs/1', '/drafts/1')).toEqual(['/jobs/1']);
