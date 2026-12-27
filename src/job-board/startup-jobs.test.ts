@@ -238,6 +238,16 @@ describe('Startup Jobs with a key', () => {
     expect(await readAfter(HOUR)).toEqual([]);
   });
 
+  it('keeps what it had read, however often it’s cut short', async () => {
+    const { put, pages, readAfter } = startupJobs('sj_harbour');
+    for (const cut of ['SE after 1', 'SE after 2', 'none']) {
+      put('SE', [one(1)], [one(2)], [one(3)]);
+      pages.set(cut, 503);
+      await readAfter(20 * 60_000);
+    }
+    expect(await ids()).toEqual(['1', '2', '3']);
+  });
+
   it('reads the rest where a look for what’s new was cut short', async () => {
     const { put, pages, readAfter } = startupJobs('sj_harbour');
     put('SE', [one(1)], [one(2)]);
