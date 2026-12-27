@@ -39,13 +39,15 @@ const PARTS: Record<Kind, string[]> = {
 
 /**
  * Such a form in memory, with an email box of its own. `needs` are the parts it won't put one away
- * without; a part in `refuses` takes nothing, and one in `others` a list's "Other".
+ * without; a part in `refuses` takes nothing, one in `others` a list's "Other", and one in `short`
+ * no more than three letters.
  */
 export function formInTurn({
   needs = ['Title', 'School'],
   refuses = [],
   others = [],
-}: { needs?: string[]; refuses?: string[]; others?: string[] } = {}) {
+  short = [],
+}: { needs?: string[]; refuses?: string[]; others?: string[]; short?: string[] } = {}) {
   const lines: Record<Kind, EntryLine[]> = { Experience: [], Education: [] };
   const opened: Partial<Record<Kind, Field[]>> = {};
   const email: Field = {
@@ -71,7 +73,10 @@ export function formInTurn({
       id: `${label} ${String(ids)}`,
       label,
       required: needs.includes(label),
-      limits: label === 'Start date' ? { format: 'MM/YYYY' } : {},
+      limits: {
+        ...(label === 'Start date' ? { format: 'MM/YYYY' } : {}),
+        ...(short.includes(label) ? { maxLength: 3 } : {}),
+      },
       value: words[label] ?? '',
     }));
   };
