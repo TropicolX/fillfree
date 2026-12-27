@@ -38,50 +38,69 @@ const SITE_READS_ELSEWHERE = new RegExp(
 );
 /*
  * What's said of any box with the same words: that it must be filled in ("CV (skal udfyldes)"). A
- * part of a label says that where it has nothing else to say: a word for filling in, one for
- * having to or needing to, in any order, and at most the file's own name and what's beside them, as
- * "this field" is. "Moins de champs à remplir" has more to say, so it's not of this box. A small word has to stand right before the
- * filling in to say it: "da compilare" is to be filled in, and "compila da CV" is from the CV. By
- * language, only the words the ones above match: filling in, having to, that small word, beside.
+ * part of a label says that where it has nothing else to say: a word for filling in, at most the
+ * file's own name and what's beside them, and one of these. A word for having to or needing to, in
+ * any order. A small word right before the filling in: "da compilare" is to be filled in, and
+ * "compila da CV" is from the CV. Or the box itself, told to be filled in and from nothing:
+ * "compila questo campo". One box: "moins de champs à remplir" isn't of this one. By language, only
+ * the words the ones above match: filling in, having to, that small word, the box, and beside.
  */
 const MUST_BE_FILLED = (
   [
-    ['ausfüllen', 'bitte|unbedingt|pflicht', '', 'ist|dieses|feld'],
+    ['ausfüllen', 'bitte|unbedingt|pflicht', '', 'feld', 'ist|dieses|das|sie'],
     [
-      'rempli\\p{L}*|compléter',
-      'doit|doivent|obligatoirement|veuillez',
+      'rempli\\p{L}*|complét(?:er|ez)',
+      'doit|doivent|obligatoirement|veuillez|merci',
       'à',
-      'être|est|ce|champs?',
+      'champ',
+      'être|est|ce|le|de|champs',
     ],
-    ['rellen\\p{L}*|completar\\p{L}*', 'favor|debe|hay', 'a|por', 'se|es|que|este|campo|de'],
-    ['invullen', 'graag', '', 'is|veld'],
-    ['preench\\p{L}*', 'favor|deve', 'a|por', 'é|ser|este|campo|de'],
-    ['compila\\p{L}*', 'deve|va', 'da', 'è|essere|questo|campo'],
-    ['i?fyll\\p{L}*', 'måste|ska|skall', '', 'i|att|vara|detta|fält|fältet'],
-    ['(?:ut)?fyll\\p{L}*|udfyld\\p{L}*', 'må|skal', '', 'ut|å|at|være|dette|felt|feltet'],
-    ['täyt\\p{L}*', 'täytettävä|pitää', '', 'on|tämä|kenttä'],
+    ['rellen\\p{L}*|completar\\p{L}*', 'favor|debe|hay', 'a|por', 'campo', 'se|es|que|este|el|de'],
+    ['invullen|vul', 'graag|gelieve', '', 'veld', 'is|het|in'],
+    ['preench\\p{L}*', 'favor|deve', 'a|por', 'campo', 'é|ser|este|o|de'],
+    ['compila\\p{L}*', 'deve|va|prega', 'da', 'campo', 'è|essere|questo|il|si|di'],
+    ['i?fyll\\p{L}*', 'måste|ska|skall|vänligen', '', 'fält|fältet', 'i|att|vara|detta'],
+    [
+      '(?:ut)?fyll\\p{L}*|udfyld\\p{L}*|fyld',
+      'må|skal|vennligst|venligst',
+      '',
+      'felt|feltet',
+      'ut|ud|å|at|være|dette',
+    ],
+    ['täyt\\p{L}*', 'täytettävä|pitää|hyvä', '', 'kenttä', 'on|tämä|ole|ja'],
     [
       '(?:wypełni|uzupełni)\\p{L}*',
       'wymaga|należy|trzeba|musi|proszę|obowiązkowe',
       'do',
-      'być|jest|to|pole',
+      'pole',
+      'być|jest|to',
     ],
-    ['vypl[nň]\\p{L}*', 'nutno|nutné|třeba|musí|prosím', 'k', 'být|toto|pole'],
+    ['vypl[nň]\\p{L}*', 'nutno|nutné|třeba|musí|prosím', 'k', 'pole', 'být|toto'],
   ] as const
-).map(([filling, having, to, beside]) => ({
+).map(([filling, having, to, box, beside]) => ({
   filling: word([filling]),
   having: word([having, WHETHER]),
   to: word([to]),
-  beside: word([having, WHETHER, to, beside, 'cv|résumé|curriculum|vitae', ...WHOSE]),
+  box: word([box]),
+  beside: word([having, WHETHER, to, box, beside, 'cv|résumé|curriculum|vitae', ...WHOSE]),
 }));
 const saysItMustBeFilled = (part: string): boolean => {
-  // Less the file's own name, by any it's known by.
-  const said = wordsOf(part.replace(COVER_LETTERS, ' ').replace(RESUMES, ' '));
+  // Less the file's own name, by any it's known by, and with the verb German takes apart put back:
+  // "füllen Sie dieses Feld aus". An "aus" elsewhere is "from".
+  const said = wordsOf(
+    part
+      .replace(COVER_LETTERS, ' ')
+      .replace(RESUMES, ' ')
+      .replace(/\bfüllen\b(.*)\baus\s*$/u, 'ausfüllen$1'),
+  );
   return MUST_BE_FILLED.some(
-    ({ filling, having, to, beside }) =>
+    ({ filling, having, to, box, beside }) =>
       madeOf(said, filling, beside) &&
       said.some(
-        (each, at) => having.test(each) || (to.test(each) && filling.test(said[at + 1] ?? '')),
+        (each, at) =>
+          having.test(each) ||
+          (to.test(each) && filling.test(said[at + 1] ?? '')) ||
+          (box.test(each) && !said.some((other) => to.test(other))),
       ),
   );
 };
