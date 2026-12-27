@@ -164,14 +164,17 @@ const groupAround = (control: Element) =>
 /**
  * The question of the group a control is in: its fieldset's legend, or with no legend the label
  * the fieldset starts with when that names no control (Ashby's groups); or else a labelled group's
- * label, which a fieldset can have too (Workable's).
+ * label, which a fieldset can have too (Workable's). A fieldset's `aria-label` isn't one: a page
+ * never draws it, and the question may be written just before the fieldset (`textBefore`).
  */
 function groupOf(control: Element): string {
   const group = groupAround(control);
   if (group === null) return '';
   const asked = group instanceof HTMLFieldSetElement ? askedOf(group) : undefined;
   if (asked !== undefined) return seenText(asked);
-  return byIds(group, 'aria-labelledby') || attribute(group, 'aria-label');
+  const labelled = byIds(group, 'aria-labelledby');
+  if (labelled !== '' || group instanceof HTMLFieldSetElement) return labelled;
+  return attribute(group, 'aria-label');
 }
 
 /** A radio button or a box, the browser's own or a site's. */

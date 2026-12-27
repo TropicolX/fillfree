@@ -201,7 +201,7 @@ describe('reading what a control asks', () => {
     });
   });
 
-  it('reads the question of a fieldset with no legend from the label it’s given, drawn before its aria-label', () => {
+  it('reads the question of a fieldset with no legend from the label it’s given, and never its aria-label', () => {
     const root = page(`
       <p id="sponsor-q">Will you need sponsorship?</p>
       <fieldset aria-labelledby="sponsor-q" aria-label="Sponsorship">
@@ -216,7 +216,7 @@ describe('reading what a control asks', () => {
       </fieldset>`);
 
     expect(questionOf(control(root, '[value=yes]')).group).toBe('Will you need sponsorship?');
-    expect(questionOf(control(root, '[value=none]')).group).toBe('Notice period');
+    expect(questionOf(control(root, '[value=none]')).group).toBe('');
     expect(questionOf(control(root, '[value=north]')).group).toBe('Which harbour?');
   });
 

@@ -312,6 +312,19 @@ describe('reading a form as fields', () => {
     ]);
   });
 
+  it('asks a fieldset’s radio buttons the question drawn before it, not a name that’s never drawn', () => {
+    const root = page(`
+      <p>Will you need sponsorship?</p>
+      <fieldset aria-label="Are you authorised to work here?">
+        <label><input type="radio" name="sponsor" value="1"> Yes</label>
+        <label><input type="radio" name="sponsor" value="0"> No</label>
+      </fieldset>`);
+
+    expect(snapshotOf(root, new ElementIds())).toMatchObject([
+      { kind: 'choice', label: 'Will you need sponsorship?' },
+    ]);
+  });
+
   it('reads a radio group of one as a lone box asked by its question, as Ashby asks a consent', () => {
     // The shape measured on a real Ashby form, in made-up words.
     const root = page(`
