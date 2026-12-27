@@ -147,7 +147,7 @@ describe('the list’s fit scores', () => {
         asked.push([...ids]);
         return Promise.resolve(ids.map((id) => posting(id, 'Tidal modelling', 'Sonar mapping')));
       },
-      boardOf((id) => (id === 'b1' ? { title: [], terms: [term], languages: [] } : undefined)),
+      boardOf(({ id }) => (id === 'b1' ? { title: [], terms: [term], languages: [] } : undefined)),
     );
     await scores.ask([onBoard('b1'), job('a'), onBoard('b2')]);
 
@@ -161,7 +161,7 @@ describe('the list’s fit scores', () => {
     const term = { key: 'sonar', shown: 'Sonar', weight: 1, asked: true };
     const why = [{ kind: 'terms', terms: ['Sonar'] }] as const;
     const measured = vi.fn<FitOf>(() => ({ score: 80, fits: why, gaps: [], words: [] }));
-    const board = boardOf((id) =>
+    const board = boardOf(({ id }) =>
       id === 'none' ? undefined : { title: [], terms: [term], languages: [] },
     );
     const jobs = [onBoard('b1'), onBoard('none'), job('a')];
@@ -179,6 +179,45 @@ describe('the list’s fit scores', () => {
     expect(measured).toHaveBeenCalledTimes(2);
     expect(await listed()).toEqual(first);
     expect(measured).toHaveBeenCalledTimes(3);
+  });
+
+  it('works out a job again once it’s kept as more listings, by what the later one asks', async () => {
+    const term = { key: 'sonar', shown: 'Sonar', weight: 1, asked: true };
+    const before = new Map<string, Scored>();
+    const board = boardOf(
+      ({ listed }) =>
+        listed.length > 1 ? { title: [], terms: [term, term], languages: [] } : undefined,
+      before,
+    );
+    const answers: (() => void)[] = [];
+    const scores = new FitScores(
+      fit,
+      (ids) =>
+        new Promise((resolve) => {
+          answers.push(() => {
+            resolve(ids.map(() => undefined));
+          });
+        }),
+      board,
+    );
+    const alone = job('a');
+    const joined: Job = { ...alone, listed: [...alone.listed, 'ashby|harbour-ferries/7'] };
+    const first = scores.ask([alone]);
+    answers[0]?.();
+    await first;
+    expect(scores.of('a')).toBeUndefined();
+
+    // Asked for as it was and as it is, whichever is read last.
+    const other = job('b');
+    const both = [scores.ask([other]), scores.ask([joined, { ...other, listed: joined.listed }])];
+    answers[2]?.();
+    await both[1];
+    answers[1]?.();
+    await both[0];
+    expect(['a', 'b'].map((id) => scores.of(id))).toEqual([20, 20]);
+    expect(scores.tally([joined, other])).toEqual({ scored: 2, strong: 0 });
+    await scores.ask([joined]);
+    expect(answers).toHaveLength(3);
   });
 
   it('gives no score to a posting kept with no parts', async () => {

@@ -1,4 +1,4 @@
-import { partsHere, postingMarkup } from '../../boards/description';
+import { canBeAsked, partsHere, postingMarkup } from '../../boards/description';
 import { himalayasMarkup } from '../../boards/himalayas';
 import { postingAt } from '../../boards/posting';
 import { boardFile, boardIndex, type PlaceFile } from '../../job-board/kept';
@@ -81,6 +81,23 @@ export const feedAlone = (kept: readonly Job[]): EveryJob => ({
 export const cameToBoard = (job: Job, seenAt: number): boolean =>
   seenAt > 0 && isOnBoard(job) && (job.foundAt ?? 0) > seenAt;
 
+/** Where a job's posting can be asked for, of what it's listed on: its employer's own board first. */
+function askedAt(job: Job) {
+  const listings = [job, ...job.alsoOn];
+  const employers = listings.flatMap((listing) => {
+    const posting = postingAt(listing.listing);
+    if (posting === undefined || !canBeAsked(posting)) return [];
+    return [{ listing, markup: (send: typeof fetch) => postingMarkup(posting, send) }];
+  });
+  const himalayas = listings
+    .filter(({ source }) => source === 'himalayas')
+    .map((listing) => ({
+      listing,
+      markup: (send: typeof fetch) => himalayasMarkup(listing.listing, send),
+    }));
+  return [...employers, ...himalayas];
+}
+
 /** Who someone is to the board: from their profile, and the countries they said they can work in. */
 export function boardFor(profile: Profile | undefined, workIn: readonly string[] | null): BoardFor {
   const home = profile && countryOfProfile(profile);
@@ -104,18 +121,18 @@ export interface JobBoard extends BoardFits {
   ask: () => Promise<boolean>;
   /** Every job, with the ones the feed kept. */
   read: (kept: readonly Job[]) => Promise<EveryJob>;
-  /** What each job on the board asks, by its id, as the files had it when they were last `read`. */
+  /** What a job on the board asks, as the files had it when they were last `read`. */
   asks: BoardAsks;
-  /** How many jobs the board has now that aren't among the ones listed, by their ids. */
-  newBeside: (listed: ReadonlySet<string>) => Promise<number>;
+  /** How many jobs the board has now that aren't among the ones listed. */
+  newBeside: (listed: readonly Job[]) => Promise<number>;
   /** They've looked at the board as it was written at a moment. */
   seen: (at: number) => void;
   /**
    * Keeps a job on the board, as it's opened, and reads its posting from where it was found: the
-   * id it's kept by, which is another where it's a job kept already, and its posting as kept. None
+   * job as it's kept, which is another where it's one kept already, and its posting as kept. None
    * where the board couldn't be read.
    */
-  open: (job: Job) => Promise<{ id: string; posting: KeptPosting | undefined }>;
+  open: (job: Job) => Promise<{ job: Job; posting: KeptPosting | undefined }>;
 }
 
 export function jobBoard(
@@ -164,6 +181,28 @@ export function jobBoard(
       coming: coming.has(EVERYWHERE) ? places : places.filter((place) => coming.has(place)),
     };
   };
+  /**
+   * The same, with each of the board's jobs they've kept from elsewhere joined to that one. One that
+   * couldn't be is listed as the board has it, beside the one kept.
+   */
+  const joined = async (places: readonly string[], kept: readonly Job[]) => {
+    const read = await board(places, kept);
+    if (read.elsewhere.length === 0) return read;
+    const now = new Map<string, Job>();
+    try {
+      for (const job of read.elsewhere) {
+        const one = await jobs.join(job);
+        if (one !== undefined) now.set(one.id, one);
+      }
+    } catch (error) {
+      logger.warn('Jobs: a job on the board wasn’t joined to the one they’ve kept', error);
+    }
+    const again = await board(
+      places,
+      kept.map((job) => now.get(job.id) ?? job),
+    );
+    return { ...again, jobs: [...again.jobs, ...again.elsewhere] };
+  };
   const who = async () => {
     try {
       const [theirs, workIn] = await Promise.all([profile(), settings.get('workIn')]);
@@ -192,7 +231,7 @@ export function jobBoard(
         who(),
       ]);
       const places = chosen ?? [];
-      const { jobs: onBoard, kept: mine, unlisted, asks, of, coming } = await board(places, kept);
+      const { jobs: onBoard, kept: mine, unlisted, asks, of, coming } = await joined(places, kept);
       if (of !== listed.of) {
         listed = { of, asks };
         worked = undefined;
@@ -208,33 +247,29 @@ export function jobBoard(
         seenAt,
       };
     },
-    asks: (id) => listed.asks(id),
+    asks: (job) => listed.asks(job),
     worked(fit) {
       if (worked?.fit !== fit) worked = { fit, fits: new Map() };
       return worked.fits;
     },
     async newBeside(listed) {
-      // With none of the feed's: those are counted apart, and one kept already is no news.
-      const { jobs } = await board((await settings.get('boardPlaces')) ?? [], []);
-      return jobs.filter(({ id }) => !listed.has(id)).length;
+      const { jobs } = await board((await settings.get('boardPlaces')) ?? [], listed);
+      return jobs.length;
     },
     seen(at) {
       void settings.set('boardSeenAt', at).catch(() => undefined);
     },
     async open(job) {
       const kept = await jobs.keepFromBoard(job);
-      const posting = postingAt(job.listing);
+      const from = askedAt(kept);
+      // Himalayas is asked only where the employer's own board gave none: its wouldn't be kept.
+      for (const { listing, markup } of from) {
+        await keepPosting(kept, listing, { fetch: () => markup(send) });
+      }
+      const posting = await db.postings.get(kept.id);
       // The New Grad list has no postings: only another source of the same job may have given one.
-      if (job.source === 'new-grad') {
-        const none = { jobId: kept.id, from: job.source, stamp: '', parts: [] };
-        return { id: kept.id, posting: (await db.postings.get(kept.id)) ?? none };
-      }
-      if (job.source === 'himalayas') {
-        await keepPosting(kept, job, { fetch: () => himalayasMarkup(job.listing, send) });
-      } else if (posting !== undefined) {
-        await keepPosting(kept, job, { fetch: () => postingMarkup(posting, send) });
-      }
-      return { id: kept.id, posting: await db.postings.get(kept.id) };
+      const none = { jobId: kept.id, from: job.source, stamp: '', parts: [] };
+      return { job: kept, posting: posting ?? (from.length === 0 ? none : undefined) };
     },
   };
 }

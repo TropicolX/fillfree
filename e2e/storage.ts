@@ -40,6 +40,13 @@ export function readStore(
   );
 }
 
+/** A job's record with the name of its listing, as the jobs table keeps every one: others as is. */
+function asKept(store: string, record: unknown): unknown {
+  if (store !== 'jobs') return record;
+  const { source, sourceId } = record as { source: string; sourceId: string };
+  return { listed: [`${source}|${sourceId}`], ...(record as object) };
+}
+
 /** Writes `record` into one of the extension's IndexedDB stores, from one of its pages. */
 export function putRecord(
   page: Page,
@@ -68,7 +75,7 @@ export function putRecord(
           };
         };
       }),
-    { database, store, record },
+    { database, store, record: asKept(store, record) },
   );
 }
 

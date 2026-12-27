@@ -151,7 +151,7 @@ export function JobDetail({
   const jobFit = useMemo(() => {
     if (job === 'gone' || fit === undefined) return;
     const read = parts !== undefined && parts.length > 0;
-    const asks = read ? asksOf(job, parts) : board?.asks(job.id);
+    const asks = read ? asksOf(job, parts) : board?.asks(job);
     return asks && fit.of(asks);
   }, [job, fit, parts, board]);
   const score = jobFit?.score;

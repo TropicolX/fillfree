@@ -290,6 +290,16 @@ describe('the jobs fillfree keeps', () => {
       expect(await jobs.newSince(0)).toBe(1);
       expect(await jobs.list()).toHaveLength(1);
     });
+
+    it('is joined to the one it’s kept as already, and kept as none where there isn’t one', async () => {
+      const jobs = new JobsRepository(freshDb(), { newId: () => 'mine' });
+      expect(await jobs.join(ON_BOARD)).toBeUndefined();
+      expect(await jobs.list()).toEqual([]);
+      await jobs.keep(LISTING);
+      const joined = await jobs.join(ON_BOARD);
+      expect(joined).toMatchObject({ id: 'mine', listing: SAID.listing });
+      expect(await jobs.list()).toEqual([joined]);
+    });
   });
 
   it('lists every job the one first kept last first', async () => {

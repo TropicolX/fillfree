@@ -12,7 +12,7 @@ import { flushSync } from 'react-dom';
 import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
 import { isOnBoard, type ListedJob } from '../../job-board/listed';
-import { foundOnBoard, type Job } from '../../jobs/job';
+import { foundOnBoard, listingIn, type Job } from '../../jobs/job';
 import { savedAs, searchOf } from '../../jobs/saved-searches';
 import { takesWords } from '../../jobs/other-boards';
 import {
@@ -202,6 +202,15 @@ type Shown =
       came?: SinceWords | undefined;
     };
 
+/** The job an address opens: by its ID, or as one of the listings it's kept as. */
+function jobAt(address: string, jobs: readonly ListedJob[]): ListedJob | undefined {
+  const listing = listingIn(address);
+  return (
+    jobs.find(({ id }) => id === address) ??
+    (listing === undefined ? undefined : jobs.find(({ listed }) => listed.includes(listing)))
+  );
+}
+
 /**
  * Rows held in their place while the jobs, or their order, come in, `waiting` said of them: nothing
  * where a line over them says it.
@@ -311,15 +320,20 @@ export function JobsPage({
   const inUse = savedAs(saved, search);
   // A search just saved, or put back, is focused once its pill shows.
   const [focusSaved, setFocusSaved] = useState<string>();
-  const open = useOpen();
+  const address = useOpen();
   // From 1440px a job opens beside the list, which keeps its place; under that, in its place.
   const wide = useWide();
   // Beside the list it's one of the jobs in it, so a search that doesn't find it puts it away, and
   // one that finds it again brings it back: the address keeps it. One gone from the feed says so.
   const openJob =
-    open === undefined || shown.is !== 'shown'
+    address === undefined || shown.is !== 'shown'
       ? undefined
-      : [...all, ...shown.every.unlisted].find(({ id }) => id === open);
+      : jobAt(address, [...all, ...shown.every.unlisted]);
+  // One joined to a job they've kept is that job, wherever its own address is still.
+  const open = openJob?.id ?? address;
+  useEffect(() => {
+    if (open !== undefined && open !== address) openInstead(open);
+  }, [open, address]);
   const beside = wide && open !== undefined && (openJob === undefined || fits(openJob));
   // Its company's other jobs, where the job takes the list's place: beside it, the list has them.
   const atCompany = useMemo(
@@ -528,16 +542,21 @@ export function JobsPage({
   useFirstShown(shown.is === 'shown' && all.length === 0 ? waiting : 0, showNew);
 
   // A job on the board opened: kept, with its posting from its employer's board. Where it's one the
-  // feed kept from elsewhere, that one is opened in its place.
+  // feed kept from elsewhere, that one is opened in its place, whether or not it's listed yet.
   const postingOf = useCallback(
     async (job: Job) => {
       const opened = await jobBoard?.open(job);
-      if (opened !== undefined && opened.id !== job.id) {
-        setShown((now) =>
-          now.is === 'shown' ? { ...now, jobs: now.jobs.filter((each) => each !== job) } : now,
-        );
+      if (opened !== undefined && opened.job.id !== job.id) {
+        const as: ListedJob = { ...opened.job, ...(isOnBoard(job) && { said: job.said }) };
+        setShown((now) => {
+          if (now.is !== 'shown') return now;
+          const isListed = now.jobs.some(({ id }) => id === as.id);
+          const rest = isListed ? now.jobs.filter((each) => each !== job) : now.jobs;
+          const jobs = rest.map((each) => (each === job || each.id === as.id ? as : each));
+          return { ...now, jobs };
+        });
         // Unless they've gone elsewhere while its employer's board was asked.
-        if (openOf(location.hash) === job.id) openInstead(opened.id);
+        if (openOf(location.hash) === job.id) openInstead(as.id);
       }
       return opened?.posting;
     },
