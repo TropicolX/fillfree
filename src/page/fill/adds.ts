@@ -1,3 +1,4 @@
+import { linesBeside, type EntryLine } from '../sites/entries';
 import { snapshotOf } from '../snapshot/fields';
 import type { ElementIds } from '../snapshot/ids';
 import { rendered } from '../snapshot/rendered';
@@ -17,6 +18,8 @@ export interface AddButton {
   id: string;
   /** What it adds, in the form's words: the rest of its own name, or the heading it's under. */
   section: string;
+  /** Those that are in already, where the form takes them one at a time (`linesBeside`). */
+  lines?: EntryLine[];
 }
 
 /** Words that start a button's name when it adds a group: "Add", "+ Add", "Add another". */
@@ -99,7 +102,8 @@ export function addsOf(root: Document | Element, ids: ElementIds): AddButton[] {
       const adds = ADDS.exec(name);
       if (adds === null) return [];
       const section = words(name.slice(adds[0].length)) || headingBefore(button);
-      return [{ id: ids.idOf(button), section }];
+      const lines = linesBeside(button);
+      return [{ id: ids.idOf(button), section, ...(lines === undefined ? {} : { lines }) }];
     });
 }
 

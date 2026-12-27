@@ -1,4 +1,6 @@
 import { sameCompany } from '../companies/names';
+import type { AddButton } from '../page/fill/adds';
+import type { EntryLine } from '../page/sites/entries';
 import type { Field } from '../page/snapshot/fields';
 import type { Profile } from '../profiles/profile';
 import { classify } from './classify';
@@ -124,12 +126,12 @@ export function entryWords(field: Field, entry: Entry, profile: Profile): string
 
 /** Whether a field in a school's group asks for the school itself, by name. */
 export function asksWhichSchool(field: Field): boolean {
-  return askedPart(field, SCHOOL_PARTS) === SCHOOL_NAME;
+  return askedPart(field.label, SCHOOL_PARTS) === SCHOOL_NAME;
 }
 
-/** The words of the first part a field's label asks for. */
-function askedPart(field: Field, parts: readonly (readonly [RegExp, unknown])[]) {
-  const asked = plain(field.label);
+/** The words of the first part a label asks for. */
+function askedPart(label: string, parts: readonly (readonly [RegExp, unknown])[]) {
+  const asked = plain(label);
   return parts.find(([part]) => part.test(asked))?.[0];
 }
 
@@ -149,21 +151,26 @@ const asksOnlyFor = (part: RegExp, label: string): boolean => {
 const heldIn = (field: Field): string =>
   holdsValue(field) && typeof field.value === 'string' ? field.value : '';
 
-/** What a field in a group says of an entry: that it's the one, could be it, or isn't. */
+/** A part of a job or a school a form holds: its label, and its words, or none yet. */
+interface Part {
+  label: string;
+  held: string;
+}
+
+/** What a part a group holds says of an entry: that it's the one, could be it, or isn't. */
 type Says = 'same' | 'near' | 'other';
 
 const sameOr = (same: boolean): Says => (same ? 'same' : 'other');
 
 /**
- * What a field in a group holds says of a job: nothing where it can't be told, as from a date, or
+ * What a part a group holds says of a job: nothing where it can't be told, as from a date, or
  * the words the profile leaves out. A title is the job's only word for word, since a person may
  * have been "Deckhand" and "Senior Deckhand" at one company.
  */
-function saysJob(field: Field, held: string, job: Job): Says | undefined {
+function saysJob({ label, held }: Part, job: Job): Says | undefined {
   const { title, company } = job;
-  if (asksOnlyFor(TITLE, field.label) && title !== '') return sameOr(plain(held) === plain(title));
-  if (asksOnlyFor(COMPANY, field.label) && company !== '')
-    return sameOr(sameCompany(held, company));
+  if (asksOnlyFor(TITLE, label) && title !== '') return sameOr(plain(held) === plain(title));
+  if (asksOnlyFor(COMPANY, label) && company !== '') return sameOr(sameCompany(held, company));
   return undefined;
 }
 
@@ -171,15 +178,15 @@ function saysJob(field: Field, held: string, job: Job): Says | undefined {
  * As `saysJob`. A school with a name like theirs could be theirs or another one ("Saltmarsh State
  * University"), and a list's choice for one it doesn't have names none.
  */
-function saysSchool(field: Field, held: string, school: School): Says | undefined {
-  if (asksOnlyFor(SCHOOL_NAME, field.label)) {
+function saysSchool({ label, held }: Part, school: School): Says | undefined {
+  if (asksOnlyFor(SCHOOL_NAME, label)) {
     const { institution } = school;
     if (institution === '' || otherAmong([held]) !== undefined) return undefined;
     if (schoolAmong([held], institution) !== undefined) return 'same';
     return nearSchools([held], institution).length > 0 ? 'near' : 'other';
   }
   // One school may be there twice, once for each degree: only a level both are known by tells.
-  if (askedPart(field, SCHOOL_PARTS) !== DEGREE) return undefined;
+  if (askedPart(label, SCHOOL_PARTS) !== DEGREE) return undefined;
   const [level, theirs] = [degreeLevel(held), degreeLevel(school.degree)];
   return level === undefined || theirs === undefined ? undefined : sameOr(level === theirs);
 }
@@ -201,10 +208,34 @@ export interface EntriesOn {
  * A group that names one the profile doesn't have is nobody's, so nothing of another entry goes
  * in it. It still takes the place of one: a site's own reading of a resume may have a job in other
  * words, and one added twice is worse than one left to add by hand.
+ *
+ * Where a form takes them one at a time, those that are in already are lines of words: each is a
+ * group too, before the one that's open. `lines` are those, for a form with none open.
  */
-export function entriesOn(form: readonly Field[], profile: Profile | undefined): EntriesOn {
-  const jobs = placed(form, 'job', profile?.experience ?? [], saysJob);
-  const schools = placed(form, 'school', profile?.education ?? [], saysSchool);
+export function entriesOn(
+  form: readonly Field[],
+  profile: Profile | undefined,
+  lines: Partial<Record<Entry['kind'], readonly EntryLine[]>> = {},
+): EntriesOn {
+  const groupsOf = (kind: Entry['kind']) => {
+    const groups = new Map<number, Part[]>();
+    const fields = form.filter((field) => numberedOf(field)?.kind === kind);
+    const inAlready = fields.find((field) => field.lines !== undefined)?.lines ?? lines[kind] ?? [];
+    for (const [index, line] of inAlready.entries()) {
+      groups.set(
+        index + 1,
+        line.map(({ label, value }) => ({ label, held: value })),
+      );
+    }
+    for (const field of fields) {
+      const number = numberedOf(field)?.number ?? 0;
+      const part = { label: field.label, held: heldIn(field) };
+      groups.set(number, [...(groups.get(number) ?? []), part]);
+    }
+    return groups;
+  };
+  const jobs = placed(groupsOf('job'), profile?.experience ?? [], saysJob);
+  const schools = placed(groupsOf('school'), profile?.education ?? [], saysSchool);
   return {
     of: (field) => {
       const numbered = numberedOf(field);
@@ -218,23 +249,15 @@ export function entriesOn(form: readonly Field[], profile: Profile | undefined):
 
 /** The entry each numbered group of one kind is, by the group's number, and the entries left. */
 function placed<T>(
-  form: readonly Field[],
-  kind: Numbered['kind'],
+  groups: ReadonlyMap<number, readonly Part[]>,
   entries: readonly T[],
-  says: (field: Field, held: string, entry: T) => Says | undefined,
+  says: (part: Part, entry: T) => Says | undefined,
 ): { at: ReadonlyMap<number, number>; left: number[] } {
-  const groups = new Map<number, Field[]>();
-  for (const field of form) {
-    const numbered = numberedOf(field);
-    if (numbered?.kind !== kind) continue;
-    groups.set(numbered.number, [...(groups.get(numbered.number) ?? []), field]);
-  }
-  /** What a group's fields say of an entry. */
+  /** What a group's parts say of an entry. */
   const said = (number: number, entry: T): Says[] =>
-    (groups.get(number) ?? []).flatMap((field) => {
-      const held = heldIn(field);
-      return (held === '' ? undefined : says(field, held, entry)) ?? [];
-    });
+    (groups.get(number) ?? []).flatMap((part) =>
+      part.held === '' ? [] : (says(part, entry) ?? []),
+    );
   const at = new Map<number, number>();
   const left = new Map(entries.entries());
   /** The entries left that the most of what a group holds says it is, with nothing saying it isn't. */
@@ -349,6 +372,9 @@ export function sectionKind(section: string): Entry['kind'] | undefined {
   return undefined;
 }
 
+/** What's told of a form's add button here (`AddButton`, in page/fill/adds.ts). */
+type Adds = Pick<AddButton, 'section' | 'lines'>;
+
 /** The topics that ask about a job or a school outside a numbered group. */
 const KIND_OF_TOPIC: Partial<Record<string, Entry['kind']>> = {
   'current-company': 'job',
@@ -369,15 +395,19 @@ const askedKind = (field: Field): Entry['kind'] | undefined =>
  * The profile's jobs and schools a form has no group for yet, in the profile's order (`entriesOn`).
  * None of a kind the form already asks about outside a numbered group, as an "Education" block
  * shown from the start: which entry that is can't be told, and another group would be one too many.
+ * `adds` are the form's add buttons, which say what's in already where it takes one at a time.
  */
 export function entriesToAdd(
   fields: readonly Field[],
   profile: Profile,
+  adds: readonly Adds[] = [],
 ): { job: readonly Job[]; school: readonly School[] } {
   const unnumbered = new Set(
     fields.filter((field) => numberedOf(field) === undefined).map(askedKind),
   );
-  const { left } = entriesOn(fields, profile);
+  const linesOf = (kind: Entry['kind']) =>
+    adds.find(({ section }) => sectionKind(section) === kind)?.lines;
+  const { left } = entriesOn(fields, profile, { job: linesOf('job'), school: linesOf('school') });
   const missing = <T>(kind: Entry['kind'], entries: readonly T[]) =>
     unnumbered.has(kind) ? [] : entries.filter((_, index) => left[kind].includes(index));
   return {
@@ -388,16 +418,23 @@ export function entriesToAdd(
 
 /**
  * The entries a run adds to a form: those it has no group for, of a kind it has an add button
- * for. As `makeRoom` in `run.ts` presses them, so the panel can say so before a run.
+ * for. As `makeRoom` in `run.ts` presses them, so the panel can say so before a run: only the next
+ * one where the form takes them one at a time, and none while one is open there.
  */
 export function entriesAdded(
   fields: readonly Field[],
   profile: Profile,
-  adds: readonly { section: string }[],
+  adds: readonly Adds[],
 ): { job: readonly Job[]; school: readonly School[] } {
-  const missing = entriesToAdd(fields, profile);
-  const has = (kind: Entry['kind']) => adds.some((each) => sectionKind(each.section) === kind);
-  return { job: has('job') ? missing.job : [], school: has('school') ? missing.school : [] };
+  const missing = entriesToAdd(fields, profile, adds);
+  const goingIn = <T>(kind: Entry['kind'], entries: readonly T[]): readonly T[] => {
+    const button = adds.find((each) => sectionKind(each.section) === kind);
+    if (button === undefined) return [];
+    if (button.lines === undefined) return entries;
+    const isOpen = fields.some((field) => numberedOf(field)?.kind === kind);
+    return isOpen ? [] : entries.slice(0, 1);
+  };
+  return { job: goingIn('job', missing.job), school: goingIn('school', missing.school) };
 }
 
 /** A job or a school in a line, as a row of what goes in names it: "Deckhand, Ystad Ferries". */

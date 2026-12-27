@@ -7,6 +7,7 @@ import type { FillResult } from './fill/basics';
 import type { Blocker, Sent } from './fill/handovers';
 import { PersonOnPageSchema } from './person/linkedin-person';
 import { JobOnPageSchema } from './posting/job';
+import type { EntryLine } from './sites/entries';
 import type { Field } from './snapshot/fields';
 
 /**
@@ -50,6 +51,11 @@ const FieldOption = z.object({
   chosen: z.boolean(),
 });
 
+/** A job or a school a form has in already, a part at a time (`EntryLine`, in sites/entries.ts). */
+const EntryLineSchema = z.array(
+  z.object({ label: z.string(), value: z.string() }),
+) satisfies z.ZodType<EntryLine>;
+
 /** A field as the page reader reads one (`Field`, in snapshot/fields.ts). */
 export const FieldSchema = z.object({
   id: z.string(),
@@ -83,6 +89,7 @@ export const FieldSchema = z.object({
   locked: z.boolean(),
   byDefault: z.literal(true).optional(),
   apart: z.literal(true).optional(),
+  lines: z.array(EntryLineSchema).optional(),
   limits: z.object({
     inputType: z.string().optional(),
     autocomplete: z.string().optional(),
@@ -226,7 +233,15 @@ export const PageContract = {
    */
   readAdds: {
     request: z.object({}),
-    response: z.object({ adds: z.array(z.object({ id: z.string(), section: z.string() })) }),
+    response: z.object({
+      adds: z.array(
+        z.object({
+          id: z.string(),
+          section: z.string(),
+          lines: z.array(EntryLineSchema).optional(),
+        }),
+      ),
+    }),
   },
   /**
    * Presses one of those buttons, named by the ID `readAdds` gave it, and waits for its new

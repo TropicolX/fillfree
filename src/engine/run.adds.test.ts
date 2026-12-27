@@ -99,6 +99,38 @@ const now = () => Promise.resolve();
 const held = (fields: readonly Field[]) =>
   Object.fromEntries(fields.map(({ id, value }) => [id, value]));
 
+describe('a run on a form that takes jobs one at a time', () => {
+  it('opens one, and fills it with the first that isn’t in yet', async () => {
+    const lines = [
+      [
+        { label: 'title', value: 'Harbour Pilot' },
+        { label: 'company', value: 'Practice Studio' },
+      ],
+    ];
+    const fields: Field[] = [];
+    let presses = 0;
+    // Its “Add” can’t be pressed again while one is open.
+    const page: FormPage = {
+      ...form(fields, []).page,
+      adds: () => Promise.resolve([{ id: 'add-job', section: 'Experience', lines }]),
+      add: () => {
+        presses += 1;
+        if (fields.length > 0) return Promise.resolve({ done: false, why: 'gone' });
+        fields.push(
+          { ...field('t', 'Title', 'Experience 2'), lines },
+          { ...field('c', 'Company', 'Experience 2'), lines },
+        );
+        return Promise.resolve({ done: true, value: 'Experience' });
+      },
+    };
+
+    await runOn(page, answers, { wait: now });
+
+    expect(presses).toBe(1);
+    expect(held(fields)).toEqual({ t: 'Deckhand', c: 'Ystad Ferries' });
+  });
+});
+
 describe('a run making room for the profile’s jobs and schools', () => {
   it('presses each section’s “Add” once for each entry the form has no group for, then fills them', async () => {
     const { page, pressed, fields } = form([field('e1', 'Email')], ADDS);

@@ -1,5 +1,6 @@
 import { studiedAt } from '../boards/posting';
 import { fieldsOf } from './read';
+import { linesOn } from './sites/entries';
 import type { Field } from './snapshot/fields';
 import type { ElementIds } from './snapshot/ids';
 
@@ -31,6 +32,10 @@ export interface Pace {
  * have a box of the site's own, which stays as the form comes beside it. On any other site a form
  * can be split over several, so all count. Returns what records a read, and what stops the watch.
  *
+ * A form that takes jobs one at a time (`sites/entries.ts`) is told of too as the person puts one
+ * away: its fields go and nothing comes in their place, but there's room for the next. That's
+ * measured from the newest read of any kind, so one a run put away and read after isn't told.
+ *
  * What it measures from is the page as the panel's newest look read it, and then each page it
  * has told of. Each look's read says when the look began (`at`). A read older than the newest
  * is a look the panel dropped: as a page loads it looks several times and keeps only the newest,
@@ -54,8 +59,15 @@ export function watchTurns(
   let known: readonly string[] = [];
   /** Every field there was then, those left out as beside the application too: none is new after. */
   let seen: readonly string[] = [];
+  /** How many jobs and schools were in, on a form that takes them one at a time. */
+  let linesIn = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let since: number | undefined;
+
+  const linesNow = () => {
+    const at = address();
+    return URL.canParse(at) ? linesOn(root, new URL(at).hostname) : 0;
+  };
 
   /** Those a turn is measured from, by their IDs. */
   const counted = (fields: readonly Pick<Field, 'id' | 'apart'>[]) => {
@@ -70,7 +82,10 @@ export function watchTurns(
     const now = counted(fields);
     const gone = known.filter((id) => !now.includes(id)).length;
     const mostGone = known.length === 0 || gone * 2 > known.length;
-    if (!mostGone || now.every((id) => seen.includes(id))) return;
+    const lines = linesNow();
+    const oneIn = lines > linesIn;
+    if (!oneIn && (!mostGone || now.every((id) => seen.includes(id)))) return;
+    linesIn = lines;
     known = now;
     seen = fields.map(({ id }) => id);
     turned();
@@ -95,6 +110,7 @@ export function watchTurns(
   let newest: number | undefined;
   return {
     read: (fields, at) => {
+      linesIn = linesNow();
       if (at === undefined || (newest !== undefined && at < newest)) return;
       // Nothing is watched before the panel has read the page: until then there's nothing to compare.
       const first = newest === undefined;
