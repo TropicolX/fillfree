@@ -63,6 +63,7 @@ describe('the languages a line of a posting needs', () => {
       'Fluent German, a strong plus',
       'Fluent English. German a very-big plus',
       'Fluent English. German is plus for the night watch',
+      'Fluent English. German and Danish are plus for the night watch',
       'Fluent English. German would be plus',
       'Fluent English, German: strong plus',
       'Fluent English (German: plus)',
