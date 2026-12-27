@@ -255,6 +255,7 @@ describe('what a posting asks for', () => {
         'Education, knowledge and preferred skills',
         'At sea and nice to haves',
         'What you’ll need and what’s a plus',
+        'What you’ll need and what is a plus',
         'Requirements and what would be a plus',
       ]) {
         expect(under(heading), heading).toEqual(ASKED);
