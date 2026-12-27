@@ -1680,13 +1680,14 @@ describe('jobBoard', () => {
     await kept(2000, { SE: [job('1'), job('2')] });
     const board = boardHere();
     const { jobs } = await board.read([]);
-    const [first] = jobs.map(({ id }) => id);
+    const [first] = jobs;
+    if (first === undefined) throw new Error('None is listed.');
 
     await kept(3000, { SE: [job('2'), job('3'), job('4')] });
     expect(await board.newBeside(jobs)).toBe(2);
-    expect(board.asks(first ?? '')).toEqual(job('1').asks);
+    expect(board.asks(first)).toEqual(job('1').asks);
     await board.read([]);
-    expect(board.asks(first ?? '')).toBeUndefined();
+    expect(board.asks(first)).toBeUndefined();
   });
 
   it('joins the employer’s own listing to one they’ve kept, and has no news of it', async () => {
@@ -1703,7 +1704,9 @@ describe('jobBoard', () => {
     const again = await board.read([mine]);
     expect(again.jobs.map(({ id }) => id)).toEqual([mine.id, 'board|lever|northwind/2']);
     const listing = 'https://jobs.lever.co/northwind/1';
-    expect(again.jobs[0]).toMatchObject({ listing, said: { countries: ['SE'] } });
+    const [joined] = again.jobs;
+    expect(joined).toMatchObject({ listing, said: { countries: ['SE'] } });
+    expect(joined && board.asks(joined)).toEqual(job('1').asks);
     expect(await db.jobs.toArray()).toMatchObject([
       { id: mine.id, listing, alsoOn: [{ source: 'remote-ok' }] },
     ]);

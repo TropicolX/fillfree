@@ -121,8 +121,8 @@ export interface ListedOnBoard {
    * could be in it.
    */
   unlisted: ReadonlySet<Job>;
-  /** What each on the board asks, by its id there, kept or not. */
-  asks: (id: string) => PostingAsks | undefined;
+  /** What a job on the board asks, kept or not, by any listing it's kept as. */
+  asks: (job: Pick<Job, 'listed'>) => PostingAsks | undefined;
 }
 
 /**
@@ -154,7 +154,8 @@ export function listedOnBoard(
     });
   });
   const whole = files.every((file) => file !== undefined);
-  const elsewhere = keptElsewhere(found, kept);
+  // A listing in a file still to come could be the one too.
+  const elsewhere = whole ? keptElsewhere(found, kept) : [];
   const known = new Set(elsewhere);
   const isThere = (job: Job) => job.listed.some((key) => from.has(boardId(key)));
   const unlisted = new Set(whole ? kept.filter((job) => foundOnBoard(job) && !isThere(job)) : []);
@@ -167,7 +168,8 @@ export function listedOnBoard(
       return [facts === undefined ? job : { ...job, said: facts }];
     }),
     unlisted,
-    asks: (id) => from.get(id)?.(),
+    asks: ({ listed: its }) =>
+      its.map((key) => from.get(boardId(key))?.()).find((one) => one !== undefined),
   };
 }
 

@@ -128,7 +128,7 @@ export interface JobBoard extends BoardFits {
   ask: () => Promise<boolean>;
   /** Every job, with the ones the feed kept. */
   read: (kept: readonly Job[]) => Promise<EveryJob>;
-  /** What each job on the board asks, by its id, as the files had it when they were last `read`. */
+  /** What a job on the board asks, as the files had it when they were last `read`. */
   asks: BoardAsks;
   /** How many jobs the board has now that aren't among the ones listed. */
   newBeside: (listed: readonly Job[]) => Promise<number>;
@@ -278,7 +278,7 @@ export function jobBoard(
         seenAt: { files: filesSeenAt, startupJobs: startupJobsSeenAt },
       };
     },
-    asks: (id) => listed.asks(id),
+    asks: (job) => listed.asks(job),
     worked(fit) {
       if (worked?.fit !== fit) worked = { fit, fits: new Map() };
       return worked.fits;

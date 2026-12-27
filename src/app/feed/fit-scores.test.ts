@@ -147,7 +147,7 @@ describe('the list’s fit scores', () => {
         asked.push([...ids]);
         return Promise.resolve(ids.map((id) => posting(id, 'Tidal modelling', 'Sonar mapping')));
       },
-      boardOf((id) => (id === 'b1' ? { title: [], terms: [term], languages: [] } : undefined)),
+      boardOf(({ id }) => (id === 'b1' ? { title: [], terms: [term], languages: [] } : undefined)),
     );
     await scores.ask([onBoard('b1'), job('a'), onBoard('b2')]);
 
@@ -161,7 +161,7 @@ describe('the list’s fit scores', () => {
     const term = { key: 'sonar', shown: 'Sonar', weight: 1, asked: true };
     const why = [{ kind: 'terms', terms: ['Sonar'] }] as const;
     const measured = vi.fn<FitOf>(() => ({ score: 80, fits: why, gaps: [], words: [] }));
-    const board = boardOf((id) =>
+    const board = boardOf(({ id }) =>
       id === 'none' ? undefined : { title: [], terms: [term], languages: [] },
     );
     const jobs = [onBoard('b1'), onBoard('none'), job('a')];
