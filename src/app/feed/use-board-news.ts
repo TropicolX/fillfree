@@ -34,7 +34,7 @@ export function useBoardNews(
     }
     if (sameAt(now.at, shown.at)) return;
     let live = true;
-    board.newBeside(new Set(shown.jobs.map(({ id }) => id))).then(
+    board.newBeside(shown.jobs).then(
       (count) => {
         if (live) setNews({ on: shown, count });
       },

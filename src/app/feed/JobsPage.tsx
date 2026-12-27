@@ -528,16 +528,21 @@ export function JobsPage({
   useFirstShown(shown.is === 'shown' && all.length === 0 ? waiting : 0, showNew);
 
   // A job on the board opened: kept, with its posting from its employer's board. Where it's one the
-  // feed kept from elsewhere, that one is opened in its place.
+  // feed kept from elsewhere, that one is opened in its place, whether or not it's listed yet.
   const postingOf = useCallback(
     async (job: Job) => {
       const opened = await jobBoard?.open(job);
-      if (opened !== undefined && opened.id !== job.id) {
-        setShown((now) =>
-          now.is === 'shown' ? { ...now, jobs: now.jobs.filter((each) => each !== job) } : now,
-        );
+      if (opened !== undefined && opened.job.id !== job.id) {
+        const as: ListedJob = { ...opened.job, ...(isOnBoard(job) && { said: job.said }) };
+        setShown((now) => {
+          if (now.is !== 'shown') return now;
+          const isListed = now.jobs.some(({ id }) => id === as.id);
+          const rest = now.jobs.filter((each) => each !== job);
+          const jobs = isListed ? rest : now.jobs.map((each) => (each === job ? as : each));
+          return { ...now, jobs };
+        });
         // Unless they've gone elsewhere while its employer's board was asked.
-        if (openOf(location.hash) === job.id) openInstead(opened.id);
+        if (openOf(location.hash) === job.id) openInstead(as.id);
       }
       return opened?.posting;
     },

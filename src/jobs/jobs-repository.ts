@@ -2,18 +2,29 @@ import { postingAt } from '../boards/posting';
 import type { AppDb } from '../storage/db';
 import { EntityRepository, type RepositoryOptions } from '../storage/entity-repository';
 import {
+  canBeOne,
   foundOnBoard,
   Job,
   listedKey,
-  MOST_LISTINGS,
   type Application,
   type JobInput,
   type Listing,
 } from './job';
-import { matchOf, placesFit } from './match';
+import { matchOf } from './match';
 
 /** The listing a job is kept from, as one of its other sources' listings is kept. */
 const asListed = ({ source, sourceId, listing }: Listing | Job) => ({ source, sourceId, listing });
+
+/** What a job's listing said of it, less what fillfree has found out for itself. */
+const saidOf = (job: Job): Listing => {
+  const { source, sourceId, title, company, place, listing, postedAt, workplace, pay } = job;
+  return {
+    ...{ source, sourceId, title, company, place, listing },
+    ...(postedAt !== undefined && { postedAt }),
+    ...(workplace !== undefined && { workplace }),
+    ...(pay !== undefined && { pay }),
+  };
+};
 
 /** Whether a listing is the employer's own page, on a board fillfree knows: what's applied to. */
 const employers = (address: string) => postingAt(address) !== undefined;
@@ -45,17 +56,16 @@ export class JobsRepository extends EntityRepository<Job, JobInput> {
    * there; or gives the job it's kept as already, by the rules above.
    */
   keepFromBoard(job: Job): Promise<Job> {
-    const { source, sourceId, title, company, place, listing, postedAt, workplace, pay } = job;
-    const said = {
-      ...{ source, sourceId, title, company, place, listing },
-      ...(postedAt !== undefined && { postedAt }),
-      ...(workplace !== undefined && { workplace }),
-      ...(pay !== undefined && { pay }),
-    };
+    const said = saidOf(job);
     return this.keepOr(said, () => this.createAt(said, job.createdAt, job.id));
   }
 
-  private keepOr(listing: Listing, create: () => Promise<Job>): Promise<Job> {
+  /** Joins a job on the job board to the one it's kept as already, by the rules above, if any. */
+  join(job: Job): Promise<Job | undefined> {
+    return this.keepOr(saidOf(job), () => Promise.resolve(undefined));
+  }
+
+  private keepOr<T>(listing: Listing, create: () => Promise<T>): Promise<Job | T> {
     return this.table.db.transaction('rw', this.table, async () => {
       const kept = await this.table.where('listed').equals(listedKey(listing)).first();
       if (kept !== undefined) return this.update(kept.id, (job) => seenAgain(job, listing));
@@ -63,11 +73,8 @@ export class JobsRepository extends EntityRepository<Job, JobInput> {
       const fits =
         match === ''
           ? []
-          : (await this.table.where('match').equals(match).toArray()).filter(
-              (job) =>
-                job.alsoOn.length < MOST_LISTINGS &&
-                ![job, ...job.alsoOn].some(({ source }) => source === listing.source) &&
-                placesFit(job.place, listing.place ?? ''),
+          : (await this.table.where('match').equals(match).toArray()).filter((job) =>
+              canBeOne(job, listing),
             );
       // Joined only where it's one job it can be: with two it could be, it's neither, rather
       // than the wrong one.

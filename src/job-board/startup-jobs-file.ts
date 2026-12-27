@@ -1,3 +1,5 @@
+import { startupJobsId } from '../boards/startup-jobs';
+import { listedKey } from '../jobs/job';
 import { companyKey, matchOf } from '../jobs/match';
 import type { AppDb } from '../storage/db';
 import { packed, type BoardFile } from './file';
@@ -39,12 +41,14 @@ const codesIn = (countries: string) => (countries === '' ? [] : countries.split(
 /**
  * Its jobs in the places chosen, less those the hosted files have as well: a job there is on its
  * employer's own board as a rule, with the way to apply. The same title at the same company is the
- * same job where a country is the same too, or where either says none.
+ * same job where a country is the same too, or where either says none. One they've kept, by its
+ * listing's name (`listedKey`), stays, or it would leave the list with all they've made for it.
  */
 export function besides(
   file: BoardFile,
   places: readonly string[],
   others: readonly BoardFile[],
+  kept: ReadonlySet<string> = new Set(),
 ): BoardFile {
   const named = new Set(file.employers.map((employer) => companyKey(employer?.company ?? '')));
   /** The countries each job's in, by its match, at the companies in both. */
@@ -64,9 +68,11 @@ export function besides(
     places.includes(EVERYWHERE) || codes.some((code) => places.includes(code));
   return {
     ...file,
-    jobs: file.jobs.filter(([of, , title, , countries]) => {
+    jobs: file.jobs.filter(([of, job, title, , countries]) => {
       const codes = codesIn(countries);
       if (!isHere(codes)) return false;
+      const listed = { source: STARTUP_JOBS, sourceId: startupJobsId(job) ?? job };
+      if (kept.has(listedKey(listed))) return true;
       const same = there.get(matchOf({ company: file.employers[of]?.company ?? '', title })) ?? [];
       return !same.some(
         (its) => its.length === 0 || codes.length === 0 || its.some((code) => codes.includes(code)),

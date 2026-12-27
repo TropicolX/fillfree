@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { employerBoard } from '../feed/employer-board';
-import type { Job } from '../jobs/job';
+import { Job, type JobInput } from '../jobs/job';
 import { asksOf } from '../jobs/fit/asks';
 import { packed } from './file';
 import type { BoardEmployer, BoardJob } from './job';
@@ -20,7 +20,16 @@ const job = (id: string, over: Partial<BoardJob> = {}): BoardJob => ({
 });
 const fileOf = (jobs: BoardJob[], employer: BoardEmployer = NORTHWIND) =>
   packed([{ employer, jobs }]);
-const kept = (id: string, ...listed: string[]) => ({ id, createdAt: 0, listed }) as unknown as Job;
+const kept = (id: string, ...listed: string[]) =>
+  ({ id, createdAt: 0, match: '', listed }) as unknown as Job;
+/** One kept from another source than its employer's own board. */
+const elsewhere = (sourceId: string, over: Partial<JobInput> = {}) =>
+  Job.parse({
+    ...{ id: `mine ${sourceId}`, createdAt: 0, updatedAt: 0, source: 'himalayas', sourceId },
+    ...{ title: 'Software Engineer', company: 'Northwind Freight Ltd', place: 'Ystad' },
+    listing: 'https://himalayas.app/companies/northwind/jobs/software-engineer',
+    ...over,
+  });
 
 describe('the board’s jobs on the Jobs page', () => {
   it('have what a job has, and what the board says beyond it', () => {
@@ -219,6 +228,43 @@ describe('the board’s jobs on the Jobs page', () => {
     expect(jobs.map(({ sourceId }) => sourceId)).toEqual(['northwind/2', 'northwind/3']);
     expect([...unlisted]).toEqual([opened]);
     expect(asks('board|ashby|northwind/1')).toBeUndefined();
+  });
+
+  it('are told from the ones they’ve kept from another source', () => {
+    const file = fileOf([
+      job('1', { places: ['Ystad, Sweden'] }),
+      job('2', { title: 'Data Engineer', places: ['Ystad, Sweden'] }),
+    ]);
+    const mine = elsewhere('9');
+    const { jobs, elsewhere: known, kept: listed } = listedOnBoard([file], [mine]);
+    expect(jobs.map(({ sourceId }) => sourceId)).toEqual(['northwind/2']);
+    expect(known.map(({ sourceId }) => sourceId)).toEqual(['northwind/1']);
+    expect(listed).toEqual([mine]);
+  });
+
+  it('are apart from one they’ve kept where the two can’t be one, or there are two it could be', () => {
+    const file = fileOf([job('1', { places: ['Ystad, Sweden'] })]);
+    const others = Array.from({ length: 20 }, (_, n) => ({
+      ...{ source: `source ${String(n)}`, sourceId: '1' },
+      listing: 'https://example.com/jobs/1',
+    }));
+    const other: [string, Job[]][] = [
+      ['title', [elsewhere('9', { title: 'Software Engineer, Tides' })]],
+      ['company', [elsewhere('9', { company: 'Harbour Ferries' })]],
+      ['place', [elsewhere('9', { place: 'Haarlem' })]],
+      ['name on the same board', [elsewhere('northwind/9', { source: 'ashby' })]],
+      ['two kept', [elsewhere('9'), elsewhere('8')]],
+      ['no room for another', [elsewhere('9', { alsoOn: others })]],
+    ];
+    for (const [what, mine] of other) {
+      const { jobs, elsewhere: known } = listedOnBoard([file], mine);
+      expect([what, jobs.length, known.length]).toEqual([what, 1, 0]);
+    }
+    const two = fileOf([job('1', { places: ['Ystad'] }), job('2', { places: ['Ystad'] })]);
+    expect(listedOnBoard([two], [elsewhere('9')]).jobs).toHaveLength(2);
+    // With no company, there's nothing to know it by.
+    const nameless = fileOf([job('1')], { ...NORTHWIND, company: '' });
+    expect(listedOnBoard([nameless], [elsewhere('9', { company: '' })]).jobs).toHaveLength(1);
   });
 
   it('are told from the ones kept', () => {

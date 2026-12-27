@@ -107,6 +107,14 @@ describe('the ones listed beside the hosted files', () => {
     expect(names(besides(file, ['SE'], [others]))).toHaveLength(2);
   });
 
+  it('stay where they’ve kept them, wherever else they’re listed, in the places chosen', () => {
+    const file = at(KELPLINE, job(1), job(2));
+    const theirs = hosted('Kelpline Ports', job(1), job(2));
+    const kept = new Set(['startup-jobs|1', 'lever|2']);
+    expect(names(besides(file, ['SE'], [theirs], kept))).toEqual(['Software Engineer 1']);
+    expect(names(besides(file, ['NO'], [theirs], kept))).toEqual([]);
+  });
+
   it('are still there where their employer’s own is in another country', () => {
     const file = at(KELPLINE, job(1), job(2, { countries: [] }));
     const inCountry = (...countries: string[]) =>
