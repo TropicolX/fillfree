@@ -81,8 +81,12 @@ async function choose(
   if (locked(button) || locked(pressed)) return { done: false, why: 'locked' };
   if (!(pressed instanceof HTMLElement)) return { done: false, why: 'not-yet' };
   pressed.click();
-  // A button that says whether it's pressed has to say so: one that doesn't took no answer.
-  const says = ['aria-pressed', 'aria-checked'].find((each) => button.hasAttribute(each));
+  // A site's own button that says whether it's pressed has to say so: one that doesn't took no
+  // answer. The browser's own is chosen by the press, whatever a page wrote on it once.
+  const says =
+    button instanceof HTMLInputElement
+      ? undefined
+      : ['aria-pressed', 'aria-checked'].find((each) => button.hasAttribute(each));
   const took = says === undefined || (await comesToSay(button, says));
   return took ? { done: true, value: fitted.option.label } : { done: false, why: 'refused' };
 }

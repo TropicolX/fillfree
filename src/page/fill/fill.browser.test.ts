@@ -308,6 +308,23 @@ describe('answering a yes or no asked as two buttons', () => {
   });
 });
 
+describe('a question asked with the browser’s own radio buttons', () => {
+  it('is answered though a page wrote on them once that they aren’t chosen', async () => {
+    const root = page(`
+      <fieldset><legend>Will you need sponsorship?</legend>
+        <label><input type="radio" name="q" aria-checked="false">Yes</label>
+        <label><input type="radio" name="q" aria-checked="false">No</label></fieldset>`);
+    const { ids, field } = read(root);
+    const asked = field('Will you need sponsorship?');
+    const no = asked.options.find((each) => each.label === 'No');
+    if (no === undefined) throw new Error('no choice "No"');
+
+    const pressed = await fill(asked, { kind: 'option', option: no, sure: true }, ids);
+    expect(pressed).toEqual({ done: true, value: 'No' });
+    expect([...root.querySelectorAll('input')].map((each) => each.checked)).toEqual([false, true]);
+  });
+});
+
 describe('a question asked with a site’s own radio buttons', () => {
   /** A yes or no as Workable draws it: a press reaches the browser's own radio button or nothing. */
   function drawnAround({ deaf = false, says = 'aria-checked', disabled = '' } = {}) {
