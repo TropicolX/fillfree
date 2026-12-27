@@ -158,8 +158,16 @@ describe('a run on a form that takes jobs and schools one at a time', () => {
     });
 
     it('puts the profile’s job in over words that name none of them', async () => {
-      const misread = { Title: 'Harbour Pilot (Contract)', Company: 'Practice Studio' };
+      const misread = {
+        Title: 'Lighthouse Keeper',
+        Company: 'Kelpwick Lights',
+        Industry: 'Lighthouses',
+      };
       const { isIn, added } = await written(misread);
+      // The profile has no industry, so what the site wrote of another job is still there.
+      expect(added[0]?.check).toEqual(['Industry']);
+      // Nor is any of it the person's.
+      expect(added[0]?.held).toEqual([]);
       expect(isIn('Experience').toSorted()).toEqual([
         'Cook / Kelpline',
         'Deckhand / Ystad Ferries',

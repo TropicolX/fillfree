@@ -25,8 +25,9 @@ export interface AddedEntry {
   section: string;
   line: EntryLine;
   /**
-   * The parts the person should look at, by the form's words: one bent to fit, one refused, or one
-   * the profile has that the field can't take, as a list without their degree.
+   * The parts the person should look at, by the form's words: one bent to fit, one refused, one the
+   * profile has that the field can't take, as a list without their degree, or one the profile has
+   * nothing for that holds what the site read in the resume, of another job perhaps.
    */
   check: string[];
   /** What its fields held before the run came to it, by their IDs: it was open already. */
@@ -105,7 +106,8 @@ export async function addInTurn(
   const turn = async (kind: Entry['kind'], tried: Set<number>): Promise<boolean> => {
     const isOpen = (field: Field) => inTheOpenOne(field) && numberedOf(field)?.kind === kind;
     let fields = await page.read();
-    const held = fields.filter((field) => isOpen(field) && holdsValue(field));
+    // What the site wrote from the resume is no one's: `planned` takes it out.
+    const held = planned(fields).filter(({ field }) => isOpen(field) && holdsValue(field));
     if (!fields.some(isOpen)) {
       const adds = await page.adds().catch(() => []);
       const button = adds.find((each) => opensOne(each) && sectionKind(each.section) === kind);
@@ -129,6 +131,9 @@ export async function addInTurn(
     });
     const now = await page.read();
     const after = planned(now).filter(({ field }) => isOpen(field));
+    const holding = new Set(now.filter(holdsValue).map(({ id }) => id));
+    const inSitesWords = ({ by, field }: Step) =>
+      by !== 'code' && !holdsValue(field) && holding.has(field.id);
     const needsMore = waits(asItIs(now).filter(({ field }) => isOpen(field)));
     // Asked again before the press: they may have stopped it as the last part went in.
     const over = went.stopped || stopped();
@@ -151,10 +156,10 @@ export async function addInTurn(
         ...fills.filter(({ step, told }) => !step.fit.sure || told.other !== undefined),
         ...went.missed,
         ...after
-          .filter((step) => step.by === 'person' && step.why === 'no-fit')
+          .filter((step) => (step.by === 'person' && step.why === 'no-fit') || inSitesWords(step))
           .map((step) => ({ step })),
       ].map(({ step }) => step.field.label),
-      held: held.map(({ id, value }) => [id, String(value)]),
+      held: held.map(({ field: { id, value } }) => [id, String(value)]),
     };
     turns.added.push(added);
     await onAdded(added);
