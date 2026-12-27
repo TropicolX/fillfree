@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { newGradPage } from '../../boards/new-grad';
 import { MessageError } from '../../messaging/protocol';
 import type { Field } from '../../page/snapshot/fields';
 import type { OpenedFor } from '../opened-for';
@@ -541,7 +542,7 @@ describe('looking at the tab beside the panel', () => {
   it('asks for the site itself, beside a page “Apply” opened where fillfree isn’t allowed', async () => {
     const careers = 'https://careers.example/jobs/1/apply';
     const job = { title: 'Harbour Pilot', company: 'Practice Studio', address: careers };
-    const at = (url: string | undefined, notAllowed: string[]) => {
+    const at = (url: string | undefined, notAllowed: string[], opened = job) => {
       const counted: number[] = [];
       const look = lookBeside({
         tabs: {
@@ -556,7 +557,7 @@ describe('looking at the tab beside the panel', () => {
           return Promise.resolve(url);
         },
         toAsk: (address) => Promise.resolve(notAllowed.includes(address)),
-        opened: { of: () => Promise.resolve(job), forget: () => Promise.resolve() },
+        opened: { of: () => Promise.resolve(opened), forget: () => Promise.resolve() },
       });
       return look.then((beside) => ({ beside, counted }));
     };
@@ -575,6 +576,13 @@ describe('looking at the tab beside the panel', () => {
     });
     // The site it went to is allowed, so the tab is on another, which the browser doesn't name.
     expect(await at(undefined, [])).toEqual({ beside: { ...opened, hidden: true }, counted: [] });
+    // It went through the New Grad list's link, which only goes on: no form is ever on that site.
+    const listed = { ...job, address: newGradPage('4k2') };
+    expect(await at(undefined, [listed.address], listed)).toEqual({
+      beside: { ...opened, job: listed, hidden: true },
+      counted: [],
+    });
+    expect((await at(forms, [forms], listed)).beside).toMatchObject({ allow: forms });
 
     // Opened for no job, a page is asked about only once its form is counted.
     const none = lookBeside({

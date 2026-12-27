@@ -1,4 +1,5 @@
 import { findOnBoards } from '../boards/lookup';
+import { onlyGoesOn } from '../boards/new-grad';
 import { applicationOf, postingAt } from '../boards/posting';
 import { Application, LONGEST_WORDS, MOST_CHOICES, type Job, type Listing } from './job';
 
@@ -13,17 +14,12 @@ export function whereToApply(job: Job): string | undefined {
     const { posting, address } = job.application;
     return applicationOf(posting) ?? address;
   }
-  if (goesOn(job)) return job.listing;
+  // The New Grad list's own link goes on to the employer's page.
+  if (onlyGoesOn(job.listing)) return job.listing;
   const own = postingAt(job.listing);
   if (own?.job === undefined) return undefined;
   return applicationOf(own) ?? job.listing;
 }
-
-/**
- * Whether a job's listing is a link that goes on to its employer's page, as the New Grad list's
- * are: which site that is, and whether its form is there, isn't known until the person's gone.
- */
-export const goesOn = ({ source }: Pick<Job, 'source'>): boolean => source === 'new-grad';
 
 /** The boards whose terms ask that their jobs are applied to by their own link, by each's `id`. */
 const BY_THEIR_LINK: ReadonlySet<string> = new Set(['himalayas']);

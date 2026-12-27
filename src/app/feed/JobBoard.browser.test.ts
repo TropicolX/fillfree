@@ -699,6 +699,23 @@ describe('the job board on the Jobs page', () => {
     await expect.element(page.getByRole('button', { name: /queue/ })).not.toBeInTheDocument();
   });
 
+  it('shows the posting another source gave of one on the New Grad list, with its fit', async () => {
+    await settings.set('boardPlaces', ['US']);
+    employer = { board: 'new-grad', name: 'northwind', company: 'Northwind Freight' };
+    const { asks: _, ...alone } = job('1', { title: 'Software Engineer', countries: ['US'] });
+    await kept(2000, { US: [{ ...alone, job: '4k2' }] });
+    const { id: jobId } = await keepFirst();
+    await db.postings.put({ jobId, from: 'remote-ok|9', stamp: '0'.repeat(64), parts: PARTS });
+    show();
+    await open('Software Engineer');
+
+    await expect.element(page.getByText('Tidal modelling').first()).toBeVisible();
+    await expect.element(page.getByText(/gives only the title/)).not.toBeInTheDocument();
+    await expect
+      .element(page.getByText('Everything it asks for is in your profile.'))
+      .toBeVisible();
+  });
+
   it('says its fit while its posting is asked for, and asks again where it can’t be had', async () => {
     await settings.set('boardPlaces', ['SE']);
     await kept(2000, { SE: [job('1')] });

@@ -8,6 +8,13 @@
 /** The list itself, for whoever wants to see where a job is from. */
 export const NEW_GRAD_LIST = 'https://github.com/vanshb03/New-Grad-2027';
 
+const LINKS = 'https://go.vansh.nyc/';
+
 /** Where a job on it goes on to its employer's own page, by its name in the list's links. */
-export const newGradPage = (job: string): string =>
-  `https://go.vansh.nyc/${encodeURIComponent(job)}`;
+export const newGradPage = (job: string): string => `${LINKS}${encodeURIComponent(job)}`;
+
+/**
+ * Whether an address is one of the list's links, which only goes on to another: which site that is,
+ * and whether there's a form there, isn't known until the person's gone.
+ */
+export const onlyGoesOn = (address: string): boolean => address.startsWith(LINKS);
