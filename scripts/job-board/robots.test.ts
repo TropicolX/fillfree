@@ -99,6 +99,8 @@ describe('what else a robots.txt says', () => {
     const robots = `Sitemap: ${SITE}/a.xml
       User-agent: someone-else
       sitemap: /b.xml
+      Sitemap:
+      Sitemap: https://
       Disallow: /
       Sitemap: https://files.example/c.xml?for=northwind`;
     expect(rulesIn(robots, SITE).sitemaps).toEqual([

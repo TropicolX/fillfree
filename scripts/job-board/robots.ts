@@ -109,7 +109,7 @@ export function rulesIn(robots: string, site: string): Rules {
       return rules.find((rule) => isAbout(rule.path, path))?.allows ?? true;
     },
     sitemaps: linesOf(robots)
-      .filter(({ name, value }) => name === 'sitemap' && URL.canParse(value, site))
+      .filter(({ name, value }) => name === 'sitemap' && value !== '' && URL.canParse(value, site))
       .map(({ value }) => new URL(value, site).href),
     ...(gap !== undefined && { gap }),
   };
