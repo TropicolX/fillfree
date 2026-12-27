@@ -157,6 +157,17 @@ describe('a run on a form that takes jobs and schools one at a time', () => {
       expect(added[0]?.words).toBe('Deckhand, Ystad Ferries');
     });
 
+    it('puts the profile’s job in over words that name none of them', async () => {
+      const misread = { Title: 'Harbour Pilot (Contract)', Company: 'Practice Studio' };
+      const { isIn, added } = await written(misread);
+      expect(isIn('Experience').toSorted()).toEqual([
+        'Cook / Kelpline',
+        'Deckhand / Ystad Ferries',
+        'Harbour Pilot / Practice Studio',
+      ]);
+      expect(added.filter(({ kind }) => kind === 'job')).toHaveLength(3);
+    });
+
     it('says to look at a part left in the site’s words, as the profile’s don’t fit', async () => {
       const { added } = await written(
         { Title: 'Harbour Pilot', Company: 'Practice Studio Ltd' },

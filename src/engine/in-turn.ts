@@ -75,6 +75,7 @@ export async function addInTurn(
   {
     planned,
     asItIs,
+    naming,
     goThrough,
     onFilled,
     onAdded,
@@ -86,6 +87,8 @@ export async function addInTurn(
      * profile's to go in over them, and a part that holds either is filled.
      */
     asItIs: (fields: readonly Field[]) => Step[];
+    /** The form to tell its jobs and schools by, as `planned` does. */
+    naming: (fields: readonly Field[]) => readonly Field[];
     /** Fills these steps, telling `onFilled` of each. */
     goThrough: (
       steps: readonly Step[],
@@ -114,7 +117,7 @@ export async function addInTurn(
     }
     const steps = planned(fields).filter(({ field }) => isOpen(field));
     const [first] = steps;
-    const index = first && entriesOn(fields, profile).of(first.field)?.index;
+    const index = first && entriesOn(naming(fields), profile).of(first.field)?.index;
     const entry = (kind === 'job' ? profile.experience : profile.education)[index ?? -1];
     // None where the button brought nothing. One the profile doesn't have is the person's to finish,
     // and one this run has put in isn't put in again, should the form show it in other words.

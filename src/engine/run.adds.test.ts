@@ -148,6 +148,30 @@ describe('a run making room for the profile’s jobs and schools', () => {
     expect(dead.pressed).toEqual(['add-job', 'add-school']);
   });
 
+  it('fills a group the site misread from the resume with the profile’s job, whole', async () => {
+    const cv: Field = { ...field('cv', 'Resume'), kind: 'file', value: [] };
+    const group = 'Work Experience 1';
+    const parts = [
+      field('t1', 'Job Title', group),
+      field('c1', 'Company', group),
+      field('d1', 'Location', group),
+    ];
+    const { page, fields } = form([cv, ...parts], []);
+    const attach = () => {
+      cv.value = ['cv.pdf'];
+      for (const each of fields) {
+        if (each.id === 't1') each.value = 'Harbour Pilot (Contract)';
+        if (each.id === 'c1') each.value = 'Practice Studio';
+      }
+      return Promise.resolve({ done: true, value: 'cv.pdf' } as const);
+    };
+    const resume = { name: 'cv.pdf', type: 'application/pdf', data: 'AAAA' };
+
+    await runOn({ ...page, attach }, { ...answers, resume }, { wait: now });
+
+    expect(held(fields)).toMatchObject({ t1: 'Harbour Pilot', c1: 'Practice Studio' });
+  });
+
   it('presses each section’s “Add” once for each entry the form has no group for, then fills them', async () => {
     const { page, pressed, fields } = form([field('e1', 'Email')], ADDS);
 
