@@ -108,6 +108,7 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
     theirs: { applying: [], worked: [] },
     theirsLeaving: [],
     siteWrites: {},
+    sendsOff: 0,
     overs: [],
     emptied: [],
     stuck: [],
@@ -220,8 +221,11 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
     target.value = value;
     return Promise.resolve({ done: true, value });
   };
+  /** A file the site is sending off: the empty box it drew, and the reads until it shows in it. */
+  let sending: { box: Field; name: string; reads: number } | undefined;
   const page: FormPage = {
     read: () => {
+      if (sending !== undefined && (sending.reads -= 1) < 0) sending.box.value = [sending.name];
       if (readsSince !== undefined && (readsSince += 1) === 2) {
         for (const each of fields) each.value = world.siteWrites[each.id] ?? each.value;
       }
@@ -305,6 +309,11 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
       if (world.refuses.includes(id)) return Promise.resolve({ done: false, why: 'refused' });
       world.attached.push([id, file.name]);
       readsSince = 0;
+      if (world.sendsOff > 0) {
+        target.id = `${id}-next`;
+        sending = { box: target, name: file.name, reads: world.sendsOff };
+        return Promise.resolve({ done: true, value: file.name });
+      }
       // A file input holds its files' names.
       target.value = [file.name];
       return Promise.resolve({ done: true, value: file.name });

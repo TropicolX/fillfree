@@ -119,6 +119,11 @@ export interface World {
    * there from the second read after the attaching.
    */
   siteWrites: Record<string, string>;
+  /**
+   * How many reads a file the site sends off takes to show in the new empty box it draws at once;
+   * none, and it shows in the box it went in, at once.
+   */
+  sendsOff: number;
   /** Each wait the panel asked for, in milliseconds, and how to end the ones still on. */
   waited: number[];
   /** What the day's totals were given, each name with how many. */

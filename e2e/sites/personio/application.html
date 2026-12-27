@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Harbour Pilot | Jobs at Practice Studio</title>
+    <!--
+      A stand-in for an application page on an employer's own host at jobs.personio.com, written from
+      scratch for fillfree's tests. It has the real page's skeleton: a form in one fieldset, with no
+      word for the browser of what each field is for; a first and a last name in a group of their own;
+      each kind of file in a labelled group, its input unseen beside a button that says "Add file";
+      and a star no reader hears for what's required. The employer, the job, the words and the styles
+      are made up. Tests serve it under the real hostname; nothing reaches the real site.
+    -->
+    <style>
+      body {
+        max-width: 640px;
+        margin: 32px auto 120px;
+        padding: 0 16px;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+      }
+      fieldset {
+        margin: 0;
+        padding: 0;
+        border: 0;
+      }
+      .field {
+        margin: 16px 0;
+      }
+      label {
+        display: block;
+      }
+      input:not([type='file']),
+      button {
+        box-sizing: border-box;
+        min-height: 44px;
+        padding: 8px 12px;
+        border: 1px solid #55585e;
+        border-radius: 4px;
+        font: inherit;
+      }
+      [type='file'] {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="main-content">
+      <h1>Harbour Pilot</h1>
+      <form novalidate>
+        <fieldset>
+          <div class="field" role="group" aria-labelledby="name-group-label">
+            <div id="name-group-label">Name<span aria-hidden="true">*</span></div>
+            <label for="field-first_name">First</label>
+            <input
+              id="field-first_name"
+              name="first_name"
+              type="text"
+              maxlength="255"
+              placeholder="First"
+            />
+            <label for="field-last_name">Last</label>
+            <input
+              id="field-last_name"
+              name="last_name"
+              type="text"
+              maxlength="255"
+              placeholder="Last"
+            />
+          </div>
+          <div class="field">
+            <label for="field-email">Email<span aria-hidden="true">*</span></label>
+            <input
+              id="field-email"
+              name="email"
+              type="email"
+              maxlength="255"
+              placeholder="yourmail@domain.com"
+            />
+          </div>
+          <div class="field">
+            <label for="field-phone">Phone</label>
+            <input
+              id="field-phone"
+              name="phone"
+              type="text"
+              maxlength="255"
+              placeholder="+47 406 12 345"
+            />
+          </div>
+          <div class="field">
+            <label for="field-available_from">Available from</label>
+            <input
+              id="field-available_from"
+              name="available_from"
+              type="text"
+              maxlength="255"
+              placeholder="Available from"
+            />
+          </div>
+          <div class="field" role="group" aria-labelledby="doc-label-cv">
+            <div id="doc-label-cv">CV<span aria-hidden="true">*</span></div>
+            <div>
+              <button type="button">Add file</button>
+              <input
+                id="doc-input-cv"
+                name="documents.cv"
+                type="file"
+                multiple
+                accept=".pdf,.docx,.doc,.png,.jpg,.jpeg,.txt,.odt"
+                aria-label="Upload CV"
+              />
+            </div>
+          </div>
+          <div class="field" role="group" aria-labelledby="doc-label-other">
+            <div id="doc-label-other">Other (Optional)</div>
+            <div>
+              <button type="button">Add file</button>
+              <input
+                id="doc-input-other"
+                name="documents.other"
+                type="file"
+                multiple
+                accept=".pdf,.docx,.doc,.png,.jpg,.jpeg,.txt,.odt"
+                aria-label="Upload Other"
+              />
+            </div>
+          </div>
+        </fieldset>
+        <button type="submit">Submit Application</button>
+      </form>
+    </main>
+    <script>
+      window.practiceStudio = { submissions: 0, state: {} };
+      const form = document.querySelector('form');
+      form.addEventListener('input', ({ target }) => {
+        window.practiceStudio.state[target.name] =
+          target.type === 'file' ? (target.files[0]?.name ?? '') : target.value;
+      });
+      // Each file goes into the page's own list, and an empty input is drawn for the next.
+      form.addEventListener('change', ({ target }) => {
+        if (target.type !== 'file' || target.files.length === 0) return;
+        const row = document.createElement('div');
+        row.setAttribute('role', 'listitem');
+        row.append(document.createElement('span'), document.createElement('button'));
+        row.firstElementChild.textContent = target.files[0].name;
+        row.lastElementChild.type = 'button';
+        row.lastElementChild.textContent = '×';
+        row.lastElementChild.setAttribute('aria-label', `Remove ${target.files[0].name}`);
+        const list = document.createElement('div');
+        list.setAttribute('role', 'list');
+        list.append(row);
+        target.parentElement.prepend(list);
+        const next = target.cloneNode();
+        // A copy holds the files too.
+        next.value = '';
+        target.replaceWith(next);
+      });
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        window.practiceStudio.submissions += 1;
+      });
+    </script>
+  </body>
+</html>
