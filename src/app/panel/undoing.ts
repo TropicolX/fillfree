@@ -1,3 +1,4 @@
+import type { AddedEntry } from '../../engine/in-turn';
 import type { Step } from '../../engine/plan';
 import type { EmptyResult } from '../../page/fill/empty';
 import type { Desk } from './desk';
@@ -150,9 +151,11 @@ export const undoing = (desk: Desk, pace: () => number) =>
       // What it left in counts as filled in the form's lines, with what the agent's runs put in and
       // this undo didn't try: not what the person changed of either.
       const left = [...(found.stillIn ?? []).filter((id) => !tried.has(id)), ...holding];
-      const run = withStill(found.run, left.length, found.steps.length);
+      const wholeIn = (found.wholeIn ?? []).filter((each) => !tried.has(addedId(each)));
+      const still = { stillIn: left, wholeIn };
+      const run = withStill(found.run, still, found.steps.length);
       const emptiedOut = out.length - took.length;
-      return { ...found, run, stillIn: left, undone: stuck, emptied: emptiedOut, tookOut };
+      return { ...found, ...still, run, undone: stuck, emptied: emptiedOut, tookOut };
     };
     // Looked at afresh either way: by now, where nothing changed beside the panel meanwhile, with
     // what it did there from the first, or the rows would come in once without it and again with.
@@ -167,6 +170,7 @@ export interface RunPut {
   tabId: number;
   frame: string;
   put: readonly (readonly [id: string, was: string])[];
+  added?: readonly AddedEntry[];
 }
 
 /**
@@ -184,7 +188,7 @@ export const undoingRun = (desk: Desk, undo: (began?: () => void) => Promise<boo
     }
     const { put, added } = desk;
     desk.put = run.put.map(([id, was]) => [id, was]);
-    desk.added = [];
+    desk.added = [...(run.added ?? [])];
     const took = await undo(began);
     if (!took) Object.assign(desk, { put, added });
     return took;

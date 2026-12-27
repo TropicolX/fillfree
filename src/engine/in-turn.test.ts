@@ -63,6 +63,7 @@ describe('a run on a form that takes jobs and schools one at a time', () => {
       ],
       check: ['Start date', 'Company'],
       held: [],
+      fields: ['Title 2', 'Company 2', 'Industry 2', 'Start date 2'],
     });
     expect(added.slice(2).map(({ check }) => check)).toEqual([['Company'], ['School']]);
   });

@@ -1,4 +1,5 @@
 import { sectionKind } from '../../engine/entries';
+import type { AddedEntry } from '../../engine/in-turn';
 import type { Step } from '../../engine/plan';
 import { stepsLeft } from '../../engine/run';
 import { sameLine } from '../../page/sites/entries';
@@ -12,6 +13,16 @@ type Standing = Pick<
 >;
 
 const holds = (step: Step) => step.by === 'nobody' && step.why === 'filled';
+
+/** Whether a job or a school put in whole is still there, by its line beside the form's own "Add". */
+export const isStillIn = (
+  { kind, line }: Pick<AddedEntry, 'kind' | 'line'>,
+  adds: Desk['adds'],
+): boolean =>
+  adds.some(
+    ({ section, lines = [] }) =>
+      sectionKind(section) === kind && lines.some((each) => sameLine(each, line)),
+  );
 
 /**
  * What was done at the form the panel shows and still stands, for a look made again because a run
@@ -36,13 +47,7 @@ export function standing(
       (step) => step.field.id === field.id && step.field.label === field.label && holds(step),
     ),
   );
-  // A job or a school put in whole is still there by its line.
-  const stillIn = added.every(({ kind, line }) =>
-    found.adds.some(
-      ({ section, lines = [] }) =>
-        sectionKind(section) === kind && lines.some((each) => sameLine(each, line)),
-    ),
-  );
+  const stillIn = added.every((each) => isStillIn(each, found.adds));
   if (were.length + added.length === 0 || !still || !stillIn) return undefined;
   const { run, filled, unsure, aside, skipped, typed, undoable, changeable } = seen;
   const total = found.steps.length;

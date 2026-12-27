@@ -1,6 +1,7 @@
 import { leftoverFor, leftoverTyped } from '../companies/leftover';
 import { isNeverGuessed, isPrivate, type Topic } from '../engine/classify';
 import { fit, fitWords, holdsValue, isPlaceholder, plain, type Fit } from '../engine/fit';
+import { wholeFill, withEntry, type AddedEntry } from '../engine/in-turn';
 import { plan, type Answers, type Step } from '../engine/plan';
 import { runOn, type CodeFill, type CodeStep, type FormPage } from '../engine/run';
 import { monthsWith, yearsAsked, yearsWords } from '../engine/years';
@@ -131,6 +132,8 @@ export interface Driving {
 export interface Puts {
   address: string;
   put: [id: string, was: string][];
+  /** The jobs and schools put in whole, on a form that takes them one at a time. */
+  added: AddedEntry[];
   /** Told each time that changes, so the panel can show a field filled as it is. */
   changed?: () => void;
 }
@@ -138,6 +141,7 @@ export interface Puts {
 /** Nothing in the page is the runs' to take out any more: it moved on. */
 const startAfresh = (puts: Puts) => {
   puts.put = [];
+  puts.added = [];
   puts.changed?.();
 };
 
@@ -521,9 +525,7 @@ export function drivenPage({
       }
       return result;
     };
-    // Its run puts no whole job away yet, on a form that takes them one at a time: what goes into
-    // the one that's open is kept field by field, as all it fills is.
-    const { attach, putAway: _, ...page } = form;
+    const { attach, ...page } = form;
     return {
       ...at,
       form: {
@@ -722,11 +724,20 @@ export function drivenPage({
             wait,
             onAttached: ({ topic }) => told?.({ topic, from: 'file' }),
             onFilled: ({ topic, from }, _, other) => told?.({ topic, from, ...other }),
+            onAdded: (added) => {
+              if (puts !== undefined) {
+                puts.added = withEntry(puts.added, added, puts.put);
+                // Taken out as a whole, not by the fields it went in through.
+                puts.put = puts.put.filter(([id]) => !added.fields.includes(id));
+                puts.changed?.();
+              }
+              told?.(wholeFill(added));
+            },
           });
           const files = [run.attached, run.letter].filter(
             (each) => each !== undefined && 'name' in each,
           );
-          filled = run.filled.length + files.length;
+          filled = run.filled.length + files.length + (run.added?.length ?? 0);
           const chosen = await chosenAt(readAt);
           for (const { step, value } of run.filled) {
             chosen.set(questionOf(step.field), { value, came: cameFrom(step) });

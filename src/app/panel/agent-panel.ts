@@ -2,6 +2,7 @@ import type { Action, LeftEmpty } from '../../agent/action';
 import type { Puts } from '../../agent/driver';
 import type { Remembered } from '../../agent/loop';
 import { askAfresh } from '../../agent/their-part';
+import type { AddedEntry } from '../../engine/in-turn';
 import type { SiteName } from '../../report/report';
 import { agentRun, goalFor, type AgentServices, type AgentState } from './agent-run';
 import type { Rings } from './rings';
@@ -51,6 +52,8 @@ export interface PutIn {
   frame: string;
   address: string;
   put: readonly (readonly [id: string, was: string])[];
+  /** The jobs and schools put in whole, where there are any. */
+  added?: readonly AddedEntry[];
 }
 
 /** The agent's run, as the side panel holds it. */
@@ -156,7 +159,7 @@ export function agentPanel(
     last = applied;
     const memory = remembered.get(tabId) ?? { newWords: false };
     remembered.set(tabId, memory);
-    const put = puts.get(tabId) ?? { address: '', put: [] };
+    const put = puts.get(tabId) ?? { address: '', put: [], added: [] };
     puts.set(tabId, put);
     const mine = servicesFor(tabId, title, site, put);
     services = mine;
@@ -253,12 +256,14 @@ export function agentPanel(
       const frame = services?.frame?.();
       if (busy() || last === undefined || frame === undefined) return undefined;
       const kept = puts.get(last.tabId);
-      if (kept === undefined || kept.put.length === 0) return undefined;
-      return { tabId: last.tabId, frame, address: kept.address, put: [...kept.put] };
+      if (kept === undefined || kept.put.length + kept.added.length === 0) return undefined;
+      const { address, put, added } = kept;
+      const whole = added.length === 0 ? {} : { added: [...added] };
+      return { tabId: last.tabId, frame, address, put: [...put], ...whole };
     },
     tookOut: () => {
       const kept = last === undefined ? undefined : puts.get(last.tabId);
-      if (kept !== undefined) kept.put = [];
+      if (kept !== undefined) Object.assign(kept, { put: [], added: [] });
     },
   };
 }

@@ -87,13 +87,24 @@ export const triesList = (
 export const codeSteps = (steps: readonly Step[]): CodeStep[] => steps.filter(isCodeStep);
 
 /** A field code filled, as it's told: what it's about, and where its answer came from. */
-export interface CodeFill {
-  topic: Step['topic'];
-  /** "file" is one of the person's own files, attached. */
-  from: CodeStep['from'] | 'file';
-  /** The choice taken, in the list's words, where it doesn't have their school. */
-  other?: string;
-}
+export type CodeFill =
+  | {
+      topic: Step['topic'];
+      /** "file" is one of the person's own files, attached. */
+      from: CodeStep['from'] | 'file';
+      /** The choice taken, in the list's words, where it doesn't have their school. */
+      other?: string;
+    }
+  /**
+   * A whole job or school, put into a form that takes them one at a time: which, and its parts to
+   * look at, in the form's words. It's no field of the form now.
+   */
+  | {
+      topic: 'work-history' | 'education-history';
+      from: 'added';
+      words: string;
+      check: readonly string[];
+    };
 
 /** The choice taken for a school a list doesn't have ("Other"), where a fill took one. */
 const otherIn = (step: CodeStep, { value, other }: { value: string; other?: true }) =>

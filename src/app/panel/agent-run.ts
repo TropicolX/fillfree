@@ -197,8 +197,8 @@ export function agentRun(
     lines = [...lines, { id: `line-${String(made)}`, ...line, time }];
   };
 
-  /** A field code filled, into the group of the log's lines it belongs to. */
-  const filledByCode = ({ topic, from, other }: CodeFill) => {
+  /** What code filled, a field or a whole job, into the group of the log's lines it belongs to. */
+  const filledByCode = (fill: CodeFill) => {
     if (codes === undefined) {
       made += 1;
       // A turn that ended in a wait leaves its "Now" line, as nothing was done: over as fields go in.
@@ -206,7 +206,7 @@ export function agentRun(
       codes = { id: `line-${String(made)}`, over: lines, filled: [] };
     }
     const { id, over, filled: soFar } = codes;
-    soFar.push({ topic, from, at: now(), ...(other === undefined ? {} : { other }) });
+    soFar.push({ ...fill, at: now() });
     lines = [
       ...over,
       ...narrate(soFar, clockTime).map((entry) => ({ ...entry, id: `${id}-${entry.id}` })),
@@ -216,8 +216,10 @@ export function agentRun(
   /** A thing the run did, into the log and onto the page. */
   const heard = (event: RunEvent) => {
     if (event.is === 'code') {
-      filled += 1;
-      filledByCode(event);
+      const { is: _, ...fill } = event;
+      // One put in whole is no field of the form, as a fill's count has it.
+      if (fill.from !== 'added') filled += 1;
+      filledByCode(fill);
       set({ is: 'working', lines, planted });
       return;
     }

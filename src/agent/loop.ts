@@ -66,8 +66,9 @@ export interface AgentPage {
     assessments?: readonly Found[];
   }>;
   /**
-   * Code first: fills what the profile and the saved answers cover here, and says how many. A stop
-   * is heard between one field and the next. `told` hears of each as it goes in.
+   * Code first: fills what the profile and the saved answers cover here, and says how many, a job
+   * or a school it put in whole as one. A stop is heard between one field and the next. `told`
+   * hears of each as it goes in.
    */
   codeFirst(signal?: AbortSignal, told?: (fill: CodeFill) => void): Promise<number>;
   /**
@@ -512,14 +513,21 @@ export async function runAgent({
     if (shown.blocker !== undefined) {
       return { ending: { why: 'paused', pause: { why: shown.blocker } }, log };
     }
+    // Named to the model, as the page shows each put in whole as words now, not as fields.
+    const whole: string[] = [];
     const codeFilled = await page.codeFirst(signal, (fill) => {
+      if (fill.from === 'added') whole.push(JSON.stringify(shownAs(fill.words)));
       announce({ is: 'code', ...fill });
     });
     // Stopped between one field and the next: the run is over there, as they said, whatever else
     // the page would have stopped it for.
     if (stoppedBy(signal)) return { ending: { why: 'cancelled' }, log };
     if (codeFilled > 0) {
-      done.push(`fillfree filled ${String(codeFilled)} field${codeFilled === 1 ? '' : 's'} itself`);
+      const fields = codeFilled - whole.length;
+      if (fields > 0) {
+        done.push(`fillfree filled ${String(fields)} field${fields === 1 ? '' : 's'} itself`);
+      }
+      if (whole.length > 0) done.push(`fillfree added these itself, whole: ${whole.join(', ')}`);
       shown = await read();
       // Filling a form can bring a bot check up.
       if (shown.blocker !== undefined) {

@@ -8,7 +8,7 @@ import type { Profile } from '../profiles/profile';
 import { entriesOn, entriesToAdd, entryLine, numberedOf, sectionKind, type Entry } from './entries';
 import { holdsValue } from './fit';
 import type { Step } from './plan';
-import type { CodeStep, RunResult, RunWay } from './run';
+import type { CodeFill, CodeStep, RunResult, RunWay } from './run';
 
 /*
  * A form that takes the person's jobs and schools one at a time (page/sites/entries.ts): each is
@@ -34,7 +34,38 @@ export interface AddedEntry {
   check: string[];
   /** What its fields held before the run came to it, by their IDs: it was open already. */
   held: (readonly [id: string, value: string])[];
+  /** The fields it was filled through, by their IDs: gone from the form now that it's away. */
+  fields: string[];
 }
+
+/** One put in, as what code fills is told. */
+export const wholeFill = ({
+  kind,
+  words,
+  check,
+}: AddedEntry): Extract<CodeFill, { from: 'added' }> => ({
+  topic: kind === 'job' ? 'work-history' : 'education-history',
+  from: 'added',
+  words,
+  check,
+});
+
+/**
+ * Those put in, with one more, for an undo to take out. It's there once, though it may go in again:
+ * the person took it out on the page, and the next fill put it back. And one they had begun stays in
+ * at an undo, as what it held is theirs, unless what was put in before, `put`, is all of that.
+ */
+export const withEntry = (
+  added: readonly AddedEntry[],
+  next: AddedEntry,
+  put: readonly (readonly [id: string, was: string])[],
+): AddedEntry[] => {
+  const others = added.filter(({ kind, index }) => kind !== next.kind || index !== next.index);
+  const ours = next.held.every(([id, value]) =>
+    put.some(([each, was]) => each === id && was === value),
+  );
+  return ours ? [...others, next] : others;
+};
 
 /** What a run does with a form's jobs and schools, once the rest of it is filled. */
 interface Turns {
@@ -162,6 +193,7 @@ export async function addInTurn(
           .map((step) => ({ step })),
       ].map(({ step }) => step.field.label),
       held: held.map(({ field: { id, value } }) => [id, saidOf(value)]),
+      fields: steps.map(({ field }) => field.id),
     };
     turns.added.push(added);
     await onAdded(added);

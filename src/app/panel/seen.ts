@@ -43,6 +43,7 @@ import type { Hooks, SearchStep, SiteStep } from './HookTicks';
 import type { TapQuestion } from './TapCard';
 import type { OfferState } from './StoryOffer';
 import type { Typed } from './offering';
+import type { Whole } from './start';
 import type { Ways } from './how-you-work';
 
 /** The kinds of question a tap card asks. */
@@ -567,6 +568,11 @@ export type Seen =
        * every count of the form. Left out where there's nothing of either.
        */
       stillIn?: readonly string[];
+      /**
+       * The same of the jobs and schools the agent's runs put in whole, on a form that takes them one
+       * at a time, by their places in the profile: counted beside the fields, as a fill's are.
+       */
+      wholeIn?: readonly Whole[];
       /**
        * The question that gets the story card (SPEC 4.14), by its field's ID and in the form's
        * words, with what the card offers: its sparks and where it could have happened. Once the

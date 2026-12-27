@@ -3,6 +3,7 @@ import greenhouse from '../../e2e/sites/greenhouse/application.html?raw';
 import lever from '../../e2e/sites/lever/application.html?raw';
 import { scriptedProvider, type ScriptStep } from '../ai/scripted-provider';
 import { formIn } from '../app/panel/beside';
+import { formInTurn, IN_TURN } from '../engine/in-turn-form';
 import type { Answers } from '../engine/plan';
 import type { CodeFill } from '../engine/run';
 import { createListener, type Transport } from '../messaging/protocol';
@@ -2105,6 +2106,9 @@ describe('what the agent’s runs put into the page, for an undo', () => {
   const RESUME = { name: 'linnea-haverkamp.pdf', type: 'application/pdf', data: 'JVBERgD/gAo=' };
   const WHY = 'What draws you to working on the water?';
 
+  /** The record as a tab's first run is given it. */
+  const none = (): Puts => ({ address: '', put: [], added: [] });
+
   /** The Lever stand-in, driven with a record of what goes in, from a form found at `locate`. */
   function keeping(puts: Puts, locate: () => Promise<Where>, answers: Answers = PERSON) {
     return drivenPage({ locate, answers, puts, wait: now });
@@ -2112,7 +2116,7 @@ describe('what the agent’s runs put into the page, for an undo', () => {
 
   it('keeps each fill and file that goes in, in order, at the page’s address', async () => {
     show(lever);
-    const puts: Puts = { address: '', put: [] };
+    const puts = none();
     const where = lineTo(FRAME);
     const driver = keeping(puts, () => Promise.resolve(where), { ...PERSON, resume: RESUME });
     const { address, elements } = await driver.read();
@@ -2132,7 +2136,82 @@ describe('what the agent’s runs put into the page, for an undo', () => {
         [idOf('When could you start?'), 'In two weeks'],
         [why, 'I grew up working the ferries.'],
       ],
+      added: [],
     });
+  });
+
+  it('puts in every job and school on a form that takes them one at a time, each kept and told whole', async () => {
+    show(lever);
+    const form = formInTurn();
+    const puts = none();
+    const where = { ...lineTo(FRAME), form: form.page };
+    const driver = keeping(puts, () => Promise.resolve(where), IN_TURN);
+    await driver.read();
+    const told: CodeFill[] = [];
+
+    // The email, three jobs and a school.
+    expect(await driver.codeFirst(undefined, (fill) => told.push(fill))).toBe(5);
+
+    expect(form.isIn('Experience')).toEqual([
+      'Harbour Pilot / Practice Studio',
+      'Deckhand / Ystad Ferries',
+      'Cook / Kelpline',
+    ]);
+    expect(told).toEqual([
+      { topic: 'email', from: 'profile' },
+      { topic: 'work-history', from: 'added', words: 'Cook, Kelpline', check: [] },
+      {
+        topic: 'work-history',
+        from: 'added',
+        words: 'Deckhand, Ystad Ferries',
+        check: ['Start date'],
+      },
+      { topic: 'work-history', from: 'added', words: 'Harbour Pilot, Practice Studio', check: [] },
+      {
+        topic: 'education-history',
+        from: 'added',
+        words: 'Example Maritime Academy',
+        check: [],
+      },
+    ]);
+    // Each taken out whole, not by the fields it went in through, which are gone with it.
+    expect(puts.put).toEqual([['email', 'linnea.h@example.com']]);
+    expect(puts.added.map(({ words }) => words)).toEqual([
+      'Cook, Kelpline',
+      'Deckhand, Ystad Ferries',
+      'Harbour Pilot, Practice Studio',
+      'Example Maritime Academy',
+    ]);
+    // With all of them in, the next turn's fill does nothing more.
+    expect(await driver.codeFirst()).toBe(0);
+  });
+
+  it('keeps one the person had begun as theirs, and one a turn before began as its own', async () => {
+    show(lever);
+    const form = formInTurn({ needs: ['Title', 'Industry'] });
+    const puts = none();
+    const where = { ...lineTo(FRAME), form: form.page };
+    const driver = keeping(puts, () => Promise.resolve(where), IN_TURN);
+    await driver.read();
+    const industry = () => {
+      const [, , each] = form.opened.Experience ?? [];
+      if (each !== undefined) each.value = 'Shipping';
+    };
+    form.open('Experience', { Title: 'Cook' });
+    industry();
+    await driver.codeFirst();
+    // The cook's is in, and the deckhand's is left open for its industry.
+    expect(form.isIn('Experience')).toEqual(['Cook / Kelpline']);
+    expect(puts.added.map(({ words }) => words)).toEqual(['Example Maritime Academy']);
+
+    industry();
+    puts.put.push([form.opened.Experience?.[2]?.id ?? '', 'Shipping']);
+    await driver.codeFirst();
+
+    expect(puts.added.map(({ words }) => words)).toEqual([
+      'Example Maritime Academy',
+      'Deckhand, Ystad Ferries',
+    ]);
   });
 
   /** The stand-in, driven at a watched run's pace with a record of what goes in, and its waits. */
@@ -2155,7 +2234,7 @@ describe('what the agent’s runs put into the page, for an undo', () => {
 
   it('says so as the record starts on a page, and as each goes in, code’s at the run’s pace', async () => {
     const told: number[] = [];
-    const puts: Puts = { address: '', put: [], changed: () => told.push(puts.put.length) };
+    const puts: Puts = { ...none(), changed: () => told.push(puts.put.length) };
     const { driver, paced } = watched(puts);
 
     await driver.read();
@@ -2168,7 +2247,7 @@ describe('what the agent’s runs put into the page, for an undo', () => {
   it('says what each field code fills is about, and where its answer came from', async () => {
     show(lever);
     const where = lineTo(FRAME);
-    const driver = keeping({ address: '', put: [] }, () => Promise.resolve(where), {
+    const driver = keeping(none(), () => Promise.resolve(where), {
       ...PERSON,
       resume: RESUME,
     });
@@ -2186,7 +2265,7 @@ describe('what the agent’s runs put into the page, for an undo', () => {
 
   it('stops what code fills between one field and the next', async () => {
     const stop = new AbortController();
-    const puts: Puts = { address: '', put: [] };
+    const puts = none();
     const { driver } = watched(puts);
     await driver.read();
     puts.changed = () => {
@@ -2200,22 +2279,20 @@ describe('what the agent’s runs put into the page, for an undo', () => {
   it('adds to what a run before put in on the page, and starts afresh on another', async () => {
     show(lever);
     const where = lineTo(FRAME);
-    const { address } = await keeping({ address: '', put: [] }, () =>
-      Promise.resolve(where),
-    ).read();
+    const { address } = await keeping(none(), () => Promise.resolve(where)).read();
     const before: [string, string][] = [['e90', 'Kept from the run before']];
 
-    const same: Puts = { address, put: [...before] };
+    const same: Puts = { ...none(), address, put: [...before] };
     const driver = keeping(same, () => Promise.resolve(where));
     const why = (await driver.read()).elements.find(({ label }) => label.includes(WHY))?.id ?? '';
     await driver.fill(why, 'I grew up working the ferries.');
     expect(same.put).toEqual([...before, [why, 'I grew up working the ferries.']]);
 
     // A page at another address has IDs of its own: the run before's are no undo here.
-    const other: Puts = { address: 'https://jobs.lever.co/practice-studio/other/apply', put: [] };
+    const other = { ...none(), address: 'https://jobs.lever.co/practice-studio/other/apply' };
     other.put.push(...before);
     await keeping(other, () => Promise.resolve(where)).read();
-    expect(other).toEqual({ address, put: [] });
+    expect(other).toEqual({ ...none(), address });
   });
 
   it('starts afresh once the page moves on, as each page’s IDs are its own', async () => {
@@ -2223,7 +2300,7 @@ describe('what the agent’s runs put into the page, for an undo', () => {
     let moved = false;
     const first = lineTo('frame-first', () => moved);
     const second = lineTo('frame-second');
-    const puts: Puts = { address: '', put: [] };
+    const puts = none();
     const driver = keeping(puts, () => Promise.resolve(moved ? second : first));
     const { elements } = await driver.read();
     const idOf = (words: string) => elements.find(({ label }) => label === words)?.id ?? '';
