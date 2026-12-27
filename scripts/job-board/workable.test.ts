@@ -317,7 +317,7 @@ describe('workableFeed', () => {
       });
       return Promise.resolve(new Response(body));
     };
-    await expect(workableFeed(cut)).rejects.toThrow('terminated');
+    await expect(workableFeed(cut)).rejects.toThrow('terminated after 0 MB in 0 s');
     expect(readdirSync(folder)).toEqual([]);
   });
 });

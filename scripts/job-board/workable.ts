@@ -1,5 +1,5 @@
 import { createReadStream, createWriteStream } from 'node:fs';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
@@ -52,6 +52,7 @@ async function* readOnce(folder: string, file: string): AsyncGenerator<string> {
  * here. It's cut off after about a minute, and it takes longer than that to work out its jobs.
  */
 export async function workableFeed(send: typeof fetch = fetch): Promise<AsyncIterable<string>> {
+  const began = Date.now();
   const answer = await send(FEED, {
     headers: { 'accept-encoding': 'gzip', 'user-agent': ASKED_BY },
     signal: AbortSignal.timeout(LONGEST),
@@ -62,8 +63,12 @@ export async function workableFeed(send: typeof fetch = fetch): Promise<AsyncIte
   try {
     await pipeline(answer.body, createWriteStream(file));
   } catch (error) {
+    const why = error instanceof Error ? error.message : 'unknown';
+    const seconds = Math.round((Date.now() - began) / 1000);
+    const { size } = await stat(file);
     await rm(folder, { recursive: true });
-    throw error;
+    const far = `${String(Math.round(size / 1e6))} MB in ${String(seconds)} s`;
+    throw new Error(`${why} after ${far}`, { cause: error });
   }
   return readOnce(folder, file);
 }
