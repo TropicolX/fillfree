@@ -116,6 +116,40 @@ describe('a posting in a page’s data', () => {
     expect(posting?.facts.workplace).toBe('remote');
   });
 
+  it.each([
+    ['Haarlem', 'North Holland', 'NL', 'Haarlem, North Holland, Netherlands'],
+    // As a list, one or more.
+    [['Pellworth'], ['Kent', 'Surrey'], ['GB'], 'Pellworth, Kent, Surrey, United Kingdom'],
+    // The same thing said twice, in any spelling of it.
+    ['Föhrhafen, Germany', 'Fohrhafen', 'Germany', 'Föhrhafen, Germany'],
+    ['Pellworth, USA', 'pellworth', 'US', 'Pellworth, United States'],
+    ['Singapore', '', 'Singapore', 'Singapore'],
+    ['Pellworth', 'Kelp County,SE', 'Sweden', 'Pellworth, Kelp County, Sweden'],
+    ['Pellworth', 'CA', 'US', 'Pellworth, CA, United States'],
+    ['Pellworth', 'England', 'GB', 'Pellworth, England, United Kingdom'],
+    // Nothing said.
+    ['Kelpwick', 'UN SPECIFIED', 'EGYPT', 'Kelpwick, Egypt'],
+    [',,', '-', 'CA', 'Canada'],
+    ['Kelpwick,', '10117', '', 'Kelpwick'],
+    ['N/A', '', '', 'Head office'],
+    // Written in capitals.
+    ['CITY OF PELLWORTH', 'KENT', 'UK', 'City of Pellworth, Kent, United Kingdom'],
+    ['SAINT-KELPWICK 2E', 'L’ÎLE', 'FRANCE', 'Saint-Kelpwick 2e, L’île, France'],
+    ['İNKUM', '', 'Turkey', 'İnkum, Turkey'],
+    ['NEW KELPWICK TX', 'NSW', '', 'New Kelpwick TX, NSW'],
+    ['KELPWICK', 'DE-BY', 'DEU', 'Kelpwick, DE-BY, Germany'],
+    ['KP1 2AB', 'EMEA', '', 'KP1 2AB, EMEA'],
+    ['1012 KELPWICK', 'Non spécifié', '', '1012 Kelpwick'],
+    ['THE HOOK', 'KELP UPON', '', 'The Hook, Kelp Upon'],
+    ['McKelpwick, near Leith', '', '', 'McKelpwick, near Leith'],
+  ])('writes a place in %j, %j, %j as “%s”', (locality, region, country, said) => {
+    const jobLocation = {
+      name: 'Head office',
+      address: { addressLocality: locality, addressRegion: region, addressCountry: country },
+    };
+    expect(postingIn([script({ ...POSTING, jobLocation })])?.place).toBe(said);
+  });
+
   it('names five places at most, counting the rest', () => {
     const towns = ['Rotterdam', 'Antwerp', 'Hamburg', 'Gdańsk', 'Bilbao', 'Genoa', 'Piraeus'];
     const data = {

@@ -1,3 +1,4 @@
+import { countryCodeOf } from '../../bank/standing';
 import { countryOfState } from '../../bank/states';
 import { factsOf, momentOf, payOf, type Facts } from '../../jobs/facts';
 
@@ -74,9 +75,26 @@ function wordsOf(value: unknown): string {
 const nameOf = (value: unknown): string =>
   isNode(value) ? wordsOf(value['name']) : wordsOf(value);
 
-/** A country as an address gives it: its name, or a two-letter code read as its name in English. */
+/** The three-letter codes that addresses give countries by, each with its two-letter one. */
+const LONG_CODES = new Map(
+  [
+    'ARE AE,ARG AR,AUS AU,AUT AT,BEL BE,BGR BG,BRA BR,CAN CA,CHE CH,CHL CL,CHN CN,COL CO,CZE CZ',
+    'DEU DE,DNK DK,EGY EG,ESP ES,EST EE,FIN FI,FRA FR,GBR GB,GRC GR,HRV HR,HUN HU,IDN ID,IND IN',
+    'IRL IE,ISR IL,ITA IT,JPN JP,KOR KR,LTU LT,LUX LU,LVA LV,MAR MA,MEX MX,MYS MY,NLD NL,NOR NO',
+    'NZL NZ,PHL PH,POL PL,PRT PT,ROU RO,SAU SA,SGP SG,SRB RS,SVK SK,SVN SI,SWE SE,THA TH,TUN TN',
+    'TUR TR,UKR UA,USA US,VNM VN,ZAF ZA',
+  ].flatMap((some) => some.split(',').map((pair) => [pair.slice(0, 3), pair.slice(4)] as const)),
+);
+
+/** A country as an address has it: a name, or a two-letter code. The first, where it's a list. */
+function countryIn(value: unknown): string {
+  const said = nameOf(listOf(value)[0]);
+  return LONG_CODES.get(said) ?? said;
+}
+
+/** A country's name, from how an address has it: a code is read as its name in English. */
 function countryOf(value: unknown): string {
-  const said = nameOf(value);
+  const said = countryIn(value);
   if (!/^[a-z]{2}$/i.test(said)) return said;
   try {
     return new Intl.DisplayNames(['en'], { type: 'region' }).of(said.toUpperCase()) ?? said;
@@ -85,24 +103,75 @@ function countryOf(value: unknown): string {
   }
 }
 
+/** What some systems put where an address has nothing to say, in the languages seen. */
+const UNSAID = new Set([
+  'un specified',
+  'unspecified',
+  'not specified',
+  'non spécifié',
+  'nie specyficzny',
+  'n/a',
+  'null',
+  'undefined',
+]);
+
+/** The parts of a town or a region as an address has it: "Leith, Scotland" is two. */
+const partsOf = (value: unknown): string[] =>
+  listOf(value)
+    .flatMap((each) => wordsOf(each).split(','))
+    .map((part) => part.trim())
+    .filter((part) => /\p{L}/u.test(part) && !UNSAID.has(part.toLowerCase()));
+
+/**
+ * What's in capitals wherever it's written: a state's or a country's code ("NSW", "DE-BY"), a part
+ * of the world, a postcode ("1012 AB").
+ */
+const IN_CAPITALS =
+  /^(?:\p{Lu}{1,3}(?:-[\p{Lu}\d]{1,3})?|APAC|EMEA|LATAM|DACH|CABA|CDMX|PACA|(?=.*\d)(?!.*\p{L}{5}).*)$/u;
+/** Words in the middle of a town's name that never are: "City of London". */
+const JOINING = /(?<= )(?:Am|An|And|De|Der|Of|Sur|The|Upon)(?= )/g;
+/**
+ * A name all in capitals, as it's otherwise written: "NEW YORK" is "New York". Two letters at the
+ * end are a state's code ("AUSTIN TX").
+ */
+const uncapped = (name: string): string =>
+  IN_CAPITALS.test(name) || name !== name.toUpperCase()
+    ? name
+    : name
+        .toLowerCase()
+        .replace(/(?<![\p{L}\p{M}\p{N}'’])\p{L}/gu, (letter) => letter.toUpperCase())
+        .replace(JOINING, (word) => word.toLowerCase())
+        .replace(/ \p{L}{2}$/u, (code) => code.toUpperCase())
+        .normalize('NFC');
+
+/** The countries of the United Kingdom, which say more than its own name does. */
+const IN_THE_UK = /^(?:england|scotland|wales|northern ireland)$/i;
+/** A name to tell whether two are the same: "Föhr" is "Fohr", and "USA" the "United States". */
+const plain = (name: string): string =>
+  (IN_THE_UK.test(name) ? undefined : countryCodeOf(name)) ??
+  name.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
+
 /** A place as a `Place` gives it: its town, region and country, each once, else its name. */
 function placeOf(value: unknown): string {
   if (!isNode(value)) return wordsOf(value);
   const address = value['address'];
   if (!isNode(address)) return wordsOf(address) || nameOf(value);
-  const parts = [
-    wordsOf(address['addressLocality']),
-    wordsOf(address['addressRegion']),
-    countryOf(address['addressCountry']),
-  ].filter((part, at, all) => part !== '' && all.indexOf(part) === at);
-  return parts.length > 0 ? parts.join(', ') : nameOf(value);
+  const country = uncapped(countryOf(address['addressCountry']));
+  const parts = [...partsOf(address['addressLocality']), ...partsOf(address['addressRegion'])]
+    .map(uncapped)
+    // Nor its country's name or code again: "Blekinge County,SE" in Sweden.
+    .filter((part) => ![plain(part), part.toUpperCase()].includes(plain(country)));
+  const all = [...parts, ...(country === '' ? [] : [country])];
+  const keys = all.map(plain);
+  const each = all.filter((_, at) => keys.indexOf(keys[at] ?? '') === at);
+  return each.length > 0 ? each.join(', ') : nameOf(value);
 }
 
 /** The places a posting names, each once. */
 function placesIn(posting: Node): PostingData['places'] {
   const places = listOf(posting['jobLocation']).map((place) => {
     const address = isNode(place) && isNode(place['address']) ? place['address'] : {};
-    return { words: placeOf(place), country: nameOf(address['addressCountry']) };
+    return { words: placeOf(place), country: countryIn(address['addressCountry']) };
   });
   return [
     ...new Map(places.filter(({ words }) => words !== '').map((one) => [one.words, one])).values(),
