@@ -1,3 +1,4 @@
+import { countryOfState } from '../../bank/states';
 import { factsOf, momentOf, payOf, type Facts } from '../../jobs/facts';
 
 /*
@@ -108,13 +109,23 @@ function placesIn(posting: Node): PostingData['places'] {
   ];
 }
 
+/**
+ * The country a state is in, by its name or its code alone, as it's known to be one here: "CA" is
+ * California, and "Georgia", a country's name too, is left to whoever reads the words.
+ */
+const countryOfItsState = (state: string): string =>
+  countryOfState(state, '+1') ?? countryOfState(state, '+61') ?? '';
+
 /** Where a remote job may be done from, where its posting says: a country, unless it says a state. */
 function fromIn(posting: Node): PostingData['from'] {
   if (!remote(posting)) return [];
   return listOf(posting['applicantLocationRequirements'])
     .map((place) =>
       isNode(place) && place['@type'] !== undefined && !isA(place, 'Country')
-        ? { words: nameOf(place), country: '' }
+        ? {
+            words: nameOf(place),
+            country: isA(place, 'State') ? countryOfItsState(nameOf(place)) : '',
+          }
         : { words: countryOf(place), country: nameOf(place) },
     )
     .filter(({ words }) => words !== '');

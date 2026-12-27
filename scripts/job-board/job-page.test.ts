@@ -112,10 +112,19 @@ describe('the job on a page of an employer’s own site', () => {
       const posting = { ...POSTING, jobLocationType: 'TELECOMMUTE', applicantLocationRequirements };
       return jobOnPage(pageOf(posting))?.listed;
     };
-    for (const listed of [from('Georgia'), from('CA', 'CO')]) {
-      expect(listed?.countries).toBeUndefined();
-      expect(whereIn(listed?.places?.[0] ?? '').countries).toEqual(['US']);
-    }
+    expect(from('CA', 'CO')).toMatchObject({ places: ['Remote (CA, CO)'], countries: ['US'] });
+    // A code alone says nothing to whoever reads the words, as it could be a country's.
+    expect(from('TX')?.countries).toEqual(['US']);
+    expect(from('IN')?.countries).toEqual(['US']);
+    expect(from('Ontario')?.countries).toEqual(['CA']);
+    expect(from('NSW')?.countries).toEqual(['AU']);
+    // A name that could be a country's is left to them.
+    expect(from('Georgia')?.countries).toBeUndefined();
+    expect(whereIn(from('Georgia')?.places?.[0] ?? '').countries).toEqual(['US']);
+    const town = { ...POSTING, jobLocationType: 'TELECOMMUTE' };
+    const city = { '@type': 'City', name: 'IN' };
+    const inTown = jobOnPage(pageOf({ ...town, applicantLocationRequirements: city }))?.listed;
+    expect(inTown?.countries).toBeUndefined();
   });
 
   it('gives a posting in plain words a paragraph a line', () => {
