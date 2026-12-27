@@ -12,7 +12,11 @@ describe('the pages that look like software jobs', () => {
     'jobs/7731-backend-developer.html',
     'job/Haarlem-Data-Engineer-NH-2011/88123/',
     'our-jobs/Senior_Software+Engineer',
-    'stellen/softwareentwickler-m-w-d',
+    // A code in more pieces than the title, and a place with more words.
+    'jobs/senior-backend-engineer/3f2b1c9a-1234-4abc-9def-0123456789ab',
+    'job/Harbourside-NH-Netherlands/Software-Engineer_R1/apply',
+    'job/Senior-Software-Engineer/Harbour-Side/',
+    'stellen/softwareentwickler',
     'offres/d%C3%A9veloppeur-web',
     'backend-developer?gh_jid=12',
   ])('are told by their addresses: %s', (name) => {
@@ -42,10 +46,28 @@ describe('the pages that look like software jobs', () => {
     ).toEqual(['us/en/job/R7/Software-Engineer', 'de/de/job/R8/Backend-Developer']);
   });
 
-  it('come in the language they’re known in already', () => {
-    const versions = ['us/en/job/R7/Software-Engineer', 'de/de/job/R7/Software-Engineer'];
-    expect(among(versions, ['de/de/job/R7/Software-Engineer'])).toEqual([
-      'de/de/job/R7/Software-Engineer',
+  it('come in the language they’re known in already, whatever another job’s title', () => {
+    const known = 'de/de/job/R7/Software-Engineer';
+    const other = 'us/en/job/R9/Software-Engineer';
+    expect(among(['us/en/job/R7/Software-Engineer', known, other], [known])).toEqual([
+      known,
+      other,
+    ]);
+  });
+
+  it('come in one language where that’s said after the site’s jobs or careers', () => {
+    expect(
+      among([
+        'careers/de/job/R7/Software-Engineer',
+        'careers/en/job/R7/Software-Engineer',
+        // A folder further in isn't a language's.
+        'jobs/ai/1/Data-Engineer',
+        'jobs/1/ai/Data-Engineer',
+      ]),
+    ).toEqual([
+      'careers/en/job/R7/Software-Engineer',
+      'jobs/ai/1/Data-Engineer',
+      'jobs/1/ai/Data-Engineer',
     ]);
   });
 
@@ -54,7 +76,7 @@ describe('the pages that look like software jobs', () => {
       among([
         'global/en/job/R7EN/Software-Engineer',
         'global/en/job/R9EN/Software-Engineer',
-        'cn/zh/job/R7/software-engineer',
+        'cn/zh/job/software-engineer_R7',
         'cn/zh/job/R8/Data-Engineer',
         'job/R10/Software-Engineer',
       ]),
