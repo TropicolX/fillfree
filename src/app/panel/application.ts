@@ -6,7 +6,7 @@ import { trackOf } from '../../questions/best-fit';
 import { namedOn } from '../../writing/people';
 import { jobsOf } from '../../writing/tense';
 import { plan, type Answers, type Step } from '../../engine/plan';
-import { runOn, stepsLeft } from '../../engine/run';
+import { runOn } from '../../engine/run';
 import { answering, withKnown } from './answering';
 import type { Desk } from './desk';
 import type { Field, FieldOption } from '../../page/snapshot/fields';
@@ -33,7 +33,7 @@ import { oneTapping } from './one-tap';
 import { fromResume } from '../../writing/from-resume';
 import { fromTaps } from '../../writing/from-taps';
 import { standing } from './standing';
-import { done, filledOf, startOf, withFill, withStill } from './start';
+import { done, filledOf, filledRun, startOf, withFill, withStill } from './start';
 import { noting } from './noting';
 import { tapping } from './tapping';
 import { telling } from './telling';
@@ -206,7 +206,6 @@ export function createApplication({
     alone,
     lookNow: (shown) => lookNow(shown === undefined ? {} : { shown }),
     held: undefined,
-    total: 0,
     began: false,
     known: new Map(),
     put: [],
@@ -555,7 +554,6 @@ export function createApplication({
       }
       desk.held = read;
       desk.adds = beside.adds ?? [];
-      desk.total = steps.length;
       const writing = {
         profileId: read.profile?.id ?? null,
         ...(read.profile === undefined
@@ -783,16 +781,13 @@ export function createApplication({
           show(filling);
         },
       });
-      const filled = filledOf(filling.filled, filling);
       // Counted against the form as the run left it, as an answer on a card is: the page may
       // ask more than when the panel looked, as a form's own "Add" makes it.
-      desk.total = result.after.length;
-      const { total } = desk;
-      const yours = stepsLeft(result.after).length;
-      void totals?.count(`fields filled: ${site}`, filled - earlier);
+      const run = filledRun(filling.filled, filling, result.after);
+      void totals?.count(`fields filled: ${site}`, run.filled - earlier);
       if (!result.stopped) {
         void totals?.count(`fills finished: ${site}`);
-        void totals?.count(`fields left: ${site}`, yours);
+        void totals?.count(`fields left: ${site}`, run.yours);
       }
       show({
         ...filling,
@@ -800,9 +795,7 @@ export function createApplication({
         undone: null,
         steps: result.after,
         proposed: proposedOf(result.after, answers, desk.adds),
-        run: result.stopped
-          ? { state: 'stopped', filled, total }
-          : { state: 'filled', filled, total, yours },
+        run: result.stopped ? { state: 'stopped', filled: run.filled, total: run.total } : run,
       });
       await noteKeptFills(desk.records, filling, keptIn, planned);
     }).finally(() => {

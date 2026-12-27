@@ -6,7 +6,7 @@ import { withKnown } from './answering';
 import { dealsCards } from './cards';
 import type { Desk } from './desk';
 import { askedBy } from './run-words';
-import { filledOf } from './start';
+import { filledRun } from './start';
 
 /** The kinds of field answered with a tick: a box, a switch, or a group of boxes. */
 const TICKED = new Set(['checkbox', 'switch', 'checkboxes']);
@@ -37,8 +37,6 @@ export function ticking(desk: Desk, settle: (had: readonly Step[]) => Promise<vo
     const stands = await desk.alone(async () => {
       const result = await press(id, boxes);
       const steps = plan(withKnown(desk, await form.read()), answers);
-      const total = steps.length;
-      desk.total = total;
       const took = result.done && !stepsLeft(steps).some((each) => each.field.id === id);
       if (result.done && took) desk.answered = [...desk.answered, { step, was: result.value }];
       const told: Filled = {
@@ -56,12 +54,7 @@ export function ticking(desk: Desk, settle: (had: readonly Step[]) => Promise<vo
         changeable: desk.answered.length > 0,
         aside: took ? asked.aside : [...asked.aside, id],
         said: took ? null : { id, what: 'refused' },
-        run: {
-          state: 'filled',
-          filled: filledOf(filled, asked),
-          total,
-          yours: stepsLeft(steps).length,
-        },
+        run: filledRun(filled, asked, steps),
       });
     });
     if (stands) await settle(asked.steps);
@@ -85,8 +78,6 @@ export function ticking(desk: Desk, settle: (had: readonly Step[]) => Promise<vo
     const stands = await desk.alone(async () => {
       await empty(id, back.was);
       const steps = plan(withKnown(desk, await form.read()), answers);
-      const total = steps.length;
-      desk.total = total;
       // Asked again, however it came to be: unticked just now, or by the person on the page.
       const out = stepsLeft(steps).some((each) => each.field.id === id);
       if (out) desk.answered = desk.answered.slice(0, -1);
@@ -101,12 +92,7 @@ export function ticking(desk: Desk, settle: (had: readonly Step[]) => Promise<vo
         changing: null,
         changeable: desk.answered.length > 0,
         said: out ? null : { id, what: 'unchanged' },
-        run: {
-          state: 'filled',
-          filled: filledOf(filled, asked),
-          total,
-          yours: stepsLeft(steps).length,
-        },
+        run: filledRun(filled, asked, steps),
       });
     });
     if (stands) await settle(asked.steps);
