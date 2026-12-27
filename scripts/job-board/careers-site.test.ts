@@ -410,6 +410,56 @@ describe('a careers site read again', () => {
     expect(later.jobs).toEqual(['jobs/0-software-engineer']);
   });
 
+  it('keeps the jobs it had no time to read again after a month, as they were found', async () => {
+    const some = many(170);
+    const web = {
+      [MAP]: pages(...some),
+      ...all(some, (i) => jobPage(`Software Engineer ${String(i)}`)),
+    };
+    const first = await read(web);
+    const whole = await read(web, { now: NOW + DAY, last: first.last });
+    expect(whole.jobs).toHaveLength(170);
+    // Nothing was read for a while, and a run has time for 150.
+    const next = await read(web, { now: NOW + 40 * DAY, last: whole.last });
+    expect(next.addresses).toHaveLength(151);
+    const { last, addresses } = await read(web, { now: NOW + 41 * DAY, last: next.last });
+    expect(addresses).toHaveLength(21);
+    const found = Object.values(last.jobs).map(({ job: { foundAt = 0 } }) => foundAt - NOW);
+    expect(found.toSorted()).toEqual([
+      ...Array<number>(150).fill(0),
+      ...Array<number>(20).fill(DAY),
+    ]);
+  });
+
+  it('gives up on what refused after a month, also where there’s more to read', async () => {
+    const { last } = await read(WEB);
+    const added = many(160, 'open');
+    const web = {
+      [MAP]: pages(ENGINEER, DEVELOPER, ...added),
+      [ENGINEER]: failed(),
+      [DEVELOPER]: WEB[DEVELOPER] ?? failed(),
+      ...all(added, (i) => jobPage(`Data Engineer ${String(i)}`)),
+    };
+    const next = await read(web, { now: NOW + 30 * DAY, last });
+    expect(next.came).toHaveProperty('more');
+    expect(next.jobs).toContain('jobs/2-backend-developer');
+    expect(next.jobs).not.toContain('jobs/1-software-engineer');
+  });
+
+  it('reads a job again before it’s given up on, however many pages refuse', async () => {
+    const refusing = many(40);
+    const web = {
+      ...all(refusing, () => failed()),
+      [MAP]: pages(...refusing, DEVELOPER),
+      [DEVELOPER]: jobPage('Backend Developer'),
+    };
+    let { last } = await read(WEB);
+    for (let week = 1; week <= 9; week += 1) {
+      ({ last } = await read(web, { now: NOW + week * 7 * DAY, last }));
+    }
+    expect(last.jobs).toHaveProperty(['jobs/2-backend-developer', 'job', 'foundAt'], NOW);
+  });
+
   it('looks again for a page that was gone a month ago, if it’s still listed', async () => {
     const first = await read({ [MAP]: pages(ENGINEER) });
     const next = await read(WEB, { now: NOW + DAY, last: first.last });

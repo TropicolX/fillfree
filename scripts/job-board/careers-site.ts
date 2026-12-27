@@ -188,8 +188,19 @@ class Known {
     for (const [name, { job }] of this.jobs) this.#bySaid.set(saidBy(job), name);
   }
 
-  /** When a page was last asked for, whatever came of it: 0 where it never was. */
-  askedAt(name: string): number {
+  /** Whether it's so long since a job was read that it may have closed since. */
+  isStale(name: string, now: number): boolean {
+    const { readAt = now } = this.jobs.get(name) ?? {};
+    return now - readAt >= GIVEN_UP_AFTER;
+  }
+
+  /**
+   * Whose turn is first, by the lowest: the jobs that are given up on otherwise, then the pages never
+   * asked for, then from the one it's longest since, whatever came of it. So each has its turn,
+   * however many refuse or have no job.
+   */
+  turnOf(name: string, now: number): number {
+    if (this.isStale(name, now)) return -1;
     const { readAt = 0 } = this.jobs.get(name) ?? {};
     const { seenAt = 0 } = this.others.get(name) ?? {};
     return Math.max(readAt, seenAt, this.refused.get(name) ?? 0);
@@ -273,8 +284,7 @@ export async function readSite(
   const toRead = [...pages, ...unlisted]
     .filter((address) => address.length <= LONGEST_ADDRESS)
     .filter((address) => known.isDue(nameIn(address), now))
-    // From the one it's longest since, so each gets its turn, however many refuse or have no job.
-    .sort((a, b) => known.askedAt(nameIn(a)) - known.askedAt(nameIn(b)));
+    .sort((a, b) => known.turnOf(nameIn(a), now) - known.turnOf(nameIn(b), now));
   const within = { gap, until: began + LONGEST };
   let left = MOST_PAGES;
   let refused = 0;
@@ -319,9 +329,9 @@ export async function readSite(
     const foundAt = known.jobs.get(name)?.job.foundAt ?? now;
     known.keep(name, { ...kept, job: { ...kept.job, foundAt }, readAt: now });
   }
-  // One whose page couldn't be read for so long may have closed since.
-  for (const [name, { readAt }] of known.jobs) {
-    if (now - readAt >= GIVEN_UP_AFTER) known.drop(name);
+  // Those there was no time for are read the next time, so only what refuses is given up on then.
+  for (const name of known.jobs.keys()) {
+    if (known.isStale(name, now) && (!more || known.refused.has(name))) known.drop(name);
   }
   return {
     host: new URL(site).host,
