@@ -4,7 +4,7 @@ import type { FillResult } from '../page/fill/basics';
 import type { PutAway } from '../page/fill/entries';
 import type { Field, FieldOption } from '../page/snapshot/fields';
 import { isNeverGuessed } from './classify';
-import { entriesToAdd, sectionKind } from './entries';
+import { entriesOn, entriesToAdd, sectionKind } from './entries';
 import { accepts, codeAlone, holdsValue, type Fit } from './fit';
 import { addInTurn, inTheOpenOne, opensOne, type AddedEntry } from './in-turn';
 import { plan, type Answers, type FileToAttach, type Step } from './plan';
@@ -457,17 +457,21 @@ export async function runOn(
   // over exactly those, where the profile has some.
   let written = new Map<string, Written>();
   // Planned as the person left the form: a field that still holds exactly what the site wrote
-  // is planned as it was before that, in every plan after the resume, one after an "Add" too. Which
-  // job a group is stays by the words it holds, the site's too.
-  const planned = (fields: readonly Field[]) =>
-    plan(
-      fields.map((each) => {
-        const wrote = written.get(each.id);
-        return wrote?.words === each.value ? { ...each, value: wrote.before } : each;
-      }),
-      answers,
-      fields,
-    );
+  // is planned as it was before that, in every plan after the resume, one after an "Add" too.
+  const asLeft = (each: Field): Field => {
+    const wrote = written.get(each.id);
+    return wrote?.words === each.value ? { ...each, value: wrote.before } : each;
+  };
+  /**
+   * The form to tell its jobs and schools by: the site's words count where they name one of the
+   * profile's, and where they name none, as a title it misread, it's as the person left it.
+   */
+  const naming = (fields: readonly Field[]) => {
+    if (written.size === 0) return fields;
+    const { of } = entriesOn(fields, answers.profile);
+    return fields.map((each) => (of(each)?.index === undefined ? asLeft(each) : each));
+  };
+  const planned = (fields: readonly Field[]) => plan(fields.map(asLeft), answers, naming(fields));
   // The resume goes in first: what a site writes into the form from it must be there before
   // anything else is filled, or it would be written over fillfree's own fills.
   const resumeStep = before.find((step) => step.topic === 'resume' && mayAttach(step, answers));
@@ -521,6 +525,7 @@ export async function runOn(
       : await addInTurn({ read: page.read, adds, add, putAway }, answers.profile, {
           planned,
           asItIs: (fields) => plan(fields, answers),
+          naming,
           goThrough: (some, told) =>
             goThrough(page, answers, some, { stopped, wait, onFilled: told }, written),
           onFilled,
