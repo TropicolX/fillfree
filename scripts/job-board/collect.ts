@@ -4,9 +4,7 @@ import { shownName } from '../../src/feed/add-employer';
 import type { Employer } from '../../src/feed/employer-board';
 import type { BoardJob, Where } from '../../src/job-board/job';
 import { isSoftware } from '../../src/job-board/software';
-import { factsOf } from '../../src/jobs/facts';
-import { asksOf } from '../../src/jobs/fit/asks';
-import { supportIn } from '../../src/jobs/support';
+import { workedOutOf } from '../../src/job-board/worked-out';
 import type { Answer, Ask } from './ask';
 import { namedInList } from './company';
 import { readPosting } from './posting';
@@ -56,17 +54,9 @@ function whereOf({
 
 /** A job a company's board lists, with what its posting says worked out. */
 export function workedOut(listed: Listed, company: string): BoardJob {
-  const { job, title, place, posting = [] } = listed;
+  const { job, title, posting = [] } = listed;
   const parts = readPosting(posting);
-  const asks = asksOf({ title, company, place }, parts);
-  return {
-    job,
-    title,
-    ...whereOf(listed),
-    ...factsOf(listed),
-    ...supportIn(title, parts),
-    ...(asks && { asks }),
-  };
+  return { job, title, ...whereOf(listed), ...workedOutOf(listed, company, parts) };
 }
 
 /** The software jobs among those a company's board lists. */
