@@ -342,6 +342,15 @@ describe('a busy host', () => {
     void ask(at('b'), 'page');
     await vi.runAllTimersAsync();
     expect(times()[2]).toBe(120_000);
+    // Nor is one asked for that's too late from the start.
+    const late = ask('https://other.example/', 'page', { until: START });
+    await vi.runAllTimersAsync();
+    expect(await late).toEqual({ kind: 'failed', why: OUT_OF_TIME });
+  });
+
+  it('has failed as it did the last time it was asked', async () => {
+    const { send } = host(status(500), status(403));
+    expect(await askAll(send, ['a'])).toEqual([{ kind: 'failed', why: 'HTTP 403' }]);
   });
 
   it('is left alone for good once it goes on not answering', async () => {

@@ -371,6 +371,12 @@ describe('a careers site read again', () => {
     expect(later.jobs).toEqual(['jobs/2-backend-developer']);
   });
 
+  it('looks again for a page that was gone a month ago, if it’s still listed', async () => {
+    const { last } = await read({ [MAP]: pages(ENGINEER) });
+    expect((await read(WEB, { now: NOW + 29 * DAY, last })).addresses).not.toContain(ENGINEER);
+    expect((await read(WEB, { now: NOW + 31 * DAY, last })).addresses).toContain(ENGINEER);
+  });
+
   it('is read in another language where the page it knew is gone', async () => {
     const [german = '', dutch = ''] = ['de', 'nl'].map(
       (one) => `${SITE}/${one}/job/R7/Software-Engineer`,
@@ -482,6 +488,8 @@ describe('a careers site with more pages than there’s time for', () => {
     const { came, asked } = await read(WEB, { robots: 'User-agent: *\nCrawl-delay: 601' });
     expect(came).toEqual({ why: 'it asks for longer pauses than there’s time for' });
     expect(asked).toEqual([]);
+    const { addresses } = await read(WEB, { robots: 'User-agent: *\nCrawl-delay: 600' });
+    expect(addresses).toEqual([MAP, ENGINEER]);
   });
 
   it('starts with other pages than the ones that refused the last time', async () => {
