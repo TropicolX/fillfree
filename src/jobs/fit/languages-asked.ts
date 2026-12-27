@@ -47,7 +47,7 @@ const LIKED = new RegExp(
     'meritorious|advantages|advantageous',
     `(?:is|are|be|highly|very|also|most) ${GOOD}|${GOOD}${LAST}`,
     'preferred|preferabl[ey]|preference|ideally|desir(?:ed|able)',
-    '(?<!not )optional|(?:nice|good) to have|would be (?:great|good|nice)',
+    '(?<!not )optional|(?:nice|good)[- ]to[- ]have|would be (?:great|good|nice)',
     "(?:not(?! (?:only|just))|\\w+n[’']t) (?:\\w+ )?(?:be )?(?:an? )?(?:\\w+ )?(?:required?|requirement|necessary|needed|need|essential|mandatory|must)",
   ].join('|')})\\b`,
   'i',
@@ -87,11 +87,14 @@ const SUCH_AS =
   /\b(?:e\.g|such as|including|particularly|especially|(?:(?:one|two|three)(?: or more)?|any|either|some) of|(?:one|another|additional|other|second|third) (?:[\w-]+ )?language(?=:))\b[^;]*$/i;
 /** A bracket after "another language", say, with some of them in it. */
 const LANGUAGE_IN_BRACKETS = /\blanguages? \([^()]*$/i;
+/** A word for how much, all that can stand before what's said: in "experience not required" it isn't. */
+const HOW_MUCH = '(?:(?:[a-z]+ly|very|also|most|much|though|although|while|is|are) )?';
 /** What a comma or a dash can come before and still say it of the clause: "German, a plus". */
 const SAYS_OF_IT = [
-  `(?:[\\w-]+ )?(?:${A_PLUS})`,
-  '(?:\\w+ )?(?:nice to have|optional|not required)\\b',
-  `(?:\\w+ )?(?:${WANTED}|${GOOD})${LAST}`,
+  `(?:[\\w-]+ )?${THING}${LAST}`,
+  `${HOW_MUCH}(?:${A_PLUS}|(?:nice[- ]to[- ]have|optional|not required)\\b)`,
+  `${HOW_MUCH}(?:${WANTED}|${GOOD})(?:${LAST}|(?= but\\b))`,
+  `(?:that|this|it)(?:['’]s| is| would be) ${SAID_LIKED}`,
 ].join('|');
 /**
  * Where one clause of a line ends, its lists and what's in its brackets left out. Not at a comma or
@@ -136,7 +139,7 @@ function anyWillDo(list: string): boolean {
 }
 
 /** The start of a sentence, or of one part of it. */
-const STARTS = /(?:^|[.;!?•|]\s)\s*$/;
+const STARTS = /(?:^|[.;!?•|]\s)\s*(?:(?:[Kk]nowledge|[Cc]ommand) of )?$/;
 /**
  * A text with its lists blank, whose own commas end no clause: those with an "and" in them, and one
  * that a sentence starts with, "Spanish, French a plus", as nothing is said before its first name.
@@ -169,10 +172,16 @@ function needed(text: string, at: number, before: string): boolean {
   return !liked(text, at);
 }
 
+/** A bracket that opens with what it says, and not with something of its own it says it of. */
+const OF_IT = new RegExp(
+  `^\\(\\s*(?:${SAYS_OF_IT}|(?:is|are|would|will|not|isn['’]t)\\s|(?:ideally|preferably)\\s*\\))`,
+  'i',
+);
 /** A few words in brackets that say it of what's before them: "(a plus)", "(nice to have)". */
 const saysLiked = (bracket: string): boolean =>
   bracket.split(/\s+/).length <= 4 &&
   LIKED.test(bracket) &&
+  OF_IT.test(bracket) &&
   !FLUENT.test(bracket) &&
   bracket.match(NAMED) === null;
 

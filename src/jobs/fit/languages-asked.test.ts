@@ -78,6 +78,13 @@ describe('the languages a line of a posting needs', () => {
       'Being able to speak German and French is a plus',
       'Speaking German and French is a plus',
       'Being fluent in German and English is preferred',
+      'Fluent German, preferred but not required',
+      'Fluent German (preferred but not required)',
+      'Fluent German (highly desirable)',
+      'Fluent English. If you speak German, that’s a plus',
+      'Fluent English. German is a nice-to-have',
+      'Fluent English. German: nice-to-have',
+      'Fluent English; knowledge of German, French, Danish is a plus',
       // A list a sentence starts with, with commas alone.
       'Fluent in English. German, French, Danish a plus',
       'Fluent in English; German, French preferred',
@@ -265,6 +272,11 @@ describe('the languages a line of a posting needs', () => {
     // plus”. And one that opens with “ideally” can go on to all that follows.
     const short = ['French a plus', 'French preferred', 'French nice to have', 'French (a plus)'];
     const opens = ['ideally French', 'preferably French'];
+    // Said of something else, in as few words.
+    const ofElse = [
+      ...['experience not required', 'degree not required', 'experience preferred'],
+      ...['(experience not required)', '(other languages welcome)', '(other languages a plus)'],
+    ];
     const joins = ['; ', '. ', ', ', ', and ', ' but ', ', but ', ' - ', ' – ', ' while '];
     const wrong: string[] = [];
     let count = 0;
@@ -274,6 +286,9 @@ describe('the languages a line of a posting needs', () => {
       if (languages.join() !== 'German') wrong.push(`${line}: ${languages.join(', ')}`);
     };
     for (const one of needed) {
+      for (const other of ofElse) {
+        for (const join of other.startsWith('(') ? [' '] : joins) check(said(one, join, other));
+      }
       for (const other of [...alone, ...short, ...opens]) {
         for (const join of joins) check(said(one, join, other));
         if (!short.includes(other)) check(said(one, ' and ', other));
