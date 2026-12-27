@@ -55,6 +55,30 @@ const boardOf = (asks: BoardAsks, before = new Map<string, Scored>()) => ({
 const onBoard = (id: string) => ({ ...job(id), onBoard: true }) as unknown as Job;
 
 describe('the list’s fit scores', () => {
+  it('says the first language each asks for that isn’t theirs', async () => {
+    const lacks =
+      (...languages: string[]): FitOf =>
+      () => ({
+        score: 40,
+        fits: [],
+        gaps: [
+          ...languages.map((language) => ({ kind: 'language' as const, language })),
+          { kind: 'degree', asked: 'bachelor' },
+        ],
+        words: [],
+      });
+    const asksFor = async (of: FitOf) => {
+      const scores = new FitScores(of, (ids) =>
+        Promise.resolve(ids.map((id) => posting(id, 'Route planning'))),
+      );
+      await scores.ask([job('a')]);
+      return scores.asksFor('a');
+    };
+
+    expect(await asksFor(lacks('German', 'Danish'))).toBe('German');
+    expect(await asksFor(lacks())).toBeUndefined();
+  });
+
   it('works out each job’s fit from its posting once, reading the postings it needs in one go', async () => {
     const asked: string[][] = [];
     const kept = new Map([

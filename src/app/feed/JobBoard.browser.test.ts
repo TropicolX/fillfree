@@ -47,7 +47,9 @@ const PROFILE = Profile.parse({
   ],
 });
 
-const fitOf = fitter({ profile: PROFILE, now: new Date(NOW) }) ?? (() => undefined);
+const fitAgainst = (profile: Profile) =>
+  fitter({ profile, now: new Date(NOW) }) ?? (() => undefined);
+const fitOf = fitAgainst(PROFILE);
 /** A job's fit as it's worked out from its posting. */
 const fitFrom = (title: string) => {
   const asks = asksOf({ title, company: NORTHWIND.company, place: '' }, PARTS);
@@ -238,7 +240,7 @@ function show(over: Partial<JobBoard> = {}) {
             takeOut: () => Promise.reject(new Error()),
           },
           searches: { saved: { ...nothing, value: () => NONE_SAVED } } as never,
-          fitAgainst: () => Promise.resolve({ of: fitOf }),
+          fitAgainst: () => Promise.resolve({ of: fitAgainst(inUse ?? PROFILE) }),
           homeCountry: () => Promise.resolve(home),
           postings: (ids) => db.postings.bulkGet([...ids]),
           resumeVisit: 'https://setup.example/#/resume',
@@ -504,6 +506,36 @@ describe('the job board on the Jobs page', () => {
     await expect
       .element(page.getByRole('article').getByText(/Doesn’t sponsor a visa/))
       .toMatchTextContent(/^Posted today.*Doesn’t sponsor a visa$/);
+  });
+
+  it('says on a row the language it asks for that isn’t theirs, after what speaks for it', async () => {
+    const asking = (id: string, languages: string[], over: Partial<BoardJob> = {}) => {
+      const { asks, ...rest } = job(id, over);
+      return { ...rest, ...(asks && { asks: { ...asks, languages } }) };
+    };
+    inUse = Profile.parse({ ...PROFILE, languages: [{ id: 'n', name: 'Norsk' }] });
+    await settings.set('boardPlaces', ['SE']);
+    await kept(2000, {
+      SE: [
+        asking('1', []),
+        asking('2', ['German']),
+        asking('3', ['German', 'Danish'], { visa: 'yes' }),
+        asking('4', ['Norwegian']),
+      ],
+    });
+    history.replaceState(null, '', '#/jobs?order=newest');
+    show();
+
+    await expect.element(row(3)).toBeVisible();
+    await expect.element(row(1).getByText('Asks for German', { exact: true })).toBeVisible();
+    const said = (at: number) =>
+      row(at)
+        .getByText(/Sponsors|Asks for/)
+        .elements();
+    expect(said(2)[0]?.closest('p')?.textContent).toMatch(/^Sponsors a visa\s·\sAsks for German$/);
+    // One that asks for none, and one in a language of theirs.
+    expect(said(0)).toEqual([]);
+    expect(said(3)).toEqual([]);
   });
 
   it('says to someone who’d need a visa that a licensed employer could sponsor one, and on whose register it is', async () => {
