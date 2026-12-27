@@ -1005,6 +1005,59 @@ describe('the job board on the Jobs page', () => {
     expect(asked).toEqual([`${POSTING}2`, its('2')]);
   });
 
+  it('has Himalayas’ posting as it is now, while the employer’s own board gives nothing', async () => {
+    await settings.set('boardPlaces', ['SE']);
+    employer = { board: 'himalayas', name: 'northwind', company: 'Northwind Freight' };
+    await kept(2000, { SE: [job('1')] });
+    const listed = await keepFirst();
+    const mine = await new JobsRepository(db).keep({
+      ...{ source: 'lever', sourceId: 'northwind/1', title: listed.title },
+      ...{ company: listed.company, place: listed.place },
+      listing: 'https://jobs.lever.co/northwind/1',
+    });
+    expect(mine).toMatchObject({ id: listed.id, source: 'lever' });
+    const its = 'https://himalayas.app/jobs/api/companies/northwind/jobs/1';
+    const said = (words: string) => postings.set(its, { job: { description: `<p>${words}</p>` } });
+    said('We sail every night.');
+    show();
+    await open('Software Engineer 1');
+    await expect.element(page.getByText('We sail every night.')).toBeVisible();
+    root?.unmount();
+
+    said('We sail every day.');
+    show();
+    await expect.element(page.getByText('We sail every day.')).toBeVisible();
+    root?.unmount();
+
+    // Once its employer's gives one, that's the one shown, and Himalayas isn't asked.
+    postings.set(`${POSTING}1`, { ...POSTED, description: '<div>We sail at dawn.</div>' });
+    asked = [];
+    show();
+    await expect.element(page.getByText('We sail at dawn.')).toBeVisible();
+    expect(asked).toEqual([`${POSTING}1`]);
+  });
+
+  it('has no posting to ask for of one on the New Grad list that they kept from Workday', async () => {
+    await settings.set('boardPlaces', ['SE']);
+    employer = { board: 'new-grad', name: 'northwind', company: 'Northwind Freight' };
+    const { asks: _, ...alone } = job('1');
+    await kept(2000, { SE: [{ ...alone, job: '4k2' }] });
+    await new JobsRepository(db).keep({
+      source: 'page',
+      sourceId: '1',
+      title: 'Software Engineer 1',
+      company: 'Northwind Freight',
+      listing: 'https://northwind.wd3.myworkdayjobs.com/en-US/careers/job/Ystad/Engineer_R-1',
+    });
+    show();
+    await open('Software Engineer 1');
+    await expect
+      .element(page.getByText('Its board gave only the title, so there’s no fit to work out.'))
+      .toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+    expect(asked).toEqual([]);
+  });
+
   it('has the fit of one they’ve kept once its country comes, with the page open', async () => {
     await settings.set('boardPlaces', ['DE']);
     await kept(2000, { DE: [job('2')], SE: [job('1')] });

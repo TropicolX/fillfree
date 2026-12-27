@@ -5,7 +5,7 @@ import { boardFile, boardIndex, type PlaceFile } from '../../job-board/kept';
 import { isOnBoard, listedOnBoard, newestFirst, type ListedJob } from '../../job-board/listed';
 import { EVERYWHERE, leftOutOf, placesFor, type BoardIndex } from '../../job-board/places';
 import { isSoftware } from '../../job-board/software';
-import { listedKey, type Job } from '../../jobs/job';
+import type { Job } from '../../jobs/job';
 import { JobsRepository } from '../../jobs/jobs-repository';
 import { countryOfProfile } from '../../jobs/other-boards';
 import { postingKeeper, type KeptPosting } from '../../jobs/postings';
@@ -262,10 +262,9 @@ export function jobBoard(
     async open(job) {
       const kept = await jobs.keepFromBoard(job);
       const from = askedAt(kept);
+      // Himalayas is asked only where the employer's own board gave none: its wouldn't be kept.
       for (const { listing, markup } of from) {
         await keepPosting(kept, listing, { fetch: () => markup(send) });
-        const now = await db.postings.get(kept.id);
-        if (now?.from === listedKey(listing) && now.parts.length > 0) break;
       }
       const posting = await db.postings.get(kept.id);
       // The New Grad list has no postings: only another source of the same job may have given one.
