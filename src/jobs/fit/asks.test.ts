@@ -228,6 +228,18 @@ describe('what a posting asks for', () => {
     const NEEDED = ['Required', 'Minimum', 'Basic', 'Essential', 'Must have', 'Mandatory'];
     const PLAIN = ['Qualifications', 'Skills', 'Requirements', 'Your profile', 'What you’ll need'];
     const LIKED = ['Preferred', 'Nice to have', 'Desirable', 'Bonus', 'Good to have'];
+    const SOFT = [
+      ...[
+        'Desired',
+        'Additional',
+        'Optional',
+        'Extra',
+        'Even better',
+        'Good to know',
+        'Beneficial',
+      ],
+      ...['Advantageous', 'Helpful', 'Useful'],
+    ];
     const JOINS = [' and ', ' or ', ' & ', '/', ' / ', ', '];
     const pairs = (some: readonly string[], made: (one: string, liked: string) => string[]) =>
       some.flatMap((one) => LIKED.flatMap((liked) => made(one, liked)));
@@ -252,8 +264,9 @@ describe('what a posting asks for', () => {
         'Required (and preferred) skills',
         'Skills, experience and nice to haves',
         'Experience and preferred qualifications',
+        'Experience at sea and preferred qualifications',
+        'Knowledge and preferred skills',
         'Education, knowledge and preferred skills',
-        'At sea and nice to haves',
         'What you’ll need and what’s a plus',
         'What you’ll need and what is a plus',
         'Requirements and what would be a plus',
@@ -284,17 +297,28 @@ describe('what a posting asks for', () => {
             `${plain}${join}experience ${like.toLowerCase()}`,
           ]),
         ),
+        ...SOFT.flatMap((soft) =>
+          JOINS.flatMap((join) => [
+            `${soft}${join}nice to have`,
+            `${soft} skills${join}nice to have`,
+            `${soft} experience${join}preferred skills`,
+          ]),
+        ),
       ];
       for (const heading of [
         ...liked,
         'Bonus: basic knowledge of tides',
         'Nice-to-haves',
-        'Desired skills and pluses',
         'Basic skills preferred',
         'Working hours and bonus',
         'Working hours and a bonus',
         'Our benefits and nice to haves',
-        'Additional skills / nice to have',
+        'Extras / nice to have',
+        'Advantages / nice to have',
+        'Skills that are an advantage / nice to have',
+        'How to stand out / nice to have',
+        'Skills to stand out / nice to have',
+        'Handy at sea / nice to have',
         'Basic salary and bonus',
         'Minimum wage and bonus',
         'Basic pay, plus commission',

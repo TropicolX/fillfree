@@ -120,10 +120,12 @@ const NEEDED_PART = /^\W*(?:required|minimum|basic|essential|mandatory|must[ -]h
 const LIKED_PART = new RegExp(
   `^\\W*(?:what(?:['’]s| is| would be) )?(?:any |some |an? )?(?:${LIKED})\\b`,
 );
-/** One that may be on money rather than on skills. */
-const BONUS_PART = /^\W*(?:an? )?bonus\b/;
 /** What makes a part of a heading no more than liked, wherever it's said in it. */
-const SOFT = new RegExp(`\\b(?:${LIKED}|desired|additional)\\b`);
+const SOFT = new RegExp(
+  `\\b(?:${LIKED}|desired|additional|optional|extra|good to know|even better|stand out|advantage(?:ous)?|beneficial|helpful|useful)\\b`,
+);
+/** What names what's asked for without a word for asking: "Experience and preferred skills". */
+const NAMED = /\b(?:experience|education|knowledge)\b/;
 
 /**
  * Whether a heading with a word for liking is over what's needed too, read by the parts it joins:
@@ -136,8 +138,8 @@ function isOverBoth(heading: string): boolean {
   const [first = '', ...rest] = heading.split(/[,/&+]|\band\b|\bor\b/);
   if (rest.length === 0) return false;
   if (NEEDED_PART.test(first) || rest.some((part) => NEEDED_PART.test(part))) return true;
-  if (SOFT.test(first) || OTHER.test(first)) return false;
-  return rest.some((part) => LIKED_PART.test(part) && (!BONUS_PART.test(part) || ASKS.test(first)));
+  const asked = (ASKS.test(first) || NAMED.test(first)) && !SOFT.test(first);
+  return asked && rest.some((part) => LIKED_PART.test(part));
 }
 
 /** How a part counts, by the heading nearest its words, and whether it's all the posting has. */
