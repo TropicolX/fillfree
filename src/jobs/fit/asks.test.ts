@@ -284,6 +284,8 @@ describe('what a posting asks for', () => {
         'Bonus: basic knowledge of tides',
         'Nice-to-haves',
         'Desired skills and pluses',
+        'Basic skills preferred',
+        'Working hours and bonus',
         'Additional skills / nice to have',
         'Basic salary and bonus',
         'Minimum wage and bonus',
