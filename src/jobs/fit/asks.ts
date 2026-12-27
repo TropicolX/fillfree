@@ -60,12 +60,13 @@ const NEEDED =
   "required|minimum|basic|essential|mandatory|must[ -]haves?|requirements?|you(?:'ll| will)? need";
 /** Headings over what a posting would like but doesn't need. */
 const BONUS = new RegExp(`\\b(?:${LIKED}|not required)\\b`);
+/** How a heading joins two things: "and", "/", a comma. */
+const JOINED = '\\s*\\(?(?:[,/&+]|\\band\\b|\\bor\\b)\\s*';
 /**
  * Headings over both, which join the two: "Required and Preferred Qualifications", "Requirements /
  * nice to haves". Not "Preferred requirements", which are only liked, nor one that says not:
  * "Desirable (not essential)".
  */
-const JOINED = '\\s*\\(?(?:[,/&+]|\\band\\b|\\bor\\b)\\s*';
 const BOTH = new RegExp(
   `(?<!\\b(?:${LIKED}) )\\b(?:${NEEDED})(?: [\\w-]+){0,3}${JOINED}(?:[\\w'-]+ ){0,3}(?:${LIKED})\\b` +
     `|\\b(?:${LIKED})${JOINED}(?:${NEEDED})\\b`,
