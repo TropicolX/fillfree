@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test, withMotion } from './fixtures';
+import { playing } from './motion';
 import { giveResume, putSetting, settled, storedSetting } from './onboarding-steps';
 
 /*
@@ -122,19 +123,6 @@ test('with no name and no answers saved, it says only that they are set', async 
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(new RegExp(`chrome-extension://${extensionId}/dashboard.html`));
 });
-
-/** How many of the page's animations, by the names their keyframes are given, match `pattern`. */
-const playing = (page: Page, pattern: string) =>
-  page.evaluate(
-    (source) =>
-      document
-        .getAnimations()
-        .filter(
-          (animation) =>
-            animation instanceof CSSAnimation && new RegExp(source).test(animation.animationName),
-        ).length,
-    pattern,
-  );
 
 test('the biggest moment plays as it appears', async ({ page, extensionId }) => {
   await withMotion(page);

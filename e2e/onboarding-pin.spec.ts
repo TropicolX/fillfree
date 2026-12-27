@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test, withMotion } from './fixtures';
+import { playing } from './motion';
 import { putSetting, storedSetting } from './onboarding-steps';
 
 /*
@@ -222,19 +223,6 @@ test('in Edge, says what Edge calls it: Show in toolbar', async ({ page, extensi
     /Click “Show in toolbar”, the eye next to fillfree$/,
   ]);
 });
-
-/** How many of the page's animations, by the names their keyframes are given, match `pattern`. */
-const playing = (page: Page, pattern: string) =>
-  page.evaluate(
-    (source) =>
-      document
-        .getAnimations()
-        .filter(
-          (animation) =>
-            animation instanceof CSSAnimation && new RegExp(source).test(animation.animationName),
-        ).length,
-    pattern,
-  );
 
 const pinNow = (page: Page) =>
   page.evaluate(() => {

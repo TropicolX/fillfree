@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { PRACTICE_POSTING } from '../src/app/onboarding/practice';
 import { expect, test, withMotion } from './fixtures';
+import { playing } from './motion';
 import { bankShelf, giveResume, settled, storedSetting } from './onboarding-steps';
 
 /*
@@ -163,19 +164,6 @@ test('with nothing to fill it with, the panel sends them to add their resume', a
   await panel.getByRole('button', { name: 'Add your resume' }).click();
   await expect(page).toHaveURL(/#\/resume$/);
 });
-
-/** How many of the page's animations, by the names their keyframes are given, match `pattern`. */
-const playing = (page: Page, pattern: string) =>
-  page.evaluate(
-    (source) =>
-      document
-        .getAnimations()
-        .filter(
-          (animation) =>
-            animation instanceof CSSAnimation && new RegExp(source).test(animation.animationName),
-        ).length,
-    pattern,
-  );
 
 async function withAlexAtPractice(page: Page, extensionId: string) {
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
