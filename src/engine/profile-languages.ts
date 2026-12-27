@@ -157,30 +157,35 @@ export const DETAILS_ELSEWHERE: readonly (readonly [ProfileTopic, readonly RegEx
     ].flatMap(({ [topic]: names }) => (names === undefined ? [] : [WHOLE(names)])),
   ]);
 
-/** An email, in one word with its "e", or the half of its name no other mail has. */
-const EMAIL = word([
+/** An email, in one word with its "e". */
+const EMAIL = [
   'e?mail(?:adresse?|adressen|adres|adresa|ov[áé])?|mejl(?:adress)?|epost(?:adresse?)?',
   'courriel|correo|sähköposti(?:osoite)?',
-  'électronique|electrónic[oa]|eletr[ôó]nico|elettronic[oa]',
-]);
-/** What a label for one has besides: that it's an address, and which. */
+];
+/** An address or a post, of any kind. */
+const POST = ['adress[ea]?|adres[ay]?|address|indirizzo|dirección|endereço|posta|courrier|correio'];
+/** What makes one of those an email; by itself it's a trade or a subject. */
+const ELECTRONIC = word(['électronique|electrónic[oa]|eletr[ôó]nico|elettronic[oa]']);
+/** What a label for one has besides: whose, and which. */
 const BESIDE_EMAIL = word([
   ...WHOSE,
-  'adress[ea]?|adres[ay]?|address|indirizzo|dirección|endereço|posta|courrier|correio|d[ei]?',
-  'il|el|la|l|o|a',
+  ...POST,
+  'd[ei]?|il|el|la|l|o|a',
   'contact|kontakt|contact?o|contat?to|private?|privée?|privad[oa]|persönliche|personnel(?:le)?',
   'personale?|pessoal|persoonlijke?|personlig',
   WHETHER,
 ]);
+const AN_EMAIL = word(EMAIL);
+const AN_EMAIL_OR_POST = word([...EMAIL, ...POST]);
 
 /** Whether a label asks for an email and nothing else, whatever order its words come in. */
-export const asksEmail = (label: string): boolean =>
+export function asksEmail(label: string): boolean {
   // "E-Mail" is one word, though it's written as two.
-  madeOf(
-    wordsOf(label.replace(/(?<!\p{L})e[-‐‑–\s]{0,3}(?=mail|post)/gu, 'e')),
-    EMAIL,
-    BESIDE_EMAIL,
-  );
+  const asked = wordsOf(label.replace(/(?<!\p{L})e[-‐‑–\s]{0,3}(?=mail|post)/gu, 'e'));
+  const others = asked.filter((each) => !ELECTRONIC.test(each));
+  const electronic = others.length < asked.length;
+  return madeOf(others, electronic ? AN_EMAIL_OR_POST : AN_EMAIL, BESIDE_EMAIL);
+}
 
 /** The two halves of a name in words that say so only beside each other, as Personio has them. */
 const HALVES: readonly (readonly [first: RegExp, last: RegExp])[] = (

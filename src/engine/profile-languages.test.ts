@@ -47,8 +47,14 @@ describe('a person’s details asked for in another language', () => {
     const emails = words([
       'email e-mail mail emailadresse e-mail-adresse e-mailadres e-mailadress mailadressen mailadress',
       'emailadresa e-mailová emailové mejl mejladress e-post epost e-postadress e-postadresse',
-      'courriel correo sähköposti sähköpostiosoite électronique electrónico electrónica eletrónico',
-      'eletrônico elettronica elettronico',
+      'courriel correo sähköposti sähköpostiosoite',
+    ]);
+    const electronic = words([
+      'électronique electrónico electrónica eletrónico eletrônico elettronica elettronico',
+    ]);
+    const posts = words([
+      'adresse adress adressa adres adresa adresy address indirizzo dirección endereço posta',
+      'courrier correio',
     ]);
     const beside = words([
       'adresse adress adressa adres adresa adresy address indirizzo dirección endereço posta courrier',
@@ -60,6 +66,11 @@ describe('a person’s details asked for in another language', () => {
     expect(beside.filter((each) => !asksEmail(`${each} email`))).toEqual([]);
     expect(beside.filter((each) => !asksEmail(`email ${each}`))).toEqual([]);
     expect(beside.filter((each) => asksEmail(each))).toEqual([]);
+    // A post or an address is one where it's electronic, and electronics alone are a trade.
+    expect(posts.filter((each) => !asksEmail(`${each} électronique`))).toEqual([]);
+    expect(electronic.filter((each) => !asksEmail(`votre ${each} posta`))).toEqual([]);
+    expect(electronic.filter((each) => asksEmail(each))).toEqual([]);
+    expect(electronic.filter((each) => asksEmail(`contact ${each}`))).toEqual([]);
   });
 
   it.each([
@@ -88,6 +99,8 @@ describe('a person’s details asked for in another language', () => {
     'E-Mail des Vorgesetzten',
     'E-mail de l’entreprise',
     'E-mail du tuteur',
+    'Électronique',
+    'Elettronica',
     'Signature électronique',
     'Correo postal',
     'Posta',
