@@ -49,7 +49,7 @@ const MUST_BE_FILLED = new RegExp(
     'compilazione (?:è )?obbligatoria|da compilare',
     '(?:måste|ska|skall) fyllas i|obligatoriskt att fylla i',
     '(?:må|skal) fylles ut|obligatorisk å fylle ut|(?:må|skal) udfyldes',
-    'täytettävä|täytetään|on täytettävä',
+    'täytettävä',
     '(?:do|wymaga) (?:wypełnienia|uzupełnienia)|(?:należy|trzeba) (?:wypełnić|uzupełnić)',
     '(?:nutno|nutné|třeba|povinné) vyplnit|povinné vyplnění|k vyplnění',
   ].join('|')})(?=[\\s*]*(?:[).,;:!\\]]|$))`,
