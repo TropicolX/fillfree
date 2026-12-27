@@ -186,6 +186,8 @@ export interface FiledJob extends Omit<BoardJob, 'asks'> {
   employer: BoardEmployer;
   /** The fewest years its posting asks for, where it says. */
   years?: number;
+  /** The languages its posting asks for but English, where it asks for any. */
+  languages?: readonly string[];
   /** Its employer's entry on the register of licensed sponsors in each of its countries. */
   licensed?: Licences;
   at: number;
@@ -210,6 +212,7 @@ export function jobsIn({ employers, jobs }: BoardFile): FiledJob[] {
     const visa = VISAS[visas - 1];
     const within = spaced(countries);
     const licensed = licencesIn(employer.licensed, within);
+    const languages = row[15];
     return [
       {
         employer,
@@ -227,6 +230,7 @@ export function jobsIn({ employers, jobs }: BoardFile): FiledJob[] {
         ...(visa !== undefined && { visa }),
         ...(moves === 1 && { relocation: true as const }),
         ...(years > 0 && { years: years - 1 }),
+        ...(languages.length > 0 && { languages }),
         ...(licensed !== undefined && { licensed }),
       },
     ];

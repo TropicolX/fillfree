@@ -117,6 +117,21 @@ function phrasesIn(texts: readonly string[]): Set<string> {
 const hasSubstance = ({ experience, skills, summary, headline }: Profile): boolean =>
   experience.length > 0 || skills.length > 0 || summary !== '' || headline !== '';
 
+/** Everything a profile says in words of its own. */
+const textsOf = (profile: Profile): string[] => [
+  profile.headline,
+  profile.summary,
+  ...profile.experience.flatMap((role) => [role.title, role.summary, ...role.highlights]),
+  ...profile.skills.map((skill) => skill.name),
+  ...profile.projects.flatMap((project) => [project.name, project.summary, ...project.highlights]),
+  ...profile.certifications.map((certification) => certification.name),
+  ...profile.education.flatMap((school) => [school.degree, school.field, ...school.highlights]),
+];
+
+/** The languages someone could work in, by their profile: listed there, or written in it. */
+export const languagesOf = (profile: Profile): ReadonlySet<string> =>
+  languagesSpoken(profile, languageOf(textsOf(profile).join('\n')));
+
 /**
  * A fit for each posting's asks against one profile, compiled once for many jobs. Nothing for a
  * profile with nothing to measure, nor for a posting with neither key terms nor a title to
@@ -124,20 +139,7 @@ const hasSubstance = ({ experience, skills, summary, headline }: Profile): boole
  */
 export function fitter({ profile, wants, now }: FitAgainst) {
   if (!hasSubstance(profile)) return undefined;
-  const texts = [
-    profile.headline,
-    profile.summary,
-    ...profile.experience.flatMap((role) => [role.title, role.summary, ...role.highlights]),
-    ...profile.skills.map((skill) => skill.name),
-    ...profile.projects.flatMap((project) => [
-      project.name,
-      project.summary,
-      ...project.highlights,
-    ]),
-    ...profile.certifications.map((certification) => certification.name),
-    ...profile.education.flatMap((school) => [school.degree, school.field, ...school.highlights]),
-  ];
-  const has = phrasesIn(texts);
+  const has = phrasesIn(textsOf(profile));
   const titles = [
     ...profile.experience.map((role) => ({ title: role.title, from: 'role' as const })),
     { title: profile.headline, from: 'headline' as const },
@@ -149,7 +151,7 @@ export function fitter({ profile, wants, now }: FitAgainst) {
     .map((school) => degreeLevel(school.degree))
     .filter((level) => level !== undefined)
     .map((level) => DEGREES.indexOf(level));
-  const languages = languagesSpoken(profile, languageOf(texts.join('\n')));
+  const languages = languagesOf(profile);
   /**
    * How much of a term the profile has: all of it, as a phrase; half, where it has at least half
    * of a longer term's words ("SaaS sales" for "B2B SaaS sales"); or none.

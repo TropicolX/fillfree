@@ -4,6 +4,7 @@ import type { SettingsRepository } from '../storage/settings';
 import type { Job } from './job';
 import {
   finder,
+  languageWords,
   payWords,
   searchFrom,
   searchQuery,
@@ -101,6 +102,7 @@ export function nameFor(search: JobSearch): string {
       : `remote from ${shortCountryName(search.from)}`,
     ...(search.levels ?? []).map((level) => LEVEL_WORDS[level]),
     search.moving === undefined ? undefined : MOVING_WORDS[search.moving],
+    search.languages && languageWords(search.languages).replace('Only', 'only'),
     pay === undefined ? undefined : pay.charAt(0).toLowerCase() + pay.slice(1),
     search.posted === undefined ? undefined : POSTED_WORDS[search.posted],
     search.foundOn === undefined ? undefined : `on ${search.foundOn}`,

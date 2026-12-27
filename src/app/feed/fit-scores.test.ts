@@ -76,6 +76,15 @@ describe('the list’s fit scores', () => {
     };
 
     expect(await asksFor(lacks('German', 'Danish'))).toBe('German');
+    const scores = new FitScores(lacks(), (ids) =>
+      Promise.resolve([posting(ids[0] ?? '', 'Fluent German'), posting(ids[1] ?? '', 'Go')]),
+    );
+    await scores.ask([job('a'), job('b')]);
+    expect(['a', 'b', 'c'].map((id) => scores.languagesOf(id))).toEqual([
+      ['German'],
+      undefined,
+      undefined,
+    ]);
     expect(await asksFor(lacks())).toBeUndefined();
   });
 
@@ -333,6 +342,7 @@ describe('the fit against the profile in use', () => {
           { id: 's1', name: 'Route planning' },
           { id: 's2', name: 'Tidal modelling' },
         ],
+        languages: [{ id: 'l1', name: 'Norsk' }],
       });
     return {
       asked,
@@ -362,6 +372,7 @@ describe('the fit against the profile in use', () => {
   it('measures against the profile in use and what they want next', async () => {
     const inUse = stores('p');
     const fit = await fitInUse(inUse, new Date('2026-12-11'));
+    expect(fit?.speaks).toEqual(['Norwegian']);
     const asks = { title: ['fleet', 'planner'], terms: [], languages: [] };
     expect(fit?.of(asks)?.score).toEqual(expect.any(Number));
     expect(inUse.asked).toEqual(['p']);

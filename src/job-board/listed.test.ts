@@ -36,7 +36,7 @@ describe('the board’s jobs on the Jobs page', () => {
         visa: 'yes',
         relocation: true,
         asks: asksOf({ title: 'Software Engineer', company: 'Northwind Freight', place: '' }, [
-          { headings: ['What you’ll bring'], lines: ['1 year of experience'] },
+          { headings: ['What you’ll bring'], lines: ['1 year of experience', 'Fluent Danish'] },
         ]),
         foundAt: 7_000,
       }),
@@ -66,6 +66,7 @@ describe('the board’s jobs on the Jobs page', () => {
           visa: 'yes',
           relocation: true,
           years: 1,
+          languages: ['Danish'],
         },
         application: { state: 'unknown' },
         alsoOn: [],
