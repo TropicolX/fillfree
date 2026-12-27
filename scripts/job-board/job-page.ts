@@ -27,9 +27,11 @@ const codeOf = (country: string) => {
   return COUNTRY_CODES.includes(code) ? code : countryCodeOf(country);
 };
 
+/** Where a tag starts, escaped or not. "<5 years" in plain words isn't one. */
+const TAG = /(?:<|&lt;|&#0*60;|&#x0*3c;)\/?[a-z]/i;
 /** A description's markup. Many sites write it escaped, and some as text, a paragraph a line. */
 function markupOf(description: string): Markup {
-  if (/<|&lt;/i.test(description)) return { markup: description, escaped: true };
+  if (TAG.test(description)) return { markup: description, escaped: true };
   const lines = description.split('\n').filter((line) => line.trim() !== '');
   return { markup: lines.map((line) => `<p>${line}</p>`).join('') };
 }
@@ -50,7 +52,7 @@ export function jobOnPage(page: string): JobPage | undefined {
       ...facts,
       ...(description !== '' && { posting: [markupOf(description)] }),
     },
-    // Through that day, wherever in the world it ends.
-    ...(closesAt !== undefined && { until: closesAt + DAY }),
+    // Through that day, wherever in the world it ends: a date is read as its start in UTC.
+    ...(closesAt !== undefined && { until: closesAt + 2 * DAY }),
   };
 }

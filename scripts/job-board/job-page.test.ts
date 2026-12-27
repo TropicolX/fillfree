@@ -77,14 +77,23 @@ describe('the job on a page of an employer’s own site', () => {
   });
 
   it('gives a posting in plain words a paragraph a line', () => {
-    const description = 'Bring ships in.\n\nYou have a licence &amp; sea legs.\n';
+    const description = 'Bring ships in.\n\nYou have <5 years &amp; sea legs.\n';
     expect(jobOnPage(pageOf({ ...POSTING, description }))?.listed.posting).toEqual([
-      { markup: '<p>Bring ships in.</p><p>You have a licence &amp; sea legs.</p>' },
+      { markup: '<p>Bring ships in.</p><p>You have <5 years &amp; sea legs.</p>' },
     ]);
   });
 
+  it.each(['<p>Bring ships in.</p>', '&lt;p&gt;', '&#60;p&#62;', '&#x3C;p&#x3E;', 'Ships</p>'])(
+    'leaves markup as it is, escaped or not: %s',
+    (description) => {
+      expect(jobOnPage(pageOf({ ...POSTING, description }))?.listed.posting).toEqual([
+        { markup: description, escaped: true },
+      ]);
+    },
+  );
+
   it('is open through the day it closes on', () => {
     const { until } = jobOnPage(pageOf({ ...POSTING, validThrough: '2027-02-01' })) ?? {};
-    expect(until).toBe(Date.parse('2027-02-02'));
+    expect(until).toBe(Date.parse('2027-02-03'));
   });
 });
