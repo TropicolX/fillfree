@@ -182,16 +182,19 @@ const isChoice = (control: Element) =>
   NAMED_BY_CONTENT.has(control.getAttribute('role') ?? '') ||
   (control instanceof HTMLInputElement && ['radio', 'checkbox'].includes(control.type));
 
+/** Whether a control is a file input. */
+const takesFile = (control: Element) =>
+  control instanceof HTMLInputElement && control.type === 'file';
+
 /**
- * Whether an id is of the button a file input is given its file by, whose words say what pressing
- * does ("Choose file"), and not what's asked. One that says the site reads the file, as "Autofill
- * from resume" does, tells what the box is for.
+ * Whether an element is the button a file input is given its file by, whose words say only what
+ * pressing it does: "Choose file", "Add file". Where they say which file, as "Upload resume" does,
+ * or that the site reads it, "Autofill from resume", they tell what the box is for.
  */
-function isItsButton(control: Element, id: string): boolean {
-  if (!(control instanceof HTMLInputElement) || control.type !== 'file') return false;
-  const words = byIds(control, 'aria-labelledby', [id]).toLowerCase();
-  const root = control.getRootNode() as Document | ShadowRoot;
-  return root.getElementById(id)?.matches(PRESSED) === true && fileAsked(words) !== 'unknown';
+function onlyPresses(button: Element | null): boolean {
+  if (button?.matches(PRESSED) !== true) return false;
+  const words = seenText(button);
+  return words !== '' && fileAsked(words.toLowerCase()) === undefined;
 }
 
 /**
@@ -200,28 +203,26 @@ function isItsButton(control: Element, id: string): boolean {
  * file input its button after the question. Those are left out, unless they're all there is.
  */
 function labelledBy(control: Element): string {
+  const root = control.getRootNode() as Document | ShadowRoot;
+  const isItsButton = (id: string) => takesFile(control) && onlyPresses(root.getElementById(id));
   const ids = idsIn(control, 'aria-labelledby');
   const its = idsIn(isChoice(control) ? groupAround(control) : null, 'aria-labelledby');
   return (
     byIds(
       control,
       'aria-labelledby',
-      ids.filter((id) => !its.includes(id) && !isItsButton(control, id)),
+      ids.filter((id) => !its.includes(id) && !isItsButton(id)),
     ) || byIds(control, 'aria-labelledby')
   );
 }
 
 /**
  * Whether a file input is asked by the labelled group made for it alone, where the site draws its
- * button beside the input: the button's words ("Add file", on Personio) say what pressing does,
- * and the group's name what's asked. With no such group, or none whose name is drawn, those words
- * may be all that names it; and they're kept where they say which file: "Autofill from resume".
+ * button beside the input ("Add file", on Personio), whose words only say what pressing does. With
+ * no such group, or none whose name is drawn, those words may be all that names it.
  */
 function askedByItsGroup(control: Element): boolean {
-  if (!(control instanceof HTMLInputElement) || control.type !== 'file') return false;
-  const button = control.previousElementSibling;
-  const pressed = button?.matches(PRESSED) === true ? seenText(button) : '';
-  if (pressed === '' || fileAsked(pressed.toLowerCase()) !== undefined) return false;
+  if (!takesFile(control) || !onlyPresses(control.previousElementSibling)) return false;
   const group = groupAround(control);
   if (group === null || group instanceof HTMLFieldSetElement) return false;
   return asksOnly(group, [control]) && byIds(group, 'aria-labelledby') !== '';

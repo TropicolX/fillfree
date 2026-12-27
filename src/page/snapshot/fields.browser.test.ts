@@ -219,11 +219,11 @@ describe('reading a form as fields', () => {
 
   it.each([
     ['Photo', 'Choose file', 'Photo'],
-    ['Resume', 'Upload resume', 'Resume'],
-    // Its button is all that names it, or says the site reads the file.
+    // Its button is all that names it, or says which file, or that the site reads it.
     ['', 'Choose file', 'Choose file'],
+    ['Attachment', 'Upload resume', 'Attachment Upload resume'],
     ['Resume', 'Autofill from resume', 'Resume Autofill from resume'],
-  ])('names a file box by “%s”, and not by its button “%s”', (asked, pressed, label) => {
+  ])('names a file box asked for by “%s”, with a button “%s”', (asked, pressed, label) => {
     const root = page(`
       <div><strong id="asked">${asked}</strong>
         <label role="button" tabindex="0" for="file" id="pressed">${pressed}</label>
