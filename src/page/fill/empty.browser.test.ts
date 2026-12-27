@@ -77,6 +77,25 @@ function siteList(label: string, choice: string, { clears = true } = {}) {
 
 const EDITOR = `<div id="note" contenteditable="true" role="textbox" aria-label="A note"></div>`;
 
+/**
+ * A box that writes its own shape round what's typed, as Workable's dates do: a change that no key
+ * going down came before is given back what it held. The keys it heard.
+ */
+function takesKeys(input: HTMLInputElement | null) {
+  const keys: string[] = [];
+  let [held, typed] = [input?.value ?? '', false];
+  input?.addEventListener('keydown', ({ key }) => {
+    keys.push(key);
+    typed = true;
+  });
+  input?.addEventListener('input', () => {
+    if (typed) held = input.value;
+    else input.value = held;
+    typed = false;
+  });
+  return keys;
+}
+
 describe('taking out what fillfree put in', () => {
   it('empties a box and a text area of the words it put in, as the page’s own code notices', async () => {
     const root = page(`
@@ -93,6 +112,16 @@ describe('taking out what fillfree put in', () => {
     expect(root.querySelector<HTMLInputElement>('#name')?.value).toBe('');
     expect(root.querySelector<HTMLTextAreaElement>('#why')?.value).toBe('');
     expect(events).toEqual({ input: 1, change: 1 });
+  });
+
+  it('empties a box that takes a change only after a key, by pressing one', async () => {
+    const root = page('<label>Start date <input value="03/2021"></label>');
+    const { ids, field } = read(root);
+    const keys = takesKeys(root.querySelector('input'));
+
+    expect(await empty(field('Start date'), '03/2021', ids)).toEqual({ done: true });
+    expect(root.querySelector('input')?.value).toBe('');
+    expect(keys).toEqual(['Backspace']);
   });
 
   it('leaves a field the person has changed since: it’s theirs', async () => {
