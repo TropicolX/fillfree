@@ -141,7 +141,7 @@ describe('a job opened from Startup Jobs', () => {
       expect(await lines(id)).toEqual(['We sail every day.']);
       await db.table(table).clear();
     }
-    expect(waited).toEqual(Array<number>(10).fill(3200));
+    expect(waited).toEqual(Array<number>(10).fill(4000));
   });
 
   it('keeps its title and its link in their applications, once its posting has gone', async () => {

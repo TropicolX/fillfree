@@ -915,7 +915,7 @@ describe('the job board on the Jobs page', () => {
       // As it was before they opened it, when only its employer's was listed.
       expect((await board.read([])).jobs).toHaveLength(1);
       const news = await board.newBeside([mine]);
-      return { news, jobs: (await board.read([mine])).jobs, asks: board.asks(mine.id) };
+      return { news, jobs: (await board.read([mine])).jobs, asks: board.asks(mine) };
     };
     // One in another town of the same country is another job, and theirs stays beside it.
     const apart = await readWith(['Haarlem']);

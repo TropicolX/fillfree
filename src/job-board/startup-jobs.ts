@@ -78,9 +78,9 @@ const A_DAY = 24 * AN_HOUR;
  */
 const EVERY = 8 * AN_HOUR;
 /** The longest a job is kept without being read again. */
-const KEPT_FOR = 7 * A_DAY;
+export const KEPT_FOR = 7 * A_DAY;
 /** Its API takes 20 asks a minute, and a few are left for the jobs they open meanwhile. */
-const APART = 4000;
+export const APART = 4000;
 /** How long an answer has to come. */
 const LONGEST = 30_000;
 
