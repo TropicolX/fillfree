@@ -168,8 +168,9 @@ class Known {
     );
     this.others = new Map(
       Object.entries(last.others).filter(
-        ([, { seenAt, of }]) =>
-          now - seenAt < OTHER_LASTS && (of === undefined || this.jobs.has(of)),
+        ([name, { seenAt, of }]) =>
+          // An old one is kept while it's listed, so those never read come before it.
+          (now - seenAt < OTHER_LASTS || mayStay(name)) && (of === undefined || this.jobs.has(of)),
       ),
     );
     this.refused = new Map(
@@ -188,6 +189,7 @@ class Known {
     const says = saidBy(kept.job);
     this.#unsay(name, says);
     this.jobs.set(name, kept);
+    this.others.delete(name);
     this.#bySaid.set(says, name);
   }
 
@@ -245,12 +247,14 @@ export async function readSite(
   for (const name of Object.keys(last.jobs)) kinds.isJob(at(name));
 
   const readAt = (address: string) => known.jobs.get(nameIn(address))?.readAt ?? 0;
+  const seenAt = (address: string) => known.others.get(nameIn(address))?.seenAt ?? 0;
   const refusedAt = (address: string) => known.refused.get(nameIn(address)) ?? 0;
   const unlisted = [...known.jobs.keys()].filter((name) => !listed.has(name)).map(at);
   const toRead = [...pages, ...unlisted]
     .filter((address) => address.length <= LONGEST_ADDRESS)
-    .filter((address) => !known.others.has(nameIn(address)) && now - readAt(address) >= JOB_LASTS)
-    .sort((a, b) => refusedAt(a) - refusedAt(b) || readAt(a) - readAt(b));
+    .filter((address) => now - seenAt(address) >= OTHER_LASTS)
+    .filter((address) => now - readAt(address) >= JOB_LASTS)
+    .sort((a, b) => refusedAt(a) - refusedAt(b) || seenAt(a) - seenAt(b) || readAt(a) - readAt(b));
   const within = { gap, until: began + LONGEST };
   let left = MOST_PAGES;
   let refused = 0;

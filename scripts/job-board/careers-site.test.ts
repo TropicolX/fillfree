@@ -236,6 +236,25 @@ describe('a page of a careers site', () => {
     expect(third.addresses).toEqual([MAP]);
   });
 
+  it('is looked at in its turn, after no more than the rest of its kind once each', async () => {
+    const others = many(30);
+    const last = `${SITE}/jobs/9999-software-engineer`;
+    const web = {
+      ...all(others, () => NO_JOB),
+      [MAP]: pages(...others, last),
+      [last]: jobPage('Software Engineer'),
+    };
+    let site = await read(web);
+    // By the week, the first ones can be looked at again before the last one’s turn comes.
+    for (let week = 1; week <= 6; week += 1) {
+      expect(site.jobs).toEqual([]);
+      const now = NOW + week * 7 * DAY;
+      vi.setSystemTime(now);
+      site = await read(web, { now, last: site.last });
+    }
+    expect(site.jobs).toEqual(['jobs/9999-software-engineer']);
+  });
+
   it('is looked at where those of its kind were jobs’ that closed, or gone', async () => {
     const some = many(20);
     const web = {
@@ -380,9 +399,18 @@ describe('a careers site read again', () => {
   });
 
   it('looks again for a page that was gone a month ago, if it’s still listed', async () => {
-    const { last } = await read({ [MAP]: pages(ENGINEER) });
-    expect((await read(WEB, { now: NOW + 29 * DAY, last })).addresses).not.toContain(ENGINEER);
-    expect((await read(WEB, { now: NOW + 31 * DAY, last })).addresses).toContain(ENGINEER);
+    const first = await read({ [MAP]: pages(ENGINEER) });
+    const next = await read(WEB, { now: NOW + DAY, last: first.last });
+    const { last, addresses } = await read(WEB, { now: NOW + 29 * DAY, last: next.last });
+    expect([...next.addresses, ...addresses]).not.toContain(ENGINEER);
+
+    const there = await read(WEB, { now: NOW + 31 * DAY, last });
+    expect(there.addresses).toContain(ENGINEER);
+    // It's a job now, and no longer one of the others.
+    expect(there.last.others).toStrictEqual({});
+
+    const unlisted = { ...WEB, [MAP]: pages(DEVELOPER) };
+    expect((await read(unlisted, { now: NOW + 31 * DAY, last })).last.others).toStrictEqual({});
   });
 
   it('is read in another language where the page it knew is gone', async () => {
