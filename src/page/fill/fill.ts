@@ -2,7 +2,15 @@ import { accepts, type Fit } from '../../engine/fit';
 import type { Field } from '../snapshot/fields';
 import type { ElementIds } from '../snapshot/ids';
 import { seenText } from '../snapshot/text';
-import { announce, CHOICE_WAIT, later, locked, setValue, type FillResult } from './basics';
+import {
+  announce,
+  CHOICE_WAIT,
+  later,
+  locked,
+  putWords,
+  setValue,
+  type FillResult,
+} from './basics';
 import { chooseInList, typeAhead } from './lists';
 import { chooseSchool } from './school-list';
 
@@ -48,8 +56,7 @@ function typeInto(element: Element, text: string): FillResult {
   if (!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)) {
     return { done: false, why: 'not-yet' };
   }
-  setValue(element, text);
-  announce(element);
+  putWords(element, text);
   // Words the field threw away, as a time field does with a date or a number field with words,
   // left it empty: not filled. A page that only reformats them (a phone's mask)
   // filled it, and says how.
