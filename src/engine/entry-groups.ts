@@ -23,7 +23,7 @@ const JOB_OR_SCHOOL = word([
   '\\p{L}*(?:(?:erfahrung|bildung|tätigkeit|anstellung|beschäftigung)(?:en)?|(?:stelle|schule)n?)',
   '\\p{L}*(?:arbeitgebers?|unternehmens?|studium|studiums|abschluss|abschlüsse|abschlusses)',
   '\\p{L}*(?:werdegang|bildungsweg|laufbahn|karriere|praxis|praktikum|praktikums|praktika)',
-  'berufs|arbeits|praxis|hochschul|schul|berufs(?:leben|station(?:en)?)|arbeit(?:en)?|beruf',
+  'berufs|arbeits|hochschul|schul|berufs(?:leben|station(?:en)?)|arbeit(?:en)?|beruf',
   'arbeitsverhältnis(?:se|ses)?|firm(?:a|en)|betriebe?s?|akademien?',
   'universität(?:en)?|gymnasi(?:um|en)|studieng(?:ang|änge)|qualifikation(?:en)?|ehrenamt',
   'hintergrund',
