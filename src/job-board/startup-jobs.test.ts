@@ -295,30 +295,27 @@ describe('Startup Jobs with a key', () => {
     }
   });
 
-  it('stops as they delete it all, restore a backup or choose elsewhere', async () => {
+  it('stops as they delete it all, restore a backup, take the key off or choose elsewhere', async () => {
     const { put, readAfter, site, on } = startupJobs('sj_harbour');
     const wipe = async () => {
       await db.startupJobs.clear();
       await db.board.clear();
     };
-    const changes: [string, () => unknown][] = [
-      ['delete', () => Object.assign(site, { key: undefined, chosen: null })],
-      ['take the key off', () => (site.key = undefined)],
-      ['choose', () => (site.chosen = ['DE'])],
-      ['restore', () => undefined],
-    ];
-    for (const [, change] of changes) {
+    const cutBy = async (change: () => unknown) => {
       Object.assign(site, { key: 'sj_harbour', chosen: ['SE'] });
       await wipe();
       put('SE', [one(1)], [one(2)], [one(3)]);
       on.set('SE after 1', async () => {
-        await wipe();
-        change();
+        await change();
       });
-      expect((await readAfter(HOUR)).slice(0, 2)).toEqual(['SE', 'SE after 1']);
-      expect(await ids()).toEqual([]);
-      expect((await standing())?.read ?? {}).not.toHaveProperty('SE');
-    }
+      expect(await readAfter(HOUR)).toEqual(['SE', 'SE after 1']);
+      return ids();
+    };
+    expect(await cutBy(() => (site.key = undefined))).toEqual(['1']);
+    expect(await cutBy(() => (site.chosen = ['DE']))).toEqual(['1']);
+    expect(await cutBy(() => Promise.all([wipe(), (site.chosen = null)]))).toEqual([]);
+    expect(await cutBy(wipe)).toEqual([]);
+    expect(await standing()).toBeUndefined();
     // Begun again after a restore, all of it's read, and none is news.
     on.clear();
     await readAfter(HOUR);
