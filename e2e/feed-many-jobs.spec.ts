@@ -76,6 +76,7 @@ function keepJobs(page: Page, count: number) {
               listing: `https://example.com/${source}/${String(at)}`,
               application: { state: 'unknown' },
               alsoOn: [],
+              listed: [`${source}|${sourceId}`],
               ...(work === undefined ? {} : { workplace: work }),
               postedAt: now - (at % 40) * DAY,
               ...(at % 2 === 0

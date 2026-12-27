@@ -111,7 +111,7 @@ function keptElsewhere(jobs: readonly OnBoard[], kept: readonly Job[]): OnBoard[
 export interface ListedOnBoard {
   /** Those not kept already, each once: one in two countries is in the file of each. */
   jobs: OnBoard[];
-  /** Those they've kept from another source, and not from the board: in neither list. */
+  /** Those they've kept from another source, and not from the board, to be joined to that one. */
   elsewhere: OnBoard[];
   /** The kept ones that are listed, those on the board with what it says of them. */
   kept: ListedJob[];

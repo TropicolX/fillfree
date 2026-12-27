@@ -211,24 +211,50 @@ export function jobBoard(
   /** Their key for Startup Jobs, unless it was refused the last time it was used. */
   const startupJobsKeyTaken = async () =>
     (await startupJobsRefused(db)) ? undefined : startupJobsKey();
-  /** The same, with each of the board's jobs they've kept from elsewhere joined to that one. */
+  /**
+   * Where a job's posting is asked for, of what it's listed on: its employer's own board first, then
+   * Himalayas, then Startup Jobs, which gives one only with a key of theirs. The New Grad list has
+   * none.
+   */
+  const askedAt = async (job: Job) => {
+    const listings = [job, ...job.alsoOn];
+    for (const listing of listings) {
+      const posting = postingAt(listing.listing);
+      if (posting !== undefined) return { listing, fetch: () => postingMarkup(posting, send) };
+    }
+    const on = (its: string) => listings.find(({ source }) => source === its);
+    const himalayas = on('himalayas');
+    if (himalayas !== undefined) {
+      return { listing: himalayas, fetch: () => himalayasMarkup(himalayas.listing, send) };
+    }
+    const listing = on(STARTUP_JOBS);
+    const key = listing && (await startupJobsKeyTaken());
+    if (listing === undefined || key === undefined) return;
+    const fetch = async () => (await askStartupJob(listing.sourceId, key, send)).posting;
+    // Read again or let go within days, from when it was read (`openedStartupJobs`).
+    return { listing, readAt: Date.now(), fetch };
+  };
+  /**
+   * The same, with each of the board's jobs they've kept from elsewhere joined to that one. One that
+   * couldn't be is listed as the board has it, beside the one kept.
+   */
   const joined = async (places: readonly string[], kept: readonly Job[]) => {
     const read = await board(places, kept);
     if (read.elsewhere.length === 0) return read;
+    const now = new Map<string, Job>();
     try {
-      const now = new Map<string, Job>();
       for (const job of read.elsewhere) {
         const one = await jobs.join(job);
         if (one !== undefined) now.set(one.id, one);
       }
-      return await board(
-        places,
-        kept.map((job) => now.get(job.id) ?? job),
-      );
     } catch (error) {
       logger.warn('Jobs: a job on the board wasn’t joined to the one they’ve kept', error);
-      return read;
     }
+    const again = await board(
+      places,
+      kept.map((job) => now.get(job.id) ?? job),
+    );
+    return { ...again, jobs: [...again.jobs, ...again.elsewhere] };
   };
   const who = async () => {
     try {
@@ -295,24 +321,15 @@ export function jobBoard(
     },
     async open(job) {
       const kept = await jobs.keepFromBoard(job);
-      const posting = postingAt(job.listing);
-      const key = job.source === STARTUP_JOBS ? await startupJobsKeyTaken() : undefined;
-      // The New Grad list has no postings, and Startup Jobs gives them only with a key of theirs:
-      // only another source of the same job may have given one.
-      if (job.source === 'new-grad' || (job.source === STARTUP_JOBS && key === undefined)) {
-        const none = { jobId: kept.id, from: job.source, stamp: '', parts: [] };
-        return { job: kept, posting: (await db.postings.get(kept.id)) ?? none };
+      const from = await askedAt(kept);
+      if (from !== undefined) {
+        const { listing, ...posting } = from;
+        await keepPosting(kept, listing, posting);
+        return { job: kept, posting: await db.postings.get(kept.id) };
       }
-      if (key !== undefined) {
-        // Read again or let go within days, from when it was read (`openedStartupJobs`).
-        const fetch = async () => (await askStartupJob(job.sourceId, key, send)).posting;
-        await keepPosting(kept, job, { readAt: Date.now(), fetch });
-      } else if (job.source === 'himalayas') {
-        await keepPosting(kept, job, { fetch: () => himalayasMarkup(job.listing, send) });
-      } else if (posting !== undefined) {
-        await keepPosting(kept, job, { fetch: () => postingMarkup(posting, send) });
-      }
-      return { job: kept, posting: await db.postings.get(kept.id) };
+      // None gives it: only another source of the same job may have.
+      const none = { jobId: kept.id, from: job.source, stamp: '', parts: [] };
+      return { job: kept, posting: (await db.postings.get(kept.id)) ?? none };
     },
   };
 }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { PostingPart } from '../../boards/description';
-import { foundOnBoard, type Job } from '../../jobs/job';
+import type { ListedJob } from '../../job-board/listed';
+import { foundOnBoard } from '../../jobs/job';
 import type { KeptPosting } from '../../jobs/postings';
 import type { PostingsOf } from './fit-scores';
 
@@ -14,14 +15,15 @@ export type PostingRead =
   | { failed: 'here' | 'there' };
 
 /**
- * A job's posting as kept, read as it's opened: nothing until it is. For a job on the job board,
- * its employer's board is asked for it as well, with `ask`: the first time there's none here to
- * show, and later its words may have changed. And a way to ask again, where that failed.
+ * A job's posting as kept, read as it's opened: nothing until it is. For a job found on the job
+ * board, its employer's board is asked for it as well, with `ask`: the first time there's none here
+ * to show, and later its words may have changed. One they kept from elsewhere that's on the board
+ * too is asked for only where there's none here. And a way to ask again, where that failed.
  */
 export function usePosting(
-  job: Job | undefined,
+  job: ListedJob | undefined,
   postings: PostingsOf,
-  ask?: (job: Job) => Promise<KeptPosting | undefined>,
+  ask?: (job: ListedJob) => Promise<KeptPosting | undefined>,
 ): { posting: PostingRead | undefined; again: () => void } {
   const [read, setRead] = useState<{ id: string; as: PostingRead }>();
   const [tries, setTries] = useState(0);
@@ -41,7 +43,8 @@ export function usePosting(
         return;
       }
       const parts = kept?.parts ?? [];
-      if (ask === undefined || !foundOnBoard(job)) {
+      const onBoard = foundOnBoard(job) || (parts.length === 0 && job.said !== undefined);
+      if (ask === undefined || !onBoard) {
         show({ parts });
         return;
       }

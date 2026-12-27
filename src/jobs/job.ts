@@ -94,6 +94,10 @@ export const listedKey = ({ source, sourceId }: { source: string; sourceId: stri
  */
 export const boardId = (listed: string) => `board|${listed}`;
 
+/** The listing a board job's ID is made of (`boardId`): none for any other's. */
+export const listingIn = (id: string): string | undefined =>
+  foundOnBoard({ id }) ? id.slice(boardId('').length) : undefined;
+
 /** Whether a job, kept or not, was found on the job board. */
 export const foundOnBoard = ({ id }: { id: string }) => id.startsWith('board|');
 

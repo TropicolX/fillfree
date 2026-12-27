@@ -80,11 +80,17 @@ export interface Scored {
 export interface BoardFits {
   asks: BoardAsks;
   /**
-   * The fits of the board's jobs worked out by `fit` before, by the jobs' ids, and where the next
-   * are kept: for as long as the board's files are the same.
+   * The fits worked out by `fit` before from what the board says, by what the jobs are listed as
+   * (`listedAs`), and where the next are kept: for as long as the board's files are the same.
    */
   worked: (fit: FitOf) => Map<string, Scored>;
 }
+
+/**
+ * Every listing a job is kept as, which is what the board's part of it goes by: one kept has more
+ * once it's joined to a job on the board.
+ */
+const listedAs = ({ listed }: Job): string => listed.join('\n');
 
 /** How many jobs `askAll` works out at a time: the rows asked for meanwhile wait at most that. */
 const AT_A_TIME = 100;
@@ -103,15 +109,16 @@ export interface Tally {
 /**
  * The fit score of each job the list draws, against the profile in use, worked out as its row is
  * first drawn, from its kept posting: the rows' postings read in one go, and each job worked out
- * once a look, as the list is read once a look. A job on the board has no posting here, and what it
+ * once a look, as the list is read once a look, and again only where it's kept as more listings
+ * than it was. A job on the board has no posting here, and what it
  * asks comes from its file. A job with no posting, or one that gives too little to measure, has
  * none; so does every job of a look whose postings couldn't be read.
  */
 export class FitScores {
-  /** Each job asked for, by its id: with no score where it has none or isn't in yet. */
+  /** Each job worked out, by its id: with no score where it has none. */
   private readonly scores = new Map<string, Scored>();
-  /** The jobs asked for whose postings are still being read. */
-  private readonly pending = new Set<string>();
+  /** What each was listed as when it was last asked for. */
+  private readonly askedAs = new Map<string, string>();
   /** The last tally, kept until more fits are in: the page asks for it each time it's drawn. */
   private counted: { jobs: readonly Job[]; tally: Tally | undefined } | undefined;
   private readonly listeners = new Set<() => void>();
@@ -123,33 +130,32 @@ export class FitScores {
     private readonly board?: BoardFits,
   ) {}
 
-  /** Works out the fit of each of these jobs not asked for before, and says so once they're in. */
+  /** Works out the fit of each of these jobs not asked for before as it's listed, and says so once they're in. */
   async ask(jobs: readonly Job[]): Promise<void> {
     if (await this.workOut(jobs)) this.say();
   }
 
-  /** Works out the fit of each of these jobs not asked for before: whether there were any. */
+  /** Works out the fit of each of these jobs not asked for before as it's listed: whether there were any. */
   private async workOut(jobs: readonly Job[]): Promise<boolean> {
-    const wanted = jobs.filter(({ id }) => !this.scores.has(id));
+    const wanted = jobs.filter((job) => this.askedAs.get(job.id) !== listedAs(job));
     if (wanted.length === 0) return false;
     // Asked once: a row drawn again while its posting is read doesn't read it twice.
-    for (const { id } of wanted) {
-      this.scores.set(id, {});
-      this.pending.add(id);
-    }
+    for (const job of wanted) this.askedAs.set(job.id, listedAs(job));
     const kept = wanted.filter((job) => !isOnBoard(job)).map(({ id }) => id);
     const read = kept.length === 0 ? [] : await this.postingsOf(kept).catch(() => []);
     const postings = new Map(kept.map((id, at) => [id, read[at]]));
     const worked = this.board?.worked(this.fit);
     for (const job of wanted) {
+      const as = listedAs(job);
+      // Asked again meanwhile, as what it's kept as now: that has the later word.
+      if (this.askedAs.get(job.id) !== as) continue;
       const parts = postings.get(job.id)?.parts ?? [];
       const asks = () => (parts.length === 0 ? this.board?.asks(job) : asksOf(job, parts));
       // One with a posting here is worked out from that, which can change without the files.
       const inFile = parts.length === 0 ? worked : undefined;
-      const scored = inFile?.get(job.id) ?? this.scoredBy(asks);
+      const scored = inFile?.get(as) ?? this.scoredBy(asks);
       this.scores.set(job.id, scored);
-      inFile?.set(job.id, scored);
-      this.pending.delete(job.id);
+      inFile?.set(as, scored);
     }
     this.counted = undefined;
     return true;
@@ -216,7 +222,7 @@ export class FitScores {
     let scored = 0;
     let strong = 0;
     for (const { id } of jobs) {
-      if (!this.scores.has(id) || this.pending.has(id)) return undefined;
+      if (!this.scores.has(id)) return undefined;
       const score = this.of(id);
       if (score === undefined) continue;
       scored += 1;
