@@ -1,5 +1,6 @@
-import type { Dexie, Version } from 'dexie';
-import { jobOfTitle } from '../companies/job-named';
+import type { Dexie, Transaction, Version } from 'dexie';
+import { postingAt } from '../boards/posting';
+import { jobOfTitle, WORKABLE_FORM } from '../companies/job-named';
 import { listedKey } from '../jobs/job';
 import { matchOf } from '../jobs/match';
 import { invariant } from '../lib/invariant';
@@ -13,6 +14,46 @@ export interface Migration {
   version: number;
   stores: Readonly<Record<string, string | null>>;
   upgrade?: Parameters<Version['upgrade']>[0];
+}
+
+/**
+ * Names each application kept from its page by its job and company, as its page's title has them:
+ * the one `pageTitle` finds in what was kept, or none where that's right already. A company it has
+ * stays, unless it was read from that title too. Not one they added or imported, which has the
+ * title they gave it, nor one saved from the feed, which has its job's own.
+ */
+async function nameByJob(
+  tx: Transaction,
+  pageTitle: (title: string, address: string, company: string) => string | undefined,
+): Promise<void> {
+  const jobs = new Map<unknown, unknown>();
+  await tx.table('jobs').each((job: { id: unknown; title: unknown }) => {
+    jobs.set(job.id, job.title);
+  });
+  await tx
+    .table('records')
+    .toCollection()
+    .modify(
+      (record: {
+        jobId?: unknown;
+        address?: unknown;
+        title?: unknown;
+        company?: unknown;
+        byHand?: unknown;
+        imported?: unknown;
+      }) => {
+        const { address, title, company } = record;
+        if (typeof address !== 'string' || typeof title !== 'string') return;
+        if (record.byHand !== undefined || record.imported !== undefined) return;
+        if (record.jobId !== undefined && jobs.get(record.jobId) === title) return;
+        const page = pageTitle(title, address, typeof company === 'string' ? company : '');
+        if (page === undefined) return;
+        const named = jobOfTitle(page, address);
+        record.title = named.title;
+        const itsOwn = typeof company === 'string' && !page.includes(company);
+        if (named.company !== undefined && !itsOwn) record.company = named.company;
+      },
+    );
 }
 
 /** A saved answer as versions 3 and 4 kept it, before the answer bank. */
@@ -209,40 +250,29 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 27, stores: { sentReports: 'sentAt' } },
   {
     // An application kept from its page is named by its job, where it had the page's whole title,
-    // "Job Application for Harbour Pilot at Practice Studio", and no company. One they added or
-    // imported has the title they gave it, and one saved from the feed has its job's own.
+    // "Job Application for Harbour Pilot at Practice Studio", and no company.
     version: 28,
     stores: {},
-    upgrade: async (tx) => {
-      const jobs = new Map<unknown, unknown>();
-      await tx.table('jobs').each((job: { id: unknown; title: unknown }) => {
-        jobs.set(job.id, job.title);
-      });
-      await tx
-        .table('records')
-        .toCollection()
-        .modify(
-          (record: {
-            jobId?: unknown;
-            address?: unknown;
-            title?: unknown;
-            company?: unknown;
-            byHand?: unknown;
-            imported?: unknown;
-          }) => {
-            const { address, title } = record;
-            if (typeof address !== 'string' || typeof title !== 'string') return;
-            if (record.byHand !== undefined || record.imported !== undefined) return;
-            if (record.jobId !== undefined && jobs.get(record.jobId) === title) return;
-            const named = jobOfTitle(title, address);
-            record.title = named.title;
-            if (named.company !== undefined) record.company ??= named.company;
-          },
-        );
-    },
+    upgrade: (tx) => nameByJob(tx, (title) => title),
   },
   // The job board's files for the places the person chose (SPEC 4.3b), and their index, by name.
   { version: 29, stores: { board: 'name' } },
+  {
+    // Those kept from a form on Workable had its page's whole title too, "Harbour Pilot - Practice
+    // Studio - Application", or had it cut in two at the wrong dash, which a form in Greek did: its
+    // last word went with the company, or was taken for the job. Only those, as a name that's right
+    // already can have a dash of its own.
+    version: 30,
+    stores: {},
+    upgrade: (tx) =>
+      nameByJob(tx, (title, address, company) =>
+        postingAt(address)?.board === 'workable'
+          ? [title, `${title} - ${company}`, `${company} - ${title}`].find((whole) =>
+              WORKABLE_FORM.test(whole.trim()),
+            )
+          : undefined,
+      ),
+  },
 ];
 
 /** Declares every version on `db`, oldest first. Call it in the constructor, before the db opens. */

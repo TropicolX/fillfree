@@ -95,6 +95,65 @@ describe('the job and company an application is kept under, from its page’s ti
     expect(jobOfTitle('Officer at Sea', LEVER)).toEqual({ title: 'Officer at Sea' });
   });
 
+  describe('are Workable’s', () => {
+    const PAGE = 'https://apply.workable.com/practice-studio/j/4B1D2F6A90';
+    const job = { title: 'Harbour Pilot', company: 'Practice Studio' };
+
+    it('on a job’s page, and on its form’s before and after it’s drawn', () => {
+      expect(jobOfTitle('Harbour Pilot - Practice Studio', PAGE)).toEqual(job);
+      expect(jobOfTitle('Harbour Pilot - Practice Studio', `${PAGE}/apply/`)).toEqual(job);
+      expect(jobOfTitle('Harbour Pilot - Practice Studio - Application', `${PAGE}/apply/`)).toEqual(
+        job,
+      );
+    });
+
+    it('with a dash of the job’s own, or of the company’s', () => {
+      const own = 'SG - Harbour Pilot - Studio Nord, Inc. (Ystad)';
+      const named = { title: 'SG - Harbour Pilot', company: 'Studio Nord, Inc. (Ystad)' };
+      expect(jobOfTitle(own, PAGE)).toEqual(named);
+      expect(jobOfTitle(`${own} - Application`, `${PAGE}/apply/`)).toEqual(named);
+      // The company's own is told by its name in the address.
+      expect(jobOfTitle('Harbour Pilot - Practice - Studio - Application', PAGE)).toEqual({
+        title: 'Harbour Pilot',
+        company: 'Practice - Studio',
+      });
+    });
+
+    it('with a part of the job’s in other letters', () => {
+      expect(jobOfTitle('Harbour Pilot - Αθήνα - Practice Studio', PAGE)).toEqual({
+        title: 'Harbour Pilot - Αθήνα',
+        company: 'Practice Studio',
+      });
+      expect(jobOfTitle('Πλοηγός - Αθήνα - Practice Studio - Αίτηση', `${PAGE}/apply/`)).toEqual({
+        title: 'Πλοηγός - Αθήνα',
+        company: 'Practice Studio',
+      });
+    });
+
+    it('where its address names no company', () => {
+      expect(
+        jobOfTitle(
+          'Harbour Pilot - Practice Studio - Application',
+          'https://apply.workable.com/j/4B1D2F6A90/apply',
+        ),
+      ).toEqual(job);
+    });
+
+    it.each([
+      'Ansøgning',
+      'Bewerbung',
+      'Αίτηση',
+      'Solicitud',
+      'Candidatura',
+      'Candidature',
+      'Sollicitatie',
+    ])('in each of its languages: %s', (after) => {
+      expect(jobOfTitle(`Harbour Pilot - Practice Studio - ${after}`, `${PAGE}/apply/`)).toEqual(
+        job,
+      );
+    });
+  });
+
   it('are Personio’s, on a job’s page and its form’s', () => {
     const PAGE = 'https://practice-studio.jobs.personio.de/job/2904417';
     const job = { title: 'Harbour Pilot | Night (m/w/d)', company: 'Studio Nord | Practice' };

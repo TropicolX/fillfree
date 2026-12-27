@@ -15,6 +15,31 @@ const of = (kind: FieldKind, topic: Topic, ...asked: readonly string[]): SetQues
 const text = (topic: Topic, ...asked: readonly string[]) => of('text', topic, ...asked);
 
 const GERMAN: readonly SetQuestion[] = [
+  ...text('first-name', 'Vorname', 'Dein Vorname', 'Vorname(n)'),
+  ...text('last-name', 'Nachname', 'Ihr Nachname (Pflichtfeld)'),
+  ...text('full-name', 'Vor- und Nachname', 'Vollständiger Name'),
+  ...text('email', 'E-Mail-Adresse', 'Emailadresse', 'Mailadresse'),
+  ...text('phone', 'Telefon', 'Telefonnummer (optional)', 'Handynummer'),
+  ...text('city', 'Ort', 'Wohnort'),
+  ...text('location', 'Aktueller Wohnort'),
+  ...text('postal-code', 'PLZ'),
+  // Words of theirs in a question about something else.
+  ...text('unknown', 'Ort der Ausbildung', 'Telefon des Hafenamts', 'Vorname deines Haustiers'),
+  ...of('file', 'resume', 'Lebenslauf', 'Lebenslauf hochladen', 'Aktueller Lebenslauf (PDF)'),
+  ...of('file', 'cover-letter', 'Anschreiben', 'Motivationsschreiben'),
+  ...of(
+    'file',
+    'unknown',
+    'Lebenslauf importieren',
+    'Zeugnisse',
+    'Formular aus dem Lebenslauf ausfüllen',
+    'Füllen Sie das Formular mit Ihrem Lebenslauf aus',
+    'Daten aus dem Lebenslauf übernehmen',
+    'Lebenslauf auslesen',
+    'Formular mit dem Lebenslauf befüllen',
+    'Lebenslauf automatisch erkennen',
+    'Lebenslauf analysieren',
+  ),
   ...text('start-date', 'Ab welchem Tag bist du verfügbar?'),
   ...of('longText', 'question', 'Welche Datumsformate machst du im Dienst verfügbar?'),
   ...text(
@@ -162,6 +187,30 @@ const GERMAN: readonly SetQuestion[] = [
 ];
 
 const FRENCH: readonly SetQuestion[] = [
+  ...text('first-name', 'Prénom', 'Votre prénom'),
+  ...text('last-name', 'Nom de famille'),
+  ...text('full-name', 'Nom complet', 'Nom et prénom', 'Nom'),
+  ...text('email', 'Courriel', 'Adresse électronique'),
+  ...text('phone', 'Téléphone', 'Numéro de téléphone (facultatif)', 'Téléphone portable'),
+  ...text('city', 'Ville'),
+  ...text('location', 'Lieu', 'Lieu de résidence'),
+  ...text('postal-code', 'Code postal'),
+  ...text('unknown', 'Nom du port', 'Lieu de naissance du navire'),
+  ...of('file', 'cover-letter', 'Lettre de motivation'),
+  // "Recommended" is said of a file as it is of whoever recommends.
+  ...of('file', 'resume', 'CV (recommandé)', 'Ajoutez votre CV pour compléter votre candidature'),
+  ...text('phone', 'Téléphone (recommandé)'),
+  ...text('unknown', 'Nom de la personne qui vous a recommandé', 'Recommandé par'),
+  ...of(
+    'file',
+    'unknown',
+    'Importer mon CV',
+    'Remplir automatiquement avec mon CV',
+    'Pré-remplir avec mon CV',
+    'Compléter le formulaire à partir du CV',
+    'Extraire les données du CV',
+    'Analyser mon CV',
+  ),
   ...text('start-date', 'Quand seriez-vous prêt à commencer ?'),
   ...of('longText', 'question', 'Quand le service était-il indisponible, et pourquoi ?'),
   ...of(
@@ -277,6 +326,29 @@ const FRENCH: readonly SetQuestion[] = [
 ];
 
 const SPANISH: readonly SetQuestion[] = [
+  ...text('first-name', 'Nombre(s)', 'Nombre de pila', 'Primer nombre'),
+  ...text('last-name', 'Apellidos', 'Apellido'),
+  ...text('full-name', 'Nombre completo', 'Nombre y apellidos', 'Nombre'),
+  ...text('email', 'Correo electrónico', 'Correo'),
+  ...text('phone', 'Teléfono', 'Número de teléfono', 'Móvil'),
+  ...text('city', 'Ciudad'),
+  ...text('location', 'Ubicación', 'Lugar de residencia'),
+  ...text('postal-code', 'Código postal'),
+  ...text('unknown', 'Nombre del puerto'),
+  ...of('file', 'resume', 'Currículum', 'Adjunta tu curriculum', 'Hoja de vida'),
+  ...of('file', 'cover-letter', 'Carta de presentación'),
+  ...of('file', 'resume', 'CV (recomendado)', 'Sube tu CV para completar tu solicitud'),
+  ...text('unknown', 'Recomendado por', 'Nombre de un familiar'),
+  ...of(
+    'file',
+    'unknown',
+    'Importar tu currículum',
+    'Rellenar el formulario con el CV',
+    'Extraer los datos del CV',
+    'Completar con el CV',
+    'Autocompletado con CV',
+    'Analizar mi CV',
+  ),
   ...text(
     'start-date',
     '¿Cuándo estarías disponible?',
@@ -405,6 +477,23 @@ const SPANISH: readonly SetQuestion[] = [
 ];
 
 const DUTCH: readonly SetQuestion[] = [
+  ...text('first-name', 'Voornaam'),
+  ...text('last-name', 'Achternaam'),
+  ...text('full-name', 'Volledige naam', 'Voor- en achternaam', 'Naam'),
+  ...text('email', 'E-mailadres'),
+  ...text('phone', 'Telefoon', 'Telefoonnummer', 'Mobiel nummer'),
+  ...text('city', 'Woonplaats'),
+  ...text('location', 'Locatie'),
+  ...text('unknown', 'Naam van de haven'),
+  ...of('file', 'cover-letter', 'Motivatiebrief', 'Sollicitatiebrief'),
+  ...of(
+    'file',
+    'unknown',
+    'Importeer je cv',
+    'Vul het formulier in met je cv',
+    'Formulier invullen met cv',
+    'Cv uitlezen',
+  ),
   ...of('longText', 'question', 'Wat doe je wanneer een dienst niet beschikbaar is?'),
   ...text(
     'start-date',
@@ -504,6 +593,26 @@ const DUTCH: readonly SetQuestion[] = [
 ];
 
 const PORTUGUESE: readonly SetQuestion[] = [
+  ...text('first-name', 'Primeiro nome', 'Nome próprio'),
+  ...text('last-name', 'Sobrenome', 'Último nome'),
+  ...text('full-name', 'Nome completo', 'Nome'),
+  ...text('email', 'Correio eletrónico'),
+  ...text('phone', 'Telefone', 'Número de telemóvel', 'Celular'),
+  ...text('city', 'Cidade'),
+  ...text('location', 'Localização'),
+  ...text('postal-code', 'CEP'),
+  // A surname in Portugal and a nickname in Brazil.
+  ...text('unknown', 'Apelido', 'Nome do porto'),
+  ...of('file', 'resume', 'Currículo'),
+  ...of('file', 'cover-letter', 'Carta de apresentação'),
+  ...of('file', 'resume', 'Anexe o CV para completar a candidatura'),
+  ...of(
+    'file',
+    'unknown',
+    'Preencher com o currículo',
+    'Extrair os dados do currículo',
+    'Analisar o CV',
+  ),
   ...of('longText', 'question', 'O que você faz quando um serviço não está disponível?'),
   ...text(
     'start-date',
@@ -611,6 +720,23 @@ const PORTUGUESE: readonly SetQuestion[] = [
 ];
 
 const ITALIAN: readonly SetQuestion[] = [
+  ...text('last-name', 'Cognome'),
+  ...text('full-name', 'Nome e cognome', 'Nome completo'),
+  ...text('email', 'Indirizzo di posta elettronica'),
+  ...text('phone', 'Telefono', 'Numero di cellulare', 'Recapito telefonico'),
+  ...text('city', 'Città', 'Città di residenza'),
+  ...text('location', 'Luogo'),
+  ...text('postal-code', 'CAP'),
+  ...of('file', 'resume', 'Carica il curriculum', 'Curriculum'),
+  ...of('file', 'cover-letter', 'Lettera di presentazione'),
+  ...of(
+    'file',
+    'unknown',
+    'Compila automaticamente con il tuo curriculum',
+    'Compila con il CV',
+    'Estrai i dati dal CV',
+    'Analizza il CV',
+  ),
   ...of('longText', 'question', 'Cosa fai quando un servizio non è disponibile?'),
   ...text(
     'start-date',
@@ -717,6 +843,16 @@ const ITALIAN: readonly SetQuestion[] = [
 ];
 
 const SWEDISH: readonly SetQuestion[] = [
+  ...text('first-name', 'Förnamn'),
+  ...text('last-name', 'Efternamn'),
+  ...text('full-name', 'Fullständigt namn', 'Namn'),
+  ...text('email', 'E-post', 'Mejladress'),
+  ...text('phone', 'Mobiltelefon', 'Mobilnummer'),
+  ...text('city', 'Bostadsort'),
+  ...text('location', 'Plats'),
+  ...text('postal-code', 'Postnummer'),
+  ...of('file', 'cover-letter', 'Personligt brev'),
+  ...of('file', 'unknown', 'Autofyll från CV', 'Läs in ditt CV', 'Hämta uppgifter från CV'),
   ...text(
     'start-date',
     'När blir du tillgänglig?',
@@ -919,6 +1055,16 @@ const SWEDISH: readonly SetQuestion[] = [
 ];
 
 const NORWEGIAN: readonly SetQuestion[] = [
+  ...text('first-name', 'Fornavn'),
+  ...text('last-name', 'Etternavn'),
+  ...text('full-name', 'Fullt navn', 'Navn'),
+  ...text('email', 'E-postadresse'),
+  ...text('phone', 'Mobilnummer', 'Tlf.'),
+  ...text('city', 'Bosted'),
+  ...text('location', 'Sted'),
+  ...text('postal-code', 'Postnr.'),
+  ...of('file', 'cover-letter', 'Søknadsbrev'),
+  ...of('file', 'unknown', 'Fyll ut automatisk med CV', 'Hent opplysninger fra CV'),
   ...text(
     'start-date',
     'Når vil du være tilgjengelig?',
@@ -1137,6 +1283,11 @@ const NORWEGIAN: readonly SetQuestion[] = [
 ];
 
 const DANISH: readonly SetQuestion[] = [
+  ...text('last-name', 'Efternavn'),
+  ...text('full-name', 'For- og efternavn'),
+  ...text('location', 'Bopæl'),
+  ...of('file', 'cover-letter', 'Følgebrev'),
+  ...of('file', 'unknown', 'Udfyld med dit CV', 'Fyld ud fra dit CV'),
   ...text(
     'start-date',
     'Hvornår kan du tidligst være tilgængelig?',
@@ -1413,6 +1564,17 @@ export const HEARD_ASKED: Readonly<Record<Exclude<Language, 'en'>, readonly stri
 };
 
 const FINNISH: readonly SetQuestion[] = [
+  ...text('first-name', 'Etunimi'),
+  ...text('last-name', 'Sukunimi'),
+  ...text('full-name', 'Nimi', 'Koko nimi'),
+  ...text('email', 'Sähköposti'),
+  ...text('phone', 'Puhelin', 'Matkapuhelinnumero'),
+  ...text('city', 'Paikkakunta'),
+  ...text('location', 'Sijainti'),
+  ...text('postal-code', 'Postinumero'),
+  ...of('file', 'resume', 'Ansioluettelo'),
+  ...of('file', 'cover-letter', 'Saatekirje'),
+  ...of('file', 'unknown', 'Täytä lomake ansioluettelosta', 'Täydennä tiedot CV:stä'),
   ...text('salary', 'Mikä on toivottu palkkasi?', 'Palkkavaatimuksesi'),
   ...text(
     'start-date',
@@ -1428,6 +1590,17 @@ const FINNISH: readonly SetQuestion[] = [
 ];
 
 const POLISH: readonly SetQuestion[] = [
+  ...text('first-name', 'Imię'),
+  ...text('last-name', 'Nazwisko'),
+  ...text('full-name', 'Imię i nazwisko'),
+  ...text('phone', 'Numer telefonu'),
+  ...text('city', 'Miasto'),
+  ...text('location', 'Lokalizacja'),
+  ...text('postal-code', 'Kod pocztowy'),
+  ...of('file', 'resume', 'Życiorys'),
+  ...of('file', 'cover-letter', 'List motywacyjny'),
+  ...of('file', 'resume', 'Dodaj CV, aby uzupełnić zgłoszenie'),
+  ...of('file', 'unknown', 'Wypełnij formularz na podstawie CV', 'Uzupełnij dane z CV'),
   ...text(
     'salary',
     'Prosimy o podanie oczekiwań finansowych',
@@ -1445,6 +1618,16 @@ const POLISH: readonly SetQuestion[] = [
 ];
 
 const CZECH: readonly SetQuestion[] = [
+  ...text('first-name', 'Křestní jméno'),
+  ...text('last-name', 'Příjmení'),
+  ...text('full-name', 'Jméno a příjmení', 'Jméno'),
+  ...text('phone', 'Telefonní číslo'),
+  ...text('city', 'Město'),
+  ...text('location', 'Umístění'),
+  ...text('postal-code', 'PSČ'),
+  ...of('file', 'resume', 'Životopis'),
+  ...of('file', 'cover-letter', 'Průvodní dopis', 'Motivační dopis (doporučeno)'),
+  ...of('file', 'unknown', 'Vyplňte formulář pomocí životopisu', 'Vyplnit z CV'),
   ...text('salary', 'Uveďte požadovanou mzdu', 'Výše očekávaného platu'),
   ...text('start-date', 'Jakou máte výpovědní dobu?'),
   ...text('salary', 'Jaká jsou vaše platová očekávání?', 'Jaké jsou vaše platové představy?'),

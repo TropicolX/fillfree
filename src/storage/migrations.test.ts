@@ -478,6 +478,7 @@ describe('AppDb', () => {
       { id: 'away', title },
       { id: 'feed', address: `${page}6`, title: `${title} Ltd`, jobId: 'job-1' },
       { id: 'filled', address: `${page}7`, title, jobId: 'job-1' },
+      { id: 'elsewhere', address: 'https://harbour.example/pilot', title: 'Harbour Pilot' },
     ];
     await v27.table('jobs').put({ id: 'job-1', title: `${title} Ltd` });
     await v27.table('records').bulkPut(kept.map((each) => ({ ...each, updatedAt: 1 })));
@@ -496,9 +497,73 @@ describe('AppDb', () => {
     // Saved from the feed, under its job's own title, until its page's took its place.
     expect(named['feed']).toEqual({ ...kept[6], updatedAt: 1 });
     expect(named['filled']).toMatchObject(job);
+    // Where the title says no company, it has none, not an empty one.
+    expect(named['elsewhere']).toStrictEqual({ ...kept[8], updatedAt: 1 });
     for (const id of ['hand', 'sheet', 'away']) {
       expect(named[id]?.title, id).toBe(title);
       expect(named[id]?.company, id).toBeUndefined();
+    }
+  });
+
+  it('names an application kept from a form on Workable by its job, and leaves a name that’s right', async () => {
+    const name = crypto.randomUUID();
+    const v29 = new AppDb(name, MIGRATIONS.slice(0, 29));
+    const page = 'https://apply.workable.com/practice-studio/j/';
+    const title = 'SG - Harbour Pilot - Practice Studio - Application';
+    const kept = [
+      { id: 'form', address: `${page}1/apply/`, title },
+      { id: 'known', address: `${page}2/apply/`, title, company: 'Practice Studio Ltd' },
+      { id: 'right', address: `${page}3`, title: 'SG - Harbour Pilot', company: 'Practice Studio' },
+      { id: 'hand', address: `${page}4/apply/`, title, byHand: { stage: 'applied' } },
+      {
+        id: 'elsewhere',
+        address: 'https://practice-studio.teamtailor.com/jobs/4417702-harbour-pilot',
+        title: 'Harbour Pilot - Night - Application',
+      },
+      // In Greek, the page's title was cut in two at the wrong dash.
+      {
+        id: 'in the company',
+        address: `${page}5/apply/`,
+        title: 'SG - Harbour Pilot',
+        company: 'Practice Studio - Αίτηση',
+      },
+      {
+        id: 'for the job',
+        address: `${page}6/apply/`,
+        title: 'Αίτηση',
+        company: 'Πλοηγός - Practice Studio',
+      },
+      {
+        id: 'a part of the job',
+        address: `${page}7/apply/`,
+        title: 'Harbour Pilot - Αθήνα - Practice Studio - Application',
+        company: 'Αθήνα - Practice Studio',
+      },
+    ];
+    await v29.table('records').bulkPut(kept.map((each) => ({ ...each, updatedAt: 1 })));
+    v29.close();
+
+    const upgraded = track(new AppDb(name));
+    const named = Object.fromEntries(
+      (await upgraded.records.toArray()).map((record) => [record.id, record]),
+    );
+
+    expect(upgraded.verno).toBe(LATEST);
+    const job = { title: 'SG - Harbour Pilot', company: 'Practice Studio' };
+    expect(named['form']).toEqual({ ...kept[0], ...job, updatedAt: 1 });
+    expect(named['known']).toMatchObject({ title: job.title, company: 'Practice Studio Ltd' });
+    expect(named['in the company']).toMatchObject(job);
+    expect(named['for the job']).toMatchObject({ title: 'Πλοηγός', company: 'Practice Studio' });
+    expect(named['a part of the job']).toMatchObject({
+      title: 'Harbour Pilot - Αθήνα',
+      company: 'Practice Studio',
+    });
+    for (const [at, id] of [
+      [2, 'right'],
+      [3, 'hand'],
+      [4, 'elsewhere'],
+    ] as const) {
+      expect(named[id], id).toEqual({ ...kept[at], updatedAt: 1 });
     }
   });
 
