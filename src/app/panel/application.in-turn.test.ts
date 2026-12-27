@@ -67,6 +67,21 @@ describe('a fill on a form that takes jobs and schools one at a time', () => {
     expect(seen()).toMatchObject({ emptied: 0, tookOut: { jobs: 3, schools: 1 } });
   });
 
+  it('promises none while one that isn’t on their profile is open, and adds the rest after', async () => {
+    const { app, open, page, isIn, opened, says } = await beside();
+    open('Experience', { Title: 'Lighthouse Keeper' });
+    await app.again();
+    expect(says()).toBe('Ready to fill 1 of 5 fields, and add a school.');
+    await app.fill();
+    expect(isIn('Experience')).toEqual([]);
+
+    // The person puts it away themself.
+    await page.putAway?.(opened.Experience?.[0]?.id ?? '');
+    await app.again();
+
+    expect(says()).toBe('Ready to add 2 jobs.');
+  });
+
   it('tells each whole in the log, with what to look at in the form’s words', async () => {
     const { app, log } = await beside({ refuses: ['Company'] });
 

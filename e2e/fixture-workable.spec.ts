@@ -128,7 +128,7 @@ test('adds the job that isn’t in yet, and an undo takes out that one alone', a
   await expect(job.locator('[data-ui="education"] dd')).toHaveCount(0);
 });
 
-test('offers the next job once the person has put the open one away', async ({
+test('leaves open a job that isn’t on the profile, and offers the rest once it’s put away', async ({
   context,
   page,
   extensionId,
@@ -137,13 +137,17 @@ test('offers the next job once the person has put the open one away', async ({
   await giveResume(page);
   const { panel, job } = await panelBeside(context, extensionId, WORKABLE);
   const experience = job.locator('[data-ui="experience"]');
+  await job.getByRole('button', { name: 'Add Experience' }).click();
+  await experience.getByLabel('Title').fill('Lighthouse Keeper');
+  await panel.reload();
+  await expect(runStatus(panel)).toHaveText(/, and add a school\.$/);
   await panel.getByRole('button', { name: 'Fill it' }).click();
-  await expect(experience.getByLabel('Title')).toHaveValue(LATEST.title);
-  await expect(runStatus(panel)).toHaveText(/^Filled/);
+  await expect(runStatus(panel)).toHaveText(/^Filled .*, and added a school\./);
+  await expect(experience.getByLabel('Title')).toHaveValue('Lighthouse Keeper');
+  await expect(experience.getByLabel('Company')).toHaveValue('');
 
   await experience.getByRole('button', { name: 'Update' }).click();
 
-  await expect(runStatus(panel)).toHaveText('Ready to add a job.');
-  await panel.getByRole('button', { name: 'Fill it' }).click();
-  await expect(experience.getByLabel('Title')).toHaveValue('Product Designer');
+  // The page says a job went in, so the panel looks again.
+  await expect(runStatus(panel)).toHaveText(/ add a job\./);
 });
