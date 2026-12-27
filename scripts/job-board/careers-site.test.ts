@@ -188,6 +188,15 @@ describe('a page of a careers site', () => {
     expect((await read(more, { now: NOW + DAY, last })).addresses).toEqual([MAP]);
   });
 
+  it('isn’t asked for in another language where it had no job to keep', async () => {
+    const [german = '', english = ''] = ['de/de', 'us/en'].map(
+      (one) => `${SITE}/${one}/job/R7/Software-Engineer`,
+    );
+    const { last } = await read({ [MAP]: pages(german), [german]: NO_JOB });
+    const web = { [MAP]: pages(german, english) };
+    expect((await read(web, { now: NOW + DAY, last })).addresses).toEqual([MAP]);
+  });
+
   it('is one job with another that says the same', async () => {
     const again = `${SITE}/stellen/1-softwareentwickler`;
     const web = {
@@ -229,6 +238,8 @@ describe('a page of a careers site', () => {
     // The next time too, when none of those is read again.
     const none = { ...last, jobs: {} };
     expect((await read(web, { now: NOW + DAY, last: none })).jobs).toHaveLength(8);
+    const gone = await read({ [MAP]: pages(...some.slice(0, 6)) });
+    expect((await read(web, { now: NOW + DAY, last: gone.last })).jobs).toHaveLength(8);
   });
 
   it('is looked at where one of its kind was a job’s, whatever the others were', async () => {
@@ -243,6 +254,9 @@ describe('a page of a careers site', () => {
     const added = `${SITE}/jobs/10-software-engineer`;
     const next = { ...web, [MAP]: pages(...some, added) };
     expect((await read(next, { now: NOW + DAY, last })).addresses).toEqual([MAP, added]);
+    const closed = { ...web, [some[2] ?? '']: jobPage('Cook') };
+    const { last: other } = await read(closed);
+    expect((await read(next, { now: NOW + DAY, last: other })).addresses).toEqual([MAP, added]);
   });
 });
 
@@ -271,6 +285,33 @@ describe('a job with a second page', () => {
     const third = await read({ ...web, [ENGINEER]: first }, { now, last: next.last });
     expect(third.jobs.toSorted()).toEqual(kept);
     expect(third.last).not.toHaveProperty('more');
+  });
+
+  it('isn’t asked for that again while the first says the same', async () => {
+    const { last } = await read(web);
+    const next = await read(web, { now: NOW + 15 * DAY, last });
+    expect(next.addresses).toEqual([MAP, ENGINEER]);
+    const third = await read(web, { now: NOW + 16 * DAY, last: next.last });
+    expect(third.addresses).toEqual([MAP]);
+  });
+
+  it('is asked for that alone once the first is gone', async () => {
+    const other = `${SITE}/jobs/3-software-engineer`;
+    const more = { ...web, [other]: NO_JOB, [MAP]: pages(ENGINEER, again, other) };
+    const { last } = await read(more);
+    const without = { ...more, [ENGINEER]: { kind: 'gone' } as const };
+    const now = NOW + 15 * DAY;
+    const next = await read(without, { now, last });
+    expect((await read(without, { now, last: next.last })).addresses).toEqual([MAP, again]);
+  });
+
+  it('is kept by that one where it comes to say what the first did', async () => {
+    const { last } = await read({ ...web, [again]: jobPage('Data Engineer') });
+    const next = await read(
+      { ...web, [ENGINEER]: { kind: 'gone' } },
+      { now: NOW + 15 * DAY, last },
+    );
+    expect(next.jobs).toEqual(both.slice(1));
   });
 
   it('leaves its other pages to be read, though they’re all the same job', async () => {
@@ -441,7 +482,7 @@ describe('a careers site with more pages than there’s time for', () => {
     expect(next.jobs).toHaveLength(4);
     // The one it hadn't come to, then those that refused, from the longest ago.
     expect(next.addresses).toEqual([MAP, ...some.slice(3), ...some.slice(0, 3)]);
-    // One that answers after all is read as any other, and one that's no longer listed forgotten.
+    // One that answers after all is read as any other.
     const better = {
       ...web,
       [MAP]: pages(...some.slice(1)),
@@ -449,9 +490,13 @@ describe('a careers site with more pages than there’s time for', () => {
     };
     const third = await read(better, { now: NOW + 2 * DAY, last: next.last });
     expect(third.jobs).toHaveLength(5);
-    expect(Object.keys(third.last.refused)).toEqual(
-      some.slice(2, 4).map((one) => one.slice(SITE.length + 1)),
+    const names = some.map((one) => one.slice(SITE.length + 1));
+    expect(Object.keys(third.last.refused).toSorted()).toEqual(
+      [0, 2, 3].map((which) => names[which]),
     );
+    // One that hasn't been asked for since, as it's no longer listed, is forgotten in a month.
+    const later = await read(better, { now: NOW + 31 * DAY, last: third.last });
+    expect(Object.keys(later.last.refused)).toEqual(names.slice(2, 4));
   });
 
   it('keeps what it read before the run’s time was up', async () => {

@@ -173,7 +173,7 @@ class Known {
       ),
     );
     this.refused = new Map(
-      Object.entries(last.refused).filter(([name]) => isListed(name) || this.jobs.has(name)),
+      Object.entries(last.refused).filter(([, refusedAt]) => now - refusedAt < OTHER_LASTS),
     );
     for (const [name, { job }] of this.jobs) this.#bySaid.set(saidBy(job), name);
   }
