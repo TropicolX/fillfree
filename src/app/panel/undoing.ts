@@ -22,10 +22,14 @@ export const undoing = (desk: Desk, pace: () => number) =>
     const { empty } = desk.formIn(before.tabId, before.frame);
     if (empty === undefined) return false;
     const stuck: LeftIn[] = [];
+    /** The fields that still hold something of it, which a file with no box of its own has none of. */
+    const holding: string[] = [];
     /** A field still holds what fillfree put in: said by its question, in the form's order. */
     const stillIn = (id: string) => {
       const step = before.steps.find((each) => each.field.id === id);
-      if (step !== undefined) stuck.unshift({ id, asked: askedBy(step.field) });
+      if (step === undefined) return;
+      stuck.unshift({ id, asked: askedBy(step.field) });
+      holding.unshift(id);
     };
     /**
      * A file the site took out of its input is still with it, shown at `at`: said by the question
@@ -37,6 +41,7 @@ export const undoing = (desk: Desk, pace: () => number) =>
           kind === 'file' && Array.isArray(value) && value.includes(name),
       );
       stuck.unshift({ id: at, asked: step === undefined ? name : askedBy(step.field) });
+      if (step !== undefined) holding.unshift(step.field.id);
     };
     const pending = desk.put.toReversed();
     const apart = Math.min(pace(), MOST / pending.length);
@@ -92,12 +97,9 @@ export const undoing = (desk: Desk, pace: () => number) =>
     const undone = (found: Applying): Applying => {
       // What it left in counts as filled in the form's lines, with what the agent's runs put in and
       // this undo didn't try: not what the person changed of either.
-      const stillIn = [
-        ...(found.stillIn ?? []).filter((id) => !tried.has(id)),
-        ...stuck.map(({ id }) => id),
-      ];
-      const run = withStill(found.run, stillIn.length, found.steps.length);
-      return { ...found, run, stillIn, undone: stuck, emptied: out.length };
+      const left = [...(found.stillIn ?? []).filter((id) => !tried.has(id)), ...holding];
+      const run = withStill(found.run, left.length, found.steps.length);
+      return { ...found, run, stillIn: left, undone: stuck, emptied: out.length };
     };
     // Looked at afresh either way: by now, where nothing changed beside the panel meanwhile, with
     // what it did there from the first, or the rows would come in once without it and again with.

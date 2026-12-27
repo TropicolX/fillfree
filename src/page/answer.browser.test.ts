@@ -452,6 +452,32 @@ describe('fillfree’s script on a job site, asked by fillfree’s own pages', (
       expect(emptied.at?.className).toBe('name');
     });
 
+    it('finds it in a form the site draws in a shadow root', async () => {
+      const host = document.createElement('div');
+      const root = host.attachShadow({ mode: 'open' });
+      root.innerHTML = `<form><div class="block"><label for="resume">Resume</label>
+        <input id="resume" type="file"></div></form>`;
+      document.body.replaceChildren(host);
+      const ids = new ElementIds();
+      const handlers = pageHandlers(document, ids, 'this-frame');
+      const { fields } = await handlers.readPage({}, {});
+      const id = fields[0]?.id ?? '';
+      await handlers.attachFile({ id, file }, {});
+      root.querySelector('.block')?.replaceChildren();
+      root
+        .querySelector('.block')
+        ?.insertAdjacentHTML(
+          'beforeend',
+          `<span class="name">${NAME}</span><button type="button">Remove</button>`,
+        );
+
+      const result = await handlers.emptyField({ id, was: NAME }, {});
+
+      expect(result).toMatchObject({ done: false, why: 'not-yet' });
+      const at = 'at' in result ? ids.elementOf(result.at ?? '') : undefined;
+      expect(at?.className).toBe('name');
+    });
+
     it('says nothing is left of it where the page shows it no more', async () => {
       const out = await taken((resume) => {
         resume.remove();

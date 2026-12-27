@@ -282,6 +282,8 @@ describe('undoing a fill from the side panel', () => {
         ],
         emptied: 0,
       });
+      // The file is no field of the form now, so it isn't counted as one.
+      expect(statusOf(seen.run)).toBe('Filled all 1 field. Check it before you go on.');
     });
   });
 

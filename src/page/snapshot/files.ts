@@ -1,4 +1,5 @@
 import { askedIn, asksOnly } from './question';
+import { rendered } from './rendered';
 import { seenText } from './text';
 
 /** A file's name, as the whole of what an element says: no hint, such as "Accepted: .doc, .pdf". */
@@ -42,7 +43,7 @@ export function shownFile(page: Document, name: string): Element | undefined {
   const words = name.replace(/\s+/g, ' ').trim();
   if (!FILE_NAME.test(words)) return undefined;
   const says = (each: Element) => each.textContent.includes(name);
-  return [...page.body.querySelectorAll('*')]
+  return [...rendered(page.body)]
     .filter((each) => says(each) && ![...each.children].some(says))
     .find((each) => seenText(each) === words && !linksToAFile(each));
 }
