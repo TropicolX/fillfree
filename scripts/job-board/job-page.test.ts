@@ -43,6 +43,16 @@ describe('the job on a page of an employer’s own site', () => {
     expect(jobOnPage(pageOf(POSTING, tag))?.listed.title).toBe('Harbour Pilot');
   });
 
+  it.each(['<script type=application/ld+json ', '<script type="application/ld+json">'])(
+    'is read as fast on a page with many scripts never closed: %s',
+    (tag) => {
+      const page = `${tag.repeat(30_000)}</script>${pageOf(POSTING)}`;
+      const from = performance.now();
+      expect(jobOnPage(page)?.listed.title).toBe('Harbour Pilot');
+      expect(performance.now() - from).toBeLessThan(1000);
+    },
+  );
+
   it('is none where the page’s data names none', () => {
     expect(jobOnPage('<title>Harbour Pilot</title>')).toBeUndefined();
     expect(jobOnPage(pageOf({ '@type': 'Organization', name: 'Northwind' }))).toBeUndefined();

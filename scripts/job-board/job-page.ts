@@ -16,8 +16,14 @@ export interface JobPage {
   until?: number;
 }
 
-const DATA =
-  /<script\b[^>]*\btype\s*=\s*["']?application\/ld(?:\+|&#x2b;|&#43;)json\b[^>]*>([\s\S]*?)<\/script\s*>/gi;
+/**
+ * Each script on a page: its tag's attributes, and what it holds, to the page's end where it's never
+ * closed. Its tag is looked at apart, so that a broken page takes no longer than another.
+ */
+const SCRIPT = /<script\b([^<>]*)>([\s\S]*?)(?:<\/script\b|$)/gi;
+const IS_DATA = /\btype\s*=\s*["']?application\/ld(?:\+|&#x2b;|&#43;)json\b/i;
+const dataOn = (page: string): string[] =>
+  [...page.matchAll(SCRIPT)].flatMap(([, tag = '', held = '']) => (IS_DATA.test(tag) ? held : []));
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -38,7 +44,7 @@ function markupOf(description: string): Markup {
 
 /** The job a page's data says it has; none where it says none. */
 export function jobOnPage(page: string): JobPage | undefined {
-  const said = postingIn([...page.matchAll(DATA)].map(([, script = '']) => script));
+  const said = postingIn(dataOn(page));
   if (said === undefined) return undefined;
   const { title, company, place, places, facts, closesAt, description } = said;
   const countries = everyCode(places.map(({ country }) => codeOf(country)));
