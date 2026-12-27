@@ -275,6 +275,10 @@ export async function postingParts(
   return pieces === undefined ? undefined : parse(pieces);
 }
 
+/** Whether a posting could be had from its employer's board at all (`postingMarkup`). */
+export const canBeAsked = ({ board, company, job }: Posting): boolean =>
+  company !== undefined && job !== undefined && board !== 'workday';
+
 /**
  * A posting's markup, as its employer's board gives it: Greenhouse's content, Lever's description
  * with each of its lists under its own title and its closing part, Ashby's, Workable's and

@@ -1132,6 +1132,90 @@ describe('the job board on the Jobs page', () => {
     expect(new Set(asked)).toEqual(new Set([`${POSTING}7`]));
   });
 
+  it('asks Himalayas where the employer’s own board gives nothing, and says so where no one does', async () => {
+    await settings.set('boardPlaces', ['SE']);
+    employer = { board: 'himalayas', name: 'northwind', company: 'Northwind Freight' };
+    await kept(2000, { SE: [job('1'), job('2')] });
+    const jobs = new JobsRepository(db);
+    const from = (number: string, listing: string) =>
+      jobs.keep({
+        source: 'page',
+        sourceId: number,
+        title: `Software Engineer ${number}`,
+        company: 'Northwind Freight',
+        listing,
+      });
+    // One board gives no one its postings, and the other hasn't this one.
+    await from('1', 'https://northwind.wd3.myworkdayjobs.com/en-US/careers/job/Ystad/Engineer_R-1');
+    await from('2', 'https://jobs.lever.co/northwind/2');
+    const its = (number: string) =>
+      `https://himalayas.app/jobs/api/companies/northwind/jobs/${number}`;
+    postings.set(its('1'), { job: { description: '<p>We sail every night.</p>' } });
+    show();
+    await open('Software Engineer 1');
+    await expect.element(page.getByText('We sail every night.')).toBeVisible();
+    expect(asked).toEqual([its('1')]);
+
+    location.hash = '#/jobs';
+    asked = [];
+    await open('Software Engineer 2');
+    await expect.element(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+    expect(asked).toEqual([`${POSTING}2`, its('2')]);
+  });
+
+  it('has Himalayas’ posting as it is now, while the employer’s own board gives nothing', async () => {
+    await settings.set('boardPlaces', ['SE']);
+    employer = { board: 'himalayas', name: 'northwind', company: 'Northwind Freight' };
+    await kept(2000, { SE: [job('1')] });
+    const listed = await keepFirst();
+    const mine = await new JobsRepository(db).keep({
+      ...{ source: 'lever', sourceId: 'northwind/1', title: listed.title },
+      ...{ company: listed.company, place: listed.place },
+      listing: 'https://jobs.lever.co/northwind/1',
+    });
+    expect(mine).toMatchObject({ id: listed.id, source: 'lever' });
+    const its = 'https://himalayas.app/jobs/api/companies/northwind/jobs/1';
+    const said = (words: string) => postings.set(its, { job: { description: `<p>${words}</p>` } });
+    said('We sail every night.');
+    show();
+    await open('Software Engineer 1');
+    await expect.element(page.getByText('We sail every night.')).toBeVisible();
+    root?.unmount();
+
+    said('We sail every day.');
+    show();
+    await expect.element(page.getByText('We sail every day.')).toBeVisible();
+    root?.unmount();
+
+    // Once its employer's gives one, that's the one shown, and Himalayas isn't asked.
+    postings.set(`${POSTING}1`, { ...POSTED, description: '<div>We sail at dawn.</div>' });
+    asked = [];
+    show();
+    await expect.element(page.getByText('We sail at dawn.')).toBeVisible();
+    expect(asked).toEqual([`${POSTING}1`]);
+  });
+
+  it('has no posting to ask for of one on the New Grad list that they kept from Workday', async () => {
+    await settings.set('boardPlaces', ['SE']);
+    employer = { board: 'new-grad', name: 'northwind', company: 'Northwind Freight' };
+    const { asks: _, ...alone } = job('1');
+    await kept(2000, { SE: [{ ...alone, job: '4k2' }] });
+    await new JobsRepository(db).keep({
+      source: 'page',
+      sourceId: '1',
+      title: 'Software Engineer 1',
+      company: 'Northwind Freight',
+      listing: 'https://northwind.wd3.myworkdayjobs.com/en-US/careers/job/Ystad/Engineer_R-1',
+    });
+    show();
+    await open('Software Engineer 1');
+    await expect
+      .element(page.getByText('Its board gave only the title, so there’s no fit to work out.'))
+      .toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+    expect(asked).toEqual([]);
+  });
+
   it('has the fit of one they’ve kept once its country comes, with the page open', async () => {
     await settings.set('boardPlaces', ['DE']);
     await kept(2000, { DE: [job('2')], SE: [job('1')] });
@@ -1154,17 +1238,25 @@ describe('the job board on the Jobs page', () => {
 
   it('opens the one the feed kept that’s listed, where the board has two it could be', async () => {
     await settings.set('boardPlaces', ['SE']);
-    await kept(2000, { SE: [job('1'), job('2', { title: 'Software Engineer 1' })] });
+    const twin = job('2', { title: 'Software Engineer 1' });
+    await kept(2000, { SE: [job('1', { visa: 'yes' }), twin] });
     postings.set(`${POSTING}1`, POSTED);
     const mine = await keepSame();
+    history.replaceState(null, '', '#/jobs?order=newest');
     show();
     await expect.element(page.getByText('3 jobs', { exact: true })).toBeVisible();
-    location.hash = '#/jobs/board%7Clever%7Cnorthwind%2F1';
+    await expect.element(row(0)).toMatchTextContent(/via Remote OK/);
+    location.hash = '#/jobs/board%7Clever%7Cnorthwind%2F1?order=newest';
 
-    await expect.poll(() => location.hash).toBe(`#/jobs/${mine.id}`);
+    await expect.poll(() => location.hash).toBe(`#/jobs/${mine.id}?order=newest`);
     await expect.element(page.getByText('We sail every night.')).toBeVisible();
-    location.hash = '#/jobs';
+    const apply = page.getByRole('link', { name: 'Apply: Software Engineer 1' });
+    await expect.element(apply).toBeVisible();
+    location.hash = '#/jobs?order=newest';
     await expect.element(page.getByText('2 jobs', { exact: true })).toBeVisible();
+    // Its row has what the one opened had: its employer's page, its fit and what the board says.
+    await expect.element(row(0)).toMatchTextContent(/via Lever.*Sponsors a visa/);
+    await expect.element(row(0).getByText(fitFrom('Software Engineer 1'))).toBeInTheDocument();
   });
 
   it('stays with another opened while that one’s board was asked', async () => {
