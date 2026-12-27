@@ -2,7 +2,7 @@ import { markedIn } from '../../companies/here';
 import { leftoverOf } from '../../companies/leftover';
 import { holdsValue } from '../../engine/fit';
 import { plan, type Step } from '../../engine/plan';
-import { settledRead, stepsLeft, triesList } from '../../engine/run';
+import { settledRead, stepsLeft, triesList, withFiles } from '../../engine/run';
 import { KEPT_FILE_LIMIT, toBase64 } from '../../files/kept-file';
 import { logger } from '../../lib/logger';
 import { MOST_SEARCHED } from '../../page/contract';
@@ -182,7 +182,16 @@ export function answering(desk: Desk, settle: (had: readonly Step[]) => Promise<
       // (Lever does), so the form is read once it has stopped changing, as after a run's own
       // attaching: what the site wrote is in the plan, and isn't asked for.
       const read = step.topic === 'resume' ? await settledRead(form, desk.wait) : await form.read();
-      const steps = plan(withKnown(desk, read), answers);
+      const planned = (fields: typeof read) => plan(withKnown(desk, fields), answers);
+      const left = planned(read);
+      // Nor is the file itself, on a site still sending it off.
+      const steps = result.done
+        ? await withFiles(
+            async () => planned(await form.read()),
+            { before: asked.steps, left, given: 1 },
+            { wait: desk.wait },
+          )
+        : left;
       const took = result.done && !stepsLeft(steps).some((each) => each.field.id === id);
       let resumeKept = answers.resume !== undefined;
       if (took && step.topic === 'resume' && answers.resume === undefined) {

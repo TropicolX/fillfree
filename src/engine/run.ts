@@ -265,15 +265,16 @@ const toGive = (steps: readonly Step[]): number =>
   steps.filter((step) => step.by === 'upload').length;
 
 /**
- * The form as the run left it, once as many files as it was given (`given`) show in it. A site may send
- * a file off as it's put in and draw its box empty until that's done (Teamtailor does), so a read
- * before then would count the file as still to give. Read again until each box has its file, for
- * as long as a form is waited on to settle: a site that never shows one is left as it reads.
+ * The form as it was left, once as many files as it was given (`given`) show in it that didn't in
+ * the plan `before` them. A site may send a file off as it's put in and draw its box empty until
+ * that's done (Teamtailor does), so a read before then would count the file as still to give. Read
+ * again until each box has its file, for as long as a form is waited on to settle: a site that
+ * never shows one is left as it reads.
  */
-async function withFiles(
+export async function withFiles(
   read: () => Promise<Step[]>,
-  { before, left, given }: { before: Step[]; left: Step[]; given: number },
-  { wait, stopped }: Required<Pick<RunWay, 'wait' | 'stopped'>>,
+  { before, left, given }: { before: readonly Step[]; left: Step[]; given: number },
+  { wait, stopped = () => false }: Required<Pick<RunWay, 'wait'>> & Pick<RunWay, 'stopped'>,
 ): Promise<Step[]> {
   let after = left;
   const taking = () => toGive(after) > toGive(before) - given;

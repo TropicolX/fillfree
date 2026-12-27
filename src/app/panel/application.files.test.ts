@@ -103,6 +103,25 @@ describe('a file chosen on a card in the side panel', () => {
     expect(run).toMatchObject({ yours: 1 });
   });
 
+  it.each([
+    ['a resume', 'e2', LETTER],
+    ['a cover letter', 'e3', RESUME],
+  ])(
+    'waits for %s the site is still sending off, and doesn’t ask for it again',
+    async (_, id, next) => {
+      // As Teamtailor does: a new empty box is drawn, and the file shows in it once it's sent.
+      const { app, world } = await filled();
+      world.sendsOff = 6;
+
+      await attach(app, world, id, pdf('linnea-haverkamp.pdf'));
+
+      const seen = application(app.seen());
+      expect(seen.run).toEqual({ state: 'filled', filled: 2, total: 3, yours: 1 });
+      expect(seen).toMatchObject({ said: null, aside: [] });
+      expect(card(app)?.question).toBe(next);
+    },
+  );
+
   it('puts a cover letter in and keeps nothing: only the resume is kept', async () => {
     const { app, world } = await filled();
     app.skip('e2');
