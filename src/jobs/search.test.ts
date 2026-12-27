@@ -594,6 +594,10 @@ describe('the level of a job on the New Grad list', () => {
       'Software Engineer II, New Grad',
     ]);
     expect(found(jobs, { levels: ['intern', 'senior'] })).toHaveLength(2);
+    // Kept from an employer's own board first, and on the list too.
+    const on = { source: 'new-grad', sourceId: 'x/4k2', listing: 'https://go.vansh.nyc/4k2' };
+    const both = job({ title: 'Platform Engineer', source: 'lever', alsoOn: [on] });
+    expect(found([both], { levels: ['graduate'] })).toEqual(['Platform Engineer']);
   });
 });
 

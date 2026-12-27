@@ -1,5 +1,6 @@
 import { browser } from 'wxt/browser';
 import type { FormPage } from '../../engine/run';
+import { onlyGoesOn } from '../../boards/new-grad';
 import { postingAt, sameJob } from '../../boards/posting';
 import { createClient, MessageError, type Transport } from '../../messaging/protocol';
 import { listen, tabTransport } from '../../messaging/transports';
@@ -287,8 +288,10 @@ export async function lookBeside({
   const noForm = async (): Promise<Beside> => {
     const job = await jobHere();
     if (job === undefined) return { is: 'elsewhere', tabId };
-    const site = url ?? job.address;
-    if (await toAsk(site)) return { is: 'opened', tabId, job, hidden: true, allow: site };
+    // The New Grad list's link only goes on to another site, which the browser didn't name.
+    const site = url ?? (onlyGoesOn(job.address) ? undefined : job.address);
+    if (site !== undefined && (await toAsk(site)))
+      return { is: 'opened', tabId, job, hidden: true, allow: site };
     return { is: 'opened', tabId, job, hidden: url === undefined };
   };
   const itsOwnPage = askFirst || (url !== undefined && isApplicationPage(url));

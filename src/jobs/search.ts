@@ -149,9 +149,10 @@ export const yearly = ({ min, max, per }: Pay): number => (max ?? min ?? 0) * IN
 const NOT_A_GRADUATE: ReadonlySet<Level> = new Set(['intern', 'senior', 'lead', 'director']);
 
 /** A job's level. One on the New Grad list is a new graduate's, whatever else its title says. */
-function levelIn({ source, title, said }: ListedJob): Level {
-  const level = levelOf(title, said?.years);
-  return source === 'new-grad' && !NOT_A_GRADUATE.has(level) ? 'graduate' : level;
+function levelIn(job: ListedJob): Level {
+  const level = levelOf(job.title, job.said?.years);
+  const isOnTheList = [job, ...job.alsoOn].some(({ source }) => source === 'new-grad');
+  return isOnTheList && !NOT_A_GRADUATE.has(level) ? 'graduate' : level;
 }
 
 /** What the search reads of a job, worked out once a job: the list follows every key pressed. */
