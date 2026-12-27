@@ -17,14 +17,20 @@ const LAST = '(?=\\s*(?:$|[.,;!)]))';
  * What a language can be to someone, as a word for it that others use too: "a strong plus", and not
  * "German plus English"; "an asset", and not "asset management".
  */
-const A_PLUS = `(?:(?:an?|of) (?:[\\w-]+ )?|(?:is|are) )(?:plus|asset|bonus|merit|advantage|benefit)(?! [a-z]*(?:manage|class|scheme|claim))|(?:plus|asset|bonus|merit|advantage|benefit)${LAST}|pluses|bonus points`;
+const THING = '(?:plus|asset|bonus|merit|advantage|benefit)';
+const A_PLUS = [
+  `(?:(?:an?|of) (?:[\\w-]+ )?|(?:is|are) )${THING}(?! [a-z]*(?:manage|class|scheme|claim))`,
+  `${THING}${LAST}`,
+  'pluses|bonus points',
+].join('|');
+const GOOD = '(?:beneficial|useful|helpful|appreciated|valued|welcome)';
 
 /** What's said of a language someone needn't have. */
 const LIKED = new RegExp(
   `\\b(?:${[
     A_PLUS,
     'meritorious|advantages|advantageous',
-    `(?:is|are|be|highly|very|also|most) (?:beneficial|useful|helpful|appreciated|valued|welcome)|(?:beneficial|useful|helpful|appreciated|valued|welcome)${LAST}`,
+    `(?:is|are|be|highly|very|also|most) ${GOOD}|${GOOD}${LAST}`,
     'preferred|preferabl[ey]|preference|ideally|desir(?:ed|able)',
     '(?<!not )optional|(?:nice|good) to have|would be (?:great|good|nice)',
     "(?:not(?! (?:only|just))|\\w+n[’']t) (?:\\w+ )?(?:be )?(?:an? )?(?:\\w+ )?(?:required?|requirement|necessary|needed|need|essential|mandatory|must)",
