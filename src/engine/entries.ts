@@ -274,14 +274,15 @@ function placed<T>(
     const taken = could.includes(number - 1) ? number - 1 : could[0];
     if (taken !== undefined) left.delete(taken);
   }
-  // Then the rest by their numbers, in the profile's order: those that name none, and those that
-  // could be more than one, as a job held twice, so each stays the same once its words are in.
-  // Every number to the last one counts, though a page may not show the group of each.
+  // Then the rest by their numbers, in the profile's order: those that name none, and one that could
+  // be a few, as a job held twice, where its number's is one of them. So each stays the same once
+  // its words are in, and any other is the person's: which of the few it is would be a guess. Every
+  // number to the last one counts, though a page may not show the group of each.
   const last = Math.max(0, ...groups.keys());
   for (let number = 1; number <= last && left.size > 0; number += 1) {
-    if (at.has(number) || others.includes(number)) continue;
-    const [index] = naming.includes(number) ? bestFor(number).best : left.keys();
-    if (index !== undefined) place(number, index);
+    const [next] = left.keys();
+    if (next === undefined || at.has(number)) continue;
+    if (!naming.includes(number) || bestFor(number).best.includes(next)) place(number, next);
   }
   return { at, left: [...left.keys()] };
 }

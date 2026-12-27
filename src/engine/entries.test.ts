@@ -494,6 +494,25 @@ describe('a group that names a job or a school already', () => {
     ]);
   });
 
+  it('is asked about where it could be either of two, and its number is another’s', () => {
+    const later: Answers = {
+      ...answers,
+      profile: Profile.parse({
+        ...profile,
+        experience: [
+          ...profile.experience,
+          { id: 'x3', title: 'Deckhand', company: 'Kelpline', start: '2015' },
+        ],
+      }),
+    };
+    const either = [field('Job Title', JOB, { value: 'Deckhand' }), field('Company', JOB)];
+
+    expect(toDo([...either, field('Company', NEXT)], later)).toEqual([
+      'Work Experience 1 / Company: person (missing)',
+      'Work Experience 2 / Company: code: Practice Studio',
+    ]);
+  });
+
   it('stays the same one once its words are in, where the profile has two alike', () => {
     const years: Answers = {
       ...answers,
