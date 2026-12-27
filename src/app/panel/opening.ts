@@ -18,6 +18,7 @@ export function opening(
   /**
    * Fills what an answer brought up in the form shown, where code can answer it: `had` is the form
    * before that answer. It's told as a run's fills are, and an undo takes it out as it does those.
+   * What came for the panel meanwhile, as a draft their AI was writing, stays as it came.
    */
   async function fillNew(asked: Applying, answers: Answers, had: readonly Step[]): Promise<void> {
     const form = desk.formIn(asked.tabId, asked.frame);
@@ -36,19 +37,24 @@ export function opening(
           }),
     };
     const planned = (fields: Parameters<typeof plan>[0]) => plan(withKnown(desk, fields), answers);
-    let shown = asked;
+    const went: ((shown: Applying) => Applying)[] = [];
     const { filled, fields } = await fillBroughtUp(page, answers, had, {
       read: () => page.read(),
       planned,
       onFilled: (step, value, { other }) => {
         desk.put.push([step.field.id, value]);
-        shown = withFill(shown, step, { other, at: desk.now() });
+        const at = desk.now();
+        went.push((shown) => withFill(shown, step, { other, at }));
       },
     });
     const steps = planned(fields);
+    const now = desk.seen();
+    if (now.is !== 'application') return;
+    const shown = went.reduce((so, fill) => fill(so), now);
     desk.show({
       ...shown,
       steps,
+      opening: null,
       undoable: desk.put.length > 0,
       run: {
         state: 'filled',
@@ -121,8 +127,15 @@ export function opening(
     const asked = desk.seen();
     const answers = desk.held;
     if (had !== undefined && asked.is === 'application' && answers !== undefined && !desk.busy()) {
-      const next = broughtUp(asked.steps, had, answers);
-      if (next.length > 0 && !(await desk.alone(() => fillNew(asked, answers, had)))) return;
+      const [first] = broughtUp(asked.steps, had, answers);
+      if (first !== undefined) {
+        const stands = await desk.alone(async () => {
+          // No card meanwhile: a press on one would find the page busy, and be lost.
+          desk.show({ ...asked, opening: first.field.id });
+          await fillNew(asked, answers, had);
+        });
+        if (!stands) return;
+      }
     }
     for (;;) {
       const seen = desk.seen();

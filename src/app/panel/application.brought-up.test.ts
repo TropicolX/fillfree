@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { BankEntry } from '../../bank/entry';
 import type { Answers } from '../../engine/plan';
 import type { Field, FieldOption } from '../../page/snapshot/fields';
 import { Profile } from '../../profiles/profile';
@@ -140,6 +141,71 @@ describe('a question a card’s answer brings up', () => {
 
     expect(made.world.emptied).toEqual([['e1', 'Linnea']]);
     expect(made.world.fills).toEqual(['e1', 'licence']);
+  });
+
+  /** The panel with the race question drawn and its fill waiting on the page, until `go`. */
+  const filling = async (made: Awaited<ReturnType<typeof asking>>) => {
+    const page = Promise.withResolvers<undefined>();
+    made.world.beforeFill = (id) => {
+      made.draw(id);
+      if (id === 'licence') made.world.fillHeld = page.promise;
+    };
+    const answered = made.app.answer('licence', choice('No'));
+    await settled();
+    expect(made.world.fills).toEqual(['licence']);
+    return async () => {
+      page.resolve(undefined);
+      await answered;
+    };
+  };
+
+  it('has no other card to press while it goes in', async () => {
+    const made = await asking([LICENCE(), field('port', 'Which port?')], { licence: RACE });
+
+    const go = await filling(made);
+    expect(application(made.app.seen()).opening).toBe('race');
+
+    await go();
+    expect(application(made.app.seen()).opening).toBeNull();
+    expect(asked(made)?.id).toBe('port');
+  });
+
+  it('leaves a draft that came as it went in', async () => {
+    const story = field('story', 'Tell us about a time you disagreed with a teammate.', {
+      kind: 'longText',
+    });
+    const made = await asking([LICENCE(), story], { licence: RACE });
+    made.world.bank = [
+      BankEntry.parse({
+        id: 'story-7',
+        createdAt: 1,
+        updatedAt: 1,
+        shelf: 'stories',
+        profileId: null,
+        label: 'Swapped the ferry rota',
+        where: { kind: 'job', name: 'Harbour Ferries' },
+        words: 'The ferry rota left the harbour short, so I swapped the shifts round.',
+        questionKinds: ['a-time-when', 'disagreement'],
+      }),
+    ];
+    // They have an AI, which is still writing.
+    made.world.heard = [];
+    made.world.writingsHeld = [];
+    made.world.changed();
+    await settled();
+    const written = made.app.writeDraft('story');
+    await settled();
+    const drafted = () => application(made.app.seen()).drafts.map(({ state }) => state);
+    expect(drafted()).toEqual(['writing']);
+
+    const go = await filling(made);
+    for (const come of made.world.writingsHeld) come();
+    await written;
+    expect(drafted()).toEqual(['written']);
+
+    await go();
+    expect(made.holds('race')).toBe('Asian');
+    expect(drafted()).toEqual(['written']);
   });
 
   it('notes a kept answer it used in the application’s record', async () => {
