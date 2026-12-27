@@ -178,9 +178,13 @@ describe('the board’s jobs on the Jobs page', () => {
       // One kept already is still asked about, by its ID on the board.
       [kept('board|ashby|northwind/4', 'ashby|northwind/4')],
     );
-    const shown = (id: string) => asksOf(`board|ashby|northwind/${id}`)?.terms.map((t) => t.shown);
+    const shown = (id: string) =>
+      asksOf({ listed: [`ashby|northwind/${id}`] })?.terms.map((t) => t.shown);
     expect([shown('1'), shown('2'), shown('4')]).toEqual([['Sonar'], undefined, ['Tides']]);
-    expect(asksOf('mine')).toBeUndefined();
+    expect(asksOf({ listed: ['remote-ok|9'] })).toBeUndefined();
+    // By whichever listing says: the New Grad list's, say, says nothing.
+    const both = asksOf({ listed: ['ashby|northwind/2', 'remote-ok|9', 'ashby|northwind/4'] });
+    expect(both?.terms.map((t) => t.shown)).toEqual(['Tides']);
   });
 
   it('leave out one kept from the board that isn’t on it now, once every file is here to say', () => {
@@ -214,7 +218,7 @@ describe('the board’s jobs on the Jobs page', () => {
     const { jobs, unlisted, asks } = listedOnBoard([file], [opened], new Set(['DE']));
     expect(jobs.map(({ sourceId }) => sourceId)).toEqual(['northwind/2', 'northwind/3']);
     expect([...unlisted]).toEqual([opened]);
-    expect(asks('board|ashby|northwind/1')).toBeUndefined();
+    expect(asks({ listed: ['ashby|northwind/1'] })).toBeUndefined();
   });
 
   it('are told from the ones they’ve kept from another source', () => {
@@ -227,6 +231,11 @@ describe('the board’s jobs on the Jobs page', () => {
     expect(jobs.map(({ sourceId }) => sourceId)).toEqual(['northwind/2']);
     expect(known.map(({ sourceId }) => sourceId)).toEqual(['northwind/1']);
     expect(listed).toEqual([mine]);
+    // One in a file that hasn't come could be the same as well.
+    expect(listedOnBoard([file, undefined], [mine])).toMatchObject({
+      elsewhere: [],
+      jobs: [{ sourceId: 'northwind/1' }, { sourceId: 'northwind/2' }],
+    });
   });
 
   it('are apart from one they’ve kept where the two can’t be one, or there are two it could be', () => {

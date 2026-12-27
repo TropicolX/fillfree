@@ -62,8 +62,8 @@ export function fitKeeper(stores: FitStores): (now: Date) => Promise<FitInUse | 
 export const fitInUse = (stores: FitStores, now: Date): Promise<FitInUse | undefined> =>
   fitKeeper(stores)(now);
 
-/** What each job on the board asks, by its id, as its file has it: none where its file doesn't say. */
-export type BoardAsks = (id: string) => PostingAsks | undefined;
+/** What a job on the board asks, as its file has it: none where its file doesn't say. */
+export type BoardAsks = (job: Job) => PostingAsks | undefined;
 
 /** A job's fit as the list has it: its score, where it has one, and what fits where it fits well. */
 export interface Scored {
@@ -143,7 +143,7 @@ export class FitScores {
     const worked = this.board?.worked(this.fit);
     for (const job of wanted) {
       const parts = postings.get(job.id)?.parts ?? [];
-      const asks = () => (parts.length === 0 ? this.board?.asks(job.id) : asksOf(job, parts));
+      const asks = () => (parts.length === 0 ? this.board?.asks(job) : asksOf(job, parts));
       // One with a posting here is worked out from that, which can change without the files.
       const inFile = parts.length === 0 ? worked : undefined;
       const scored = inFile?.get(job.id) ?? this.scoredBy(asks);
