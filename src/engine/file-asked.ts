@@ -14,20 +14,24 @@ const SITE_READS_IT =
 /*
  * The same three in the other languages a job board has its forms in, as German joins its words
  * ("Lebenslauf-Upload") and others end them in many ways. A site that fills its form from a file
- * is told by any word for filling in, reading out or taking over, but not by one for completing
+ * is told by any word for filling in, reading out or taking over, by the form's own name, or by
+ * "automatically" (an "automatic confirmation" is of what's sent). Not by a word for completing
  * the application, which is what any resume is asked for: "pour compléter votre candidature".
  */
 const COMPLETING =
   '(?!\\p{L}* (?:\\p{L}+ )?(?:candidature|dossier|solicitud|candidatura|inscrição|aplikacj|zgłoszeni))';
 const SITE_READS_ELSEWHERE = new RegExp(
   [
+    'automatis(?:ch|kt?)\\b|autom[aá]ti(?:quement|camente|cky)|automatycznie|automaattisesti',
+    'erk[ea]nn|formul[aiáä]|\\bmodulo\\b|skj?ema|lomak',
     'import(?!an)\\p{L}+|autocomplet|analysier|analyser|anali[sz]ar|analizza',
-    'ausfüll|\\bfüll.*\\baus\\b|befüll|(aus|ein)(ge)?lesen|übernehm|automatisch erkennen',
-    `rempli|complét(er|ez)${COMPLETING}`,
-    `rellen|completar${COMPLETING}|extraer`,
-    'invull|\\bvul\\b.*\\bin\\b|uitle[sz]',
-    'preench|extrair',
-    'compila(?!tion)|estra[ir]',
+    'aus(?:zu|ge)?füll|\\bfüll.*\\baus\\b|befüll|(?:aus|ein)(?:zu|ge)?lesen|über(?:nehm|nomm|trag)',
+    `rempli|complét(er|ez)${COMPLETING}|extrai`,
+    `rellen|completar${COMPLETING}|complet[ae] (?:\\p{L}+ ){1,2}(?:perfil|datos|dados|campos)`,
+    'extra(?:er|e)\\b',
+    'invull|ingevuld|in te vullen|\\bvul\\b.*\\bin\\b|uitle[sz]|over(?:nem|genom)',
+    'preench',
+    'compila(?!tion)|estra[eir]',
     'fyll|läs(a|er)? in\\b|\\bhämta',
     'udfyld|\\bfyld\\b|\\bhent',
     'täyt|täydennä',
@@ -47,35 +51,59 @@ const SITE_READS_ELSEWHERE = new RegExp(
  */
 const MUST_BE_FILLED = (
   [
-    ['ausfüllen', 'bitte|unbedingt|pflicht', '', 'feld', 'ist|dieses|das|sie'],
+    [
+      'ausfüllen|auszufüllen|ausgefüllt',
+      'bitte|unbedingt|pflicht|muss|müssen|musst|auszufüllen',
+      '',
+      'feld',
+      'ist|sind|dieses|das|sie|du|werden|sein',
+    ],
     [
       'rempli\\p{L}*|complét(?:er|ez)',
-      'doit|doivent|obligatoirement|veuillez|merci',
+      'doit|doivent|devez|faut|obligatoirement|veuillez|merci',
       'à',
       'champ',
-      'être|est|ce|le|de|champs',
+      'être|est|ce|le|de|champs|vous|il',
     ],
-    ['rellen\\p{L}*|completar\\p{L}*', 'favor|debe|hay', 'a|por', 'campo', 'se|es|que|este|el|de'],
-    ['invullen|vul', 'graag|gelieve', '', 'veld', 'is|het|in'],
-    ['preench\\p{L}*', 'favor|deve', 'a|por', 'campo', 'é|ser|este|o|de'],
-    ['compila\\p{L}*', 'deve|va|prega', 'da', 'campo', 'è|essere|questo|il|si|di'],
-    ['i?fyll\\p{L}*', 'måste|ska|skall|vänligen', '', 'fält|fältet', 'i|att|vara|detta'],
+    [
+      'rellen\\p{L}*|completar\\p{L}*',
+      'favor|debe|debes|hay|tiene|tienes',
+      'a|por',
+      'campo',
+      'se|es|que|este|el|de|usted',
+    ],
+    [
+      'invullen|vul|vullen|ingevuld',
+      'graag|gelieve|moet|moeten',
+      'te',
+      'veld',
+      'is|het|in|worden|zijn|u',
+    ],
+    ['preench\\p{L}*', 'favor|deve|precisa', 'a|por', 'campo', 'é|ser|este|o|de|você'],
+    ['compila\\p{L}*', 'deve|devi|va|prega|bisogna', 'da', 'campo', 'è|essere|questo|il|si|di'],
+    [
+      'i?fyll\\p{L}*',
+      'måste|ska|skall|behöver|vänligen',
+      '',
+      'fält|fältet',
+      'i|att|vara|detta|det|här|du|ni',
+    ],
     [
       '(?:ut)?fyll\\p{L}*|udfyld\\p{L}*|fyld',
-      'må|skal|vennligst|venligst',
+      'må|skal|vennligst|venligst|bedes',
       '',
       'felt|feltet',
-      'ut|ud|å|at|være|dette',
+      'ut|ud|å|at|være|dette|du',
     ],
-    ['täyt\\p{L}*', 'täytettävä|pitää|hyvä', '', 'kenttä', 'on|tämä|ole|ja'],
+    ['täyt\\p{L}*', 'täytettävä|pitää|täytyy|hyvä', '', 'kenttä', 'on|tämä|ole|ja|sinun'],
     [
       '(?:wypełni|uzupełni)\\p{L}*',
-      'wymaga|należy|trzeba|musi|proszę|obowiązkowe',
+      'wymaga|należy|trzeba|musi|musisz|proszę|prosimy|obowiązkowe',
       'do',
       'pole',
-      'być|jest|to',
+      'być|jest|to|o',
     ],
-    ['vypl[nň]\\p{L}*', 'nutno|nutné|třeba|musí|prosím', 'k', 'pole', 'být|toto'],
+    ['vypl[nň]\\p{L}*', 'nutno|nutné|třeba|musí|musíte|prosím', 'k', 'pole', 'být|toto'],
   ] as const
 ).map(([filling, having, to, box, beside]) => ({
   filling: word([filling]),
@@ -91,7 +119,7 @@ const saysItMustBeFilled = (part: string): boolean => {
     part
       .replace(COVER_LETTERS, ' ')
       .replace(RESUMES, ' ')
-      .replace(/\bfüllen\b(.*)\baus\s*$/u, 'ausfüllen$1'),
+      .replace(/\bfüll(?:e|en)?\b(.*)\baus\s*$/u, 'ausfüllen$1'),
   );
   return MUST_BE_FILLED.some(
     ({ filling, having, to, box, beside }) =>
