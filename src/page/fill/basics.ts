@@ -4,6 +4,8 @@
  * page may take to show a choice.
  */
 
+import { isPickOnly } from '../snapshot/controls';
+
 /**
  * What happened to one fill: put in, with what the field holds now, or why not. It's gone from the
  * page, locked, holding something already ("filled"), refused by the page, or of a kind fillfree
@@ -46,10 +48,10 @@ export function leave(field: HTMLElement) {
   field.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null }));
 }
 
-/** Whether the person couldn't change it either: disabled, or read-only. */
+/** Whether the person couldn't change it: disabled, or read-only with no list to pick from. */
 export const locked = (element: Element) =>
   element.matches(':disabled') ||
-  (element instanceof HTMLInputElement && element.readOnly) ||
+  (element instanceof HTMLInputElement && element.readOnly && !isPickOnly(element)) ||
   (element instanceof HTMLTextAreaElement && element.readOnly) ||
   element.getAttribute('aria-disabled') === 'true' ||
   element.getAttribute('aria-readonly') === 'true';

@@ -4,10 +4,11 @@ import { cardIn, panelBeside, runStatus, siteSaw, WORKABLE } from './sites';
 
 /*
  * The stand-in for an application on Workable, and fillfree on it: a yes or no there is the site's
- * own radio buttons, each drawn around one of the browser's that no one can see.
+ * own radio buttons, each drawn around one of the browser's that no one can see, and a dropdown is
+ * a text field nothing can be typed into, whose choices are there only while it's open.
  */
 
-test('fills a yes or no from what’s saved, and asks the other on a card in its own words', async ({
+test('fills a yes or no and a dropdown from what it knows, and asks the others on cards', async ({
   context,
   page,
   extensionId,
@@ -17,19 +18,30 @@ test('fills a yes or no from what’s saved, and asks the other on a card in its
   await saveAnswers(page, [], [{ topic: 'moving', choice: 'yes' }]);
   const { panel, job } = await panelBeside(context, extensionId, WORKABLE);
   const answer = (name: string) => job.getByRole('radio', { name });
+  const dropdown = (name: string) => job.getByRole('combobox', { name });
+  const anyOpen = job.getByRole('listbox');
 
-  await expect(runStatus(panel)).toHaveText('Ready to fill 4 of 5 fields.');
+  await expect(runStatus(panel)).toHaveText('Ready to fill 5 of 7 fields.');
   await panel.getByRole('button', { name: 'Fill it' }).click();
-  await expect(runStatus(panel)).toHaveText('Filled 4 of 5 fields. 1 left for you.');
+  await expect(runStatus(panel)).toHaveText('Filled 5 of 7 fields. 2 left for you.');
   await expect(answer('Are you willing to relocate? YES')).toBeChecked();
+  await expect(dropdown('Which country do you live in?')).toHaveValue('United States');
 
   // Asked by its question, with the page's own two words to answer it.
   const card = cardIn(panel);
   await expect(card.getByRole('heading')).toHaveText('Do you hold a boat licence?');
   await card.getByRole('button', { name: 'NO', exact: true }).click();
-
-  await expect(runStatus(panel)).toHaveText('Filled all 5 fields. Check it before you go on.');
   await expect(answer('Do you hold a boat licence? NO')).toBeChecked();
+
+  // A dropdown's choices are read by opening it, and it's shut again before its card asks.
+  await expect(card.getByRole('heading')).toHaveText('Which harbour would you work from?');
+  await expect(card.getByRole('button', { name: 'Fjordvik' })).toBeVisible();
+  await expect(anyOpen).toHaveCount(0);
+  await card.getByRole('button', { name: 'Fjordvik' }).click();
+  await expect(dropdown('Which harbour would you work from?')).toHaveValue('Fjordvik');
+  await expect(anyOpen).toHaveCount(0);
+
+  await expect(runStatus(panel)).toHaveText('Filled all 7 fields. Check it before you go on.');
   expect(await siteSaw(job)).toEqual({
     submissions: 0,
     state: {
@@ -38,6 +50,8 @@ test('fills a yes or no from what’s saved, and asks the other on a card in its
       email: 'alex.rivera@example.com',
       QA_1: 'true',
       QA_2: 'false',
+      CA_1: 'United States',
+      CA_2: 'Fjordvik',
     },
   });
 });
