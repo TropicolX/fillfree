@@ -400,6 +400,7 @@ describe('a group that names a job or a school already', () => {
           'Company Phone': '555 0100',
           'Reason for leaving this role': 'Moved',
           'Name of your manager at this company': 'Purser',
+          Name: 'Purser',
         }),
         description,
       ]),
@@ -470,14 +471,21 @@ describe('a group that names a job or a school already', () => {
         ],
       }),
     };
-    const job = (number: number, company: string) => [
-      field('Job Title', `Work Experience ${String(number)}`, { value: 'Deckhand' }),
+    const job = (number: number, company: string, title = 'Deckhand') => [
+      field('Job Title', `Work Experience ${String(number)}`, { value: title }),
       field('Company', `Work Experience ${String(number)}`, { value: company }),
     ];
 
     // By its number alone the first would be Kelpline’s, which the second says it is.
     expect(toDo([...job(1, ''), ...job(2, 'Kelpline'), ...job(3, 'Nordhamn')], twice)).toEqual([
       'Work Experience 1 / Company: code: Ystad Ferries',
+    ]);
+    // Nor where the second says no more than the first does, but can be only one of them.
+    const thin = [...job(1, ''), ...job(2, 'Kelpline', ''), ...job(3, 'Nordhamn', '')];
+    expect(toDo(thin, twice)).toEqual([
+      'Work Experience 1 / Company: code: Ystad Ferries',
+      'Work Experience 2 / Job Title: code: Deckhand',
+      'Work Experience 3 / Job Title: code: Deckhand',
     ]);
     // With two left that could be either, each has its number’s, and the last what’s left.
     expect(toDo([...job(4, ''), ...job(1, ''), ...job(2, 'Nordhamn')], twice)).toEqual([
@@ -566,6 +574,13 @@ describe('a group that names a job or a school already', () => {
     expect(dated(title('Lighthouse Keeper'))).toEqual([
       'Work Experience 1 / From: person (missing)',
     ]);
+    // The one school they have, kept without its name, is the one a group names.
+    expect(
+      toDo(
+        [field('School', SCHOOL, { value: 'Kestrel Bay College' }), field('Degree', SCHOOL)],
+        schooled({ institution: '', degree: 'MSc' }),
+      ),
+    ).toEqual(['Education 1 / Degree: code: MSc']);
     const school = field('School', SCHOOL, { value: 'Harbour Academy' });
     // Nor does a degree of no level that's known, or a state that reads as one.
     expect(dated(school, field('Degree', SCHOOL, { value: 'BSc' }))).toEqual([
