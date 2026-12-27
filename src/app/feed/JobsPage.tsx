@@ -551,8 +551,8 @@ export function JobsPage({
         setShown((now) => {
           if (now.is !== 'shown') return now;
           const isListed = now.jobs.some(({ id }) => id === as.id);
-          const rest = now.jobs.filter((each) => each !== job);
-          const jobs = isListed ? rest : now.jobs.map((each) => (each === job ? as : each));
+          const rest = isListed ? now.jobs.filter((each) => each !== job) : now.jobs;
+          const jobs = rest.map((each) => (each === job || each.id === as.id ? as : each));
           return { ...now, jobs };
         });
         // Unless they've gone elsewhere while its employer's board was asked.

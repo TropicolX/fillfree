@@ -1,11 +1,11 @@
-import { partsHere, postingMarkup } from '../../boards/description';
+import { canBeAsked, partsHere, postingMarkup } from '../../boards/description';
 import { himalayasMarkup } from '../../boards/himalayas';
 import { postingAt } from '../../boards/posting';
 import { boardFile, boardIndex, type PlaceFile } from '../../job-board/kept';
 import { isOnBoard, listedOnBoard, newestFirst, type ListedJob } from '../../job-board/listed';
 import { EVERYWHERE, leftOutOf, placesFor, type BoardIndex } from '../../job-board/places';
 import { isSoftware } from '../../job-board/software';
-import type { Job } from '../../jobs/job';
+import { listedKey, type Job } from '../../jobs/job';
 import { JobsRepository } from '../../jobs/jobs-repository';
 import { countryOfProfile } from '../../jobs/other-boards';
 import { postingKeeper, type KeptPosting } from '../../jobs/postings';
@@ -81,18 +81,21 @@ export const feedAlone = (kept: readonly Job[]): EveryJob => ({
 export const cameToBoard = (job: Job, seenAt: number): boolean =>
   seenAt > 0 && isOnBoard(job) && (job.foundAt ?? 0) > seenAt;
 
-/** Where a job's posting is asked for: its employer's own board first, of what it's listed on. */
+/** Where a job's posting can be asked for, of what it's listed on: its employer's own board first. */
 function askedAt(job: Job) {
   const listings = [job, ...job.alsoOn];
-  for (const listing of listings) {
+  const employers = listings.flatMap((listing) => {
     const posting = postingAt(listing.listing);
-    if (posting === undefined) continue;
-    return { listing, markup: (send: typeof fetch) => postingMarkup(posting, send) };
-  }
-  const listing = listings.find(({ source }) => source === 'himalayas');
-  return (
-    listing && { listing, markup: (send: typeof fetch) => himalayasMarkup(listing.listing, send) }
-  );
+    if (posting === undefined || !canBeAsked(posting)) return [];
+    return [{ listing, markup: (send: typeof fetch) => postingMarkup(posting, send) }];
+  });
+  const himalayas = listings
+    .filter(({ source }) => source === 'himalayas')
+    .map((listing) => ({
+      listing,
+      markup: (send: typeof fetch) => himalayasMarkup(listing.listing, send),
+    }));
+  return [...employers, ...himalayas];
 }
 
 /** Who someone is to the board: from their profile, and the countries they said they can work in. */
@@ -259,13 +262,15 @@ export function jobBoard(
     async open(job) {
       const kept = await jobs.keepFromBoard(job);
       const from = askedAt(kept);
-      if (from !== undefined) {
-        await keepPosting(kept, from.listing, { fetch: () => from.markup(send) });
-        return { job: kept, posting: await db.postings.get(kept.id) };
+      for (const { listing, markup } of from) {
+        await keepPosting(kept, listing, { fetch: () => markup(send) });
+        const now = await db.postings.get(kept.id);
+        if (now?.from === listedKey(listing) && now.parts.length > 0) break;
       }
+      const posting = await db.postings.get(kept.id);
       // The New Grad list has no postings: only another source of the same job may have given one.
       const none = { jobId: kept.id, from: job.source, stamp: '', parts: [] };
-      return { job: kept, posting: (await db.postings.get(kept.id)) ?? none };
+      return { job: kept, posting: posting ?? (from.length === 0 ? none : undefined) };
     },
   };
 }
