@@ -43,58 +43,54 @@ const THE_FILE = [
 
 /*
  * What's said of any box with the same words: that it must be filled in ("CV (skal udfyldes)"). A
- * part of a label says that where it has nothing else to say: a word for filling in and one for
+ * part of a label says that where it has nothing else to say: a word for filling in, one for
  * having to, in any order, and at most the file's own name and what's beside them. "Moins de champs
- * à remplir" has more to say, so it's not of this box. By language: filling in, having to, beside.
+ * à remplir" has more to say, so it's not of this box. A small word has to stand right before the
+ * filling in to say it: "da compilare" is to be filled in, and "compila da CV" is from the CV. By
+ * language, only the words the ones above match: filling in, having to, that small word, beside.
  */
 const MUST_BE_FILLED = (
   [
+    ['ausfüllen', 'bitte|unbedingt|erforderlich|pflicht', '', 'ist'],
     [
-      'ausfüllen|ausgefüllt|auszufüllen',
-      'bitte|unbedingt|erforderlich|pflicht|muss|müssen|auszufüllen',
-      'ist|werden',
-    ],
-    [
-      'remplir|rempli(?:e|s|es)?|remplissage|compléter|complété(?:e|s|es)?',
-      'à|doit|doivent|obligatoire|obligatoirement|veuillez',
+      'rempli\\p{L}*|compléter',
+      'doit|doivent|obligatoire|obligatoirement|veuillez',
+      'à',
       'être|est|champ',
     ],
+    ['rellen\\p{L}*|completar\\p{L}*', 'favor|debe|obligatorio|hay', 'a|por', 'se|es|que|campo|de'],
+    ['invullen', 'verplicht|graag', '', 'is'],
+    ['preench\\p{L}*', 'favor|deve|obrigatório', 'a|por', 'é|ser|campo|de'],
+    ['compila\\p{L}*', 'deve|obbligatoria|va', 'da', 'è|essere|campo'],
+    ['i?fyll\\p{L}*', 'måste|ska|skall|obligatoriskt', '', 'i|att|vara'],
+    ['(?:ut)?fyll\\p{L}*|udfyld\\p{L}*', 'må|skal|obligatorisk', '', 'ut|å|at|være'],
+    ['täyt\\p{L}*', 'täytettävä|pakollinen|pitää', '', 'on|kenttä'],
     [
-      'rellenar|rellenarse|completar|completarse|relleno|rellenado',
-      'a|por|debe|obligatorio|hay',
-      'se|es|que|favor|campo|de',
-    ],
-    ['invullen|ingevuld', 'verplicht|moet|graag', 'is|worden'],
-    ['preencher|preenchid[oa]|preenchimento', 'a|por|deve|obrigatório', 'é|ser|favor|campo|de'],
-    ['compilare|compilat[oa]|compilazione', 'da|deve|obbligatoria|va', 'è|essere|campo'],
-    ['fyllas?|ifyllas?|ifyllt', 'måste|ska|skall|obligatoriskt', 'i|att|vara'],
-    [
-      'fylle|fylles|utfylles|utfylt|udfylde|udfyldes|udfyldt',
-      'må|skal|obligatorisk',
-      'ut|å|at|være',
-    ],
-    ['täytettävä|täyttää', 'täytettävä|pakollinen|pitää', 'on|kenttä'],
-    [
-      '(?:wypełni|uzupełni)(?:enia|enie|ć|on[eay])',
-      'do|wymaga|należy|trzeba|musi|proszę|obowiązkowe',
+      '(?:wypełni|uzupełni)\\p{L}*',
+      'wymaga|należy|trzeba|musi|proszę|obowiązkowe',
+      'do',
       'być|jest|pole',
     ],
-    ['vyplnit|vyplnění|vyplněn[oý]?', 'nutno|nutné|třeba|povinné|k|musí|prosím', 'být|je|pole'],
+    ['vypl[nň]\\p{L}*', 'nutno|nutné|třeba|povinné|musí|prosím', 'k', 'být|pole'],
   ] as const
-).map(([filling, having, beside]) => ({
+).map(([filling, having, to, beside]) => ({
   filling: word([filling]),
   having: word([having]),
-  beside: word([having, beside, ...THE_FILE, ...WHOSE]),
+  to: word([to]),
+  beside: word([having, to, beside, ...THE_FILE, ...WHOSE]),
 }));
 const saysItMustBeFilled = (part: string): boolean => {
   const said = wordsOf(part);
   return MUST_BE_FILLED.some(
-    ({ filling, having, beside }) =>
-      madeOf(said, filling, beside) && said.some((each) => having.test(each)),
+    ({ filling, having, to, beside }) =>
+      madeOf(said, filling, beside) &&
+      said.some(
+        (each, at) => having.test(each) || (to.test(each) && filling.test(said[at + 1] ?? '')),
+      ),
   );
 };
 /** The parts of a label, each with what sets it apart: brackets, a colon, a dash between spaces. */
-const PARTS = /([()[\]:;,.!*]|\s\p{Pd}\s)/u;
+const PARTS = /([()[\]:;,.]|\s\p{Pd}\s)/u;
 
 /** What's said of them with the same words: that they meet the requirements ("uppfyller kraven"). */
 const MEETS_REQUIREMENTS =

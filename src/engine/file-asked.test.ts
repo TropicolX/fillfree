@@ -91,6 +91,12 @@ describe('a file asked for in another language', () => {
     'CV (povinné vyplnění)',
     'CV (musí být vyplněno)',
     'Životopis musí být vyplněn',
+    'Anexe seu CV – preenchimento obrigatório',
+    'Déposez votre CV : à remplir',
+    'Anexe seu CV, preenchimento obrigatório',
+    'Ladda upp ditt CV. Måste fyllas i',
+    'Nahrajte životopis; nutno vyplnit',
+    'Carica il CV [da compilare]',
   ])('is the resume where its box must be filled in: %s', (label) => {
     expect(fileAsked(label.toLowerCase())).toBe('resume');
   });
@@ -135,6 +141,10 @@ describe('a file asked for in another language', () => {
     'Ladda upp ditt CV – färre fält att fylla i',
     'Prześlij CV, mniej pól do wypełnienia',
     'CV ausfüllen',
+    'Compila da CV',
+    'Compilare da CV',
+    'Rellenar por CV',
+    'Preencher por CV',
   ])('is one the site reads where it says it fills the form from it: %s', (label) => {
     expect(fileAsked(label.toLowerCase())).toBe('unknown');
   });
