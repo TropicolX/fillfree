@@ -72,13 +72,11 @@ export const undoing = (desk: Desk, pace: () => number) =>
         ? []
         : whole.map((added): Pending => {
             const id = addedId(added);
-            const told = before.filled.find((each) => each.id === id);
-            const words = told?.from === 'added' ? told.words : '';
             return {
               id,
               takeOut: () => takeOut(added.section, added.line),
               stillIn: (at = id) => {
-                leftIn(at, undefined, words);
+                leftIn(at, undefined, added.words);
               },
             };
           })),

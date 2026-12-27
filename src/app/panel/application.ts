@@ -798,7 +798,7 @@ export function createApplication({
             desk.put.some(([each, was]) => each === id && was === value),
           );
           if (ours) desk.added.push(added);
-          filling = withAdded(filling, added, { profile: answers.profile, at: now() });
+          filling = withAdded(filling, added, now());
           show(filling);
         },
       });

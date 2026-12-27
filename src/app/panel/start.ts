@@ -1,4 +1,4 @@
-import { entriesAdded, entryLine } from '../../engine/entries';
+import { entriesAdded } from '../../engine/entries';
 import type { AddedEntry } from '../../engine/in-turn';
 import type { Answers, Step } from '../../engine/plan';
 import { codeSteps, mayAttach, mayOpen, stepsLeft, type CodeStep } from '../../engine/run';
@@ -141,18 +141,12 @@ export const withFill = (
 });
 
 /** The panel's form once a run has put a whole job or school in: in the log, and in the count. */
-export const withAdded = (
-  shown: Applying,
-  { kind, index, check }: AddedEntry,
-  { profile, at }: { profile: Answers['profile']; at: Date },
-): Applying => {
-  const entry = (kind === 'job' ? profile?.experience : profile?.education)?.[index];
+export const withAdded = (shown: Applying, added: AddedEntry, at: Date): Applying => {
+  const { kind, words, check } = added;
   const topic = kind === 'job' ? 'work-history' : 'education-history';
-  const words = entry === undefined ? '' : entryLine(entry);
-  const id = addedId({ kind, index });
   return {
     ...shown,
-    filled: [...shown.filled, { topic, from: 'added', words, check, at, id }],
+    filled: [...shown.filled, { topic, from: 'added', words, check, at, id: addedId(added) }],
   };
 };
 
