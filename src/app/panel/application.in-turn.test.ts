@@ -10,8 +10,9 @@ import { statusOf } from './run-words';
  */
 
 /** The panel beside such a form, with three jobs and a school on the person's profile. */
-async function beside(like?: Parameters<typeof formInTurn>[0]) {
+async function beside(like?: Parameters<typeof formInTurn>[0], email = '') {
   const form = formInTurn(like);
+  form.email.value = email;
   const { app, world } = panel(form.fields(), { ...PERSON, ...IN_TURN });
   if (world.beside.is !== 'application') throw new Error('not an application');
   world.page = form.page;
@@ -51,6 +52,19 @@ describe('a fill on a form that takes jobs and schools one at a time', () => {
       'Filled all 1 field, and added 3 jobs and a school. Check it before you go on.',
     );
     expect(seen()).toMatchObject({ undoable: true, proposed: [] });
+  });
+
+  it('counts none of them as a field, on a form with nothing else left to fill', async () => {
+    const { app, isIn, says, seen } = await beside({}, 'linnea@example.com');
+    expect(says()).toBe('Ready to add 3 jobs and a school.');
+
+    await app.fill();
+    expect(says()).toBe('Added 3 jobs and a school. Check it before you go on.');
+    expect(seen().undoable).toBe(true);
+
+    await app.undo();
+    expect(isIn('Experience')).toEqual([]);
+    expect(seen()).toMatchObject({ emptied: 0, tookOut: { jobs: 3, schools: 1 } });
   });
 
   it('tells each whole in the log, with what to look at in the form’s words', async () => {
@@ -110,6 +124,36 @@ describe('a fill on a form that takes jobs and schools one at a time', () => {
 });
 
 describe('an undo of jobs and schools put in whole', () => {
+  it('begins afresh at the next fill', async () => {
+    const { app, seen } = await beside();
+    await app.fill();
+    await app.undo();
+    await app.fill();
+
+    await app.undo();
+
+    expect(seen()).toMatchObject({ emptied: 1, tookOut: { jobs: 3, schools: 1 } });
+  });
+
+  it('leaves one an earlier run began, where the person has changed it since', async () => {
+    const { app, opened, isIn, page } = await beside();
+    const { fill } = page;
+    page.fill = async (...given) => {
+      const result = await fill(...given);
+      if (opened.Experience?.[1]?.value === 'Ystad Ferries') app.stop();
+      return result;
+    };
+    await app.fill();
+    page.fill = fill;
+    const company = opened.Experience?.[1];
+    if (company !== undefined) company.value = 'Ystad Ferries AB';
+    await app.fill();
+
+    await app.undo();
+
+    expect(isIn('Experience')).toEqual(['Deckhand / Ystad Ferries AB']);
+  });
+
   it('takes them out from the last, then empties the fields, and says both', async () => {
     const { app, isIn, pressed, email, says, seen } = await beside();
     await app.fill();
@@ -176,5 +220,15 @@ describe('an undo of jobs and schools put in whole', () => {
     await app.undoRun({ tabId: 7, frame: 'board', put: [['email', 'linnea.h@example.com']] });
 
     expect(isIn('Experience')).toEqual(ALL_IN.Experience);
+  });
+
+  it('are still this fill’s to take out where a run of the agent’s had nothing to', async () => {
+    const { app, isIn } = await beside();
+    await app.fill();
+    expect(await app.undoRun({ tabId: 7, frame: 'board', put: [] })).toBe(false);
+
+    await app.undo();
+
+    expect(isIn('Experience')).toEqual([]);
   });
 });

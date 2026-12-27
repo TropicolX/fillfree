@@ -139,7 +139,6 @@ export const undoing = (desk: Desk, pace: () => number) =>
       }
       // Whatever it left in, the look to come begins the form afresh.
       desk.put = [];
-      desk.added = [];
       desk.answered = [];
     });
     const tried = new Set(pending.map(({ id }) => id));
