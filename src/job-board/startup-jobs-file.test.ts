@@ -115,6 +115,7 @@ describe('the ones listed beside the hosted files', () => {
       names(besides(file, ['everywhere'], others));
     expect(left(inCountry('DE'))).toEqual(['Software Engineer 1']);
     expect(left(inCountry('DE'), inCountry('NO', 'SE'))).toEqual([]);
+    expect(left(inCountry('NO', 'SE'), inCountry('DE'))).toEqual([]);
     // One that says no country could be there.
     expect(left(inCountry())).toEqual([]);
   });

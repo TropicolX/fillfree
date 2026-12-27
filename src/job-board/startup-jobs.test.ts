@@ -438,6 +438,14 @@ describe('when what’s kept of Startup Jobs changed, for whoever’s looking', 
     await readAfter();
     // Forty pages, four seconds apart: the last at 156 seconds, and the one that failed at 160.
     expect(told).toEqual([START + 60_000, START + 120_000, START + 160_000]);
+    // Once for one that's new, however long the rest of them take.
+    pages.set('SE after 40', apiPage([one(41), one(42)]));
+    await readAfter();
+    expect(told.slice(3)).toEqual([clock]);
+    pages.set('SE', apiPage([one(43), one(1)], 1));
+    const began = clock + 8 * HOUR;
+    await readAfter(8 * HOUR);
+    expect(told.slice(4)).toEqual([began + 60_000]);
   });
 
   it('is as the feed brings one', async () => {
