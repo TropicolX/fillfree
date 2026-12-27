@@ -262,6 +262,34 @@ describe('filling a field on the page', () => {
     expect(others).toEqual([]);
   });
 
+  it('presses a key in such a box over what it holds, and none where the page writes it its own way', async () => {
+    const root = page('<label>Start date <input value="03/2021"></label>');
+    const { ids, field } = read(root);
+    const input = root.querySelector('input');
+    const keys = takesKeys(input);
+
+    expect(await fill(field('Start date'), text('02/1998'), ids)).toEqual({
+      done: true,
+      value: '02/1998',
+    });
+    expect(input?.value).toBe('02/1998');
+    expect(keys).toEqual(['0']);
+
+    const phones = page('<label>Phone <input value="+1 555 0100"></label>');
+    const phone = phones.querySelector('input');
+    const pressed: string[] = [];
+    phone?.addEventListener('keydown', ({ key }) => pressed.push(key));
+    phone?.addEventListener('input', () => {
+      phone.value = phone.value.replace('+1555', '+1 555 ');
+    });
+    const again = read(phones);
+    expect(await fill(again.field('Phone'), text('+15550200'), again.ids)).toEqual({
+      done: true,
+      value: '+1 555 0200',
+    });
+    expect(pressed).toEqual([]);
+  });
+
   it('says so when an editor takes no typing, even with a draft in it', async () => {
     const draft = page(
       '<div contenteditable="true" role="textbox" aria-label="Cover note"><p>Draft</p></div>',

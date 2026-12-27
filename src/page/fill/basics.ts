@@ -33,16 +33,18 @@ export function announce(element: Element) {
 /**
  * Puts words into a text field, or takes them out with none, and tells the page. A box that writes
  * its own shape round what's typed, as each of Workable's dates does, listens for the key going
- * down and gives back what it had to a change with none. So where the field doesn't hold words it
- * was given, or still holds some it wasn't, a key goes down in it and they're put in once more.
+ * down and gives back what it had to a change with none. So where a field still holds what it held
+ * before, a key goes down in it and the words are put in once more. One that holds others by then
+ * took them, and may have written them its own way, as a phone's mask does.
  */
 export function putWords(field: HTMLInputElement | HTMLTextAreaElement, words: string) {
+  const held = field.value;
   const put = () => {
     setValue(field, words);
     announce(field);
   };
   put();
-  if ((field.value === '') === (words === '')) return;
+  if (field.value === words || field.value !== held) return;
   const key = words === '' ? 'Backspace' : words.charAt(0);
   field.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
   put();
