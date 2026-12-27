@@ -48,8 +48,9 @@ export function jobOnPage(page: string): JobPage | undefined {
   if (said === undefined) return undefined;
   const { title, company, place, places, from, facts, closesAt, description } = said;
   // A remote one is where people may apply from, whichever office it's under.
-  const named = from.length > 0 ? from : places.map(({ country }) => country);
-  const countries = everyCode(named.map(codeOf));
+  const countries = everyCode(
+    (from.length > 0 ? from : places).map(({ country }) => codeOf(country)),
+  );
   const each = from.length > 0 ? [remoteFrom(from)] : places.map(({ words }) => words);
   return {
     company,

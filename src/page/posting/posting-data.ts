@@ -17,8 +17,8 @@ export interface PostingData {
   place: string;
   /** Those places one by one, however many, each with its country as the address has it, or `''`. */
   places: { words: string; country: string }[];
-  /** The places a remote one may be done from, by name, where it says. */
-  from: string[];
+  /** The places a remote one may be done from, where it says, in the same way. */
+  from: PostingData['places'];
   facts: Facts;
   /** When it says it closes, where it does. */
   closesAt?: number;
@@ -108,17 +108,21 @@ function placesIn(posting: Node): PostingData['places'] {
   ];
 }
 
-/** Where a remote job may be done from, by name, where its posting says. */
-const fromIn = (posting: Node): string[] =>
-  remote(posting)
-    ? listOf(posting['applicantLocationRequirements'])
-        .map(countryOf)
-        .filter((place) => place !== '')
-    : [];
+/** Where a remote job may be done from, where its posting says: a country, unless it says a state. */
+function fromIn(posting: Node): PostingData['from'] {
+  if (!remote(posting)) return [];
+  return listOf(posting['applicantLocationRequirements'])
+    .map((place) =>
+      isNode(place) && place['@type'] !== undefined && !isA(place, 'Country')
+        ? { words: nameOf(place), country: '' }
+        : { words: countryOf(place), country: nameOf(place) },
+    )
+    .filter(({ words }) => words !== '');
+}
 
 /** Where a job is that's done from any of these, or that doesn't say. */
-export const remoteFrom = (from: readonly string[]): string =>
-  from.length > 0 ? `Remote (${from.join(', ')})` : 'Remote';
+export const remoteFrom = (from: PostingData['from']): string =>
+  from.length > 0 ? `Remote (${from.map(({ words }) => words).join(', ')})` : 'Remote';
 
 /** Each place a posting names, or where a remote one may be done from. */
 function placesOf(posting: Node): string {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { jobOnPage } from './job-page';
+import { whereIn } from './where';
 
 const POSTING = {
   '@context': 'https://schema.org',
@@ -103,6 +104,18 @@ describe('the job on a page of an employer’s own site', () => {
     expect(jobOnPage(pageOf(inOffice))?.listed.countries).toEqual(['NL']);
     const { applicantLocationRequirements: __, ...anywhere } = remote;
     expect(jobOnPage(pageOf(anywhere))?.listed.places).toEqual(['Haarlem, Netherlands']);
+  });
+
+  it('doesn’t take a state people may apply from for a country of that name or code', () => {
+    const from = (...names: string[]) => {
+      const applicantLocationRequirements = names.map((name) => ({ '@type': 'State', name }));
+      const posting = { ...POSTING, jobLocationType: 'TELECOMMUTE', applicantLocationRequirements };
+      return jobOnPage(pageOf(posting))?.listed;
+    };
+    for (const listed of [from('Georgia'), from('CA', 'CO')]) {
+      expect(listed?.countries).toBeUndefined();
+      expect(whereIn(listed?.places?.[0] ?? '').countries).toEqual(['US']);
+    }
   });
 
   it('gives a posting in plain words a paragraph a line', () => {
