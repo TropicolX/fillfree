@@ -196,6 +196,9 @@ describe('a person’s details asked for in another language', () => {
       'Dettagli dell’impiego, Informazioni sul lavoro, Informazioni sulla formazione',
       'Uppgifter om anställning, Opplysninger om utdanning, Oplysninger om uddannelse',
       'Informace o zaměstnání, Údaje o škole',
+      'Unternehmen, Letztes Unternehmen, Entreprise 1, Empresa, Azienda, Bedrijf, Universität',
+      'Université 1, Universidad, Ausbildung oder Studium, Formation ou diplôme, Erste Stelle',
+      'Expérience la plus récente, Premier emploi, Berufserfahrung1, Stage1',
       // Whatever joins two of them, says what it's about, or that it needn't be answered.
       ...[
         'und et y e en och og ja i a daten infos details détails informations sur des datos detalles',

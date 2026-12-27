@@ -1,5 +1,6 @@
 import { LETTER } from '../questions/wording';
 import type { ProfileTopic } from './classify';
+import { namesAnEntry, WHETHER } from './entry-groups';
 
 /*
  * How forms in other languages ask for what's in a profile's contact details, in the languages a
@@ -133,14 +134,6 @@ const CZECH: Wordings = {
 /** "Your", before any of those: "Deine E-Mail-Adresse", "Votre prénom". */
 const YOUR =
   '(?:(?:deine?|ihre?|votre|ton|ta|tu|su|je|jouw|uw|(?:[oa] )?(?:teu|tua|seu|sua)|(?:(?:il|la) )?(?:tuo|tua|suo|sua)|din|ditt|dit|twoje|twój|vaše|váš) )?';
-/** That it needn't or must be answered. */
-const WHETHER = `(?:${[
-  'optional|facultatif|facultative|opcional|optioneel|opzionale|facoltativo|valfritt?|frivilligt?',
-  'valgfritt?|valinnainen|opcjonaln[ey]|volitelné|nepovinné|erforderlich|pflichtfeld|obligatoire',
-  'obligatorio|obligatório|vereist|verplicht|obbligatorio|obligatoriskt?|påkrævet|pakollinen',
-  'wymagane|povinné',
-].join('|')})`;
-
 const WHOLE = (names: string) => new RegExp(`^${YOUR}(?:${names})(?: \\(${WHETHER}\\))?$`, 'u');
 
 const TOPICS = [
@@ -256,87 +249,6 @@ export const SOMEONE_ELSEWHERE = new RegExp(
   'u',
 );
 
-/**
- * A group that asks about one of their jobs or schools, or about an employer, as "Work
- * Experience 1" does in English (`entries.ts`): a town in it is that job's, not the person's.
- */
-const NOT_THEIRS = `(?:${[
-  '(?:berufs|arbeits|praxis|(?:hoch)?schul)(?:erfahrung(?:en)?|stationen|praxis|(?:aus)?bildung)?',
-  'erfahrung(?:en)?|werdegang|travail',
-  'beschäftigung(?:en)?|anstellung(?:en)?|arbeitsverhältnis(?:se)?|tätigkeit(?:en)?|praktik(?:um|a)',
-  'stellen?|(?:aus)?bildung(?:en)?|bildungsweg|studium|(?:hoch)?schulen?',
-  'abschl(?:uss|üsse)|arbeitgeber|employeurs?|empleador(?:es)?|werkgevers?|empregador(?:es)?',
-  'dator[ei] di lavoro|arbetsgivare|arbeidsgivere?|arbejdsgivere?|työnantajat?',
-  'pracodaw(?:ca|cy)|zaměstnavatelé?',
-  'expériences?(?: professionnelles?)?|parcours(?: professionnel| scolaire)?|emplois?|postes?',
-  'stages?|formations?|études|diplômes?|scolarité|écoles?',
-  'experiencias?(?: (?:laboral|profesional)(?:es)?)?|(?:historial|vida) laboral|empleos?|puestos?',
-  'trabajos?|prácticas|educación|estudios|formaci(?:ón|ones)|escuelas?',
-  '(?:werk)?ervaring(?:en)?|dienstverband(?:en)?|baan|banen|functies?|opleiding(?:en)?|onderwijs',
-  'studies?|experiências?(?: profissiona(?:l|is))?|empregos?|trabalhos?|cargos?|estágios?',
-  'educação|escolaridade|formaç(?:ão|ões)|escolas?',
-  'esperienz[ae](?: (?:lavorativ|professional)[aei])?|impieg(?:o|hi)|lavor[oi]|tirocinio?',
-  'istruzione|formazion[ei]|studi|scuol[ae]',
-  '(?:arbetslivs|arbets|yrkes)?erfarenhet(?:er)?|anställning(?:ar)?|jobb|praktik',
-  'utbildning(?:ar)?|studier|skol(?:a|or|er?)',
-  '(?:arbeids|arbejds|erhvervs|yrkes)?erfaring(?:er)?|ansettelser?|ansættelser?|stilling(?:er)?',
-  'praksis|utdann(?:elser?|ing(?:er)?)|uddannelser?',
-  'työkokemu(?:s|ksesi)|työpaik(?:ka|at)|työsuh(?:de|teet)|harjoittelu|koulutu(?:s|kset|ksesi)',
-  'opin(?:not|tosi)|koulut?',
-  'doświadczeni[ea](?: zawodowe)?|zatrudnieni[ea]|prac[ae]|stanowisk[oa]|staże?|wykształcenie',
-  'edukacja|szkoł[ay]|studia',
-  '(?:pracovní )?(?:zkušenosti?|praxe)|zaměstnání|práce|pozice|stáže?|vzdělání|škol[aeyu]',
-].join('|')})`;
-/** Whose they are: theirs, as the form says "your" or, in their own voice, "my". */
-const WHOSE = `(?:${[
-  '(?:dein|ihr|mein|eur)(?:e[mnr]?)?|vos|votre|tes|ton|ta|mes|mon|ma|tus?|sus?|mis?|vuestr[oa]s?',
-  'jouw|uw|je|mijn|(?:teu|tua|seu|sua|meu|minha)s?',
-  'tuo|tuoi|tue|suo|suoi|sue|mio|mia|miei|mie|vostr[oaie]',
-  'din|ditt|dit|dina|dine|min|mitt|mit|mina|mine|er|ert|era|deres|jeres|omat?',
-  '(?:twoj|moj|swoj)[ea]|twój|mój|vaše|váš|tvoje|tvůj|můj',
-].join('|')})`;
-/** Which of them: the last, the one they're in, the one before, the highest, or what kind. */
-const WHICH = `(?:${[
-  '(?:weiter|letzt|aktuell|jetzig|derzeitig|vorherig|früher|bisherig|höchst|ander|sonstig)e[mnrs]?',
-  '(?:beruflich|praktisch|relevant|schulisch|akademisch)e[mnrs]?',
-  'derniers?|dernières?|actuel(?:le)?s?|précédente?s?|antérieure?s?|autres?',
-  'académiques?|universitaires?|initiale|acad[éê]mic[oa]s?',
-  'universitári[oa]s?|universitari(?:[oae]s?)?',
-  'últim[oa]s?|actual(?:es)?|atua(?:l|is)|anterior(?:es)?|ou?tr[oa]s?',
-  'ultim[oaie]|attual[ei]|precedent[ei]|altr[oaie]',
-  'laatste|huidige|vorige|eerdere|overige|hoogste',
-  'senaste|nuvarande|tidigare|högsta|annan|annat|andra|övriga?',
-  'siste|nåværende|tidligere|høyeste|seneste|nuværende|højeste|annen|annet|anden|andet|andre',
-  'viimeisin|nykyinen|edellinen|aiempi|aiemmat|muut?|korkein',
-  'ostatni[ea]?|obecn[aey]|poprzedni[ea]?|inn[aey]|kolejn[aey]|najwyższe',
-  'poslední|současn[áéý]|předchozí|další|jin[áéý]|nejvyšší',
-].join('|')})`;
-/** What such a group's name has besides: "and", "details of", an article, or a number. */
-const AROUND = `(?:${[
-  'und|et|y|e|en|och|og|ja|i|a',
-  'details?|angaben|daten|infos?|informationen|zu[rm]?|über',
-  'détails?|informations?|sur|d[eu]|des|[dl]|l[ea]s?',
-  'datos|detalles|información|sobre|del|el|los',
-  'gegevens|informatie|over|van|het',
-  'dados|detalhes|informações|d[oa]s?|os?|as',
-  'dettagli|dati|informazioni|su(?:l(?:l[ae]?)?|i)|di|de(?:ll[ae]?|i)|il|gli|lo',
-  'uppgifter|opplysninger|oplysninger|informasjon|om|tiedot',
-  'dane|informacje|szczegóły|údaje|informace',
-  '(?:n[or]? ?)?\\d+',
-].join('|')})`;
-/**
- * One of them, or more, and nothing else said but whose, which, how many, what about it, and that
- * it's optional: every word is one of these. "Ausbildung bei uns" has two more, and may be anyone's.
- */
-const BESIDES = `(?:${WHOSE}|${WHICH}|${AROUND}|${WHETHER})`;
-const ENTRY = new RegExp(`^(?:${BESIDES} )*${NOT_THEIRS}(?: (?:${BESIDES}|${NOT_THEIRS}))*$`, 'u');
-/** A group's name as its words and numbers alone, whatever marks are around or between them. */
-const bare = (group: string): string =>
-  group
-    .normalize('NFKC')
-    .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
-    .trim();
-
 const FULL_NAMES = [...namesOf('full-name'), WHOLE('full name|legal name|first and last name')];
 
 /**
@@ -346,5 +258,5 @@ const FULL_NAMES = [...namesOf('full-name'), WHOLE('full name|legal name|first a
  */
 export function isEntryElsewhere(group: string, labels: readonly string[]): boolean {
   const names = [...FIRST_NAMES, ...LAST_NAMES, ...FULL_NAMES];
-  return ENTRY.test(bare(group)) && !labels.some((label) => names.some((name) => name.test(label)));
+  return namesAnEntry(group) && !labels.some((label) => names.some((name) => name.test(label)));
 }
