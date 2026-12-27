@@ -6,9 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { ShownAt } from '../../errors/Failure';
 import { expectReportIt } from '../../errors/report-it.fixture';
+import { inApi } from '../../boards/startup-jobs.fixture';
 import { packed } from '../../job-board/file';
 import type { BoardEmployer, BoardJob, EmployerJobs } from '../../job-board/job';
 import { asksOf } from '../../jobs/fit/asks';
+import { STARTUP_JOBS } from '../../job-board/startup-jobs';
 import { fitter } from '../../jobs/fit/fit';
 import { JobsRepository } from '../../jobs/jobs-repository';
 import { Profile } from '../../profiles/profile';
@@ -81,6 +83,10 @@ let root: Root | undefined;
 let postings: Map<string, unknown>;
 /** What the boards were asked for. */
 let asked: string[];
+/** The key each was asked with, where it takes one. */
+let keys: (string | null)[];
+/** Their key for Startup Jobs. */
+let startupJobsKey: string | undefined;
 /** What a board's answer waits for. */
 let held: Promise<void> | undefined;
 /** How often the page read the job board, and up to when it said the feed was looked at. */
@@ -100,6 +106,8 @@ beforeEach(() => {
   settings = new SettingsRepository(db);
   postings = new Map();
   asked = [];
+  keys = [];
+  startupJobsKey = undefined;
   held = undefined;
   reads = 0;
   lookedAt = undefined;
@@ -154,6 +162,17 @@ async function kept(
   });
 }
 
+/** Keeps Startup Jobs' jobs as the background read them, by the time any last changed. */
+async function keptThere(changedAt: number, jobs: BoardJob[], { refused = false } = {}) {
+  const employer = { name: 'kelpline-ports', company: 'Kelpline Ports' };
+  await db.transaction('rw', db.board, db.startupJobs, async () => {
+    await db.startupJobs.bulkPut(
+      jobs.map((each) => ({ id: each.job.replace(/\D/g, ''), employer, job: each, readAt: NOW })),
+    );
+    await db.board.put({ name: STARTUP_JOBS, read: {}, refused, changedAt });
+  });
+}
+
 /** A job the feed kept, from an employer's board of its own. */
 const fromFeed = (at: number) =>
   new JobsRepository(db, { now: () => at }).keep({
@@ -182,9 +201,10 @@ async function keepFirst() {
   return new JobsRepository(db).keepFromBoard(first);
 }
 
-const send: typeof fetch = async (input) => {
+const send: typeof fetch = async (input, init) => {
   const address = input instanceof Request ? input.url : input.toString();
   asked.push(address);
+  keys.push(new Headers(init?.headers).get('authorization'));
   await held;
   const answer = postings.get(address);
   return answer === undefined ? new Response(null, { status: 404 }) : Response.json(answer);
@@ -197,6 +217,7 @@ const boardHere = () =>
       asks += 1;
       return came();
     },
+    startupJobsKey: () => Promise.resolve(startupJobsKey),
     send,
   });
 
@@ -699,6 +720,83 @@ describe('the job board on the Jobs page', () => {
     await expect.element(page.getByRole('button', { name: /queue/ })).not.toBeInTheDocument();
   });
 
+  it('lists Startup Jobs’ jobs among the others, less the ones on their employer’s own board', async () => {
+    await settings.set('boardPlaces', ['SE']);
+    employer = { ...NORTHWIND, company: 'Kelpline Ports' };
+    await kept(2000, { SE: [job('1'), job('4')] });
+    const inGermany = job('3', { countries: ['DE'] });
+    await keptThere(
+      2000,
+      [job('1'), job('2'), inGermany].map((one) => ({
+        ...one,
+        job: `sj-${one.job}?utm_source=mine`,
+      })),
+    );
+    history.replaceState(null, '', '#/jobs?order=newest');
+    show();
+    await expect.element(page.getByText('3 jobs')).toBeVisible();
+    await expect
+      .poll(titles)
+      .toEqual(['Software Engineer 1', 'Software Engineer 2', 'Software Engineer 4']);
+    await expect.element(row(0)).toMatchTextContent(/via Lever/);
+    // By the address it gave, the link saying the job's title, as its terms ask.
+    await expect
+      .element(row(1).getByRole('link', { name: 'Startup Jobs: Software Engineer 2' }))
+      .toHaveAttribute('href', 'https://startup.jobs/sj-2?utm_source=mine');
+    await expect.element(row(1).getByText(fitFrom('Software Engineer 2'))).toBeInTheDocument();
+    await expect
+      .element(page.getByRole('button', { name: 'Find where to apply: Software Engineer 2' }))
+      .toBeVisible();
+    await page.getByRole('button', { name: /^Found on/ }).click();
+    await expect.element(page.getByRole('option', { name: /^Startup Jobs/ })).toBeVisible();
+  });
+
+  it('opens one on Startup Jobs with its posting, asked for with their key', async () => {
+    await settings.set('boardPlaces', ['SE']);
+    await kept(2000, { SE: [] });
+    await keptThere(
+      2000,
+      [job('1')].map((one) => ({ ...one, job: 'sj-71' })),
+    );
+    startupJobsKey = 'sj_harbour';
+    const signed =
+      '<p>Originally posted on <a href="https://startup.jobs/sj-71">startup.jobs</a></p>';
+    postings.set('https://api.startup.jobs/v1/jobs/71', {
+      data: inApi({ id: 71, description_html: `<p>We sail every night.</p>${signed}` }),
+    });
+    show();
+    await open('Software Engineer 1');
+    await expect.element(page.getByText('We sail every night.')).toBeVisible();
+    expect(asked).toEqual(['https://api.startup.jobs/v1/jobs/71']);
+    expect(keys).toEqual(['Bearer sj_harbour']);
+    await expect.element(page.getByText('Originally posted on startup.jobs')).toBeVisible();
+    await expect
+      .element(page.getByRole('link', { name: 'startup.jobs', exact: true }))
+      .toHaveAttribute('href', 'https://startup.jobs/');
+    await expect
+      .element(page.getByRole('button', { name: 'Find where to apply: Software Engineer 1' }))
+      .toBeVisible();
+  });
+
+  it('asks Startup Jobs for no posting without a key it takes', async () => {
+    await settings.set('boardPlaces', ['SE']);
+    await kept(2000, { SE: [] });
+    const { asks: _, ...alone } = job('1');
+    await keptThere(2000, [{ ...alone, job: 'sj-71' }]);
+    show();
+    await open('Software Engineer 1');
+    const words = 'Its board gave only the title, so there’s no fit to work out.';
+    await expect.element(page.getByText(words)).toBeVisible();
+    root?.unmount();
+    document.body.innerHTML = '';
+
+    startupJobsKey = 'sj_old';
+    await keptThere(2000, [], { refused: true });
+    show();
+    await expect.element(page.getByText(words)).toBeVisible();
+    expect(asked).toEqual([]);
+  });
+
   it('shows the posting another source gave of one on the New Grad list, with its fit', async () => {
     await settings.set('boardPlaces', ['US']);
     employer = { board: 'new-grad', name: 'northwind', company: 'Northwind Freight' };
@@ -877,6 +975,33 @@ describe('the job board on the Jobs page', () => {
     await ways.click();
     await expect.element(page.getByText('3 jobs')).toBeVisible();
     expect(list().getByText('New', { exact: true }).elements()).toHaveLength(2);
+  });
+
+  it('has what’s new on Startup Jobs wait for their word too, by a time of its own', async () => {
+    const there = (id: string, over: Partial<BoardJob> = {}) => {
+      const { foundAt: _, ...one } = job(id);
+      return { ...one, ...over, job: `sj-${id}` };
+    };
+    await settings.set('boardPlaces', ['SE']);
+    await kept(5000, { SE: [job('5')] });
+    await keptThere(1000, [there('3')]);
+    history.replaceState(null, '', '#/jobs?order=newest');
+    show();
+    await expect.element(page.getByText('2 jobs')).toBeVisible();
+    await expect.poll(() => settings.get('startupJobsSeenAt')).toBe(1000);
+    // How far the reading has got is no news.
+    const before = await db.board.get(STARTUP_JOBS);
+    await db.board.put({ ...before, read: { SE: { newAt: 9 } } } as never);
+    // Found after they last looked at Startup Jobs, though before the files they've seen.
+    await keptThere(2000, [there('1', { foundAt: 1500 })]);
+    const ways = page.getByRole('button', { name: 'Show 1 new job' });
+    await ways.click();
+    await expect.element(page.getByText('3 jobs')).toBeVisible();
+    await expect.element(row(0).getByText('New', { exact: true })).toBeVisible();
+    expect(list().getByText('New', { exact: true }).elements()).toHaveLength(1);
+    expect(reads).toBe(2);
+    expect(await settings.get('startupJobsSeenAt')).toBe(2000);
+    expect(await settings.get('boardSeenAt')).toBe(5000);
   });
 
   it('has one they’ve kept once, in its place, and no news of the feed', async () => {

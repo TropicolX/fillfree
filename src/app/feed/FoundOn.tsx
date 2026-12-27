@@ -1,4 +1,3 @@
-import { VisuallyHidden } from 'react-aria-components';
 import { NEW_GRAD_LIST } from '../../boards/new-grad';
 import { foundOnName } from '../../feed/names';
 import type { Job } from '../../jobs/job';
@@ -32,11 +31,9 @@ export function FoundOn({ job }: { job: Job }) {
             target="_blank"
             rel="noreferrer"
             className={styles['source']}
+            aria-label={source === 'startup-jobs' ? `${part.value}: ${job.title}` : undefined}
           >
             {part.value}
-            {source === 'startup-jobs' && (
-              <VisuallyHidden elementType="span">: {job.title}</VisuallyHidden>
-            )}
             {/* It's a link, and it leaves for the board: said by the arrow, as colour can't. */}
             <svg className={styles['away']} viewBox="0 0 24 24" aria-hidden="true">
               <path d="M6 18 18 6M8 6h10v10" strokeLinecap="round" strokeLinejoin="round" />

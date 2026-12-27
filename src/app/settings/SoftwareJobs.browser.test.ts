@@ -11,6 +11,7 @@ import { SoftwareJobs } from './SoftwareJobs';
 
 /* Settings' "Software jobs": the countries whose jobs they see, to turn on, change and turn off. */
 
+const AT = { files: 1000, startupJobs: 0 };
 const INDEX = {
   at: 1,
   jobs: 9,
@@ -62,7 +63,7 @@ function show(at: BoardNow, ask: () => Promise<boolean> = () => Promise.resolve(
 describe('Settings’ “Software jobs”', () => {
   it('turns them on in the countries they choose, and off with none', async () => {
     let asked = 0;
-    show({ places: [], index: INDEX }, () => {
+    show({ places: [], index: INDEX, at: AT }, () => {
       asked += 1;
       return Promise.resolve(true);
     });
@@ -83,27 +84,27 @@ describe('Settings’ “Software jobs”', () => {
   });
 
   it('names every one of them', async () => {
-    show({ places: ['SE', 'DE', 'NO', 'FI'], index: INDEX });
+    show({ places: ['SE', 'DE', 'NO', 'FI'], index: INDEX, at: AT });
     await expect.element(page.getByText('Sweden, Germany, Norway and Finland')).toBeVisible();
   });
 
   it('says it’s everywhere, or jobs that don’t say where, as a sentence starts', async () => {
-    show({ places: ['everywhere'], index: INDEX });
+    show({ places: ['everywhere'], index: INDEX, at: AT });
     await expect.element(page.getByText('Everywhere')).toBeVisible();
     await expect.element(page.getByRole('button', { name: 'Change countries' })).toBeVisible();
-    now = { places: ['everywhere', 'but:DE', 'but:NO'], index: INDEX };
+    now = { places: ['everywhere', 'but:DE', 'but:NO'], index: INDEX, at: AT };
     changed();
     await expect.element(page.getByText('Everywhere but Germany and Norway')).toBeVisible();
-    now = { places: ['unsaid'], index: INDEX };
+    now = { places: ['unsaid'], index: INDEX, at: AT };
     changed();
     await expect.element(page.getByText('Places they don’t name')).toBeVisible();
   });
 
   it('says where the countries couldn’t be had, and tries again', async () => {
     let comes = false;
-    show({ places: null, index: undefined }, () => {
+    show({ places: null, index: undefined, at: AT }, () => {
       if (comes) {
-        now = { places: null, index: INDEX };
+        now = { places: null, index: INDEX, at: AT };
         changed();
       }
       return Promise.resolve(comes);
