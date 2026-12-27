@@ -1,3 +1,4 @@
+import type { Step } from '../../engine/plan';
 import type { Desk } from './desk';
 import { askedBy } from './run-words';
 import type { Applying, LeftIn } from './seen';
@@ -5,6 +6,9 @@ import { emptied, withStill } from './start';
 
 /** The most an undo takes in all, however many fields it empties, so long as the page keeps up. */
 const MOST = 1200;
+
+/** A file's name as a page draws it, with each run of spaces as one. */
+const spaced = (name: string) => name.replace(/\s+/g, ' ').trim();
 
 /**
  * Takes out of the page what the runs on this visit put in (SPEC 5's trust item, "can stop or
@@ -22,10 +26,35 @@ export const undoing = (desk: Desk, pace: () => number) =>
     const { empty } = desk.formIn(before.tabId, before.frame);
     if (empty === undefined) return false;
     const stuck: LeftIn[] = [];
-    /** A field still holds what fillfree put in: said by its question, in the form's order. */
+    /** The fields that still hold something of it, which a file with no box of its own has none of. */
+    const holding: string[] = [];
+    /**
+     * What's still in, shown at `id` and said by the question of the field that holds it, in the
+     * form's order. Said once, though it may have gone in twice: they took it out themself, and
+     * another fill put it back.
+     */
+    const leftIn = (id: string, step: Step | undefined, asked = '') => {
+      if (stuck.some((each) => each.id === id)) return;
+      stuck.unshift({ id, asked: step === undefined ? asked : askedBy(step.field) });
+      if (step !== undefined) holding.unshift(step.field.id);
+    };
+    /** A field still holds what fillfree put in. */
     const stillIn = (id: string) => {
       const step = before.steps.find((each) => each.field.id === id);
-      if (step !== undefined) stuck.unshift({ id, asked: askedBy(step.field) });
+      if (step !== undefined) leftIn(id, step);
+    };
+    /**
+     * A file the site took out of its input is still with it, shown at `at`: said by the question
+     * of the box that lists it now, else, where the site took that away too, by the file's name.
+     */
+    const stillTaken = (name: string, at: string) => {
+      const step = before.steps.find(
+        ({ field: { kind, value } }) =>
+          kind === 'file' &&
+          Array.isArray(value) &&
+          value.some((each) => spaced(each) === spaced(name)),
+      );
+      leftIn(at, step, name);
     };
     const pending = desk.put.toReversed();
     const apart = Math.min(pace(), MOST / pending.length);
@@ -54,7 +83,8 @@ export const undoing = (desk: Desk, pace: () => number) =>
           const result = await empty(id, was);
           beat = apart > 0 && result.done;
           // Gone from the page, or changed by the person since: nothing of fillfree's is left there.
-          if (!result.done && result.why !== 'gone' && result.why !== 'changed') stillIn(id);
+          if (!result.done && result.at !== undefined) stillTaken(was, result.at);
+          else if (!result.done && result.why !== 'gone' && result.why !== 'changed') stillIn(id);
           if (result.done) {
             out.push(id);
             going = {
@@ -80,12 +110,9 @@ export const undoing = (desk: Desk, pace: () => number) =>
     const undone = (found: Applying): Applying => {
       // What it left in counts as filled in the form's lines, with what the agent's runs put in and
       // this undo didn't try: not what the person changed of either.
-      const stillIn = [
-        ...(found.stillIn ?? []).filter((id) => !tried.has(id)),
-        ...stuck.map(({ id }) => id),
-      ];
-      const run = withStill(found.run, stillIn.length, found.steps.length);
-      return { ...found, run, stillIn, undone: stuck, emptied: out.length };
+      const left = [...(found.stillIn ?? []).filter((id) => !tried.has(id)), ...holding];
+      const run = withStill(found.run, left.length, found.steps.length);
+      return { ...found, run, stillIn: left, undone: stuck, emptied: out.length };
     };
     // Looked at afresh either way: by now, where nothing changed beside the panel meanwhile, with
     // what it did there from the first, or the rows would come in once without it and again with.

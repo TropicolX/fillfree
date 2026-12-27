@@ -112,6 +112,7 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
     overs: [],
     emptied: [],
     stuck: [],
+    taken: {},
     shown: [],
     breaksAt: null,
     waited: [],
@@ -279,6 +280,8 @@ export function panel(fields: Field[] = FORM(), answers: Answers = PERSON) {
       }
       world.emptied.push([id, was]);
       const target = fields.find((each) => each.id === id);
+      const at = world.taken[was];
+      if (at !== undefined) return Promise.resolve({ done: false, why: 'not-yet', at });
       if (target === undefined) return Promise.resolve({ done: false, why: 'gone' });
       if (world.stuck.includes(id)) return Promise.resolve({ done: false, why: 'not-yet' });
       // A tick, or a group's ticks, as the page's script takes them back.

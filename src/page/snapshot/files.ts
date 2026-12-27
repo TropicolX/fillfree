@@ -1,4 +1,5 @@
 import { askedIn, asksOnly } from './question';
+import { rendered } from './rendered';
 import { seenText } from './text';
 
 /** A file's name, as the whole of what an element says: no hint, such as "Accepted: .doc, .pdf". */
@@ -33,6 +34,19 @@ function canBeTakenOut(named: Element, input: HTMLInputElement): boolean {
 
 /** Whether an element is, or is in, a link to a file, as one to fill in and send back is. */
 const linksToAFile = (named: Element) => named.closest('a')?.protocol.startsWith('http') === true;
+
+/**
+ * Where the page still shows a file its site has taken, by this name: the innermost element that
+ * says it and nothing more. None for words that aren't a file's name.
+ */
+export function shownFile(page: Document, name: string): Element | undefined {
+  const words = name.replace(/\s+/g, ' ').trim();
+  if (!FILE_NAME.test(words)) return undefined;
+  const says = (each: Element) => each.textContent.includes(name);
+  return [...rendered(page.body)]
+    .filter((each) => says(each) && ![...each.children].some(says))
+    .find((each) => seenText(each) === words && !linksToAFile(each));
+}
 
 /**
  * The files a file input holds, by name. Some sites (Personio, Teamtailor) take each file out of

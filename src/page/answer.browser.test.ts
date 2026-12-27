@@ -410,6 +410,113 @@ describe('fillfree’s script on a job site, asked by fillfree’s own pages', (
     expect(input('city').value).toBe('Lund');
   });
 
+  describe('asked to take out a file the site has taken out of its input', () => {
+    // Two spaces in it, which a page draws as one.
+    const NAME = 'Linnea  Haverkamp.pdf';
+    const file = { name: NAME, type: 'application/pdf', data: 'JVBERgD/gAo=' };
+
+    /** The form with the resume attached, and what's said of taking it out after `then`. */
+    async function taken(then: (resume: HTMLInputElement, block: HTMLElement) => void) {
+      document.body.innerHTML = `<form>
+        <div class="block"><label for="resume">Resume</label>
+          <input id="resume" name="resume" type="file"></div>
+        <label>Email <input name="email" type="email"></label></form>`;
+      const ids = new ElementIds();
+      const handlers = pageHandlers(document, ids, 'this-frame');
+      const { fields } = await handlers.readPage({}, {});
+      const id = fields.find(({ label }) => label === 'Resume')?.id ?? '';
+      await handlers.attachFile({ id, file }, {});
+      const block = document.querySelector<HTMLElement>('.block');
+      if (block !== null) then(input('resume'), block);
+      const result = await handlers.emptyField({ id, was: NAME }, {});
+      return { result, at: 'at' in result ? ids.elementOf(result.at ?? '') : undefined };
+    }
+
+    it('says it’s still in, and where, whether the input was taken away or left empty', async () => {
+      const away = await taken((_, block) => {
+        block.innerHTML = `<p><b>Resume</b></p><p class="name"><svg></svg>
+          ${NAME} </p><button type="button">Remove file</button>`;
+      });
+      expect(away.result).toMatchObject({ done: false, why: 'not-yet' });
+      expect(away.at?.className).toBe('name');
+
+      const emptied = await taken((resume, block) => {
+        resume.value = '';
+        block.insertAdjacentHTML(
+          'beforeend',
+          `<div role="list"><div role="listitem"><span class="name">${NAME}</span>
+            <button type="button">×</button></div></div>`,
+        );
+      });
+      expect(emptied.result).toMatchObject({ done: false, why: 'not-yet' });
+      expect(emptied.at?.className).toBe('name');
+    });
+
+    it('finds it in a form the site draws in a shadow root', async () => {
+      const host = document.createElement('div');
+      const root = host.attachShadow({ mode: 'open' });
+      root.innerHTML = `<form><div class="block"><label for="resume">Resume</label>
+        <input id="resume" type="file"></div></form>`;
+      document.body.replaceChildren(host);
+      const ids = new ElementIds();
+      const handlers = pageHandlers(document, ids, 'this-frame');
+      const { fields } = await handlers.readPage({}, {});
+      const id = fields[0]?.id ?? '';
+      await handlers.attachFile({ id, file }, {});
+      root.querySelector('.block')?.replaceChildren();
+      root
+        .querySelector('.block')
+        ?.insertAdjacentHTML(
+          'beforeend',
+          `<span class="name">${NAME}</span><button type="button">Remove</button>`,
+        );
+
+      const result = await handlers.emptyField({ id, was: NAME }, {});
+
+      expect(result).toMatchObject({ done: false, why: 'not-yet' });
+      const at = 'at' in result ? ids.elementOf(result.at ?? '') : undefined;
+      expect(at?.className).toBe('name');
+    });
+
+    it('says nothing is left of it where the page shows it no more', async () => {
+      const out = await taken((resume) => {
+        resume.remove();
+      });
+      expect(out.result).toEqual({ done: false, why: 'gone' });
+
+      const failed = await taken((resume, block) => {
+        resume.remove();
+        block.innerHTML = `<p>We couldn’t take ${NAME}</p>`;
+      });
+      expect(failed.result).toEqual({ done: false, why: 'gone' });
+
+      // One to download isn't the one they sent.
+      const linked = await taken((resume, block) => {
+        resume.remove();
+        block.innerHTML = `<a href="https://files.example/${NAME}">${NAME}</a>`;
+      });
+      expect(linked.result).toEqual({ done: false, why: 'gone' });
+
+      const other = await taken((resume) => {
+        const theirs = new DataTransfer();
+        theirs.items.add(new File(['x'], 'theirs.pdf'));
+        resume.files = theirs.files;
+      });
+      expect(other.result).toEqual({ done: false, why: 'changed' });
+    });
+
+    it('takes no words but a file’s name for one', async () => {
+      const { handlers, field, fill } = await open(FORM);
+      const { id } = field('First name');
+      await fill(id, text('Linnea'));
+      document.body.innerHTML = '<p>Linnea</p>';
+      expect(await handlers.emptyField({ id, was: 'Linnea' }, {})).toEqual({
+        done: false,
+        why: 'gone',
+      });
+    });
+  });
+
   it('changes an answer fillfree put in, where the field still holds exactly that, and nothing of the person’s', async () => {
     const { handlers, field } = await open(FORM);
     const over = (label: string, fit: Fit, was?: string) =>

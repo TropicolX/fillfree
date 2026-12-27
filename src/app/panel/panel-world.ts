@@ -110,6 +110,8 @@ export interface World {
   emptied: [string, string][];
   /** Fields that can't be emptied (a custom list's choice, say), by ID. */
   stuck: string[];
+  /** Files the site took out of their inputs, by name, each with the ID of what shows it now. */
+  taken: Record<string, string>;
   /** Each field "Show me" was pressed for, by its ID. */
   shown: string[];
   /** A field the page fails to answer about when asked to empty it, though it's still there. */

@@ -127,7 +127,11 @@ const FillResultSchema = z.discriminatedUnion('done', [
 /** What happened to an emptying (`EmptyResult`, in fill/empty.ts). */
 const EmptyResultSchema = z.discriminatedUnion('done', [
   z.object({ done: z.literal(true) }),
-  z.object({ done: z.literal(false), why: z.enum(['gone', 'locked', 'changed', 'not-yet']) }),
+  z.object({
+    done: z.literal(false),
+    why: z.enum(['gone', 'locked', 'changed', 'not-yet']),
+    at: z.string().optional(),
+  }),
 ]) satisfies z.ZodType<EmptyResult>;
 
 /** The messages the script on a job site answers. */
