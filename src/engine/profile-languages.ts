@@ -299,7 +299,7 @@ const WHICH = `(?:${[
   'universitári[oa]s?|universitari(?:[oae]s?)?',
   'últim[oa]s?|actual(?:es)?|atua(?:l|is)|anterior(?:es)?|ou?tr[oa]s?',
   'ultim[oaie]|attual[ei]|precedent[ei]|altr[oaie]',
-  'laatste|huidige|vorige|eerdere|andere|overige|hoogste',
+  'laatste|huidige|vorige|eerdere|overige|hoogste',
   'senaste|nuvarande|tidigare|högsta|annan|annat|andra|övriga?',
   'siste|nåværende|tidligere|høyeste|seneste|nuværende|højeste|annen|annet|anden|andet|andre',
   'viimeisin|nykyinen|edellinen|aiempi|aiemmat|muut?|korkein',
