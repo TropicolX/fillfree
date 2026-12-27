@@ -113,6 +113,22 @@ describe('softwareJobs', () => {
     expect(jobs[0]).not.toHaveProperty('asks');
   });
 
+  it('says nothing of what it asks where its posting can’t be read, and goes on', () => {
+    const asks = '<p>5 years of Kotlin</p>';
+    // A style whose selector is no selector, as one site has them.
+    const broken = `<style><br/>tr th, tr td { color: red }</style>${asks}`;
+    const listed = [broken, asks].map((markup, index) => ({
+      job: String(index),
+      title,
+      place: 'Ystad, Sweden',
+      posting: [{ markup }],
+    }));
+    const [first, second] = softwareJobs(listed, 'Northwind');
+    expect(first).toMatchObject({ job: '0', places: ['Ystad, Sweden'] });
+    expect(first).not.toHaveProperty('asks');
+    expect(second?.asks?.years).toBe(5);
+  });
+
   it('is where any of its places is', () => {
     const places = ['Ystad, Sweden', 'Remote - Norway', 'Malmö, Sweden'];
     expect(where({ place: 'Ystad', places })).toEqual({
