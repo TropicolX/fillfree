@@ -5,6 +5,7 @@ import { boardAsker, OUT_OF_TIME, type Pace } from './ask';
 const HOST = 'boards.example';
 const at = (name: string) => `https://${HOST}/${name}/jobs`;
 const START = new Date('2027-03-01T09:00:00Z').getTime();
+const DAY = 24 * 60 * 60 * 1000;
 
 beforeEach(() => vi.useFakeTimers({ now: START }));
 afterEach(() => {
@@ -165,7 +166,7 @@ describe('a host’s pace', () => {
   it('is longer where the host asks for that, and never shorter', async () => {
     const { send, times } = host(list);
     const ask = boardAsker(send, { [HOST]: { gap: 100, atOnce: 1 } });
-    const answers = [300, 50, 0].map((gap) => ask(at('a'), 'page', gap));
+    const answers = [300, 50, 0].map((gap) => ask(at('a'), 'page', { gap }));
     await vi.runAllTimersAsync();
     await Promise.all(answers);
     expect(times()).toEqual([0, 300, 400]);
@@ -318,11 +319,29 @@ describe('a busy host', () => {
     const { send, times } = host(list);
     const ask = boardAsker(send, { [HOST]: { gap: 100, atOnce: 1 } }, Date.now() + 5_000);
     const began = Date.now();
-    const answers = Promise.all([0, 60_000, 0].map((gap) => ask(at('a'), 'page', gap)));
+    const answers = Promise.all([0, 60_000, 0].map((gap) => ask(at('a'), 'page', { gap })));
     await vi.runAllTimersAsync();
     expect((await answers).at(-1)).toEqual({ kind: 'failed', why: OUT_OF_TIME });
     expect(times()).toEqual([0, 100]);
     expect(Date.now() - began).toBeLessThan(5_000);
+  });
+
+  it('isn’t asked past a request’s own end, nor again for one that failed before it', async () => {
+    const { send, times } = host(list, status(500));
+    const ask = boardAsker(send, { [HOST]: { gap: 100, atOnce: 1 } }, START + DAY);
+    const within = { gap: 60_000, until: START + 100_000 };
+    const answers = Promise.all([0, 1, 2].map(() => ask(at('a'), 'page', within)));
+    await vi.runAllTimersAsync();
+    expect((await answers).map((one) => (one.kind === 'failed' ? one.why : one.kind))).toEqual([
+      'answered',
+      'HTTP 500',
+      OUT_OF_TIME,
+    ]);
+    expect(times()).toEqual([0, 60_000]);
+    // Another isn't held to that end.
+    void ask(at('b'), 'page');
+    await vi.runAllTimersAsync();
+    expect(times()[2]).toBe(120_000);
   });
 
   it('is left alone for good once it goes on not answering', async () => {

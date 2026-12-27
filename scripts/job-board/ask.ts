@@ -20,13 +20,18 @@ export type Answer =
 /** An employer's list, a page or a file on its site, or where one of its addresses leads. */
 export type Asked = 'list' | 'page' | 'file' | 'lead';
 
-/**
- * Asks a board for one of those. `gap` is how long its host asks to be left between two requests, in
- * milliseconds, where that's longer than its pace.
- */
-export type Ask = (address: string, what?: Asked, gap?: number) => Promise<Answer>;
+/** What one request keeps to besides, in milliseconds. */
+export interface Within {
+  /** How long its host asks to be left between two requests, where that's longer than its pace. */
+  gap?: number | undefined;
+  /** When it's too late to ask, where that's before the run's time is up. */
+  until?: number;
+}
 
-/** Why something wasn't asked for once a run's time was up. */
+/** Asks a board for one of those. */
+export type Ask = (address: string, what?: Asked, within?: Within) => Promise<Answer>;
+
+/** Why something wasn't asked for: the run's time was up, or its own. */
 export const OUT_OF_TIME = 'out of time';
 
 /** Who the boards are told is asking. */
@@ -113,18 +118,20 @@ class Host {
   }
 
   /** Runs a request in its turn, or fails it where the host has been given up on. */
-  async turn(request: () => Promise<Try>, gap = 0): Promise<Try> {
+  async turn(request: () => Promise<Try>, within: Within): Promise<Try> {
+    const { gap = 0, until = Infinity } = within;
+    const end = Math.min(this.#until, until);
     if (this.#running < this.#pace.atOnce) this.#running += 1;
     // The one that finishes hands its place over.
     else await new Promise<void>((go) => this.#waiting.push(go));
     try {
       // Another's turn, or a rest, can put the time off again while this one waits.
       while (this.#next > Date.now()) {
-        if (this.#next >= this.#until) return { kind: 'failed', why: OUT_OF_TIME };
+        if (this.#next >= end) return { kind: 'failed', why: OUT_OF_TIME };
         await sleep(this.#next - Date.now());
       }
       if (this.#givenUp) return { kind: 'failed', why: 'the host stopped answering' };
-      if (Date.now() >= this.#until) return { kind: 'failed', why: OUT_OF_TIME };
+      if (Date.now() >= end) return { kind: 'failed', why: OUT_OF_TIME };
       this.#next = Date.now() + Math.max(this.#pace.gap, gap);
       const tried = await request();
       this.#note(tried);
@@ -227,7 +234,8 @@ async function once(address: string, what: Asked, send: typeof fetch): Promise<T
 
 /**
  * Asks boards for their lists, each host at its own pace. Ask for as many as there are at once:
- * each waits its turn. None is asked past `until`, a time in milliseconds.
+ * each waits its turn. None is asked past `until`, a time in milliseconds. One that didn't answer
+ * and can't be asked again in time has failed as it did, not for want of time.
  */
 export function boardAsker(
   send: typeof fetch = fetch,
@@ -242,13 +250,18 @@ export function boardAsker(
     return host;
   };
 
-  return async (address, what = 'list', gap) => {
+  return async (address, what = 'list', within = {}) => {
     const host = hostOf(address);
+    let last: string | undefined;
     for (let tries = 0; ; tries += 1) {
-      const tried = await host.turn(() => once(address, what, send), gap);
-      if (tried.kind !== 'again') return tried;
+      const tried = await host.turn(() => once(address, what, send), within);
+      if (tried.kind !== 'again') {
+        const isLate = tried.kind === 'failed' && tried.why === OUT_OF_TIME;
+        return isLate && last !== undefined ? { kind: 'failed', why: last } : tried;
+      }
+      last = tried.why;
       const wait = WAITS[tries];
-      if (wait === undefined) return { kind: 'failed', why: tried.why };
+      if (wait === undefined) return { kind: 'failed', why: last };
       await sleep(wait);
     }
   };

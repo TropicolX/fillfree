@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OUT_OF_TIME, type Answer, type Asked } from './ask';
 import { readSite, type Site } from './careers-site';
 import { rulesIn } from './robots';
@@ -39,14 +39,24 @@ const NO_JOB = text('<title>Our software engineers</title>');
 type Web = Record<string, Answer>;
 const NEW: Site = { readAt: 0, triedAt: 0, jobs: {}, others: {}, refused: {} };
 
+beforeEach(() => vi.useFakeTimers({ now: NOW }));
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 /** Reads the site, and gives what was asked for, in order, and what it has. */
 async function read(web: Web, { now = NOW, last = NEW, robots = '' } = {}) {
   const asked: { address: string; what: Asked | undefined; gap: number | undefined }[] = [];
+  /** When it can next be asked, as the pause it asks for goes by. */
+  let next = 0;
   const came = await readSite(
     SITE,
     rulesIn(robots, SITE),
     last,
-    (address, what, gap) => {
+    (address, what, { gap = 0, until = Infinity } = {}) => {
+      if (next >= until) return Promise.resolve(failed(OUT_OF_TIME));
+      vi.setSystemTime(Math.max(Date.now(), next));
+      next = Date.now() + gap;
       asked.push({ address, what, gap });
       return Promise.resolve(web[address] ?? { kind: 'gone' });
     },
@@ -84,8 +94,8 @@ describe('an employer’s careers site', () => {
       [MAP]: pages(`${SITE}/`, `${SITE}/about-us`, ENGINEER, `${SITE}/jobs/3-harbour-pilot`),
     });
     expect(asked).toEqual([
-      { address: MAP, what: 'file', gap: undefined },
-      { address: ENGINEER, what: 'page', gap: undefined },
+      { address: MAP, what: 'file', gap: 0 },
+      { address: ENGINEER, what: 'page', gap: 0 },
     ]);
     expect(came).not.toHaveProperty('more');
     expect(came).toMatchObject({
@@ -349,6 +359,7 @@ describe('a careers site read again', () => {
       robots: 'User-agent: *\nDisallow: /jobs/2',
     });
     expect(kept.addresses).not.toContain(DEVELOPER);
+    expect(kept.jobs).toEqual(next.jobs);
   });
 
   it('drops a job whose page has refused for a month', async () => {
@@ -365,10 +376,12 @@ describe('a careers site read again', () => {
       (one) => `${SITE}/${one}/job/R7/Software-Engineer`,
     );
     const { last } = await read({ [MAP]: pages(german) });
-    const web = { [MAP]: pages(dutch, german), [dutch]: jobPage('Software Engineer') };
-    expect((await read(web, { now: NOW + DAY, last })).jobs).toEqual([
-      'nl/job/R7/Software-Engineer',
-    ]);
+    const web = { [MAP]: pages(german, dutch), [dutch]: jobPage('Software Engineer') };
+    const next = await read(web, { now: NOW + DAY, last });
+    expect(next.jobs).toEqual(['nl/job/R7/Software-Engineer']);
+    // And goes on being read there, once the other would be looked at again.
+    const later = await read(web, { now: NOW + 31 * DAY, last: next.last });
+    expect(later.addresses).toEqual([MAP, dutch]);
   });
 
   it('is asked only for the jobs that are new, and drops the ones it no longer lists', async () => {
@@ -461,7 +474,8 @@ describe('a careers site with more pages than there’s time for', () => {
     const lists = Array.from({ length: 30 }, (_, i) => `${SITE}/${String(i)}.xml`);
     const listing = { [MAP]: files(...lists), ...all(lists, () => pages(...some)) };
     const slow = await read({ ...web, ...listing }, { robots: robots.replace('60', '300') });
-    expect(slow.asked.map(({ what }) => what)).toEqual(['file', 'file', 'file', 'page']);
+    // Half of the time is for its pages, however many lists it has.
+    expect(slow.asked.map(({ what }) => what)).toEqual(['file', 'file', 'page', 'page']);
   });
 
   it('isn’t asked at all where its pauses leave no time for a page', async () => {

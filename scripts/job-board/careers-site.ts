@@ -20,7 +20,7 @@ const DAY = 24 * 60 * 60 * 1000;
 /** The most sitemaps a site is asked for in a run, and the most pages. */
 const MOST_FILES = 16;
 const MOST_PAGES = 150;
-/** How long a run spends waiting on one site, at the pause it asks for between two requests. */
+/** How long a run spends on one site, the half of it at most on its sitemaps. */
 const LONGEST = 20 * 60 * 1000;
 
 /** How long before a job's page is read again, for what may have changed on it. */
@@ -77,24 +77,24 @@ export interface Unread {
   why: string;
 }
 
-/** The pages a site lists, whether that's all of them, and how many files it was asked for. */
+/** The pages a site lists, and whether that's all of them. */
 async function listOf(
   site: string,
   { sitemaps, mayAsk, gap }: Rules,
   ask: Ask,
-  most: number,
-): Promise<{ pages: string[]; whole: boolean; asked: number } | Unread> {
+  until: number,
+): Promise<{ pages: string[]; whole: boolean } | Unread> {
   let toRead = likeliest(sitemaps.length > 0 ? sitemaps : [`${site}/sitemap.xml`], site);
   const read = new Set<string>();
   const pages = new Set<string>();
   let why = 'no list of its pages';
   let missed = 0;
-  while (read.size < most) {
+  while (read.size < MOST_FILES) {
     const file = toRead.shift();
     if (file === undefined) break;
     if (read.has(file) || (new URL(file).origin === site && !mayAsk(file))) continue;
     read.add(file);
-    const answer = await ask(file, 'file', gap);
+    const answer = await ask(file, 'file', { gap, until });
     const list = answer.kind === 'answered' ? readSitemap(String(answer.data)) : undefined;
     if (list === undefined) {
       missed += 1;
@@ -110,7 +110,7 @@ async function listOf(
     }
   }
   if (pages.size === 0) return { why };
-  return { pages: [...pages], whole: missed === 0 && toRead.length === 0, asked: read.size };
+  return { pages: [...pages], whole: missed === 0 && toRead.length === 0 };
 }
 
 /** What a job's page says, as it's kept: none where it isn't a software job, or is closed. */
@@ -160,10 +160,10 @@ class Known {
   toReadAgain = false;
   #bySaid = new Map<string, string>();
 
-  constructor(last: Site, isListed: (name: string) => boolean, whole: boolean, now: number) {
+  constructor(last: Site, mayStay: (name: string) => boolean, now: number) {
     this.jobs = new Map(
       Object.entries(last.jobs).filter(
-        ([name, { until = Infinity }]) => until > now && (isListed(name) || !whole),
+        ([name, { until = Infinity }]) => until > now && mayStay(name),
       ),
     );
     this.others = new Map(
@@ -221,17 +221,25 @@ export async function readSite(
   ask: Ask,
   now: number,
 ): Promise<Site | Unread> {
-  /** How many requests there's time for, one of them for a page. */
-  const most = Math.floor(LONGEST / (rules.gap ?? 1));
-  if (most < 2) return { why: 'it asks for longer pauses than there’s time for' };
-  const list = await listOf(site, rules, ask, Math.min(MOST_FILES, most - 1));
+  const { gap = 0 } = rules;
+  if (gap > LONGEST / 2) return { why: 'it asks for longer pauses than there’s time for' };
+  const began = Date.now();
+  const list = await listOf(site, rules, ask, began + LONGEST / 2);
   if ('why' in list) return list;
   const wasThere = (name: string) =>
     Object.hasOwn(last.jobs, name) || (last.others[name]?.was ?? 'gone') !== 'gone';
-  const pages = softwareAmong(list.pages, wasThere);
+  /** A page that's gone can still be listed, beside the same job's in another language. */
+  const isGone = (address: string) => {
+    const other = last.others[nameIn(address)];
+    return other?.was === 'gone' && now - other.seenAt < OTHER_LASTS;
+  };
+  const there = list.pages.filter((address) => !isGone(address));
+  const pages = softwareAmong(there, wasThere);
   const listed = new Set(pages.map(nameIn));
-  const known = new Known(last, (name) => listed.has(name), list.whole, now);
   const at = (name: string) => `${site}/${name}`;
+  /** One that isn't listed may be in a list that couldn't be read, if it can still be asked for. */
+  const mayStay = (name: string) => listed.has(name) || (!list.whole && rules.mayAsk(at(name)));
+  const known = new Known(last, mayStay, now);
   const kinds = new Kinds();
   for (const name of known.jobs.keys()) kinds.isJob(at(name));
   for (const [name, { was }] of known.others) {
@@ -241,19 +249,19 @@ export async function readSite(
 
   const readAt = (address: string) => known.jobs.get(nameIn(address))?.readAt ?? 0;
   const refusedAt = (address: string) => known.refused.get(nameIn(address)) ?? 0;
-  /** Those a list that couldn't be read may still have. */
   const unlisted = [...known.jobs.keys()].filter((name) => !listed.has(name)).map(at);
-  const toRead = [...pages, ...unlisted.filter(rules.mayAsk)]
+  const toRead = [...pages, ...unlisted]
     .filter((address) => address.length <= LONGEST_ADDRESS)
     .filter((address) => !known.others.has(nameIn(address)) && now - readAt(address) >= JOB_LASTS)
     .sort((a, b) => refusedAt(a) - refusedAt(b) || readAt(a) - readAt(b));
-  let left = Math.min(MOST_PAGES, most - list.asked);
+  const within = { gap, until: began + LONGEST };
+  let left = MOST_PAGES;
   let refused = 0;
   let more = false;
   for (const address of toRead) {
     if (kinds.isNone(address)) continue;
     if (refused >= ENOUGH_REFUSED) break;
-    const answer = left > 0 ? await ask(address, 'page', rules.gap) : undefined;
+    const answer = left > 0 ? await ask(address, 'page', within) : undefined;
     if (answer === undefined || (answer.kind === 'failed' && answer.why === OUT_OF_TIME)) {
       more = true;
       break;
