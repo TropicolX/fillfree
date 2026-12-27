@@ -422,9 +422,18 @@ describe('the job board on the Jobs page', () => {
         { ...asking('4'), visa: 'no' },
       ],
     });
+    // One the feed kept, which says it in its posting alone.
+    const { id: jobId } = await fromFeed(NOW);
+    await db.postings.put({
+      jobId,
+      from: 'lever|harbour-ferries/9',
+      stamp: '0'.repeat(64),
+      parts: [{ headings: ['Requirements'], lines: ['Route planning', 'Fluent German'] }],
+    });
     history.replaceState(null, '', '#/jobs?order=newest');
     show();
 
+    await expect.element(row(0).getByText('Asks for German')).toBeVisible();
     const filters = page.getByRole('group', { name: 'Filters' });
     const names = () =>
       filters

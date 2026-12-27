@@ -72,6 +72,8 @@ export interface Scored {
   why?: readonly FitPoint[];
   /** The first language it asks for that isn't theirs. */
   asksFor?: string;
+  /** The languages its posting asks for but English, where it asks for any. */
+  languages?: readonly string[];
 }
 
 /** The board's part of a list's fit scores. */
@@ -167,6 +169,7 @@ export class FitScores {
         score: fit.score,
         ...(fit.score >= STRONG_FIT && { why: fit.fits }),
         ...(first?.kind === 'language' && { asksFor: first.language }),
+        ...(asks !== undefined && asks.languages.length > 0 && { languages: asks.languages }),
       };
     } catch (error) {
       logger.warn('Jobs: a job’s fit wasn’t worked out', error);
@@ -235,6 +238,11 @@ export class FitScores {
   /** The first language a job asks for that isn't theirs, once its fit is worked out. */
   asksFor(id: string): string | undefined {
     return this.scores.get(id)?.asksFor;
+  }
+
+  /** The languages a job's posting asks for but English, once its fit is worked out. */
+  languagesOf(id: string): readonly string[] | undefined {
+    return this.scores.get(id)?.languages;
   }
 
   /** For `useSyncExternalStore`: told each time more scores are in. */

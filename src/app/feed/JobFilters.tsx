@@ -9,6 +9,7 @@ import {
   movingAmong,
   sourcesAmong,
   type JobSearch,
+  type LanguagesOf,
   type Level,
   type Moving,
   type Posted,
@@ -69,13 +70,14 @@ function languageOptions(
   jobs: readonly ListedJob[],
   speaks: readonly string[],
   asked: readonly string[] | undefined,
+  languagesOf: LanguagesOf | undefined,
 ): readonly FilterOption<string>[] | undefined {
-  if (asked === undefined && askingOnlyFor(jobs, []) === undefined) return undefined;
+  if (asked === undefined && askingOnlyFor(jobs, [], languagesOf) === undefined) return undefined;
   const each = [['English'], withEnglish(speaks), ...(asked === undefined ? [] : [asked])];
   const once = new Map(each.map((languages) => [languages.join(','), languages]));
   return [...once].map(([id, languages]) => ({
     id,
-    label: `${languageWords(languages)} (${figure(askingOnlyFor(jobs, languages) ?? jobs.length)})`,
+    label: `${languageWords(languages)} (${figure(askingOnlyFor(jobs, languages, languagesOf) ?? jobs.length)})`,
     short: languageWords(languages),
   }));
 }
@@ -85,6 +87,7 @@ export function JobFilters({
   jobs,
   home,
   speaks = NONE_KNOWN,
+  languagesOf,
   onChange,
 }: {
   search: JobSearch;
@@ -94,6 +97,8 @@ export function JobFilters({
   home?: string | undefined;
   /** The languages they could work in, where their profile says. */
   speaks?: readonly string[] | undefined;
+  /** What each job asks for in languages, where that's known. */
+  languagesOf?: LanguagesOf | undefined;
   onChange: (search: JobSearch) => void;
 }) {
   // A part set to nothing is unset: the search and its address read it so.
@@ -106,8 +111,8 @@ export function JobFilters({
   const from = [...new Set([home, search.from].filter((code) => code !== undefined))];
   const currencies = useMemo(() => currenciesAmong(jobs), [jobs]);
   const languages = useMemo(
-    () => languageOptions(jobs, speaks, search.languages),
-    [jobs, speaks, search.languages],
+    () => languageOptions(jobs, speaks, search.languages, languagesOf),
+    [jobs, speaks, search.languages, languagesOf],
   );
   // A source the address names that no job has now still shows, as what's chosen.
   const foundOn = [

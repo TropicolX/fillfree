@@ -161,9 +161,14 @@ function levelIn(job: ListedJob): Level {
   return isOnTheList && !NOT_A_GRADUATE.has(level) ? 'graduate' : level;
 }
 
-/** Whether a job's posting asks for no language but these, and English, as far as it says. */
-const asksOnlyFor = ({ said }: ListedJob, languages: readonly string[]): boolean =>
-  said?.languages?.every((each) => languages.includes(languageNamed(each))) !== false;
+/** The languages a job's posting asks for but English, where that's known. */
+export type LanguagesOf = (job: ListedJob) => readonly string[] | undefined;
+/** As the board's file says. One kept here from the feed alone says it in its posting. */
+const ONLY_THE_BOARD: LanguagesOf = ({ said }) => said?.languages;
+
+/** Whether what a posting asks for is no language but these, and English, as far as it says. */
+const asksOnlyFor = (asked: readonly string[] | undefined, languages: readonly string[]): boolean =>
+  asked?.every((each) => languages.includes(languageNamed(each))) !== false;
 
 /** What the search reads of a job, worked out once a job: the list follows every key pressed. */
 interface Read {
@@ -215,7 +220,11 @@ export async function readAhead(jobs: readonly ListedJob[], signal?: AbortSignal
  * What a search finds, as of a moment for "Posted": its words read once, as it's asked of every
  * job.
  */
-export function finder(search: JobSearch, now: number): (job: ListedJob) => boolean {
+export function finder(
+  search: JobSearch,
+  now: number,
+  languagesOf: LanguagesOf = ONLY_THE_BOARD,
+): (job: ListedJob) => boolean {
   const role = wordsOf(search.role ?? '');
   const where = placeAsked(search.where ?? '');
   const remote = where.words.includes('remote');
@@ -239,7 +248,7 @@ export function finder(search: JobSearch, now: number): (job: ListedJob) => bool
     if (from !== undefined && !isOpenTo(job, from)) return false;
     if (levels?.includes(known.level) === false) return false;
     if (moving !== undefined && !MOVES[moving](job.said)) return false;
-    if (languages !== undefined && !asksOnlyFor(job, languages)) return false;
+    if (languages !== undefined && !asksOnlyFor(languagesOf(job), languages)) return false;
     if (paid && job.pay === undefined) return false;
     if (
       pay !== undefined &&
@@ -393,9 +402,10 @@ export const currenciesAmong = (jobs: readonly Job[]): string[] =>
 export function askingOnlyFor(
   jobs: readonly ListedJob[],
   languages: readonly string[],
+  languagesOf: LanguagesOf = ONLY_THE_BOARD,
 ): number | undefined {
-  if (!jobs.some(({ said }) => said?.languages !== undefined)) return undefined;
-  return jobs.filter((job) => asksOnlyFor(job, languages)).length;
+  if (!jobs.some((job) => languagesOf(job) !== undefined)) return undefined;
+  return jobs.filter((job) => asksOnlyFor(languagesOf(job), languages)).length;
 }
 
 /**

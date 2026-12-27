@@ -5,6 +5,7 @@ import { Job, SAVED_FROM_PAGE, type JobInput } from './job';
 import {
   askingOnlyFor,
   currenciesAmong,
+  finder,
   languageWords,
   MOVING,
   type Moving,
@@ -625,6 +626,11 @@ describe('the languages a job asks for', () => {
     expect(askingOnlyFor(jobs, ['English'])).toBe(2);
     expect(askingOnlyFor(jobs, ['English', 'German'])).toBe(3);
     expect(askingOnlyFor([asking('None'), job()], ['English'])).toBeUndefined();
+    // Where it's known of one that isn't on the board, by its posting, that counts.
+    const known = ({ title, said }: ListedJob) => (title === 'Kept' ? ['German'] : said?.languages);
+    const fits = finder({ languages: ['English'] }, NOW, known);
+    expect(jobs.filter(fits).map(({ title }) => title)).toEqual(['None']);
+    expect(askingOnlyFor(jobs, ['English'], known)).toBe(1);
   });
 
   it('are kept in the address, English first and with it, and only those there are', () => {

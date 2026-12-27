@@ -15,7 +15,14 @@ import { isOnBoard, type ListedJob } from '../../job-board/listed';
 import { foundOnBoard, type Job } from '../../jobs/job';
 import { savedAs, searchOf } from '../../jobs/saved-searches';
 import { takesWords } from '../../jobs/other-boards';
-import { countriesAsked, finder, isSet, readAhead, type JobSearch } from '../../jobs/search';
+import {
+  countriesAsked,
+  finder,
+  isSet,
+  readAhead,
+  type JobSearch,
+  type LanguagesOf,
+} from '../../jobs/search';
 import { Highlighter } from '../../ui/components/Brand';
 import { BrandFields } from '../../ui/components/BrandFields';
 import { Button } from '../../ui/components/Button';
@@ -246,10 +253,16 @@ export function JobsPage({
   const scores = shown.is === 'shown' ? shown.scores : undefined;
   // Compiled once a search, so typing over thousands of jobs stays quick; "Posted" counts back
   // from when the jobs were read, as the list is them as they were then.
-  const fits = useMemo(() => finder(search, readAt), [search, readAt]);
-  const found = useMemo(() => (searching ? all.filter(fits) : all), [all, fits, searching]);
   // Counted over every job read, as the head is, so it holds still while they search.
   const tally = useTally(scores, all);
+  // A job from the feed alone says its languages in its posting, read for its fit: again once
+  // they're all in, which is when there's a count.
+  const languagesOf = useCallback<LanguagesOf>(
+    (job) => job.said?.languages ?? (tally && scores?.languagesOf(job.id)),
+    [scores, tally],
+  );
+  const fits = useMemo(() => finder(search, readAt, languagesOf), [search, readAt, languagesOf]);
+  const found = useMemo(() => (searching ? all.filter(fits) : all), [all, fits, searching]);
   // Best fit first where the head is about fit, saying "N fit you well.", unless they chose an
   // order (DESIGN 7, "Heads that step back once learned"); none while the fits come in. Settled
   // once a visit, so new jobs shown or fits changing don't reorder the list under them.
@@ -685,6 +698,7 @@ export function JobsPage({
               jobs={shown.jobs}
               home={shown.country}
               speaks={shown.fit?.speaks}
+              languagesOf={languagesOf}
               onChange={setSearch}
             />
             <div className={styles['countLine']}>

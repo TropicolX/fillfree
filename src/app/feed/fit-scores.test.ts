@@ -76,6 +76,15 @@ describe('the list’s fit scores', () => {
     };
 
     expect(await asksFor(lacks('German', 'Danish'))).toBe('German');
+    const scores = new FitScores(lacks(), (ids) =>
+      Promise.resolve([posting(ids[0] ?? '', 'Fluent German'), posting(ids[1] ?? '', 'Go')]),
+    );
+    await scores.ask([job('a'), job('b')]);
+    expect(['a', 'b', 'c'].map((id) => scores.languagesOf(id))).toEqual([
+      ['German'],
+      undefined,
+      undefined,
+    ]);
     expect(await asksFor(lacks())).toBeUndefined();
   });
 
