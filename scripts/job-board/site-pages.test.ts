@@ -17,6 +17,7 @@ describe('the pages that look like software jobs', () => {
     'job/Harbourside-NH-Netherlands/Software-Engineer_R1/apply',
     'job/Senior-Software-Engineer/Harbour-Side/',
     'stellen/softwareentwickler',
+    'stellen/bad-harbour/softwareentwickler/12',
     'offres/d%C3%A9veloppeur-web',
     'backend-developer?gh_jid=12',
   ])('are told by their addresses: %s', (name) => {

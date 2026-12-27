@@ -44,15 +44,16 @@ const plainWords = (words: string): string[] => words.split(' ').filter((word) =
 
 /**
  * The software job's title an address has, in small letters. A title is the folder with the most
- * words, or the last with more than one, as a place can be longer: "/New-York-NY-USA/Web-Developer".
+ * words, or as a place can be longer, the last with more than one ("/New-York-NY-USA/Web-Developer")
+ * or with any ("/new-york/developer").
  */
 function titleIn(address: string): string | undefined {
   const said = foldersOf(address).rest.map(wordsOf);
   const counts = said.map((words) => plainWords(words).length);
   const most = Math.max(...counts);
-  const last = counts.findLastIndex((count) => count > 1);
+  const last = [0, 1].map((few) => counts.findLastIndex((count) => count > few));
   const title = said.find(
-    (words, index) => (counts[index] === most || index === last) && isSoftware(words),
+    (words, index) => (counts[index] === most || last.includes(index)) && isSoftware(words),
   );
   return title === undefined ? undefined : plainWords(title).join(' ').toLowerCase();
 }
