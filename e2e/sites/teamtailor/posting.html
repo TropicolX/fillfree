@@ -184,7 +184,10 @@
         if (target.type !== 'file' || target.files.length === 0) return;
         const { name } = target.files[0];
         const drop = target.closest('.drop');
-        target.replaceWith(target.cloneNode());
+        const next = target.cloneNode();
+        // A copy holds the files too.
+        next.value = '';
+        target.replaceWith(next);
         const row = document.createElement('div');
         row.innerHTML = '<span>Uploading…</span>';
         drop.after(row);

@@ -153,7 +153,10 @@
         list.setAttribute('role', 'list');
         list.append(row);
         target.parentElement.prepend(list);
-        target.replaceWith(target.cloneNode());
+        const next = target.cloneNode();
+        // A copy holds the files too.
+        next.value = '';
+        target.replaceWith(next);
       });
       form.addEventListener('submit', (event) => {
         event.preventDefault();
