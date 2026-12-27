@@ -106,6 +106,28 @@ describe('the board’s files', () => {
     expect(index().jobs).toBe(3);
   });
 
+  it('have the New Grad list’s jobs but those on their employers’ own boards, with its licence', () => {
+    const kept = (company: string, title: string, id: string) => ({
+      company,
+      job: job(id, { title, countries: ['SE'] }),
+    });
+    const jobs = [
+      kept('Northwind Freight', 'Senior Engineer', '7'),
+      kept('Northwind Freight', 'Engineer, New Grad', '8'),
+      kept('Brightwater', 'Senior Engineer', '9'),
+    ];
+    writeFileSync(join(folder, 'new-grad.json'), JSON.stringify({ readAt: NOW, jobs }));
+    filesOf([inSweden('1', 'Senior Engineer')]);
+    expect(jobsOf('SE')).toEqual([
+      ['Northwind Freight', '1'],
+      ['Northwind Freight', '8'],
+      ['Brightwater', '9'],
+    ]);
+    expect(readFileSync(join(folder, 'files', 'licences.txt'), 'utf8')).toMatch(
+      /MIT License[\s\S]*Copyright \(c\) 2025 Vansh Bataviya/,
+    );
+  });
+
   it('have a job whose list names no country in its town’s, where the folder has the towns', () => {
     const jobs = [
       job('1', { places: ['Kelpwick'] }),
