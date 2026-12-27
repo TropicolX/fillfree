@@ -116,15 +116,15 @@ export async function addInTurn(
       fills.push({ step, value, told });
     });
     const after = planned(await page.read()).filter(({ field }) => isOpen(field));
+    // Asked again before the press: they may have stopped it as the last part went in.
+    const over = went.stopped || stopped();
     const away =
-      went.stopped || waits(after)
-        ? undefined
-        : await page.putAway(first.field.id).catch(() => undefined);
+      over || waits(after) ? undefined : await page.putAway(first.field.id).catch(() => undefined);
     if (away?.done !== true) {
       for (const { step, value, told } of fills) onFilled?.(step, value, told);
       turns.filled.push(...went.filled);
       turns.missed.push(...went.missed);
-      turns.stopped = went.stopped;
+      turns.stopped = over;
       return false;
     }
     const added: AddedEntry = {

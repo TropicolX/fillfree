@@ -177,6 +177,17 @@ describe('a run on a form that takes jobs and schools one at a time', () => {
     expect(last.isIn('Education')).toEqual([]);
   });
 
+  it('leaves one open where they stop it as its last part goes in', async () => {
+    const { run, opened, pressed } = form();
+    const stopped = () => (opened.Experience?.at(-1)?.value ?? '') !== '';
+
+    const result = await run({ stopped });
+
+    expect(pressed).toEqual(['Add Experience']);
+    expect(result.stopped).toBe(true);
+    expect(result.filled.map(({ step }) => step.field.label)).toContain('Start date');
+  });
+
   it('puts them in at the run’s own pace, a job at a time', async () => {
     const wait = vi.fn(now);
     const { run } = form();
