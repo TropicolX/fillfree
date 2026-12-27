@@ -120,10 +120,7 @@ export function pageHandlers(
       if (!result.done && result.why !== 'gone' && result.why !== 'changed') return result;
       // A site may hold a file apart from its input, and shows it by its name: one it goes on
       // holding once the input is emptied, or one it took out of there, whose input may be gone.
-      const input = ids.elementOf(id);
-      const emptied = input instanceof HTMLInputElement && input.type === 'file';
-      if (result.done && !emptied) return result;
-      const file = result.done && emptied ? await staysBeside(input, was) : shownFile(page, was);
+      const file = result.done ? await staysBeside(ids.elementOf(id), was) : shownFile(page, was);
       return file === undefined ? result : { done: false, why: 'not-yet', at: ids.idOf(file) };
     },
     lookUp: async ({ id, words }) => {

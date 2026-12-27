@@ -62,12 +62,14 @@ const GOING = 500;
 
 /**
  * Where a site still lists a file beside the input it was just taken out of, once the page has had
- * a moment to take it away: none as soon as it has. One listed beside another input is that one's.
+ * a moment to take it away: none as soon as it has, and none for a field that takes no files. One
+ * listed beside another input is that one's.
  */
 export async function staysBeside(
-  input: HTMLInputElement,
+  input: Element | undefined,
   name: string,
 ): Promise<Element | undefined> {
+  if (!(input instanceof HTMLInputElement) || input.type !== 'file') return undefined;
   const words = name.replace(/\s+/g, ' ').trim();
   const find = () => listedBeside(input).find((each) => seenText(each) === words);
   const until = Date.now() + GOING;

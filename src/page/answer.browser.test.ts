@@ -478,6 +478,17 @@ describe('fillfree’s script on a job site, asked by fillfree’s own pages', (
       expect(lets.result).toEqual({ done: true });
     });
 
+    it('has no file to look for beside a field of words, though they name one', async () => {
+      document.body.innerHTML = `<form><div><label>Portfolio <input name="portfolio"></label>
+        <p><span>${NAME}</span><button type="button">Remove</button></p></div></form>`;
+      const ids = new ElementIds();
+      const handlers = pageHandlers(document, ids, 'this-frame');
+      const id = (await handlers.readPage({}, {})).fields[0]?.id ?? '';
+      input('portfolio').value = NAME;
+
+      expect(await handlers.emptyField({ id, was: NAME }, {})).toEqual({ done: true });
+    });
+
     it('takes no file of another box for the one it emptied', async () => {
       const out = await taken((_, block) => {
         block.insertAdjacentHTML(
