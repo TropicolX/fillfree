@@ -5,6 +5,7 @@ import { wordsFor } from '../../companies/here';
 import { trackOf } from '../../questions/best-fit';
 import { namedOn } from '../../writing/people';
 import { jobsOf } from '../../writing/tense';
+import { withEntry, type AddedEntry } from '../../engine/in-turn';
 import { plan, type Answers, type Step } from '../../engine/plan';
 import { runOn } from '../../engine/run';
 import { answering, withKnown } from './answering';
@@ -32,9 +33,9 @@ import { resumableIn } from './drafts';
 import { oneTapping } from './one-tap';
 import { fromResume } from '../../writing/from-resume';
 import { fromTaps } from '../../writing/from-taps';
-import { standing } from './standing';
+import { isStillIn, standing } from './standing';
 import {
-  addedId,
+  addingOf,
   done,
   filledOf,
   filledRun,
@@ -156,7 +157,14 @@ export function createApplication({
   // (`AgentPanel.put`): a look at that form counts what still holds it (DESIGN 7, "The agent's run
   // has a fill's ways back"). None while a run is on, before one, or once it's taken out.
   let agentPut:
-    { tabId: number; frame: string; address: string; ids: ReadonlySet<string> } | undefined;
+    | {
+        tabId: number;
+        frame: string;
+        address: string;
+        ids: ReadonlySet<string>;
+        added: readonly AddedEntry[];
+      }
+    | undefined;
   /**
    * An application as shown: with the questions the agent's stop holds, on its form alone, once a
    * look begun after the stop has read it. Asked from an older read, a press could be undone by
@@ -650,18 +658,20 @@ export function createApplication({
         return deal(now);
       };
       // What the agent's runs put into this form and it still holds: filled, as a fill's would be.
-      const stillIn =
+      const putHere =
         agentPut?.tabId === tabId && agentPut.frame === frame && agentPut.address === address
-          ? steps.flatMap(({ field, ...step }) =>
-              step.by === 'nobody' && step.why === 'filled' && agentPut?.ids.has(field.id)
-                ? [field.id]
-                : [],
-            )
-          : [];
+          ? agentPut
+          : undefined;
+      const stillIn = steps.flatMap(({ field, ...step }) =>
+        step.by === 'nobody' && step.why === 'filled' && putHere?.ids.has(field.id) === true
+          ? [field.id]
+          : [],
+      );
+      const wholeIn = (putHere?.added ?? []).filter((each) => isStillIn(each, desk.adds));
       // No form there yet is said at once, and looked at again without being asked.
       const looksAgain = steps.length === 0 && sooner < LOOKS_FOR_A_FORM;
       const start = startOf(steps, read, desk.adds, (profiles ?? 1) > 1);
-      const run = withStill(start, stillIn.length, steps.length);
+      const run = withStill(start, stillIn.length, steps.length, addingOf(wholeIn));
       // The form the agent's stop holds, read by a look begun after the stop: asked from now on.
       if (stopAt?.tabId === tabId && stopAt.frame === frame && mine > stopAt.since) {
         stopAt.read = true;
@@ -793,13 +803,7 @@ export function createApplication({
           show(filling);
         },
         onAdded: (added) => {
-          // One the person had begun stays in at an undo: what it held is theirs, unless an earlier
-          // run put all of it there.
-          const ours = added.held.every(([id, value]) =>
-            desk.put.some(([each, was]) => each === id && was === value),
-          );
-          const others = desk.added.filter((each) => addedId(each) !== addedId(added));
-          desk.added = ours ? [...others, added] : others;
+          desk.added = withEntry(desk.added, added, desk.put);
           filling = withAdded(filling, added, now());
           show(filling);
         },
@@ -1118,6 +1122,7 @@ export function createApplication({
               frame: put.frame,
               address: put.address,
               ids: new Set(put.put.map(([id]) => id)),
+              added: put.added ?? [],
             };
     },
     /**

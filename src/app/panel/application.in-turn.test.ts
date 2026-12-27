@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import type { AddedEntry } from '../../engine/in-turn';
 import { formInTurn, IN_TURN } from '../../engine/in-turn-form';
+import { runOn } from '../../engine/run';
 import { narrate } from '../onboarding/narrate';
 import type { Beside } from './beside';
 import { application, panel, PERSON, settled } from './application-world';
@@ -10,6 +12,8 @@ import { statusOf } from './run-words';
  * puts each in whole, and an undo that takes them out again.
  */
 
+const ADDRESS = 'https://jobs.example/harbourline/deck-officer';
+
 /** The panel beside such a form, with three jobs and a school on the person's profile. */
 async function beside(like?: Parameters<typeof formInTurn>[0], email = '') {
   const form = formInTurn(like);
@@ -19,7 +23,7 @@ async function beside(like?: Parameters<typeof formInTurn>[0], email = '') {
   world.page = form.page;
   // Each look reads the form as it is by then.
   world.beside = Object.defineProperties(
-    { ...world.beside },
+    { ...world.beside, address: ADDRESS },
     {
       fields: { get: form.fields, enumerable: true },
       adds: { get: form.adds, enumerable: true },
@@ -219,6 +223,80 @@ describe('a fill on a form that takes jobs and schools one at a time', () => {
     // The one it began in the first and finished in the second is its own to take out.
     await app.undo();
     expect(isIn('Experience')).toEqual([]);
+  });
+});
+
+describe('a run of the agent’s on a form that takes jobs and schools one at a time', () => {
+  /** The panel beside such a form once a run put in all it could: not the email, where one's in. */
+  async function afterRun(like?: Parameters<typeof formInTurn>[0], email?: string) {
+    const made = await beside(like, email);
+    const added: AddedEntry[] = [];
+    const { filled } = await runOn(made.page, IN_TURN, {
+      wait: () => Promise.resolve(),
+      onAdded: (one) => added.push(one),
+    });
+    const run = {
+      tabId: 7,
+      frame: 'board',
+      put: filled.map(({ step, value }) => [step.field.id, value] as const),
+      added,
+    };
+    made.app.ranHere({ ...run, address: ADDRESS });
+    await made.app.again();
+    return { ...made, run };
+  }
+
+  it('counts them after it as a fill does, while they’re still in', async () => {
+    const { app, lines, says } = await afterRun();
+    expect(says()).toBe(
+      'Filled all 1 field, and added 3 jobs and a school. Check it before you go on.',
+    );
+
+    // One they've changed on the page is theirs, and one they took out is a fill's to add again.
+    lines.Experience = lines.Experience.map((line) =>
+      line.map((part) => (part.value === 'Kelpline' ? { ...part, value: 'Kelpline Ports' } : part)),
+    );
+    await app.again();
+    expect(says()).toBe(
+      'Filled all 1 field, and added 2 jobs and a school. Check it before you go on.',
+    );
+    lines.Experience = lines.Experience.filter(([title]) => title?.value !== 'Cook');
+    await app.again();
+    expect(says()).toBe('Ready to add a job. 1 is filled already.');
+    lines.Education = [];
+    lines.Experience = [];
+    await app.again();
+    expect(says()).toBe('Ready to add 3 jobs and a school. 1 is filled already.');
+  });
+
+  it('counts them where it filled nothing else', async () => {
+    const { says } = await afterRun({}, 'linnea@example.com');
+
+    expect(says()).toBe('Added 3 jobs and a school. Check it before you go on.');
+  });
+
+  it('takes them out with “Undo the fill”, with the fields it filled', async () => {
+    const { app, run, isIn, email, says, seen } = await afterRun();
+
+    expect(await app.undoRun(run)).toBe(true);
+
+    expect([...isIn('Experience'), ...isIn('Education')]).toEqual([]);
+    expect(email.value).toBe('');
+    expect(seen()).toMatchObject({ emptied: 1, tookOut: { jobs: 3, schools: 1 } });
+    expect(says()).toBe('Ready to fill 1 of 1 field, and add 3 jobs and a school.');
+  });
+
+  it('says one that won’t come out by the words its log had', async () => {
+    const { app, run, isIn, says, seen } = await afterRun({ stuck: ['line of Deckhand'] });
+
+    await app.undoRun(run);
+
+    expect(isIn('Experience')).toEqual(['Deckhand / Ystad Ferries']);
+    expect(seen()).toMatchObject({
+      undone: [{ id: 'line of Deckhand', asked: 'Deckhand, Ystad Ferries' }],
+      tookOut: { jobs: 2, schools: 1 },
+    });
+    expect(says()).toBe('Ready to fill 1 of 1 field, and add 2 jobs and a school.');
   });
 });
 

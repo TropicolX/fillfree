@@ -1,3 +1,4 @@
+import type { AddedEntry } from '../../engine/in-turn';
 import type { Step } from '../../engine/plan';
 import type { EmptyResult } from '../../page/fill/empty';
 import type { Desk } from './desk';
@@ -167,6 +168,7 @@ export interface RunPut {
   tabId: number;
   frame: string;
   put: readonly (readonly [id: string, was: string])[];
+  added?: readonly AddedEntry[];
 }
 
 /**
@@ -184,7 +186,7 @@ export const undoingRun = (desk: Desk, undo: (began?: () => void) => Promise<boo
     }
     const { put, added } = desk;
     desk.put = run.put.map(([id, was]) => [id, was]);
-    desk.added = [];
+    desk.added = [...(run.added ?? [])];
     const took = await undo(began);
     if (!took) Object.assign(desk, { put, added });
     return took;

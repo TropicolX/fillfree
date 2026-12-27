@@ -581,6 +581,32 @@ describe('the agent’s runs in the day’s totals', () => {
     ]);
   });
 
+  it('tells a job code put in whole as a fill’s log does, and counts it as none of the fields', async () => {
+    const page = application();
+    page.codeFirst = (_, told) => {
+      told?.({ topic: 'email', from: 'profile' });
+      told?.({
+        topic: 'work-history',
+        from: 'added',
+        words: 'Deckhand, Ystad Ferries',
+        check: ['Start date'],
+      });
+      return Promise.resolve(2);
+    };
+    const model = scriptedProvider([step({ action: 'stop', reason: 'Up to the submit button.' })]);
+    const { given, counted, changed, states } = counting(model, page);
+
+    await agentRun(given, GOAL, changed).start();
+
+    const last = states.at(-1);
+    const lines = last !== undefined && 'lines' in last ? last.lines : [];
+    expect(lines.map(({ text, detail }) => [text, detail])).toEqual([
+      ['Filled your email', undefined],
+      ['Added Deckhand, Ystad Ferries', 'Check “Start date”.'],
+    ]);
+    expect(counted).toContainEqual(['fields filled: Greenhouse', 1]);
+  });
+
   it('counts the fields it asks the person for as left, the run not as finished, and the next run alone', async () => {
     const model = scriptedProvider([
       step({ action: 'fill', id: 'e2', value: 'The routes.' }),

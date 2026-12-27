@@ -79,6 +79,29 @@ describe('the agent’s loop', () => {
     );
   });
 
+  it('names to the model each job code put in whole, apart from the fields it filled', async () => {
+    const heard = async (fields: number, whole: readonly string[]) => {
+      const { page } = application();
+      page.codeFirst = (_, told) => {
+        for (const words of whole) {
+          told?.({ topic: 'work-history', from: 'added', words, check: [] });
+        }
+        return Promise.resolve(fields + whole.length);
+      };
+      const model = scriptedProvider([step({ action: 'stop', reason: 'Done.' })]);
+      await runAgent({ goal: GOAL, page, model, budget: BUDGET });
+      return /Done so far: .*/.exec(model.requests[0]?.messages[1]?.content ?? '')?.[0];
+    };
+
+    expect(await heard(2, ['Cook, Kelpline', 'Deckhand, Ystad Ferries'])).toBe(
+      'Done so far: fillfree filled 2 fields itself; ' +
+        'fillfree added these itself, whole: "Cook, Kelpline", "Deckhand, Ystad Ferries"',
+    );
+    expect(await heard(0, ['Cook, Kelpline'])).toBe(
+      'Done so far: fillfree added these itself, whole: "Cook, Kelpline"',
+    );
+  });
+
   it('keeps the run’s memory, which holds page text, in a marked block, never in the instructions', async () => {
     const { page, elements } = application();
     elements[1] = {

@@ -1,4 +1,4 @@
-import type { AddedEntry } from '../../engine/in-turn';
+import { wholeFill, type AddedEntry } from '../../engine/in-turn';
 import type { Answers, Step } from '../../engine/plan';
 import { codeSteps, mayAttach, mayOpen, stepsLeft, willAdd, type CodeStep } from '../../engine/run';
 import type { AddButton } from '../../page/fill/adds';
@@ -43,18 +43,18 @@ export function startOf(
 
 /**
  * Where a form just looked at stands, with this many of its fields still holding what fillfree put
- * in before: as after a fill where nothing is left for code, and where some is, a ready run that
- * says how many are filled already.
+ * in before, and these jobs and schools it put in whole still there: as after a fill where nothing
+ * is left for code, and where some is, a ready run that says how many fields are filled already.
  */
-export function withStill(run: RunState, still: number, total: number): RunState {
+export function withStill(run: RunState, still: number, total: number, added?: Adding): RunState {
   if (run.state === 'ready') {
     return { ...run, ...(still > 0 || run.still !== undefined ? { still } : {}) };
   }
   if (run.state !== 'nothing' && run.state !== 'filled') return run;
   const { yours } = run;
-  return still === 0
+  return still === 0 && added === undefined
     ? { state: 'nothing', yours }
-    : { state: 'filled', filled: still, total, yours };
+    : { state: 'filled', filled: still, total, yours, ...(added === undefined ? {} : { added }) };
 }
 
 /**
@@ -66,12 +66,19 @@ export const filledOf = (
   { stillIn = [] }: { stillIn?: readonly string[] },
 ) => filled.filter(({ from }) => from !== 'added').length + stillIn.length;
 
-/** The jobs and schools a run put in whole, on a form that takes them one at a time. */
-export const addedIn = (filled: readonly Filled[]): Adding => {
-  const whole = filled.filter(({ from }) => from === 'added');
-  const jobs = whole.filter(({ topic }) => topic === 'work-history').length;
-  return { jobs, schools: whole.length - jobs };
+/** How many of these are jobs, and how many schools; nothing where there are none. */
+export const addingOf = (whole: readonly Pick<AddedEntry, 'kind'>[]): Adding | undefined => {
+  const jobs = whole.filter(({ kind }) => kind === 'job').length;
+  return whole.length === 0 ? undefined : { jobs, schools: whole.length - jobs };
 };
+
+/** The jobs and schools a run put in whole, on a form that takes them one at a time. */
+const addedIn = (filled: readonly Filled[]) =>
+  addingOf(
+    filled
+      .filter(({ from }) => from === 'added')
+      .map(({ topic }) => ({ kind: topic === 'work-history' ? 'job' : 'school' })),
+  );
 
 /** Where a form stands once something has gone into it, with `filled` put in on this visit. */
 export const filledRun = (
@@ -88,7 +95,7 @@ export const filledRun = (
     filled: Math.min(filledOf(filled, shown), steps.length - yours),
     total: steps.length,
     yours,
-    ...(added.jobs + added.schools === 0 ? {} : { added }),
+    ...(added === undefined ? {} : { added }),
   };
 };
 
@@ -134,16 +141,11 @@ export const withFill = (
 
 /** The panel's form once a run has put a whole job or school in: in the log, and in the count. */
 export const withAdded = (shown: Applying, added: AddedEntry, at: Date): Applying => {
-  const { kind, words, check } = added;
-  const topic = kind === 'job' ? 'work-history' : 'education-history';
   const id = addedId(added);
   return {
     ...shown,
     // Once, though it may go in again: they took it out on the page, and the next fill put it back.
-    filled: [
-      ...shown.filled.filter((told) => told.id !== id),
-      { topic, from: 'added', words, check, at, id },
-    ],
+    filled: [...shown.filled.filter((told) => told.id !== id), { ...wholeFill(added), at, id }],
   };
 };
 

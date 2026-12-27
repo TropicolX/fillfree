@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { scriptedProvider, type ScriptStep } from '../../ai/scripted-provider';
 import type { Puts } from '../../agent/driver';
+import type { AddedEntry } from '../../engine/in-turn';
 import type { AgentElement } from '../../agent/action';
 import type { AgentPage } from '../../agent/loop';
 import type { SiteName } from '../../report/report';
@@ -878,6 +879,40 @@ describe('the agent’s run in the side panel', () => {
     panel.tookOut();
     expect(panel.put()).toBeUndefined();
     expect(given[0]?.put).toEqual([]);
+  });
+
+  it('has something to take out where a run only put a job in whole', async () => {
+    const job: AddedEntry = {
+      kind: 'job',
+      index: 0,
+      words: 'Deckhand, Ystad Ferries',
+      section: 'Experience',
+      line: [{ label: 'title', value: 'Deckhand' }],
+      check: [],
+      held: [],
+      fields: ['e4'],
+    };
+    const model = scriptedProvider([step({ action: 'stop', reason: 'Done.' })]);
+    const panel = agentPanel((_tabId, _title, _site, puts) => ({
+      route: () => Promise.resolve({ ok: true, provider: model }),
+      answers: () => Promise.resolve({ profile: undefined, saved: [], workIn: null }),
+      page: () => ({
+        ...blank(),
+        codeFirst: () => {
+          puts.added.push(job);
+          return Promise.resolve(1);
+        },
+      }),
+      mayUse: () => Promise.resolve(true),
+      frame: () => 'board-form',
+    }));
+    panel.apply(7, 'Harbour Pilot');
+    await expect.poll(() => panel.shown().state.is).toBe('ended');
+
+    expect(panel.put()).toMatchObject({ put: [], added: [job] });
+
+    panel.tookOut();
+    expect(panel.put()).toBeUndefined();
   });
 
   it('says the tab a run is in, and asks for a look each time one is over', async () => {
