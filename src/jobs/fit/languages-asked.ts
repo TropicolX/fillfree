@@ -52,9 +52,12 @@ const LIKED = new RegExp(
   ].join('|')})\\b`,
   'i',
 );
-/** A sentence that opens by saying it of all that follows: "Ideally, you speak German". */
+/**
+ * A sentence that opens by saying it of all that follows: "Ideally, you speak German", "Plus:
+ * German". Not "Plus, you speak German", which says "also".
+ */
 const OPENS_LIKED =
-  /(?:^|[.;!?•|]\s)\s*(?:ideally|preferably|desirable|preferred|optional|(?:nice|good) to have|(?:a )?(?:plus|bonus))\s*[,:][^.;!?•|]*$/i;
+  /(?:^|[.;!?•|]\s)\s*(?:ideally|preferably|desirable|preferred|optional|(?:nice|good) to have|(?!plus,)(?:a )?(?:plus|bonus))\s*[,:][^.;!?•|]*$/i;
 
 const NAMES = LANGUAGES.join('|');
 const NAMED = new RegExp(`\\b(?:${NAMES})\\b`, 'g');

@@ -127,7 +127,9 @@ describe('the languages a line of a posting needs', () => {
       'Norwegian',
       'Danish',
     ]);
-    // “Plus” as another “and”.
+    // “Plus” as another “and”, or as “also”.
+    expect(asked('Plus, you speak fluent German')).toEqual(['German']);
+    expect(asked('Plus: you speak fluent German')).toEqual([]);
     expect(asked('Fluent German plus English')).toEqual(['German']);
     expect(asked('Fluent German, plus experience in sales')).toEqual(['German']);
     expect(asked('Fluent German at C1 level plus good English skills')).toEqual(['German']);
