@@ -65,23 +65,25 @@ test('the background reads Startup Jobs’ feed for the countries chosen', async
   });
 });
 
-test('with their own key, the background reads its API', async ({ context, page, extensionId }) => {
+test('with their own key, the background reads its API, and the page a job’s posting', async ({
+  context,
+  page,
+  extensionId,
+}) => {
   await hostBoard(context, { SE: [] });
   const asked: { key: string | undefined; country: string | null }[] = [];
-  await context.route('https://api.startup.jobs/**', (route) => {
+  const posting = '<h3>Requirements</h3><ul><li>5+ years of experience with Go</li></ul>';
+  const one = inApi({ title: 'Software Engineer', description_html: posting });
+  await context.route('https://api.startup.jobs/v1/jobs/7012345', (route) =>
+    route.fulfill({ json: { data: one } }),
+  );
+  await context.route('https://api.startup.jobs/v1/jobs?**', (route) => {
     const request = route.request();
     asked.push({
       key: request.headers()['authorization'],
       country: new URL(request.url()).searchParams.get('country'),
     });
-    return route.fulfill({
-      json: apiPage([
-        inApi({
-          title: 'Software Engineer',
-          description_html: '<h3>Requirements</h3><ul><li>5+ years of experience with Go</li></ul>',
-        }),
-      ]),
-    });
+    return route.fulfill({ json: apiPage([one]) });
   });
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/jobs`);
   await keepKey(page, 'sj_harbour');
@@ -92,4 +94,13 @@ test('with their own key, the background reads its API', async ({ context, page,
   expect(await readStore(page, 'fillfree', 'startupJobs', '7012345')).toMatchObject({
     job: { title: 'Software Engineer', asks: { years: 5 } },
   });
+
+  await page.getByRole('link', { name: 'Jobs', exact: true }).click();
+  const jobs = page.getByRole('list', { name: 'Jobs' });
+  await expect(jobs.getByRole('link', { name: 'Startup Jobs: Software Engineer' })).toHaveAttribute(
+    'href',
+    /^https:\/\/startup\.jobs\/.*7012345\?/,
+  );
+  await jobs.getByRole('link', { name: 'Software Engineer', exact: true }).click();
+  await expect(page.getByText('5+ years of experience with Go')).toBeVisible();
 });
