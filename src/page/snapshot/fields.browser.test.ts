@@ -312,6 +312,19 @@ describe('reading a form as fields', () => {
     ]);
   });
 
+  it('asks a fieldset’s radio buttons the question drawn before it, not a name that’s never drawn', () => {
+    const root = page(`
+      <p>Will you need sponsorship?</p>
+      <fieldset aria-label="Are you authorised to work here?">
+        <label><input type="radio" name="sponsor" value="1"> Yes</label>
+        <label><input type="radio" name="sponsor" value="0"> No</label>
+      </fieldset>`);
+
+    expect(snapshotOf(root, new ElementIds())).toMatchObject([
+      { kind: 'choice', label: 'Will you need sponsorship?' },
+    ]);
+  });
+
   it('reads a radio group of one as a lone box asked by its question, as Ashby asks a consent', () => {
     // The shape measured on a real Ashby form, in made-up words.
     const root = page(`
@@ -801,6 +814,33 @@ describe('reading a form as fields', () => {
       ['checkboxes', ''],
       ['checkbox', 'Weekends'],
       ['checkbox', 'Any time'],
+    ]);
+  });
+
+  it('reads a site’s radio buttons drawn around the browser’s own as one question', () => {
+    // As Workable draws a yes or no: the browser's own can't be reached, and says nothing.
+    const option = (value: string, words: string, chosen: boolean) => `
+      <div role="radio" aria-labelledby="q w-${value}" aria-checked="${String(chosen)}" aria-required="true" tabindex="0">
+        <label><input type="radio" name="q1" value="${value}" aria-hidden="true" tabindex="-1" style="opacity: 0">
+          <span id="w-${value}">${words}</span></label>
+      </div>`;
+    const root = page(`
+      <span id="q">Will you need sponsorship?</span>
+      <fieldset role="radiogroup" aria-labelledby="q">
+        ${option('true', 'YES', false)}${option('false', 'NO', true)}
+      </fieldset>`);
+
+    expect(snapshotOf(root, new ElementIds())).toMatchObject([
+      {
+        kind: 'choice',
+        label: 'Will you need sponsorship?',
+        required: true,
+        value: 'NO',
+        options: [
+          { label: 'YES', chosen: false },
+          { label: 'NO', chosen: true },
+        ],
+      },
     ]);
   });
 

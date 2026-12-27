@@ -75,11 +75,19 @@ async function choose(
   if (fitted.option.id === undefined) return { done: false, why: 'not-yet' };
   const button = ids.elementOf(fitted.option.id);
   if (button === undefined) return { done: false, why: 'gone' };
-  if (locked(button)) return { done: false, why: 'locked' };
-  if (!(button instanceof HTMLElement)) return { done: false, why: 'not-yet' };
-  button.click();
-  // A button that says whether it's pressed has to say so: one that doesn't took no answer.
-  const took = !button.hasAttribute('aria-pressed') || (await saysItIsPressed(button));
+  // A site's radio button may be drawn around one of the browser's, which is what takes a press:
+  // Workable's are, and one on the box around it changes nothing.
+  const pressed = button.querySelector('input[type="radio"]') ?? button;
+  if (locked(button) || locked(pressed)) return { done: false, why: 'locked' };
+  if (!(pressed instanceof HTMLElement)) return { done: false, why: 'not-yet' };
+  pressed.click();
+  // A site's own button that says whether it's pressed has to say so: one that doesn't took no
+  // answer. The browser's own is chosen by the press, whatever a page wrote on it once.
+  const says =
+    button instanceof HTMLInputElement
+      ? undefined
+      : ['aria-pressed', 'aria-checked'].find((each) => button.hasAttribute(each));
+  const took = says === undefined || (await comesToSay(button, says));
   return took ? { done: true, value: fitted.option.label } : { done: false, why: 'refused' };
 }
 
@@ -88,10 +96,10 @@ async function choose(
  * a page that draws from its own state (React does) changes the button a moment after the click
  * has returned, so an answer it took would be called refused.
  */
-async function saysItIsPressed(button: Element): Promise<boolean> {
+async function comesToSay(button: Element, says: string): Promise<boolean> {
   const until = Date.now() + CHOICE_WAIT;
   for (;;) {
-    if (button.getAttribute('aria-pressed') === 'true') return true;
+    if (button.getAttribute(says) === 'true') return true;
     if (Date.now() >= until) return false;
     await later(25);
   }

@@ -422,7 +422,7 @@ function groupField(members: Element[], ids: ElementIds): Field {
     options,
     required:
       isMarked(asked) ||
-      members.some((member) => native(member).required === true) ||
+      members.some((member) => native(member).required === true || flag(member, 'aria-required')) ||
       (group !== null && flag(group, 'aria-required')) ||
       starDrawn(first, members),
     locked: members.every(locked),

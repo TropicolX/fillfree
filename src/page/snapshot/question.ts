@@ -14,13 +14,16 @@ export interface Question {
 /** Roles whose controls are named by their own words, as a custom radio button's "Yes" is. */
 const NAMED_BY_CONTENT = new Set(['radio', 'checkbox', 'switch']);
 
+/** The ids an attribute lists. */
+const idsIn = (element: Element | null, attribute: string): string[] =>
+  (element?.getAttribute(attribute) ?? '').split(/\s+/).filter((id) => id !== '');
+
 /** The seen text of the elements a list of ids names, in the control's own root. */
-function byIds(control: Element, attribute: string): string {
+function byIds(control: Element, attribute: string, ids = idsIn(control, attribute)): string {
   const root = control.getRootNode();
   if (!(root instanceof Document || root instanceof ShadowRoot)) return '';
-  return (control.getAttribute(attribute) ?? '')
-    .split(/\s+/)
-    .map((id) => (id === '' ? null : root.getElementById(id)))
+  return ids
+    .map((id) => root.getElementById(id))
     .map((element) => (element ? seenText(element) : ''))
     .filter((text) => text !== '')
     .join(' ');
@@ -160,17 +163,40 @@ const groupAround = (control: Element) =>
 
 /**
  * The question of the group a control is in: its fieldset's legend, or with no legend the label
- * the fieldset starts with when that names no control (Ashby's groups); or a labelled group's
- * label.
+ * the fieldset starts with when that names no control (Ashby's groups); or else a labelled group's
+ * label, which a fieldset can have too (Workable's). A fieldset's `aria-label` isn't one: a page
+ * never draws it, and the question may be written just before the fieldset (`textBefore`).
  */
 function groupOf(control: Element): string {
   const group = groupAround(control);
   if (group === null) return '';
-  if (group instanceof HTMLFieldSetElement) {
-    const asked = askedOf(group);
-    return asked === undefined ? '' : seenText(asked);
-  }
-  return byIds(group, 'aria-labelledby') || attribute(group, 'aria-label');
+  const asked = group instanceof HTMLFieldSetElement ? askedOf(group) : undefined;
+  if (asked !== undefined) return seenText(asked);
+  const labelled = byIds(group, 'aria-labelledby');
+  if (labelled !== '' || group instanceof HTMLFieldSetElement) return labelled;
+  return attribute(group, 'aria-label');
+}
+
+/** A radio button or a box, the browser's own or a site's. */
+const isChoice = (control: Element) =>
+  NAMED_BY_CONTENT.has(control.getAttribute('role') ?? '') ||
+  (control instanceof HTMLInputElement && ['radio', 'checkbox'].includes(control.type));
+
+/**
+ * What the elements a control's `aria-labelledby` names say. A radio button or a box may name its
+ * group's question there as well as its own words, as each of Workable's does: then it's its own
+ * words, which are what tell it from the others.
+ */
+function labelledBy(control: Element): string {
+  const ids = idsIn(control, 'aria-labelledby');
+  const its = idsIn(isChoice(control) ? groupAround(control) : null, 'aria-labelledby');
+  return (
+    byIds(
+      control,
+      'aria-labelledby',
+      ids.filter((id) => !its.includes(id)),
+    ) || byIds(control, 'aria-labelledby')
+  );
 }
 
 /**
@@ -251,7 +277,7 @@ export function questionOf(control: Element): Question {
     NAMED_BY_CONTENT.has(control.getAttribute('role') ?? '') || answerButtons(control).length > 0;
   const ownWords = named ? seenText(control) : '';
   const label =
-    byIds(control, 'aria-labelledby') ||
+    labelledBy(control) ||
     labelsOf(control) ||
     ownWords ||
     textOf(labelBefore(control)) ||
