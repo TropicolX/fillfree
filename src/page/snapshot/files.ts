@@ -49,6 +49,39 @@ export function shownFile(page: Document, name: string): Element | undefined {
 }
 
 /**
+ * The names of files listed in the part of the form that asks for this input alone, each with a
+ * button to take it out.
+ */
+const listedBeside = (input: HTMLInputElement): Element[] =>
+  [...(blockOf(input)?.querySelectorAll('*') ?? [])]
+    .filter((each) => each.childElementCount === 0 && FILE_NAME.test(seenText(each)))
+    .filter((named) => canBeTakenOut(named, input) && !linksToAFile(named));
+
+/** How long a page may take to draw a file as gone once its input is emptied, in milliseconds. */
+const GOING = 500;
+
+/**
+ * Where a site still lists a file beside the input it was just taken out of, once the page has had
+ * a moment to take it away: none as soon as it has, and none for a field that takes no files. One
+ * listed beside another input is that one's.
+ */
+export async function staysBeside(
+  input: Element | undefined,
+  name: string,
+): Promise<Element | undefined> {
+  if (!(input instanceof HTMLInputElement) || input.type !== 'file') return undefined;
+  const words = name.replace(/\s+/g, ' ').trim();
+  const find = () => listedBeside(input).find((each) => seenText(each) === words);
+  const until = Date.now() + GOING;
+  while (find() !== undefined && Date.now() < until) {
+    await new Promise<void>((done) => {
+      setTimeout(done, 25);
+    });
+  }
+  return find();
+}
+
+/**
  * The files a file input holds, by name. Some sites (Personio, Teamtailor) take each file out of
  * the input, list it beside, and draw an empty input for the next: then it's the ones listed, each
  * with a button to take it out, in the part of the form that asks for this input alone.
@@ -56,8 +89,5 @@ export function shownFile(page: Document, name: string): Element | undefined {
 export function filesIn(input: HTMLInputElement): string[] {
   const held = [...(input.files ?? [])].map(({ name }) => name);
   if (held.length > 0) return held;
-  return [...(blockOf(input)?.querySelectorAll('*') ?? [])]
-    .filter((each) => each.childElementCount === 0 && FILE_NAME.test(seenText(each)))
-    .filter((named) => canBeTakenOut(named, input) && !linksToAFile(named))
-    .map((named) => seenText(named));
+  return listedBeside(input).map((named) => seenText(named));
 }
