@@ -1,13 +1,14 @@
 import { LETTER } from '../questions/wording';
 import type { ProfileTopic } from './classify';
-import { namesAnEntry, WHETHER } from './entry-groups';
+import { madeOf, namesAnEntry, WHETHER, WHOSE, word, wordsOf } from './entry-groups';
 
 /*
  * How forms in other languages ask for what's in a profile's contact details, in the languages a
  * job board has its own forms in: those fillfree writes in, with Finnish, Polish and Czech. Each is
  * a whole label ("Vorname"), never words within a longer one: an employer's own question can name a
- * town or a phone and ask something else about it. A country isn't here, as the profile's is in
- * English, nor a street address, which the profile hasn't.
+ * town or a phone and ask something else about it. An email isn't here, as it's known by its words
+ * alone (`asksEmail`); nor a country, as the profile's is in English; nor a street address, which
+ * the profile hasn't.
  */
 
 type Wordings = Partial<Record<ProfileTopic, string>>;
@@ -16,7 +17,6 @@ const GERMAN: Wordings = {
   'first-name': 'vornamen?|vorname\\(n\\)',
   'last-name': 'nachname|familienname|zuname',
   'full-name': 'vor- (und|&) (nach|zu|familien)name|vorname,? (und )?nachname|vollständiger name',
-  email: 'e-?mail-?adresse|mail-?adresse',
   phone:
     'telefon|telefonn(umme)?r\\.?|handy|handynummer|mobil|mobiltelefon|mobil(funk)?nummer|rufnummer',
   city: 'ort|wohnort|stadt',
@@ -28,7 +28,6 @@ const FRENCH: Wordings = {
   'first-name': 'prénoms?|prénom\\(s\\)',
   'last-name': 'nom de famille',
   'full-name': 'nom complet|noms? (et|&) prénoms?|prénoms? (et|&) noms?',
-  email: 'courriel|adresse (électronique|courriel|mail)',
   phone: '(numéro de |n° de )?téléphone( portable| mobile)?|numéro de portable',
   city: 'ville( de résidence)?',
   location: 'lieu( de résidence)?|localisation( actuelle)?',
@@ -39,7 +38,6 @@ const SPANISH: Wordings = {
   'first-name': 'nombres|nombre\\(s\\)|nombre de pila|primer nombre',
   'last-name': 'apellidos?|apellido\\(s\\)',
   'full-name': 'nombre completo|nombres? y apellidos?',
-  email: 'correo|(dirección de )?correo electrónico',
   phone: '(número de )?tel[ée]fono( móvil| celular| de contacto)?|(número de )?(móvil|celular)',
   city: 'ciudad( de residencia)?|localidad',
   location: 'ubicación( actual)?|lugar de residencia',
@@ -50,7 +48,6 @@ const DUTCH: Wordings = {
   'first-name': 'voornaam|voornamen',
   'last-name': 'achternaam|familienaam',
   'full-name': 'volledige naam|voor- en achternaam|voornaam en achternaam',
-  email: 'e-?mailadres',
   phone: 'telefoon|(mobiel )?telefoonnummer|mobiel|mobiele? nummer|gsm(-?nummer)?',
   city: 'woonplaats|plaats|stad',
   location: 'locatie|huidige (locatie|woonplaats)',
@@ -60,7 +57,6 @@ const PORTUGUESE: Wordings = {
   'first-name': 'primeiro nome|nome próprio',
   'last-name': 'sobrenome|último nome',
   'full-name': 'nome completo|nome e (sobrenome|apelido)',
-  email: '(endereço de )?correio (eletrónico|eletrônico)',
   phone: '(número de )?(telefone|celular|telemóvel)( celular| de contato| de contacto)?',
   city: 'cidade( de residência)?|localidade',
   location: 'localização( atual)?',
@@ -70,7 +66,6 @@ const PORTUGUESE: Wordings = {
 const ITALIAN: Wordings = {
   'last-name': 'cognome',
   'full-name': 'nome (e|ed|&) cognome|cognome e nome|nome completo',
-  email: 'indirizzo di posta elettronica',
   phone: '(numero di )?(telefono|cellulare)|recapito telefonico',
   city: 'città( di residenza)?|comune di residenza',
   location: 'luogo( di residenza)?',
@@ -81,7 +76,6 @@ const SWEDISH: Wordings = {
   'first-name': 'förnamn',
   'last-name': 'efternamn',
   'full-name': 'fullständigt namn|för- och efternamn',
-  email: 'e-?post|e-?postadress|e-?mailadress|mejl|mejladress',
   phone: 'telefon|mobil|mobiltelefon|(telefon|mobil)nummer',
   city: 'bostadsort|hemort|postort',
   location: 'plats|nuvarande ort',
@@ -93,7 +87,6 @@ const NORWEGIAN_AND_DANISH: Wordings = {
   'first-name': 'fornavn',
   'last-name': 'etternavn|efternavn',
   'full-name': 'fullt navn|fulde navn|for- og (etter|efter)navn',
-  email: 'e-?post|e-?(post|mail)adresse',
   phone: 'mobiltelefon|(telefon|mobil)nummer|tlf\\.?',
   city: 'bosted|poststed',
   location: 'sted|bopæl',
@@ -104,7 +97,6 @@ const FINNISH: Wordings = {
   'first-name': 'etunimi|etunimet',
   'last-name': 'sukunimi',
   'full-name': 'koko nimi|etu- ja sukunimi',
-  email: 'sähköposti|sähköpostiosoite',
   phone: '(matka)?puhelin|(matka)?puhelinnumero',
   city: 'kaupunki|paikkakunta|asuinpaikka',
   location: 'sijainti|asuinpaikkakunta',
@@ -140,7 +132,6 @@ const TOPICS = [
   'full-name',
   'first-name',
   'last-name',
-  'email',
   'phone',
   'postal-code',
   'city',
@@ -165,6 +156,31 @@ export const DETAILS_ELSEWHERE: readonly (readonly [ProfileTopic, readonly RegEx
       CZECH,
     ].flatMap(({ [topic]: names }) => (names === undefined ? [] : [WHOLE(names)])),
   ]);
+
+/** An email, in one word with its "e", or the half of its name no other mail has. */
+const EMAIL = word([
+  'e?mail(?:adresse?|adressen|adres|adresa|ov[áé])?|mejl(?:adress)?|epost(?:adresse?)?',
+  'courriel|correo|sähköposti(?:osoite)?',
+  'électronique|electrónic[oa]|eletr[ôó]nico|elettronic[oa]',
+]);
+/** What a label for one has besides: that it's an address, and which. */
+const BESIDE_EMAIL = word([
+  ...WHOSE,
+  'adress[ea]?|adres[ay]?|address|indirizzo|dirección|endereço|posta|courrier|correio|d[ei]?',
+  'il|el|la|l|o|a',
+  'contact|kontakt|contact?o|contat?to|private?|privée?|privad[oa]|persönliche|personnel(?:le)?',
+  'personale?|pessoal|persoonlijke?|personlig',
+  WHETHER,
+]);
+
+/** Whether a label asks for an email and nothing else, whatever order its words come in. */
+export const asksEmail = (label: string): boolean =>
+  // "E-Mail" is one word, though it's written as two.
+  madeOf(
+    wordsOf(label.replace(/(?<!\p{L})e[-‐‑–\s]{0,3}(?=mail|post)/gu, 'e')),
+    EMAIL,
+    BESIDE_EMAIL,
+  );
 
 /** The two halves of a name in words that say so only beside each other, as Personio has them. */
 const HALVES: readonly (readonly [first: RegExp, last: RegExp])[] = (
@@ -250,7 +266,20 @@ export const SOMEONE_ELSEWHERE = new RegExp(
 );
 
 const FULL_NAMES = [...namesOf('full-name'), WHOLE('full name|legal name|first and last name')];
-const EMAILS = [...namesOf('email'), WHOLE('e-?mail(?: address)?')];
+
+/** A name only a person has, in one word. */
+const A_PERSONS_NAME = word([
+  '(?:vor|nach|familien|zu|ruf|geburts)namen?|prénoms?|apellidos?|(?:voor|achter)na(?:am|men)',
+  'familienaam|roepnaam|sobrenomes?|cognom[ei]|(?:för|efter)namn|(?:for|etter|efter)navn',
+  'etunim(?:i|et)|sukunimi|imię|imiona|nazwisko|příjmení|surname|forename',
+]);
+/** What a label for one has besides. */
+const BESIDE_A_NAME = word([
+  ...WHOSE,
+  'names?|noms?|nombres?|nome|naam|namn|navn|nimi|jméno|und|et|y|e|ed|en|och|og|ja|i|a|n|s',
+  'il|el|l[ea]?|o|vor|voor|för|for|etu|first|last|legal|preferred|given|family',
+  WHETHER,
+]);
 
 /** Whether labels ask for a person's name, in words a company's or a school's name isn't. */
 const askWho = (labels: readonly string[]) => {
@@ -258,6 +287,7 @@ const askWho = (labels: readonly string[]) => {
     labels.some((label) => names.some((name) => name.test(label)));
   return (
     among([...FIRST_NAMES, ...LAST_NAMES, ...FULL_NAMES, APELIDO]) ||
+    labels.some((label) => madeOf(wordsOf(label), A_PERSONS_NAME, BESIDE_A_NAME)) ||
     HALVES.some(([first, last]) => among([first]) && among([last]))
   );
 };
@@ -268,21 +298,29 @@ const askWho = (labels: readonly string[]) => {
  * may be an employer's or a school's town, and is left rather than guessed.
  */
 export const isAboutThem = (group: string, labels: readonly string[]): boolean =>
-  group === '' ||
-  askWho(labels) ||
-  labels.some((label) => EMAILS.some((email) => email.test(label)));
+  group === '' || askWho(labels) || labels.some(asksEmail);
 
-/** A form's step in English, and an internship in French: a step where it asks for an email. */
-const STEP = /^stage \d+$/;
-/** Only ever a step, though "of" is "or" in Dutch. */
-const STEP_OF = /^stage \d+ of \d+$/;
+const NUMBER = /^\p{N}+$/u;
+const IN_A_STEP = word(['\\p{N}+|details?|info|information|optional']);
+
+/**
+ * Whether a group's name is a form's step in English, "Stage 2" being an internship in French:
+ * "surely" with how many there are, though "of" is "or" in Dutch, and "maybe" without.
+ */
+function namesAStep(group: string): 'surely' | 'maybe' | undefined {
+  const [stage, which = '', ...rest] = wordsOf(group);
+  if (stage !== 'stage' || !NUMBER.test(which)) return undefined;
+  if (rest[0] === 'of' && NUMBER.test(rest[1] ?? '')) return 'surely';
+  return rest.every((each) => IN_A_STEP.test(each)) ? 'maybe' : undefined;
+}
 
 /**
  * Whether a group is about a job or a school of theirs, by its name and its labels. One that asks
- * for a first or a last name is about a person, whatever it's called.
+ * for a first or a last name is about a person, whatever it's called, and so is what may be a
+ * form's step where it asks for an email.
  */
-export const isEntryElsewhere = (group: string, labels: readonly string[]): boolean =>
-  namesAnEntry(group) &&
-  !askWho(labels) &&
-  !STEP_OF.test(group) &&
-  !(STEP.test(group) && isAboutThem(group, labels));
+export function isEntryElsewhere(group: string, labels: readonly string[]): boolean {
+  if (!namesAnEntry(group) || askWho(labels)) return false;
+  const step = namesAStep(group);
+  return step === undefined || (step === 'maybe' && !isAboutThem(group, labels));
+}

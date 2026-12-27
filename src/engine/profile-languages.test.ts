@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { Field } from '../page/snapshot/fields';
 import { classify } from './classify';
-import { DETAILS_ELSEWHERE, SOMEONE_ELSEWHERE } from './profile-languages';
+import { asksEmail, DETAILS_ELSEWHERE, isAboutThem, SOMEONE_ELSEWHERE } from './profile-languages';
 import { ASKED_IN_OTHER_LANGUAGES } from './question-set-languages';
 
 /* A person's own details, as forms in other languages ask for them. */
+
+const words = (lines: readonly string[]) => lines.flatMap((line) => line.split(' '));
 
 const field = (label: string, more: Partial<Field> = {}): Field => ({
   id: label,
@@ -39,6 +41,80 @@ describe('a person’s details asked for in another language', () => {
         .map((wording) => `${topic}: ${wording.source}`),
     );
     expect(unasked).toEqual([]);
+  });
+
+  it('have an email read by any word for one, whatever is beside it and in whatever order', () => {
+    const emails = words([
+      'email e-mail mail emailadresse e-mail-adresse e-mailadres e-mailadress mailadressen mailadress',
+      'emailadresa e-mailová emailové mejl mejladress e-post epost e-postadress e-postadresse',
+      'courriel correo sähköposti sähköpostiosoite électronique electrónico electrónica eletrónico',
+      'eletrônico elettronica elettronico',
+    ]);
+    const beside = words([
+      'adresse adress adressa adres adresa adresy address indirizzo dirección endereço posta courrier',
+      'correio d de di contact kontakt contacto contato contatto privat private privé privée',
+      'privado privada persönliche personnel personnelle personal personale pessoal persoonlijk',
+      'persoonlijke personlig votre deine il el la l o a tuo twój optional facultatif',
+    ]);
+    expect(emails.filter((each) => !asksEmail(each))).toEqual([]);
+    expect(beside.filter((each) => !asksEmail(`${each} email`))).toEqual([]);
+    expect(beside.filter((each) => !asksEmail(`email ${each}`))).toEqual([]);
+    expect(beside.filter((each) => asksEmail(each))).toEqual([]);
+  });
+
+  it.each([
+    'Adresse e-mail',
+    'Adresse email',
+    'E-Mail Adresse',
+    'E-Mail-Adresse (Pflichtfeld)',
+    'Votre adresse électronique',
+    'Indirizzo e-mail',
+    'Il tuo indirizzo email',
+    'Dirección de email',
+    'Dirección de correo electrónico',
+    'Endereço de e-mail',
+    'Correio eletrônico',
+    'Adres e-mail',
+    'E-mailová adresa',
+    'Courriel personnel',
+    'E – mail',
+  ])('have an email read in “%s”, and what’s beside it taken for theirs', (label) => {
+    const form = ['Nom', label, 'Ville'].map((each) => field(each, { group: 'Coordonnées' }));
+    expect(form.map((each) => classify(each, form).topic)).toEqual(['full-name', 'email', 'city']);
+  });
+
+  it.each([
+    'E-Mail des Vorgesetzten',
+    'E-mail de l’entreprise',
+    'E-mail du tuteur',
+    'Signature électronique',
+    'Correo postal',
+    'Posta',
+    'Adresse',
+    'Poste',
+  ])('aren’t told by “%s”, which says no more than its own words', (label) => {
+    expect(isAboutThem('coordonnées', [label.toLowerCase()])).toBe(false);
+  });
+
+  it('are told by a first or a last name in whatever order, and with whatever is beside it', () => {
+    const names = words([
+      'vorname vornamen nachname nachnamen familienname zuname rufname geburtsname prénom prénoms',
+      'apellido apellidos voornaam voornamen achternaam familienaam roepnaam sobrenome sobrenomes',
+      'cognome cognomi förnamn efternamn fornavn etternavn efternavn etunimi etunimet sukunimi imię',
+      'imiona nazwisko příjmení surname forename',
+    ]);
+    const beside = words([
+      'name names nom noms nombre nombres nome naam namn navn nimi jméno und et y e ed en och og ja',
+      'i a n s il el l le la o vor voor för for etu first last legal preferred given family votre optional',
+    ]);
+    const told = (label: string) => isAboutThem('coordonnées', [label]);
+    expect(names.filter((each) => !told(each))).toEqual([]);
+    expect(beside.filter((each) => !told(`${each} prénom`))).toEqual([]);
+    expect(beside.filter((each) => !told(`prénom ${each}`))).toEqual([]);
+    // "Nombres" by itself is the first name, with "Apellidos" beside it.
+    expect(beside.filter((each) => told(each))).toEqual(['nombres']);
+    expect(told('nom / prénom')).toBe(true);
+    expect(told('vorname des vorgesetzten')).toBe(false);
   });
 
   it.each([
@@ -284,12 +360,33 @@ describe('a person’s details asked for in another language', () => {
   });
 
   it('are theirs in a form’s step in English, though a step is an internship in French', () => {
-    for (const group of ['Stage 2', 'Stage 2 of 3', 'STAGE 1 OF 2 ']) {
-      const form = ['Email', 'Phone', 'City'].map((label) => field(label, { group }));
-      expect(form.map((each) => classify(each, form).topic)).toEqual(['email', 'phone', 'city']);
+    const readIn = (group: string, ...labels: readonly string[]) => {
+      const form = labels.map((label) => field(label, { group }));
+      return form.map((each) => classify(each, form).topic);
+    };
+    const maybe = [
+      ...['Stage 2', 'Stage2', 'Stage 2:', 'Stage 2/3', 'Stage 2 / 3', 'Stage 2 - Details'],
+      ...['Stage 2 (detail)', 'Stage 2: Info', 'Stage 2 information', 'Stage 2 (optional)'],
+    ];
+    const surely = [
+      ...['Stage 2 of 3', 'STAGE 1 OF 2 ', 'Stage 2 (of 3)', 'Stage 2 of 3:'],
+      ...['Stage 2 of 3 - Details', 'Stage 2 of 3: Education'],
+    ];
+    for (const group of [...maybe, ...surely]) {
+      expect([group, ...readIn(group, 'Email', 'Phone', 'City')]).toEqual([
+        ...[group, 'email', 'phone', 'city'],
+      ]);
     }
-    const step = ['Phone', 'City'].map((label) => field(label, { group: 'Stage 2 of 3' }));
-    expect(step.map((each) => classify(each, step).topic)).toEqual(['phone', 'city']);
+    for (const group of surely) {
+      expect([group, ...readIn(group, 'Phone', 'City')]).toEqual([group, 'phone', 'city']);
+    }
+    for (const group of [...maybe, 'Stage of 3']) {
+      expect([group, ...readIn(group, 'Phone', 'City')]).toEqual([group, 'unknown', 'unknown']);
+    }
+    // An internship, whatever it asks for: its name says more than a step's does.
+    for (const group of ['Stage', 'Stage en entreprise', 'Stage 2 (entreprise)', 'Stage of 3']) {
+      expect([group, ...readIn(group, 'Email', 'City')]).toEqual([group, 'unknown', 'unknown']);
+    }
   });
 
   it('are theirs in a group that asks for a first or a last name, whatever it’s called', () => {

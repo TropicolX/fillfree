@@ -14,8 +14,17 @@ export const WHETHER = `(?:${[
   'wymagane|povinné',
 ].join('|')})`;
 
+/** Whose something is: theirs, as a form says "your" or, in their own voice, "my". */
+export const WHOSE = [
+  '(?:dein|ihr|mein|eur)(?:e[mnrs]?)?|vos|votre|tes|ton|ta|mes|mon|ma|tus?|sus?|mis?|vuestr[oa]s?',
+  'jouw|uw|je|mijn|(?:teu|tua|seu|sua|meu|minha)s?',
+  'tuo|tuoi|tue|suo|suoi|sue|mio|mia|miei|mie|vostr[oaie]',
+  'din|ditt|dit|dina|dine|min|mitt|mit|mina|mine|er|ert|era|deres|jeres|omat?',
+  '(?:twoj|moj|swoj)[ea]|twój|mój|vaše|váš|tvoje|tvůj|můj',
+];
+
 /** Any one of these words, whole. */
-const word = (words: readonly string[]) => new RegExp(`^(?:${words.join('|')})$`, 'u');
+export const word = (words: readonly string[]) => new RegExp(`^(?:${words.join('|')})$`, 'u');
 
 /** A job, a school, an employer, or all of one kind of them. */
 const JOB_OR_SCHOOL = word([
@@ -79,12 +88,7 @@ const JOB_OR_SCHOOL = word([
 
 /** What such a group's name has besides. */
 const BESIDES = word([
-  // Whose they are: theirs, as the form says "your" or, in their own voice, "my".
-  '(?:dein|ihr|mein|eur)(?:e[mnrs]?)?|vos|votre|tes|ton|ta|mes|mon|ma|tus?|sus?|mis?|vuestr[oa]s?',
-  'jouw|uw|je|mijn|(?:teu|tua|seu|sua|meu|minha)s?',
-  'tuo|tuoi|tue|suo|suoi|sue|mio|mia|miei|mie|vostr[oaie]',
-  'din|ditt|dit|dina|dine|min|mitt|mit|mina|mine|er|ert|era|deres|jeres|omat?',
-  '(?:twoj|moj|swoj)[ea]|twój|mój|vaše|váš|tvoje|tvůj|můj',
+  ...WHOSE,
   // Which of them: the last, the one they're in, the one before, the highest, or what kind.
   '(?:weiter|letzt|vorletzt|aktuell|jetzig|derzeitig|gegenwärtig|vorherig|vorig|früher)e[mnrs]?',
   '(?:bisherig|ehemalig|vergangen|neuest|jüngst|höchst|wichtigst|ander|sonstig)e[mnrs]?',
@@ -124,18 +128,18 @@ const BESIDES = word([
   WHETHER,
 ]);
 
-/** A group's name as its words and its numbers, apart: "Berufserfahrung1:" is two. */
-const wordsOf = (group: string): string[] =>
-  group.normalize('NFKC').match(/\p{N}+|(?:\p{L}\p{M}*)+/gu) ?? [];
+/** A name or a label as its words and its numbers, apart: "Berufserfahrung1:" is two. */
+export const wordsOf = (name: string): string[] =>
+  name.normalize('NFKC').match(/\p{N}+|(?:\p{L}\p{M}*)+/gu) ?? [];
+
+/** Whether some of these words are one kind, and every other one is of the kind that's beside it. */
+export const madeOf = (words: readonly string[], kind: RegExp, beside: RegExp): boolean =>
+  words.some((each) => kind.test(each)) &&
+  words.every((each) => kind.test(each) || beside.test(each));
 
 /**
  * Whether a group's name says it's about a job, a school or an employer of theirs, and nothing
  * else: "Ausbildung bei uns" has words that are neither, and may be anyone's.
  */
-export function namesAnEntry(group: string): boolean {
-  const words = wordsOf(group);
-  return (
-    words.some((each) => JOB_OR_SCHOOL.test(each)) &&
-    words.every((each) => JOB_OR_SCHOOL.test(each) || BESIDES.test(each))
-  );
-}
+export const namesAnEntry = (group: string): boolean =>
+  madeOf(wordsOf(group), JOB_OR_SCHOOL, BESIDES);
