@@ -41,7 +41,7 @@ const SITE_READS_ELSEWHERE = new RegExp(
 const MUST_BE_FILLED = new RegExp(
   `(?<!\\p{L})(?:${[
     '(?:bitte|unbedingt) ausfüllen|ausfüllen (?:ist )?(?:erforderlich|pflicht)',
-    '(?:à|doit être|doivent être) (?:remplir|rempli[es]{0,2}|compléter|complét[ées]{1,3})',
+    '(?:à|doit être|doivent être) (?:remplir|rempli[es]{0,2}|compléter)',
     'remplissage (?:est )?obligatoire|remplir obligatoirement',
     '(?:a|por) (?:rellenar|completar)|debe (?:rellenar|completar)se|rellen(?:o|ado) obligatorio',
     'verplicht invullen|invullen (?:is )?verplicht',

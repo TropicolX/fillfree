@@ -11,7 +11,6 @@ describe('a file asked for in another language', () => {
     'Lebenslauf (ausfüllen erforderlich)',
     'CV (à remplir)',
     'CV (doit être rempli)',
-    'CV, doit être complété',
     'CV (à compléter)',
     'CV et lettre (doivent être remplis)',
     'CV (remplissage obligatoire)',
