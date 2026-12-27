@@ -65,6 +65,7 @@ describe('a person’s details asked for in another language', () => {
   it.each([
     'Adresse e-mail',
     'Adresse email',
+    'Adresse mail',
     'E-Mail Adresse',
     'E-Mail-Adresse (Pflichtfeld)',
     'Votre adresse électronique',
@@ -380,11 +381,14 @@ describe('a person’s details asked for in another language', () => {
     for (const group of surely) {
       expect([group, ...readIn(group, 'Phone', 'City')]).toEqual([group, 'phone', 'city']);
     }
-    for (const group of [...maybe, 'Stage of 3']) {
+    for (const group of [...maybe, 'Stage of 3', 'Stage 2 of werk', 'Stage 2 ou 3']) {
       expect([group, ...readIn(group, 'Phone', 'City')]).toEqual([group, 'unknown', 'unknown']);
     }
     // An internship, whatever it asks for: its name says more than a step's does.
-    for (const group of ['Stage', 'Stage en entreprise', 'Stage 2 (entreprise)', 'Stage of 3']) {
+    for (const group of [
+      ...['Stage', 'Stage en entreprise', 'Stage 2 (entreprise)', 'Stage of 3', 'Stage 2 ou 3'],
+      ...['Emploi 2', 'Ausbildung 1/2'],
+    ]) {
       expect([group, ...readIn(group, 'Email', 'City')]).toEqual([group, 'unknown', 'unknown']);
     }
   });

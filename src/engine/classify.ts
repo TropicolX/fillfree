@@ -717,7 +717,7 @@ function topicOf(field: Field, asked: string, context: string, labels: readonly 
       ? undefined
       : ((elsewhere ? nameAsked(asked, labels) : undefined) ??
         profileAsked(asked) ??
-        (elsewhere && asksEmail(asked) ? 'email' : undefined) ??
+        (asksEmail(asked) ? 'email' : undefined) ??
         (elsewhere ? askedIn(DETAILS_ELSEWHERE, asked) : undefined));
     const profile = byWords ?? KIND_TOPICS[field.kind];
     // In a past job's group or a school's, a name, a town or a phone is that job's.
