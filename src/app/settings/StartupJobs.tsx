@@ -186,6 +186,11 @@ export function StartupJobs({
               <ButtonLink variant="link" href={KEYS_AT} target="_blank" rel="noreferrer">
                 Get a key
               </ButtonLink>
+              {now.key === 'refused' && (
+                <Button variant="link" onPress={() => void remove()}>
+                  Remove key
+                </Button>
+              )}
             </div>
           </form>
         </>

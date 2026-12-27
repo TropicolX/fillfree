@@ -254,16 +254,27 @@ describe('Settings’ key for Startup Jobs', () => {
     await expect.element(page.getByRole('button', { name: 'Remove key' })).toBeVisible();
   });
 
+  const REFUSED: StartupJobsNow = { ...KEPT, key: 'refused' };
+  const words = 'Startup Jobs doesn’t accept your key any more. Paste a new one.';
   it('asks for another where the one kept isn’t taken any more', async () => {
-    now = { ...KEPT, key: 'refused' };
+    now = REFUSED;
     show();
-    const words = 'Startup Jobs doesn’t accept your key any more. Paste a new one.';
     await expect.element(field()).toHaveAccessibleDescription(words);
     // It's how things stand as the page opens, so nothing's read out over it.
     await expect.element(part().getByRole('alert')).not.toBeInTheDocument();
     await field().fill('sj_new');
     await expect.element(page.getByText(words)).not.toBeInTheDocument();
     await save().click();
-    await expect.element(page.getByRole('button', { name: 'Remove key' })).toBeVisible();
+    await expect.element(page.getByText(/^Your key is saved/)).toBeVisible();
+  });
+
+  it('removes one that isn’t taken any more', async () => {
+    now = REFUSED;
+    show();
+    await page.getByRole('button', { name: 'Remove key' }).click();
+    await expect.element(heading()).toHaveFocus();
+    await expect.element(page.getByText(words)).not.toBeInTheDocument();
+    await expect.element(page.getByRole('button', { name: 'Remove key' })).not.toBeInTheDocument();
+    await expect.element(field()).toBeVisible();
   });
 });
