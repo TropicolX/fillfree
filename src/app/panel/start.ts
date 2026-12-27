@@ -41,12 +41,24 @@ export function startOf(
     : { state: 'nothing', yours: stepsLeft(steps).length };
 }
 
+/** A job or a school put in whole, by its place in the profile. */
+export type Whole = Pick<AddedEntry, 'kind' | 'index'>;
+
+/** What fillfree put into a form before this view's own fill, and is still there. */
+type Before = Pick<Applying, 'stillIn' | 'wholeIn'>;
+
 /**
- * Where a form just looked at stands, with this many of its fields still holding what fillfree put
- * in before, and these jobs and schools it put in whole still there: as after a fill where nothing
- * is left for code, and where some is, a ready run that says how many fields are filled already.
+ * Where a form just looked at stands, with what fillfree put in before and is still there: as after
+ * a fill where nothing is left for code, and where some is, a ready run that says how many fields
+ * are filled already.
  */
-export function withStill(run: RunState, still: number, total: number, added?: Adding): RunState {
+export function withStill(
+  run: RunState,
+  { stillIn = [], wholeIn = [] }: Before,
+  total: number,
+): RunState {
+  const still = stillIn.length;
+  const added = addingOf(wholeIn);
   if (run.state === 'ready') {
     return { ...run, ...(still > 0 || run.still !== undefined ? { still } : {}) };
   }
@@ -61,33 +73,37 @@ export function withStill(run: RunState, still: number, total: number, added?: A
  * How many of the form's fields fillfree has filled: what the panel put in on this visit, its
  * `filled`, and what it put in before that and is still there.
  */
-export const filledOf = (
-  filled: readonly Filled[],
-  { stillIn = [] }: { stillIn?: readonly string[] },
-) => filled.filter(({ from }) => from !== 'added').length + stillIn.length;
+export const filledOf = (filled: readonly Filled[], { stillIn = [] }: Pick<Before, 'stillIn'>) =>
+  filled.filter(({ from }) => from !== 'added').length + stillIn.length;
 
 /** How many of these are jobs, and how many schools; nothing where there are none. */
-export const addingOf = (whole: readonly Pick<AddedEntry, 'kind'>[]): Adding | undefined => {
+const addingOf = (whole: readonly Pick<Whole, 'kind'>[]): Adding | undefined => {
   const jobs = whole.filter(({ kind }) => kind === 'job').length;
   return whole.length === 0 ? undefined : { jobs, schools: whole.length - jobs };
 };
 
-/** The jobs and schools a run put in whole, on a form that takes them one at a time. */
-const addedIn = (filled: readonly Filled[]) =>
-  addingOf(
-    filled
-      .filter(({ from }) => from === 'added')
-      .map(({ topic }) => ({ kind: topic === 'work-history' ? 'job' : 'school' })),
-  );
+/**
+ * The jobs and schools put in whole, on a form that takes them one at a time: on this visit, and
+ * before it where they're still in, each once.
+ */
+const addedIn = (filled: readonly Filled[], { wholeIn = [] }: Pick<Before, 'wholeIn'>) => {
+  const now = filled.filter(({ from }) => from === 'added');
+  return addingOf([
+    ...wholeIn.filter((each) => !now.some(({ id }) => id === addedId(each))),
+    ...now.map(({ topic }) => ({
+      kind: topic === 'work-history' ? ('job' as const) : ('school' as const),
+    })),
+  ]);
+};
 
 /** Where a form stands once something has gone into it, with `filled` put in on this visit. */
 export const filledRun = (
   filled: readonly Filled[],
-  shown: { stillIn?: readonly string[] },
+  shown: Before,
   steps: readonly Step[],
 ): Extract<RunState, { state: 'filled' }> => {
   const yours = stepsLeft(steps).length;
-  const added = addedIn(filled);
+  const added = addedIn(filled, shown);
   return {
     state: 'filled',
     // Never more than are done on the page as it stands: a job begun by one run and finished by the
@@ -150,8 +166,7 @@ export const withAdded = (shown: Applying, added: AddedEntry, at: Date): Applyin
 };
 
 /** What the log calls a whole job or school by, which has no field on the page: no field's ID. */
-export const addedId = ({ kind, index }: Pick<AddedEntry, 'kind' | 'index'>): string =>
-  `${kind} ${String(index)}`;
+export const addedId = ({ kind, index }: Whole): string => `${kind} ${String(index)}`;
 
 /** A step once its field is filled: nobody's any more. */
 export const done = ({ field, topic }: Step): Step => ({

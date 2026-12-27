@@ -275,6 +275,45 @@ describe('a run of the agent’s on a form that takes jobs and schools one at a 
     expect(says()).toBe('Added 3 jobs and a school. Check it before you go on.');
   });
 
+  it('still counts them once an answer, a fill and its undo have gone over them', async () => {
+    const SAY = 'How do you say your name?';
+    const { app, email, isIn, lines, says } = await afterRun({ asks: [SAY] });
+    expect(says()).toBe('Filled 1 of 2 fields, and added 3 jobs and a school. 1 left for you.');
+
+    await app.answer(SAY, 'lin-NAY-ah');
+    expect(says()).toBe(
+      'Filled all 2 fields, and added 3 jobs and a school. Check it before you go on.',
+    );
+
+    // One they take out goes in again with the next fill, and is counted once.
+    email.value = '';
+    lines.Experience = lines.Experience.filter(([title]) => title?.value !== 'Harbour Pilot');
+    await app.fill();
+    expect(isIn('Experience')).toEqual(ALL_IN.Experience);
+    expect(says()).toBe(
+      'Filled all 2 fields, and added 3 jobs and a school. Check it before you go on.',
+    );
+
+    // Its undo takes out that one and no other.
+    email.value = 'linnea@example.com';
+    await app.undo();
+    expect(isIn('Experience')).toEqual(['Deckhand / Ystad Ferries', 'Cook / Kelpline']);
+    await app.fill();
+    expect(says()).toBe('Added 3 jobs and a school. Check it before you go on.');
+  });
+
+  it('counts them after the undo of a fill that added none', async () => {
+    const { app, email, says } = await afterRun();
+    email.value = '';
+    await app.again();
+    await app.fill();
+    email.value = 'linnea@example.com';
+
+    await app.undo();
+
+    expect(says()).toBe('Added 3 jobs and a school. Check it before you go on.');
+  });
+
   it('takes them out with “Undo the fill”, with the fields it filled', async () => {
     const { app, run, isIn, email, says, seen } = await afterRun();
 
@@ -297,6 +336,22 @@ describe('a run of the agent’s on a form that takes jobs and schools one at a 
       tookOut: { jobs: 2, schools: 1 },
     });
     expect(says()).toBe('Ready to fill 1 of 1 field, and add 2 jobs and a school.');
+  });
+
+  it('counts none of them once its undo has tried, though none came out', async () => {
+    const SAY = 'How do you say your name?';
+    const stuck = ['Cook', 'Deckhand', 'Harbour Pilot', 'Example Maritime Academy'];
+    const { app, run, says, seen } = await afterRun(
+      { asks: [SAY], stuck: stuck.map((words) => `line of ${words}`) },
+      'linnea@example.com',
+    );
+
+    await app.undoRun(run);
+
+    expect(seen().undone).toHaveLength(4);
+    expect(says()).toBe('Nothing here fillfree can fill. 1 left for you.');
+    await app.answer(SAY, 'lin-NAY-ah');
+    expect(says()).toBe('Filled 1 of 2 fields. Check it before you go on.');
   });
 });
 

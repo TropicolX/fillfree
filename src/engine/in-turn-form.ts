@@ -47,7 +47,8 @@ const PARTS: Record<Kind, string[]> = {
  * Such a form in memory, with an email box of its own. `needs` are the parts it won't put one away
  * without; a part in `refuses` takes nothing, one in `others` a list's "Other", and one in `short`
  * no more than three letters. A line in `stuck`, by its first words, never comes out. `ticks` are
- * boxes to tick beside a job's parts, each read as ticked or not and filled as "Ticked".
+ * boxes to tick beside a job's parts, each read as ticked or not and filled as "Ticked". `asks` are
+ * questions of the form's own, each a box for words.
  */
 export function formInTurn({
   needs = ['Title', 'School'],
@@ -56,7 +57,10 @@ export function formInTurn({
   short = [],
   stuck = [],
   ticks = [],
-}: Partial<Record<'needs' | 'refuses' | 'others' | 'short' | 'stuck' | 'ticks', string[]>> = {}) {
+  asks = [],
+}: Partial<
+  Record<'needs' | 'refuses' | 'others' | 'short' | 'stuck' | 'ticks' | 'asks', string[]>
+> = {}) {
   const lines: Record<Kind, EntryLine[]> = { Experience: [], Education: [] };
   const opened: Partial<Record<Kind, Field[]>> = {};
   const email: Field = {
@@ -71,6 +75,7 @@ export function formInTurn({
     locked: false,
     limits: {},
   };
+  const own = [email, ...asks.map((label) => ({ ...email, id: label, label, required: false }))];
   let ids = 0;
   const tried: string[] = [];
   const pressed: string[] = [];
@@ -91,10 +96,10 @@ export function formInTurn({
       value: words[label] ?? (boxes.includes(label) ? false : ''),
     }));
   };
-  const all = () => [email, ...(opened.Experience ?? []), ...(opened.Education ?? [])];
+  const all = () => [...own, ...(opened.Experience ?? []), ...(opened.Education ?? [])];
   /** The form as it's read now, and its two buttons. */
   const fields = (): Field[] => [
-    { ...email },
+    ...own.map((each) => ({ ...each })),
     ...KINDS.flatMap((kind) =>
       (opened[kind] ?? []).map((each) => ({
         ...each,

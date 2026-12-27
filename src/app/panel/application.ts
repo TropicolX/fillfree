@@ -35,7 +35,6 @@ import { fromResume } from '../../writing/from-resume';
 import { fromTaps } from '../../writing/from-taps';
 import { isStillIn, standing } from './standing';
 import {
-  addingOf,
   done,
   filledOf,
   filledRun,
@@ -671,7 +670,7 @@ export function createApplication({
       // No form there yet is said at once, and looked at again without being asked.
       const looksAgain = steps.length === 0 && sooner < LOOKS_FOR_A_FORM;
       const start = startOf(steps, read, desk.adds, (profiles ?? 1) > 1);
-      const run = withStill(start, stillIn.length, steps.length, addingOf(wholeIn));
+      const run = withStill(start, { stillIn, wholeIn }, steps.length);
       // The form the agent's stop holds, read by a look begun after the stop: asked from now on.
       if (stopAt?.tabId === tabId && stopAt.frame === frame && mine > stopAt.since) {
         stopAt.read = true;
@@ -692,6 +691,7 @@ export function createApplication({
           run,
           filled: [],
           ...(stillIn.length > 0 ? { stillIn } : {}),
+          ...(wholeIn.length > 0 ? { wholeIn } : {}),
           unsure: [],
           aside: [],
           skipped: [],
