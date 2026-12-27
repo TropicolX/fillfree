@@ -20,6 +20,8 @@ const DAY = 24 * 60 * 60 * 1000;
 /** The most sitemaps a site is asked for in a run, and the most pages. */
 const MOST_FILES = 16;
 const MOST_PAGES = 150;
+/** The most sitemaps kept for the runs after, where there are more than that. */
+const MOST_LEFT = 500;
 /** How long a run spends on one site, the half of it at most on its sitemaps. */
 const LONGEST = 20 * 60 * 1000;
 
@@ -70,6 +72,8 @@ export interface Site {
   others: Record<string, Other>;
   /** Its pages that refused when they were last asked for, and when. */
   refused: Record<string, number>;
+  /** Its lists there was no time for, in the order they're to be read. */
+  lists?: string[];
   /** Whether there are pages to read that there was no time for. */
   more?: true;
 }
@@ -79,26 +83,39 @@ export interface Unread {
   why: string;
 }
 
-/** The pages a site lists, and whether that's all of them. */
+/**
+ * The pages a site lists, whether that's all of them, and the lists there was no time for. Those
+ * left by the run before take turns with the likeliest, so that every list is read in the end.
+ */
 async function listOf(
   site: string,
   { sitemaps, mayAsk, gap }: Rules,
+  lastLeft: readonly string[],
   ask: Ask,
   until: number,
-): Promise<{ pages: string[]; whole: boolean } | Unread> {
+): Promise<{ pages: string[]; whole: boolean; left: string[] } | Unread> {
   let toRead = likeliest(sitemaps.length > 0 ? sitemaps : [`${site}/sitemap.xml`], site);
+  let left = [...lastLeft];
   const read = new Set<string>();
+  const isToRead = (file: string) =>
+    !read.has(file) && (new URL(file).origin !== site || mayAsk(file));
   const pages = new Set<string>();
   let why = 'no list of its pages';
   let missed = 0;
   while (read.size < MOST_FILES) {
-    const file = toRead.shift();
+    left = left.filter(isToRead);
+    toRead = toRead.filter(isToRead);
+    const file = (read.size % 2 === 0 ? left[0] : toRead[0]) ?? toRead[0] ?? left[0];
     if (file === undefined) break;
-    if (read.has(file) || (new URL(file).origin === site && !mayAsk(file))) continue;
-    read.add(file);
     // Asked for again and again, a few that always fail would have the host given up on.
-    const once = pages.size > 0 || toRead.length > 0;
+    const once = pages.size > 0 || new Set([...left, ...toRead]).size > 1;
     const answer = await ask(file, 'file', { gap, until, once });
+    if (!wasAsked(answer)) {
+      // Why one before it failed says more of the site.
+      if (answer.kind === 'failed' && read.size === 0) ({ why } = answer);
+      break;
+    }
+    read.add(file);
     const list = answer.kind === 'answered' ? readSitemap(String(answer.data)) : undefined;
     if (list === undefined) {
       missed += 1;
@@ -113,8 +130,14 @@ async function listOf(
       }
     }
   }
-  if (pages.size === 0) return { why };
-  return { pages: [...pages], whole: missed === 0 && toRead.length === 0 };
+  left = [...new Set([...left, ...toRead])].filter(isToRead);
+  // Where some were read and have no pages, those after them are still to be gone on with.
+  if (pages.size === 0 && (left.length === 0 || missed === read.size)) return { why };
+  return {
+    pages: [...pages],
+    whole: missed === 0 && left.length === 0,
+    left: left.slice(0, MOST_LEFT),
+  };
 }
 
 /** What a job's page says, as it's kept: none where it isn't a software job, or is closed. */
@@ -263,7 +286,7 @@ export async function readSite(
   const { gap = 0 } = rules;
   if (gap > LONGEST / 2) return { why: 'it asks for longer pauses than there’s time for' };
   const began = Date.now();
-  const list = await listOf(site, rules, ask, began + LONGEST / 2);
+  const list = await listOf(site, rules, last.lists ?? [], ask, began + LONGEST / 2);
   if ('why' in list) return list;
   const wasThere = (name: string) =>
     Object.hasOwn(last.jobs, name) ||
@@ -352,6 +375,7 @@ export async function readSite(
     jobs: Object.fromEntries(known.jobs),
     others: Object.fromEntries(known.others),
     refused: Object.fromEntries(known.refused),
+    ...(list.left.length > 0 && { lists: list.left }),
     ...((more || known.toReadAgain) && { more: true }),
   };
 }

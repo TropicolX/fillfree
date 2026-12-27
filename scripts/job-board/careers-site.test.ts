@@ -146,6 +146,12 @@ describe('an employer’s careers site', () => {
     });
   });
 
+  it('is read by a list it keeps elsewhere, which its own rules aren’t about', async () => {
+    const elsewhere = 'https://files.northwind.example/lists/1.xml';
+    const robots = `User-agent: *\nDisallow: /lists/\nSitemap: ${elsewhere}`;
+    expect((await read({ ...WEB, [elsewhere]: pages(ENGINEER) }, { robots })).jobs).toHaveLength(1);
+  });
+
   it('is read through the lists its robots.txt names, and those they lead to', async () => {
     const { jobs, addresses } = await read(
       {
@@ -208,6 +214,132 @@ describe('an employer’s careers site', () => {
     expect((await read({ ...WEB, [first]: failed() }, { robots })).insisted).toEqual([second]);
     const web = { ...WEB, [first]: pages(ENGINEER) };
     expect((await read(web, { robots })).insisted).toEqual([]);
+  });
+});
+
+describe('a careers site with more lists than there’s time for', () => {
+  /** So many lists, each with one job of its own. */
+  const some = (length: number, folder = 'lists') =>
+    Array.from({ length }, (_, i) => `${SITE}/${folder}/${String(i)}.xml`);
+  const jobIn = (list: string) => list.replace('.xml', '-software-engineer');
+  const listed = (lists: string[]): Web => ({
+    ...Object.fromEntries(lists.map((list) => [list, pages(jobIn(list))])),
+    ...Object.fromEntries(lists.map((list) => [jobIn(list), jobPage(jobIn(list))])),
+  });
+  const listsIn = (addresses: string[]) => addresses.filter((address) => address.endsWith('.xml'));
+  /** Reads it so many times, a day apart, and gives what came of each. */
+  async function readDaily(times: number, web: Web, robots = '') {
+    const runs = [await read(web, { robots })];
+    for (let day = 1; day < times; day += 1) {
+      const last = runs.at(-1)?.last;
+      runs.push(await read(web, { robots, now: NOW + day * DAY, ...(last && { last }) }));
+    }
+    return runs;
+  }
+
+  it('is read by the others the next times, and has all of its jobs in the end', async () => {
+    const lists = some(40);
+    const web = { [MAP]: files(...lists), ...listed(lists) };
+    const runs = await readDaily(5, web);
+    expect(runs.map(({ jobs }) => jobs.length)).toEqual([15, 23, 31, 39, 40]);
+    expect(runs.map(({ addresses }) => listsIn(addresses).length)).toEqual([16, 16, 16, 16, 16]);
+    // The ones left go first, by turns with those that are likeliest to have what’s new.
+    const [, second] = runs;
+    const theirs = listsIn(second?.addresses ?? []);
+    expect(theirs.slice(0, 5)).toEqual([lists[15], MAP, lists[16], lists[0], lists[17]]);
+    expect(second?.last.lists).toEqual([...lists.slice(23), ...lists.slice(7, 15)]);
+  });
+
+  it('is taken to be whole again once a run reads them all', async () => {
+    const lists = some(17);
+    const { last } = await read({ [MAP]: files(...lists), ...listed(lists) });
+    expect(last.lists).toEqual(lists.slice(15));
+    const [one = ''] = lists;
+    const next = await read({ [MAP]: files(...lists.slice(15)), ...listed(lists) }, { last });
+    expect(next.last).not.toHaveProperty('lists');
+    expect(next.jobs).toHaveLength(2);
+    expect(next.jobs).not.toContain(jobIn(one).slice(SITE.length + 1));
+  });
+
+  it('is read by the lists of a list that’s the last there’s time for', async () => {
+    const first = some(15);
+    const inner = some(3, 'more');
+    const last = `${SITE}/last.xml`;
+    const web = { [last]: files(...inner), ...listed([...first, ...inner]) };
+    const robots = [...first, last].map((list) => `Sitemap: ${list}`).join('\n');
+    const runs = await readDaily(2, web, robots);
+    expect(runs.map(({ jobs }) => jobs.length)).toEqual([15, 18]);
+  });
+
+  it('is asked again for the one its pauses left no time for', async () => {
+    const lists = some(12);
+    const web = { [MAP]: files(...lists), ...listed(lists) };
+    const runs = await readDaily(2, web, 'User-agent: *\nCrawl-delay: 60');
+    expect(runs.map(({ addresses }) => listsIn(addresses).length)).toEqual([10, 10]);
+    expect(runs[0]?.last.lists).toEqual(lists.slice(9));
+    expect(runs[1]?.jobs).toHaveLength(12);
+  });
+
+  it('is read a list at a time where there’s no time for two', async () => {
+    const lists = some(2);
+    const web = { [MAP]: files(...lists), ...listed(lists) };
+    const runs = await readDaily(4, web, 'User-agent: *\nCrawl-delay: 600');
+    expect(runs.map(({ addresses }) => listsIn(addresses))).toEqual([
+      [MAP],
+      [lists[0]],
+      [lists[1]],
+      [MAP],
+    ]);
+    expect(runs[3]?.jobs).toHaveLength(2);
+  });
+
+  it('is gone on with where those it read had no pages, unless it could read none', async () => {
+    const lists = some(20);
+    const late = lists.slice(16);
+    const empty = all(lists.slice(0, 16), () => failed());
+    const [, second] = await readDaily(2, { [MAP]: files(...lists), ...empty, ...listed(late) });
+    expect(second?.jobs).toHaveLength(4);
+    const robots = lists.map((list) => `Sitemap: ${list}`).join('\n');
+    expect((await read({ ...empty, ...listed(late) }, { robots })).came).toEqual({
+      why: 'HTTP 503',
+    });
+  });
+
+  it('is read by the ones left also where nothing names them any more', async () => {
+    const lists = some(20);
+    const { last } = await read({ [MAP]: files(...lists), ...listed(lists) });
+    const { addresses } = await read({ [MAP]: files(), ...listed(lists) }, { last });
+    expect(listsIn(addresses)).toEqual([lists[15], MAP, ...lists.slice(16)]);
+  });
+
+  it('is asked for one left again and again only where it’s the one there is', async () => {
+    const last = { ...NEW, lists: some(1) };
+    expect((await read({}, { last })).insisted).toEqual([MAP]);
+    expect((await read({}, { last: { ...NEW, lists: [MAP] } })).insisted).toEqual([MAP]);
+  });
+
+  it('says why its list failed, or that there was no time to ask', async () => {
+    const robots = [...some(2).map((list) => `Sitemap: ${list}`), 'User-agent: *'].join('\n');
+    const web = all(some(2), () => failed());
+    const { came } = await read(web, { robots: `${robots}\nCrawl-delay: 600` });
+    expect(came).toEqual({ why: 'HTTP 503' });
+    const late = () => Promise.resolve(failed(OUT_OF_TIME));
+    expect(await readSite(SITE, rulesIn('', SITE), NEW, late, NOW)).toEqual({ why: OUT_OF_TIME });
+  });
+
+  it('isn’t asked for one it has since asked programs to leave', async () => {
+    const lists = some(18);
+    const web = { [MAP]: files(...lists), ...listed(lists) };
+    const { last } = await read(web);
+    const robots = 'User-agent: *\nDisallow: /lists/16.xml';
+    const { addresses, last: next } = await read(web, { last, robots });
+    expect(listsIn(addresses)).toContain(lists[17]);
+    expect([...addresses, ...(next.lists ?? [])]).not.toContain(lists[16]);
+  });
+
+  it('keeps no more than five hundred of them for later', async () => {
+    const { last } = await read({ [MAP]: files(...some(600)), ...listed(some(1)) });
+    expect(last.lists).toHaveLength(500);
   });
 });
 
