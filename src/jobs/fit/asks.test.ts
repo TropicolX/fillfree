@@ -67,6 +67,7 @@ describe('what a posting asks for', () => {
       'Ask us for a reasonable accommodation at any step.',
       'Any personal data contained in your application is kept for a year.',
       'Read our applicant privacy notice.',
+      'Originally posted on startup.jobs',
     ];
     for (const notice of notices) {
       expect(termsOf([part('Requirements', 'Tidal modelling', notice, 'Sonar')])).toEqual([

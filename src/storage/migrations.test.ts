@@ -253,6 +253,7 @@ describe('AppDb', () => {
       'records',
       'sentReports',
       'settings',
+      'startupJobs',
       'tailorings',
       'totals',
       'usage',

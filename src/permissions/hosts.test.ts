@@ -26,6 +26,8 @@ const SPEC_HOSTS = [
   'https://hn.algolia.com/*',
   'https://remoteok.com/*',
   'https://himalayas.app/*',
+  'https://startup.jobs/*',
+  'https://api.startup.jobs/*',
   'https://*.myworkdayjobs.com/*',
   'https://*.myworkdaysite.com/*',
   'https://boards.greenhouse.io/*',

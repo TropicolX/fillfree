@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Contract } from '../messaging/protocol';
 import type { QueueSession, QueueWindows } from '../queue/runner';
+import { type Timer, workerAwake } from './worker-awake';
 
 /*
  * The agent's queue in the background (SPEC 4.9): the browser's windows, tabs and
@@ -17,8 +18,6 @@ export const QueueNews = {
   queueChanged: { request: z.object({}), response: z.undefined() },
 } satisfies Contract;
 
-/** How often the background calls the browser while the queue has work, to stay awake. */
-const AWAKE_EVERY_MS = 20_000;
 /** How long a new tab's page may take to load before its run starts anyway. */
 const LOAD_WAIT_MS = 30_000;
 
@@ -29,26 +28,16 @@ export interface QueueAlarms {
   onAlarm: { addListener: (listener: (alarm: { name: string }) => void) => void };
 }
 
-type Timer = (ms: number, then: () => void) => () => void;
-
-const every: Timer = (ms, then) => {
-  const timer = setInterval(then, ms);
-  return () => {
-    clearInterval(timer);
-  };
-};
-
 /**
  * Wires the runner's looks to the alarm: a look at each ring, and the alarm set while the queue
- * has work and cleared once it has none. Meanwhile a call to the browser every 20 seconds keeps
- * the service worker awake, as an extension's calls reset its idle timer: Chrome's own advice
- * for long work. Where the browser stops it anyway, the alarm starts it again.
+ * has work and cleared once it has none. Meanwhile the service worker is kept awake, and where the
+ * browser stops it anyway, the alarm starts it again.
  */
 export function queueAlarm(
   alarms: QueueAlarms,
   tick: () => Promise<unknown>,
   ping: () => Promise<unknown>,
-  repeat: Timer = every,
+  repeat?: Timer,
 ): (busy: boolean) => void {
   let stopPinging: (() => void) | undefined;
   alarms.onAlarm.addListener(({ name }) => {
@@ -58,7 +47,7 @@ export function queueAlarm(
     if (busy) {
       if (stopPinging !== undefined) return;
       void alarms.create(QUEUE_ALARM, { periodInMinutes: 1 });
-      stopPinging = repeat(AWAKE_EVERY_MS, () => void ping().catch(() => undefined));
+      stopPinging = workerAwake(ping, repeat);
       return;
     }
     stopPinging?.();

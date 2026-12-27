@@ -1,0 +1,307 @@
+import { z } from 'zod';
+import type { Markup, PostingPart } from '../boards/description';
+import {
+  readStartupJobs,
+  readStartupJobsFeed,
+  STARTUP_JOBS_FEED,
+  startupJobsAt,
+  startupJobsId,
+  type OnStartupJobs,
+} from '../boards/startup-jobs';
+import { heldIn } from '../boards/lookup';
+import { logger } from '../lib/logger';
+import type { AppDb } from '../storage/db';
+import type { BoardJob } from './job';
+import { EVERYWHERE } from './places';
+import { isSoftware } from './software';
+import { workedOutOf } from './worked-out';
+
+/*
+ * Startup Jobs' software jobs, kept in the browser for the countries the person chose. Its terms let
+ * a person's own tool show them and not a host of ours, so each browser asks for its own: its feed of
+ * the newest, or with a key of theirs, all its API has. Each is read again within seven days or goes,
+ * as the terms ask.
+ */
+
+/** The name their key is kept by, beside their AI's. */
+export const STARTUP_JOBS_KEY = 'startup-jobs:api-key';
+
+/** A job kept from there, by its number there. */
+export const KeptStartupJob = z.object({
+  id: z.string(),
+  employer: z.object({ name: z.string(), company: z.string() }),
+  /** As it was worked out here: it's in no backup, so nothing else ever writes one. */
+  job: z.custom<BoardJob>((job) => typeof job === 'object' && job !== null),
+  /** When it was last in what was read. */
+  readAt: z.number(),
+});
+export type KeptStartupJob = z.infer<typeof KeptStartupJob>;
+
+/** How far the reading of one country's jobs has got, or every country's, from its API or its feed. */
+const Progress = z.object({
+  /** When the last reading that was finished began. */
+  wholeAt: z.number().optional(),
+  /** The one under way: when it began, and what the next page is asked for by. */
+  under: z.object({ since: z.number(), next: z.number().optional() }).optional(),
+});
+type Progress = z.infer<typeof Progress>;
+
+/** How the reading stands, a row of the `board` table. */
+export const STARTUP_JOBS = 'startup-jobs';
+export const StartupJobsRead = z.object({
+  name: z.literal(STARTUP_JOBS),
+  /** By country, or `EVERYWHERE`: of its API's by the place alone, and of its feed's by `inFeed`. */
+  read: z.record(z.string(), Progress),
+  /** Whether their key was refused the last time it was used. */
+  refused: z.boolean(),
+});
+type StartupJobsRead = z.infer<typeof StartupJobsRead>;
+
+/** What the feed's jobs in a place are known by, as they're news on their own. */
+const inFeed = (place: string) => `feed:${place}`;
+const AN_HOUR = 60 * 60 * 1000;
+const A_DAY = 24 * AN_HOUR;
+/**
+ * How often a country's are read, each time all of them. Its API has most a day late, and not in the
+ * order they came, so a look at the newest alone would miss some and be no sooner to speak of.
+ */
+const EVERY = 8 * AN_HOUR;
+/** The longest a job is kept without being read again. */
+const KEPT_FOR = 7 * A_DAY;
+/** Its API takes 20 asks a minute. */
+const APART = 3200;
+/** How long an answer has to come. */
+const LONGEST = 30_000;
+
+export interface StartupJobsDeps {
+  db: AppDb;
+  /** The places the person chose for the job board: null until they say. */
+  chosen: () => Promise<readonly string[] | null>;
+  /** Their key, where they've given one. */
+  key: () => Promise<string | undefined>;
+  /** Reads a posting's markup into its parts. */
+  parts: (pieces: readonly Markup[]) => Promise<PostingPart[]>;
+  send?: typeof fetch;
+  now?: () => number;
+  wait?: (time: number) => Promise<unknown>;
+}
+
+/** What was chosen, as it's asked for: every country, or each by its code. */
+const askedFor = (chosen: readonly string[]): string[] =>
+  chosen.includes(EVERYWHERE) ? [EVERYWHERE] : chosen.filter((place) => /^[A-Z]{2}$/.test(place));
+
+const isIn = (place: string, { countries }: Pick<BoardJob, 'countries'>) =>
+  place === EVERYWHERE || countries.includes(place);
+
+/** A job as it's kept, with what its posting says worked out, where it came with one. */
+async function workedOut(
+  { employer, listed }: OnStartupJobs,
+  parts: StartupJobsDeps['parts'],
+): Promise<BoardJob> {
+  const { job, title, place, countries = [], workplace, posting = [] } = listed;
+  return {
+    job,
+    title,
+    places: place === '' ? [] : [place],
+    countries: [...countries],
+    regions: [],
+    remote: workplace === 'remote',
+    ...workedOutOf(listed, employer.company, posting.length === 0 ? [] : await parts(posting)),
+  };
+}
+
+/** What came of asking: what was held in an answer that's OK, and its status, 0 where none came. */
+interface Answer {
+  status: number;
+  data?: unknown;
+}
+
+/** Why an answer gave nothing, for the log. */
+const whyNot = ({ status, data }: Answer): string =>
+  data !== undefined ? 'in another shape' : status === 0 ? 'no answer' : `HTTP ${String(status)}`;
+
+/**
+ * Gives what reads on in Startup Jobs, for the places chosen: with no key, its feed; with one, every
+ * page of each country. Each page is kept as it comes, with where the next is, so a reading that's
+ * cut short goes on from there.
+ */
+export function startupJobsReader({
+  db,
+  chosen,
+  key,
+  parts,
+  send = fetch,
+  now = Date.now,
+  wait = (time) => new Promise((resolve) => setTimeout(resolve, time)),
+}: StartupJobsDeps): () => Promise<void> {
+  let askedAt = 0;
+  /** How the reading stands, as this last wrote it. */
+  let mine: StartupJobsRead = { name: STARTUP_JOBS, read: {}, refused: false };
+
+  /** Asks, at the pace it takes. */
+  async function ask(address: string, withKey?: string): Promise<Answer> {
+    const early = askedAt + APART - now();
+    if (early > 0) await wait(early);
+    askedAt = now();
+    try {
+      const answer = await send(address, {
+        credentials: 'omit',
+        signal: AbortSignal.timeout(LONGEST),
+        ...(withKey !== undefined && { headers: { authorization: `Bearer ${withKey}` } }),
+      });
+      const { status } = answer;
+      return answer.ok ? { status, data: await heldIn(answer) } : { status };
+    } catch {
+      return { status: 0 };
+    }
+  }
+
+  /** The places chosen now, as they're asked for: another's may be by the time an answer's here. */
+  const wanted = async () => askedFor((await chosen()) ?? []);
+
+  /**
+   * Writes what a page brought and how far that is, both or neither, and says whether it did: not
+   * where all's been deleted or a backup restored since the last, as it stands otherwise then.
+   */
+  const write = (
+    how: Partial<Omit<StartupJobsRead, 'name'>>,
+    rows: readonly KeptStartupJob[] = [],
+    closed?: (one: KeptStartupJob) => boolean,
+  ): Promise<boolean> =>
+    db.transaction('rw', db.board, db.startupJobs, async () => {
+      if (JSON.stringify(await db.board.get(STARTUP_JOBS)) !== JSON.stringify(mine)) return false;
+      const next = { ...mine, ...how };
+      await db.startupJobs.bulkPut(rows);
+      if (closed !== undefined) await db.startupJobs.filter(closed).delete();
+      await db.board.put(next);
+      mine = next;
+      return true;
+    });
+
+  /**
+   * The software jobs among some, as they're kept. On a first reading they all come at once, so none
+   * is news: only later ones are kept with when they came.
+   */
+  async function rowsOf(
+    jobs: readonly OnStartupJobs[],
+    isNews: (job: Pick<BoardJob, 'countries'>) => boolean,
+  ): Promise<KeptStartupJob[]> {
+    const software = jobs.flatMap((one) => {
+      const id = startupJobsId(one.listed.job);
+      return id !== undefined && isSoftware(one.listed.title) ? [{ id, ...one }] : [];
+    });
+    const before = await db.startupJobs.bulkGet(software.map(({ id }) => id));
+    const at = now();
+    return Promise.all(
+      software.map(async (one, index): Promise<KeptStartupJob> => {
+        const had = before[index];
+        const { id, employer, listed } = one;
+        // The feed says less of a job than its API did.
+        if (had !== undefined && listed.posting === undefined) return { ...had, readAt: at };
+        const job = await workedOut(one, parts);
+        const foundAt = had === undefined ? (isNews(job) ? at : undefined) : had.job.foundAt;
+        return {
+          id,
+          employer,
+          job: { ...job, ...(foundAt !== undefined && { foundAt }) },
+          readAt: at,
+        };
+      }),
+    );
+  }
+
+  async function readFeed(places: readonly string[]): Promise<void> {
+    const answer = await ask(STARTUP_JOBS_FEED);
+    const jobs = answer.data === undefined ? undefined : readStartupJobsFeed(answer.data);
+    if (jobs === undefined) {
+      logger.warn('Startup Jobs: its feed couldn’t be read', whyNot(answer));
+      return;
+    }
+    const before = places.filter((place) => mine.read[inFeed(place)] !== undefined);
+    const theirs = jobs.filter(({ listed: { countries = [] } }) =>
+      places.some((place) => isIn(place, { countries: [...countries] })),
+    );
+    const rows = await rowsOf(theirs, (job) => before.some((place) => isIn(place, job)));
+    if (String(await wanted()) !== String(places)) return;
+    const got = Object.fromEntries(places.map((place) => [inFeed(place), { wholeAt: now() }]));
+    await write({ read: { ...mine.read, ...got } }, rows);
+  }
+
+  /**
+   * Reads on in one country's jobs, if it's time to, and says whether to go on to the next one's: not
+   * where it's no longer theirs to read, their key's refused, or it's asked too often.
+   */
+  async function readPlace(place: string, withKey: string): Promise<'on' | 'refused' | 'stop'> {
+    const { wholeAt, under } = mine.read[place] ?? {};
+    if (now() - (wholeAt ?? 0) < EVERY) return 'on';
+    // One left for a day begins again: what's come since would be before where it got to.
+    const left = under !== undefined && now() - under.since < A_DAY ? under : undefined;
+    const { since } = left ?? { since: now() };
+    const got = (progress: Progress) => ({ ...mine.read, [place]: progress });
+    let next = left?.next;
+    for (;;) {
+      const country = place === EVERYWHERE ? undefined : place;
+      const answer = await ask(startupJobsAt(country, next), withKey);
+      const page = answer.data === undefined ? undefined : readStartupJobs(answer.data);
+      const rows = page && (await rowsOf(page.jobs, () => wholeAt !== undefined));
+      // A reading can take minutes, and they can change what it's for meanwhile.
+      if (!(await wanted()).includes(place) || (await key()) !== withKey) return 'stop';
+      if (rows === undefined) {
+        logger.warn('Startup Jobs: a page couldn’t be read', place, whyNot(answer));
+        const { status } = answer;
+        const refused = status === 401;
+        // Where it had got to may mean nothing there any more, so it begins again.
+        const beginsAgain = refused || status === 400;
+        if (beginsAgain && !(await write({ read: got({ wholeAt }), refused }))) return 'stop';
+        return refused ? 'refused' : status === 429 ? 'stop' : 'on';
+      }
+      next = page?.next;
+      const isWhole = next === undefined;
+      const wrote = await write(
+        {
+          read: got(isWhole ? { wholeAt: since } : { wholeAt, under: { since, next } }),
+          refused: false,
+        },
+        rows,
+        // Those that all of it was read without have closed.
+        isWhole ? ({ job, readAt }) => isIn(place, job) && readAt < since : undefined,
+      );
+      if (!wrote) return 'stop';
+      if (isWhole) return 'on';
+    }
+  }
+
+  /** Reads on in each, and says whether their key was taken. */
+  async function readEach(places: readonly string[], withKey: string): Promise<boolean> {
+    for (const place of places) {
+      const came = await readPlace(place, withKey);
+      if (came !== 'on') return came !== 'refused';
+    }
+    return true;
+  }
+
+  return async () => {
+    const places = await wanted();
+    const oldest = now() - KEPT_FOR;
+    await db.startupJobs
+      .filter(({ job, readAt }) => readAt < oldest || !places.some((place) => isIn(place, job)))
+      .delete();
+    if (places.length === 0) {
+      await db.board.delete(STARTUP_JOBS);
+      return;
+    }
+    // Written before anything's asked for, so whatever's deleted meanwhile is seen to be.
+    mine = await db.transaction('rw', db.board, async () => {
+      const kept = await db.board.get(STARTUP_JOBS);
+      const before = kept !== undefined && 'read' in kept ? kept : { read: {}, refused: false };
+      // One that's chosen again later is read as for the first time.
+      const theirs = new Set(places.flatMap((place) => [place, inFeed(place)]));
+      const read = Object.fromEntries(Object.entries(before.read).filter(([of]) => theirs.has(of)));
+      const row: StartupJobsRead = { name: STARTUP_JOBS, read, refused: before.refused };
+      await db.board.put(row);
+      return row;
+    });
+    const withKey = await key();
+    if (withKey === undefined || !(await readEach(places, withKey))) await readFeed(places);
+  };
+}
