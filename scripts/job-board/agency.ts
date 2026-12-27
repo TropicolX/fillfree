@@ -1,5 +1,5 @@
 import type { Markup } from '../../src/boards/description';
-import { plainWords } from '../../src/feed/plain-words';
+import { inCharacters, plainWords } from '../../src/feed/plain-words';
 
 /*
  * Whether the jobs on a site are other companies': a recruitment agency's, or a job board's. A row
@@ -75,41 +75,44 @@ function saidOf(page: string): string {
 export const isForOthers = (page: string): boolean =>
   SAYS_SO.test(saidOf(page)) || BUILT_FOR_THEM.test(page);
 
-/** A few words between: "our multinational client", "notre client final". */
-const FEW = String.raw`(?:[\p{L}\d'’-]{1,30} ){0,3}`;
-/** What a team or a skill is called after an employer's own clients: "our client services team". */
-const ITS_OWN = String.raw`(?![ -](?:advis|base|care|deliver|engage|experience|facing|partner|portfolio|relation|service|side|solution|success|support|team))`;
+/** Up to two words between: "our multinational client", "our new shipping client". */
+const FEW = String.raw`(?:[\p{L}\d'’-]{1,30} ){0,2}`;
+/** The clients that are programs, as many an employer of engineers has. */
+const PROGRAMS = 'android|api|desktop|email|game|ios|mobile|native|thin|web';
+/**
+ * What a client that's a company comes before: what it does, or where it is, or what's its. "Our
+ * client services team" and "our client onboarding" are an employer's own.
+ */
+const DOES = String.raw`(?=['’]s |\s?[,.:;()!]|\s[–—-]|\s(?:are|based|ha[sv]e?|in|is|looks|needs|offers|operates|provides|requires|seeks|wants|wh(?:o|ich|ose)|with)(?!\p{L})|\s?$)`;
 
 /**
  * A posting's words for whose job it is. It's one client it speaks of: many employers say what they
- * do for their clients.
+ * do for their clients. In most languages hardly a word can come between, as "notre service client"
+ * and "nuestro servicio al cliente" are customer service.
  */
 const CLIENTS = new RegExp(
   [
-    String.raw`(?:our|my) ${FEW}client\b${ITS_OWN}`,
+    String.raw`(?:our|my) ${FEW}(?<!(?<!\p{L})(?:${PROGRAMS}) )client${DOES}`,
     String.raw`(?:one|some) of (?:our|my) ${FEW}clients`,
-    String.raw`notre ${FEW}client\b`,
-    String.raw`un de nos ${FEW}clients`,
-    String.raw`unser ${FEW}kunde\b`,
-    String.raw`(?:unserem|für unseren) ${FEW}kunden\b`,
-    String.raw`(?:onze|mijn) ${FEW}(?:klant|opdrachtgever)\b`,
-    String.raw`nuestro ${FEW}cliente\b`,
-    String.raw`nostro ${FEW}cliente\b`,
-    String.raw`nasz(?:ego|emu)? ${FEW}klienta?\b`,
-    String.raw`vår ${FEW}kund\b`,
+    String.raw`notre (?:grand |nouveau )?client(?! (?:web|mobile|lourd|léger))`,
+    String.raw`un de nos (?:grands |nouveaux )?clients`,
+    String.raw`unser (?:\p{L}{1,30}er )?kunde`,
+    String.raw`(?:unserem|für unseren) (?:\p{L}{1,30}en )?kunden`,
+    String.raw`(?:onze|mijn) (?:\p{L}{1,30}e )?(?:klant|opdrachtgever)`,
+    String.raw`nuestro cliente`,
+    String.raw`nostro cliente`,
+    String.raw`nasz(?:ego|emu|ym)? klient(?:a|owi|em)?`,
+    String.raw`vår kunds?`,
   ]
-    .map((words) => String.raw`(?<!\p{L})${words}`)
+    .map((words) => String.raw`(?<!\p{L})${words}(?!\p{L})`)
     .join('|'),
   'iu',
 );
 
-/** A posting's words, near enough: its tags out, escaped or not. */
+/** A posting's words, near enough: its tags out, and its entities as what they stand for. */
 const wordsOf = ({ markup }: Markup): string =>
-  markup
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/<[^<>]*>|&nbsp;|\s/gi, ' ')
-    .replace(/ {2,}/g, ' ');
+  // Once for what's escaped, tags and all, then again for the entities in its words.
+  inCharacters(inCharacters(markup).replace(/<[^<>]*>/g, ' ')).replace(/\s+/g, ' ');
 
 /** Whether a posting is for a client of whoever wrote it. */
 export const isForClient = (posting: readonly Markup[]): boolean =>

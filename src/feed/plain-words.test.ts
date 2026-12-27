@@ -1,0 +1,29 @@
+import { describe, expect, it } from 'vitest';
+import { inCharacters, plainWords } from './plain-words';
+
+describe('words with their entities', () => {
+  it.each([
+    ['R&amp;D &lt;b&gt;, &AMP;&nbsp;&quot;C&quot;', 'R&D <b>, & "C"'],
+    ['F&uuml;r &Uuml;bersee', 'Für Übersee'],
+    ['int&eacute;rim, &agrave; Orl&eacute;ans', 'intérim, à Orléans'],
+    ['V&aring;r k&ouml;k, &oslash;st, gro&szlig;', 'Vår kök, øst, groß'],
+    [
+      'Fran&ccedil;ois, Espa&ntilde;a, R&ecirc;ve, &Scaron;ibenik',
+      'François, España, Rêve, Šibenik',
+    ],
+    ['&ldquo;Cook&rdquo; &ndash; it&rsquo;s here&hellip;', '“Cook” – it’s here…'],
+    ['&lsquo;N&aelig;r&rsquo; &mdash; it&apos;s', "‘Nær’ \u2014 it's"],
+    ['&#70;jord &#x4B;elp', 'Fjord Kelp'],
+    // Not twice, nor what's no entity.
+    [
+      '&amp;lt; &unknown; &xuml &constructor; &#1114112;',
+      '&lt; &unknown; &xuml &constructor; &#1114112;',
+    ],
+  ])('reads %s', (written, read) => {
+    expect(inCharacters(written)).toBe(read);
+  });
+
+  it('has them without their tags, on one line', () => {
+    expect(plainWords('<p>F&uuml;r\n<b>K&ouml;che</b></p>')).toBe('Für Köche');
+  });
+});

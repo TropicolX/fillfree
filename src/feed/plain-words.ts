@@ -1,12 +1,43 @@
 /** The HTML entities people's words are written with, by name. */
-const ENTITIES: Readonly<Record<string, string>> = {
-  amp: '&',
-  lt: '<',
-  gt: '>',
-  quot: '"',
-  apos: "'",
-  nbsp: ' ',
-};
+const ENTITIES: ReadonlyMap<string, string> = new Map(
+  Object.entries({
+    amp: '&',
+    lt: '<',
+    gt: '>',
+    quot: '"',
+    apos: "'",
+    nbsp: ' ',
+    lsquo: '‘',
+    rsquo: '’',
+    ldquo: '“',
+    rdquo: '”',
+    ndash: '–',
+    mdash: '\u2014',
+    hellip: '…',
+    aelig: 'æ',
+    oslash: 'ø',
+    szlig: 'ß',
+  }),
+);
+
+/** The marks on letters, by HTML's names for them: "&eacute;" is an e with an acute one. */
+const MARKS: ReadonlyMap<string, string> = new Map(
+  Object.entries({
+    grave: '\u0300',
+    acute: '\u0301',
+    circ: '\u0302',
+    tilde: '\u0303',
+    uml: '\u0308',
+    ring: '\u030a',
+    caron: '\u030c',
+    cedil: '\u0327',
+  }),
+);
+/** The letter an entity names with its mark, if that's what it is. */
+function marked(name: string): string | undefined {
+  const mark = MARKS.get(name.slice(1));
+  return mark === undefined ? undefined : `${name.slice(0, 1)}${mark}`.normalize('NFC');
+}
 
 /** Words with their entities as the characters they stand for, each once: `&amp;lt;` is `&lt;`. */
 export const inCharacters = (words: string): string =>
@@ -18,7 +49,7 @@ export const inCharacters = (words: string): string =>
       // Past the last character there is, it's left as written: anyone writes these.
       return point <= 0x10ffff ? String.fromCodePoint(point) : whole;
     }
-    return ENTITIES[name.toLowerCase()] ?? whole;
+    return ENTITIES.get(name.toLowerCase()) ?? marked(name) ?? whole;
   });
 
 /** HTML as plain words: no tags, its entities as the characters they stand for. */

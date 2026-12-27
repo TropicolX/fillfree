@@ -39,7 +39,7 @@ describe('a front page', () => {
     'Cabinet de recrutement Kelpline',
     'Cabinet de conseil en recrutement',
     'Kelpline, recrutement IT',
-    'Emploi en intérim et CDI',
+    'Emploi en int&eacute;rim et CDI',
     'Votre agence d’intérim',
     'Kelpline rekrytering och bemanning',
     'Rekryteringsbolag i Ystad',
@@ -113,19 +113,28 @@ describe('a posting', () => {
     'Our client is looking for a cook.',
     'Our multinational shipping client needs you.',
     'My client, a ferry line, is hiring.',
+    'You’ll build our client’s booking desk.',
+    'A role with our client – a ferry line.',
+    'You’ll be placed with our client',
     'For one of our clients in Haarlem we need a cook.',
+    'With some of our biggest clients',
     'Notre client final recherche un cuisinier.',
+    'Notre grand client à Ystad',
     'Pour un de nos clients, à Ystad',
+    'Un de nos grands clients',
     'Unser Kunde sucht einen Koch.',
+    'Unser langjähriger Kunde',
     'Bei unserem Kunden in Pellworth',
-    'Für unseren Kunden suchen wir',
+    'F&uuml;r unseren langj&auml;hrigen Kunden suchen wir',
     'Onze opdrachtgever zoekt een kok.',
-    'Voor onze klant in Haarlem',
+    'Voor onze grote klant in Haarlem',
     'Nuestro cliente busca',
     'Il nostro cliente cerca',
     'Nasz klient szuka',
     'Dla naszego klienta',
+    'Z naszym klientem',
     'Vår kund söker en kock',
+    'V&aring;r kunds kök',
   ])('is for a client: %s', (words) => {
     expect(said('<p>Cook</p>', `<p>${words}</p>`)).toBe(true);
   });
@@ -136,12 +145,30 @@ describe('a posting', () => {
     'You’ll look after our client-facing tools.',
     'You’ll help our people. The client is written in Kotlin.',
     'Your client comes first.',
+    'You’ll build our web client in React.',
+    'Our Android client is written in Kotlin.',
+    'You’ll look after our client onboarding.',
+    'You’ll work with our clients and their crews.',
+    'Vous accompagnez notre clientèle.',
+    'Vous rejoindrez notre service client.',
+    'Vous développez notre client web.',
+    'Un de nos clientèles',
+    'Mit unserem Team betreust du Kunden.',
+    'Unser Kundendienst sucht dich.',
+    'Unser Ziel ist, dass jeder Kunde lacht.',
+    'In onze teams staat de klant centraal.',
+    'Onze klantenservice zoekt je.',
+    'Nuestro servicio al cliente crece.',
+    'Il nostro servizio al cliente cresce.',
+    'Dla naszych klientów',
+    'Vår kundtjänst söker dig.',
   ])('is the employer’s own: %s', (words) => {
     expect(said(`<p>${words}</p>`)).toBe(false);
   });
 
   it('is read through its tags, escaped or not', () => {
     expect(said('<p>Our\n<b>client</b> is hiring</p>')).toBe(true);
-    expect(said('&lt;p&gt;Our&nbsp;&lt;b&gt;client&lt;/b&gt; is hiring&lt;/p&gt;')).toBe(true);
+    expect(said('&lt;p&gt;Our&amp;nbsp;&lt;b&gt;client&lt;/b&gt; is hiring&lt;/p&gt;')).toBe(true);
+    expect(said('<p>Our&#160;client is hiring</p>')).toBe(true);
   });
 });
