@@ -171,18 +171,21 @@ describe('a job opened from Startup Jobs', () => {
   });
 
   it('stays where another source has it too, with that one’s posting', async () => {
-    const id = await open(null);
-    const theirs = { source: 'lever', sourceId: 'kelpline/7c1' };
-    const lever = {
-      ...{ ...theirs, title: 'Fleet Planner', company: 'Kelpline Ports' },
-      listing: 'https://jobs.lever.co/kelpline/7c1',
-    };
-    expect((await new JobsRepository(db).keep(lever)).id).toBe(id);
-    await postingKeeper(db, words)({ id, ...theirs }, theirs, [{ markup: 'We sail at dawn.' }]);
-    clock += 8 * DAY;
-    await goOver();
-    expect(await lines(id)).toEqual(['We sail at dawn.']);
-    expect(await db.jobs.count()).toBe(1);
+    for (const [source, listing] of [
+      ['lever', 'https://jobs.lever.co/kelpline/7c1'],
+      ['remote-ok', 'https://remoteok.com/remote-jobs/7'],
+    ] as const) {
+      await db.jobs.clear();
+      const id = await open(null);
+      const theirs = { source, sourceId: '7' };
+      const said = { title: 'Fleet Planner', company: 'Kelpline Ports', listing };
+      expect((await new JobsRepository(db).keep({ ...theirs, ...said })).id).toBe(id);
+      await postingKeeper(db, words)({ id, ...theirs }, theirs, [{ markup: 'We sail at dawn.' }]);
+      clock += 8 * DAY;
+      await goOver();
+      expect(await lines(id)).toEqual(['We sail at dawn.']);
+      expect(await db.jobs.count()).toBe(1);
+    }
   });
 
   it('is the only kind that goes', async () => {

@@ -86,8 +86,8 @@ export function openedStartupJobs({
       // One that's still listed there, and was never read, is as fresh as the list.
       const isListed =
         !isTheirs && (await db.startupJobs.get(from.slice(OURS.length))) !== undefined;
-      const isTheirsAlone = job.source === STARTUP_JOBS && job.alsoOn.length === 0;
-      if (!used && isTheirsAlone && !isListed) await db.jobs.delete(job.id);
+      const isElsewhere = job.alsoOn.length > 0;
+      if (!used && !isElsewhere && !isListed) await db.jobs.delete(job.id);
     });
   }
 
