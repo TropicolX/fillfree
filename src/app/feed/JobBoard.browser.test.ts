@@ -912,12 +912,15 @@ describe('the job board on the Jobs page', () => {
       await kept(3000, { SE: [job('1', { places })] });
       await keptThere(2000, []);
       const board = boardHere();
+      // As it was before they opened it, when only its employer's was listed.
+      expect((await board.read([])).jobs).toHaveLength(1);
       const news = await board.newBeside([mine]);
-      return { news, jobs: (await board.read([mine])).jobs };
+      return { news, jobs: (await board.read([mine])).jobs, asks: board.asks(mine.id) };
     };
     // One in another town of the same country is another job, and theirs stays beside it.
     const apart = await readWith(['Haarlem']);
     expect(apart.news).toBe(1);
+    expect(apart.asks).toEqual(job('1').asks);
     expect(new Set(apart.jobs.map(({ id }) => id))).toEqual(
       new Set([mine.id, 'board|lever|northwind/1']),
     );
