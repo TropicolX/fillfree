@@ -61,6 +61,19 @@ describe('a posting in a page’s data', () => {
     });
   });
 
+  it('reads one whose words hold line breaks and tabs as they were typed', () => {
+    const typed = 'Keep the night watch.\n\nTwo weeks on,\ttwo off: "\\o/"';
+    const data = script({ ...POSTING, description: 'TYPED' })
+      .replaceAll(',', ',\n\t')
+      .replace('TYPED', () => typed.replaceAll('\\', '\\\\').replaceAll('"', '\\"'));
+
+    expect(() => JSON.parse(data) as unknown).toThrow('control character');
+    expect(postingIn([data])).toMatchObject({
+      title: 'Second Officer, Coastal Fleet',
+      description: typed,
+    });
+  });
+
   it('finds it as a page’s main entity', () => {
     const data = { '@type': 'WebPage', mainEntity: { ...POSTING, title: 'Deck Cadet' } };
 

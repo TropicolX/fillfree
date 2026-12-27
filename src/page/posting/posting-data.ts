@@ -153,12 +153,27 @@ function* nodesIn(value: unknown): Generator<Node> {
   }
 }
 
+/** A string in JSON, its quotes with it. */
+const STRING = /"[^"\\]*(?:\\[\s\S][^"\\]*)*"/g;
+
+/**
+ * A script with the line breaks and tabs in its strings escaped. JSON doesn't allow them as they
+ * are, but many sites put a posting's words in as somebody typed them.
+ */
+const withBreaksEscaped = (script: string) =>
+  script.replace(STRING, (words) =>
+    words.replace(
+      /\p{Cc}/gu,
+      (control) => `\\u${control.charCodeAt(0).toString(16).padStart(4, '0')}`,
+    ),
+  );
+
 /** The data a page's `ld+json` scripts hold, each read on its own; one that isn't JSON, none. */
 function* dataIn(scripts: readonly string[]): Generator<Node> {
   for (const script of scripts) {
     let data: unknown;
     try {
-      data = JSON.parse(script);
+      data = JSON.parse(withBreaksEscaped(script));
     } catch {
       continue;
     }
