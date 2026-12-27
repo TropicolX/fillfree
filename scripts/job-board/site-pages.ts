@@ -47,18 +47,21 @@ const plainWords = (words: string): string[] => words.split(' ').filter((word) =
 /**
  * The software job's title an address has, in small letters. A title is the folder with the most
  * words, or as a place can be longer, the last with more than one ("/New-York-NY-USA/Web-Developer")
- * or with any ("/new-york/developer"). Where more than one of those is software, the last is the
- * job's own, and the others a folder of such jobs ("/software-engineering/data-engineer").
+ * or with any ("/new-york/developer"). Where more than one of those is software, one is the job's
+ * own and the others a folder of such jobs, in either order ("/software-engineering/data-engineer"),
+ * so it's all of them.
  */
 function titleIn(address: string): string | undefined {
   const said = foldersOf(address).rest.map(wordsOf);
   const counts = said.map((words) => plainWords(words).length);
   const most = Math.max(...counts);
   const last = [0, 1].map((few) => counts.findLastIndex((count) => count > few));
-  const title = said.findLast(
+  const titles = said.filter(
     (words, index) => (counts[index] === most || last.includes(index)) && isSoftware(words),
   );
-  return title === undefined ? undefined : plainWords(title).join(' ').toLowerCase();
+  if (titles.length === 0) return undefined;
+  const plain = titles.map((words) => plainWords(words).join(' '));
+  return plain.join('/').toLowerCase();
 }
 
 /** A page's name on its site: its address without the site's own. */
@@ -79,8 +82,9 @@ export const shapeOf = (address: string): string =>
 
 /**
  * The pages that look like software jobs', each in one of its languages: the one `isKnown` already
- * by its name on the site, else the English one, else the first. A new page in another language with
- * the title of an English one is taken for the same job, as some sites number each language apart.
+ * by its name on the site, else the English one, else one its address doesn't say is in another
+ * language, else the first. A new page in another language with the title of an English one is taken
+ * for the same job, as some sites number each language apart.
  */
 export function softwareAmong(
   pages: readonly string[],
@@ -92,7 +96,10 @@ export function softwareAmong(
   );
   const each = [...versions.values()].flatMap(
     (all) =>
-      all.find((address) => isKnown(nameIn(address))) ?? all.find(isInEnglish) ?? all.slice(0, 1),
+      all.find((address) => isKnown(nameIn(address))) ??
+      all.find(isInEnglish) ??
+      all.find((address) => !isInAnother(address)) ??
+      all.slice(0, 1),
   );
   const inEnglish = new Set(each.filter(isInEnglish).map(titleIn));
   return each.filter(

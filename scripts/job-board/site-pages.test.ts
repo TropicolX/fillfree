@@ -89,13 +89,28 @@ describe('the pages that look like software jobs', () => {
     ]);
   });
 
-  it('are each their own where a folder of them is named for software', () => {
-    const names = [
+  it.each([
+    [
+      'before',
       'en/jobs/software-engineering/data-engineer/R1',
       'de/jobs/software-engineering/web-developer/R2',
       'de/jobs/software-engineering/backend-developer/R3',
-    ];
+    ],
+    [
+      'after',
+      'en/jobs/data-engineer/software-engineering/R1',
+      'de/jobs/web-developer/software-engineering/R2',
+    ],
+  ])('are each their own with a folder of them named for software %s', (_, ...names) => {
     expect(among(names)).toEqual(names);
+  });
+
+  it.each([
+    ['de/job/R1/Software-Engineer', 'job/R1/Software-Engineer'],
+    ['fr/job/R1/Software-Engineer', 'us/job/R1/Software-Engineer'],
+    ['ca/fr/job/R1/Software-Engineer', 'ca/job/R1/Software-Engineer'],
+  ])('come in the one not said to be in another language: not %s', (other, plain) => {
+    expect(among([other, plain])).toEqual([plain]);
   });
 
   it('aren’t in another language for a folder that only says where', () => {
