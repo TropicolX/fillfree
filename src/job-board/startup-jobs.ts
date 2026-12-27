@@ -192,6 +192,9 @@ export function startupJobsReader({
     return { all: rows.length, fresh: before.filter((had) => had === undefined).length };
   }
 
+  /** The places chosen now, as they're asked for: another's may be by the time an answer's here. */
+  const wanted = async () => askedFor((await chosen()) ?? []);
+
   async function readFeed(places: readonly string[]): Promise<void> {
     const answer = await ask(STARTUP_JOBS_FEED);
     const jobs = typeof answer === 'number' ? undefined : readStartupJobsFeed(answer.data);
@@ -199,6 +202,7 @@ export function startupJobsReader({
       logger.warn('Startup Jobs: its feed couldn’t be read', whyNot(answer));
       return;
     }
+    if (String(await wanted()) !== String(places)) return;
     const { read } = await standing(db);
     const before = places.filter((place) => read[inFeed(place)] !== undefined);
     const theirs = jobs.filter(({ listed: { countries = [] } }) =>
@@ -213,7 +217,15 @@ export function startupJobsReader({
     place: string,
     withKey: string,
   ): Promise<'read' | 'refused' | 'stopped'> {
-    const { wholeAt, newAt = 0, under } = (await standing(db)).read[place] ?? {};
+    const got = async () => (await standing(db)).read[place];
+    /** How far it had got as this last noted it: gone or another once all's deleted or restored. */
+    let noted = await got();
+    const { wholeAt, newAt = 0, under } = noted ?? {};
+    /** Whether it's still theirs to read on in: it can take minutes, and they can change it all. */
+    const isTheirs = async () =>
+      (await wanted()).includes(place) &&
+      (await key()) === withKey &&
+      JSON.stringify(await got()) === JSON.stringify(noted);
     const isPast = (at = 0) => now() - at > A_DAY;
     // One left for a day begins again: what's come since would be before where it got to.
     const left = isPast(under?.since) ? undefined : under;
@@ -230,16 +242,22 @@ export function startupJobsReader({
       if (page === undefined) {
         logger.warn('Startup Jobs: a page couldn’t be read', place, whyNot(answer));
         const isRefused = answer === 401;
-        // Where it had got to may mean nothing there any more, so it begins again.
-        if (isRefused || answer === 400) await note(db, { [place]: { wholeAt, newAt } }, isRefused);
+        // Where it had got to may mean nothing there any more, so all of it's read again: its first
+        // pages are here by now, and one that looks for what's new would stop at them.
+        if (isRefused || answer === 400) {
+          const again = next !== undefined && { under: { since: now() } };
+          await note(db, { [place]: { wholeAt, newAt, ...again } }, isRefused);
+        }
         return isRefused ? 'refused' : 'stopped';
       }
+      if (!(await isTheirs())) return 'stopped';
       const { all, fresh } = await keep(page.jobs, () => wholeAt !== undefined);
       ({ next } = page);
       // The newest come first, so past a page of ones that were here there's nothing new.
       const goesOn = next !== undefined && (since !== undefined || all === 0 || fresh > 0);
       if (goesOn) {
-        await note(db, { [place]: { wholeAt, newAt, under: { since: began, next } } }, false);
+        noted = { wholeAt, newAt, under: { since: began, next } };
+        await note(db, { [place]: noted }, false);
         continue;
       }
       if (since !== undefined) {
@@ -263,7 +281,7 @@ export function startupJobsReader({
   }
 
   return async () => {
-    const places = askedFor((await chosen()) ?? []);
+    const places = await wanted();
     const oldest = now() - KEPT_FOR;
     await db.startupJobs
       .filter(({ job, readAt }) => readAt < oldest || !places.some((place) => isIn(place, job)))

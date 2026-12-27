@@ -53,7 +53,10 @@ function startupJobs(theirKey?: string) {
   const sent: (RequestInit | undefined)[] = [];
   const waited: number[] = [];
   const read: (readonly Markup[])[] = [];
+  /** What happens as each page is asked for. */
+  const on = new Map<string, () => Promise<void>>();
   const site = {
+    on,
     pages,
     asked,
     sent,
@@ -83,7 +86,7 @@ function startupJobs(theirKey?: string) {
       clock += time;
       return Promise.resolve();
     },
-    send: ((input: string, init?: RequestInit) => {
+    send: (async (input: string, init?: RequestInit) => {
       const { searchParams } = new URL(input);
       const name =
         input === FEED
@@ -93,11 +96,12 @@ function startupJobs(theirKey?: string) {
               .join(' after ');
       asked.push(name);
       sent.push(init);
+      await on.get(name)?.();
       const answer = pages.get(name) ?? 404;
-      if (typeof answer === 'number') return Promise.resolve(new Response('', { status: answer }));
-      if (typeof answer !== 'string') return Promise.resolve(Response.json(answer));
+      if (typeof answer === 'number') return new Response('', { status: answer });
+      if (typeof answer !== 'string') return Response.json(answer);
       const headers = { 'content-type': 'application/rss+xml; charset=utf-8' };
-      return Promise.resolve(new Response(answer, { headers }));
+      return new Response(answer, { headers });
     }) as typeof fetch,
   });
   /** One reading, a while after the last: gives what it asked for. */
@@ -275,6 +279,52 @@ describe('Startup Jobs with a key', () => {
     expect(await readAfter(HOUR)).toEqual(['SE', 'SE after 1']);
   });
 
+  it('reads all of it again where a look for what’s new lost its place', async () => {
+    for (const answer of [400, 401]) {
+      await db.startupJobs.clear();
+      await db.board.clear();
+      const { put, pages, readAfter } = startupJobs('sj_harbour');
+      put('SE', [one(1)], [one(2)]);
+      await readAfter();
+      put('SE', [one(4)], [one(3)], [one(1)]);
+      pages.set('SE after 1', answer);
+      await readAfter(2 * HOUR);
+      put('SE', [one(4)], [one(3)], [one(1)]);
+      expect(await readAfter(HOUR)).toEqual(['SE', 'SE after 1', 'SE after 2']);
+      expect(await ids()).toEqual(['1', '3', '4']);
+    }
+  });
+
+  it('stops as they delete it all, restore a backup or choose elsewhere', async () => {
+    const { put, readAfter, site, on } = startupJobs('sj_harbour');
+    const wipe = async () => {
+      await db.startupJobs.clear();
+      await db.board.clear();
+    };
+    const changes: [string, () => unknown][] = [
+      ['delete', () => Object.assign(site, { key: undefined, chosen: null })],
+      ['take the key off', () => (site.key = undefined)],
+      ['choose', () => (site.chosen = ['DE'])],
+      ['restore', () => undefined],
+    ];
+    for (const [, change] of changes) {
+      Object.assign(site, { key: 'sj_harbour', chosen: ['SE'] });
+      await wipe();
+      put('SE', [one(1)], [one(2)], [one(3)]);
+      on.set('SE after 1', async () => {
+        await wipe();
+        change();
+      });
+      expect((await readAfter(HOUR)).slice(0, 2)).toEqual(['SE', 'SE after 1']);
+      expect(await ids()).toEqual([]);
+      expect((await standing())?.read ?? {}).not.toHaveProperty('SE');
+    }
+    // Begun again after a restore, all of it's read, and none is news.
+    on.clear();
+    await readAfter(HOUR);
+    expect(await found()).toStrictEqual({ 1: undefined, 2: undefined, 3: undefined });
+  });
+
   it('stops at an answer it can’t read, and leaves the other countries for the next time', async () => {
     const { pages, readAfter, site } = startupJobs('sj_harbour');
     site.chosen = ['SE', 'DE'];
@@ -327,6 +377,21 @@ describe('Startup Jobs without a key', () => {
     pages.set('feed', feedOf(job(4, 'Remote, Sweden')));
     await readAfter(HOUR);
     expect(await found()).toStrictEqual({ 1: undefined, 4: START + HOUR });
+  });
+
+  it('keeps none where they chose elsewhere, or deleted it all, as it was asked for', async () => {
+    const { pages, readAfter, site, on } = startupJobs();
+    pages.set('feed', feedOf(job(1)));
+    for (const chosen of [null, ['DE']]) {
+      site.chosen = ['SE'];
+      on.set('feed', () => {
+        site.chosen = chosen;
+        return Promise.resolve();
+      });
+      await readAfter(HOUR);
+      expect(await ids()).toEqual([]);
+      expect(await standing()).toBeUndefined();
+    }
   });
 
   it('takes none for news in a country chosen since, or chosen again', async () => {
