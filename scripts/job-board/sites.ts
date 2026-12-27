@@ -32,7 +32,11 @@ const FEW = 3;
 /** The share of a site's jobs that are one company's where it has more: the site is still its own. */
 const MOST = 0.8;
 
-/** Whether a site's jobs are one employer's, and not a job board's. */
+/**
+ * Whether a site's jobs are one employer's, and not a job board's, as far as names can tell. One that
+ * names no company is let through: of the 25 biggest such, about half are an employer's, that takes
+ * it as plain. A job is only kept where its page says who's hiring, so a board like that gives none.
+ */
 function isOneEmployers({ jobs, companies }: Seen): boolean {
   return companies.size <= FEW || Math.max(...companies.values()) > jobs * MOST;
 }
