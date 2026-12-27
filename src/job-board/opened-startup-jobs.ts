@@ -33,19 +33,21 @@ async function isUsed(db: AppDb, id: string): Promise<boolean> {
 }
 
 /**
- * Lets go of the posting's words in what was made of it, but what was made of the one kept now, by
- * its stamp. A tailored resume says which of its lines it answers, and is shown as changed since
- * with or without them; a letter keeps its own words.
+ * Lets go of a posting's words in what was made of it, but what was made of the one kept now. A
+ * tailored resume says which of its lines it answers, and is shown as changed since with or
+ * without them; a letter keeps its own words.
  */
-async function letGoOfWords(db: AppDb, id: string, stamp?: string): Promise<void> {
-  const isOld = (made: { jobId: string; posting: string }) =>
-    made.jobId === id && made.posting !== stamp;
-  await db.reads.filter(isOld).delete();
-  // No stamp is "gone", so it's still changed since if the same words come back.
-  const gone = { posting: 'gone', changes: [], on: [], planted: [] };
-  await db.tailorings.filter(isOld).modify(gone);
-  await db.letters.filter(isOld).modify({ planted: [] });
-}
+const letGoOfWords = (db: AppDb, id: string): Promise<void> =>
+  db.transaction('rw', db.postings, db.reads, db.tailorings, db.letters, async () => {
+    const stamp = (await db.postings.get(id))?.stamp;
+    const isOld = (made: { jobId: string; posting: string }) =>
+      made.jobId === id && made.posting !== stamp;
+    await db.reads.filter(isOld).delete();
+    // No stamp is "gone", so it's still changed since if the same words come back.
+    const gone = { posting: 'gone', changes: [], on: [], planted: [] };
+    await db.tailorings.filter(isOld).modify(gone);
+    await db.letters.filter(isOld).modify({ planted: [] });
+  });
 
 /** Gives what goes over the ones kept, and has each read again or let go, as it's time to. */
 export function openedStartupJobs({
@@ -80,7 +82,6 @@ export function openedStartupJobs({
     if (job === undefined) return 'gone';
     const listing = { source: STARTUP_JOBS, sourceId };
     await keep(job, listing, { readAt: now(), fetch: () => Promise.resolve(posting) });
-    await letGoOfWords(db, id, (await db.postings.get(id))?.stamp);
     return 'read';
   }
 
@@ -122,9 +123,14 @@ export function openedStartupJobs({
     for (const { id, listed } of await db.jobs.where('listed').startsWith(OURS).toArray()) {
       const from = listed.find((one) => one.startsWith(OURS));
       if (from === undefined) continue;
-      await goOver(id, from).catch((error: unknown) => {
+      try {
+        await goOver(id, from);
+        // Its posting may have been replaced since the last time too: by the employer's own, or as
+        // they opened it again.
+        await letGoOfWords(db, id);
+      } catch (error) {
         logger.warn('Startup Jobs: an opened job couldn’t be gone over', error);
-      });
+      }
     }
   };
 }

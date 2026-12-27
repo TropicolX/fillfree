@@ -78,6 +78,14 @@ async function open(posting: string | null = 'We sail every night.', sourceId = 
   await postingKeeper(db, words)(kept, listed, { readAt: clock, fetch });
   return kept.id;
 }
+const ofJob = { title: 'Fleet Planner', company: 'Kelpline Ports' };
+/** Its employer's own page and posting, found since. */
+async function findOwn() {
+  const own = { source: 'lever', sourceId: 'kelpline/7c1' };
+  const listing = 'https://jobs.lever.co/kelpline/7c1';
+  const kept = await new JobsRepository(db).keep({ ...own, ...ofJob, listing });
+  await postingKeeper(db, words)(kept, own, [{ markup: 'We sail at noon.' }]);
+}
 /** Marks it as listed there still, as the background reads the list. */
 const list = () => db.table('startupJobs').put({ id: '71', readAt: clock });
 const lines = async (id: string) =>
@@ -185,7 +193,6 @@ describe('a job opened from Startup Jobs', () => {
     const PROFILE = { id: 'p1', updatedAt: 10 };
     const NIGHT = 'We sail every night.';
     const planted = [{ source: 'job posting', sentence: NIGHT }];
-    const ofJob = { title: 'Fleet Planner', company: 'Kelpline Ports' };
     const both = () => ({ tailorings: new KeptTailorings(db), letters: new KeptLetters(db) });
     /** Has a closer read, a tailored resume and a letter, each saying what it says. */
     async function make(jobId: string, posting: string) {
@@ -240,6 +247,20 @@ describe('a job opened from Startup Jobs', () => {
         ]);
       }
     });
+
+    it('until another takes its place, as they open it again or its employer’s own is found', async () => {
+      for (const replace of [() => open('We sail every day.'), findOwn]) {
+        const id = await open(NIGHT);
+        await make(id, (await db.postings.get(id))?.stamp ?? '');
+        clock += 4 * DAY;
+        await goOver();
+        expect(await saying(id)).toBe(3);
+        await replace();
+        await goOver();
+        expect(asked).toEqual([]);
+        expect(await saying(id)).toBe(0);
+      }
+    });
   });
 
   it('goes over the rest where one’s posting can’t be read, and lets that go in time too', async () => {
@@ -287,15 +308,7 @@ describe('a job opened from Startup Jobs', () => {
     await applied(id);
     there.set('71', inApi({ description_html: 'We sail every day.' }));
     clock += 5 * DAY;
-    meanwhile = async () => {
-      const own = { source: 'lever', sourceId: 'kelpline/7c1' };
-      const kept = await new JobsRepository(db).keep({
-        ...own,
-        ...{ title: 'Fleet Planner', company: 'Kelpline Ports' },
-        listing: 'https://jobs.lever.co/kelpline/7c1',
-      });
-      await postingKeeper(db, words)(kept, own, [{ markup: 'We sail at noon.' }]);
-    };
+    meanwhile = findOwn;
     await goOver();
     expect(await lines(id)).toEqual(['We sail at noon.']);
   });
