@@ -452,6 +452,32 @@ describe('fillfree’s script on a job site, asked by fillfree’s own pages', (
       expect(emptied.at?.className).toBe('name');
     });
 
+    it('says it’s still in where the site holds on to it, and out where it lets it go in a moment', async () => {
+      const list = (block: HTMLElement) => {
+        block.insertAdjacentHTML(
+          'beforeend',
+          `<p class="name">${NAME}</p><button type="button">Remove</button>`,
+        );
+      };
+      // Its input still has the file, and emptying that does nothing to the site's own copy.
+      const holds = await taken((_, block) => {
+        list(block);
+      });
+      expect(input('resume').files).toHaveLength(0);
+      expect(holds.result).toMatchObject({ done: false, why: 'not-yet' });
+      expect(holds.at?.className).toBe('name');
+
+      const lets = await taken((resume, block) => {
+        list(block);
+        resume.addEventListener('change', () => {
+          setTimeout(() => {
+            block.querySelector('.name')?.remove();
+          }, 80);
+        });
+      });
+      expect(lets.result).toEqual({ done: true });
+    });
+
     it('finds it in a form the site draws in a shadow root', async () => {
       const host = document.createElement('div');
       const root = host.attachShadow({ mode: 'open' });

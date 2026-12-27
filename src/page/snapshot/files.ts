@@ -48,6 +48,22 @@ export function shownFile(page: Document, name: string): Element | undefined {
     .find((each) => seenText(each) === words && !linksToAFile(each));
 }
 
+/** How long a page may take to draw a file as gone once its input is emptied, in milliseconds. */
+const GOING = 500;
+
+/** The same, once the page has had a moment to take the file away: none as soon as it has. */
+export async function staysShown(page: Document, name: string): Promise<Element | undefined> {
+  const until = Date.now() + GOING;
+  let shown = shownFile(page, name);
+  while (shown !== undefined && Date.now() < until) {
+    await new Promise<void>((done) => {
+      setTimeout(done, 25);
+    });
+    shown = shownFile(page, name);
+  }
+  return shown;
+}
+
 /**
  * The files a file input holds, by name. Some sites (Personio, Teamtailor) take each file out of
  * the input, list it beside, and draw an empty input for the next: then it's the ones listed, each
