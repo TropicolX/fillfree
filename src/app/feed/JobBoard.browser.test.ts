@@ -9,7 +9,7 @@ import { expectReportIt } from '../../errors/report-it.fixture';
 import { packed } from '../../job-board/file';
 import type { BoardEmployer, BoardJob, EmployerJobs } from '../../job-board/job';
 import { asksOf } from '../../jobs/fit/asks';
-import { fitter } from '../../jobs/fit/fit';
+import { fitter, languagesOf } from '../../jobs/fit/fit';
 import { JobsRepository } from '../../jobs/jobs-repository';
 import { Profile } from '../../profiles/profile';
 import { AppDb } from '../../storage/db';
@@ -240,7 +240,13 @@ function show(over: Partial<JobBoard> = {}) {
             takeOut: () => Promise.reject(new Error()),
           },
           searches: { saved: { ...nothing, value: () => NONE_SAVED } } as never,
-          fitAgainst: () => Promise.resolve({ of: fitAgainst(inUse ?? PROFILE) }),
+          fitAgainst: () => {
+            const profile = inUse ?? PROFILE;
+            return Promise.resolve({
+              of: fitAgainst(profile),
+              speaks: [...languagesOf(profile)],
+            });
+          },
           homeCountry: () => Promise.resolve(home),
           postings: (ids) => db.postings.bulkGet([...ids]),
           resumeVisit: 'https://setup.example/#/resume',
@@ -399,6 +405,78 @@ describe('the job board on the Jobs page', () => {
     await expect.element(filters.getByRole('button', { name: /Visa or moving/ })).toBeVisible();
     await expect.poll(titles).toEqual(['Software Engineer 1', 'Software Engineer 2']);
     expect(location.hash).toBe('#/jobs?moving=either&order=newest');
+  });
+
+  it('finds the jobs in a language they speak, saying how many are, and offers it where one asks', async () => {
+    const asking = (id: string, ...languages: string[]) => {
+      const { asks, ...rest } = job(id);
+      return { ...rest, ...(asks && { asks: { ...asks, languages } }) };
+    };
+    inUse = Profile.parse({ ...PROFILE, languages: [{ id: 'n', name: 'Norsk' }] });
+    await settings.set('boardPlaces', ['SE']);
+    await kept(2000, {
+      SE: [
+        asking('1'),
+        asking('2', 'German'),
+        asking('3', 'Norwegian'),
+        { ...asking('4'), visa: 'no' },
+      ],
+    });
+    history.replaceState(null, '', '#/jobs?order=newest');
+    show();
+
+    const filters = page.getByRole('group', { name: 'Filters' });
+    const names = () =>
+      filters
+        .getByRole('button')
+        .all()
+        .map((one) => one.element().textContent);
+    await expect
+      .poll(names)
+      .toEqual([
+        'Way of working',
+        'Level',
+        'Visa and moving',
+        'Language',
+        'Pay',
+        'Posted',
+        'Found on',
+      ]);
+    await filters.getByRole('button', { name: /Language/ }).click();
+    const choices = page.getByRole('listbox');
+    await expect
+      .element(choices)
+      .toHaveAccessibleDescription(
+        'As each posting says. One written in another language counts as asking for it.',
+      );
+    expect(
+      choices
+        .getByRole('option')
+        .all()
+        .map((one) => one.element().textContent),
+    ).toEqual(['Any language', 'Only English (2)', 'English or Norwegian (3)']);
+    await page.getByRole('option', { name: /Norwegian/ }).click();
+    await expect
+      .element(filters.getByRole('button', { name: /English or Norwegian/ }))
+      .toBeVisible();
+    await expect
+      .poll(titles)
+      .toEqual(['Software Engineer 1', 'Software Engineer 3', 'Software Engineer 4']);
+    expect(location.hash).toBe('#/jobs?language=English&language=Norwegian&order=newest');
+  });
+
+  it('keeps a search’s own languages where they’re no longer theirs, and offers none where no job asks', async () => {
+    await settings.set('boardPlaces', ['SE']);
+    await kept(2000, { SE: [job('1')] });
+    history.replaceState(null, '', '#/jobs?language=Danish');
+    show();
+
+    const filters = page.getByRole('group', { name: 'Filters' });
+    await filters.getByRole('button', { name: /English or Danish/ }).click();
+    await page.getByRole('option', { name: 'Any language' }).click();
+    await expect
+      .element(filters.getByRole('button', { name: /anguage|Danish/ }))
+      .not.toBeInTheDocument();
   });
 
   it('finds the remote jobs open to where they live, and offers its own where it isn’t chosen', async () => {

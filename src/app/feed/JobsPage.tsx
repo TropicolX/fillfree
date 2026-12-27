@@ -684,6 +684,7 @@ export function JobsPage({
               search={search}
               jobs={shown.jobs}
               home={shown.country}
+              speaks={shown.fit?.speaks}
               onChange={setSearch}
             />
             <div className={styles['countLine']}>

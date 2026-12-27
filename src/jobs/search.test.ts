@@ -3,7 +3,9 @@ import type { Region } from '../job-board/job';
 import type { ListedJob, Said } from '../job-board/listed';
 import { Job, SAVED_FROM_PAGE, type JobInput } from './job';
 import {
+  askingOnlyFor,
   currenciesAmong,
+  languageWords,
   MOVING,
   type Moving,
   movingAmong,
@@ -598,6 +600,49 @@ describe('the level of a job on the New Grad list', () => {
     const on = { source: 'new-grad', sourceId: 'x/4k2', listing: 'https://go.vansh.nyc/4k2' };
     const both = job({ title: 'Platform Engineer', source: 'lever', alsoOn: [on] });
     expect(found([both], { levels: ['graduate'] })).toEqual(['Platform Engineer']);
+  });
+});
+
+describe('the languages a job asks for', () => {
+  const asking = (title: string, ...languages: string[]): ListedJob => ({
+    ...job({ title }),
+    said: { countries: ['SE'], regions: [], remote: false, ...(languages[0] && { languages }) },
+  });
+  const jobs = [
+    asking('None'),
+    asking('Swedish', 'Swedish'),
+    asking('Both', 'Swedish', 'Mandarin'),
+    asking('German', 'German'),
+    // One that isn't on the board, of which nothing is known.
+    job({ title: 'Kept' }),
+  ];
+
+  it('are English alone, or those they speak too, and one that doesn’t say asks for none', () => {
+    expect(found(jobs, { languages: ['English'] })).toEqual(['None', 'Kept']);
+    expect(found(jobs, { languages: ['English', 'Swedish'] })).toEqual(['None', 'Swedish', 'Kept']);
+    // By any of its names.
+    expect(found(jobs, { languages: ['English', 'Chinese', 'Swedish'] })).toContain('Both');
+    expect(askingOnlyFor(jobs, ['English'])).toBe(2);
+    expect(askingOnlyFor(jobs, ['English', 'German'])).toBe(3);
+    expect(askingOnlyFor([asking('None'), job()], ['English'])).toBeUndefined();
+  });
+
+  it('are kept in the address, English first and with it, and only those there are', () => {
+    const read = (address: string) => searchFrom(new URLSearchParams(address)).languages;
+    expect(read('language=Swedish&language=German')).toEqual(['English', 'German', 'Swedish']);
+    expect(read('language=English')).toEqual(['English']);
+    expect(read('language=Elvish')).toBeUndefined();
+    expect(read('role=pilot')).toBeUndefined();
+    const languages = ['English', 'German'];
+    expect(searchQuery({ languages }).toString()).toBe('language=English&language=German');
+    expect(isSet({ languages: ['English'] })).toBe(true);
+  });
+
+  it('are said as what’s enough, the first two of theirs by name', () => {
+    expect(languageWords(['English'])).toBe('Only English');
+    expect(languageWords(['English', 'German'])).toBe('English or German');
+    expect(languageWords(['English', 'Danish', 'German'])).toBe('English, Danish or German');
+    expect(languageWords(['English', 'Danish', 'German', 'Polish'])).toBe('English or 3 others');
   });
 });
 

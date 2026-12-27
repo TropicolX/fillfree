@@ -69,7 +69,7 @@ describe('a file of the board’s jobs', () => {
       ]),
     ).toEqual([
       { ...PLAIN, employer: NORTHWIND },
-      { ...FULL, years: 5, employer: NORTHWIND },
+      { ...FULL, years: 5, languages: ['Danish'], employer: NORTHWIND },
       { ...PLAIN, job: '2', employer: HARBOUR },
     ]);
   });

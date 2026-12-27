@@ -333,6 +333,7 @@ describe('the fit against the profile in use', () => {
           { id: 's1', name: 'Route planning' },
           { id: 's2', name: 'Tidal modelling' },
         ],
+        languages: [{ id: 'l1', name: 'Norsk' }],
       });
     return {
       asked,
@@ -362,6 +363,7 @@ describe('the fit against the profile in use', () => {
   it('measures against the profile in use and what they want next', async () => {
     const inUse = stores('p');
     const fit = await fitInUse(inUse, new Date('2026-12-11'));
+    expect(fit?.speaks).toEqual(['Norwegian']);
     const asks = { title: ['fleet', 'planner'], terms: [], languages: [] };
     expect(fit?.of(asks)?.score).toEqual(expect.any(Number));
     expect(inUse.asked).toEqual(['p']);

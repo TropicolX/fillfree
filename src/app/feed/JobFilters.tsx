@@ -3,13 +3,16 @@ import { shortCountryName } from '../../bank/standing';
 import { Workplace } from '../../jobs/facts';
 import type { ListedJob } from '../../job-board/listed';
 import {
+  askingOnlyFor,
   currenciesAmong,
+  languageWords,
   movingAmong,
   sourcesAmong,
   type JobSearch,
   type Level,
   type Moving,
   type Posted,
+  withEnglish,
 } from '../../jobs/search';
 import { figure } from '../../lib/written-in';
 import { FilterPicks, FilterPill, type FilterOption } from './FilterPill';
@@ -55,10 +58,33 @@ const POSTED: readonly FilterOption<Posted>[] = [
   { id: 'month', label: 'Past month' },
 ];
 
+const NONE_KNOWN: readonly string[] = [];
+
+/**
+ * "Language" (DESIGN 7, "The language a job needs"): only English, then all they speak where that's
+ * more, and the search's own where it's neither, as one saved before their profile changed can be.
+ * Nothing where no job asks for a language, unless the search does.
+ */
+function languageOptions(
+  jobs: readonly ListedJob[],
+  speaks: readonly string[],
+  asked: readonly string[] | undefined,
+): readonly FilterOption<string>[] | undefined {
+  if (asked === undefined && askingOnlyFor(jobs, []) === undefined) return undefined;
+  const each = [['English'], withEnglish(speaks), ...(asked === undefined ? [] : [asked])];
+  const once = new Map(each.map((languages) => [languages.join(','), languages]));
+  return [...once].map(([id, languages]) => ({
+    id,
+    label: `${languageWords(languages)} (${figure(askingOnlyFor(jobs, languages) ?? jobs.length)})`,
+    short: languageWords(languages),
+  }));
+}
+
 export function JobFilters({
   search,
   jobs,
   home,
+  speaks = NONE_KNOWN,
   onChange,
 }: {
   search: JobSearch;
@@ -66,6 +92,8 @@ export function JobFilters({
   jobs: readonly ListedJob[];
   /** The country they live in, by its code, where their profile says. */
   home?: string | undefined;
+  /** The languages they could work in, where their profile says. */
+  speaks?: readonly string[] | undefined;
   onChange: (search: JobSearch) => void;
 }) {
   // A part set to nothing is unset: the search and its address read it so.
@@ -77,6 +105,10 @@ export function JobFilters({
   // One the address names shows too, where they've moved since or never lived there.
   const from = [...new Set([home, search.from].filter((code) => code !== undefined))];
   const currencies = useMemo(() => currenciesAmong(jobs), [jobs]);
+  const languages = useMemo(
+    () => languageOptions(jobs, speaks, search.languages),
+    [jobs, speaks, search.languages],
+  );
   // A source the address names that no job has now still shows, as what's chosen.
   const foundOn = [
     ...sources,
@@ -129,6 +161,18 @@ export function JobFilters({
           value={search.moving}
           onChange={(chosen) => {
             set({ moving: chosen });
+          }}
+        />
+      )}
+      {languages !== undefined && (
+        <FilterPill
+          name="Language"
+          any="Any language"
+          options={languages}
+          note="As each posting says. One written in another language counts as asking for it."
+          value={search.languages?.join(',')}
+          onChange={(chosen) => {
+            set({ languages: chosen?.split(',') });
           }}
         />
       )}

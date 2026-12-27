@@ -3,6 +3,7 @@ import { plain } from '../engine/fit';
 import { listedName } from '../feed/names';
 import { Workplace, type Pay } from './facts';
 import type { ListedJob, Said } from '../job-board/listed';
+import { languageNamed, LANGUAGES } from './fit/words';
 import type { Job } from './job';
 import { countriesNamed, isIn, isInPart, isOpenTo, placeAsked } from './place-asked';
 
@@ -61,6 +62,11 @@ export interface JobSearch {
   /** A job of any of these, one at least. */
   levels?: readonly Level[];
   moving?: Moving;
+  /**
+   * A job that asks for no language but these: English, always, and those they speak. Kept with the
+   * search, so a saved one is the same if their profile changes.
+   */
+  languages?: readonly string[];
   /** At least this a year, in this currency. */
   pay?: { atLeast: number; currency: string };
   /** Only jobs that show their pay. */
@@ -155,6 +161,10 @@ function levelIn(job: ListedJob): Level {
   return isOnTheList && !NOT_A_GRADUATE.has(level) ? 'graduate' : level;
 }
 
+/** Whether a job's posting asks for no language but these, and English, as far as it says. */
+const asksOnlyFor = ({ said }: ListedJob, languages: readonly string[]): boolean =>
+  said?.languages?.every((each) => languages.includes(languageNamed(each))) !== false;
+
 /** What the search reads of a job, worked out once a job: the list follows every key pressed. */
 interface Read {
   role: string[];
@@ -214,7 +224,7 @@ export function finder(search: JobSearch, now: number): (job: ListedJob) => bool
   const named = countries.length + parts.length > 0;
   const since =
     search.posted === undefined ? undefined : now - POSTED[search.posted] * 24 * 60 * 60 * 1000;
-  const { work, from, levels, moving, pay, foundOn } = search;
+  const { work, from, levels, moving, languages, pay, foundOn } = search;
   const paid = search.showsPay === true || pay !== undefined;
   return (job) => {
     const known = readOf(job);
@@ -229,6 +239,7 @@ export function finder(search: JobSearch, now: number): (job: ListedJob) => bool
     if (from !== undefined && !isOpenTo(job, from)) return false;
     if (levels?.includes(known.level) === false) return false;
     if (moving !== undefined && !MOVES[moving](job.said)) return false;
+    if (languages !== undefined && !asksOnlyFor(job, languages)) return false;
     if (paid && job.pay === undefined) return false;
     if (
       pay !== undefined &&
@@ -277,6 +288,21 @@ export const payWords = ({ pay, showsPay }: JobSearch): string | undefined => {
   return showsPay === true ? 'Shows pay' : undefined;
 };
 
+/** Languages as a search holds them: English first, then the others in one order, each once. */
+export const withEnglish = (languages: Iterable<string>): string[] => {
+  const some = new Set([...languages].map(languageNamed));
+  return ['English', ...LANGUAGES.filter((each) => each !== 'English' && some.has(each))];
+};
+
+/** The languages a search holds, in words: "Only English", "English or Norwegian". */
+export function languageWords(languages: readonly string[]): string {
+  const others = languages.filter((each) => each !== 'English');
+  if (others.length === 0) return 'Only English';
+  if (others.length > 2) return `English or ${String(others.length)} others`;
+  const last = others.at(-1) ?? '';
+  return `${['English', ...others.slice(0, -1)].join(', ')} or ${last}`;
+}
+
 /** The most a search's words are kept to, in the address and in a saved search. */
 const LONGEST = 200;
 
@@ -300,6 +326,7 @@ export function searchFrom(query: URLSearchParams): JobSearch {
   // Each on its own, and read in one order whatever order they were ticked or written in.
   const asked = query.getAll('level');
   const levels = LEVELS.filter((level) => asked.includes(level));
+  const spoken = query.getAll('language').filter((language) => LANGUAGES.includes(language));
   const work = oneOf(Workplace.options, query.get('work'));
   const atLeast = amountOf(query.get('pay'));
   const currency = query.get('currency')?.toUpperCase();
@@ -310,6 +337,7 @@ export function searchFrom(query: URLSearchParams): JobSearch {
     from: work === 'remote' ? oneOf(COUNTRY_CODES, query.get('from')) : undefined,
     levels: levels.length > 0 ? levels : undefined,
     moving: oneOf(MOVING, query.get('moving')),
+    languages: spoken.length > 0 ? withEnglish(spoken) : undefined,
     pay:
       atLeast !== undefined && currency !== undefined && /^[A-Z]{3}$/.test(currency)
         ? { atLeast, currency }
@@ -333,6 +361,7 @@ export function searchQuery(search: JobSearch): URLSearchParams {
   put('from', search.from);
   for (const level of LEVELS) if (search.levels?.includes(level)) query.append('level', level);
   put('moving', search.moving);
+  for (const language of search.languages ?? []) query.append('language', language);
   put('pay', search.pay === undefined ? undefined : String(search.pay.atLeast));
   put('currency', search.pay?.currency);
   put('shows-pay', search.showsPay === true ? 'yes' : undefined);
@@ -359,6 +388,15 @@ export const currenciesAmong = (jobs: readonly Job[]): string[] =>
   commonest(jobs.flatMap(({ pay }) => (pay === undefined ? [] : [pay.currency]))).map(
     ({ value }) => value,
   );
+
+/** How many jobs ask for no language but these; nothing where none asks for one. */
+export function askingOnlyFor(
+  jobs: readonly ListedJob[],
+  languages: readonly string[],
+): number | undefined {
+  if (!jobs.some(({ said }) => said?.languages !== undefined)) return undefined;
+  return jobs.filter((job) => asksOnlyFor(job, languages)).length;
+}
 
 /**
  * How many jobs each choice of "Visa and moving" finds; nothing where the board says nothing of
