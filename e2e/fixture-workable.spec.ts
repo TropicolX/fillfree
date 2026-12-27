@@ -112,3 +112,23 @@ test('adds the job that isn’t in yet, where the person has put one in themself
   await expect(job.getByLabel('Title')).toHaveValue('Product Designer');
   await expect(job.getByLabel('Company')).toHaveValue('Tessel');
 });
+
+test('offers the next job once the person has put the open one away', async ({
+  context,
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+  await giveResume(page);
+  const { panel, job } = await panelBeside(context, extensionId, WORKABLE);
+  const experience = job.locator('[data-ui="experience"]');
+  await panel.getByRole('button', { name: 'Fill it' }).click();
+  await expect(experience.getByLabel('Title')).toHaveValue(LATEST.title);
+  await expect(runStatus(panel)).toHaveText(/^Filled/);
+
+  await experience.getByRole('button', { name: 'Update' }).click();
+
+  await expect(runStatus(panel)).toHaveText('Ready to add a job.');
+  await panel.getByRole('button', { name: 'Fill it' }).click();
+  await expect(experience.getByLabel('Title')).toHaveValue('Product Designer');
+});

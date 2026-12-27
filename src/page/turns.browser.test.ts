@@ -55,6 +55,46 @@ function watched(
 /** Long enough for the page to be still and read again, several times over. */
 const settled = () => new Promise((done) => setTimeout(done, STILL * 6));
 
+describe('a job put away on a form that takes them one at a time', () => {
+  const WORKABLE = 'https://apply.workable.com/practice-studio/j/4100/apply/';
+  const LINE = '<li><div data-ui="group"><dl><dd data-ui="title">Deckhand</dd></dl></div></li>';
+  const OPEN = '<li><div data-ui="editor"><label>Title <input id="title"></label></div></li>';
+  const withJobs = (rows: string) =>
+    `${FIRST}<div data-ui="experience"><ul>${rows}</ul></div><ul class="other"></ul>`;
+
+  it('is told of, though its fields go with nothing in their place', async () => {
+    const { form, turns } = watched(withJobs(OPEN), { address: WORKABLE });
+    const list = form.querySelector('ul');
+    if (list !== null) list.innerHTML = LINE;
+    await settled();
+    expect(turns()).toBe(1);
+
+    // Once each: opening the next one, or taking one out, is nothing to tell.
+    list?.insertAdjacentHTML('afterbegin', OPEN);
+    await settled();
+    if (list !== null) list.innerHTML = '';
+    await settled();
+    expect(turns()).toBe(1);
+  });
+
+  it('isn’t where a run put it away and read the form after, or on another site', async () => {
+    const run = watched(withJobs(OPEN), { address: WORKABLE });
+    const list = run.form.querySelector('ul');
+    if (list !== null) list.innerHTML = LINE;
+    // A run's own read, which says no time.
+    run.watch.read(fieldsOf(document, run.ids));
+    await settled();
+    expect(run.turns()).toBe(0);
+
+    run.form.remove();
+    const elsewhere = watched(withJobs(OPEN));
+    const other = elsewhere.form.querySelector('ul');
+    if (other !== null) other.innerHTML = LINE;
+    await settled();
+    expect(elsewhere.turns()).toBe(0);
+  });
+});
+
 describe('another page of the form in place of the one read', () => {
   it('is told of once, when “Next” swaps the questions', async () => {
     const { form, turns } = watched(FIRST);

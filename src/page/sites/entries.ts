@@ -66,6 +66,15 @@ export function linesBeside(
   );
 }
 
+/** How many jobs and schools a page's form has in already, where it takes them one at a time. */
+export function linesOn(root: Document | Element, host: string): number {
+  const known = KNOWN.find((each) => each.hosts.includes(host));
+  const counts = known?.sections.map(
+    ([, section]) => root.querySelectorAll(`${section} ${known.line}`).length,
+  );
+  return (counts ?? []).reduce((all, each) => all + each, 0);
+}
+
 /**
  * What a field of the job or school that's open is part of: a group with a number, as a form that
  * shows them all has ("Experience 2", after one that's in), and the ones that are in. Nothing for
