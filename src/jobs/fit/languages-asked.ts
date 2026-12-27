@@ -12,7 +12,7 @@ const FLUENT =
   /\b(fluen(t|cy)|native|bilingual|proficien(t|cy)|business[- ]level|professional working|speak|speaking|written and spoken|spoken and written)\b/i;
 
 /** "Plus" as what a language is, "a strong plus", and not as another "and": "German plus English". */
-const PLUS = '(?:an? (?:[\\w-]+ )?plus|(?:is|are|be) plus|plus(?=\\s*(?:$|[.,;!)]))|pluses)';
+const PLUS = '(?:an? (?:[\\w-]+ )?plus|(?:is|are) plus|plus(?=\\s*(?:$|[.,;!)]))|pluses)';
 
 /** What's said of a language someone needn't have. */
 const LIKED = new RegExp(
