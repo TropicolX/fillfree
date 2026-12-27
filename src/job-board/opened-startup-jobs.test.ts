@@ -2,9 +2,12 @@ import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { inApi } from '../boards/startup-jobs.fixture';
+import { KeptReads } from '../jobs/fit/kept-reads';
 import { JobsRepository } from '../jobs/jobs-repository';
 import { postingKeeper } from '../jobs/postings';
+import { KeptLetters } from '../letters/kept-letters';
 import { AppDb } from '../storage/db';
+import { KeptTailorings } from '../tailoring/kept-tailorings';
 import { openedStartupJobs } from './opened-startup-jobs';
 
 /* What's kept of the jobs opened from Startup Jobs, and for how long. */
@@ -85,7 +88,7 @@ describe('a job opened from Startup Jobs', () => {
   it('goes with its posting and what their AI made of it, within seven days', async () => {
     const id = await open();
     await db.table('reads').bulkPut([
-      { key: 'one', jobId: id },
+      { key: 'one', jobId: id, posting: 'its' },
       { key: 'other', jobId: 'other' },
     ]);
     await list();
@@ -178,23 +181,65 @@ describe('a job opened from Startup Jobs', () => {
     expect(await lines(id)).toEqual(['We sail at noon.']);
   });
 
-  it('keeps nothing their AI made of its old words, once it has new ones', async () => {
-    const id = await open();
-    await applied(id);
-    const { stamp } = (await db.postings.get(id)) ?? {};
-    await db.table('reads').bulkPut([
-      { key: 'its', jobId: id, posting: stamp },
-      { key: 'other', jobId: 'other', posting: 'other' },
-    ]);
-    const reads = () => db.table('reads').toCollection().primaryKeys();
-    there.set('71', inApi({ description_html: 'We sail every night.' }));
-    clock += 5 * DAY;
-    await goOver();
-    expect(await reads()).toEqual(['its', 'other']);
-    there.set('71', inApi({ description_html: 'We sail every day.' }));
-    clock += 5 * DAY;
-    await goOver();
-    expect(await reads()).toEqual(['other']);
+  describe('has its words in what was made of it', () => {
+    const PROFILE = { id: 'p1', updatedAt: 10 };
+    const NIGHT = 'We sail every night.';
+    const planted = [{ source: 'job posting', sentence: NIGHT }];
+    const ofJob = { title: 'Fleet Planner', company: 'Kelpline Ports' };
+    const both = () => ({ tailorings: new KeptTailorings(db), letters: new KeptLetters(db) });
+    /** Has a closer read, a tailored resume and a letter, each saying what it says. */
+    async function make(jobId: string, posting: string) {
+      const of = { jobId, profileId: PROFILE.id, posting, profile: PROFILE.updatedAt, at: 1 };
+      const { tailorings, letters } = both();
+      await new KeptReads(db).keep(jobId, PROFILE, posting, {
+        ...{ sentences: ['It fits.'], needs: [] },
+        fits: [{ words: 'Your nights at sea', passage: NIGHT }],
+      });
+      const at = { part: 'summary' } as const;
+      const flags: never[] = [];
+      await tailorings.keep({
+        ...{ ...of, job: ofJob, asked: true, on: [true], planted },
+        changes: [{ kind: 'rewrite', at, words: 'Sailed nights.', answers: NIGHT, flags }],
+      });
+      await letters.keep({
+        ...{ ...of, job: { ...ofJob, place: 'Pellworth' }, planted },
+        frame: { date: '', to: [], greeting: '', signOff: '', name: '' },
+        paragraphs: [{ words: 'I sail at night.', flags }],
+      });
+    }
+    /** How many of the three still say it, for a job. */
+    const saying = async (id: string) => {
+      const rows = [db.reads, db.tailorings, db.letters].map((table) =>
+        table.toCollection().toArray(),
+      );
+      const all: { jobId: string }[] = (await Promise.all<{ jobId: string }[]>(rows)).flat();
+      return all.filter((row) => row.jobId === id && JSON.stringify(row).includes(NIGHT)).length;
+    };
+
+    it('until it has new ones, or none', async () => {
+      for (const next of [inApi({ description_html: 'We sail every day.' }), 404]) {
+        const id = await open();
+        const stamp = (await db.postings.get(id))?.stamp ?? '';
+        await make(id, stamp);
+        await make('other', 'other');
+        there.set('71', inApi({ description_html: NIGHT }));
+        clock += 5 * DAY;
+        await goOver();
+        expect(await saying(id)).toBe(3);
+
+        there.set('71', next);
+        clock += 5 * DAY;
+        await goOver();
+        expect(await saying(id)).toBe(0);
+        expect(await saying('other')).toBe(3);
+        // The resume is out of date, though it comes to say the same again. The letter is theirs.
+        const { tailorings, letters } = both();
+        expect(await tailorings.of(id, PROFILE, stamp)).toEqual({ changed: true });
+        expect((await letters.of(id, PROFILE, stamp))?.letter.paragraphs).toEqual([
+          { words: 'I sail at night.', flags: [] },
+        ]);
+      }
+    });
   });
 
   it('goes over the rest where one’s posting can’t be read, and lets that go in time too', async () => {

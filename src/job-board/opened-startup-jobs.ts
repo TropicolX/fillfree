@@ -32,6 +32,21 @@ async function isUsed(db: AppDb, id: string): Promise<boolean> {
   return made.some((count) => count > 0);
 }
 
+/**
+ * Lets go of the posting's words in what was made of it, but what was made of the one kept now, by
+ * its stamp. A tailored resume says which of its lines it answers, and is shown as changed since
+ * with or without them; a letter keeps its own words.
+ */
+async function letGoOfWords(db: AppDb, id: string, stamp?: string): Promise<void> {
+  const isOld = (made: { jobId: string; posting: string }) =>
+    made.jobId === id && made.posting !== stamp;
+  await db.reads.filter(isOld).delete();
+  // No stamp is "gone", so it's still changed since if the same words come back.
+  const gone = { posting: 'gone', changes: [], on: [], planted: [] };
+  await db.tailorings.filter(isOld).modify(gone);
+  await db.letters.filter(isOld).modify({ planted: [] });
+}
+
 /** Gives what goes over the ones kept, and has each read again or let go, as it's time to. */
 export function openedStartupJobs({
   db,
@@ -65,9 +80,7 @@ export function openedStartupJobs({
     if (job === undefined) return 'gone';
     const listing = { source: STARTUP_JOBS, sourceId };
     await keep(job, listing, { readAt: now(), fetch: () => Promise.resolve(posting) });
-    // What their AI made of its old words has those in it.
-    const stamp = (await db.postings.get(id))?.stamp;
-    await db.reads.filter((read) => read.jobId === id && read.posting !== stamp).delete();
+    await letGoOfWords(db, id, (await db.postings.get(id))?.stamp);
     return 'read';
   }
 
@@ -95,8 +108,7 @@ export function openedStartupJobs({
       if ((await theirs())?.readAt !== posting?.readAt) return;
       if (posting !== undefined) {
         await db.postings.delete(id);
-        // What their AI made of it has its words.
-        await db.reads.filter(({ jobId }) => jobId === id).delete();
+        await letGoOfWords(db, id);
       } else if ((await db.startupJobs.get(sourceId)) !== undefined) {
         // Its posting never came, and what's kept of it is as fresh as the list it's on.
         return;
