@@ -128,6 +128,8 @@ export function jobsOver(start: (broke: (error: unknown) => void) => End): ReadJ
     const there = new Map<number, WeakRef<JobsThere>>();
     let failed: { error: unknown } | undefined;
     const end = start((error) => {
+      // One can break again, and another may have taken its place by then.
+      if (failed !== undefined) return;
       failed = { error };
       broke();
       for (const { fail } of waiting.values()) fail(error);
@@ -151,6 +153,17 @@ export function jobsOver(start: (broke: (error: unknown) => void) => End): ReadJ
       waiting.delete(id);
       return one;
     };
+    const sayWhich = async (id: number) => {
+      let of: number | undefined;
+      try {
+        const shown = await waiting.get(id)?.before?.();
+        of = shown instanceof JobsThere ? shown.of : undefined;
+      } catch (error) {
+        settled(id)?.fail(error);
+      }
+      // Even where that failed, as they're waiting for it there.
+      send({ is: 'before', id, of });
+    };
     end.onmessage = ({ data }: MessageEvent<SentBack>) => {
       switch (data.is) {
         case 'answer':
@@ -159,12 +172,9 @@ export function jobsOver(start: (broke: (error: unknown) => void) => End): ReadJ
         case 'failed':
           settled(data.id)?.fail(data.error);
           break;
-        case 'whichNow': {
-          const shown = waiting.get(data.id)?.before?.();
-          const of = shown instanceof JobsThere ? shown.of : undefined;
-          send({ is: 'before', id: data.id, of });
+        case 'whichNow':
+          void sayWhich(data.id);
           break;
-        }
         case 'told':
           there.get(data.of)?.deref()?.told(data.known);
           break;

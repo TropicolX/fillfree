@@ -154,6 +154,18 @@ describe('jobs in another thread', () => {
     expect(lasts).toEqual([undefined, undefined, '6 true']);
   });
 
+  it('take the place of ones it takes a while to say, and fail where that can’t be said', async () => {
+    const { reads } = apart(reading().here);
+    const first = await reads({ since: 5 });
+    const next = await reads({ since: 6, before: () => Promise.resolve(first) });
+    expect(next.read.look.feed).toBe(5);
+    const before = () => {
+      throw new Error('The page has gone.');
+    };
+    await expect(reads({ since: 7, before })).rejects.toThrow('The page has gone.');
+    expect((await next.all()).count).toBe(5);
+  });
+
   it('keep the scores for a look, and measure by the same for as long as it is', async () => {
     const { here, read } = reading();
     const fits: (FitInUse | undefined)[] = [];
@@ -243,6 +255,12 @@ describe('jobs in another thread', () => {
     expect(starts).toHaveLength(2);
     expect(next.read.look.feed).toBe(3);
     expect((await next.all()).count).toBe(5);
+
+    // One can break again, though another has taken its place.
+    starts[0]?.break(new Error('Nor any now.'));
+    await expect(jobs.all()).rejects.toThrow('No memory left.');
+    expect((await reads({ since: 4, before: () => next })).read.look.feed).toBe(3);
+    expect(starts).toHaveLength(2);
   });
 
   it('are let go of there once the page has let go of them', async () => {
