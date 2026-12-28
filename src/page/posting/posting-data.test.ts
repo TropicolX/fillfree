@@ -197,6 +197,14 @@ describe('a posting in a page’s data', () => {
       .split(' ')
       .map((code) => `${code} Kelpwick 12`),
     'Kelpwick (NSW)',
+    'Kelpwick TX (Remote)',
+    'US-TX-Kelpwick',
+    'Kelpwick-Tx-Mar',
+    ...['Kelpwick TX', 'Kelpwick NSW'].flatMap((town) => [`${town} Australia`, `${town} Canada`]),
+    ...'de El La Le St'.split(' ').map((word) => `7100 ${word} Kelpière`),
+    'Kelpwick K5P2T6',
+    'Kelpwick KP1A2BC',
+    "Kelp-d'Oise",
     "Kelp Dell'Adige",
     'Kelpuk',
   ])('writes “%s” so from capitals', (said) => {

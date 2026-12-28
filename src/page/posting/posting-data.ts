@@ -132,20 +132,21 @@ const CODE = /^\p{Lu}{1,3}(?:-[\p{Lu}\d]{1,3})?$/u;
  * world, and a postcode or the first half of one ("SW1A 1AA", "K5P 2T6", "1012 AB", "EC1").
  */
 const IN_CAPITALS =
-  /(?<![\p{L}\p{M}\p{N}'’])(?:UAE|UK|USA?|APAC|EMEA|LATAM|DACH|CABA|CDMX|PACA|[a-z]{1,2}\d[a-z\d]?(?: \d[a-z][a-z\d])?|\d{4} ?[a-z]{2})(?![\p{L}\p{M}\p{N}'’])/giu;
+  /(?<![\p{L}\p{M}\p{N}'’])(?:UAE|UK|USA?|APAC|EMEA|LATAM|DACH|CABA|CDMX|PACA|[a-z]{1,2}\d[a-z\d]?(?: ?\d[a-z][a-z\d])?|\d{4} ?(?!(?:de|el|la|le|st) )[a-z]{2})(?![\p{L}\p{M}\p{N}'’])/giu;
 /** Two letters set apart by marks at the end, as any country's regions are: "MILANO (MI)". */
 const SET_APART = /(?<=\(|\/| - )\p{L}{2}(?=\)|\/|$)/gu;
 /**
  * Where a known state's code can stand: last but for its country, before a number, or beside a mark,
  * as in "AUSTIN TX USA", "NSW 2000" and "TX - AUSTIN". Elsewhere it can be a word, as "LA" is.
  */
-const STATE = /(?<=^|[ (/-])\p{L}{2,3}(?=\)|\/|$| - | USA?$| [a-z]?\d)/giu;
+const STATE =
+  /(?<=^|[ (/-])\p{L}{2,3}(?=\)|\/|$| - | \(| (?:Australia|Canada|USA?)$| [a-z]?\d)|(?<=^USA?-)\p{L}{2}(?=-)/giu;
 /**
  * Words in the middle of a name that never are: "City of London", "Aix-en-Provence". Some end a
  * country's: "Korea, Republic of", "Iran (Islamic Republic of)".
  */
 const JOINING =
-  /(?<= )(?:(?:Am|An|And|De|Der|Of|Sur|The|Upon)(?= )|(?:Of|The)(?=\)|$)|D(?=['’]))|(?<=-)(?:Aux?|D[eu]|Des|En|L[ae]|L[eè]s|On|Sous|Sur|The|Upon)(?=-)/g;
+  /(?<= )(?:(?:Am|An|And|De|Der|Of|Sur|The|Upon)(?= )|(?:Of|The)(?=\)|$))|(?<=[ -])D(?=['’])|(?<=-)(?:Aux?|D[eu]|Des|En|L[ae]|L[eè]s|On|Sous|Sur|The|Upon)(?=-)/g;
 /** A word's start after what's joined to it: "L'Aquila", but "King's Lynn" and "Xi'an". */
 const JOINED = /(?<=(?<![\p{L}\p{M}])(?:\p{L}|Dell|Sant)['’])\p{L}/gu;
 /** A name all in capitals, as it's otherwise written: "NEW YORK" is "New York". */
