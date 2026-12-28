@@ -114,7 +114,7 @@ export const isForOthers = (page: string): boolean =>
 const PLACERS = [
   'acceler8',
   'actalent',
-  '(?:fundaci[oó]n )?adecco',
+  'adecco',
   'cathcart technology',
   'cavendish professionals',
   'codeguild',
@@ -145,6 +145,7 @@ const PLACERS = [
   'robert (?:half|walters)',
   'royal coders',
   'skillfinder',
+  'startup jobs',
   'system one',
   'teamlease',
   'techknowledgehub',
@@ -153,12 +154,20 @@ const PLACERS = [
   // The system some of them use, where nobody gave it a name
   'tracker-rms',
   'urban linker',
+  'vacatures helmond',
   'volt information',
+  'wr vacatures',
   'youngcapital',
   'zachary piper',
 ];
-/** At the start of a name, as an employer's own can end with one: "Blue Planet Group". */
-const PLACER = new RegExp(String.raw`^(?:the )?(?:${PLACERS.join('|')})(?!\p{L})`, 'iu');
+/**
+ * At the start of a name, as an employer's own can end with one: "Blue Planet Group". Some have a
+ * word before theirs in other countries: "Groupe Randstad", "Fundación Adecco".
+ */
+const PLACER = new RegExp(
+  String.raw`^(?:(?:the|groupe|grupp?o|fundaci[oó]n?) )?(?:${PLACERS.join('|')})(?!\p{L})`,
+  'iu',
+);
 
 /**
  * What an agency's own name has. "Recruitment" is enough there, where a front page can have it of
@@ -171,10 +180,8 @@ const NAMED = anyOf([
   '(?<!careers )resourcing',
   'freelance',
   'job ?board',
-  // Portuguese and Dutch for jobs, which no employer was seen to have in its name
+  // Portuguese for jobs. Not the Dutch "vacatures", which many employers call their own page.
   'empregos',
-  'vacatures',
-  'startup jobs',
   String.raw`(?<!(?:of|and|&) )manpower(?:group)?(?!\p{L})`,
   // Whose it is, without saying who
   String.raw`client of(?!\p{L})`,
