@@ -135,4 +135,18 @@ describe('checking the shelves’ files before they’re put up', () => {
     });
     expect(() => checkShelves(folder)).toThrow('The shelves don’t have all 4 jobs');
   });
+
+  it('refuses a place with another number of jobs than the index says, or that it doesn’t say', () => {
+    filesOf(many(3));
+    say(({ places = {} }) => {
+      places['NO'] = 1;
+    });
+    expect(() => checkShelves(folder)).toThrow('0 jobs are in NO, where the index says 1');
+
+    filesOf(many(3));
+    say((now) => {
+      now.places = {};
+    });
+    expect(() => checkShelves(folder)).toThrow('3 jobs are in SE, where the index says 0');
+  });
 });
