@@ -49,6 +49,14 @@ describe('a careers site', () => {
       'one with fewer of its jobs under an agency’s name than its own',
       { companies: new Map([...companies(6), ['tidewater recruitment', 4]]) },
     ],
+    [
+      'one whose company is given by an address with an agency’s word in it',
+      { companies: new Map([['<https://recruiting.northwind.example/#org>', 10]]) },
+    ],
+    [
+      'one whose company is given by a plain address like that',
+      { companies: new Map([['http://northwind.example/recruiting', 10]]) },
+    ],
   ])('is %s', (_, more) => {
     expect(careersAmong([seen('careers.northwind.example', more)])).toEqual([
       'careers.northwind.example',
