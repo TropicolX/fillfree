@@ -13,21 +13,23 @@ import own from './welcome-back.module.css';
 import styles from './welcome.module.css';
 import set from './you-are-set.module.css';
 
-/** Someone's things as a restore left them: whose, how many of each, and whether they'd an AI. */
+/** Someone's things as a restore left them: whose, and how many of each. */
 export interface Back {
   /** Their first name as they wrote it, or nothing. */
   name: string;
   restored: Restored;
-  hadAi: boolean;
+  /** Whether an AI of theirs has to be connected again. */
+  mustReconnect: boolean;
 }
 
 /**
  * What the welcome turns into once a backup is restored: "you're set" for someone who has been
  * here, with their name, what came back in the slab, each row swept in on the highlighter, and the
- * way on. A backup has no keys in it, so it says to add those again where they'd an AI.
+ * way on. A backup has no keys and no sign-ins in it, so it says to connect their AI again where it
+ * had one.
  */
 export function WelcomeBack({
-  back: { name, restored, hadAi },
+  back: { name, restored, mustReconnect },
   onDashboard,
 }: {
   back: Back;
@@ -70,9 +72,9 @@ export function WelcomeBack({
                 open the dashboard
               </Button>
             </div>
-            {hadAi && (
-              <span className={styles['note']}>
-                keys aren’t in a backup. add your ai’s again in settings.
+            {mustReconnect && (
+              <span className={`${styles['note'] ?? ''} ${own['note'] ?? ''}`}>
+                keys and sign-ins aren’t in a backup. connect your ai again in settings.
               </span>
             )}
           </div>

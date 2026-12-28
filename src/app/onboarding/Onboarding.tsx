@@ -37,6 +37,7 @@ import { PracticeStep } from './PracticeStep';
 import type { WhyDraft, WhyRequest } from './why-draft';
 import type { Restored } from './restore';
 import { type Back, WelcomeBack } from './WelcomeBack';
+import { hasToReconnect } from './welcome-back-words';
 import { firstNameOf, type SetRecord, YouAreSet } from './YouAreSet';
 import type { BankRepository } from '../../bank/repository';
 import { PROVIDER_KINDS } from '../../ai/providers';
@@ -548,12 +549,12 @@ export function Onboarding({
           // Whose they are is a nicety: what came back is said without it.
           const [profile, connected] = await Promise.all([
             profileInUse({ settings, profiles }).catch(() => undefined),
-            connections.default().catch(() => undefined),
+            connections.list().catch(() => []),
           ]);
           setBack({
             name: firstNameOf(profile?.contact.fullName ?? ''),
             restored,
-            hadAi: connected !== undefined,
+            mustReconnect: hasToReconnect(connected),
           });
         }}
         setup={

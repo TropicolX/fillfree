@@ -14,6 +14,15 @@ const open = async (page: Page, extensionId: string) => {
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
 };
 
+/** An AI connected with a key, as a backup has it: without the key. */
+const GEMINI = {
+  id: 'gemini',
+  kind: 'gemini',
+  model: 'gemini-made-up',
+  capabilities: { strong: true, structured: true, streaming: true, contextTokens: 32_000 },
+};
+const RECONNECT = 'keys and sign-ins aren’t in a backup. connect your ai again in settings.';
+
 /** What the FileTrigger hands the browser's file picker. */
 const backupInput = (page: Page) => page.locator('input[type="file"]');
 
@@ -178,13 +187,20 @@ test("restores a backup and welcomes them back, or says why a file isn't one", a
         version: 1,
         schemaVersion: CURRENT_SCHEMA_VERSION,
         exportedAt: '2026-11-28T10:00:00.000Z',
-        tables: { settings: [{ key: 'theme', value: 'dark' }] },
+        tables: {
+          settings: [
+            { key: 'theme', value: 'dark' },
+            { key: 'aiConnections', value: [GEMINI] },
+          ],
+        },
       }),
     ),
   });
   // It says it's back, with nothing counted that the backup hadn't, then goes on to the dashboard.
   await expect(page.getByRole('heading', { level: 1, name: 'welcome back.' })).toBeFocused();
   await expect(page.getByRole('region', { name: 'Your backup' })).toHaveCount(0);
+  // The backup's AI had a key, which it hasn't.
+  await expect(page.getByText(RECONNECT)).toBeVisible();
   await page.getByRole('button', { name: 'open the dashboard' }).click();
   await expect(page).toHaveURL(`chrome-extension://${extensionId}/dashboard.html`);
   // What the backup held is what the dashboard now shows.
@@ -209,6 +225,7 @@ test('a backup with things in it is welcomed back by name, with how many of each
   await expect(
     page.getByText('your backup is restored, Alex. pick up where you left off.'),
   ).toBeVisible();
+  await expect(page.getByText(RECONNECT)).toHaveCount(0);
   // Only what came: no row for applications or jobs there are none of.
   const came = page.getByRole('region', { name: 'Your backup' });
   await expect(came.getByRole('term')).toHaveText(['Documents']);
