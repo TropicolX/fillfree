@@ -61,7 +61,8 @@ const factsOf = (filed: FiledJob): Said => {
   };
 };
 
-function listed(filed: FiledJob): OnBoard {
+/** A job in the board's files as the page lists it. */
+export function listedFrom(filed: FiledJob): OnBoard {
   const { employer, job, title, places, postedAt = 0, workplace, pay, foundAt } = filed;
   const source = sourceOf(employer, job);
   const key = listedKey(source);
@@ -150,7 +151,7 @@ export function listedOnBoard(
       const again = from.has(id);
       from.set(id, () => asks(filed.at));
       if (again) return [];
-      if (!mine.has(key)) return [listed(filed)];
+      if (!mine.has(key)) return [listedFrom(filed)];
       said.set(key, factsOf(filed));
       return [];
     });

@@ -162,9 +162,8 @@ export const yearly = ({ min, max, per }: Pay): number => (max ?? min ?? 0) * IN
 const NOT_A_GRADUATE: ReadonlySet<Level> = new Set(['intern', 'senior', 'lead', 'director']);
 
 /** A job's level. One on the New Grad list is a new graduate's, whatever else its title says. */
-function levelIn(job: ListedJob): Level {
-  const level = levelOf(job.title, job.said?.years);
-  const isOnTheList = [job, ...job.alsoOn].some(({ source }) => source === 'new-grad');
+export function levelIn(title: string, years: number | undefined, isOnTheList: boolean): Level {
+  const level = levelOf(title, years);
   return isOnTheList && !NOT_A_GRADUATE.has(level) ? 'graduate' : level;
 }
 
@@ -199,7 +198,11 @@ function readOf(job: ListedJob): Read {
     place: wordsOf(job.place),
     working,
     remote: working === 'remote' || job.said?.remote === true,
-    level: levelIn(job),
+    level: levelIn(
+      job.title,
+      job.said?.years,
+      [job, ...job.alsoOn].some(({ source }) => source === 'new-grad'),
+    ),
   };
   read.set(job, made);
   return made;
@@ -233,46 +236,58 @@ function isThere(job: ListedJob, known: Read, { countries, parts, words, remote 
   );
 }
 
-/**
- * What a search finds, as of a moment for "Posted": its words read once, as it's asked of every
- * job.
- */
-export function finder(
+/** The words a search looks for in a title and its company. */
+export const roleWords = ({ role = '' }: JobSearch): string[] => wordsOf(role);
+
+type Check = (job: ListedJob) => boolean;
+/** What a search asks of a job, each by what it reads of one: only those it asks for. */
+export type Checks = Partial<
+  Record<'role' | 'place' | 'level' | 'moving' | 'languages' | 'pay' | 'foundOn' | 'posted', Check>
+>;
+
+/** What a search asks, its words read once, as of a moment for "Posted". */
+export function checksOf(
   search: JobSearch,
   now: number,
   languagesOf: LanguagesOf = ONLY_THE_BOARD,
-): (job: ListedJob) => boolean {
-  const role = wordsOf(search.role ?? '');
+): Checks {
+  const checks: Checks = {};
+  const { work, from, levels, moving, languages, pay, foundOn, posted } = search;
+  const role = roleWords(search);
+  if (role.length > 0) checks.role = (job) => starts(role, readOf(job).role);
+
   const places = placesAsked(search.where ?? '');
-  const since =
-    search.posted === undefined ? undefined : now - POSTED[search.posted] * 24 * 60 * 60 * 1000;
-  const { work, from, levels, moving, languages, pay, foundOn } = search;
-  const paid = search.showsPay === true || pay !== undefined;
-  return (job) => {
-    const known = readOf(job);
-    if (!starts(role, known.role)) return false;
-    if (places.length > 0 && !places.some((place) => isThere(job, known, place))) return false;
-    if (work === 'remote' && !known.remote) return false;
-    if (work !== undefined && work !== 'remote' && known.working !== work) return false;
-    if (from !== undefined && !isOpenTo(job, from)) return false;
-    if (levels?.includes(known.level) === false) return false;
-    if (moving !== undefined && !MOVES[moving](job.said)) return false;
-    if (languages !== undefined && !asksOnlyFor(languagesOf(job), languages)) return false;
-    if (paid && job.pay === undefined) return false;
-    if (
-      pay !== undefined &&
-      (job.pay?.currency !== pay.currency || yearly(job.pay) < pay.atLeast)
-    ) {
-      return false;
-    }
-    if (
-      foundOn !== undefined &&
-      ![job, ...job.alsoOn].some((listed) => listedName(listed) === foundOn)
-    ) {
-      return false;
-    }
-    return since === undefined || (job.postedAt !== undefined && job.postedAt >= since);
-  };
+  if (places.length > 0 || work !== undefined || from !== undefined) {
+    checks.place = (job) => {
+      const known = readOf(job);
+      if (places.length > 0 && !places.some((place) => isThere(job, known, place))) return false;
+      if (work === 'remote' && !known.remote) return false;
+      if (work !== undefined && work !== 'remote' && known.working !== work) return false;
+      return from === undefined || isOpenTo(job, from);
+    };
+  }
+  if (levels !== undefined) checks.level = (job) => levels.includes(readOf(job).level);
+  if (moving !== undefined) checks.moving = ({ said }) => MOVES[moving](said);
+  if (languages !== undefined) {
+    checks.languages = (job) => asksOnlyFor(languagesOf(job), languages);
+  }
+  if (pay !== undefined) {
+    checks.pay = (job) => job.pay?.currency === pay.currency && yearly(job.pay) >= pay.atLeast;
+  } else if (search.showsPay === true) checks.pay = (job) => job.pay !== undefined;
+  if (foundOn !== undefined) {
+    checks.foundOn = (job) => [job, ...job.alsoOn].some((listed) => listedName(listed) === foundOn);
+  }
+  if (posted !== undefined) {
+    const since = now - POSTED[posted] * 24 * 60 * 60 * 1000;
+    checks.posted = ({ postedAt }) => postedAt !== undefined && postedAt >= since;
+  }
+  return checks;
+}
+
+/** What a search finds, as of a moment for "Posted". */
+export function finder(search: JobSearch, now: number, languagesOf?: LanguagesOf): Check {
+  const checks = Object.values(checksOf(search, now, languagesOf));
+  return (job) => checks.every((isRight) => isRight(job));
 }
 
 /** Whether a job is one the search finds, as of a moment for "Posted". */
