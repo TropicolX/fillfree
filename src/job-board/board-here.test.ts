@@ -6,7 +6,7 @@ import { scorer } from '../jobs/fit/score';
 import { type LogLevel, setLogSink } from '../lib/logger';
 import { Profile } from '../profiles/profile';
 import { AppDb } from '../storage/db';
-import { boardHere, comingTo, fitsHere, jobsThere, newSince } from './board-here';
+import { boardHere, comingTo, fitAt, fitsHere, jobsThere, newSince } from './board-here';
 import type { BoardEmployer, BoardJob, EmployerJobs } from './job';
 import { packFile, type Part, SHELF_INDEX, type Shelf, tableFile } from './shelf-index';
 import { STARTUP_JOBS_CHANGED } from './startup-jobs';
@@ -118,6 +118,7 @@ describe('the job board kept in the browser', () => {
     const here = await boardHere(db);
     expect(namesIn(here)).toEqual([...ALL, ...STARTUPS]);
     expect([...here.from]).toEqual([0, 0, 1, 2, 3, 3]);
+    expect([...here.within]).toEqual([0, 2, 1, 0, 0, 1]);
     expect(here).toMatchObject({ at: { files: 7, startupJobs: 9 }, isWhole: true });
     const look = { feed: 0, files: 0, startupJobs: 0 };
     expect(here.lists({ kept: [], same: new Set(), look }).all().count).toBe(6);
@@ -309,6 +310,32 @@ describe('the fits of the jobs kept in the browser', () => {
     const wanted = tableFits(openTable(tableOf(held)), scoring, earned);
     expect(new Set(wanted).size).toBeGreaterThan(2);
     expect(await fitsHere(db, here, against)).toEqual({ fits: wanted, isWhole: true });
+  });
+
+  it('are those of each job by itself, which says what fits as well', async () => {
+    await keepSome();
+    const here = await boardHere(db);
+    const skills = ['Tide', 'Salt', 'Quay3'].map((name) => ({ id: name, name }));
+    const skilled = Profile.parse({ ...profile, skills });
+    for (const theirs of [against, { ...against, profile: skilled }]) {
+      const whole = [...((await fitsHere(db, here, theirs))?.fits ?? [])];
+      const each = await Promise.all(whole.map((_, at) => fitAt(db, here, theirs, at)));
+      expect(each.map((fit) => (fit?.score ?? -1) + 1)).toEqual(whole);
+      const terms = each.map((fit) =>
+        fit?.fits.flatMap((point) => (point.kind === 'terms' ? point.terms : [])),
+      );
+      expect(terms).toEqual(
+        theirs === against
+          ? whole.map(() => [])
+          : [['Tide'], ['Tide', 'Quay3'], [], ['Tide'], ['Tide'], ['Tide', 'Salt']],
+      );
+    }
+    expect(await fitAt(db, here, against, 6)).toBeUndefined();
+    const empty = { ...against, profile: { ...profile, headline: '', summary: '' } };
+    expect(await fitAt(db, here, empty, 0)).toBeUndefined();
+    await db.shelves.delete(packFile('SE-a', packOf('kelp', PACKS)));
+    expect(await fitAt(db, here, against, 0)).toBeUndefined();
+    expect(await fitAt(db, here, against, 2)).toBeDefined();
   });
 
   it('aren’t known for a part whose words haven’t all come', async () => {

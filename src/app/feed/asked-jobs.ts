@@ -13,7 +13,7 @@ import {
 import { isOnBoard, type ListedJob } from '../../job-board/listed';
 import { type BoardTable, openTable, tableOf } from '../../job-board/table';
 import { type Has, keptBeside, placesOf } from '../../job-board/table-kept';
-import type { FitPoint } from '../../jobs/fit/fit';
+import type { FitPoint, JobFit } from '../../jobs/fit/fit';
 import type { Job } from '../../jobs/job';
 import { readAhead, type JobSearch } from '../../jobs/search';
 import type { FitScores } from './fit-scores';
@@ -38,6 +38,11 @@ export interface AskedPage extends PageOf {
   why?: readonly FitPoint[];
 }
 
+/** A job by its address, and its fit as the board has it, where it's there. */
+export interface AskedJob extends RowOf {
+  fit?: JobFit;
+}
+
 /** The jobs as they were read at one moment, which stay the same but for what's found out of them. */
 export interface AskedJobs {
   read: ReadOf;
@@ -49,7 +54,7 @@ export interface AskedJobs {
   /** How many jobs each search finds that came since they last looked. */
   freshFor: (searches: readonly JobSearch[]) => Promise<number[]>;
   /** The job at an address, listed or not. */
-  jobAt: (address: string) => Promise<RowOf | undefined>;
+  jobAt: (address: string) => Promise<AskedJob | undefined>;
   /** The newest few of the other jobs at a job's company, and how many there are. */
   atCompanyOf: (
     job: Pick<Job, 'id' | 'company'>,
@@ -72,6 +77,8 @@ export interface TableHere extends Has {
   lists: (of: ListOf) => JobList;
   /** The fit of each of its jobs, where there's a profile to measure against. */
   fits?: Pick<ListFits, 'table' | 'lacks'> | undefined;
+  /** The fit of one of them, by its place in the table, with what fits and what doesn't. */
+  fitAt?: ((at: number) => Promise<JobFit | undefined>) | undefined;
 }
 
 const NO_JOBS = openTable(tableOf([]));
@@ -97,6 +104,8 @@ export class JobsHere implements AskedJobs {
   private list;
   /** The ones the list is of. */
   private inList: ListedJob[] = [];
+  /** Where in the table each of the kept ones it has is, by their ids. */
+  private places: ReadonlyMap<string, number> = new Map();
   private isWorkedOut = false;
   /** Those that have their place best fit first while others' fits come in: none where none has yet. */
   private inOrder: Set<string> | undefined;
@@ -132,6 +141,7 @@ export class JobsHere implements AskedJobs {
     if (this.isWorkedOut) this.inOrder = new Set(this.jobs.map(({ id }) => id));
     const { table, there, fits = NO_FITS } = over;
     const beside = keptBeside(table, this.jobs, over);
+    this.places = beside.places;
     /** What its own posting says, else what the board does. */
     const readOf = (id: string): KeptRead | undefined => {
       const read = scores?.readOf(id);
@@ -192,12 +202,23 @@ export class JobsHere implements AskedJobs {
 
   all = () => Promise.resolve(this.list.all());
 
-  page(asked: Omit<PageAsked, 'now'>): Promise<AskedPage> {
+  async page(asked: Omit<PageAsked, 'now'>): Promise<AskedPage> {
     const { readAt, scores } = this.at;
     const page = this.list.page({ ...asked, now: readAt });
-    const why = page.best === undefined ? undefined : scores?.readOf(page.best)?.why;
     if (scores !== undefined) this.askFirst(page.rows ?? [], scores);
-    return Promise.resolve({ ...page, ...(why && { why }) });
+    if (page.best === undefined) return page;
+    const best = this.list.jobAt(page.best)?.job;
+    // What its own posting says, else what the board does.
+    const why = scores?.readOf(page.best)?.why ?? (await this.fitOnBoard(best))?.fits;
+    return { ...page, ...(why && { why }) };
+  }
+
+  /** A job's fit as the board has it, where it's there. */
+  private async fitOnBoard(job: ListedJob | undefined): Promise<JobFit | undefined> {
+    const { table, fitAt } = this.at.over ?? NO_TABLE;
+    if (job === undefined || fitAt === undefined) return undefined;
+    const at = this.places.get(job.id) ?? placesOf(table, job.listed).values().next().value;
+    return at === undefined ? undefined : fitAt(at);
   }
 
   /** Has the fits of a page's rows that aren't known yet worked out before the others. */
@@ -213,8 +234,10 @@ export class JobsHere implements AskedJobs {
     return Promise.resolve(searches.map((each) => this.list.freshFor(each, this.at.readAt)));
   }
 
-  jobAt(address: string) {
-    return Promise.resolve(this.list.jobAt(address));
+  async jobAt(address: string): Promise<AskedJob | undefined> {
+    const row = this.list.jobAt(address);
+    const fit = await this.fitOnBoard(row?.job);
+    return row && { ...row, ...(fit && { fit }) };
   }
 
   atCompanyOf(job: Pick<Job, 'id' | 'company'>, few: number) {

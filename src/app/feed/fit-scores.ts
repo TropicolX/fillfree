@@ -1,7 +1,7 @@
 import type { BankRepository } from '../../bank/repository';
 import type { ProfilesRepository } from '../../profiles/profiles-repository';
 import { isOnBoard } from '../../job-board/listed';
-import { languagesOf } from '../../jobs/fit/against';
+import { type FitAgainst, languagesOf } from '../../jobs/fit/against';
 import { asksOf, type PostingAsks } from '../../jobs/fit/asks';
 import { fitter, STRONG_FIT, type FitPoint, type JobFit } from '../../jobs/fit/fit';
 import type { Job } from '../../jobs/job';
@@ -19,6 +19,8 @@ export interface FitInUse {
   named?: string | undefined;
   /** The languages the profile says they could work in. */
   speaks?: readonly string[];
+  /** What it's measured against, for a whole table of jobs at once: the same while `of` is. */
+  against?: FitAgainst;
 }
 
 /** Each job's posting as kept, by the jobs' ids, in their order: none where it has none. */
@@ -37,7 +39,9 @@ type FitStores = Pick<AnswerSources, 'settings'> & {
  * right (`BoardFits`).
  */
 export function fitKeeper(stores: FitStores): (now: Date) => Promise<FitInUse | undefined> {
-  let last: { from: string; of: FitOf | undefined; speaks: readonly string[] } | undefined;
+  let last:
+    | { from: string; of: FitOf | undefined; speaks: readonly string[]; against: FitAgainst }
+    | undefined;
   return async (now) => {
     const profile = await profileInUse(stores);
     if (profile === undefined) return undefined;
@@ -51,11 +55,11 @@ export function fitKeeper(stores: FitStores): (now: Date) => Promise<FitInUse | 
     const from = JSON.stringify([profile, wants, now.toDateString()]);
     if (last?.from !== from) {
       const said = wants !== undefined && wants !== '';
-      const speaks = [...languagesOf(profile)];
-      last = { from, of: fitter({ profile, ...(said && { wants }), now }), speaks };
+      const against = { profile, ...(said && { wants }), now };
+      last = { from, of: fitter(against), speaks: [...languagesOf(profile)], against };
     }
-    const { of, speaks } = last;
-    return of && { of, ...(kept > 1 && { named: profile.name }), speaks };
+    const { of, speaks, against } = last;
+    return of && { of, ...(kept > 1 && { named: profile.name }), speaks, against };
   };
 }
 

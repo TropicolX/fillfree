@@ -1,7 +1,7 @@
 import type { Job } from '../../jobs/job';
 import { logger } from '../../lib/logger';
 import { type AskedJobs, JobsHere } from './asked-jobs';
-import { type FitInUse, FitScores, type PostingsOf } from './fit-scores';
+import { type BoardFits, type FitInUse, FitScores, type PostingsOf } from './fit-scores';
 import { type BoardRead, feedAlone } from './job-board';
 
 /*
@@ -25,6 +25,16 @@ export interface ReadAs {
 
 export type ReadJobs = (as: ReadAs) => Promise<AskedJobs>;
 
+/** The scores by each fit, so the ones worked out in a look are kept for the rest of it. */
+export function scoresBy(postings: PostingsOf, board?: BoardFits): (fit: FitInUse) => FitScores {
+  const worked = new WeakMap<FitInUse, FitScores>();
+  return (fit) => {
+    const scores = worked.get(fit) ?? new FitScores(fit.of, postings, board);
+    worked.set(fit, scores);
+    return scores;
+  };
+}
+
 export function jobsReader({
   jobs,
   board,
@@ -36,13 +46,7 @@ export function jobsReader({
   /** Each job's posting as kept, for its fit. */
   postings: PostingsOf;
 }): ReadJobs {
-  /** The scores by each fit, so the ones worked out in a look are kept for the rest of it. */
-  const worked = new WeakMap<FitInUse, FitScores>();
-  const scoresBy = (fit: FitInUse): FitScores => {
-    const scores = worked.get(fit) ?? new FitScores(fit.of, postings, board);
-    worked.set(fit, scores);
-    return scores;
-  };
+  const scoresOf = scoresBy(postings, board);
   return async ({ since, fit, before }) => {
     const kept = await jobs();
     // The feed's are still listed where the board's can't be read.
@@ -57,7 +61,7 @@ export function jobsReader({
       {
         look: last?.read.look ?? { feed: since, ...every.seenAt },
         readAt: Date.now(),
-        scores: fit && scoresBy(fit),
+        scores: fit && scoresOf(fit),
         board,
       },
       last,

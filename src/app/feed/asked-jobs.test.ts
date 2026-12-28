@@ -391,6 +391,43 @@ describe('the jobs read into the page', () => {
       expect((await here.jobAt('kept 3'))?.job.said?.countries).toEqual(['SE']);
     });
 
+    it('say why the best of them fits, and what does of one by its address', async () => {
+      const { scores } = fitting();
+      const fitOf = (at: number) => ({
+        ...{ score: [95, 0, 55, 40][at] ?? 0, gaps: [], words: [] },
+        fits: [{ kind: 'terms' as const, terms: [`place ${String(at)}`] }],
+      });
+      const fitAt = vi.fn((at: number) => Promise.resolve(fitOf(at)));
+      const seen = { ...over, fitAt, there: Uint8Array.of(1, 1, 1, 0) };
+      const here = new JobsHere(every([]), { ...READ, scores, over: seen });
+      const whyIn = async (its: JobsHere, sent: string[] = []) => {
+        const { best, why } = await its.page(asked({ order: 'fit', sent: new Set(sent) }));
+        return [best, why];
+      };
+      expect(await whyIn(here)).toEqual([on(1), fitOf(0).fits]);
+      expect(await whyIn(here, [on(1)])).toEqual([undefined, undefined]);
+      expect((await here.jobAt(on(3)))?.fit).toEqual(fitOf(2));
+      expect(await here.jobAt(on(9))).toBeUndefined();
+      expect(fitAt.mock.calls).toEqual([[0], [2]]);
+
+      // What its own posting says comes first, and one on none of the board has nothing there. One
+      // that's there twice goes by the listing in the countries chosen.
+      const [also] = [{ ...named(1), listing: 'https://example.com/1' }];
+      const mine = [job(8, named(1)), job(5), job(6, { ...named(4), id: 'both', alsoOn: [also] })];
+      const kept = new JobsHere(every(mine.slice(0, 2)), { ...READ, scores, over: seen });
+      await kept.workOut(WANTED);
+      expect(await whyIn(kept)).toEqual(['j8', [{ kind: 'terms', terms: ['80'] }]]);
+      expect((await kept.jobAt('j8'))?.fit).toEqual(fitOf(0));
+      expect((await kept.jobAt('j5'))?.fit).toBeUndefined();
+      for (const [there, at] of [
+        [Uint8Array.of(1, 0, 0, 0), 0],
+        [Uint8Array.of(0, 0, 0, 1), 3],
+      ] as const) {
+        const both = new JobsHere(every(mine.slice(2)), { ...READ, over: { ...seen, there } });
+        expect((await both.jobAt('both'))?.fit).toEqual(fitOf(at));
+      }
+    });
+
     it('go by the table where none are kept, with nothing to wait for', async () => {
       const { scores } = fitting();
       const here = new JobsHere(every([]), { ...READ, scores, over });
