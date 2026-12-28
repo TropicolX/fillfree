@@ -53,6 +53,11 @@ describe('the places in a sentence', () => {
   it('are its towns, by the listed jobs’ places', () => {
     expect(where('purser in Kiel')).toEqual(['Kiel', 'purser']);
     expect(where('Kiel purser')).toEqual(['Kiel', 'purser']);
+    expect(where('pursers in the Kiel area')).toEqual(['Kiel', 'pursers the']);
+    expect(where('Kiel region, remote')).toEqual(['Kiel', '']);
+    expect(where('Kiel area manager')).toEqual(['Kiel', 'area manager']);
+    expect(where('Kiel, area')).toEqual(['Kiel', 'area']);
+    expect(where('area')).toEqual([undefined, 'area']);
     expect(where('Kiel-based purser')).toEqual(['Kiel', 'purser']);
     expect(where('UK-Based or Port Inkwell-based')).toEqual(['UK or Port Inkwell', '']);
     expect(where('land-based purser')).toEqual([undefined, 'land-based purser']);
@@ -103,6 +108,7 @@ describe('the places in a sentence', () => {
     expect(where('pilot, Kiel, harbour')).toEqual(['Kiel', 'pilot harbour']);
     expect(where('in Kiel for harbour')).toEqual(['Kiel', 'for harbour']);
     expect(where('in Kiel harbour pilot')).toEqual(['Kiel', 'harbour pilot']);
+    expect(where('in\nharbour pilot')).toEqual([undefined, 'harbour pilot']);
     expect(where('in Kiel harb')).toEqual(['Kiel', 'harb']);
     expect(where('Kiel or Leeds, harbour')).toEqual(['Kiel or Leeds', 'harbour']);
     expect(where('in pilot harbour')).toEqual([undefined, 'pilot harbour']);
@@ -165,7 +171,7 @@ describe('the places in a sentence', () => {
       expect(where(sentence)[0], sentence).toBe(places);
     }
     expect(where('\nOR\ncook')).toEqual([undefined, 'OR cook']);
-    expect(where('Kiel\nOR\ncook')).toEqual(['Kiel', 'cook']);
+    expect(where('Kiel\nOR\ncook')).toEqual(['Kiel', 'OR cook']);
     expect(where('\n, OR\ncook')).toEqual([undefined, 'OR cook']);
     expect(where('cook, OR, purser')).toEqual([undefined, 'cook OR purser']);
   });
@@ -207,6 +213,8 @@ describe('the places in a sentence', () => {
     expect(where('Leeds, Kiel and Bergen')).toEqual(['Leeds or Kiel or Bergen', '']);
     expect(where('leeds/kiel')).toEqual(['Leeds or Kiel', '']);
     expect(where('Leeds & Kiel')).toEqual(['Leeds or Kiel', '']);
+    expect(where('pursers in and around Leeds')).toEqual(['Leeds', 'pursers']);
+    expect(where('pursers in or near Leeds')).toEqual(['Leeds', 'pursers']);
     expect(where('UK, Germany')).toEqual(['UK or Germany', '']);
     expect(where('Leeds or UK')).toEqual(['Leeds or UK', '']);
     expect(where('jobs in Kiel for pursers in Leeds')).toEqual([
@@ -292,7 +300,12 @@ describe('the places in a sentence', () => {
       words: ['not', 'Norway'],
     });
     expect(read('not remote, UK')).toMatchObject({ where: 'UK', words: ['not', 'remote'] });
-    for (const out of ['I don’t want', 'don’t want to work', 'not a', 'not fully', 'no']) {
+    for (const out of [
+      ...['I don’t want', 'don’t want to work', 'not a', 'not fully', 'no', 'not looking for'],
+      ...['not searching for', 'not interested in', 'not open to', 'don’t need', 'don’t show me'],
+      ...['cannot work', 'dont want', 'doesnt want', 'didnt want', 'cant work', 'wont work'],
+      ...['isnt', 'arent', 'havent', 'wouldnt want', 'shouldnt be'],
+    ]) {
       expect(read(`${out} remote, UK`), out).toMatchObject({ where: 'UK', isRemote: false });
     }
     // Nor is what's ruled out a word that's already read.
@@ -322,6 +335,7 @@ describe('the places in a sentence', () => {
     for (const here of [
       ...['I’m in', "I'm in", 'Im in', 'I am in', 'i live in', 'I’m currently in', 'I’m now in'],
       ...['I’m based in', 'I am currently living in', 'I’m located near', 'I’m\nin'],
+      ...['I’m from', 'I am originally from'],
     ]) {
       expect(where(`${here} Leeds, UK, purser in Kiel`)[0], here).toBe('Kiel');
       expect(where(`purser in Kiel, ${here} Leeds, UK`)[0], here).toBe('Kiel');
@@ -338,11 +352,55 @@ describe('the places in a sentence', () => {
       words: ['I’m'],
     });
     expect(where('I’m in love, Leeds or Kiel')[0]).toBe('Leeds or Kiel');
+    expect(read('I’m in Norway, UK remote')).toMatchObject({ where: 'UK', from: 'NO' });
+    expect(read('I’m in Norway, remote UK')).toMatchObject({ where: 'UK', from: 'NO' });
+  });
+
+  it('isn’t where they are as a town no listed job is in, before its country', () => {
+    expect(where('I’m in Pellmoor, Norway, pursers in the UK')).toEqual(['UK', 'I’m pursers']);
+    expect(where('I’m from Upper Pellmoor, Norway to Leeds')[0]).toBe('Leeds');
+    expect(where('from Pellmoor, Norway to Leeds')).toEqual(['Leeds', 'to']);
+    expect(read('I live in Pellmoor, Norway, remote')).toMatchObject({ from: 'NO' });
+    expect(where('I’m in Pellmoor, Norway')).toEqual(['Norway', 'I’m']);
+    // Its words stay where that's where they look.
+    expect(where('pursers from Pellmoor, Norway')).toEqual(['Norway', 'pursers Pellmoor']);
+    expect(where('not in Pellmoor, Norway')).toEqual([undefined, 'not Pellmoor Norway']);
+    // A name has a capital and small letters, and a comma after it.
+    expect(where('I’m in IT, Norway or UK')[0]).toBe('Norway or UK');
+    expect(where('I’m in shipping, Norway or UK')[0]).toBe('Norway or UK');
+    expect(where('I’m in Pellmoor Norway or UK')[0]).toBe('Norway or UK');
+    expect(where('I’m in Pellmoor, Leeds or Kiel')[0]).toBe('Leeds or Kiel');
+  });
+
+  it('isn’t where they do their job, if they look in another', () => {
+    for (const sentence of [
+      'I’m a purser in Leeds, looking for work in Kiel',
+      'I am an old cook in Leeds, UK looking for Kiel jobs',
+      "I'm a\npurser based in Leeds and want jobs in Kiel",
+      'I’m a\nin Leeds, find me work in Kiel',
+      'ahoy, I’m a network purser in Leeds and want a job in Kiel',
+      'I’m a purser in Pellmoor, Norway looking for work in Kiel',
+      'Im a purser from Leeds or the UK, find me work in Kiel',
+    ]) {
+      expect(where(sentence)[0], sentence).toBe('Kiel');
+    }
+    expect(read('I’m a purser in Norway looking for remote work')).toMatchObject({ from: 'NO' });
+    // With only a comma or an "or" between them, they're both where they look.
+    expect(where('I’m a purser in Leeds or Kiel')[0]).toBe('Leeds or Kiel');
+    expect(where('I’m a purser in Leeds, Kiel')[0]).toBe('Leeds or Kiel');
+    expect(where('I’m a purser in Leeds')[0]).toBe('Leeds');
+    // Nor is it where the jobs are.
+    for (const job of ['job', 'jobs', 'role', 'roles', 'work', 'looking', 'interested', 'want']) {
+      const sentence = `I’m a purser, a ${job} in Leeds with a ship in Kiel`;
+      expect(where(sentence.replace(',', ''))[0], job).toBe('Leeds or Kiel');
+    }
+    expect(where('I’m a purser after ships in Leeds with crews in Kiel')[0]).toBe('Leeds or Kiel');
+    expect(where('I’m a purser, ships in Leeds with crews in Kiel')[0]).toBe('Leeds or Kiel');
+    expect(where('ahoy, I’m purser in Leeds with crews in Kiel')[0]).toBe('Leeds or Kiel');
     expect(read('I’m in Norway, remote in Germany')).toMatchObject({ where: 'Germany' });
     expect(read('I’m in Norway, Kiel or remote')).toMatchObject({ where: 'Kiel or remote' });
-    // Said of nobody, it's where the jobs are. So is one it's not in, or that an "or" joins.
+    // Said of nobody, it's where the jobs are.
     expect(where('pursers based in Leeds or in Kiel')[0]).toBe('Leeds or Kiel');
-    expect(where('I’m a purser in Leeds or Kiel')[0]).toBe('Leeds or Kiel');
     expect(where('I’m in Norway, UK')[0]).toBe('UK');
     expect(where('I’m in Leeds or UK')[0]).toBe('UK');
     expect(where('Kim in Leeds or Kiel')[0]).toBe('Leeds or Kiel');

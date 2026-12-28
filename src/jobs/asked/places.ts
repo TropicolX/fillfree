@@ -4,6 +4,8 @@ import {
   type Around,
   BEFORE_ONE,
   BREAK,
+  countryAfterTown,
+  isEdge,
   isStateAt,
   JOINS,
   type Place,
@@ -40,11 +42,11 @@ const tokensOf = (sentence: string): string[] =>
 
 /** What rules out the place after it. "But" does so only after "anywhere". */
 const OUT =
-  /^(?:no|not|non|never|without|outside|except|excepting|excluding|excl|besides|beyond|avoid|avoiding|minus|than|apart|aside|\p{L}+n['’]t)$/iu;
+  /^(?:no|not|non|never|without|outside|except|excepting|excluding|excl|besides|beyond|avoid|avoiding|minus|than|apart|aside|cannot|\p{L}+n['’]t|(?:do|does|did|ca|wo|is|are|have|would|should)nt)$/iu;
 const ANYWHERE = /^(?:any|some|every)where$/i;
 /** Words between what rules a place out and the place: "not in the UK", "don't want to work in the US". */
 const STILL_OUT =
-  /^(?:the|an?|any|from|for|of|to|at|be|is|are|based|located|live|living|work|working|want|fully|jobs?|roles?)$/i;
+  /^(?:the|an?|any|from|for|of|to|at|be|is|are|based|located|live|living|work|working|want|need|show|me|looking|searching|interested|open|fully|jobs?|roles?)$/i;
 
 /**
  * What each kind of place can be in: a town in a state or a country, and a state in a country. A
@@ -75,10 +77,17 @@ type Joined = Place &
     isFrom: boolean;
     /** Whether it's where they are, or are leaving: "I live in Norway", "from Norway to Leeds". */
     isHere: boolean;
+    /** Whether that's so if another place is named: "I'm a cook in Leeds, looking for one in Kiel". */
+    isMaybeHere: boolean;
+    /** The words of a town before it that no listed job is in. */
+    town: readonly string[];
   };
 
-/** The words before "in" where it's where they are. */
-const HERE = /(?:^| )i(?:['’]?m| am| live)(?: (?:currently|now|based|living|located))*$/i;
+/** The words before "in" or "from" where it's where they are, and where it could be. */
+const HERE =
+  /(?:^| )i(?:['’]?m| am| live)(?: (?:currently|now|originally|based|living|located))*$/i;
+const MAYBE_HERE =
+  /(?:^| )i(?:['’]?m| am) an?(?: (?!.*(?<!\p{L})(?:jobs?|roles?|work|looking|interested|want|after)(?!\p{L}))[^,]+)?$/iu;
 
 /**
  * The places as "Where" reads them: one with what it's in, "Leeds, UK", and an "or" between any
@@ -107,7 +116,7 @@ function asked(found: readonly Joined[], towns: Towns): Omit<Placed, 'words'> {
     kind === 'region' ? undefined : placeNamed(name)?.countries[0];
   const home = found.find((place, at) => {
     const next = found[at + 1];
-    const isOfSeveral = next?.isBeside === true && next.kind !== 'remote';
+    const isOfSeveral = next?.isBeside === true && next.kind !== 'remote' && !place.isHere;
     return place.isFrom && !isOfSeveral && countryOf(place) !== undefined;
   });
   const from = home && countryOf(home);
@@ -130,14 +139,12 @@ function asked(found: readonly Joined[], towns: Towns): Omit<Placed, 'words'> {
   };
 }
 
-/** Whether a place after the word there is where they are: "I'm currently in Norway". */
-const isHereAt = (tokens: readonly string[], at: number): boolean =>
-  HERE.test(
-    tokens
-      .slice(0, at)
-      .filter((word) => word !== READ)
-      .join(' '),
-  );
+/** Whether a place after the word there is where they are, "I'm currently in Norway", or could be. */
+function hereAt(tokens: readonly string[], at: number) {
+  const before = tokens.slice(0, at).filter((word) => word !== READ);
+  const said = before.join(' ');
+  return { isHere: HERE.test(said), isMaybeHere: MAYBE_HERE.test(said) };
+}
 
 /** At "to", the places a "from" started are the ones they're leaving: "from Leeds, UK to Norway". */
 function leave(found: readonly Joined[]): void {
@@ -163,22 +170,31 @@ export function placesIn(sentence: string, towns: Towns, isRemoteAWord = false):
    */
   let isOut = false;
   let isAfterOut = false;
-  let isNextHere = false;
-  const add = ({ name, kind, countries }: Place, isFrom = false) => {
+  const nowhere = { isHere: false, isMaybeHere: false };
+  let here = nowhere;
+  const add = (
+    { name, kind, countries, town = [] }: Place & { town?: readonly string[] },
+    isFrom = false,
+  ) => {
     const { isBeside, isAfterOr } = around;
+    if (!isBeside) {
+      for (const one of found)
+        if (one.isMaybeHere) Object.assign(one, { isHere: true, isFrom: true });
+    }
     const place = { name, kind, countries, isBeside, isAfterOr };
     const last = isBeside ? found.at(-1) : undefined;
     // "To the UK from Norway", and "I'm in Leeds, UK" is all where they are.
     const isLeft = isFrom && last !== undefined && last.kind !== 'remote';
     const isStillHere = last?.isHere === true && !isAfterOr && isWithin(last, place, towns);
-    const isHere = isNextHere || isLeft || isStillHere;
-    isNextHere = false;
-    found.push({ ...place, isFrom: isFrom || isHere, isHere });
+    const isHere = here.isHere || isLeft || isStillHere;
+    const isMaybeHere = here.isMaybeHere || last?.isMaybeHere === true;
+    here = nowhere;
+    found.push({ ...place, town, isFrom: isFrom || isHere, isHere, isMaybeHere });
     Object.assign(around, { isAfterIn: false, isBeside: true, isAfterOr: false });
   };
 
   const say = (...some: readonly string[]) => {
-    isNextHere = false;
+    here = nowhere;
     words.push(...some);
     Object.assign(around, { isAfterIn: false, isBeside: false, isAfterOr: false });
   };
@@ -187,7 +203,9 @@ export function placesIn(sentence: string, towns: Towns, isRemoteAWord = false):
     const token = tokens[at] ?? '';
     const [before = '', next = ''] = [tokens[at - 1], tokens[at + 1]];
     const isFrom = /^from$/i.test(token);
-    const place = placeAt(tokens, isFrom ? at + 1 : at, around, towns);
+    const start = isFrom ? at + 1 : at;
+    if (isFrom) here = hereAt(tokens, at);
+    const place = placeAt(tokens, start, around, towns) ?? countryAfterTown(tokens, start, towns);
     const isState = place !== undefined && isStateAt(tokens, at, around);
     let long = 1;
     if (OUT.test(token) || (/^but$/i.test(token) && ANYWHERE.test(before))) {
@@ -196,11 +214,11 @@ export function placesIn(sentence: string, towns: Towns, isRemoteAWord = false):
       say(token);
     } else if (JOINS.test(token) && !isState) {
       if (around.isBeside) around.isAfterOr = true;
-      else words.push(token);
+      else if (!around.isAfterIn) words.push(token);
     } else if (BEFORE_ONE.test(token) && !isState) {
       // "Outside London, in the UK" is in the UK.
       if (isAfterOut && !JOINS.test(before)) isOut = false;
-      isNextHere = isHereAt(tokens, at);
+      here = hereAt(tokens, at);
       around.isAfterIn = true;
     } else if (isFrom && ANYWHERE.test(next) && BEFORE_ONE.test(tokens[at + 2] ?? '')) {
       long = 2;
@@ -218,8 +236,16 @@ export function placesIn(sentence: string, towns: Towns, isRemoteAWord = false):
         isAfterOut = true;
       } else add(place, isFrom);
     } else if (token === READ) {
-      // What's ruled out is what was read: "without sponsorship in the UK".
+      // What's ruled out is what was read, "without sponsorship in the UK", and so is what's in it.
       isOut = false;
+      say();
+    } else if (
+      /^(?:area|region)$/i.test(token) &&
+      around.isBeside &&
+      !isEdge(before) &&
+      isEdge(tokens[at + 1])
+    ) {
+      // "The London area" is London, but "London area manager" isn't.
     } else if (token !== BREAK) {
       if (/^to$/i.test(token) && around.isBeside) leave(found);
       isOut &&= STILL_OUT.test(token);
@@ -228,5 +254,6 @@ export function placesIn(sentence: string, towns: Towns, isRemoteAWord = false):
     at += long;
   }
 
-  return { ...asked(found, towns), words };
+  const others = found.filter(({ isHere }) => !isHere).flatMap(({ town }) => town);
+  return { ...asked(found, towns), words: [...words, ...others] };
 }

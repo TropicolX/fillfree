@@ -27,7 +27,7 @@ export const BREAK = ',';
 export const READ = '\n';
 const isBreak = (token: string | undefined): boolean => token === BREAK || token === READ;
 /** Whether a word of a sentence starts or ends there, or a comma. */
-const isEdge = (token: string | undefined): boolean => token === undefined || isBreak(token);
+export const isEdge = (token: string | undefined): boolean => token === undefined || isBreak(token);
 
 /** A word that's before a place: "in Berlin". */
 export const BEFORE_ONE = /^(?:in|near|around|within|across|throughout)$/i;
@@ -174,4 +174,19 @@ export function placeAt(
     if (town !== undefined) return { ...town, long };
   }
   return undefined;
+}
+
+/** A country after a town no listed job is in, as in "Nairobi, Kenya", and the town's words. */
+export function countryAfterTown(
+  tokens: readonly string[],
+  at: number,
+  towns: Towns,
+): (Place & { long: number; town: readonly string[] }) | undefined {
+  let end = at;
+  while (/^\p{Lu}.*\p{Ll}/u.test(tokens[end] ?? '')) end++;
+  if (end === at || tokens[end] !== BREAK) return undefined;
+  const around = { isAfterIn: false, isBeside: false, isAfterOr: false };
+  const country = placeAt(tokens, end + 1, around, towns);
+  if (country?.kind !== 'country') return undefined;
+  return { ...country, long: end + 1 - at + country.long, town: tokens.slice(at, end) };
 }
