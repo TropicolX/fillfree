@@ -615,15 +615,26 @@ describe('the pay a sentence asks for', () => {
       ['CHF 100’000 monthly travel', 100_000],
       ['€12,000 a day in the office', 12_000],
       ['600 000 kr daily commute', 600_000],
+      ['600k SEK monthly travel', 600_000],
+      ['60k weekly commute', 60_000],
+      ['£30k weekly commute', 30_000],
+      ['₹1,500,000 an hour away', 1_500_000],
+      ['JPY 5,000,000 daily commute', 5_000_000],
+      ['₩90,000,000 weekly travel', 90_000_000],
       // What one could be paid by it.
       ['£50 an hour from Leeds', 104_000],
       ['£1,000 an hour', 2_080_000],
       ['5 000 kr an hour', 10_400_000],
+      ['15 000 kr a week', 780_000],
+      ['50,000 PLN a month', 600_000],
+      ['¥300,000 a week', 15_600_000],
       ['£7,000 a day', 1_820_000],
-      ['£30k a week', 1_560_000],
+      ['$15,000 a week', 780_000],
       ['£44k a month', 528_000],
       ['60 000 kr a month', 720_000],
-      ['60k monthly', 720_000],
+      ['200k monthly', 2_400_000],
+      ['10k a week', 520_000],
+      ['3,000,000 a year', 3_000_000],
       ['₹60k monthly', 720_000],
       ['₩15,000 an hour', 31_200_000],
     ] as const) {
@@ -637,9 +648,13 @@ describe('the pay a sentence asks for', () => {
       expect(read(`${code} 60k monthly`)?.[0], code).toBe(720_000);
       expect(read(`${code} 60k daily`)?.[0], code).toBe(60_000);
     }
-    const many = ['HUF', 'ISK', 'INR', 'PKR', 'JPY', 'KRW', 'IDR', 'VND', 'NGN', 'KES', 'ARS'];
-    for (const mark of [...many, 'CLP', 'colombian pesos']) {
-      expect(read(`${mark} 60k daily`)?.[0], mark).toBe(15_600_000);
+    for (const code of ['HUF', 'ISK', 'INR', 'PKR', 'JPY', 'KES']) {
+      expect(read(`${code} 60k daily`)?.[0], code).toBe(15_600_000);
+      expect(read(`${code} 600k daily`)?.[0], code).toBe(600_000);
+    }
+    for (const mark of ['KRW', 'IDR', 'VND', 'NGN', 'ARS', 'CLP', 'colombian pesos']) {
+      expect(read(`${mark} 600k daily`)?.[0], mark).toBe(156_000_000);
+      expect(read(`${mark} 60,000,000 daily`)?.[0], mark).toBe(60_000_000);
     }
     expect(read('60000 an hour away')).toBeUndefined();
   });
@@ -659,6 +674,15 @@ describe('the pay a sentence asks for', () => {
       expect(read(said)?.slice(0, 2), said).toEqual(
         isSwiss ? [45_000, 'CHF'] : [540_000, said.includes('kr') ? 'kr' : undefined],
       );
+    }
+    for (const [name, code] of [
+      ['swedish', 'SEK'],
+      ['norwegian', 'NOK'],
+      ['danish', 'DKK'],
+      ['icelandic', 'ISK'],
+    ] as const) {
+      expect(read(`45.000 ${name} kr. per month`)?.slice(0, 2), name).toEqual([540_000, code]);
+      expect(read(`${name} kr. 45.000 per month`)?.slice(0, 2), name).toEqual([540_000, code]);
     }
     expect(read('€60.000,- in Kiel')).toEqual([60_000, 'EUR', '€60.000,-']);
   });

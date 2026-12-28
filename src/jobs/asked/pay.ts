@@ -29,9 +29,9 @@ const CURRENCIES: Readonly<Record<string, string>> = {
   NZD: String.raw`nz\$|new zealand dollars?`,
   SGD: String.raw`sg?\$|singapore dollars?`,
   HKD: String.raw`hk\$|hong kong dollars?`,
-  SEK: 'swedish kr(?:on(?:or|a))?',
-  NOK: 'norwegian kr(?:on(?:er|e))?',
-  DKK: 'danish kr(?:on(?:er|e))?',
+  SEK: String.raw`swedish kr(?:\.|on(?:or|a))?`,
+  NOK: String.raw`norwegian kr(?:\.|on(?:er|e))?`,
+  DKK: String.raw`danish kr(?:\.|on(?:er|e))?`,
   CHF: String.raw`(?:swiss )?francs?|s?fr\.`,
   PLN: 'zł|(?:polish )?zlotys?',
   CZK: 'kč|(?:czech )?korunas?',
@@ -39,7 +39,7 @@ const CURRENCIES: Readonly<Record<string, string>> = {
   RON: '(?:romanian )?lei',
   BGN: '(?:bulgarian )?leva?',
   UAH: '₴|(?:ukrainian )?hryvnias?',
-  ISK: 'icelandic kr(?:on(?:ur|a))?',
+  ISK: String.raw`icelandic kr(?:\.|on(?:ur|a))?`,
   TRY: '₺|(?:turkish )?liras?',
   INR: String.raw`₹|(?:indian )?rupees?|rs\.?`,
   PKR: 'pakistani rupees?',
@@ -215,17 +215,25 @@ const currencyOf = (mark: string) => {
 const LEAST_A_YEAR = 10_000;
 /** Under this it's no pay at all: "over £5". */
 const LEAST = 500;
-/** The currencies one of which is about a dollar or more, and those that take many to make one. */
+/** The currencies one of which is about a dollar or more. */
 const STRONG = /^(?:\$|GBP|EUR|CHF|(?:US|CA|AU|NZ|SG)D)$/;
-const WEAK = /^(?:HUF|ISK|INR|PKR|JPY|KRW|IDR|VND|NGN|KES|ARS|COP|CLP)$/;
+/** The most a year that pay by a shorter time comes to, by what the currency is worth. */
+const MOST: readonly (readonly [RegExp, number])[] = [
+  [STRONG, 1_000_000],
+  [/^(?:HUF|ISK|INR|PKR|JPY|KES)$/, 50_000_000],
+  [/^(?:KRW|IDR|VND|NGN|ARS|COP|CLP)$/, 3_000_000_000],
+  [/./, 5_000_000],
+];
 /**
  * Whether an amount is a year's, whatever time is said beside it: "£60k an hour away", "£60k daily
- * commute", "£60k monthly travel".
+ * commute", "£60k monthly travel". With no currency said, one a month could be in any.
  */
-const isAYears = (min: number, inAYear: number, mark = ''): boolean =>
-  STRONG.test(mark)
-    ? min >= 45_000 || (min >= LEAST_A_YEAR && inAYear > 2_000_000)
-    : !WEAK.test(mark) && min >= LEAST_A_YEAR && inAYear > 10_000_000;
+function isAYears(min: number, per: Pay['per'], inAYear: number, mark?: string): boolean {
+  if (min < LEAST_A_YEAR || per === 'year') return false;
+  if (mark === undefined) return per !== 'month' && inAYear > 2_000_000;
+  const most = MOST.find(([marks]) => marks.test(mark))?.[1] ?? 0;
+  return inAYear > most || (STRONG.test(mark) && min >= 45_000);
+}
 
 /** The pay a `PAY` match says, or nothing where it's some other number. */
 export function payAsked(found: RegExpExecArray): PayAsked | undefined {
@@ -273,7 +281,7 @@ export function payAsked(found: RegExpExecArray): PayAsked | undefined {
   const inAYear = (per: Pay['per']) => Math.round(yearly({ min, per } as Pay));
   const said =
     time === undefined ? undefined : (SPANS.find(([names]) => names.test(time))?.[1] ?? 'year');
-  const per = said !== undefined && isAYears(min, inAYear(said), mark) ? undefined : said;
+  const per = said && isAYears(min, said, inAYear(said), mark) ? undefined : said;
   const atLeast = inAYear(per ?? (min < LEAST_A_YEAR ? 'month' : 'year'));
   if (per === undefined) {
     const isYear = mark === undefined && /^20\d\d$/.test(least);
