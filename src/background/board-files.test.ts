@@ -122,7 +122,6 @@ describe('the job board’s files', () => {
 
   it('are let go of where no country is chosen, but for what each country has', async () => {
     await refreshed(['SE']);
-    await db.board.put({ name: 'SE-6.json', bytes: new Uint8Array(1) });
     const { all, asked } = await refreshed([]);
     expect([all, asked]).toEqual([true, []]);
     expect(await db.shelves.count()).toBe(0);

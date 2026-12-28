@@ -112,7 +112,7 @@ export function shelfReader({
       }));
     return {
       every: {
-        ...{ jobs: [...kept], unlisted: [], places, coming: comingTo(here, places) },
+        ...{ jobs: [...kept], places, coming: comingTo(here, places) },
         here: here.shelves,
         lacksFits: beside.there.some((is, at) => is === 1 && measured?.known[at] === 0),
         offer: chosen === null ? them : undefined,

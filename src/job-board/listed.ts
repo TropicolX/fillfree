@@ -3,16 +3,14 @@ import { himalayasPage } from '../boards/himalayas';
 import { newGradPage } from '../boards/new-grad';
 import { startupJobsId, startupJobsPage } from '../boards/startup-jobs';
 import { pageOf } from '../feed/employer-board';
-import type { PostingAsks } from '../jobs/fit/asks';
-import { boardId, canBeOne, foundOnBoard, type Job, listedKey, LONGEST_WORDS } from '../jobs/job';
+import { boardId, canBeOne, type Job, listedKey, LONGEST_WORDS } from '../jobs/job';
 import { companyKey, matchOf } from '../jobs/match';
-import { asksIn, type BoardFile, type FiledJob, jobsIn } from './file';
+import type { FiledJob } from './file';
 import type { BoardEmployer, BoardFacts } from './job';
-import { isLeftOut } from './places';
 
 /*
  * The board's jobs as the Jobs page lists them, beside the ones kept in the browser. None is kept
- * until it's opened, applied to or saved: until then it's drawn from its file, by a name of its own.
+ * until it's opened, applied to or saved: until then it's drawn from its table, by a name of its own.
  */
 
 /** What the board says of a job, what its posting asks for, and its employer's licences. */
@@ -62,7 +60,7 @@ export const factsOf = (filed: FiledJob): Said => {
   };
 };
 
-/** A job in the board's files as the page lists it. */
+/** A job of the board's as the page lists it. */
 export function listedFrom(filed: FiledJob): OnBoard {
   const { employer, job, title, places, postedAt = 0, workplace, pay, foundAt } = filed;
   const source = sourceOf(employer, job);
@@ -110,73 +108,3 @@ export function keptElsewhere(jobs: readonly OnBoard[], kept: readonly Job[]): O
   const once = [...Map.groupBy(same, ({ one }) => one).values()].filter(({ length }) => length < 2);
   return once.flat().map(({ job }) => job);
 }
-
-/** The board's jobs, beside the ones kept. */
-export interface ListedOnBoard {
-  /** Those not kept already, each once: one in two countries is in the file of each. */
-  jobs: OnBoard[];
-  /** Those they've kept from another source, and not from the board, to be joined to that one. */
-  elsewhere: OnBoard[];
-  /** The kept ones that are listed, those on the board with what it says of them. */
-  kept: ListedJob[];
-  /**
-   * The kept ones that were found on the board and aren't in these files now, so aren't listed: taken
-   * down since, or somewhere that's no longer chosen. None while a file is still to come, as they
-   * could be in it.
-   */
-  unlisted: ReadonlySet<Job>;
-  /** What a job on the board asks, kept or not, by any listing it's kept as. */
-  asks: (job: Pick<Job, 'listed'>) => PostingAsks | undefined;
-}
-
-/**
- * The jobs in the files of the places chosen, each its file or `undefined` where that hasn't come,
- * beside the ones kept already, less those only in places left `out` of everywhere.
- */
-export function listedOnBoard(
-  files: readonly (BoardFile | undefined)[],
-  kept: readonly Job[],
-  out: ReadonlySet<string> = new Set(),
-): ListedOnBoard {
-  const mine = new Set(kept.flatMap((job) => job.listed));
-  /** What the board says of each kept one it has, by its name there. */
-  const said = new Map<string, Said>();
-  const from = new Map<string, () => PostingAsks | undefined>();
-  const found = files.flatMap((file) => {
-    if (file === undefined) return [];
-    const asks = asksIn(file);
-    return jobsIn(file).flatMap((filed) => {
-      if (isLeftOut(filed, out)) return [];
-      const key = listedKey(sourceOf(filed.employer, filed.job));
-      const id = boardId(key);
-      const again = from.has(id);
-      from.set(id, () => asks(filed.at));
-      if (again) return [];
-      if (!mine.has(key)) return [listedFrom(filed)];
-      said.set(key, factsOf(filed));
-      return [];
-    });
-  });
-  const whole = files.every((file) => file !== undefined);
-  // A listing in a file still to come could be the one too.
-  const elsewhere = whole ? keptElsewhere(found, kept) : [];
-  const known = new Set(elsewhere);
-  const isThere = (job: Job) => job.listed.some((key) => from.has(boardId(key)));
-  const unlisted = new Set(whole ? kept.filter((job) => foundOnBoard(job) && !isThere(job)) : []);
-  return {
-    jobs: known.size === 0 ? found : found.filter((job) => !known.has(job)),
-    elsewhere,
-    kept: kept.flatMap((job) => {
-      if (unlisted.has(job)) return [];
-      const facts = job.listed.map((key) => said.get(key)).find((one) => one !== undefined);
-      return [facts === undefined ? job : { ...job, said: facts }];
-    }),
-    unlisted,
-    asks: ({ listed: its }) =>
-      its.map((key) => from.get(boardId(key))?.()).find((one) => one !== undefined),
-  };
-}
-
-/** Jobs with the newest first, the order the page reads them in. */
-export const newestFirst = (jobs: readonly Job[]): Job[] =>
-  jobs.toSorted((one, other) => other.createdAt - one.createdAt);

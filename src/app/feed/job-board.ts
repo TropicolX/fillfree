@@ -56,13 +56,8 @@ export interface EveryJob {
   /** The kept ones, the newest first. */
   jobs: ListedJob[];
   /**
-   * The kept ones that aren't on the board now, or not where they'd work: in no list, and still open
-   * at their address.
-   */
-  unlisted: readonly Job[];
-  /**
-   * The countries they chose, and of those, the ones whose files haven't come yet: any left out of
-   * everywhere with it. One whose file is here and can't be read isn't still to come.
+   * The countries they chose, and of those, the ones whose jobs haven't all come yet: any left out of
+   * everywhere with it. One whose shelf is here and can't be read isn't still to come.
    */
   places: readonly string[];
   coming: readonly string[];
@@ -89,7 +84,6 @@ export const newestFound = (kept: readonly Job[]): number | undefined =>
 /** The feed's jobs alone, where the page has no job board, or it can't be read. */
 export const feedAlone = (kept: readonly Job[]): EveryJob => ({
   jobs: [...kept],
-  unlisted: [],
   places: [],
   coming: [],
   here: 0,
