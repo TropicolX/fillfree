@@ -62,7 +62,7 @@ async function standsAt(expected: StartupJobsNow) {
 
 describe('a person’s own key for Startup Jobs', () => {
   it('is kept once Startup Jobs takes it, and its jobs are asked for', async () => {
-    await stands({ read: { SE: { wholeAt: 5 } }, refused: true });
+    await stands({ read: { 'all:SE': { wholeAt: 5 } }, refused: true });
     expect(await service().keep('sj_harbour')).toBe('kept');
     expect(asked).toEqual([
       { address: 'https://api.startup.jobs/v1/jobs?limit=1', key: 'Bearer sj_harbour' },
@@ -71,7 +71,7 @@ describe('a person’s own key for Startup Jobs', () => {
     // The one before it was refused: this one is tried, and what's been read stays read.
     expect(await db.board.get(STARTUP_JOBS)).toEqual({
       name: STARTUP_JOBS,
-      read: { SE: { wholeAt: 5 } },
+      read: { 'all:SE': { wholeAt: 5 } },
       refused: false,
     });
     expect(ask).toHaveBeenCalledOnce();
@@ -125,12 +125,12 @@ describe('a person’s own key for Startup Jobs', () => {
     await inCountry('2', 'NO');
     // Its feed was read for both, and with the key only one has been.
     const feeds = { 'feed:SE': { wholeAt: at }, 'feed:NO': { wholeAt: at } };
-    await stands({ read: { ...feeds, SE: { wholeAt: at }, NO: {} } });
+    await stands({ read: { ...feeds, 'all:SE': { wholeAt: at }, 'all:NO': {} } });
     await standsAt({ key: 'kept', isRead: true, jobs: 2, coming: true });
-    await stands({ read: { SE: { wholeAt: at }, NO: { wholeAt: at - 6 * DAY } } });
+    await stands({ read: { 'all:SE': { wholeAt: at }, 'all:NO': { wholeAt: at - 6 * DAY } } });
     await standsAt({ key: 'kept', isRead: true, jobs: 2, coming: false });
     // What a reading that long ago brought goes, so its country is read as for the first time.
-    await stands({ read: { SE: { wholeAt: at }, NO: { wholeAt: at - 8 * DAY } } });
+    await stands({ read: { 'all:SE': { wholeAt: at }, 'all:NO': { wholeAt: at - 8 * DAY } } });
     await standsAt({ key: 'kept', isRead: true, jobs: 2, coming: true });
     await stands({ refused: true });
     await standsAt({ key: 'refused', isRead: true, jobs: 2, coming: true });
@@ -140,7 +140,7 @@ describe('a person’s own key for Startup Jobs', () => {
     await settings.set('boardPlaces', ['everywhere', 'but:DE']);
     await inCountry('1', 'SE');
     await inCountry('2', 'DE');
-    await stands({ read: { everywhere: { wholeAt: Date.now() } } });
+    await stands({ read: { 'all:everywhere': { wholeAt: Date.now() } } });
     await standsAt({ key: 'none', isRead: true, jobs: 1, coming: false });
   });
 

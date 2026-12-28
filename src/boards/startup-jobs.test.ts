@@ -18,7 +18,7 @@ const fromFeed = (said: Parameters<typeof inFeed>[0]) =>
 
 describe('Startup Jobs’ API', () => {
   it('is asked for a country’s jobs in engineering, or every country’s, a page at a time', () => {
-    const all = 'https://api.startup.jobs/v1/jobs?role=engineering&limit=50';
+    const all = 'https://api.startup.jobs/v1/jobs?limit=50';
     expect(startupJobsAt()).toBe(all);
     expect(startupJobsAt('SE')).toBe(`${all}&country=SE`);
     expect(startupJobsAt('SE', 7012345)).toBe(`${all}&country=SE&starting_after=7012345`);

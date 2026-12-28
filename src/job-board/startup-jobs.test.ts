@@ -17,7 +17,7 @@ import {
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 const START = Date.parse('2026-12-27T09:00:00Z');
-const FEED = 'https://startup.jobs/feeds/jobs?role=engineering';
+const FEED = 'https://startup.jobs/feeds/jobs';
 
 let db: AppDb;
 let logged: string[];
@@ -33,7 +33,7 @@ afterEach(async () => {
   await Dexie.delete(db.name);
 });
 
-/** A software job there in Sweden, by its number, unless it's said to be something else. */
+/** A job there in Sweden, by its number, unless it's said to be something else. */
 const one = (id: number, said: Record<string, unknown> = {}) =>
   inApi({
     id,
@@ -139,11 +139,11 @@ const standing = async () => {
 };
 
 describe('Startup Jobs with a key', () => {
-  it('keeps every software job in the countries chosen, with what its posting asks', async () => {
+  it('keeps every job in the countries chosen, whatever it is, with what its posting asks', async () => {
     const { put, readAfter, sent, read } = startupJobs('sj_harbour');
-    put('SE', [one(1), one(2, { title: 'Dock Scheduler' })], [one(3)]);
+    put('SE', [one(1), one(2, { title: 'Cook' })], [one(3)]);
     expect(await readAfter()).toEqual(['SE', 'SE after 1']);
-    expect(await ids()).toEqual(['1', '3']);
+    expect(await ids()).toEqual(['1', '2', '3']);
     const [first] = await db.startupJobs.toArray();
     expect(first).toMatchObject({
       employer: { name: 'kelpline-ports', company: 'Kelpline Ports' },
@@ -160,11 +160,7 @@ describe('Startup Jobs with a key', () => {
         asks: { years: 5 },
       },
     });
-    // Of a job that isn't software nothing is read.
-    expect(read).toEqual([
-      [{ markup: '<p>Requirements</p>' }],
-      [{ markup: '<p>Requirements</p>' }],
-    ]);
+    expect(read).toEqual([1, 2, 3].map(() => [{ markup: '<p>Requirements</p>' }]));
     for (const init of sent) {
       expect(init).toMatchObject({
         credentials: 'omit',
@@ -203,6 +199,35 @@ describe('Startup Jobs with a key', () => {
     expect(await readAfter(1)).toEqual(['SE', 'SE after 1', 'SE after 2']);
     expect(await ids()).toEqual(['1', '2', '3']);
     expect(await readAfter(7 * HOUR)).toEqual([]);
+  });
+
+  it('reads one with more than 2,000 once a day, as it takes minutes', async () => {
+    const { put, pages, readAfter } = startupJobs('sj_harbour');
+    // The same few on its many pages, as it's how many it lists that counts.
+    const some = Array.from({ length: 50 }, (_, id) => one(id));
+    const full = Array.from({ length: 41 }, () => some);
+    put('SE', ...full);
+    // Cut short, it goes on counting from there.
+    pages.set('SE after 30', 503);
+    await readAfter();
+    put('SE', ...full);
+    expect(await readAfter(20 * 60_000)).toHaveLength(11);
+    expect(await readAfter(20 * HOUR)).toEqual([]);
+    put('SE', ...full.slice(1));
+    expect(await readAfter(4 * HOUR)).toHaveLength(40);
+    // One that hasn't as many now is read as often as any.
+    expect(await readAfter(8 * HOUR)).toHaveLength(40);
+  });
+
+  it('reads all of a country again that it only had the jobs in engineering of', async () => {
+    const { put, readAfter } = startupJobs('sj_harbour');
+    const before = { name: STARTUP_JOBS, read: { SE: { wholeAt: START - HOUR } }, refused: false };
+    await db.board.put({ ...before, name: STARTUP_JOBS });
+    put('SE', [one(1), one(2, { title: 'Cook' })]);
+    expect(await readAfter()).toEqual(['SE']);
+    // The others were there all along, so they're no news.
+    expect(await found()).toStrictEqual({ 1: undefined, 2: undefined });
+    expect(Object.keys((await standing())?.read ?? {})).toEqual(['all:SE']);
   });
 
   it('says when a job came, but of the ones a first reading finds', async () => {
@@ -302,7 +327,7 @@ describe('Startup Jobs with a key', () => {
       await db.board.clear();
       const { put, pages, readAfter } = startupJobs('sj_harbour');
       // The feed's read where the key's refused, and none of it says how far its API was read.
-      pages.set('feed', feedOf(inFeed({ title: 'Cook at Kelpline' })));
+      pages.set('feed', feedOf(inFeed({ end: 'Kiel, Germany' })));
       put('SE', [one(1)], [one(2)]);
       await readAfter();
       put('SE', [one(4)], [one(3)], [one(1)]);
@@ -501,12 +526,12 @@ describe('Startup Jobs without a key', () => {
       link: `https://startup.jobs/software-engineer-${String(id)}?utm_source=rss`,
     });
 
-  it('keeps its newest software jobs in the countries chosen, as they come', async () => {
+  it('keeps its newest jobs in the countries chosen, as they come', async () => {
     const { pages, readAfter, sent } = startupJobs();
     pages.set('feed', feedOf(job(1), job(2, 'Germany'), job(3, 'Sweden', 'Cook at Kelpline')));
     expect(await readAfter()).toEqual(['feed']);
     expect(sent[0]).not.toHaveProperty('headers');
-    expect(await found()).toStrictEqual({ 1: undefined });
+    expect(await found()).toStrictEqual({ 1: undefined, 3: undefined });
     expect((await db.startupJobs.get('1'))?.job).toEqual({
       job: 'software-engineer-1?utm_source=rss',
       title: 'Software Engineer',
@@ -518,7 +543,7 @@ describe('Startup Jobs without a key', () => {
     });
     pages.set('feed', feedOf(job(4, 'Remote, Sweden')));
     await readAfter(HOUR);
-    expect(await found()).toStrictEqual({ 1: undefined, 4: START + HOUR });
+    expect(await found()).toStrictEqual({ 1: undefined, 3: undefined, 4: START + HOUR });
   });
 
   it('keeps none where they chose elsewhere, or deleted it all, as it was asked for', async () => {

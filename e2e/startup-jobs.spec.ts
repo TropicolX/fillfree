@@ -79,7 +79,7 @@ test('a job with no posting leads to the field for a key, which brings it', asyn
   await expect(page.getByLabel('Your key')).toHaveAccessibleDescription(/didn’t accept this key/);
   await page.getByLabel('Your key').fill('sj_harbour');
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Your key is saved. 1 software job in your countries')).toBeVisible();
+  await expect(page.getByText('Your key is saved. 1 job in your countries')).toBeVisible();
   expect(asked.slice(0, 3)).toEqual([
     { key: 'Bearer sj_old', country: null },
     { key: 'Bearer sj_harbour', country: null },
