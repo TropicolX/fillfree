@@ -27,6 +27,7 @@ import type { SettingsRepository } from '../../storage/settings';
 import type { NewJobs } from '../new-jobs';
 import type { FitInUse, PostingsOf } from './fit-scores';
 import { JobsPage, type FeedServices } from './JobsPage';
+import { jobsReader } from './read-jobs';
 import type { JobFit } from '../../jobs/fit/fit';
 import { lineOf, wordsIn } from '../../ui/browser-test-baseline';
 import type { Queueing } from './QueueAction';
@@ -214,7 +215,7 @@ function show(
           PageFrameContext.Provider,
           { value: frame },
           createElement(JobsPage, {
-            jobs,
+            read: jobsReader({ jobs, postings: fit.postings }),
             seenAt: () => Promise.resolve(seenAt),
             fresh: counted.fresh,
             lookUp,
@@ -3367,6 +3368,50 @@ describe('the feed’s order', () => {
     await new Promise((settle) => setTimeout(settle, 200));
     expect(titles()).toEqual(numbers(2, 5, 4, 1, 3));
     waits.get('second')?.();
+    await expect.poll(titles).toEqual(numbers(6, 2, 5, 4, 1, 3));
+  });
+
+  it('keeps the first jobs’ order by fit where more came while they were read', async () => {
+    const waits = new Map<string, () => void>();
+    const wait = (name: string) =>
+      new Promise<void>((done) => {
+        waits.set(name, done);
+      });
+    const [first, second, fit] = [wait('first'), wait('second'), wait('fit')];
+    const theirs = fitting();
+    const reads = [
+      () => Promise.resolve<Job[]>([]),
+      () => first.then(five),
+      () => second.then(() => [job(6, 600), ...five()]),
+    ];
+    let begun = 0;
+    const read = () => {
+      begun += 1;
+      return reads[begun - 1]?.() ?? Promise.reject(new Error('Read once too often'));
+    };
+    const { arrive } = show(read, 0, undefined, undefined, undefined, {
+      ...theirs,
+      postings: async (ids) => {
+        if (ids.includes('j6')) await fit;
+        return theirs.postings(ids);
+      },
+    });
+    await expect.element(page.getByText('no jobs yet.', { exact: true })).toBeVisible();
+    arrive(5);
+    await expect.poll(() => begun).toBe(2);
+    // This one begins while there are still none to take the place of.
+    arrive(6);
+    await expect.poll(() => begun).toBe(3);
+    waits.get('first')?.();
+    await expect.poll(titles).toEqual(numbers(2, 5, 4, 1, 3));
+
+    waits.get('second')?.();
+    const counted = page.getByText('6 jobs', { exact: true }).and(page.getByRole('paragraph'));
+    await expect.element(counted).toBeVisible();
+    // The rows come an answer after the count.
+    await new Promise((settle) => setTimeout(settle, 200));
+    expect(titles()).toEqual(numbers(2, 5, 4, 1, 3));
+    waits.get('fit')?.();
     await expect.poll(titles).toEqual(numbers(6, 2, 5, 4, 1, 3));
   });
 

@@ -20,8 +20,10 @@ import { AppDb } from '../../storage/db';
 import { SettingsRepository } from '../../storage/settings';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
-import { jobBoard, type JobBoard } from './job-board';
+import { type BoardRead, jobBoard, type JobBoard } from './job-board';
 import { JobsPage } from './JobsPage';
+import { jobsReader } from './read-jobs';
+import type { PostingsOf } from './fit-scores';
 
 /* The job board's jobs on the Jobs page (DESIGN 7), from files as the background keeps them. */
 
@@ -228,9 +230,10 @@ const boardHere = () =>
     send,
   });
 
-function show(over: Partial<JobBoard> = {}) {
+function show({ read, ...over }: Partial<JobBoard & BoardRead> = {}) {
   const jobs = new JobsRepository(db);
   const board = boardHere();
+  const postings: PostingsOf = (ids) => db.postings.bulkGet([...ids]);
   const host = document.createElement('div');
   document.body.append(host);
   const shown = createRoot(host);
@@ -242,15 +245,18 @@ function show(over: Partial<JobBoard> = {}) {
         ShownAt.Provider,
         { value: { step: 'jobs' } },
         createElement(JobsPage, {
-          jobs: () => jobs.newestFirst(),
-          jobBoard: {
-            ...board,
-            read: (kept) => {
-              reads += 1;
-              return board.read(kept);
+          read: jobsReader({
+            jobs: () => jobs.newestFirst(),
+            board: {
+              ...board,
+              read: (kept) => {
+                reads += 1;
+                return (read ?? board.read)(kept);
+              },
             },
-            ...over,
-          },
+            postings,
+          }),
+          jobBoard: { ...board, ...over },
           seenAt: () => settings.get('feedSeenAt'),
           fresh: {
             ...nothing,
@@ -274,7 +280,7 @@ function show(over: Partial<JobBoard> = {}) {
             });
           },
           homeCountry: () => Promise.resolve(home),
-          postings: (ids) => db.postings.bulkGet([...ids]),
+          postings,
           resumeVisit: 'https://setup.example/#/resume',
         }),
       ),
@@ -1917,6 +1923,8 @@ describe('the countries their jobs are in, on the Jobs page', () => {
       show({ choose: () => Promise.reject(new Error('Full.')) });
       await expect.poll(titles).toEqual(['Software Engineer 1']);
       await where().fill('Germany');
+      // It's offered over the list until the search is answered, and in the list's place then.
+      await expect.element(page.getByText('0 of 1 job', { exact: true })).toBeVisible();
       await add().click();
 
       await expect.element(page.getByText(/Code E10[0-9]/)).toBeVisible();

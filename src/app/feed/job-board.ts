@@ -12,7 +12,7 @@ import {
   startupJobsRefused,
 } from '../../job-board/startup-jobs';
 import { besides, startupJobsFile, type StartupJobsFile } from '../../job-board/startup-jobs-file';
-import type { Job } from '../../jobs/job';
+import { foundOnBoard, type Job } from '../../jobs/job';
 import { JobsRepository } from '../../jobs/jobs-repository';
 import { countryOfProfile } from '../../jobs/other-boards';
 import { postingKeeper, type KeptPosting, type PostingToFetch } from '../../jobs/postings';
@@ -79,11 +79,15 @@ export interface EveryJob {
   offer?: BoardFor | undefined;
   /** The countries they can work in as they are, as far as is known. */
   theirs: readonly string[];
+  /** When the newest the feed found was: none where it's found none. */
+  newest: number | undefined;
   /** When what the board has of them was written. */
   at: BoardAt;
   /** When what they last looked at was: 0 before they first have. */
   seenAt: BoardAt;
 }
+
+const newestFound = (kept: readonly Job[]) => kept.find((job) => !foundOnBoard(job))?.createdAt;
 
 /** The feed's jobs alone, where the page has no job board, or it can't be read. */
 export const feedAlone = (kept: readonly Job[]): EveryJob => ({
@@ -92,6 +96,7 @@ export const feedAlone = (kept: readonly Job[]): EveryJob => ({
   places: [],
   coming: [],
   theirs: [],
+  newest: newestFound(kept),
   at: NEVER,
   seenAt: NEVER,
 });
@@ -111,8 +116,16 @@ export function boardFor(profile: Profile | undefined, workIn: readonly string[]
   };
 }
 
+/** The board's jobs as they're read, for the page to ask of. */
+export interface BoardRead extends BoardFits {
+  /** Every job, with the ones the feed kept. */
+  read: (kept: readonly Job[]) => Promise<EveryJob>;
+  /** How many jobs the board has now that aren't among the ones listed. */
+  newBeside: (listed: readonly Job[]) => Promise<number>;
+}
+
 /** The board's part of the Jobs page, each a stand-in in tests. */
-export interface JobBoard extends BoardFits {
+export interface JobBoard {
   /** What they chose and what there is, kept read: nothing until it's first read. */
   now: Live<BoardNow | undefined>;
   /** Keeps the countries they chose: none is no job board. */
@@ -122,12 +135,8 @@ export interface JobBoard extends BoardFits {
    * of it came.
    */
   ask: () => Promise<boolean>;
-  /** Every job, with the ones the feed kept. */
-  read: (kept: readonly Job[]) => Promise<EveryJob>;
   /** What a job on the board asks, as the files had it when they were last `read`. */
   asks: BoardAsks;
-  /** How many jobs the board has now that aren't among the ones listed. */
-  newBeside: (listed: readonly Job[]) => Promise<number>;
   /** They've looked at the board as it was written at a moment. */
   seen: (at: BoardAt) => void;
   /**
@@ -155,7 +164,7 @@ export function jobBoard(
     startupJobsKey: () => Promise<string | undefined>;
     send?: typeof fetch;
   },
-): JobBoard {
+): JobBoard & BoardRead {
   const jobs = new JobsRepository(db);
   const keepPosting = postingKeeper(db, (pieces) => Promise.resolve(partsHere(pieces)));
   /** The files last read, by place, as the page is opened again far more often than they change. */
@@ -298,6 +307,7 @@ export function jobBoard(
         coming,
         offer: chosen === null ? them : undefined,
         theirs: them?.theirs ?? [],
+        newest: newestFound(kept),
         at: { files: index?.at ?? 0, startupJobs: read.at },
         seenAt: { files: filesSeenAt, startupJobs: startupJobsSeenAt },
       };

@@ -17,7 +17,7 @@ import type { FitPoint } from '../../jobs/fit/fit';
 import type { Job } from '../../jobs/job';
 import { readAhead, type JobSearch } from '../../jobs/search';
 import type { FitScores } from './fit-scores';
-import type { EveryJob, JobBoard } from './job-board';
+import type { BoardRead, EveryJob } from './job-board';
 
 /*
  * What the Jobs page asks of the jobs there are (DESIGN 7, "Every job there is"): never all of them,
@@ -26,7 +26,12 @@ import type { EveryJob, JobBoard } from './job-board';
  */
 
 /** What's known of the jobs as they were read, but them. */
-export type ReadOf = Omit<EveryJob, 'jobs' | 'unlisted'>;
+export interface ReadOf extends Omit<EveryJob, 'jobs' | 'unlisted' | 'seenAt'> {
+  /** The person's last look before this one, at each of what they come from. */
+  look: LastLook;
+  /** When they were read, which "Posted" counts back from. */
+  readAt: number;
+}
 
 /** A page of the list, and why the best of those found fits, the strongest point first. */
 export interface AskedPage extends PageOf {
@@ -78,14 +83,11 @@ const NO_FITS: Pick<ListFits, 'table' | 'lacks'> = {
 };
 
 /** What the jobs were read with. */
-interface ReadWith {
-  look: LastLook;
-  /** When they were read, which "Posted" counts back from. */
-  readAt: number;
+interface ReadWith extends Pick<ReadOf, 'look' | 'readAt'> {
   /** Each one's fit, where there's a profile to measure against. */
   scores?: FitScores | undefined;
   over?: TableHere | undefined;
-  board?: Pick<JobBoard, 'newBeside'> | undefined;
+  board?: Pick<BoardRead, 'newBeside'> | undefined;
 }
 
 /** Jobs read into the page, asked there. */
@@ -105,7 +107,7 @@ export class JobsHere implements AskedJobs {
   private awaited: readonly string[] = [];
 
   constructor(
-    { jobs, unlisted, ...read }: EveryJob,
+    { jobs, unlisted, seenAt: _, ...read }: EveryJob,
     private readonly at: ReadWith,
     /**
      * The ones they take the place of, with the same `scores`: where those have an order by fit, the
@@ -113,7 +115,7 @@ export class JobsHere implements AskedJobs {
      */
     before?: Pick<AskedJobs, 'hasOrder'>,
   ) {
-    this.read = read;
+    this.read = { ...read, look: at.look, readAt: at.readAt };
     this.jobs = jobs;
     this.unlisted = unlisted;
     if (before?.hasOrder() === true) {

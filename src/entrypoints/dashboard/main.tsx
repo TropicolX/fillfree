@@ -68,7 +68,8 @@ import { letters } from '../../app/documents/letters';
 import { tailorings } from '../../app/documents/tailorings';
 import { closerReads } from '../../app/feed/closer-reads';
 import { jobBoard } from '../../app/feed/job-board';
-import { fitKeeper } from '../../app/feed/fit-scores';
+import { fitKeeper, type PostingsOf } from '../../app/feed/fit-scores';
+import { jobsReader } from '../../app/feed/read-jobs';
 import { employerAt } from '../../feed/add-employer';
 import { removeSearch, restoreSearch, saveSearch } from '../../jobs/saved-searches';
 import { pagesFor } from '../../app/pages';
@@ -309,6 +310,12 @@ async function start() {
   const profileStores = { settings, profiles: new ProfilesRepository(getDb()) };
   const inUse = () => profileInUse(profileStores);
   const fitNow = fitKeeper({ ...profileStores, bank });
+  const board = jobBoard(getDb(), settings, {
+    profile: inUse,
+    ask: askForBoard,
+    startupJobsKey: () => secrets.get(STARTUP_JOBS_KEY),
+  });
+  const postings: PostingsOf = (ids) => getDb().postings.bulkGet([...ids]);
   // Each job's resume, tailored to it: one for both pages, so a request a job's detail starts is
   // the one its Documents page follows.
   const resumesForJobs = tailorings({
@@ -663,12 +670,8 @@ async function start() {
     },
     startupJobs: startupJobsKey({ db: getDb(), settings, secrets, ask: askForBoard }),
     feed: {
-      jobs: () => jobs.newestFirst(),
-      jobBoard: jobBoard(getDb(), settings, {
-        profile: inUse,
-        ask: askForBoard,
-        startupJobsKey: () => secrets.get(STARTUP_JOBS_KEY),
-      }),
+      read: jobsReader({ jobs: () => jobs.newestFirst(), board, postings }),
+      jobBoard: board,
       seenAt: () => settings.get('feedSeenAt'),
       fresh,
       cameSince: async () => {
@@ -713,7 +716,7 @@ async function start() {
         return profile && countryOfProfile(profile);
       },
       resumeVisit: browser.runtime.getURL(resumeVisit()),
-      postings: (ids) => getDb().postings.bulkGet([...ids]),
+      postings,
       reads: closerReads({
         profile: inUse,
         posting: (jobId) => getDb().postings.get(jobId),

@@ -83,11 +83,13 @@ const tellings = (here: JobsHere) => {
 describe('the jobs read into the page', () => {
   it('answer a page of them, what there is among them, and one by its address', async () => {
     const old = job(9);
-    const { jobs: _, unlisted: __, ...rest } = every([]);
+    const look = { ...LOOK, feed: 997 };
+    const { jobs: _, unlisted: __, seenAt: ___, ...rest } = every(jobs(1));
     const here = new JobsHere(every(jobs(1, 2, 3, 4), { unlisted: [old], theirs: ['SE'] }), {
-      ...{ look: { ...LOOK, feed: 997 }, readAt: 5_000 },
+      ...{ look, readAt: 5_000 },
     });
-    expect(here.read).toEqual({ ...rest, theirs: ['SE'] });
+    // What's known of them, but them, and when they were read.
+    expect(here.read).toStrictEqual({ ...rest, theirs: ['SE'], look, readAt: 5_000 });
     expect(await here.all()).toMatchObject({ count: 4, hasKept: true, boards: 1 });
     expect(await idsOf(here, { page: 2 })).toEqual(['j4']);
     expect(await here.freshFor([{}, { role: 'cook' }])).toEqual([2, 0]);
