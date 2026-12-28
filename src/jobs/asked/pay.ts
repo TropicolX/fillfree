@@ -14,14 +14,16 @@ export interface PayAsked {
   mark: string | undefined;
 }
 
-/** Each currency by the ways it's typed beside a number: its sign, or its name for one. */
+/**
+ * Each currency by the ways it's typed beside a number: its sign, or its name for one. "Euro" starts
+ * with its code.
+ */
 const MARKS: Readonly<Record<string, string>> = {
   '£': 'GBP',
   pound: 'GBP',
   sterling: 'GBP',
   quid: 'GBP',
   '€': 'EUR',
-  euro: 'EUR',
   dollar: '$',
   us$: 'USD',
   'us dollar': 'USD',
@@ -51,10 +53,14 @@ const MARKS: Readonly<Record<string, string>> = {
   zloty: 'PLN',
   rand: 'ZAR',
   franc: 'CHF',
+  koruna: 'CZK',
+  dirham: 'AED',
+  // "Reais", with its "s" dropped.
+  reai: 'BRL',
+  peso: 'MXN',
   'swedish kr': 'SEK',
   'norwegian kr': 'NOK',
   'danish kr': 'DKK',
-  kr: 'kr',
 };
 /** The currencies a mark can be, where it's of several. */
 const SEVERAL: Readonly<Record<string, readonly string[]>> = {
@@ -65,14 +71,12 @@ const CODES =
   'gbp|eur|usd|cad|aud|nzd|sgd|hkd|inr|chf|sek|nok|dkk|pln|czk|jpy|ils|brl|mxn|zar|ngn|aed';
 /** Whose it is, before a currency's name: "US dollars". */
 const WHOSE =
-  '(?:us|american|canadian|australian|new zealand|singapore|hong kong|british|swiss|indian|nigerian|polish|south african|swedish|norwegian|danish)';
-const MARK = String.raw`(?:us|ca?|au?|nz|s|hk|r)?\$|[£€₹₦¥₪]|zł|${CODES}|(?:${WHOSE} )?(?:pounds?(?: sterling)?|euros?|dollars?|rupees?|naira|francs?|zlotys?|rands?|kr(?:on(?:or|er))?)|quid|yen|shekels?`;
-/** A code before a "$" says whose it is: "CAD $120k". */
-const CODE = String.raw`(?:(?<code>${CODES})\s?(?=\$))?`;
+  '(?:us|american|canadian|australian|new zealand|singapore|hong kong|british|swiss|indian|nigerian|polish|south african|swedish|norwegian|danish|czech|brazilian|mexican|israeli)';
+const MARK = String.raw`(?:(?:${CODES})\s?|us|ca?|au?|nz|s|hk|r)?\$|[£€₹₦¥₪]|zł|${CODES}|(?:${WHOSE} )?(?:pounds?(?: sterling)?|euros?|dollars?|rupees?|naira|francs?|zlotys?|rands?|korunas?|dirhams?|reais|pesos?|shekels?|kr(?:on(?:or|er|a|e))?)|quid|yen`;
 
 /** A whole amount, as its language writes it, and no part of a longer number: "€62,5k". */
 const amount = (name: string) =>
-  String.raw`(?<!\d[,.'’])(?<${name}>\d{1,3}(?:[,. '’\u00a0\u202f]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?![,.'’]?\d|\s\d{3}(?!\d))(?<${name}K>\s?(?:k|thousand|grand))?`;
+  String.raw`(?<!\d[,.'’])(?<${name}>\d{1,3}(?:(?<${name}By>[,. '’\u00a0\u202f])\d{3}(?:\k<${name}By>\d{3})*)(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?![,.'’]?\d|\s?%|(?<=(?<![\d,.'’])\d{1,3})\s\d{3}(?![\d%]))(?<${name}K>\s?(?:k|thousand|grand))?`;
 /** The time an amount is for: "a day", "each month", "/hr", "pcm", "p.a", "daily". */
 const PER = String.raw`(?:\s?(?:an?|per|each|every|/)\s?(?<per>year|yr|annum|month|mo|week|wk|day|hour|hr)|\s?(?:p[/.]?|/\s?)(?<short>cm|[adhwy]|(?<=[/.]\s?)m)|\s(?<perly>daily|weekly|monthly|hourly|yearly|annually|day(?= rate)))?`;
 
@@ -91,13 +95,13 @@ const OR_MORE = String.raw`(?: (?:plus(?! ${EXTRAS})|min(?:imum)?|(?:or|and) (?:
  * The top of a range, which says nothing of the least: "£60k to £80k". "And" joins two only after
  * "between", so "level 3 and £60k" is no range.
  */
-const TO = String.raw`(?:\s?(?:-|–|(?:up )?to|(?<=(?<!\p{L})between\s[^,;]{1,30})and)\s?(?<topMark>${MARK})?\s?${amount('top')})?`;
+const TO = String.raw`(?:(?:\s?(?<leastMark>${MARK}))?\+?\s?(?:-|–|(?:up )?to|(?<=(?<!\p{L})between\s(?:[^,;]|,(?=\d{3})){1,30})and)\s?(?<topMark>${MARK})?\s?${amount('top')})?`;
 
 /**
  * Pay in a sentence: what's before it, the amount's currency on either side, and the time. It's to be
  * looked for as whole words, and isn't there with a currency's sign that has no name here.
  */
-export const PAY = String.raw`(?<!\p{Sc}\s?)${MORE}${CODE}(?<before>${MARK})?\s?(?!401k)${amount('least')}\+?${TO}(?:\s?(?<after>${MARK}))?\+?${OR_MORE}${PER}(?!\s?\p{Sc})(?: (?:annual|base|basic|gross|salary|pay|rate|package|ote|(?:total )?comp(?:ensation)?))*${OR_MORE}(?:(?: plus| and| with|,| ?\+) ${EXTRAS})*`;
+export const PAY = String.raw`(?<!\p{Sc}\s?)${MORE}(?<before>${MARK})?\s?(?!401k)${amount('least')}\+?${TO}(?:\s?(?<after>${MARK}))?\+?${OR_MORE}${PER}(?!\s?\p{Sc})(?: (?:annual|base|basic|gross|salary|pay|rate|package|ote|(?:total )?comp(?:ensation)?))*${OR_MORE}(?:(?: plus| and| with|,| ?\+) ${EXTRAS})*`;
 
 /** Of what goes before an amount, what means pay, and what only says it's the least of something. */
 const MEANS_PAY = new RegExp(PAID, 'i');
@@ -106,9 +110,9 @@ const IS_LEAST = new RegExp(`${AT_LEAST}|[>≥]`, 'i');
 const MOST_BEFORE =
   /(?:(?<!\p{L})(?:under|below|(?:less|lower) than|at (?:the )?most|up to|max(?:imum)?|capped(?: at)?|not exceeding)[.:]?|[<≤]=?)\s*$/iu;
 const MOST_AFTER =
-  /^,?\s*(?:max(?:imum)?|tops|at (?:the )?most|(?:or|and) (?:less|under|below|lower)(?!\s*[\p{Sc}\d]))(?!\p{L})/iu;
+  /^[.,]*\s*(?:max(?:imum)?(?!\s\d{1,2}\s\p{L})|tops|at (?:the )?most|(?:or|and) (?:less|under|below|lower)(?!\s*[\p{Sc}\d]))(?!\p{L})/iu;
 /** The most of the next amount: "min £60k, max £80k". */
-const MOST_NEXT = /^,?\s*(?:max(?:imum)?|at (?:the )?most)[.:]?\s*[\p{Sc}\d]/iu;
+const MOST_NEXT = /^[.,]*\s*(?:max(?:imum)?|at (?:the )?most)[.:]?\s*[\p{Sc}\d]/iu;
 /** "No more than", "not over", "nothing above". */
 const NOT = /(?<!\p{L})(?:no|not|nothing|never)\s*$/iu;
 /**
@@ -133,11 +137,15 @@ const SPANS: readonly (readonly [RegExp, Pay['per']])[] = [
 /** The time in the words before an amount: "a day rate of £500". */
 const RATE = /(?<!\p{L})(?:day|daily|hourly|weekly|monthly|annual|yearly)(?!\p{L})/iu;
 
+const STARTS_WITH_CODE = new RegExp(`^(?:${CODES})`, 'i');
 /** A currency by its mark: a code, or "$" or "kr" for one of several. */
 function currencyOf(mark: string): string {
+  // A code before a "$" says whose it is: "CAD $120k".
+  const code = STARTS_WITH_CODE.exec(mark)?.[0];
+  if (code !== undefined) return code.toUpperCase();
   // "Swiss francs" are francs, but "Canadian dollars" aren't any dollars.
-  const said = mark.toLowerCase().replace(/s$|(?<=kr)on(?:or|er)$/u, '');
-  return MARKS[said] ?? MARKS[said.split(' ').at(-1) ?? ''] ?? mark.toUpperCase();
+  const said = mark.toLowerCase().replace(/s$|(?<=kr)on(?:or|er|a|e)$/u, '');
+  return MARKS[said] ?? MARKS[said.split(' ').at(-1) ?? ''] ?? said;
 }
 
 /** Under this it's a month's pay where nothing says for how long: "over €4,500". */
@@ -149,12 +157,12 @@ const LEAST = 500;
 export function payAsked(found: RegExpExecArray): PayAsked | undefined {
   const {
     more = '',
-    code,
     before,
     least = '',
     leastK,
     top = '',
     topK,
+    leastMark,
     topMark,
     after,
     ...times
@@ -168,7 +176,8 @@ export function payAsked(found: RegExpExecArray): PayAsked | undefined {
   const start = found.input.slice(0, found.index);
   const end = found.input.slice(found.index + found[0].length);
   const isLeast = IS_LEAST.test(more);
-  const isMostAfter = MOST_AFTER.test(end) && !(isLeast && MOST_NEXT.test(end));
+  // After a range it's of the top: "£60k to £80k max".
+  const isMostAfter = top === '' && MOST_AFTER.test(end) && !(isLeast && MOST_NEXT.test(end));
   const isMost = MOST_BEFORE.test(start) || (NOT.test(start) && isLeast) || isMostAfter;
   if (isMost || OTHER_MONEY.test(end)) return undefined;
 
@@ -177,29 +186,30 @@ export function payAsked(found: RegExpExecArray): PayAsked | undefined {
   // "60-80k" is sixty thousand too, but "£600 to £1k" is six hundred.
   const isThousands = leastK !== undefined || (topK !== undefined && typed < numberOf(top));
   const min = typed * (isThousands ? 1_000 : 1);
-  // "$120k CAD" is Canada's.
-  const mark = code ?? (before === '$' ? (after ?? before) : (before ?? after ?? topMark));
-  if (mark === undefined && !MEANS_PAY.test(more)) {
-    // With nothing else to say it's pay: "60k", or "over 60,000", but not "over 700" nor a year.
-    const isLikely = isThousands || (isLeast && min >= LEAST_A_YEAR);
-    if (!(isLikely || (per !== undefined && isLeast)) || COUNTED.test(end)) {
-      return undefined;
-    }
-  }
-  if (per === undefined) {
-    const isYear = mark === undefined && /^20\d\d$/.test(least);
-    if (min < LEAST || isYear) return undefined;
-  }
+  // Any of a range's currencies will do, but one of several says less: "$120k CAD" is Canada's.
+  const marks = [before, leastMark, topMark, after]
+    .filter((said) => said !== undefined)
+    .map(currencyOf);
+  const mark = marks.find((said) => SEVERAL[said] === undefined) ?? marks[0];
   const span =
     per === undefined
       ? min < LEAST_A_YEAR
         ? 'month'
         : 'year'
       : (SPANS.find(([names]) => names.test(per))?.[1] ?? 'year');
-  return {
-    atLeast: Math.round(yearly({ min, per: span } as Pay)),
-    mark: mark && currencyOf(mark),
-  };
+  const atLeast = Math.round(yearly({ min, per: span } as Pay));
+  if (per === undefined) {
+    const isYear = mark === undefined && /^20\d\d$/.test(least);
+    if (min < LEAST || isYear) return undefined;
+  }
+  if (mark === undefined && !MEANS_PAY.test(more)) {
+    // With nothing else to say it's pay: "60k", "over 5k", "over 60,000" or "500 a day", but not "a
+    // 5k run", "over 700" nor "3 a week".
+    const signs = [isThousands, isLeast, min >= LEAST_A_YEAR].filter(Boolean).length;
+    const isLikely = per === undefined ? signs > 1 : atLeast >= LEAST_A_YEAR;
+    if (!isLikely || COUNTED.test(end)) return undefined;
+  }
+  return { atLeast, mark };
 }
 
 /**
