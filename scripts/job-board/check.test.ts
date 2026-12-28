@@ -5,7 +5,8 @@ import { gzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BoardJob } from '../../src/job-board/job';
 import { BoardIndex } from '../../src/job-board/places';
-import { checkFiles } from './check';
+import { packFile, ShelfIndex, tableFile } from '../../src/job-board/shelf-index';
+import { checkFiles, checkShelves } from './check';
 import { writeFiles } from './files';
 
 const NOW = Date.parse('2027-03-01T09:00:00Z');
@@ -83,5 +84,55 @@ describe('checking the board’s files before they’re put up', () => {
       now.jobs = 4;
     });
     expect(() => checkFiles(folder)).toThrow('Everywhere doesn’t have all 4 jobs');
+  });
+});
+
+describe('checking the shelves’ files before they’re put up', () => {
+  const on = (name: string) => join(folder, 'files', '2', name);
+  const shelves = () => ShelfIndex.parse(JSON.parse(readFileSync(on('index.json'), 'utf8')));
+  /** Has the index say something else. */
+  const say = (change: (index: ShelfIndex) => void) => {
+    const now = shelves();
+    change(now);
+    writeFileSync(on('index.json'), JSON.stringify(now));
+  };
+
+  it('reads each shelf’s tables, without the jobs gone since, and its packs of words', () => {
+    filesOf(many(300));
+    expect(checkShelves(folder)).toBe('300 jobs on 1 shelves, and 4 packs of words, each read');
+    filesOf(many(300, 2));
+    expect(shelves().shelves['SE']?.parts).toHaveLength(2);
+    expect(shelves().shelves['SE']?.gone).toBeDefined();
+    expect(checkShelves(folder)).toBe('300 jobs on 1 shelves, and 5 packs of words, each read');
+  });
+
+  it('refuses a table, a list of the jobs gone or a pack that isn’t there or can’t be read', () => {
+    filesOf(many(300));
+    filesOf(many(300, 2));
+    const { parts = [], gone = '' } = shelves().shelves['SE'] ?? {};
+    const [big = '', small = ''] = parts.map(({ name }) => name);
+    for (const name of [tableFile(big), tableFile(small), gone, packFile(big, 3)]) {
+      const whole = readFileSync(on(name));
+      writeFileSync(on(name), whole.subarray(0, whole.length / 2));
+      expect(() => checkShelves(folder), name).toThrow();
+      rmSync(on(name));
+      expect(() => checkShelves(folder)).toThrow(name);
+      writeFileSync(on(name), whole);
+    }
+    expect(checkShelves(folder)).toContain('300 jobs');
+  });
+
+  it('refuses a shelf, or all of them, with another number of jobs than the index says', () => {
+    filesOf(many(3));
+    say(({ shelves: { SE } }) => {
+      if (SE) SE.jobs = 4;
+    });
+    expect(() => checkShelves(folder)).toThrow('SE has 3 jobs, where the index says 4');
+
+    filesOf(many(3));
+    say((now) => {
+      now.jobs = 4;
+    });
+    expect(() => checkShelves(folder)).toThrow('The shelves don’t have all 4 jobs');
   });
 });

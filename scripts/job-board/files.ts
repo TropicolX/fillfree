@@ -5,8 +5,8 @@
 // `himalayas.json`, `new-grad.json`, `registers.json` and `gazetteer.json`, it writes `files/` beside
 // them: what's to be hosted, each place's file and the index of them all. A place whose jobs have
 // changed a little keeps the file it had, with one of the changes beside it, so it needs the last
-// `files/` too. Where more than a fifth of the jobs are gone it writes nothing, unless `--fewer` says
-// that's right.
+// `files/` too. Beside those go the same jobs on their shelves (`shelf-files.ts`). Where more than a
+// fifth of the jobs are gone it writes nothing, unless `--fewer` says that's right.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -23,6 +23,7 @@ import {
   placesFor,
   placesOf,
 } from '../../src/job-board/places';
+import { SHELF_FILES } from '../../src/job-board/shelf-index';
 import { matchOf, placesFit } from '../../src/jobs/match';
 import { onCareers } from './careers';
 import { keyOf } from './collect';
@@ -32,6 +33,7 @@ import { readHeld, readKnown, writeWhole } from './known';
 import { licensedAmong } from './licensed';
 import { LICENCE, onNewGrad } from './new-grad';
 import { readRegisters } from './registers';
+import { writeShelves } from './shelf-files';
 import { countriesByTown } from './where';
 
 /**
@@ -42,6 +44,8 @@ import { countriesByTown } from './where';
 const HEADERS = `/*
   Access-Control-Allow-Origin: *
 /*.gz
+  Cache-Control: public, max-age=31536000, immutable
+/${SHELF_FILES}/words/*
   Cache-Control: public, max-age=31536000, immutable
 `;
 
@@ -228,7 +232,8 @@ export function writeFiles(folder: string, now = Date.now(), { fewer = false } =
     if (file.endsWith('.gz') && !named.has(file)) rmSync(join(to, file));
   }
   const count = Object.keys(places).length - 1;
-  return `${String(total)} jobs in ${String(count)} places, ${String(rewritten)} files written whole`;
+  const said = `${String(total)} jobs in ${String(count)} places, ${String(rewritten)} files written whole`;
+  return `${said}\n${writeShelves(folder, employers, now)}`;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
