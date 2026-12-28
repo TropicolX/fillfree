@@ -6,7 +6,7 @@ import { EVERYWHERE } from '../../job-board/places';
 import { comingTo } from '../../job-board/shelves';
 import { countriesAsked, isInAnyCountry, type JobSearch, saysWhere } from '../../jobs/search';
 import { Button } from '../../ui/components/Button';
-import { placesWords } from './board-places';
+import { gettingWords, placesWords } from './board-places';
 import styles from './board-choice.module.css';
 import type { ReadOf } from './asked-jobs';
 import type { JobBoard } from './job-board';
@@ -78,7 +78,7 @@ export function useBoardChoice(
     if (getting) {
       return (
         <p role="status" className={styles['says']}>
-          Getting the jobs in {placesWords(coming)}…
+          {gettingWords(coming, counts)}
         </p>
       );
     }

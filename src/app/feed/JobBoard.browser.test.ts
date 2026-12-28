@@ -2125,7 +2125,7 @@ describe('the countries their jobs are in, on the Jobs page', () => {
       await expect.poll(titles).toEqual(['Software Engineer 1']);
       for (const said of ['Lyon or Germany', 'everywhere or Germany', 'remote or Germany']) {
         await where().fill(said);
-        await expect.element(page.getByText('Getting the jobs in all countries…')).toBeVisible();
+        await expect.element(page.getByText('Getting the 9 jobs in all countries…')).toBeVisible();
         await where().fill('Germany');
         await expect.poll(titles).toEqual(['Software Engineer 2', 'Software Engineer 3']);
         await expect.element(page.getByText(/^Getting/)).not.toBeInTheDocument();
@@ -2144,24 +2144,24 @@ describe('the countries their jobs are in, on the Jobs page', () => {
       };
       show();
       await expect.poll(titles).toEqual(['Software Engineer 1']);
-      const getting = (of: string) => page.getByText(`Getting the jobs in ${of}…`);
+      const getting = (of: string) => page.getByText(`Getting the ${of}…`);
       await expect.poll(() => arrive).toBeDefined();
       await expect.element(page.getByText(/^Getting/)).not.toBeInTheDocument();
 
       await where().fill('Germany');
-      await expect.element(getting('Germany')).toBeVisible();
+      await expect.element(getting('jobs in Germany')).toBeVisible();
       await expect.poll(held).toBe(3);
       // Past when it would be said: the words before it go for a moment first, whatever follows.
       await new Promise((resolve) => setTimeout(resolve, 900));
       await expect.element(page.getByText(/match this search/)).not.toBeInTheDocument();
       // A town could be in any of them.
       await where().fill('Kiel');
-      await expect.element(getting('all countries')).toBeVisible();
+      await expect.element(getting('9 jobs in all countries')).toBeVisible();
       await where().fill('Sweden');
       await expect.poll(titles).toEqual(['Software Engineer 1']);
       await expect.element(page.getByText(/^Getting/)).not.toBeInTheDocument();
       await where().fill('Germany');
-      await expect.element(getting('Germany')).toBeVisible();
+      await expect.element(getting('jobs in Germany')).toBeVisible();
 
       arrive?.(true);
       await expect.poll(titles).toEqual(['Software Engineer 2', 'Software Engineer 3']);

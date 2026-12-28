@@ -103,7 +103,7 @@ test('the first visit to the Jobs page lists the jobs where they can work', asyn
   up = true;
   await expect(page.getByText('30 jobs', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sweden', exact: true })).toBeVisible();
-  await expect(page.getByText(/^Getting the jobs/)).toHaveCount(0);
+  await expect(page.getByText(/^Getting the/)).toHaveCount(0);
 });
 
 test('the countries are named over the jobs, and changed there', async ({
