@@ -1,5 +1,5 @@
-import { refreshIndex } from '../job-board/kept';
-import { refreshShelves } from '../job-board/kept-shelves';
+import { keepJobsByPlace } from '../job-board/kept';
+import { hostedIndex, refreshShelves } from '../job-board/kept-shelves';
 import { EVERYWHERE, leftOutOf, NOWHERE_SAID, partNamed } from '../job-board/places';
 import type { AppDb } from '../storage/db';
 
@@ -27,7 +27,8 @@ export const boardFiles =
     const isNone = chosen.length === 0;
     // First, as that's done whether or not the host can be reached.
     if (isNone) await db.shelves.clear();
-    await refreshIndex(db, send);
+    const hosted = await hostedIndex(send);
+    await keepJobsByPlace(db, hosted);
     if (isNone) return true;
     // Of every country's jobs, the ones where they can work come first.
     const first = chosen.includes(EVERYWHERE)
@@ -35,5 +36,5 @@ export const boardFiles =
       : chosen.filter((place) => place !== NOWHERE_SAID);
     const out = new Set(leftOutOf(chosen));
     const countries = first.filter((country) => !out.has(country));
-    return refreshShelves(db, { countries, words: await words() }, send);
+    return refreshShelves(db, hosted, { countries, words: await words() }, send);
   };

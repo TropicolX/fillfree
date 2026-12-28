@@ -8,7 +8,7 @@ import {
   Popover,
   VisuallyHidden,
 } from 'react-aria-components';
-import { EVERYWHERE, type BoardIndex } from '../../job-board/places';
+import { EVERYWHERE, type JobsByPlace } from '../../job-board/places';
 import { figure } from '../../lib/written-in';
 import { Button } from '../../ui/components/Button';
 import { ChoiceBox } from '../../ui/components/Choice';
@@ -35,12 +35,12 @@ import { SearchMark } from './SearchBar';
  */
 
 export function PlacesPopover({
-  index,
+  counts,
   chosen,
   onChoose,
   children,
 }: {
-  index: BoardIndex;
+  counts: JobsByPlace;
   chosen: readonly string[];
   onChoose: (places: readonly string[]) => void;
   /** The button that opens it. */
@@ -63,7 +63,7 @@ export function PlacesPopover({
         <Dialog aria-label="Where you’d work" className={search['panel']}>
           {({ close }) => (
             <PlacesPanel
-              index={index}
+              counts={counts}
               first={theirOwn(chosen)}
               ticked={ticked}
               onTicked={setTicked}
@@ -78,13 +78,13 @@ export function PlacesPopover({
 
 /** The list and its search, drawn afresh each time it opens. */
 function PlacesPanel({
-  index,
+  counts,
   first,
   ticked,
   onTicked,
   close,
 }: {
-  index: BoardIndex;
+  counts: JobsByPlace;
   /**
    * The ones ticked as it opened, or left out of everywhere, which lead: one pressed since stays
    * where it is.
@@ -96,7 +96,7 @@ function PlacesPanel({
 }) {
   const [typed, setTyped] = useState('');
   const [led] = useState(first);
-  const places = useMemo(() => placesToChoose(index, led), [index, led]);
+  const places = useMemo(() => placesToChoose(counts, led), [counts, led]);
   const all = ticked.includes(EVERYWHERE);
   const out = theirOwn(ticked).length > 0;
   return (
@@ -119,7 +119,7 @@ function PlacesPanel({
           escapeKeyBehavior="none"
           selectedKeys={boxesTicked(ticked)}
           onSelectionChange={(keys) => {
-            if (keys !== 'all') onTicked(chosenNow(index, ticked, keys));
+            if (keys !== 'all') onTicked(chosenNow(counts, ticked, keys));
           }}
           renderEmptyState={() => (
             <p className={styles['none']}>No country by that name has software jobs right now.</p>

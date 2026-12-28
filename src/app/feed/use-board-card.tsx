@@ -25,7 +25,7 @@ export function useBoardCard(
   said: string;
 } {
   const live = board?.now ?? NO_BOARD;
-  const index = useSyncExternalStore(live.subscribe, live.value)?.index;
+  const counts = useSyncExternalStore(live.subscribe, live.value)?.counts;
   // What they answered here, with where they can work as it was asked with: once it's kept, the
   // page has nothing more to offer.
   const [answer, setAnswer] = useState<{ places: readonly string[]; theirs: readonly string[] }>();
@@ -39,11 +39,11 @@ export function useBoardCard(
   const offer = answer === undefined && every?.offer?.software === true ? every.offer : undefined;
   const { files, again } = useBoardFiles(
     board?.ask,
-    offer !== undefined ? 'the index' : chose && read ? (every?.coming ?? []).join(' ') : '',
+    offer !== undefined ? 'the counts' : chose && read ? (every?.coming ?? []).join(' ') : '',
   );
   // One that can't be reached before they've asked anything of it is no news to them: it's offered
   // another day.
-  const unreached = !chose && index === undefined && files === 'failed';
+  const unreached = !chose && counts === undefined && files === 'failed';
   if (board === undefined || unreached || (offer === undefined && !chose)) {
     return { card: undefined, said };
   }
@@ -57,7 +57,7 @@ export function useBoardCard(
   return {
     card: (
       <BoardCard
-        index={index}
+        counts={counts}
         theirs={theirs}
         files={chose ? (files ?? 'coming') : undefined}
         onChoose={choose}

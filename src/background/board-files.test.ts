@@ -3,7 +3,7 @@ import { gzipSync } from 'node:zlib';
 import { Dexie } from 'dexie';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished } from 'vitest';
 import type { BoardJob } from '../job-board/job';
-import { boardIndex } from '../job-board/kept';
+import { jobsByPlace } from '../job-board/kept';
 import { shelvesHere } from '../job-board/kept-shelves';
 import { packFile, tableFile } from '../job-board/shelf-index';
 import { tableOf } from '../job-board/table';
@@ -65,15 +65,13 @@ async function refreshed(
   const asked: string[] = [];
   const answer = (path: string) => {
     if (isDown) return new Response(null, { status: 503 });
-    if (path === '1/index.json') {
-      return Response.json({ at: 7, jobs: 5, places: { SE: { jobs: 1, file: 'SE-7.json' } } });
-    }
     if (path === '2/index.json') {
       const shelves = SHELVES.map((name) => [
         name,
         { jobs: 1, parts: [{ name: `${name}-7`, day: '2027-03-01', jobs: 1, packs: PACKS }] },
       ]);
-      return Response.json({ at: 7, jobs: 5, shelves: Object.fromEntries(shelves) as unknown });
+      const its = { shelves: Object.fromEntries(shelves) as unknown, places: { SE: 1 } };
+      return Response.json({ at: 7, jobs: 5, ...its });
     }
     asked.push(path);
     const shelf = /(\w+)-7/.exec(path)?.[1] ?? '';
@@ -100,7 +98,7 @@ describe('the job board’s files', () => {
     expect(all).toBe(true);
     expect(order).toEqual(['US', 'several', 'DE', 'FR', 'SE', 'others']);
     expect((await shelvesHere(db))?.coming).toEqual([]);
-    expect((await boardIndex(db))?.places).toEqual({ SE: { jobs: 1, file: 'SE-7.json' } });
+    expect(await jobsByPlace(db)).toMatchObject({ jobs: 5, places: { SE: 1 } });
   });
 
   it('start with where they can work for every country, less the ones left out', async () => {
@@ -125,7 +123,7 @@ describe('the job board’s files', () => {
     const { all, asked } = await refreshed([]);
     expect([all, asked]).toEqual([true, []]);
     expect(await db.shelves.count()).toBe(0);
-    expect(await db.board.toCollection().primaryKeys()).toEqual(['index.json']);
+    expect(await db.board.toCollection().primaryKeys()).toEqual(['jobs by place']);
   });
 
   it('are let go of where the host can’t be reached, too', async () => {

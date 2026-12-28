@@ -33,10 +33,10 @@ export function SoftwareJobs({
   opened?: boolean;
 }) {
   const now = useSyncExternalStore(board.now.subscribe, board.now.value);
-  const index = now?.index;
+  const counts = now?.counts;
   const { files, again } = useBoardFiles(
     board.ask,
-    now !== undefined && index === undefined ? 'the index' : '',
+    now !== undefined && counts === undefined ? 'the counts' : '',
   );
   const chosen = now?.places ?? [];
   return (
@@ -52,9 +52,9 @@ export function SoftwareJobs({
               {asSentence(placesWords(chosen, Infinity, 'everywhere'))}
             </p>
           )}
-          {index !== undefined ? (
+          {counts !== undefined ? (
             <PlacesPopover
-              index={index}
+              counts={counts}
               chosen={chosen}
               onChoose={(places) => {
                 // Their jobs are on the way by the time the Jobs page is opened.

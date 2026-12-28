@@ -57,7 +57,7 @@ export function useBoardChoice(
   { search, count, nothing, onAdded }: Asked,
 ): BoardChoice {
   const read = board?.now ?? NO_BOARD;
-  const index = useSyncExternalStore(read.subscribe, read.value)?.index;
+  const counts = useSyncExternalStore(read.subscribe, read.value)?.counts;
   const places = every?.places ?? [];
   const coming = every?.coming ?? [];
   const { files, again } = useBoardFiles(board?.ask, coming.join(' '));
@@ -65,9 +65,9 @@ export function useBoardChoice(
   // The head counts the jobs listed, so it names only the countries they're in.
   const here = places.filter((place) => !coming.includes(place));
   const changedBy = (button: ReactNode) =>
-    index === undefined ? undefined : (
+    counts === undefined ? undefined : (
       <PlacesPopover
-        index={index}
+        counts={counts}
         chosen={places}
         onChoose={(chosen) => {
           void keepOnJobs(board, chosen);
@@ -77,7 +77,7 @@ export function useBoardChoice(
       </PlacesPopover>
     );
   const asked = countriesAsked(search);
-  const named = index && placesToAdd(asked, places, index);
+  const named = counts && placesToAdd(asked, places, counts);
   const toAdd: ToAdd | undefined = named && {
     title: named.title,
     has: named.has,

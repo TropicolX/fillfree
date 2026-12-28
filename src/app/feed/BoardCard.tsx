@@ -7,7 +7,7 @@ import {
 } from 'react-aria-components';
 import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
-import type { BoardIndex } from '../../job-board/places';
+import type { JobsByPlace } from '../../job-board/places';
 import { figure } from '../../lib/written-in';
 import { Asked, ForYou } from '../../ui/components/Asked';
 import { Button } from '../../ui/components/Button';
@@ -38,7 +38,7 @@ import type { BoardFiles } from './use-board-files';
 const HELD = [0, 1, 2, 3, 4, 5, 6, 7];
 
 export function BoardCard({
-  index,
+  counts,
   theirs,
   files,
   onChoose,
@@ -47,7 +47,7 @@ export function BoardCard({
   onGone,
 }: {
   /** What there is to choose from: none until it's been downloaded. */
-  index: BoardIndex | undefined;
+  counts: JobsByPlace | undefined;
   /** Where they can work already. */
   theirs: readonly string[];
   /** The files of the countries they chose, on their way, or couldn't be had: none until then. */
@@ -72,7 +72,7 @@ export function BoardCard({
   // The ones offered, as they are once some were picked in the full list. Unticked here, one stays.
   const [offered, setOffered] = useState<readonly PlaceOffered[]>();
   const [none, setNone] = useState(false);
-  const first = index && firstPlaces(index, theirs);
+  const first = counts && firstPlaces(counts, theirs);
   const ticked = own ?? first?.ticked ?? [];
   const chips = offered ?? first?.offered ?? [];
   const [chosen, setChosen] = useState<readonly string[]>([]);
@@ -97,12 +97,12 @@ export function BoardCard({
         <ForYou>Software jobs</ForYou>
         <Asked id={title}>Where would you work?</Asked>
         <p className={styles['says']}>
-          {index === undefined
+          {counts === undefined
             ? 'From thousands of employers.'
-            : `${figure(index.jobs)} open now, from thousands of employers.`}
+            : `${figure(counts.jobs)} open now, from thousands of employers.`}
         </p>
       </div>
-      {index === undefined ? (
+      {counts === undefined ? (
         <>
           <VisuallyHidden role="status">Getting the countries</VisuallyHidden>
           <div className={styles['chips']} aria-hidden="true">
@@ -119,7 +119,7 @@ export function BoardCard({
             selectionMode="multiple"
             selectedKeys={boxesTicked(ticked)}
             onSelectionChange={(keys) => {
-              setTicked(chosenNow(index, ticked, keys));
+              setTicked(chosenNow(counts, ticked, keys));
             }}
           >
             {chips.map(({ id, name, jobs }) => (
@@ -136,10 +136,10 @@ export function BoardCard({
             ))}
           </ToggleButtonGroup>
           <PlacesPopover
-            index={index}
+            counts={counts}
             chosen={ticked}
             onChoose={(picked) => {
-              setOffered(withPicked(index, chips, picked));
+              setOffered(withPicked(counts, chips, picked));
               setTicked(picked);
             }}
           >
@@ -164,7 +164,7 @@ export function BoardCard({
         ) : (
           <Button
             variant="primary"
-            isDisabled={index === undefined}
+            isDisabled={counts === undefined}
             isPending={getting}
             onPress={() => {
               setChosen(ticked);

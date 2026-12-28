@@ -1,8 +1,7 @@
 import { z } from 'zod';
 import type { AppDb } from '../storage/db';
-import { LAYOUT } from './file';
-import { askHosted } from './hosted';
-import { BoardIndex } from './places';
+import type { JobsByPlace } from './places';
+import { ShelfIndex } from './shelf-index';
 import {
   STARTUP_JOBS,
   STARTUP_JOBS_CHANGED,
@@ -12,40 +11,38 @@ import {
 
 /* How many jobs the board has in each place, kept in the browser for choosing among them. */
 
-const INDEX = 'index.json';
+const BY_PLACE = 'jobs by place';
 
 /**
- * A row of the `board` table: the index as it last was, or how far the reading of Startup Jobs has
- * got and when it last changed, which are nothing of the board's own.
+ * A row of the `board` table: how many jobs each place had as the board was last written, or how far
+ * the reading of Startup Jobs has got and when it last changed, which are nothing of the board's own.
  */
 export const KeptBoard = z.union([
-  z.object({ name: z.literal(INDEX), index: BoardIndex }),
+  ShelfIndex.omit({ shelves: true }).extend({ name: z.literal(BY_PLACE) }),
   StartupJobsRead,
   StartupJobsChanged,
 ]);
 export type KeptBoard = z.infer<typeof KeptBoard>;
 
-/** The index as it last was: nothing before the first refresh. */
-export async function boardIndex(db: AppDb): Promise<BoardIndex | undefined> {
-  const kept = await db.board.get(INDEX);
-  return kept !== undefined && 'index' in kept ? kept.index : undefined;
+/** How many jobs each place has, as far as is known here: nothing before the first refresh. */
+export async function jobsByPlace(db: AppDb): Promise<JobsByPlace | undefined> {
+  const kept = await db.board.get(BY_PLACE);
+  return kept !== undefined && 'places' in kept ? kept : undefined;
 }
 
-/** Brings the index up to what's hosted. */
-export async function refreshIndex(db: AppDb, send: typeof fetch = fetch): Promise<void> {
-  // It keeps its name, so the browser asks whether its copy is still right.
-  const answer = await askHosted(send, `${String(LAYOUT)}/${INDEX}`, 'no-cache');
-  const index = BoardIndex.parse(await answer.json());
-  const before = await boardIndex(db);
-  // An earlier version of fillfree kept each place's jobs here, in files of their own.
+/** Keeps how many jobs each place has, from the index of what's hosted. */
+export async function keepJobsByPlace(db: AppDb, { at, jobs, places }: ShelfIndex): Promise<void> {
+  const before = await db.board.get(BY_PLACE);
+  // An earlier version of fillfree kept another index here, or each place's jobs in files.
   const older = await db.board
     .where('name')
-    .noneOf([INDEX, STARTUP_JOBS, STARTUP_JOBS_CHANGED])
+    .noneOf([BY_PLACE, STARTUP_JOBS, STARTUP_JOBS_CHANGED])
     .primaryKeys();
-  // Whoever is showing it would read it all again.
-  if (index.at === before?.at && older.length === 0) return;
+  // Whoever is showing them would read them all again.
+  const isSame = before !== undefined && 'places' in before && before.at === at;
+  if (isSame && older.length === 0) return;
   await db.transaction('rw', db.board, async () => {
     await db.board.bulkDelete(older);
-    await db.board.put({ name: INDEX, index });
+    await db.board.put({ name: BY_PLACE, at, jobs, places });
   });
 }

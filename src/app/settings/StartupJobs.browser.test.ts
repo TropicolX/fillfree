@@ -12,7 +12,7 @@ import type { StartupJobsKey, StartupJobsNow } from './startup-jobs-key';
 
 /* Their own key for Startup Jobs in Settings' "Software jobs": pasted, tried, kept and removed. */
 
-const INDEX = { at: 1, jobs: 5, places: { SE: { jobs: 5, file: 'SE' } } };
+const COUNTS = { jobs: 1, places: { SE: 1 } };
 
 let root: Root;
 let now: StartupJobsNow | undefined;
@@ -60,7 +60,7 @@ function show({ places = ['SE'], opened = false }: { places?: string[]; opened?:
     choose: () => Promise.resolve(),
     ask: () => Promise.resolve(true),
   };
-  const at = { places, index: INDEX, here: 1, at: { files: 1, startupJobs: 0 } };
+  const at = { places, counts: COUNTS, here: 1, at: { files: 1, startupJobs: 0 } };
   const startupJobs: StartupJobsKey = {
     now: {
       subscribe: (tell) => {
