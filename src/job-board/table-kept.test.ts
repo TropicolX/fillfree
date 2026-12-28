@@ -59,7 +59,7 @@ describe('where a table’s jobs are', () => {
     expect([...placesOf(table, ['ashby|northwind/1', 'lever|harbour/1']).values()]).toEqual([3]);
     // Nor is one of its jobs taken for one they've kept.
     const mine = kept({ title: 'Purser', company: 'Northwind Freight', place: 'Ystad' });
-    expect(keptBeside(table, [mine], true).elsewhere).toEqual([]);
+    expect(keptBeside(table, [mine], { isWhole: true }).elsewhere()).toEqual([]);
   });
 });
 
@@ -81,7 +81,7 @@ describe('the kept jobs beside a table', () => {
   ];
 
   it('say what the board does of each it has, and those are listed once', () => {
-    const { kept: listed, same, unlisted } = keptBeside(TABLE, MINE, true);
+    const { kept: listed, same, unlisted } = keptBeside(TABLE, MINE, { isWhole: true });
     expect(listed.map(({ said }) => said?.visa)).toEqual([
       ...['yes', 'no', ...Array.from({ length: 7 }, () => undefined)],
     ]);
@@ -96,34 +96,97 @@ describe('the kept jobs beside a table', () => {
   it('are the same as beside the board’s files', () => {
     for (const mine of [[], MINE, MINE.slice(2), MINE.slice(7)]) {
       const wanted = listedOnBoard([packed(HELD)], mine);
-      const { kept: listed, same, unlisted, elsewhere } = keptBeside(TABLE, mine, true);
+      const {
+        kept: listed,
+        same,
+        unlisted,
+        elsewhere,
+      } = keptBeside(TABLE, mine, { isWhole: true });
       expect(listed).toEqual(wanted.kept);
       expect(unlisted).toEqual(wanted.unlisted);
-      expect(elsewhere).toEqual(wanted.elsewhere);
+      expect(elsewhere()).toEqual(wanted.elsewhere);
       expect(TABLE.length - same.size).toBe(wanted.jobs.length + wanted.elsewhere.length);
     }
-    expect(keptBeside(TABLE, MINE, true).elsewhere.map(({ id }) => id)).toEqual([
+    const { elsewhere } = keptBeside(TABLE, MINE, { isWhole: true });
+    expect(elsewhere().map(({ id }) => id)).toEqual([
       'board|ashby|northwind/2',
       'board|ashby|northwind/a/3',
     ]);
+    // Only the ones where they look, as the others are in no list.
+    const there = Uint8Array.from({ length: TABLE.length }, (_, at) => Number(at < 2));
+    const some = keptBeside(TABLE, MINE, { isWhole: true, there });
+    expect(some.elsewhere().map(({ id }) => id)).toEqual(['board|ashby|northwind/2']);
   });
 
   it('go by any listing they’re kept as, and only their companies’ jobs are read', () => {
     const { source, sourceId, listing } = from('lever', 'harbour/2');
     const mine = kept({ company: 'Harbour', alsoOn: [{ source, sourceId, listing }] });
     const jobAt = vi.fn(TABLE.jobAt);
-    const { kept: listed, same, elsewhere } = keptBeside({ ...TABLE, jobAt }, [mine], true);
+    const {
+      kept: listed,
+      same,
+      elsewhere,
+    } = keptBeside({ ...TABLE, jobAt }, [mine], { isWhole: true });
     expect(listed[0]?.said?.countries).toEqual(['SE']);
     expect([...same]).toEqual([4]);
-    expect(elsewhere).toEqual([]);
+    expect(elsewhere()).toEqual([]);
     expect(jobAt.mock.calls).toEqual([[4]]);
   });
 
+  it('say what the board does of the one where they look, of two that are there', () => {
+    const { source, sourceId, listing } = from('ashby', 'northwind-air/1');
+    const mine = kept({
+      ...{ id: 'board|ashby|northwind/1', source: 'ashby', sourceId: 'northwind/1' },
+      alsoOn: [{ source, sourceId, listing }],
+    });
+    const visaIn = (...at: number[]) => {
+      const there = new Uint8Array(TABLE.length);
+      for (const one of at) there[one] = 1;
+      const { kept: listed, places, same } = keptBeside(TABLE, [mine], { isWhole: true, there });
+      expect([...same]).toEqual([0, 6]);
+      return [listed[0]?.said?.visa, places.get(mine.id)];
+    };
+    expect(visaIn(6)).toEqual(['no', 6]);
+    // The first of them where both are, and where it isn't listed at all.
+    expect(visaIn(0, 6)).toEqual(['yes', 0]);
+    expect(visaIn()).toEqual([undefined, 0]);
+  });
+
   it('wait for the rest of the board’s before any is gone from it, or joined to one of its', () => {
-    const { kept: listed, unlisted, elsewhere } = keptBeside(TABLE, MINE, false);
+    const { kept: listed, unlisted, elsewhere } = keptBeside(TABLE, MINE, { isWhole: false });
     expect(listed.map(({ id }) => id)).toEqual(MINE.map(({ id }) => id));
     expect(listed[0]?.said?.visa).toBe('yes');
     expect(unlisted.size).toBe(0);
-    expect(elsewhere).toEqual([]);
+    expect(elsewhere()).toEqual([]);
+  });
+
+  it('are listed where they look if they were found on the board, and wherever they are if not', () => {
+    const ids = {
+      there: 'board|ashby|northwind/1',
+      gone: 'board|lever|harbour/9',
+      away: 'board|lever|harbour/1',
+    };
+    const mine = [
+      kept({ id: ids.there, source: 'ashby', sourceId: 'northwind/1' }),
+      kept({ id: ids.gone, source: 'lever', sourceId: 'harbour/9' }),
+      kept({ id: ids.away, source: 'lever', sourceId: 'harbour/1' }),
+      kept({ id: 'followed', source: 'lever', sourceId: 'harbour/2' }),
+      kept({
+        ...{ id: 'board|lever|harbour/3', source: 'lever', sourceId: 'harbour/3' },
+        // There as another of its listings.
+        alsoOn: [{ source: 'ashby', sourceId: 'northwind/2', listing: 'https://example.com/2' }],
+      }),
+    ];
+    const there = Uint8Array.from({ length: TABLE.length }, (_, at) => Number(at < 3));
+    const idsOf = (jobs: Iterable<Job>) => [...jobs].map(({ id }) => id);
+    const some = keptBeside(TABLE, mine, { isWhole: true, there });
+    expect(idsOf(some.kept)).toEqual([ids.there, 'followed', 'board|lever|harbour/3']);
+    expect(idsOf(some.unlisted)).toEqual([ids.gone, ids.away]);
+    // One that isn't in the table could be still to come, and one that's elsewhere isn't.
+    const early = keptBeside(TABLE, mine, { isWhole: false, there });
+    expect(idsOf(early.unlisted)).toEqual([ids.away]);
+    expect(Object.fromEntries(some.places)).toEqual({
+      ...{ [ids.there]: 0, [ids.away]: 3, followed: 4, 'board|lever|harbour/3': 1 },
+    });
   });
 });

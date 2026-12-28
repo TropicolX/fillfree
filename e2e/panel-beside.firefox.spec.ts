@@ -13,6 +13,7 @@ const JOB = JSON.stringify({
   company: 'Practice Studio',
   place: 'Ystad, Sweden',
   listing: 'https://news.ycombinator.com/item?id=1',
+  listed: ['hn|1'],
   application: {
     state: 'found',
     // A board whose form's address isn't made from its posting, so "Apply" goes to the one kept.
