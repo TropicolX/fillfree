@@ -184,14 +184,15 @@ export const hostedIndex = async (send: typeof fetch = fetch): Promise<ShelfInde
   ShelfIndex.parse(await (await ask(send, SHELF_INDEX, 'no-cache')).json());
 
 /**
- * Brings the shelves kept up to what's `hosted`: asks for the files that aren't here, and lets go of
- * the ones that aren't needed any more. Those with the jobs in their countries come first, with the
- * packs that say how well each fits, then every other shelf's tables, then their packs, which are
- * most of the files. A shelf is there to read once its tables are, so all the jobs can be looked
- * among while the fits of some are still to come; one that was here before stays as it was until all
- * of its files have come. One that's cut off goes on from the files that came, and one whose files
- * can't be had is asked for again the next time. Gives whether every file could be had. Where they're
- * no longer wanted, it stops there, and says and lets go of nothing.
+ * Brings the shelves kept up to what's `hosted`: asks for the files that aren't here, and lets go
+ * of the ones that aren't needed any more. Those with the jobs in their countries come first, with
+ * the packs that say how well each fits, the first of them beside its tables, then every other
+ * shelf's tables, then their packs, which are most of the files. A shelf is there to read once its
+ * tables are, so all the jobs can be looked among while the fits of some are still to come; one
+ * that was here before stays as it was until all of its files have come. One that's cut off goes on
+ * from the files that came, and one whose files can't be had is asked for again the next time.
+ * Gives whether every file could be had. Where they're no longer wanted, it stops there, and says
+ * and lets go of nothing.
  */
 export async function refreshShelves(
   db: AppDb,
@@ -258,21 +259,24 @@ export async function refreshShelves(
   const isOff = () => hasStopped;
   /** Why each file that couldn't be had couldn't. */
   const failed = new Map<string, unknown>();
-  /** The files of some shelves that aren't here, each with its shelf: the packs of tables that are. */
-  const missing = (group: readonly string[], what: 'tables' | 'packs') =>
+  /**
+   * The files of some shelves that aren't here, each with its shelf: the packs of the tables that
+   * are, or of those `coming` too.
+   */
+  const missing = (group: readonly string[], what: 'tables' | 'packs', coming = false) =>
     new Map(
       group.flatMap((shelf) => {
         const its = hosted.shelves[shelf];
         if (its === undefined) return [];
-        const parts = its.parts.filter(({ name }) => here.has(tableFile(name)));
+        const parts = its.parts.filter(({ name }) => coming || here.has(tableFile(name)));
         const names =
           what === 'tables' ? filesOf(its, NO_WORDS) : parts.flatMap((one) => packsOf(one, words));
         return names.filter((name) => !here.has(name)).map((name) => [name, its] as const);
       }),
     );
   /** Brings those: whether some of the shelves can be read as they're hosted for it. */
-  const bringThe = async (group: readonly string[], what: 'tables' | 'packs') => {
-    const wanted = missing(group, what);
+  const bringThe = async (group: readonly string[], what: 'tables' | 'packs', coming = false) => {
+    const wanted = missing(group, what, coming);
     const lost = await bring([...wanted.keys()], AT_ONCE[what], async (name) => {
       if (!isOff() && !(await isOn())) hasStopped = true;
       const its = wanted.get(name);
@@ -289,12 +293,16 @@ export async function refreshShelves(
   };
 
   // Whoever is showing them reads them all again each time they're said, so it's not after each file.
-  const groups = [first.slice(0, 1), first.slice(1), rest].filter(({ length }) => length > 0);
+  const nearest = first.slice(0, 1);
+  const groups = [nearest, first.slice(1), rest].filter(({ length }) => length > 0);
   for (const group of groups) {
-    const isNew = await bringThe(group, 'tables');
-    if (isOff()) return false;
-    if (isNew && missing(group, 'packs').size > 0) await say();
-    await bringThe(group, 'packs');
+    const tables = bringThe(group, 'tables');
+    // The first can't be put in order without their packs, so those come beside them. Nearly all the
+    // wait for a pack is for it to start coming, so the tables are hardly later for it.
+    const beside = group === nearest ? bringThe(group, 'packs', true) : undefined;
+    const isNew = await tables;
+    if (!isOff() && isNew && missing(group, 'packs').size > 0) await say();
+    await (beside ?? bringThe(group, 'packs'));
     if (isOff()) return false;
     if (group !== groups.at(-1)) await say();
   }
