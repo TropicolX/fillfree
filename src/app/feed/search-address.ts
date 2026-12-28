@@ -81,7 +81,12 @@ export function useJobsAddress(): JobsList {
   const [page, setPage] = useState(pageNow);
   useEffect(() => {
     const followed = () => {
-      setSearch(searchNow());
+      // The same search stays the one it is, as a job opened from the list or a page of it turned
+      // changes the address too, and what's asked of that search would be asked again.
+      setSearch((before) => {
+        const next = searchNow();
+        return String(searchQuery(before)) === String(searchQuery(next)) ? before : next;
+      });
       setOrder(orderNow());
       setPage(pageNow());
     };

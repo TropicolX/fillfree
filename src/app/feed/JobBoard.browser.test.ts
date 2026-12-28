@@ -1432,7 +1432,7 @@ describe('the job board on the Jobs page', () => {
     await kept(4000, { SE: [job('0', { foundAt: 3500 }), fresh, job('2')] });
     await ways.click();
     await expect.element(page.getByText('3 jobs')).toBeVisible();
-    expect(list().getByText('New', { exact: true }).elements()).toHaveLength(2);
+    await expect.element(list().getByText('New', { exact: true })).toHaveLength(2);
   });
 
   it('has what’s new on Startup Jobs wait for their word too, by a time of its own', async () => {

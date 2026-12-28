@@ -16,7 +16,7 @@ import { isOnBoard, type ListedJob } from '../../job-board/listed';
 import { foundOnBoard, type Job } from '../../jobs/job';
 import { savedAs, searchOf } from '../../jobs/saved-searches';
 import { takesWords } from '../../jobs/other-boards';
-import { countriesAsked, finder, isSet, searchQuery, type JobSearch } from '../../jobs/search';
+import { countriesAsked, finder, isSet, searchQuery } from '../../jobs/search';
 import { Highlighter } from '../../ui/components/Brand';
 import { BrandFields } from '../../ui/components/BrandFields';
 import { Button } from '../../ui/components/Button';
@@ -94,15 +94,15 @@ const EMPTIED_FOR = 100;
 
 /**
  * Words for a polite live region: what the count line says, once it has held for `SAY_AFTER`,
- * and only after the search has changed, or been read again as a page is turned, so opening the
- * page says nothing. The region is emptied first, at once rather than with the next render, which
+ * and only after the list is another one, by its search or its page, so opening the page says
+ * nothing. The region is emptied first, at once rather than with the next render, which
  * could fold it into the words; so a new search with the same count is said again.
  */
-function useSaidOnceSettled(words: string, search: JobSearch): string {
+function useSaidOnceSettled(words: string, list: string): string {
   const [said, setSaid] = useState('');
-  const opened = useRef(search);
+  const opened = useRef(list);
   useEffect(() => {
-    if (search === opened.current) return;
+    if (list === opened.current) return;
     let refill: ReturnType<typeof setTimeout> | undefined;
     const timer = setTimeout(() => {
       flushSync(() => {
@@ -116,7 +116,7 @@ function useSaidOnceSettled(words: string, search: JobSearch): string {
       clearTimeout(timer);
       clearTimeout(refill);
     };
-  }, [words, search]);
+  }, [words, list]);
   return said;
 }
 
@@ -286,21 +286,27 @@ export function JobsPage({
   const byFit = order === 'fit' && now?.scores !== undefined;
   // The rows keep a column for the fits while they come in, and go without once none has one.
   const fitColumn = now?.scores !== undefined && tally?.scored !== 0;
-  // What's been sent as the list was put in order, so a job sent from its card stays the best.
-  const sentThen = useRef(sent);
+  const sentNow = useRef(sent);
   useEffect(() => {
-    sentThen.current = sent;
+    sentNow.current = sent;
   }, [sent]);
+  // What had been sent as the list was put in order, so a job sent from its card stays the best of
+  // it, whichever page is asked for, until the list is another one.
+  const sentThen = useRef<{ jobs: AskedJobs; list: string; ids: ReadonlySet<string> }>(undefined);
   // In fit order it waits for what's been sent too, as the best of them is one that hasn't.
   const isReady = !byFit || boardRead;
   const askPage = useCallback(
     async (jobs: AskedJobs) => {
       const inOrder = byFit ? 'fit' : 'newest';
+      const asOf = jobs.version();
+      const list = [asOf, inOrder, isReady, searchQuery(search)].join(' ');
+      if (sentThen.current?.jobs !== jobs || sentThen.current.list !== list) {
+        sentThen.current = { jobs, list, ids: new Set(sentNow.current.keys()) };
+      }
       const page = await jobs.page({
-        ...{ search, order: inOrder, page: asked, size: A_PAGE },
-        sent: new Set(sentThen.current.keys()),
+        ...{ search, order: inOrder, page: asked, size: A_PAGE, sent: sentThen.current.ids },
       });
-      return { ...page, inOrder, isReady, search, asOf: jobs.version() };
+      return { ...page, inOrder, isReady, search, asOf };
     },
     [search, byFit, asked, isReady],
   );
@@ -564,7 +570,7 @@ export function JobsPage({
   const pageLine = pages > 1 ? `Page ${figure(page)} of ${figure(pages)}` : undefined;
   const said = useSaidOnceSettled(
     found === 0 ? foundNone : [countLine, pageLine, offered].filter(Boolean).join('. '),
-    search,
+    `${String(searchQuery(search))} ${String(asked)}`,
   );
   const asking = card !== undefined;
   useEffect(() => {
@@ -661,7 +667,8 @@ export function JobsPage({
       </>
     );
   }
-  if (all.count === 0) {
+  // The first jobs of all show with their rows: until then the page still has none.
+  if (all.count === 0 || listed?.count === 0) {
     return (
       <>
         <PageHead
