@@ -1,6 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BoardJob } from '../../src/job-board/job';
 import { packFile, type ShelfIndex, tableFile } from '../../src/job-board/shelf-index';
@@ -109,5 +110,31 @@ describe('checking the board’s files before they’re put up', () => {
       now.places = {};
     });
     expect(() => checkShelves(folder)).toThrow('3 jobs are in SE, where the index says 0');
+  });
+
+  it('reads the companies with nothing open, and refuses one that has a job', () => {
+    const known = [
+      { board: 'lever', name: 'harbour', company: 'Harbour Ferries' },
+      { board: 'lever', name: 'kelpline', company: 'Kelpline' },
+    ];
+    writeFileSync(join(folder, 'employers.json'), JSON.stringify(known));
+    const held = { harbour: many(3), kelpline: [] };
+    writeHeld(
+      folder,
+      new Map(Object.entries(held).map(([name, jobs]) => [`lever:${name}`, { readAt: NOW, jobs }])),
+    );
+    writeFiles(folder, NOW);
+    expect(checkShelves(folder)).toBe(
+      '3 jobs on 1 shelves, and 1 packs of words, each read, in 7 files, and 1 companies with none',
+    );
+    const none = at(indexIn(folder).none ?? '');
+    writeFileSync(none, gzipSync('["HARBOUR ferries, Ltd"]'));
+    expect(() => checkShelves(folder)).toThrow(
+      'Harbour Ferries has jobs, and is said to have none',
+    );
+    writeFileSync(none, gzipSync('{}'));
+    expect(() => checkShelves(folder)).toThrow();
+    rmSync(none);
+    expect(() => checkShelves(folder)).toThrow('none-');
   });
 });

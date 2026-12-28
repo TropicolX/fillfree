@@ -263,11 +263,26 @@ type Kept = Site['jobs'][string];
 const toldBy = ({ company, job: { title, places, countries } }: Kept) =>
   JSON.stringify([matchOf({ company, title }), places, countries]);
 
-/** What a folder's careers sites have at a time, by who's hiring: a site can be for a few brands. */
-export function onCareers(folder: string, now: number): EmployerJobs[] {
+/** Whether some of a site is still to be read: for want of time, or as it refused. */
+const isUnread = (site: Site) =>
+  isInPart(site) || site.unasked === true || Object.keys(site.refused).length > 0;
+
+/** What careers sites have, by who's hiring: a site can be for a few brands. */
+export interface OnCareers {
+  employers: EmployerJobs[];
+  /** The companies with a job on a site that isn't all read, or hasn't been for days. */
+  unread: string[];
+}
+
+/** What a folder's careers sites have at a time. */
+export function onCareers(folder: string, now: number): OnCareers {
+  const sites = [...readKnown(folder)];
+  const unread = sites
+    .filter(([, site]) => now - site.readAt > KEPT_FOR || isUnread(site))
+    .flatMap(([, site]) => jobsOf(site).map(({ company }) => company));
   /** The jobs on the sites before: an employer can have the same ones on two, one a language. */
   const before = new Set<string>();
-  return [...readKnown(folder)].flatMap(([known, site]) => {
+  const employers = sites.flatMap(([known, site]) => {
     if (now - site.readAt > KEPT_FOR) return [];
     const isOpen = ({ until = Infinity }: Kept) => until > now;
     const jobs = jobsOf(site).filter((one) => isOpen(one) && !before.has(toldBy(one)));
@@ -279,6 +294,7 @@ export function onCareers(folder: string, now: number): EmployerJobs[] {
     for (const one of theirs.flatMap(({ some }) => some)) before.add(toldBy(one));
     return theirs.map(({ employer, some }) => ({ employer, jobs: some.map(({ job }) => job) }));
   });
+  return { employers, unread };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

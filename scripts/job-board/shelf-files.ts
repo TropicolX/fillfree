@@ -46,6 +46,9 @@ export const packsFor = (jobs: number): number =>
   Math.min(MOST_PACKS, 2 ** Math.max(0, Math.round(Math.log2(jobs / JOBS_A_PACK))));
 const isPowerOfTwo = (packs: number) => Number.isInteger(Math.log2(packs));
 
+/** What a file is named by: a bit of the hash of what's in it. */
+const hashOf = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex').slice(0, 12);
+
 const countOf = (held: readonly EmployerJobs[]) =>
   held.reduce((count, { jobs }) => count + jobs.length, 0);
 
@@ -147,13 +150,14 @@ function countByPlace(held: readonly EmployerJobs[]): Record<string, number> {
 
 /**
  * Writes the shelves' files in a folder's `files`, and says how it went. Where too many of the last
- * ones' jobs are gone it's an error, unless having `fewer` is said to be right.
+ * ones' jobs are gone it's an error, unless having `fewer` is said to be right. Beside them go the
+ * names of the companies that have `none` open.
  */
 export function writeShelves(
   folder: string,
   employers: readonly EmployerJobs[],
   now: number,
-  { fewer = false } = {},
+  { fewer = false, none = [] }: { fewer?: boolean; none?: readonly string[] } = {},
 ): string {
   const to = join(folder, 'files', SHELF_FILES);
   const index = join(to, SHELF_INDEX);
@@ -197,6 +201,14 @@ export function writeShelves(
     return { name, day, jobs, packs: packs.length };
   };
 
+  /** Writes a file named by what's in it, and says its name. */
+  const writeNamed = (name: string, holds: unknown): string => {
+    const bytes = gzipSync(JSON.stringify(holds), { level: 9 });
+    const file = `${name}-${hashOf(bytes)}.json.gz`;
+    writeFileSync(join(to, file), bytes);
+    return file;
+  };
+
   const shelves: ShelfIndex['shelves'] = {};
   let whole = 0;
   for (const [shelf, held] of [...onShelves].sort(([a], [b]) => a.localeCompare(b))) {
@@ -206,22 +218,19 @@ export function writeShelves(
     if (fresh.length > 0) parts.push(writePart(shelf, fresh));
     if (stay === 0) whole += 1;
     const its: Shelf = { jobs: countOf(held), parts };
-    if (gone.some(({ length }) => length > 0)) {
-      const bytes = gzipSync(JSON.stringify(gone), { level: 9 });
-      const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 12);
-      its.gone = `${shelf}-gone-${hash}.json.gz`;
-      writeFileSync(join(to, its.gone), bytes);
-    }
+    if (gone.some(({ length }) => length > 0)) its.gone = writeNamed(`${shelf}-gone`, gone);
     shelves[shelf] = its;
   }
   const places = countByPlace([...onShelves.values()].flat());
-  writeWhole(index, { at: now, jobs, shelves, places } satisfies ShelfIndex);
+  const wrote: ShelfIndex = { at: now, jobs, shelves, places };
+  if (none.length > 0) wrote.none = writeNamed('none', none);
+  writeWhole(index, wrote);
 
   // The last index's stay: someone may have fetched it a moment ago, and be about to ask for them.
-  const named = new Set([SHELF_INDEX, 'words']);
+  const named = new Set([SHELF_INDEX, 'words', wrote.none, last?.none]);
   for (const { parts, gone } of [shelves, last?.shelves ?? {}].flatMap(Object.values<Shelf>)) {
     for (const { name } of parts) named.add(tableFile(name)).add(packsFolder(name));
-    if (gone !== undefined) named.add(gone);
+    named.add(gone);
   }
   for (const file of [
     ...readdirSync(to),
@@ -230,5 +239,6 @@ export function writeShelves(
     if (!named.has(file)) rmSync(join(to, file), { recursive: true });
   }
   const count = Object.keys(shelves).length;
-  return `${String(jobs)} jobs on ${String(count)} shelves, ${String(whole)} written whole`;
+  const quiet = none.length > 0 ? `, and ${String(none.length)} companies with none` : '';
+  return `${String(jobs)} jobs on ${String(count)} shelves, ${String(whole)} written whole${quiet}`;
 }

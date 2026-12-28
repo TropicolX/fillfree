@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GIVEN_UP, OUT_OF_TIME, type Answer, type Ask } from './ask';
+import { writeOnSystems } from './known';
 import { onSystems, readSystems } from './on-systems';
 
 /* Made-up employers on BambooHR (`bamboohr.ts`), and on JazzHR, which lists all of theirs. */
@@ -65,11 +66,12 @@ function system(all: Record<string, There | Answer>, refusing: readonly string[]
   return { ask, asked };
 }
 const northwind = (jobs: Record<string, string>) => ({ jobs, name: 'Northwind Freight' });
-/** The jobs a folder has at a time, by their employers. */
+/** The jobs a folder has at a time, by their employers, and whether some are still to be read. */
 const held = (now = NOW) =>
-  onSystems(folder, now).map(({ employer, jobs }) => [
+  onSystems(folder, now).map(({ employer, jobs, isWhole }) => [
     employer.name,
     ...jobs.map(({ job, title }) => `${job} ${title}`),
+    ...(isWhole ? [] : ['and more']),
   ]);
 
 describe('reading sites on job systems', () => {
@@ -147,7 +149,7 @@ describe('reading sites on job systems', () => {
     const all = { [NORTHWIND]: northwind({ 65: 'Night Diver', 66: 'Purser' }) };
     const said = await readSystems(folder, system(all, ['/detail']).ask, NOW + DAY);
     expect(said).toContain('1 have postings still to be read');
-    expect(held(NOW + DAY)).toEqual([[NORTHWIND, 'careers/65 Diver']]);
+    expect(held(NOW + DAY)).toEqual([[NORTHWIND, 'careers/65 Diver', 'and more']]);
     // It isn't left for as long as one that was read whole.
     await readSystems(folder, system(all).ask, NOW + DAY + HOUR);
     expect(held(NOW + DAY + HOUR)).toEqual([
@@ -200,8 +202,34 @@ describe('reading sites on job systems', () => {
     expect(said).toContain('  1 are gone, and 0 have');
     expect(said).toContain(`  a list in another shape: 1, such as ${HARBOUR}`);
     expect(held(NOW + DAY)).toEqual([[HARBOUR, 'careers/7 Cook']]);
-    expect(held(NOW + 3 * DAY)).toHaveLength(1);
-    expect(held(NOW + 3 * DAY + 1)).toEqual([]);
+    expect(held(NOW + 3 * DAY)).toEqual([[HARBOUR, 'careers/7 Cook']]);
+    expect(held(NOW + 3 * DAY + 1)).toEqual([[HARBOUR, 'and more']]);
+  });
+
+  it('says whose jobs are all read: not where a posting says nothing, nor of one not read yet', async () => {
+    const all = {
+      [HARBOUR]: { jobs: {} },
+      [NORTHWIND]: northwind({ 65: 'Diver' }),
+      'gone.bamboohr.com': { kind: 'gone' as const },
+    };
+    // Its one posting can't be read yet, and then has no job in it that can be shown.
+    await readSystems(folder, system(all, ['/65/detail']).ask, NOW);
+    expect(held()).toEqual([[NORTHWIND, 'and more'], [HARBOUR]]);
+    const { ask } = system(all);
+    const closing: Ask = (address, type) =>
+      address.endsWith('/65/detail') ? Promise.resolve({ kind: 'gone' }) : ask(address, type);
+    await readSystems(folder, closing, NOW + 1);
+    expect(held()).toEqual([[NORTHWIND, 'and more'], [HARBOUR]]);
+    expect(onSystems(folder, NOW)[1]?.employer.company).toBe('Harbour Ferries');
+    // One found since is there by its address's name, until it's read.
+    writeOnSystems(folder, [HARBOUR, 'fjordvik.bamboohr.com']);
+    expect(held(NOW + 1)).toEqual([
+      ...[[NORTHWIND, 'and more'], [HARBOUR]],
+      ['fjordvik.bamboohr.com', 'and more'],
+    ]);
+    expect(onSystems(folder, NOW + 1)[2]?.employer.company).toBe('Fjordvik');
+    // The one with a posting was asked what it's called.
+    expect(onSystems(folder, NOW + 1).map(({ isNamed }) => isNamed)).toEqual([true, false, false]);
   });
 
   it.each([OUT_OF_TIME, GIVEN_UP])(
@@ -238,7 +266,7 @@ describe('reading sites on job systems', () => {
     const closing: Ask = async (address) =>
       address.endsWith('/66/detail') ? { kind: 'gone' } : ask(address);
     expect(await readSystems(folder, closing, NOW)).toContain('; 1 postings have no job in them');
-    expect(held()).toEqual([[NORTHWIND, 'careers/65 Diver']]);
+    expect(held()).toEqual([[NORTHWIND, 'careers/65 Diver', 'and more']]);
     asked.length = 0;
     await readSystems(folder, ask, NOW + DAY);
     expect(asked).toEqual(['northwind/list']);
@@ -364,7 +392,7 @@ describe('reading a system that lists everyone’s jobs together', () => {
     expect(said).toContain('  The lists of applytojob.com couldn’t be read: HTTP 502');
     expect(later.asked).toEqual([]);
     expect(held(NOW + HOUR)).toEqual([[KELPLINE, 'apply/aB1 Diver aB1']]);
-    expect(held(NOW + 3 * DAY + 1)).toEqual([]);
+    expect(held(NOW + 3 * DAY + 1)).toEqual([[KELPLINE, 'and more']]);
   });
 
   it('says why its pages couldn’t be read, though their sites count as read', async () => {

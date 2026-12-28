@@ -480,12 +480,14 @@ describe('the jobs on careers sites', () => {
   const [OTHER, LAST] = [{ title: 'Backend Developer' }, { title: 'Data Engineer' }];
   /** Who has jobs there a while after they're read, where, and which. */
   const after = (days: number) =>
-    onCareers(folder, NOW + days * DAY).map(({ employer: { board, name, company }, jobs }) => [
-      board,
-      name,
-      company,
-      ...jobs.map(({ job }) => job),
-    ]);
+    onCareers(folder, NOW + days * DAY).employers.map(
+      ({ employer: { board, name, company }, jobs }) => [
+        ...[board, name, company],
+        ...jobs.map(({ job }) => job),
+      ],
+    );
+  /** The companies with one on a site that isn't all read. */
+  const unread = (days = 0) => onCareers(folder, NOW + days * DAY).unread;
   const [FIRST, SECOND] = ['jobs/1-software-engineer', 'jobs/2-software-engineer'];
 
   it('are by who’s hiring, at the host their pages are on', async () => {
@@ -509,7 +511,25 @@ describe('the jobs on careers sites', () => {
     // Asked for again since, but not read.
     await read({ [`https://${BUSY}/robots.txt`]: REFUSED }, [BUSY], NOW + 3 * DAY);
     expect(after(3)).toHaveLength(1);
+    expect(unread(3)).toEqual([]);
     expect(after(3.1)).toEqual([]);
+    // It may have both still.
+    expect(unread(3.1)).toEqual(['Northwind Freight', 'Northwind Freight']);
+  });
+
+  it('may not be all of a company’s where some of its site isn’t read', () => {
+    const job = { company: 'Kelpline', readAt: NOW, job: { job: 'jobs/1', title: 'Talent Pool' } };
+    const site = { readAt: NOW, triedAt: NOW, jobs: { 'jobs/1': job }, others: {}, refused: {} };
+    const isUnread = (over: object) => {
+      writeEntries(join(folder, 'careers'), [[BUSY, { ...site, ...over }]]);
+      return unread().length > 0;
+    };
+    expect(isUnread({})).toBe(false);
+    expect(isUnread({ more: true })).toBe(true);
+    expect(isUnread({ unasked: true })).toBe(true);
+    expect(isUnread({ lists: ['https://careers.example/jobs.xml'] })).toBe(true);
+    expect(isUnread({ refused: { 'jobs/2': NOW } })).toBe(true);
+    expect(unread()).toEqual(['Kelpline']);
   });
 
   it('are each there once where an employer has them on two sites', async () => {
