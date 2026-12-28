@@ -181,7 +181,11 @@ function asked(found: readonly Joined[], towns: Towns): Omit<Placed, 'words'> {
   const homeAt = home?.isBeside === true ? found.indexOf(home) : -1;
   const before = isInOneBefore(homeAt) ? found[homeAt - 1] : undefined;
   const town = before?.isFrom === true ? before : undefined;
-  const inBoth = home?.countries.find((code) => town?.countries.includes(code) === true);
+  // Georgia is a state by its own name too: a US citizen living there is in the US.
+  const said = home?.kind === 'state' ? found.filter(({ kind }) => kind === 'country') : [];
+  const inBoth = home?.countries.find((code) =>
+    [town, ...said].some((one) => one?.countries.includes(code) === true),
+  );
   const from = home && (inBoth ?? countryOf(home)?.code);
   // Where they are is where they look only if no other place is named.
   const isElsewhere = found.some(({ kind, isHere }) => kind !== 'remote' && !isHere);

@@ -905,6 +905,17 @@ describe('“remote” in a sentence', () => {
     ]) {
       expect(read(said), said).toMatchObject({ isRemote: true, from: 'LB' });
     }
+    // Georgia is a state by its own name too, so the US said with it is the country it's in.
+    for (const [said, from] of [
+      ['US citizen living in Georgia, remote', 'US'],
+      ['remote jobs in the US, I live in Georgia', 'US'],
+      ['I live in Georgia, remote jobs in the US', 'US'],
+      ['UK citizen living in Georgia, remote', 'GE'],
+      ['US citizen living in Saltwell, Georgia, remote', 'GE'],
+      ['remote jobs in Peachquay, I live in Georgia', 'GE'],
+    ] as const) {
+      expect(read(said), said).toMatchObject({ isRemote: true, from });
+    }
     for (const list of ['Leeds, England, UK or Norway', 'Norway or Leeds, England, UK']) {
       expect(read(`remote from ${list}`)).toEqual({ where: list, isRemote: true, words: [] });
     }
