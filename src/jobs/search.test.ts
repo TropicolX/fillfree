@@ -162,6 +162,23 @@ describe('what the Jobs page’s search finds', () => {
     expect(found(jobs, { where: 'remote sweden germany' })).toEqual(['In Germany']);
   });
 
+  it('finds the jobs in either of two towns, or in one or a country', () => {
+    const jobs = [
+      job({ title: 'In Kiel', place: 'Kiel, Germany' }),
+      job({ title: 'In Ystad', place: 'Ystad, Sweden', workplace: 'remote' }),
+      job({ title: 'In Bend', place: 'Bend, OR', countries: ['US'] }),
+      job({ title: 'At home', place: 'Remote' }),
+    ];
+    expect(found(jobs, { where: 'kiel or ystad' })).toEqual(['In Kiel', 'In Ystad']);
+    expect(found(jobs, { where: 'Kiel, Germany and Sweden' })).toEqual(['In Kiel', 'In Ystad']);
+    expect(found(jobs, { where: 'Hamburg or Sweden' })).toEqual(['In Ystad']);
+    expect(found(jobs, { where: 'Bend, OR' })).toEqual(['In Bend']);
+    expect(found(jobs, { where: 'bend, or' })).toEqual(['In Bend']);
+    expect(found(jobs, { where: 'remote, Kiel or Ystad' })).toEqual(['In Ystad']);
+    expect(found(jobs, { where: 'remote or Kiel' })).toEqual(['In Kiel', 'In Ystad', 'At home']);
+    expect(found(jobs, { where: 'remote,' })).toEqual(['In Ystad', 'At home']);
+  });
+
   it('finds a place with a country’s name that isn’t the country, by its own words', () => {
     const jobs = [
       job({ title: 'In the state', place: 'Macon, Georgia', countries: ['US'] }),
