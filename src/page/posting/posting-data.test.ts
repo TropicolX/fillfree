@@ -116,6 +116,138 @@ describe('a posting in a page’s data', () => {
     expect(posting?.facts.workplace).toBe('remote');
   });
 
+  it.each([
+    ['Haarlem', 'North Holland', 'NL', 'Haarlem, North Holland, Netherlands'],
+    // As a list, one or more.
+    [['Pellworth'], ['Kent', 'Surrey'], ['GB'], 'Pellworth, Kent, Surrey, United Kingdom'],
+    // The same thing said twice, in any spelling of it.
+    ['Föhrhafen, Germany', 'Fohrhafen', 'Germany', 'Föhrhafen, Germany'],
+    ['Pellworth, USA', 'pellworth', 'US', 'Pellworth, United States'],
+    ['Singapore', '', 'Singapore', 'Singapore'],
+    ['Pellworth', 'Kelp County,SE', 'Sweden', 'Pellworth, Kelp County, Sweden'],
+    ['Pellworth', 'CA', 'US', 'Pellworth, CA, United States'],
+    ['Pellworth', 'England', 'GB', 'Pellworth, England, United Kingdom'],
+    // Nothing said.
+    ['Kelpwick', 'UN SPECIFIED', 'EGYPT', 'Kelpwick, Egypt'],
+    [',,', '-', 'CA', 'Canada'],
+    ['Kelpwick,', '10117', '', 'Kelpwick'],
+    ['N/A', '', '', 'Head Office'],
+    ['N/A', 'null', 'N/A', 'Head Office'],
+    ['Kelpwick', '', 'UN SPECIFIED', 'Kelpwick'],
+    ['Kelpwick', '', ['-', 'NL'], 'Kelpwick, Netherlands'],
+    // Written in capitals.
+    ['CITY OF PELLWORTH', 'KENT', 'UK', 'City of Pellworth, Kent, United Kingdom'],
+    ['SAINT-KELPWICK 2E', 'L’ÎLE', 'FRANCE', 'Saint-Kelpwick 2e, L’Île, France'],
+    ["O'KELP", "KELP D'OR", "CÔTE D'IVOIRE", "O'Kelp, Kelp d'Or, Côte d'Ivoire"],
+    ["KELP'S LYNN", "'S-KELPWICK", '', "Kelp's Lynn, 's-Kelpwick"],
+    ["KE'LP", "SANT'KELP", '', "Ke'lp, Sant'Kelp"],
+    ['İNKUM', 'KELPİR', 'Turkey', 'İnkum, Kelpir, Turkey'],
+    ['NEW KELPWICK TX', 'NSW', '', 'New Kelpwick TX, NSW'],
+    ['KELPWICK NSW 2001', 'SANTA KE', '', 'Kelpwick NSW 2001, Santa Ke'],
+    ['KELPWICK LA MAR', 'KELPWICK (US)', '', 'Kelpwick La Mar, Kelpwick (US)'],
+    ['KELPWICK KP1A 2BC', 'KELPWICK ON K5P 2T6', '', 'Kelpwick KP1A 2BC, Kelpwick ON K5P 2T6'],
+    ['KELP KP1', '1012 AB KELP', '', 'Kelp KP1, 1012 AB Kelp'],
+    ['KELP 1012AB', 'KELP 69003', '', 'Kelp 1012AB, Kelp 69003'],
+    ['1010 KELP', '12 HIGH ST', '', '1010 Kelp, 12 High St'],
+    ['UK - KELPWICK', 'US-REMOTE', '', 'UK - Kelpwick, US-Remote'],
+    ['UK/NORWAY', 'REMOTE IN EMEA', '', 'UK/Norway, Remote In EMEA'],
+    ['TX - KELPWICK', 'KELPWICK - TX - SOUTH', '', 'TX - Kelpwick, Kelpwick - TX - South'],
+    ['TX/NSW/LA', 'REMOTE-TX', '', 'TX/NSW/LA, Remote-TX'],
+    ['KELPWICK (KW)', 'KELPWICK - KW', '', 'Kelpwick (KW), Kelpwick - KW'],
+    ['KELPWICK/KW', 'KELPWICK (KW/SM)', '', 'Kelpwick/KW, Kelpwick (KW/SM)'],
+    ['LA KELP', 'SAINT-LA-KELP', '', 'La Kelp, Saint-la-Kelp'],
+    ['KELPWICK TX USA', 'TX 78701', '', 'Kelpwick TX USA, TX 78701'],
+    ['KELP-UPON-SEA', 'KELP-LÈS-MER', '', 'Kelp-upon-Sea, Kelp-lès-Mer'],
+    ['KELPWICK', 'DE-BY', 'DEU', 'Kelpwick, DE-BY, Germany'],
+    ['KP1 2AB', 'EMEA', '', 'KP1 2AB, EMEA'],
+    ['1012 KELPWICK', 'Non spécifié', '', '1012 Kelpwick'],
+    ['THE HOOK', 'KELP UPON', '', 'The Hook, Kelp Upon'],
+    ['KELPWICK', '', 'KOREA, REPUBLIC OF', 'Kelpwick, Korea, Republic of'],
+    ['KELPWICK', '', 'IRAN (ISLAMIC REPUBLIC OF)', 'Kelpwick, Iran (Islamic Republic of)'],
+    ['KELPWICK', '', 'CONGO, REPUBLIC OF THE', 'Kelpwick, Congo, Republic of the'],
+    ['McKelpwick, near Leith', '', '', 'McKelpwick, near Leith'],
+  ])('writes a place in %j, %j, %j as “%s”', (locality, region, country, said) => {
+    const jobLocation = {
+      name: 'HEAD OFFICE',
+      address: { addressLocality: locality, addressRegion: region, addressCountry: country },
+    };
+    expect(postingIn([script({ ...POSTING, jobLocation })])?.place).toBe(said);
+  });
+
+  it.each([
+    ['N/A', 'Head office', 'Head office'],
+    ['Kelpwick', 'Head office', 'Kelpwick'],
+    ['-', 'null', ''],
+    ['HARBOUR HOUSE, NSW ,UK', '', 'Harbour House, NSW, UK'],
+    ['KELPWICK, UN SPECIFIED,, EGYPT', '', 'Kelpwick, Egypt'],
+    ['Föhrhafen, 12, Fohrhafen, USA, United States', '', 'Föhrhafen, 12, Fohrhafen, USA'],
+    ['', 'HEAD OFFICE,PELLWORTH', 'Head Office, Pellworth'],
+  ])('names a place with %j for an address and %j for a name “%s”', (address, name, said) => {
+    const places = said === '' ? [] : [{ words: said, country: '' }];
+    const posting = postingIn([script({ ...POSTING, jobLocation: { name, address } })]);
+    expect(posting).toMatchObject({ place: said, places });
+  });
+
+  it.each([
+    ...'am an and de der of sur the upon'.split(' ').map((word) => `Kelp ${word} Mar`),
+    ...'au aux de du des en la le les lès on sous sur the upon'
+      .split(' ')
+      .map((word) => `Kelp-${word}-Mar`),
+    ...'UAE UK US USA APAC EMEA LATAM DACH CABA CDMX PACA'
+      .split(' ')
+      .map((code) => `${code} Kelpwick 12`),
+    'Kelpwick (NSW)',
+    'Kelpwick TX (Remote)',
+    'US-TX-Kelpwick',
+    'Kelpwick-Tx-Mar',
+    ...['Kelpwick TX', 'Kelpwick NSW'].flatMap((town) => [`${town} Australia`, `${town} Canada`]),
+    ...'de El La Le St'.split(' ').map((word) => `7100 ${word} Kelpière`),
+    'Kelpwick K5P2T6',
+    'Kelpwick KP1A2BC',
+    "Kelp-d'Oise",
+    "Kelp Dell'Adige",
+    'Kelpuk',
+  ])('writes “%s” so from capitals', (said) => {
+    const jobLocation = said.toUpperCase();
+    expect(postingIn([script({ ...POSTING, jobLocation })])?.place).toBe(said);
+  });
+
+  it('passes over a place that says nothing beside one that does', () => {
+    const jobLocation = [
+      'N/A',
+      '42',
+      { name: 'null', address: { addressLocality: '-' } },
+      'KELPWICK',
+    ];
+    expect(postingIn([script({ ...POSTING, jobLocation })])).toMatchObject({
+      place: 'Kelpwick',
+      places: [{ words: 'Kelpwick', country: '' }],
+    });
+  });
+
+  it('takes a remote job’s countries as any other’s, and none for what says nothing', () => {
+    const state = (name: string) => ({ '@type': 'State', name });
+    const from = ['DEU', 'N/A', state('Unspecified'), state('42'), state('NEW YORK'), 'NORWAY'];
+    const remote = { jobLocationType: 'TELECOMMUTE', applicantLocationRequirements: from };
+    expect(postingIn([script({ ...POSTING, jobLocation: [], ...remote })])).toMatchObject({
+      place: 'Remote (Germany, New York, Norway)',
+      from: [
+        { words: 'Germany', country: 'DE' },
+        { words: 'New York', country: 'US' },
+        { words: 'Norway', country: 'NORWAY' },
+      ],
+    });
+  });
+
+  it.each([
+    ['N/A', ''],
+    ['Undefined', ''],
+    ['42', '42'],
+  ])('is of %j as “%s”', (name, company) => {
+    const posting = { ...POSTING, hiringOrganization: { name } };
+    expect(postingIn([script(posting)])?.company).toBe(company);
+  });
+
   it('names five places at most, counting the rest', () => {
     const towns = ['Rotterdam', 'Antwerp', 'Hamburg', 'Gdańsk', 'Bilbao', 'Genoa', 'Piraeus'];
     const data = {
