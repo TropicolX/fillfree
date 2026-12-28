@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { saidIn } from '../../src/boards/xml';
 import { readSitemap } from './sitemap';
 
 const SITE = 'https://careers.northwind.example';
@@ -31,12 +30,16 @@ describe('a site’s list of its pages', () => {
     expect(readSitemap(file)).toEqual({ kind: 'index', files });
   });
 
-  it('is a feed of its jobs, on some', () => {
-    const file = '<rss><channel><title>Jobs at Northwind Freight</title></channel></rss>';
-    const read = readSitemap(file);
-    expect(read?.kind === 'feed' && saidIn(read.channel, 'title')).toBe(
-      'Jobs at Northwind Freight',
-    );
+  it('is the pages a feed of its jobs goes to, on some', () => {
+    const file = `<?xml version="1.0" encoding="UTF-8" ?>
+      <rss version="2.0" xmlns:g="http://base.google.com/ns/1.0"><channel>
+        <title>Jobs at Northwind Freight</title><link>${SITE}</link>
+        <item><title>Harbour Pilot (Haarlem, NL)</title><link>${SITE}/job/Pilot-&-Crew/1/</link>
+          <description><![CDATA[<p>Bring ships in.</p>]]></description><g:location>Haarlem</g:location></item>
+        <item><title>Cook (Kelpwick, GB)</title><link>${SITE}/job/Cook/2/</link></item>
+      </channel></rss>`;
+    const pages = [`${SITE}/job/Pilot-&-Crew/1/`, `${SITE}/job/Cook/2/`];
+    expect(readSitemap(file)).toEqual({ kind: 'pages', pages });
   });
 
   it('is nothing where it’s another file, or cut short', () => {

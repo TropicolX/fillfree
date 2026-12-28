@@ -2,11 +2,14 @@ import type { Markup } from '../../src/boards/description';
 import { everyCode, type Listed } from '../../src/boards/listed';
 import { COUNTRY_CODES, countryCodeOf } from '../../src/bank/standing';
 import { plainWords } from '../../src/feed/plain-words';
+import { namesState } from '../../src/bank/states';
 import { postingIn, remoteFrom } from '../../src/page/posting/posting-data';
+import { thingsOn, type Thing } from './microdata';
 
 /*
  * The job on a page of an employer's own site, from the page's own data: what search engines read a
- * job by, in the page's `ld+json` scripts (`posting-data.ts`). Nothing else on it is read.
+ * job by, in the page's `ld+json` scripts (`posting-data.ts`), or else in the marks on its tags
+ * (`microdata.ts`). Nothing else on it is read.
  */
 
 export interface JobPage {
@@ -55,9 +58,69 @@ function markupOf(description: string): Markup {
   return { markup: lines.map((line) => `<p>${line}</p>`).join('') };
 }
 
+/** What a line has from its end: a postcode where it has a number, and a country's code. */
+const IN_A_LINE = /^(?:(.+), )?([A-Z]{2})(?:, [^,]*\d[^,]*)?$/;
+
+/**
+ * An address as a page's marks give it, in the shape scripts have it in. The careers sites that SAP
+ * makes, most of those with marks, write it in one of two ways: in a line ("Haarlem, NL, 2011 AB"),
+ * or in parts, a region cut to four letters and a country to two ("Föhrhafen", "Schl", "Ge").
+ */
+function addressFrom(address: Thing): Thing | string {
+  const { streetAddress, addressLocality, addressRegion, addressCountry } = address;
+  const hasParts = [addressLocality, addressRegion, addressCountry].some(Boolean);
+  if (typeof streetAddress === 'string' && !hasParts) {
+    const line = streetAddress.trim();
+    const [, town = '', code = ''] = IN_A_LINE.exec(line) ?? [];
+    if (codeOf(code) === undefined) return line;
+    return { addressLocality: town, addressCountry: code };
+  }
+  const isCut = typeof addressRegion === 'string' && /^.{4}$/u.test(addressRegion);
+  // "Ge" is of "Germany", and not Georgia's code.
+  const isCountry =
+    typeof addressCountry !== 'string' ||
+    addressCountry.length !== 2 ||
+    (codeOf(addressCountry) !== undefined && !/^\p{Lu}\p{Ll}$/u.test(addressCountry));
+  return {
+    addressLocality,
+    ...(!(isCut && !namesState(addressRegion)) && { addressRegion }),
+    ...(isCountry && { addressCountry }),
+  };
+}
+
+const isThing = (value: unknown): value is Thing => typeof value === 'object' && value !== null;
+const listOf = (value: unknown): unknown[] => (Array.isArray(value) ? value : [value]);
+/** A place for each address that one has: SAP's sites have all of a job's in the one place. */
+function placesApart(place: unknown): unknown[] {
+  if (!isThing(place)) return [place];
+  const addresses = listOf(place['address']).filter(isThing);
+  if (addresses.length === 0) return [place];
+  return addresses.map((address) => ({ ...place, address: addressFrom(address) }));
+}
+
+/** Whether a thing is a job's posting, and has a title. */
+const isTitled = ({ '@type': types, title }: Thing): boolean =>
+  listOf(types).some((type) => /(?:^|\/)JobPosting$/.test(String(type))) &&
+  typeof title === 'string' &&
+  title.trim() !== '';
+
+/**
+ * The first posting a page's marks name, by itself or as what the page is mainly about, as a script
+ * would have it. The others aren't written out: on a page that doesn't close them, each can hold all
+ * that comes after it.
+ */
+function markedOn(page: string): string[] {
+  const posting = thingsOn(page)
+    .flatMap((thing) => [thing, ...listOf(thing['mainEntity']).filter(isThing)])
+    .find(isTitled);
+  if (posting === undefined) return [];
+  const jobLocation = listOf(posting['jobLocation']).flatMap(placesApart);
+  return [JSON.stringify({ ...posting, jobLocation })];
+}
+
 /** The job a page's data says it has; none where it says none. */
 export function jobOnPage(page: string): JobPage | undefined {
-  const said = postingIn(dataOn(page));
+  const said = postingIn(dataOn(page)) ?? postingIn(markedOn(page));
   if (said === undefined) return undefined;
   const { title, company, place, places, from, facts, closesAt, description } = said;
   // A remote one is where people may apply from, whichever office it's under.
