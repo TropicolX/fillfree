@@ -19,13 +19,13 @@ import { goesBy } from '../../src/job-board/none-open';
 import { SHELF_FILES } from '../../src/job-board/shelf-index';
 import { matchOf, placesFit } from '../../src/jobs/match';
 import { onCareers } from './careers';
-import { keyOf } from './collect';
+import { keyOf, type Held } from './collect';
 import { readTowns } from './gazetteer';
 import { onHimalayas } from './himalayas';
-import { readHeld, readKnown } from './known';
+import { readHeld, readKnown, type Known } from './known';
 import { licensedAmong } from './licensed';
 import { LICENCE, onNewGrad } from './new-grad';
-import { onSystems } from './on-systems';
+import { onSystems, type OnSystem } from './on-systems';
 import { readRegisters } from './registers';
 import { writeShelves } from './shelf-files';
 import { countriesByTown } from './where';
@@ -90,19 +90,49 @@ function without(
   }));
 }
 
+/** An employer's own list of its jobs. */
+interface OwnList {
+  name: string;
+  /** Whether that's what the employer calls itself, and not its board's name for it as words. */
+  isItsOwn: boolean;
+  /** Whether everything on the list is read. */
+  isRead: boolean;
+}
+
+/** Each employer's own lists, but for those that are gone, which have nothing left to read. */
+const ownLists = (
+  known: readonly Known[],
+  held: ReadonlyMap<string, Held>,
+  systems: readonly OnSystem[],
+): OwnList[] => [
+  ...known
+    .map((employer) => ({ ...employer, isRead: held.has(keyOf(employer)) }))
+    .filter(({ isRead, goneSince }) => isRead || goneSince === undefined)
+    .map(({ name, company, isRead }) => ({
+      name: company?.trim() ?? shownName(name),
+      isItsOwn: company !== undefined,
+      isRead,
+    })),
+  ...systems.map(({ employer: { company }, isNamed, isWhole }) => ({
+    name: company,
+    isItsOwn: isNamed,
+    isRead: isWhole,
+  })),
+];
+
 /**
- * The names of the employers that have nothing open, of those whose own list says all that is, and
- * none that has a job somewhere else. One known only by its board's name for it has that as words.
+ * The names of the employers that have nothing open: whose own lists are all read, and that have no
+ * job anywhere.
  */
-function noneOpenAt(own: readonly EmployerJobs[], all: readonly EmployerJobs[]): string[] {
-  const jobsAt = new Set(
-    all.flatMap(({ employer, jobs }) => (jobs.length > 0 ? [goesBy(employer.company)] : [])),
-  );
-  const names = own.map(({ employer: { name, company } }) =>
-    company === name ? shownName(name) : company.trim(),
-  );
-  const none = new Map(names.map((name) => [goesBy(name), name]));
-  return [...none].flatMap(([by, name]) => (by === '' || jobsAt.has(by) ? [] : [name])).sort();
+function noneOpenAt(lists: readonly OwnList[], all: readonly EmployerJobs[]): string[] {
+  const mayHave = new Set([
+    ...all.flatMap(({ employer, jobs }) => (jobs.length > 0 ? [goesBy(employer.company)] : [])),
+    ...lists.flatMap(({ name, isRead }) => (isRead ? [] : [goesBy(name)])),
+  ]);
+  // What an employer calls itself comes last, so it's the one kept.
+  const named = lists.toSorted((one, other) => Number(one.isItsOwn) - Number(other.isItsOwn));
+  const names = new Map(named.map(({ name }) => [goesBy(name), name]));
+  return [...names].flatMap(([by, name]) => (by === '' || mayHave.has(by) ? [] : [name])).sort();
 }
 
 /** What each employer has, by the name it's shown by, and the names of those with nothing open. */
@@ -130,14 +160,14 @@ function heldIn(folder: string, now: number): { employers: EmployerJobs[]; none:
           : { ...job, countries: countriesByTown(job.places, named) },
       ),
     }));
+  const systems = onSystems(folder, now);
   const own = placed([
-    // One whose board couldn't be read isn't here: nobody knows what it has.
     ...known.flatMap((employer) => {
       const its = held.get(keyOf(employer));
       const company = employer.company ?? employer.name;
       return its === undefined ? [] : [{ employer: { ...employer, company }, jobs: its.jobs }];
     }),
-    ...onSystems(folder, now),
+    ...systems,
   ]);
   // A job in two of these is the first's. An employer's own board is asked for all of its jobs each
   // time. Its careers site is read a page at a time, so one of a title there may not be all of them.
@@ -154,7 +184,7 @@ function heldIn(folder: string, now: number): { employers: EmployerJobs[]; none:
     const licensed = entries.length > 0 && { licensed: Object.fromEntries(entries) };
     return { employer: { ...employer, ...licensed }, jobs };
   });
-  return { employers, none: noneOpenAt(own, employers) };
+  return { employers, none: noneOpenAt(ownLists(known, held, systems), employers) };
 }
 
 /**

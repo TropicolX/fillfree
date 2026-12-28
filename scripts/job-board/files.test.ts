@@ -9,7 +9,7 @@ import { EVERYWHERE, placesOf } from '../../src/job-board/places';
 import { indexIn, jobsOn } from './check';
 import { writeFiles } from './files';
 import { writeEntries } from './kept-files';
-import { writeHeld } from './known';
+import { writeHeld, writeOnSystems } from './known';
 
 const NOW = Date.parse('2027-03-01T09:00:00Z');
 const EMPLOYERS = [
@@ -272,17 +272,50 @@ describe('the board’s files', () => {
     };
 
     it('each once, as it’s written, or by its board’s name for it as words', () => {
-      know({ 'pilot-soner': undefined, kelpline: ' Kelpline B.V. ', kelp: 'Kelpline', x: '!' });
-      const said = holds({ harbour: [inSweden('1')], kelpline: [], kelp: [], x: [] });
-      expect(said).toBe('1 jobs on 1 shelves, 1 written whole, and 1 companies with none');
-      expect(none()).toEqual(['Kelpline']);
-      holds({ harbour: [inSweden('1')], 'pilot-soner': [], kelpline: [] });
-      expect(none()).toEqual(['Kelpline B.V.', 'Pilot Soner']);
+      know({
+        ...{ 'pilot-soner': undefined, kelpline: ' Kelpline B.V. ', kelp: 'Kelpline', x: '!' },
+        // One that's called just what its board is, and one with a board nobody's named too.
+        ...{ 'tide.app': ' tide.app ', quayside: 'quaySide', 'quay-side': undefined },
+      });
+      const all = { harbour: [inSweden('1')], kelpline: [], kelp: [], x: [], northwind: [] };
+      const others = { 'pilot-soner': [], 'tide.app': [], quayside: [], 'quay-side': [] };
+      const said = holds({ ...all, ...others });
+      expect(said).toBe('1 jobs on 1 shelves, 1 written whole, and 5 companies with none');
+      const names = ['Kelpline', 'Northwind Freight', 'Pilot Soner', 'quaySide', 'tide.app'];
+      expect(none()).toEqual(names);
+    });
+
+    it('but for those with another board or site that couldn’t be read, or not all of it', () => {
+      const names = ['kelp', 'tide', 'pike', 'pellworm', 'brightwater', 'inkwell', 'purser'];
+      know(Object.fromEntries(names.map((name) => [name, `${name} ltd`])));
+      const on = (known: object[]) => {
+        const old = JSON.parse(readFileSync(join(folder, 'employers.json'), 'utf8')) as object[];
+        writeFileSync(join(folder, 'employers.json'), JSON.stringify([...old, ...known]));
+      };
+      // One that answered nothing, and one that's gone, which has nothing left to read.
+      on([
+        { board: 'recruitee', name: 'kelp-as', company: 'Kelp' },
+        { board: 'recruitee', name: 'tide-as', company: 'Tide', goneSince: NOW - 1 },
+      ]);
+      const read = { readAt: NOW, triedAt: NOW };
+      const posting = { said: '', readAt: NOW };
+      const general = { ...posting, job: inSweden('careers/7', 'General Application') };
+      writeEntries(join(folder, 'systems'), [
+        // With postings still to be read, one that says nothing, and one that's all read.
+        ['pike.bamboohr.com', { ...read, jobs: {}, more: true }],
+        ['pellworm.bamboohr.com', { ...read, jobs: { 1: general, 2: posting } }],
+        ['brightwater.bamboohr.com', { ...read, jobs: { 1: general } }],
+        ['inkwell.bamboohr.com', { ...read, readAt: 0, gone: true, jobs: {} }],
+      ]);
+      // One that hasn't been read yet.
+      writeOnSystems(folder, ['purser.bamboohr.com']);
+      const nothing = Object.fromEntries(names.map((name) => [name, []]));
+      holds({ harbour: [inSweden('1')], ...nothing });
+      expect(none()).toEqual(['brightwater ltd', 'inkwell ltd', 'tide ltd']);
     });
 
     it('with those whose only postings are for no job, but not where one may have been missed', () => {
-      // Its board couldn't be read. A careers site is read a page at a time.
-      know({ kelpline: 'Kelpline' });
+      // A careers site is read a page at a time.
       const page = { company: 'Pellworm Tides', readAt: NOW, job: inSweden('8', 'Talent Pool') };
       const site = { readAt: NOW, triedAt: NOW, others: {}, refused: {} };
       const jobs = { 'jobs/8': page };
@@ -292,7 +325,7 @@ describe('the board’s files', () => {
     });
 
     it('and none that has a job on another board, or on a list', () => {
-      know({ kelpline: 'Kelpline', brightwater: 'Brightwater', harbourside: 'Harbourside' });
+      know({ brightwater: 'Brightwater', harbourside: 'Harbourside' });
       const listed = { company: 'Bright Water Ltd', job: inSweden('9') };
       writeFileSync(join(folder, 'new-grad.json'), JSON.stringify({ readAt: NOW, jobs: [listed] }));
       writeEntries(join(folder, 'systems'), [

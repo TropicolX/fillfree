@@ -307,21 +307,32 @@ export async function readSystems(folder: string, ask: Ask, now = Date.now()): P
   ].join('\n');
 }
 
+/** What a site on a job system has. */
+export interface OnSystem extends EmployerJobs {
+  /** Whether its employer has said what it's called, and it isn't by its address. */
+  isNamed: boolean;
+  /** Whether that's all of its jobs: not while its list, or a posting there, is still to be read. */
+  isWhole: boolean;
+}
+
 /**
- * What a folder's sites on job systems have at a time, each as an employer's own careers site: one
- * whose list has nothing is there with no jobs, and one that says nothing now isn't there.
+ * What a folder's sites on job systems have at a time, each as an employer's own careers site, but
+ * for those that are gone.
  */
-export const onSystems = (folder: string, now: number): EmployerJobs[] =>
-  [...readSites(folder)].flatMap(([site, last]) => {
-    if (now - last.readAt > KEPT_FOR) return [];
-    const jobs = jobsOf(last);
+export function onSystems(folder: string, now: number): OnSystem[] {
+  const kept = readSites(folder);
+  return [...new Set([...kept.keys(), ...readOnSystems(folder)])].flatMap((site) => {
+    const last = kept.get(site) ?? NEW;
     const company = last.company ?? calledBy(site);
     const [name] = site.split('/');
     const employer = BoardEmployer.safeParse({ board: 'careers', name, company }).data;
-    // One with postings that are still to be read, or that say nothing, may have some open.
-    const isUnsaid = last.more === true || Object.keys(last.jobs).length > 0;
-    return employer === undefined || (jobs.length === 0 && isUnsaid) ? [] : [{ employer, jobs }];
+    if (employer === undefined || last.gone === true) return [];
+    const isNamed = last.company !== undefined;
+    if (now - last.readAt > KEPT_FOR) return [{ employer, isNamed, jobs: [], isWhole: false }];
+    const isWhole = last.more !== true && Object.values(last.jobs).every(({ job }) => job);
+    return [{ employer, isNamed, jobs: jobsOf(last), isWhole }];
   });
+}
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [folder] = process.argv.slice(2);
