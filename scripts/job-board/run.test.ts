@@ -64,7 +64,7 @@ describe('a run', () => {
       '3 employers, 0 left for later: 1 with a board, 1 gone (1 taken out), ' +
         '1 that couldn’t be read (0 kept from before)',
       'Workable’s feed couldn’t be read: HTTP 429',
-      '2 software jobs',
+      '2 jobs',
       '  HTTP 503: 1, such as ashby:harbour',
     ]);
     expect(readdirSync(folder).sort()).toEqual(['employers.json', 'held']);
@@ -161,7 +161,7 @@ describe('a run', () => {
 
     const both = feedOf({ AAA1: 'Northwind Freight', BBB1: 'Brightwater' });
     expect(await run(folder, boards, NOW, both)).toContain(
-      '2 in Workable’s feed, 1 of them new\n2 software jobs',
+      '2 in Workable’s feed, 1 of them new\n2 jobs',
     );
     expect(asked).toEqual(['/j/AAA1', '/j/BBB1', '/api/v1/widget/accounts/harbour?details=true']);
     expect(JSON.parse(readFileSync(at, 'utf8'))).toEqual([
@@ -204,10 +204,10 @@ describe('a run', () => {
       return { kind: 'answered', data: 'https://apply.workable.com/kelpline/j/AAA1' };
     };
     const said = await run(folder, ask, NOW, feedOf({ AAA1: 'Kelpline' }));
-    expect(said).toContain('1 in Workable’s feed, 1 of them new\n4 software jobs');
+    expect(said).toContain('1 in Workable’s feed, 1 of them new\n4 jobs');
   });
 
-  it('leaves a board with no software jobs for a day, and keeps it as it was', async () => {
+  it('leaves a board with no jobs for a day, and keeps it as it was', async () => {
     await run(
       folder,
       answering({ northwind: list('1'), harbour: list(), brightwater: list() }),
@@ -273,7 +273,7 @@ describe('pnpm jobs:collect', () => {
     args.unshift('--import', `data:text/javascript,${encodeURIComponent(nowhere)}`);
     expect(node).toBe('node');
     const said = execFileSync(process.execPath, [...args, folder], { cwd: root, encoding: 'utf8' });
-    expect(said).toContain('Workable’s feed couldn’t be read: HTTP 404\n0 software jobs');
+    expect(said).toContain('Workable’s feed couldn’t be read: HTTP 404\n0 jobs');
     expect(said).toContain('Himalayas’ jobs are as they were: SyntaxError');
     expect(held()).toEqual({});
   });

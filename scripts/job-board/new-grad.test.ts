@@ -42,10 +42,10 @@ const answering = (data: unknown) => {
 };
 
 describe('the New Grad list', () => {
-  it('gives its open software jobs by employer, with where, when and what it says of a visa', async () => {
+  it('gives its open jobs by employer, with where, when and what it says of a visa', async () => {
     const { ask, asked } = answering([
       listed('4k2', { locations: [' Seattle, WA', ''] }),
-      listed('4k3', { title: 'Backend Engineer', sponsorship: 'Offers Sponsorship' }),
+      listed('4k3', { title: 'Harbour Pilot', sponsorship: 'Offers Sponsorship' }),
       listed('5a1', {
         company_name: ' Harbour Ferries, Inc. ',
         sponsorship: 'U.S. Citizenship is Required',
@@ -57,7 +57,7 @@ describe('the New Grad list', () => {
     const said = await readNewGrad(folder, ask, NOW);
 
     expect(asked).toHaveLength(1);
-    expect(said).toBe('4 software jobs on the New Grad list, of 4 open there');
+    expect(said).toBe('4 jobs on the New Grad list, of 4 open there');
     const all = onNewGrad(folder, NOW);
     expect(all.map(({ employer }) => employer)).toEqual([
       { board: 'new-grad', name: 'northwind-freight', company: 'Northwind Freight' },
@@ -86,12 +86,11 @@ describe('the New Grad list', () => {
     });
   });
 
-  it('leaves out what’s closed, hidden, no software job, or linked to some other way', async () => {
+  it('leaves out what’s closed, hidden or linked to some other way', async () => {
     const { ask } = answering([
       listed('4k2'),
       listed('4k3', { active: false }),
       listed('4k4', { is_visible: false }),
-      listed('4k5', { title: 'Marketing Associate' }),
       listed('4k6', { url: 'https://jobs.example.com/4k6' }),
       listed('4k7', { company_name: '' }),
       // A name with nothing in it to make an address of.
@@ -102,7 +101,7 @@ describe('the New Grad list', () => {
     ]);
 
     expect(await readNewGrad(folder, ask, NOW)).toBe(
-      '1 software jobs on the New Grad list, of 6 open there',
+      '1 jobs on the New Grad list, of 5 open there',
     );
     expect(onNewGrad(folder, NOW).flatMap(({ jobs }) => jobs.map(({ job }) => job))).toEqual([
       '4k2',

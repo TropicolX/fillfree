@@ -1,4 +1,4 @@
-// Reads the employers' boards into the software jobs they hold (`collect.ts`).
+// Reads the employers' boards into the jobs they hold (`collect.ts`).
 //
 // Run: pnpm jobs:collect <folder>
 // The folder holds `employers.json` (`known.ts`), which `pnpm jobs:find` makes. What their boards
@@ -93,7 +93,7 @@ export async function run(
     unread === undefined
       ? `${String(fed.size)} in Workable’s feed, ${String(fresh.length)} of them new`
       : `Workable’s feed couldn’t be read: ${unread}`,
-    `${String(jobs.length)} software jobs`,
+    `${String(jobs.length)} jobs`,
     ...[...reasons].map(
       ([why, keys]) => `  ${why}: ${String(keys.length)}, such as ${keys.slice(0, 3).join(', ')}`,
     ),

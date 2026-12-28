@@ -36,7 +36,7 @@ const due = (read: Record<string, { hours: number; jobs: number } | undefined>) 
 };
 
 describe('dueNow', () => {
-  it('asks boards with software jobs every time, and the others once a day', () => {
+  it('asks boards with jobs every time, and the others once a day', () => {
     expect(
       due({
         northwind: { hours: 4, jobs: 2 },
