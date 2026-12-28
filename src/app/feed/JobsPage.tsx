@@ -305,8 +305,8 @@ export function JobsPage({
   const tally = useTally(all);
   // Best fit first where the head is about fit, saying "N fit you well.", unless they chose an
   // order (DESIGN 7, "Heads that step back once learned"). Settled once a visit, so new jobs shown or
-  // fits changing don't reorder the list under them.
-  const worked = workedOut(now, tally);
+  // fits changing don't reorder the list under them: so by these jobs' own count, not one held on to.
+  const worked = workedOut(now, all.count === 0 ? undefined : all.tally);
   const [own, setOwn] = useState<JobsOrder>();
   if (own === undefined && worked !== undefined) setOwn(worked);
   // Where their countries have none there's no fit to go by, and never will be: those elsewhere come

@@ -1726,6 +1726,16 @@ describe('the job board on the Jobs page', () => {
     await expect.element(soFar).not.toBeInTheDocument();
   });
 
+  it('opens best fit first where the feed keeps one as the last scores come', async () => {
+    const come = await wordsHeld({ SE: [unlike('1')], DE: [unlike('2'), job('4')] });
+    show();
+    await expect.element(page.getByText(/ The one scored so far doesn’t fit/)).toBeVisible();
+    await fromFeed(NOW);
+    await come();
+    await expect.poll(() => titles()[0]).toBe('Software Engineer 4');
+    await expect.element(page.getByRole('button', { name: /^Best fit first/ })).toBeVisible();
+  });
+
   it('says none is scored yet in a country they change to while its scores come', async () => {
     const come = await wordsHeld({ SE: [job('2')], DE: [job('4')] });
     show();
