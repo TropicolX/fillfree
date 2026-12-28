@@ -177,7 +177,8 @@ describe('the job board’s shelves, kept in the browser', () => {
     expect((await names()).filter((name) => name.startsWith('words/'))).toEqual(next.sort());
   });
 
-  it('come with the ones for their countries first, then the biggest, each there as it comes', async () => {
+  it('come with the ones for their countries first, then the biggest, said a few times on the way', async () => {
+    const said = countSaid();
     const site = hosting();
     const its = (shelf: string, jobs: number) => ({ jobs, parts: [site.part(shelf, [shelf])] });
     const shelves = {
@@ -185,18 +186,30 @@ describe('the job board’s shelves, kept in the browser', () => {
       ...{ others: its('others', 80) },
     };
     site.index(shelves);
-    const seen: { here: string[]; coming: string[] }[] = [];
+    let seen: { here: string[]; coming: string[] }[] = [];
     const send: typeof fetch = async (...asked) => {
       const now = await shelvesHere(db);
       if (now) seen.push({ here: Object.keys(now.shelves), coming: now.coming });
       return site.send(...asked);
     };
-    await refreshShelves(db, { countries: ['SE', 'KE'], words: NONE }, send);
+    const theirs = { countries: ['SE', 'KE'], words: NONE };
+    await refreshShelves(db, theirs, send);
     const order = ['others', 'several', 'SE', 'US', 'GB'];
     expect(site.asked).toEqual(order.map((name) => tableFile(name)));
-    expect(seen.map(({ here }) => here)).toEqual(order.map((_, at) => order.slice(0, at)));
-    expect(seen.map(({ coming }) => coming)).toEqual(order.map((_, at) => order.slice(at)));
+    // The first there is, then all of theirs, then every one.
+    const there = [0, 1, 1, 3, 3];
+    expect(seen.map(({ here }) => here)).toEqual(there.map((at) => order.slice(0, at)));
+    expect(seen.map(({ coming }) => coming)).toEqual(there.map((at) => order.slice(at)));
     expect((await shelvesHere(db))?.coming).toEqual([]);
+    expect(said()).toBe(4);
+
+    // The same where the last of theirs can't be had.
+    await db.shelves.clear();
+    site.files.delete(tableFile('SE'));
+    seen = [];
+    expect(await refreshShelves(db, theirs, send)).toBe(false);
+    expect(seen.map(({ here }) => here.length)).toEqual([0, 1, 1, 2, 2]);
+    expect((await shelvesHere(db))?.coming).toEqual(['SE']);
   });
 
   it('ask only for what’s new, and let go of what’s no longer needed', async () => {
@@ -233,21 +246,21 @@ describe('the job board’s shelves, kept in the browser', () => {
     const SE = { jobs: 1, parts: [site.part('SE-a', ['1'], 64)] };
     site.index({ SE });
     await refresh(site);
-    // That it's coming, that it's here, and that they all are.
-    expect(said()).toBe(3);
+    // That it's coming, and that it's here.
+    expect(said()).toBe(2);
     await refresh(site);
-    expect(said()).toBe(3);
+    expect(said()).toBe(2);
     // Their profile's packs are news, though the shelf's the same.
     await refresh(site, THEIRS);
-    expect(said()).toBe(4);
+    expect(said()).toBe(3);
     await refresh(site, THEIRS);
-    expect(said()).toBe(4);
+    expect(said()).toBe(3);
     // One that's coming, one that's here, and nothing more of the one that couldn't be had.
     const GB = { jobs: 1, parts: [{ name: 'GB-a', day: '2027-03-01', jobs: 1, packs: 1 }] };
     const US = { jobs: 9, parts: [site.part('US-a', ['7'])] };
     site.index({ SE, GB, US });
     await refresh(site);
-    expect(said()).toBe(6);
+    expect(said()).toBe(5);
   });
 
   it('keep a shelf as it was where its files can’t be had, and go on with the others', async () => {
