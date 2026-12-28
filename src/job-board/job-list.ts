@@ -100,6 +100,15 @@ export interface PageAsked {
   sent: ReadonlySet<string>;
 }
 
+/** A company whose name a search's words are, by itself or after "at". */
+export interface CompanyNamed {
+  name: string;
+  /** How many jobs it has, in every country and whatever else the search asks. */
+  count: number;
+  /** Whether the search finds jobs at others too, by the same words. */
+  isMixed: boolean;
+}
+
 export interface PageOf {
   /** Where the page is among those found. */
   at: Paged;
@@ -110,6 +119,8 @@ export interface PageOf {
   fresh: number;
   /** How many more it would find in other places than they look in: 0 for one that says where. */
   elsewhere: number;
+  /** The company the search names, where it has jobs. */
+  company?: CompanyNamed;
   /** The best of them best fit first, where it fits well: the id of the first they haven't sent. */
   best?: string;
 }
@@ -229,8 +240,19 @@ function jobList(
     ...namedAfterAt(search.role).find(({ company }) => named().has(company)),
   });
 
-  /** 1 for each job a search finds, by its place, and how many more it does in other places. */
-  const lookFor = (typed: JobSearch, now: number): { found: Uint8Array; elsewhere: number } => {
+  /** Whether each place's job is at a company, by the name it's asked for by. */
+  const isAtCompany = (name: string): ((at: number) => boolean) => {
+    const isIts = companies().map((its) => its === name);
+    return (at) => {
+      const job = mine[at];
+      return job === undefined
+        ? isIts[read(jobs.employer, at)] === true
+        : companyAsked(job.company) === name;
+    };
+  };
+
+  /** Where each job a search finds is, 0 for the others, and how many it does in other places. */
+  const lookFor = (typed: AskedSearch, now: number): { found: Uint8Array; elsewhere: number } => {
     const search = lookedFor(typed);
     const isFound = finder(search, now, languagesOf);
     const found = new Uint8Array(size);
@@ -239,14 +261,32 @@ function jobList(
     const isWide = saysWhere(search);
     let elsewhere = 0;
     for (let at = 0; at < size; at += 1) {
-      const is = whereIs[at];
+      const is = whereIs[at] ?? 0;
       if (found[at] === 0 || is === THERE || (is === AWAY && isWide)) continue;
-      found[at] = 0;
-      if (is === AWAY) elsewhere += 1;
+      found[at] = is;
+      elsewhere += Number(is === AWAY);
     }
     return { found, elsewhere };
   };
   const { found: listed, elsewhere: others } = lookFor({}, 0);
+  /** The company a search's words name, where it has jobs, for what it finds. */
+  const companyIn = (search: JobSearch, found: Uint8Array): CompanyNamed | undefined => {
+    const { company = companyAsked(search.role ?? '') } = lookedFor(search);
+    // Most words name none, so they cost no more than this.
+    if (company === '' || !named().has(company)) return undefined;
+    const isIts = isAtCompany(company);
+    let count = 0;
+    let isMixed = false;
+    for (let at = 0; at < size; at += 1) {
+      if (isIts(at)) count += Number(whereIs[at] !== 0);
+      else isMixed ||= found[at] !== 0;
+    }
+    if (count === 0) return undefined;
+    const its =
+      employers[companies().indexOf(company)] ??
+      mine.find((job) => companyAsked(job.company) === company);
+    return { name: its?.company.trim() ?? '', count, isMixed };
+  };
   /** Whether one on a board came to it since they last looked, which on a first look none did. */
   const cameTo = (board: string | undefined, foundAt = 0) => {
     const seenAt = board === STARTUP_JOBS ? look.startupJobs : look.files;
@@ -263,7 +303,8 @@ function jobList(
   });
   const countOf = (found: Uint8Array, isOne: (at: number) => boolean) =>
     found.reduce((count, is, at) => count + Number(is === 1 && isOne(at)), 0);
-  const count = countOf(listed, () => true);
+  const countIn = (found: Uint8Array) => countOf(found, () => true);
+  const count = countIn(listed);
   // Where every one is new, as on a first look, "New" tells no job from another, so none says it.
   const tellsApart = countOf(listed, (at) => isNew[at] === 0) > 0;
   /** The fit of each, and one more, 0 for none: once the list has an order by them. */
@@ -377,10 +418,12 @@ function jobList(
       const { found: isFound, elsewhere } = lookFor(search, now);
       const { newest, bestFirst } = saysWhere(search) ? everyOne : theirs;
       const isAmong = (at: number) => isFound[at] === 1;
-      const its = countOf(isFound, () => true);
+      const its = countIn(isFound);
       const on = pageOf(page, its, each);
+      const company = companyIn(search, isFound);
       const found = {
         ...{ at: on, found: its, elsewhere },
+        ...(company && { company }),
         fresh: tellsApart ? countOf(isFound, (at) => isNew[at] === 1) : 0,
       };
       const inOrder =
@@ -409,13 +452,8 @@ function jobList(
     atCompanyOf({ id, company }, few) {
       const name = companyAsked(company);
       const itself = placeOf(id);
-      const isIts = companies().map((its) => its === name);
-      const its = theirs.newest().filter((at) => {
-        const job = mine[at];
-        const isThere =
-          job === undefined ? isIts[read(jobs.employer, at)] : companyAsked(job.company) === name;
-        return isThere === true && at !== itself && name !== '';
-      });
+      const isIts = isAtCompany(name);
+      const its = theirs.newest().filter((at) => name !== '' && at !== itself && isIts(at));
       return {
         jobs: [...its.subarray(0, few)].flatMap((at) => jobIn(at) ?? []),
         count: its.length,

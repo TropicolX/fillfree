@@ -369,6 +369,59 @@ describe('the list over the board’s table', () => {
     expect(count).toBe(HOW_MANY - [...BESIDE.same].filter((at) => at >= 60 && at < 120).length);
   });
 
+  it('says which company the words name, its jobs however they’re looked for, and if others have the words', () => {
+    const others = kept(9, { title: 'Diver for Kelpline', company: 'Pike and Harrow' });
+    const some = listsOver(TABLE)({ ...OF, kept: [...BESIDE.kept, others] });
+    const named = (search: JobSearch) => some.page(asked({ search })).company;
+    const count = ALL.filter(({ company }) => company === 'Kelpline').length;
+    const kelpline = { name: 'Kelpline', count };
+    expect(named({ role: 'kelpline' })).toEqual({ ...kelpline, isMixed: true });
+    expect(named({ role: ' KELPLINE, Ltd ' })).toEqual({ ...kelpline, isMixed: false });
+    expect(named({ role: 'at kelpline' })).toEqual({ ...kelpline, isMixed: false });
+    expect(named({ role: 'cook at Kelpline' })).toEqual({ ...kelpline, isMixed: false });
+    // With only its own jobs found, or none of them.
+    expect(named({ role: 'kelpline', where: 'Kiel' })).toEqual({ ...kelpline, isMixed: false });
+    expect(named({ role: 'kelpline', levels: ['intern'] })).toEqual({
+      ...kelpline,
+      isMixed: false,
+    });
+    // Fewer of its own than it has, and of others' with them; or others' only in other countries.
+    const inKiel = { search: { role: 'kelpline', where: 'Kiel' } };
+    const mixed = { title: 'Kelpline Diver', company: 'Pike and Harrow', place: 'Kiel' };
+    const two = listsOver(TABLE)({ ...OF, kept: [...BESIDE.kept, kept(9, mixed)] });
+    expect(two.page(asked(inKiel))).toMatchObject({ found: 2, company: { count, isMixed: true } });
+    const away = listsOver(TABLE)({ ...OF, away: [others] });
+    const { found, company } = away.page(asked({ search: { role: 'kelpline' } }));
+    expect([found, company]).toEqual([count, { ...kelpline, isMixed: true }]);
+    // The board's, by the name it has there.
+    const harbour = ALL.filter(({ company }) => company.trim() === 'harbour Ferries').length;
+    expect(named({ role: 'Harbour ferries' })).toEqual({
+      ...{ name: 'harbour Ferries', count: harbour, isMixed: false },
+    });
+    // In plain letters, by the name it's written with.
+    const sea = listsOver(TABLE)({ ...OF, kept: [kept(9, { company: 'Fjørdvik' })] });
+    for (const role of ['fjordvik', 'Fjørdvik']) {
+      expect(sea.page(asked({ search: { role } })).company, role).toEqual({
+        ...{ name: 'Fjørdvik', count: 1, isMixed: false },
+      });
+    }
+    for (const role of ['', ' ', '!', 'diver', 'kelp', 'at kelp', 'kelpline diver']) {
+      expect(named({ role }), role).toBeUndefined();
+    }
+    expect(named({})).toBeUndefined();
+  });
+
+  it('names no company it only has gone jobs of', () => {
+    const there = Uint8Array.from({ length: TABLE.length }, (_, at) => Number(at >= 60));
+    const some = listsOver(TABLE)({ ...{ kept: [], same: new Set(), look: LOOK }, there });
+    expect(some.page(asked({ search: { role: 'pike and harrow' } })).company).toEqual({
+      ...{ name: 'Pike and Harrow', count: HOW_MANY, isMixed: false },
+    });
+    const none = there.map((_, at) => Number(at < 120));
+    const less = listsOver(TABLE)({ ...{ kept: [], same: new Set(), look: LOOK }, there: none });
+    expect(less.page(asked({ search: { role: 'pike and harrow' } })).company).toBeUndefined();
+  });
+
   it('finds the other jobs at a company, by its name in any case, the newest first', () => {
     const northwind = ALL.filter(({ company }) => /^northwind freight ?$/i.test(company));
     expect(new Set(northwind.map(({ company }) => company)).size).toBe(3);
@@ -445,6 +498,13 @@ describe('a list of some of a table’s jobs', () => {
         expect(page.elsewhere).toBeGreaterThan(0);
       }
       expect(list.page(asked({ search: { role: 'zebra' } })).elsewhere).toBe(0);
+      // A company's are counted wherever they are.
+      const pike = ALL.filter(({ company }) => company === 'Pike and Harrow');
+      expect(pike.some(isTheirs)).toBe(true);
+      expect(pike.every(isTheirs)).toBe(false);
+      expect(list.page(asked({ search: { role: 'pike and harrow' } })).company).toEqual({
+        ...{ name: 'Pike and Harrow', count: pike.length, isMixed: false },
+      });
     });
 
     it('finds them all for a search that says where, in either order', () => {
