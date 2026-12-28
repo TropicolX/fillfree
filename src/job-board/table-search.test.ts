@@ -1,9 +1,18 @@
 import { describe, expect, it, vi } from 'vitest';
-import { finder, LEVELS, MOVING, POSTED, type JobSearch } from '../jobs/search';
+import {
+  currenciesAmong,
+  finder,
+  LEVELS,
+  MOVING,
+  movingAmong,
+  POSTED,
+  sourcesAmong,
+  type JobSearch,
+} from '../jobs/search';
 import type { BoardJob, EmployerJobs } from './job';
-import { listedFrom } from './listed';
+import { listedFrom, type ListedJob } from './listed';
 import { openTable, TableFile, tableOf } from './table';
-import { tableFinder } from './table-search';
+import { searchTable } from './table-search';
 
 const NOW = Date.parse('2027-03-01T12:00:00Z');
 const daysAgo = (days: number) => NOW - days * 24 * 60 * 60 * 1000;
@@ -133,7 +142,7 @@ describe('searching a table of the board’s jobs', () => {
     if (job === undefined) throw new Error('A made-up job is on a board there is');
     return listedFrom(job);
   });
-  const find = tableFinder(table);
+  const { find, kindsAmong } = searchTable(table);
   const asList = (search: JobSearch) => {
     const isFound = finder(search, NOW);
     return jobs.map((job) => Number(isFound(job)));
@@ -167,7 +176,7 @@ describe('searching a table of the board’s jobs', () => {
   it('asks a filter of one job of each kind, not of them all', () => {
     const own = openTable(madeUp(300));
     const jobAt = vi.fn(own.jobAt);
-    const findHere = tableFinder({ ...own, jobAt });
+    const { find: findHere } = searchTable({ ...own, jobAt });
     findHere({ pay: { atLeast: 1, currency: 'EUR' } }, NOW);
     expect(jobAt).toHaveBeenCalledTimes(PAY.length);
     findHere({ showsPay: true }, NOW);
@@ -179,8 +188,8 @@ describe('searching a table of the board’s jobs', () => {
     const file = madeUp(40);
     const [first, ...rest] = file.employers;
     const newer = { ...file, employers: [{ ...first, board: 'newest' }, ...rest] };
-    const some = tableFinder(openTable(TableFile.parse(newer)));
-    const all = tableFinder(openTable(file));
+    const { find: some } = searchTable(openTable(TableFile.parse(newer)));
+    const { find: all } = searchTable(openTable(file));
     for (const search of [{}, ...alone]) {
       const wanted = [...all(search, NOW)].map((isFound, at) => (at < 40 ? 0 : isFound));
       expect([...some(search, NOW)], JSON.stringify(search)).toEqual(wanted);
@@ -188,8 +197,40 @@ describe('searching a table of the board’s jobs', () => {
   });
 
   it('finds nothing in a table with no jobs', () => {
-    expect(tableFinder(openTable(tableOf([])))({ role: 'pilot', work: 'remote' }, NOW)).toEqual(
-      new Uint8Array(),
-    );
+    const none = searchTable(openTable(tableOf([])));
+    expect(none.find({ role: 'pilot', work: 'remote' }, NOW)).toEqual(new Uint8Array());
+    expect(none.kindsAmong('pay', new Uint8Array())).toEqual([]);
+  });
+
+  it('says how many jobs there are of each kind, which is what a count of them all comes to', () => {
+    for (const search of [{}, { role: 'pilot' }, { work: 'hybrid', showsPay: true }] as const) {
+      const among = find(search, NOW);
+      const found = jobs.filter((_, at) => among[at] === 1);
+      const counted = <T>(
+        thing: 'foundOn' | 'pay' | 'moving' | 'languages',
+        count: (some: ListedJob[], standsFor: (at: number) => number) => T,
+      ) => {
+        const kinds = kindsAmong(thing, among);
+        return count(
+          kinds.map(({ job }) => job),
+          (at) => kinds[at]?.count ?? 0,
+        );
+      };
+      expect(counted('foundOn', sourcesAmong)).toEqual(sourcesAmong(found));
+      expect(counted('pay', currenciesAmong)).toEqual(currenciesAmong(found));
+      expect(counted('moving', movingAmong)).toEqual(movingAmong(found));
+      const asked = ({ said }: ListedJob) => said?.languages?.join(' and ');
+      expect(
+        new Map(kindsAmong('languages', among).map(({ job, count }) => [asked(job), count])),
+      ).toEqual(new Map([...Map.groupBy(found, asked)].map(([its, { length }]) => [its, length])));
+    }
+  });
+
+  it('gives no kind that none of the jobs asked about are', () => {
+    const lever = find({ foundOn: 'Lever' }, NOW);
+    expect(kindsAmong('foundOn', lever).map(({ job, count }) => [job.source, count])).toEqual([
+      ['lever', 300],
+    ]);
+    expect(kindsAmong('foundOn', new Uint8Array(table.length))).toEqual([]);
   });
 });

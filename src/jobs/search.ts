@@ -403,22 +403,32 @@ export function searchQuery(search: JobSearch): URLSearchParams {
   return query;
 }
 
+/** How many jobs one in a list stands for, by its place there: more where it's one of each kind. */
+type StandsFor = (at: number) => number;
+const ITSELF: StandsFor = () => 1;
+
 /** How often each value comes among the jobs, the commonest first, then by name. */
-function commonest(values: readonly string[]): { value: string; count: number }[] {
+function commonest(
+  jobs: readonly Job[],
+  valuesOf: (job: Job) => Iterable<string>,
+  standsFor: StandsFor,
+): { value: string; count: number }[] {
   const counts = new Map<string, number>();
-  for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
+  for (const [at, job] of jobs.entries()) {
+    for (const value of valuesOf(job)) counts.set(value, (counts.get(value) ?? 0) + standsFor(at));
+  }
   return [...counts]
     .map(([value, count]) => ({ value, count }))
     .sort((one, other) => other.count - one.count || one.value.localeCompare(other.value));
 }
 
 /** The sources the jobs were found on, by name, with how many jobs each has, the commonest first. */
-export const sourcesAmong = (jobs: readonly Job[]) =>
-  commonest(jobs.flatMap((job) => [...new Set([job, ...job.alsoOn].map(listedName))]));
+export const sourcesAmong = (jobs: readonly Job[], standsFor = ITSELF) =>
+  commonest(jobs, (job) => new Set([job, ...job.alsoOn].map(listedName)), standsFor);
 
 /** The currencies the jobs that show pay are paid in, the commonest first. */
-export const currenciesAmong = (jobs: readonly Job[]): string[] =>
-  commonest(jobs.flatMap(({ pay }) => (pay === undefined ? [] : [pay.currency]))).map(
+export const currenciesAmong = (jobs: readonly Job[], standsFor = ITSELF): string[] =>
+  commonest(jobs, ({ pay }) => (pay === undefined ? [] : [pay.currency]), standsFor).map(
     ({ value }) => value,
   );
 
@@ -436,11 +446,15 @@ export function askingOnlyFor(
  * How many jobs each choice of "Visa and moving" finds; nothing where the board says nothing of
  * either, as it doesn't with no country's jobs from it.
  */
-export function movingAmong(jobs: readonly ListedJob[]): Record<Moving, number> | undefined {
+export function movingAmong(
+  jobs: readonly ListedJob[],
+  standsFor = ITSELF,
+): Record<Moving, number> | undefined {
   const says = ({ said }: ListedJob) =>
     said?.visa !== undefined || said?.relocation !== undefined || said?.licensed !== undefined;
   if (!jobs.some(says)) return;
-  const count = (moving: Moving) => jobs.filter(({ said }) => MOVES[moving](said)).length;
+  const count = (moving: Moving) =>
+    jobs.reduce((sum, { said }, at) => sum + (MOVES[moving](said) ? standsFor(at) : 0), 0);
   return Object.fromEntries(MOVING.map((moving) => [moving, count(moving)])) as Record<
     Moving,
     number
