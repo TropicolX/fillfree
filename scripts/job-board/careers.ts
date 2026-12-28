@@ -11,7 +11,7 @@ import { BoardEmployer, type EmployerJobs } from '../../src/job-board/job';
 import { matchOf } from '../../src/jobs/match';
 import { isForOthers } from './agency';
 import { boardAsker, OUT_OF_TIME, type Ask } from './ask';
-import { NOBODY_NAMED, readSite, type Site, type Unread } from './careers-site';
+import { NOBODY_NAMED, readSite, type Guide, type Site, type Unread } from './careers-site';
 import { KEPT_FOR } from './collect';
 import { readEntries, writeEntries } from './kept-files';
 import { rulesIn, type Rules } from './robots';
@@ -25,8 +25,8 @@ const DAY = 24 * HOUR;
 const LONGEST = 2 * HOUR;
 /** How many sites are read at once. Each is asked for one page at a time. */
 const AT_ONCE = 96;
-/** How many are read before what's been found is written, in case the run is cut short. */
-const WRITTEN_EVERY = 500;
+/** How often what's been found is written, in case the run is cut short: it can take seconds. */
+const WRITTEN_EVERY = 10 * 60 * 1000;
 
 /** How long a site is left before it's read again: with jobs, and with none. */
 const LEFT_FOR = 10 * HOUR;
@@ -44,13 +44,20 @@ const ENOUGH_TO_TELL = 10;
 const LEFT_OUT = [
   'amazon.jobs',
   'apple.com',
+  'arbys.com',
   'bcg.com',
   'breezy.hr',
+  'buffalowildwings.com',
+  'canadapost.ca',
+  'careerist.ru',
   'careers.microsoft.com',
   'citi.com',
+  'dejobs.org',
   'ford.com',
   'fortive.com',
+  'hh.ru',
   'hp.com',
+  'icims.com',
   'indeed.com',
   'insight.com',
   'join.com',
@@ -59,7 +66,10 @@ const LEFT_OUT = [
   'metacareers.com',
   'morganstanley.com',
   'nvidia.com',
+  'panerabread.com',
   'starbucks.com',
+  'tjx.com',
+  'welcomekit.co',
 ];
 /** Whether a site is one of those, or on a job system whose sites are read by its own lists. */
 const isLeftOut = (host: string) =>
@@ -128,7 +138,7 @@ function areOthers(site: Site): boolean {
 /** What a site has now, if its jobs are its own: its front page is looked at first, but only once. */
 async function readOwn(
   site: string,
-  rules: Rules,
+  rules: Guide,
   last: Known,
   ask: Ask,
   now: number,
@@ -155,12 +165,13 @@ export async function readCareers(folder: string, ask: Ask, now = Date.now()): P
     // Going on with none would empty what's kept.
     throw new Error('No sites.json there: pnpm jobs:sites makes it');
   }
-  const sites = readSites(folder).hosts.filter((host) => !isLeftOut(host));
+  const found = readSites(folder).sites;
+  const sites = Object.keys(found).filter((host) => !isLeftOut(host));
   const listed = new Set(sites);
   const known = new Map([...readKnown(folder)].filter(([host]) => listed.has(host)));
   const due = dueNow(sites, known, now);
   const reasons = new Map<string, string[]>();
-  let done = 0;
+  let written = Date.now();
 
   const save = () => {
     writeEntries(at(folder), known);
@@ -176,8 +187,9 @@ export async function readCareers(folder: string, ask: Ask, now = Date.now()): P
     } else {
       known.set(host, came);
     }
-    done += 1;
-    if (done % WRITTEN_EVERY === 0) save();
+    if (Date.now() - written < WRITTEN_EVERY) return;
+    save();
+    written = Date.now();
   };
 
   /** What goes wrong with one site is told as its own reason, and the others are still read. */
@@ -199,7 +211,8 @@ export async function readCareers(folder: string, ask: Ask, now = Date.now()): P
       keep(host, { why: 'it leads to another site' });
       return;
     }
-    const rules = rulesIn(answer.kind === 'answered' ? String(answer.data) : '', site.origin);
+    const said = answer.kind === 'answered' ? String(answer.data) : '';
+    const rules: Guide = { ...rulesIn(said, site.origin), shapes: found[host] ?? [] };
     const last = known.get(host) ?? NEW;
     if (!isGuarded(rules)) {
       keep(host, await readOwn(site.origin, rules, last, ask, now));

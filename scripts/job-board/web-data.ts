@@ -1,7 +1,7 @@
 import { pipeline } from 'node:stream/promises';
 import { createGunzip } from 'node:zlib';
-import { isSoftware } from '../../src/job-board/software';
 import { ASKED_BY } from './ask';
+import { shapeOf } from './site-pages';
 
 /*
  * The sites that have jobs of their own, by what their pages told search engines when Common Crawl
@@ -23,17 +23,19 @@ export interface Seen {
   host: string;
   /** One of its pages with a job on it. */
   page: string;
-  /** How many jobs were on its pages, and how many of those were software ones. */
+  /** How many jobs were on its pages. */
   jobs: number;
-  software: number;
   /** How many each company had, by its name in lower case. */
   companies: Map<string, number>;
+  /** How many of the pages were written each way (`shapeOf`), of the first `MOST_SHAPES` ways. */
+  shapes: Map<string, number>;
 }
+/** A site can have a folder of its own for each job. */
+const MOST_SHAPES = 100;
 
 /** What a page says of one thing on it: a job, or who's hiring for it. */
 interface Thing {
   isJob?: true;
-  title?: string;
   name?: string;
   /** Who's hiring: another thing's name on the page, or theirs in words. */
   hiring?: string;
@@ -57,13 +59,11 @@ function add(thing: Thing, property: string, said: string): void {
     if (said.endsWith('/JobPosting>')) thing.isJob = true;
   } else if (property === 'hiringOrganization') {
     thing.hiring ??= wordsIn(said) ?? said;
-  } else if (property === 'title') {
-    thing.title ??= wordsIn(said);
   } else {
     thing.name ??= wordsIn(said);
   }
 }
-const NEEDED = new Set(['type', 'title', 'name', 'hiringOrganization']);
+const NEEDED = new Set(['type', 'name', 'hiringOrganization']);
 
 /** The sites there are in one of the files. */
 export async function sitesIn(part: string, send: typeof fetch = fetch): Promise<Seen[]> {
@@ -83,16 +83,19 @@ export async function sitesIn(part: string, send: typeof fetch = fetch): Promise
       host,
       page: href,
       jobs: 0,
-      software: 0,
       companies: new Map(),
+      shapes: new Map(),
     };
     sites.set(host, site);
-    for (const { title, name, hiring = '' } of jobs) {
+    const shape = shapeOf(href);
+    if (site.shapes.size < MOST_SHAPES || site.shapes.has(shape)) {
+      site.shapes.set(shape, (site.shapes.get(shape) ?? 0) + 1);
+    }
+    for (const { hiring = '' } of jobs) {
       const company = (things.get(hiring)?.name ?? (hiring.startsWith('_:') ? '' : hiring))
         .toLowerCase()
         .trim();
       site.jobs += 1;
-      if (isSoftware(title ?? name ?? '')) site.software += 1;
       if (company !== '') site.companies.set(company, (site.companies.get(company) ?? 0) + 1);
     }
   };

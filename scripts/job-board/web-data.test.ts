@@ -10,7 +10,7 @@ const TYPE = '<http://www.w3.org/1999/02/22-rdf-syntax-ns#type>';
 const JOB = '<http://schema.org/JobPosting>';
 
 describe('the sites in a crawl’s data', () => {
-  it('each have their jobs counted, by company, and the software ones among them', async () => {
+  it('each have their jobs counted, by company, and their pages by how they’re written', async () => {
     const seen = await read(
       ...jobsPage(`${SITE}/jobs/1`, { title: 'Software Engineer', company: 'Northwind Freight' }),
       ...jobsPage(
@@ -25,18 +25,21 @@ describe('the sites in a crawl’s data', () => {
         host: 'careers.northwind.example',
         page: `${SITE}/jobs/1`,
         jobs: 3,
-        software: 2,
         companies: new Map([
           ['northwind freight', 2],
           ['northwind ports', 1],
+        ]),
+        shapes: new Map([
+          ['jobs/*', 1],
+          ['jobs', 1],
         ]),
       },
       {
         host: 'jobs.kelpline.example',
         page: 'http://jobs.kelpline.example/2',
         jobs: 1,
-        software: 0,
         companies: new Map(),
+        shapes: new Map([['*', 1]]),
       },
     ]);
   });
@@ -60,7 +63,7 @@ describe('the sites in a crawl’s data', () => {
       quad('<https://northwind.example/#b>', 'title', '"Cook"', page),
       quad('<https://northwind.example/#b>', TYPE, JOB, page),
     );
-    expect(seen).toMatchObject({ jobs: 2, software: 2 });
+    expect(seen).toMatchObject({ jobs: 2 });
     expect(seen?.companies).toEqual(
       new Map([
         ['nørthwind "freight"', 1],
@@ -77,11 +80,11 @@ describe('the sites in a crawl’s data', () => {
     );
     const [seen, ...others] = await read(...pages.flat());
     expect(others).toEqual([]);
-    expect(seen).toMatchObject({ jobs: 3000, software: 3000 });
+    expect(seen).toMatchObject({ jobs: 3000 });
     expect(seen?.companies).toEqual(new Map([[company.toLowerCase(), 3000]]));
   });
 
-  it('have no title and no company from what isn’t one', async () => {
+  it('have no company from what isn’t one', async () => {
     const page = `${SITE}/jobs/5`;
     const [seen] = await read(
       quad('_:a', TYPE, JOB, page),
@@ -90,17 +93,19 @@ describe('the sites in a crawl’s data', () => {
       quad('_:a', 'hiringOrganization', '_:b', page),
       quad('_:b', TYPE, '<http://schema.org/Organization>', page),
     );
-    expect(seen).toMatchObject({ jobs: 1, software: 0, companies: new Map() });
+    expect(seen).toMatchObject({ jobs: 1, companies: new Map() });
   });
 
-  it('take a title before a name, whichever comes first', async () => {
-    const page = `${SITE}/jobs/4`;
+  it('have the ways their pages are written counted, but only so many of them', async () => {
+    const job = { title: 'Cook' };
     const [seen] = await read(
-      quad('_:a', TYPE, JOB, page),
-      quad('_:a', 'name', '"Cook"', page),
-      quad('_:a', 'title', '"Software Engineer"', page),
+      ...[
+        ...Array.from({ length: 120 }, (_, i) => jobsPage(`${SITE}/${'k'.repeat(i + 1)}/1`, job)),
+        ...[jobsPage(`${SITE}/k/2`, job), jobsPage(`${SITE}/crew/3`, job)],
+      ].flat(),
     );
-    expect(seen?.software).toBe(1);
+    expect([seen?.jobs, seen?.shapes.size]).toEqual([122, 100]);
+    expect(seen?.shapes.get('k/*')).toBe(2);
   });
 
   it('are none of those whose pages have no job, no address or half a line', async () => {
@@ -120,7 +125,7 @@ describe('the sites in a crawl’s data', () => {
       ...jobsPage(`${SITE}/jobs/1`, { title: 'Software Engineer', company: 'Northwind Freight' }),
       ...jobsPage(`${SITE}/jobs/2`, { title: 'Cook' }),
     );
-    expect(seen).toMatchObject({ jobs: 2, software: 1 });
+    expect(seen).toMatchObject({ jobs: 2, companies: new Map([['northwind freight', 1]]) });
     expect([...(seen?.companies.values() ?? [])]).toEqual([1]);
   });
 
