@@ -5,13 +5,14 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GIVEN_UP, OUT_OF_TIME, type Answer, type Ask } from './ask';
 import { onSystems, readSystems } from './on-systems';
 
-/* Made-up employers with careers pages on BambooHR (`bamboohr.ts`). */
+/* Made-up employers on BambooHR (`bamboohr.ts`), and on JazzHR, which lists all of theirs. */
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const NOW = Date.parse('2027-03-01T09:00:00Z');
 const NORTHWIND = 'northwind.bamboohr.com';
 const HARBOUR = 'harbour-ferries.bamboohr.com';
+const KELPLINE = 'kelpline.applytojob.com';
 
 let folder = '';
 beforeEach(() => {
@@ -54,6 +55,10 @@ function system(all: Record<string, There | Answer>, refusing: readonly string[]
     return answered({ result: { jobOpening } });
   };
   const ask: Ask = (address) => {
+    if (address.startsWith('https://app.jazz.co/')) {
+      const list = '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>';
+      return Promise.resolve(answered(list));
+    }
     asked.push(address.replace('https://', '').replace('.bamboohr.com/careers', ''));
     return Promise.resolve(answerTo(address));
   };
@@ -72,7 +77,7 @@ describe('reading sites on job systems', () => {
     const { ask, asked } = system({ [NORTHWIND]: northwind({ 65: 'Harbour Pilot' }) });
     expect(await readSystems(folder, ask, NOW)).toBe(
       '1 jobs on 1 sites on job systems, of 1: 1 of the 1 due read\n' +
-        '  0 are gone, and 0 have postings still to be read',
+        '  0 are gone, and 0 have postings still to be read; 0 postings have no job in them',
     );
     expect(asked).toEqual(['northwind/list', 'northwind/company-info', 'northwind/65/detail']);
     expect(onSystems(folder, NOW)).toMatchObject([
@@ -114,6 +119,27 @@ describe('reading sites on job systems', () => {
     expect(later.asked).toEqual(['northwind/list']);
     await readSystems(folder, later.ask, NOW + 30 * DAY);
     expect(later.asked).toEqual(['northwind/list', 'northwind/list', 'northwind/65/detail']);
+  });
+
+  it('goes on saying when a job was posted once its posting doesn’t', async () => {
+    const { ask } = system({ [NORTHWIND]: northwind({ 65: 'Harbour Pilot' }) });
+    const dated =
+      (datePosted: string): Ask =>
+      async (address) => {
+        const answer = await ask(address);
+        if (answer.kind !== 'answered' || !address.endsWith('/detail')) return answer;
+        const { result } = answer.data as { result: { jobOpening: object } };
+        const jobOpening = { ...result.jobOpening, datePosted };
+        return { kind: 'answered', data: { result: { jobOpening } } };
+      };
+    const postedAt = async (asking: Ask, now: number) => {
+      await readSystems(folder, asking, now);
+      return onSystems(folder, now)[0]?.jobs[0]?.postedAt;
+    };
+    expect(await postedAt(dated('2027-02-10'), NOW)).toBe(Date.parse('2027-02-10'));
+    expect(await postedAt(ask, NOW + 30 * DAY)).toBe(Date.parse('2027-02-10'));
+    // Posted again.
+    expect(await postedAt(dated('2027-04-20'), NOW + 60 * DAY)).toBe(Date.parse('2027-04-20'));
   });
 
   it('keeps a job whose posting can’t be read now as it was, and asks for it in the next run', async () => {
@@ -188,6 +214,14 @@ describe('reading sites on job systems', () => {
     },
   );
 
+  it('says why sites couldn’t be read, and doesn’t count them as read', async () => {
+    const down: Answer = { kind: 'failed', why: 'HTTP 503' };
+    const all = { [NORTHWIND]: down, [HARBOUR]: down, 'kelpline.bamboohr.com': northwind({}) };
+    const said = await readSystems(folder, system(all).ask, NOW);
+    expect(said).toContain('of 3: 1 of the 3 due read');
+    expect(said).toContain(`  HTTP 503: 2, such as ${NORTHWIND}, ${HARBOUR}`);
+  });
+
   it('calls an employer by its address until it says its name, and asks again', async () => {
     const jobs = { 7: 'Cook' };
     await readSystems(folder, system({ [HARBOUR]: { jobs } }).ask, NOW);
@@ -203,7 +237,7 @@ describe('reading sites on job systems', () => {
     const { ask, asked } = system({ [NORTHWIND]: northwind({ 65: 'Diver', 66: 'Purser' }) });
     const closing: Ask = async (address) =>
       address.endsWith('/66/detail') ? { kind: 'gone' } : ask(address);
-    await readSystems(folder, closing, NOW);
+    expect(await readSystems(folder, closing, NOW)).toContain('; 1 postings have no job in them');
     expect(held()).toEqual([[NORTHWIND, 'careers/65 Diver']]);
     asked.length = 0;
     await readSystems(folder, ask, NOW + DAY);
@@ -214,5 +248,99 @@ describe('reading sites on job systems', () => {
     await readSystems(folder, system({ [NORTHWIND]: northwind({ 65: 'Diver' }) }).ask, NOW);
     await readSystems(folder, system({}).ask, NOW + DAY);
     expect(held(NOW + DAY)).toEqual([]);
+  });
+});
+
+describe('reading a system that lists everyone’s jobs together', () => {
+  /** Its lists, each of pages by their employers' names there, or none that can be read. */
+  function lists(...files: (string[] | 'down')[]) {
+    const asked: string[] = [];
+    const ask: Ask = (address, what) => {
+      const { hostname, pathname } = new URL(address);
+      if (hostname === 'app.jazz.co') {
+        const pages = files[Number(pathname.at(-1))] ?? [];
+        if (pages === 'down') return Promise.resolve({ kind: 'failed', why: 'HTTP 502' });
+        const urls = pages.map((page) => {
+          const [name = '', id = '', title = ''] = page.split('/');
+          const loc = `https://${name}.applytojob.com/apply/${id}/${title}?source=GS`;
+          return `<url><loc>${loc}</loc></url>`;
+        });
+        const data = `<urlset xmlns="http://x">${urls.join('')}</urlset>`;
+        return Promise.resolve({ kind: 'answered', data });
+      }
+      expect(what).toBe('page');
+      const id = pathname.split('/').at(-1) ?? '';
+      asked.push(`${hostname.split('.')[0] ?? ''}/${id}`);
+      const job = {
+        '@type': 'JobPosting',
+        title: `Diver ${id}`,
+        description: '<p>5 years of Kotlin</p>',
+        hiringOrganization: { name: 'Kelpline Ports' },
+        jobLocation: { address: { addressLocality: 'Portland', addressRegion: 'OR' } },
+      };
+      const data = `<script type="application/ld+json">${JSON.stringify(job)}</script>`;
+      return Promise.resolve({ kind: 'answered', data });
+    };
+    return { ask, asked };
+  }
+
+  it('has each employer’s jobs from all of its lists, asking for each page once', async () => {
+    const all = [['kelpline/aB1/Diver', 'tidewater/cD2/Diver'], ['kelpline/eF3/Night-Diver']];
+    const first = lists(...all);
+    await readSystems(folder, first.ask, NOW);
+    expect(first.asked.toSorted()).toEqual(['kelpline/aB1', 'kelpline/eF3', 'tidewater/cD2']);
+    const theirs = onSystems(folder, NOW).find(({ employer }) => employer.name === KELPLINE);
+    expect(theirs).toMatchObject({
+      employer: { board: 'careers', name: KELPLINE, company: 'Kelpline Ports' },
+      jobs: [
+        { job: 'apply/aB1', title: 'Diver aB1', countries: ['US'], asks: { years: 5 } },
+        { job: 'apply/eF3', title: 'Diver eF3' },
+      ],
+    });
+    // What's new is asked for in every run, and what's gone from them is closed.
+    const later = lists(['kelpline/aB1/Diver', 'kelpline/gH4/Purser']);
+    await readSystems(folder, later.ask, NOW + HOUR);
+    expect(later.asked).toEqual(['kelpline/gH4']);
+    expect(held(NOW + HOUR)).toEqual([[KELPLINE, 'apply/aB1 Diver aB1', 'apply/gH4 Diver gH4']]);
+  });
+
+  it('leaves its employers as they were where one of its lists can’t be read', async () => {
+    await readSystems(folder, lists(['kelpline/aB1/Diver']).ask, NOW);
+    const later = lists(['tidewater/cD2/Diver'], 'down');
+    const said = await readSystems(folder, later.ask, NOW + HOUR);
+    expect(said).toContain('  The lists of applytojob.com couldn’t be read: HTTP 502');
+    expect(later.asked).toEqual([]);
+    expect(held(NOW + HOUR)).toEqual([[KELPLINE, 'apply/aB1 Diver aB1']]);
+    expect(held(NOW + 3 * DAY + 1)).toEqual([]);
+  });
+
+  it('says why its pages couldn’t be read, though their sites count as read', async () => {
+    const pages = ['kelpline/aB1/Diver', 'kelpline/eF3/Night-Diver', 'tidewater/cD2/Diver'];
+    const { ask } = lists(pages);
+    // One is refused, and then the host stops answering.
+    const refusing: Ask = (address, what) =>
+      address.startsWith('https://app.jazz.co/')
+        ? ask(address, what)
+        : Promise.resolve({
+            kind: 'failed',
+            why: address.endsWith('/aB1') ? 'HTTP 403' : GIVEN_UP,
+          });
+    const said = await readSystems(folder, refusing, NOW);
+    expect(said.split('\n')).toEqual([
+      '0 jobs on 0 sites on job systems, of 2: 2 of the 2 due read',
+      '  0 are gone, and 2 have postings still to be read; 0 postings have no job in them',
+      expect.stringContaining('Postings that couldn’t be read: the host stopped answering: 2, '),
+      '  Postings that couldn’t be read: HTTP 403: 1, such as kelpline.applytojob.com/apply/aB1',
+    ]);
+  });
+
+  it('reads the others’ sites meanwhile', async () => {
+    writeFileSync(join(folder, 'on-systems.json'), JSON.stringify([NORTHWIND]));
+    const bamboo = system({ [NORTHWIND]: northwind({ 65: 'Diver' }) });
+    const { ask } = lists('down');
+    const both: Ask = (address, what) =>
+      address.includes('bamboohr') ? bamboo.ask(address) : ask(address, what);
+    await readSystems(folder, both, NOW);
+    expect(held()).toEqual([[NORTHWIND, 'careers/65 Diver']]);
   });
 });

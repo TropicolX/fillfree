@@ -30,7 +30,7 @@ export interface JobPage {
  */
 const SCRIPT = /<script\b([^<>]*)>([\s\S]*?)(?:<\/script\b|$)/gi;
 const IS_DATA = /\btype\s*=\s*["']?application\/ld(?:\+|&#x2b;|&#43;)json\b/i;
-const dataOn = (page: string): string[] =>
+export const dataOn = (page: string): string[] =>
   [...page.matchAll(SCRIPT)].flatMap(([, tag = '', held = '']) => (IS_DATA.test(tag) ? held : []));
 
 /**
