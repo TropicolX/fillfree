@@ -130,7 +130,7 @@ for (const colorScheme of SCHEMES) {
     await check(panel, `a job saved, ${colorScheme}`);
     await panel.getByRole('button', { name: 'Skip' }).click();
     await expect(
-      panel.getByRole('region', { name: 'Harbour Pilot' }).getByText('Fit 85 of 100'),
+      panel.getByRole('region', { name: 'Harbour Pilot' }).getByText('Fit 82 of 100'),
     ).toBeVisible();
     await check(panel, `a job in your applications, ${colorScheme}`);
 
