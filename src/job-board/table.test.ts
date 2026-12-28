@@ -101,6 +101,13 @@ describe('a table of the board’s jobs', () => {
     expect([places, wheres, times, pays, languages].map(({ length }) => length)).toEqual([
       1, 1, 1, 1, 1,
     ]);
+    // One place is its words alone, as most jobs have one.
+    const one = (named: string[]) => ({ ...PLAIN, places: named });
+    const said = [one(['Ystad']), one([]), one(['Ystad', 'Kiel'])];
+    expect(tableOf([{ employer: NORTHWIND, jobs: said }]).places).toEqual([
+      ...['Ystad', ''],
+      ['Ystad', 'Kiel'],
+    ]);
   });
 
   it('has nothing for a job of an employer on a board this copy doesn’t know', () => {
@@ -110,7 +117,8 @@ describe('a table of the board’s jobs', () => {
     const table = openTable(TableFile.parse(newer));
     expect([table.jobAt(0), table.jobAt(1)]).toEqual([undefined, undefined]);
     expect(table.jobAt(2)?.employer).toEqual(HARBOUR);
-    expect(table.jobAt(table.length)).toBeUndefined();
+    const known = through(HELD);
+    expect([-1, known.length].map(known.jobAt)).toEqual([undefined, undefined]);
   });
 
   it('isn’t read where its layout is another, or a column is short', () => {
