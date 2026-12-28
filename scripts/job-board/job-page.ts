@@ -98,16 +98,24 @@ function placesApart(place: unknown): unknown[] {
   return addresses.map((address) => ({ ...place, address: addressFrom(address) }));
 }
 
-/** The things a page's marks name, with what each is mainly about, as a script would have them. */
+/** Whether a thing is a job's posting, and has a title. */
+const isTitled = ({ '@type': types, title }: Thing): boolean =>
+  listOf(types).some((type) => /(?:^|\/)JobPosting$/.test(String(type))) &&
+  typeof title === 'string' &&
+  title.trim() !== '';
+
+/**
+ * The first posting a page's marks name, by itself or as what the page is mainly about, as a script
+ * would have it. The others aren't written out: on a page that doesn't close them, each can hold all
+ * that comes after it.
+ */
 function markedOn(page: string): string[] {
-  const things = thingsOn(page)
+  const posting = thingsOn(page)
     .flatMap((thing) => [thing, ...listOf(thing['mainEntity']).filter(isThing)])
-    .map((thing) => ({
-      ...thing,
-      mainEntity: undefined,
-      jobLocation: listOf(thing['jobLocation']).flatMap(placesApart),
-    }));
-  return [JSON.stringify(things)];
+    .find(isTitled);
+  if (posting === undefined) return [];
+  const jobLocation = listOf(posting['jobLocation']).flatMap(placesApart);
+  return [JSON.stringify({ ...posting, jobLocation })];
 }
 
 /** The job a page's data says it has; none where it says none. */

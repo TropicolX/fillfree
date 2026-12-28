@@ -313,11 +313,34 @@ describe('the job marked on a page’s own tags', () => {
     expect(jobOnPage(page)?.listed.places).toEqual(['Kelpwick']);
   });
 
-  it('is read also where a broken page has things in things with no end', () => {
-    const things = '<div itemprop="about" itemscope>'.repeat(50_000);
-    expect(jobOnPage(`${marked(inLine('Haarlem, NL'))}${things}`)?.listed.title).toBe(
-      'Harbour Pilot',
-    );
+  it.each([
+    ['things in things', '<div itemprop="about" itemscope>'],
+    ['things with a description', '<div itemscope><p itemprop="description">Bring ships in.'],
+    [
+      'jobs',
+      '<li itemscope itemtype="http://schema.org/JobPosting"><b itemprop="title">Cook</b><p itemprop="description">Bring ships in.',
+    ],
+  ])('is read as fast before many %s that nothing closes', (_, piece) => {
+    const page = `${marked(inLine('Haarlem, NL'))}${piece.repeat(20_000)}`;
+    const from = performance.now();
+    expect(jobOnPage(page)?.listed.title).toBe('Harbour Pilot');
+    expect(performance.now() - from).toBeLessThan(1000);
+  });
+
+  it.each([
+    ['has no title', 'JobPosting', ''],
+    ['is only named like one', 'JobPostingList', 'Purser'],
+  ])('isn’t what comes before it and %s', (_, type, title) => {
+    const other = `<div itemscope itemtype="http://schema.org/${type}">${meta('title', title)}</div>`;
+    const page = `${other}${marked(inLine('Haarlem, NL'))}`;
+    expect(jobOnPage(page)?.listed.title).toBe('Harbour Pilot');
+  });
+
+  it('is the first of several, whatever else it’s said to be', () => {
+    const types = 'http://schema.org/JobPosting http://example.com/Shift';
+    const purser = `<div itemscope itemtype="${types}">${meta('title', 'Purser')}</div>`;
+    const page = `${purser}${marked(inLine('Haarlem, NL'))}`;
+    expect(jobOnPage(page)?.listed.title).toBe('Purser');
   });
 
   it('is none where a page marks only other things', () => {
