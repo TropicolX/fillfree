@@ -78,10 +78,13 @@ const SHARE = { terms: 60, title: 25, asks: 15 };
 const WITHOUT_LANGUAGE = 0.5;
 /**
  * How much of the terms' part a share of their weight earns: each term counts for less than the
- * last, as a resume says much of what a posting asks in other words. Half of them earns three
- * quarters; all of them, all.
+ * last, as a resume says much of what a posting asks in other words. Half of them earns about 70%;
+ * all of them, all.
  */
-const termsEarned = (share: number): number => 1 - (1 - share) ** 2;
+const termsEarned = (share: number): number => 1 - (1 - share) ** 1.7;
+
+/** How finely a term's weight is shared: into whole numbers, so any order adds up to the same. */
+const SHARES = 24;
 
 const DEGREES: readonly DegreeLevel[] = ['associate', 'bachelor', 'master', 'doctorate'];
 
@@ -152,24 +155,21 @@ export function fitter({ profile, wants, now }: FitAgainst) {
     .filter((level) => level !== undefined)
     .map((level) => DEGREES.indexOf(level));
   const languages = languagesOf(profile);
-  /**
-   * How much of a term the profile has: all of it, as a phrase; half, where it has at least half
-   * of a longer term's words ("SaaS sales" for "B2B SaaS sales"); or none.
-   */
-  const creditFor = (key: string): number => {
-    if (has.has(key)) return 1;
+  /** Whether they say a term as it's said, and how many of its words they use anywhere. */
+  const readOf = (key: string) => {
     const words = key.split(' ');
-    const found = words.filter((word) => has.has(word)).length;
-    return words.length > 1 && found / words.length >= 0.5 ? 0.5 : 0;
+    return {
+      words: words.length,
+      found: words.filter((word) => has.has(word)).length,
+      whole: has.has(key),
+    };
   };
   // Worked out once a term, as thousands of jobs ask for the same ones.
-  const credits = new Map<string, number>();
-  const credit = ({ key }: Term): number => {
-    const known = credits.get(key);
-    if (known !== undefined) return known;
-    const worked = creditFor(key);
-    credits.set(key, worked);
-    return worked;
+  const reads = new Map<string, ReturnType<typeof readOf>>();
+  const read = ({ key }: Term) => {
+    const known = reads.get(key) ?? readOf(key);
+    reads.set(key, known);
+    return known;
   };
 
   return (asks: PostingAsks): JobFit | undefined => {
@@ -184,19 +184,21 @@ export function fitter({ profile, wants, now }: FitAgainst) {
     const whole = titles[shared.findIndex((share) => share === 1)];
     if (whole !== undefined) fits.push({ kind: 'title', ...whole });
 
-    // The key terms, by weight: those it asks for, where it says what it asks.
+    // The key terms, by weight: those it asks for, where it says what it asks. A term's weight is
+    // shared evenly over its words, and each they use anywhere earns its share.
     const anyAsked = asks.terms.some((term) => term.asked);
     const matched: string[] = [];
     const missing: string[] = [];
     let total = 0;
     let credited = 0;
     for (const term of asks.terms) {
-      const earned = credit(term);
-      if (earned === 1) matched.push(term.shown);
+      const { words, found, whole } = read(term);
+      if (whole) matched.push(term.shown);
       if (anyAsked && !term.asked) continue;
-      total += term.weight;
-      credited += term.weight * earned;
-      if (earned === 0) missing.push(term.shown);
+      const share = Math.round((term.weight * SHARES) / words);
+      total += share * words;
+      credited += share * found;
+      if (found / words < 0.5) missing.push(term.shown);
     }
     const termShare = total === 0 ? undefined : termsEarned(credited / total);
     if (termShare === undefined && titleShare === undefined) return undefined;
