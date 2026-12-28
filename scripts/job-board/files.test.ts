@@ -286,7 +286,10 @@ describe('the board’s files', () => {
     });
 
     it('but for those with another board or site that couldn’t be read, or not all of it', () => {
-      const names = ['kelp', 'tide', 'pike', 'pellworm', 'brightwater', 'inkwell', 'purser'];
+      const names = [
+        ...['kelp', 'tide', 'pike', 'pellworm', 'brightwater', 'inkwell', 'purser'],
+        ...['nordhamn', 'fjordvik'],
+      ];
       know(Object.fromEntries(names.map((name) => [name, `${name} ltd`])));
       const on = (known: object[]) => {
         const old = JSON.parse(readFileSync(join(folder, 'employers.json'), 'utf8')) as object[];
@@ -306,6 +309,19 @@ describe('the board’s files', () => {
         ['pellworm.bamboohr.com', { ...read, jobs: { 1: general, 2: posting } }],
         ['brightwater.bamboohr.com', { ...read, jobs: { 1: general } }],
         ['inkwell.bamboohr.com', { ...read, readAt: 0, gone: true, jobs: {} }],
+      ]);
+      // A careers site there was no time for all of, and one that hasn't been read for days.
+      const pool = (company: string) => ({
+        jobs: { 'jobs/8': { company, readAt: NOW, job: inSweden('8', 'Talent Pool') } },
+      });
+      const site = { ...read, others: {}, refused: {} };
+      writeEntries(join(folder, 'careers'), [
+        ['careers.nordhamn.example', { ...site, ...pool('Nordhamn'), more: true }],
+        [
+          'careers.fjordvik.example',
+          { ...site, ...pool('Fjordvik'), readAt: NOW - 100 * 3_600_000 },
+        ],
+        ['careers.brightwater.example', { ...site, ...pool('Brightwater') }],
       ]);
       // One that hasn't been read yet.
       writeOnSystems(folder, ['purser.bamboohr.com']);
