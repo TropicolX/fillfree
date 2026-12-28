@@ -58,13 +58,14 @@ const MARK = String.raw`(?:us|ca?|au?|nz|s|hk|r)?\$|[£€₹₦¥₪]|zł|${COD
 /** A code before a "$" says whose it is: "CAD $120k". */
 const CODE = String.raw`(?:(?<code>${CODES})\s?(?=\$))?`;
 
+/** A whole amount, as its language writes it, and no part of a longer number: "€62,5k". */
 const amount = (name: string) =>
-  String.raw`(?<${name}>\d{1,3}(?:[,. ]\d{3})+|\d+(?:\.\d+)?)(?<${name}K>\s?(?:k|thousand|grand))?`;
+  String.raw`(?<!\d[,.'’])(?<${name}>\d{1,3}(?:[,. '’\u00a0\u202f]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?![,.'’]?\d|\s\d{3}(?!\d))(?<${name}K>\s?(?:k|thousand|grand))?`;
 const PER = String.raw`(?:\s?(?:an?|per|/)\s?(?<per>year|yr|annum|month|mo|week|wk|day|hour|hr|h)|\s(?<perly>daily|weekly|monthly|hourly|yearly|annually))?`;
-/** "Paying at least", "with a salary over": what goes before an amount. */
-const MORE = String.raw`(?<more>(?:with )?(?:an? )?(?:(?:pay(?:s|ing)?|salary|salaries|earning|min(?:imum)?|at least|between|over|above|more than|starting|from|of|at)\s+|[>≥]=?\s*)*)`;
+/** "Paying at least", "with a salary over", "no less than": what goes before an amount. */
+const MORE = String.raw`(?<more>(?:with )?(?:an? )?(?:(?:pay(?:s|ing)?|salary|salaries|earning|min(?:imum)?|at least|between|over|above|more than|(?:no|not|nothing) (?:(?:less|lower) than|under|below)|starting|from|of|at)[.:]?\s+|[>≥]=?\s*)*)`;
 /** The top of a range, which says nothing of the least: "£60k to £80k". */
-const TO = String.raw`(?:\s?(?:-|–|to|and)\s?(?:${MARK})?\s?${amount('top')})?`;
+const TO = String.raw`(?:\s?(?:-|–|(?:up )?to|and)\s?(?:${MARK})?\s?${amount('top')})?`;
 
 /**
  * Pay in a sentence: what's before it, the amount's currency on either side, and the time. It's to be
@@ -74,19 +75,20 @@ export const PAY = String.raw`(?<!\p{Sc}\s?)${MORE}${CODE}(?<before>${MARK})?\s?
 
 /** Of what goes before an amount, what means pay, and what only says it's the least of something. */
 const MEANS_PAY = /pay|salar|earn/i;
-const IS_LEAST = /min|at least|between|over|above|more than|[>≥]/i;
+const IS_LEAST = /min|at least|between|over|above|more than|less|lower|under|below|[>≥]/i;
 /** What says an amount is the most they'd take, before it and after it. */
 const MOST_BEFORE =
-  /(?:(?<!\p{L})(?:under|below|(?:less|lower) than|at most|up to|max(?:imum)?|capped(?: at)?)|[<≤]=?)\s*$/iu;
-const MOST_AFTER = /^\s*(?:max(?:imum)?|tops|at most|or (?:less|under|below|lower))(?!\p{L})/iu;
-/** "No more than", "not over". */
-const NOT = /(?<!\p{L})(?:no|not)\s*$/iu;
+  /(?:(?<!\p{L})(?:under|below|(?:less|lower) than|at (?:the )?most|up to|max(?:imum)?|capped(?: at)?|not exceeding)[.:]?|[<≤]=?)\s*$/iu;
+const MOST_AFTER =
+  /^\s*(?:max(?:imum)?|tops|at (?:the )?most|or (?:less|under|below|lower))(?!\p{L})/iu;
+/** "No more than", "not over", "nothing above". */
+const NOT = /(?<!\p{L})(?:no|not|nothing)\s*$/iu;
 /**
  * What a number that isn't pay counts: "over 10,000 users". "Staff" and "people" start a title too,
  * as in "150k staff engineer".
  */
 const COUNTED =
-  /^\s*(?:active |paying )?(?:employees|workers|users|customers|clients|members|subscribers|followers|students|players|downloads|stars|hours|(?:people|staff)(?!\s+(?!(?:in|at|and)\s)\p{L}))(?!\p{L})/iu;
+  /^\s*(?:active |paying )?(?:employees|workers|users|customers|clients|members|subscribers|followers|students|players|downloads|stars|hours|(?:people|staff)(?!\s+(?!(?:in|at|and|or|who|that|which|with|working|on|for|across|to|worldwide|globally)(?!\p{L}))\p{L}))(?!\p{L})/iu;
 /** What makes one a company's money: "$5 million". */
 const MILLIONS = /^\s?(?:m|mn|million|bn|billion)(?!\p{L})/iu;
 
@@ -112,7 +114,17 @@ const LEAST = 500;
 
 /** The pay a `PAY` match says, or nothing where it's some other number. */
 export function payAsked(found: RegExpExecArray): PayAsked | undefined {
-  const { more = '', code, before, least = '', leastK, topK, after, ...times } = found.groups ?? {};
+  const {
+    more = '',
+    code,
+    before,
+    least = '',
+    leastK,
+    top = '',
+    topK,
+    after,
+    ...times
+  } = found.groups ?? {};
   const per = (times['per'] ?? times['perly'])?.toLowerCase();
   const start = found.input.slice(0, found.index);
   const end = found.input.slice(found.index + found[0].length);
@@ -120,8 +132,9 @@ export function payAsked(found: RegExpExecArray): PayAsked | undefined {
   if (isMost || MOST_AFTER.test(end) || MILLIONS.test(end)) return undefined;
 
   const typed = numberOf(least);
-  // "60-80k" is sixty thousand too, but not "£60,000 to £80k".
-  const isThousands = leastK !== undefined || (topK !== undefined && typed < 1_000);
+  if (Number.isNaN(typed)) return undefined;
+  // "60-80k" is sixty thousand too, but "£600 to £1k" is six hundred.
+  const isThousands = leastK !== undefined || (topK !== undefined && typed < numberOf(top));
   const min = typed * (isThousands ? 1_000 : 1);
   // "$120k CAD" is Canada's.
   const mark = code ?? (before === '$' ? (after ?? before) : (before ?? after));
