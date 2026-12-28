@@ -5,7 +5,14 @@ import { Workplace, type Pay } from './facts';
 import type { ListedJob, Said } from '../job-board/listed';
 import { languageNamed, LANGUAGES } from './fit/words';
 import type { Job } from './job';
-import { countriesNamed, isIn, isInPart, isOpenTo, placeAsked } from './place-asked';
+import {
+  countriesNamed,
+  isIn,
+  isInPart,
+  isOpenTo,
+  placesAsked,
+  type PlaceAsked,
+} from './place-asked';
 
 /*
  * The Jobs page's search (SPEC 4.3): what each field and filter finds, and the page's address
@@ -216,6 +223,16 @@ export async function readAhead(jobs: readonly ListedJob[], signal?: AbortSignal
   }
 }
 
+/** Whether a job is in one of the places "Where" names. */
+function isThere(job: ListedJob, known: Read, { countries, parts, words, remote }: PlaceAsked) {
+  if ((remote && !known.remote) || !starts(words, known.place)) return false;
+  return (
+    countries.length + parts.length === 0 ||
+    countries.some((country) => isIn(job, known.place, country)) ||
+    parts.some((part) => isInPart(job, known.place, part))
+  );
+}
+
 /**
  * What a search finds, as of a moment for "Posted": its words read once, as it's asked of every
  * job.
@@ -226,24 +243,16 @@ export function finder(
   languagesOf: LanguagesOf = ONLY_THE_BOARD,
 ): (job: ListedJob) => boolean {
   const role = wordsOf(search.role ?? '');
-  const where = placeAsked(search.where ?? '');
-  const remote = where.words.includes('remote');
-  const place = where.words.filter((word) => word !== 'remote');
-  const { countries, parts } = where;
-  const named = countries.length + parts.length > 0;
+  const places = placesAsked(search.where ?? '');
   const since =
     search.posted === undefined ? undefined : now - POSTED[search.posted] * 24 * 60 * 60 * 1000;
   const { work, from, levels, moving, languages, pay, foundOn } = search;
   const paid = search.showsPay === true || pay !== undefined;
   return (job) => {
     const known = readOf(job);
-    if (!starts(role, known.role) || !starts(place, known.place)) return false;
-    const isThere =
-      !named ||
-      countries.some((one) => isIn(job, known.place, one)) ||
-      parts.some((part) => isInPart(job, known.place, part));
-    if (!isThere) return false;
-    if ((remote || work === 'remote') && !known.remote) return false;
+    if (!starts(role, known.role)) return false;
+    if (places.length > 0 && !places.some((place) => isThere(job, known, place))) return false;
+    if (work === 'remote' && !known.remote) return false;
     if (work !== undefined && work !== 'remote' && known.working !== work) return false;
     if (from !== undefined && !isOpenTo(job, from)) return false;
     if (levels?.includes(known.level) === false) return false;
@@ -278,7 +287,7 @@ export const isSet = (search: JobSearch): boolean => searchQuery(search).toStrin
  * too, and the one it's remote from.
  */
 export const countriesAsked = ({ where = '', from }: JobSearch): string[] => [
-  ...countriesNamed(placeAsked(where)),
+  ...countriesNamed(placesAsked(where)),
   ...(from === undefined ? [] : [from]),
 ];
 

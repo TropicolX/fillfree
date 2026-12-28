@@ -29,12 +29,15 @@ interface PartAsked {
   words: readonly string[];
 }
 
+/** One of the places "Where" names, as "Leeds, UK" is in "Leeds, UK or Norway". */
 export interface PlaceAsked {
   /** The countries it names, any one of which will do, or any of `parts`. */
   countries: readonly CountryAsked[];
   parts: readonly PartAsked[];
   /** The words left, all of which a place has to have. */
   words: readonly string[];
+  /** Whether it's to be remote: one of the words, but said of the job and not in every place. */
+  remote: boolean;
 }
 
 /** The words of a place, as words are compared: no case, no accents. */
@@ -49,29 +52,85 @@ const PART_OF_ONE = /^(?:england|northern ireland|scotland|wales)$/i;
 /** "New" just before, or with a compass word between: "New Mexico" and "New South Wales". */
 const AFTER_NEW = /(?:^| )new(?: (?:north|south|east|west))?$/i;
 
-/** Reads what's typed in "Where": a longer name wins over one inside it, as in "South Sudan". */
-export function placeAsked(where: string): PlaceAsked {
-  const typed = where.split(/[\s,;/()]+/).filter(Boolean);
-  const countries: CountryAsked[] = [];
-  const parts: PartAsked[] = [];
-  const left: string[] = [];
-  let names = 0;
-  let at = 0;
-  while (at < typed.length) {
-    const named = AFTER_NEW.test(left.join(' ')) ? undefined : namedAt(typed, at);
-    if (named === undefined) left.push(typed[at] ?? '');
-    else {
-      // "Remote in Europe": the word before a name is no part of a place.
-      if (/^in$/i.test(left.at(-1) ?? '')) left.pop();
-      countries.push(...named.countries);
-      parts.push(...named.parts);
-      names++;
+/** A word that joins two places. */
+const JOINS = /^(?:or|and|&)$/i;
+
+/**
+ * "OR" and "IN" in capitals where they're states: after a comma ("Portland, OR"), or before one, a
+ * semicolon, a slash, a bracket's end or a ZIP code; or an "OR" right before a small "or" ("OR or
+ * WA").
+ */
+const STATE =
+  /(?<=,\s*)(?:OR|IN)\b|\bOR(?=\s+(?:or\b|and\b|&))|\b(?:OR|IN)(?=\s*[,;/)]|\s+\d{5}\b)/g;
+
+/** A place as it's typed, and whether it's on one side of an "or". */
+interface TypedPlace extends Pick<PlaceAsked, 'countries' | 'parts' | 'words'> {
+  isEither: boolean;
+}
+
+/**
+ * What's typed in "Where", parted at each "or" and "and". A longer name wins over one inside it, as
+ * in "South Sudan".
+ */
+function typedPlaces(where: string): TypedPlace[] {
+  // With a full stop, it's a word of the place and joins nothing.
+  const typed = where
+    .replace(STATE, (state) => `${state}.`)
+    .split(/[\s,;/()]+/)
+    .filter(Boolean);
+  const places: TypedPlace[] = [];
+  let countries: CountryAsked[] = [];
+  let parts: PartAsked[] = [];
+  let left: string[] = [];
+  let isEither = false;
+  const end = (isOr: boolean) => {
+    const last = places.at(-1);
+    const words = wordsOf(left.join(' '));
+    if (countries.length + parts.length + words.length > 0) {
+      places.push({ countries, parts, words, isEither: isEither || isOr });
+      [countries, parts, left, isEither] = [[], [], [], isOr];
+    } else if (isOr && last !== undefined) {
+      // "Kiel and/or Bend".
+      last.isEither = isEither = true;
     }
+  };
+  for (let at = 0; at < typed.length;) {
+    const word = typed[at] ?? '';
+    const next = typed[at + 1];
+    if (next !== undefined && JOINS.test(word)) {
+      end(/^or$/i.test(word));
+      at++;
+      continue;
+    }
+    const named = AFTER_NEW.test(left.join(' ')) ? undefined : namedAt(typed, at);
+    countries.push(...(named?.countries ?? []));
+    parts.push(...(named?.parts ?? []));
+    // "Remote in Europe": the word before a place is no part of it, but Indiana is in "IN or OH".
+    const isBeforeOne = next !== undefined && !JOINS.test(next);
+    if (named === undefined && !(isBeforeOne && /^in$/i.test(word))) left.push(word);
     at += named?.long ?? 1;
   }
-  // Nor are "or" and "and" between two.
-  const words = names > 1 ? left.filter((word) => !/^(?:or|and|&)$/i.test(word)) : left;
-  return { countries, parts, words: wordsOf(words.join(' ')) };
+  end(false);
+  return places;
+}
+
+/** Whether nothing's said of a place but that it's remote. */
+const isAnyRemote = ({ countries, parts, words }: TypedPlace) =>
+  countries.length + parts.length === 0 && words.every((word) => word === 'remote');
+
+/** Reads what's typed in "Where" as the places it names, any one of which will do. */
+export function placesAsked(where: string): PlaceAsked[] {
+  const typed = typedPlaces(where);
+  // "Remote" by itself beside an "or" is one of the places. Anywhere else it's of them all.
+  const isOne = typed.some((place) => isAnyRemote(place) && place.isEither);
+  const isOfAll = !isOne && typed.some(({ words }) => words.includes('remote'));
+  const named = isOfAll ? typed.filter((place) => !isAnyRemote(place)) : typed;
+  return (named.length > 0 ? named : typed).map(({ countries, parts, words }) => ({
+    countries,
+    parts,
+    words: words.filter((word) => word !== 'remote'),
+    remote: isOfAll || words.includes('remote'),
+  }));
 }
 
 /** The country or part of the world named from one word on, and in how many words. */
@@ -83,7 +142,8 @@ function namedAt(typed: readonly string[], at: number) {
       .replace(/^the /i, '');
     const words = wordsOf(name);
     const asked = (code: string) => ({ code, words, part: PART_OF_ONE.test(name) });
-    const code = countryCodeOf(name);
+    // The browser's own names have "&": "Bosnia & Herzegovina".
+    const code = countryCodeOf(name) ?? countryCodeOf(name.replace(/ and /i, ' & '));
     if (code !== undefined) return { countries: [asked(code)], parts: [], long };
     const part = partNamed(name);
     if (part !== undefined) return { countries: [], parts: [{ countries: part, words }], long };
@@ -94,10 +154,11 @@ function namedAt(typed: readonly string[], at: number) {
 }
 
 /** The countries of all that's named, by their codes. */
-export const countriesNamed = ({ countries, parts }: PlaceAsked): string[] => [
-  ...countries.map(({ code }) => code),
-  ...parts.flatMap((part) => [...part.countries]),
-];
+export const countriesNamed = (places: readonly PlaceAsked[]): string[] =>
+  places.flatMap(({ countries, parts }) => [
+    ...countries.map(({ code }) => code),
+    ...parts.flatMap((part) => [...part.countries]),
+  ]);
 
 /** Countries, and the parts of the world that take others in. */
 type Places = Pick<Where, 'countries' | 'regions'>;
