@@ -397,7 +397,7 @@ describe('the jobs read into the page', () => {
         ...{ score: [95, 0, 55, 40][at] ?? 0, gaps: [], words: [] },
         fits: [{ kind: 'terms' as const, terms: [`place ${String(at)}`] }],
       });
-      const fitAt = vi.fn((at: number) => Promise.resolve(fitOf(at)));
+      const fitAt = vi.fn(fitOf);
       const seen = { ...over, fitAt, there: Uint8Array.of(1, 1, 1, 0) };
       const here = new JobsHere(every([]), { ...READ, scores, over: seen });
       const whyIn = async (its: JobsHere, sent: string[] = []) => {

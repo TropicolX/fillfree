@@ -2,7 +2,7 @@ import {
   boardHere,
   type BoardHere,
   comingTo,
-  fitAt,
+  type FitsHere,
   fitsHere,
   jobsThere,
   newSince,
@@ -26,10 +26,9 @@ import type { ReadBoard } from './read-jobs';
  * board's stay in their table, and only the ones someone has kept are read as jobs of their own.
  */
 
-/** The fits of the board's jobs, and which of those are known, by their places in its table. */
-interface Fits {
+/** The fits of the board's jobs, by their places in its table, as the list has them. */
+interface Fits extends Pick<FitsHere, 'known' | 'fitAt'> {
   fits: NonNullable<TableHere['fits']>;
-  known: Uint8Array;
 }
 
 /** The names of the listings some jobs are kept as. */
@@ -69,9 +68,9 @@ export function shelfReader({
       lacks: (languages: readonly string[]) => languages.find((language) => !speaks(language)),
     };
     // Those not known are once the rest of their words have come, with nothing else changed.
-    const { known } = read;
-    if (known.every((is) => is === 1)) worked = { here: here.table, against, fits, known };
-    return { fits, known };
+    const { known, fitAt } = read;
+    if (known.every((is) => is === 1)) worked = { here: here.table, against, fits, known, fitAt };
+    return { fits, known, fitAt };
   };
 
   /**
@@ -123,14 +122,7 @@ export function shelfReader({
         seenAt: { files, startupJobs },
       },
       over: {
-        ...{ table, lists, fits: measured?.fits, ...beside },
-        fitAt:
-          against &&
-          ((at) =>
-            fitAt(db, here, against, at).catch((error: unknown) => {
-              logger.warn('Jobs: a job’s fit couldn’t be read from the board', error);
-              return undefined;
-            })),
+        ...{ table, lists, fits: measured?.fits, fitAt: measured?.fitAt, ...beside },
       },
       async newBeside(listed) {
         last = await boardHere(db, last);

@@ -6,7 +6,7 @@ import { scorer } from '../jobs/fit/score';
 import { type LogLevel, setLogSink } from '../lib/logger';
 import { Profile } from '../profiles/profile';
 import { AppDb } from '../storage/db';
-import { boardHere, comingTo, fitAt, fitsHere, jobsThere, newSince } from './board-here';
+import { boardHere, comingTo, fitsHere, jobsThere, newSince } from './board-here';
 import type { BoardEmployer, BoardJob, EmployerJobs } from './job';
 import { packFile, type Part, SHELF_INDEX, type Shelf, tableFile } from './shelf-index';
 import { STARTUP_JOBS_CHANGED } from './startup-jobs';
@@ -309,7 +309,9 @@ describe('the fits of the jobs kept in the browser', () => {
     for (const pack of wordPacksOf(held, 1)) addEarned(pack, scoring.words, earned);
     const wanted = tableFits(openTable(tableOf(held)), scoring, earned);
     expect(new Set(wanted).size).toBeGreaterThan(2);
-    expect(await fitsHere(db, here, against)).toEqual({ fits: wanted, known: wanted.map(() => 1) });
+    expect(await fitsHere(db, here, against)).toMatchObject({
+      ...{ fits: wanted, known: wanted.map(() => 1) },
+    });
   });
 
   it('are those of each job by itself, which says what fits as well', async () => {
@@ -318,8 +320,9 @@ describe('the fits of the jobs kept in the browser', () => {
     const skills = ['Tide', 'Salt', 'Quay3'].map((name) => ({ id: name, name }));
     const skilled = Profile.parse({ ...profile, skills });
     for (const theirs of [against, { ...against, profile: skilled }]) {
-      const whole = [...((await fitsHere(db, here, theirs))?.fits ?? [])];
-      const each = await Promise.all(whole.map((_, at) => fitAt(db, here, theirs, at)));
+      const fitting = await fitsHere(db, here, theirs);
+      const whole = [...(fitting?.fits ?? [])];
+      const each = whole.map((_, at) => fitting?.fitAt(at));
       expect(each.map((fit) => (fit?.score ?? -1) + 1)).toEqual(whole);
       const terms = each.map((fit) =>
         fit?.fits.flatMap((point) => (point.kind === 'terms' ? point.terms : [])),
@@ -330,12 +333,11 @@ describe('the fits of the jobs kept in the browser', () => {
           : [['Tide'], ['Tide', 'Quay3'], [], ['Tide'], ['Tide'], ['Tide', 'Salt']],
       );
     }
-    expect(await fitAt(db, here, against, 6)).toBeUndefined();
-    const empty = { ...against, profile: { ...profile, headline: '', summary: '' } };
-    expect(await fitAt(db, here, empty, 0)).toBeUndefined();
+    expect((await fitsHere(db, here, against))?.fitAt(6)).toBeUndefined();
     await db.shelves.delete(packFile('SE-a', packOf('kelp', PACKS)));
-    expect(await fitAt(db, here, against, 0)).toBeUndefined();
-    expect(await fitAt(db, here, against, 2)).toBeDefined();
+    const some = await fitsHere(db, here, against);
+    expect(some?.fitAt(0)).toBeUndefined();
+    expect(some?.fitAt(2)).toBeDefined();
   });
 
   it('aren’t known for a part whose words haven’t all come', async () => {
