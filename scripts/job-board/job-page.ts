@@ -1,6 +1,6 @@
 import type { Markup } from '../../src/boards/description';
 import { everyCode, type Listed } from '../../src/boards/listed';
-import { COUNTRY_CODES, countryCodeOf } from '../../src/bank/standing';
+import { COUNTRY_CODES } from '../../src/bank/standing';
 import { plainWords } from '../../src/feed/plain-words';
 import type { Region } from '../../src/job-board/job';
 import { namesState } from '../../src/bank/states';
@@ -50,7 +50,7 @@ const DAY = 24 * 60 * 60 * 1000;
 /** A country's code, from the code or the name an address has for it. */
 const codeOf = (country: string) => {
   const code = country.toUpperCase();
-  return COUNTRY_CODES.includes(code) ? code : countryCodeOf(country);
+  return COUNTRY_CODES.includes(code) ? code : countryNamed(country);
 };
 
 /** Where a tag starts, escaped or not. "<5 years" in plain words isn't one. */
@@ -124,11 +124,14 @@ function markedOn(page: string): string[] {
 
 /** The most countries a place names. Some jobs name all of a part of the world, or of the whole. */
 const MOST_NAMED = 20;
+const NAMES = new Intl.DisplayNames('en', { type: 'region' });
 /** Where a remote job can be done from, where it names more countries than that. */
-function fromMany(names: readonly string[]) {
-  const countries = new Set(names.map(countryNamed).filter((code) => code !== undefined));
+function fromMany(from: readonly { country: string }[]) {
+  // By their codes, as a state's name can be a country's too, and is only in its own.
+  const codes = from.map(({ country }) => codeOf(country)).filter((code) => code !== undefined);
+  const countries = new Map(codes.map((code) => [code, NAMES.of(code) ?? code]));
   if (countries.size <= MOST_NAMED) return undefined;
-  const { places, ...where } = openTo(names);
+  const { places, ...where } = openTo(countries);
   return { ...where, places: [`Remote (${places.join(', ')})`] };
 }
 
@@ -138,7 +141,7 @@ export function jobOnPage(page: string): JobPage | undefined {
   if (said === undefined) return undefined;
   const { title, company, place, places, from, facts, closesAt, description } = said;
   // A remote one is where people may apply from, whichever office it's under.
-  const many = fromMany(from.map(({ words }) => words));
+  const many = fromMany(from);
   const { countries, places: each } = many ?? {
     countries: everyCode((from.length > 0 ? from : places).map(({ country }) => codeOf(country))),
     places: from.length > 0 ? [remoteFrom(from)] : places.map(({ words }) => words),

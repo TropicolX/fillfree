@@ -9,7 +9,7 @@ import type { Ask } from './ask';
 import { KEPT_FOR, workedOut } from './collect';
 import { namedInList } from './company';
 import { writeWhole } from './known';
-import { openTo } from './open-to';
+import { ANYWHERE, countriesIn, openTo } from './open-to';
 
 /*
  * Himalayas' feed: every remote job it has, in all trades, 20 to a page, the last updated first. All
@@ -105,7 +105,9 @@ function keptFrom(one: InFeed, now: number): [string, Kept] | undefined {
     ...(postedAt !== undefined && { postedAt }),
     ...(pay !== undefined && { pay }),
   };
-  const found = { ...workedOut(listed, company), ...openTo(one.locationRestrictions ?? []) };
+  const from = one.locationRestrictions ?? [];
+  const where = from.length === 0 ? ANYWHERE : openTo(countriesIn(from));
+  const found = { ...workedOut(listed, company), ...where };
   // Copied out: words cut from a posting keep all of it.
   const kept = structuredClone({ company, job: { ...found, foundAt: now } });
   return [`${name}/${job}`, { ...kept, seenAt: now, until: secondsOf(one.expiryDate) }];

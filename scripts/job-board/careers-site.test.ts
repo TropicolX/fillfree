@@ -467,6 +467,23 @@ describe('a page of a careers site', () => {
     },
   );
 
+  it('is another job where it’s open to as many countries, but not the same ones', async () => {
+    const remoteIn = (part: string) => ({
+      jobLocationType: 'TELECOMMUTE',
+      applicantLocationRequirements: [...(partNamed(part) ?? [])]
+        .slice(0, 21)
+        .map((name) => ({ name })),
+    });
+    const { last, jobs } = await read({
+      ...WEB,
+      [ENGINEER]: jobPage('Software Engineer', remoteIn('latam')),
+      [DEVELOPER]: jobPage('Software Engineer', remoteIn('eu')),
+    });
+    expect(jobs).toHaveLength(2);
+    const places = Object.values(last.jobs).map(({ job }) => job.places);
+    expect(places).toEqual([['Remote (21 countries)'], ['Remote (21 countries)']]);
+  });
+
   it('is one job with another that says the same', async () => {
     const again = `${SITE}/stellen/1-softwareentwickler`;
     const web = {

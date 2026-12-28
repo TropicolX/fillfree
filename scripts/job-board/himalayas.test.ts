@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { partNamed } from '../../src/job-board/places';
 import type { Answer, Ask } from './ask';
 import { onHimalayas, readHimalayas } from './himalayas';
 
@@ -9,6 +10,7 @@ import { onHimalayas, readHimalayas } from './himalayas';
 
 const NOW = Date.parse('2027-03-01T09:00:00Z');
 const HOUR = 3_600_000;
+const NAMES = new Intl.DisplayNames('en', { type: 'region' });
 const DAY = 24 * HOUR;
 const linkTo = (company: string, job: string) =>
   `https://himalayas.app/companies/${company}/jobs/${job}?utm_source=api`;
@@ -89,6 +91,23 @@ describe('a job on Himalayas', () => {
     });
     // What its posting asks, less the line the feed ends each one with.
     expect(only?.jobs[0]?.asks?.terms.map(({ shown }) => shown)).toEqual(['Tidal modelling']);
+  });
+
+  it('is open to anywhere where it names no country, and to a part of the world by its countries', async () => {
+    const where = async (locationRestrictions: string[]) => {
+      await readHimalayas(folder, feedOf([job('1', { locationRestrictions })]).ask, NOW);
+      const { countries, regions, places } = onHimalayas(folder, NOW)[0]?.jobs[0] ?? {};
+      return { countries, regions, places };
+    };
+    expect(await where([])).toEqual({ countries: [], regions: ['anywhere'], places: ['Anywhere'] });
+    expect(
+      await where([...(partNamed('latam') ?? [])].map((code) => NAMES.of(code) ?? '')),
+    ).toEqual({
+      countries: [],
+      regions: ['latam'],
+      places: ['Latin America'],
+    });
+    expect(await where(['Antarctica'])).toEqual({ countries: [], regions: [], places: [] });
   });
 
   it.each([

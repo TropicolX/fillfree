@@ -190,7 +190,8 @@ class Kinds {
 }
 
 /** What a job's page says that tells it from another, where a site has one for each language. */
-const saidBy = ({ title, places }: BoardJob) => JSON.stringify([title, places]);
+const saidBy = ({ title, places, countries }: BoardJob) =>
+  JSON.stringify([title, places, countries]);
 
 /** What's known of a site's pages as a run goes on. */
 class Known {

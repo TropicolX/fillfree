@@ -117,11 +117,11 @@ describe('the job on a page of an employer’s own site', () => {
   });
 
   it('is open to a part of the world where it names every country there', () => {
-    const from = (codes: Iterable<string>) => {
-      const applicantLocationRequirements = [...codes].map((name) => ({
-        '@type': 'Country',
-        name,
-      }));
+    const from = (codes: Iterable<string>, ...states: string[]) => {
+      const applicantLocationRequirements = [
+        ...[...codes].map((name) => ({ '@type': 'Country', name })),
+        ...states.map((name) => ({ '@type': 'State', name })),
+      ];
       const remote = { jobLocationType: 'TELECOMMUTE', applicantLocationRequirements };
       return jobOnPage(pageOf({ ...POSTING, ...remote }));
     };
@@ -134,6 +134,10 @@ describe('the job on a page of an employer’s own site', () => {
       regions: ['anywhere'],
       listed: { places: ['Remote (Anywhere)'], countries: [] },
     });
+    // A state is only its country's, and one that could be a country is neither.
+    expect(from(eu, 'CA', 'Texas', 'Georgia')).toMatchObject({
+      listed: { places: ['Remote (EU, United States)'], countries: ['US'] },
+    });
     // A list that can still be read is left as it is, and so are the same few many times over.
     const twenty = from(eu.slice(0, 20));
     expect(twenty?.regions).toBeUndefined();
@@ -144,6 +148,7 @@ describe('the job on a page of an employer’s own site', () => {
     });
     expect(from(Array.from({ length: 30 }, () => 'SE'))?.regions).toBeUndefined();
     expect(from([...eu.slice(0, 20), 'Antarctica'])?.regions).toBeUndefined();
+    expect(from(['Korea (Republic of)'])?.listed.countries).toEqual(['KR']);
   });
 
   it('doesn’t take a state people may apply from for a country of that name or code', () => {

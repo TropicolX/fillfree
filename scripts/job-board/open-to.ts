@@ -1,4 +1,4 @@
-import { countryCodeOf } from '../../src/bank/standing';
+import { COUNTRY_CODES, countryCodeOf } from '../../src/bank/standing';
 import type { BoardJob, Region } from '../../src/job-board/job';
 import { partNamed } from '../../src/job-board/places';
 
@@ -7,39 +7,71 @@ import { partNamed } from '../../src/job-board/places';
  * the countries of a part of the world, by name, and a few are of the whole of it.
  */
 
-/** The official names that aren't an everyday one with more after it, as `official` writes them. */
-const OFFICIAL: Readonly<Record<string, string>> = {
+/** The names `countryCodeOf` doesn't have, official ones and older ones, as `oneWay` writes them. */
+const OTHERS: Readonly<Record<string, string>> = {
+  'bonaire, sint eustatius & saba': 'BQ',
   'brunei darussalam': 'BN',
+  burma: 'MM',
   'cabo verde': 'CV',
+  'china, hong kong special administrative region': 'HK',
+  'china, macao special administrative region': 'MO',
   congo: 'CG',
   'congo, democratic republic of': 'CD',
+  'east timor': 'TL',
+  'falkland islands, malvinas': 'FK',
+  'heard island & mcdonald islands': 'HM',
   'holy see': 'VA',
+  'holy see, vatican city state': 'VA',
   "korea, democratic people's republic of": 'KP',
+  'korea, north': 'KP',
   'korea, republic of': 'KR',
+  'korea, south': 'KR',
   "lao people's democratic republic": 'LA',
+  'libyan arab jamahiriya': 'LY',
+  macau: 'MO',
+  macedonia: 'MK',
+  'palestinian territory, occupied': 'PS',
   'russian federation': 'RU',
   'st. helena, ascension & tristan da cunha': 'SH',
+  svalbard: 'SJ',
+  swaziland: 'SZ',
   'syrian arab republic': 'SY',
+  'united kingdom of great britain & northern ireland': 'GB',
+  'united states virgin islands': 'VI',
+  vatican: 'VA',
+  'vatican city state': 'VA',
   'viet nam': 'VN',
   'virgin islands, british': 'VG',
   'virgin islands, u.s.': 'VI',
+  'virgin islands, us': 'VI',
 };
-/** A name the one way, of the few that lists have: "Congo (Democratic Republic of the)". */
-const official = (name: string) =>
+/**
+ * A country's name in the one of the ways lists have it that says it first: "Congo (the Democratic
+ * Republic of the)" and "Democratic Republic of the Congo" are "congo, democratic republic of".
+ */
+const oneWay = (name: string) =>
   name
     .toLowerCase()
     .replaceAll('’', "'")
     .replace(/ ?\(([^()]*)\)/, ', $1')
-    .replace(/\bthe /, '')
-    .replace(/ the$/, '')
-    .replace(/^saint /, 'st. ')
+    .replace(/\bthe\b/g, '')
+    .replace(/ {2,}/g, ' ')
+    .replace(/^ | $/g, '')
+    .replace(/^((?:[^ ]+ )*?(?:republic|state|federated states)) of ([^,]+)$/, '$2, $1 of')
+    .replace(/^(?:saint|st) /, 'st. ')
     .replaceAll(' and ', ' & ');
+
+/** The longest name looked at, which is more than any country's. */
+const LONGEST = 100;
 
 /** A country's code from its name in such a list: "Bolivia (Plurinational State of)" is Bolivia. */
 export function countryNamed(name: string): string | undefined {
-  const whole = official(name);
-  const [short = ''] = whole.split(',');
-  return countryCodeOf(name) ?? OFFICIAL[whole] ?? OFFICIAL[short] ?? countryCodeOf(short);
+  if (name.length > LONGEST) return undefined;
+  const whole = oneWay(name);
+  const known = (one: string) => OTHERS[one] ?? countryCodeOf(one);
+  // What's after a comma can be another country, or tell two apart: "China, Hong Kong SAR".
+  const [, short = ''] = /^([^,]+),(?: .* of| .* part| province of china)?$/.exec(whole) ?? [];
+  return countryCodeOf(name) ?? known(whole) ?? known(short);
 }
 
 /** The parts of the world a list can make up, each before the ones it takes in. */
@@ -51,44 +83,47 @@ const PARTS = [
   ['latam', 'Latin America'],
   ['apac', 'Asia-Pacific'],
 ] as const satisfies readonly (readonly [Region, string])[];
-/** Those that, with North America, are the whole world. */
-const WORLD = ['europe', 'africa', 'latam', 'apac'] as const;
 /** The countries a list for a part may leave out: it's still the part's. */
 const SPARED = new Set(['GF', 'IS', 'LI', 'NO', 'RU', 'SJ', 'TR', 'XK']);
+/** All that a list of the whole world may: Sark and Kosovo, which few have, and the empty ones. */
+const SELDOM = new Set(['BV', 'CQ', 'GS', 'HM', 'IO', 'TF', 'XK']);
 /** The most places a job names: past it, a list of countries says how many there are. */
 const NAMED = 6;
 
-/**
- * Where a job can be done from, by the countries it's open to: many are a list for a part of the
- * world, and said as that part, so the job isn't in the file of every country there.
- */
-export function openTo(
-  names: readonly string[],
-): Pick<BoardJob, 'countries' | 'regions' | 'places'> {
-  if (names.length === 0) return { countries: [], regions: ['anywhere'], places: ['Anywhere'] };
-  const named = new Map(
+type OpenTo = Pick<BoardJob, 'countries' | 'regions' | 'places'>;
+export const ANYWHERE: OpenTo = { countries: [], regions: ['anywhere'], places: ['Anywhere'] };
+
+/** The countries a list names, by their codes, each as it names it. */
+export const countriesIn = (names: readonly string[]): Map<string, string> =>
+  new Map(
     names.flatMap((name) => {
       const code = countryNamed(name);
       return code === undefined ? [] : [[code, name] as const];
     }),
   );
-  const isWhole = (part: string) =>
-    [...(partNamed(part) ?? [])].every((code) => named.has(code) || SPARED.has(code));
-  if (named.has('US') && named.has('CA') && WORLD.every(isWhole)) return openTo([]);
 
-  const left = new Map(named);
+/**
+ * Where a job can be done from, by the countries it's open to, each with its name: many are a list
+ * for a part of the world, and said as that part, so the job isn't in the file of every country
+ * there. It's open to anywhere only with them all, as a list can leave out just a few on purpose.
+ */
+export function openTo(countries: ReadonlyMap<string, string>): OpenTo {
+  const hasAll = (codes: Iterable<string>, but: ReadonlySet<string>) =>
+    [...codes].every((code) => countries.has(code) || but.has(code));
+  if (hasAll(COUNTRY_CODES, SELDOM)) return ANYWHERE;
+
+  const left = new Map(countries);
   const parts = PARTS.filter(([part]) => {
     const its = [...(partNamed(part) ?? [])];
-    if (!isWhole(part) || !its.some((code) => left.has(code))) return false;
+    if (!hasAll(its, SPARED) || !its.some((code) => left.has(code))) return false;
     for (const code of its) left.delete(code);
     return true;
   });
   const said = parts.map(([, name]) => name);
-  const countries = [...left.values()];
-  const more = `${String(countries.length)} ${said.length > 0 ? 'more ' : ''}countries`;
+  const more = `${String(left.size)} ${said.length > 0 ? 'more ' : ''}countries`;
   return {
     countries: [...left.keys()],
     regions: parts.map(([part]) => part),
-    places: said.length + countries.length <= NAMED ? [...said, ...countries] : [...said, more],
+    places: said.length + left.size <= NAMED ? [...said, ...left.values()] : [...said, more],
   };
 }
