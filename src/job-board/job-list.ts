@@ -44,9 +44,12 @@ export interface KeptRead {
   languages?: readonly string[];
 }
 
-/** The fit of every job there is. */
+/** The fits of the jobs there are. */
 export interface ListFits {
-  /** The kept ones', by their ids. */
+  /**
+   * The kept ones', by their ids, one with none to give too. While some aren't there yet the list has
+   * no tally, and best fit first it goes without them.
+   */
   kept: ReadonlyMap<string, KeptRead>;
   /** The table's, by place, as `tableFits` gives them. */
   table: Uint8Array;
@@ -62,10 +65,8 @@ export interface ListOf {
   /** The kept ones that aren't, which are still found by their address. */
   unlisted?: Iterable<Job>;
   look: LastLook;
-  /** None until they're all worked out, nor without a profile to measure against. */
+  /** None while the list has no order by them yet, nor without a profile to measure against. */
   fits?: ListFits | undefined;
-  /** The languages that kept ones' postings ask for, by id, as far as they're known without `fits`. */
-  languages?: ReadonlyMap<string, readonly string[]> | undefined;
 }
 
 /** A job as a row has it: its languages where only its own posting says them. */
@@ -165,7 +166,7 @@ export function listsOver(table: BoardTable): (of: ListOf) => JobList {
 function jobList(
   table: BoardTable,
   { find, kindsAmong }: TableSearch,
-  { kept, same, unlisted = [], look, fits, languages: known }: ListOf,
+  { kept, same, unlisted = [], look, fits }: ListOf,
 ): JobList {
   const mine = kept.toSorted((one, other) => other.createdAt - one.createdAt);
   const first = mine.length;
@@ -174,7 +175,7 @@ function jobList(
   const read = (column: Uint32Array, at: number) => column[at - first] ?? 0;
   const employerOf = (at: number) => employers[read(jobs.employer, at)];
   const languagesOf: LanguagesOf = ({ id, said }) =>
-    said?.languages ?? fits?.kept.get(id)?.languages ?? known?.get(id);
+    said?.languages ?? fits?.kept.get(id)?.languages;
 
   /** 1 for each job a search finds, by its place. */
   const foundBy = (search: JobSearch, now: number): Uint8Array => {
@@ -210,6 +211,11 @@ function jobList(
     fitted.set(fits.table, first);
     for (const [at, { id }] of mine.entries()) fitted[at] = (fits.kept.get(id)?.score ?? -1) + 1;
   }
+  /** Whether a job's fit is still to come. */
+  const isToCome = (at: number) => {
+    const job = mine[at];
+    return job !== undefined && fits?.kept.get(job.id) === undefined;
+  };
 
   const newest = once(() =>
     newestOrder(listed, (at) => {
@@ -275,12 +281,13 @@ function jobList(
     const byLanguages = Map.groupBy(asking, ({ asked }) => asked?.join());
     return {
       count,
-      ...(fitted && {
-        tally: {
-          scored: countOf(listed, (at) => fitted[at] !== 0),
-          strong: countOf(listed, (at) => (fitted[at] ?? 0) > STRONG_FIT),
-        },
-      }),
+      ...(fitted &&
+        !mine.some((_, at) => isToCome(at)) && {
+          tally: {
+            scored: countOf(listed, (at) => fitted[at] !== 0),
+            strong: countOf(listed, (at) => (fitted[at] ?? 0) > STRONG_FIT),
+          },
+        }),
       hasKept: mine.some((job) => !isOnBoard(job)),
       boards: new Set(found.jobs.flatMap((job) => [job, ...job.alsoOn].map(({ source }) => source)))
         .size,
@@ -308,7 +315,10 @@ function jobList(
         ...{ at: on, found: its },
         fresh: tellsApart ? countOf(isFound, (at) => isNew[at] === 1) : 0,
       };
-      const inOrder = (order === 'fit' ? bestFirst() : newest())?.filter(isAmong);
+      const inOrder =
+        order === 'fit'
+          ? bestFirst()?.filter((at) => isAmong(at) && !isToCome(at))
+          : newest().filter(isAmong);
       if (inOrder === undefined) return found;
       const rows = [...inOrder.subarray(on.from, on.to)].flatMap(rowOf);
       if (order === 'newest') return { rows, ...found };

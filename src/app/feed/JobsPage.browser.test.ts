@@ -3306,25 +3306,31 @@ describe('the feed’s order', () => {
     await expect.element(page.getByText('Putting the best fits first')).not.toBeInTheDocument();
   });
 
-  it('puts new jobs in their place by fit once they’re shown', async () => {
+  it('puts new jobs in their place by fit once theirs are in, the others in order till then', async () => {
     history.replaceState(null, '', '#/jobs?order=fit');
+    let open: () => void = () => undefined;
+    const gate = new Promise<void>((done) => {
+      open = done;
+    });
+    const theirs = fitting();
     let kept = five();
-    const { arrive } = show(
-      () => Promise.resolve(kept),
-      0,
-      undefined,
-      undefined,
-      undefined,
-      fitting(),
-    );
+    const { arrive } = show(() => Promise.resolve(kept), 0, undefined, undefined, undefined, {
+      ...theirs,
+      postings: async (ids) => {
+        if (ids.includes('j6')) await gate;
+        return theirs.postings(ids);
+      },
+    });
     await expect.poll(titles).toEqual(numbers(2, 5, 4, 1, 3));
 
-    // One fits best of all; the other as well as the first, and is newer.
-    kept = [job(7, 700), job(6, 600), ...kept];
+    // One fits best of all; the other as well as the first, and is newer. One's gone since.
+    kept = [job(7, 700), job(6, 600), ...kept.filter(({ id }) => id !== 'j4')];
     arrive(2);
     await userEvent.click(page.getByRole('button', { name: 'Show 2 new jobs' }));
+    await expect.poll(titles).toEqual(numbers(2, 5, 1, 3));
 
-    await expect.poll(titles).toEqual(numbers(6, 2, 5, 4, 7, 1, 3));
+    open();
+    await expect.poll(titles).toEqual(numbers(6, 2, 5, 7, 1, 3));
   });
 
   /** Every row as drawn: the job's number, how far down the list it starts and how tall it is. */

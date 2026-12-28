@@ -555,18 +555,14 @@ export function JobsPage({
   }, [asks]);
 
   const [look, scores, hadSome] = [now?.look, now?.scores, all.count > 0];
+  const hadTally = tally !== undefined;
   const showNew = useCallback(async () => {
-    const before = asksNow.current;
     if (look === undefined) return;
     const every = await readEvery(look.feed).catch(() => undefined);
     if (every === undefined) return;
     const readAt = Date.now();
     // What came since they last looked is still what came since then.
-    const jobs = new JobsHere(
-      every,
-      { look, readAt, scores, board: jobBoard },
-      hadSome ? before : undefined,
-    );
+    const jobs = new JobsHere(every, { look, readAt, scores, board: jobBoard }, hadTally);
     // The first jobs of all show with their rows and the one that's open, and never as jobs that
     // nothing's found among.
     const [all, opened, first] = await Promise.all([
@@ -575,7 +571,7 @@ export function JobsPage({
       hadSome ? undefined : askPageNow.current(jobs),
     ]);
     setShown((now) => (now.is === 'shown' ? { ...now, jobs, all, opened, first, readAt } : now));
-  }, [readEvery, look, scores, hadSome, jobBoard]);
+  }, [readEvery, look, scores, hadSome, hadTally, jobBoard]);
   const onBoard = useBoardNews(jobBoard, asks, showNew);
   const waiting = kept + onBoard;
   const cardHadFocus = useRef(false);

@@ -75,7 +75,8 @@ export class JobsHere implements AskedJobs {
   /** The ones the list is of. */
   private inList: ListedJob[] = [];
   private isWorkedOut = false;
-  private before: AskedJobs | undefined;
+  /** Those that have their place best fit first while others' fits come in: none where none has yet. */
+  private inOrder: Set<string> | undefined;
   private readonly unlisted: readonly Job[];
   private readonly listeners = new Set<() => void>();
   private times = 0;
@@ -85,46 +86,39 @@ export class JobsHere implements AskedJobs {
   constructor(
     { jobs, unlisted, ...read }: EveryJob,
     private readonly at: ReadWith,
-    /** The ones shown till now, whose list best fit first stays until every one of these has its fit. */
-    before?: AskedJobs,
+    /**
+     * Whether they take the place of others whose fits were all in, with these `scores`: then the
+     * list goes on in that order, without the new ones, until every one of these has its fit.
+     */
+    follows = false,
   ) {
-    this.before = before;
     this.read = read;
     this.jobs = jobs;
     this.unlisted = unlisted;
+    if (follows) {
+      this.inOrder = new Set(jobs.map(({ id }) => id).filter((id) => at.scores?.readOf(id)));
+    }
     this.list = this.listed();
   }
 
-  /** The jobs as a list, with their fits once every one is worked out: till then, what's known. */
+  /** The jobs as a list, with their fits once it has an order by them. */
   private listed() {
     const { look, scores } = this.at;
     this.inList = this.jobs;
     this.isWorkedOut = scores?.tally(this.jobs) !== undefined;
-    if (this.isWorkedOut) this.before = undefined;
+    if (this.isWorkedOut) this.inOrder = new Set(this.jobs.map(({ id }) => id));
+    const { inOrder } = this;
     return listOf({
       ...{ kept: this.jobs, same: new Set(), unlisted: this.unlisted, look },
       ...(scores &&
-        (this.isWorkedOut
-          ? {
-              fits: {
-                kept: new Map(this.jobs.map(({ id }) => [id, scores.readOf(id) ?? {}])),
-                table: NO_TABLE,
-                lacks: () => undefined,
-              },
-            }
-          : // Or a search by language would bring back what it left out of the ones before.
-            { languages: this.languagesBy(scores) })),
+        inOrder && {
+          fits: {
+            kept: new Map([...inOrder].map((id) => [id, scores.readOf(id) ?? {}])),
+            table: NO_TABLE,
+            lacks: () => undefined,
+          },
+        }),
     });
-  }
-
-  /** The languages each one's posting asks for, by id, of those worked out by now. */
-  private languagesBy(scores: FitScores): Map<string, readonly string[]> {
-    return new Map(
-      this.jobs.flatMap(({ id }) => {
-        const languages = scores.readOf(id)?.languages;
-        return languages === undefined ? [] : [[id, languages] as const];
-      }),
-    );
   }
 
   private tell() {
@@ -173,7 +167,6 @@ export class JobsHere implements AskedJobs {
 
   page(asked: Omit<PageAsked, 'now'>): Promise<AskedPage> {
     const { readAt, scores } = this.at;
-    if (this.before !== undefined && asked.order === 'fit') return this.before.page(asked);
     const page = this.list.page({ ...asked, now: readAt });
     const why = page.best === undefined ? undefined : scores?.readOf(page.best)?.why;
     const isShort = scores !== undefined && page.rows !== undefined && !this.isWorkedOut;
@@ -219,6 +212,8 @@ export class JobsHere implements AskedJobs {
     // With its fit, or the others would lose their order while there's one without: listed as that
     // comes in, where it's a new one.
     await this.at.scores?.ask([job]);
+    // In the place it had, where that's as another.
+    if (this.inOrder?.has(id) === true) this.inOrder.add(job.id);
     if (this.inList !== this.jobs) this.changed();
   }
 

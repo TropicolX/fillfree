@@ -321,6 +321,20 @@ describe('a list before all of it is known', () => {
     expect(row).toStrictEqual({ job: ALL[0], isNew: true });
   });
 
+  it('goes best fit first without the kept ones whose fits aren’t in, and has no tally yet', () => {
+    const late = BESIDE.kept[0]?.id ?? '';
+    const known = new Map([...FITS.kept].filter(([id]) => id !== late));
+    const [list, whole] = [lists({ ...OF, fits: { ...FITS, kept: known } }), lists(OF)];
+    const page = asked({ order: 'fit', size: 500 });
+    const { rows, ...counts } = list.page(page);
+    const { rows: every = [], ...theirs } = whole.page(page);
+    expect(every.some(({ job }) => job.id === late)).toBe(true);
+    expect(rows).toEqual(every.filter(({ job }) => job.id !== late));
+    expect(counts).toEqual(theirs);
+    expect(list.all().tally).toBeUndefined();
+    expect(list.page(asked({ size: 500 })).rows).toHaveLength(ALL.length);
+  });
+
   it('says no job is new where every one is, though a saved search counts them', () => {
     const list = lists({ ...OF, kept: [kept(1)], look: { feed: 0, files: 1, startupJobs: 1 } });
     const page = list.page(asked());
