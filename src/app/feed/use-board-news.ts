@@ -13,7 +13,7 @@ export const NO_BOARD = { subscribe: () => () => undefined, value: () => undefin
  * the shelves that were still to come has.
  */
 const isBehind = ({ places, lacks, here }: ReadOf, now: BoardNow) =>
-  !samePlaces(places, now.places ?? []) || (lacks?.length !== 0 && now.here !== here);
+  !samePlaces(places, now.places) || (lacks?.length !== 0 && now.here !== here);
 
 /** Whether some of the board's jobs are listed without their fits yet, in any country. */
 const lacksSome = (read: ReadOf | undefined) =>

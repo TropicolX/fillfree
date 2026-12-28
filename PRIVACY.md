@@ -37,10 +37,11 @@ LinkedIn, fillfree fills Easy Apply only when you ask it to.
 Settings, "Sites fillfree may use". Those requests ask only for listings. To find a job's own
 page, fillfree asks a board for the company by name.
 
-**The job board.** On the Jobs page, or in Settings, "Job board", you can choose countries, or
-everywhere, to see the open jobs in. Once you have, fillfree downloads every country's jobs
-from jobs.fillfree.app, those in yours first, and works out which fit you in your browser. They're
-files, the same for everyone.
+**The job board.** The first time you open the Jobs page, fillfree downloads every country's open
+jobs from jobs.fillfree.app, and works out which fit you in your browser. They're files, the same
+for everyone. It lists the ones where you said you can work, or else where your profile says you
+live, or else everywhere. You can change that there or in Settings, "Job board". Choosing no country
+turns it off: nothing more is downloaded, and what's here is deleted, but for jobs you've opened.
 
 To score them, it also downloads which jobs ask for the words in your profile. Neither your profile
 nor any word in it is sent. The words of all the jobs are split into numbered packs, dozens of words
@@ -49,15 +50,15 @@ and nothing else about you, so it doesn't say which word it's for. All of them t
 packs your words are in, which could tell your profile from someone else's.
 
 No code of mine runs there, and I keep no log of who asks for a file. Cloudflare, which hosts them,
-sees your address and the files you ask for, to deliver them. fillfree downloads the list of
-countries as the Jobs page asks you where you'd work, until you've answered, and as you open that
-part of Settings.
+sees your address and the files you ask for, to deliver them. The jobs in your countries are asked
+for first, so the order can suggest which those are. If you open that part of Settings before the
+Jobs page, fillfree downloads only the list of countries.
 
-**Startup Jobs.** For the countries you chose, fillfree also reads jobs from startup.jobs, straight
+**Startup Jobs.** For the countries you see jobs in, fillfree also reads jobs from startup.jobs, straight
 from your browser. Without a key it reads the site's public feed, which is the same for everyone. In
 Settings, "Job board", you can add a key of your own, from an account there, and fillfree tries
 it with one request before saving it. From then on its requests carry your key, so Startup Jobs can
-tell they're yours: they say which countries you chose, and which job a posting is asked for. They
+tell they're yours: they say which countries those are, and which job a posting is asked for. They
 say nothing of your profile, and your key goes to Startup Jobs alone.
 
 **A company's own website.** For a "why us" answer, fillfree reads a company's website only after

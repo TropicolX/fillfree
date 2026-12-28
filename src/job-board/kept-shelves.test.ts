@@ -121,8 +121,9 @@ function countSaid(): () => number {
 }
 
 const names = async () => (await db.shelves.toCollection().primaryKeys()).sort();
-const refreshFrom = async (send: typeof fetch, wanted: Wanted) =>
-  refreshShelves(db, await hostedIndex(send), wanted, send);
+const isOn = () => Promise.resolve(true);
+const refreshFrom = async (send: typeof fetch, wanted: Omit<Wanted, 'isOn'>) =>
+  refreshShelves(db, await hostedIndex(send), { ...wanted, isOn }, send);
 const refresh = (site: ReturnType<typeof hosting>, words = NONE, countries: string[] = []) =>
   refreshFrom(site.send, { countries, words });
 

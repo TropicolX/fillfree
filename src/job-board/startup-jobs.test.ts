@@ -68,7 +68,7 @@ function startupJobs(theirKey?: string) {
     waited,
     read,
     key: theirKey,
-    chosen: ['SE'] as string[] | null,
+    chosen: ['SE'] as string[],
     /** Puts up a country's pages, each with where the next is. */
     put: (country: string, ...each: unknown[][]) => {
       for (const [index, jobs] of each.entries()) {
@@ -90,7 +90,7 @@ function startupJobs(theirKey?: string) {
   });
   const run = startupJobsReader({
     db,
-    chosen: () => Promise.resolve(site.chosen),
+    places: () => Promise.resolve(site.chosen),
     key: () => Promise.resolve(site.key),
     parts: (pieces) => {
       read.push(pieces);
@@ -363,7 +363,7 @@ describe('Startup Jobs with a key', () => {
     expect(await cutBy(() => (site.key = undefined))).toEqual(['1']);
     expect(await cutBy(() => (site.chosen = ['DE']))).toEqual(['1']);
     const deleteAll = () => {
-      site.chosen = null;
+      site.chosen = [];
       return wipe();
     };
     expect(await cutBy(deleteAll)).toEqual([]);
@@ -549,16 +549,16 @@ describe('Startup Jobs without a key', () => {
   it('keeps none where they chose elsewhere, or deleted it all, as it was asked for', async () => {
     const { pages, readAfter, site, on } = startupJobs();
     pages.set('feed', feedOf(job(1)));
-    for (const chosen of [null, ['DE']]) {
+    for (const chosen of [[], ['DE']]) {
       site.chosen = ['SE'];
       on.set('feed', async () => {
         site.chosen = chosen;
-        if (chosen === null) await db.board.clear();
+        if (chosen.length === 0) await db.board.clear();
       });
       await readAfter(HOUR);
       expect(await ids()).toEqual([]);
       // Nor is it taken for read.
-      expect((await standing())?.read).toEqual(chosen === null ? undefined : {});
+      expect((await standing())?.read).toEqual(chosen.length === 0 ? undefined : {});
     }
   });
 
@@ -634,7 +634,7 @@ describe('What’s kept of Startup Jobs', () => {
     const { put, readAfter, site } = startupJobs('sj_harbour');
     put('SE', [one(1)]);
     await readAfter();
-    for (const none of [[], ['unsaid'], null]) {
+    for (const none of [[], ['unsaid']]) {
       for (const key of ['sj_harbour', undefined]) {
         Object.assign(site, { chosen: none, key });
         expect(await readAfter(DAY)).toEqual([]);

@@ -17,7 +17,7 @@ import type { Profile } from '../../profiles/profile';
 import type { AppDb } from '../../storage/db';
 import type { SettingsRepository } from '../../storage/settings';
 import type { TableHere } from './asked-jobs';
-import { theirCountries } from './board-for';
+import { placesUntilChosen, theirCountries } from './board-for';
 import { newestFound } from './job-board';
 import type { ReadBoard } from './read-jobs';
 
@@ -99,7 +99,7 @@ export function shelfReader({
       theirCountries(profile, settings),
     ]);
     last = here;
-    const places = chosen ?? [];
+    const places = chosen ?? placesUntilChosen(them);
     const { table, lists } = here;
     const beside = thereIn(here, places, found);
     const elsewhere = keptBeside(table, found, beside).elsewhere();
@@ -117,7 +117,6 @@ export function shelfReader({
         ...{ jobs: [...kept], places, coming: comingTo(here.coming, places) },
         ...{ here: here.shelves, lacks: here.coming && [...here.coming] },
         ...{ lacksFits: lacksFitsOf(THERE), lacksFitsElsewhere: lacksFitsOf(AWAY) },
-        offer: chosen === null ? them : undefined,
         theirs: them ?? [],
         newest: newestFound(kept),
         at: here.at,

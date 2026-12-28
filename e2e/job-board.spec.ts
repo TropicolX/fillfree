@@ -15,10 +15,12 @@ test('the job board’s jobs come to the Jobs page once countries are chosen in 
   };
   const asked = await hostBoard(context, files);
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/jobs`);
-  await page.getByRole('button', { name: 'Choose countries' }).click();
+  await expect(page.getByText('Everywhere', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Change countries' }).click();
   expect(asked).toEqual(['index.json']);
   await expect(page.getByRole('combobox', { name: 'Find a country' })).toBeFocused();
   expect(await violations(page)).toEqual([]);
+  await page.getByRole('option', { name: /^Everywhere/ }).click();
   await page.getByRole('option', { name: /^Sweden/ }).click();
   await page.getByRole('option', { name: /^Germany/ }).click();
   await page.getByRole('button', { name: 'Done' }).click();
@@ -70,7 +72,7 @@ test('a country named in “Where” has its jobs, whether or not it’s one the
   await expect(where).toHaveValue('All countries');
 });
 
-test('the Jobs page asks where they’d work once, and lists the jobs there', async ({
+test('the first visit to the Jobs page lists the jobs where they can work', async ({
   context,
   page,
   extensionId,
@@ -79,27 +81,29 @@ test('the Jobs page asks where they’d work once, and lists the jobs there', as
     SE: madeUp(30, 'Ystad, Sweden', { countries: ['SE'] }),
     DE: madeUp(20, 'Kiel, Germany', { countries: ['DE'] }),
   };
-  const asked = await hostBoard(context, files);
-  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs`);
+  let up = false;
+  const asked = await hostBoard(context, files, {
+    until: async (name) => {
+      if (name.startsWith('SE')) await expect.poll(() => up, { timeout: 20_000 }).toBe(true);
+      return undefined;
+    },
+  });
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/jobs`);
   await putSetting(page, 'workIn', ['SE']);
   await page.reload();
-  const card = page.getByRole('region', { name: 'Where would you work?' });
-  // Theirs is ticked, and only the list of countries has been asked for.
-  await expect(card.getByRole('button', { name: 'Sweden 260 jobs' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  // Settings says which those are, and downloads no job.
+  await expect(page.getByText('Sweden', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Change countries' })).toBeEnabled();
   expect(new Set(asked)).toEqual(new Set(['index.json']));
-  expect(await violations(page)).toEqual([]);
-  await card.getByRole('button', { name: /^Germany/ }).click();
-  await card.getByRole('button', { name: 'Show the jobs' }).click();
-  await expect(page.getByText('50 jobs', { exact: true })).toBeVisible();
-  await expect(card).toHaveCount(0);
-  await expect(page.getByRole('textbox', { name: 'Role or company' })).toBeFocused();
 
-  await page.reload();
-  await expect(page.getByText('50 jobs', { exact: true })).toBeVisible();
-  await expect(card).toHaveCount(0);
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs`);
+  await expect(page.getByText('Getting the jobs in Sweden…')).toBeVisible();
+  await expect(page.getByText('no jobs yet.')).toHaveCount(0);
+  expect(await violations(page)).toEqual([]);
+  up = true;
+  await expect(page.getByText('30 jobs', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sweden', exact: true })).toBeVisible();
+  await expect(page.getByText(/^Getting the jobs/)).toHaveCount(0);
 });
 
 test('the countries are named over the jobs, and changed there', async ({
@@ -261,7 +265,8 @@ test('every country’s jobs come with the first one chosen, and none again as t
     await expect(page.getByRole('listbox', { name: 'Countries' })).toHaveCount(0);
   };
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/jobs`);
-  await page.getByRole('button', { name: 'Choose countries' }).click();
+  await page.getByRole('button', { name: 'Change countries' }).click();
+  await page.getByRole('option', { name: /^Everywhere/ }).click();
   await page.getByRole('option', { name: /^Sweden/ }).click();
   await done();
   await expect(page.getByText('Sweden', { exact: true })).toBeVisible();

@@ -5,17 +5,20 @@ import { oneAtATime } from './one-at-a-time';
 import { type Alarms, startRepeating } from './repeating';
 
 /*
- * The job board's files kept up to date in the background (SPEC 4.3b): an alarm every hour, the
- * first a minute from when the background starts, and at a page's word. One refresh at a time, so
- * one for the countries chosen before never lets go of what one for the new ones brought.
+ * The job board's files kept up to date in the background (SPEC 4.3b): at a page's word, and from
+ * then on an alarm every hour, the first a minute from when the background starts. One refresh at a
+ * time, so one for the countries chosen before never lets go of what one for the new ones brought.
  */
 
 /**
- * What fillfree's pages tell the background: the countries changed, or there's no index yet to
- * choose them from. Answered once it's done, with whether everything it was asked for is here.
+ * What fillfree's pages tell the background: the board's wanted, or only how many jobs each country
+ * has, to choose from. Answered once it's done, with whether everything it was asked for is here.
  */
 export const BoardNews = {
-  boardWanted: { request: z.object({}), response: z.object({ came: z.boolean() }) },
+  boardWanted: {
+    request: z.object({ only: z.literal('counts').optional() }),
+    response: z.object({ came: z.boolean() }),
+  },
 } satisfies Contract;
 
 /** The alarm's name. */
@@ -25,24 +28,26 @@ export const BOARD_ALARM = 'board-refresh';
 export function startBoard(
   alarms: Alarms,
   {
-    chosen,
+    isInUse,
     refresh,
+    counts,
   }: {
-    /** The countries the person chose: null until they say. */
-    chosen: () => Promise<readonly string[] | null>;
-    /** Refreshes what's kept of the board for them: whether all of it could be had. */
-    refresh: (chosen: readonly string[]) => Promise<boolean>;
+    /** Whether there's a board to keep up to date: not before they first open the Jobs page. */
+    isInUse: () => Promise<boolean>;
+    /** Refreshes what's kept of the board: whether all of it could be had. */
+    refresh: () => Promise<boolean>;
+    /** Brings how many jobs each place has up to date, and nothing else. */
+    counts: () => Promise<void>;
   },
-): () => Promise<boolean> {
-  const run = oneAtATime(async () => refresh((await chosen()) ?? []));
-  const wanted = () =>
-    run().catch((error: unknown) => {
-      logger.warn('Job board: it couldn’t be reached', error);
-      return false;
-    });
+): (only?: 'counts') => Promise<boolean> {
+  const run = oneAtATime(refresh);
+  const unreached = (error: unknown) => {
+    logger.warn('Job board: it couldn’t be reached', error);
+    return false;
+  };
+  const wanted = () => run().catch(unreached);
   void startRepeating(alarms, BOARD_ALARM, { delayInMinutes: 1, periodInMinutes: 60 }, async () => {
-    // With no country chosen there's nothing to keep up to date, so nothing's asked for.
-    if (((await chosen()) ?? []).length > 0) await wanted();
+    if (await isInUse()) await wanted();
   });
-  return wanted;
+  return (only) => (only === undefined ? wanted() : counts().then(() => true, unreached));
 }

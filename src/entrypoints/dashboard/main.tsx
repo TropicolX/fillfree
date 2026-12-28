@@ -67,6 +67,7 @@ import { railAsk } from '../../asks/rail-ask';
 import { letters } from '../../app/documents/letters';
 import { tailorings } from '../../app/documents/tailorings';
 import { closerReads } from '../../app/feed/closer-reads';
+import { placesInUse } from '../../app/feed/board-for';
 import { jobBoard } from '../../app/feed/job-board';
 import { fitKeeper, type PostingsOf } from '../../app/feed/fit-scores';
 import { jobsInWorker } from '../../app/feed/jobs-worker';
@@ -208,8 +209,8 @@ async function start() {
   );
   const secrets = new SecretStore();
   /** Has the background get what's wanted of the job board and isn't here: whether all of it came. */
-  const askForBoard = async () =>
-    (await createClient(BoardNews, runtimeTransport)('boardWanted', {})).came;
+  const askForBoard = async (only?: 'counts') =>
+    (await createClient(BoardNews, runtimeTransport)('boardWanted', only ? { only } : {})).came;
   const deps = { secrets, chatgpt: chatGptAccount(), languageModel: browserLanguageModel() };
   const connections = new Connections(settings, secrets);
   const usage = new UsageLog(getDb());
@@ -312,6 +313,7 @@ async function start() {
   const fitNow = fitKeeper({ ...profileStores, bank });
   const board = jobBoard(getDb(), settings, {
     ask: askForBoard,
+    profile: inUse,
     startupJobsKey: () => secrets.get(STARTUP_JOBS_KEY),
   });
   const postings: PostingsOf = (ids) => getDb().postings.bulkGet([...ids]);
@@ -667,7 +669,10 @@ async function start() {
       },
       employerAt: (address) => employerAt(address),
     },
-    startupJobs: startupJobsKey({ db: getDb(), settings, secrets, ask: askForBoard }),
+    startupJobs: startupJobsKey({
+      ...{ db: getDb(), secrets, ask: askForBoard },
+      places: () => placesInUse(getDb(), inUse, settings),
+    }),
     feed: {
       read: jobsInWorker(browser.runtime.getURL('/job-list.js')),
       jobBoard: board,

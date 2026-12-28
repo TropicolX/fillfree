@@ -23,8 +23,6 @@ export interface PlaceOffered {
   also?: readonly string[];
 }
 
-/** How many countries the first choice offers: with everywhere and the way to the rest, eight. */
-const FIRST_OFFERED = 6;
 /** How many countries a sentence names. From one more, it says how many are left. */
 const MOST_NAMED = 3;
 /** The fewest letters that find a place by its other words: fewer start a country's name. */
@@ -69,55 +67,9 @@ export function placesToChoose(counts: JobsByPlace, first: readonly string[]): P
   ];
 }
 
-/**
- * The countries to offer first and the ones of those already ticked, from where the person can work
- * already: each country, ticked, then the biggest in a region they can work in all of ("EU"), then
- * the biggest anywhere; and everywhere after them.
- */
-export function firstPlaces(
-  counts: JobsByPlace,
-  theirs: readonly string[],
-): { offered: PlaceOffered[]; ticked: string[] } {
-  const ticked = theirs.filter((id) => KNOWN.has(id));
-  const members = new Set(theirs.flatMap((id) => REGIONS[id]?.members ?? []));
-  const rest = placesToChoose(counts, ticked).filter(
-    ({ id }) => !(id in NAMED) && !ticked.includes(id),
-  );
-  const near = rest.filter(({ id }) => members.has(id));
-  const far = rest.filter(({ id }) => !members.has(id));
-  const countries = [...ticked.map((id) => offered(counts, id)), ...near, ...far];
-  return {
-    offered: [...countries.slice(0, Math.max(FIRST_OFFERED, ticked.length)), everywhereIn(counts)],
-    ticked,
-  };
-}
-
 /** The places that make a choice what it is: the ones ticked, or left out of everywhere. */
 export const theirOwn = (chosen: readonly string[]): readonly string[] =>
   chosen.includes(EVERYWHERE) ? leftOutOf(chosen) : chosen;
-
-/**
- * The places offered once some are picked from the full list: those, or the ones left out of
- * everywhere, take the place of the last of the other countries, so there are as many as before
- * unless more are picked than that.
- */
-export function withPicked(
-  counts: JobsByPlace,
-  shown: readonly PlaceOffered[],
-  picked: readonly string[],
-): PlaceOffered[] {
-  const own = theirOwn(picked);
-  const more = own.filter((id) => !shown.some((place) => place.id === id));
-  const every = shown.filter(({ id }) => id === EVERYWHERE);
-  const countries = shown.filter(({ id }) => id !== EVERYWHERE);
-  const spare = countries.filter(({ id }) => !own.includes(id));
-  const gone = spare.slice(Math.max(0, spare.length - more.length));
-  return [
-    ...countries.filter((place) => !gone.includes(place)),
-    ...more.map((id) => offered(counts, id)),
-    ...every,
-  ];
-}
 
 /** Every place with jobs there is to tick, but everywhere, which ticks them all. */
 const each = (counts: JobsByPlace): string[] => [
@@ -190,6 +142,13 @@ export function placesFound(places: readonly PlaceOffered[], typed: string): Pla
 export const samePlaces = (one: readonly string[], other: readonly string[]) =>
   one.length === other.length && one.every((place, at) => place === other[at]);
 
+/** Countries, with every one of a region as that region: "the EU and EEA". */
+const byRegion = (ids: readonly string[]): readonly string[] =>
+  Object.entries(REGIONS).reduce((all, [code, region]) => {
+    const isWhole = region?.members.every((id) => all.includes(id)) === true;
+    return isWhole ? [code, ...all.filter((id) => !region.members.includes(id))] : all;
+  }, ids);
+
 /**
  * The places chosen, in a sentence: "Sweden and Germany", or "Sweden, Germany and 2 more" where
  * there are more than `most`; "all countries" for everywhere, as these follow "in", or as it's
@@ -200,9 +159,7 @@ export function placesWords(
   most = MOST_NAMED,
   every = 'all countries',
 ): string {
-  const names = theirOwn(chosen)
-    .filter((id) => id !== NOWHERE_SAID)
-    .map(countryName);
+  const names = byRegion(theirOwn(chosen).filter((id) => id !== NOWHERE_SAID)).map(countryName);
   if (chosen.includes(EVERYWHERE)) {
     return names.length === 0 ? every : `${every} but ${namedOf(names, most)}`;
   }
