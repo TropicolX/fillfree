@@ -30,6 +30,13 @@ import { type ReadJobs, scoresBy } from './read-jobs';
 const namesOf = (kept: readonly Job[]): ReadonlySet<string> =>
   new Set(kept.flatMap(({ listed }) => listed));
 
+/** Which of the board's jobs are in the places chosen, beside the ones they've kept. */
+const thereIn = (here: BoardHere, places: readonly string[], kept: readonly Job[]) => ({
+  // With no places none of the board's is listed, so there's none to wait for.
+  isWhole: here.isWhole || places.length === 0,
+  there: jobsThere(here, places, namesOf(kept)),
+});
+
 /** Every job the board has here, and the ones they've kept. */
 interface Read {
   every: EveryJob;
@@ -100,12 +107,7 @@ export function shelfReader({
     last = here;
     const places = chosen ?? [];
     const { table, lists } = here;
-    const thereFor = (kept: readonly Job[]) => ({
-      // With no places none of the board's is listed, so there's none to wait for.
-      isWhole: here.isWhole || places.length === 0,
-      there: jobsThere(here, places, namesOf(kept)),
-    });
-    const elsewhere = keptBeside(table, found, thereFor(found)).elsewhere();
+    const elsewhere = keptBeside(table, found, thereIn(here, places, found)).elsewhere();
     const kept = elsewhere.length === 0 ? found : await joined(found, elsewhere);
     const fits =
       against &&
@@ -123,7 +125,7 @@ export function shelfReader({
         seenAt: { files, startupJobs },
       },
       over: {
-        ...{ table, lists, fits, ...thereFor(kept) },
+        ...{ table, lists, fits, ...thereIn(here, places, kept) },
         fitAt:
           against &&
           ((at) =>
@@ -135,8 +137,10 @@ export function shelfReader({
       board: {
         async newBeside(kept) {
           last = await boardHere(db, last);
-          const names = namesOf(kept);
-          return newSince(here, last, jobsThere(last, places, names), names);
+          const now = thereIn(last, places, kept);
+          // One that will be joined to a job they've kept is no more of them.
+          const joining = keptBeside(last.table, kept, now).elsewhere();
+          return newSince(here, last, now.there, namesOf([...kept, ...joining]));
         },
       },
     };

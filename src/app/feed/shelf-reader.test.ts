@@ -154,10 +154,15 @@ describe('every job there is, with the board’s on its shelves', () => {
   });
 
   it('joins one of the board’s to the same job they’ve kept from elsewhere', async () => {
-    await keepBoard(db, { SE }, { at: 7 });
     await settings.set('boardPlaces', ['SE']);
     const mine = await fromFeed({ title: 'Harbour Pilot', company: 'Northwind Freight' });
-    const here = await reader()({ since: 0 });
+    const read = reader();
+    const before = await read({ since: 0 });
+    await keepBoard(db, { SE }, { at: 7 });
+    // Which isn't one that has come to the list.
+    expect(await before.newBeside()).toBe(1);
+    expect((await jobs.get(mine.id))?.listed).toEqual(['remote-ok|8']);
+    const here = await read({ since: 0 });
     expect(await idsOf(here)).toEqual(new Set([mine.id, COOK]));
     expect((await here.jobAt(PILOT))?.job).toMatchObject({ id: mine.id, source: 'ashby' });
     expect((await jobs.get(mine.id))?.listed).toEqual(['ashby|northwind/1', 'remote-ok|8']);
