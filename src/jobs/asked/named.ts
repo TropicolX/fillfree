@@ -30,7 +30,7 @@ const isBreak = (token: string | undefined): boolean => token === BREAK || token
 const isEdge = (token: string | undefined): boolean => token === undefined || isBreak(token);
 
 /** A word that's before a place: "in Berlin". */
-export const BEFORE_ONE = /^(?:in|near|around|within|across|throughout|inside)$/i;
+export const BEFORE_ONE = /^(?:in|near|around|within|across|throughout)$/i;
 
 /** A place in a sentence. */
 export interface Place {
@@ -148,7 +148,7 @@ export function placeAt(
     const some = tokens.slice(at, at + long);
     // "Leeds &" is Leeds.
     if (some.some(isBreak) || (JOINS.test(some.at(-1) ?? '') && !isState)) continue;
-    const typed = some.join(' ');
+    const typed = some.join(' ').replace(/-based$/i, '');
     // "Global" begins many a title, and "us" can be the people asking: "jobs for us".
     if (/^global$/i.test(typed) && !isLikely && !isBeside) continue;
     if (typed === 'us' && /^(?:for|with|to|of|let)$/i.test(tokens[at - 1] ?? '')) continue;
