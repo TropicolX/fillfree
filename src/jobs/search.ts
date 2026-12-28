@@ -325,7 +325,7 @@ export function finder(search: AskedSearch, now: number, languagesOf?: Languages
  */
 export function mayFind(search: JobSearch, now: number, languagesOf?: LanguagesOf): Check {
   const whole = { role: '', company: companyAsked(search.role ?? '') };
-  const names = [...namedAfterAt(search.role), ...(whole.company === '' ? [] : [whole])];
+  const names = [...namedAfterAt(search.role), whole];
   const ways = [search, ...names.map((named) => ({ ...search, ...named }))];
   const checks = ways.map((way) => finder(way, now, languagesOf));
   return (job) => checks.some((isRight) => isRight(job));
