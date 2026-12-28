@@ -1,8 +1,9 @@
 import type { BankRepository } from '../../bank/repository';
 import type { ProfilesRepository } from '../../profiles/profiles-repository';
 import { isOnBoard } from '../../job-board/listed';
+import { languagesOf } from '../../jobs/fit/against';
 import { asksOf, type PostingAsks } from '../../jobs/fit/asks';
-import { fitter, languagesOf, STRONG_FIT, type FitPoint, type JobFit } from '../../jobs/fit/fit';
+import { fitter, STRONG_FIT, type FitPoint, type JobFit } from '../../jobs/fit/fit';
 import type { Job } from '../../jobs/job';
 import type { KeptPosting } from '../../jobs/postings';
 import { logger } from '../../lib/logger';
