@@ -1578,6 +1578,29 @@ describe('the job board on the Jobs page', () => {
     return places;
   };
 
+  it('reads the board once where it can’t be read, until something more comes to it', async () => {
+    await settings.set('boardPlaces', ['SE', 'DE']);
+    came = () => new Promise(() => undefined);
+    await kept(2000, { SE: [job('1')], DE: [job('2')] }, ['SE']);
+    await fromFeed(NOW);
+    let isBroken = true;
+    const read = beside();
+    show({
+      read: (...asked) =>
+        isBroken ? Promise.reject(new Error('The database is closed.')) : read(...asked),
+    });
+    await expect.poll(titles).toEqual(['Fleet Planner']);
+    // Once more for what's there, and no more than that however long it's left.
+    await expect.poll(() => reads).toBe(2);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(reads).toBe(2);
+    expect(titles()).toEqual(['Fleet Planner']);
+
+    isBroken = false;
+    await kept(2000, { SE: [job('1')], DE: [job('2')] });
+    await expect.poll(titles).toHaveLength(3);
+  });
+
   it('gets the words of a profile that’s changed since, and lists by fit once they’re here', async () => {
     const places = await withoutWords();
     let come: (() => void) | undefined;

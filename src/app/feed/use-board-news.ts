@@ -41,12 +41,18 @@ export function useBoardNews(
   }, [board, lacksFits, show]);
   /** What the board was as jobs without their fits were shown. */
   const without = useRef<BoardNow>(undefined);
+  /** What it was as it was last read again: where that failed, it isn't until something changes. */
+  const readAt = useRef<BoardNow>(undefined);
   useEffect(() => {
     if (board === undefined || shown === undefined || now === undefined) return;
     if (!isAll(shown.read, now)) {
       const { places, here } = shown.read;
       // A shelf that hasn't come isn't looked for until another has.
-      if (now.here !== here || !samePlaces(places, now.places ?? [])) void show();
+      const isBehind = now.here !== here || !samePlaces(places, now.places ?? []);
+      if (isBehind && readAt.current !== now) {
+        readAt.current = now;
+        void show();
+      }
       return;
     }
     const was = without.current;
