@@ -6,7 +6,7 @@ import { gunzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Changes, withChanges } from '../../src/job-board/changes';
 import { BoardFile, jobsIn } from '../../src/job-board/file';
-import type { BoardJob } from '../../src/job-board/job';
+import type { BoardJob, Region } from '../../src/job-board/job';
 import { BoardIndex } from '../../src/job-board/places';
 import { writeFiles } from './files';
 
@@ -25,6 +25,8 @@ const job = (id: string, over: Partial<BoardJob> = {}): BoardJob => ({
   ...over,
 });
 const inSweden = (id: string, title = 'Software Engineer') => job(id, { title, countries: ['SE'] });
+/** Where a job is that's open to a part of the world. */
+const openTo = (region: Region) => ({ countries: [], regions: [region], remote: true });
 /** Jobs with names as hard to shrink as real ones, so that one more is a small change to many. */
 const many = (count: number) =>
   Array.from({ length: count }, (_, at) =>
@@ -133,6 +135,57 @@ describe('the board’s files', () => {
       ['Northwind Freight AB', '8'],
       ['Northwind Freight', '10'],
     ]);
+  });
+
+  describe('have a list’s job, and its employer’s site’s of the same title,', () => {
+    const company = 'Northwind Freight';
+    /** Which are there: '7' is the site's and '8' the list's, both in Fjordvik unless it's said. */
+    function whose(listed: Partial<BoardJob>, own: Partial<BoardJob> = {}) {
+      const of = (id: string, over: Partial<BoardJob>) =>
+        job(id, { places: ['Fjordvik, NO'], countries: ['NO'], ...over });
+      const jobs = { 'jobs/7': { company, readAt: NOW, job: of('7', own) } };
+      const site = { readAt: NOW, triedAt: NOW, others: {}, refused: {}, jobs };
+      const careers = { 'careers.northwind.example': site };
+      writeFileSync(join(folder, 'careers.json'), JSON.stringify(careers));
+      const list = { readAt: NOW, jobs: [{ company, job: of('8', listed) }] };
+      writeFileSync(join(folder, 'new-grad.json'), JSON.stringify(list));
+      filesOf([]);
+      return jobsOf('everywhere').map(([, id]) => id);
+    }
+
+    it.each<[string, Partial<BoardJob>, Partial<BoardJob>?]>([
+      ['in the same town', { places: ['Fjordvik'] }],
+      ['in one of the same towns', { places: ['Nordhamn', 'Fjordvik'] }],
+      ['in a town of that name, in no country', { places: ['Fjordvik'], countries: [] }],
+      ['nowhere', { places: [], countries: [] }],
+      ['in a country with no town', { places: [] }],
+      ['in one of the site’s towns', {}, { places: ['Nordhamn', 'Fjordvik'] }],
+      ['in a town, where the site says nowhere', {}, { places: [], countries: [] }],
+      ['remote in the country', { places: ['Norway'], remote: true }],
+      ['remote in Europe', { places: ['Europe'], ...openTo('europe') }],
+      ['remote anywhere', { places: ['Anywhere'], ...openTo('anywhere') }],
+      ['remote in a country of the site’s part of the world', { remote: true }, openTo('europe')],
+    ])('as one where it’s %s', (_, listed, own) => {
+      expect(whose(listed, own)).toEqual(['7']);
+    });
+
+    it.each<[string, Partial<BoardJob>]>([
+      ['in another town', { places: ['Nordhamn, NO'] }],
+      ['in a town of that name in another country', { places: ['Fjordvik'], countries: ['DK'] }],
+      ['somewhere in the country', { places: ['Norway'] }],
+      ['remote in another', { places: ['Sweden'], countries: ['SE'], remote: true }],
+      ['remote in Africa', { places: ['Africa'], ...openTo('africa') }],
+    ])('as two where it’s %s', (_, listed) => {
+      expect(whose(listed)).toEqual(['7', '8']);
+    });
+
+    it('as two where only their towns say they’re in two countries', () => {
+      const towns = '{"readAt":0,"names":{"DE":{"kelpwick":9000},"NO":{"fjordvik":9000}}}';
+      const inTown = (town: string, remote = false) => ({ places: [town], countries: [], remote });
+      expect(whose(inTown('Fjordvik', true), inTown('Kelpwick'))).toEqual(['7']);
+      writeFileSync(join(folder, 'gazetteer.json'), towns);
+      expect(whose(inTown('Fjordvik', true), inTown('Kelpwick'))).toEqual(['7', '8']);
+    });
   });
 
   it('have the New Grad list’s jobs but those on their employers’ own boards, with its licence', () => {
