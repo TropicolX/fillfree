@@ -1,18 +1,15 @@
-import { z } from 'zod';
 import type { Region, Where } from './job';
 import { regionNamed } from './regions';
 
 /*
- * The job board's files, one for each place its jobs are in: a country by its code, a part of the
- * world by its name (`Region`), or nowhere said. A job in several is in the file of each, so
- * someone who chooses a country has all of its jobs from one file. One more has every job once, for
- * someone who'd work anywhere: the others together have a job in several places several times over.
+ * The places the job board's jobs are in, as someone chooses among them: a country by its code, a
+ * part of the world by its name (`Region`), or nowhere said. A job in several is in each.
  */
 
 /** The place of the jobs whose employer says nowhere they are. */
 export const NOWHERE_SAID = 'unsaid';
 
-/** The file with every job. */
+/** The place every job is in, for someone who'd work anywhere. */
 export const EVERYWHERE = 'everywhere';
 
 /** What a place left out of everywhere is kept as, beside it: "but:DE". */
@@ -38,7 +35,7 @@ type Named = Pick<Where, 'countries' | 'regions'>;
 export const isLeftOut = (where: Named, out: ReadonlySet<string>): boolean =>
   placesOf(where).every((place) => out.has(place));
 
-/** The places whose files a job is in, beside the one with every job. */
+/** The places a job is in, beside everywhere. */
 export function placesOf({ countries, regions }: Named): string[] {
   const places = [...countries, ...regions];
   return places.length === 0 ? [NOWHERE_SAID] : places;
@@ -94,7 +91,7 @@ export function partNamed(name: string): ReadonlySet<string> | undefined {
 }
 
 /**
- * The places whose files someone who'd work in these ones has: theirs, and each part of the world
+ * The places whose jobs are for someone who'd work in these ones: theirs, and each part of the world
  * that takes in one of their countries, whose jobs name no country and are open to it.
  */
 export function placesFor(chosen: readonly string[]): string[] {
@@ -112,22 +109,3 @@ export interface JobsByPlace {
   jobs: number;
   places: Readonly<Record<string, number>>;
 }
-
-/** What there is to fetch: the one file whose name stays the same. */
-export const BoardIndex = z.object({
-  /** When these were written, in milliseconds. */
-  at: z.number(),
-  /** How many jobs there are, one in several places counted once. */
-  jobs: z.number(),
-  places: z.record(
-    z.string(),
-    z.object({
-      /** How many jobs it has. */
-      jobs: z.number(),
-      /** The name of its file, and of the one with its changes since, where there are any. */
-      file: z.string(),
-      changes: z.string().optional(),
-    }),
-  ),
-});
-export type BoardIndex = z.infer<typeof BoardIndex>;

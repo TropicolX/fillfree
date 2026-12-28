@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Term } from '../jobs/fit/asks';
-import { asksIn, jobsIn, packed } from './file';
-import type { BoardEmployer, BoardJob, EmployerJobs } from './job';
-import { openTable, TableFile, tableOf } from './table';
+import type { Asked } from '../jobs/fit/score';
+import type { BoardJob, EmployerJobs } from './job';
+import { type FiledJob, openTable, TableFile, tableOf } from './table';
 
 const NORTHWIND = { board: 'ashby' as const, name: 'northwind', company: 'Northwind Freight' };
 const HARBOUR = {
@@ -40,11 +40,11 @@ const FULL: BoardJob = {
     languages: ['Danish', 'German'],
   },
 };
-/** Each thing a job can say, alone. */
-const EACH: Partial<BoardJob>[] = [
+/** Each thing a job can say, alone, that's read again as it was. */
+const AS_SAID: Partial<BoardJob>[] = [
   { places: ['Ystad'] },
   { places: ['Ystad, Sweden', 'Kiel'] },
-  { countries: ['NL'], remote: true },
+  { countries: ['SE'], remote: true },
   { regions: ['anywhere'] },
   ...(['remote', 'hybrid', 'onsite'] as const).map((workplace) => ({ workplace })),
   ...(['yes', 'no'] as const).map((visa) => ({ visa })),
@@ -52,16 +52,23 @@ const EACH: Partial<BoardJob>[] = [
     { pay: { currency: 'EUR', min: 30, per } },
     { pay: { currency: 'GBP', max: 900.5, per } },
   ]),
-  { postedAt: Date.parse('2027-03-01T09:59:59Z') },
-  { asks: { title: [], terms: [], languages: [] } },
-  { asks: { title: [], terms: [], years: 0, languages: ['Danish'] } },
-  ...(['associate', 'bachelor', 'master', 'doctorate'] as const).map((degree) => ({
-    asks: { title: [], terms: [term('tide', 0.75, false)], degree, languages: [] },
-  })),
 ];
+/** And the ones that aren't: a time is to the hour, and its employer's licences are said with it. */
+const READ_OTHERWISE: { said: Partial<BoardJob>; read: Partial<FiledJob> }[] = [
+  {
+    said: { postedAt: Date.parse('2027-03-01T09:59:59Z') },
+    read: { postedAt: Date.parse('2027-03-01T09:00:00Z') },
+  },
+  ...[
+    { countries: ['NL'], licensed: { NL: 'Harbour Ferries B.V.' } },
+    { countries: ['SE', 'GB'], licensed: { GB: 'Harbour Ferries UK Ltd' } },
+    { countries: ['GB', 'NL'], licensed: HARBOUR.licensed },
+  ].map((read) => ({ said: { countries: read.countries }, read })),
+];
+const EACH = [...AS_SAID.map((said) => ({ said, read: said })), ...READ_OTHERWISE];
 const HELD: EmployerJobs[] = [
   { employer: NORTHWIND, jobs: [PLAIN, FULL] },
-  { employer: HARBOUR, jobs: EACH.map((said, at) => ({ ...PLAIN, ...said, job: String(at) })) },
+  { employer: HARBOUR, jobs: EACH.map(({ said }, at) => ({ ...PLAIN, ...said, job: String(at) })) },
   { employer: { ...NORTHWIND, name: 'empty' }, jobs: [] },
   { employer: NORTHWIND, jobs: [{ ...FULL, job: 'again' }] },
 ];
@@ -73,26 +80,58 @@ const every = <T>({ length }: { length: number }, read: (at: number) => T) =>
   Array.from({ length }, (_, at) => read(at));
 
 describe('a table of the board’s jobs', () => {
-  it('gives each job back as a file of them does', () => {
+  it('gives each job back as it was, with whose it is and its place', () => {
     const table = through(HELD);
-    const file = packed(HELD);
-    expect(table).toHaveLength(file.jobs.length);
-    expect(every(table, table.jobAt)).toStrictEqual(jobsIn(file));
+    const { asks, ...said } = FULL;
+    const full = { ...said, employer: NORTHWIND, years: asks?.years, languages: asks?.languages };
+    const each = EACH.map(({ read }, at) => ({ ...PLAIN, ...read, job: String(at) }));
+    expect(every(table, table.jobAt)).toStrictEqual(
+      [
+        { ...PLAIN, employer: NORTHWIND },
+        full,
+        ...each.map((one) => ({ ...one, employer: HARBOUR })),
+        { ...full, job: 'again' },
+      ].map((one, at) => ({ ...one, at })),
+    );
   });
 
-  it('says what a job asks as a file does, with what its words earn in place of its terms', () => {
-    const table = through(HELD);
-    const asks = asksIn(packed(HELD));
-    expect(every(table, table.asksAt)).toStrictEqual(
-      every(table, (at) => {
-        const said = asks(at);
-        if (said === undefined) return undefined;
-        const { terms, title, ...rest } = said;
-        // Two words of 36 and one of 24, or one of 18; "tide" isn't asked for where others are.
-        const total = terms.length === 3 ? 96 : terms.length * 18;
-        return { title, total, ...rest };
-      }),
-    );
+  it('says what a job asks, with what its words earn in place of them', () => {
+    const asking = (asks: Partial<BoardJob['asks']>) => ({
+      ...PLAIN,
+      asks: { title: [], terms: [], languages: [], ...asks },
+    });
+    const one = [term('tide', 0.75, false)];
+    const jobs = [
+      ...[PLAIN, FULL, asking({}), asking({ years: 0, languages: ['Danish'] })],
+      ...(['associate', 'bachelor', 'master', 'doctorate'] as const).map((degree) =>
+        asking({ terms: one, degree }),
+      ),
+    ];
+    const table = through([{ employer: NORTHWIND, jobs }]);
+    // The title's words are worked out from the title.
+    const plain: Asked = { title: ['night', 'purser'], total: 0, languages: [] };
+    expect(every(table, table.asksAt)).toStrictEqual([
+      undefined,
+      // Two words of 36 and one of 24: "tide" isn't asked for, where others are.
+      {
+        title: ['fleet', 'planner'],
+        total: 96,
+        years: 5,
+        degree: 'master',
+        languages: ['Danish', 'German'],
+      },
+      plain,
+      { ...plain, years: 0, languages: ['Danish'] },
+      { ...plain, total: 18, degree: 'associate' },
+      { ...plain, total: 18, degree: 'bachelor' },
+      { ...plain, total: 18, degree: 'master' },
+      { ...plain, total: 18, degree: 'doctorate' },
+    ]);
+    // The fewest years and the languages are said with the job too, without reading all it asks.
+    expect(every(table, (at) => table.jobAt(at)?.years)).toEqual([
+      ...[undefined, 5, undefined, 0],
+      ...[undefined, undefined, undefined, undefined],
+    ]);
   });
 
   it('says what many jobs say the same once', () => {
@@ -121,6 +160,12 @@ describe('a table of the board’s jobs', () => {
     expect([-1, known.length].map(known.jobAt)).toEqual([undefined, undefined]);
   });
 
+  it('has no pay for a job paid by a span this copy doesn’t know', () => {
+    const file = tableOf([{ employer: NORTHWIND, jobs: [FULL] }]);
+    const table = openTable({ ...file, pays: [['SEK', 45_000, 0, 9]] });
+    expect(table.jobAt(0)).not.toHaveProperty('pay');
+  });
+
   it('isn’t read where its layout is another, or a column is short', () => {
     const file = tableOf(HELD);
     const isRead = (one: unknown) => TableFile.safeParse(one).success;
@@ -134,10 +179,23 @@ describe('a table of the board’s jobs', () => {
     }
   });
 
-  it('keeps an employer’s own facts', () => {
-    const employers: BoardEmployer[] = [NORTHWIND, HARBOUR];
-    expect(through(employers.map((employer) => ({ employer, jobs: [] }))).employers).toEqual(
-      employers,
-    );
+  it('isn’t read where an employer has no board, no name, or isn’t called anything', () => {
+    const file = tableOf(HELD);
+    for (const broken of [{ board: undefined }, { name: '' }, { company: undefined }]) {
+      const employers = [{ ...NORTHWIND, ...broken }, ...file.employers.slice(1)];
+      expect(TableFile.safeParse({ ...file, employers }).success).toBe(false);
+    }
+  });
+
+  it('keeps an employer’s own facts, and passes over a licence of a country it doesn’t know', () => {
+    const licensed = { ...HARBOUR.licensed, SE: 'Harbour Ferries AB' };
+    const site = { ...NORTHWIND, board: 'careers' as const, name: 'careers.northwind.example' };
+    const jobs = [{ ...PLAIN, countries: ['SE'] }];
+    const table = through([
+      { employer: { ...HARBOUR, licensed }, jobs },
+      { employer: site, jobs: [] },
+    ]);
+    expect(table.employers).toEqual([{ ...HARBOUR, licensed }, site]);
+    expect(table.jobAt(0)).not.toHaveProperty('licensed');
   });
 });

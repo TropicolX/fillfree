@@ -300,7 +300,7 @@ describe('the shelves’ files', () => {
     write(NOW + DAY, ...jobs(0, 41));
     expect(partsOf()).toEqual([['2027-03-02', 41, 0]]);
     expect(read('SE')).toHaveLength(41);
-    write(NOW + DAY, job('1', { countries: ['NO'] }));
+    write(NOW + DAY, ...jobs(0, 41, { countries: ['NO'] }));
     expect(Object.keys(index().shelves)).toEqual(['others']);
   });
 
