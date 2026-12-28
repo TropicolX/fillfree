@@ -35,7 +35,7 @@ export const isOnBoard = (job: Job): job is OnBoard => 'onBoard' in job;
  * As the feed names a job from the same employer's board, so one in both is known as one. One on
  * Startup Jobs goes by its number, as its feed and its API write its address differently.
  */
-const sourceOf = ({ board, name }: BoardEmployer, job: string) => ({
+export const sourceOf = ({ board, name }: BoardEmployer, job: string) => ({
   source: board,
   sourceId: board === 'startup-jobs' ? (startupJobsId(job) ?? job) : `${name}/${job}`,
 });
@@ -49,7 +49,8 @@ function listingOf({ board, ...employer }: BoardEmployer, job: string): string {
   return pageOf({ board, ...employer }, job);
 }
 
-const factsOf = (filed: FiledJob): Said => {
+/** What the board says of a job. */
+export const factsOf = (filed: FiledJob): Said => {
   const { countries, regions, remote, visa, relocation, years, languages, licensed } = filed;
   return {
     ...{ countries, regions, remote },
@@ -95,7 +96,7 @@ export function listedFrom(filed: FiledJob): OnBoard {
  * (`JobsRepository.join`). None where there are two it could be, as a job shown twice only repeats
  * it, and one taken for another is hidden.
  */
-function keptElsewhere(jobs: readonly OnBoard[], kept: readonly Job[]): OnBoard[] {
+export function keptElsewhere(jobs: readonly OnBoard[], kept: readonly Job[]): OnBoard[] {
   // One with no company is never known as another (`matchOf`), nor is one of the board's not kept.
   const named = kept.filter(({ match }) => match !== '');
   const byMatch = Map.groupBy(named, ({ match }) => match);
