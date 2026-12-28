@@ -93,15 +93,26 @@ describe('the pay a sentence asks for', () => {
         expect(read(`${sign}90k`), sign).toEqual([90_000, mark, `${sign}90k`]);
     }
     for (const [mark, names] of Object.entries({
-      GBP: ['pounds', 'pound', 'quid', '£'],
+      GBP: ['pounds', 'pound', 'quid', '£', 'pounds sterling', 'British pounds'],
       EUR: ['euros', 'euro', '€'],
       $: ['dollars', 'dollar'],
-      INR: ['rupees'],
-      NGN: ['naira'],
+      USD: ['US dollars', 'US dollar', 'American dollars'],
+      CAD: ['Canadian dollars'],
+      AUD: ['Australian dollars'],
+      NZD: ['New Zealand dollars'],
+      SGD: ['Singapore dollars'],
+      HKD: ['Hong Kong dollars'],
+      INR: ['rupees', 'rupee', 'Indian rupees'],
+      NGN: ['naira', 'Nigerian naira'],
       JPY: ['yen'],
-      CHF: ['francs'],
+      ILS: ['shekels', 'shekel', 'ILS'],
+      CHF: ['francs', 'franc', 'Swiss francs'],
       kr: ['kr', 'kronor', 'kroner'],
-      PLN: ['zł', 'PLN'],
+      SEK: ['Swedish kronor', 'swedish kr'],
+      NOK: ['Norwegian kroner'],
+      DKK: ['Danish kroner'],
+      PLN: ['zł', 'PLN', 'zloty', 'zlotys', 'Polish zloty'],
+      ZAR: ['rand', 'rands', 'South African rand'],
     })) {
       for (const name of names) {
         expect(read(`90,000 ${name}`), name).toEqual([90_000, mark, `90,000 ${name}`]);
@@ -132,6 +143,7 @@ describe('the pay a sentence asks for', () => {
       '£60k or more',
       '>£60k',
       'min £60k pa',
+      '£60k rate',
       'minimum £60k plus',
       'pays from £60k',
       'salaries of £60k',
@@ -144,6 +156,52 @@ describe('the pay a sentence asks for', () => {
       '£60k+ a year',
       '£60k annual salary',
       'an earning of £60k',
+      'pays me at least £60k',
+      'paid £60k',
+      'earns £60k',
+      'earn over £60k',
+      'salary range: £60k',
+      'base salary of £60k',
+      'basic pay £60k',
+      'gross income of £60k',
+      'total comp over £60k',
+      'compensation £60k',
+      'package of £60k',
+      'wages £60k',
+      'rates from £60k',
+      'salary is £60k',
+      'around £60k',
+      'about £60k',
+      'circa £60k',
+      '~£60k',
+      'higher than £60k',
+      'greater than £60k',
+      'never less than £60k',
+      '£60k or above',
+      '£60k or over',
+      '£60k or higher',
+      '£60k or up',
+      '£60k and upwards',
+      '£60k upwards',
+      '£60k min',
+      '£60k minimum',
+      '£60k or more a year',
+      '£60k plus per year',
+      '£60k base salary',
+      '£60k salary or more',
+      '£60k basic',
+      '£60k gross pay',
+      '£60k package',
+      '£60k OTE',
+      '£60k total comp',
+      '£60k compensation',
+      '£60k plus bonus',
+      '£60k + bonus',
+      '£60k+ and equity',
+      '£60k, stock, options',
+      '£60k with benefits',
+      '£60k plus commission',
+      '£60k a year plus bonuses',
       'min. £60k',
       'salary: £60k',
       'no less than £60k',
@@ -172,6 +230,11 @@ describe('the pay a sentence asks for', () => {
     ]) {
       expect(read(said), said).toEqual([60_000, 'GBP', said]);
     }
+    // The currency can be on the top alone.
+    for (const said of ['between 60 and £80k', '60-£80k', '60k to £80k', '60,000 to £80,000']) {
+      expect(read(said), said).toEqual([60_000, 'GBP', said]);
+    }
+    expect(read('60k to $80k CAD')).toEqual([60_000, 'CAD', '60k to $80k CAD']);
     // The top's "k" is the least's too only where that's the smaller number.
     for (const [said, atLeast] of [
       ['£600 to £1k a day', 156_000],
@@ -181,28 +244,67 @@ describe('the pay a sentence asks for', () => {
     ] as const) {
       expect(read(said), said).toEqual([atLeast, 'GBP', said]);
     }
-    expect(read('£50 and 10k bonus')).toBeUndefined();
+    // Nor is "and" between two of any numbers.
+    for (const said of ['level 3 and £60k', 'grad 2027 and £60k', 'between jobs, 5 and £60k']) {
+      expect(read(said), said).toEqual([60_000, 'GBP', '£60k']);
+    }
+    for (const said of ['between €60k and 80k', 'between 60 and 80k euros']) {
+      expect(read(said), said).toEqual([60_000, 'EUR', said]);
+    }
   });
 
   it('is a year’s, from any other time', () => {
     expect(read('€500 a day')).toEqual([130_000, 'EUR', '€500 a day']);
     expect(read('£600/day')).toEqual([156_000, 'GBP', '£600/day']);
     expect(read('$50 an hour')).toEqual([104_000, '$', '$50 an hour']);
-    for (const each of ['daily', 'a day', 'per day', '/day', 'DAILY']) {
+    for (const each of [
+      ...['daily', 'a day', 'per day', '/day', 'DAILY', 'each day', 'every day', '/ day', '/d'],
+      ...['or more a day', 'plus per day', 'and up a day'],
+    ]) {
       expect(read(`£600 ${each}`), each).toEqual([156_000, 'GBP', `£600 ${each}`]);
     }
-    for (const each of [' hourly', '/h', ' per hour', '/hr']) {
+    for (const each of [' hourly', '/h', ' per hour', '/hr', 'ph', ' p/h']) {
       expect(read(`$50${each}`), each).toEqual([104_000, '$', `$50${each}`]);
     }
-    for (const each of [' weekly', '/wk', '/week']) {
+    for (const each of [' weekly', '/wk', '/week', '/w', ' p.w']) {
       expect(read(`$2,000${each}`), each).toEqual([104_000, '$', `$2,000${each}`]);
     }
-    for (const each of [' monthly', '/mo', ' a month']) {
+    for (const each of [' monthly', '/mo', ' a month', '/m', ' p.m']) {
       expect(read(`£20,000${each}`), each).toEqual([240_000, 'GBP', `£20,000${each}`]);
     }
-    for (const each of [' yearly', ' annually', '/yr', ' per annum']) {
+    for (const each of [' yearly', ' annually', '/yr', ' per annum', '/y', ' a year', ' p/a']) {
       expect(read(`£9,000${each}`), each).toEqual([9_000, 'GBP', `£9,000${each}`]);
     }
+    for (const each of ['pd', 'p/d', 'p.d', 'day rate', 'PD']) {
+      expect(read(`£600 ${each}`), each).toEqual([156_000, 'GBP', `£600 ${each}`]);
+    }
+    for (const [each, atLeast] of [
+      ['ph', 1_248_000],
+      ['pw', 31_200],
+      ['pcm', 7_200],
+      ['p/m', 7_200],
+      ['pa', 600],
+      ['p.a', 600],
+    ] as const) {
+      expect(read(`£600 ${each}`), each).toEqual([atLeast, 'GBP', `£600 ${each}`]);
+    }
+    // But for a "PM", which is a manager.
+    expect(read('£60k PM')).toEqual([60_000, 'GBP', '£60k']);
+    for (const [said, atLeast] of [
+      ['day rate of £600', 156_000],
+      ['a daily rate over £600', 156_000],
+      ['with an hourly rate: £50', 104_000],
+      ['weekly wages £600', 31_200],
+      ['weekly wage of £600', 31_200],
+      ['Monthly salary of £12,000', 144_000],
+      ['annual pay £9,000', 9_000],
+      ['yearly salary £9,000', 9_000],
+      ['rate of £600', 7_200],
+    ] as const) {
+      expect(read(said), said).toEqual([atLeast, 'GBP', said]);
+    }
+    expect(read('day rate 600')).toEqual([156_000, undefined, 'day rate 600']);
+    expect(read('weekly wage 600')).toEqual([31_200, undefined, 'weekly wage 600']);
     expect(read('$50/hr')).toEqual([104_000, '$', '$50/hr']);
     expect(read('£900 per week')).toEqual([46_800, 'GBP', '£900 per week']);
     expect(read('€4000 a month')).toEqual([48_000, 'EUR', '€4000 a month']);
@@ -227,6 +329,12 @@ describe('the pay a sentence asks for', () => {
         'over',
         'above',
         'more than',
+        'paid',
+        'compensation',
+        'comp of',
+        'income',
+        'package of',
+        'wage',
         'no less than',
         'no lower than',
         'not under',
@@ -262,7 +370,9 @@ describe('the pay a sentence asks for', () => {
     for (const none of [
       ...['over 700 employees', 'at least 1,000 people', 'over 10,000 users', '5k employees'],
       ...['100k+ monthly users', '100k or more users', 'over 20,000 hours', '10k active customers'],
-      ...['$500 million', '£500m', '$900 bn'],
+      ...['$500 million', '£500m', '$900 bn', '£900 bonus', '£900 sign-on bonus'],
+      ...['£900 sign on bonus', '£900 signing bonus', '$900 ARR', '$900 mrr', '£900 revenue'],
+      ...['£900 funding', '£900 budget', '£900 equity', '£50 and 10k bonus'],
     ]) {
       expect(read(none), none).toBeUndefined();
     }
@@ -273,7 +383,7 @@ describe('the pay a sentence asks for', () => {
     ]) {
       expect(read(`over 60k ${counted}`), counted).toBeUndefined();
     }
-    for (const million of ['m', ' mn', ' million', 'bn', ' billion']) {
+    for (const million of ['m', ' m', ' mn', ' million', 'bn', ' billion']) {
       expect(read(`£900${million}`), million).toBeUndefined();
     }
     expect(read('£900 mooring')).toEqual([10_800, 'GBP', '£900']);
@@ -298,10 +408,26 @@ describe('the pay a sentence asks for', () => {
       ...['maximum £60k', 'at most £60k', 'lower than £60k', 'capped at £60k', '≤£60k', '<= £60k'],
       ...['no more than £60k', 'not over £60k', 'Not above 60k', '£60k max', '£60k Maximum'],
       ...['£60k tops', '£60k at most', '£60k or less', '£60k or under', '£60k or below'],
-      ...['£60k or lower', 'max. £60k', 'max: £60k', 'maximum salary: £60k', 'under: £60k'],
+      ...['£60k, max', 'max. £60k', 'max: £60k', 'maximum salary: £60k', 'under: £60k'],
+      ...['no higher than £60k', 'not greater than £60k', 'never over £60k', '£60k and under'],
+      ...['£60k and below', '£60k and less', '£60k or lower', 'over £60k max', 'over £60k max.'],
       ...['at the most £60k', '£60k at the most', 'not exceeding £60k', 'nothing over £60k'],
     ]) {
       expect(read(said), said).toBeUndefined();
+    }
+    expect(read('£60k max 3 days a week')).toBeUndefined();
+    expect(read('min £60k, max £80k')).toEqual([60_000, 'GBP', 'min £60k']);
+    expect(read('£60k and under £80k')).toEqual([60_000, 'GBP', '£60k']);
+    // Unless it's of the next amount.
+    for (const next of [
+      'max £80k',
+      'maximum £80k',
+      'and under £80k',
+      'or below 80k',
+      'at most £80k',
+      'max. £80k',
+    ]) {
+      expect(read(`over £60k ${next}`), next).toEqual([60_000, 'GBP', 'over £60k']);
     }
     // Only as a word: "founder" ends in one, and "topsail" starts with one.
     expect(read('founder £60k')).toEqual([60_000, 'GBP', '£60k']);
