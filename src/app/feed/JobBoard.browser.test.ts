@@ -803,6 +803,23 @@ describe('the job board on the Jobs page', () => {
     expect(asked).toEqual([`${POSTING}1`]);
   });
 
+  it('asks for an open one’s posting once, whatever else comes to the board', async () => {
+    await settings.set('boardPlaces', ['SE', 'DE']);
+    const places = { SE: [job('1')], DE: [job('4')] };
+    await kept(2000, places, ['SE']);
+    postings.set(`${POSTING}1`, POSTED);
+    show();
+    await open('Software Engineer 1');
+    await expect.element(page.getByText('We sail every night.')).toBeVisible();
+
+    const before = reads;
+    await kept(2000, places);
+    await expect.poll(() => reads).toBeGreaterThan(before);
+    await new Promise((settle) => setTimeout(settle, 200));
+    expect(asked).toEqual([`${POSTING}1`]);
+    await expect.element(page.getByText('We sail every night.')).toBeVisible();
+  });
+
   it('opens one on Himalayas with its posting from there, applied to by its link', async () => {
     await settings.set('boardPlaces', ['SE']);
     employer = { board: 'himalayas', name: 'northwind', company: 'Northwind Freight' };
