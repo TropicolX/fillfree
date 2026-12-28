@@ -10,6 +10,9 @@ import { type EveryJob, feedAlone } from './job-board';
  * the job board's in the countries they chose.
  */
 
+/** The jobs that others take the place of. */
+type Before = Pick<AskedJobs, 'read' | 'hasOrder'>;
+
 /** What the jobs are read for. */
 export interface ReadAs {
   /** When they'd last looked at the feed, before this look. */
@@ -21,7 +24,7 @@ export interface ReadAs {
    * came since the one before it, and the list goes on in the order by fit it has. Asked once these
    * are read, as others can be shown while they are.
    */
-  before?: (() => Pick<AskedJobs, 'read' | 'hasOrder'> | undefined) | undefined;
+  before?: (() => Before | undefined | Promise<Before | undefined>) | undefined;
   /** Whether the fits that aren't here have been asked for, so there's nothing more to wait for. */
   lastly?: boolean | undefined;
 }
@@ -69,7 +72,7 @@ export function jobsReader({
       return undefined;
     });
     const every = read?.every ?? feedAlone(kept);
-    const last = before?.();
+    const last = await before?.();
     return new JobsHere(
       { ...every, ...(lastly === true && { lacksFits: false }) },
       {
