@@ -735,6 +735,7 @@ describe('the places in a sentence', () => {
       ['living in Kiel or remote', 'Kiel or remote'],
       ['I’m in Leeds, UK or remote', 'Leeds, UK or remote'],
       ['I’m in Norway or remote', 'Norway or remote'],
+      ['I’m in Kiel, remote or Leeds', 'remote or Leeds'],
       ['interested in relocating and living in Leeds or Kiel', 'Leeds or Kiel'],
     ] as const) {
       expect(read(sentence), sentence).toMatchObject({ where: place, isRemote: false });
@@ -881,6 +882,42 @@ describe('“remote” in a sentence', () => {
       const names = list.replaceAll(/,? (?:(?:or|and) )?from |, /g, ' or ');
       expect(read(`remote from ${list}`)).toEqual({ where: names, isRemote: true, words: [] });
     }
+    // A town with its country is one of them.
+    for (const list of [
+      'Norway or from Leeds, UK',
+      'Leeds, UK or from Norway',
+      'Leeds or from UK',
+    ]) {
+      const where = list.replace(' or from ', ' or ');
+      expect(read(`remote from ${list}`)).toEqual({ where, isRemote: true, words: [] });
+    }
+    // Where they are, said elsewhere, is where they'd work from, and the list is where they look.
+    for (const list of ['Germany or UK', 'Germany or from UK', 'Germany, from Leeds, UK']) {
+      const where = list.replace(/,? (?:or )?(?:from )?(?=UK|Leeds)/, ' or ');
+      for (const said of [
+        `I’m in Norway, remote from ${list}`,
+        `remote from ${list}, I’m in Norway`,
+      ]) {
+        expect(read(said), said).toMatchObject({ where, isRemote: true, from: 'NO' });
+      }
+    }
+    expect(read('I’m in Norway or the UK, remote')).toMatchObject({
+      where: 'Norway or UK',
+      isRemote: true,
+    });
+    expect(read('remote, resident of US or EU')).toEqual({ isRemote: true, from: 'US', words: [] });
+    // A place said apart from it makes no list of it.
+    for (const said of [
+      'remote jobs in Kiel for a purser from Norway',
+      'remote from Norway for a ship in Kiel',
+    ]) {
+      expect(read(said), said).toMatchObject({ where: 'Kiel', isRemote: true, from: 'NO' });
+    }
+    expect(read('purser from Norway, remote')).toEqual({
+      isRemote: true,
+      from: 'NO',
+      words: ['purser'],
+    });
     expect(read('remote from the Nordics')).toMatchObject({ where: 'Nordics', isRemote: true });
     expect(read('remote from Texas')).toMatchObject({ where: 'Texas', isRemote: true });
     // By its whole name, "and" and all.

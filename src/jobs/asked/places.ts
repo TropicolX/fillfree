@@ -155,14 +155,21 @@ function asked(found: readonly Joined[], towns: Towns): Omit<Placed, 'words'> {
   // "Remote from Sweden", but "remote from Sweden, Norway or Denmark" is in any of them.
   const countryOf = ({ name, kind }: Place) =>
     kind === 'region' ? undefined : placeNamed(name)?.countries[0];
-  const homes = found.filter((place, at) => {
-    const [before, next] = [found[at - 1], found[at + 1]];
-    const isIn = before !== undefined && !place.isAfterOr && isWithin(before, place, towns);
-    const isLast = place.isBeside && before?.kind !== 'remote' && !isIn;
-    const isListed = next?.isBeside === true && next.kind !== 'remote' && !next.isPapers;
-    const isInList = isLast || isListed;
-    return place.isFrom && !(isInList && !place.isHere) && countryOf(place) !== undefined;
-  });
+  /** Whether the place is what the one before it is in: the "UK" of "Leeds, UK". */
+  const isInOneBefore = (at: number) => {
+    const [before, place] = [found[at - 1], found[at]];
+    return before && place && !place.isAfterOr && isWithin(before, place, towns);
+  };
+  /** Whether it's one of several, each with what it's in: "from Norway or from Leeds, UK". */
+  const isInList = (at: number) => {
+    const start = isInOneBefore(at) ? at - 1 : at;
+    const next = found[isInOneBefore(start + 1) ? start + 2 : start + 1];
+    const isLast = found[start]?.isBeside === true && found[start - 1]?.kind !== 'remote';
+    return isLast || (next?.isBeside === true && next.kind !== 'remote' && !next.isPapers);
+  };
+  /** Whether a "from" says where they are, or would work from, and not where the jobs are. */
+  const isHome = (place: Joined, at: number) => place.isFrom && (place.isHere || !isInList(at));
+  const homes = found.filter((place, at) => isHome(place, at) && countryOf(place) !== undefined);
   // A UK citizen living in Norway works from Norway.
   const home = homes.find(({ isPapers }) => !isPapers) ?? homes[0];
   const from = home && countryOf(home);
@@ -174,9 +181,9 @@ function asked(found: readonly Joined[], towns: Towns): Omit<Placed, 'words'> {
     isRemote && !isRemoteAPlace && from !== undefined && !(isBesidesPapers && home?.isPapers);
   const where = whereOf(
     found.filter(
-      (place) =>
+      (place, at) =>
         (place.kind !== 'remote' || isRemoteAPlace) &&
-        !(isFromOne && place.isFrom) &&
+        !(isFromOne && isHome(place, at)) &&
         !(isElsewhere && place.isHere) &&
         !(isBesidesPapers && place.isPapers),
     ),
