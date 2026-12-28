@@ -1,0 +1,230 @@
+// Reads employers' own careers sites (`careers-site.ts`) for the software jobs on them.
+//
+// Run: pnpm jobs:careers <folder>
+// The folder holds `sites.json`, which `pnpm jobs:sites` makes. What the sites have is written to
+// `careers.json` beside it, and read back the next time, so only what's new is asked for. It asks for
+// an hour at most: the sites it doesn't come to wait for the next run.
+import { existsSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { isForOthers } from './agency';
+import { boardAsker, OUT_OF_TIME, type Ask } from './ask';
+import { NOBODY_NAMED, readSite, type Site, type Unread } from './careers-site';
+import { writeWhole } from './known';
+import { rulesIn, type Rules } from './robots';
+import { bare, isOneEmployers, readSites } from './sites';
+
+const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
+
+/** How long a run goes on asking. */
+const LONGEST = HOUR;
+/** How many sites are read at once. Each is asked for one page at a time. */
+const AT_ONCE = 96;
+/** How many are read before what's been found is written, in case the run is cut short. */
+const WRITTEN_EVERY = 500;
+
+/** How long a site is left before it's read again: with software jobs, and with none. */
+const LEFT_FOR = 10 * HOUR;
+const QUIET_FOR = 6 * DAY;
+/** And one whose jobs are other companies': it may have changed, but hardly ever does. */
+const OTHERS_FOR = 90 * DAY;
+
+/**
+ * Sites whose terms of use, read in December 2026, keep programs out of them or their jobs from being
+ * listed elsewhere, by their domains.
+ */
+const LEFT_OUT = [
+  'amazon.jobs',
+  'apple.com',
+  'bcg.com',
+  'careers.microsoft.com',
+  'citi.com',
+  'ford.com',
+  'fortive.com',
+  'hp.com',
+  'indeed.com',
+  'insight.com',
+  'lockheedmartinjobs.com',
+  'metacareers.com',
+  'morganstanley.com',
+  'nvidia.com',
+  'starbucks.com',
+];
+const isLeftOut = (host: string) =>
+  LEFT_OUT.some((domain) => host === domain || host.endsWith(`.${domain}`));
+
+/** What's kept of a site, with whose jobs it has, where that's been looked at. */
+interface Known extends Site {
+  whose?: 'its own' | 'others';
+}
+const NEW: Known = { readAt: 0, triedAt: 0, jobs: {}, others: {}, refused: {} };
+
+const at = (folder: string) => join(folder, 'careers.json');
+/** What a folder has of its sites, by their hosts. Written by this alone. */
+const readKnown = (folder: string): Map<string, Known> =>
+  new Map(
+    existsSync(at(folder))
+      ? Object.entries(JSON.parse(readFileSync(at(folder), 'utf8')) as Record<string, Known>)
+      : [],
+  );
+
+const jobsOf = (site: Known | undefined) => Object.values(site?.jobs ?? {});
+
+/** The sites to read now: those with software jobs, then the rest, each from the longest untried. */
+function dueNow(hosts: readonly string[], known: ReadonlyMap<string, Known>, now: number) {
+  const hasJobs = (host: string) => jobsOf(known.get(host)).length > 0;
+  /** Its jobs may be in the lists there was no time for. */
+  const hasLists = (host: string) => known.get(host)?.lists !== undefined;
+  const triedAt = (host: string) => known.get(host)?.triedAt ?? 0;
+  const leftFor = (host: string) => {
+    if (known.get(host)?.whose === 'others') return OTHERS_FOR;
+    return hasJobs(host) || hasLists(host) ? LEFT_FOR : QUIET_FOR;
+  };
+  return hosts
+    .filter((host) => known.get(host)?.more === true || now - triedAt(host) >= leftFor(host))
+    .sort((a, b) => Number(hasJobs(b)) - Number(hasJobs(a)) || triedAt(a) - triedAt(b));
+}
+
+/** The domain a host is on: "careers.northwind.co.uk" is on "northwind.co.uk". */
+function domainOf(host: string): string {
+  const names = host.split('.');
+  const [second = '', first = ''] = names.slice(-2);
+  return names.slice(first.length === 2 && second.length <= 3 ? -3 : -2).join('.');
+}
+
+/** Whether a site's jobs are on Eightfold's system, whose guard goes by all of its sites at once. */
+const isGuarded = ({ sitemaps }: Rules) =>
+  sitemaps.some((file) => /\/careers\/sitemap\w*\.xml\?domain=/.test(file));
+/** How long to leave between two requests to any of those: it refuses more than two a second. */
+const GUARDED_GAP = 3000;
+
+/** Whether the jobs on a site are other companies', by what they say themselves. */
+function areOthers(site: Site): boolean {
+  const jobs = jobsOf(site);
+  const companies = new Map<string, number>();
+  for (const { company } of jobs) {
+    const name = company.toLowerCase();
+    companies.set(name, (companies.get(name) ?? 0) + 1);
+  }
+  const forClients = jobs.filter(({ forClient }) => forClient === true).length;
+  return (
+    (forClients > 0 && forClients >= jobs.length / 2) ||
+    !isOneEmployers({ jobs: jobs.length, companies })
+  );
+}
+
+/** What a site has now, if its jobs are its own: its front page is looked at first, but only once. */
+async function readOwn(
+  site: string,
+  rules: Rules,
+  last: Known,
+  ask: Ask,
+  now: number,
+): Promise<Known | Unread> {
+  const others: Known = { ...NEW, readAt: now, triedAt: now, whose: 'others' };
+  let isLookedAt = last.whose === 'its own';
+  if (!isLookedAt && rules.mayAsk(`${site}/`)) {
+    const front = await ask(`${site}/`, 'page', { gap: rules.gap });
+    if (front.kind === 'failed' && front.why === OUT_OF_TIME) return front;
+    if (front.kind === 'answered' && isForOthers(String(front.data))) return others;
+    isLookedAt = front.kind !== 'failed';
+  }
+  const came = await readSite(site, rules, last, ask, now);
+  if ('why' in came) return came.why === NOBODY_NAMED ? others : came;
+  return areOthers(came) ? others : { ...came, ...(isLookedAt && { whose: 'its own' }) };
+}
+
+/** Reads the careers sites of a folder that are due, and says how it went. */
+export async function readCareers(folder: string, ask: Ask, now = Date.now()): Promise<string> {
+  const sites = readSites(folder).hosts.filter((host) => !isLeftOut(host));
+  const listed = new Set(sites);
+  const known = new Map([...readKnown(folder)].filter(([host]) => listed.has(host)));
+  const due = dueNow(sites, known, now);
+  const reasons = new Map<string, string[]>();
+  let done = 0;
+
+  const save = () => {
+    writeWhole(at(folder), Object.fromEntries(known));
+  };
+  const keep = (host: string, came: Known | Unread) => {
+    if ('why' in came) {
+      reasons.set(came.why, [...(reasons.get(came.why) ?? []), host]);
+      const { lists = [], ...last } = known.get(host) ?? NEW;
+      const left = came.lists ?? lists;
+      // One the run had no time for is as due as it was.
+      const triedAt = came.why === OUT_OF_TIME ? last.triedAt : now;
+      known.set(host, { ...last, triedAt, ...(left.length > 0 && { lists: left }) });
+    } else {
+      known.set(host, came);
+    }
+    done += 1;
+    if (done % WRITTEN_EVERY === 0) save();
+  };
+
+  /** What goes wrong with one site is told as its own reason, and the others are still read. */
+  const orSay = (host: string) => (error: unknown) => {
+    keep(host, { why: String(error) });
+  };
+  /** The sites that share a guard, one after another, while the others go on. */
+  let guarded = Promise.resolve();
+  const look = async (host: string) => {
+    const answer = await ask(`https://${host}/robots.txt`, 'file');
+    if (answer.kind === 'failed') {
+      keep(host, answer);
+      return;
+    }
+    // Some answer at "www." alone; one that leads to another site has moved there.
+    const from = answer.kind === 'answered' ? answer.from : undefined;
+    const site = new URL(from ?? `https://${host}`);
+    if (bare(site.host) !== bare(host) || site.protocol !== 'https:') {
+      keep(host, { why: 'it leads to another site' });
+      return;
+    }
+    const rules = rulesIn(answer.kind === 'answered' ? String(answer.data) : '', site.origin);
+    const last = known.get(host) ?? NEW;
+    if (!isGuarded(rules)) {
+      keep(host, await readOwn(site.origin, rules, last, ask, now));
+      return;
+    }
+    const slow = { ...rules, gap: Math.max(rules.gap ?? 0, GUARDED_GAP) };
+    guarded = guarded
+      .then(async () => {
+        keep(host, await readOwn(site.origin, slow, last, ask, now));
+      })
+      .catch(orSay(host));
+  };
+  // Those on one domain are likely on one system, so they're read one after another.
+  const waiting = [...Map.groupBy(due, domainOf).values()];
+  const work = async () => {
+    for (let theirs = waiting.shift(); theirs !== undefined; theirs = waiting.shift()) {
+      for (const host of theirs) await look(host).catch(orSay(host));
+    }
+  };
+  await Promise.all(Array.from({ length: AT_ONCE }, work));
+  await guarded;
+  save();
+
+  const all = [...known.values()];
+  const withJobs = all.map(jobsOf).filter(({ length }) => length > 0);
+  const unread = [...reasons].sort(([, a], [, b]) => b.length - a.length);
+  const read = due.length - unread.reduce((sum, [, hosts]) => sum + hosts.length, 0);
+  return [
+    `${String(withJobs.flat().length)} software jobs on ${String(withJobs.length)} careers sites of ` +
+      `${String(sites.length)}, ${String(read)} of the ${String(due.length)} due read`,
+    `  ${String(all.filter(({ whose }) => whose === 'others').length)} with other companies’ jobs`,
+    ...unread.map(
+      ([why, hosts]) =>
+        `  ${why}: ${String(hosts.length)}, such as ${hosts.slice(0, 3).join(', ')}`,
+    ),
+  ].join('\n');
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const [folder] = process.argv.slice(2);
+  if (folder === undefined) {
+    console.error('Which folder? It holds sites.json, and gets careers.json.');
+    process.exit(2);
+  }
+  console.log(await readCareers(folder, boardAsker(fetch, undefined, Date.now() + LONGEST)));
+}

@@ -55,7 +55,7 @@ const inAll = (companies: Iterable<readonly [company: string, many: number]>): n
  * employer's, that takes it as plain. A job is only kept where its page says who's hiring, so a board
  * like that gives none.
  */
-function isOneEmployers({ jobs, companies }: Seen): boolean {
+export function isOneEmployers({ jobs, companies }: Pick<Seen, 'jobs' | 'companies'>): boolean {
   const agencies = inAll([...companies].filter(([company]) => isAgencyName(company)));
   if (agencies > 0 && agencies >= inAll(companies) / 2) return false;
   const names = [...Map.groupBy(companies, ([company]) => goesBy(company)).values()].map(inAll);

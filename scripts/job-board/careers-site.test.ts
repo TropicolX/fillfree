@@ -184,7 +184,10 @@ describe('an employer’s careers site', () => {
 
   it('is only what’s on it: a page of another site is another’s', async () => {
     const elsewhere = 'https://jobs.elsewhere.example/1-software-engineer';
-    expect((await read({ [MAP]: pages(elsewhere) })).came).toEqual({ why: 'no list of its pages' });
+    expect((await read({ [MAP]: pages(elsewhere) })).came).toEqual({
+      why: 'no list of its pages',
+      lists: [],
+    });
   });
 
   it('is asked for sixteen lists at most, and not taken to be whole by them', async () => {
@@ -330,7 +333,7 @@ describe('a careers site with more lists than there’s time for', () => {
     const web = all(some(2), () => failed());
     const { came } = await read(web, { robots: `${robots}\nCrawl-delay: 600` });
     expect(came).toEqual({ why: 'HTTP 503', lists: some(2).slice(1) });
-    expect((await read({ [MAP]: failed() })).came).toStrictEqual({ why: 'HTTP 503' });
+    expect((await read({ [MAP]: failed() })).came).toStrictEqual({ why: 'HTTP 503', lists: [] });
     const late = () => Promise.resolve(failed(OUT_OF_TIME));
     const site = readSite(SITE, rulesIn('', SITE), NEW, late, NOW);
     expect(await site).toStrictEqual({ why: OUT_OF_TIME });
@@ -807,7 +810,7 @@ describe('a careers site read again', () => {
     };
     expect((await read(web, { now: NOW + DAY, last })).jobs).toHaveLength(2);
     const none = await read({ [MAP]: failed() }, { now: NOW + DAY, last });
-    expect(none.came).toEqual({ why: 'HTTP 503' });
+    expect(none.came).toEqual({ why: 'HTTP 503', lists: [] });
   });
 
   it('drops a job once its page says it’s closed', async () => {
