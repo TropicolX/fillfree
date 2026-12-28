@@ -1425,7 +1425,7 @@ describe('the job board on the Jobs page', () => {
     reads = 0;
     came = () => new Promise(() => undefined);
     await settings.set('boardPlaces', ['NO']);
-    await expect.element(page.getByText('Getting the jobs in Norway…')).toBeVisible();
+    await expect.element(page.getByText('Getting the 1 job in Norway…')).toBeVisible();
     await expect.element(page.getByText(/match this search|right now/)).not.toBeInTheDocument();
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(reads).toBe(1);
@@ -1696,7 +1696,7 @@ describe('the job board on the Jobs page', () => {
 
 describe('the countries their jobs are in, on the Jobs page', () => {
   const getting = (where: string) =>
-    page.getByText(`Getting the jobs in ${where}…`, { exact: true });
+    page.getByText(new RegExp(`^Getting the (\\d+ )?jobs? in ${where}…$`));
   /** How many rows hold the list's place. */
   const held = () => document.querySelectorAll('[class*="skeletonRow"]').length;
 
@@ -1842,11 +1842,11 @@ describe('the countries their jobs are in, on the Jobs page', () => {
       return true;
     };
     await page.getByRole('button', { name: 'Try again' }).click();
-    await expect.element(page.getByText('Getting the jobs in Germany…')).toBeVisible();
+    await expect.element(page.getByText('Getting the 1 job in Germany…')).toBeVisible();
     await expect.poll(() => arrive).toBeDefined();
     arrive?.();
     await expect.poll(titles).toEqual(['Software Engineer 1', 'Software Engineer 2']);
-    await expect.element(page.getByText('Getting the jobs in Germany…')).not.toBeInTheDocument();
+    await expect.element(page.getByText('Getting the 1 job in Germany…')).not.toBeInTheDocument();
     await expect.element(page.getByRole('button', { name: 'Sweden and Germany' })).toBeVisible();
   });
 
@@ -2040,7 +2040,7 @@ describe('the countries their jobs are in, on the Jobs page', () => {
       await expect.poll(titles).toEqual(['Software Engineer 1']);
       for (const said of ['Lyon or Germany', 'everywhere or Germany', 'remote or Germany']) {
         await where().fill(said);
-        await expect.element(page.getByText('Getting the jobs in all countries…')).toBeVisible();
+        await expect.element(page.getByText('Getting the 9 jobs in all countries…')).toBeVisible();
         await where().fill('Germany');
         await expect.poll(titles).toEqual(['Software Engineer 2', 'Software Engineer 3']);
         await expect.element(page.getByText(/^Getting/)).not.toBeInTheDocument();
@@ -2059,7 +2059,8 @@ describe('the countries their jobs are in, on the Jobs page', () => {
       };
       show();
       await expect.poll(titles).toEqual(['Software Engineer 1']);
-      const getting = (of: string) => page.getByText(`Getting the jobs in ${of}…`);
+      const getting = (of: string) =>
+        page.getByText(new RegExp(`^Getting the \\d+ jobs? in ${of}…$`));
       await expect.poll(() => arrive).toBeDefined();
       await expect.element(page.getByText(/^Getting/)).not.toBeInTheDocument();
 
@@ -2139,7 +2140,7 @@ describe('the countries their jobs are in, on the Jobs page', () => {
       return true;
     };
     show();
-    await expect.element(page.getByText('Getting the jobs in Sweden…')).toBeVisible();
+    await expect.element(page.getByText(/^Getting the (\d+ )?jobs? in Sweden…$/)).toBeVisible();
     await expect.poll(() => arrive).toBeDefined();
     arrive?.();
     await expect.poll(titles).toEqual(['Software Engineer 1']);

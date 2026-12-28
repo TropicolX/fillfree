@@ -97,13 +97,13 @@ test('the first visit to the Jobs page lists the jobs where they can work', asyn
   expect(new Set(asked)).toEqual(new Set(['index.json']));
 
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs`);
-  await expect(page.getByText('Getting the jobs in Sweden…')).toBeVisible();
+  await expect(page.getByText('Getting the 260 jobs in Sweden…')).toBeVisible();
   await expect(page.getByText('no jobs yet.')).toHaveCount(0);
   expect(await violations(page)).toEqual([]);
   up = true;
   await expect(page.getByText('30 jobs', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sweden', exact: true })).toBeVisible();
-  await expect(page.getByText(/^Getting the jobs/)).toHaveCount(0);
+  await expect(page.getByText(/^Getting the/)).toHaveCount(0);
 });
 
 test('the countries are named over the jobs, and changed there', async ({
