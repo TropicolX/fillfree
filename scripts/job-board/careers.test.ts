@@ -260,6 +260,28 @@ describe('a site whose jobs are other companies’', () => {
     expect(all.asked.map(({ address }) => address)).not.toContain(`https://${BUSY}/`);
   });
 
+  it('isn’t told by a few of its jobs, where it began to refuse before the rest', async () => {
+    const [first, ...rest] = inPlaces(forClient, ...Array.from({ length: 20 }, () => forItself));
+    const some = await read(hiring(BUSY, first ?? LATE, ...rest.map(() => REFUSED)), [BUSY]);
+    expect(some.kept[BUSY]).toMatchObject({ whose: 'its own' });
+    expect(jobsOn(some.kept[BUSY])).toBe(1);
+    const all = await read(hiring(BUSY, first ?? LATE, ...rest), [BUSY], NOW + DAY);
+    expect(jobsOn(all.kept[BUSY])).toBe(21);
+  });
+
+  it('is told by a few once it has been asked for the rest, though they were refused', async () => {
+    const jobs = inPlaces(
+      forClient,
+      () => REFUSED,
+      () => REFUSED,
+      () => REFUSED,
+    );
+    expect((await read(hiring(BUSY, ...jobs), [BUSY])).kept[BUSY]).toMatchObject({
+      whose: 'others',
+      jobs: {},
+    });
+  });
+
   it('is told by ten of its jobs, though there was no time for the rest', async () => {
     const jobs = inPlaces(...Array.from({ length: 10 }, () => forClient));
     const { kept } = await read(hiring(BUSY, ...jobs, LATE), [BUSY]);
