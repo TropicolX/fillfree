@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BoardJob } from '../../src/job-board/job';
 import { packFile, type ShelfIndex, tableFile } from '../../src/job-board/shelf-index';
-import { checkShelves, indexIn } from './check';
+import { checkShelves, indexIn, MOST_FILES } from './check';
 import { writeFiles } from './files';
 import { writeHeld } from './known';
 
@@ -47,11 +47,24 @@ const say = (change: (index: ShelfIndex) => void) => {
 describe('checking the board’s files before they’re put up', () => {
   it('reads each shelf’s tables, without the jobs gone since, and its packs of words', () => {
     filesOf(many(300));
-    expect(checkShelves(folder)).toBe('300 jobs on 1 shelves, and 4 packs of words, each read');
+    const said = '300 jobs on 1 shelves, and 2 packs of words, each read, in 7 files';
+    expect(checkShelves(folder)).toBe(said);
     filesOf(many(300, 2));
     expect(indexIn(folder).shelves['SE']?.parts).toHaveLength(2);
     expect(indexIn(folder).shelves['SE']?.gone).toBeDefined();
-    expect(checkShelves(folder)).toBe('300 jobs on 1 shelves, and 5 packs of words, each read');
+    const now = '300 jobs on 1 shelves, and 3 packs of words, each read, in 10 files';
+    expect(checkShelves(folder)).toBe(now);
+  });
+
+  it('refuses more files than can be put up, with the last run’s among them', () => {
+    filesOf(many(300));
+    expect(() => checkShelves(folder, 6)).toThrow('There are 7 files, of at most 6');
+    expect(checkShelves(folder, 7)).toContain('7 files');
+    // Written whole again, with the two packs and the table of before still there.
+    filesOf(many(300, 200));
+    expect(indexIn(folder).shelves['SE']?.parts).toHaveLength(1);
+    expect(() => checkShelves(folder, 9)).toThrow('There are 10 files, of at most 9');
+    expect(MOST_FILES).toBe(20_000);
   });
 
   it('refuses a table, a list of the jobs gone or a pack that isn’t there or can’t be read', () => {
@@ -59,7 +72,7 @@ describe('checking the board’s files before they’re put up', () => {
     filesOf(many(300, 2));
     const { parts = [], gone = '' } = indexIn(folder).shelves['SE'] ?? {};
     const [big = '', small = ''] = parts.map(({ name }) => name);
-    for (const name of [tableFile(big), tableFile(small), gone, packFile(big, 3)]) {
+    for (const name of [tableFile(big), tableFile(small), gone, packFile(big, 1)]) {
       const whole = readFileSync(at(name));
       writeFileSync(at(name), whole.subarray(0, whole.length / 2));
       expect(() => checkShelves(folder), name).toThrow();

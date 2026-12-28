@@ -304,15 +304,15 @@ describe('the shelves’ files', () => {
     expect(Object.keys(index().shelves)).toEqual(['others']);
   });
 
-  it('have about eighty jobs to a pack, in a power of two of them from one to 1,024', () => {
+  it('have about 160 jobs to a pack, in a power of two of them from one to 1,024', () => {
     const packs = (count: number) => {
       const held: EmployerJobs[] = [{ employer: NORTHWIND, jobs: jobs(0, count) }];
       rmSync(at(), { recursive: true, force: true });
       writeShelves(folder, held, NOW);
       return shelf().parts[0]?.packs;
     };
-    expect([1, 39, 160, 800].map(packs)).toEqual([1, 1, 2, 8]);
-    expect([700, 1_000, 60_000, 1_000_000].map(packsFor)).toEqual([8, 16, 1024, 1024]);
+    expect([1, 79, 320, 1_600].map(packs)).toEqual([1, 1, 2, 8]);
+    expect([1_400, 2_000, 120_000, 2_000_000].map(packsFor)).toEqual([8, 16, 1024, 1024]);
   });
 
   it('say no more of the words someone asks for than the biggest shelf’s packs do', () => {
@@ -341,7 +341,7 @@ describe('the shelves’ files', () => {
     );
     write(NOW + DAY, ...jobs(0, 241));
     expect(partsOf()).toEqual([['2027-03-02', 241, 0]]);
-    expect(shelf().parts[0]?.packs).toBe(4);
+    expect(shelf().parts[0]?.packs).toBe(2);
     // And then goes on from it.
     write(NOW + 2 * DAY, ...jobs(0, 242));
     expect(partsOf()).toEqual([

@@ -3,8 +3,9 @@
 // Run: pnpm jobs:check <folder>
 // A shelf whose tables can't be read, or that has another number of jobs than the index says, is an
 // error: whoever chose a country on it would have no jobs from there until the next files. So is a
-// place's count of the jobs on them, or a pack of words that can't be read.
-import { readFileSync } from 'node:fs';
+// place's count of the jobs on them, or a pack of words that can't be read. And more files than can
+// be put up are one before they're sent, and not part of the way through.
+import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
@@ -21,6 +22,9 @@ import {
 import { type FiledJob, readTable, TableFile } from '../../src/job-board/table';
 import { joined } from '../../src/job-board/table-join';
 import { addEarned } from '../../src/job-board/word-index';
+
+/** The most files a Cloudflare Worker can have on its free plan, and so the most to put up. */
+export const MOST_FILES = 20_000;
 
 const bytesOf = (folder: string, name: string) =>
   readFileSync(join(folder, 'files', SHELF_FILES, name));
@@ -42,8 +46,13 @@ export function jobsOn(folder: string, { parts, gone }: Shelf): FiledJob[] {
   return Array.from({ length }, (_, at) => jobAt(at) ?? []).flat();
 }
 
-/** Reads every shelf's tables and packs of words, and says what there is. */
-export function checkShelves(folder: string): string {
+/** Reads every shelf's tables and packs of words, and says what there is, of at `most` so many files. */
+export function checkShelves(folder: string, most = MOST_FILES): string {
+  // The last run's are among them, as someone may still be about to ask for those.
+  const files = readdirSync(join(folder, 'files'), { recursive: true, withFileTypes: true }).filter(
+    (one) => one.isFile(),
+  ).length;
+  if (files > most) throw new Error(`There are ${String(files)} files, of at most ${String(most)}`);
   const index = indexIn(folder);
   let packs = 0;
   let jobs = 0;
@@ -75,7 +84,8 @@ export function checkShelves(folder: string): string {
     }
   }
   const count = Object.keys(index.shelves).length;
-  return `${String(jobs)} jobs on ${String(count)} shelves, and ${String(packs)} packs of words, each read`;
+  const there = `${String(jobs)} jobs on ${String(count)} shelves, and ${String(packs)} packs of words`;
+  return `${there}, each read, in ${String(files)} files`;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
