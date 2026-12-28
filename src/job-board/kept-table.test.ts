@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { titleWords } from '../jobs/fit/asks';
 import type { BoardJob, EmployerJobs } from './job';
-import { FORM, KeptTable, keptTable, readKept } from './kept-table';
-import { tableOf } from './table';
+import { FORM, keptAgain, KeptTable, keptTable, readKept } from './kept-table';
+import { readTable, tableOf } from './table';
 import { withTitles } from './table-fit';
+import { joined } from './table-join';
 
 const NORTHWIND = { board: 'ashby' as const, name: 'northwind', company: 'Northwind Freight' };
 const jobOf = (title: string, over: Partial<BoardJob> = {}): BoardJob => ({
@@ -42,8 +43,8 @@ describe('a table as it’s kept in the browser', () => {
     expect(plainOf(readKept(kept))).toEqual(plainOf(withTitles(table)));
     expect(readKept(kept).titles.words).toEqual(['harbour', 'pilot', 'night', 'cook']);
     expect(KeptTable.parse(kept)).toEqual(kept);
-    // Again, from what was read, as when it's kept in another form.
-    expect(keptTable(readKept(kept).table)).toEqual(kept);
+    const spoilt = keptTable({ ...table, jobs: { ...table.jobs, title: ['Diver', 'Cook', ''] } });
+    expect(keptAgain({ ...kept, titles: spoilt.titles })).toEqual(kept);
   });
 
   it('has each column in the fewest bytes that its highest number takes', () => {
@@ -63,6 +64,22 @@ describe('a table as it’s kept in the browser', () => {
     expect(readKept(keptTable(table)).table.jobs.title).toEqual(['Night Purser', '', 'Løper 🚢']);
   });
 
+  it('has nothing for an employer on a board this copy doesn’t know, and keeps it for one that does', () => {
+    const newer = { ...NORTHWIND, board: 'newest', deck: 4 };
+    const kept = keptTable({ ...tableOf(HELD), employers: [newer] });
+    for (const one of [kept, keptAgain(kept)]) {
+      const { table } = readKept(one);
+      expect(table.employers).toStrictEqual([undefined]);
+      expect(readTable(joined([{ table, gone: [] }]).table).jobAt(0)).toBeUndefined();
+      expect(JSON.parse(new TextDecoder().decode(one.lists))).toMatchObject({ employers: [newer] });
+    }
+  });
+
+  it('is only made of a table’s file', () => {
+    expect(() => keptTable({ ...tableOf(HELD), version: 1 })).toThrow();
+    expect(() => keptTable(undefined)).toThrow();
+  });
+
   it('can have no jobs', () => {
     const { table, titles } = readKept(keptTable(tableOf([])));
     expect(table.jobs.job).toEqual([]);
@@ -75,6 +92,7 @@ describe('a table as it’s kept in the browser', () => {
     const [one, short] = [keptTable(tableOf(heldOf(jobOf('Diver')))), 'is short'];
     expect(() => readKept({ ...kept, title: one.title })).toThrow(short);
     expect(() => readKept({ ...kept, job: one.job })).toThrow(short);
+    expect(() => keptAgain({ ...kept, job: one.job })).toThrow(short);
     expect(() => readKept({ ...kept, numbers: { ...kept.numbers, pay: one.numbers.pay } })).toThrow(
       short,
     );

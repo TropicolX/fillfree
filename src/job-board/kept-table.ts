@@ -1,6 +1,7 @@
 import { z } from 'zod';
-import { NumberColumn, type TableFile } from './table';
-import { type TitledTable, withTitles } from './table-fit';
+import { manyTitles } from '../jobs/fit/titles';
+import { FiledEmployers, NumberColumn, TableFile } from './table';
+import type { TitledTable } from './table-fit';
 
 /*
  * A table as it's kept in the browser (DESIGN 7, "Every job there is"). A file is unzipped, checked
@@ -49,10 +50,17 @@ function packed(numbers: ArrayLike<number>): Packed {
   return most < 2 ** 16 ? new Uint16Array(all) : all;
 }
 
-/** A table in the form it's kept in. */
-export function keptTable(table: TitledTable['table']): KeptTable {
-  const { employers, places, wheres, times, pays, languages, jobs } = table;
-  const { titles } = withTitles(table);
+const wordsIn = (titles: readonly string[]): KeptTable['titles'] => {
+  const { words, counts, places } = manyTitles(titles);
+  return { words: inOne(words), counts: packed(counts), places: packed(places) };
+};
+
+/** A table's file in the form it's kept in. One that isn't a table's is an error. */
+export function keptTable(file: unknown): KeptTable {
+  const { places, wheres, times, pays, languages, jobs } = TableFile.parse(file);
+  // As the file has them: one on a board this copy doesn't know is nothing to it, and is there for
+  // the copy that does.
+  const { employers } = file as { employers: unknown };
   return {
     lists: written(JSON.stringify({ employers, places, wheres, times, pays, languages })),
     job: inOne(jobs.job),
@@ -60,11 +68,7 @@ export function keptTable(table: TitledTable['table']): KeptTable {
     numbers: Object.fromEntries(
       NumberColumn.options.map((name) => [name, packed(jobs[name])]),
     ) as KeptTable['numbers'],
-    titles: {
-      words: inOne(titles.words),
-      counts: packed(titles.counts),
-      places: packed(titles.places),
-    },
+    titles: wordsIn(jobs.title),
   };
 }
 
@@ -77,7 +81,16 @@ export function readKept({ lists, job, title, numbers, titles }: KeptTable): Tit
   }
   const its = JSON.parse(read(lists)) as Omit<TableFile, 'version' | 'jobs'>;
   return {
-    table: { ...its, jobs: { ...numbers, job: names, title: theirs } },
+    table: {
+      ...{ ...its, employers: FiledEmployers.parse(its.employers) },
+      jobs: { ...numbers, job: names, title: theirs },
+    },
     titles: { ...titles, words: textsIn(titles.words) },
   };
 }
+
+/** A kept table with its titles' words as they're found now. One that isn't whole is an error. */
+export const keptAgain = (kept: KeptTable): KeptTable => ({
+  ...kept,
+  titles: wordsIn(readKept(kept).table.jobs.title),
+});

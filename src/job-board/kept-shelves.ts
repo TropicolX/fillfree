@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { logger } from '../lib/logger';
 import type { AppDb } from '../storage/db';
 import { askHosted, unzipped } from './hosted';
-import { FORM, KeptTable, keptTable, readKept } from './kept-table';
+import { FORM, keptAgain, KeptTable, keptTable, readKept } from './kept-table';
 import {
   GoneFile,
   packFile,
@@ -129,30 +129,43 @@ async function rowOf(
   bytes: Uint8Array<ArrayBuffer>,
   { gone }: Shelf,
 ): Promise<KeptShelves> {
-  if (name === gone) GoneFile.parse(await unzipped(bytes));
-  else if (name.endsWith('.gz')) {
-    return { name, table: keptTable(TableFile.parse(await unzipped(bytes))) };
-  } else if (!addEarned(bytes, new Set(), new Uint32Array())) {
-    throw new Error(`${name} isn’t whole`);
+  if (name !== gone && name.endsWith('.gz')) {
+    return { name, table: keptTable(await unzipped(bytes)) };
   }
+  if (name === gone) GoneFile.parse(await unzipped(bytes));
+  else if (!addEarned(bytes, new Set(), new Uint32Array())) throw new Error(`${name} isn’t whole`);
   return { name, bytes };
 }
 
-/** Keeps those of these shelves' tables that are here in the form of now. */
-async function keepAgain(db: AppDb, shelves: readonly Shelf[]) {
+/**
+ * Keeps those of these shelves' tables that are here in the form of now, and says whether every one
+ * is. One that couldn't be is still read as it was.
+ */
+async function keepAgain(db: AppDb, shelves: readonly Shelf[]): Promise<boolean> {
+  let all = true;
   // One at a time, as each can be big.
-  for (const name of new Set(shelves.flatMap(({ parts }) => parts.map((one) => one.name)))) {
-    const row = await db.shelves.get(tableFile(name));
+  for (const part of new Set(shelves.flatMap(({ parts }) => parts.map((one) => one.name)))) {
+    const name = tableFile(part);
+    const row = await db.shelves.get(name);
     if (row === undefined) continue;
+    let table: KeptTable;
     try {
-      const { table } = await tableIn(row);
-      await db.shelves.put({ name: row.name, table: keptTable(table) });
+      table = 'table' in row ? keptAgain(row.table) : keptTable(await fileIn(row));
     } catch (error) {
       // It's fetched again, as one that's lost is.
-      logger.warn('Job board: a table here couldn’t be read', row.name, error);
-      await db.shelves.delete(row.name);
+      logger.warn('Job board: a table here couldn’t be read', name, error);
+      await db.shelves.delete(name);
+      continue;
+    }
+    try {
+      await db.shelves.put({ name, table });
+    } catch (error) {
+      // Such as with no room left, as it takes more.
+      logger.warn('Job board: a table here couldn’t be kept again', name, error);
+      all = false;
     }
   }
+  return all;
 }
 
 /**
@@ -191,8 +204,10 @@ export async function refreshShelves(
 ): Promise<boolean> {
   const before = await shelvesHere(db);
   // The ones hosted too, as a refresh that was cut off can have left some that no shelf has yet.
-  if (before !== undefined && before.form !== FORM) {
-    await keepAgain(db, [...Object.values(before.shelves), ...Object.values(hosted.shelves)]);
+  let form = before === undefined ? FORM : before.form;
+  if (before !== undefined && form !== FORM) {
+    const both = [...Object.values(before.shelves), ...Object.values(hosted.shelves)];
+    if (await keepAgain(db, both)) form = FORM;
   }
   const here = new Set(await db.shelves.toCollection().primaryKeys());
   const { first, rest } = inOrderFor(countries, hosted.shelves);
@@ -209,7 +224,7 @@ export async function refreshShelves(
   /** Says what's here now, where that's something new to whoever is showing it: whether it was. */
   const say = async () => {
     const coming = order.filter((shelf) => shelves[shelf] === undefined);
-    const now: ShelvesHere = { name: SHELF_INDEX, at, shelves, coming, isOfOne, form: FORM };
+    const now: ShelvesHere = { name: SHELF_INDEX, at, shelves, coming, isOfOne, form };
     if (!hasMore && JSON.stringify(now) === last) return false;
     hasMore = false;
     last = JSON.stringify(now);

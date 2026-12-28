@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { gzipSync } from 'node:zlib';
 import { Dexie } from 'dexie';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type LogLevel, setLogSink } from '../lib/logger';
 import { AppDb } from '../storage/db';
 import type { BoardJob } from './job';
@@ -11,6 +11,7 @@ import {
   packsHere,
   refreshShelves,
   shelvesHere,
+  tableIn,
   type Wanted,
 } from './kept-shelves';
 import { FORM, readKept } from './kept-table';
@@ -477,6 +478,34 @@ describe('the job board’s shelves, kept in the browser', () => {
     expect(await refresh(site)).toBe(false);
     expect(await jobsIn('SE-old')).toEqual(['1']);
     expect(await shelvesHere(db)).toMatchObject({ shelves: { SE }, form: FORM });
+  });
+
+  it('are left as they were where there’s no room to keep them again, and tried the next time', async () => {
+    const site = hosting();
+    const parts = [site.part('SE-a', ['1']), site.part('SE-b', ['2'])];
+    const shelves = { SE: { jobs: 2, parts } };
+    site.index(shelves);
+    for (const { name } of parts) {
+      const bytes = site.files.get(tableFile(name)) ?? new Uint8Array();
+      await db.shelves.put({ name: tableFile(name), bytes });
+    }
+    await db.shelves.put({ name: 'index.json', at: 1, shelves, coming: [] });
+    const full = new DOMException('No room', 'QuotaExceededError');
+    const put = vi.spyOn(db.shelves, 'put').mockRejectedValueOnce(full);
+    expect(await refresh(site)).toBe(true);
+    expect(await jobsIn('SE-a')).toBeUndefined();
+    const { table } = await tableIn(await db.shelves.get(tableFile('SE-a')));
+    expect(table.jobs.job).toEqual(['1']);
+    expect(await jobsIn('SE-b')).toEqual(['2']);
+    expect((await shelvesHere(db))?.form).toBeUndefined();
+    expect(logged).toEqual([
+      ['warn', 'Job board: a table here couldn’t be kept again', tableFile('SE-a')],
+    ]);
+    put.mockRestore();
+    expect(await refresh(site)).toBe(true);
+    expect(await jobsIn('SE-a')).toEqual(['1']);
+    expect((await shelvesHere(db))?.form).toBe(FORM);
+    expect(site.asked).toEqual([]);
   });
 
   it('are gone through again only where the form is another', async () => {
