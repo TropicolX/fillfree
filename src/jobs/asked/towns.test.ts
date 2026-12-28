@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { jobsIn } from './made-up';
+import { jobsIn, jobsInOne } from './made-up';
 import { townsAmong } from './towns';
 
 /* A town told from a word of a title, by the listed jobs' places and titles. */
@@ -67,5 +67,41 @@ describe('the towns the listed jobs are in', () => {
     expect(isTownBegun('kelp', 1.5)).toBe(true);
     // No title has this much of it.
     expect(isTownBegun('kelpw')).toBe(true);
+  });
+
+  it('has the countries a town’s jobs are in', () => {
+    const { countriesOf } = townsAmong([
+      ...jobsInOne('GB', 'Fjordvik', 'Fjordvik, UK', 'Kiel'),
+      ...jobsInOne('CA', 'Fjordvik; Bergen'),
+      // One posted in two countries doesn't say which of its places is where.
+      ...jobsInOne('NO', 'Bergen').map((job) => ({
+        ...job,
+        said: { countries: ['NO', 'SE'], regions: [], remote: false },
+      })),
+      ...jobsIn('Ystad'),
+    ]);
+    expect([...countriesOf('fjordvik')]).toEqual(['GB', 'CA']);
+    expect([...countriesOf('Bergen')]).toEqual(['CA']);
+    expect([...countriesOf('Ystad'), ...countriesOf('Pellworth')]).toEqual([]);
+  });
+
+  it('knows a town’s states from the jobs’ places that write them together', () => {
+    const { isInState } = townsAmong(
+      jobsIn(
+        ...['Fjordvik, WA', 'Fjordvik, Oregon', 'Kelpwick; NY', 'Kelpwick, New York', 'Quay, N.J.'],
+        ...['Kelpwick, Washington', 'Kelpwick (Ohio)', 'Kelpwick - Texas'],
+      ),
+    );
+    for (const state of ['WA', 'Washington', 'OR', 'Oregon']) {
+      expect(isInState('Fjordvik', state), state).toBe(true);
+    }
+    for (const state of ['OH', 'TX']) expect(isInState('kelpwick', state), state).toBe(true);
+    expect(isInState('Quay', 'NJ')).toBe(true);
+    expect(isInState('Fjordvik', 'NY')).toBe(false);
+    // Those two names are towns' too, and after a semicolon it's another place.
+    for (const state of ['NY', 'New York', 'WA']) {
+      expect(isInState('Kelpwick', state), state).toBe(false);
+    }
+    expect(isInState('Pellworth', 'WA')).toBe(false);
   });
 });

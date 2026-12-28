@@ -1,3 +1,4 @@
+import type { ListedJob } from '../../job-board/listed';
 import { Job } from '../job';
 
 /* Made-up jobs for the tests of what a sentence asks for. */
@@ -20,3 +21,10 @@ export const jobsIn = (...places: string[]): Job[] =>
       listing: `https://job-boards.greenhouse.io/northwind/jobs/${String(made)}`,
     });
   });
+
+/** The same, as the board has them: with the country each is in. */
+export const jobsInOne = (country: string, ...places: string[]): ListedJob[] =>
+  jobsIn(...places).map((job) => ({
+    ...job,
+    said: { countries: [country], regions: [], remote: false },
+  }));
