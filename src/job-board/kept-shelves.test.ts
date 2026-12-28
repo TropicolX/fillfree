@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type LogLevel, setLogSink } from '../lib/logger';
 import { AppDb } from '../storage/db';
 import type { BoardJob } from './job';
-import { KeptShelves, refreshShelves, shelvesHere } from './kept-shelves';
+import { KeptShelves, packsHere, refreshShelves, shelvesHere } from './kept-shelves';
 import { packFile, type Part, type Shelf, tableFile } from './shelf-index';
 import { tableOf } from './table';
 import { packOf, wordPacksOf } from './word-index';
@@ -280,6 +280,41 @@ describe('the job board’s shelves, kept in the browser', () => {
     expect(await refresh(site)).toBe(true);
     expect(await shelvesHere(db)).toMatchObject({ at: 8, shelves: { SE, US }, coming: [] });
     expect(await names()).toEqual(['SE-c.json.gz', 'US-a.json.gz', 'index.json']);
+  });
+
+  it('tell a part whose packs of their words are here from one whose aren’t, as after they’ve changed', async () => {
+    const site = hosting();
+    const [a, b] = [site.part('SE-a', ['1', '2'], 64), site.part('SE-b', ['3'], 64)];
+    const was = { jobs: 3, parts: [a, b] };
+    site.index({ SE: was });
+    await refresh(site, THEIRS);
+    const packs = (name: string, words: ReadonlySet<string>) =>
+      [...new Set([...words].map((word) => packOf(word, 64)))].map((pack) =>
+        site.files.get(packFile(name, pack)),
+      );
+    expect(await packsHere(db, was.parts, THEIRS)).toEqual(
+      new Map([a, b].map(({ name }) => [name, packs(name, THEIRS)])),
+    );
+    // No words are in no packs, which is all of them.
+    expect(await packsHere(db, was.parts, NONE)).toEqual(
+      new Map([a, b].map((one) => [one.name, []])),
+    );
+
+    // Before the next refresh, one that shares a pack with theirs doesn't make up for the rest.
+    const next = new Set(['kelp', 'rope', 'sail']);
+    expect(await packsHere(db, was.parts, next)).toEqual(new Map());
+
+    // The first part is still hosted, so its packs come; the second's gone, and what's new can't be had.
+    const c = site.part('SE-c', ['3', '4'], 64);
+    site.index({ SE: { jobs: 4, parts: [a, c] } });
+    site.files.delete(tableFile('SE-c'));
+    expect(await refresh(site, next)).toBe(false);
+    expect((await shelvesHere(db))?.shelves).toEqual({ SE: was });
+    expect(await packsHere(db, was.parts, next)).toEqual(new Map([['SE-a', packs('SE-a', next)]]));
+
+    site.part('SE-c', ['3', '4'], 64);
+    expect(await refresh(site, next)).toBe(true);
+    expect([...(await packsHere(db, [a, c], next)).keys()]).toEqual(['SE-a', 'SE-c']);
   });
 
   it('go on from the files that came, where they were cut off', async () => {

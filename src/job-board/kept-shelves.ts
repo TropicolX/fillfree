@@ -5,6 +5,7 @@ import { askHosted, unzipped } from './hosted';
 import {
   GoneFile,
   packFile,
+  type Part,
   SHELF_FILES,
   SHELF_INDEX,
   type Shelf,
@@ -30,7 +31,7 @@ const ShelvesHere = z.object({
   name: z.literal(SHELF_INDEX),
   /** When the files here were written, as of the last time that all of them came: 0 until then. */
   at: z.number(),
-  /** Each shelf whose files are here, */
+  /** Each shelf whose files came, which are here but for its packs of words new since (`packsHere`), */
   shelves: ShelfIndex.shape.shelves,
   /** and the names of the others there are. */
   coming: z.array(z.string()),
@@ -52,20 +53,46 @@ export interface Wanted {
   words: ReadonlySet<string>;
 }
 
+/** The names of a part's packs that some words are in. */
+const packsOf = ({ name, packs }: Part, words: ReadonlySet<string>): string[] => {
+  const theirs = new Set([...words].map((word) => packOf(word, packs)));
+  return [...theirs].map((pack) => packFile(name, pack));
+};
+
 /** A shelf's files, less the packs of words that have none of theirs. */
 export const filesOf = ({ parts, gone }: Shelf, words: ReadonlySet<string>): string[] => [
   ...parts.map(({ name }) => tableFile(name)),
   ...(gone === undefined ? [] : [gone]),
-  ...parts.flatMap(({ name, packs }) => {
-    const theirs = new Set([...words].map((word) => packOf(word, packs)));
-    return [...theirs].map((pack) => packFile(name, pack));
-  }),
+  ...parts.flatMap((part) => packsOf(part, words)),
 ];
 
 /** What's here of the shelves: nothing before the first refresh. */
 export async function shelvesHere(db: AppDb): Promise<ShelvesHere | undefined> {
   const kept = await db.shelves.get(SHELF_INDEX);
   return kept !== undefined && 'shelves' in kept ? kept : undefined;
+}
+
+/**
+ * The packs that some words are in, of each of these parts that has all of them here. A profile's
+ * words can change before the packs for them have come, or while they can't be had, and which jobs
+ * ask for one whose pack isn't here isn't known: that's not the same as none of them asking for it.
+ */
+export async function packsHere(
+  db: AppDb,
+  parts: readonly Part[],
+  words: ReadonlySet<string>,
+): Promise<Map<string, Uint8Array[]>> {
+  const wanted = parts.map((part) => ({ name: part.name, packs: packsOf(part, words) }));
+  const rows = await db.shelves.bulkGet(wanted.flatMap(({ packs }) => packs));
+  const here = new Map(
+    rows.flatMap((row) => (row !== undefined && 'bytes' in row ? [[row.name, row.bytes]] : [])),
+  );
+  return new Map(
+    wanted.flatMap(({ name, packs }) => {
+      const its = packs.flatMap((pack) => here.get(pack) ?? []);
+      return its.length === packs.length ? [[name, its]] : [];
+    }),
+  );
 }
 
 /** Whether one of a shelf's files can be read, so none that can't is kept. */
