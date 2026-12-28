@@ -79,6 +79,12 @@ Join Our Talent Community!
 Kelpline Talent Network
 Fleet Planner - Talent Pipeline
 Engineering Manager || Join the Talent Community
+Talent Pool for Engineers
+Talent Pool in Support
+Talent Network at Partner Quays
+Talent Community and Partners
+General Application to Consulting
+General Application for Night Managers
 test
 Test Job
 Test job 7
@@ -89,12 +95,16 @@ Test title
 TEST 2
 Testing
 test test
+2: test 14
 `;
 const OPENINGS = `
 Open Application Support Engineer
 Test Engineer
 Test Engineer 2
 Test Pilot
+Test Инженер
+Инженер Test
+工程师 Test
 Testing Lead
 Head of Testing
 Contest Job Manager
@@ -121,13 +131,15 @@ const ROLES = [
     (role) => `General Applications ${role}`,
   ),
   'Open Applications Architect',
-  ...['Manager', 'Specialist', 'Partner', 'Lead', 'Coordinator', 'Recruiter', 'Builder'].map(
-    (role) => `Talent Community ${role}`,
+  'General Applications Program Manager',
+  'Talent Pool Innovation Manager',
+  ...['Manager', 'Specialist', 'Partner', 'Lead', 'Coordinator', 'Recruiter', 'Builder'].flatMap(
+    (role) => [`Talent Community ${role}`, `Talent Pool Operations ${role}`],
   ),
-  ...['Director', 'Manager', 'Head', 'Lead', 'Vice President', 'Specialist'].flatMap((role) => [
-    `${role}, Talent Network - Ports`,
-    `${role} of Talent Pipeline`,
-  ]),
+  ...['Associate', 'Analyst', 'Sourcer'].map((role) => `Talent Pipeline ${role}`),
+  ...['Director', 'Manager', 'Head', 'Lead', 'Vice President', 'Specialist', 'Recruiter'].flatMap(
+    (role) => [`${role}, Talent Network - Ports`, `${role} of Talent Pipeline`],
+  ),
 ];
 
 describe('whether a title is of a job that’s open', () => {
