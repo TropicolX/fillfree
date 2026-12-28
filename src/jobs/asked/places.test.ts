@@ -16,7 +16,7 @@ const TOWNS = townsAmong([
   ...jobsIn('Bergen, KA', 'Bergen, HR', 'Calder, PA'),
   ...jobsInOne('CA', 'Victoria, BC, Canada'),
   ...jobsIn('St. Inkwell, MO'),
-  ...jobsInOne('US', 'Peachquay, Georgia', 'Lebanon, NH'),
+  ...jobsInOne('US', 'Peachquay, Georgia', 'Lebanon, NH', 'Scotland, PA'),
   ...jobsInOne('GE', 'Saltwell, Georgia'),
   ...jobsIn('Kiel', 'Kiel').map((job) => ({ ...job, title: 'Purser or Cook' })),
   ...jobsIn('Kiel', 'Kiel').map((job) => ({ ...job, title: 'HR Pilot, PA' })),
@@ -913,6 +913,10 @@ describe('“remote” in a sentence', () => {
       ['UK citizen living in Georgia, remote', 'GE'],
       ['US citizen living in Saltwell, Georgia, remote', 'GE'],
       ['remote jobs in Peachquay, I live in Georgia', 'GE'],
+      // Nor is Scotland, or a country said with it, moved by a US town with its name.
+      ['US citizen living in Scotland, remote', 'GB'],
+      ['remote jobs in the US, I’m in Scotland', 'GB'],
+      ['remote jobs in Lebanon, I live in Georgia', 'GE'],
     ] as const) {
       expect(read(said), said).toMatchObject({ isRemote: true, from });
     }

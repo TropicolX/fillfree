@@ -182,9 +182,12 @@ function asked(found: readonly Joined[], towns: Towns): Omit<Placed, 'words'> {
   const before = isInOneBefore(homeAt) ? found[homeAt - 1] : undefined;
   const town = before?.isFrom === true ? before : undefined;
   // Georgia is a state by its own name too: a US citizen living there is in the US.
-  const said = home?.kind === 'state' ? found.filter(({ kind }) => kind === 'country') : [];
-  const inBoth = home?.countries.find((code) =>
-    [town, ...said].some((one) => one?.countries.includes(code) === true),
+  const said =
+    home && namesState(home.name)
+      ? found.filter(({ kind }) => kind === 'country').map((one) => countryOf(one)?.code)
+      : [];
+  const inBoth = home?.countries.find(
+    (code) => town?.countries.includes(code) === true || said.includes(code),
   );
   const from = home && (inBoth ?? countryOf(home)?.code);
   // Where they are is where they look only if no other place is named.
