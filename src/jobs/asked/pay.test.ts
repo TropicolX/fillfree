@@ -593,6 +593,23 @@ describe('the pay a sentence asks for', () => {
     expect(read('£600 a nightwatch')).toEqual([7_200, 'GBP', '£600']);
   });
 
+  it('isn’t paid by the hour where that’s how far away it is', () => {
+    for (const far of ['away', 'from Leeds']) {
+      for (const [said, atLeast] of [
+        ['£60k', 60_000],
+        ['£60,000', 60_000],
+        ['60 000 €', 60_000],
+        ['60 grand', 60_000],
+        ['£60000', 60_000],
+        ['60k eur', 60_000],
+        ['€60.000', 60_000],
+      ] as const) {
+        expect(read(`${said} an hour ${far}`)?.[0], `${said} ${far}`).toBe(atLeast);
+      }
+      expect(read(`£50 an hour ${far}`)?.[0], far).toBe(104_000);
+    }
+  });
+
   it('is a bare number only where that’s said to be pay', () => {
     expect(read('salary 45000')).toEqual([45_000, undefined, 'salary 45000']);
     for (const said of [
@@ -886,6 +903,14 @@ describe('the pay a sentence asks for', () => {
         expect(read(rate), rate).toEqual([130_000, 'GBP', rate]);
       }
     }
+    // "Jobs" makes a title of a line of work, and not of what's beside the pay.
+    for (const part of ['joining bonus', 'bonuses', 'car allowance', 'stipend']) {
+      for (const jobs of ['jobs', 'roles', 'positions']) {
+        expect(read(`£5k ${part} ${jobs}`), part).toBeUndefined();
+      }
+      expect(read(`£5k ${part} jobs over £60k`)?.[0], part).toBe(60_000);
+    }
+    expect(read('£60k bonus manager')?.[0]).toBe(60_000);
     // A title's own words aren't taken with it.
     for (const title of ['VAT manager', 'net developer']) {
       expect(read(`£60k ${title}`), title).toEqual([60_000, 'GBP', '£60k']);
@@ -939,8 +964,17 @@ describe('the pay a sentence asks for', () => {
     ] as const) {
       expect(read(said)?.slice(0, 2), said).toEqual([atLeast, mark]);
     }
-    // And so is "C".
+    // And so is "C", but not after a word for how much.
     expect(read('engineer in C £60k')).toEqual([60_000, 'GBP', '£60k']);
+    for (const more of ['more than', 'over', 'above', 'at least', 'paying', 'starting at']) {
+      expect(read(`${more} c £60k`), more).toEqual([60_000, 'GBP', `${more} c £60k`]);
+    }
+    for (const most of [
+      ...['less than', 'up to', 'under', 'below', 'max', 'maximum', 'at most', 'not exceeding'],
+      ...['no more than', 'not over', 'a maximum of'],
+    ]) {
+      expect(read(`${most} c £60k`), most).toBeUndefined();
+    }
   });
 });
 

@@ -109,7 +109,7 @@ const TITLE =
 /** What kind of pay it is, after an amount: "gross", "base salary", "before tax", "+ VAT". */
 const WITH_IT = String.raw`(?:(?: \(?|-)(?:annual|base|basic|gross|net(?! ${TITLE})|salary|pay|rate|package|ote|(?:total )?comp(?:ensation)?|(?:before|after) tax)|\s?(?:(?:\+|plus|(?:ex|in)c?(?:l(?:uding)?)?\.?)\s?)?vat(?! ${TITLE}))*`;
 /** The time an amount is for: "a day", "(per month)", "-an-hour", "/hr", "pcm", "p.a", "daily". */
-const PER = String.raw`(?:(?:\s?\(?|-)(?:an?|per|each|every|p?/)[\s-]?(?:(?:working|calendar) )?(?<per>year|yr|annum|month|mo|week|wk|day|diem|hour|hr)|\s?(?:p[/.]?|/\s?)(?<short>cm|[adhwy]|(?<=[/.]\s?)m)|(?:\s?\(|[\s-])(?<perly>daily|weekly|monthly|hourly|yearly|annually|day(?=[ -]rate)))?`;
+const PER = String.raw`(?:(?!(?<=(?:${K}|\d{2}[,. ]?\d{3})(?:\s?(?:\p{Sc}|\p{L}{2,4}))?) an hour (?:away|from)(?!\p{L}))(?:(?:\s?\(?|-)(?:an?|per|each|every|p?/)[\s-]?(?:(?:working|calendar) )?(?<per>year|yr|annum|month|mo|week|wk|day|diem|hour|hr)|\s?(?:p[/.]?|/\s?)(?<short>cm|[adhwy]|(?<=[/.]\s?)m)|(?:\s?\(|[\s-])(?<perly>daily|weekly|monthly|hourly|yearly|annually|day(?=[ -]rate))))?`;
 
 /** Pay by its names, the time before it where it's said: "a day rate", "base salary". */
 const PAID = String.raw`(?:(?:day|daily|hourly|weekly|monthly|annual|yearly|base|basic|gross|net|total)[\s-]){0,2}(?:pay(?:s|ing)?(?: me)?|paid|salary(?: range)?|salaries|earn(?:s|ing)?|rates?|wages?|comp(?:ensation)?|package|income)`;
@@ -117,7 +117,7 @@ const PAID = String.raw`(?:(?:day|daily|hourly|weekly|monthly|annual|yearly|base
 const AT_LEAST =
   'min(?:imum)?|at least|between|over|above|(?:more|higher|greater) than|(?:no|not|nothing|never) (?:(?:less|lower) than|under|below)';
 /** "Paying at least", "with a salary over", "no less than": what goes before an amount. */
-const MORE = String.raw`(?<more>(?:with )?(?:an? )?(?:(?:${PAID}|${AT_LEAST}|starting|from|of|at|is|around|about|circa|approx(?:imately)?|roughly)[.:]?\s+|[>≥~]=?\s*|(?:ca?\.\s?|ca\s|c)(?=[£€]))*)`;
+const MORE = String.raw`(?<more>(?:with )?(?:an? )?(?:(?:${PAID}|${AT_LEAST}|starting|from|of|at|is|around|about|circa|approx(?:imately)?|roughly)[.:]?\s+|[>≥~]=?\s*|(?:ca?\.\s?|ca\s|c|(?<=(?<!\p{L})(?:than|to|under|below|over|above|of|at|most|least|max|maximum|paying|exceeding)\s)c\s)(?=[£€]))*)`;
 /** What's paid beside it. */
 const EXTRAS =
   '(?:bonus(?:es)?|equity|stock(?: options)?|(?:share )?options|shares|rsus?|benefits|commission)';
@@ -181,7 +181,7 @@ const COUNTED =
 const KIND = String.raw`(?:(?:learning (?:and|&) development|l&d)\s|(?:(?!(?:plus|and|with|or|no|not|an?|inc(?:l(?:uding|udes|usive)?)?|exc?(?:l(?:uding|usive)?)?|without|before|offer(?:s|ing)?|that|has|have|having|remote|hybrid|jobs?|roles?|good|great|generous)\s)\p{L}[\p{L}-]*\s){0,2})`;
 /** What makes one a company's money, or only a part of the pay: "$5 million", "a £5k joining bonus". */
 const OTHER_MONEY = new RegExp(
-  String.raw`^\s?(?:(?:m|mn|million|bn|billion)|(?:(?:in|of|worth of) )?(?:(?:cash|company) )?${EXTRAS}|${KIND}(?:bonus(?:es)?|allowance|stipend|budget)|signing(?! \p{L})|sign(?:ing)?[- ]on|(?:relocation|moving|travel|training|learning|housing) (?:grant|package)|pension|[am]rr|revenue|funding)(?!\p{L}|&| ${TITLE}s?(?!\p{L}))`,
+  String.raw`^\s?(?:(?:m|mn|million|bn|billion)|(?:(?:in|of|worth of) )?(?:(?:cash|company) )?${EXTRAS}|${KIND}(?:bonus(?:es)?|allowance|stipend|budget)|signing(?! \p{L})|sign(?:ing)?[- ]on|(?:relocation|moving|travel|training|learning|housing) (?:grant|package)|pension|[am]rr|revenue|funding)(?!\p{L}|&|(?<!(?:bonus(?:es)?|allowance|stipend)(?= (?:job|role|position))) ${TITLE}s?(?!\p{L}))`,
   'iu',
 );
 
