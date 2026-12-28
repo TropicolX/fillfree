@@ -3,6 +3,7 @@ import type { UsageEntry } from '../ai/usage-log';
 import type { BankEntry } from '../bank/entry';
 import type { KeptFile } from '../files/kept-file';
 import type { KeptBoard } from '../job-board/kept';
+import type { KeptShelves } from '../job-board/kept-shelves';
 import type { KeptStartupJob } from '../job-board/startup-jobs';
 import type { Job } from '../jobs/job';
 import type { KeptRead } from '../jobs/fit/kept-reads';
@@ -35,6 +36,7 @@ export class AppDb extends Dexie {
   declare jobs: Table<Job, string>;
   declare postings: Table<KeptPosting, string>;
   declare board: Table<KeptBoard, string>;
+  declare shelves: Table<KeptShelves, string>;
   declare startupJobs: Table<KeptStartupJob, string>;
   declare reads: Table<KeptRead, string>;
   declare tailorings: Table<KeptTailoring, string>;
