@@ -4,56 +4,82 @@ import { inCharacters, plainWords } from '../../src/feed/plain-words';
 /*
  * Whether the jobs on a site are other companies': a recruitment agency's, or a job board's. A row
  * would name the agency as the employer, and the job is often on the employer's own site too. No
- * one thing tells all of them, so there are two to ask: the site's front page, and its postings.
+ * one thing tells all of them, so there are three to ask: the site's front page, its postings, and
+ * the name they're under.
  */
+
+/** Up to three words between others: "vetted full-stack developers". */
+const SOME = String.raw`(?:[\p{L}\d'’-]{1,30} ){0,3}`;
 
 /** What an agency calls itself, in the languages most of them do. */
 const AGENCY = [
-  'recruit(?:ment|ing) (?:agenc|speciali|partner|consult|expert|firm|compan|business|solution|service)',
+  'recruit(?:ment|ing)[ -](?:agenc|speciali|partner|consult|expert|firm|compan|business|solution|service|boutique)',
   'recruitment (?:&|and) (?:consult|selection)',
+  'recruitment ?/ ?consult',
   'recruitment (?:ltd|limited)',
+  '(?:agency|sector) recruitment',
+  'recruiting the people',
   '(?:it|tech|technology|engineering|manufacturing|specialist|executive) recruiters',
   'staffing',
-  'executive search',
-  'headhunt',
-  'talent partners?',
+  '(?:executive|retained) search',
+  'head[ -]?hunt',
+  'talent (?:partners?|solutions|agency)',
+  'workforce solutions',
+  'hr[ -]consult',
   'placement (?:firm|agency|consult)',
   'employment agency',
+  `connect(?:s|ing)? ${SOME}(?:talent|specialists|professionals|candidates|employers)`,
+  `(?:pre-?)?vetted ${SOME}(?:developers|engineers|consultants|talent|freelancers|professionals|profiles)`,
   // Dutch
   'uitzendbureau',
   'detacher',
   'werving (?:&|en) selectie',
   'recruitment-?bureau',
   'rekruteringskantoor',
+  'toonaangevende (?:werk|opdracht)gevers',
+  'wij (?:matchen|koppelen)',
+  'verbindt talent en bedrijven',
   // German
   'personal(?:beratung|vermittlung|dienstleist)',
+  'arbeitsvermittl',
   // French
   '(?:cabinet|agence|firme|conseil en|placement et) (?:de )?recrutement',
   'recrutement (?:it|informatique|tech)',
-  "(?:agence|emplois?) (?:d[’']|en )?intérim",
+  "(?:agences?|emplois?) (?:d[’']|en )?intérim",
   // Swedish
   'bemanning',
   'rekryterings(?:bolag|företag|byrå|- och)',
-  // Italian, Portuguese, Polish and Hungarian
+  // Italian, Spanish, Portuguese, Polish, Hungarian and Indonesian
   'agenzia (?:per il|del|di) lavoro',
+  'ricerca (?:e|&) selezione',
+  'selección de personal',
   'trabalho temporário',
+  'recrutamento e seleção',
   'agencja (?:pracy|rekrutacyjna)',
   'fejvadász',
+  'portal lowongan',
+  'lowongan kerja ter',
+  // Of work by the job, in the languages it's offered in
+  '(?:trusted|it|tech)[ -]freelancers?',
+  'plat[et]?forme? (?:für )?freelance',
+  'freelance (?:jobs|missions?|opdrachten)',
+  '(?:missions?|jobs|projekte|opdrachten) freelance',
+  'contract jobs',
+  '(?:for|für) it contractors',
 ];
 
 /** What it recruits for: "IT recruitment". Not "our tech recruitment process", an employer's. */
 const FIELDS =
   'it|tech|technology|technical|engineering|construction|manufacturing|automation|cloud|digital|data|sap|salesforce|energy|specialist|professional|global|international|computer|assets';
-const RECRUITS = `(?:${FIELDS}) recruit(?:ment|ing)(?! (?:process|software|platform|team|event|campaign|tool|system|website|marketing))`;
+const RECRUITS = `(?:${FIELDS})[ -](?:recruit(?:ment|ing)|rekrutierung)(?! (?:process|software|platform|team|event|campaign|tool|system|website|marketing))`;
+const RECRUITS_IN = String.raw`recruit(?:ment|ing) in (?:der )?(?:ai|it|tech)(?!\p{L})`;
 
-const SAYS_SO = new RegExp(
-  `(?<!\\p{L})(?:${[...AGENCY, RECRUITS, '(?<!not a )job ?board'].join('|')})`,
-  'iu',
-);
+const anyOf = (words: readonly string[]) => new RegExp(`(?<!\\p{L})(?:${words.join('|')})`, 'iu');
+const SAYS_SO = anyOf([...AGENCY, RECRUITS, RECRUITS_IN, '(?<!not a )job ?board']);
 
 /** What only agencies' sites are built with, by what their pages have from it. */
 const BUILT_FOR_THEM =
-  /\b(?:haleymarketing\.com|vincere(?:-digital)?\.io|staffingfuture\.co|shazamme\.io|bullhornstaffing)|\bset_bullhorn_api|\/plugins\/[\w-]*bullhorn/i;
+  /\b(?:haleymarketing\.com|vincere(?:-digital)?\.io|staffingfuture\.co|sourceflow\.co|shazamme\.io|bullhornstaffing|smartjobboard)|\bset_bullhorn_api|\/plugins\/[\w-]*bullhorn|\/themes\/workscout/i;
 
 const TITLE = /<title\b[^<>]*>([^<]*)/i;
 /** What it says can have a ">" of its own: "Jobs > Haarlem". */
@@ -75,6 +101,55 @@ function saidOf(page: string): string {
 /** Whether a site's front page says its jobs are other companies'. */
 export const isForOthers = (page: string): boolean =>
   SAYS_SO.test(saidOf(page)) || BUILT_FOR_THEM.test(page);
+
+/**
+ * The groups that place people whose names have no word for it: those with the most sites, or the
+ * most software jobs, among the ones a crawl of the web saw. Not one that only sends out people it
+ * employs itself.
+ */
+const GROUPS = [
+  'actalent',
+  'adecco',
+  'dexian',
+  'experis',
+  'harvey nash',
+  'insight global',
+  'kelly mitchell',
+  'manpower',
+  'matchtech',
+  'nigel frank',
+  'oliver james',
+  'peoplebank',
+  'randstad',
+  'robert (?:half|walters)',
+  'teamlease',
+  'teksystems',
+  'volt information',
+  'youngcapital',
+].map((name) => String.raw`${name}(?!\p{L})`);
+
+/**
+ * What an agency's own name has. "Recruitment" is enough there, where a front page can have it of
+ * its own jobs: but for a part of an employer that does it.
+ */
+const NAMED = anyOf([
+  ...AGENCY,
+  String.raw`recruit(?:ment|ing|ers?)(?!\p{L})(?! (?:department|team))`,
+  'recrutement',
+  '(?<!careers )resourcing',
+  'freelance',
+  'job ?board',
+  // Whose it is, without saying who.
+  'client of',
+  ...GROUPS,
+]);
+/** The whole of a name: an employer can have it among other words. */
+const NAMED_ONLY =
+  /^(?:hays(?: (?:ag|plc|professional solutions))?|(?:company |empresa )?confiden[ct]i[ae]l(?: client)?)$/i;
+
+/** Whether the name a job is under is an agency's or a job board's, or says it won't say. */
+export const isAgencyName = (company: string): boolean =>
+  NAMED.test(company) || NAMED_ONLY.test(company.trim());
 
 /** Up to two words between: "our multinational client", "our new shipping client". */
 const FEW = String.raw`(?:[\p{L}\d'’-]{1,30} ){0,2}`;
