@@ -134,17 +134,30 @@ describe('the pay a sentence asks for', () => {
       }
     }
     for (const [mark, ways] of Object.entries({
-      HUF: ['90k forints', '90k forint', 'HUF 90k'],
-      RON: ['90k lei', '90k RON'],
+      HUF: ['90k forints', '90k forint', '90k Hungarian forints', 'HUF 90k'],
+      RON: ['90k lei', '90k Romanian lei', '90k RON'],
+      BGN: ['90k lev', '90k leva', '90k Bulgarian leva', 'BGN 90k'],
+      UAH: ['₴90k', '90k hryvnia', '90k hryvnias', '90k Ukrainian hryvnia', 'UAH 90k'],
+      ISK: ['90k Icelandic krona', '90k Icelandic kronur', '90k Icelandic kr', 'ISK 90k'],
+      TRY: ['₺90k', '90k ₺', '90k lira', '90k liras', '90k Turkish lira'],
       INR: ['Rs 90k', 'rs. 90k', '90k rs'],
       PKR: ['90k Pakistani rupees', 'PKR 90k'],
-      CNY: ['90k yuan', '90k RMB', 'CNY 90k'],
-      KRW: ['₩90k', '90k Korean won', 'KRW 90k'],
-      THB: ['฿90k', '90k baht', 'THB 90k'],
-      MYR: ['90k ringgit', 'MYR 90k'],
-      SAR: ['90k riyals', '90k riyal', '90k SAR'],
+      JPY: ['90k Japanese yen'],
+      CNY: ['90k yuan', '90k Chinese yuan', '90k RMB', '90k renminbi', 'CNY 90k'],
+      KRW: ['₩90k', '90k won', '90k Korean won', '90k South Korean won', 'KRW 90k'],
+      TWD: ['NT$90k', '90k Taiwan dollars', '90k Taiwanese dollar', 'TWD 90k'],
+      THB: ['฿90k', '90k baht', '90k Thai baht', 'THB 90k'],
+      MYR: ['90k ringgit', '90k Malaysian ringgit', 'MYR 90k'],
+      IDR: ['90k rupiah', '90k Indonesian rupiah', 'IDR 90k'],
+      VND: ['₫90k', '90k dong', '90k Vietnamese dong', 'VND 90k'],
+      AED: ['90k UAE dirhams', '90k Emirati dirhams'],
+      MAD: ['90k Moroccan dirhams', '90k Moroccan dirham'],
+      SAR: ['90k riyals', '90k riyal', '90k Saudi riyals', '90k SAR'],
+      QAR: ['90k Qatari riyals', '90k Qatari riyal', 'QAR 90k'],
+      EGP: ['90k Egyptian pounds', '90k Egyptian pound', 'EGP 90k'],
+      ARS: ['90k Argentine pesos', '90k Argentinian peso', 'ARS 90k'],
       KES: ['90k Kenyan shillings', 'KES 90k'],
-      GHS: ['₵90k', '90k cedis', '90k cedi', 'GHS 90k'],
+      GHS: ['₵90k', '90k cedis', '90k cedi', '90k Ghanaian cedis', 'GHS 90k'],
       PHP: ['₱90k', '90k Philippine pesos'],
       COP: ['90k Colombian pesos'],
       CLP: ['90k Chilean pesos', 'CLP 90k'],
@@ -153,12 +166,34 @@ describe('the pay a sentence asks for', () => {
     })) {
       for (const said of ways) expect(read(said), said).toEqual([90_000, mark, said]);
     }
-    // A code that's a word of a title is none.
-    expect(read('90k PHP developer')).toEqual([90_000, undefined, '90k']);
+    // A code that's a word is none, nor is "CAD" where it's a designer's tool.
+    for (const words of ['PHP developer', 'cop', 'try', 'mad']) {
+      expect(read(`90k ${words}`), words).toEqual([90_000, undefined, '90k']);
+    }
+    for (const title of [
+      ...['designer', 'drafter', 'draughtsperson', 'technician', 'operator', 'engineer'],
+      ...['manager', 'modeler', 'modeller'],
+    ]) {
+      expect(read(`90k CAD ${title}`), title).toEqual([90_000, undefined, '90k']);
+      expect(read(`$90k CAD ${title}`), title).toEqual([90_000, '$', '$90k']);
+    }
+    // It can be said apart.
+    for (const said of [
+      '90k in euros',
+      '90k (EUR)',
+      '€90k (EUR)',
+      '80k-90k in euros',
+      '90k in €',
+    ]) {
+      expect(read(said)?.[1], said).toBe('EUR');
+      expect(read(`over ${said} or more`)?.[2], said).toBe(`over ${said} or more`);
+    }
+    expect(read('$90k (CAD)')).toEqual([90_000, 'CAD', '$90k (CAD)']);
+    expect(read('90k in Eurajoki')).toEqual([90_000, undefined, '90k']);
     // The start of a word is none: "90k eurobonds".
     expect(read('90k eurobonds')).toEqual([90_000, undefined, '90k']);
     // A sign that isn't here is some other currency, not none.
-    for (const none of ['₺500k', '₺ 500k', 'MX$90k', '90k₺', '90k ₺']) {
+    for (const none of ['₡500k', '₡ 500k', 'MX$90k', '90k₡', '90k ₡']) {
       expect(read(none), none).toBeUndefined();
     }
   });
@@ -349,6 +384,32 @@ describe('the pay a sentence asks for', () => {
       }
       expect(read(`${before} day-rate £500`)?.slice(0, 2), before).toEqual([130_000, 'GBP']);
     }
+    // A version is a word's, but the same number by itself is the least.
+    for (const [said, atLeast] of [
+      ...([
+        ['java 17 - £60k', 60_000],
+        ['java 21 – £500 a day', 130_000],
+      ] as const),
+      ...([
+        ['java 17 — £120,000', 120_000],
+        ['java 29−£45 an hour', 60_320],
+      ] as const),
+      ...([
+        ['java 29 − £45 an hour', 93_600],
+        ['java 17 -£60k', 60_000],
+      ] as const),
+      ...([
+        ['17 - £60k', 17_000],
+        ['java 30 - £60k', 30_000],
+        ['java 17 to £60k', 17_000],
+      ] as const),
+      ...([
+        ['java 15 - £20 an hour', 31_200],
+        ['10 - £40k', 10_000],
+      ] as const),
+    ]) {
+      expect(read(said)?.slice(0, 2), said).toEqual([atLeast, 'GBP']);
+    }
     // After "between" it's a range whatever the number.
     for (const [said, atLeast, mark] of [
       ['between 9 and £20 an hour', 18_720, 'GBP'],
@@ -379,7 +440,8 @@ describe('the pay a sentence asks for', () => {
     expect(read('$50 an hour')).toEqual([104_000, '$', '$50 an hour']);
     for (const each of [
       ...['daily', 'a day', 'per day', '/day', 'DAILY', 'each day', 'every day', '/ day', '/d'],
-      ...['or more a day', 'plus per day', 'and up a day'],
+      ...['or more a day', 'plus per day', 'and up a day', 'per working day', 'per diem'],
+      ...['a calendar day', 'each working day'],
     ]) {
       expect(read(`£600 ${each}`), each).toEqual([156_000, 'GBP', `£600 ${each}`]);
     }
@@ -455,6 +517,16 @@ describe('the pay a sentence asks for', () => {
     expect(read('€500 A DAY')).toEqual([130_000, 'EUR', '€500 A DAY']);
     expect(read('£333.33 a month')).toEqual([4_000, 'GBP', '£333.33 a month']);
     expect(read('£9,000 a year')).toEqual([9_000, 'GBP', '£9,000 a year']);
+    // But it isn't where another time is said, or something else it's paid for.
+    for (const other of [
+      ...['a fortnight', 'per fortnight', 'every two weeks', 'each 2 weeks', 'fortnightly'],
+      ...['biweekly', 'bi-weekly', 'bimonthly', 'per article', 'a shift', 'a session', 'a visit'],
+      ...['a piece', 'a night', 'per night'],
+    ]) {
+      expect(read(`£600 ${other}`), other).toBeUndefined();
+      expect(read(`£60k ${other}`), other).toEqual([60_000, 'GBP', '£60k']);
+    }
+    expect(read('£600 a nightwatch')).toEqual([7_200, 'GBP', '£600']);
   });
 
   it('is a bare number only where that’s said to be pay', () => {
@@ -543,6 +615,7 @@ describe('the pay a sentence asks for', () => {
       ...['bonus of £5k', 'a joining bonus of £15k', 'allowance of £5k', 'a stipend of £5k'],
       ...['grant of £5k', 'a budget of £90k', 'funding of £90k', 'revenue of £90k'],
       ...['relocation of £5k', 'relocation package of £15k', 'bonus worth £15k'],
+      ...['£5k sign-on', '£5k sign on'],
     ]) {
       expect(read(none), none).toBeUndefined();
     }

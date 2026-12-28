@@ -35,24 +35,35 @@ const CURRENCIES: Readonly<Record<string, string>> = {
   CHF: '(?:swiss )?francs?',
   PLN: 'zł|(?:polish )?zlotys?',
   CZK: 'kč|(?:czech )?korunas?',
-  HUF: 'forints?',
-  RON: 'lei',
+  HUF: '(?:hungarian )?forints?',
+  RON: '(?:romanian )?lei',
+  BGN: '(?:bulgarian )?leva?',
+  UAH: '₴|(?:ukrainian )?hryvnias?',
+  ISK: 'icelandic kr(?:on(?:ur|a))?',
+  TRY: '₺|(?:turkish )?liras?',
   INR: String.raw`₹|(?:indian )?rupees?|rs\.?`,
   PKR: 'pakistani rupees?',
-  JPY: '¥|yen',
-  CNY: 'yuan|rmb',
-  KRW: '₩|korean won',
-  THB: '฿|baht',
-  MYR: 'ringgit',
+  JPY: '¥|(?:japanese )?yen',
+  CNY: '(?:chinese )?yuan|rmb|renminbi',
+  KRW: '₩|(?:(?:south )?korean )?won',
+  TWD: String.raw`nt\$|taiwan(?:ese)? dollars?`,
+  THB: '฿|(?:thai )?baht',
+  MYR: '(?:malaysian )?ringgit',
+  IDR: '(?:indonesian )?rupiah',
+  VND: '₫|(?:vietnamese )?dong',
   ILS: '₪|(?:israeli )?shekels?',
-  AED: 'dirhams?',
-  SAR: 'riyals?',
+  AED: '(?:uae |emirati )?dirhams?',
+  MAD: 'moroccan dirhams?',
+  SAR: '(?:saudi )?riyals?',
+  QAR: 'qatari riyals?',
+  EGP: 'egyptian pounds?',
   ZAR: '(?:south african )?rands?',
   NGN: '₦|(?:nigerian )?naira',
   KES: 'kenyan shillings?',
-  GHS: '₵|cedis?',
+  GHS: '₵|(?:ghanaian )?cedis?',
   BRL: String.raw`r\$|(?:brazilian )?reais`,
   MXN: '(?:mexican )?pesos?',
+  ARS: 'argentin(?:e|ian) pesos?',
   PHP: '₱|philippine pesos?',
   COP: 'colombian pesos?',
   CLP: 'chilean pesos?',
@@ -62,14 +73,18 @@ const SEVERAL: Readonly<Record<string, readonly string[]>> = {
   $: ['USD', 'CAD', 'AUD', 'NZD', 'SGD', 'HKD'],
   kr: ['SEK', 'NOK', 'DKK'],
 };
-/** A code that's a word of a title too: "60k PHP developer". */
-const A_WORD = /^(?:PHP|COP)$/;
+/** A code that's a word too: "60k PHP developer", "60k won". */
+const A_WORD = /^(?:PHP|COP|TRY|MAD)$/;
+/** "CAD" is a designer's tool too: "$80k CAD designer". */
+const NOT_A_TOOL = String.raw`(?!\s(?:design|draft|draught|technician|operator|engineer|manager|modell?er))`;
 /** Each with its code, which can be before a "$" too: "CAD $120k". "$" and "kr" have none. */
 const MARKS = Object.entries(CURRENCIES).map(
   ([code, ways]) =>
     [
       code,
-      code in SEVERAL || A_WORD.test(code) ? ways : String.raw`${code}(?:\s?\$)?|${ways}`,
+      code in SEVERAL || A_WORD.test(code)
+        ? ways
+        : String.raw`${code}${code === 'CAD' ? NOT_A_TOOL : ''}(?:\s?\$)?|${ways}`,
     ] as const,
 );
 const MARK = MARKS.map(([, ways]) => ways).join('|');
@@ -82,7 +97,7 @@ const amount = (name: string) =>
 /** What kind of pay it is, after an amount: "gross", "base salary", "before tax". */
 const WITH_IT = String.raw`(?:[ -](?:annual|base|basic|gross|net|salary|pay|rate|package|ote|(?:total )?comp(?:ensation)?|(?:before|after) tax))*`;
 /** The time an amount is for: "a day", "each month", "/hr", "pcm", "p.a", "daily". */
-const PER = String.raw`(?:\s?(?:an?|per|each|every|/)\s?(?<per>year|yr|annum|month|mo|week|wk|day|hour|hr)|\s?(?:p[/.]?|/\s?)(?<short>cm|[adhwy]|(?<=[/.]\s?)m)|\s(?<perly>daily|weekly|monthly|hourly|yearly|annually|day(?=[ -]rate)))?`;
+const PER = String.raw`(?:\s?(?:an?|per|each|every|/)\s?(?:(?:working|calendar) )?(?<per>year|yr|annum|month|mo|week|wk|day|diem|hour|hr)|\s?(?:p[/.]?|/\s?)(?<short>cm|[adhwy]|(?<=[/.]\s?)m)|\s(?<perly>daily|weekly|monthly|hourly|yearly|annually|day(?=[ -]rate)))?`;
 
 /** Pay by its names, the time before it where it's said: "a day rate", "base salary". */
 const PAID = String.raw`(?:(?:day|daily|hourly|weekly|monthly|annual|yearly|base|basic|gross|net|total)[\s-]){0,2}(?:pay(?:s|ing)?(?: me)?|paid|salary(?: range)?|salaries|earn(?:s|ing)?|rates?|wages?|comp(?:ensation)?|package|income)`;
@@ -100,9 +115,10 @@ const OR_MORE = `(?: ${SAID_AFTER})?`;
 const JOIN = String.raw`\s?(?:[-–—−]|(?:up )?to|(?<=(?<!\p{L})between\s(?:[^,;]|,(?=\d{3})){1,30})and)\s?`;
 /**
  * A year or a level before pay is no least of a range: "2027 - £60k", "engineer 2 - £500 a day". But
- * "5-10k" is one, so a level is a digit with a currency or 20 and more after it.
+ * "5-10k" is one, so a level is a digit with a currency or 20 and more after it. A version is a word's
+ * too: "java 17 - £60k".
  */
-const APART = String.raw`(?!(?<=(?<!(?:\p{Sc}|${MARK}|between)\s?|[\d.,'’])(?:20[23]\d|\d(?=${JOIN}(?:(?:${MARK})\s?|(?!1?\d(?!\d|[,. ]\d{3})))\d)))${JOIN})`;
+const APART = String.raw`(?!(?<=(?<!(?:\p{Sc}|${MARK}|between)\s?|[\d.,'’])(?:20[23]\d|(?<=\p{L}\s)[12]\d(?=\s[-–—−]\s?(?:${MARK})\s?(?:[4-9]\d|\d{3}))|\d(?=${JOIN}(?:(?:${MARK})\s?|(?!1?\d(?!\d|[,. ]\d{3})))\d)))${JOIN})`;
 /**
  * The top of a range, which says nothing of the least: "£60k to £80k". "And" joins two only after
  * "between", so "level 3 and £60k" is no range.
@@ -113,7 +129,7 @@ const TO = String.raw`(?:${APART}(?:\s?(?<leastMark>${MARK}))?\+?${JOIN}(?<topMa
  * Pay in a sentence: what's before it, the amount's currency on either side, and the time. It's to be
  * looked for as whole words, and isn't there with a currency's sign that has no name here.
  */
-export const PAY = String.raw`(?<!\p{Sc}\s?)${MORE}(?<before>${MARK})?\s?(?!401k|(?:\d|20[23]\d)\s(?:(?:${MARK})\s?\d|day[ -]rate))${amount('least')}\+?${TO}(?:\s?(?<after>${MARK}))?\+?${OR_MORE}${WITH_IT}${PER}(?!\s?\p{Sc})${WITH_IT}${OR_MORE}(?:(?: plus| and| with|,| ?\+) ${EXTRAS})*`;
+export const PAY = String.raw`(?<!\p{Sc}\s?)${MORE}(?<before>${MARK})?\s?(?!401k|(?:\d|20[23]\d)\s(?:(?:${MARK})\s?\d|day[ -]rate))${amount('least')}\+?${TO}(?:\s?(?:in |\()?(?<after>${MARK})\)?)?\+?${OR_MORE}${WITH_IT}${PER}(?!\s?\p{Sc})${WITH_IT}${OR_MORE}(?:(?: plus| and| with|,| ?\+) ${EXTRAS})*`;
 
 /** Of what goes before an amount, what means pay, and what only says it's the least of something. */
 const MEANS_PAY = new RegExp(PAID, 'i');
@@ -140,7 +156,7 @@ const TITLE =
   '(?:analyst|research(?:er)?|trad(?:er|ing)|manager|operations|controller|accountant|associate|specialist|engineer|developer|administrator|director|officer|lead|partner|consultant|advis[eo]r|coordinator|assistant|planner)';
 /** What makes one a company's money, or only a part of the pay: "$5 million", "a £5k joining bonus". */
 const OTHER_MONEY = new RegExp(
-  String.raw`^\s?(?:(?:m|mn|million|bn|billion)|(?:(?:sign(?:ing|[- ]on)|joining|welcome|retention|referral|relocation) )?${EXTRAS}|allowance|stipend|(?:relocation|moving|travel|training|learning|housing) (?:allowance|stipend|grant|budget|package)|[am]rr|revenue|funding|budget)(?!\p{L}|&| ${TITLE}s?(?!\p{L}))`,
+  String.raw`^\s?(?:(?:m|mn|million|bn|billion)|(?:(?:signing|joining|welcome|retention|referral|relocation) )?${EXTRAS}|sign[- ]on|allowance|stipend|(?:relocation|moving|travel|training|learning|housing) (?:allowance|stipend|grant|budget|package)|[am]rr|revenue|funding|budget)(?!\p{L}|&| ${TITLE}s?(?!\p{L}))`,
   'iu',
 );
 
@@ -148,6 +164,10 @@ const OTHER_BEFORE =
   /(?<!\p{L})(?:bonus|allowance|stipend|grant|budget|funding|revenue|relocation(?: package)?) (?:of|worth) $/iu;
 /** Only a small amount is for moving: "£5k relocation", but not "£60k relocation help". */
 const TO_MOVE = /^\s?(?:relocation|moving)(?!\p{L})/iu;
+
+/** A time that isn't read, or what else it's paid for: "a fortnight", "per article". */
+const OTHER_TIME =
+  /^\s?(?:(?:per|each|every) [\p{L}\d]|a (?:shift|fortnight|session|visit|piece|night)(?!\p{L})|fortnightly|bi-?(?:weekly|monthly))/iu;
 
 /** The times that aren't a year, by the letter or two their names start with. */
 const SPANS: readonly (readonly [RegExp, Pay['per']])[] = [
@@ -215,14 +235,14 @@ export function payAsked(found: RegExpExecArray): PayAsked | undefined {
   const atLeast = Math.round(yearly({ min, per: span } as Pay));
   if (per === undefined) {
     const isYear = mark === undefined && /^20\d\d$/.test(least);
-    const isToMove = min < LEAST_A_YEAR && TO_MOVE.test(end);
-    if (min < LEAST || isYear || isToMove) return undefined;
+    const isOther = min < LEAST_A_YEAR && (TO_MOVE.test(end) || OTHER_TIME.test(end));
+    if (min < LEAST || isYear || isOther) return undefined;
   }
   if (mark === undefined && !MEANS_PAY.test(more) && !PAY_AFTER.test(found[0])) {
     // With nothing else to say it's pay: "60k", "over 5k", "over 60,000" or "500 a day", but not "a
     // 5k run", "over 700" nor "3 a week".
     const isLong = min >= LEAST_A_YEAR;
-    const saysLeast = isLeast || (isLong && LEAST_AFTER.test(found[0]));
+    const saysLeast = isLeast || LEAST_AFTER.test(found[0]);
     const signs = [isThousands, saysLeast, isLong].filter(Boolean).length;
     const isLikely = per === undefined ? signs > 1 : atLeast >= LEAST_A_YEAR;
     if (!isLikely || COUNTED.test(end)) return undefined;
