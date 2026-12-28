@@ -83,10 +83,11 @@ export function keptBeside(
   const unlisted = new Set<Job>();
   const listed = kept.flatMap((job): ListedJob[] => {
     const its = placesIn(job);
-    const [at] = its;
+    const isThere = (one: number) => there === undefined || there[one] === 1;
+    // Of two listings that are here, what's said of the one where they look.
+    const at = its.find(isThere) ?? its[0];
     if (at !== undefined) places.set(job.id, at);
-    const isListed =
-      at === undefined ? !isWhole : there === undefined || its.some((one) => there[one] === 1);
+    const isListed = at === undefined ? !isWhole : isThere(at);
     if (foundOnBoard(job) && !isListed) {
       unlisted.add(job);
       return [];
