@@ -103,7 +103,7 @@ describe('every job there is', () => {
 
     kept = [job(1), ...kept];
     board = boardOf([], 9, 7);
-    const here = await read({ since: 996, fit, before });
+    const here = await read({ since: 996, fit, before: () => before });
     // Since the look they were all read in, not since these were.
     expect(here.read.look).toEqual({ feed: 994, files: 5, startupJobs: 0 });
     expect(here.read.at.files).toBe(9);
@@ -136,7 +136,7 @@ describe('every job there is', () => {
     const { fit } = fitting();
     const before = await read({ since: 0, fit });
     kept = [job(1)];
-    const here = await read({ since: 0, fit, before });
+    const here = await read({ since: 0, fit, before: () => before });
     // Not the empty page, but that these have no order yet.
     expect((await here.page(best)).rows).toBeUndefined();
   });

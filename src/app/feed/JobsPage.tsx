@@ -547,9 +547,9 @@ export function JobsPage({
 
   const [fit, hadSome] = [now?.fit, all.count > 0];
   const showNew = useCallback(async () => {
-    const before = asksNow.current;
-    if (before === undefined) return;
-    const since = before.read.look.feed;
+    const since = asksNow.current?.read.look.feed;
+    if (since === undefined) return;
+    const before = () => asksNow.current;
     const jobs = await readEvery({ since, fit, before }).catch(() => undefined);
     if (jobs === undefined) return;
     // The first jobs of all show with their rows and the one that's open, and never as jobs that

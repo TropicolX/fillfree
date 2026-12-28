@@ -16,10 +16,11 @@ export interface ReadAs {
   /** The fit against the profile in use, once a look: none where there's no profile. */
   fit?: FitInUse | undefined;
   /**
-   * The ones shown now, where these take their place in the same look: what's new is still what came
-   * since the one before it, and the list goes on in the order by fit it has.
+   * Gives the ones shown now, where these take their place in the same look: what's new is still what
+   * came since the one before it, and the list goes on in the order by fit it has. Asked once these
+   * are read, as others can be shown while they are.
    */
-  before?: Pick<AskedJobs, 'read' | 'hasOrder'> | undefined;
+  before?: (() => Pick<AskedJobs, 'read' | 'hasOrder'> | undefined) | undefined;
 }
 
 export type ReadJobs = (as: ReadAs) => Promise<AskedJobs>;
@@ -50,15 +51,16 @@ export function jobsReader({
         logger.warn('Jobs: the job board couldn’t be read', error);
         return undefined;
       })) ?? feedAlone(kept);
+    const last = before?.();
     return new JobsHere(
       every,
       {
-        look: before?.read.look ?? { feed: since, ...every.seenAt },
+        look: last?.read.look ?? { feed: since, ...every.seenAt },
         readAt: Date.now(),
         scores: fit && scoresBy(fit),
         board,
       },
-      before,
+      last,
     );
   };
 }
