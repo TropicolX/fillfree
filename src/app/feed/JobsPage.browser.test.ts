@@ -3333,6 +3333,43 @@ describe('the feed’s order', () => {
     await expect.poll(titles).toEqual(numbers(6, 2, 5, 7, 1, 3));
   });
 
+  it('keeps the first order by fit where it comes in as new jobs are read', async () => {
+    history.replaceState(null, '', '#/jobs?order=fit');
+    const waits = new Map<string, () => void>();
+    const wait = (name: string) =>
+      new Promise<void>((done) => {
+        waits.set(name, done);
+      });
+    const [first, second, reading] = [wait('first'), wait('second'), wait('reading')];
+    const theirs = fitting();
+    let read = () => Promise.resolve(five());
+    const { arrive } = show(() => read(), 0, undefined, undefined, undefined, {
+      ...theirs,
+      postings: async (ids) => {
+        await (ids.includes('j6') ? second : first);
+        return theirs.postings(ids);
+      },
+    });
+    await expect.element(page.getByText('Putting the best fits first')).toBeInTheDocument();
+    read = async () => {
+      await reading;
+      return [job(6, 600), ...five()];
+    };
+    arrive(1);
+    await userEvent.click(page.getByRole('button', { name: 'Show 1 new job' }));
+    waits.get('first')?.();
+    await expect.poll(titles).toEqual(numbers(2, 5, 4, 1, 3));
+
+    waits.get('reading')?.();
+    const counted = page.getByText('6 jobs', { exact: true }).and(page.getByRole('paragraph'));
+    await expect.element(counted).toBeVisible();
+    // The rows come an answer after the count.
+    await new Promise((settle) => setTimeout(settle, 200));
+    expect(titles()).toEqual(numbers(2, 5, 4, 1, 3));
+    waits.get('second')?.();
+    await expect.poll(titles).toEqual(numbers(6, 2, 5, 4, 1, 3));
+  });
+
   /** Every row as drawn: the job's number, how far down the list it starts and how tall it is. */
   const drawn = () => {
     const from = page.getByRole('list', { name: 'Jobs' }).element().getBoundingClientRect().top;

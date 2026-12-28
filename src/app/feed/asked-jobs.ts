@@ -49,6 +49,8 @@ export interface AskedJobs {
   workOut: (gone: AbortSignal) => Promise<void>;
   /** Has a job, by its id before, be another in its place: as it's kept, or with more known of it. */
   become: (id: string, job: ListedJob) => Promise<void>;
+  /** Whether the list has an order by fit, by the fits of every job or of those that are known. */
+  hasOrder: () => boolean;
   /** How many jobs there are now on the board that aren't among these. */
   newBeside: () => Promise<number>;
 }
@@ -87,15 +89,15 @@ export class JobsHere implements AskedJobs {
     { jobs, unlisted, ...read }: EveryJob,
     private readonly at: ReadWith,
     /**
-     * Whether they take the place of others whose fits were all in, with these `scores`: then the
-     * list goes on in that order, without the new ones, until every one of these has its fit.
+     * The ones they take the place of, with the same `scores`: where those have an order by fit, the
+     * list goes on in it, without the new ones, until every one of these has its fit.
      */
-    follows = false,
+    before?: Pick<AskedJobs, 'hasOrder'>,
   ) {
     this.read = read;
     this.jobs = jobs;
     this.unlisted = unlisted;
-    if (follows) {
+    if (before?.hasOrder() === true) {
       this.inOrder = new Set(jobs.map(({ id }) => id).filter((id) => at.scores?.readOf(id)));
     }
     this.list = this.listed();
@@ -216,6 +218,9 @@ export class JobsHere implements AskedJobs {
     if (this.inOrder?.has(id) === true) this.inOrder.add(job.id);
     if (this.inList !== this.jobs) this.changed();
   }
+
+  // None among no jobs: the first that come have nothing to go on in the order of.
+  hasOrder = () => this.inOrder !== undefined && this.jobs.length > 0;
 
   newBeside() {
     return this.at.board?.newBeside(this.jobs) ?? Promise.resolve(0);

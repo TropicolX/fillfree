@@ -178,9 +178,12 @@ describe('the jobs read into the page', () => {
 
   it('go on best fit first without the new ones, until each of these has its fit', async () => {
     const { scores, come } = fitting(['j9']);
-    await new JobsHere(every(jobs(2, 5, 7)), { ...READ, scores }).workOut(WANTED);
+    const before = new JobsHere(every(jobs(2, 5, 7)), { ...READ, scores });
+    expect(before.hasOrder()).toBe(false);
+    await before.workOut(WANTED);
+    expect(before.hasOrder()).toBe(true);
     const newest = job(9, { createdAt: 1_000 });
-    const here = new JobsHere(every([newest, ...jobs(2, 4, 5, 7)]), { ...READ, scores }, true);
+    const here = new JobsHere(every([newest, ...jobs(2, 4, 5, 7)]), { ...READ, scores }, before);
     // Nor with one of them whose fit's in by itself, as it's looked up.
     await here.become('j4', job(4, { title: 'Purser' }));
     const told = tellings(here);
@@ -203,10 +206,11 @@ describe('the jobs read into the page', () => {
 
   it('are the ones there now, each as it’s kept now, in the order they go on in', async () => {
     const { scores, come } = fitting(['j9']);
-    await new JobsHere(every(jobs(2, 3, 5, 7)), { ...READ, scores }).workOut(WANTED);
+    const before = new JobsHere(every(jobs(2, 3, 5, 7)), { ...READ, scores });
+    await before.workOut(WANTED);
     // One was changed between the two, one's gone, and one's new.
     const now = [job(9, { createdAt: 1_000 }), job(2, { title: 'Diver' }), ...jobs(5, 7)];
-    const here = new JobsHere(every(now), { ...READ, scores }, true);
+    const here = new JobsHere(every(now), { ...READ, scores }, before);
     const working = here.workOut(WANTED);
     const shown = async (order: PageAsked['order']) =>
       (await here.page(asked({ order, size: 9 }))).rows?.map(({ job: { id, title } }) => [
@@ -242,7 +246,7 @@ describe('the jobs read into the page', () => {
     expect(await idsOf(before, english)).toEqual(['j5']);
 
     const newest = job(9, { createdAt: 1_000 });
-    const here = new JobsHere(every([newest, ...jobs(2, 5)]), { ...READ, scores }, true);
+    const here = new JobsHere(every([newest, ...jobs(2, 5)]), { ...READ, scores }, before);
     const working = here.workOut(WANTED);
     expect(await idsOf(here, english)).toEqual(['j9', 'j5']);
     expect((await here.all()).languages).toEqual([{ count: 2 }, { asked: ['Danish'], count: 1 }]);
@@ -252,11 +256,22 @@ describe('the jobs read into the page', () => {
     expect(await idsOf(here, english)).toEqual(['j9', 'j5']);
   });
 
-  it('have no fits to go on in the order of without a profile', async () => {
-    const here = new JobsHere(every(jobs(1, 2)), READ, true);
-    expect(await idsOf(here)).toEqual(['j1', 'j2']);
-    expect((await here.page(asked({ order: 'fit' }))).rows).toBeUndefined();
-    expect((await here.all()).tally).toBeUndefined();
+  it('have no order to go on in after no jobs, ones with none, or without a profile', async () => {
+    const { scores } = fitting();
+    const none = new JobsHere(every([]), { ...READ, scores });
+    const early = new JobsHere(every(jobs(2)), { ...READ, scores });
+    const plain = new JobsHere(every(jobs(1)), READ);
+    for (const [before, its] of [[none, scores], [early, scores], [plain]] as const) {
+      const here = new JobsHere(every(jobs(1, 2)), { ...READ, scores: its }, before);
+      expect((await here.page(asked({ order: 'fit' }))).rows).toBeUndefined();
+      expect(here.hasOrder()).toBe(false);
+    }
+    // One that goes on in an order has it to go on in for the next.
+    const here = new JobsHere(every(jobs(1)), { ...READ, scores });
+    await here.workOut(WANTED);
+    const next = new JobsHere(every(jobs(1, 2)), { ...READ, scores }, here);
+    const last = new JobsHere(every(jobs(1, 2, 3)), { ...READ, scores }, next);
+    expect(await idsOf(last, { order: 'fit' })).toEqual(['j1']);
   });
 
   it('work out the fit of one that has changed since the fits were worked out', async () => {
