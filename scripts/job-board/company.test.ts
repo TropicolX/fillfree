@@ -70,7 +70,19 @@ describe('namedInTitle', () => {
     ['Pike and Harrow Career Opportunities', 'Pike and Harrow'],
     ['Pike and Harrow Open Positions', 'Pike and Harrow'],
     ['Jobsworth &amp; Sons', 'Jobsworth & Sons'],
+    ['Northwind - Jobs', 'Northwind'],
+    ['Northwind | Open Positions', 'Northwind'],
+    ['Northwind Jobs | Gem', 'Northwind'],
+    ['Northwind Opportunities', 'Northwind'],
+    ['Northwind is hiring!', 'Northwind'],
+    ['Welcome to Northwind Careers!', 'Northwind'],
     ['Careers', undefined],
+    ['Jobs', undefined],
+    ['Open Positions', undefined],
+    ['Join our amazing team!', undefined],
+    ['Join us', undefined],
+    ['Join Ourston', 'Join Ourston'],
+    ['Joinery & Sons', 'Joinery & Sons'],
   ])('takes “%s” for %s', (title, company) => {
     expect(namedInTitle(`<title>${title}</title>`)).toBe(company);
   });

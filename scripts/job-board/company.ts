@@ -43,13 +43,19 @@ export function pageNaming({ board, name, eu }: OnBoard): string | undefined {
 
 const titleOf = (page: string) => plainWords(/<title[^>]*>([^<]*)</i.exec(page)?.[1] ?? '');
 
-/** What a title says of itself around a name: "Careers at Northwind", "Northwind Jobs". */
-const AROUND =
-  /^(careers|jobs|join the team) (at|@) (the )?|\s+(jobs|open positions|career opportunities)$/gi;
+/** What a title says before a name: "Careers at Northwind", "Welcome to Northwind". */
+const BEFORE = /^(?:(?:careers|jobs|join the team) (?:at|@) (?:the )?|welcome to )/i;
+/** And after one, or with none: "Northwind Jobs", "Northwind is hiring!", "Open Positions". */
+const AFTER = /(?:^|\s+)(?:careers|jobs|open positions|(?:career )?opportunities|is hiring)[!.]?$/i;
+/** One that asks whoever reads it, and names nobody: "Join our team". */
+const ASKS = /^join (?:our|us)\b/i;
 
 /** What an employer is called in its page's title, where that has a name. */
-export const namedInTitle = (page: string): string | undefined =>
-  cleaned(titleOf(page).replace(AROUND, ''));
+export function namedInTitle(page: string): string | undefined {
+  // The name's own part first, as in "Northwind Jobs | Gem" and "Northwind - Jobs".
+  const [said = ''] = titleOf(page).split(/\s+[-–—|]\s+/);
+  return ASKS.test(said) ? undefined : cleaned(said.replace(BEFORE, '').replace(AFTER, ''));
+}
 
 /**
  * What that page calls it: Ashby's title is "Northwind Jobs", Personio's "Jobs at Northwind", and
