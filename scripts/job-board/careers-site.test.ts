@@ -299,10 +299,17 @@ describe('a careers site with more lists than there’s time for', () => {
     const empty = all(lists.slice(0, 16), () => failed());
     const [, second] = await readDaily(2, { [MAP]: files(...lists), ...empty, ...listed(late) });
     expect(second?.jobs).toHaveLength(4);
+  });
+
+  it('is gone on with also where all it had time for failed', async () => {
+    const lists = some(20);
+    const late = lists.slice(16);
+    const web = { ...all(lists.slice(0, 16), () => failed()), ...listed(late) };
     const robots = lists.map((list) => `Sitemap: ${list}`).join('\n');
-    expect((await read({ ...empty, ...listed(late) }, { robots })).came).toEqual({
-      why: 'HTTP 503',
-    });
+    const { came } = await read(web, { robots });
+    expect(came).toEqual({ why: 'HTTP 503', lists: late });
+    const next = await read(web, { robots, last: { ...NEW, lists: late } });
+    expect(next.jobs).toHaveLength(4);
   });
 
   it('is read by the ones left also where nothing names them any more', async () => {
@@ -322,9 +329,47 @@ describe('a careers site with more lists than there’s time for', () => {
     const robots = [...some(2).map((list) => `Sitemap: ${list}`), 'User-agent: *'].join('\n');
     const web = all(some(2), () => failed());
     const { came } = await read(web, { robots: `${robots}\nCrawl-delay: 600` });
-    expect(came).toEqual({ why: 'HTTP 503' });
+    expect(came).toEqual({ why: 'HTTP 503', lists: some(2).slice(1) });
+    expect((await read({ [MAP]: failed() })).came).toStrictEqual({ why: 'HTTP 503' });
     const late = () => Promise.resolve(failed(OUT_OF_TIME));
-    expect(await readSite(SITE, rulesIn('', SITE), NEW, late, NOW)).toEqual({ why: OUT_OF_TIME });
+    const site = readSite(SITE, rulesIn('', SITE), NEW, late, NOW);
+    expect(await site).toStrictEqual({ why: OUT_OF_TIME });
+  });
+
+  it.each([
+    ['de', 'en'],
+    ['en', 'de'],
+  ])('has a job once where %s and %s have a list each, read on other days', async (...both) => {
+    const [first, second] = both.map((language) => `${SITE}/${language}.xml`);
+    const page = (language: string) => `${SITE}/${language}/jobs/1-software-engineer`;
+    const web = {
+      ...all([page('en')], () => jobPage('Software Engineer')),
+      ...all([page('de')], () => jobPage('Softwareentwickler')),
+      ...Object.fromEntries(both.map((one) => [`${SITE}/${one}.xml`, pages(page(one))])),
+    };
+    const { last } = await read({ ...web, [MAP]: files(first ?? '') });
+    // Its other list is now the only one there’s time for.
+    const others = some(20);
+    const later = { ...web, ...all(others, () => pages()), [MAP]: files(...others) };
+    const { jobs, addresses } = await read(later, { last: { ...last, lists: [second ?? ''] } });
+    expect(addresses).toContain(second);
+    expect(jobs).toEqual([`${both[0]}/jobs/1-software-engineer`]);
+  });
+
+  it('isn’t asked again for a job that has closed, or that programs are to leave now', async () => {
+    const { last } = await read({
+      ...WEB,
+      [ENGINEER]: jobPage('Software Engineer', { validThrough: '2027-01-12' }),
+    });
+    const later = { [MAP]: files(...some(20)), ...all(some(20), () => pages()) };
+    const now = NOW + 20 * DAY;
+    const { addresses } = await read({ ...WEB, ...later }, { now, last });
+    expect(addresses).not.toContain(ENGINEER);
+    expect(addresses).toContain(DEVELOPER);
+    const robots = 'User-agent: *\nDisallow: /jobs/2';
+    const left = await read({ ...WEB, ...later }, { now, last, robots });
+    expect(left.addresses).not.toContain(DEVELOPER);
+    expect(left.jobs).toEqual([]);
   });
 
   it('isn’t asked for one it has since asked programs to leave', async () => {

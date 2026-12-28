@@ -81,6 +81,8 @@ export interface Site {
 /** Why something of a site isn't known. */
 export interface Unread {
   why: string;
+  /** Its lists there was no time for, where all those there was time for failed. */
+  lists?: string[];
 }
 
 /**
@@ -130,14 +132,12 @@ async function listOf(
       }
     }
   }
-  left = [...new Set([...left, ...toRead])].filter(isToRead);
+  left = [...new Set([...left, ...toRead])].filter(isToRead).slice(0, MOST_LEFT);
   // Where some were read and have no pages, those after them are still to be gone on with.
-  if (pages.size === 0 && (left.length === 0 || missed === read.size)) return { why };
-  return {
-    pages: [...pages],
-    whole: missed === 0 && left.length === 0,
-    left: left.slice(0, MOST_LEFT),
-  };
+  if (pages.size === 0 && (left.length === 0 || missed === read.size)) {
+    return { why, ...(read.size > 0 && left.length > 0 && { lists: left }) };
+  }
+  return { pages: [...pages], whole: missed === 0 && left.length === 0, left };
 }
 
 /** What a job's page says, as it's kept: none where it isn't a software job, or is closed. */
@@ -296,10 +296,15 @@ export async function readSite(
     const other = last.others[nameIn(address)];
     return other?.gone === true && now - other.seenAt < OTHER_LASTS;
   };
-  const there = list.pages.filter((address) => !isGone(address));
+  const at = (name: string) => `${site}/${name}`;
+  /** Its jobs' pages may be in a list that wasn't read, and the same in another language in one. */
+  const still = Object.entries(list.whole ? {} : last.jobs)
+    .filter(([, { until = Infinity }]) => until > now)
+    .map(([name]) => at(name))
+    .filter(rules.mayAsk);
+  const there = [...list.pages, ...still].filter((address) => !isGone(address));
   const pages = softwareAmong(there, wasThere, (name) => Object.hasOwn(last.refused, name));
   const listed = new Set(pages.map(nameIn));
-  const at = (name: string) => `${site}/${name}`;
   /** One that isn't listed may be in a list that couldn't be read, if it can still be asked for. */
   const mayStay = (name: string) => listed.has(name) || (!list.whole && rules.mayAsk(at(name)));
   const known = new Known(last, listed, mayStay, now);
