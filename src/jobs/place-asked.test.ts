@@ -95,6 +95,17 @@ describe('what “Where” asks for', () => {
     expect(readAll('Gary, IN or Bend')).toEqual([[[], ['gary', 'in']], word('bend')]);
     expect(readAll('gary in or bend')).toEqual([[[], ['gary', 'in']], word('bend')]);
     expect(read('Gary, IN 46402')).toEqual([[], ['gary', 'in', '46402']]);
+    expect(read('Gary IN 46402')).toEqual([[], ['gary', 'in', '46402']]);
+    expect(read('Gary, IN USA')).toEqual([['US'], ['gary', 'in']]);
+    expect(read('Bend, OR USA')).toEqual([['US'], ['bend', 'or']]);
+    expect(read('Bend OR 97701')).toEqual([[], ['bend', 'or', '97701']]);
+    expect(readAll('Bend OR or Gary IN')).toEqual([
+      [[], ['bend', 'or']],
+      [[], ['gary', 'in']],
+    ]);
+    // Not a number that's no ZIP code, nor capitals that are only that.
+    expect(readAll('KIEL OR 2 BEND')).toEqual([word('kiel'), [[], ['2', 'bend']]]);
+    expect(read('REMOTE IN KIEL')).toEqual([[], ['kiel'], 'remote']);
     expect(readAll('Kiel or in Norway')).toEqual([word('kiel'), [['NO'], []]]);
     expect(readAll('In Kiel or remote in Bend')).toEqual([
       [[], ['kiel'], 'remote'],
