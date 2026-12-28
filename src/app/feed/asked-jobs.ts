@@ -17,7 +17,7 @@ import type { FitPoint, JobFit } from '../../jobs/fit/fit';
 import type { Job } from '../../jobs/job';
 import { readAhead, type JobSearch } from '../../jobs/search';
 import type { FitScores } from './fit-scores';
-import type { BoardRead, EveryJob } from './job-board';
+import type { EveryJob } from './job-board';
 
 /*
  * What the Jobs page asks of the jobs there are (DESIGN 7, "Every job there is"): never all of them,
@@ -78,7 +78,7 @@ export interface TableHere extends Has {
   /** The fit of each of its jobs, where there's a profile to measure against. */
   fits?: Pick<ListFits, 'table' | 'lacks'> | undefined;
   /** The fit of one of them, by its place in the table, with what fits and what doesn't. */
-  fitAt?: ((at: number) => Promise<JobFit | undefined>) | undefined;
+  fitAt?: ((at: number) => JobFit | undefined) | undefined;
 }
 
 const NO_JOBS = openTable(tableOf([]));
@@ -94,7 +94,7 @@ interface ReadWith extends Pick<ReadOf, 'look' | 'readAt'> {
   /** Each one's fit, where there's a profile to measure against. */
   scores?: FitScores | undefined;
   over?: TableHere | undefined;
-  board?: Pick<BoardRead, 'newBeside'> | undefined;
+  newBeside?: ((listed: readonly Job[]) => Promise<number>) | undefined;
 }
 
 /** Jobs read into the page, asked there. */
@@ -137,7 +137,7 @@ export class JobsHere implements AskedJobs {
   private listed() {
     const { look, scores, over = NO_TABLE } = this.at;
     this.inList = this.jobs;
-    this.isWorkedOut = scores?.tally(this.jobs) !== undefined;
+    this.isWorkedOut = scores?.tally(this.jobs) !== undefined && this.read.lacksFits !== true;
     if (this.isWorkedOut) this.inOrder = new Set(this.jobs.map(({ id }) => id));
     const { table, there, fits = NO_FITS } = over;
     const beside = keptBeside(table, this.jobs, over);
@@ -202,19 +202,19 @@ export class JobsHere implements AskedJobs {
 
   all = () => Promise.resolve(this.list.all());
 
-  async page(asked: Omit<PageAsked, 'now'>): Promise<AskedPage> {
+  page(asked: Omit<PageAsked, 'now'>): Promise<AskedPage> {
     const { readAt, scores } = this.at;
     const page = this.list.page({ ...asked, now: readAt });
     if (scores !== undefined) this.askFirst(page.rows ?? [], scores);
-    if (page.best === undefined) return page;
+    if (page.best === undefined) return Promise.resolve(page);
     const best = this.list.jobAt(page.best)?.job;
     // What its own posting says, else what the board does.
-    const why = scores?.readOf(page.best)?.why ?? (await this.fitOnBoard(best))?.fits;
-    return { ...page, ...(why && { why }) };
+    const why = scores?.readOf(page.best)?.why ?? this.fitOnBoard(best)?.fits;
+    return Promise.resolve({ ...page, ...(why && { why }) });
   }
 
   /** A job's fit as the board has it, where it's there. */
-  private async fitOnBoard(job: ListedJob | undefined): Promise<JobFit | undefined> {
+  private fitOnBoard(job: ListedJob | undefined): JobFit | undefined {
     const { table, fitAt } = this.at.over ?? NO_TABLE;
     if (job === undefined || fitAt === undefined) return undefined;
     const at = this.places.get(job.id) ?? placesOf(table, job.listed).values().next().value;
@@ -234,10 +234,10 @@ export class JobsHere implements AskedJobs {
     return Promise.resolve(searches.map((each) => this.list.freshFor(each, this.at.readAt)));
   }
 
-  async jobAt(address: string): Promise<AskedJob | undefined> {
+  jobAt(address: string): Promise<AskedJob | undefined> {
     const row = this.list.jobAt(address);
-    const fit = await this.fitOnBoard(row?.job);
-    return row && { ...row, ...(fit && { fit }) };
+    const fit = this.fitOnBoard(row?.job);
+    return Promise.resolve(row && { ...row, ...(fit && { fit }) });
   }
 
   atCompanyOf(job: Pick<Job, 'id' | 'company'>, few: number) {
@@ -269,6 +269,6 @@ export class JobsHere implements AskedJobs {
   hasOrder = () => this.inOrder !== undefined && this.list.all().count > 0;
 
   newBeside() {
-    return this.at.board?.newBeside(this.jobs) ?? Promise.resolve(0);
+    return this.at.newBeside?.(this.jobs) ?? Promise.resolve(0);
   }
 }

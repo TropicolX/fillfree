@@ -46,7 +46,7 @@ test('a country named in “Where” that isn’t theirs is offered, and its job
     SE: madeUp(3, 'Ystad', { countries: ['SE'] }),
     DE: madeUp(4, 'Kiel', { countries: ['DE'] }),
   };
-  const asked = await hostBoard(context, files);
+  await hostBoard(context, files);
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings`);
   await putSetting(page, 'boardPlaces', ['SE']);
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs`);
@@ -58,7 +58,6 @@ test('a country named in “Where” that isn’t theirs is offered, and its job
   ).toBeVisible();
   await expect(page.getByText('It has 1,140 software jobs.', { exact: true })).toBeVisible();
   expect(await violations(page)).toEqual([]);
-  expect(asked.some((name) => name.startsWith('DE'))).toBe(false);
 
   await page.getByRole('button', { name: 'Add Germany' }).click();
   // Each says only its town, and is found by its country all the same.
@@ -109,7 +108,8 @@ test('the countries are named over the jobs, and changed there', async ({
     SE: madeUp(3, 'Ystad, Sweden', { countries: ['SE'] }),
     DE: madeUp(2, 'Kiel, Germany', { countries: ['DE'] }),
   };
-  let up = true;
+  // Germany's can't be had yet, which isn't said to someone who hasn't chosen it.
+  let up = false;
   await hostBoard(context, files, {
     until: (name) => Promise.resolve(up || !name.startsWith('DE') ? undefined : 'fails'),
   });
@@ -118,9 +118,9 @@ test('the countries are named over the jobs, and changed there', async ({
   await page.reload();
   const jobs = page.getByText('3 jobs', { exact: true });
   await expect(jobs).toBeVisible();
+  await expect(page.getByText(/^Code E/)).toHaveCount(0);
 
-  // One more, which can't be had yet: the list stays, and says so.
-  up = false;
+  // Once they have, the list stays, and says so.
   await page.getByRole('button', { name: 'Sweden', exact: true }).click();
   await page.getByRole('option', { name: /^Germany/ }).click();
   expect(await violations(page)).toEqual([]);
@@ -240,7 +240,7 @@ test('a job on Himalayas opens with its posting, and is applied to there', async
   expect(await violations(page)).toEqual([]);
 });
 
-test('everywhere’s jobs come in one file, in place of the countries’', async ({
+test('every country’s jobs come with the first one chosen, and none again as that’s changed', async ({
   context,
   page,
   extensionId,
@@ -261,7 +261,7 @@ test('everywhere’s jobs come in one file, in place of the countries’', async
   await page.getByRole('option', { name: /^Sweden/ }).click();
   await done();
   await expect(page.getByText('Sweden', { exact: true })).toBeVisible();
-  await expect.poll(() => asked.filter((name) => name.startsWith('SE-'))).toHaveLength(1);
+  await expect.poll(() => asked).toContain('others-0123456789ab.json.gz');
 
   asked.length = 0;
   await page.getByRole('button', { name: 'Change countries' }).click();
@@ -274,7 +274,7 @@ test('everywhere’s jobs come in one file, in place of the countries’', async
   await expect(page.getByText('42 jobs', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'all countries' })).toBeVisible();
 
-  // Every country is ticked with it, and one unticked is left out of the same file.
+  // Every country is ticked with it, and one unticked is left out.
   await page.getByRole('button', { name: 'all countries' }).click();
   await expect(page.getByRole('option', { selected: false })).toHaveCount(0);
   await page.getByRole('option', { name: /^Sweden/ }).click();
@@ -288,8 +288,6 @@ test('everywhere’s jobs come in one file, in place of the countries’', async
   await expect(page.getByText('12 jobs', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'all countries but Sweden' })).toBeVisible();
 
-  // The index may be asked about again as the page opens, and no other place's file is.
-  expect(asked.filter((name) => name !== 'index.json')).toEqual([
-    'everywhere-0123456789ab.json.gz',
-  ]);
+  // The indexes are asked about again, and no file is.
+  expect(asked.filter((name) => name !== 'index.json')).toEqual([]);
 });

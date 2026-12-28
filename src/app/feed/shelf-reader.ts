@@ -2,7 +2,7 @@ import {
   boardHere,
   type BoardHere,
   comingTo,
-  fitAt,
+  type FitsHere,
   fitsHere,
   jobsThere,
   newSince,
@@ -16,16 +16,20 @@ import { logger } from '../../lib/logger';
 import type { Profile } from '../../profiles/profile';
 import type { AppDb } from '../../storage/db';
 import type { SettingsRepository } from '../../storage/settings';
-import { JobsHere, type TableHere } from './asked-jobs';
+import type { TableHere } from './asked-jobs';
 import { whoFor } from './board-for';
-import type { PostingsOf } from './fit-scores';
-import { type EveryJob, feedAlone, newestFound } from './job-board';
-import { type ReadJobs, scoresBy } from './read-jobs';
+import { newestFound } from './job-board';
+import type { ReadBoard } from './read-jobs';
 
 /*
- * Reads every job there is from the shelves the job board is kept on (`board-here.ts`): the board's
- * jobs stay in their table, and only the ones someone has kept are read as jobs of their own.
+ * The job board's jobs beside the kept ones, from the shelves it's kept on (`board-here.ts`): the
+ * board's stay in their table, and only the ones someone has kept are read as jobs of their own.
  */
+
+/** The fits of the board's jobs, by their places in its table, as the list has them. */
+interface Fits extends Pick<FitsHere, 'known' | 'fitAt'> {
+  fits: NonNullable<TableHere['fits']>;
+}
 
 /** The names of the listings some jobs are kept as. */
 const namesOf = (kept: readonly Job[]): ReadonlySet<string> =>
@@ -38,36 +42,24 @@ const thereIn = (here: BoardHere, places: readonly string[], kept: readonly Job[
   there: jobsThere(here, places, namesOf(kept)),
 });
 
-/** Every job the board has here, and the ones they've kept. */
-interface Read {
-  every: EveryJob;
-  over?: TableHere;
-  board?: { newBeside: (kept: readonly Job[]) => Promise<number> };
-}
-
 export function shelfReader({
   db,
   settings,
   profile,
-  postings,
 }: {
   db: AppDb;
   settings: Pick<SettingsRepository, 'get'>;
   /** The profile in use, where there's one. */
   profile: () => Promise<Profile | undefined>;
-  /** Each kept job's posting, for its fit. */
-  postings: PostingsOf;
-}): ReadJobs {
+}): ReadBoard {
   const jobs = new JobsRepository(db);
-  const scoresOf = scoresBy(postings);
   /** The board as it was last read, as the page is opened again far more often than it changes. */
   let last: BoardHere | undefined;
   /** The fits of its jobs, once every one is known, and what they were worked out from. */
-  let worked:
-    { here: BoardHere['table']; against: FitAgainst; fits: TableHere['fits'] } | undefined;
+  let worked: (Fits & { here: BoardHere['table']; against: FitAgainst }) | undefined;
 
-  const fitsOf = async (here: BoardHere, against: FitAgainst): Promise<TableHere['fits']> => {
-    if (worked?.here === here.table && worked.against === against) return worked.fits;
+  const fitsOf = async (here: BoardHere, against: FitAgainst): Promise<Fits | undefined> => {
+    if (worked?.here === here.table && worked.against === against) return worked;
     const read = await fitsHere(db, here, against);
     const { speaks } = againstOf(against) ?? {};
     if (read === undefined || speaks === undefined) return undefined;
@@ -76,8 +68,9 @@ export function shelfReader({
       lacks: (languages: readonly string[]) => languages.find((language) => !speaks(language)),
     };
     // Those not known are once the rest of their words have come, with nothing else changed.
-    if (read.known.every((is) => is === 1)) worked = { here: here.table, against, fits };
-    return fits;
+    const { known, fitAt } = read;
+    if (known.every((is) => is === 1)) worked = { here: here.table, against, fits, known, fitAt };
+    return { fits, known, fitAt };
   };
 
   /**
@@ -97,7 +90,7 @@ export function shelfReader({
     return kept.map((job) => now.get(job.id) ?? job);
   };
 
-  const read = async (found: readonly Job[], against: FitAgainst | undefined): Promise<Read> => {
+  return async (found, against) => {
     const [here, chosen, files, startupJobs, them] = await Promise.all([
       boardHere(db, last),
       settings.get('boardPlaces'),
@@ -111,7 +104,7 @@ export function shelfReader({
     const beside = thereIn(here, places, found);
     const elsewhere = keptBeside(table, found, beside).elsewhere();
     const kept = elsewhere.length === 0 ? found : await joined(found, elsewhere);
-    const fits =
+    const measured =
       against &&
       (await fitsOf(here, against).catch((error: unknown) => {
         logger.warn('Jobs: the fits of the board’s jobs couldn’t be worked out', error);
@@ -120,6 +113,8 @@ export function shelfReader({
     return {
       every: {
         ...{ jobs: [...kept], unlisted: [], places, coming: comingTo(here, places) },
+        here: here.shelves,
+        lacksFits: beside.there.some((is, at) => is === 1 && measured?.known[at] === 0),
         offer: chosen === null ? them : undefined,
         theirs: them?.theirs ?? [],
         newest: newestFound(kept),
@@ -127,37 +122,15 @@ export function shelfReader({
         seenAt: { files, startupJobs },
       },
       over: {
-        ...{ table, lists, fits, ...beside },
-        fitAt:
-          against &&
-          ((at) =>
-            fitAt(db, here, against, at).catch((error: unknown) => {
-              logger.warn('Jobs: a job’s fit couldn’t be read from the board', error);
-              return undefined;
-            })),
+        ...{ table, lists, fits: measured?.fits, fitAt: measured?.fitAt, ...beside },
       },
-      board: {
-        async newBeside(kept) {
-          last = await boardHere(db, last);
-          const now = thereIn(last, places, kept);
-          // One that will be joined to a job they've kept is no more of them.
-          const joining = keptBeside(last.table, kept, now).elsewhere();
-          return newSince(here, last, now.there, namesOf([...kept, ...joining]));
-        },
+      async newBeside(listed) {
+        last = await boardHere(db, last);
+        const now = thereIn(last, places, listed);
+        // One that will be joined to a job they've kept is no more of them.
+        const joining = keptBeside(last.table, listed, now).elsewhere();
+        return newSince(here, last, now.there, namesOf([...listed, ...joining]));
       },
     };
-  };
-
-  return async ({ since, fit, before }) => {
-    const kept = await jobs.newestFirst();
-    // The feed's are still listed where the board's can't be read.
-    const { every, over, board } = await read(kept, fit?.against).catch((error: unknown): Read => {
-      logger.warn('Jobs: the job board couldn’t be read', error);
-      return { every: feedAlone(kept) };
-    });
-    const shown = before?.();
-    const look = shown?.read.look ?? { feed: since, ...every.seenAt };
-    const scores = fit && scoresOf(fit);
-    return new JobsHere(every, { look, readAt: Date.now(), scores, over, board }, shown);
   };
 }

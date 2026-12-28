@@ -1,8 +1,9 @@
+import type { FitAgainst } from '../../jobs/fit/against';
 import type { Job } from '../../jobs/job';
 import { logger } from '../../lib/logger';
-import { type AskedJobs, JobsHere } from './asked-jobs';
-import { type BoardFits, type FitInUse, FitScores, type PostingsOf } from './fit-scores';
-import { type BoardRead, feedAlone } from './job-board';
+import { type AskedJobs, JobsHere, type TableHere } from './asked-jobs';
+import { type FitInUse, FitScores, type PostingsOf } from './fit-scores';
+import { type EveryJob, feedAlone } from './job-board';
 
 /*
  * Reads every job there is, for the Jobs page to ask of (`AskedJobs`): the ones the feed kept, and
@@ -21,19 +22,26 @@ export interface ReadAs {
    * are read, as others can be shown while they are.
    */
   before?: (() => Pick<AskedJobs, 'read' | 'hasOrder'> | undefined) | undefined;
+  /** Whether the fits that aren't here have been asked for, so there's nothing more to wait for. */
+  lastly?: boolean | undefined;
 }
 
 export type ReadJobs = (as: ReadAs) => Promise<AskedJobs>;
 
-/** The scores by each fit, so the ones worked out in a look are kept for the rest of it. */
-export function scoresBy(postings: PostingsOf, board?: BoardFits): (fit: FitInUse) => FitScores {
-  const worked = new WeakMap<FitInUse, FitScores>();
-  return (fit) => {
-    const scores = worked.get(fit) ?? new FitScores(fit.of, postings, board);
-    worked.set(fit, scores);
-    return scores;
-  };
+/** The kept jobs with the job board's beside them, as they were at a moment. */
+export interface WithBoard {
+  every: EveryJob;
+  /** The board's own. */
+  over: TableHere;
+  /** How many jobs the board has now that aren't among the ones listed. */
+  newBeside: (listed: readonly Job[]) => Promise<number>;
 }
+
+/** Has the job board's jobs put beside the kept ones, with the fits against a profile. */
+export type ReadBoard = (
+  kept: readonly Job[],
+  against: FitAgainst | undefined,
+) => Promise<WithBoard>;
 
 export function jobsReader({
   jobs,
@@ -42,27 +50,33 @@ export function jobsReader({
 }: {
   /** Every job the feed kept, the newest first. */
   jobs: () => Promise<Job[]>;
-  board?: BoardRead | undefined;
+  board?: ReadBoard | undefined;
   /** Each job's posting as kept, for its fit. */
   postings: PostingsOf;
 }): ReadJobs {
-  const scoresOf = scoresBy(postings, board);
-  return async ({ since, fit, before }) => {
+  /** The scores by each fit, so the ones worked out in a look are kept for the rest of it. */
+  const worked = new WeakMap<FitInUse, FitScores>();
+  const scoresBy = (fit: FitInUse): FitScores => {
+    const scores = worked.get(fit) ?? new FitScores(fit.of, postings);
+    worked.set(fit, scores);
+    return scores;
+  };
+  return async ({ since, fit, before, lastly }) => {
     const kept = await jobs();
     // The feed's are still listed where the board's can't be read.
-    const every =
-      (await board?.read(kept).catch((error: unknown) => {
-        logger.warn('Jobs: the job board couldn’t be read', error);
-        return undefined;
-      })) ?? feedAlone(kept);
+    const read = await board?.(kept, fit?.against).catch((error: unknown) => {
+      logger.warn('Jobs: the job board couldn’t be read', error);
+      return undefined;
+    });
+    const every = read?.every ?? feedAlone(kept);
     const last = before?.();
     return new JobsHere(
-      every,
+      { ...every, ...(lastly === true && { lacksFits: false }) },
       {
         look: last?.read.look ?? { feed: since, ...every.seenAt },
         readAt: Date.now(),
-        scores: fit && scoresOf(fit),
-        board,
+        scores: fit && scoresBy(fit),
+        ...read,
       },
       last,
     );

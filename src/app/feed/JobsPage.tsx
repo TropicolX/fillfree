@@ -37,7 +37,7 @@ import type { CloserReads } from './closer-reads';
 import styles from './feed.module.css';
 import { FeedList } from './FeedList';
 import { ListPages } from './ListPages';
-import type { AskedJobs, AskedPage } from './asked-jobs';
+import type { AskedJob, AskedJobs, AskedPage } from './asked-jobs';
 import type { FitInUse, PostingsOf, Tally } from './fit-scores';
 import type { JobBoard } from './job-board';
 import type { ReadAs, ReadJobs } from './read-jobs';
@@ -382,7 +382,7 @@ export function JobsPage({
     address === undefined || (lastOpened?.at !== address && inRows !== undefined)
       ? { at: address, row: inRows }
       : (lastOpened ?? { at: address, row: undefined });
-  const openRow = opened.row;
+  const openRow: AskedJob | undefined = opened.row;
   const openJob = openRow?.job;
   // One joined to a job they've kept is that job, wherever its own address is still.
   const open = openJob?.id ?? opened.at;
@@ -546,21 +546,24 @@ export function JobsPage({
   }, [asks]);
 
   const [fit, hadSome] = [now?.fit, all.count > 0];
-  const showNew = useCallback(async () => {
-    const since = asksNow.current?.read.look.feed;
-    if (since === undefined) return;
-    const before = () => asksNow.current;
-    const jobs = await readEvery({ since, fit, before }).catch(() => undefined);
-    if (jobs === undefined) return;
-    // The first jobs of all show with their rows and the one that's open, and never as jobs that
-    // nothing's found among.
-    const [all, opened, first] = await Promise.all([
-      jobs.all(),
-      openedIn(jobs),
-      hadSome ? undefined : askPageNow.current(jobs),
-    ]);
-    setShown((now) => (now.is === 'shown' ? { ...now, jobs, all, opened, first } : now));
-  }, [readEvery, fit, hadSome]);
+  const showNew = useCallback(
+    async (as?: Pick<ReadAs, 'lastly'>) => {
+      const since = asksNow.current?.read.look.feed;
+      if (since === undefined) return;
+      const before = () => asksNow.current;
+      const jobs = await readEvery({ since, fit, before, ...as }).catch(() => undefined);
+      if (jobs === undefined) return;
+      // The first jobs of all show with their rows and the one that's open, and never as jobs that
+      // nothing's found among.
+      const [all, opened, first] = await Promise.all([
+        jobs.all(),
+        openedIn(jobs),
+        hadSome ? undefined : askPageNow.current(jobs),
+      ]);
+      setShown((now) => (now.is === 'shown' ? { ...now, jobs, all, opened, first } : now));
+    },
+    [readEvery, fit, hadSome],
+  );
   const onBoard = useBoardNews(jobBoard, asks, showNew);
   const waiting = kept + onBoard;
   const cardHadFocus = useRef(false);
@@ -611,10 +614,6 @@ export function JobsPage({
     },
     [jobBoard],
   );
-  const ofBoard = useMemo(
-    () => jobBoard && { asks: jobBoard.asks, posting: postingOf },
-    [jobBoard, postingOf],
-  );
 
   const toFirstField = () => {
     bar.current?.querySelector('input')?.focus();
@@ -654,13 +653,14 @@ export function JobsPage({
     <JobDetail
       key={id}
       job={openJob ?? 'gone'}
+      fitOnBoard={openRow?.fit}
       fit={shown.fit}
       reads={reads}
       tailorings={tailorings}
       letters={letters}
       resumeVisit={resumeVisit}
       postings={postings}
-      board={ofBoard}
+      askPosting={jobBoard && postingOf}
       theirs={shown.jobs.read.theirs}
       readAt={shown.jobs.read.readAt}
       back={jobsAddress(search, { order: chosen, page })}

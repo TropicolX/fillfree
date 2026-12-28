@@ -37,6 +37,8 @@ export interface BoardHere {
   table: BoardTable;
   /** Makes lists over it: one maker, as it reads the table once for them all. */
   lists: (of: ListOf) => JobList;
+  /** How many shelves are here, one that can't be read among them. */
+  shelves: number;
   /** The shelves whose files haven't come: none is known before the first index has. */
   coming: ReadonlySet<string> | undefined;
   /** Whether every shelf's jobs are here, to know that one that isn't is gone. */
@@ -108,7 +110,16 @@ export async function boardHere(db: AppDb, before?: BoardHere): Promise<BoardHer
   const { table: file, together } = joined(written);
   const table = openTable(file);
   return {
-    ...{ of, at, table, lists: listsOver(table), coming, written, together },
+    ...{
+      of,
+      at,
+      table,
+      lists: listsOver(table),
+      shelves: shelves.length,
+      coming,
+      written,
+      together,
+    },
     isWhole: coming?.size === 0 && !read.includes(undefined),
     from: together(written.map((each, which) => lengthOf(each).fill(which))),
     within: together(written.map((each) => lengthOf(each).map((_, at) => at))),
@@ -239,18 +250,34 @@ export function comingTo(
   return chosen.filter((place) => place !== NOWHERE_SAID && coming.has(shelfOfCountry(place)));
 }
 
+/** The fits of the board's jobs against a profile, by their places in its table. */
+export interface FitsHere {
+  /** As `tableFits` gives them, with none where it isn't known. */
+  fits: Uint8Array;
+  /** 1 for each that's known: one whose shelf's words haven't all come isn't yet. */
+  known: Uint8Array;
+  /** One of them, with what fits and what doesn't, where it's known. */
+  fitAt: (at: number) => JobFit | undefined;
+}
+
 /**
- * The fit of each of the jobs against a profile, by its place in the table, as `tableFits` gives
- * them, and which of those are known: one whose shelf's words haven't all come has none yet. Nothing
- * for a profile that has nothing to measure.
+ * The fits of the jobs against a profile: nothing for one that has nothing to measure. The words they
+ * come from are kept with them, as a refresh lets go of the ones here while these are still shown.
  */
 export async function fitsHere(
   db: AppDb,
-  { table, written, together }: Pick<BoardHere, 'table' | 'written' | 'together'>,
+  {
+    table,
+    written,
+    together,
+    from,
+    within,
+  }: Pick<BoardHere, 'table' | 'written' | 'together' | 'from' | 'within'>,
   against: FitAgainst,
-): Promise<{ fits: Uint8Array; known: Uint8Array } | undefined> {
+): Promise<FitsHere | undefined> {
   const scoring = scorer(against);
-  if (scoring === undefined) return undefined;
+  const fitting = tableFitter(against);
+  if (scoring === undefined || fitting === undefined) return undefined;
   const { words } = scoring;
   const packs = await packsHere(
     db,
@@ -269,33 +296,23 @@ export async function fitsHere(
   });
   const known = Uint8Array.from(together(read.map((one) => one.known)));
   const fits = tableFits(table, scoring, together(read.map(({ earned }) => earned)));
+  /** What each of their words that a job asks for earns of it, where that's known. */
+  const sharesAt = (at: number) => {
+    const { part, held = [] } = written[from[at] ?? 0] ?? {};
+    const place = within[at] ?? 0;
+    if (part === undefined) return sharesIn(jobsOf(held)[place] ?? {}, words);
+    const its = packs.get(part.name);
+    return its && sharesOfOne(its, words, place);
+  };
   return {
     fits: fits.map((fit, at) => (known[at] === 1 ? fit : 0)),
     known,
+    fitAt(at) {
+      const asks = table.asksAt(at);
+      const shares = asks && sharesAt(at);
+      return shares && fitting.fit(asks, shares);
+    },
   };
-}
-
-/**
- * The fit of one of the jobs, by its place in the table, with what fits and what doesn't: what
- * `fitsHere` has the score of, and none where that has none.
- */
-export async function fitAt(
-  db: AppDb,
-  { table, written, from, within }: Pick<BoardHere, 'table' | 'written' | 'from' | 'within'>,
-  against: FitAgainst,
-  at: number,
-): Promise<JobFit | undefined> {
-  const fitting = tableFitter(against);
-  const asks = table.asksAt(at);
-  const source = written[from[at] ?? 0];
-  const place = within[at] ?? 0;
-  if (fitting === undefined || asks === undefined || source === undefined) return undefined;
-  const { words, fit } = fitting;
-  const { part, held = [] } = source;
-  if (part === undefined) return fit(asks, sharesIn(jobsOf(held)[place] ?? {}, words));
-  const packs = (await packsHere(db, [part], words)).get(part.name);
-  const shares = packs && sharesOfOne(packs, words, place);
-  return shares && fit(asks, shares);
 }
 
 const jobsOf = (held: readonly EmployerJobs[]) => held.flatMap(({ jobs }) => jobs);

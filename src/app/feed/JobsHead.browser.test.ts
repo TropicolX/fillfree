@@ -207,7 +207,7 @@ describe('the Jobs page’s head', () => {
       );
     root?.unmount();
     const onBoard = { ...job(2), onBoard: true };
-    await show([onBoard], { j2: 'Sonar charts' }, fitOf(), undefined, undefined, 'Norway');
+    await show([onBoard], {}, fitOf(), undefined, undefined, 'Norway');
     await expect
       .element(head())
       .toHaveTextContent(

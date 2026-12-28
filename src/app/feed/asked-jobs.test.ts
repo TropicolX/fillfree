@@ -397,7 +397,7 @@ describe('the jobs read into the page', () => {
         ...{ score: [95, 0, 55, 40][at] ?? 0, gaps: [], words: [] },
         fits: [{ kind: 'terms' as const, terms: [`place ${String(at)}`] }],
       });
-      const fitAt = vi.fn((at: number) => Promise.resolve(fitOf(at)));
+      const fitAt = vi.fn(fitOf);
       const seen = { ...over, fitAt, there: Uint8Array.of(1, 1, 1, 0) };
       const here = new JobsHere(every([]), { ...READ, scores, over: seen });
       const whyIn = async (its: JobsHere, sent: string[] = []) => {
@@ -506,7 +506,7 @@ describe('the jobs read into the page', () => {
   it('say how many are on the board now that aren’t among them', async () => {
     const newBeside = vi.fn(() => Promise.resolve(6));
     const listed = jobs(1, 2);
-    const here = new JobsHere(every(listed), { ...READ, board: { newBeside } });
+    const here = new JobsHere(every(listed), { ...READ, newBeside });
     expect(await here.newBeside()).toBe(6);
     expect(newBeside).toHaveBeenCalledWith(listed);
     expect(await new JobsHere(every(listed), READ).newBeside()).toBe(0);

@@ -13,6 +13,7 @@ import { AppDb } from '../../storage/db';
 import { SettingsRepository } from '../../storage/settings';
 import type { AskedJobs } from './asked-jobs';
 import type { FitInUse } from './fit-scores';
+import { jobsReader, type ReadAs } from './read-jobs';
 import { shelfReader } from './shelf-reader';
 
 /* Every job there is, with the board's read from the shelves it's kept on. */
@@ -72,9 +73,10 @@ afterEach(async () => {
   await Dexie.delete(db.name);
 });
 
-const reader = (whose: Profile | undefined = profile) =>
-  shelfReader({
-    ...{ db, settings, profile: () => Promise.resolve(whose) },
+const reader = () =>
+  jobsReader({
+    jobs: () => jobs.newestFirst(),
+    board: shelfReader({ db, settings, profile: () => Promise.resolve(profile) }),
     postings: (ids) => Promise.resolve(ids.map(() => undefined)),
   });
 /** A job the feed keeps. */
@@ -104,6 +106,7 @@ describe('every job there is, with the board’s on its shelves', () => {
     const here = await reader()({ since: mine.createdAt });
     expect(await idsOf(here)).toEqual(new Set([mine.id, PILOT, COOK]));
     expect(here.read).toMatchObject({
+      here: 2,
       ...{ places: ['SE', 'NO'], coming: ['NO'], theirs: ['NO'], newest: mine.createdAt },
       ...{ at: { files: 7, startupJobs: 0 } },
       look: { feed: mine.createdAt, files: 4, startupJobs: 0 },
@@ -256,6 +259,17 @@ describe('the fits of the board’s jobs', () => {
     expect((await without.jobAt(PILOT))?.fit).toBeUndefined();
   });
 
+  it('are still said of one listed, once a refresh has let go of the words they came from', async () => {
+    const here = await reader()({ since: 0, fit });
+    const before = await here.jobAt(PILOT);
+    expect(before?.fit).toBeDefined();
+    const { why } = await here.page(best);
+    await db.shelves.clear();
+    await keepBoard(db, { SE }, { at: 8 });
+    expect(await here.jobAt(PILOT)).toEqual(before);
+    expect((await here.page(best)).why).toEqual(why);
+  });
+
   it('are kept while the board and the profile are the same, once every one is known', async () => {
     const read = reader();
     const asked = vi.spyOn(db.shelves, 'bulkGet');
@@ -277,6 +291,22 @@ describe('the fits of the board’s jobs', () => {
     expect(await scoreOf()).toEqual([[true, true], 1]);
   });
 
+  it('are waited for where one in the places chosen isn’t known, unless they’ve been asked for', async () => {
+    await keepBoard(db, { SE, DE }, { at: 8 });
+    const names = await db.shelves.toCollection().primaryKeys();
+    await db.shelves.bulkDelete(names.filter((name) => name.startsWith('words/SE')));
+    const lacks = async (chosen: string[], as: Partial<ReadAs> = { fit }) => {
+      await settings.set('boardPlaces', chosen);
+      const { read } = await reader()({ since: 0, ...as });
+      return read.lacksFits;
+    };
+    expect(await lacks(['SE'])).toBe(true);
+    expect(await lacks(['SE'], { fit, lastly: true })).toBe(false);
+    expect(await lacks(['DE'])).toBe(false);
+    // With no profile there's none to wait for.
+    expect(await lacks(['SE'], {})).toBe(false);
+  });
+
   it('go on in their order while the fit of one they’ve kept since is still to come', async () => {
     const read = reader();
     const before = await read({ since: 0, fit });
@@ -296,13 +326,9 @@ describe('the fits of the board’s jobs', () => {
     const here = await read({ since: 0, fit });
     expect(await idsOf(here)).toEqual(new Set([PILOT, COOK]));
     expect(logged).toEqual([['warn', 'Jobs: the fits of the board’s jobs couldn’t be worked out']]);
-    bulkGet.mockRejectedValueOnce(new Error('Database closed.'));
     const opened = await here.jobAt(PILOT);
     expect(opened?.job.id).toBe(PILOT);
     expect(opened?.fit).toBeUndefined();
-    expect(logged.slice(1)).toEqual([
-      ['warn', 'Jobs: a job’s fit couldn’t be read from the board'],
-    ]);
   });
 
   it('are none against a profile with nothing to measure', async () => {
