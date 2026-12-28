@@ -1,5 +1,6 @@
 import type { BoardJob } from '../../src/job-board/job';
 import { isSoftware } from '../../src/job-board/software';
+import { isForClient } from './agency';
 import { GIVEN_UP, wasAsked, type Ask } from './ask';
 import { workedOut } from './collect';
 import { namedInList } from './company';
@@ -33,6 +34,8 @@ const GIVEN_UP_AFTER = 30 * DAY;
 const OTHER_LASTS = 30 * DAY;
 /** How many pages of one kind are tried in a run, where none is a job's, before the rest wait. */
 const ENOUGH_OTHERS = 5;
+/** How many jobs in a row can say nothing of who's hiring, before that's taken for all of them. */
+const ENOUGH_UNNAMED = 10;
 /** How many of its pages in a row can be refused before a site is left for the run. */
 const ENOUGH_REFUSED = 3;
 
@@ -47,6 +50,8 @@ interface Kept {
   readAt: number;
   /** When its page says it closes. */
   until?: number;
+  /** Whether it says it's for a client of whoever wrote it. */
+  forClient?: true;
 }
 
 /** A page that looks like a software job's, and had none to keep when it was read. */
@@ -76,14 +81,18 @@ export interface Site {
   lists?: string[];
   /** Whether there are pages to read that there was no time for. */
   more?: true;
+  /** Whether there are any it was never asked for: for want of time, or as it began to refuse. */
+  unasked?: true;
 }
 
 /** Why something of a site isn't known. */
 export interface Unread {
   why: string;
-  /** Its lists there was no time for, where all those there was time for failed. */
+  /** Its lists there was no time for, where all those there was time for failed: often none. */
   lists?: string[];
 }
+/** Why a site isn't read whose jobs' pages never say who's hiring: a job can't be kept without. */
+export const NOBODY_NAMED = 'its jobs don’t say who’s hiring';
 
 /**
  * The pages a site lists, whether that's all of them, and the lists there was no time for. Those
@@ -135,23 +144,27 @@ async function listOf(
   left = [...new Set([...left, ...toRead])].filter(isToRead).slice(0, MOST_LEFT);
   // Where some were read and have no pages, those after them are still to be gone on with.
   if (pages.size === 0 && (left.length === 0 || missed === read.size)) {
-    return { why, ...(read.size > 0 && left.length > 0 && { lists: left }) };
+    return { why, ...(read.size > 0 && { lists: left }) };
   }
   return { pages: [...pages], whole: missed === 0 && left.length === 0, left };
 }
 
 /** What a job's page says, as it's kept: none where it isn't a software job, or is closed. */
 function keptFrom(
-  { listed, company: said, until }: JobPage,
+  { listed, until }: JobPage,
+  company: string,
   name: string,
   now: number,
 ): Omit<Kept, 'readAt'> | undefined {
   if (!isSoftware(listed.title) || (until !== undefined && until <= now)) return undefined;
-  const company = namedInList({ name: said });
-  if (company === undefined) return undefined;
   // Copied out: words cut from a page keep all of it.
   const job = structuredClone(workedOut({ ...listed, job: name }, company));
-  return { company, job, ...(until !== undefined && { until }) };
+  return {
+    company,
+    job,
+    ...(until !== undefined && { until }),
+    ...(isForClient(listed.posting ?? []) && { forClient: true }),
+  };
 }
 
 /** Which kinds of a site's pages are jobs', by how their addresses are written. */
@@ -326,6 +339,7 @@ export async function readSite(
   const within = { gap, until: began + LONGEST };
   let left = MOST_PAGES;
   let refused = 0;
+  let unnamed = 0;
   let more = false;
   for (const address of toRead) {
     if (kinds.isNone(address)) continue;
@@ -360,7 +374,10 @@ export async function readSite(
       continue;
     }
     kinds.isJob(address);
-    const kept = keptFrom(said, name, now);
+    const company = namedInList({ name: said.company });
+    unnamed = company === undefined ? unnamed + 1 : 0;
+    if (unnamed >= ENOUGH_UNNAMED && known.jobs.size === 0) return { why: NOBODY_NAMED };
+    const kept = company === undefined ? undefined : keptFrom(said, company, name, now);
     const of = kept && known.sameAs(name, kept.job);
     if (kept === undefined || of !== undefined) {
       known.setAside(name, { seenAt: now, ...(of !== undefined && { of }) });
@@ -369,6 +386,9 @@ export async function readSite(
     const foundAt = known.jobs.get(name)?.job.foundAt ?? now;
     known.keep(name, { ...kept, job: { ...kept.job, foundAt }, readAt: now });
   }
+  const isUnasked = (address: string) =>
+    known.askedAt(nameIn(address)) === 0 && !kinds.isNone(address);
+  const unasked = toRead.some(isUnasked);
   // Those there was no time for are read the next time, so only what refuses is given up on then.
   for (const name of known.jobs.keys()) {
     if (known.isStale(name, now) && (!more || known.refused.has(name))) known.drop(name);
@@ -382,5 +402,6 @@ export async function readSite(
     refused: Object.fromEntries(known.refused),
     ...(list.left.length > 0 && { lists: list.left }),
     ...((more || known.toReadAgain) && { more: true }),
+    ...(unasked && { unasked: true }),
   };
 }

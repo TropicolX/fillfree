@@ -1,0 +1,447 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { OUT_OF_TIME, type Answer } from './ask';
+import { readCareers } from './careers';
+import type { Site } from './careers-site';
+
+/* Many careers sites read into a folder. What's read of one is `careers-site.test.ts`'s. */
+
+const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
+const NOW = Date.UTC(2027, 0, 11);
+const BUSY = 'careers.northwind.example';
+const QUIET = 'careers.brightwater.example';
+
+let folder: string;
+beforeEach(() => {
+  folder = mkdtempSync(join(tmpdir(), 'careers-'));
+});
+afterEach(() => {
+  rmSync(folder, { recursive: true });
+});
+
+const text = (data: string, from?: string): Answer => ({
+  kind: 'answered',
+  data,
+  ...(from !== undefined && { from }),
+});
+const pages = (...addresses: string[]) =>
+  text(`<urlset>${addresses.map((one) => `<url><loc>${one}</loc></url>`).join('')}</urlset>`);
+const jobPage = (company = 'Northwind Freight', more: object = {}) =>
+  text(
+    `<script type="application/ld+json">${JSON.stringify({
+      '@type': 'JobPosting',
+      title: 'Software Engineer',
+      hiringOrganization: { name: company },
+      ...more,
+    })}</script>`,
+  );
+const REFUSED: Answer = { kind: 'failed', why: 'HTTP 403' };
+const LATE: Answer = { kind: 'failed', why: OUT_OF_TIME };
+
+/** What there is on the web, by address; there's nothing at any other. */
+type Web = Record<string, Answer>;
+/** A site with a software job for each page given. */
+const hiring = (host: string, ...jobs: Answer[]): Web => {
+  const each = (jobs.length === 0 ? [jobPage()] : jobs).map(
+    (page, i) => [`https://${host}/jobs/${String(i + 1)}-software-engineer`, page] as const,
+  );
+  return {
+    [`https://${host}/sitemap.xml`]: pages(...each.map(([address]) => address)),
+    ...Object.fromEntries(each),
+  };
+};
+const WEB: Web = { ...hiring(BUSY), [`https://${QUIET}/sitemap.xml`]: pages(`https://${QUIET}/`) };
+
+/** Reads the sites, and gives what was asked for, in order, and what's kept. */
+async function read(web: Web, hosts: string[], now = NOW) {
+  writeFileSync(join(folder, 'sites.json'), JSON.stringify({ read: [], hosts }));
+  const asked: { address: string; gap: number | undefined }[] = [];
+  const said = await readCareers(
+    folder,
+    async (address, _, { gap } = {}) => {
+      asked.push({ address, gap });
+      // As a real one does, it takes a while.
+      await Promise.resolve();
+      return web[address] ?? { kind: 'gone' };
+    },
+    now,
+  );
+  const kept = JSON.parse(readFileSync(join(folder, 'careers.json'), 'utf8')) as Record<
+    string,
+    Site & { whose?: string }
+  >;
+  const hostsAsked = [...new Set(asked.map(({ address }) => new URL(address).host))];
+  return { said, kept, asked, hosts: hostsAsked };
+}
+const jobsOn = (site: Site | undefined) => Object.keys(site?.jobs ?? {}).length;
+
+describe('the careers sites of a folder', () => {
+  it('are each read by its rules, and kept by the name they’re known by', async () => {
+    const rules = text('User-agent: *\nCrawl-delay: 5');
+    const web = { ...WEB, [`https://${BUSY}/robots.txt`]: rules };
+    const { said, kept, asked } = await read(web, [BUSY, QUIET]);
+    expect(asked.filter(({ address }) => address.includes(BUSY))).toEqual([
+      { address: `https://${BUSY}/robots.txt`, gap: undefined },
+      { address: `https://${BUSY}/`, gap: 5000 },
+      { address: `https://${BUSY}/sitemap.xml`, gap: 5000 },
+      { address: `https://${BUSY}/jobs/1-software-engineer`, gap: 5000 },
+    ]);
+    expect(Object.keys(kept).toSorted()).toEqual([QUIET, BUSY]);
+    expect(kept[BUSY]?.jobs).toHaveProperty(['jobs/1-software-engineer', 'job', 'foundAt'], NOW);
+    expect(said).toBe(
+      '1 software jobs on 1 careers sites of 2, 2 of the 2 due read\n  0 with other companies’ jobs',
+    );
+  });
+
+  it('are none that keep programs out, or their jobs from being listed, by their terms', async () => {
+    const { hosts } = await read({}, ['amazon.jobs', 'www.amazon.jobs', 'notamazon.jobs']);
+    expect(hosts).toEqual(['notamazon.jobs']);
+  });
+
+  it('are read at the name they answer at, and not where one has moved to', async () => {
+    const web = {
+      ...hiring(`www.${BUSY}`),
+      [`https://${BUSY}/robots.txt`]: text('', `https://www.${BUSY}/robots.txt`),
+      [`https://${QUIET}/robots.txt`]: text('', 'https://www.tidewater.example/search'),
+      'https://old.example/robots.txt': text('', 'http://old.example/robots.txt'),
+    };
+    const { kept, said, hosts } = await read(web, [BUSY, QUIET, 'old.example']);
+    expect(kept[BUSY]).toMatchObject({ host: `www.${BUSY}` });
+    expect(jobsOn(kept[BUSY])).toBe(1);
+    expect(hosts).toEqual([BUSY, QUIET, 'old.example', `www.${BUSY}`]);
+    expect(said).toContain(`\n  it leads to another site: 2, such as ${QUIET}, old.example`);
+  });
+
+  it('are left for ten hours with software jobs, and for six days with none', async () => {
+    const at = async (now: number) => (await read(WEB, [QUIET, BUSY], now)).hosts;
+    expect(await at(NOW)).toEqual([QUIET, BUSY]);
+    expect(await at(NOW + 9 * HOUR)).toEqual([]);
+    expect(await at(NOW + 10 * HOUR)).toEqual([BUSY]);
+    // Those with jobs come first.
+    expect(await at(NOW + 6 * DAY)).toEqual([BUSY, QUIET]);
+  });
+
+  it('are read from the one it’s longest since it was tried', async () => {
+    const other = 'careers.kelpline.example';
+    await read(WEB, [QUIET]);
+    await read(WEB, [QUIET, other], NOW + DAY);
+    expect((await read(WEB, [other, QUIET], NOW + 8 * DAY)).hosts).toEqual([QUIET, other]);
+  });
+
+  it('are forgotten once they’re no longer among those to read', async () => {
+    await read(WEB, [BUSY]);
+    expect((await read(WEB, [])).kept).toEqual({});
+  });
+
+  it('are kept where the list of them is missing', async () => {
+    await read(WEB, [BUSY]);
+    const kept = () => readFileSync(join(folder, 'careers.json'), 'utf8');
+    const had = kept();
+    rmSync(join(folder, 'sites.json'));
+    const ask = () => Promise.resolve(REFUSED);
+    await expect(readCareers(folder, ask, NOW + DAY)).rejects.toThrow('No sites.json there');
+    expect(kept()).toBe(had);
+  });
+
+  it('are read one after another on one domain, and at once on others', async () => {
+    const web = { ...hiring('a.kelp.example'), ...hiring('b.kelp.example'), ...WEB };
+    const { asked } = await read(web, ['a.kelp.example', 'b.kelp.example', BUSY]);
+    const order = asked.map(({ address }) => new URL(address).host);
+    expect(order.slice(0, 2)).toEqual(['a.kelp.example', BUSY]);
+    expect(order.lastIndexOf('a.kelp.example')).toBeLessThan(order.indexOf('b.kelp.example'));
+    // Two employers' whose domains end the same aren't on one.
+    const apart = await read(web, ['jobs.kelp.co.uk', 'jobs.pike.co.uk']);
+    expect(apart.hosts).toEqual(['jobs.kelp.co.uk', 'jobs.pike.co.uk']);
+    expect(new URL(apart.asked[1]?.address ?? '').host).toBe('jobs.pike.co.uk');
+  });
+
+  it('are read one at a time, slowly, where they share a guard', async () => {
+    const hosts = ['a', 'b', 'c'].map((one) => `${one}.example`);
+    const web = Object.fromEntries(
+      hosts.flatMap((host) => {
+        const file = `https://${host}/careers/sitemap_index.xml?domain=${host}`;
+        const job = `https://${host}/careers/job/1-software-engineer`;
+        const slower = host === 'c.example' ? 'User-agent: *\nCrawl-delay: 5\n' : '';
+        return [
+          [`https://${host}/robots.txt`, text(`${slower}Sitemap: ${file}`)],
+          [file, pages(job)],
+          [job, jobPage()],
+        ];
+      }),
+    );
+    const { asked, said } = await read(web, hosts);
+    expect(said).toContain('3 software jobs');
+    const slow = asked.filter(({ address }) => !address.endsWith('robots.txt'));
+    expect(slow.map(({ address }) => new URL(address).host)).toEqual(
+      hosts.flatMap((host) => [host, host, host]),
+    );
+    expect(slow.map(({ gap }) => gap)).toEqual([3, 3, 3, 3, 3, 3, 5, 5, 5].map((s) => s * 1000));
+  });
+});
+
+describe('a site whose jobs are other companies’', () => {
+  /** A page of the same kind for each, told apart by its place. */
+  const inPlaces = (...jobs: ((where: object) => Answer)[]) =>
+    jobs.map((page, i) =>
+      page({ jobLocation: { address: { addressLocality: `Town ${String(i)}` } } }),
+    );
+  const forClient = (where: object) =>
+    jobPage('Tidewater', { description: '<p>Our client is hiring.</p>', ...where });
+  const forItself = (where: object) =>
+    jobPage('Tidewater', { description: '<p>We build ferries.</p>', ...where });
+  const PAST = { validThrough: '2026-12-01' };
+  const by =
+    (company: string, more: object = {}) =>
+    (where: object) =>
+      jobPage(company, { ...where, ...more });
+  const closed = by('Tidewater', PAST);
+  const nine = (company: string, more?: object) =>
+    Array.from({ length: 9 }, () => by(company, more));
+
+  it('is told by its front page, before its list is read', async () => {
+    const web = {
+      ...WEB,
+      [`https://${BUSY}/`]: text('<title>Tidewater Recruitment Agency</title>'),
+    };
+    const { kept, addresses, said } = await read(web, [BUSY]).then((came) => ({
+      ...came,
+      addresses: came.asked.map(({ address }) => address),
+    }));
+    expect(addresses).toEqual([`https://${BUSY}/robots.txt`, `https://${BUSY}/`]);
+    expect(kept[BUSY]).toMatchObject({ whose: 'others', triedAt: NOW });
+    expect(said).toContain('0 software jobs on 0 careers sites of 1, 1 of the 1 due read');
+    expect(said).toContain('\n  1 with other companies’ jobs');
+  });
+
+  it.each([
+    ['half are for a client', inPlaces(forClient, forItself)],
+    [
+      'they’re under four companies’ names',
+      inPlaces(by('Tidewater'), by('Kelpline'), by('Pike'), by('Brightwater')),
+    ],
+    ['ten never say who’s hiring', inPlaces(...nine(''), by(''))],
+    ['ten in a row never do, after one that has closed', inPlaces(closed, ...nine(''), by(''))],
+  ])('is told by its jobs where %s', async (_, jobs) => {
+    const { kept } = await read(hiring(BUSY, ...jobs), [BUSY]);
+    expect(kept[BUSY]).toMatchObject({ whose: 'others', jobs: {} });
+  });
+
+  it.each([
+    ['fewer than half are for a client', inPlaces(forClient, forItself, forItself), 3],
+    [
+      'they’re under one employer’s names',
+      inPlaces(
+        ...['Tidewater', 'TIDEWATER', 'tidewater oy', 'TideWater AB', 'Pike'].map((one) => by(one)),
+        by('Tidewater'),
+      ),
+      6,
+    ],
+    ['the tenth says who’s hiring', inPlaces(...nine(''), by('Tidewater')), 1],
+    ['one says who’s hiring, and ten don’t', inPlaces(by('Tidewater'), ...nine(''), by('')), 1],
+    ['ten that say so have closed', inPlaces(closed, ...nine('Tidewater', PAST), by('Pike')), 1],
+    ['one in each ten says so', inPlaces(...nine(''), closed, by(''), by('Pike')), 1],
+  ])('isn’t one where %s', async (_, jobs, many) => {
+    const { kept } = await read(hiring(BUSY, ...jobs), [BUSY]);
+    expect(kept[BUSY]).toMatchObject({ whose: 'its own' });
+    expect(jobsOn(kept[BUSY])).toBe(many);
+  });
+
+  it('isn’t told by a few of its jobs, where there was no time for the rest', async () => {
+    const [first, ...rest] = inPlaces(forClient, ...Array.from({ length: 10 }, () => forItself));
+    const some = await read(hiring(BUSY, first ?? LATE, LATE), [BUSY]);
+    expect(some.kept[BUSY]).toMatchObject({ whose: 'its own', more: true });
+    expect(jobsOn(some.kept[BUSY])).toBe(1);
+    const all = await read(hiring(BUSY, first ?? LATE, ...rest), [BUSY], NOW + HOUR);
+    expect(jobsOn(all.kept[BUSY])).toBe(11);
+    // Its front page has been looked at.
+    expect(all.asked.map(({ address }) => address)).not.toContain(`https://${BUSY}/`);
+  });
+
+  it('isn’t told by a few of its jobs, where it began to refuse before the rest', async () => {
+    const [first, ...rest] = inPlaces(forClient, ...Array.from({ length: 20 }, () => forItself));
+    const some = await read(hiring(BUSY, first ?? LATE, ...rest.map(() => REFUSED)), [BUSY]);
+    expect(some.kept[BUSY]).toMatchObject({ whose: 'its own' });
+    expect(jobsOn(some.kept[BUSY])).toBe(1);
+    const all = await read(hiring(BUSY, first ?? LATE, ...rest), [BUSY], NOW + DAY);
+    expect(jobsOn(all.kept[BUSY])).toBe(21);
+  });
+
+  it('is told by a few once it has been asked for the rest, though they were refused', async () => {
+    const jobs = inPlaces(
+      forClient,
+      () => REFUSED,
+      () => REFUSED,
+      () => REFUSED,
+    );
+    expect((await read(hiring(BUSY, ...jobs), [BUSY])).kept[BUSY]).toMatchObject({
+      whose: 'others',
+      jobs: {},
+    });
+  });
+
+  it('is told by ten of its jobs, though there was no time for the rest', async () => {
+    const jobs = inPlaces(...Array.from({ length: 10 }, () => forClient));
+    const { kept } = await read(hiring(BUSY, ...jobs, LATE), [BUSY]);
+    expect(kept[BUSY]).toMatchObject({ whose: 'others', jobs: {} });
+    rmSync(join(folder, 'careers.json'));
+    const nineOnly = await read(hiring(BUSY, ...jobs.slice(1), LATE), [BUSY]);
+    expect(nineOnly.kept[BUSY]).toMatchObject({ whose: 'its own' });
+  });
+
+  it('is told by the jobs it has, though it lists more than a run can read', async () => {
+    const site = `https://${BUSY}`;
+    const lists = Array.from({ length: 17 }, (_, i) => `${site}/${String(i)}.xml`);
+    const job = `${site}/jobs/1-software-engineer`;
+    const web: Web = {
+      ...Object.fromEntries(lists.map((list) => [list, pages(job)])),
+      [`${site}/robots.txt`]: text(lists.map((list) => `Sitemap: ${list}`).join('\n')),
+      [job]: forClient({}),
+    };
+    expect((await read(web, [BUSY])).kept[BUSY]).toMatchObject({ whose: 'others', jobs: {} });
+  });
+
+  it('is left for 90 days, and then looked at afresh', async () => {
+    const agency = { ...WEB, [`https://${BUSY}/`]: text('<title>Tidewater Staffing</title>') };
+    await read(agency, [BUSY]);
+    expect((await read(WEB, [BUSY], NOW + 89 * DAY)).asked).toEqual([]);
+    const { kept } = await read(WEB, [BUSY], NOW + 90 * DAY);
+    expect(kept[BUSY]).toMatchObject({ whose: 'its own' });
+    expect(jobsOn(kept[BUSY])).toBe(1);
+  });
+
+  it('is looked at by its front page once, where that can be read', async () => {
+    const front = `https://${BUSY}/`;
+    const wasAsked = async (web: Web, day: number) =>
+      (await read(web, [BUSY], NOW + day * DAY)).asked.some(({ address }) => address === front);
+    expect(await wasAsked({ ...WEB, [front]: REFUSED }, 0)).toBe(true);
+    expect(await wasAsked(WEB, 1)).toBe(true);
+    expect(await wasAsked(WEB, 2)).toBe(false);
+    const closed = text('User-agent: *\nDisallow: /$');
+    rmSync(join(folder, 'careers.json'));
+    expect(await wasAsked({ ...WEB, [`https://${BUSY}/robots.txt`]: closed }, 3)).toBe(false);
+  });
+});
+
+describe('a careers site that can’t be read', () => {
+  it('keeps what it had, and is tried again as often as any', async () => {
+    await read(WEB, [BUSY]);
+    const web = { ...WEB, [`https://${BUSY}/robots.txt`]: REFUSED };
+    const { kept, said, asked } = await read(web, [BUSY], NOW + DAY);
+    expect(asked).toHaveLength(1);
+    expect(kept[BUSY]).toMatchObject({ readAt: NOW, triedAt: NOW + DAY });
+    expect(jobsOn(kept[BUSY])).toBe(1);
+    expect(said).toBe(
+      [
+        '1 software jobs on 1 careers sites of 1, 0 of the 1 due read',
+        '  0 with other companies’ jobs',
+        `  HTTP 403: 1, such as ${BUSY}`,
+      ].join('\n'),
+    );
+    expect((await read(WEB, [BUSY], NOW + DAY + HOUR)).asked).toEqual([]);
+  });
+
+  it.each(['robots.txt', '', 'sitemap.xml'])(
+    'is as due as it was where the run had no time for its /%s',
+    async (file) => {
+      await read({ [`https://${QUIET}/${file}`]: LATE }, [QUIET]);
+      expect((await read(WEB, [QUIET], NOW + HOUR)).hosts).toEqual([QUIET]);
+    },
+  );
+
+  it('is gone on with at once where it had more pages than there was time for', async () => {
+    const { kept } = await read({ ...WEB, [`https://${BUSY}/jobs/1-software-engineer`]: LATE }, [
+      BUSY,
+    ]);
+    expect(kept[BUSY]).toMatchObject({ more: true });
+    expect((await read(WEB, [BUSY], NOW + HOUR)).hosts).toEqual([BUSY]);
+  });
+
+  it('waits its ten hours where it had more, but couldn’t be read since', async () => {
+    const first = { ...WEB, [`https://${BUSY}/jobs/1-software-engineer`]: LATE };
+    expect(jobsOn((await read(first, [BUSY])).kept[BUSY])).toBe(0);
+    const refused = { [`https://${BUSY}/robots.txt`]: REFUSED };
+    const { kept, hosts } = await read(refused, [BUSY], NOW + HOUR);
+    expect(hosts).toEqual([BUSY]);
+    expect(kept[BUSY]).toMatchObject({ more: true });
+    expect((await read(WEB, [BUSY], NOW + 10 * HOUR)).hosts).toEqual([]);
+    expect(jobsOn((await read(WEB, [BUSY], NOW + 11 * HOUR)).kept[BUSY])).toBe(1);
+  });
+
+  it('has the lists there was no time for read next, in ten hours, where those before fail', async () => {
+    const at = (name: string) => `https://${BUSY}/${name}`;
+    const lists = Array.from({ length: 17 }, (_, i) => at(`${String(i)}.xml`));
+    const job = at('jobs/1-software-engineer');
+    const web: Web = {
+      ...Object.fromEntries(lists.map((list) => [list, REFUSED])),
+      [at('robots.txt')]: text(lists.map((list) => `Sitemap: ${list}`).join('\n')),
+      [job]: jobPage(),
+    };
+    const first = await read(web, [BUSY]);
+    const [left = ''] = first.kept[BUSY]?.lists ?? [];
+    expect(first.kept[BUSY]?.lists).toHaveLength(1);
+    expect(first.asked.map(({ address }) => address)).not.toContain(left);
+    // Kept too where the run after has no time for any, or can't read its rules.
+    const noTime = { ...web, ...Object.fromEntries(lists.map((list) => [list, LATE])) };
+    expect((await read(noTime, [BUSY], NOW + 9 * HOUR)).asked).toEqual([]);
+    expect((await read(noTime, [BUSY], NOW + 10 * HOUR)).kept[BUSY]?.lists).toEqual([left]);
+    const closed = { ...web, [at('robots.txt')]: REFUSED };
+    expect((await read(closed, [BUSY], NOW + 11 * HOUR)).kept[BUSY]?.lists).toEqual([left]);
+
+    const second = await read({ ...web, [left]: pages(job) }, [BUSY], NOW + 21 * HOUR);
+    expect(second.asked[2]?.address).toBe(left);
+    expect(jobsOn(second.kept[BUSY])).toBe(1);
+  });
+
+  it('has none to read next where every list was read and failed', async () => {
+    const lists = [`https://${BUSY}/1.xml`, `https://${BUSY}/2.xml`];
+    writeFileSync(
+      join(folder, 'careers.json'),
+      JSON.stringify({
+        [BUSY]: { readAt: 0, triedAt: 0, jobs: {}, others: {}, refused: {}, lists },
+      }),
+    );
+    const { kept } = await read(Object.fromEntries(lists.map((list) => [list, REFUSED])), [BUSY]);
+    expect(kept[BUSY]).toMatchObject({ triedAt: NOW });
+    expect(kept[BUSY]).not.toHaveProperty('lists');
+  });
+
+  it('is told with why, the commonest first, with some of each', async () => {
+    const web = { [`https://${QUIET}/robots.txt`]: REFUSED };
+    const { said } = await read(web, [QUIET, 'a.example', 'b.example', 'c.example', 'd.example']);
+    expect(said.split('\n').slice(2)).toEqual([
+      '  no list of its pages: 4, such as a.example, b.example, c.example',
+      `  HTTP 403: 1, such as ${QUIET}`,
+    ]);
+  });
+});
+
+describe('a run over careers sites', () => {
+  it('writes what it has as it goes, in case it’s cut short', async () => {
+    const hosts = Array.from({ length: 700 }, (_, i) => `${String(i)}.example`);
+    const seen: boolean[] = [];
+    writeFileSync(join(folder, 'sites.json'), JSON.stringify({ read: [], hosts }));
+    await readCareers(folder, (address) => {
+      if (address === 'https://699.example/sitemap.xml') {
+        seen.push(existsSync(join(folder, 'careers.json')));
+      }
+      return Promise.resolve({ kind: 'gone' });
+    });
+    expect(seen).toEqual([true]);
+  });
+
+  it('goes on where something goes wrong with a site, and says what', async () => {
+    writeFileSync(
+      join(folder, 'sites.json'),
+      JSON.stringify({ read: [], hosts: ['a.example', 'b.example'] }),
+    );
+    const said = await readCareers(folder, (address) => {
+      if (address.startsWith('https://a.')) throw new RangeError('too deep');
+      return Promise.resolve({ kind: 'gone' });
+    });
+    expect(said).toContain('\n  RangeError: too deep: 1, such as a.example');
+    expect(said).toContain('\n  no list of its pages: 1, such as b.example');
+  });
+});

@@ -58,7 +58,7 @@ const inAll = (companies: Iterable<readonly [company: string, many: number]>): n
  * employer's, that takes it as plain. A job is only kept where its page says who's hiring, so a board
  * like that gives none.
  */
-function isOneEmployers({ jobs, companies }: Seen): boolean {
+export function isOneEmployers({ jobs, companies }: Pick<Seen, 'jobs' | 'companies'>): boolean {
   const agencies = inAll(
     [...companies].filter(([name]) => !ADDRESS.test(name) && isAgencyName(name)),
   );

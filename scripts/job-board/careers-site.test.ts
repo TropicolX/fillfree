@@ -184,7 +184,10 @@ describe('an employer’s careers site', () => {
 
   it('is only what’s on it: a page of another site is another’s', async () => {
     const elsewhere = 'https://jobs.elsewhere.example/1-software-engineer';
-    expect((await read({ [MAP]: pages(elsewhere) })).came).toEqual({ why: 'no list of its pages' });
+    expect((await read({ [MAP]: pages(elsewhere) })).came).toEqual({
+      why: 'no list of its pages',
+      lists: [],
+    });
   });
 
   it('is asked for sixteen lists at most, and not taken to be whole by them', async () => {
@@ -330,7 +333,7 @@ describe('a careers site with more lists than there’s time for', () => {
     const web = all(some(2), () => failed());
     const { came } = await read(web, { robots: `${robots}\nCrawl-delay: 600` });
     expect(came).toEqual({ why: 'HTTP 503', lists: some(2).slice(1) });
-    expect((await read({ [MAP]: failed() })).came).toStrictEqual({ why: 'HTTP 503' });
+    expect((await read({ [MAP]: failed() })).came).toStrictEqual({ why: 'HTTP 503', lists: [] });
     const late = () => Promise.resolve(failed(OUT_OF_TIME));
     const site = readSite(SITE, rulesIn('', SITE), NEW, late, NOW);
     expect(await site).toStrictEqual({ why: OUT_OF_TIME });
@@ -807,7 +810,7 @@ describe('a careers site read again', () => {
     };
     expect((await read(web, { now: NOW + DAY, last })).jobs).toHaveLength(2);
     const none = await read({ [MAP]: failed() }, { now: NOW + DAY, last });
-    expect(none.came).toEqual({ why: 'HTTP 503' });
+    expect(none.came).toEqual({ why: 'HTTP 503', lists: [] });
   });
 
   it('drops a job once its page says it’s closed', async () => {
@@ -837,6 +840,7 @@ describe('a careers site with more pages than there’s time for', () => {
     expect(next.jobs).toHaveLength(160);
     expect(next.addresses).toHaveLength(11);
     expect(next.last).not.toHaveProperty('more');
+    expect([last.unasked, next.last.unasked]).toEqual([true, undefined]);
     // Once they're all due again, the longest unread come first: those it hasn't read at all.
     const added = `${SITE}/jobs/999-data-engineer`;
     const later = { ...web, [MAP]: pages(...some, added), [added]: jobPage('Data Engineer') };
@@ -939,6 +943,38 @@ describe('a careers site with more pages than there’s time for', () => {
     expect(addresses).toHaveLength(10);
     expect(Object.keys(last.jobs)).toHaveLength(2);
     expect(last).not.toHaveProperty('more');
+  });
+
+  it.each([
+    ['some are left when it’s left alone', 5, 5, true],
+    ['the last it has are what it refuses', 4, 4, undefined],
+    ['it’s given up on before the last', 4, 2, true],
+  ])('has pages it was never asked for where %s', async (_, length, givenUpAt, unasked) => {
+    const some = many(length);
+    const web = {
+      [MAP]: pages(...some),
+      ...all(some, (i) => {
+        if (i === 0) return jobPage('Software Engineer');
+        return failed(i < givenUpAt ? 'HTTP 403' : GIVEN_UP);
+      }),
+    };
+    expect((await read(web)).last.unasked).toBe(unasked);
+  });
+
+  it('has none it was never asked for once each was, or is of a kind with no jobs', async () => {
+    const posts = many(9, 'blog');
+    const web = { ...WEB, [MAP]: pages(...posts, ENGINEER), ...all(posts, () => NO_JOB) };
+    expect((await read(web)).last).not.toHaveProperty('unasked');
+    // A job that's given up on was asked for once, also where it's not come to again.
+    const some = many(5);
+    const { last } = await read({
+      [MAP]: pages(...some),
+      ...all(some, (i) => jobPage(`Software Engineer ${String(i)}`)),
+    });
+    const refusing = { [MAP]: pages(...some), ...all(some, () => failed('HTTP 403')) };
+    const later = await read(refusing, { now: NOW + 30 * DAY, last });
+    expect(later.jobs).toEqual([]);
+    expect(later.last).not.toHaveProperty('unasked');
   });
 
   it('passes over a page whose address is too long for a job to go by', async () => {
