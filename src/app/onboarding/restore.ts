@@ -1,3 +1,4 @@
+import type { Shelf } from '../../bank/entry';
 import { importData, ImportError, readBackup } from '../../storage/backup';
 import type { AppDb } from '../../storage/db';
 import { ERRORS } from '../../errors/errors';
@@ -23,11 +24,20 @@ const REFUSED: Record<ImportError['problem'], { words: string; code?: string }> 
   invalid: { ...ERRORS.backupRead, words: ERRORS.backupRead.words.toLowerCase() },
 };
 
+/** How many of each a restore brought back, for the screen that says so. */
+export interface Restored {
+  applications: number;
+  answers: number;
+  stories: number;
+  documents: number;
+  jobs: number;
+}
+
 /**
  * Restores a backup file from the welcome's "restore a backup" (SPEC 4.1), replacing what's stored,
- * or changes nothing and throws with what to tell the person.
+ * or changes nothing and throws with what to tell the person. Gives what's here now it has.
  */
-export async function restoreBackup(db: AppDb, file: File): Promise<void> {
+export async function restoreBackup(db: AppDb, file: File): Promise<Restored> {
   try {
     await importData(db, await readBackup(file));
   } catch (error) {
@@ -35,4 +45,13 @@ export async function restoreBackup(db: AppDb, file: File): Promise<void> {
       error instanceof ImportError ? REFUSED[error.problem] : REFUSED.invalid,
     );
   }
+  const onShelves = (...shelves: Shelf[]) => db.bank.where('shelf').anyOf(shelves).count();
+  const [applications, answers, stories, documents, jobs] = await Promise.all([
+    db.records.count(),
+    onShelves('answers', 'why'),
+    onShelves('stories'),
+    db.files.count(),
+    db.jobs.count(),
+  ]);
+  return { applications, answers, stories, documents, jobs };
 }

@@ -1,0 +1,32 @@
+/*
+ * Between fillfree's two full pages, setup and the dashboard. The browser keeps a picture of the page
+ * being left and fades it out over the one that opens, which is drawing itself beneath: without it,
+ * setup's cobalt ground blinks to an empty page before the dashboard shows. Both pages' scripts block
+ * the first frame (index.html): an empty one could come before the page left was handed over, and
+ * then nothing faded. With reduced motion, or in a browser that doesn't have it, one page takes the
+ * other's place.
+ */
+
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+
+/* The page left lies over the one that opens, whole beneath it from its first frame. */
+::view-transition-old(root) {
+  z-index: 1;
+  mix-blend-mode: normal;
+  animation: leave-page var(--duration-slow) var(--ease-in-out) both;
+}
+
+::view-transition-new(root) {
+  mix-blend-mode: normal;
+  animation: none;
+}
+
+@keyframes leave-page {
+  100% {
+    opacity: 0;
+  }
+}

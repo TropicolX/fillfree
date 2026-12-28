@@ -1,7 +1,9 @@
 import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { CURRENT_SCHEMA_VERSION } from '../../storage/backup';
+import { everyShelf } from '../../bank/every-shelf.fixture';
+import { BankRepository } from '../../bank/repository';
+import { CURRENT_SCHEMA_VERSION, exportData } from '../../storage/backup';
 import { AppDb } from '../../storage/db';
 import { SettingsRepository } from '../../storage/settings';
 import { restoreBackup } from './restore';
@@ -28,9 +30,23 @@ describe('restoring a backup from the welcome', () => {
   });
 
   it('restores what the backup holds', async () => {
-    await restoreBackup(db, backup(valid()));
-
+    const none = { applications: 0, answers: 0, stories: 0, documents: 0, jobs: 0 };
+    expect(await restoreBackup(db, backup(valid()))).toEqual(none);
     expect(await new SettingsRepository(db).get('theme')).toBe('dark');
+  });
+
+  it('says how much of each came back, the answers of both kinds together', async () => {
+    const before = new AppDb(crypto.randomUUID());
+    const [answer, ...others] = everyShelf('profile-1', 'application-1');
+    const bank = new BankRepository(before);
+    for (const entry of [answer, ...others, ...others]) if (entry) await bank.create(entry);
+    const file = backup(await exportData(before));
+    before.close();
+    await Dexie.delete(before.name);
+    // An answer and two whys, and two stories: how they work and what they're like aren't either.
+    expect(await restoreBackup(db, file)).toEqual({
+      ...{ applications: 0, answers: 3, stories: 2, documents: 0, jobs: 0 },
+    });
   });
 
   it("says, in fillfree's voice, why a file can't be restored, and changes nothing", async () => {
