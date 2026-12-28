@@ -3,8 +3,12 @@ import { likeliest, nameIn, shapeOf, softwareAmong } from './site-pages';
 
 const SITE = 'https://careers.northwind.example';
 const at = (...names: string[]) => names.map((name) => `${SITE}/${name}`);
-const among = (names: string[], known: string[] = []) =>
-  softwareAmong(at(...names), (name) => known.includes(name)).map(nameIn);
+const among = (names: string[], known: string[] = [], refused: string[] = []) =>
+  softwareAmong(
+    at(...names),
+    (name) => known.includes(name),
+    (name) => refused.includes(name),
+  ).map(nameIn);
 
 describe('the pages that look like software jobs', () => {
   it.each([
@@ -54,6 +58,18 @@ describe('the pages that look like software jobs', () => {
       known,
       other,
     ]);
+  });
+
+  it('come in another language where the first refused, but for one that’s known already', () => {
+    const versions = ['us/en', 'de/de', 'fr/fr'].map((one) => `${one}/job/R7/Software-Engineer`);
+    const [english = '', german = ''] = versions;
+    expect(among(versions, [], [english])).toEqual([german]);
+    expect(among(versions, [], versions)).toEqual([english]);
+    expect(among(versions, [german], [german])).toEqual([german]);
+    // Nor is there another beside a known one, where each language has its own number.
+    const apart = 'de/de/job/R8/Software-Engineer';
+    expect(among([english, apart], [english], [english])).toEqual([english]);
+    expect(among([english, apart], [], [english])).toEqual([english, apart]);
   });
 
   it('come in one language where that’s said after the site’s jobs or careers', () => {

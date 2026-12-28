@@ -1,10 +1,11 @@
 import { gzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { boardAsker, type Pace } from './ask';
+import { boardAsker, GIVEN_UP, OUT_OF_TIME, type Pace } from './ask';
 
 const HOST = 'boards.example';
 const at = (name: string) => `https://${HOST}/${name}/jobs`;
 const START = new Date('2027-03-01T09:00:00Z').getTime();
+const DAY = 24 * 60 * 60 * 1000;
 
 beforeEach(() => vi.useFakeTimers({ now: START }));
 afterEach(() => {
@@ -66,13 +67,13 @@ describe('boardAsker', () => {
     );
   });
 
-  it('says where a file came from, where asking for it led to another address', async () => {
+  it.each(['file', 'page'] as const)('says where a %s came from, where it led', async (what) => {
     const moved = 'https://careers.northwind.example/robots.txt';
     const from = (url: string) => () =>
       Object.defineProperty(new Response('User-agent: *'), 'url', { value: url });
     const { send } = host(from(moved), from(at('there')));
     const ask = boardAsker(send);
-    const answers = Promise.all([ask(at('gone'), 'file'), ask(at('there'), 'file')]);
+    const answers = Promise.all([ask(at('gone'), what), ask(at('there'), what)]);
     await vi.runAllTimersAsync();
     const answered = { kind: 'answered', data: 'User-agent: *' };
     expect(await answers).toEqual([{ ...answered, from: moved }, answered]);
@@ -153,6 +154,14 @@ describe('boardAsker', () => {
     expect(await askAll(send, ['harbour'])).toEqual([{ kind: 'failed', why: 'HTTP 500' }]);
     expect(asked).toHaveLength(4);
   });
+
+  it('gives up on one that’s asked for once at its first', async () => {
+    const { send, asked } = host(status(500), list);
+    const answer = boardAsker(send)(at('harbour'), 'list', { once: true });
+    await vi.runAllTimersAsync();
+    expect(await answer).toEqual({ kind: 'failed', why: 'HTTP 500' });
+    expect(asked).toHaveLength(1);
+  });
 });
 
 describe('a host’s pace', () => {
@@ -160,6 +169,15 @@ describe('a host’s pace', () => {
     const { send, times } = host(list);
     await askAll(send, ['a', 'b', 'c']);
     expect(times()).toEqual([0, 100, 200]);
+  });
+
+  it('is longer where the host asks for that, and never shorter', async () => {
+    const { send, times } = host(list);
+    const ask = boardAsker(send, { [HOST]: { gap: 100, atOnce: 1 } });
+    const answers = [300, 50, 0].map((gap) => ask(at('a'), 'page', { gap }));
+    await vi.runAllTimersAsync();
+    await Promise.all(answers);
+    expect(times()).toEqual([0, 300, 400]);
   });
 
   it('has no more under way at once than it can take', async () => {
@@ -305,6 +323,44 @@ describe('a busy host', () => {
     ]);
   });
 
+  it('isn’t waited for past the end of the run', async () => {
+    const { send, times } = host(list);
+    const ask = boardAsker(send, { [HOST]: { gap: 100, atOnce: 1 } }, Date.now() + 5_000);
+    const began = Date.now();
+    const answers = Promise.all([0, 60_000, 0].map((gap) => ask(at('a'), 'page', { gap })));
+    await vi.runAllTimersAsync();
+    expect((await answers).at(-1)).toEqual({ kind: 'failed', why: OUT_OF_TIME });
+    expect(times()).toEqual([0, 100]);
+    expect(Date.now() - began).toBeLessThan(5_000);
+  });
+
+  it('isn’t asked past a request’s own end, nor again for one that failed before it', async () => {
+    const { send, times } = host(list, status(500));
+    const ask = boardAsker(send, { [HOST]: { gap: 100, atOnce: 1 } }, START + DAY);
+    const within = { gap: 60_000, until: START + 100_000 };
+    const answers = Promise.all([0, 1, 2].map(() => ask(at('a'), 'page', within)));
+    await vi.runAllTimersAsync();
+    expect((await answers).map((one) => (one.kind === 'failed' ? one.why : one.kind))).toEqual([
+      'answered',
+      'HTTP 500',
+      OUT_OF_TIME,
+    ]);
+    expect(times()).toEqual([0, 60_000]);
+    // Another isn't held to that end.
+    void ask(at('b'), 'page');
+    await vi.runAllTimersAsync();
+    expect(times()[2]).toBe(120_000);
+    // Nor is one asked for that's too late from the start.
+    const late = ask('https://other.example/', 'page', { until: START });
+    await vi.runAllTimersAsync();
+    expect(await late).toEqual({ kind: 'failed', why: OUT_OF_TIME });
+  });
+
+  it('has failed as it did the last time it was asked', async () => {
+    const { send } = host(status(500), status(403));
+    expect(await askAll(send, ['a'])).toEqual([{ kind: 'failed', why: 'HTTP 403' }]);
+  });
+
   it('is left alone for good once it goes on not answering', async () => {
     const { send, asked } = host(status(429));
     const answers = await askAll(
@@ -312,7 +368,10 @@ describe('a busy host', () => {
       Array.from({ length: 100 }, (_, index) => `employer-${String(index)}`),
     );
     expect(asked).toHaveLength(12);
-    expect(new Set(answers.map(({ kind }) => kind))).toEqual(new Set(['failed']));
+    // Those it was asked for failed as they did, and the rest weren't asked for.
+    const why = answers.map((one) => (one.kind === 'failed' ? one.why : one.kind));
+    const failed = Array.from({ length: 12 }, () => 'HTTP 429');
+    expect(why).toEqual([...failed, ...Array.from({ length: 88 }, () => GIVEN_UP)]);
   });
 
   it.each([
