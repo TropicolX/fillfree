@@ -5,7 +5,14 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type LogLevel, setLogSink } from '../lib/logger';
 import { AppDb } from '../storage/db';
 import type { BoardJob } from './job';
-import { KeptShelves, packsHere, refreshShelves, shelvesHere } from './kept-shelves';
+import {
+  hostedIndex,
+  KeptShelves,
+  packsHere,
+  refreshShelves,
+  shelvesHere,
+  type Wanted,
+} from './kept-shelves';
 import { packFile, type Part, type Shelf, tableFile } from './shelf-index';
 import { tableOf } from './table';
 import { packOf, wordPacksOf } from './word-index';
@@ -77,7 +84,7 @@ function hosting() {
     send: (async (input: string, init?: RequestInit) => {
       const name = input.replace(SITE, '');
       options.push(init);
-      if (name === 'index.json') return Response.json({ at, jobs: 9, shelves });
+      if (name === 'index.json') return Response.json({ at, jobs: 9, shelves, places: {} });
       asked.push(name);
       open += 1;
       most = Math.max(most, open);
@@ -114,8 +121,10 @@ function countSaid(): () => number {
 }
 
 const names = async () => (await db.shelves.toCollection().primaryKeys()).sort();
+const refreshFrom = async (send: typeof fetch, wanted: Wanted) =>
+  refreshShelves(db, await hostedIndex(send), wanted, send);
 const refresh = (site: ReturnType<typeof hosting>, words = NONE, countries: string[] = []) =>
-  refreshShelves(db, { countries, words }, site.send);
+  refreshFrom(site.send, { countries, words });
 
 describe('the job board’s shelves, kept in the browser', () => {
   it('are nothing before they’re first fetched', async () => {
@@ -193,7 +202,7 @@ describe('the job board’s shelves, kept in the browser', () => {
       return site.send(...asked);
     };
     const theirs = { countries: ['SE', 'KE'], words: NONE };
-    await refreshShelves(db, theirs, send);
+    await refreshFrom(send, theirs);
     const order = ['others', 'several', 'SE', 'US', 'GB'];
     expect(site.asked).toEqual(order.map((name) => tableFile(name)));
     // The first there is, then all of theirs, then every one.
@@ -217,7 +226,7 @@ describe('the job board’s shelves, kept in the browser', () => {
       for (const [name, file] of files) site.files.set(name, file);
       for (const name of lost) site.files.delete(tableFile(name));
       seen = [];
-      expect(await refreshShelves(db, theirs, send)).toBe(false);
+      expect(await refreshFrom(send, theirs)).toBe(false);
       expect(seen.map(({ here }) => here.length)).toEqual(there);
       expect((await shelvesHere(db))?.coming).toEqual(lost);
     }
@@ -349,7 +358,7 @@ describe('the job board’s shelves, kept in the browser', () => {
       site.down(site.asked.length > 20);
       return site.send(...asked);
     };
-    expect(await refreshShelves(db, { countries: [], words }, cutOff)).toBe(false);
+    expect(await refreshFrom(cutOff, { countries: [], words })).toBe(false);
     expect(await shelvesHere(db)).toMatchObject({ at: 0, shelves: {}, coming: ['SE'] });
     const came = (await names()).filter((name) => name !== 'index.json');
     expect(came.length).toBeGreaterThan(15);
@@ -389,9 +398,6 @@ describe('the job board’s shelves, kept in the browser', () => {
 
   it('fail whole where there’s no index to be had', async () => {
     const down = (() => Promise.resolve(new Response(null, { status: 503 }))) as typeof fetch;
-    await expect(refreshShelves(db, { countries: [], words: NONE }, down)).rejects.toThrow(
-      '2/index.json answered 503',
-    );
-    expect(await names()).toEqual([]);
+    await expect(hostedIndex(down)).rejects.toThrow('2/index.json answered 503');
   });
 });

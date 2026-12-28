@@ -4,7 +4,7 @@ import {
   everywhereBut,
   leftOutOf,
   NOWHERE_SAID,
-  type BoardIndex,
+  type JobsByPlace,
 } from '../../job-board/places';
 import { figure } from '../../lib/written-in';
 
@@ -44,35 +44,29 @@ const nameOf = (id: string) => NAMED[id] ?? countryName(id).replace(/^the /, '')
 const byJobs = (one: PlaceOffered, other: PlaceOffered) =>
   other.jobs - one.jobs || one.name.localeCompare(other.name, 'en');
 
-const offered = (index: BoardIndex, id: string): PlaceOffered => ({
+const offered = (counts: JobsByPlace, id: string): PlaceOffered => ({
   id,
   name: nameOf(id),
-  jobs: index.places[id]?.jobs ?? 0,
+  jobs: id === EVERYWHERE ? counts.jobs : (counts.places[id] ?? 0),
 });
 
-/** Everywhere, where the index has a file of it: one from before there was has none to get. */
-const everywhereIn = (index: BoardIndex): PlaceOffered[] =>
-  EVERYWHERE in index.places
-    ? [
-        {
-          ...offered(index, EVERYWHERE),
-          also: ['all countries', 'any country', 'anywhere', 'worldwide'],
-        },
-      ]
-    : [];
+const everywhereIn = (counts: JobsByPlace): PlaceOffered => ({
+  ...offered(counts, EVERYWHERE),
+  also: ['all countries', 'any country', 'anywhere', 'worldwide'],
+});
 
 /**
  * Every place there is to choose: everywhere, then `first` before the others, in their order, then
  * every country with jobs, the most first, and last the jobs that don't say where. The wider parts
  * of the world aren't among them, as they come with the countries they take in.
  */
-export function placesToChoose(index: BoardIndex, first: readonly string[]): PlaceOffered[] {
-  const others = Object.keys(index.places).filter((id) => KNOWN.has(id) && !first.includes(id));
+export function placesToChoose(counts: JobsByPlace, first: readonly string[]): PlaceOffered[] {
+  const others = Object.keys(counts.places).filter((id) => KNOWN.has(id) && !first.includes(id));
   return [
-    ...everywhereIn(index),
-    ...first.filter((id) => !(id in NAMED)).map((id) => offered(index, id)),
-    ...others.map((id) => offered(index, id)).toSorted(byJobs),
-    offered(index, NOWHERE_SAID),
+    everywhereIn(counts),
+    ...first.filter((id) => !(id in NAMED)).map((id) => offered(counts, id)),
+    ...others.map((id) => offered(counts, id)).toSorted(byJobs),
+    offered(counts, NOWHERE_SAID),
   ];
 }
 
@@ -82,22 +76,19 @@ export function placesToChoose(index: BoardIndex, first: readonly string[]): Pla
  * the biggest anywhere; and everywhere after them.
  */
 export function firstPlaces(
-  index: BoardIndex,
+  counts: JobsByPlace,
   theirs: readonly string[],
 ): { offered: PlaceOffered[]; ticked: string[] } {
   const ticked = theirs.filter((id) => KNOWN.has(id));
   const members = new Set(theirs.flatMap((id) => REGIONS[id]?.members ?? []));
-  const rest = placesToChoose(index, ticked).filter(
+  const rest = placesToChoose(counts, ticked).filter(
     ({ id }) => !(id in NAMED) && !ticked.includes(id),
   );
   const near = rest.filter(({ id }) => members.has(id));
   const far = rest.filter(({ id }) => !members.has(id));
-  const countries = [...ticked.map((id) => offered(index, id)), ...near, ...far];
+  const countries = [...ticked.map((id) => offered(counts, id)), ...near, ...far];
   return {
-    offered: [
-      ...countries.slice(0, Math.max(FIRST_OFFERED, ticked.length)),
-      ...everywhereIn(index),
-    ],
+    offered: [...countries.slice(0, Math.max(FIRST_OFFERED, ticked.length)), everywhereIn(counts)],
     ticked,
   };
 }
@@ -112,7 +103,7 @@ export const theirOwn = (chosen: readonly string[]): readonly string[] =>
  * unless more are picked than that.
  */
 export function withPicked(
-  index: BoardIndex,
+  counts: JobsByPlace,
   shown: readonly PlaceOffered[],
   picked: readonly string[],
 ): PlaceOffered[] {
@@ -124,14 +115,14 @@ export function withPicked(
   const gone = spare.slice(Math.max(0, spare.length - more.length));
   return [
     ...countries.filter((place) => !gone.includes(place)),
-    ...more.map((id) => offered(index, id)),
+    ...more.map((id) => offered(counts, id)),
     ...every,
   ];
 }
 
 /** Every place with jobs there is to tick, but everywhere, which ticks them all. */
-const each = (index: BoardIndex): string[] => [
-  ...Object.keys(index.places).filter((id) => KNOWN.has(id)),
+const each = (counts: JobsByPlace): string[] => [
+  ...Object.keys(counts.places).filter((id) => KNOWN.has(id)),
   NOWHERE_SAID,
 ];
 
@@ -155,7 +146,7 @@ export function boxesTicked(chosen: readonly string[]): readonly string[] {
  * out of it, so a country the board has its first job in tomorrow still comes.
  */
 export function chosenNow(
-  index: BoardIndex,
+  counts: JobsByPlace,
   chosen: readonly string[],
   boxes: Iterable<unknown>,
 ): readonly string[] {
@@ -167,11 +158,10 @@ export function chosenNow(
   if (gone.includes(EVERYWHERE)) return [];
   const isLeft = (id: string) => !now.includes(id);
   if (!chosen.includes(EVERYWHERE)) {
-    const all = EVERYWHERE in index.places && !each(index).some(isLeft);
-    return all ? [EVERYWHERE] : now;
+    return each(counts).some(isLeft) ? now : [EVERYWHERE];
   }
   const out = [...leftOutOf(chosen), ...gone].filter(isLeft);
-  return each(index).every((id) => out.includes(id)) ? [] : everywhereBut(out);
+  return each(counts).every((id) => out.includes(id)) ? [] : everywhereBut(out);
 }
 
 /** Words as they're compared: no case, no accents, a space for whatever is between two. */
@@ -253,11 +243,11 @@ export const withAdded = (chosen: readonly string[], ids: readonly string[]): st
 export function placesToAdd(
   asked: readonly string[],
   chosen: readonly string[],
-  index: BoardIndex,
+  counts: JobsByPlace,
 ): PlacesToAdd | undefined {
   if (chosen.length === 0) return undefined;
   const named = new Set(asked);
-  const jobsIn = (id: string) => index.places[id]?.jobs ?? 0;
+  const jobsIn = (id: string) => counts.places[id] ?? 0;
   const own = theirOwn(chosen);
   const isTheirs = (id: string) => own.includes(id) !== chosen.includes(EVERYWHERE);
   const ids = [...named].filter((id) => !isTheirs(id) && jobsIn(id) > 0);

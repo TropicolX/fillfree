@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { BoardIndex } from '../../job-board/places';
+import type { JobsByPlace } from '../../job-board/places';
 import {
   boxesTicked,
   chosenNow,
@@ -14,14 +14,12 @@ import {
 } from './board-places';
 import { countriesAsked } from '../../jobs/search';
 
-const index = (places: Record<string, number>): BoardIndex => ({
-  at: 1,
-  jobs: 1,
-  places: Object.fromEntries(
-    Object.entries(places).map(([id, jobs]) => [id, { jobs, file: `${id}-1` }]),
-  ),
+/** So many jobs in each of these places, and everywhere. */
+const countsOf = ({ everywhere = 0, ...places }: Record<string, number>): JobsByPlace => ({
+  jobs: everywhere,
+  places,
 });
-const INDEX = index({
+const COUNTS = countsOf({
   anywhere: 90,
   AU: 30,
   CA: 40,
@@ -41,16 +39,16 @@ const ids = (places: readonly { id: string }[]) => places.map(({ id }) => id);
 
 describe('the countries the job board’s jobs are in', () => {
   it('are every one with jobs, theirs first and then the most, with no wider place among them', () => {
-    const places = placesToChoose(INDEX, ['SE', 'NO', 'unsaid']);
-    expect(ids(places)).toEqual('SE NO US GB DE IN CA AU PL FR NZ unsaid'.split(' '));
+    const places = placesToChoose(COUNTS, ['SE', 'NO', 'unsaid']);
+    expect(ids(places)).toEqual('everywhere SE NO US GB DE IN CA AU PL FR NZ unsaid'.split(' '));
     // One they've chosen that has none now is still there to untick.
-    expect(places[1]).toEqual({ id: 'NO', name: 'Norway', jobs: 0 });
-    expect(places[3]).toEqual({ id: 'GB', name: 'United Kingdom', jobs: 70 });
+    expect(places[2]).toEqual({ id: 'NO', name: 'Norway', jobs: 0 });
+    expect(places[4]).toEqual({ id: 'GB', name: 'United Kingdom', jobs: 70 });
     expect(places.at(-1)).toEqual({ id: 'unsaid', name: 'Where they don’t say', jobs: 99 });
   });
 
-  it('come after everywhere, where there’s a file of it, whichever they’ve chosen', () => {
-    const every = index({ SE: 3, DE: 2, everywhere: 9 });
+  it('come after everywhere, whichever they’ve chosen', () => {
+    const every = countsOf({ SE: 3, DE: 2, everywhere: 9 });
     expect(ids(placesToChoose(every, ['DE']))).toEqual(['everywhere', 'DE', 'SE', 'unsaid']);
     const [first] = placesToChoose(every, ['everywhere']);
     expect(first).toMatchObject({ id: 'everywhere', name: 'Everywhere', jobs: 9 });
@@ -74,41 +72,41 @@ describe('the countries the job board’s jobs are in', () => {
     ['e', 'everywhere AE US DE GB VE DZ unsaid'],
   ])('have the ones with a word that starts with what’s typed first: %s', (typed, found) => {
     const jobs = { US: 9, DE: 8, GB: 7, AE: 6, PT: 5, IR: 4, VE: 3, AL: 2, DZ: 1, AD: 1, WF: 1 };
-    const places = placesToChoose(index({ ...jobs, everywhere: 50 }), []);
+    const places = placesToChoose(countsOf({ ...jobs, everywhere: 50 }), []);
     expect(ids(placesFound(places, typed))).toEqual(found.split(' '));
   });
 
   it('are offered first as the ones they can work in, ticked, then the biggest', () => {
-    const first = firstPlaces(INDEX, ['SE']);
+    const first = firstPlaces(COUNTS, ['SE']);
     expect(first.ticked).toEqual(['SE']);
-    expect(ids(first.offered)).toEqual('SE US GB DE IN CA'.split(' '));
-    expect(ids(firstPlaces(INDEX, []).offered)).toEqual('US GB DE IN CA AU'.split(' '));
-    expect(firstPlaces(INDEX, []).ticked).toEqual([]);
+    expect(ids(first.offered)).toEqual('SE US GB DE IN CA everywhere'.split(' '));
+    expect(ids(firstPlaces(COUNTS, []).offered)).toEqual('US GB DE IN CA AU everywhere'.split(' '));
+    expect(firstPlaces(COUNTS, []).ticked).toEqual([]);
   });
 
   it('are offered from the EU before the others, unticked, where they can work in all of it', () => {
-    const first = firstPlaces(INDEX, ['NZ', 'EU']);
+    const first = firstPlaces(COUNTS, ['NZ', 'EU']);
     expect(first.ticked).toEqual(['NZ']);
-    expect(ids(first.offered)).toEqual('NZ DE PL FR SE US'.split(' '));
+    expect(ids(first.offered)).toEqual('NZ DE PL FR SE US everywhere'.split(' '));
   });
 
   it('are every one of theirs, however many, with everywhere after them', () => {
     const theirs = 'SE NO DK FI DE FR NL BE IT ES'.split(' ');
-    const first = firstPlaces(index({ SE: 3, US: 9, everywhere: 12 }), theirs);
+    const first = firstPlaces(countsOf({ SE: 3, US: 9, everywhere: 12 }), theirs);
     expect(first.ticked).toEqual(theirs);
     expect(ids(first.offered)).toEqual([...theirs, 'everywhere']);
   });
 
   it('have the ones picked from every one in place of the last not picked', () => {
-    const { offered } = firstPlaces(INDEX, ['SE']);
-    const picked = (...places: string[]) => ids(withPicked(INDEX, offered, places));
-    expect(picked('SE', 'NZ', 'CA')).toEqual('SE US GB DE CA NZ'.split(' '));
+    const { offered } = firstPlaces(COUNTS, ['SE']);
+    const picked = (...places: string[]) => ids(withPicked(COUNTS, offered, places));
+    expect(picked('SE', 'NZ', 'CA')).toEqual('SE US GB DE CA NZ everywhere'.split(' '));
     // Unpicked there, one offered stays offered.
     expect(picked('US')).toEqual(ids(offered));
     const many = 'NZ FR PL NO DK FI IT ES'.split(' ');
-    expect(picked('SE', ...many)).toEqual(['SE', ...many]);
+    expect(picked('SE', ...many)).toEqual(['SE', ...many, 'everywhere']);
     // Everywhere is always offered, last.
-    const every = index({ SE: 3, US: 9, DE: 2, everywhere: 12 });
+    const every = countsOf({ SE: 3, US: 9, DE: 2, everywhere: 12 });
     const first = firstPlaces(every, ['SE']).offered;
     expect(ids(first)).toEqual('SE US DE everywhere'.split(' '));
     expect(ids(withPicked(every, first, ['FR', 'NO', 'IT']))).toEqual(
@@ -122,7 +120,7 @@ describe('the countries the job board’s jobs are in', () => {
   });
 
   describe('ticked and unticked', () => {
-    const FOUR = index({ SE: 3, DE: 2, FR: 1, EU: 5, everywhere: 9 });
+    const FOUR = countsOf({ SE: 3, DE: 2, FR: 1, EU: 5, everywhere: 9 });
     /** What's chosen after pressing each box in turn, as the list ticks and unticks them. */
     const press = (chosen: readonly string[], ...boxes: string[]) =>
       boxes.reduce<readonly string[]>((now, box) => {
@@ -161,13 +159,6 @@ describe('the countries the job board’s jobs are in', () => {
       expect(press(['everywhere'], 'SE', 'DE', 'FR', 'unsaid')).toEqual([]);
       expect(press([], 'SE', 'DE', 'FR')).toEqual(['SE', 'DE', 'FR']);
       expect(press([], 'SE', 'DE', 'FR', 'unsaid')).toEqual(['everywhere']);
-      // With no file of everywhere, there's only each of them.
-      const three = index({ SE: 3, DE: 2 });
-      expect(chosenNow(three, ['SE', 'DE'], ['SE', 'DE', 'unsaid'])).toEqual([
-        'SE',
-        'DE',
-        'unsaid',
-      ]);
     });
 
     it('take in a country with no jobs yet, which can be left out like any other', () => {
@@ -187,11 +178,11 @@ describe('the countries the job board’s jobs are in', () => {
   });
 
   it('are found by any part of their names, whatever the case or accents', () => {
-    const places = placesToChoose(index({ TR: 3, DE: 2, CI: 1 }), []);
+    const places = placesToChoose(countsOf({ TR: 3, DE: 2, CI: 1 }), []);
     expect(ids(placesFound(places, ' TURK'))).toEqual(['TR']);
     expect(ids(placesFound(places, 'cote'))).toEqual(['CI']);
     expect(ids(placesFound(places, 'cote d iv'))).toEqual(['CI']);
-    expect(ids(placesFound(places, ''))).toEqual(['TR', 'DE', 'CI', 'unsaid']);
+    expect(ids(placesFound(places, ''))).toEqual(['everywhere', 'TR', 'DE', 'CI', 'unsaid']);
     expect(placesFound(places, 'zz')).toEqual([]);
   });
 
@@ -225,7 +216,7 @@ describe('the countries the job board’s jobs are in', () => {
 });
 
 describe('a country a search names that isn’t one of theirs', () => {
-  const add = (where: string, chosen: readonly string[], of = INDEX) =>
+  const add = (where: string, chosen: readonly string[], of = COUNTS) =>
     placesToAdd(countriesAsked({ where }), chosen, of);
 
   it('is offered, with how many jobs it has', () => {
@@ -235,12 +226,12 @@ describe('a country a search names that isn’t one of theirs', () => {
       has: 'It has 60 software jobs.',
       add: 'Add Germany',
     });
-    expect(add('uk', ['SE'], index({ GB: 2_619 }))).toMatchObject({
+    expect(add('uk', ['SE'], countsOf({ GB: 2_619 }))).toMatchObject({
       title: 'The United Kingdom isn’t among the countries you chose.',
       has: 'It has 2,619 software jobs.',
       add: 'Add the United Kingdom',
     });
-    expect(add('Sweden', ['DE'], index({ SE: 1 }))?.has).toBe('It has 1 software job.');
+    expect(add('Sweden', ['DE'], countsOf({ SE: 1 }))?.has).toBe('It has 1 software job.');
     // By a part of it, which has no jobs of its own to count.
     expect(add('Scotland', ['SE'])?.add).toBe('Add the United Kingdom');
   });
@@ -281,10 +272,10 @@ describe('a country a search names that isn’t one of theirs', () => {
 
   it('is offered for the one a remote job is to be done from too', () => {
     const from = countriesAsked({ where: 'Kiel', work: 'remote', from: 'DE' });
-    expect(placesToAdd(from, ['SE'], INDEX)?.ids).toEqual(['DE']);
-    expect(placesToAdd(from, ['SE', 'DE'], INDEX)).toBeUndefined();
+    expect(placesToAdd(from, ['SE'], COUNTS)?.ids).toEqual(['DE']);
+    expect(placesToAdd(from, ['SE', 'DE'], COUNTS)).toBeUndefined();
     const both = countriesAsked({ where: 'Germany', work: 'remote', from: 'DE' });
-    expect(placesToAdd(both, ['SE'], INDEX)?.ids).toEqual(['DE']);
+    expect(placesToAdd(both, ['SE'], COUNTS)?.ids).toEqual(['DE']);
   });
 
   it('isn’t offered where it’s theirs, has no jobs, or is no country', () => {

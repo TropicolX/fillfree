@@ -162,12 +162,9 @@ async function kept(
   places: Record<string, BoardJob[]>,
   come: readonly string[] = Object.keys(places),
 ) {
-  const counts = Object.entries(places).map(
-    ([place, { length: jobs }]) => [place, { jobs, file: `${place}-${String(at)}` }] as const,
-  );
+  const counts = Object.entries(places).map(([place, { length: jobs }]) => [place, jobs] as const);
   await db.board.put({
-    name: 'index.json',
-    index: { at, jobs: 9, places: Object.fromEntries(counts) },
+    ...{ name: 'jobs by place', at, jobs: 9, places: Object.fromEntries(counts) },
   });
   const shelfAt = (place: string) => (/^[A-Z]{2}$/.test(place) ? shelfOfCountry(place) : SEVERAL);
   const shelves = new Map<string, BoardJob[]>(come.map((place) => [shelfAt(place), []]));

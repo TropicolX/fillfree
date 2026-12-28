@@ -18,7 +18,6 @@ const NOW = Math.floor(Date.now() / HOUR) * HOUR;
 const ALL = 39_805;
 /** How many it says each place has, whether or not there's a file of them here. */
 const COUNTS: Record<string, number> = {
-  everywhere: ALL,
   US: 21_480,
   GB: 2_720,
   IN: 2_390,
@@ -157,19 +156,14 @@ export async function hostBoard(
   const places = Object.fromEntries(
     [...new Set([...Object.keys(COUNTS), ...Object.keys(jobs)])].map((place) => [
       place,
-      {
-        jobs:
-          COUNTS[place] ?? jobs[place]?.reduce((sum, { jobs: its }) => sum + its.length, 0) ?? 0,
-        file: `${place}-0123456789ab.json.gz`,
-      },
+      COUNTS[place] ?? jobs[place]?.reduce((sum, { jobs: its }) => sum + its.length, 0) ?? 0,
     ]),
   );
   const hosted = shelvesOf(Object.values(jobs));
   const files = new Map([...hosted.values()].flatMap((shelf) => [...shelf.files]));
   const shelves = Object.fromEntries([...hosted].map(([name, { shelf }]) => [name, shelf]));
   const indexes: Record<string, unknown> = {
-    '/1/index.json': { at: NOW, jobs: ALL, places },
-    '/2/index.json': { at: NOW, jobs: ALL, shelves },
+    '/2/index.json': { at: NOW, jobs: ALL, shelves, places },
   };
   await context.route(JOB_BOARD, async (route) => {
     const { pathname } = new URL(route.request().url());

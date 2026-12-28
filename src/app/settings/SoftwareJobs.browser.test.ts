@@ -12,11 +12,7 @@ import { SoftwareJobs } from './SoftwareJobs';
 /* Settings' "Software jobs": the countries whose jobs they see, to turn on, change and turn off. */
 
 const AT = { files: 1000, startupJobs: 0 };
-const INDEX = {
-  at: 1,
-  jobs: 9,
-  places: { SE: { jobs: 5, file: 'SE' }, DE: { jobs: 4, file: 'DE' } },
-};
+const COUNTS = { jobs: 1_400, places: { DE: 1140, SE: 260 } };
 
 let root: Root;
 let now: BoardNow;
@@ -63,7 +59,7 @@ function show(at: BoardNow, ask: () => Promise<boolean> = () => Promise.resolve(
 describe('Settings’ “Software jobs”', () => {
   it('turns them on in the countries they choose, and off with none', async () => {
     let asked = 0;
-    show({ places: [], index: INDEX, here: 1, at: AT }, () => {
+    show({ places: [], counts: COUNTS, here: 1, at: AT }, () => {
       asked += 1;
       return Promise.resolve(true);
     });
@@ -84,27 +80,27 @@ describe('Settings’ “Software jobs”', () => {
   });
 
   it('names every one of them', async () => {
-    show({ places: ['SE', 'DE', 'NO', 'FI'], index: INDEX, here: 1, at: AT });
+    show({ places: ['SE', 'DE', 'NO', 'FI'], counts: COUNTS, here: 1, at: AT });
     await expect.element(page.getByText('Sweden, Germany, Norway and Finland')).toBeVisible();
   });
 
   it('says it’s everywhere, or jobs that don’t say where, as a sentence starts', async () => {
-    show({ places: ['everywhere'], index: INDEX, here: 1, at: AT });
+    show({ places: ['everywhere'], counts: COUNTS, here: 1, at: AT });
     await expect.element(page.getByText('Everywhere')).toBeVisible();
     await expect.element(page.getByRole('button', { name: 'Change countries' })).toBeVisible();
-    now = { places: ['everywhere', 'but:DE', 'but:NO'], index: INDEX, here: 1, at: AT };
+    now = { places: ['everywhere', 'but:DE', 'but:NO'], counts: COUNTS, here: 1, at: AT };
     changed();
     await expect.element(page.getByText('Everywhere but Germany and Norway')).toBeVisible();
-    now = { places: ['unsaid'], index: INDEX, here: 1, at: AT };
+    now = { places: ['unsaid'], counts: COUNTS, here: 1, at: AT };
     changed();
     await expect.element(page.getByText('Places they don’t name')).toBeVisible();
   });
 
   it('says where the countries couldn’t be had, and tries again', async () => {
     let comes = false;
-    show({ places: null, index: undefined, here: 1, at: AT }, () => {
+    show({ places: null, counts: undefined, here: 1, at: AT }, () => {
       if (comes) {
-        now = { places: null, index: INDEX, here: 1, at: AT };
+        now = { places: null, counts: COUNTS, here: 1, at: AT };
         changed();
       }
       return Promise.resolve(comes);

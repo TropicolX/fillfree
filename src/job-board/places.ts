@@ -107,6 +107,12 @@ export function placesFor(chosen: readonly string[]): string[] {
   return [...chosen, ...wider, 'anywhere' satisfies Region];
 }
 
+/** How many jobs the board has in all, and in each place, one in several counted in each. */
+export interface JobsByPlace {
+  jobs: number;
+  places: Readonly<Record<string, number>>;
+}
+
 /** What there is to fetch: the one file whose name stays the same. */
 export const BoardIndex = z.object({
   /** When these were written, in milliseconds. */

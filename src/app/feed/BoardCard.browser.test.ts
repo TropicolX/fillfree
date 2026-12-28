@@ -3,7 +3,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { ShownAt } from '../../errors/Failure';
-import type { BoardIndex } from '../../job-board/places';
+import type { JobsByPlace } from '../../job-board/places';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { BoardCard } from './BoardCard';
@@ -21,15 +21,7 @@ const JOBS = {
   IE: 390,
   SE: 260,
 };
-const INDEX: BoardIndex = {
-  at: 2000,
-  jobs: 27_310,
-  places: Object.fromEntries(
-    Object.entries({ ...JOBS, CI: 3, unsaid: 12, EU: 40, everywhere: 27_310 }).map(
-      ([place, jobs]) => [place, { jobs, file: place }],
-    ),
-  ),
-};
+const COUNTS: JobsByPlace = { jobs: 27_310, places: { ...JOBS, CI: 3, unsaid: 12, EU: 40 } };
 
 let root: Root;
 let chosen: (readonly string[])[];
@@ -54,7 +46,7 @@ async function show(over: Partial<Parameters<typeof BoardCard>[0]> = {}) {
       ShownAt.Provider,
       { value: { step: 'jobs' } },
       createElement(BoardCard, {
-        index: INDEX,
+        counts: COUNTS,
         theirs: ['SE', 'EU'],
         files: undefined,
         onChoose: (places) => chosen.push(places),

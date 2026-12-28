@@ -2,10 +2,10 @@ import { canBeAsked, partsHere, postingMarkup } from '../../boards/description';
 import { himalayasMarkup } from '../../boards/himalayas';
 import { postingAt } from '../../boards/posting';
 import { askStartupJob } from '../../boards/startup-jobs';
-import { boardIndex } from '../../job-board/kept';
+import { jobsByPlace } from '../../job-board/kept';
 import { shelvesHere } from '../../job-board/kept-shelves';
 import type { ListedJob } from '../../job-board/listed';
-import type { BoardIndex } from '../../job-board/places';
+import type { JobsByPlace } from '../../job-board/places';
 import {
   STARTUP_JOBS,
   startupJobsChangedAt,
@@ -41,11 +41,11 @@ const NEVER: BoardAt = { files: 0, startupJobs: 0 };
 export const sameAt = (one: BoardAt, other: BoardAt): boolean =>
   one.files === other.files && one.startupJobs === other.startupJobs;
 
-/** What they chose, and what the board has: as the index says, once the background has asked. */
+/** What they chose, and how many jobs each place has, once the background has asked. */
 export interface BoardNow {
   /** The countries they chose: null until they say. */
   places: readonly string[] | null;
-  index: BoardIndex | undefined;
+  counts: JobsByPlace | undefined;
   /** How many of its shelves are here. */
   here: number;
   at: BoardAt;
@@ -105,7 +105,7 @@ export interface JobBoard {
   /** Keeps the countries they chose: none is no job board. */
   choose: (places: readonly string[]) => Promise<void>;
   /**
-   * Has the background get what isn't here, the index and every shelf, with the packs of their
+   * Has the background get how many jobs each place has, and every shelf that isn't here with the packs of their
    * profile's words: whether all of it came.
    */
   ask: () => Promise<boolean>;
@@ -166,14 +166,14 @@ export function jobBoard(
   };
   return {
     now: live<BoardNow | undefined>(async () => {
-      const [places, index, shelves, startupJobs] = await Promise.all([
+      const [places, counts, shelves, startupJobs] = await Promise.all([
         settings.get('boardPlaces'),
-        boardIndex(db),
+        jobsByPlace(db),
         shelvesHere(db),
         startupJobsChangedAt(db),
       ]);
       const here = Object.keys(shelves?.shelves ?? {}).length;
-      return { places, index, here, at: { files: shelves?.at ?? 0, startupJobs } };
+      return { places, counts, here, at: { files: shelves?.at ?? 0, startupJobs } };
     }, undefined),
     choose: (places) => settings.set('boardPlaces', [...places]),
     ask: () =>

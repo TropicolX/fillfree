@@ -82,9 +82,8 @@ export function checkShelves(folder: string): string {
     }
   }
   if (jobs !== index.jobs) throw new Error(`The shelves don’t have all ${String(index.jobs)} jobs`);
-  const { places: counted = {} } = index;
-  for (const place of new Set([...places.keys(), ...Object.keys(counted)])) {
-    const [there, said] = [places.get(place) ?? 0, counted[place] ?? 0];
+  for (const place of new Set([...places.keys(), ...Object.keys(index.places)])) {
+    const [there, said] = [places.get(place) ?? 0, index.places[place] ?? 0];
     if (there !== said) {
       const but = `where the index says ${String(said)}`;
       throw new Error(`${String(there)} jobs are in ${place}, ${but}`);

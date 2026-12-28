@@ -116,21 +116,25 @@ async function forEachOf(names: readonly string[], job: (name: string) => Promis
   if (failed !== undefined) throw failed.reason;
 }
 
+const ask = (send: typeof fetch, name: string, cache: RequestCache) =>
+  askHosted(send, `${SHELF_FILES}/${name}`, cache);
+
+/** What's hosted, as its index says. It keeps its name, so the browser asks if its copy is right. */
+export const hostedIndex = async (send: typeof fetch = fetch): Promise<ShelfIndex> =>
+  ShelfIndex.parse(await (await ask(send, SHELF_INDEX, 'no-cache')).json());
+
 /**
- * Brings the shelves kept up to what's hosted: asks for the files that aren't here, a shelf at a
+ * Brings the shelves kept up to what's `hosted`: asks for the files that aren't here, a shelf at a
  * time, and lets go of the ones that aren't needed any more. A shelf is there to read once all of its
  * files are, so one that's cut off goes on from the files that came. One whose files can't be had
  * stays as it was, and is asked for again the next time. Gives whether every shelf's could be had.
  */
 export async function refreshShelves(
   db: AppDb,
+  hosted: ShelfIndex,
   { countries, words }: Wanted,
   send: typeof fetch = fetch,
 ): Promise<boolean> {
-  const ask = (name: string, cache: RequestCache) =>
-    askHosted(send, `${SHELF_FILES}/${name}`, cache);
-  // The index keeps its name, so the browser asks whether its copy is still right.
-  const hosted = ShelfIndex.parse(await (await ask(SHELF_INDEX, 'no-cache')).json());
   const here = new Set(await db.shelves.toCollection().primaryKeys());
   const before = await shelvesHere(db);
   const { first, rest } = inOrderFor(countries, hosted.shelves);
@@ -166,7 +170,7 @@ export async function refreshShelves(
     try {
       await forEachOf(missing, async (name) => {
         // Kept here, so the browser needn't keep another.
-        const bytes = new Uint8Array(await (await ask(name, 'no-store')).arrayBuffer());
+        const bytes = new Uint8Array(await (await ask(send, name, 'no-store')).arrayBuffer());
         await check(name, bytes, its);
         await db.shelves.put({ name, bytes });
       });

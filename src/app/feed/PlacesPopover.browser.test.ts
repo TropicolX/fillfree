@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
-import type { BoardIndex } from '../../job-board/places';
+import type { JobsByPlace } from '../../job-board/places';
 import { Button } from '../../ui/components/Button';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
@@ -10,26 +10,28 @@ import { PlacesPopover } from './PlacesPopover';
 
 /* Every country the job board has jobs in, to find and tick. */
 
-const JOBS = { US: 21_480, GB: 2720, DE: 1140, SE: 260, CI: 1, unsaid: 12, EU: 40 };
-const INDEX: BoardIndex = {
-  at: 2000,
-  jobs: 27_310,
-  places: Object.fromEntries(
-    Object.entries(JOBS).map(([place, jobs]) => [place, { jobs, file: place }]),
-  ),
+const COUNTS: JobsByPlace = {
+  jobs: 25_000,
+  places: { US: 21_480, GB: 2720, DE: 1140, SE: 260, CI: 1, unsaid: 12, EU: 40 },
 };
+
+/** A job in each of these. */
+const oneIn = (places: readonly string[]): JobsByPlace => ({
+  jobs: places.length,
+  places: Object.fromEntries(places.map((place) => [place, 1])),
+});
 
 let root: Root;
 let chose: (readonly string[])[];
 
 /** Draws the button and opens its panel, on the countries given, with some chosen. */
-async function open(index: BoardIndex, chosen: readonly string[] = ['SE']) {
+async function open(counts: JobsByPlace, chosen: readonly string[] = ['SE']) {
   const host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
   root.render(
     createElement(PlacesPopover, {
-      index,
+      counts,
       chosen,
       onChoose: (places) => chose.push(places),
       children: createElement(Button, { variant: 'secondary', children: 'Countries' }),
@@ -40,7 +42,7 @@ async function open(index: BoardIndex, chosen: readonly string[] = ['SE']) {
 
 beforeEach(async () => {
   chose = [];
-  await open(INDEX);
+  await open(COUNTS);
 });
 afterEach(() => {
   root.unmount();
@@ -69,12 +71,8 @@ describe('the list of countries', () => {
   it('cuts a row in half where there are more, everywhere over them', async () => {
     root.unmount();
     document.body.innerHTML = '';
-    const places = ['everywhere', 'AR', 'AT', 'AU', 'BE', 'BR', 'CA', 'CH', 'CL', 'CZ', 'DK'];
-    await open({
-      at: 2000,
-      jobs: places.length,
-      places: Object.fromEntries(places.map((place) => [place, { jobs: 1, file: place }])),
-    });
+    const places = ['AR', 'AT', 'AU', 'BE', 'BR', 'CA', 'CH', 'CL', 'CZ', 'DK'];
+    await open(oneIn(places));
     const list = page.getByRole('listbox', { name: 'Countries' });
     await expect.element(list).toBeVisible();
     const edge = () => list.element().getBoundingClientRect().bottom;
@@ -96,11 +94,7 @@ describe('the list of countries', () => {
       root.unmount();
       document.body.innerHTML = '';
       await page.viewport(414, height);
-      await open({
-        at: 2000,
-        jobs: places.length,
-        places: Object.fromEntries(places.map((place) => [place, { jobs: 1, file: place }])),
-      });
+      await open(oneIn(places));
       const { list, around } = scrolls();
       expect(list, String(height)).toBeGreaterThan(500);
       expect(around, String(height)).toBe(0);
@@ -111,6 +105,7 @@ describe('the list of countries', () => {
   it('has theirs first and the most jobs next, and finds one by its name', async () => {
     // The ones that don't say are last, and what's wider than a country isn't a choice.
     expect(found()).toEqual([
+      'Everywhere25,000 jobs',
       'Sweden260 jobs',
       'United States21,480 jobs',
       'United Kingdom2,720 jobs',
@@ -132,12 +127,6 @@ describe('the list of countries', () => {
   });
 
   it('ticks every country with everywhere, and all the others with one unticked', async () => {
-    root.unmount();
-    document.body.innerHTML = '';
-    await open({
-      ...INDEX,
-      places: { ...INDEX.places, everywhere: { jobs: 25_000, file: 'all' } },
-    });
     const unticked = () =>
       page
         .getByRole('option', { selected: false })
@@ -176,10 +165,7 @@ describe('the list of countries', () => {
   it('has the one left out first as it’s opened again, and clears with everywhere', async () => {
     root.unmount();
     document.body.innerHTML = '';
-    await open(
-      { ...INDEX, places: { ...INDEX.places, everywhere: { jobs: 25_000, file: 'all' } } },
-      ['everywhere', 'but:DE'],
-    );
+    await open(COUNTS, ['everywhere', 'but:DE']);
     expect(found().slice(0, 3)).toEqual([
       'Everywhere25,000 jobs',
       'Germany1,140 jobs',
@@ -202,7 +188,8 @@ describe('the list of countries', () => {
     await userEvent.keyboard('united k{Enter}');
     // One just ticked stays where it is in the list.
     await find().fill('');
-    expect(found().slice(0, 3)).toEqual([
+    expect(found().slice(0, 4)).toEqual([
+      'Everywhere25,000 jobs',
       'Sweden260 jobs',
       'United States21,480 jobs',
       'United Kingdom2,720 jobs',

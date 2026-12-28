@@ -138,7 +138,7 @@ describe('checking the shelves’ files before they’re put up', () => {
 
   it('refuses a place with another number of jobs than the index says, or that it doesn’t say', () => {
     filesOf(many(3));
-    say(({ places = {} }) => {
+    say(({ places }) => {
       places['NO'] = 1;
     });
     expect(() => checkShelves(folder)).toThrow('0 jobs are in NO, where the index says 1');
