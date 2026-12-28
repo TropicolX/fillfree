@@ -100,6 +100,18 @@ describe('the careers sites of a folder', () => {
   it('are none that keep programs out, or their jobs from being listed, by their terms', async () => {
     const { hosts } = await read({}, ['amazon.jobs', 'www.amazon.jobs', 'notamazon.jobs']);
     expect(hosts).toEqual(['notamazon.jobs']);
+    // An employer's site on a job system that says so is one too.
+    expect((await read({}, ['northwind.breezy.hr'])).hosts).toEqual([]);
+  });
+
+  it('are none on a job system whose sites are read by its own lists', async () => {
+    const web = { ...WEB, ...hiring('northwind.applytojob.com') };
+    // Gem has all of its employers' on one host.
+    const { hosts } = await read(web, [BUSY, 'northwind.applytojob.com', 'jobs.gem.com']);
+    expect(hosts).toEqual([BUSY]);
+    // Nor are the jobs it had here kept.
+    writeEntries(join(folder, 'careers'), [['northwind.applytojob.com', readKept().get(BUSY)]]);
+    expect((await read(web, ['northwind.applytojob.com'])).kept).toEqual({});
   });
 
   it('are read at the name they answer at, and not where one has moved to', async () => {
