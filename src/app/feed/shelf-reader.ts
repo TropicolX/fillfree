@@ -1,13 +1,13 @@
 import {
   boardHere,
   type BoardHere,
-  comingTo,
   type FitsHere,
   fitsHere,
   jobsThere,
   newSince,
 } from '../../job-board/board-here';
 import type { OnBoard } from '../../job-board/listed';
+import { comingTo } from '../../job-board/shelves';
 import { keptBeside } from '../../job-board/table-kept';
 import { againstOf, type FitAgainst } from '../../jobs/fit/against';
 import type { Job } from '../../jobs/job';
@@ -112,8 +112,8 @@ export function shelfReader({
       }));
     return {
       every: {
-        ...{ jobs: [...kept], places, coming: comingTo(here, places) },
-        here: here.shelves,
+        ...{ jobs: [...kept], places, coming: comingTo(here.coming, places) },
+        ...{ here: here.shelves, lacks: here.coming && [...here.coming] },
         lacksFits: beside.there.some((is, at) => is === 1 && measured?.known[at] === 0),
         offer: chosen === null ? them : undefined,
         theirs: them ?? [],

@@ -16,7 +16,14 @@ import { isOnBoard, type ListedJob } from '../../job-board/listed';
 import type { Job } from '../../jobs/job';
 import { savedAs, searchOf } from '../../jobs/saved-searches';
 import { takesWords } from '../../jobs/other-boards';
-import { countriesAsked, finder, isSet, type JobSearch, searchQuery } from '../../jobs/search';
+import {
+  finder,
+  inEveryCountry,
+  isSet,
+  type JobSearch,
+  saysWhere,
+  searchQuery,
+} from '../../jobs/search';
 import { Highlighter } from '../../ui/components/Brand';
 import { BrandFields } from '../../ui/components/BrandFields';
 import { Button } from '../../ui/components/Button';
@@ -41,11 +48,13 @@ import type { AskedJob, AskedJobs, AskedPage } from './asked-jobs';
 import type { FitInUse, PostingsOf, Tally } from './fit-scores';
 import type { JobBoard } from './job-board';
 import type { ReadAs, ReadJobs } from './read-jobs';
+import { placesWords } from './board-places';
 import { useBoardCard } from './use-board-card';
 import { useBoardChoice } from './use-board-choice';
 import { useBoardNews } from './use-board-news';
 import { JobFilters } from './JobFilters';
-import { jobsCount } from './jobs-count';
+import { elsewhereWords, jobsCount } from './jobs-count';
+import { MoreElsewhere } from './MoreElsewhere';
 import { JobDetail } from './JobDetail';
 import { JobsHead } from './JobsHead';
 import { useAnswer } from './use-answer';
@@ -85,6 +94,27 @@ const AT_COMPANY = 3;
 
 /** What a search that finds nothing says. */
 const NOTHING_FOUND = 'No jobs match this search.';
+
+/**
+ * What's in the list's place with none in it: that nothing matches, and what to try; or that nothing
+ * does in their countries, and how many do in others.
+ */
+function noneFound(places: readonly string[], elsewhere: number, searching: boolean) {
+  if (elsewhere === 0) {
+    return { title: NOTHING_FOUND, says: 'Try fewer words, or fewer filters.' };
+  }
+  const here = places.length === 1 ? placesWords(places) : 'your countries';
+  if (!searching) {
+    return {
+      title: `No jobs in ${here} right now.`,
+      says: `There ${elsewhere === 1 ? 'is' : 'are'} ${elsewhereWords(elsewhere)}.`,
+    };
+  }
+  return {
+    title: `No jobs in ${here} match this search.`,
+    says: `${elsewhereWords(elsewhere)} ${elsewhere === 1 ? 'does' : 'do'}.`,
+  };
+}
 
 /** How long the count waits to be said, so it's said once, as the typing stops. */
 const SAY_AFTER = 500;
@@ -207,7 +237,8 @@ interface ShownJobs {
 type Shown = { is: 'loading' } | { is: 'failed' } | ShownJobs;
 
 const NOTHING: AllOf = {
-  ...{ count: 0, hasKept: false, boards: 0, sources: [], currencies: [], languages: [] },
+  ...{ count: 0, everywhere: 0, hasKept: false, boards: 0 },
+  ...{ sources: [], currencies: [], languages: [] },
 };
 const NO_OTHERS: { jobs: readonly Job[]; count: number } = { jobs: [], count: 0 };
 const NO_PAGES = pageOf(1, 0, A_PAGE);
@@ -348,10 +379,10 @@ export function JobsPage({
   // How many of those listed are new, beside the count, as their rows say "New" (DESIGN 7, "New
   // jobs, counted").
   const newCount = listed?.fresh ?? 0;
-  const countLine =
-    listed !== undefined && isSet(listed.search)
-      ? `${figure(found)} of ${jobsCount(all.count)}`
-      : jobsCount(all.count);
+  const isOfSearch = listed !== undefined && isSet(listed.search);
+  // Out of the ones it looks among: every country's, where it says where.
+  const among = listed !== undefined && saysWhere(listed.search) ? all.everywhere : all.count;
+  const countLine = isOfSearch ? `${figure(found)} of ${jobsCount(among)}` : jobsCount(among);
   const bar = useRef<HTMLDivElement>(null);
   const saved = useSyncExternalStore(searches.saved.subscribe, searches.saved.value);
   const inUse = savedAs(saved, search);
@@ -571,25 +602,24 @@ export function JobsPage({
     cardHadFocus.current = hadFocus;
   }, []);
   const { card, said: listedNow } = useBoardCard(jobBoard, asks?.read, all.count, cardGone);
-  // They carry on from where they named the country that's now among theirs: the place they typed,
-  // or the filter for a remote job from it.
-  const toCountry = () => {
-    const typed = countriesAsked({ where: search.where ?? '' }).length > 0;
-    if (typed) bar.current?.querySelectorAll('input').item(1).focus();
-    else over.current?.querySelector('button')?.focus();
-  };
   // While the card waits for what they chose, it says so, and nothing else does.
-  const choice = useBoardChoice(jobBoard, card === undefined ? asks?.read : undefined, {
-    ...{ search, count: all.count, nothing: found === 0, onAdded: toCountry },
-  });
-  const { toAdd } = choice;
+  const asRead = card === undefined ? asks?.read : undefined;
+  const choice = useBoardChoice(jobBoard, asRead, search, all.everywhere);
   // Nothing's said of what a search finds before the jobs it's for are here.
-  const awaited = found === 0 && choice.awaited === true;
-  const offered = toAdd && `${toAdd.title} ${toAdd.has}`;
-  const foundNone = awaited ? '' : (offered ?? NOTHING_FOUND);
+  const awaited = found === 0 && choice.lacks === 'coming';
+  // How many more there are in other countries, said once there's no more in theirs.
+  const elsewhere = listed?.elsewhere ?? 0;
+  const none = noneFound(asRead?.places ?? [], elsewhere, isOfSearch);
   const pageLine = pages > 1 ? `Page ${figure(page)} of ${figure(pages)}` : undefined;
+  const hasMore = isOfSearch && page === pages && elsewhere > 0;
+  const moreLine = hasMore ? elsewhereWords(elsewhere, ' more') : undefined;
+  const foundNone = elsewhere === 0 ? none.title : `${none.title} ${none.says}`;
   const said = useSaidOnceSettled(
-    found === 0 ? foundNone : [countLine, pageLine, offered].filter(Boolean).join('. '),
+    awaited
+      ? ''
+      : found === 0
+        ? foundNone
+        : [countLine, pageLine, moreLine].filter(Boolean).join('. '),
     `${String(searchQuery(search))} ${String(asked)}`,
   );
   const asking = card !== undefined;
@@ -623,6 +653,12 @@ export function JobsPage({
   const clear = () => {
     setSearch({});
     toFirstField();
+  };
+
+  // To the first of them, from the list's top, as on a page turned to.
+  const showElsewhere = () => {
+    turningTo.current = 1;
+    setSearch(inEveryCountry(search));
   };
 
   /** A job looked for, as kept: in its place in the list. */
@@ -684,7 +720,7 @@ export function JobsPage({
       </>
     );
   }
-  if (all.count === 0) {
+  if (all.everywhere === 0) {
     return (
       <>
         <PageHead
@@ -813,22 +849,25 @@ export function JobsPage({
           <div className={beside ? styles['beside'] : undefined} data-glide>
             {awaited ? (
               <Rows />
+            ) : found === 0 && !searching && choice.lacks === 'failed' ? (
+              // Why there are none is said over the list.
+              <div />
             ) : found === 0 ? (
               <div data-glide>
-                {toAdd === undefined ? (
+                {elsewhere === 0 ? (
                   <NothingFound
-                    title={NOTHING_FOUND}
+                    title={none.title}
                     action={{ label: 'Clear search', onPress: clear }}
                   >
-                    Try fewer words, or fewer filters.
+                    {none.says}
                   </NothingFound>
                 ) : (
                   <NothingFound
-                    title={toAdd.title}
-                    action={toAdd.action}
-                    after={{ label: 'Clear search', onPress: clear }}
+                    title={none.title}
+                    action={{ label: 'Show them', onPress: showElsewhere }}
+                    after={searching ? { label: 'Clear search', onPress: clear } : undefined}
                   >
-                    {toAdd.has}
+                    {none.says}
                   </NothingFound>
                 )}
               </div>
@@ -865,6 +904,7 @@ export function JobsPage({
                     turningTo.current = to;
                   }}
                 />
+                {hasMore && <MoreElsewhere count={elsewhere} onShow={showElsewhere} />}
               </div>
             )}
             {beside && detail(open)}

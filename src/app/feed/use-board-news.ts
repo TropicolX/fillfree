@@ -8,14 +8,17 @@ import type { ReadAs } from './read-jobs';
 /** The board's place where the page has none: nothing to read. */
 export const NO_BOARD = { subscribe: () => () => undefined, value: () => undefined };
 
-/** Whether what they chose is what's shown, with every one of its shelves here. */
-const isAll = ({ places, coming }: ReadOf, now: BoardNow) =>
-  coming.length === 0 && samePlaces(places, now.places ?? []);
+/**
+ * Whether there's more to show than there is: they've chosen other countries since, or another of
+ * the shelves that were still to come has.
+ */
+const isBehind = ({ places, lacks, here }: ReadOf, now: BoardNow) =>
+  !samePlaces(places, now.places ?? []) || (lacks?.length !== 0 && now.here !== here);
 
 /**
  * What comes to the job board while the page is open. The countries they've just chosen are shown at
- * once (`show`), as they asked for them, and so are the first of the board's jobs and the fits that
- * were still to come. What a later refresh brings waits for their word, so the list never moves under
+ * once (`show`), as they asked for them, and so are the first of the board's jobs, in any country,
+ * and the fits that were still to come. What a later refresh brings waits for their word, so the list never moves under
  * them, and this is how many there are of those.
  */
 export function useBoardNews(
@@ -45,16 +48,15 @@ export function useBoardNews(
   const readAt = useRef<BoardNow>(undefined);
   useEffect(() => {
     if (board === undefined || shown === undefined || now === undefined) return;
-    if (!isAll(shown.read, now)) {
-      const { places, here } = shown.read;
-      // A shelf that hasn't come isn't looked for until another has.
-      const isBehind = now.here !== here || !samePlaces(places, now.places ?? []);
-      if (isBehind && readAt.current !== now) {
+    if (isBehind(shown.read, now)) {
+      if (readAt.current !== now) {
         readAt.current = now;
         void show();
       }
       return;
     }
+    // One of theirs that hasn't come isn't looked for until another has.
+    if (shown.read.coming.length > 0) return;
     const was = without.current;
     without.current = shown.read.lacksFits === true ? now : undefined;
     if (without.current !== undefined) {

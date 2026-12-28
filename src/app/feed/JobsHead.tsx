@@ -96,6 +96,24 @@ export function JobsHead({
     </>
   );
 
+  if (count === 0) {
+    // Those there are are all in countries they don't look in, or theirs are still on their way.
+    return (
+      <PageHead
+        title="Jobs"
+        line={
+          <>
+            no jobs <Highlighter size="step">yet.</Highlighter>
+          </>
+        }
+        sentence={countries && <>There are none {fromWords('from', '')} right now.</>}
+        standing={standing}
+        progress={progress}
+        search={children}
+        band
+      />
+    );
+  }
   if (fit === undefined) {
     return (
       <PageHead

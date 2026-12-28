@@ -120,6 +120,17 @@ describe('the search on other boards', () => {
     expect(query(quoted.posts?.[1]?.href)['q']).toBe('hiring "Deck officer"');
   });
 
+  it('takes “All countries” in Where as no place, with “remote” beside it still said', () => {
+    for (const where of ['All countries', 'everywhere']) {
+      expect(otherBoards({ role: 'Harbour pilot', where })).toEqual(
+        otherBoards({ role: 'Harbour pilot' }),
+      );
+    }
+    expect(otherBoards({ role: 'Harbour pilot', where: 'Remote, All countries' })).toEqual(
+      otherBoards({ role: 'Harbour pilot', where: 'remote' }),
+    );
+  });
+
   it('leaves out level, pay and where a job was found, which no board takes the same way', () => {
     const plain = otherBoards({ role: 'Harbour pilot' });
     const more = otherBoards({
@@ -139,6 +150,8 @@ describe('what goes to the other boards', () => {
     expect(takesWords({ where: 'Ystad' })).toBe(true);
     expect(takesWords({ work: 'remote', posted: 'week' })).toBe(false);
     expect(takesWords({ role: '  ', where: '"' })).toBe(false);
+    expect(takesWords({ where: 'All countries' })).toBe(false);
+    expect(takesWords({ where: 'Remote, All countries' })).toBe(true);
   });
 
   const living = (location: Partial<Profile['contact']['location']>, phone = '') =>

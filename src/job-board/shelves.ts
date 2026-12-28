@@ -1,4 +1,5 @@
 import type { Where } from './job';
+import { EVERYWHERE, NOWHERE_SAID } from './places';
 
 /*
  * Where the board's jobs are filed (DESIGN 7, "Every job there is"): each on one shelf, by the country
@@ -43,4 +44,15 @@ export function inOrderFor(
     first: bySize.filter((shelf) => theirs.has(shelf)),
     rest: bySize.filter((shelf) => !theirs.has(shelf)),
   };
+}
+
+/** The places among some whose jobs haven't all come, by the shelves that haven't, where that's known. */
+export function comingTo(
+  coming: ReadonlySet<string> | undefined,
+  places: readonly string[],
+): readonly string[] {
+  // Any country can have jobs on the shelf of the ones in several.
+  if (coming === undefined || coming.has(SEVERAL)) return places;
+  if (places.includes(EVERYWHERE)) return coming.size > 0 ? places : [];
+  return places.filter((place) => place !== NOWHERE_SAID && coming.has(shelfOfCountry(place)));
 }

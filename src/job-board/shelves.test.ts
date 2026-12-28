@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Region } from './job';
-import { inOrderFor, shelfOf } from './shelves';
+import { comingTo, inOrderFor, shelfOf } from './shelves';
 
 const inThese = (countries: string[], regions: Region[] = []) => shelfOf({ countries, regions });
 
@@ -46,5 +46,17 @@ describe('the order to fetch the shelves in', () => {
       first: ['several'],
       rest: ['US', 'DE', 'others', 'SE'],
     });
+  });
+
+  it('says which of some places have jobs still to come', () => {
+    const coming = new Set(['DE', 'others']);
+    expect(comingTo(coming, ['SE', 'DE', 'IS', 'unsaid'])).toEqual(['DE', 'IS']);
+    expect(comingTo(coming, ['everywhere', 'but:DE'])).toEqual(['everywhere', 'but:DE']);
+    expect(comingTo(new Set(), ['everywhere'])).toEqual([]);
+    // Jobs in several countries have a shelf of their own, and those that name none are there too.
+    const several = new Set(['several']);
+    expect(comingTo(several, ['SE', 'unsaid'])).toEqual(['SE', 'unsaid']);
+    // Before there's an index, any could.
+    expect(comingTo(undefined, ['SE'])).toEqual(['SE']);
   });
 });

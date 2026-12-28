@@ -6,10 +6,12 @@ import type { ListedJob, Said } from '../job-board/listed';
 import { languageNamed, LANGUAGES } from './fit/words';
 import type { Job } from './job';
 import {
+  ALL_COUNTRIES,
   countriesNamed,
   isIn,
   isInPart,
   isOpenTo,
+  isSomewhere,
   placesAsked,
   type PlaceAsked,
 } from './place-asked';
@@ -308,6 +310,19 @@ export const countriesAsked = ({ where = '', from }: JobSearch): string[] => [
   ...countriesNamed(placesAsked(where)),
   ...(from === undefined ? [] : [from]),
 ];
+
+/**
+ * Whether a search says where: it's then for the jobs of every country, and otherwise for those in
+ * the places someone looks in. "Remote" alone is said of a job, and no place.
+ */
+export const saysWhere = ({ where = '', from }: JobSearch): boolean =>
+  from !== undefined || isSomewhere(placesAsked(where));
+
+/** The same search in every country: one that says nothing of where, but for "Remote". */
+export const inEveryCountry = (search: JobSearch): JobSearch => ({
+  ...search,
+  where: [search.where?.trim() ?? '', ALL_COUNTRIES].filter(Boolean).join(', '),
+});
 
 /** An amount as it's said: "$120,000", "£50,000". */
 const amount = (atLeast: number, currency: string) =>
