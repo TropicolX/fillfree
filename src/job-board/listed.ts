@@ -5,7 +5,7 @@ import { startupJobsId, startupJobsPage } from '../boards/startup-jobs';
 import { pageOf } from '../feed/employer-board';
 import { boardId, canBeOne, type Job, listedKey, LONGEST_WORDS } from '../jobs/job';
 import { companyKey, matchOf } from '../jobs/match';
-import type { FiledJob } from './file';
+import type { FiledJob } from './table';
 import type { BoardEmployer, BoardFacts } from './job';
 
 /*

@@ -1,6 +1,5 @@
-// Writes the files the extension is to download next (`src/job-board/shelves.ts`), beside today's
-// (`files.ts`): the board's jobs on their shelves, each a big table and a small one for each day since,
-// with the words their postings ask for in packs.
+// Writes the board's jobs on their shelves (`src/job-board/shelves.ts`), for `files.ts`: each shelf a
+// big table and a small one for each day since, with the words their postings ask for in packs.
 //
 // A table that's hosted is never changed, as whoever has it won't ask for it again. So each run says
 // which of its jobs are gone, and writes the ones that are new or that changed in that day's table.
@@ -25,6 +24,9 @@ import { shelfOf } from '../../src/job-board/shelves';
 import { openTable, TableFile, tableOf } from '../../src/job-board/table';
 import { wordPacksOf } from '../../src/job-board/word-index';
 import { writeWhole } from './kept-files';
+
+/** The share of the last files' jobs there have to be for a fall to be the market's, and no fault. */
+const STILL_THERE = 0.8;
 
 /** The share of a shelf's jobs that can be gone or in its small tables before it's written whole. */
 const TURNED_OVER = 1 / 3;
@@ -142,14 +144,28 @@ function countByPlace(held: readonly EmployerJobs[]): Record<string, number> {
   return Object.fromEntries([...counts].sort(([a], [b]) => a.localeCompare(b)));
 }
 
-/** Writes the shelves' files in a folder's `files`, and says how it went. */
-export function writeShelves(folder: string, employers: readonly EmployerJobs[], now: number) {
+/**
+ * Writes the shelves' files in a folder's `files`, and says how it went. Where too many of the last
+ * ones' jobs are gone it's an error, unless having `fewer` is said to be right.
+ */
+export function writeShelves(
+  folder: string,
+  employers: readonly EmployerJobs[],
+  now: number,
+  { fewer = false } = {},
+): string {
   const to = join(folder, 'files', SHELF_FILES);
-  mkdirSync(join(to, 'words'), { recursive: true });
   const index = join(to, SHELF_INDEX);
   const last = existsSync(index)
     ? ShelfIndex.parse(JSON.parse(readFileSync(index, 'utf8')))
     : undefined;
+  const onShelves = byShelf(employers);
+  const jobs = countOf([...onShelves.values()].flat());
+  if (!fewer && last !== undefined && jobs < last.jobs * STILL_THERE) {
+    const fell = `${String(jobs)} jobs, where there were ${String(last.jobs)}`;
+    throw new Error(`${fell}: the last files are left as they are`);
+  }
+  mkdirSync(join(to, 'words'), { recursive: true });
   const day = new Date(now).toISOString().slice(0, 10);
 
   /**
@@ -182,7 +198,6 @@ export function writeShelves(folder: string, employers: readonly EmployerJobs[],
 
   const shelves: ShelfIndex['shelves'] = {};
   let whole = 0;
-  const onShelves = byShelf(employers);
   for (const [shelf, held] of [...onShelves].sort(([a], [b]) => a.localeCompare(b))) {
     const was = last?.shelves[shelf];
     const { stay, gone, fresh } = nextOf(was ? tablesOf(was) : [], held, day);
@@ -198,7 +213,6 @@ export function writeShelves(folder: string, employers: readonly EmployerJobs[],
     }
     shelves[shelf] = its;
   }
-  const jobs = Object.values(shelves).reduce((count, shelf) => count + shelf.jobs, 0);
   const places = countByPlace([...onShelves.values()].flat());
   writeWhole(index, { at: now, jobs, shelves, places } satisfies ShelfIndex);
 

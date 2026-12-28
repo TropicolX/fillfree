@@ -1,20 +1,17 @@
 import { z } from 'zod';
-import { PER } from '../jobs/facts';
+import type { DegreeLevel } from '../engine/degrees';
+import { PER, type Pay } from '../jobs/facts';
 import { titleWords } from '../jobs/fit/asks';
 import type { Asked } from '../jobs/fit/score';
 import { earnedInAll, wordShares } from '../jobs/fit/shares';
 import {
-  DEGREES,
-  FiledEmployer,
-  HOUR,
-  licencesIn,
-  payOf,
-  placeOf,
-  VISAS,
-  WORKPLACES,
-  type FiledJob,
-} from './file';
-import type { BoardJob, EmployerJobs, Region } from './job';
+  BoardEmployer,
+  REGISTERS,
+  type BoardJob,
+  type EmployerJobs,
+  type Licences,
+  type Region,
+} from './job';
 
 /*
  * The job board's jobs as a table (DESIGN 7, "Every job there is"): a column for each thing said of a
@@ -25,6 +22,39 @@ import type { BoardJob, EmployerJobs, Region } from './job';
 
 /** The layout below. One that changes gets the next number, and a table with another isn't read. */
 export const TABLE = 2;
+
+export const HOUR = 60 * 60 * 1000;
+
+const WORKPLACES = ['remote', 'hybrid', 'onsite'] as const;
+const VISAS = ['yes', 'no'] as const;
+const DEGREES: readonly DegreeLevel[] = ['associate', 'bachelor', 'master', 'doctorate'];
+
+/** A value's place in its list, from 1: 0 is for none. */
+const placeIn = <T>(list: readonly T[], value: T | undefined): number =>
+  value === undefined ? 0 : list.indexOf(value) + 1;
+
+const BOARDS: ReadonlySet<string> = new Set(BoardEmployer.shape.board.options);
+/**
+ * An employer in a table, with its entry on each register by its country's code. The tables are
+ * written by the newest collector, and read by copies of fillfree that may be older: an employer on
+ * a board this one doesn't know is nothing here, in its place, as the jobs go by the places.
+ */
+const FiledEmployer = z.union([
+  BoardEmployer.extend({ licensed: z.record(z.string(), z.string()).optional() }),
+  z.object({ board: z.string().refine((it) => !BOARDS.has(it)) }).transform(() => undefined),
+]);
+
+/** A job in a table: whose it is, and its place there, by which `asksAt` says what it asks. */
+export interface FiledJob extends Omit<BoardJob, 'asks'> {
+  employer: BoardEmployer;
+  /** The fewest years its posting asks for, where it says. */
+  years?: number;
+  /** The languages its posting asks for but English, where it asks for any. */
+  languages?: readonly string[];
+  /** Its employer's entry on the register of licensed sponsors in each of its countries. */
+  licensed?: Licences;
+  at: number;
+}
 
 /** A column of numbers, checked quicker than one by one. */
 const Numbers = z.custom<number[]>(
@@ -128,14 +158,14 @@ export function tableOf(held: readonly EmployerJobs[]): TableFile {
       );
       jobs.posted.push(Math.floor((one.postedAt ?? 0) / HOUR));
       jobs.found.push(one.foundAt === undefined ? 0 : times.placeOf(one.foundAt) + 1);
-      jobs.workplace.push(placeOf(WORKPLACES, one.workplace));
+      jobs.workplace.push(placeIn(WORKPLACES, one.workplace));
       jobs.pay.push(
         pay === undefined
           ? 0
-          : pays.placeOf([pay.currency, pay.min ?? 0, pay.max ?? 0, placeOf(PER, pay.per)]) + 1,
+          : pays.placeOf([pay.currency, pay.min ?? 0, pay.max ?? 0, placeIn(PER, pay.per)]) + 1,
       );
-      jobs.visa.push(placeOf(VISAS, one.visa));
-      jobs.degree.push(placeOf(DEGREES, asks?.degree));
+      jobs.visa.push(placeIn(VISAS, one.visa));
+      jobs.degree.push(placeIn(DEGREES, asks?.degree));
       jobs.language.push(asks?.languages.length ? languages.placeOf([...asks.languages]) + 1 : 0);
       jobs.moves.push(Number(one.relocation ?? false));
       jobs.years.push(asks?.years === undefined ? 0 : asks.years + 1);
@@ -156,6 +186,19 @@ export function tableOf(held: readonly EmployerJobs[]): TableFile {
 
 const NONE: readonly string[] = [];
 const spaced = (list: string): string[] => (list === '' ? [] : list.split(' '));
+
+function payOf([currency, min, max, per]: TableFile['pays'][number]): Pay | undefined {
+  const span = PER[per - 1];
+  if (span === undefined) return undefined;
+  return { currency, per: span, ...(min > 0 && { min }), ...(max > 0 && { max }) };
+}
+
+/** An employer's licences in some countries: none is said of a job where it has no use. */
+function licencesIn(licences: Licences | undefined, countries: readonly string[]) {
+  const there = REGISTERS.filter((one) => licences?.[one] !== undefined && countries.includes(one));
+  if (there.length === 0) return undefined;
+  return Object.fromEntries(there.map((one) => [one, licences?.[one]])) as Licences;
+}
 
 /** A table to read jobs from by their places in it. */
 export interface BoardTable extends Omit<TableFile, 'version' | 'jobs'> {

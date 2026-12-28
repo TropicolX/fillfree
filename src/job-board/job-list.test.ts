@@ -9,11 +9,10 @@ import {
   sourcesAmong,
 } from '../jobs/search';
 import { pageOf } from '../lib/pages';
-import { HOUR } from './file';
 import type { BoardJob, EmployerJobs } from './job';
 import { type KeptRead, type ListFits, type ListOf, listsOver, type PageAsked } from './job-list';
 import { isOnBoard, listedFrom, type ListedJob } from './listed';
-import { openTable, TableFile, tableOf } from './table';
+import { HOUR, openTable, TableFile, tableOf } from './table';
 import { keptBeside } from './table-kept';
 
 const NOW = Date.parse('2027-03-01T12:00:00Z');

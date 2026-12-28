@@ -11,10 +11,9 @@ import {
   sourcesAmong,
 } from '../jobs/search';
 import { type PageOf as Paged, pageOf } from '../lib/pages';
-import { HOUR } from './file';
 import { isOnBoard, listedFrom, type ListedJob } from './listed';
 import { STARTUP_JOBS } from './startup-jobs';
-import type { BoardTable } from './table';
+import { type BoardTable, HOUR } from './table';
 import { placesOf } from './table-kept';
 import { type OfItsKind, searchTable, type TableSearch } from './table-search';
 

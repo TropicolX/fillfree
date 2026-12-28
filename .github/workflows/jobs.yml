@@ -150,6 +150,6 @@ jobs:
         run: |
           for wait in 0 5 10 20 40; do
             sleep "$wait"
-            if curl -fsS https://jobs.fillfree.app/1/index.json | cmp - jobs/files/1/index.json; then exit 0; fi
+            if curl -fsS https://jobs.fillfree.app/2/index.json | cmp - jobs/files/2/index.json; then exit 0; fi
           done
           exit 1
