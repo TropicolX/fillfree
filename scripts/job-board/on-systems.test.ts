@@ -214,6 +214,14 @@ describe('reading sites on job systems', () => {
     },
   );
 
+  it('says why sites couldn’t be read, and doesn’t count them as read', async () => {
+    const down: Answer = { kind: 'failed', why: 'HTTP 503' };
+    const all = { [NORTHWIND]: down, [HARBOUR]: down, 'kelpline.bamboohr.com': northwind({}) };
+    const said = await readSystems(folder, system(all).ask, NOW);
+    expect(said).toContain('of 3: 1 of the 3 due read');
+    expect(said).toContain(`  HTTP 503: 2, such as ${NORTHWIND}, ${HARBOUR}`);
+  });
+
   it('calls an employer by its address until it says its name, and asks again', async () => {
     const jobs = { 7: 'Cook' };
     await readSystems(folder, system({ [HARBOUR]: { jobs } }).ask, NOW);
@@ -304,6 +312,26 @@ describe('reading a system that lists everyone’s jobs together', () => {
     expect(later.asked).toEqual([]);
     expect(held(NOW + HOUR)).toEqual([[KELPLINE, 'apply/aB1 Diver aB1']]);
     expect(held(NOW + 3 * DAY + 1)).toEqual([]);
+  });
+
+  it('says why its pages couldn’t be read, though their sites count as read', async () => {
+    const pages = ['kelpline/aB1/Diver', 'kelpline/eF3/Night-Diver', 'tidewater/cD2/Diver'];
+    const { ask } = lists(pages);
+    // One is refused, and then the host stops answering.
+    const refusing: Ask = (address, what) =>
+      address.startsWith('https://app.jazz.co/')
+        ? ask(address, what)
+        : Promise.resolve({
+            kind: 'failed',
+            why: address.endsWith('/aB1') ? 'HTTP 403' : GIVEN_UP,
+          });
+    const said = await readSystems(folder, refusing, NOW);
+    expect(said.split('\n')).toEqual([
+      '0 jobs on 0 sites on job systems, of 2: 2 of the 2 due read',
+      '  0 are gone, and 2 have postings still to be read; 0 postings have no job in them',
+      expect.stringContaining('Postings that couldn’t be read: the host stopped answering: 2, '),
+      '  Postings that couldn’t be read: HTTP 403: 1, such as kelpline.applytojob.com/apply/aB1',
+    ]);
   });
 
   it('reads the others’ sites meanwhile', async () => {

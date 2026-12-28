@@ -126,6 +126,25 @@ interface Unread {
   wasTried: boolean;
 }
 
+/** What couldn't be read, by why. */
+type Reasons = Map<string, string[]>;
+
+/** Notes one more thing that couldn't be read. */
+const note = (reasons: Reasons, why: string, what: string) => {
+  const others = reasons.get(why);
+  if (others === undefined) reasons.set(why, [what]);
+  else others.push(what);
+};
+
+/** The reasons as lines of a report, the most common first. */
+const toldBy = (reasons: Reasons): string[] =>
+  [...reasons]
+    .sort(([, a], [, b]) => b.length - a.length)
+    .map(
+      ([why, theirs]) =>
+        `${why}: ${String(theirs.length)}, such as ${theirs.slice(0, 3).join(', ')}`,
+    );
+
 /** What an employer is called until it's known: "Northwind Freight" for "northwind-freight". */
 const calledBy = (host: string) => shownName(host.split('.')[0] ?? host);
 
@@ -150,14 +169,21 @@ async function nameOf(host: string, system: System, ask: Ask): Promise<string | 
   return answer.kind === 'answered' ? system.readName(answer.data) : undefined;
 }
 
-/** What a site has now, from what it had the last time. */
+/** What reading a site needs from the run it's part of. */
+interface Reading {
+  together: Together;
+  /** The postings that couldn't be read. */
+  postings: Reasons;
+  ask: Ask;
+  now: number;
+}
+
+/** What a site has now, from what it had the last time. Postings that fail go in `postings`. */
 async function readSite(
   host: string,
   system: System,
   last: Site,
-  together: Together,
-  ask: Ask,
-  now: number,
+  { together, postings, ask, now }: Reading,
 ): Promise<Site | Unread> {
   const listed = await listOf(host, system, together, ask);
   if (listed === 'gone') return { ...NEW, triedAt: now, gone: true };
@@ -179,6 +205,7 @@ async function readSite(
     asked += 1;
     if (answer === undefined || answer.kind === 'failed') {
       left += 1;
+      if (answer !== undefined) note(postings, answer.why, `${host}/${page}`);
       return before;
     }
     const posted = answer.kind === 'answered' ? system.readPosting(answer.data) : undefined;
@@ -215,17 +242,20 @@ export async function readSystems(folder: string, ask: Ask, now = Date.now()): P
   const listed = new Set([...hosts, ...put]);
   const known = new Map([...kept].filter(([host]) => listed.has(host)));
   const due = dueNow(hosts, known, together, now);
-  const reasons = new Map<string, string[]>();
+  const reasons: Reasons = new Map();
+  const unreadPostings: Reasons = new Map();
+  const reading = { together, postings: unreadPostings, ask, now };
   let written = Date.now();
 
   const look = async (host: string, system: System) => {
     const last = known.get(host) ?? NEW;
     // What goes wrong with one site is told as its own reason, and the others are still read.
-    const came = await readSite(host, system, last, together, ask, now).catch(
-      (error: unknown): Unread => ({ why: String(error), wasTried: true }),
-    );
+    const came = await readSite(host, system, last, reading).catch((error: unknown): Unread => ({
+      why: String(error),
+      wasTried: true,
+    }));
     if ('why' in came) {
-      reasons.set(came.why, [...(reasons.get(came.why) ?? []), host]);
+      note(reasons, came.why, host);
       // One the run had no time for is as due as it was.
       known.set(host, { ...last, triedAt: came.wasTried ? now : last.triedAt });
     } else {
@@ -249,8 +279,7 @@ export async function readSystems(folder: string, ask: Ask, now = Date.now()): P
   writeEntries(at(folder), known);
 
   const withJobs = [...known.values()].map(jobsOf).filter(({ length }) => length > 0);
-  const why = [...reasons].sort(([, a], [, b]) => b.length - a.length);
-  const read = due.length - why.reduce((sum, [, theirs]) => sum + theirs.length, 0);
+  const read = due.length - [...reasons.values()].flat().length;
   const postings = [...known.values()].flatMap(({ jobs }) => Object.values(jobs));
   return [
     `${String(withJobs.flat().length)} jobs on ${String(withJobs.length)} sites on job systems, of ` +
@@ -262,10 +291,9 @@ export async function readSystems(folder: string, ask: Ask, now = Date.now()): P
     ...[...unread].map(
       ([domain, reason]) => `  The lists of ${domain} couldn’t be read: ${reason}`,
     ),
-    ...why.map(
-      ([reason, theirs]) =>
-        `  ${reason}: ${String(theirs.length)}, such as ${theirs.slice(0, 3).join(', ')}`,
-    ),
+    ...toldBy(reasons).map((line) => `  ${line}`),
+    // Apart from the sites', which count as read: a system can refuse its postings alone.
+    ...toldBy(unreadPostings).map((line) => `  Postings that couldn’t be read: ${line}`),
   ].join('\n');
 }
 
