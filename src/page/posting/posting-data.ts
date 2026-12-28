@@ -1,5 +1,5 @@
 import { countryCodeOf } from '../../bank/standing';
-import { countryOfState } from '../../bank/states';
+import { countryOfState, namesState } from '../../bank/states';
 import { factsOf, momentOf, payOf, type Facts } from '../../jobs/facts';
 
 /*
@@ -138,10 +138,17 @@ const IN_CAPITALS =
 const JOINING = /(?<= )(?:(?:Am|An|And|De|Der|Of|Sur|The|Upon)(?= )|(?:Of|The)(?=\)|$)|D(?=['’]))/g;
 /** A word's start after what's joined to it: "L'Aquila", but "King's Lynn" and "Xi'an". */
 const JOINED = /(?<=(?<![\p{L}\p{M}])(?:\p{L}|Dell|Sant)['’])\p{L}/gu;
-/**
- * A name all in capitals, as it's otherwise written: "NEW YORK" is "New York". Two letters at the
- * end are a state's code ("AUSTIN TX").
- */
+/** What may be a code after a name, or before its postcode: "AUSTIN TX", "TORONTO ON M5V 2T6". */
+const LAST = /(?<=[ (])\p{L}{2,3}(?=\)?$| [a-z]?\d)/giu;
+/** A postcode of letters and numbers, as the United Kingdom's and Canada's are. */
+const POSTCODE = /(?<= )[a-z]{1,2}\d[a-z\d]? \d[a-z][a-z\d]$/i;
+/** In capitals where it's a state's code, or a country's that's often seen: not "SANTA FE". */
+function coded(word: string): string {
+  const code = word.toUpperCase();
+  return namesState(code) || /^(?:UAE|UK|USA?)$/.test(code) ? code : word;
+}
+
+/** A name all in capitals, as it's otherwise written: "NEW YORK" is "New York". */
 const uncapped = (name: string): string =>
   IN_CAPITALS.test(name) || name !== name.toUpperCase()
     ? name
@@ -150,15 +157,11 @@ const uncapped = (name: string): string =>
         .replace(/(?<![\p{L}\p{M}\p{N}'’])\p{L}/gu, (letter) => letter.toUpperCase())
         .replace(JOINED, (letter) => letter.toUpperCase())
         .replace(JOINING, (word) => word.toLowerCase())
-        .replace(/ (?!of$)\p{L}{2}$/u, (code) => code.toUpperCase())
+        .replace(LAST, coded)
+        .replace(POSTCODE, (code) => code.toUpperCase())
+        // The mark a small "İ" keeps, which isn't written.
+        .replaceAll('i\u0307', 'i')
         .normalize('NFC');
-
-/** A place in words, part by part: "PELLWORTH, KENT, UK" is "Pellworth, Kent, UK". */
-const inWords = (place: string): string =>
-  place
-    .split(/\s*,\s*/)
-    .map(uncapped)
-    .join(', ');
 
 /** The countries of the United Kingdom, which say more than its own name does. */
 const IN_THE_UK = /^(?:england|scotland|wales|northern ireland)$/i;
@@ -166,6 +169,18 @@ const IN_THE_UK = /^(?:england|scotland|wales|northern ireland)$/i;
 const plain = (name: string): string =>
   (IN_THE_UK.test(name) ? undefined : countryCodeOf(name)) ??
   name.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
+
+/**
+ * A place in words, part by part: "PELLWORTH, KENT, UK" is "Pellworth, Kent, UK". Without what says
+ * nothing, or what the part before it said: a number stays, as it can be a street's.
+ */
+const inWords = (place: string): string =>
+  place
+    .split(/\s*,\s*/)
+    .filter((part) => part !== '' && !UNSAID.has(part.toLowerCase()))
+    .filter((part, at, all) => plain(part) !== plain(all[at - 1] ?? ''))
+    .map(uncapped)
+    .join(', ');
 
 /** A place as a `Place` gives it: its town, region and country, each once, else its name. */
 function placeOf(value: unknown): string {
