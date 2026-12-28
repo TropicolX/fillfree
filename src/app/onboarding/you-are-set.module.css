@@ -41,13 +41,14 @@
   background: var(--mark-caret);
 }
 
-/* Narrow, it follows the words, at the page's foot, as the drawing did, both on one left edge. */
+/* Narrow, it follows the words, at the page's foot, as the drawing did, both on one left edge.
+   Named as the stage's last too, or the welcome's rule for its drawing wins and sets it right. */
 @media (width < 840px) {
   .centred > main {
     align-self: stretch;
   }
 
-  .record {
+  .centred > .record:last-child {
     align-self: flex-start;
     margin-top: auto;
   }
@@ -56,8 +57,9 @@
 /* On a phone-wide window (or one zoomed to it), the card runs nearer the window's edges than the
    words do, so what each row says keeps its line. */
 @media (width < 480px) {
-  .record {
+  .centred > .record:last-child {
     align-self: stretch;
+    max-width: none;
     width: auto;
     margin-inline: calc(var(--space-4) - var(--space-14));
     padding: var(--space-6);
