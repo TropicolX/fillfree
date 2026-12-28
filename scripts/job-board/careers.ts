@@ -238,8 +238,8 @@ export async function readCareers(folder: string, ask: Ask, now = Date.now()): P
 
 type Kept = Site['jobs'][string];
 /** What tells a job from another one on some other site: whose it is, what, and where. */
-const toldBy = ({ company, job: { title, places } }: Kept) =>
-  JSON.stringify([matchOf({ company, title }), places]);
+const toldBy = ({ company, job: { title, places, countries } }: Kept) =>
+  JSON.stringify([matchOf({ company, title }), places, countries]);
 
 /** What a folder's careers sites have at a time, by who's hiring: a site can be for a few brands. */
 export function onCareers(folder: string, now: number): EmployerJobs[] {

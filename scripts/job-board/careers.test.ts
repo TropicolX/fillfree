@@ -2,6 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { partNamed } from '../../src/job-board/places';
 import { OUT_OF_TIME, type Answer } from './ask';
 import { onCareers, readCareers } from './careers';
 import type { Site } from './careers-site';
@@ -498,6 +499,19 @@ describe('the jobs on careers sites', () => {
       ['careers', other, 'Kelpline', FIRST],
       ['careers', QUIET, 'Northwind Freight AB', SECOND, 'jobs/3-software-engineer'],
     ]);
+  });
+
+  it('are two where they’re open to as many countries, but not the same ones', async () => {
+    const remoteIn = (part: string) =>
+      jobPage(undefined, {
+        jobLocationType: 'TELECOMMUTE',
+        applicantLocationRequirements: [...(partNamed(part) ?? [])]
+          .slice(0, 21)
+          .map((name) => ({ name })),
+      });
+    const web = { ...hiring(BUSY, remoteIn('latam')), ...hiring(QUIET, remoteIn('eu')) };
+    await read(web, [BUSY, QUIET]);
+    expect(after(0)).toHaveLength(2);
   });
 
   it('are left out where the extension couldn’t keep one by its site’s name', async () => {

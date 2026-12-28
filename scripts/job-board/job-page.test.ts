@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { COUNTRY_CODES } from '../../src/bank/standing';
+import { partNamed } from '../../src/job-board/places';
 import { jobOnPage } from './job-page';
 import { whereIn } from './where';
 
@@ -112,6 +114,41 @@ describe('the job on a page of an employer’s own site', () => {
     expect(jobOnPage(pageOf(inOffice))?.listed.countries).toEqual(['NL']);
     const { applicantLocationRequirements: __, ...anywhere } = remote;
     expect(jobOnPage(pageOf(anywhere))?.listed.places).toEqual(['Haarlem, Netherlands']);
+  });
+
+  it('is open to a part of the world where it names every country there', () => {
+    const from = (codes: Iterable<string>, ...states: string[]) => {
+      const applicantLocationRequirements = [
+        ...[...codes].map((name) => ({ '@type': 'Country', name })),
+        ...states.map((name) => ({ '@type': 'State', name })),
+      ];
+      const remote = { jobLocationType: 'TELECOMMUTE', applicantLocationRequirements };
+      return jobOnPage(pageOf({ ...POSTING, ...remote }));
+    };
+    const eu = [...(partNamed('eu') ?? [])];
+    expect(from([...eu, 'GB', 'KE'])).toMatchObject({
+      regions: ['EU'],
+      listed: { places: ['Remote (EU, United Kingdom, Kenya)'], countries: ['GB', 'KE'] },
+    });
+    expect(from(COUNTRY_CODES)).toMatchObject({
+      regions: ['anywhere'],
+      listed: { places: ['Remote (Anywhere)'], countries: [] },
+    });
+    // A state is only its country's, and one that could be a country is neither.
+    expect(from(eu, 'CA', 'Texas', 'Georgia')).toMatchObject({
+      listed: { places: ['Remote (EU, United States)'], countries: ['US'] },
+    });
+    // A list that can still be read is left as it is, and so are the same few many times over.
+    const twenty = from(eu.slice(0, 20));
+    expect(twenty?.regions).toBeUndefined();
+    expect(twenty?.listed.places?.[0]).toMatch(/^Remote \((?:[^,]+, ){19}[^,]+\)$/);
+    expect(from(eu.slice(0, 21))).toMatchObject({
+      regions: [],
+      listed: { places: ['Remote (21 countries)'], countries: eu.slice(0, 21) },
+    });
+    expect(from(Array.from({ length: 30 }, () => 'SE'))?.regions).toBeUndefined();
+    expect(from([...eu.slice(0, 20), 'Antarctica'])?.regions).toBeUndefined();
+    expect(from(['Korea (Republic of)'])?.listed.countries).toEqual(['KR']);
   });
 
   it('doesn’t take a state people may apply from for a country of that name or code', () => {

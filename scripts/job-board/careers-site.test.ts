@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { partNamed } from '../../src/job-board/places';
 import { boardAsker, GIVEN_UP, OUT_OF_TIME, type Answer, type Asked } from './ask';
 import { readSite, type Site } from './careers-site';
 import { rulesIn } from './robots';
@@ -392,6 +393,19 @@ describe('a careers site with more lists than there’s time for', () => {
 });
 
 describe('a page of a careers site', () => {
+  it('is kept as open to a part of the world where its page names every country there', async () => {
+    const names = [...(partNamed('apac') ?? []), 'KE'].map((name) => ({ name }));
+    const remote = { jobLocationType: 'TELECOMMUTE', applicantLocationRequirements: names };
+    const { last } = await read({ ...WEB, [DEVELOPER]: jobPage('Backend Developer', remote) });
+    expect(last.jobs['jobs/2-backend-developer']?.job).toMatchObject({
+      places: ['Remote (Asia-Pacific, Kenya)'],
+      countries: ['KE'],
+      regions: ['apac'],
+      remote: true,
+    });
+    expect(last.jobs['jobs/1-software-engineer']?.job.regions).toEqual([]);
+  });
+
   it('is kept only where its data says it’s an open software job', async () => {
     const at = (name: string) => `${SITE}/jobs/${name}-software-engineer`;
     const web = {
@@ -452,6 +466,23 @@ describe('a page of a careers site', () => {
       expect((await read(refusing, later)).jobs).toEqual(next.jobs);
     },
   );
+
+  it('is another job where it’s open to as many countries, but not the same ones', async () => {
+    const remoteIn = (part: string) => ({
+      jobLocationType: 'TELECOMMUTE',
+      applicantLocationRequirements: [...(partNamed(part) ?? [])]
+        .slice(0, 21)
+        .map((name) => ({ name })),
+    });
+    const { last, jobs } = await read({
+      ...WEB,
+      [ENGINEER]: jobPage('Software Engineer', remoteIn('latam')),
+      [DEVELOPER]: jobPage('Software Engineer', remoteIn('eu')),
+    });
+    expect(jobs).toHaveLength(2);
+    const places = Object.values(last.jobs).map(({ job }) => job.places);
+    expect(places).toEqual([['Remote (21 countries)'], ['Remote (21 countries)']]);
+  });
 
   it('is one job with another that says the same', async () => {
     const again = `${SITE}/stellen/1-softwareentwickler`;

@@ -151,14 +151,15 @@ async function listOf(
 
 /** What a job's page says, as it's kept: none where it isn't a software job, or is closed. */
 function keptFrom(
-  { listed, until }: JobPage,
+  { listed, regions, until }: JobPage,
   company: string,
   name: string,
   now: number,
 ): Omit<Kept, 'readAt'> | undefined {
   if (!isSoftware(listed.title) || (until !== undefined && until <= now)) return undefined;
   // Copied out: words cut from a page keep all of it.
-  const job = structuredClone(workedOut({ ...listed, job: name }, company));
+  const where = regions && { regions };
+  const job = structuredClone({ ...workedOut({ ...listed, job: name }, company), ...where });
   return {
     company,
     job,
@@ -189,7 +190,8 @@ class Kinds {
 }
 
 /** What a job's page says that tells it from another, where a site has one for each language. */
-const saidBy = ({ title, places }: BoardJob) => JSON.stringify([title, places]);
+const saidBy = ({ title, places, countries }: BoardJob) =>
+  JSON.stringify([title, places, countries]);
 
 /** What's known of a site's pages as a run goes on. */
 class Known {

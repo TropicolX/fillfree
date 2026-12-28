@@ -1,21 +1,15 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { countryCodeOf } from '../../src/bank/standing';
 import { himalayasPage, himalayasPosting } from '../../src/boards/himalayas';
-import {
-  BoardEmployer,
-  type BoardJob,
-  type EmployerJobs,
-  type Region,
-} from '../../src/job-board/job';
-import { partNamed } from '../../src/job-board/places';
+import { BoardEmployer, type BoardJob, type EmployerJobs } from '../../src/job-board/job';
 import { isSoftware } from '../../src/job-board/software';
 import { payOf, secondsOf } from '../../src/jobs/facts';
 import type { Ask } from './ask';
 import { KEPT_FOR, workedOut } from './collect';
 import { namedInList } from './company';
 import { writeWhole } from './known';
+import { ANYWHERE, countriesIn, openTo } from './open-to';
 
 /*
  * Himalayas' feed: every remote job it has, in all trades, 20 to a page, the last updated first. All
@@ -79,83 +73,6 @@ const PERIODS: Readonly<Record<string, string>> = {
   hourly: 'hour',
 };
 
-/** The countries it names in full where `countryCodeOf` has their everyday names. */
-const IN_FULL: Readonly<Record<string, string>> = {
-  'Antigua and Barbuda': 'AG',
-  'Bosnia and Herzegovina': 'BA',
-  'Brunei Darussalam': 'BN',
-  'Cabo Verde': 'CV',
-  Congo: 'CG',
-  'Congo, The Democratic Republic of the': 'CD',
-  'Falkland Islands (Malvinas)': 'FK',
-  'Holy See (Vatican City State)': 'VA',
-  "Lao People's Democratic Republic": 'LA',
-  'Palestine, State of': 'PS',
-  'Russian Federation': 'RU',
-  'Saint Helena, Ascension and Tristan da Cunha': 'SH',
-  'Saint Kitts and Nevis': 'KN',
-  'Saint Lucia': 'LC',
-  'Saint Vincent and the Grenadines': 'VC',
-  'Sao Tome and Principe': 'ST',
-  'Svalbard and Jan Mayen': 'SJ',
-  'Syrian Arab Republic': 'SY',
-  'Trinidad and Tobago': 'TT',
-  'Turks and Caicos Islands': 'TC',
-  'Virgin Islands, British': 'VG',
-  'Virgin Islands, U.S.': 'VI',
-};
-
-/** The parts of the world its lists of countries can make up, each before one it takes in. */
-const PARTS = [
-  ['europe', 'Europe'],
-  ['EU', 'EU'],
-  ['africa', 'Africa'],
-  ['latam', 'Latin America'],
-  ['apac', 'Asia-Pacific'],
-] as const satisfies readonly (readonly [Region, string])[];
-/** Those that, with North America, are the whole world. */
-const WORLD = ['europe', 'africa', 'latam', 'apac'] as const;
-/** The countries its list for a part may leave out: it's still the part's. */
-const SPARED = new Set(['GF', 'IS', 'LI', 'NO', 'RU', 'TR']);
-/** The most places a job names: past it, a list of countries says how many there are. */
-const NAMED = 6;
-
-/**
- * Where a job can be done from, by the countries it's open to: many are one of its lists for a part
- * of the world, and said as that part, so the job isn't in the file of every country there.
- */
-export function openTo(
-  names: readonly string[],
-): Pick<BoardJob, 'countries' | 'regions' | 'places'> {
-  if (names.length === 0) return { countries: [], regions: ['anywhere'], places: ['Anywhere'] };
-  const named = new Map(
-    names.flatMap((name) => {
-      const code = countryCodeOf(name) ?? IN_FULL[name];
-      return code === undefined ? [] : [[code, name] as const];
-    }),
-  );
-  const left = new Map(named);
-  const parts = PARTS.filter(([part]) => {
-    const its = [...(partNamed(part) ?? [])];
-    const whole = its.every((code) => named.has(code) || SPARED.has(code));
-    if (!whole || !its.some((code) => left.has(code))) return false;
-    for (const code of its) left.delete(code);
-    return true;
-  });
-  const regions = parts.map(([part]) => part);
-  if (named.has('US') && named.has('CA') && WORLD.every((part) => regions.includes(part))) {
-    return openTo([]);
-  }
-  const said = parts.map(([, name]) => name);
-  const countries = [...left.values()];
-  const more = `${String(countries.length)} ${said.length > 0 ? 'more ' : ''}countries`;
-  return {
-    countries: [...left.keys()],
-    regions,
-    places: said.length + countries.length <= NAMED ? [...said, ...countries] : [...said, more],
-  };
-}
-
 /** The two names in a job's address there, where the link made from them is the feed's own. */
 function namesIn(link: string): { name: string; job: string } | undefined {
   const [, name, job] = /\/companies\/([\w-]+)\/jobs\/([\w-]+)\?/.exec(link) ?? [];
@@ -188,7 +105,9 @@ function keptFrom(one: InFeed, now: number): [string, Kept] | undefined {
     ...(postedAt !== undefined && { postedAt }),
     ...(pay !== undefined && { pay }),
   };
-  const found = { ...workedOut(listed, company), ...openTo(one.locationRestrictions ?? []) };
+  const from = one.locationRestrictions ?? [];
+  const where = from.length === 0 ? ANYWHERE : openTo(countriesIn(from));
+  const found = { ...workedOut(listed, company), ...where };
   // Copied out: words cut from a posting keep all of it.
   const kept = structuredClone({ company, job: { ...found, foundAt: now } });
   return [`${name}/${job}`, { ...kept, seenAt: now, until: secondsOf(one.expiryDate) }];
