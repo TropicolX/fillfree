@@ -11,14 +11,13 @@ import type { BoardJob, EmployerJobs, Region } from './job';
 import { type JobList, type ListOf, listsOver } from './job-list';
 import { filesOf, packsHere, shelvesHere } from './kept-shelves';
 import { sourceOf } from './listed';
-import { EVERYWHERE, isLeftOut, leftOutOf, NOWHERE_SAID, placesFor, placesOf } from './places';
+import { EVERYWHERE, isLeftOut, leftOutOf, placesFor, placesOf } from './places';
 import { GoneFile, type Part, type Shelf, tableFile } from './shelf-index';
-import { SEVERAL, shelfOfCountry } from './shelves';
 import { type KeptStartupJob, STARTUP_JOBS, startupJobsChangedAt } from './startup-jobs';
 import { type BoardTable, openTable, TableFile, tableOf } from './table';
 import { tableFits } from './table-fit';
 import { type Joined, joined, type Written } from './table-join';
-import { placesOf as placesIn } from './table-kept';
+import { AWAY, placesOf as placesIn, THERE } from './table-kept';
 import { addEarned, sharesOfOne } from './word-index';
 
 /*
@@ -224,9 +223,10 @@ const nameOf = ({ employers, jobs }: BoardTable, at: number): string | undefined
 };
 
 /**
- * 1 for each of the jobs that's in the places chosen, by its place in the table. One of Startup Jobs'
- * whose twin is among them isn't, unless it's one of those `kept`, by their listings' names: it would
- * leave the list with all they've made for it.
+ * Where each of the jobs is, by its place in the table: in the places chosen (`THERE`), in others
+ * (`AWAY`), or 0, which every one is with none chosen. One of Startup Jobs' is that where its twin is
+ * listed as it would be, unless it's one of those `kept`, by their listings' names: it would leave
+ * the list with all they've made for it.
  */
 export function jobsThere(
   { table, twins }: Pick<BoardHere, 'table' | 'twins'>,
@@ -236,32 +236,22 @@ export function jobsThere(
   const theirs = new Set(placesFor(chosen));
   const out = new Set(leftOutOf(chosen));
   const isThere = table.wheres.map(([countries, regions]) => {
+    if (chosen.length === 0) return 0;
     const where = { countries: spaced(countries), regions: spaced(regions) as Region[] };
-    return Number(
-      theirs.has(EVERYWHERE)
-        ? !isLeftOut(where, out)
-        : placesOf(where).some((place) => theirs.has(place)),
-    );
+    const isTheirs = theirs.has(EVERYWHERE)
+      ? !isLeftOut(where, out)
+      : placesOf(where).some((place) => theirs.has(place));
+    return isTheirs ? THERE : AWAY;
   });
   const there = Uint8Array.from(table.jobs.where, (where) => isThere[where] ?? 0);
   for (const [at, same] of twins) {
-    if (same.some((one) => there[one] === 1) && !kept.has(nameOf(table, at) ?? '')) there[at] = 0;
+    const isListedToo = same.some((one) => there[one] === THERE || there[one] === there[at]);
+    if (isListedToo && !kept.has(nameOf(table, at) ?? '')) there[at] = 0;
   }
   return there;
 }
 
 const spaced = (list: string): string[] => (list === '' ? [] : list.split(' '));
-
-/** The places among those chosen whose jobs haven't all come yet. */
-export function comingTo(
-  { coming }: Pick<BoardHere, 'coming'>,
-  chosen: readonly string[],
-): readonly string[] {
-  // Any country can have jobs on the shelf of the ones in several.
-  if (coming === undefined || coming.has(SEVERAL)) return chosen;
-  if (chosen.includes(EVERYWHERE)) return coming.size > 0 ? chosen : [];
-  return chosen.filter((place) => place !== NOWHERE_SAID && coming.has(shelfOfCountry(place)));
-}
 
 /** The fits of the board's jobs against a profile, by their places in its table. */
 export interface FitsHere {

@@ -40,7 +40,7 @@ test('the job board’s jobs come to the Jobs page once countries are chosen in 
   expect(asked).toHaveLength(before);
 });
 
-test('a country named in “Where” that isn’t theirs is offered, and its jobs come once added', async ({
+test('a country named in “Where” has its jobs, whether or not it’s one they look in', async ({
   context,
   page,
   extensionId,
@@ -56,17 +56,18 @@ test('a country named in “Where” that isn’t theirs is offered, and its job
   await expect(page.getByText('3 jobs', { exact: true })).toBeVisible();
   const where = page.getByRole('textbox', { name: 'Where', exact: true });
   await where.fill('Germany');
-  await expect(
-    page.getByText('Germany isn’t among the countries you chose.', { exact: true }),
-  ).toBeVisible();
-  await expect(page.getByText('It has 1,140 jobs.', { exact: true })).toBeVisible();
-  expect(await violations(page)).toEqual([]);
-
-  await page.getByRole('button', { name: 'Add Germany' }).click();
   // Each says only its town, and is found by its country all the same.
   await expect(page.getByText('4 of 7 jobs', { exact: true }).first()).toBeVisible();
-  await expect(where).toBeFocused();
-  await expect(page.getByRole('button', { name: 'Sweden and Germany' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sweden', exact: true })).toBeVisible();
+
+  // One that says nothing of where is for Sweden's, and says how many more there are.
+  await where.fill('');
+  await page.getByRole('textbox', { name: 'Role or company' }).fill('engineer');
+  await expect(page.getByText('4 more in other countries.', { exact: true })).toBeVisible();
+  expect(await violations(page)).toEqual([]);
+  await page.getByRole('button', { name: 'Show them' }).click();
+  await expect(page.getByText('7 of 7 jobs', { exact: true }).first()).toBeVisible();
+  await expect(where).toHaveValue('All countries');
 });
 
 test('the Jobs page asks where they’d work once, and lists the jobs there', async ({

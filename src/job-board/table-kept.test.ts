@@ -3,7 +3,7 @@ import { Job, type JobInput } from '../jobs/job';
 import type { BoardEmployer, BoardJob, EmployerJobs } from './job';
 import { isOnBoard } from './listed';
 import { openTable, TableFile, tableOf } from './table';
-import { keptBeside, placesOf } from './table-kept';
+import { AWAY, keptBeside, placesOf, THERE } from './table-kept';
 
 const NORTHWIND = { board: 'ashby' as const, name: 'northwind', company: 'Northwind Freight' };
 const HARBOUR = { board: 'lever' as const, name: 'harbour', company: 'Harbour Ferries' };
@@ -98,8 +98,8 @@ describe('the kept jobs beside a table', () => {
       'board|ashby|northwind/2',
       'board|ashby|northwind/a/3',
     ]);
-    // Only the ones where they look, as the others are in no list.
-    const there = Uint8Array.from({ length: TABLE.length }, (_, at) => Number(at < 2));
+    // Only the ones where they look: one in another country may be another opening.
+    const there = Uint8Array.from({ length: TABLE.length }, (_, at) => (at < 2 ? THERE : AWAY));
     const some = keptBeside(TABLE, MINE, { isWhole: true, there });
     expect(some.elsewhere().map(({ id }) => id)).toEqual(['board|ashby|northwind/2']);
   });
@@ -136,6 +136,10 @@ describe('the kept jobs beside a table', () => {
     // The first of them where both are, and where it isn't listed at all.
     expect(visaIn(0, 6)).toEqual(['yes', 0]);
     expect(visaIn()).toEqual([undefined, 0]);
+    // With neither there, the one that's in another place.
+    const there = new Uint8Array(TABLE.length).with(6, AWAY);
+    const { away } = keptBeside(TABLE, [mine], { isWhole: true, there });
+    expect(away[0]?.said?.visa).toBe('no');
   });
 
   it('wait for the rest of the board’s before any is gone from it, or joined to one of its', () => {
@@ -163,14 +167,21 @@ describe('the kept jobs beside a table', () => {
         alsoOn: [{ source: 'ashby', sourceId: 'northwind/2', listing: 'https://example.com/2' }],
       }),
     ];
-    const there = Uint8Array.from({ length: TABLE.length }, (_, at) => Number(at < 3));
+    const there = Uint8Array.from({ length: TABLE.length }, (_, at) => (at < 3 ? THERE : AWAY));
     const idsOf = (jobs: Iterable<Job>) => [...jobs].map(({ id }) => id);
     const some = keptBeside(TABLE, mine, { isWhole: true, there });
     expect(idsOf(some.kept)).toEqual([ids.there, 'followed', 'board|lever|harbour/3']);
-    expect(idsOf(some.unlisted)).toEqual([ids.gone, ids.away]);
+    expect(idsOf(some.unlisted)).toEqual([ids.gone]);
+    // With what the board says of it, for a search that finds it there.
+    expect(idsOf(some.away)).toEqual([ids.away]);
+    expect(some.away[0]?.said?.countries).toEqual(['SE']);
     // One that isn't in the table could be still to come, and one that's elsewhere isn't.
     const early = keptBeside(TABLE, mine, { isWhole: false, there });
-    expect(idsOf(early.unlisted)).toEqual([ids.away]);
+    expect([idsOf(early.away), idsOf(early.unlisted)]).toEqual([[ids.away], []]);
+    // One that's in no place is in no list, as with no place chosen.
+    const none = keptBeside(TABLE, mine, { isWhole: true, there: there.map(() => 0) });
+    expect(idsOf(none.kept)).toEqual(['followed']);
+    expect([none.away.length, none.unlisted.size]).toEqual([0, 4]);
     expect(Object.fromEntries(some.places)).toEqual({
       ...{ [ids.there]: 0, [ids.away]: 3, followed: 4, 'board|lever|harbour/3': 1 },
     });

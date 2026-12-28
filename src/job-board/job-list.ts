@@ -8,13 +8,15 @@ import {
   type LanguagesOf,
   type Moving,
   movingAmong,
+  saysWhere,
   sourcesAmong,
 } from '../jobs/search';
+import { ALL_COUNTRIES } from '../jobs/place-asked';
 import { type PageOf as Paged, pageOf } from '../lib/pages';
 import { isOnBoard, listedFrom, type ListedJob } from './listed';
 import { STARTUP_JOBS } from './startup-jobs';
 import { type BoardTable, HOUR } from './table';
-import { placesOf } from './table-kept';
+import { AWAY, placesOf, THERE } from './table-kept';
 import { type OfItsKind, searchTable, type TableSearch } from './table-search';
 
 /*
@@ -63,7 +65,9 @@ export interface ListOf {
   /** The kept jobs that are listed, and the table's places of those that are one of them. */
   kept: readonly ListedJob[];
   same: ReadonlySet<number>;
-  /** 1 for each of the table's that's listed: none where every one is. */
+  /** The kept ones that only a search that says where finds. */
+  away?: readonly ListedJob[];
+  /** Whether each of the table's is where they look (`THERE`): none where every one is. */
   there?: Uint8Array | undefined;
   /** The kept ones that aren't, which are still found by their address. */
   unlisted?: Iterable<Job>;
@@ -101,6 +105,8 @@ export interface PageOf {
   /** How many the search finds in all, and how many of those are new. */
   found: number;
   fresh: number;
+  /** How many more it would find in other places than they look in: 0 for one that says where. */
+  elsewhere: number;
   /** The best of them best fit first, where it fits well: the id of the first they haven't sent. */
   best?: string;
 }
@@ -108,6 +114,8 @@ export interface PageOf {
 /** What there is among all the jobs, for the head and what the filters offer. */
 export interface AllOf {
   count: number;
+  /** How many there are with those in other places than they look in. */
+  everywhere: number;
   /** How many have a fit, and how many of those are strong, once they're worked out. */
   tally?: { scored: number; strong: number };
   /** Whether any isn't the board's alone, and on how many boards they are. */
@@ -169,9 +177,9 @@ export function listsOver(table: BoardTable): (of: ListOf) => JobList {
 function jobList(
   table: BoardTable,
   { find, kindsAmong }: TableSearch,
-  { kept, same, there, unlisted = [], look, fits }: ListOf,
+  { kept, same, away = [], there, unlisted = [], look, fits }: ListOf,
 ): JobList {
-  const mine = kept.toSorted((one, other) => other.createdAt - one.createdAt);
+  const mine = [...kept, ...away].toSorted((one, other) => other.createdAt - one.createdAt);
   const first = mine.length;
   const size = first + table.length;
   const { jobs, employers, times } = table;
@@ -184,28 +192,38 @@ function jobList(
   const languagesOf: LanguagesOf = (job) =>
     job.said?.languages ?? (isToCome(job) ? undefined : fits?.kept.get(job.id)?.languages);
 
-  /** 1 for each job a search finds, by its place. */
-  const foundBy = (search: JobSearch, now: number): Uint8Array => {
+  /** Where each job is, by its place. */
+  const whereIs = new Uint8Array(size).fill(THERE);
+  if (there !== undefined) whereIs.set(there, first);
+  for (const at of same) whereIs[first + at] = 0;
+  const outside = new Set(away);
+  for (const [at, job] of mine.entries()) if (outside.has(job)) whereIs[at] = AWAY;
+
+  /** 1 for each job a search finds, by its place, and how many more it does in other places. */
+  const lookFor = (search: JobSearch, now: number): { found: Uint8Array; elsewhere: number } => {
     const isFound = finder(search, now, languagesOf);
     const found = new Uint8Array(size);
     found.set(find(search, now), first);
-    if (there !== undefined) {
-      for (let at = 0; at < table.length; at += 1) {
-        if (there[at] !== 1) found[first + at] = 0;
-      }
-    }
-    for (const at of same) found[first + at] = 0;
     for (const [at, job] of mine.entries()) found[at] = Number(isFound(job));
-    return found;
+    const isWide = saysWhere(search);
+    let elsewhere = 0;
+    for (let at = 0; at < size; at += 1) {
+      const is = whereIs[at];
+      if (found[at] === 0 || is === THERE || (is === AWAY && isWide)) continue;
+      found[at] = 0;
+      if (is === AWAY) elsewhere += 1;
+    }
+    return { found, elsewhere };
   };
-  const listed = foundBy({}, 0);
+  const { found: listed, elsewhere: others } = lookFor({}, 0);
   /** Whether one on a board came to it since they last looked, which on a first look none did. */
   const cameTo = (board: string | undefined, foundAt = 0) => {
     const seenAt = board === STARTUP_JOBS ? look.startupJobs : look.files;
     return seenAt > 0 && foundAt > seenAt;
   };
-  /** 1 for each of them that came since they last looked. */
+  /** 1 for each of them that came since they last looked, which is only ever at their own places. */
   const isNew = Uint8Array.from({ length: size }, (_, at) => {
+    if (whereIs[at] === AWAY) return 0;
     const job = mine[at];
     if (job === undefined)
       return Number(cameTo(employerOf(at)?.board, times[read(jobs.found, at) - 1]));
@@ -223,13 +241,20 @@ function jobList(
     fitted.set(fits.table, first);
     for (const [at, { id }] of mine.entries()) fitted[at] = (fits.kept.get(id)?.score ?? -1) + 1;
   }
-  const newest = once(() =>
-    newestOrder(listed, (at) => {
-      const job = mine[at];
-      return job === undefined ? read(jobs.posted, at) : Math.floor(job.createdAt / HOUR);
-    }),
-  );
-  const bestFirst = once(() => fitted && fitOrder(newest(), fitted));
+  /** The orders some of them are listed in. */
+  const ordersOf = (some: () => Uint8Array) => {
+    const newest = once(() =>
+      newestOrder(some(), (at) => {
+        const job = mine[at];
+        return job === undefined ? read(jobs.posted, at) : Math.floor(job.createdAt / HOUR);
+      }),
+    );
+    return { newest, bestFirst: once(() => fitted && fitOrder(newest(), fitted)) };
+  };
+  const theirs = ordersOf(() => listed);
+  // With none elsewhere, theirs is every one.
+  const everyOne =
+    others === 0 ? theirs : ordersOf(() => lookFor({ where: ALL_COUNTRIES }, 0).found);
 
   const jobIn = (at: number): ListedJob | undefined => {
     const filed = at < first ? undefined : table.jobAt(at - first);
@@ -271,7 +296,7 @@ function jobList(
   /** A job for each kind there is by one thing a filter reads, and how many it stands for. */
   const ofEachKind = (thing: Parameters<typeof kindsAmong>[0]) => {
     const kinds: OfItsKind[] = [
-      ...mine.map((job) => ({ job, count: 1 })),
+      ...kept.map((job) => ({ job, count: 1 })),
       ...kindsAmong(thing, listed.subarray(first)),
     ];
     const standsFor = (at: number) => kinds[at]?.count ?? 0;
@@ -283,7 +308,7 @@ function jobList(
     // By what the board says for those in the table: one they keep can stand for its kind there, and
     // what its own posting asks for is no other job's.
     const asking = [
-      ...mine.map((job) => ({ asked: languagesOf(job), count: 1 })),
+      ...kept.map((job) => ({ asked: languagesOf(job), count: 1 })),
       ...kindsAmong('languages', listed.subarray(first)).map(({ job, count: its }) => ({
         asked: job.said?.languages,
         count: its,
@@ -291,15 +316,15 @@ function jobList(
     ];
     const byLanguages = Map.groupBy(asking, ({ asked }) => asked?.join());
     return {
-      count,
+      ...{ count, everywhere: count + others },
       ...(fitted &&
-        !mine.some(isToCome) && {
+        !kept.some(isToCome) && {
           tally: {
             scored: countOf(listed, (at) => fitted[at] !== 0),
             strong: countOf(listed, (at) => (fitted[at] ?? 0) > STRONG_FIT),
           },
         }),
-      hasKept: mine.some((job) => !isOnBoard(job)),
+      hasKept: kept.some((job) => !isOnBoard(job)),
       boards: new Set(found.jobs.flatMap((job) => [job, ...job.alsoOn].map(({ source }) => source)))
         .size,
       sources: sourcesAmong(found.jobs, found.standsFor),
@@ -318,12 +343,13 @@ function jobList(
   return {
     all,
     page({ search, now, order, page, size: each, sent }) {
-      const isFound = foundBy(search, now);
+      const { found: isFound, elsewhere } = lookFor(search, now);
+      const { newest, bestFirst } = saysWhere(search) ? everyOne : theirs;
       const isAmong = (at: number) => isFound[at] === 1;
       const its = countOf(isFound, () => true);
       const on = pageOf(page, its, each);
       const found = {
-        ...{ at: on, found: its },
+        ...{ at: on, found: its, elsewhere },
         fresh: tellsApart ? countOf(isFound, (at) => isNew[at] === 1) : 0,
       };
       const inOrder =
@@ -340,7 +366,7 @@ function jobList(
       }
       return { rows, ...found };
     },
-    freshFor: (search, now) => countOf(foundBy(search, now), (at) => isNew[at] === 1),
+    freshFor: (search, now) => countOf(lookFor(search, now).found, (at) => isNew[at] === 1),
     jobAt(address) {
       const at = placeOf(address);
       const isListed = at !== undefined && at < first;
@@ -353,7 +379,7 @@ function jobList(
       const name = nameOf(company);
       const itself = placeOf(id);
       const isIts = employers.map((employer) => nameOf(employer?.company ?? '') === name);
-      const its = newest().filter((at) => {
+      const its = theirs.newest().filter((at) => {
         const job = mine[at];
         const isThere =
           job === undefined ? isIts[read(jobs.employer, at)] : nameOf(job.company) === name;

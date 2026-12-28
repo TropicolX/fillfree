@@ -2,34 +2,18 @@ import { useSyncExternalStore, type ReactNode } from 'react';
 import { Button as AriaButton } from 'react-aria-components';
 import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
-import { countriesAsked, type JobSearch } from '../../jobs/search';
+import { EVERYWHERE } from '../../job-board/places';
+import { comingTo } from '../../job-board/shelves';
+import { countriesAsked, isInAnyCountry, type JobSearch, saysWhere } from '../../jobs/search';
 import { Button } from '../../ui/components/Button';
-import { placesToAdd, placesWords, withAdded } from './board-places';
+import { placesWords } from './board-places';
 import styles from './board-choice.module.css';
 import type { ReadOf } from './asked-jobs';
 import type { JobBoard } from './job-board';
-import { keepOnJobs, keepPlaces } from './keep-places';
+import { keepOnJobs } from './keep-places';
 import { PlacesPopover } from './PlacesPopover';
 import { NO_BOARD } from './use-board-news';
-import { useBoardFiles } from './use-board-files';
-
-/** What the page's search asks, for the countries it names. */
-interface Asked {
-  search: JobSearch;
-  /** How many jobs are listed in all. */
-  count: number;
-  /** Whether the search finds nothing, so the page has a state in the list's place. */
-  nothing: boolean;
-  /** The ones it names are theirs now, and the way to add them is about to go. */
-  onAdded: () => void;
-}
-
-/** A country the search names that isn't one of theirs, though the board has jobs there. */
-interface ToAdd {
-  title: string;
-  has: string;
-  action: { label: string; onPress: () => void };
-}
+import { type BoardFiles, useBoardFiles } from './use-board-files';
 
 /** The countries they see the job board's jobs in, as the Jobs page has them. */
 interface BoardChoice {
@@ -37,33 +21,45 @@ interface BoardChoice {
   countries?: ReactNode;
   /**
    * Over the list: the ones on their way, why they aren't here, or that they have no jobs, each of
-   * the last two with the way to change them, where the head names none. Else the one to add, where
-   * the search finds some jobs without it.
+   * the last two with the way to change them, where the head names none.
    */
   line?: ReactNode;
-  /** The one to add, for the state in the list's place where the search finds nothing. */
-  toAdd?: ToAdd | undefined;
-  /** Whether one the search names is on its way, so what it finds isn't all there is. */
-  awaited?: boolean;
+  /** Whether some of what the search looks among is on its way, or couldn't be had: it isn't all. */
+  lacks?: BoardFiles | undefined;
+}
+
+/** The places whose jobs a search looks among and aren't all here: every country, for a town's. */
+function comingFor(search: JobSearch, { coming, lacks }: ReadOf): readonly string[] {
+  if (!saysWhere(search)) return coming;
+  if (lacks?.length === 0) return [];
+  const asked = isInAnyCountry(search) ? [EVERYWHERE] : countriesAsked(search);
+  return comingTo(lacks && new Set(lacks), asked);
 }
 
 /**
  * The countries whose jobs they see (DESIGN 7, "The job board on the Jobs page"), as the Jobs page
- * says them back, lets them be changed, offers the one a search names, and waits for their files.
+ * says them back, lets them be changed, and waits for the files a search needs.
  */
 export function useBoardChoice(
   board: JobBoard | undefined,
   every: ReadOf | undefined,
-  { search, count, nothing, onAdded }: Asked,
+  search: JobSearch,
+  /** How many jobs there are in any country. */
+  count: number,
 ): BoardChoice {
   const read = board?.now ?? NO_BOARD;
   const counts = useSyncExternalStore(read.subscribe, read.value)?.counts;
   const places = every?.places ?? [];
-  const coming = every?.coming ?? [];
-  const { files, again } = useBoardFiles(board?.ask, coming.join(' '));
+  const coming = every === undefined || places.length === 0 ? [] : comingFor(search, every);
+  // Asked for once, whichever they are, and again where it couldn't be had and a search needs it.
+  const lacks = places.length === 0 ? [] : (every?.lacks ?? ['the index']);
+  const { files, again } = useBoardFiles(
+    board?.ask,
+    lacks.length === 0 ? '' : [...lacks, 'for', ...coming].join(' '),
+  );
   if (board === undefined || every === undefined || places.length === 0) return {};
-  // The head counts the jobs listed, so it names only the countries they're in.
-  const here = places.filter((place) => !coming.includes(place));
+  // The head counts the jobs in their countries, so it names only the ones that are here.
+  const here = places.filter((place) => !every.coming.includes(place));
   const changedBy = (button: ReactNode) =>
     counts === undefined ? undefined : (
       <PlacesPopover
@@ -76,20 +72,6 @@ export function useBoardChoice(
         {button}
       </PlacesPopover>
     );
-  const asked = countriesAsked(search);
-  const named = counts && placesToAdd(asked, places, counts);
-  const toAdd: ToAdd | undefined = named && {
-    title: named.title,
-    has: named.has,
-    action: {
-      label: named.add,
-      onPress: () => {
-        void keepPlaces(board, withAdded(places, named.ids)).then((kept) => {
-          if (kept) onAdded();
-        });
-      },
-    },
-  };
   const change = () => changedBy(<Button variant="link">Change countries</Button>);
   const none = count === 0;
   const getting = coming.length > 0 && files !== 'failed';
@@ -112,23 +94,11 @@ export function useBoardChoice(
         </>
       );
     }
-    if (none) {
-      return (
-        <>
-          <p className={styles['says']}>No jobs in {placesWords(here)} right now.</p>
-          {change()}
-        </>
-      );
-    }
-    if (toAdd === undefined || nothing) return undefined;
+    if (!none) return undefined;
     return (
       <>
-        <p className={styles['says']}>
-          {toAdd.title} {toAdd.has}
-        </p>
-        <Button variant="link" onPress={toAdd.action.onPress}>
-          {toAdd.action.label}
-        </Button>
+        <p className={styles['says']}>No jobs in {placesWords(here)} right now.</p>
+        {change()}
       </>
     );
   };
@@ -145,7 +115,6 @@ export function useBoardChoice(
         {said}
       </div>
     ),
-    toAdd,
-    awaited: getting && asked.some((code) => coming.includes(code)),
+    lacks: coming.length > 0 ? files : undefined,
   };
 }

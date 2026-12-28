@@ -44,22 +44,28 @@ export function placesOf(
 export interface Has {
   /** Whether they're all here: until then one that isn't in it could be still to come. */
   isWhole: boolean;
-  /** 1 for each of its jobs that's in the places someone looks in: none where every one is. */
+  /** Whether each of its jobs is where someone looks (`THERE`): none where every one is. */
   there?: Uint8Array | undefined;
 }
+
+/**
+ * Where each of a table's jobs is: in the places someone looks in, or in others, where only a search
+ * that says where finds it. It's 0 for one that isn't listed at all.
+ */
+export const THERE = 1;
+export const AWAY = 2;
 
 /** The kept jobs, beside a table of the board's. */
 export interface KeptBeside {
   /** Those that are listed, each the board has with what it says of them. */
   kept: ListedJob[];
+  /** The same, of the ones found on the board that are in other places than someone looks in. */
+  away: ListedJob[];
   /** Where in the table each of the kept ones it has is, by their ids. */
   places: ReadonlyMap<string, number>;
   /** The places in the table of the jobs that are one of the kept, and so aren't listed again. */
   same: ReadonlySet<number>;
-  /**
-   * The kept ones that were found on the board and aren't in the table now, or not in the places
-   * someone looks in, so aren't listed.
-   */
+  /** The kept ones that were found on the board and aren't there now, so aren't listed. */
   unlisted: ReadonlySet<Job>;
   /**
    * The board's jobs, in the places someone looks in, that they've kept from another source alone,
@@ -81,23 +87,28 @@ export function keptBeside(
   const placesIn = ({ listed }: Job) => listed.flatMap((name) => byName.get(name) ?? []);
   const places = new Map<string, number>();
   const unlisted = new Set<Job>();
+  const away: ListedJob[] = [];
   const listed = kept.flatMap((job): ListedJob[] => {
     const its = placesIn(job);
-    const isThere = (one: number) => there === undefined || there[one] === 1;
+    const whereIs = (one: number) => (there === undefined ? THERE : there[one]);
     // Of two listings that are here, what's said of the one where they look.
-    const at = its.find(isThere) ?? its[0];
+    const at =
+      its.find((one) => whereIs(one) === THERE) ??
+      its.find((one) => whereIs(one) === AWAY) ??
+      its[0];
     if (at !== undefined) places.set(job.id, at);
-    const isListed = at === undefined ? !isWhole : isThere(at);
-    if (foundOnBoard(job) && !isListed) {
-      unlisted.add(job);
-      return [];
-    }
     const filed = at === undefined ? undefined : table.jobAt(at);
-    return [filed === undefined ? job : { ...job, said: factsOf(filed) }];
+    const listed: ListedJob = filed === undefined ? job : { ...job, said: factsOf(filed) };
+    if (!foundOnBoard(job)) return [listed];
+    const is = at === undefined ? Number(!isWhole) : whereIs(at);
+    if (is === THERE) return [listed];
+    if (is === AWAY) away.push(listed);
+    else unlisted.add(job);
+    return [];
   });
   const same = new Set(byName.values());
   return {
-    ...{ kept: listed, places, same, unlisted },
+    ...{ kept: listed, away, places, same, unlisted },
     elsewhere: () =>
       isWhole ? keptElsewhere(atTheirCompanies(table, kept, same, there), kept) : [],
   };
@@ -119,7 +130,8 @@ function atTheirCompanies(
   );
   const found: OnBoard[] = [];
   for (let at = 0; at < length; at += 1) {
-    if (could[jobs.employer[at] ?? 0] !== true || same.has(at) || there?.[at] === 0) continue;
+    if (could[jobs.employer[at] ?? 0] !== true || same.has(at)) continue;
+    if (there !== undefined && there[at] !== THERE) continue;
     const job = jobAt(at);
     if (job !== undefined) found.push(listedFrom(job));
   }

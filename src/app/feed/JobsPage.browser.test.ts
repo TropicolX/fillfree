@@ -3231,10 +3231,21 @@ describe('the feed’s order', () => {
       fitting(),
     );
     await expect.element(page.getByText('no jobs yet.', { exact: true })).toBeVisible();
+    /** Each order they were drawn in. */
+    const drawn: string[][] = [];
+    const watching = new MutationObserver(() => {
+      if (titles().length > 0) drawn.push(titles());
+    });
+    watching.observe(document.body, { childList: true, characterData: true, subtree: true });
+    onTestFinished(() => {
+      watching.disconnect();
+    });
     kept = five();
     arrive(5);
     await expect.element(order()).toHaveTextContent('Best fit first');
     await expect.poll(titles).toEqual(numbers(2, 5, 4, 1, 3));
+    // From the first they're drawn in, as rows that move under someone are lost.
+    expect(drawn[0]).toEqual(numbers(2, 5, 4, 1, 3));
   });
 
   it('keeps the order it opened with when a job that fits well is shown', async () => {

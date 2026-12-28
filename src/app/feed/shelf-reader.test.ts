@@ -298,13 +298,15 @@ describe('the fits of the board’s jobs', () => {
     const lacks = async (chosen: string[], as: Partial<ReadAs> = { fit }) => {
       await settings.set('boardPlaces', chosen);
       const { read } = await reader()({ since: 0, ...as });
-      return read.lacksFits;
+      return [read.lacksFits, read.lacksFitsElsewhere];
     };
-    expect(await lacks(['SE'])).toBe(true);
-    expect(await lacks(['SE'], { fit, lastly: true })).toBe(false);
-    expect(await lacks(['DE'])).toBe(false);
+    expect(await lacks(['SE'])).toEqual([true, false]);
+    expect(await lacks(['SE'], { fit, lastly: true })).toEqual([false, false]);
+    expect(await lacks(['DE'])).toEqual([false, true]);
+    expect(await lacks(['DE'], { fit, lastly: true })).toEqual([false, false]);
+    expect(await lacks(['SE', 'DE'])).toEqual([true, false]);
     // With no profile there's none to wait for.
-    expect(await lacks(['SE'], {})).toBe(false);
+    expect(await lacks(['SE'], {})).toEqual([false, false]);
   });
 
   it('go on in their order while the fit of one they’ve kept since is still to come', async () => {

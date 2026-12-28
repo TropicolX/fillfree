@@ -150,7 +150,8 @@ export class JobsHere implements AskedJobs {
       return { score, ...(asksFor !== undefined && { asksFor }) };
     };
     return over.lists({
-      ...{ kept: beside.kept, same: beside.same, unlisted: beside.unlisted, there, look },
+      ...{ kept: beside.kept, away: beside.away, same: beside.same, unlisted: beside.unlisted },
+      ...{ there, look },
       ...(scores && { fits: { ...fits, kept: { get: readOf }, known: this.inOrder } }),
     });
   }

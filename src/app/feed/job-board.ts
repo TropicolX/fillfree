@@ -60,10 +60,16 @@ export interface EveryJob {
    */
   places: readonly string[];
   coming: readonly string[];
+  /** The board's shelves that haven't come yet, any country's: nothing until it's known which are. */
+  lacks: readonly string[] | undefined;
   /** How many of the board's shelves they were read from. */
   here: number;
-  /** Whether the fits of some of them, on the board, are still to come (`fitsHere`). */
+  /**
+   * Whether the fits of some of them, on the board, are still to come (`fitsHere`), and of some in
+   * other countries: the head and the order wait for theirs, and nothing does for the others'.
+   */
   lacksFits?: boolean;
+  lacksFitsElsewhere?: boolean;
   /** Until they choose: the countries to ask with ticked. None where that can't be read. */
   offer?: readonly string[] | undefined;
   /** The countries they can work in as they are, as far as is known. */
@@ -85,6 +91,7 @@ export const feedAlone = (kept: readonly Job[]): EveryJob => ({
   jobs: [...kept],
   places: [],
   coming: [],
+  lacks: [],
   here: 0,
   theirs: [],
   newest: newestFound(kept),

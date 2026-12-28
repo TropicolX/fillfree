@@ -2,6 +2,7 @@ import { countriesIn, countryCodeOf } from '../bank/standing';
 import { countryOfState } from '../bank/states';
 import { countryOfLetters } from '../engine/country-codes';
 import type { Profile } from '../profiles/profile';
+import { type PlaceAsked, placesAsked } from './place-asked';
 import { POSTED, type JobSearch } from './search';
 
 /*
@@ -54,6 +55,21 @@ const DAY = 24 * 60 * 60;
 /** Words as an address takes them: spaces run together, and no quotes of their own. */
 const tidy = (words: string) => words.replace(/["“”]/g, ' ').replace(/\s+/g, ' ').trim();
 
+/** Whether a place is every country, with nothing beside it: "All countries". */
+const isAll = ({ every, countries, parts, words }: PlaceAsked) =>
+  every === true && countries.length + parts.length + words.length === 0;
+
+/** "All countries" beside a place, which says nothing more of it: "Everywhere in Germany". */
+const EVERY = /\b(?:(?:all|any|every) countr(?:y|ies)|everywhere)(?: in)?\b/gi;
+
+/** What's typed in "Where" as a board takes it. "All countries" is no place to a board. */
+function whereTyped({ where = '' }: JobSearch): string {
+  const words = tidy(where);
+  const places = placesAsked(words);
+  if (!places.some(isAll)) return tidy(words.replace(EVERY, ' '));
+  return places.some(({ remote }) => remote) ? 'remote' : '';
+}
+
 /**
  * The country a profile says they live in, as its code, for the boards' searches: its own, by name
  * or code, or else the one its state is in, where the phone doesn't say otherwise.
@@ -69,7 +85,7 @@ export function countryOfProfile({ contact: { location, phone } }: Profile): str
  * the same way.
  */
 export function takesWords(search: JobSearch): boolean {
-  return tidy(search.role ?? '') !== '' || tidy(search.where ?? '') !== '';
+  return tidy(search.role ?? '') !== '' || whereTyped(search) !== '';
 }
 
 /**
@@ -81,7 +97,7 @@ export function otherBoards(
   { country }: { country?: string } = {},
 ): OtherBoards {
   const role = tidy(search.role ?? '');
-  const whereWords = tidy(search.where ?? '');
+  const whereWords = whereTyped(search);
   // "remote" in "Where" is a way of working, as the search reads it, and the rest the place.
   const remote =
     search.work === 'remote' || /(?<![\p{L}\p{N}])remote(?![\p{L}\p{N}])/iu.test(whereWords);

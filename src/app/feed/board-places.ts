@@ -6,7 +6,6 @@ import {
   NOWHERE_SAID,
   type JobsByPlace,
 } from '../../job-board/places';
-import { figure } from '../../lib/written-in';
 
 /*
  * The countries the job board's jobs are in, as the Jobs page offers them and says them back
@@ -218,58 +217,4 @@ function namedOf(names: readonly string[], most: number): string {
   return new Intl.ListFormat('en-GB', { type: 'conjunction' }).format(
     more > 0 ? [...named, `${String(more)} more`] : named,
   );
-}
-
-/** Countries a search names that they haven't chosen, though the board has jobs there. */
-export interface PlacesToAdd {
-  ids: readonly string[];
-  /** That they aren't theirs, and what the board has there: a sentence each. */
-  title: string;
-  has: string;
-  /** What the way to add them says. */
-  add: string;
-}
-
-/** The places chosen with these added: back in everywhere, where they were left out of it. */
-export const withAdded = (chosen: readonly string[], ids: readonly string[]): string[] =>
-  chosen.includes(EVERYWHERE)
-    ? everywhereBut(leftOutOf(chosen).filter((id) => !ids.includes(id)))
-    : [...chosen, ...ids];
-
-/**
- * The countries a search names that aren't among the ones `chosen`, for the way to add them: none
- * where each is, or has no jobs, or where they've chosen no job board.
- */
-export function placesToAdd(
-  asked: readonly string[],
-  chosen: readonly string[],
-  counts: JobsByPlace,
-): PlacesToAdd | undefined {
-  if (chosen.length === 0) return undefined;
-  const named = new Set(asked);
-  const jobsIn = (id: string) => counts.places[id] ?? 0;
-  const own = theirOwn(chosen);
-  const isTheirs = (id: string) => own.includes(id) !== chosen.includes(EVERYWHERE);
-  const ids = [...named].filter((id) => !isTheirs(id) && jobsIn(id) > 0);
-  // Of more than are said by name, as Europe's are, those with the most jobs are.
-  if (ids.length > MOST_NAMED) ids.sort((one, other) => jobsIn(other) - jobsIn(one));
-  const [first] = ids;
-  if (first === undefined) return undefined;
-  const names = placesWords(ids);
-  const title = names.charAt(0).toUpperCase() + names.slice(1);
-  if (ids.length > 1) {
-    return {
-      ids,
-      title: `${title} aren’t among the countries you chose.`,
-      has: 'Each has jobs.',
-      add: 'Add them',
-    };
-  }
-  const jobs = jobsIn(first);
-  return {
-    ids,
-    title: `${title} isn’t among the countries you chose.`,
-    has: `It has ${jobs === 1 ? '1 job' : `${figure(jobs)} jobs`}.`,
-    add: `Add ${names}`,
-  };
 }

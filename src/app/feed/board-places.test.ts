@@ -5,14 +5,11 @@ import {
   chosenNow,
   firstPlaces,
   placesFound,
-  placesToAdd,
   placesToChoose,
   placesWords,
   theirOwn,
-  withAdded,
   withPicked,
 } from './board-places';
-import { countriesAsked } from '../../jobs/search';
 
 /** So many jobs in each of these places, and everywhere. */
 const countsOf = ({ everywhere = 0, ...places }: Record<string, number>): JobsByPlace => ({
@@ -212,79 +209,5 @@ describe('the countries the job board’s jobs are in', () => {
       'Sweden, Germany, Norway and Finland',
     );
     expect(placesWords(['everywhere'], Infinity, 'everywhere')).toBe('everywhere');
-  });
-});
-
-describe('a country a search names that isn’t one of theirs', () => {
-  const add = (where: string, chosen: readonly string[], of = COUNTS) =>
-    placesToAdd(countriesAsked({ where }), chosen, of);
-
-  it('is offered, with how many jobs it has', () => {
-    expect(add('berlin germany', ['SE'])).toEqual({
-      ids: ['DE'],
-      title: 'Germany isn’t among the countries you chose.',
-      has: 'It has 60 jobs.',
-      add: 'Add Germany',
-    });
-    expect(add('uk', ['SE'], countsOf({ GB: 2_619 }))).toMatchObject({
-      title: 'The United Kingdom isn’t among the countries you chose.',
-      has: 'It has 2,619 jobs.',
-      add: 'Add the United Kingdom',
-    });
-    expect(add('Sweden', ['DE'], countsOf({ SE: 1 }))?.has).toBe('It has 1 job.');
-    // By a part of it, which has no jobs of its own to count.
-    expect(add('Scotland', ['SE'])?.add).toBe('Add the United Kingdom');
-  });
-
-  it('is offered with the others that aren’t, each once, and none that is', () => {
-    expect(add('Sweden, Germany, France or Germany', ['SE'])).toEqual({
-      ids: ['DE', 'FR'],
-      title: 'Germany and France aren’t among the countries you chose.',
-      has: 'Each has jobs.',
-      add: 'Add them',
-    });
-    expect(add('Sweden or Germany', ['SE'])?.ids).toEqual(['DE']);
-  });
-
-  it('is offered where it was left out of everywhere, and goes back in it', () => {
-    const chosen = ['everywhere', 'but:DE', 'but:FR'];
-    expect(add('Sweden or Germany', chosen)).toMatchObject({ ids: ['DE'], add: 'Add Germany' });
-    expect(withAdded(chosen, ['DE'])).toEqual(['everywhere', 'but:FR']);
-    expect(withAdded(chosen, ['DE', 'FR'])).toEqual(['everywhere']);
-    expect(withAdded(['SE'], ['DE'])).toEqual(['SE', 'DE']);
-  });
-
-  it('is each one of a part of the world, those with the most jobs by name', () => {
-    expect(add('Europe', ['PL'])).toEqual({
-      ids: ['GB', 'DE', 'FR', 'SE'],
-      title: 'The United Kingdom, Germany and 2 more aren’t among the countries you chose.',
-      has: 'Each has jobs.',
-      add: 'Add them',
-    });
-    // As they were typed, where each is named.
-    expect(add('Sweden, Poland, Germany', ['GB'])?.ids).toEqual(['SE', 'PL', 'DE']);
-    expect(add('Nordics', ['GB'])?.add).toBe('Add Sweden');
-    expect(add('Canada or Oceania', ['AU'])?.ids).toEqual(['CA', 'NZ']);
-    expect(add('Asia', ['IN'])).toBeUndefined();
-    // Its jobs come whichever country is theirs.
-    expect(add('Worldwide', ['IN'])).toBeUndefined();
-  });
-
-  it('is offered for the one a remote job is to be done from too', () => {
-    const from = countriesAsked({ where: 'Kiel', work: 'remote', from: 'DE' });
-    expect(placesToAdd(from, ['SE'], COUNTS)?.ids).toEqual(['DE']);
-    expect(placesToAdd(from, ['SE', 'DE'], COUNTS)).toBeUndefined();
-    const both = countriesAsked({ where: 'Germany', work: 'remote', from: 'DE' });
-    expect(placesToAdd(both, ['SE'], COUNTS)?.ids).toEqual(['DE']);
-  });
-
-  it('isn’t offered where it’s theirs, has no jobs, or is no country', () => {
-    expect(add('Germany', ['SE', 'DE'])).toBeUndefined();
-    expect(add('Germany', ['everywhere'])).toBeUndefined();
-    expect(add('Sweden', ['everywhere', 'but:DE'])).toBeUndefined();
-    expect(add('Norway', ['SE'])).toBeUndefined();
-    expect(add('Ystad', ['SE'])).toBeUndefined();
-    // They've turned the job board off, or not said yet: the card asks that.
-    expect(add('Germany', [])).toBeUndefined();
   });
 });

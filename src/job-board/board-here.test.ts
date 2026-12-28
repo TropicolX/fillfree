@@ -6,12 +6,14 @@ import { scorer } from '../jobs/fit/score';
 import { type LogLevel, setLogSink } from '../lib/logger';
 import { Profile } from '../profiles/profile';
 import { AppDb } from '../storage/db';
-import { boardHere, comingTo, fitsHere, jobsThere, newSince } from './board-here';
+import { boardHere, fitsHere, jobsThere, newSince } from './board-here';
 import type { BoardEmployer, BoardJob, EmployerJobs } from './job';
 import { packFile, type Part, SHELF_INDEX, type Shelf, tableFile } from './shelf-index';
+import { comingTo } from './shelves';
 import { STARTUP_JOBS_CHANGED } from './startup-jobs';
 import { openTable, tableOf } from './table';
 import { tableFits } from './table-fit';
+import { AWAY, THERE } from './table-kept';
 import { addEarned, packOf, wordPacksOf } from './word-index';
 
 /* The job board as it's kept in the browser, read back as one table. */
@@ -110,7 +112,7 @@ describe('the job board kept in the browser', () => {
     expect(here.table.length).toBe(0);
     expect(here).toMatchObject({ at: { files: 0, startupJobs: 0 }, isWhole: false });
     expect(here.coming).toBeUndefined();
-    expect(comingTo(here, ['SE', 'DE'])).toEqual(['SE', 'DE']);
+    expect(comingTo(here.coming, ['SE', 'DE'])).toEqual(['SE', 'DE']);
   });
 
   it('is every shelf’s jobs in one table but the ones gone since, and Startup Jobs’ after them', async () => {
@@ -156,7 +158,7 @@ describe('the job board kept in the browser', () => {
       expect(namesIn(here)).toEqual(['northwind/5', ...STARTUPS]);
       expect(here.isWhole).toBe(false);
       // It's here, so nobody's told to wait for it.
-      expect(comingTo(here, ['SE'])).toEqual([]);
+      expect(comingTo(here.coming, ['SE'])).toEqual([]);
       expect(logged.pop()).toEqual(['warn', 'Job board: a shelf couldn’t be read', 'SE']);
     }
     await say(9, { others });
@@ -205,16 +207,6 @@ describe('the job board kept in the browser', () => {
     await say(9, { ...both(old, moved), several });
     expect(titles(await boardHere(db))).toEqual(['Purser 1', 'Purser 2', 'Purser 1', 'Purser 8']);
   });
-
-  it('says which of the places chosen have jobs still to come', () => {
-    const coming = new Set(['DE', 'others']);
-    expect(comingTo({ coming }, ['SE', 'DE', 'IS', 'unsaid'])).toEqual(['DE', 'IS']);
-    expect(comingTo({ coming }, ['everywhere', 'but:DE'])).toEqual(['everywhere', 'but:DE']);
-    expect(comingTo({ coming: new Set() }, ['everywhere'])).toEqual([]);
-    // Jobs in several countries have a shelf of their own, and those that name none are there too.
-    const several = new Set(['several']);
-    expect(comingTo({ coming: several }, ['SE', 'unsaid'])).toEqual(['SE', 'unsaid']);
-  });
 });
 
 describe('the jobs in the places chosen', () => {
@@ -234,7 +226,7 @@ describe('the jobs in the places chosen', () => {
   const twins = new Map<number, number[]>();
   const thereIn = (...chosen: string[]) =>
     [...jobsThere({ table, twins }, chosen, NONE)].flatMap((is, at) =>
-      is === 1 ? [table.jobs.job[at]] : [],
+      is === THERE ? [table.jobs.job[at]] : [],
     );
 
   it('are those there, and the ones open to a part of the world they’re in', () => {
@@ -243,6 +235,16 @@ describe('the jobs in the places chosen', () => {
     expect(thereIn('unsaid')).toEqual(['unsaid']);
     expect(thereIn('DE', 'unsaid')).toEqual(['DE', 'SE and DE', 'EU', 'unsaid']);
     expect(thereIn()).toEqual([]);
+  });
+
+  it('are told from the others there are, and with no place chosen there are none', () => {
+    expect([...jobsThere({ table, twins }, ['SG'], NONE)]).toEqual([
+      ...[AWAY, AWAY, AWAY, AWAY, THERE, AWAY],
+    ]);
+    expect([...jobsThere({ table, twins }, ['everywhere', 'but:DE'], NONE)]).toEqual([
+      ...[THERE, AWAY, THERE, THERE, THERE, THERE],
+    ]);
+    expect([...jobsThere({ table, twins }, [], NONE)]).toEqual([0, 0, 0, 0, 0, 0]);
   });
 
   it('are every one there is for everywhere, less the ones only in places left out', () => {
@@ -274,6 +276,7 @@ describe('the jobs in the places chosen', () => {
       ...[2, 'Kelpline'],
       ...[titled(61, 'Cook'), titled(62, 'Diver'), titled(63, 'Deckhand'), titled(64, 'Boatman')],
       ...[titled(65, 'Night Cook'), titled(66, 'Deckhand', []), titled(67, 'Pilot', ['NO', 'SE'])],
+      ...[titled(68, 'Cook', [])],
     );
     const here = await boardHere(db);
     const startups = (chosen: string[], kept = NONE) =>
@@ -281,6 +284,11 @@ describe('the jobs in the places chosen', () => {
     // The boatman's is nowhere they say, which isn't among the places here.
     expect(startups(['SE'])).toEqual(['one-63', 'one-64', 'one-65'].map((id) => `Kelpline/${id}`));
     expect(startups(['everywhere'])).toEqual(['one-63', 'one-65'].map((id) => `Kelpline/${id}`));
+    // Nor is one that says nowhere, with the employer's own there or in another place too.
+    const left = [...jobsThere(here, ['SE'], NONE)].flatMap((is, at) =>
+      is === 0 ? [here.table.jobs.job[at]] : [],
+    );
+    expect(left).toEqual(['one-61', 'one-62', 'one-66', 'one-67', 'one-68']);
     // One they keep stays, by its number there.
     expect(startups(['everywhere'], new Set(['startup-jobs|61', 'lever|harbour/2']))).toEqual(
       ['one-61', 'one-63', 'one-65'].map((id) => `Kelpline/${id}`),

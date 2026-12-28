@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countriesNamed, placesAsked } from './place-asked';
+import { ALL_COUNTRIES, countriesNamed, isSomewhere, placesAsked } from './place-asked';
 
 /* What's typed in "Where" on the Jobs page, read as the places it names: their countries, and the
    words left. */
@@ -217,6 +217,30 @@ describe('what “Where” asks for', () => {
     expect(placesAsked('European')[0]?.parts).toHaveLength(1);
     expect(placesAsked('Europea')[0]).toMatchObject({ parts: [], words: ['europea'] });
     expect(placesAsked('New Europe')[0]?.parts).toEqual([]);
+  });
+
+  it('reads every country as all there is, however it’s said, remote or not', () => {
+    const every = { countries: [], parts: [], words: [], remote: false, every: true };
+    for (const where of [ALL_COUNTRIES, 'any country', 'EVERY COUNTRY', 'everywhere']) {
+      expect(placesAsked(where), where).toEqual([every]);
+    }
+    for (const where of ['Remote, all countries', 'all countries and remote']) {
+      expect(placesAsked(where), where).toEqual([{ ...every, remote: true }]);
+    }
+    const kiel = { countries: [], parts: [], words: ['kiel'], remote: false };
+    expect(placesAsked('Kiel or everywhere')).toStrictEqual([kiel, every]);
+    expect(placesAsked('everywhere or Kiel')).toStrictEqual([every, kiel]);
+    // Still being typed, or not said of a country, they're words of a place.
+    expect(read('all')).toEqual([[], ['all']]);
+    expect(read('all count')).toEqual([[], ['all', 'count']]);
+    expect(placesAsked('Kiel')).toEqual([expect.not.objectContaining({ every: true })]);
+  });
+
+  it('is somewhere for any place named, and not for “remote” alone', () => {
+    const named = ['Kiel', 'Germany', 'Asia', 'worldwide', ALL_COUNTRIES, 'remote or Norway'];
+    expect(named.filter((where) => !isSomewhere(placesAsked(where)))).toEqual([]);
+    const none = ['', ' , ', 'Remote', '(remote)'];
+    expect(none.filter((where) => isSomewhere(placesAsked(where)))).toEqual([]);
   });
 
   it('leaves a name still being typed as its words', () => {
