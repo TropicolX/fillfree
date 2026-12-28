@@ -1,0 +1,322 @@
+import { describe, expect, it, vi } from 'vitest';
+import { foundOnBoard, Job, type JobInput } from '../jobs/job';
+import {
+  askingOnlyFor,
+  currenciesAmong,
+  finder,
+  type JobSearch,
+  movingAmong,
+  sourcesAmong,
+} from '../jobs/search';
+import { HOUR } from './file';
+import type { BoardJob, EmployerJobs } from './job';
+import { type KeptRead, type ListFits, type ListOf, listsOver, type PageAsked } from './job-list';
+import { isOnBoard, listedFrom, type ListedJob, newestFirst } from './listed';
+import { openTable, TableFile, tableOf } from './table';
+import { keptBeside } from './table-kept';
+
+const NOW = Date.parse('2027-03-01T12:00:00Z');
+const hoursAgo = (hours: number) => NOW - hours * HOUR;
+const HOW_MANY = 60;
+
+/** Something made up for a job from its place, in no step with what else is. */
+const pick = <T>(of: readonly T[], at: number, by: number): T => {
+  const mixed = Math.imul(at + by, 2_654_435_761) >>> 9;
+  return of[mixed % of.length] as T;
+};
+
+const EMPLOYERS: EmployerJobs['employer'][] = [
+  { board: 'ashby', name: 'northwind', company: 'Northwind Freight' },
+  { board: 'lever', name: 'harbour', company: ' harbour Ferries', licensed: { GB: 'Harbour' } },
+  { board: 'startup-jobs', name: 'pike', company: 'Pike and Harrow' },
+  { board: 'new-grad', name: 'freight', company: 'NORTHWIND FREIGHT ' },
+];
+
+const madeUp = (employer: number, at: number): BoardJob => {
+  const of = <T>(some: readonly T[], by: number) => pick(some, at + employer * 1_000, by);
+  const country = of(['SE', 'DE', 'GB'], 1);
+  const hours = of([undefined, 3, 3, 30, 200, 900], 2);
+  const visa = of([undefined, undefined, 'yes', 'no'] as const, 3);
+  const pay = of([undefined, { currency: 'SEK', min: 50_000 }, { currency: 'EUR', max: 90 }], 4);
+  const languages = of([[], [], ['Swedish'], ['German', 'Danish']], 5);
+  return {
+    job: employer === 2 ? `purser-${String(at + 1)}` : String(at),
+    title: of(['Purser', 'Senior Purser', 'Night Cook', 'Harbour Pilot', 'Diver'], 6),
+    places: ['Ystad'],
+    ...{ countries: [country], regions: [], remote: of([true, false], 7) },
+    foundAt: hoursAgo(of([1, 50, 100], 8)),
+    ...(hours !== undefined && { postedAt: hoursAgo(hours) }),
+    ...(visa !== undefined && { visa }),
+    ...(pay !== undefined && { pay: { ...pay, per: 'year' as const } }),
+    asks: { title: [], terms: [], languages },
+  };
+};
+const HELD = EMPLOYERS.map((employer, its) => ({
+  employer,
+  jobs: Array.from({ length: HOW_MANY }, (_, at) => madeUp(its, at)),
+}));
+const FILE = TableFile.parse(JSON.parse(JSON.stringify(tableOf(HELD))));
+const TABLE = openTable(FILE);
+const onBoard = (at: number) => {
+  const filed = TABLE.jobAt(at);
+  if (filed === undefined) throw new Error('A made-up job is on a board there is');
+  return listedFrom(filed);
+};
+
+const kept = (at: number, over: Partial<JobInput> & { id?: string; createdAt?: number } = {}) =>
+  Job.parse({
+    ...{ id: `mine ${String(at)}`, createdAt: hoursAgo(at * 2) + at * 1_000, updatedAt: 0 },
+    ...{ source: 'remote-ok', sourceId: String(at), title: 'Diver', company: 'Kelpline' },
+    ...{ place: 'Ystad', listing: 'https://example.com/diver' },
+    ...over,
+  });
+/** One they keep that the board has too, from the board or from the feed. */
+const same = (at: number, from: 'board' | 'feed') => {
+  const { id, source, sourceId, title, company } = onBoard(at);
+  return kept(at, { ...(from === 'board' && { id }), source, sourceId, title, company });
+};
+const ALSO = { source: 'hacker-news', sourceId: '7', listing: 'https://example.com/7' };
+const MINE = [
+  ...[kept(1), kept(2, { company: 'northwind freight' }), kept(45), kept(3, { place: 'Kiel' })],
+  // Two in one hour, the later last, and one with no company.
+  ...[kept(5, { alsoOn: [ALSO] }), kept(6, { createdAt: hoursAgo(10) + 9_000, company: '' })],
+  ...[same(4, 'board'), same(70, 'feed'), same(130, 'board'), same(71, 'feed')],
+];
+
+const BESIDE = keptBeside(TABLE, MINE, true);
+const LOOK = { feed: hoursAgo(40), files: hoursAgo(60), startupJobs: hoursAgo(10) };
+const lacks = (languages: readonly string[]) => languages.find((one) => one !== 'German');
+const scoreAt = (at: number) => pick([undefined, 0, 35, 69, 70, 71, 100], at, 9);
+const read = (at: number, languages: readonly string[] | undefined): KeptRead => {
+  const score = scoreAt(at + 500);
+  const asksFor = score === undefined ? undefined : lacks(languages ?? []);
+  return {
+    ...(score !== undefined && { score }),
+    ...(asksFor !== undefined && { asksFor }),
+    ...(languages !== undefined && { languages }),
+  };
+};
+const FITS: ListFits = {
+  kept: new Map(
+    // One says its language in its posting alone, and one has no posting to read.
+    BESIDE.kept.map(({ id, said }, at) => [
+      id,
+      at === 1 ? {} : read(at, said?.languages ?? (at === 0 ? ['Swedish'] : undefined)),
+    ]),
+  ),
+  table: Uint8Array.from({ length: TABLE.length }, (_, at) => (scoreAt(at) ?? -1) + 1),
+  lacks,
+};
+const OF: ListOf = { kept: BESIDE.kept, same: BESIDE.same, look: LOOK, fits: FITS };
+
+/** The same jobs as a list of them all, and each thing about them worked out one at a time. */
+const LISTED: ListedJob[] = Array.from({ length: TABLE.length }, (_, at) => at).flatMap((at) =>
+  BESIDE.same.has(at) ? [] : [onBoard(at)],
+);
+const ALL: ListedJob[] = newestFirst([...BESIDE.kept, ...LISTED]);
+const places = new Map(Array.from({ length: TABLE.length }, (_, at) => [onBoard(at).id, at]));
+const scoreOf = (job: ListedJob) =>
+  isOnBoard(job) ? scoreAt(places.get(job.id) ?? -1) : FITS.kept.get(job.id)?.score;
+const languagesOf = (job: ListedJob) => job.said?.languages ?? FITS.kept.get(job.id)?.languages;
+const isNew = (job: ListedJob) => {
+  if (!isOnBoard(job)) return job.createdAt > LOOK.feed && !foundOnBoard(job);
+  const seenAt = job.source === 'startup-jobs' ? LOOK.startupJobs : LOOK.files;
+  return (job.foundAt ?? 0) > seenAt;
+};
+const rowOf = (job: ListedJob) => {
+  const score = scoreOf(job);
+  const asksFor = score === undefined ? undefined : lacks(languagesOf(job) ?? []);
+  return {
+    ...{ job, isNew: isNew(job) },
+    ...(score !== undefined && { score }),
+    ...(asksFor !== undefined && { asksFor }),
+  };
+};
+const BEST_FIRST = ALL.toSorted((one, other) => (scoreOf(other) ?? -1) - (scoreOf(one) ?? -1));
+
+const SEARCHES: JobSearch[] = [
+  {},
+  ...[{ role: 'purser' }, { where: 'Sweden or UK' }, { work: 'remote' }, { posted: 'week' }],
+  ...[{ languages: ['English'] }, { languages: ['English', 'German', 'Danish'] }],
+  ...[{ foundOn: 'Remote OK' }, { foundOn: 'Lever', showsPay: true }, { moving: 'sponsors' }],
+  ...([{ role: 'zebra' }, { where: 'Kiel' }, { from: 'SE' }] as const),
+] as JobSearch[];
+const NONE_SENT: ReadonlySet<string> = new Set();
+const asked = (over: Partial<PageAsked> = {}): PageAsked => ({
+  ...{ search: {}, now: NOW, order: 'newest', from: 0, to: 25, sent: NONE_SENT },
+  ...over,
+});
+
+describe('the list over the board’s table', () => {
+  const list = listsOver(TABLE)(OF);
+
+  it('has each page of what a search finds, in each order, as a list of them all does', () => {
+    for (const search of SEARCHES) {
+      const isFound = finder(search, NOW, languagesOf);
+      for (const [order, jobs] of [
+        ['newest', ALL],
+        ['fit', BEST_FIRST],
+      ] as const) {
+        const found = jobs.filter(isFound);
+        const pages = [0, 25, 50].map((from) => {
+          return list.page(asked({ search, order, from, to: from + 25 }));
+        });
+        const said = JSON.stringify({ search, order });
+        expect(
+          pages.map(({ rows }) => rows),
+          said,
+        ).toEqual([0, 25, 50].map((from) => found.slice(from, from + 25).map(rowOf)));
+        for (const page of pages) {
+          expect([page.found, page.fresh], said).toEqual([
+            found.length,
+            found.filter(isNew).length,
+          ]);
+        }
+        expect(list.freshFor(search, NOW), said).toBe(found.filter(isNew).length);
+      }
+    }
+    // Each but the first and the one for a zebra tells some of the jobs from others.
+    const few = SEARCHES.filter((search) => {
+      const { length } = ALL.filter(finder(search, NOW, languagesOf));
+      return length > 0 && length < ALL.length;
+    });
+    expect(few).toHaveLength(SEARCHES.length - 2);
+  });
+
+  it('says which is the best of a page’s search: the first that fits well and isn’t sent', () => {
+    const strong = BEST_FIRST.filter((job) => (scoreOf(job) ?? 0) >= 70).map(({ id }) => id);
+    const best = (sent: readonly string[], over: Partial<PageAsked> = {}) =>
+      list.page(asked({ order: 'fit', sent: new Set(sent), ...over })).best;
+    expect(best([])).toBe(strong[0]);
+    // On any page, and the next of them once it's sent, till there's none.
+    expect(best([], { from: 50, to: 75 })).toBe(strong[0]);
+    expect(best(strong.slice(0, 2))).toBe(strong[2]);
+    expect(best(strong.slice(0, -1))).toBe(strong.at(-1));
+    expect(best(strong)).toBeUndefined();
+    expect(best([], { search: { role: 'zebra' } })).toBeUndefined();
+    // Newest first none is, though the newest fits well.
+    const table = new Uint8Array(TABLE.length).fill(101);
+    const alike = listsOver(TABLE)({ ...OF, kept: [], fits: { ...FITS, table } });
+    expect(alike.page(asked({ order: 'fit' })).best).toBeDefined();
+    expect(alike.page(asked()).best).toBeUndefined();
+  });
+
+  it('counts what there is among them all, as the page’s own counts do', () => {
+    const { languages, ...all } = list.all();
+    expect(list.all().languages).toBe(languages);
+    const scored = ALL.flatMap((job) => scoreOf(job) ?? []);
+    expect(all).toEqual({
+      count: ALL.length,
+      tally: { scored: scored.length, strong: scored.filter((score) => score >= 70).length },
+      hasKept: true,
+      boards: 6,
+      sources: sourcesAmong(ALL),
+      currencies: currenciesAmong(ALL),
+      moving: movingAmong(ALL),
+    });
+    for (const theirs of [[], ['Swedish'], ['German', 'Danish']]) {
+      const onlyThose = languages
+        .filter(({ asked: its = [] }) => its.every((one) => theirs.includes(one)))
+        .reduce((sum, { count }) => sum + count, 0);
+      expect(onlyThose).toBe(askingOnlyFor(ALL, theirs, languagesOf));
+    }
+    expect(languages).toHaveLength(3);
+  });
+
+  it('counts the languages of the jobs like one they keep by what the board says of those', () => {
+    // The first in the table that says none stands for all that say none, and its own posting does.
+    const first = Array.from({ length: TABLE.length }, (_, at) => at).find(
+      (at) => onBoard(at).said.languages === undefined,
+    );
+    const mine = same(first ?? -1, 'board');
+    const { kept: its, same: places } = keptBeside(TABLE, [mine], true);
+    const fits = { ...FITS, kept: new Map([[mine.id, { languages: ['Finnish'] }]]) };
+    const { languages } = listsOver(TABLE)({ kept: its, same: places, look: LOOK, fits }).all();
+    const silent = Array.from({ length: TABLE.length }, (_, at) => onBoard(at).said.languages);
+    expect(languages).toContainEqual({ asked: ['Finnish'], count: 1 });
+    expect(languages).toContainEqual({
+      count: silent.filter((asked) => asked === undefined).length - 1,
+    });
+  });
+
+  it('finds a job by its address: its id, or one of the listings it’s kept as', () => {
+    for (const job of ALL) expect(list.jobAt(job.id)).toEqual(rowOf(job));
+    // One kept from the feed that the board has is at its address there too.
+    const fromFeed = BESIDE.kept.find(({ id }) => id === 'mine 70');
+    expect(fromFeed?.said).toBeDefined();
+    expect(list.jobAt(onBoard(70).id)?.job).toBe(fromFeed);
+    for (const none of ['mine 9', '70', 'board|ashby|northwind/900', 'remote-ok|1']) {
+      expect(list.jobAt(none)).toBeUndefined();
+    }
+  });
+
+  it('finds the other jobs at a company, by its name in any case, the newest first', () => {
+    const northwind = ALL.filter(({ company }) => /^northwind freight ?$/i.test(company));
+    expect(new Set(northwind.map(({ company }) => company)).size).toBe(3);
+    for (const job of [northwind[0], northwind.find(({ id }) => id === 'mine 2')]) {
+      if (job === undefined) throw new Error('There are some at Northwind Freight');
+      const others = northwind.filter((each) => each !== job);
+      const found = list.atCompanyOf(job, 4);
+      expect(found).toEqual({ jobs: others.slice(0, 4), count: others.length });
+    }
+    expect(list.atCompanyOf({ id: 'gone', company: 'Kelpline' }, 9).count).toBe(4);
+    expect(list.atCompanyOf({ id: 'gone', company: ' ' }, 9)).toEqual({ jobs: [], count: 0 });
+  });
+});
+
+describe('a list before all of it is known', () => {
+  const lists = listsOver(TABLE);
+
+  it('has no order by fit, no scores and no tally until the fits are in', () => {
+    const list = lists({ ...OF, fits: undefined });
+    const { rows, ...counts } = list.page(asked({ order: 'fit' }));
+    expect(rows).toBeUndefined();
+    expect(counts).toEqual({ found: ALL.length, fresh: ALL.filter(isNew).length });
+    expect(list.all().tally).toBeUndefined();
+    const [row] = list.page(asked()).rows ?? [];
+    expect(row).toStrictEqual({ job: ALL[0], isNew: true });
+  });
+
+  it('says no job is new where every one is, though a saved search counts them', () => {
+    const list = lists({ ...OF, kept: [kept(1)], look: { feed: 0, files: 1, startupJobs: 1 } });
+    const page = list.page(asked());
+    expect(page.fresh).toBe(0);
+    expect(page.rows?.some((row) => row.isNew)).toBe(false);
+    expect(list.freshFor({}, NOW)).toBe(page.found);
+  });
+
+  it('takes nothing on the board for new before a first look at it', () => {
+    const list = lists({ ...OF, look: { feed: LOOK.feed, files: 0, startupJobs: 0 } });
+    expect(list.page(asked()).fresh).toBe(5);
+  });
+});
+
+describe('lists over one table', () => {
+  it('read it once for them all', () => {
+    const jobAt = vi.fn(TABLE.jobAt);
+    const lists = listsOver({ ...TABLE, jobAt });
+    const search: JobSearch = { foundOn: 'Lever' };
+    lists(OF).page(asked({ search, to: 0 }));
+    const once = jobAt.mock.calls.length;
+    expect(once).toBe(EMPLOYERS.length);
+    lists({ ...OF, kept: [] }).page(asked({ search, to: 0 }));
+    expect(jobAt).toHaveBeenCalledTimes(once);
+  });
+
+  it('leave out the jobs of a board this copy doesn’t know, and list the kept ones alone', () => {
+    const [first, ...rest] = FILE.employers;
+    const newer = { ...FILE, employers: [{ ...first, board: 'newest' }, ...rest] };
+    const some = listsOver(openTable(TableFile.parse(newer)))({ ...OF, kept: [], same: new Set() });
+    expect(some.all().count).toBe(3 * HOW_MANY);
+    expect(some.all().hasKept).toBe(false);
+    expect(some.page(asked({ to: 500 })).rows).toHaveLength(3 * HOW_MANY);
+    const none = listsOver(openTable(tableOf([])));
+    const alone = none({ ...OF, same: new Set(), fits: { ...FITS, table: new Uint8Array() } });
+    expect(alone.page(asked()).rows).toEqual(newestFirst(BESIDE.kept).map(rowOf));
+    const empty = none({ kept: [], same: new Set(), look: LOOK });
+    expect(empty.page(asked())).toEqual({ rows: [], found: 0, fresh: 0 });
+    expect(empty.all()).toStrictEqual({
+      ...{ count: 0, hasKept: false, boards: 0, sources: [], currencies: [], languages: [] },
+    });
+  });
+});
