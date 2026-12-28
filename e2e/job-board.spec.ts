@@ -97,7 +97,7 @@ test('the first visit to the Jobs page lists the jobs where they can work', asyn
   expect(new Set(asked)).toEqual(new Set(['index.json']));
 
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs`);
-  await expect(page.getByText('Getting the 260 jobs in Sweden…')).toBeVisible();
+  await expect(page.getByText('Getting the jobs in Sweden…')).toBeVisible();
   await expect(page.getByText('no jobs yet.')).toHaveCount(0);
   expect(await violations(page)).toEqual([]);
   up = true;

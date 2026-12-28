@@ -171,18 +171,17 @@ describe('the countries the job board’s jobs are in', () => {
 
   it.each([
     [['everywhere'], 'Getting the 2,070 jobs in all countries…'],
-    [['SE'], 'Getting the 10 jobs in Sweden…'],
-    [['NO'], 'Getting the 1 job in Norway…'],
     [['unsaid'], 'Getting the 99 jobs in places they don’t name…'],
-    // One whose count isn't known, or is of none, and more than one, as a job can be in both.
-    [['IS'], 'Getting the jobs in Iceland…'],
-    [['FI'], 'Getting the jobs in Finland…'],
+    // Not a country's, listed with those open to all of Europe, nor all but one's.
+    [['SE'], 'Getting the jobs in Sweden…'],
     [['SE', 'DE'], 'Getting the jobs in Sweden and Germany…'],
     [['everywhere', 'but:DE'], 'Getting the jobs in all countries but Germany…'],
   ])('say how many are on their way, where that’s known: %j', (coming, words) => {
-    const counts = countsOf({ everywhere: 2070, ...COUNTS.places, NO: 1, FI: 0 });
+    const counts = countsOf({ everywhere: 2070, ...COUNTS.places });
     expect(gettingWords(coming, counts)).toBe(words);
-    expect(gettingWords(coming, undefined)).toBe(`Getting the jobs in ${placesWords(coming)}…`);
+    for (const none of [undefined, countsOf({})]) {
+      expect(gettingWords(coming, none)).toBe(`Getting the jobs in ${placesWords(coming)}…`);
+    }
   });
 
   it('are all named where there’s room for them', () => {

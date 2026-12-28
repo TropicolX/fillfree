@@ -4,6 +4,7 @@ import {
   everywhereBut,
   leftOutOf,
   NOWHERE_SAID,
+  placesFor,
   type JobsByPlace,
 } from '../../job-board/places';
 import { jobsCount } from './jobs-count';
@@ -170,10 +171,12 @@ export function placesWords(
 
 /**
  * What's said while the jobs in some places are on their way, with how many there are to come where
- * that's known: in one country or all of them, as a job in two is counted in each.
+ * that's known: in every country, or with none named. One country's are listed with the ones open to
+ * the parts of the world it's in, and a job in two places is counted in each.
  */
 export function gettingWords(coming: readonly string[], counts: JobsByPlace | undefined): string {
-  const only = coming.length === 1 ? coming[0] : undefined;
+  const isOne = coming.length === 1 && placesFor(coming).length === 1;
+  const only = isOne ? coming[0] : undefined;
   const all = only === EVERYWHERE ? counts?.jobs : counts?.places[only ?? ''];
   const jobs = all === undefined || all === 0 ? 'jobs' : jobsCount(all);
   return `Getting the ${jobs} in ${placesWords(coming)}…`;
