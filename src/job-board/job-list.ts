@@ -1,9 +1,9 @@
 import { STRONG_FIT } from '../jobs/fit/fit';
 import { foundOnBoard, type Job, listingIn } from '../jobs/job';
-import { companyKey } from '../jobs/match';
 import {
   type AskedSearch,
   type AskFor,
+  companyAsked,
   currenciesAmong,
   finder,
   type JobSearch,
@@ -218,10 +218,10 @@ function jobList(
   const outside = new Set(away);
   for (const [at, job] of mine.entries()) if (outside.has(job)) whereIs[at] = AWAY;
 
-  /** The company of each of the table's employers, as two of its jobs are matched on. */
-  const companies = once(() => employers.map((employer) => companyKey(employer?.company ?? '')));
+  /** The company of each of the table's employers, as it's asked for. */
+  const companies = once(() => employers.map((employer) => companyAsked(employer?.company ?? '')));
   const named = once(
-    () => new Set([...companies(), ...mine.map(({ company }) => companyKey(company))]),
+    () => new Set([...companies(), ...mine.map(({ company }) => companyAsked(company))]),
   );
   /** A search as it's looked for: at a company, where its words name one there is. */
   const lookedFor = (search: JobSearch): AskedSearch => ({
@@ -407,13 +407,13 @@ function jobList(
       return at === undefined ? undefined : rowOf(at)[0];
     },
     atCompanyOf({ id, company }, few) {
-      const name = companyKey(company);
+      const name = companyAsked(company);
       const itself = placeOf(id);
       const isIts = companies().map((its) => its === name);
       const its = theirs.newest().filter((at) => {
         const job = mine[at];
         const isThere =
-          job === undefined ? isIts[read(jobs.employer, at)] : companyKey(job.company) === name;
+          job === undefined ? isIts[read(jobs.employer, at)] : companyAsked(job.company) === name;
         return isThere === true && at !== itself && name !== '';
       });
       return {

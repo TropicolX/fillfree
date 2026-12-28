@@ -353,10 +353,17 @@ describe('the list over the board’s table', () => {
     );
     // Nobody's called Northwind, and there's no word that starts with "at".
     expect(rowsFor('at Northwind')).toEqual([]);
-    const sea = [kept(1, { title: 'Cook at Sea' }), kept(2, { title: 'Sea Cook' })];
+    const sea = [
+      ...[kept(1, { title: 'Cook at Sea' }), kept(2, { title: 'Sea Cook' })],
+      ...[kept(3, { company: 'Fjørdvik' }), kept(4, { company: 'Fjordvik AS' })],
+    ];
     const some = listsOver(TABLE)({ ...OF, kept: sea });
     const found = some.page(asked({ search: { role: 'cook at sea' } })).rows;
     expect(found?.map(({ job }) => job)).toEqual([sea[0]]);
+    // In plain letters, as the search's words are.
+    expect(some.page(asked({ search: { role: 'at fjordvik' } })).found).toBe(2);
+    expect(some.page(asked({ search: { role: 'at Fjørdvik' } })).found).toBe(2);
+    expect(some.atCompanyOf({ id: 'gone', company: 'Fjordvik' }, 9).count).toBe(2);
     // One only the board has jobs of.
     const { found: count } = some.page(asked({ search: { role: 'at Harbour Ferries' } }));
     expect(count).toBe(HOW_MANY - [...BESIDE.same].filter((at) => at >= 60 && at < 120).length);

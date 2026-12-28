@@ -88,9 +88,15 @@ export interface JobSearch {
 
 /** A search as it's looked for: for the jobs at one company alone, where its words name one. */
 export interface AskedSearch extends JobSearch {
-  /** The company, as two of its jobs are matched on (`companyKey`). */
+  /** The company, by its name as it's asked for (`companyAsked`). */
   company?: string;
 }
+
+/**
+ * A company's name as it's asked for: without its legal form, and in plain letters, as the search's
+ * words are, so "Orsted" is Ørsted.
+ */
+export const companyAsked = (company: string): string => plain(companyKey(company));
 
 /**
  * Each way a role's words may name a company after "at": what's asked for there, and its name.
@@ -101,7 +107,7 @@ export const namedAfterAt = (role = ''): Required<Pick<AskedSearch, 'role' | 'co
   [...role.matchAll(/(?<!\S)at\s/giu)]
     .map(({ index, 0: at }) => ({
       role: role.slice(0, index).trim(),
-      company: companyKey(role.slice(index + at.length)),
+      company: companyAsked(role.slice(index + at.length)),
     }))
     .filter(({ company }) => company !== '');
 
@@ -283,7 +289,7 @@ export function checksOf(
   const { company, work, from, levels, moving, languages, pay, foundOn, posted } = search;
   const role = roleWords(search);
   if (role.length > 0) checks.role = (job) => starts(role, readOf(job).role);
-  if (company !== undefined) checks.company = (job) => companyKey(job.company) === company;
+  if (company !== undefined) checks.company = (job) => companyAsked(job.company) === company;
 
   const places = placesAsked(search.where ?? '');
   if (places.length > 0 || work !== undefined || from !== undefined) {

@@ -113,7 +113,7 @@ describe('what the Jobs page’s search finds', () => {
   it('finds the jobs at one company, by its name but for its legal form', () => {
     const jobs = [
       job({ title: 'Fleet Planner', company: 'Northwind' }),
-      job({ title: 'Purser', company: 'northwind, Inc.' }),
+      job({ title: 'Purser', company: 'nørthwind, Inc.' }),
       job({ title: 'Cook', company: 'Northwind Freight' }),
       job({ title: 'Northwind Pilot', company: 'Kelpline' }),
     ];
@@ -125,7 +125,7 @@ describe('what the Jobs page’s search finds', () => {
 
   it('reads each way its words may name a company after “at”', () => {
     expect(namedAfterAt('at Northwind')).toEqual([{ role: '', company: 'northwind' }]);
-    expect(namedAfterAt(' Night cook AT  Pilot & Söner, Ltd. ')).toEqual([
+    expect(namedAfterAt(' Night cook AT  Pilot & Søner, Ltd. ')).toEqual([
       { role: 'Night cook', company: 'pilot and soner' },
     ]);
     expect(namedAfterAt('cook at Look at Kelpwick')).toEqual([
