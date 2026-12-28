@@ -129,6 +129,26 @@ describe('the board’s files', () => {
     ]);
   });
 
+  it('have those of employers on job systems, and not again what a careers site has of theirs', () => {
+    const company = 'Kelpline Ports';
+    const kept = (id: string, title: string) => ({ readAt: NOW, job: inSweden(id, title) });
+    const site = { company, readAt: NOW, triedAt: NOW };
+    const jobs = { 'careers/7': { said: '', ...kept('careers/7', 'Diver') } };
+    writeEntries(join(folder, 'systems'), [['kelpline.bamboohr.com', { ...site, jobs }]]);
+    const pages = {
+      'jobs/8': { company, ...kept('jobs/8', 'Diver') },
+      'jobs/9': { company, ...kept('jobs/9', 'Purser') },
+    };
+    const careers = { ...site, jobs: pages, others: {}, refused: {} };
+    writeEntries(join(folder, 'careers'), [['careers.kelpline.example', careers]]);
+    filesOf([inSweden('1')]);
+    expect(jobsOf('SE')).toEqual([
+      ['Northwind Freight', '1'],
+      [company, 'careers/7'],
+      [company, 'jobs/9'],
+    ]);
+  });
+
   describe('have a list’s job, and its employer’s site’s of the same title,', () => {
     const company = 'Northwind Freight';
     /** Which are there: '7' is the site's and '8' the list's, both in Fjordvik unless it's said. */

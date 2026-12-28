@@ -90,14 +90,17 @@ jobs:
       - run: pnpm jobs:sites jobs
         continue-on-error: true
         timeout-minutes: 30
-      # Employers' own sites are asked for an hour, beside the boards, as they're other hosts. Where
-      # that fails, the jobs they had are still in the files for a few days.
+      # Employers' own sites are asked for an hour, and those on job systems for two, beside the
+      # boards, as they're other hosts. Where either fails, the jobs they had are still in the files
+      # for a few days.
       - name: Read the boards, and employers' own sites
         run: |
-          pnpm jobs:careers jobs &
+          pnpm jobs:careers jobs & careers=$!
+          pnpm jobs:systems jobs & systems=$!
           boards=0
           pnpm jobs:collect jobs || boards=$?
-          wait $! || echo "::warning::The careers sites weren't all read."
+          wait $careers || echo "::warning::The careers sites weren't all read."
+          wait $systems || echo "::warning::The sites on job systems weren't all read."
           exit $boards
         # Short of the job's own limit, which would leave no time to keep what was found.
         timeout-minutes: 300

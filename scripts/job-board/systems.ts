@@ -31,3 +31,7 @@ export interface System {
 }
 
 export const SYSTEMS: readonly System[] = [bamboohr];
+
+/** The system a host is on. */
+export const systemOf = (host: string): System | undefined =>
+  SYSTEMS.find(({ domain }) => host.endsWith(`.${domain}`));

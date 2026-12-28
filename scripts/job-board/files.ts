@@ -1,12 +1,12 @@
 // Writes the files the extension downloads (`src/job-board`) from what a collection holds.
 //
 // Run: pnpm jobs:files <folder> [--fewer]
-// From the folder's `held/`, `employers.json` and, where it has them, `careers/`, `himalayas.json`,
-// `himalayas-jobs/`, `new-grad.json`, `registers.json` and `gazetteer.json`, it writes `files/` beside
-// them, which is what's to be hosted: the jobs on their shelves (`shelf-files.ts`), and what's said of
-// them all. It needs the last `files/` too, as a shelf that has changed a little keeps the files it
-// had. Where more than a fifth of the jobs are gone it writes nothing, unless `--fewer` says that's
-// right.
+// From the folder's `held/`, `employers.json` and, where it has them, `systems/`, `careers/`,
+// `himalayas.json`, `himalayas-jobs/`, `new-grad.json`, `registers.json` and `gazetteer.json`, it
+// writes `files/` beside them, which is what's to be hosted: the jobs on their shelves
+// (`shelf-files.ts`), and what's said of them all. It needs the last `files/` too, as a shelf that
+// has changed a little keeps the files it had. Where more than a fifth of the jobs are gone it
+// writes nothing, unless `--fewer` says that's right.
 import { rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,6 +22,7 @@ import { onHimalayas } from './himalayas';
 import { readHeld, readKnown } from './known';
 import { licensedAmong } from './licensed';
 import { LICENCE, onNewGrad } from './new-grad';
+import { onSystems } from './on-systems';
 import { readRegisters } from './registers';
 import { writeShelves } from './shelf-files';
 import { countriesByTown } from './where';
@@ -111,12 +112,13 @@ function heldIn(folder: string, now: number): EmployerJobs[] {
           : { ...job, countries: countriesByTown(job.places, named) },
       ),
     }));
-  const own = placed(
-    known.map((employer) => ({
+  const own = placed([
+    ...known.map((employer) => ({
       employer: { ...employer, company: employer.company ?? employer.name },
       jobs: held.get(keyOf(employer))?.jobs ?? [],
     })),
-  );
+    ...onSystems(folder, now),
+  ]);
   // A job in two of these is the first's. An employer's own board is asked for all of its jobs each
   // time. Its careers site is read a page at a time, so one of a title there may not be all of them.
   const careers = without(placed(onCareers(folder, now)), own);
