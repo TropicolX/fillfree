@@ -1,4 +1,4 @@
-import { TABLE, type TableFile } from './table';
+import type { NumberColumn, OpenedTable, TableFile } from './table';
 
 /*
  * A shelf's jobs are written as a few tables: a big one, and a small one for each day since, so only
@@ -12,13 +12,12 @@ export interface Written {
 }
 
 export interface Joined {
-  table: TableFile;
+  table: OpenedTable;
   /** Something known of each job of each table, by their places in those, for the jobs of this one. */
   together: (each: readonly Uint32Array[]) => Uint32Array;
 }
 
 type Lists = Omit<TableFile, 'version' | 'jobs'>;
-type NumberColumn = Exclude<keyof TableFile['jobs'], 'job' | 'title'>;
 
 /** The list each of these columns has places in: from 0, or from 1 where a job can have none. */
 const PLACES_IN: Partial<Record<NumberColumn, { list: keyof Lists; from: 0 | 1 }>> = {
@@ -30,31 +29,47 @@ const PLACES_IN: Partial<Record<NumberColumn, { list: keyof Lists; from: 0 | 1 }
   language: { list: 'languages', from: 1 },
 };
 
+/*
+ * There can be over a million jobs, joined as the page is opened, so each column is made as long as
+ * it will be and filled one by one: joining lists of them takes several times longer.
+ */
 export function joined(written: readonly Written[]): Joined {
   const tables = written.map(({ table, gone }) => {
-    const left = new Set(gone);
-    const stay = table.jobs.job.flatMap((_, at) => (left.has(at) ? [] : [at]));
-    return { table, stay };
+    const { length } = table.jobs.job;
+    /** 1 for each of its jobs that's gone. */
+    const isGone = new Uint8Array(length);
+    for (const at of gone) isGone[at] = 1;
+    return { table, isGone, length, left: length - isGone.reduce((sum, is) => sum + is, 0) };
   });
-  const numbers = (column: NumberColumn): number[] => {
-    const into = PLACES_IN[column];
+  const length = tables.reduce((sum, { left }) => sum + left, 0);
+  const numbers = (column: NumberColumn): Uint32Array => {
+    const { list, from } = PLACES_IN[column] ?? { list: undefined, from: 0 };
+    const all = new Uint32Array(length);
+    let next = 0;
     // Each table's places are into its own list, which comes after those of the tables before it.
     let before = 0;
-    return tables.flatMap(({ table, stay }) => {
-      const its = table.jobs[column];
-      const moved = before;
-      before += into === undefined ? 0 : table[into.list].length;
-      return stay.map((at) => {
-        const one = its[at] ?? 0;
-        return into === undefined || one < into.from ? one : one + moved;
-      });
-    });
+    for (const { table, isGone, length: its } of tables) {
+      const said = table.jobs[column];
+      for (let at = 0; at < its; at += 1) {
+        if (isGone[at] === 1) continue;
+        const one = said[at] ?? 0;
+        all[next++] = one < from ? one : one + before;
+      }
+      if (list !== undefined) before += table[list].length;
+    }
+    return all;
   };
-  const texts = (column: 'job' | 'title') =>
-    tables.flatMap(({ table, stay }) => stay.map((at) => table.jobs[column][at] ?? ''));
+  const texts = (column: 'job' | 'title'): string[] => {
+    const all = new Array<string>(length);
+    let next = 0;
+    for (const { table, isGone, length: its } of tables) {
+      const said = table.jobs[column];
+      for (let at = 0; at < its; at += 1) if (isGone[at] !== 1) all[next++] = said[at] ?? '';
+    }
+    return all;
+  };
   return {
     table: {
-      version: TABLE,
       employers: written.flatMap(({ table: { employers } }) => employers),
       places: written.flatMap(({ table: { places } }) => places),
       wheres: written.flatMap(({ table: { wheres } }) => wheres),
@@ -79,9 +94,16 @@ export function joined(written: readonly Written[]): Joined {
         asked: numbers('asked'),
       },
     },
-    together: (each) =>
-      Uint32Array.from(
-        tables.flatMap(({ stay }, which) => stay.map((at) => each[which]?.[at] ?? 0)),
-      ),
+    together: (each) => {
+      const all = new Uint32Array(length);
+      let next = 0;
+      for (const [which, { isGone, length: its }] of tables.entries()) {
+        const known = each[which];
+        for (let at = 0; at < its; at += 1) {
+          if (isGone[at] !== 1) all[next++] = known?.[at] ?? 0;
+        }
+      }
+      return all;
+    },
   };
 }

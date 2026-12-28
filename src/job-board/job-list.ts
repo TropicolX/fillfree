@@ -142,25 +142,44 @@ export interface JobList {
 /** A company's name as two of its jobs are matched on: spaces round it and case aside. */
 const nameOf = (company: string) => company.trim().toLocaleLowerCase();
 
+/**
+ * Places by a whole number each has, the highest first: in the order given within one, as those from
+ * `most` up are, and those from 0 down. They're counted and not compared, as sorting a million takes
+ * many times longer.
+ */
+function byHighest(
+  places: Uint32Array,
+  numberOf: (at: number) => number,
+  most: number,
+): Uint32Array {
+  const numbers = places.map((at) => Math.min(most, Math.max(0, numberOf(at))));
+  // Where the ones with each number go, which is after all of those with a higher one.
+  const next = new Uint32Array(most + 1);
+  for (const one of numbers) if (one > 0) next[one - 1] = (next[one - 1] ?? 0) + 1;
+  for (let one = most - 1; one >= 0; one -= 1) next[one] = (next[one] ?? 0) + (next[one + 1] ?? 0);
+  const sorted = new Uint32Array(places.length);
+  for (const [which, one] of numbers.entries()) {
+    const to = next[one] ?? 0;
+    sorted[to] = places[which] ?? 0;
+    next[one] = to + 1;
+  }
+  return sorted;
+}
+
+/** An hour no job is posted after, counted from 1970, unless its board has the date wrong. */
+const LAST_HOUR = 2 ** 20;
+
 /** The places set to 1, by the hour of each, the latest first: in their own order within one. */
 function newestOrder(listed: Uint8Array, hourOf: (at: number) => number): Uint32Array {
-  // Each hour and place in one number, as an array of numbers is sorted many times quicker.
-  const size = listed.length;
-  const LATEST = 2 ** 20;
-  const keys = new Float64Array(size);
+  const places = new Uint32Array(listed.length);
   let count = 0;
-  for (let at = 0; at < size; at += 1) {
-    if (listed[at] === 1) keys[count++] = (LATEST - hourOf(at)) * size + at;
-  }
-  return Uint32Array.from(keys.subarray(0, count).sort(), (key) => key % size);
+  for (const [at, is] of listed.entries()) if (is === 1) places[count++] = at;
+  return byHighest(places.subarray(0, count), hourOf, LAST_HOUR);
 }
 
 /** Those places by the fit of each, the highest first: in the order given within one. */
-function fitOrder(places: Uint32Array, fits: Uint8Array): Uint32Array {
-  const byFit = Array.from({ length: 256 }, (): number[] => []);
-  for (const at of places) byFit[255 - (fits[at] ?? 0)]?.push(at);
-  return Uint32Array.from(byFit.flat());
-}
+const fitOrder = (places: Uint32Array, fits: Uint8Array): Uint32Array =>
+  byHighest(places, (at) => fits[at] ?? 0, 255);
 
 /** Works something out the first time it's asked for. */
 function once<T>(work: () => T): () => T {

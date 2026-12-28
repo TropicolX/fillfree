@@ -15,7 +15,7 @@ import { sourceOf } from './listed';
 import { EVERYWHERE, isLeftOut, leftOutOf, placesFor, placesOf } from './places';
 import { GoneFile, type Part, type Shelf, tableFile } from './shelf-index';
 import { type KeptStartupJob, STARTUP_JOBS, startupJobsChangedAt } from './startup-jobs';
-import { type BoardTable, openTable, TableFile, tableOf } from './table';
+import { type BoardTable, readTable, TableFile, tableOf } from './table';
 import { tableFits } from './table-fit';
 import { type Joined, joined, type Written } from './table-join';
 import { AWAY, placesOf as placesIn, THERE } from './table-kept';
@@ -66,7 +66,7 @@ const NO_WORDS: ReadonlySet<string> = new Set();
 /** The board's jobs here, or what was read `before` where nothing has changed since. */
 export async function boardHere(db: AppDb, before?: BoardHere): Promise<BoardHere> {
   // In one go, as a refresh lets go of a file only once what's here has no more need of it.
-  const { of, at, shelves, coming, files, startups } = await db.transaction(
+  const { of, at, shelves, coming, isOfOne, files, startups } = await db.transaction(
     'r',
     ...[db.shelves, db.startupJobs, db.board],
     async () => {
@@ -80,7 +80,7 @@ export async function boardHere(db: AppDb, before?: BoardHere): Promise<BoardHer
       const isSame = of === before?.of;
       const rows = await db.shelves.bulkGet(isSame ? [] : names);
       return {
-        ...{ of, shelves, coming: here && new Set(here.coming) },
+        ...{ of, shelves, coming: here && new Set(here.coming), isOfOne: here?.isOfOne },
         at: { files: here?.at ?? 0, startupJobs },
         files: new Map(
           rows.flatMap((row) => (row && 'bytes' in row ? [[row.name, row.bytes]] : [])),
@@ -102,12 +102,13 @@ export async function boardHere(db: AppDb, before?: BoardHere): Promise<BoardHer
     }),
   );
   const held = employersOf(startups);
+  const parts = read.flatMap((sources) => sources ?? []);
   const written: Source[] = [
-    ...onceEach(read.flatMap((sources) => sources ?? [])),
+    ...(isOfOne === true ? parts : onceEach(parts)),
     { table: tableOf(held), gone: [], held },
   ];
-  const { table: file, together } = joined(written);
-  const table = openTable(file);
+  const { table: opened, together } = joined(written);
+  const table = readTable(opened);
   return {
     ...{
       of,

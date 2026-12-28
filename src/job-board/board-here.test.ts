@@ -61,8 +61,8 @@ const keepGone = async (name: string, places: number[][]) => {
   return name;
 };
 /** Says what's here, as a refresh does. */
-const say = (at: number, shelves: Record<string, Shelf>, coming: string[] = []) =>
-  db.shelves.put({ name: SHELF_INDEX, at, shelves, coming });
+const say = (at: number, shelves: Record<string, Shelf>, coming: string[] = [], isOfOne = false) =>
+  db.shelves.put({ name: SHELF_INDEX, at, shelves, coming, isOfOne });
 /** Keeps some of Startup Jobs' jobs, and says when they last changed. */
 async function keepStartups(at: number, company: string, ...jobs: BoardJob[]) {
   const employer = { name: company, company };
@@ -206,6 +206,9 @@ describe('the job board kept in the browser', () => {
     const several = { jobs: 1, parts: [{ ...moved, day }], gone };
     await say(9, { ...both(old, moved), several });
     expect(titles(await boardHere(db))).toEqual(['Purser 1', 'Purser 2', 'Purser 1', 'Purser 8']);
+    // It isn't looked for among shelves that are all of one index, as it takes a while.
+    await say(10, both(old, moved), [], true);
+    expect(titles(await boardHere(db))).toHaveLength(5);
   });
 });
 

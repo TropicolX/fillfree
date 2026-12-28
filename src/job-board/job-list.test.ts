@@ -189,6 +189,27 @@ describe('the list over the board’s table', () => {
     expect(few).toHaveLength(SEARCHES.length - 2);
   });
 
+  it('has a job whose board has its date wrong before or after the others', () => {
+    const YEAR = 365 * 24 * HOUR;
+    const posted = [undefined, NOW, NOW + 100 * YEAR, NOW - HOUR, NOW + 90 * YEAR, NOW + YEAR];
+    const jobs = posted.map((at, which) => ({
+      ...madeUp(0, which),
+      ...{ job: String(which), title: `Purser ${String(which)}`, postedAt: at },
+    }));
+    const some = listsOver(
+      openTable(
+        tableOf([{ employer: { board: 'ashby', name: 'kelpline', company: 'Kelpline' }, jobs }]),
+      ),
+    );
+    const early = kept(0, { title: 'Early', createdAt: 0 });
+    const list = some({ ...OF, kept: [early], same: new Set(), fits: undefined });
+    const titles = list.page(asked()).rows?.map(({ job }) => job.title);
+    expect(titles?.map((title) => title.replace('Purser ', ''))).toEqual([
+      ...['2', '4', '5', '1', '3'],
+      ...['Early', '0'],
+    ]);
+  });
+
   it('says which is the best of a page’s search: the first that fits well and isn’t sent', () => {
     const strong = BEST_FIRST.filter((job) => (scoreOf(job) ?? 0) >= 70).map(({ id }) => id);
     const best = (sent: readonly string[], over: Partial<PageAsked> = {}) =>

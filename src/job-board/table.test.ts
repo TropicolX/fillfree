@@ -134,6 +134,23 @@ describe('a table of the board’s jobs', () => {
     ]);
   });
 
+  it('says whether its employer can sponsor where the job is, as the job itself does', () => {
+    const by = { board: 'ashby' as const, name: 'kelpline', company: 'Kelpline' };
+    const licensed = [undefined, {}, { GB: 'Kelpline Ltd' }, { GB: 'Kelpline', NL: 'Kelpline BV' }];
+    const jobs = [[], ['SE'], ['GB'], ['SE', 'NL'], ['NL', 'GB']].map((countries, at) => ({
+      ...PLAIN,
+      ...{ job: String(at), countries },
+    }));
+    const held = licensed.map((its) => ({
+      employer: { ...by, ...(its && { licensed: its }) },
+      jobs,
+    }));
+    const table = through(held);
+    const is = every(table, table.isLicensedAt);
+    expect(is).toEqual(every(table, (at) => table.jobAt(at)?.licensed !== undefined));
+    expect(is.flatMap((its, at) => (its ? [at] : []))).toEqual([12, 14, 17, 18, 19]);
+  });
+
   it('says what many jobs say the same once', () => {
     const jobs = Array.from({ length: 5 }, (_, at) => ({ ...FULL, job: String(at) }));
     const { places, wheres, times, pays, languages } = tableOf([{ employer: NORTHWIND, jobs }]);
