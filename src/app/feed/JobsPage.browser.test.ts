@@ -1189,6 +1189,20 @@ describe('the Jobs page’s search', () => {
       await expect.poll(() => document.activeElement?.textContent).toBe('Diver');
     });
 
+    it('says none match the rest of the search where only others’ do, with no way to them', async () => {
+      const inKiel = at(6, 'Harbour Ferries', 'Purser', 'Kiel, Germany');
+      show(async () => [...(await some()), inKiel], 10);
+      await expect.element(counted('6 jobs')).toBeVisible();
+      await userEvent.fill(role(), 'purser');
+      await expect.element(line('Purser has 2 jobs open.')).toBeVisible();
+      await userEvent.fill(page.getByRole('textbox', { name: 'Where' }), 'kiel');
+      const none = 'Purser has 2 jobs open, and none match the rest of your search';
+      await expect.element(line(`${none}.`)).toBeVisible();
+      await expect.poll(titles).toEqual(['Purser']);
+      await expect.poll(said).toBe(`1 of 6 jobs. ${none}`);
+      expect(page.getByRole('button', { name: 'Show only theirs' }).elements()).toHaveLength(0);
+    });
+
     it('says nothing of one where every job found is its own, or no one’s called that', async () => {
       show(some, 10);
       await expect.element(counted('5 jobs')).toBeVisible();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { noneFound } from './none-words';
+import { noneFound, ofCompany } from './none-words';
 
 const NONE = { places: ['SE'], isSearch: true, elsewhere: 0 };
 const TRY = 'Try fewer words, or fewer filters.';
@@ -20,6 +20,15 @@ describe('what’s said where a search finds no job', () => {
     });
     expect(at(1).says).toBe(
       'Kelpline has 1 job open, and it doesn’t match the rest of your search.',
+    );
+  });
+
+  it('is said over others’ jobs too, where they match and its own don’t', () => {
+    const kelpline = { name: 'Kelpline', count: 3, isMixed: true };
+    expect(ofCompany({ ...kelpline, foundAt: 'here' })).toBe('Kelpline has 3 jobs open');
+    expect(ofCompany({ ...kelpline, foundAt: 'elsewhere' })).toBe('Kelpline has 3 jobs open');
+    expect(ofCompany(kelpline)).toBe(
+      'Kelpline has 3 jobs open, and none match the rest of your search',
     );
   });
 

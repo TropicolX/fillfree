@@ -51,6 +51,7 @@ const madeUp = (employer: number, at: number): BoardJob => {
     asks: { title: [], terms: [], languages },
   };
 };
+const KELPLINE = { board: 'ashby', name: 'kelpline', company: 'Kelpline' } as const;
 const HELD = EMPLOYERS.map((employer, its) => ({
   employer,
   jobs: Array.from({ length: HOW_MANY }, (_, at) => madeUp(its, at)),
@@ -196,11 +197,7 @@ describe('the list over the board’s table', () => {
       ...madeUp(0, which),
       ...{ job: String(which), title: `Purser ${String(which)}`, postedAt: at },
     }));
-    const some = listsOver(
-      openTable(
-        tableOf([{ employer: { board: 'ashby', name: 'kelpline', company: 'Kelpline' }, jobs }]),
-      ),
-    );
+    const some = listsOver(openTable(tableOf([{ employer: KELPLINE, jobs }])));
     const early = kept(0, { title: 'Early', createdAt: 0 });
     const list = some({ ...OF, kept: [early], same: new Set(), fits: undefined });
     const titles = list.page(asked()).rows?.map(({ job }) => job.title);
@@ -374,17 +371,15 @@ describe('the list over the board’s table', () => {
     const some = listsOver(TABLE)({ ...OF, kept: [...BESIDE.kept, others] });
     const named = (search: JobSearch) => some.page(asked({ search })).company;
     const count = ALL.filter(({ company }) => company === 'Kelpline').length;
-    const kelpline = { name: 'Kelpline', count };
+    const none = { name: 'Kelpline', count };
+    const kelpline = { ...none, foundAt: 'here' };
     expect(named({ role: 'kelpline' })).toEqual({ ...kelpline, isMixed: true });
     expect(named({ role: ' KELPLINE, Ltd ' })).toEqual({ ...kelpline, isMixed: false });
     expect(named({ role: 'at kelpline' })).toEqual({ ...kelpline, isMixed: false });
-    expect(named({ role: 'cook at Kelpline' })).toEqual({ ...kelpline, isMixed: false });
+    expect(named({ role: 'cook at Kelpline' })).toEqual({ ...none, isMixed: false });
     // With only its own jobs found, or none of them.
     expect(named({ role: 'kelpline', where: 'Kiel' })).toEqual({ ...kelpline, isMixed: false });
-    expect(named({ role: 'kelpline', levels: ['intern'] })).toEqual({
-      ...kelpline,
-      isMixed: false,
-    });
+    expect(named({ role: 'kelpline', levels: ['intern'] })).toEqual({ ...none, isMixed: false });
     // Fewer of its own than it has, and of others' with them; or others' only in other countries.
     const inKiel = { search: { role: 'kelpline', where: 'Kiel' } };
     const mixed = { title: 'Kelpline Diver', company: 'Pike and Harrow', place: 'Kiel' };
@@ -393,16 +388,29 @@ describe('the list over the board’s table', () => {
     const away = listsOver(TABLE)({ ...OF, away: [others] });
     const { found, company } = away.page(asked({ search: { role: 'kelpline' } }));
     expect([found, company]).toEqual([count, { ...kelpline, isMixed: true }]);
+    // Its own only in countries they don't look in, or none at all with the rest of the search.
+    const abroad = kept(8, { title: 'Diver', company: 'Tidewater', place: 'Kiel' });
+    const tide = listsOver(TABLE)({
+      ...OF,
+      kept: [kept(9, { title: 'Tidewater Diver', company: 'Kelpline', place: 'Ystad' })],
+      away: [abroad],
+    });
+    const tidewater = { name: 'Tidewater', count: 1, isMixed: true };
+    const at = (search: JobSearch) =>
+      tide.page(asked({ search: { role: 'tidewater', ...search } })).company;
+    expect(at({})).toEqual({ ...tidewater, foundAt: 'elsewhere' });
+    expect(at({ where: 'Ystad' })).toEqual(tidewater);
+    expect(at({ where: 'Kiel' })).toEqual({ ...tidewater, isMixed: false, foundAt: 'here' });
     // The board's, by the name it has there.
     const harbour = ALL.filter(({ company }) => company.trim() === 'harbour Ferries').length;
     expect(named({ role: 'Harbour ferries' })).toEqual({
-      ...{ name: 'harbour Ferries', count: harbour, isMixed: false },
+      ...{ name: 'harbour Ferries', count: harbour, isMixed: false, foundAt: 'here' },
     });
     // In plain letters, by the name it's written with.
     const sea = listsOver(TABLE)({ ...OF, kept: [kept(9, { company: 'Fjørdvik' })] });
     for (const role of ['fjordvik', 'Fjørdvik']) {
       expect(sea.page(asked({ search: { role } })).company, role).toEqual({
-        ...{ name: 'Fjørdvik', count: 1, isMixed: false },
+        ...{ name: 'Fjørdvik', count: 1, isMixed: false, foundAt: 'here' },
       });
     }
     for (const role of ['', ' ', '!', 'diver', 'kelp', 'at kelp', 'kelpline diver']) {
@@ -411,11 +419,40 @@ describe('the list over the board’s table', () => {
     expect(named({})).toBeUndefined();
   });
 
+  it('finds a company’s jobs however its name is typed, with the rest of the search', () => {
+    const its = [
+      ...[kept(1, { company: 'Kelpline' }), kept(2, { company: 'Kelpline B.V.', place: 'Kiel' })],
+      ...[kept(3, { company: 'AT&Tide' }), kept(4, { company: 'Pike and Harrow' })],
+      kept(5, { title: 'Purser for Kelpline Ltd', company: 'Fjordvik' }),
+    ];
+    const some = listsOver(openTable(tableOf([])))({ kept: its, same: new Set(), look: LOOK });
+    const found = (search: JobSearch) =>
+      some.page(asked({ search })).rows?.map(({ job }) => job.sourceId);
+    // The words find the last one alone, whose title has them all.
+    expect(found({ role: 'Kelpline Ltd' })).toEqual(['1', '2', '5']);
+    expect(found({ role: 'Kelpline Ltd', where: 'Kiel' })).toEqual(['2']);
+    expect(found({ role: 'at and tide' })).toEqual(['3']);
+    expect(found({ role: 'at & tide' })).toEqual(['3']);
+    expect(found({ role: 'Pike & Harrow Limited' })).toEqual(['4']);
+    // Words that are more than a name, or none that's there, are only looked for.
+    expect(found({ role: 'purser kelpline ltd' })).toEqual(['5']);
+    expect(found({ role: 'Tidewater Ltd' })).toEqual([]);
+    // The board's own, as well as those they keep.
+    const named = { ...madeUp(0, 0), title: 'Purser for Pike & Harrow Ltd' };
+    const held = [...HELD, { employer: { ...KELPLINE, name: 'more' }, jobs: [named] }];
+    const board = listsOver(openTable(tableOf(held)))({ kept: [], same: new Set(), look: LOOK });
+    const pike = board.page(asked({ search: { role: 'Pike & Harrow Ltd' } }));
+    expect(pike).toMatchObject({
+      found: HOW_MANY + 1,
+      company: { count: HOW_MANY, isMixed: true, foundAt: 'here' },
+    });
+  });
+
   it('names no company it only has gone jobs of', () => {
     const there = Uint8Array.from({ length: TABLE.length }, (_, at) => Number(at >= 60));
     const some = listsOver(TABLE)({ ...{ kept: [], same: new Set(), look: LOOK }, there });
     expect(some.page(asked({ search: { role: 'pike and harrow' } })).company).toEqual({
-      ...{ name: 'Pike and Harrow', count: HOW_MANY, isMixed: false },
+      ...{ name: 'Pike and Harrow', count: HOW_MANY, isMixed: false, foundAt: 'here' },
     });
     const none = there.map((_, at) => Number(at < 120));
     const less = listsOver(TABLE)({ ...{ kept: [], same: new Set(), look: LOOK }, there: none });
@@ -503,7 +540,7 @@ describe('a list of some of a table’s jobs', () => {
       expect(pike.some(isTheirs)).toBe(true);
       expect(pike.every(isTheirs)).toBe(false);
       expect(list.page(asked({ search: { role: 'pike and harrow' } })).company).toEqual({
-        ...{ name: 'Pike and Harrow', count: pike.length, isMixed: false },
+        ...{ name: 'Pike and Harrow', count: pike.length, isMixed: false, foundAt: 'here' },
       });
     });
 

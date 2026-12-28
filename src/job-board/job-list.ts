@@ -107,6 +107,11 @@ export interface CompanyNamed {
   count: number;
   /** Whether the search finds jobs at others too, by the same words. */
   isMixed: boolean;
+  /**
+   * Where it finds any of the company's own: where they look, or only elsewhere. None where the rest
+   * of the search rules out each of them.
+   */
+  foundAt?: 'here' | 'elsewhere';
 }
 
 export interface PageOf {
@@ -239,6 +244,23 @@ function jobList(
     ...search,
     ...namedAfterAt(search.role).find(({ company }) => named().has(company)),
   });
+  /**
+   * The company a search's words name, after "at" or by themselves, where there is one. Most words
+   * name none, so asking costs next to nothing.
+   */
+  const nameIn = (search: AskedSearch): string | undefined => {
+    const { company = companyAsked(search.role ?? '') } = search;
+    return company !== '' && named().has(company) ? company : undefined;
+  };
+  /**
+   * The ways a search is looked for: by its words, and where they're all a company's name by that
+   * too, as it may be typed another way than it's listed, "Kelpline Ltd".
+   */
+  const waysOf = (typed: AskedSearch): AskedSearch[] => {
+    const search = lookedFor(typed);
+    const company = search.company === undefined ? nameIn(search) : undefined;
+    return [search, ...(company === undefined ? [] : [{ ...search, role: '', company }])];
+  };
 
   /** Whether each place's job is at a company, by the name it's asked for by. */
   const isAtCompany = (name: string): ((at: number) => boolean) => {
@@ -253,12 +275,14 @@ function jobList(
 
   /** Where each job a search finds is, 0 for the others, and how many it does in other places. */
   const lookFor = (typed: AskedSearch, now: number): { found: Uint8Array; elsewhere: number } => {
-    const search = lookedFor(typed);
-    const isFound = finder(search, now, languagesOf);
     const found = new Uint8Array(size);
-    found.set(find(search, now), first);
-    for (const [at, job] of mine.entries()) found[at] = Number(isFound(job));
-    const isWide = saysWhere(search);
+    for (const way of waysOf(typed)) {
+      const isFound = finder(way, now, languagesOf);
+      for (const [at, job] of mine.entries()) if (isFound(job)) found[at] = 1;
+      const those = find(way, now);
+      for (let at = 0; at < those.length; at += 1) if (those[at] === 1) found[first + at] = 1;
+    }
+    const isWide = saysWhere(typed);
     let elsewhere = 0;
     for (let at = 0; at < size; at += 1) {
       const is = whereIs[at] ?? 0;
@@ -271,21 +295,27 @@ function jobList(
   const { found: listed, elsewhere: others } = lookFor({}, 0);
   /** The company a search's words name, where it has jobs, for what it finds. */
   const companyIn = (search: JobSearch, found: Uint8Array): CompanyNamed | undefined => {
-    const { company = companyAsked(search.role ?? '') } = lookedFor(search);
-    // Most words name none, so they cost no more than this.
-    if (company === '' || !named().has(company)) return undefined;
+    const company = nameIn(lookedFor(search));
+    if (company === undefined) return undefined;
     const isIts = isAtCompany(company);
     let count = 0;
     let isMixed = false;
+    let isHere = false;
+    let isElsewhere = false;
     for (let at = 0; at < size; at += 1) {
-      if (isIts(at)) count += Number(whereIs[at] !== 0);
-      else isMixed ||= found[at] !== 0;
+      const is = found[at];
+      if (isIts(at)) {
+        count += Number(whereIs[at] !== 0);
+        isHere ||= is === THERE;
+        isElsewhere ||= is === AWAY;
+      } else isMixed ||= is !== 0;
     }
     if (count === 0) return undefined;
+    const foundAt = isHere ? 'here' : isElsewhere ? 'elsewhere' : undefined;
     const its =
       employers[companies().indexOf(company)] ??
       mine.find((job) => companyAsked(job.company) === company);
-    return { name: its?.company.trim() ?? '', count, isMixed };
+    return { name: its?.company.trim() ?? '', count, isMixed, ...(foundAt && { foundAt }) };
   };
   /** Whether one on a board came to it since they last looked, which on a first look none did. */
   const cameTo = (board: string | undefined, foundAt = 0) => {

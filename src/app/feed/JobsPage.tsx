@@ -11,7 +11,7 @@ import { VisuallyHidden } from 'react-aria-components';
 import { flushSync } from 'react-dom';
 import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
-import type { AllOf, JobsOrder, RowOf } from '../../job-board/job-list';
+import type { AllOf, CompanyNamed, JobsOrder, RowOf } from '../../job-board/job-list';
 import { isOnBoard, type ListedJob } from '../../job-board/listed';
 import type { Job } from '../../jobs/job';
 import { savedAs, searchOf } from '../../jobs/saved-searches';
@@ -50,16 +50,16 @@ import type { ReadAs, ReadJobs } from './read-jobs';
 import { useBoardChoice } from './use-board-choice';
 import { useBoardNews } from './use-board-news';
 import { JobFilters } from './JobFilters';
-import { elsewhereWords, hasOpen, jobsCount } from './jobs-count';
+import { elsewhereWords, jobsCount } from './jobs-count';
 import { MoreElsewhere } from './MoreElsewhere';
 import { JobDetail } from './JobDetail';
 import { JobsHead } from './JobsHead';
 import { useAnswer } from './use-answer';
 import { YourSearches, type SavedSearchServices } from './SavedSearches';
 import { OrderPill } from './OrderPill';
-import { noneFound } from './none-words';
+import { noneFound, ofCompany } from './none-words';
 import { NoneFound } from './NoneFound';
-import { OnlyTheirs } from './OnlyTheirs';
+import { OfCompany } from './OfCompany';
 import { OtherBoards } from './OtherBoards';
 import type { Queueing } from './QueueAction';
 import { SaveSearch } from './SaveSearch';
@@ -598,7 +598,7 @@ export function JobsPage({
       ? ''
       : found === 0
         ? noneFound(none).said
-        : [countLine, pageLine, theirs && hasOpen(theirs), moreLine].filter(Boolean).join('. '),
+        : [countLine, pageLine, theirs && ofCompany(theirs), moreLine].filter(Boolean).join('. '),
     `${String(searchQuery(search))} ${String(asked)}`,
   );
   useFirstShown(now !== undefined && all.count === 0 ? waiting : 0, showNew);
@@ -629,13 +629,18 @@ export function JobsPage({
     toFirstField();
   };
 
-  // To the first of them, from the list's top, as on a page turned to.
+  // To the first of them, from the list's top, as on a page turned to. There's always one: neither
+  // is offered where it would find none.
   const showInstead = (search: JobSearch) => {
     turningTo.current = 1;
     setSearch(search);
   };
   const showElsewhere = () => {
     showInstead(inEveryCountry(search));
+  };
+  const showTheirs = ({ name, foundAt }: CompanyNamed) => {
+    const its = { ...search, role: `at ${name}` };
+    showInstead(foundAt === 'elsewhere' ? inEveryCountry(its) : its);
   };
 
   /** A job looked for, as kept: in its place in the list. */
@@ -771,7 +776,14 @@ export function JobsPage({
         <GlideScope
           className={styles['feed']}
           ready={onPage !== undefined}
-          of={[...listedAs, beside, searching, inQueue, choice.line === undefined, theirs?.name]}
+          of={[
+            ...listedAs,
+            beside,
+            searching,
+            inQueue,
+            choice.line === undefined,
+            theirs && ofCompany(theirs),
+          ]}
         >
           {choice.line}
           {/* The filters, then a line of the list's own: how many it has, what to do with a search,
@@ -830,11 +842,14 @@ export function JobsPage({
               )}
             </div>
             {theirs !== undefined && (
-              <OnlyTheirs
-                company={theirs}
-                onShow={() => {
-                  showInstead({ ...search, role: `at ${theirs.name}` });
-                }}
+              <OfCompany
+                says={ofCompany(theirs)}
+                onShow={
+                  theirs.foundAt &&
+                  (() => {
+                    showTheirs(theirs);
+                  })
+                }
               />
             )}
           </div>

@@ -97,8 +97,8 @@
   margin-block-start: var(--space-4);
 }
 
-/* Under the count line, that what was typed is a company's name, and the way to its jobs beside. */
-.onlyTheirs {
+/* Under the count line, what there is at the company that was typed, and the way to its jobs. */
+.ofCompany {
   display: flex;
   flex-wrap: wrap;
   gap: 0 var(--space-4);
