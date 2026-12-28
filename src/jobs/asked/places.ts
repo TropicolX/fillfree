@@ -255,7 +255,7 @@ export function placesIn(sentence: string, towns: Towns, isRemoteAWord = false):
     const isIn = last !== undefined && !isAfterOr && isWithin(last, place, towns);
     const isStillHere = isIn && last.isHere;
     const isSecond = here.isMaybeHere && isNamedFirst;
-    const isHere = here.isHere || isLeft || isStillHere || isSecond;
+    const isHere = (here.isHere && kind !== 'remote') || isLeft || isStillHere || isSecond;
     const isMaybeHere = here.isMaybeHere || last?.isMaybeHere === true;
     const { isPapers } = here;
     here = nowhere;
@@ -301,9 +301,11 @@ export function placesIn(sentence: string, towns: Towns, isRemoteAWord = false):
         around.isAfterOr = true;
         // "Living in Leeds or Kiel" is in either, unless another place is named.
         const own = found.filter(({ kind, isPapers }) => kind !== 'remote' && !isPapers);
-        const isLastOwn = own.length > 0 && own.at(-1) === found.at(-1);
-        if (/^or$/i.test(token) && !isOfPapers && isLastOwn && own.every(({ isHere }) => isHere)) {
-          for (const one of own) Object.assign(one, { isHere: false, isMaybeHere: true });
+        const lastOwn = own.at(-1) === found.at(-1) ? own.at(-1) : undefined;
+        if (/^or$/i.test(token) && !isOfPapers && lastOwn?.isHere === true) {
+          // Said last, "jobs in Kiel, I'm in Leeds or Bergen", both are where they are.
+          if (own.some(({ isHere }) => !isHere)) here = { ...nowhere, isHere: true };
+          else for (const one of own) Object.assign(one, { isHere: false, isMaybeHere: true });
         }
       } else if (!around.isAfterIn) words.push(token);
       // "Not working and looking for jobs in Kiel", but not "don't want to live and work in Kiel".

@@ -710,6 +710,17 @@ describe('the places in a sentence', () => {
     }
     expect(where('I’m in Leeds, UK or Kiel')[0]).toBe('Leeds, UK or Kiel');
     expect(where('I’m in Leeds, UK or Kiel, jobs in Bergen')[0]).toBe('Bergen');
+    // Said after where they look, both are where they are, or are leaving.
+    for (const [sentence, place] of [
+      ['jobs in Bergen, I’m in Kiel or Leeds', 'Bergen'],
+      ['jobs in Bergen, I’m a purser in Kiel or Leeds', 'Bergen'],
+      ['jobs in Bergen, I’m in Kiel, Germany or Leeds', 'Bergen'],
+      ['moving to Leeds from Bergen or Kiel', 'Leeds'],
+      ['to the UK from Norway or Sweden', 'UK'],
+      ['jobs in Bergen, I’m in Kiel or remote', 'Bergen or remote'],
+    ] as const) {
+      expect(where(sentence)[0], sentence).toBe(place);
+    }
     // An "and" after where they live is where they look.
     expect(where('I’m in Kiel and Leeds')[0]).toBe('Leeds');
     expect(where('citizen of Norway or the UK, jobs in Kiel')[0]).toBe('Kiel');
