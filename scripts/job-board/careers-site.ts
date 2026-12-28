@@ -34,7 +34,7 @@ const GIVEN_UP_AFTER = 30 * DAY;
 const OTHER_LASTS = 30 * DAY;
 /** How many pages of one kind are tried in a run, where none is a job's, before the rest wait. */
 const ENOUGH_OTHERS = 5;
-/** How many of its jobs can be read that don't say who's hiring, before it's taken for all of them. */
+/** How many jobs in a row can say nothing of who's hiring, before that's taken for all of them. */
 const ENOUGH_UNNAMED = 10;
 /** How many of its pages in a row can be refused before a site is left for the run. */
 const ENOUGH_REFUSED = 3;
@@ -81,6 +81,8 @@ export interface Site {
   lists?: string[];
   /** Whether there are pages to read that there was no time for. */
   more?: true;
+  /** Whether there are any it was never asked for: for want of time, or as it began to refuse. */
+  unasked?: true;
 }
 
 /** Why something of a site isn't known. */
@@ -373,7 +375,7 @@ export async function readSite(
     }
     kinds.isJob(address);
     const company = namedInList({ name: said.company });
-    if (company === undefined) unnamed += 1;
+    unnamed = company === undefined ? unnamed + 1 : 0;
     if (unnamed >= ENOUGH_UNNAMED && known.jobs.size === 0) return { why: NOBODY_NAMED };
     const kept = company === undefined ? undefined : keptFrom(said, company, name, now);
     const of = kept && known.sameAs(name, kept.job);
@@ -384,6 +386,9 @@ export async function readSite(
     const foundAt = known.jobs.get(name)?.job.foundAt ?? now;
     known.keep(name, { ...kept, job: { ...kept.job, foundAt }, readAt: now });
   }
+  const isUnasked = (address: string) =>
+    known.askedAt(nameIn(address)) === 0 && !kinds.isNone(address);
+  const unasked = toRead.some(isUnasked);
   // Those there was no time for are read the next time, so only what refuses is given up on then.
   for (const name of known.jobs.keys()) {
     if (known.isStale(name, now) && (!more || known.refused.has(name))) known.drop(name);
@@ -397,5 +402,6 @@ export async function readSite(
     refused: Object.fromEntries(known.refused),
     ...(list.left.length > 0 && { lists: list.left }),
     ...((more || known.toReadAgain) && { more: true }),
+    ...(unasked && { unasked: true }),
   };
 }

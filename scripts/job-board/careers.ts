@@ -32,6 +32,9 @@ const QUIET_FOR = 6 * DAY;
 /** And one whose jobs are other companies': it may have changed, but hardly ever does. */
 const OTHERS_FOR = 90 * DAY;
 
+/** How many jobs it takes to tell whose they are, where there are pages still to read. */
+const ENOUGH_TO_TELL = 10;
+
 /**
  * Sites whose terms of use, read in December 2026, keep programs out of them or their jobs from being
  * listed elsewhere, by their domains.
@@ -72,19 +75,22 @@ const readKnown = (folder: string): Map<string, Known> =>
   );
 
 const jobsOf = (site: Known | undefined) => Object.values(site?.jobs ?? {});
+/** Whether there are pages of a site, or lists of them, that there was no time for: jobs, maybe. */
+const isInPart = ({ more, lists }: Site) => more === true || lists !== undefined;
 
 /** The sites to read now: those with software jobs, then the rest, each from the longest untried. */
 function dueNow(hosts: readonly string[], known: ReadonlyMap<string, Known>, now: number) {
   const hasJobs = (host: string) => jobsOf(known.get(host)).length > 0;
-  /** Its jobs may be in the lists there was no time for. */
-  const hasLists = (host: string) => known.get(host)?.lists !== undefined;
   const triedAt = (host: string) => known.get(host)?.triedAt ?? 0;
   const leftFor = (host: string) => {
-    if (known.get(host)?.whose === 'others') return OTHERS_FOR;
-    return hasJobs(host) || hasLists(host) ? LEFT_FOR : QUIET_FOR;
+    const site = known.get(host) ?? NEW;
+    if (site.whose === 'others') return OTHERS_FOR;
+    // One that couldn't be read since waits as long as any, though it has pages left to read.
+    if (site.more === true && site.readAt === site.triedAt) return 0;
+    return hasJobs(host) || isInPart(site) ? LEFT_FOR : QUIET_FOR;
   };
   return hosts
-    .filter((host) => known.get(host)?.more === true || now - triedAt(host) >= leftFor(host))
+    .filter((host) => now - triedAt(host) >= leftFor(host))
     .sort((a, b) => Number(hasJobs(b)) - Number(hasJobs(a)) || triedAt(a) - triedAt(b));
 }
 
@@ -134,11 +140,18 @@ async function readOwn(
   }
   const came = await readSite(site, rules, last, ask, now);
   if ('why' in came) return came.why === NOBODY_NAMED ? others : came;
-  return areOthers(came) ? others : { ...came, ...(isLookedAt && { whose: 'its own' }) };
+  // A site of many lists has some left after every run, so only pages left unread put this off.
+  const canTell = came.unasked !== true || jobsOf(came).length >= ENOUGH_TO_TELL;
+  if (canTell && areOthers(came)) return others;
+  return { ...came, ...(isLookedAt && { whose: 'its own' }) };
 }
 
 /** Reads the careers sites of a folder that are due, and says how it went. */
 export async function readCareers(folder: string, ask: Ask, now = Date.now()): Promise<string> {
+  if (!existsSync(join(folder, 'sites.json'))) {
+    // Going on with none would empty what's kept.
+    throw new Error('No sites.json there: pnpm jobs:sites makes it');
+  }
   const sites = readSites(folder).hosts.filter((host) => !isLeftOut(host));
   const listed = new Set(sites);
   const known = new Map([...readKnown(folder)].filter(([host]) => listed.has(host)));
