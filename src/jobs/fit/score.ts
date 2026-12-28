@@ -1,0 +1,99 @@
+import type { DegreeLevel } from '../../engine/degrees';
+import { againstOf, type FitAgainst } from './against';
+
+/*
+ * The number of a job's fit, from how much of each part someone has: the words it asks for, its
+ * title, and what it asks in years, a degree and languages. One posting's fit has it with what's
+ * behind it (`fit.ts`). Here it's worked out alone, for the many jobs of the job board's table.
+ */
+
+/** How much of the number each part is. */
+export const SHARE = { terms: 60, title: 25, asks: 15 };
+/**
+ * How much is left of the number for a job in a language they don't have: nothing else on a
+ * profile makes up for it, and no job like that is a strong fit.
+ */
+export const WITHOUT_LANGUAGE = 0.5;
+
+/**
+ * How much of the terms' part a share of their weight earns: each term counts for less than the
+ * last, as a resume says much of what a posting asks in other words. Half of them earns about 70%;
+ * all of them, all.
+ */
+const termsEarned = (share: number): number => 1 - (1 - share) ** 1.7;
+
+/** What each part adds up to, for a job and someone's profile. */
+export interface Counted {
+  /** What the words it asks for earn in all, and what those they use do. */
+  total: number;
+  earned: number;
+  /** How much of its title the closest of theirs has, or none where it says nothing. */
+  title: number | undefined;
+  /** How many things it asks of years, a degree and languages, and how many they have. */
+  asked: number;
+  met: number;
+  /** Whether they speak every language it asks for. */
+  speaks: boolean;
+}
+
+/** How much of each part they have, 0 to 1: of the title and terms only what the job says. */
+export const sharesOf = ({ total, earned, title, asked, met }: Counted) => ({
+  terms: total === 0 ? undefined : termsEarned(earned / total),
+  title,
+  asks: asked === 0 ? 1 : met / asked,
+});
+
+/** The points someone has, of those there are, and what they come to of 100. */
+export function scoreOf(counted: Counted) {
+  const { terms, title, asks } = sharesOf(counted);
+  // Years, a degree and languages say too little alone.
+  if (terms === undefined && title === undefined) return undefined;
+  const most =
+    (terms === undefined ? 0 : SHARE.terms) + (title === undefined ? 0 : SHARE.title) + SHARE.asks;
+  const points = SHARE.terms * (terms ?? 0) + SHARE.title * (title ?? 0) + SHARE.asks * asks;
+  const left = counted.speaks ? 1 : WITHOUT_LANGUAGE;
+  return { points, score: Math.round((points / most) * left * 100) };
+}
+
+/** What a job asks, with its words only counted. */
+export interface Asked {
+  title: readonly string[];
+  /** What the words it asks for earn in all. */
+  total: number;
+  years?: number;
+  degree?: DegreeLevel;
+  languages: readonly string[];
+}
+
+export interface Scorer {
+  /** The profile's words, as those a posting asks for are compared. */
+  words: ReadonlySet<string>;
+  /** A job's score, from what it asks and what the profile's words earn of it. */
+  score: (asks: Asked, earned: number) => number | undefined;
+}
+
+/**
+ * Scores many jobs against one profile, each as `fitter` would: nothing for a profile with nothing
+ * to measure.
+ */
+export function scorer(from: FitAgainst): Scorer | undefined {
+  const against = againstOf(from);
+  if (against === undefined) return undefined;
+  const { phrases, titleShares, years: have = -1, hasDegree, speaks } = against;
+  return {
+    words: new Set([...phrases].filter((phrase) => !phrase.includes(' '))),
+    score: ({ title, total, years, degree, languages }, earned) => {
+      const spoken = languages.filter(speaks).length;
+      return scoreOf({
+        ...{ total, earned },
+        title: title.length === 0 ? undefined : Math.max(0, ...titleShares(title)),
+        asked: Number(years !== undefined) + Number(degree !== undefined) + languages.length,
+        met:
+          Number(years !== undefined && have >= years) +
+          Number(degree !== undefined && hasDegree(degree)) +
+          spoken,
+        speaks: spoken === languages.length,
+      })?.score;
+    },
+  };
+}

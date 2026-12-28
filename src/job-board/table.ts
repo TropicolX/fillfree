@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import type { DegreeLevel } from '../engine/degrees';
 import { PER } from '../jobs/facts';
 import { titleWords } from '../jobs/fit/asks';
+import type { Asked } from '../jobs/fit/score';
 import { wordShares } from '../jobs/fit/shares';
 import {
   DEGREES,
@@ -158,16 +158,6 @@ export function tableOf(held: readonly EmployerJobs[]): TableFile {
   };
 }
 
-/** What a job in a table asks, as its fit is worked out from it: but for which words. */
-export interface AskedInTable {
-  title: readonly string[];
-  /** What the words it asks for earn in all. */
-  total: number;
-  years?: number;
-  degree?: DegreeLevel;
-  languages: readonly string[];
-}
-
 const NONE: readonly string[] = [];
 const spaced = (list: string): string[] => (list === '' ? [] : list.split(' '));
 
@@ -178,8 +168,8 @@ export interface BoardTable extends Omit<TableFile, 'version' | 'jobs'> {
     Record<Exclude<keyof TableFile['jobs'], 'job' | 'title'>, Uint32Array>;
   /** A job, or nothing for one of an employer on a board this copy doesn't know. */
   jobAt: (at: number) => FiledJob | undefined;
-  /** What it asks, or nothing where its posting couldn't be read. */
-  asksAt: (at: number) => AskedInTable | undefined;
+  /** What it asks, for its fit, or nothing where its posting couldn't be read. */
+  asksAt: (at: number) => Asked | undefined;
 }
 
 export function openTable({ jobs: columns, ...lists }: TableFile): BoardTable {
@@ -223,7 +213,7 @@ export function openTable({ jobs: columns, ...lists }: TableFile): BoardTable {
     };
   };
 
-  const asksAt = (at: number): AskedInTable | undefined => {
+  const asksAt = (at: number): Asked | undefined => {
     const asked = read(jobs.asked, at);
     if (asked === 0) return undefined;
     const years = read(jobs.years, at);
