@@ -124,7 +124,7 @@ async function listOf(
       if (answer.kind === 'failed') ({ why } = answer);
     } else if (list.kind === 'index') {
       toRead = likeliest([...toRead, ...list.files], site);
-    } else if (list.kind === 'pages') {
+    } else {
       for (const page of list.pages) {
         // Either way of writing it goes to the same page.
         const address = page.replace(/^http:/, 'https:');

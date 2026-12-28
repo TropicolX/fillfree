@@ -187,3 +187,120 @@ describe('the job on a page of an employer’s own site', () => {
     expect(until).toBe(Date.parse('2027-02-03'));
   });
 });
+
+describe('the job marked on a page’s own tags', () => {
+  const meta = (name: string, content: string) => `<meta itemprop="${name}" content="${content}">`;
+  const address = (held: string) =>
+    `<span itemprop="address" itemscope itemtype="http://schema.org/PostalAddress">${held}</span>`;
+  const inLine = (line: string) => address(meta('streetAddress', line));
+  /** A page as SAP's careers sites have them. */
+  const marked = (addresses: string, more = '') => `<!doctype html><title>Careers</title>
+    <div class="shell" itemscope="itemscope" itemtype="http://schema.org/JobPosting">
+      <span itemprop="jobLocation" itemscope itemtype="http://schema.org/Place">${addresses}</span>
+      ${meta('datePosted', 'Mon Jan 04 02:00:00 UTC 2027')}
+      ${meta('hiringOrganization', 'Pike &amp; Harrow')}${more}
+      <h1><span itemprop="title">Harbour Pilot</span></h1>
+      <span itemprop="description"><span class="words"><p>Bring ships in.</p></span></span>
+    </div>`;
+  const placesOf = (addresses: string) => {
+    const { places, countries } = jobOnPage(marked(addresses))?.listed ?? {};
+    return [places, countries];
+  };
+
+  it('is what its marks say it is', () => {
+    const closes = meta('validThrough', 'Mon Feb 01 23:00:00 UTC 2027');
+    expect(jobOnPage(marked(inLine('Haarlem, NL, 2011 AB'), closes))).toStrictEqual({
+      company: 'Pike & Harrow',
+      listed: {
+        title: 'Harbour Pilot',
+        place: 'Haarlem, Netherlands',
+        places: ['Haarlem, Netherlands'],
+        countries: ['NL'],
+        postedAt: Date.UTC(2027, 0, 4, 2),
+        posting: [{ markup: '<span class="words"><p>Bring ships in.</p></span>', escaped: true }],
+      },
+      until: Date.UTC(2027, 1, 3, 23),
+    });
+  });
+
+  it('is what the page’s script says, where there’s one', () => {
+    const page = `${marked(inLine('Kelpwick, GB'))}${pageOf(POSTING)}`;
+    expect(jobOnPage(page)?.company).toBe('Northwind Freight');
+    const bare = pageOf({ '@type': 'WebSite', name: 'Northwind' });
+    expect(jobOnPage(`${bare}${marked(inLine('Kelpwick, GB'))}`)?.company).toBe('Pike & Harrow');
+  });
+
+  it.each([
+    ['a town and a country', 'Kelpwick, GB', 'Kelpwick, United Kingdom', 'GB'],
+    ['a state too', 'Harbourside, WA, US, 98101', 'Harbourside, WA, United States', 'US'],
+    [
+      'a province whose country is a state’s code',
+      'Harbourside, ON, CA',
+      'Harbourside, ON, Canada',
+      'CA',
+    ],
+    ['a postcode in two parts', 'Kelpwick, GB, KW1 4GG', 'Kelpwick, United Kingdom', 'GB'],
+    ['a town in two parts', ' F&ouml;hrhafen / Süd, DE ', 'Föhrhafen / Süd, Germany', 'DE'],
+    ['a country alone', 'SG', 'Singapore', 'SG'],
+  ])('is where its address says in a line, with %s', (_, line, place, country) => {
+    expect(placesOf(inLine(line))).toEqual([[place], [country]]);
+  });
+
+  it.each([
+    'Kelpwick, Harbourside',
+    'Kelpwick, XX',
+    'Kelpwick, GB, Harbourside',
+    '12 Quay Street, Kelpwick',
+  ])(
+    'is where its address says, as it’s written, where that names no country’s code: %s',
+    (line) => {
+      expect(placesOf(inLine(line))).toEqual([[line], undefined]);
+    },
+  );
+
+  it('is in each of the places it has an address for', () => {
+    expect(placesOf(`${inLine('Haarlem, NL')}${inLine('Kelpwick, GB')}`)).toEqual([
+      ['Haarlem, Netherlands', 'Kelpwick, United Kingdom'],
+      ['NL', 'GB'],
+    ]);
+  });
+
+  it.each([
+    [['Harbourside', 'WA', 'US'], 'Harbourside, WA, United States', ['US']],
+    // Cut to four letters, or to two: a state's own name of four isn't.
+    [['Föhrhafen', 'Schl', 'DE'], 'Föhrhafen, Germany', ['DE']],
+    [['Harbourside', 'Ohio', 'US'], 'Harbourside, Ohio, United States', ['US']],
+    [['Kelpwick', 'Kent', 'Un'], 'Kelpwick', undefined],
+    [['Kelpwick', 'Kentshire', 'United Kingdom'], 'Kelpwick, Kentshire, United Kingdom', ['GB']],
+    [['', 'Bretagne', ''], 'Bretagne', undefined],
+  ])(
+    'is where the parts of its address say: %s',
+    ([town = '', region = '', country = ''], place, countries) => {
+      const parts = [
+        town && meta('addressLocality', town),
+        region && meta('addressRegion', region),
+        country && meta('addressCountry', country),
+      ];
+      expect(
+        placesOf(address(`${parts.join('')}${meta('streetAddress', '12 Quay Street')}`)),
+      ).toEqual([[place], countries]);
+    },
+  );
+
+  it('is where its place is called, where that has no address', () => {
+    expect(placesOf(meta('name', 'Haarlem'))).toEqual([['Haarlem'], undefined]);
+    const only = `${meta('name', 'Haarlem')}${address(meta('postalCode', '2011 AB'))}`;
+    expect(placesOf(only)).toEqual([['Haarlem'], undefined]);
+    const page = marked('').replace(
+      /<span itemprop="jobLocation".*?<\/span>/s,
+      meta('jobLocation', 'Kelpwick'),
+    );
+    expect(jobOnPage(page)?.listed.places).toEqual(['Kelpwick']);
+  });
+
+  it('is none where a page marks only other things', () => {
+    const page = marked(inLine('Haarlem, NL'));
+    expect(jobOnPage(page.replace('JobPosting', 'Event'))).toBeUndefined();
+    expect(jobOnPage(page.replace(/<h1>.*<\/h1>/, ''))).toBeUndefined();
+  });
+});
