@@ -99,6 +99,56 @@ export function wordPacksOf(held: Iterable<EmployerJobs>, packs: number): Uint8A
   });
 }
 
+/** Reads a pack's or a list's numbers one after another. */
+function reader(bytes: Uint8Array) {
+  let at = 0;
+  return {
+    /** How many bytes are left: fewer than none where more were read than there are. */
+    left: () => bytes.length - at,
+    number: () => {
+      let value = 0;
+      for (let shift = 0; ; shift += 7) {
+        const byte = bytes[at++] ?? 0;
+        value |= (byte & 127) << shift;
+        if (byte < 128) return value;
+      }
+    },
+    /** So many bytes as they are. */
+    bytes: (length: number) => bytes.subarray(at, (at += length)),
+  };
+}
+
+/** The lists of some words that a pack has: none where it isn't whole or is of another layout. */
+function listsIn(
+  pack: Uint8Array,
+  words: ReadonlySet<string>,
+): { word: string; list: Uint8Array }[] | undefined {
+  const read = reader(pack);
+  if (read.number() !== TABLE) return undefined;
+  const letters = new TextDecoder();
+  const lists: { word: string; list: Uint8Array }[] = [];
+  for (let left = read.number(); left > 0; left -= 1) {
+    const word = letters.decode(read.bytes(read.number()));
+    const list = read.bytes(read.number());
+    if (read.left() < 0) return undefined;
+    if (words.has(word)) lists.push({ word, list });
+  }
+  return read.left() === 0 ? lists : undefined;
+}
+
+/** Tells each job on a word's list, and what the word earns of it. */
+function eachOn(list: Uint8Array, tell: (job: number, share: number) => void) {
+  const read = reader(list);
+  while (read.left() > 0) {
+    const share = read.number();
+    let job = 0;
+    for (let left = read.number(); left > 0; left -= 1) {
+      job += read.number();
+      tell(job, share);
+    }
+  }
+}
+
 /**
  * Adds what some words earn to what each job has earned, by its place in the table. False, with
  * nothing added, where the pack isn't whole or is of another layout.
@@ -108,38 +158,33 @@ export function addEarned(
   words: ReadonlySet<string>,
   earned: Uint32Array,
 ): boolean {
-  let at = 1;
-  const readNumber = () => {
-    let value = 0;
-    for (let shift = 0; ; shift += 7) {
-      const byte = pack[at++] ?? 0;
-      value |= (byte & 127) << shift;
-      if (byte < 128) return value;
-    }
-  };
-  if (pack[0] !== TABLE) return false;
-  const letters = new TextDecoder();
-  const lists: { from: number; to: number }[] = [];
-  let left = readNumber();
-  for (; at < pack.length; left -= 1) {
-    const length = readNumber();
-    const word = letters.decode(pack.subarray(at, at + length));
-    at += length;
-    const size = readNumber();
-    if (words.has(word)) lists.push({ from: at, to: at + size });
-    at += size;
+  const lists = listsIn(pack, words);
+  for (const { list } of lists ?? []) {
+    eachOn(list, (job, share) => {
+      earned[job] = (earned[job] ?? 0) + share;
+    });
   }
-  if (left !== 0 || at !== pack.length) return false;
-  for (const { from, to } of lists) {
-    at = from;
-    while (at < to) {
-      const share = readNumber();
-      const jobs = readNumber();
-      for (let read = 0, job = 0; read < jobs; read += 1) {
-        job += readNumber();
-        earned[job] = (earned[job] ?? 0) + share;
-      }
+  return lists !== undefined;
+}
+
+/**
+ * What each of some words earns of one job, by its place in the table: those it asks for alone.
+ * Nothing where one of the packs can't be read, as for `addEarned`.
+ */
+export function sharesOfOne(
+  packs: readonly Uint8Array[],
+  words: ReadonlySet<string>,
+  at: number,
+): Map<string, number> | undefined {
+  const shares = new Map<string, number>();
+  for (const pack of packs) {
+    const lists = listsIn(pack, words);
+    if (lists === undefined) return undefined;
+    for (const { word, list } of lists) {
+      eachOn(list, (job, share) => {
+        if (job === at) shares.set(word, share);
+      });
     }
   }
-  return true;
+  return shares;
 }

@@ -3,7 +3,7 @@ import type { Term } from '../jobs/fit/asks';
 import { wordShares } from '../jobs/fit/shares';
 import type { BoardJob, EmployerJobs } from './job';
 import { openTable, tableOf } from './table';
-import { addEarned, packOf, wordPacksOf } from './word-index';
+import { addEarned, packOf, sharesOfOne, wordPacksOf } from './word-index';
 
 const NORTHWIND = { board: 'ashby' as const, name: 'northwind', company: 'Northwind Freight' };
 const PLAIN: BoardJob = {
@@ -75,6 +75,13 @@ describe('the job board’s index of words', () => {
       const read = theirs.flatMap((place) => packs[place] ?? []);
       expect(earnedBy(some, read, jobs.length)).toEqual(wanted);
     }
+    for (const at of [0, 9, 348, 699]) {
+      const shares = [...wordShares(jobs[at]?.asks ?? { terms: [] })];
+      const some = new Set(['crew', ...known]);
+      const theirs = shares.filter(([word]) => some.has(word));
+      expect(sharesOfOne(packs, some, at)).toEqual(new Map(theirs));
+      expect(theirs.length > 0).toBe(at !== 9);
+    }
   });
 
   it('puts a word in a pack by its hash', () => {
@@ -123,6 +130,10 @@ describe('the job board’s index of words', () => {
     expect(read(Uint8Array.of(...pack, 1, 97, 0))).toEqual([false, 0]);
     expect(read(Uint8Array.of(...pack, 0))).toEqual([false, 0]);
     expect(read(Uint8Array.of(1, ...pack.subarray(1)))).toEqual([false, 0]);
+    // Nor is anything said of one job where any of the packs is like that.
+    const words = new Set(['chart', 'sonar']);
+    expect(sharesOfOne([pack], words, 0)?.size).toBe(2);
+    expect(sharesOfOne([pack, pack.subarray(1)], words, 0)).toBeUndefined();
     // A table with no jobs has packs with no words.
     expect(wordPacksOf([], 1)).toEqual([Uint8Array.of(2, 0)]);
     expect(read(Uint8Array.of(2, 0))).toEqual([true, 0]);

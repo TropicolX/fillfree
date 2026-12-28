@@ -18,6 +18,10 @@ export function countedTerms(terms: readonly Term[]): readonly Term[] {
   return terms.some(({ asked }) => asked) ? terms.filter(({ asked }) => asked) : terms;
 }
 
+/** What some words earn together. */
+export const earnedInAll = (shares: ReadonlyMap<string, number>): number =>
+  [...shares.values()].reduce((sum, share) => sum + share, 0);
+
 /** What each word a posting asks for earns, a word in several terms once for them all. */
 export function wordShares({ terms }: Pick<PostingAsks, 'terms'>): Map<string, number> {
   const shares = new Map<string, number>();

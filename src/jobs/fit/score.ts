@@ -79,9 +79,9 @@ export interface Scorer {
 export function scorer(from: FitAgainst): Scorer | undefined {
   const against = againstOf(from);
   if (against === undefined) return undefined;
-  const { phrases, titleShares, years: have = -1, hasDegree, speaks } = against;
+  const { words, titleShares, years: have = -1, hasDegree, speaks } = against;
   return {
-    words: new Set([...phrases].filter((phrase) => !phrase.includes(' '))),
+    words,
     score: ({ title, total, years, degree, languages }, earned) => {
       const spoken = languages.filter(speaks).length;
       return scoreOf({

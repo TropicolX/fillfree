@@ -29,6 +29,8 @@ export interface TheirTitle {
 export interface Against {
   /** Its words, as terms are compared, as every run of them that a term's key could be. */
   phrases: ReadonlySet<string>;
+  /** The same one at a time, as the index of words has them. */
+  words: ReadonlySet<string>;
   titles: readonly TheirTitle[];
   /** How much of a job's title each of those has, 0 to 1, by its main words. */
   titleShares: (words: readonly string[]) => number[];
@@ -89,8 +91,10 @@ export function againstOf({ profile, wants, now }: FitAgainst): Against | undefi
     .filter((level) => level !== undefined)
     .map((level) => DEGREES.indexOf(level));
   const languages = languagesOf(profile);
+  const phrases = phrasesIn(textsOf(profile));
   return {
-    phrases: phrasesIn(textsOf(profile)),
+    phrases,
+    words: new Set([...phrases].filter((phrase) => !phrase.includes(' '))),
     titles,
     titleShares: (asked) =>
       titleSets.map((words) => asked.filter((word) => words.has(word)).length / asked.length),
