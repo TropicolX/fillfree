@@ -89,12 +89,13 @@ const STATES: Readonly<Record<string, readonly (readonly [code: string, name: st
 };
 
 /** The countries each code could be in ("WA": the US and Australia), and each name's. */
-const BY_CODE = new Map<string, string[]>();
-const BY_NAME = new Map<string, string>();
+const BY_CODE = new Map<string, readonly State[]>();
+const BY_NAME = new Map<string, State>();
 for (const [country, states] of Object.entries(STATES)) {
   for (const [code, name] of states) {
-    BY_CODE.set(code, [...(BY_CODE.get(code) ?? []), country]);
-    BY_NAME.set(name.toLowerCase(), country);
+    const state = { country, code };
+    BY_CODE.set(code, [...(BY_CODE.get(code) ?? []), state]);
+    BY_NAME.set(name.toLowerCase(), state);
   }
 }
 
@@ -113,13 +114,24 @@ function callingCountries(phone: string): readonly string[] | undefined {
 const isCountryCode = (code: string) =>
   /^[A-Z]{2}$/.test(code) && new Intl.DisplayNames('en', { type: 'region' }).of(code) !== code;
 
+/** A state, province or territory, by its code: "WA" is one of the US and one of Australia. */
+export interface State {
+  country: string;
+  code: string;
+}
+
 /**
- * Whether words name a state, province or territory of the US, Canada or Australia, by its name
- * ("Georgia", "Western Australia") or its code in capitals ("PA", "N.S.W."), as a place writes it
- * after a town. Some names and codes are a country's too ("Georgia", "DE").
+ * The states, provinces and territories of the US, Canada and Australia that words name, by their
+ * name ("Georgia", "Western Australia") or their code in capitals ("PA", "N.S.W."), as a place writes
+ * one after a town. Some names and codes are a country's too ("Georgia", "DE").
  */
-export const namesState = (words: string): boolean =>
-  BY_NAME.has(words.trim().toLowerCase()) || BY_CODE.has(words.trim().replace(/\./g, ''));
+export function statesNamed(words: string): readonly State[] {
+  const named = BY_NAME.get(words.trim().toLowerCase());
+  return named === undefined ? (BY_CODE.get(words.trim().replace(/\./g, '')) ?? []) : [named];
+}
+
+/** Whether words name a state, province or territory. */
+export const namesState = (words: string): boolean => statesNamed(words).length > 0;
 
 /**
  * The country a state, province or territory is in, written as a resume writes it after a town:
@@ -133,12 +145,12 @@ export function countryOfState(state: string, phone = ''): string | undefined {
   const calling = callingCountries(phone);
   // A phone in another country makes it none, for a name as for a code.
   const agrees = (country: string) => calling === undefined || calling.includes(country);
-  const named = BY_NAME.get(written.toLowerCase());
+  const named = BY_NAME.get(written.toLowerCase())?.country;
   if (named !== undefined) {
     return countryCodeOf(written) === undefined && agrees(named) ? named : undefined;
   }
   const code = written.replace(/\./g, '');
-  const countries = (BY_CODE.get(code) ?? []).filter(agrees);
+  const countries = (BY_CODE.get(code) ?? []).map(({ country }) => country).filter(agrees);
   if (countries.length !== 1) return undefined;
   return calling === undefined && isCountryCode(code) ? undefined : countries[0];
 }
