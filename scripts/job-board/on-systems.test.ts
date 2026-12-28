@@ -90,7 +90,7 @@ describe('reading sites on job systems', () => {
             places: ['Ystad, Sweden'],
             countries: ['SE'],
             foundAt: NOW,
-            asks: { years: 5, terms: [{ key: 'kotlin' }] },
+            asks: { years: 5, words: '48 kotlin' },
           },
         ],
       },

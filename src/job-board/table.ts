@@ -3,7 +3,7 @@ import type { DegreeLevel } from '../engine/degrees';
 import { PER, type Pay } from '../jobs/facts';
 import { titleWords } from '../jobs/fit/asks';
 import type { Asked } from '../jobs/fit/score';
-import { earnedInAll, wordShares } from '../jobs/fit/shares';
+import { earnedInAll } from '../jobs/fit/shares';
 import {
   BoardEmployer,
   REGISTERS,
@@ -12,6 +12,7 @@ import {
   type Licences,
   type Region,
 } from './job';
+import { sharesOf } from './job-asks';
 
 /*
  * The job board's jobs as a table (DESIGN 7, "Every job there is"): a column for each thing said of a
@@ -88,7 +89,7 @@ const Columns = z.object({
   moves: Numbers,
   /** The years it asks for and one more, as some ask for none. */
   years: Numbers,
-  /** What the words it asks for earn in all (`wordShares`) and one more: 0 where it wasn't read. */
+  /** What the words it asks for earn in all (`sharesOf`) and one more: 0 where it wasn't read. */
   asked: Numbers,
 });
 
@@ -128,7 +129,7 @@ function listOf<T>() {
 }
 
 /** What the words a job asks for earn in all. */
-const askedIn = ({ asks }: BoardJob): number | undefined => asks && earnedInAll(wordShares(asks));
+const askedIn = ({ asks }: BoardJob): number | undefined => asks && earnedInAll(sharesOf(asks));
 
 /** Puts employers' jobs in a table. The same jobs in the same order make the same one. */
 export function tableOf(held: readonly EmployerJobs[]): TableFile {

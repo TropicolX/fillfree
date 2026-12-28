@@ -1,13 +1,14 @@
 import type { FitAgainst } from '../jobs/fit/against';
 import { type JobFit, tableFitter } from '../jobs/fit/fit';
 import { scorer } from '../jobs/fit/score';
-import { earnedInAll, wordShares } from '../jobs/fit/shares';
+import { earnedInAll } from '../jobs/fit/shares';
 import { listedKey } from '../jobs/job';
 import { companyKey, matchOf } from '../jobs/match';
 import { logger } from '../lib/logger';
 import type { AppDb } from '../storage/db';
 import { unzipped } from './hosted';
 import type { BoardJob, EmployerJobs, Region } from './job';
+import { sharesOf } from './job-asks';
 import { type JobList, type ListOf, listsOver } from './job-list';
 import { filesOf, packsHere, shelvesHere } from './kept-shelves';
 import { sourceOf } from './listed';
@@ -322,7 +323,7 @@ const jobsOf = (held: readonly EmployerJobs[]) => held.flatMap(({ jobs }) => job
 
 /** What each of some words that a job asks for earns of it. */
 const sharesIn = ({ asks }: Pick<BoardJob, 'asks'>, words: ReadonlySet<string>) =>
-  new Map([...wordShares(asks ?? { terms: [] })].filter(([word]) => words.has(word)));
+  new Map([...sharesOf(asks)].filter(([word]) => words.has(word)));
 
 /**
  * How many of the jobs there now weren't on the board before, nor are among the ones `kept`, by

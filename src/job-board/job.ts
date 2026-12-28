@@ -3,6 +3,7 @@ import { Employer } from '../feed/employer-board';
 import type { Facts } from '../jobs/facts';
 import type { PostingAsks } from '../jobs/fit/asks';
 import type { Support } from '../jobs/support';
+import type { JobAsks } from './job-asks';
 
 /*
  * A job on the job board (SPEC 4.3b): from employers' own boards and careers sites, from Himalayas
@@ -42,8 +43,11 @@ export interface BoardJob extends Facts, BoardFacts {
   foundAt?: number;
   /** Each place it's posted at, in its employer's words. */
   places: readonly string[];
-  /** What its posting asks, where it says anything that can be read. */
-  asks?: PostingAsks;
+  /**
+   * What its posting asks, where it says anything that can be read. One read before December 2026
+   * ended has its phrases too, until it's read again (`sharesOf`).
+   */
+  asks?: JobAsks | PostingAsks;
 }
 
 /** An employer as the board's files have it: on a board of its own, or one it shares. */
