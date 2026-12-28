@@ -15,6 +15,7 @@ const OTHERS: Readonly<Record<string, string>> = {
   'cabo verde': 'CV',
   'china, hong kong special administrative region': 'HK',
   'china, macao special administrative region': 'MO',
+  'china, republic of': 'TW',
   congo: 'CG',
   'congo, democratic republic of': 'CD',
   'east timor': 'TL',
@@ -30,9 +31,13 @@ const OTHERS: Readonly<Record<string, string>> = {
   'libyan arab jamahiriya': 'LY',
   macau: 'MO',
   macedonia: 'MK',
+  'palestine, state of': 'PS',
   'palestinian territory, occupied': 'PS',
   'russian federation': 'RU',
+  'sint maarten, dutch part': 'SX',
   'st. helena, ascension & tristan da cunha': 'SH',
+  'st. martin, french part': 'MF',
+  'state of palestine': 'PS',
   svalbard: 'SJ',
   swaziland: 'SZ',
   'syrian arab republic': 'SY',
@@ -45,6 +50,13 @@ const OTHERS: Readonly<Record<string, string>> = {
   'virgin islands, u.s.': 'VI',
   'virgin islands, us': 'VI',
 };
+/** What a country calls itself. Not "State of" alone, as Georgia and Mexico are states' names too. */
+const TITLE = String.raw`(?:[^ ,]+ )*republic|kingdom|plurinational state|federated states`;
+const TITLED = new RegExp(`^(${TITLE}) of (.+)$`);
+/** What can follow a name and not change whose it is: "Taiwan, Province of China" is Taiwan. */
+const SHORT = new RegExp(
+  `^([^,]+),(?: (?:${TITLE}) of| (?:province of )?(?:people's )?(?:republic of )?china)?$`,
+);
 /**
  * A country's name in the one of the ways lists have it that says it first: "Congo (the Democratic
  * Republic of the)" and "Democratic Republic of the Congo" are "congo, democratic republic of".
@@ -57,20 +69,16 @@ const oneWay = (name: string) =>
     .replace(/\bthe\b/g, '')
     .replace(/ {2,}/g, ' ')
     .replace(/^ | $/g, '')
-    .replace(/^((?:[^ ]+ )*?(?:republic|state|federated states)) of ([^,]+)$/, '$2, $1 of')
+    .replace(TITLED, '$2, $1 of')
     .replace(/^(?:saint|st) /, 'st. ')
     .replaceAll(' and ', ' & ');
 
-/** The longest name looked at, which is more than any country's. */
-const LONGEST = 100;
-
 /** A country's code from its name in such a list: "Bolivia (Plurinational State of)" is Bolivia. */
 export function countryNamed(name: string): string | undefined {
-  if (name.length > LONGEST) return undefined;
   const whole = oneWay(name);
   const known = (one: string) => OTHERS[one] ?? countryCodeOf(one);
-  // What's after a comma can be another country, or tell two apart: "China, Hong Kong SAR".
-  const [, short = ''] = /^([^,]+),(?: .* of| .* part| province of china)?$/.exec(whole) ?? [];
+  // Anything else after a comma can be the country itself: "China, Hong Kong", "Lebanon, US".
+  const [, short = ''] = SHORT.exec(whole) ?? [];
   return countryCodeOf(name) ?? known(whole) ?? known(short);
 }
 
