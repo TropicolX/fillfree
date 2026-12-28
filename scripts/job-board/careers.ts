@@ -30,7 +30,7 @@ const QUIET_FOR = 6 * DAY;
 /** And one whose jobs are other companies': it may have changed, but hardly ever does. */
 const OTHERS_FOR = 90 * DAY;
 
-/** How many jobs it takes to tell whose they are, on a site that's only been read in part. */
+/** How many jobs it takes to tell whose they are, where there are pages still to read. */
 const ENOUGH_TO_TELL = 10;
 
 /**
@@ -138,7 +138,8 @@ async function readOwn(
   }
   const came = await readSite(site, rules, last, ask, now);
   if ('why' in came) return came.why === NOBODY_NAMED ? others : came;
-  const canTell = !isInPart(came) || jobsOf(came).length >= ENOUGH_TO_TELL;
+  // A site of many lists has some left after every run, so only pages left unread put this off.
+  const canTell = came.more !== true || jobsOf(came).length >= ENOUGH_TO_TELL;
   if (canTell && areOthers(came)) return others;
   return { ...came, ...(isLookedAt && { whose: 'its own' }) };
 }

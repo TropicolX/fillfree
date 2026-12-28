@@ -269,6 +269,18 @@ describe('a site whose jobs are other companies’', () => {
     expect(nineOnly.kept[BUSY]).toMatchObject({ whose: 'its own' });
   });
 
+  it('is told by the jobs it has, though it lists more than a run can read', async () => {
+    const site = `https://${BUSY}`;
+    const lists = Array.from({ length: 17 }, (_, i) => `${site}/${String(i)}.xml`);
+    const job = `${site}/jobs/1-software-engineer`;
+    const web: Web = {
+      ...Object.fromEntries(lists.map((list) => [list, pages(job)])),
+      [`${site}/robots.txt`]: text(lists.map((list) => `Sitemap: ${list}`).join('\n')),
+      [job]: forClient({}),
+    };
+    expect((await read(web, [BUSY])).kept[BUSY]).toMatchObject({ whose: 'others', jobs: {} });
+  });
+
   it('is left for 90 days, and then looked at afresh', async () => {
     const agency = { ...WEB, [`https://${BUSY}/`]: text('<title>Tidewater Staffing</title>') };
     await read(agency, [BUSY]);
