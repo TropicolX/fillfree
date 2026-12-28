@@ -45,6 +45,9 @@ const FEW = 3;
 /** The share of a site's jobs that are under one name where it has more: the site is still its own. */
 const MOST = 0.8;
 
+/** Where a page says who's hiring by an address alone: "recruiting.kelpline.example" is no name. */
+const ADDRESS = /^<?https?:/;
+
 /** How many jobs are under some companies' names. */
 const inAll = (companies: Iterable<readonly [company: string, many: number]>): number =>
   [...companies].reduce((sum, [, many]) => sum + many, 0);
@@ -56,7 +59,9 @@ const inAll = (companies: Iterable<readonly [company: string, many: number]>): n
  * like that gives none.
  */
 function isOneEmployers({ jobs, companies }: Seen): boolean {
-  const agencies = inAll([...companies].filter(([company]) => isAgencyName(company)));
+  const agencies = inAll(
+    [...companies].filter(([name]) => !ADDRESS.test(name) && isAgencyName(name)),
+  );
   if (agencies > 0 && agencies >= inAll(companies) / 2) return false;
   const names = [...Map.groupBy(companies, ([company]) => goesBy(company)).values()].map(inAll);
   return names.length <= FEW || Math.max(...names) > jobs * MOST;
