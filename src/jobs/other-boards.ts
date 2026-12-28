@@ -2,7 +2,7 @@ import { countriesIn, countryCodeOf } from '../bank/standing';
 import { countryOfState } from '../bank/states';
 import { countryOfLetters } from '../engine/country-codes';
 import type { Profile } from '../profiles/profile';
-import { placesAsked } from './place-asked';
+import { type PlaceAsked, placesAsked } from './place-asked';
 import { POSTED, type JobSearch } from './search';
 
 /*
@@ -55,11 +55,18 @@ const DAY = 24 * 60 * 60;
 /** Words as an address takes them: spaces run together, and no quotes of their own. */
 const tidy = (words: string) => words.replace(/["“”]/g, ' ').replace(/\s+/g, ' ').trim();
 
+/** Whether a place is every country, with nothing beside it: "All countries". */
+const isAll = ({ every, countries, parts, words }: PlaceAsked) =>
+  every === true && countries.length + parts.length + words.length === 0;
+
+/** "All countries" beside a place, which says nothing more of it: "Everywhere in Germany". */
+const EVERY = /\b(?:(?:all|any|every) countr(?:y|ies)|everywhere)(?: in)?\b/gi;
+
 /** What's typed in "Where" as a board takes it. "All countries" is no place to a board. */
 function whereTyped({ where = '' }: JobSearch): string {
   const words = tidy(where);
   const places = placesAsked(words);
-  if (!places.some(({ every }) => every === true)) return words;
+  if (!places.some(isAll)) return tidy(words.replace(EVERY, ' '));
   return places.some(({ remote }) => remote) ? 'remote' : '';
 }
 

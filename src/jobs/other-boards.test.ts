@@ -131,6 +131,21 @@ describe('the search on other boards', () => {
     );
   });
 
+  it('takes the place said beside it', () => {
+    for (const [where, place] of [
+      ['Everywhere in Germany', 'Germany'],
+      ['Kiel, all countries', 'Kiel'],
+      ['Remote, everywhere in Germany', 'Germany, remote'],
+      // Either will do, and one of them is everywhere.
+      ['Germany or everywhere', ''],
+    ] as const) {
+      expect(otherBoards({ role: 'Harbour pilot', where }), where).toEqual(
+        otherBoards({ role: 'Harbour pilot', where: place }),
+      );
+    }
+    expect(takesWords({ where: 'Kiel, all countries' })).toBe(true);
+  });
+
   it('leaves out level, pay and where a job was found, which no board takes the same way', () => {
     const plain = otherBoards({ role: 'Harbour pilot' });
     const more = otherBoards({

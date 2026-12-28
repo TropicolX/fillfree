@@ -318,6 +318,13 @@ export const countriesAsked = ({ where = '', from }: JobSearch): string[] => [
 export const saysWhere = ({ where = '', from }: JobSearch): boolean =>
   from !== undefined || isSomewhere(placesAsked(where));
 
+/**
+ * Whether what a search that says where finds can be in any country: one of its places is a town, or
+ * everywhere, and it isn't only for what's open to someone in one country.
+ */
+export const isInAnyCountry = ({ where = '', from }: JobSearch): boolean =>
+  from === undefined && placesAsked(where).some((place) => countriesNamed([place]).length === 0);
+
 /** The same search in every country: one that says nothing of where, but for "Remote". */
 export const inEveryCountry = (search: JobSearch): JobSearch => ({
   ...search,

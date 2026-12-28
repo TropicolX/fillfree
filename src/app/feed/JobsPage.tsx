@@ -328,7 +328,10 @@ export function JobsPage({
         : tally && (tally.strong > 0 ? 'fit' : 'newest');
   const [own, setOwn] = useState<JobsOrder>();
   if (own === undefined && worked !== undefined) setOwn(worked);
-  const order: JobsOrder | undefined = chosen ?? own ?? worked;
+  // Where their countries have none there's no fit to go by, and never will be: those elsewhere come
+  // the newest first. That's no order to settle on, as theirs can still come.
+  const unsettled = now !== undefined && all.count === 0 ? 'newest' : undefined;
+  const order: JobsOrder | undefined = chosen ?? own ?? worked ?? unsettled;
   // Best fit first only where there's a profile to measure.
   const byFit = order === 'fit' && now?.fit !== undefined;
   // The rows keep a column for the fits while they come in, and go without once none has one.

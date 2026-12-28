@@ -2079,6 +2079,31 @@ describe('the countries their jobs are in, on the Jobs page', () => {
       await expect.poll(titles).toHaveLength(2);
     });
 
+    it('are listed with a profile in use too, where their own have none', async () => {
+      history.replaceState(null, '', '#/jobs');
+      await settings.set('boardPlaces', ['IS']);
+      await kept(2000, { DE: places.DE });
+      show();
+      await showThem().click();
+      await expect.poll(titles).toHaveLength(2);
+      await expect.element(page.getByRole('button', { name: /^Newest first/ })).toBeVisible();
+    });
+
+    it('are waited for beside a country that’s here', async () => {
+      const inLyon = job('5', { places: ['Lyon'], countries: ['FR'] });
+      await kept(2000, { ...places, FR: [inLyon] }, ['SE', 'DE']);
+      came = () => new Promise(() => undefined);
+      show();
+      await expect.poll(titles).toEqual(['Software Engineer 1']);
+      for (const said of ['Lyon or Germany', 'everywhere or Germany', 'remote or Germany']) {
+        await where().fill(said);
+        await expect.element(page.getByText('Getting the jobs in all countries…')).toBeVisible();
+        await where().fill('Germany');
+        await expect.poll(titles).toEqual(['Software Engineer 2', 'Software Engineer 3']);
+        await expect.element(page.getByText(/^Getting/)).not.toBeInTheDocument();
+      }
+    });
+
     it('are waited for only by a search that looks there, and shown as they come', async () => {
       await kept(2000, places, ['SE']);
       let arrive: ((came: boolean) => void) | undefined;

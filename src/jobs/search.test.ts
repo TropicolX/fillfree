@@ -10,6 +10,7 @@ import {
   MOVING,
   type Moving,
   movingAmong,
+  isInAnyCountry,
   isSet,
   levelOf,
   matches,
@@ -804,5 +805,18 @@ describe('a search in the page’s address', () => {
     expect(isSet({})).toBe(false);
     expect(isSet({ role: '', showsPay: false })).toBe(false);
     expect(isSet({ role: '   ', where: ' ' })).toBe(false);
+  });
+});
+
+describe('what a search that says where can find in any country', () => {
+  it('is a town’s, everywhere’s or a remote job’s, whatever’s beside it', () => {
+    const any = ['Kiel', 'Kiel or Germany', 'everywhere or Norway', 'Norway or remote', 'anywhere'];
+    expect(any.filter((where) => !isInAnyCountry({ where }))).toEqual([]);
+    const some = ['Kiel, Germany', 'Norway or Sweden', 'Asia', 'everywhere in Norway', ''];
+    expect(some.filter((where) => isInAnyCountry({ where }))).toEqual([]);
+  });
+
+  it('is nothing where it’s only for someone in one country', () => {
+    expect(isInAnyCountry({ where: 'Kiel', from: 'DE' })).toBe(false);
   });
 });

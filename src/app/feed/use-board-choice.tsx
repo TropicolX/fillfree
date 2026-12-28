@@ -4,7 +4,7 @@ import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
 import { EVERYWHERE } from '../../job-board/places';
 import { comingTo } from '../../job-board/shelves';
-import { countriesAsked, type JobSearch, saysWhere } from '../../jobs/search';
+import { countriesAsked, isInAnyCountry, type JobSearch, saysWhere } from '../../jobs/search';
 import { Button } from '../../ui/components/Button';
 import { placesWords } from './board-places';
 import styles from './board-choice.module.css';
@@ -32,8 +32,8 @@ interface BoardChoice {
 function comingFor(search: JobSearch, { coming, lacks }: ReadOf): readonly string[] {
   if (!saysWhere(search)) return coming;
   if (lacks?.length === 0) return [];
-  const asked = countriesAsked(search);
-  return asked.length === 0 ? [EVERYWHERE] : comingTo(lacks && new Set(lacks), asked);
+  const asked = isInAnyCountry(search) ? [EVERYWHERE] : countriesAsked(search);
+  return comingTo(lacks && new Set(lacks), asked);
 }
 
 /**

@@ -359,6 +359,8 @@ describe('a list of some of a table’s jobs', () => {
     const list = listsOver(TABLE)({ ...OF, kept: mine, away, same: places, there });
     const theirs = ALL.filter(isTheirs);
     const found = (search: JobSearch) => ALL.filter(finder(search, NOW, languagesOf));
+    const isNewThere = (job: ListedJob) => isNew(job) && isTheirs(job);
+    const rowThere = (job: ListedJob) => ({ ...rowOf(job), isNew: isNewThere(job) });
 
     it('has theirs, and says how many more a search finds in the others', () => {
       expect(away.length).toBeGreaterThan(0);
@@ -395,7 +397,7 @@ describe('a list of some of a table’s jobs', () => {
       for (const search of wide) {
         const said = JSON.stringify(search);
         const page = list.page(asked({ search, size: 500 }));
-        expect(page.rows, said).toEqual(found(search).map(rowOf));
+        expect(page.rows, said).toEqual(found(search).map(rowThere));
         expect(
           page.rows?.some(({ job }) => !isTheirs(job)),
           said,
@@ -403,9 +405,11 @@ describe('a list of some of a table’s jobs', () => {
         expect(page).toMatchObject({ found: found(search).length, elsewhere: 0 });
         const best = BEST_FIRST.filter((job) => found(search).includes(job));
         const byFit = list.page(asked({ search, size: 500, order: 'fit' }));
-        expect(byFit.rows, said).toEqual(best.map(rowOf));
-        expect(list.freshFor(search, NOW), said).toBe(found(search).filter(isNew).length);
+        expect(byFit.rows, said).toEqual(best.map(rowThere));
+        expect(list.freshFor(search, NOW), said).toBe(found(search).filter(isNewThere).length);
       }
+      // Some of the others came since they last looked, and none is new to them.
+      expect(found({ where: 'Germany' }).some((job) => isNew(job) && !isTheirs(job))).toBe(true);
       // The orders of the ones they look at stay as they are.
       expect(list.page(asked({ size: 500 })).rows).toEqual(theirs.map(rowOf));
     });

@@ -221,8 +221,9 @@ function jobList(
     const seenAt = board === STARTUP_JOBS ? look.startupJobs : look.files;
     return seenAt > 0 && foundAt > seenAt;
   };
-  /** 1 for each of them that came since they last looked. */
+  /** 1 for each of them that came since they last looked, which is only ever at their own places. */
   const isNew = Uint8Array.from({ length: size }, (_, at) => {
+    if (whereIs[at] === AWAY) return 0;
     const job = mine[at];
     if (job === undefined)
       return Number(cameTo(employerOf(at)?.board, times[read(jobs.found, at) - 1]));
