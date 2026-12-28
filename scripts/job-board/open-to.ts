@@ -9,28 +9,44 @@ import { partNamed } from '../../src/job-board/places';
 
 /** The names `countryCodeOf` doesn't have, official ones and older ones, as `oneWay` writes them. */
 const OTHERS: Readonly<Record<string, string>> = {
+  'bonaire, saint eustatius & saba': 'BQ',
   'bonaire, sint eustatius & saba': 'BQ',
   'brunei darussalam': 'BN',
   burma: 'MM',
   'cabo verde': 'CV',
+  'china, hong kong sar': 'HK',
   'china, hong kong special administrative region': 'HK',
+  'china, macao sar': 'MO',
   'china, macao special administrative region': 'MO',
   'china, republic of': 'TW',
+  'cocos, keeling islands': 'CC',
   congo: 'CG',
+  'congo, brazzaville': 'CG',
+  'congo, democratic republic': 'CD',
   'congo, democratic republic of': 'CD',
+  'congo, kinshasa': 'CD',
+  'dr congo': 'CD',
   'east timor': 'TL',
+  'faeroe islands': 'FO',
   'falkland islands, malvinas': 'FK',
+  'guinea bissau': 'GW',
   'heard island & mcdonald islands': 'HM',
   'holy see': 'VA',
   'holy see, vatican city state': 'VA',
+  'hong kong sar': 'HK',
+  hongkong: 'HK',
   "korea, democratic people's republic of": 'KP',
   'korea, north': 'KP',
   'korea, republic of': 'KR',
   'korea, south': 'KR',
+  'lao pdr': 'LA',
   "lao people's democratic republic": 'LA',
   'libyan arab jamahiriya': 'LY',
+  'macao sar': 'MO',
   macau: 'MO',
   macedonia: 'MK',
+  'macedonia, fyrom': 'MK',
+  'occupied palestinian territory': 'PS',
   'palestine, state of': 'PS',
   'palestinian territory, occupied': 'PS',
   'russian federation': 'RU',
@@ -39,16 +55,21 @@ const OTHERS: Readonly<Record<string, string>> = {
   'st. martin, french part': 'MF',
   'state of palestine': 'PS',
   svalbard: 'SJ',
+  'svalbard & jan mayen islands': 'SJ',
   swaziland: 'SZ',
   'syrian arab republic': 'SY',
+  'timor-leste, east timor': 'TL',
+  'u.s. virgin islands': 'VI',
   'united kingdom of great britain & northern ireland': 'GB',
   'united states virgin islands': 'VI',
+  'us virgin islands': 'VI',
   vatican: 'VA',
   'vatican city state': 'VA',
   'viet nam': 'VN',
   'virgin islands, british': 'VG',
   'virgin islands, u.s.': 'VI',
   'virgin islands, us': 'VI',
+  'wallis & futuna islands': 'WF',
 };
 /** What a country calls itself. Not "State of" alone, as Georgia and Mexico are states' names too. */
 const TITLE = String.raw`(?:[^ ,]+ )*republic|kingdom|plurinational state|federated states`;
@@ -65,8 +86,9 @@ const oneWay = (name: string) =>
   name
     .toLowerCase()
     .replaceAll('’', "'")
-    .replace(/ ?\(([^()]*)\)/, ', $1')
-    .replace(/\bthe\b/g, '')
+    .replace(/\bthe\b|\*$/g, '')
+    .replace(/ ?\(\)/, '')
+    .replace(/ ?[([]([^()[\]]*)[)\]]/, ', $1')
     .replace(/ {2,}/g, ' ')
     .replace(/^ | $/g, '')
     .replace(TITLED, '$2, $1 of')
