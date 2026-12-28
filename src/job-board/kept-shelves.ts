@@ -51,6 +51,8 @@ export interface Wanted {
   countries: readonly string[];
   /** Their profile's words, for the packs that say which jobs ask for them. */
   words: ReadonlySet<string>;
+  /** Whether they still want them: nothing more is asked for once they don't. */
+  isOn: () => Promise<boolean>;
 }
 
 /** The names of a part's packs that some words are in. */
@@ -128,11 +130,12 @@ export const hostedIndex = async (send: typeof fetch = fetch): Promise<ShelfInde
  * time, and lets go of the ones that aren't needed any more. A shelf is there to read once all of its
  * files are, so one that's cut off goes on from the files that came. One whose files can't be had
  * stays as it was, and is asked for again the next time. Gives whether every shelf's could be had.
+ * Where they're no longer wanted, it stops there, and says and lets go of nothing.
  */
 export async function refreshShelves(
   db: AppDb,
   hosted: ShelfIndex,
-  { countries, words }: Wanted,
+  { countries, words, isOn }: Wanted,
   send: typeof fetch = fetch,
 ): Promise<boolean> {
   const here = new Set(await db.shelves.toCollection().primaryKeys());
@@ -163,17 +166,21 @@ export async function refreshShelves(
   // first that comes, after the last with jobs in their countries, and once they've all been asked for.
   let hasSaid = false;
 
+  const off = new AbortController();
   let all = true;
   for (const [shelf, its] of order.map((name) => [name, hosted.shelves[name]] as const)) {
     if (its === undefined) continue;
     const missing = filesOf(its, words).filter((name) => !here.has(name));
     try {
       await forEachOf(missing, async (name) => {
+        if (!(await isOn())) off.abort();
+        if (off.signal.aborted) return;
         // Kept here, so the browser needn't keep another.
         const bytes = new Uint8Array(await (await ask(send, name, 'no-store')).arrayBuffer());
         await check(name, bytes, its);
         await db.shelves.put({ name, bytes });
       });
+      if (off.signal.aborted) return false;
       shelves[shelf] = its;
       if (missing.length > 0) hasMore = true;
     } catch (error) {

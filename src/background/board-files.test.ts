@@ -53,11 +53,14 @@ async function refreshed(
     words = [],
     without = [],
     isDown = false,
+    offAfter = Infinity,
   }: {
     theirs?: readonly string[];
     words?: readonly string[];
     without?: readonly string[];
     isDown?: boolean;
+    /** How many files are asked for before they turn the board off. */
+    offAfter?: number;
   } = {},
 ) {
   const table = gzipSync(JSON.stringify(tableOf(held)));
@@ -80,7 +83,8 @@ async function refreshed(
     return new Response(new Uint8Array(pack ?? table));
   };
   const all = await boardFiles({
-    ...{ db, places: () => Promise.resolve(chosen), theirs: () => Promise.resolve(theirs) },
+    ...{ db, theirs: () => Promise.resolve(theirs) },
+    places: () => Promise.resolve(asked.length < offAfter ? chosen : []),
     words: () => Promise.resolve(new Set(words)),
     send: ((input: string) =>
       Promise.resolve(answer(new URL(input).pathname.slice(1)))) as typeof fetch,
@@ -125,6 +129,15 @@ describe('the job board’s files', () => {
     expect([all, asked]).toEqual([true, []]);
     expect(await db.shelves.count()).toBe(0);
     expect(await db.board.toCollection().primaryKeys()).toEqual(['jobs by place']);
+  });
+
+  it('are asked for no more once the board is turned off, and go the next time', async () => {
+    const { all, order } = await refreshed(['US'], { offAfter: 2 });
+    expect([all, order]).toEqual([false, ['US', 'several']]);
+    expect((await shelvesHere(db))?.coming).toEqual(['DE', 'FR', 'SE', 'others']);
+    expect(logged).toEqual([]);
+    expect((await refreshed([])).asked).toEqual([]);
+    expect(await db.shelves.count()).toBe(0);
   });
 
   it('stay where the host can’t be reached', async () => {

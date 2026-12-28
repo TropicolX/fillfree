@@ -45,5 +45,7 @@ export const boardFiles =
       : chosen.filter((place) => place !== NOWHERE_SAID);
     const out = new Set(leftOutOf(chosen));
     const countries = first.filter((country) => !out.has(country));
-    return refreshShelves(db, hosted, { countries, words: await words() }, send);
+    // Looked at again before each file, as they can turn it off while the rest are to come.
+    const isOn = async () => (await places()).length > 0;
+    return refreshShelves(db, hosted, { countries, words: await words(), isOn }, send);
   };

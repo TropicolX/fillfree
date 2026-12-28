@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { resolve } from 'node:path';
 import { promisify } from 'node:util';
 import type { BrowserContext, Page, Worker } from '@playwright/test';
+import { hostBoard, madeUp } from './board-files';
 import { expect, firstRunTab, test } from './fixtures';
 import { storedSetting } from './onboarding-steps';
 import { countsToday, readStore } from './storage';
@@ -98,8 +99,12 @@ async function daysLater(serviceWorker: Worker, days: number): Promise<void> {
     .toBe(true);
 }
 
-/** Onboarding's own tab, on a fresh install, taken to the dashboard by "Skip setup". */
+/**
+ * Onboarding's own tab, on a fresh install, taken to the dashboard by "Skip setup". That's the Jobs
+ * page, which asks for the job board: there, or its failing would be counted too.
+ */
 async function skipSetup(context: BrowserContext, extensionId: string): Promise<Page> {
+  await hostBoard(context, { SE: madeUp(1, 'Ystad, Sweden', { countries: ['SE'] }) });
   const tab = await firstRunTab(context);
   if (tab === undefined) throw new Error('Onboarding never opened.');
   await tab.getByRole('button', { name: 'start applying', exact: true }).click();
@@ -112,10 +117,9 @@ async function skipSetup(context: BrowserContext, extensionId: string): Promise<
 /** Back into setup at the AI step, from the dashboard's "Finish setting up". */
 async function backToSetup(tab: Page, extensionId: string): Promise<void> {
   await tab.goto(`chrome-extension://${extensionId}/dashboard.html`);
-  await tab
-    .getByRole('region', { name: 'Finish setting up' })
-    .getByRole('link', { name: 'Your AI', exact: true })
-    .click();
+  const setup = tab.getByRole('region', { name: 'Finish setting up' });
+  await setup.getByRole('button', { name: 'Show the rest' }).click();
+  await setup.getByRole('link', { name: 'Your AI', exact: true }).click();
   await expect(tab).toHaveURL(/#\/ai$/);
 }
 
