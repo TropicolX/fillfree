@@ -95,7 +95,7 @@ describe('the job board’s index of words', () => {
       PLAIN,
     ];
     const pack = [
-      2,
+      ...[2, 2],
       // "ax" in 9 bytes: 12 in one job, 128 on from the first, and 24 in two, 127 apart.
       ...[2, 97, 120, 8, 12, 1, 128, 1, 24, 2, 0, 127],
       // "tea" in 8: 24 in one, and 192 in another.
@@ -108,18 +108,23 @@ describe('the job board’s index of words', () => {
   });
 
   it('adds nothing from a pack that’s cut short, or of another layout', () => {
-    const [pack = new Uint8Array()] = wordPacksOf(held(asking(term('sonar', 900))), 1);
+    const terms = [term('chart', 2), term('sonar', 900), term('tide', 1)];
+    const [pack = new Uint8Array()] = wordPacksOf(held(asking(...terms)), 1);
     const read = (bytes: Uint8Array) => {
       const earned = new Uint32Array(1);
-      return [addEarned(bytes, new Set(['sonar']), earned), ...earned];
+      return [addEarned(bytes, new Set(['chart', 'sonar']), earned), ...earned];
     };
-    expect(read(pack)).toEqual([true, 21_600]);
-    for (let length = 2; length < pack.length; length += 1) {
+    expect(read(pack)).toEqual([true, 21_648]);
+    // Between two of its words too, where what's left reads well.
+    for (let length = 0; length < pack.length; length += 1) {
       expect(read(pack.subarray(0, length)), String(length)).toEqual([false, 0]);
     }
+    // With a word more than it says, or with bytes that aren't one.
+    expect(read(Uint8Array.of(...pack, 1, 97, 0))).toEqual([false, 0]);
+    expect(read(Uint8Array.of(...pack, 0))).toEqual([false, 0]);
     expect(read(Uint8Array.of(1, ...pack.subarray(1)))).toEqual([false, 0]);
-    expect(read(new Uint8Array())).toEqual([false, 0]);
     // A table with no jobs has packs with no words.
-    expect(read(Uint8Array.of(2))).toEqual([true, 0]);
+    expect(wordPacksOf([], 1)).toEqual([Uint8Array.of(2, 0)]);
+    expect(read(Uint8Array.of(2, 0))).toEqual([true, 0]);
   });
 });

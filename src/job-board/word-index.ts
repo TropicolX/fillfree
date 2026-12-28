@@ -8,7 +8,7 @@ import { TABLE } from './table';
  * in packs, each word in the one its hash says, common or not, so a pack that's fetched never says
  * which word of someone's profile it's for.
  *
- * A pack is the table's layout number and then its words. A word is the length of its letters in
+ * A pack is the table's layout number, how many words it has, and then those. A word is the length of its letters in
  * UTF-8, those, the length of its list, and that. As a word earns only a few different shares, its
  * list goes by them: a share, how many jobs it's earned in, and for each how far on it is from the
  * one before. Every number is seven bits a byte, the lowest first, with the top bit set where more
@@ -83,16 +83,20 @@ export function wordPacksOf(held: Iterable<EmployerJobs>, packs: number): Uint8A
       at += 1;
     }
   }
-  const written = Array.from({ length: packs }, () => writer());
-  for (const pack of written) pack.addNumber(TABLE);
-  const letters = new TextEncoder();
+  const inPacks = Array.from({ length: packs }, (): string[] => []);
   // In one order, so the same jobs make the same packs.
-  for (const [word, shares] of [...words].sort(([a], [b]) => (a < b ? -1 : 1))) {
-    const pack = written[packOf(word, packs)];
-    pack?.addSized(letters.encode(word));
-    pack?.addSized(listOf(shares));
-  }
-  return written.map((pack) => pack.written());
+  for (const word of [...words.keys()].sort()) inPacks[packOf(word, packs)]?.push(word);
+  const letters = new TextEncoder();
+  return inPacks.map((its) => {
+    const pack = writer();
+    pack.addNumber(TABLE);
+    pack.addNumber(its.length);
+    for (const word of its) {
+      pack.addSized(letters.encode(word));
+      pack.addSized(listOf(words.get(word) ?? new Map()));
+    }
+    return pack.written();
+  });
 }
 
 /**
@@ -116,7 +120,8 @@ export function addEarned(
   if (pack[0] !== TABLE) return false;
   const letters = new TextDecoder();
   const lists: { from: number; to: number }[] = [];
-  while (at < pack.length) {
+  let left = readNumber();
+  for (; at < pack.length; left -= 1) {
     const length = readNumber();
     const word = letters.decode(pack.subarray(at, at + length));
     at += length;
@@ -124,7 +129,7 @@ export function addEarned(
     if (words.has(word)) lists.push({ from: at, to: at + size });
     at += size;
   }
-  if (at > pack.length) return false;
+  if (left !== 0 || at !== pack.length) return false;
   for (const { from, to } of lists) {
     at = from;
     while (at < to) {
