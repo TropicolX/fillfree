@@ -94,7 +94,7 @@ jobs:
       - run: pnpm jobs:sites jobs
         continue-on-error: true
         timeout-minutes: 30
-      # Employers' own sites are asked for an hour, and those on job systems for two, beside the
+      # Employers' own sites, and those on job systems, are asked for two hours each, beside the
       # boards, as they're other hosts. Where either fails, the jobs they had are still in the files
       # for a few days.
       - name: Read the boards, and employers' own sites

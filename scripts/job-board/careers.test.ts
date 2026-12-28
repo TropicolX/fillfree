@@ -93,7 +93,7 @@ describe('the careers sites of a folder', () => {
     expect(Object.keys(kept).toSorted()).toEqual([QUIET, BUSY]);
     expect(kept[BUSY]?.jobs).toHaveProperty(['jobs/1-software-engineer', 'job', 'foundAt'], NOW);
     expect(said).toBe(
-      '1 software jobs on 1 careers sites of 2, 2 of the 2 due read\n  0 with other companies’ jobs',
+      '1 jobs on 1 careers sites of 2, 2 of the 2 due read\n  0 with other companies’ jobs',
     );
   });
 
@@ -116,7 +116,7 @@ describe('the careers sites of a folder', () => {
     expect(said).toContain(`\n  it leads to another site: 2, such as ${QUIET}, old.example`);
   });
 
-  it('are left for ten hours with software jobs, and for six days with none', async () => {
+  it('are left for ten hours with jobs, and for six days with none', async () => {
     const at = async (now: number) => (await read(WEB, [QUIET, BUSY], now)).hosts;
     expect(await at(NOW)).toEqual([QUIET, BUSY]);
     expect(await at(NOW + 9 * HOUR)).toEqual([]);
@@ -174,7 +174,7 @@ describe('the careers sites of a folder', () => {
       }),
     );
     const { asked, said } = await read(web, hosts);
-    expect(said).toContain('3 software jobs');
+    expect(said).toContain('3 jobs');
     const slow = asked.filter(({ address }) => !address.endsWith('robots.txt'));
     expect(slow.map(({ address }) => new URL(address).host)).toEqual(
       hosts.flatMap((host) => [host, host, host]),
@@ -213,7 +213,7 @@ describe('a site whose jobs are other companies’', () => {
     }));
     expect(addresses).toEqual([`https://${BUSY}/robots.txt`, `https://${BUSY}/`]);
     expect(kept[BUSY]).toMatchObject({ whose: 'others', triedAt: NOW });
-    expect(said).toContain('0 software jobs on 0 careers sites of 1, 1 of the 1 due read');
+    expect(said).toContain('0 jobs on 0 careers sites of 1, 1 of the 1 due read');
     expect(said).toContain('\n  1 with other companies’ jobs');
   });
 
@@ -336,7 +336,7 @@ describe('a careers site that can’t be read', () => {
     expect(jobsOn(kept[BUSY])).toBe(1);
     expect(said).toBe(
       [
-        '1 software jobs on 1 careers sites of 1, 0 of the 1 due read',
+        '1 jobs on 1 careers sites of 1, 0 of the 1 due read',
         '  0 with other companies’ jobs',
         `  HTTP 403: 1, such as ${BUSY}`,
       ].join('\n'),
