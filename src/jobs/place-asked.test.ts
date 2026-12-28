@@ -81,6 +81,27 @@ describe('what “Where” asks for', () => {
     ]);
   });
 
+  it('reads a state in capitals as one, and “in” before a place as no word of it', () => {
+    const word = (each: string) => [[], [each]];
+    expect(readAll('OR or WA')).toEqual([word('or'), word('wa')]);
+    expect(readAll('WA or OR')).toEqual([word('wa'), word('or')]);
+    expect(readAll('WA or OR or CA')).toEqual([word('wa'), word('or'), word('ca')]);
+    expect(readAll('WA & OR and CA')).toEqual([word('wa'), word('or'), word('ca')]);
+    expect(readAll('WA and OR & CA')).toEqual([word('wa'), word('or'), word('ca')]);
+    expect(readAll('OR & WA')).toEqual([word('or'), word('wa')]);
+    expect(readAll('KIEL AND/OR BEND')).toEqual([word('kiel'), word('bend')]);
+    expect(readAll('IN or OH')).toEqual([word('in'), word('oh')]);
+    expect(readAll('OH or IN')).toEqual([word('oh'), word('in')]);
+    expect(readAll('Gary, IN or Bend')).toEqual([[[], ['gary', 'in']], word('bend')]);
+    expect(readAll('gary in or bend')).toEqual([[[], ['gary', 'in']], word('bend')]);
+    expect(read('Gary, IN 46402')).toEqual([[], ['gary', 'in', '46402']]);
+    expect(readAll('Kiel or in Norway')).toEqual([word('kiel'), [['NO'], []]]);
+    expect(readAll('In Kiel or remote in Bend')).toEqual([
+      [[], ['kiel'], 'remote'],
+      [[], ['bend'], 'remote'],
+    ]);
+  });
+
   it('reads an “or” with nothing after it, or Oregon’s, as a word of the place', () => {
     expect(read('Germany or')).toEqual([['DE'], ['or']]);
     expect(read('or')).toEqual([[], ['or']]);

@@ -52,8 +52,15 @@ const PART_OF_ONE = /^(?:england|northern ireland|scotland|wales)$/i;
 /** "New" just before, or with a compass word between: "New Mexico" and "New South Wales". */
 const AFTER_NEW = /(?:^| )new(?: (?:north|south|east|west))?$/i;
 
-/** "OR" in capitals beside a comma, which is Oregon: "Portland, OR". */
-const OREGON = /(?<=,\s*)OR\b|\bOR(?=\s*,)/g;
+/** A word that joins two places. */
+const JOINS = /^(?:or|and|&)$/i;
+
+/**
+ * "OR" and "IN" in capitals where they're states: beside a comma ("Portland, OR"), or an "OR" with
+ * a small "or" on both sides or before all ("OR or WA").
+ */
+const STATE =
+  /(?<=,\s*)(?:OR|IN)\b|\bOR(?=\s*,)|(?<=^\s*|\b(?:or|and)\s+|&\s*)OR(?=\s+(?:or\b|and\b|&))/g;
 
 /** A place as it's typed, and whether it's on one side of an "or". */
 interface TypedPlace extends Pick<PlaceAsked, 'countries' | 'parts' | 'words'> {
@@ -67,7 +74,7 @@ interface TypedPlace extends Pick<PlaceAsked, 'countries' | 'parts' | 'words'> {
 function typedPlaces(where: string): TypedPlace[] {
   // With a full stop, it's a word of the place and joins nothing.
   const typed = where
-    .replace(OREGON, 'or.')
+    .replace(STATE, (state) => `${state}.`)
     .split(/[\s,;/()]+/)
     .filter(Boolean);
   const places: TypedPlace[] = [];
@@ -88,8 +95,8 @@ function typedPlaces(where: string): TypedPlace[] {
   };
   for (let at = 0; at < typed.length;) {
     const word = typed[at] ?? '';
-    const isLast = at === typed.length - 1;
-    if (!isLast && /^(?:or|and|&)$/i.test(word)) {
+    const next = typed[at + 1];
+    if (next !== undefined && JOINS.test(word)) {
       end(/^or$/i.test(word));
       at++;
       continue;
@@ -97,8 +104,9 @@ function typedPlaces(where: string): TypedPlace[] {
     const named = AFTER_NEW.test(left.join(' ')) ? undefined : namedAt(typed, at);
     countries.push(...(named?.countries ?? []));
     parts.push(...(named?.parts ?? []));
-    // "Remote in Europe": the word before a place is no part of it.
-    if (named === undefined && (isLast || !/^in$/i.test(word))) left.push(word);
+    // "Remote in Europe": the word before a place is no part of it, but Indiana is in "IN or OH".
+    const isBeforeOne = next !== undefined && !JOINS.test(next);
+    if (named === undefined && !(isBeforeOne && /^in$/i.test(word))) left.push(word);
     at += named?.long ?? 1;
   }
   end(false);
