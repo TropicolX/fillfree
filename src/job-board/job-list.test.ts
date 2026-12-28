@@ -333,6 +333,35 @@ describe('the list over the board’s table', () => {
     expect(none({ kept: LISTED, same: new Set(), look: LOOK }).all().hasKept).toBe(false);
   });
 
+  it('finds the jobs at a company named after “at” alone, and those with the words where none is', () => {
+    const rowsFor = (role: string, search: JobSearch = {}) =>
+      list.page(asked({ search: { ...search, role }, size: 500 })).rows;
+    const at = (name: string) => ALL.filter(({ company }) => company.trim().toLowerCase() === name);
+    const northwind = at('northwind freight');
+    expect(rowsFor('at Northwind Freight')).toEqual(northwind.map(rowOf));
+    expect(rowsFor('Purser at NORTHWIND FREIGHT, Inc')).toEqual(
+      northwind.filter(({ title }) => title.includes('Purser')).map(rowOf),
+    );
+    expect(rowsFor('at northwind freight', { foundOn: 'Ashby' })).toEqual(
+      northwind.filter(({ source }) => source === 'ashby').map(rowOf),
+    );
+    // One only they keep a job of.
+    expect(rowsFor('at Kelpline')).toEqual(at('kelpline').map(rowOf));
+    expect(at('kelpline')).not.toEqual([]);
+    expect(list.freshFor({ role: 'at Northwind Freight' }, NOW)).toBe(
+      northwind.filter(isNew).length,
+    );
+    // Nobody's called Northwind, and there's no word that starts with "at".
+    expect(rowsFor('at Northwind')).toEqual([]);
+    const sea = [kept(1, { title: 'Cook at Sea' }), kept(2, { title: 'Sea Cook' })];
+    const some = listsOver(TABLE)({ ...OF, kept: sea });
+    const found = some.page(asked({ search: { role: 'cook at sea' } })).rows;
+    expect(found?.map(({ job }) => job)).toEqual([sea[0]]);
+    // One only the board has jobs of.
+    const { found: count } = some.page(asked({ search: { role: 'at Harbour Ferries' } }));
+    expect(count).toBe(HOW_MANY - [...BESIDE.same].filter((at) => at >= 60 && at < 120).length);
+  });
+
   it('finds the other jobs at a company, by its name in any case, the newest first', () => {
     const northwind = ALL.filter(({ company }) => /^northwind freight ?$/i.test(company));
     expect(new Set(northwind.map(({ company }) => company)).size).toBe(3);
@@ -343,6 +372,7 @@ describe('the list over the board’s table', () => {
       expect(found).toEqual({ jobs: others.slice(0, 4), count: others.length });
     }
     expect(list.atCompanyOf({ id: 'gone', company: 'Kelpline' }, 9).count).toBe(4);
+    expect(list.atCompanyOf({ id: 'gone', company: 'Kelpline Ltd.' }, 9).count).toBe(4);
     expect(list.atCompanyOf({ id: 'gone', company: ' ' }, 9)).toEqual({ jobs: [], count: 0 });
   });
 });

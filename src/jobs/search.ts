@@ -5,6 +5,7 @@ import { Workplace, type Pay } from './facts';
 import type { ListedJob, Said } from '../job-board/listed';
 import { languageNamed, LANGUAGES } from './fit/words';
 import type { Job } from './job';
+import { companyKey } from './match';
 import {
   ALL_COUNTRIES,
   countriesNamed,
@@ -84,6 +85,25 @@ export interface JobSearch {
   foundOn?: string;
   posted?: Posted;
 }
+
+/** A search as it's looked for: for the jobs at one company alone, where its words name one. */
+export interface AskedSearch extends JobSearch {
+  /** The company, as two of its jobs are matched on (`companyKey`). */
+  company?: string;
+}
+
+/**
+ * Each way a role's words may name a company after "at": what's asked for there, and its name.
+ * "Designer at Northwind" may be Northwind's jobs for a designer. Whether there's a company of the
+ * name is for whoever has the jobs to say: an engineer at sea is at none.
+ */
+export const namedAfterAt = (role = ''): Required<Pick<AskedSearch, 'role' | 'company'>>[] =>
+  [...role.matchAll(/(?<!\S)at\s/giu)]
+    .map(({ index, 0: at }) => ({
+      role: role.slice(0, index).trim(),
+      company: companyKey(role.slice(index + at.length)),
+    }))
+    .filter(({ company }) => company !== '');
 
 /** The words of a title or a place, as words are compared: no case, no accents. */
 const wordsOf = (text: string): string[] => plain(text).split(' ').filter(Boolean);
@@ -247,19 +267,23 @@ export const roleWords = ({ role = '' }: JobSearch): string[] => wordsOf(role);
 type Check = (job: ListedJob) => boolean;
 /** What a search asks of a job, each by what it reads of one: only those it asks for. */
 export type Checks = Partial<
-  Record<'role' | 'place' | 'level' | 'moving' | 'languages' | 'pay' | 'foundOn' | 'posted', Check>
+  Record<
+    'role' | 'company' | 'place' | 'level' | 'moving' | 'languages' | 'pay' | 'foundOn' | 'posted',
+    Check
+  >
 >;
 
 /** What a search asks, its words read once, as of a moment for "Posted". */
 export function checksOf(
-  search: JobSearch,
+  search: AskedSearch,
   now: number,
   languagesOf: LanguagesOf = ONLY_THE_BOARD,
 ): Checks {
   const checks: Checks = {};
-  const { work, from, levels, moving, languages, pay, foundOn, posted } = search;
+  const { company, work, from, levels, moving, languages, pay, foundOn, posted } = search;
   const role = roleWords(search);
   if (role.length > 0) checks.role = (job) => starts(role, readOf(job).role);
+  if (company !== undefined) checks.company = (job) => companyKey(job.company) === company;
 
   const places = placesAsked(search.where ?? '');
   if (places.length > 0 || work !== undefined || from !== undefined) {
@@ -290,9 +314,19 @@ export function checksOf(
 }
 
 /** What a search finds, as of a moment for "Posted". */
-export function finder(search: JobSearch, now: number, languagesOf?: LanguagesOf): Check {
+export function finder(search: AskedSearch, now: number, languagesOf?: LanguagesOf): Check {
   const checks = Object.values(checksOf(search, now, languagesOf));
   return (job) => checks.every((isRight) => isRight(job));
+}
+
+/**
+ * What a search may find, for whoever has one job and not the others: by its words, or at a company
+ * they name after "at", as if there's one.
+ */
+export function mayFind(search: JobSearch, now: number, languagesOf?: LanguagesOf): Check {
+  const ways = [search, ...namedAfterAt(search.role).map((named) => ({ ...search, ...named }))];
+  const checks = ways.map((way) => finder(way, now, languagesOf));
+  return (job) => checks.some((isRight) => isRight(job));
 }
 
 /** Whether a job is one the search finds, as of a moment for "Posted". */

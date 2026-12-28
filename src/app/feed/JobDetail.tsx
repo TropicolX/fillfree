@@ -333,11 +333,10 @@ export function JobDetail({
                 </li>
               ))}
             </ul>
-            {/* The rest by the list's own search, so no count: it finds the name's words in
-                titles and other companies' names too. */}
+            {/* The rest by the list's own search, at the company alone. */}
             {atCompany.count > atCompany.jobs.length && (
-              <a className={styles['listing']} href={jobsAddress({ role: job.company })}>
-                <span data-words>Search for {job.company}</span>
+              <a className={styles['listing']} href={jobsAddress({ role: `at ${job.company}` })}>
+                <span data-words>See all their jobs</span>
               </a>
             )}
           </section>
