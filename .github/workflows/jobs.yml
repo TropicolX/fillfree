@@ -1,11 +1,11 @@
 # The job board's collector (`scripts/job-board/`): finds employers in new crawls of the web, reads
-# their boards and careers sites for the software jobs they have, and writes the files the extension
-# will download. It runs about every four hours, and by hand on any branch (Actions > Jobs > Run
-# workflow, or `gh workflow run jobs.yml --ref <branch>`). Fetch what a run found with `gh run
-# download <run> --name jobs`. A run starts from what the last one on main left, so it asks no
-# employer that's known to be gone, keeps the jobs of a board that can't be read today, and writes
-# only what has changed. A run on main puts its files up at jobs.fillfree.app, once the repository has
-# a token for it.
+# their boards for the jobs they have, and their careers sites for the software ones, and writes the
+# files the extension will download. It runs about every four hours, and by hand on any branch
+# (Actions > Jobs > Run workflow, or `gh workflow run jobs.yml --ref <branch>`). Fetch what a run
+# found with `gh run download <run> --name jobs`. A run starts from what the last one on main left, so
+# it asks no employer that's known to be gone, keeps the jobs of a board that can't be read today, and
+# writes only what has changed. A run on main puts its files up at jobs.fillfree.app, once the
+# repository has a token for it.
 name: Jobs
 
 on:
@@ -65,6 +65,10 @@ jobs:
     timeout-minutes: 350
     outputs:
       has-token: ${{ steps.token.outputs.there }}
+    env:
+      # Hundreds of thousands of jobs, as they were and as they are now, are several gigabytes: more
+      # than Node takes by itself, and less than this machine has.
+      NODE_OPTIONS: --max-old-space-size=12288
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
       - uses: ./.github/actions/setup

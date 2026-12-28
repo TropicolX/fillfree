@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { himalayasPage, himalayasPosting } from '../../src/boards/himalayas';
 import { BoardEmployer, type BoardJob, type EmployerJobs } from '../../src/job-board/job';
-import { isSoftware } from '../../src/job-board/software';
 import { payOf, secondsOf } from '../../src/jobs/facts';
 import type { Ask } from './ask';
 import { KEPT_FOR, workedOut } from './collect';
@@ -78,10 +77,10 @@ function namesIn(link: string): { name: string; job: string } | undefined {
   return himalayasPage(name, job) === link ? { name, job } : undefined;
 }
 
-/** A software job in the feed as it's kept, with the name it's kept by: none for any other. */
+/** A job in the feed as it's kept, with the name it's kept by: none for one that can't be shown. */
 function keptFrom(one: InFeed, now: number): [string, Kept] | undefined {
   const names = namesIn(one.applicationLink);
-  if (names === undefined || !isSoftware(one.title)) return undefined;
+  if (names === undefined) return undefined;
   const { name, job } = names;
   // One the extension wouldn't know for an employer would cost it the whole of the file it's in.
   const employer = { board: 'himalayas', name, company: namedInList({ name: one.companyName }) };
@@ -117,7 +116,7 @@ const readFeed = (folder: string): Feed & { jobs?: Record<string, Kept> } =>
     ? (JSON.parse(readFileSync(at(folder), 'utf8')) as Feed)
     : { readAt: 0, front: [] };
 /**
- * Its software jobs kept there, by the two names in each one's address: "northwind/backend-engineer".
+ * Its jobs kept there, by the two names in each one's address: "northwind/backend-engineer".
  * An earlier version kept them with the rest.
  */
 const jobsAt = (folder: string) => join(folder, 'himalayas-jobs');
@@ -141,7 +140,7 @@ export async function readHimalayas(
   let pages = 0;
   let unread: string | undefined;
 
-  /** Reads a page and keeps its software jobs: gives the names of all it has, and the next's place. */
+  /** Reads a page and keeps its jobs: gives the names of all it has, and the next's place. */
   const read = async (from?: string) => {
     const place = from === undefined ? '' : `&cursor=${encodeURIComponent(from)}`;
     const answer = await ask(`${FEED}${place}`);
@@ -198,7 +197,7 @@ export async function readHimalayas(
     walk: walked || unread === 'HTTP 400' ? undefined : walk,
   } satisfies Feed);
   return [
-    `${String(open.length)} software jobs on Himalayas, ${String(jobs.size - open.length)} closed, ` +
+    `${String(open.length)} jobs on Himalayas, ${String(jobs.size - open.length)} closed, ` +
       `${String(pages)} pages read`,
     ...(walked ? [isWhole ? '  All of it has been read again' : '  It ended early'] : []),
     ...(unread === undefined ? [] : [`  It stopped short: ${unread}`]),

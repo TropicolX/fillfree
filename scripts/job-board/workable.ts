@@ -7,7 +7,6 @@ import type { Listed } from '../../src/boards/listed';
 import { postingAt } from '../../src/boards/posting';
 import { Employer } from '../../src/feed/employer-board';
 import type { BoardJob } from '../../src/job-board/job';
-import { isSoftware } from '../../src/job-board/software';
 import { factsOf, momentOf } from '../../src/jobs/facts';
 import { ASKED_BY, type Ask } from './ask';
 import { keyOf, workedOut, type Held } from './collect';
@@ -20,13 +19,18 @@ import { namedInList } from './company';
  * jobs out of it, so the boards of those that aren't in it are still asked.
  */
 const FEED = 'https://www.workable.com/boards/workable.xml';
+/**
+ * The most employers a run asks the names of. The host that says answers a few hundred requests in a
+ * run, and the boards that aren't in the feed are on it too.
+ */
+const MOST_ASKED = 120;
 /** How long it has to come whole, in milliseconds: it's more than a hundred megabytes. */
 const LONGEST = 10 * 60 * 1000;
 
 /** The feed's text, a piece at a time. */
 export type Feed = () => Promise<AsyncIterable<string>>;
 
-/** An employer in the feed, by its own name, and its software jobs. */
+/** An employer in the feed, by its own name, and its jobs. */
 interface InFeed {
   company: string;
   jobs: BoardJob[];
@@ -106,19 +110,16 @@ const alsoAt = (one: BoardJob, other: BoardJob): BoardJob => ({
 });
 
 /**
- * Reads the feed for its software jobs, by employer: a job in several places is in it for each. Each
- * is worked out as it comes, as all their postings together would fill the memory (`collect`).
+ * Reads the feed's jobs, by employer: a job in several places is in it for each. Each is worked out
+ * as it comes, as all their postings together would fill the memory (`collect`).
  */
 async function employersIn(feed: AsyncIterable<string>): Promise<InFeed[]> {
   const employers = new Map<string, { company: string; jobs: Map<string, BoardJob> }>();
-  let read = 0;
   for await (const part of partsOf(feed)) {
     const title = said(part, 'title');
     const job = said(part, 'referencenumber');
     const company = namedInList({ name: said(part, 'company') });
     if (title === '' || job === '' || company === undefined) continue;
-    read += 1;
-    if (!isSoftware(title)) continue;
     const code = said(part, 'country');
     const country = /^[A-Z]{2}$/.test(code) ? [code] : [];
     const names = country.map((one) => COUNTRIES.of(one) ?? one);
@@ -149,7 +150,7 @@ async function employersIn(feed: AsyncIterable<string>): Promise<InFeed[]> {
     const found = structuredClone(workedOut(listed, company));
     employer.jobs.set(job, before === undefined ? found : alsoAt(before, found));
   }
-  if (read === 0) throw new Error('it had no job in it that could be read');
+  if (employers.size === 0) throw new Error('it had no job in it that could be read');
   return [...employers.values()].map(({ company, jobs }) => ({
     company,
     jobs: [...jobs.values()],
@@ -160,26 +161,29 @@ async function employersIn(feed: AsyncIterable<string>): Promise<InFeed[]> {
 const newestOf = ({ jobs }: InFeed) => Math.max(...jobs.map(({ postedAt = 0 }) => postedAt));
 
 /**
- * The employers in Workable's feed with software jobs, by key (`keyOf`). The feed doesn't give the
- * name an employer's board goes by, but a job's short address leads to it, so it's asked for once,
- * by the employer's newest job: after that, the jobs held under it tell whose they are. Where it
- * can't be had this time, the employer is left out until it can.
+ * The employers in Workable's feed, by key (`keyOf`). The feed doesn't give the name an employer's
+ * board goes by, but a job's short address leads to it, so it's asked for once, by the employer's
+ * newest job: after that, the jobs held under it tell whose they are. Where it can't be had this
+ * time, or `most` others came before it, the employer is left out until it can.
  */
 export async function fromWorkable(
   feed: Feed,
   before: ReadonlyMap<string, Held>,
   ask: Ask,
+  most = MOST_ASKED,
 ): Promise<Map<string, Fed>> {
   const known = new Map<string, string>();
   for (const [key, { jobs }] of before) {
     if (!key.startsWith(OURS)) continue;
     for (const { job } of jobs) known.set(job, key.slice(OURS.length));
   }
+  let asked = 0;
   const nameOf = async ({ jobs }: InFeed): Promise<string | undefined> => {
     const held = jobs.find(({ job }) => known.has(job));
     if (held !== undefined) return known.get(held.job);
     const [newest] = jobs.toSorted((a, b) => (b.postedAt ?? 0) - (a.postedAt ?? 0));
-    if (newest === undefined) return undefined;
+    if (newest === undefined || asked === most) return undefined;
+    asked += 1;
     const led = await ask(`https://apply.workable.com/j/${newest.job}`, 'lead');
     if (led.kind !== 'answered' || typeof led.data !== 'string') return undefined;
     return Employer.shape.name.safeParse(postingAt(led.data)?.company).data;

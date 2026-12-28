@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { newGradPage } from '../../src/boards/new-grad';
 import { BoardEmployer, type BoardJob, type EmployerJobs } from '../../src/job-board/job';
-import { isSoftware } from '../../src/job-board/software';
 import type { Support } from '../../src/jobs/support';
 import type { Ask } from './ask';
 import { KEPT_FOR, workedOut } from './collect';
@@ -80,10 +79,10 @@ const employerOf = (company: string): BoardEmployer => ({
   company,
 });
 
-/** An open software job in the list, and whose it is: none for any other. */
+/** An open job in the list, and whose it is: none for any other. */
 function keptFrom(one: z.infer<typeof InList>): Kept['jobs'][number] | undefined {
   const job = nameIn(one.url);
-  if (job === undefined || !one.active || !one.is_visible || !isSoftware(one.title)) return;
+  if (job === undefined || !one.active || !one.is_visible) return;
   const company = namedInList({ name: one.company_name });
   // Named as it will be in the files, so none gets there with a name nothing can be asked by.
   if (company === undefined || !BoardEmployer.safeParse(employerOf(company)).success) return;
@@ -108,8 +107,8 @@ const readKept = (folder: string): Kept =>
     : { readAt: 0, jobs: [] };
 
 /**
- * Reads the list, keeps its open software jobs in the folder's `new-grad.json`, and says how it
- * went. All of it is one file, so a job goes as soon as it's marked closed there.
+ * Reads the list, keeps its open jobs in the folder's `new-grad.json`, and says how it went. All of
+ * it is one file, so a job goes as soon as it's marked closed there.
  */
 export async function readNewGrad(folder: string, ask: Ask, now = Date.now()): Promise<string> {
   const answer = await ask(LIST);
@@ -129,7 +128,7 @@ export async function readNewGrad(folder: string, ask: Ask, now = Date.now()): P
   });
   writeWhole(at(folder), { readAt: now, jobs } satisfies Kept);
   const open = listed.filter(({ active, is_visible }) => active && is_visible).length;
-  return `${String(jobs.length)} software jobs on the New Grad list, of ${String(open)} open there`;
+  return `${String(jobs.length)} jobs on the New Grad list, of ${String(open)} open there`;
 }
 
 /** What the list has, by employer: nothing once it hasn't been read for days. */

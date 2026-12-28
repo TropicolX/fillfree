@@ -70,17 +70,18 @@ const held = (now = NOW) =>
     .sort();
 
 describe('a job on Himalayas', () => {
-  it('is kept as the board has jobs, by its employer', async () => {
+  it('is kept as the board has jobs, by its employer, whatever kind of job it is', async () => {
     const pay = { minSalary: 52_000.5, maxSalary: 61_000, currency: 'EUR' };
-    await readHimalayas(folder, feedOf([job('backend-engineer_2', pay)]).ask, NOW);
+    const pilot = job('harbour-pilot_2', { title: 'Harbour Pilot', ...pay });
+    await readHimalayas(folder, feedOf([pilot]).ask, NOW);
     const [only, ...more] = onHimalayas(folder, NOW);
     expect(more).toEqual([]);
     expect(only).toMatchObject({
       employer: { board: 'himalayas', name: 'northwind', company: 'Northwind Freight' },
       jobs: [
         {
-          job: 'backend-engineer_2',
-          title: 'Backend Engineer',
+          job: 'harbour-pilot_2',
+          title: 'Harbour Pilot',
           places: ['Sweden'],
           countries: ['SE'],
           regions: [],
@@ -125,7 +126,6 @@ describe('a job on Himalayas', () => {
   });
 
   it.each([
-    ['isn’t in software', { title: 'Harbour Pilot' }],
     ['names no company', { companyName: '' }],
     ['is an employer’s with too long a name', { applicationLink: linkTo('n'.repeat(101), '2') }],
     ['is applied to somewhere else', { applicationLink: 'https://jobs.example/northwind/2' }],
@@ -157,7 +157,7 @@ describe('reading its feed', () => {
     const jobs = named('1', '2', '3', '4', '5', '6', '7', '8');
     const first = feedOf(jobs);
     expect(await readHimalayas(folder, first.ask, NOW, 2)).toBe(
-      '4 software jobs on Himalayas, 0 closed, 2 pages read',
+      '4 jobs on Himalayas, 0 closed, 2 pages read',
     );
     expect(first.asked).toEqual(['', '3']);
 
@@ -166,7 +166,7 @@ describe('reading its feed', () => {
     expect(second.asked).toEqual(['', '5']);
     const third = feedOf(jobs);
     expect(await readHimalayas(folder, third.ask, NOW + 2 * HOUR, 4)).toBe(
-      '8 software jobs on Himalayas, 0 closed, 2 pages read\n  All of it has been read again',
+      '8 jobs on Himalayas, 0 closed, 2 pages read\n  All of it has been read again',
     );
     expect(third.asked).toEqual(['', '7']);
     expect(held()).toHaveLength(8);
@@ -186,7 +186,7 @@ describe('reading its feed', () => {
     await readHimalayas(folder, feedOf(now).ask, NOW + HOUR, 2);
     expect(held()).toContain('4');
     expect(await readHimalayas(folder, feedOf(now).ask, NOW + 2 * HOUR, 2)).toBe(
-      '5 software jobs on Himalayas, 1 closed, 2 pages read\n  All of it has been read again',
+      '5 jobs on Himalayas, 1 closed, 2 pages read\n  All of it has been read again',
     );
     expect(held()).toEqual(['1', '2', '3', '5', '6']);
   });
@@ -195,7 +195,7 @@ describe('reading its feed', () => {
     await readHimalayas(folder, feedOf(named('1', '2', '3', '4', '5', '6')).ask, NOW, 2);
     // Past the walk's place then, and in front of it now, with new ones.
     const moved = feedOf(named('8', '7', '6', '1', '2', '3', '4', '5'));
-    expect(await readHimalayas(folder, moved.ask, NOW + HOUR)).toContain('8 software jobs');
+    expect(await readHimalayas(folder, moved.ask, NOW + HOUR)).toContain('8 jobs');
     // Down to half of what was at the front, and then on from where the walk was.
     expect(moved.asked).toEqual(['', '6', '5']);
   });
@@ -219,7 +219,7 @@ describe('reading its feed', () => {
     const stops: Ask = (address) =>
       address.endsWith('cursor=5') ? Promise.resolve({ kind: 'failed', why }) : ask(address);
     expect(await readHimalayas(folder, stops, NOW)).toBe(
-      `4 software jobs on Himalayas, 0 closed, 3 pages read\n  It stopped short: ${why}`,
+      `4 jobs on Himalayas, 0 closed, 3 pages read\n  It stopped short: ${why}`,
     );
     const next = feedOf(jobs);
     await readHimalayas(folder, next.ask, NOW + HOUR);
@@ -229,7 +229,7 @@ describe('reading its feed', () => {
   it('keeps them where the feed ends far too soon', async () => {
     await readHimalayas(folder, feedOf(named('1', '2', '3', '4', '5', '6')).ask, NOW);
     expect(await readHimalayas(folder, feedOf(named('1', '2', '3')).ask, NOW + HOUR)).toBe(
-      '6 software jobs on Himalayas, 0 closed, 2 pages read\n  It ended early',
+      '6 jobs on Himalayas, 0 closed, 2 pages read\n  It ended early',
     );
     expect(held()).toHaveLength(6);
   });

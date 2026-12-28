@@ -56,7 +56,7 @@ const leading = (boards: Record<string, string>) =>
 const NONE = new Map<string, Held>();
 
 describe('fromWorkable', () => {
-  it('gives each employer’s software jobs, by the name its board goes by', async () => {
+  it('gives each employer’s jobs, by the name its board goes by', async () => {
     const ask = leading({ AAA1: 'northwind-1', BBB1: 'harbour' });
     const fed = await fromWorkable(
       feedOf(
@@ -65,7 +65,6 @@ describe('fromWorkable', () => {
             '<h2>Requirements</h2><p>5 years of Kotlin at Northwind Freight</p>' +
             '<h2>Benefits</h2><p>Visa sponsorship</p>',
         },
-        { referencenumber: 'AAA2', title: 'Deckhand' },
         {
           referencenumber: 'BBB1',
           title: 'Backend Developer',
@@ -194,6 +193,21 @@ describe('fromWorkable', () => {
       ask,
     );
     expect(ask.mock.calls.map(([address]) => address.split('/').at(-1))).toEqual(['BBB1', 'AAA2']);
+  });
+
+  it('asks for so many names a run, and has those it didn’t ask for in a later one', async () => {
+    const jobs: Record<string, string>[] = [
+      { referencenumber: 'AAA1', date: 'Mon, 01 Feb 2027 09:00:00 UTC' },
+      { referencenumber: 'BBB1', company: 'Harbour Ferries' },
+      { referencenumber: 'CCC1', company: 'Kelpline', date: 'Tue, 02 Feb 2027 09:00:00 UTC' },
+    ];
+    const names = { AAA1: 'northwind', BBB1: 'harbour', CCC1: 'kelpline' };
+    const first = await fromWorkable(feedOf(...jobs), NONE, leading(names), 1);
+    expect([...first.keys()]).toEqual(['workable:harbour']);
+    const before = new Map([...first].map(([key, fed]) => [key, { readAt: 0, jobs: fed.jobs }]));
+    // One that's known isn't asked for again, and takes nobody's turn.
+    const second = await fromWorkable(feedOf(...jobs), before, leading(names), 1);
+    expect([...second.keys()]).toEqual(['workable:harbour', 'workable:kelpline']);
   });
 
   it('leaves out an employer whose board can’t be found, and one no list could hold', async () => {

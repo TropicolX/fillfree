@@ -3,7 +3,7 @@ import { position, positions } from '../../src/boards/personio.fixture';
 import { feed, item } from '../../src/boards/teamtailor.fixture';
 import type { Employer } from '../../src/feed/employer-board';
 import type { Answer, Ask } from './ask';
-import { collect, keyOf, softwareJobs, type Held } from './collect';
+import { collect, keyOf, jobsFrom, type Held } from './collect';
 import { megabytes, memoryHeld } from './memory.fixture';
 
 const NOW = Date.parse('2027-03-01T09:00:00Z');
@@ -45,25 +45,36 @@ const held = (readAt: number): Held => ({
   ],
 });
 
-describe('softwareJobs', () => {
+describe('jobsFrom', () => {
   const [title, job] = ['Software Engineer', '7'];
-  const where = (listed: Partial<Parameters<typeof softwareJobs>[0][number]>) =>
-    softwareJobs([{ job, title, place: '', ...listed }], 'Northwind').map(
+  const where = async (listed: Partial<Parameters<typeof jobsFrom>[0][number]>) =>
+    (await jobsFrom([{ job, title, place: '', ...listed }], 'Northwind')).map(
       ({ places, countries, regions, remote }) => ({ places, countries, regions, remote }),
     )[0];
 
-  it('leaves out what isn’t software work', () => {
-    const jobs = [
-      { job: '1', title: 'Software Engineer', place: 'Ystad, Sweden' },
-      { job: '2', title: 'Harbour Pilot', place: 'Ystad, Sweden' },
-    ];
-    expect(softwareJobs(jobs, 'Northwind').map((one) => one.job)).toEqual(['1']);
+  it('has work of every kind, in the board’s order', async () => {
+    const titles = ['Software Engineer', 'Harbour Pilot', 'Night Cook'];
+    const listed = titles.map((each, at) => ({ job: String(at), title: each, place: 'Ystad' }));
+    expect((await jobsFrom(listed, 'Northwind')).map((one) => one.title)).toEqual(titles);
   });
 
-  it('keeps what the board says of it, and what its posting asks', () => {
+  it('lets the rest of a run go on while it works out a big board’s', async () => {
+    const listed = Array.from({ length: 1001 }, (_, at) => ({ job: String(at), title, place: '' }));
+    const went: string[] = [];
+    const working = jobsFrom(listed, 'Northwind').then((jobs) => {
+      went.push('worked out');
+      return jobs;
+    });
+    await new Promise(setImmediate);
+    went.push('another board');
+    expect((await working).map((one) => one.job)).toEqual(listed.map((one) => one.job));
+    expect(went).toEqual(['another board', 'worked out']);
+  });
+
+  it('keeps what the board says of it, and what its posting asks', async () => {
     const pay = { currency: 'SEK', min: 40_000, per: 'month' as const };
     expect(
-      softwareJobs(
+      await jobsFrom(
         [
           {
             job,
@@ -108,12 +119,12 @@ describe('softwareJobs', () => {
     ]);
   });
 
-  it('says nothing of what it asks where the board gives no posting', () => {
-    const jobs = softwareJobs([{ job, title, place: 'Ystad, Sweden' }], 'Northwind');
+  it('says nothing of what it asks where the board gives no posting', async () => {
+    const jobs = await jobsFrom([{ job, title, place: 'Ystad, Sweden' }], 'Northwind');
     expect(jobs[0]).not.toHaveProperty('asks');
   });
 
-  it('says nothing of what it asks where its posting can’t be read, and goes on', () => {
+  it('says nothing of what it asks where its posting can’t be read, and goes on', async () => {
     const asks = '<p>5 years of Kotlin</p>';
     // A style whose selector is no selector, as one site has them.
     const broken = `<style><br/>tr th, tr td { color: red }</style>${asks}`;
@@ -123,39 +134,43 @@ describe('softwareJobs', () => {
       place: 'Ystad, Sweden',
       posting: [{ markup }],
     }));
-    const [first, second] = softwareJobs(listed, 'Northwind');
+    const [first, second] = await jobsFrom(listed, 'Northwind');
     expect(first).toMatchObject({ job: '0', places: ['Ystad, Sweden'] });
     expect(first).not.toHaveProperty('asks');
     expect(second?.asks?.years).toBe(5);
   });
 
-  it('is where any of its places is', () => {
+  it('is where any of its places is', async () => {
     const places = ['Ystad, Sweden', 'Remote - Norway', 'Malmö, Sweden'];
-    expect(where({ place: 'Ystad', places })).toEqual({
+    expect(await where({ place: 'Ystad', places })).toEqual({
       places,
       countries: ['SE', 'NO'],
       regions: [],
       remote: true,
     });
     // Each on its own, not as one address.
-    expect(where({ places: ['Paris', 'Texas'] })).toMatchObject({ countries: ['FR', 'US'] });
+    expect(await where({ places: ['Paris', 'Texas'] })).toMatchObject({ countries: ['FR', 'US'] });
   });
 
-  it('can be done from home where the board says so and the place doesn’t', () => {
-    expect(where({ place: 'Ystad, Sweden', workplace: 'remote' })).toMatchObject({ remote: true });
-    expect(where({ place: 'Ystad, Sweden', workplace: 'hybrid' })).toMatchObject({ remote: false });
+  it('can be done from home where the board says so and the place doesn’t', async () => {
+    expect(await where({ place: 'Ystad, Sweden', workplace: 'remote' })).toMatchObject({
+      remote: true,
+    });
+    expect(await where({ place: 'Ystad, Sweden', workplace: 'hybrid' })).toMatchObject({
+      remote: false,
+    });
   });
 
-  it('is where its offices are, and shown there, where its place says nowhere', () => {
+  it('is where its offices are, and shown there, where its place says nowhere', async () => {
     const offices = ['Ystad, Sweden', 'Oslo, Norway'];
-    expect(where({ place: 'Hybrid', offices })).toEqual({
+    expect(await where({ place: 'Hybrid', offices })).toEqual({
       places: offices,
       countries: ['SE', 'NO'],
       regions: [],
       remote: false,
     });
     // From home, it's done from those countries, and not at the offices.
-    expect(where({ place: 'Remote', offices })).toEqual({
+    expect(await where({ place: 'Remote', offices })).toEqual({
       places: ['Remote'],
       countries: ['SE', 'NO'],
       regions: [],
@@ -163,18 +178,18 @@ describe('softwareJobs', () => {
     });
   });
 
-  it('is where its place says, whatever its offices are', () => {
+  it('is where its place says, whatever its offices are', async () => {
     const offices = ['Ystad, Sweden'];
-    expect(where({ place: 'Oslo, Norway', offices })).toMatchObject({ countries: ['NO'] });
-    expect(where({ place: 'Remote - EMEA', offices })).toMatchObject({
+    expect(await where({ place: 'Oslo, Norway', offices })).toMatchObject({ countries: ['NO'] });
+    expect(await where({ place: 'Remote - EMEA', offices })).toMatchObject({
       countries: [],
       regions: ['emea'],
     });
   });
 
-  it('is in the countries its list gives, whatever its words could be read as', () => {
+  it('is in the countries its list gives, whatever its words could be read as', async () => {
     // "BE" is Berlin's own code here, and Belgium's elsewhere.
-    expect(where({ place: 'Berlin, BE, Germany', countries: ['DE'] })).toEqual({
+    expect(await where({ place: 'Berlin, BE, Germany', countries: ['DE'] })).toEqual({
       places: ['Berlin, BE, Germany'],
       countries: ['DE'],
       regions: [],
@@ -182,9 +197,9 @@ describe('softwareJobs', () => {
     });
   });
 
-  it('keeps its employer’s words where nothing says where it is', () => {
-    expect(where({ place: 'Hybrid' })?.places).toEqual(['Hybrid']);
-    expect(where({})?.places).toEqual([]);
+  it('keeps its employer’s words where nothing says where it is', async () => {
+    expect(await where({ place: 'Hybrid' })).toMatchObject({ places: ['Hybrid'] });
+    expect(await where({})).toMatchObject({ places: [] });
   });
 });
 
@@ -265,6 +280,7 @@ describe('collect', () => {
         countries: ['SE'],
         asks: { terms: [{ key: 'kotlin' }] },
       },
+      { job: '7', title: 'Fleet Planner' },
     ]);
     expect([...now.companies]).toEqual([['teamtailor:northwind-freight', 'Northwind Freight']]);
   });
@@ -299,12 +315,14 @@ describe('collect', () => {
       expect(held.get(KEY)?.jobs).toMatchObject([
         { job: '7', title: 'Backend Developer', asks: { terms: [{ key: 'kotlin' }] } },
         { job: '8', title: 'QA Engineer', asks: { terms: [{ key: 'cypress' }] } },
+        // It has no posting in either.
+        { job: '9', title: 'Fleet Planner (m/w/d)' },
       ]);
     });
 
-    it('asks for them once where only jobs that aren’t in software have none', async () => {
+    it('asks for them once where every job has one', async () => {
       const posted = position({ ...developer, parts: asksFor('Kotlin') });
-      const ask = answering({ [inEnglish]: list(positions([posted, planner])) });
+      const ask = answering({ [inEnglish]: list(positions([posted])) });
       const { held } = await collect([KELPLINE], new Map(), ask, NOW);
       expect(held.get(KEY)?.jobs).toHaveLength(1);
       expect(ask.mock.calls).toEqual([[inEnglish]]);
@@ -432,7 +450,7 @@ describe('collect', () => {
     const ask: Ask = async (address) => {
       if (address.includes('/n59?')) await last;
       answered += 1;
-      const pilot = { id: '1', title: 'Harbour Pilot', descriptionHtml: megabytes(1) };
+      const pilot = { id: '1', title: 'Harbour Pilot', descriptionPlain: megabytes(1) };
       return list({ jobs: [{ ...pilot, location: 'Ystad, Sweden' }] });
     };
     const before = memoryHeld();

@@ -1,10 +1,10 @@
+import { setImmediate as nextTurn } from 'node:timers/promises';
 import type { Markup, PostingPart } from '../../src/boards/description';
 import type { Listed } from '../../src/boards/listed';
 import { listAt, readList, restAt, withRest } from '../../src/boards/lookup';
 import { shownName } from '../../src/feed/add-employer';
 import type { Employer } from '../../src/feed/employer-board';
 import type { BoardJob, Where } from '../../src/job-board/job';
-import { isSoftware } from '../../src/job-board/software';
 import { workedOutOf } from '../../src/job-board/worked-out';
 import type { Answer, Ask } from './ask';
 import { namedInList } from './company';
@@ -12,9 +12,9 @@ import { readPosting } from './posting';
 import { whereIn } from './where';
 
 /*
- * The employers' boards read into the jobs the job board's files hold: each employer's software
- * jobs, with where each is, what its posting asks and what it says of visas worked out. A board
- * that doesn't answer keeps what it held the last time, so one bad hour doesn't empty it.
+ * The employers' boards read into the jobs the job board's files hold: each employer's jobs, with
+ * where each is, what its posting asks and what it says of visas worked out. A board that doesn't
+ * answer keeps what it held the last time, so one bad hour doesn't empty it.
  */
 
 /** An employer as its board has it: which board, and its name there. */
@@ -72,9 +72,22 @@ export function workedOut(listed: Listed, company: string): BoardJob {
   return { job, title, ...whereOf(listed), ...workedOutOf(listed, company, parts) };
 }
 
-/** The software jobs among those a company's board lists. */
-export const softwareJobs = (listed: readonly Listed[], company: string): BoardJob[] =>
-  listed.filter(({ title }) => isSoftware(title)).map((one) => workedOut(one, company));
+/**
+ * How many of a board's jobs are worked out before the rest of the run has a turn. The biggest boards
+ * have thousands, which take half a minute: as long as another board has to answer. And the pages
+ * postings are read with are let go only between one turn and the next.
+ */
+const IN_ONE_TURN = 500;
+
+/** The jobs a company's board lists, each worked out. */
+export async function jobsFrom(listed: readonly Listed[], company: string): Promise<BoardJob[]> {
+  const jobs: BoardJob[] = [];
+  for (const one of listed) {
+    if (jobs.length > 0 && jobs.length % IN_ONE_TURN === 0) await nextTurn();
+    jobs.push(workedOut(one, company));
+  }
+  return jobs;
+}
 
 /**
  * An employer's own key among all of them. A name on Lever's EU instance can be another employer's
@@ -97,16 +110,15 @@ export interface Collected {
 
 /**
  * An employer's jobs, each with its posting where the board has that in a list of its own
- * (`restAt`), which is asked for only where a software job is without one. Nothing where that list
- * doesn't come: what was known of the job the last time says more than the job alone.
+ * (`restAt`), which is asked for only where a job is without one. Nothing where that list doesn't
+ * come: what was known of the job the last time says more than the job alone.
  */
 async function withPostings(
   { board, name }: OnBoard,
   listed: readonly Listed[],
   ask: Ask,
 ): Promise<readonly Listed[] | undefined> {
-  const software = listed.filter(({ title }) => isSoftware(title));
-  const at = restAt(board, name, software);
+  const at = restAt(board, name, listed);
   if (at === undefined) return listed;
   const answer = await ask(at);
   const rest = answer.kind === 'answered' ? readList(board, answer.data) : undefined;
@@ -114,8 +126,8 @@ async function withPostings(
 }
 
 /**
- * An employer's software jobs from its board, and what the employer is called where its list says,
- * or why there's none to give.
+ * An employer's jobs from its board, and what the employer is called where its list says, or why
+ * there's none to give.
  */
 async function read(
   employer: OnBoard & { company?: string | undefined },
@@ -132,7 +144,7 @@ async function read(
   const whole = await withPostings(employer, listed, ask);
   if (whole === undefined) return { kind: 'failed', why: 'no postings' };
   const said = namedInList(answer.data);
-  return { jobs: softwareJobs(whole, said ?? company ?? shownName(name)), said };
+  return { jobs: await jobsFrom(whole, said ?? company ?? shownName(name)), said };
 }
 
 /** A board's jobs as they are now, each with when it was first read there. */
@@ -144,7 +156,7 @@ function sinceFound(jobs: readonly BoardJob[], last: Held | undefined, now: numb
   });
 }
 
-/** What a board holds now, from its software jobs and what it held the last time. */
+/** What a board holds now, from its jobs and what it held the last time. */
 export const heldNow = (jobs: readonly BoardJob[], last: Held | undefined, now: number): Held => ({
   readAt: now,
   jobs: sinceFound(jobs, last, now),
