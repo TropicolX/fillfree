@@ -32,6 +32,8 @@ export interface Against {
   /** The same one at a time, as the index of words has them. */
   words: ReadonlySet<string>;
   titles: readonly TheirTitle[];
+  /** The words of each of those, as a job's title's are compared. */
+  titleSets: readonly ReadonlySet<string>[];
   /** How much of a job's title each of those has, 0 to 1, by its main words. */
   titleShares: (words: readonly string[]) => number[];
   /** The years their roles add up to, where their dates say. */
@@ -96,6 +98,7 @@ export function againstOf({ profile, wants, now }: FitAgainst): Against | undefi
     phrases,
     words: new Set([...phrases].filter((phrase) => !phrase.includes(' '))),
     titles,
+    titleSets,
     titleShares: (asked) =>
       titleSets.map((words) => asked.filter((word) => words.has(word)).length / asked.length),
     years: yearsWith(profile, { of: 'all-work' }, now),

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Term } from '../jobs/fit/asks';
 import type { Asked } from '../jobs/fit/score';
 import type { BoardJob, EmployerJobs } from './job';
-import { type FiledJob, openTable, TableFile, tableOf } from './table';
+import { type FiledJob, needsIn, openTable, TableFile, tableOf } from './table';
 
 const NORTHWIND = { board: 'ashby' as const, name: 'northwind', company: 'Northwind Freight' };
 const HARBOUR = {
@@ -132,6 +132,15 @@ describe('a table of the board’s jobs', () => {
       ...[undefined, 5, undefined, 0],
       ...[undefined, undefined, undefined, undefined],
     ]);
+  });
+
+  it('says what jobs ask beside their title and words once for all that ask the same', () => {
+    const { of, each } = needsIn(tableOf(HELD));
+    expect(each).toStrictEqual([
+      { languages: [] },
+      { years: 5, degree: 'master', languages: ['Danish', 'German'] },
+    ]);
+    expect([...of]).toEqual([0, 1, ...EACH.map(() => 0), 1]);
   });
 
   it('says whether its employer can sponsor where the job is, as the job itself does', () => {

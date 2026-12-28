@@ -12,7 +12,7 @@ import { packFile, type Part, SHELF_INDEX, type Shelf, tableFile } from './shelf
 import { comingTo } from './shelves';
 import { STARTUP_JOBS_CHANGED } from './startup-jobs';
 import { openTable, tableOf } from './table';
-import { tableFits } from './table-fit';
+import { tableFits, withTitles } from './table-fit';
 import { AWAY, THERE } from './table-kept';
 import { addEarned, packOf, wordPacksOf } from './word-index';
 
@@ -318,7 +318,7 @@ describe('the fits of the jobs kept in the browser', () => {
     });
     const earned = new Uint32Array(held.length);
     for (const pack of wordPacksOf(held, 1)) addEarned(pack, scoring.words, earned);
-    const wanted = tableFits(openTable(tableOf(held)), scoring, earned);
+    const wanted = tableFits(withTitles(tableOf(held)), scoring, earned);
     expect(new Set(wanted).size).toBeGreaterThan(2);
     expect(await fitsHere(db, here, against)).toMatchObject({
       ...{ fits: wanted, known: wanted.map(() => 1) },
