@@ -15,15 +15,14 @@ const SOME = String.raw`(?:[\p{L}\d'’-]{1,30} ){0,3}`;
  * Who an agency says it connects. Not "Connect with our talent team", nor who a product connects:
  * "healthcare professionals", "patients with specialists".
  */
-const CONNECTS = String.raw`connect(?:s|ing)? (?!with (?:us|our)(?!\p{L}))${SOME}(?:talents?|candidates|(?:top|leading) employers|(?:it|qualified|skilled|tech|technical|top) (?:professionals|specialists))(?!\p{L})`;
+const CONNECTS = String.raw`connect(?:s|ing)? (?!(?:with|to) (?:us|our)(?!\p{L}))${SOME}(?:talents?(?! (?:acquisition|communit|network|team))|candidates|(?:top|leading) employers|(?:it|qualified|skilled|tech|technical|top) (?:professionals|specialists))(?!\p{L})`;
 /** What an agency calls itself, in the languages most of them do. */
 const AGENCY = [
   'recruit(?:ment|ing)[ -](?:agenc|speciali|partner|consult|expert|firm|compan|business|solution|service|boutique)',
   'recruitment (?:&|and) (?:consult|selection)',
   'recruitment ?/ ?consult',
   'recruitment (?:ltd|limited)',
-  '(?:agency|sector) recruitment',
-  'recruiting the people',
+  "(?<!we(?: a|['’])re )recruiting the people that",
   '(?:it|tech|technology|engineering|manufacturing|specialist|executive) recruiters',
   'staffing',
   '(?:executive|retained) search',
@@ -34,14 +33,14 @@ const AGENCY = [
   'placement (?:firm|agency|consult)',
   'employment agency',
   CONNECTS,
-  `(?:pre-?)?vetted ${SOME}(?:developers|engineers|consultants|talent|freelancers|professionals|profiles)(?!\\p{L})`,
+  `(?:pre-?)?vetted (?!by )${SOME}(?:developers|engineers|consultants|talent|freelancers|professionals|profiles)(?!\\p{L})`,
   // Dutch
   'uitzendbureau',
   'detacher',
   'werving (?:&|en) selectie',
   'recruitment-?bureau',
   'rekruteringskantoor',
-  'toonaangevende (?:werk|opdracht)gevers',
+  'bij toonaangevende (?:werk|opdracht)gevers',
   'wij matchen',
   'verbindt talent en bedrijven',
   // German
@@ -57,20 +56,20 @@ const AGENCY = [
   // Italian, Spanish, Portuguese, Polish, Hungarian and Indonesian
   'agenzia (?:per il|del|di) lavoro',
   'ricerca (?:e|&) selezione',
-  'selección de personal',
+  '(?<!procesos? de )selección de personal',
   'trabalho temporário',
-  'recrutamento e seleção',
+  '(?<!processos? de )recrutamento e seleção',
   'agencja (?:pracy|rekrutacyjna)',
   'fejvadász',
   'portal lowongan',
-  'lowongan kerja ter',
+  'lowongan kerja ter(?:baru|lengkap)',
   // Of work by the job, in the languages it's offered in
-  '(?:trusted|it|tech)[ -]freelancers?',
+  '(?:trusted|tech) freelancers',
   'plat[et]?forme? (?:für )?freelance',
   'freelance (?:jobs|missions?|opdrachten)',
   '(?:missions?|jobs|projekte|opdrachten) freelance',
-  'contract jobs',
-  '(?:for|für) it contractors',
+  'contract jobs outside',
+  'contracts for it contractors',
 ];
 
 /** What it recruits for: "IT recruitment". Not "our tech recruitment process", an employer's. */
