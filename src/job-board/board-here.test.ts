@@ -309,7 +309,7 @@ describe('the fits of the jobs kept in the browser', () => {
     for (const pack of wordPacksOf(held, 1)) addEarned(pack, scoring.words, earned);
     const wanted = tableFits(openTable(tableOf(held)), scoring, earned);
     expect(new Set(wanted).size).toBeGreaterThan(2);
-    expect(await fitsHere(db, here, against)).toEqual({ fits: wanted, isWhole: true });
+    expect(await fitsHere(db, here, against)).toEqual({ fits: wanted, known: wanted.map(() => 1) });
   });
 
   it('are those of each job by itself, which says what fits as well', async () => {
@@ -344,7 +344,8 @@ describe('the fits of the jobs kept in the browser', () => {
     const { fits: whole = new Uint8Array() } = (await fitsHere(db, here, against)) ?? {};
     await db.shelves.delete(packFile('SE-a', packOf('kelp', PACKS)));
     const some = await fitsHere(db, here, against);
-    expect(some).toEqual({ fits: Uint8Array.of(0, 0, ...whole.slice(2)), isWhole: false });
+    expect(some?.fits).toEqual(Uint8Array.of(0, 0, ...whole.slice(2)));
+    expect(some?.known).toEqual(whole.map((_, at) => Number(at > 1)));
     expect(whole.every((fit) => fit > 0)).toBe(true);
     // Nor for one that isn't whole itself.
     await db.shelves.put({
