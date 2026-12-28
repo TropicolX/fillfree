@@ -5,7 +5,6 @@ import { askStartupJob } from '../../boards/startup-jobs';
 import { boardFile, boardIndex, type PlaceFile } from '../../job-board/kept';
 import { isOnBoard, listedOnBoard, newestFirst, type ListedJob } from '../../job-board/listed';
 import { EVERYWHERE, leftOutOf, placesFor, type BoardIndex } from '../../job-board/places';
-import { isSoftware } from '../../job-board/software';
 import {
   STARTUP_JOBS,
   startupJobsChangedAt,
@@ -14,13 +13,13 @@ import {
 import { besides, startupJobsFile, type StartupJobsFile } from '../../job-board/startup-jobs-file';
 import { foundOnBoard, type Job } from '../../jobs/job';
 import { JobsRepository } from '../../jobs/jobs-repository';
-import { countryOfProfile } from '../../jobs/other-boards';
 import { postingKeeper, type KeptPosting, type PostingToFetch } from '../../jobs/postings';
 import { logger } from '../../lib/logger';
 import type { Profile } from '../../profiles/profile';
 import type { AppDb } from '../../storage/db';
 import type { SettingsRepository } from '../../storage/settings';
 import { live, type Live } from '../live';
+import { type BoardFor, whoFor } from './board-for';
 import type { BoardAsks, BoardFits, FitOf, Scored } from './fit-scores';
 
 /*
@@ -50,14 +49,6 @@ export interface BoardNow {
   places: readonly string[] | null;
   index: BoardIndex | undefined;
   at: BoardAt;
-}
-
-/** Who the board is offered to. */
-export interface BoardFor {
-  /** Whether their work is in software, as the board's jobs are, or there's no profile to say. */
-  software: boolean;
-  /** Where they can work already, by code, which may be all of the EU; else where they live. */
-  theirs: readonly string[];
 }
 
 /** Every job the page has, as read at one moment. */
@@ -106,30 +97,6 @@ export const feedAlone = (kept: readonly Job[]): EveryJob => ({
 /** A listing a job's posting can be asked for by, and how. */
 interface Asked extends PostingToFetch {
   listing: Pick<Job, 'source' | 'sourceId'>;
-}
-
-/** Who someone is to the board: from their profile, and the countries they said they can work in. */
-export function boardFor(profile: Profile | undefined, workIn: readonly string[] | null): BoardFor {
-  const home = profile && countryOfProfile(profile);
-  const roles = [profile?.headline ?? '', profile?.experience[0]?.title ?? ''].filter(Boolean);
-  return {
-    software: roles.length === 0 || roles.some(isSoftware),
-    theirs: workIn !== null && workIn.length > 0 ? workIn : home === undefined ? [] : [home],
-  };
-}
-
-/** Who the board is for: nothing where that can't be read. */
-export async function whoFor(
-  profile: () => Promise<Profile | undefined>,
-  settings: Pick<SettingsRepository, 'get'>,
-): Promise<BoardFor | undefined> {
-  try {
-    const [theirs, workIn] = await Promise.all([profile(), settings.get('workIn')]);
-    return boardFor(theirs, workIn);
-  } catch (error) {
-    logger.warn('Jobs: who the job board is for couldn’t be read', error);
-    return undefined;
-  }
 }
 
 /** The board's jobs as they're read, for the page to ask of. */

@@ -17,8 +17,9 @@ import type { Profile } from '../../profiles/profile';
 import type { AppDb } from '../../storage/db';
 import type { SettingsRepository } from '../../storage/settings';
 import { JobsHere, type TableHere } from './asked-jobs';
+import { whoFor } from './board-for';
 import type { PostingsOf } from './fit-scores';
-import { type EveryJob, feedAlone, newestFound, whoFor } from './job-board';
+import { type EveryJob, feedAlone, newestFound } from './job-board';
 import { type ReadJobs, scoresBy } from './read-jobs';
 
 /*

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Profile } from '../../profiles/profile';
-import { boardFor } from './job-board';
+import { boardFor } from './board-for';
 
 const profile = (headline: string, title?: string, country = '') =>
   Profile.parse({
