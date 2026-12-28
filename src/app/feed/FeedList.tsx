@@ -1,6 +1,7 @@
-import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { STRONG_FIT, WEAK_FIT } from '../../jobs/fit/fit';
-import type { ListedJob, Said } from '../../job-board/listed';
+import type { RowOf } from '../../job-board/job-list';
+import type { Said } from '../../job-board/listed';
 import type { Job } from '../../jobs/job';
 import type { QueueItem } from '../../queue/item';
 import { type Card, STAGE_NAMES } from '../applications/board';
@@ -10,7 +11,6 @@ import type { FitPoint } from '../../jobs/fit/fit';
 import { CompanyMark } from '../CompanyMark';
 import { ApplyAction } from './ApplyAction';
 import { FoundOn } from './FoundOn';
-import type { FitScores } from './fit-scores';
 import { whyFits } from './fit-words';
 import { MarkedPoint } from './FitView';
 import { QueueAction, QueuedMark, queueOffered, type Queueing } from './QueueAction';
@@ -32,9 +32,7 @@ import { movingOnRow, payShort, postedWords } from './job-words';
  */
 
 const NOWHERE_KNOWN: readonly string[] = [];
-
-/** No scores, where there's no profile to measure against. */
-const NO_SCORES = () => () => undefined;
+const NO_WHY: readonly FitPoint[] = [];
 
 /**
  * A row's height, in pixels, as the tokens set it, so the list can tell where each row is, and how
@@ -135,18 +133,17 @@ function Standing({ children }: { children: ReactNode }) {
 }
 
 export function FeedList({
-  jobs,
+  rows,
   before,
   count,
   theirs = NOWHERE_KNOWN,
-  isNew,
   readAt,
   find,
   queued,
   sent,
   queueing,
-  scores,
   best,
+  why = NO_WHY,
   fitColumn = false,
   addressOf,
   current,
@@ -154,16 +151,14 @@ export function FeedList({
   focusOn,
   onFocused,
 }: {
-  /** This page's jobs. */
-  jobs: readonly ListedJob[];
+  /** This page's jobs, each with its fit where it has one, and whether it's new. */
+  rows: readonly RowOf[];
   /** How many are on the pages before it. */
   before: number;
   /** How many are on every page. */
   count: number;
   /** The countries they can work in as they are, as far as is known. */
   theirs?: readonly string[];
-  /** Whether a job came since the person's last look, and so says "New". None do without it. */
-  isNew?: ((job: Job) => boolean) | undefined;
   /** When the jobs were read, that each one's age is counted back from. */
   readAt: number;
   /** Where each job's detail is, its title a link there. */
@@ -176,10 +171,9 @@ export function FeedList({
   focusOn?: string | undefined;
   /** Says the job's title has taken focus, or that it has no row to take it. */
   onFocused?: () => void;
-  /** Each job's fit against the profile in use; none where there's no profile to measure. */
-  scores?: FitScores | undefined;
-  /** The job drawn as the best of them, on a card of its own, if any (`useBestJob`). */
+  /** The job drawn as the best of them, on a card of its own, if any, and why it fits. */
   best?: string | undefined;
+  why?: readonly FitPoint[] | undefined;
   /** Whether the rows keep a column for the fits: not once every job is worked out and none has one. */
   fitColumn?: boolean;
   /** Looks for a job's own page on the employers' boards, and keeps what's found. */
@@ -194,14 +188,9 @@ export function FeedList({
   const list = useRef<HTMLOListElement>(null);
   // Read once, as the list first draws: the tokens don't change under it.
   const [{ row: height, more }] = useState(heights);
-  const bestAt = best === undefined ? -1 : jobs.findIndex(({ id }) => id === best);
+  const bestAt = best === undefined ? -1 : rows.findIndex(({ job }) => job.id === best);
   const taller = bestAt === -1 ? 0 : more;
   useGlide();
-  useEffect(() => {
-    void scores?.ask(jobs);
-  }, [scores, jobs]);
-  // Drawn again as more scores are in.
-  useSyncExternalStore(scores?.subscribe ?? NO_SCORES, scores?.version ?? (() => 0));
   // A title takes focus without moving the list: it's been put where it's to be first.
   useEffect(() => {
     if (focusOn === undefined) return;
@@ -215,10 +204,9 @@ export function FeedList({
       ref={list}
       className={`${styles['list'] ?? ''} ${picking ? (styles['picking'] ?? '') : ''}`.trim()}
       aria-label="Jobs"
-      style={{ height: jobs.length * height + taller }}
+      style={{ height: rows.length * height + taller }}
     >
-      {jobs.map((job, index) => {
-        const score = scores?.of(job.id);
+      {rows.map(({ job, isNew, score, asksFor }, index) => {
         const gone = sent.get(job.id);
         const inQueue = queued.get(job.id);
         const isBest = index === bestAt;
@@ -256,7 +244,7 @@ export function FeedList({
             {/* The best job's words glide as its why comes and goes under them. */}
             <div className={styles['job']} data-glide={isBest || undefined}>
               <p className={styles['title']}>
-                {isNew?.(job) === true && <span className={styles['new']}>New</span>}
+                {isNew && <span className={styles['new']}>New</span>}
                 <a
                   href={addressOf(job.id)}
                   className={styles['open']}
@@ -279,9 +267,9 @@ export function FeedList({
                   <FoundOn job={job} />
                 </span>
               </p>
-              <Moving said={job.said} theirs={theirs} asksFor={scores?.asksFor(job.id)} />
+              <Moving said={job.said} theirs={theirs} asksFor={asksFor} />
               {/* Beside an open job, the pane says all that fits. */}
-              {isBest && !picking && <Why fits={scores?.whyOf(job.id) ?? []} />}
+              {isBest && !picking && <Why fits={why} />}
             </div>
             {/* Beside an open job its ways are the pane's, a press on the row bringing it there.
                 Its pay stays the same part either way, so it goes to its new end from its old. */}

@@ -1,7 +1,8 @@
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { samePlaces } from './board-places';
 import { BoardCard } from './BoardCard';
-import type { EveryJob, JobBoard } from './job-board';
+import type { ReadOf } from './asked-jobs';
+import type { JobBoard } from './job-board';
 import { jobsCount } from './jobs-count';
 import { keepOnJobs } from './keep-places';
 import { useBoardFiles } from './use-board-files';
@@ -13,7 +14,9 @@ import { NO_BOARD } from './use-board-news';
  */
 export function useBoardCard(
   board: JobBoard | undefined,
-  every: EveryJob | undefined,
+  every: ReadOf | undefined,
+  /** How many jobs are listed. */
+  count: number,
   /** Told as the card goes, and whether the keyboard was in it. */
   onGone: (hadFocus: boolean) => void,
 ): {
@@ -31,7 +34,7 @@ export function useBoardCard(
   const chose = answer !== undefined && answer.places.length > 0;
   if (chose && read && every?.coming.length === 0) {
     setAnswer(undefined);
-    setSaid(`${jobsCount(every.jobs.length)} listed.`);
+    setSaid(`${jobsCount(count)} listed.`);
   }
   const offer = answer === undefined && every?.offer?.software === true ? every.offer : undefined;
   const { files, again } = useBoardFiles(

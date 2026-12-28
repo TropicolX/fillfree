@@ -38,7 +38,7 @@ export interface BoardAt {
   files: number;
   startupJobs: number;
 }
-export const NEVER: BoardAt = { files: 0, startupJobs: 0 };
+const NEVER: BoardAt = { files: 0, startupJobs: 0 };
 
 /** Whether nothing's been written between the two. */
 export const sameAt = (one: BoardAt, other: BoardAt): boolean =>
@@ -95,15 +95,6 @@ export const feedAlone = (kept: readonly Job[]): EveryJob => ({
   at: NEVER,
   seenAt: NEVER,
 });
-
-/**
- * Whether a job came to the board after what they last looked at was written. On a first look they
- * all came at once, and no one of them is news.
- */
-export function cameToBoard(job: Job, { files, startupJobs }: BoardAt): boolean {
-  const seenAt = job.source === STARTUP_JOBS ? startupJobs : files;
-  return seenAt > 0 && isOnBoard(job) && (job.foundAt ?? 0) > seenAt;
-}
 
 /** A listing a job's posting can be asked for by, and how. */
 interface Asked extends PostingToFetch {

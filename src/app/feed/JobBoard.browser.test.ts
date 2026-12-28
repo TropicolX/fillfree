@@ -1432,7 +1432,7 @@ describe('the job board on the Jobs page', () => {
     await kept(4000, { SE: [job('0', { foundAt: 3500 }), fresh, job('2')] });
     await ways.click();
     await expect.element(page.getByText('3 jobs')).toBeVisible();
-    expect(list().getByText('New', { exact: true }).elements()).toHaveLength(2);
+    await expect.element(list().getByText('New', { exact: true })).toHaveLength(2);
   });
 
   it('has what’s new on Startup Jobs wait for their word too, by a time of its own', async () => {
@@ -1549,6 +1549,34 @@ describe('the countries their jobs are in, on the Jobs page', () => {
     await expect.element(page.getByText(/in Sweden and Germany, and from your feed/)).toBeVisible();
     await expect.element(page.getByText('4 jobs listed.')).toBeInTheDocument();
     await expect.element(page.getByRole('textbox', { name: 'Role or company' })).toHaveFocus();
+  });
+
+  it('goes from the card to the first jobs of all in one step, and the keyboard with it', async () => {
+    await kept(2000, { SE: [job('1')] });
+    await settings.set('workIn', ['SE']);
+    show();
+    await expect.element(card()).toBeVisible();
+    const seen = new Set<string>();
+    const watching = new MutationObserver(() => {
+      const has = {
+        card: card().elements().length > 0,
+        empty: page.getByText('no jobs yet.', { exact: true }).elements().length > 0,
+        listed: page.getByRole('list', { name: 'Jobs' }).elements().length > 0,
+      };
+      seen.add(JSON.stringify(has));
+    });
+    watching.observe(document.body, { childList: true, subtree: true });
+    try {
+      await shown().click();
+      const search = page.getByRole('textbox', { name: 'Role or company' });
+      await expect.element(search).toHaveFocus();
+      await expect.poll(titles).toEqual(['Software Engineer 1']);
+      const [offered, ...after] = [...seen];
+      expect(offered).toBe(JSON.stringify({ card: true, empty: true, listed: false }));
+      for (const has of after) expect(has).toMatch(/"card":false,"empty":false/);
+    } finally {
+      watching.disconnect();
+    }
   });
 
   it('asks someone whose work isn’t software nothing, and someone with no profile yet', async () => {

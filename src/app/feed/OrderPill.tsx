@@ -1,6 +1,6 @@
 import { Button as AriaButton, Select, SelectValue } from 'react-aria-components';
 import { Chevron, PillList } from './FilterPill';
-import type { JobsOrder } from './fit-order';
+import type { JobsOrder } from '../../job-board/job-list';
 import styles from './search.module.css';
 
 const ORDERS: readonly { id: JobsOrder; label: string }[] = [

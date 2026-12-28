@@ -1,15 +1,10 @@
-import { useMemo } from 'react';
 import { shortCountryName } from '../../bank/standing';
 import { Workplace } from '../../jobs/facts';
-import type { ListedJob } from '../../job-board/listed';
+import type { AllOf } from '../../job-board/job-list';
 import {
   askingOnlyFor,
-  currenciesAmong,
   languageWords,
-  movingAmong,
-  sourcesAmong,
   type JobSearch,
-  type LanguagesOf,
   type Level,
   type Moving,
   type Posted,
@@ -67,53 +62,44 @@ const NONE_KNOWN: readonly string[] = [];
  * Nothing where no job asks for a language, unless the search does.
  */
 function languageOptions(
-  jobs: readonly ListedJob[],
+  { count, languages: asking }: AllOf,
   speaks: readonly string[],
   asked: readonly string[] | undefined,
-  languagesOf: LanguagesOf | undefined,
 ): readonly FilterOption<string>[] | undefined {
-  if (asked === undefined && askingOnlyFor(jobs, [], languagesOf) === undefined) return undefined;
+  if (asked === undefined && askingOnlyFor(asking, []) === undefined) return undefined;
   const each = [['English'], withEnglish(speaks), ...(asked === undefined ? [] : [asked])];
   const once = new Map(each.map((languages) => [languages.join(','), languages]));
   return [...once].map(([id, languages]) => ({
     id,
-    label: `${languageWords(languages)} (${figure(askingOnlyFor(jobs, languages, languagesOf) ?? jobs.length)})`,
+    label: `${languageWords(languages)} (${figure(askingOnlyFor(asking, languages) ?? count)})`,
     short: languageWords(languages),
   }));
 }
 
 export function JobFilters({
   search,
-  jobs,
+  all,
   home,
   speaks = NONE_KNOWN,
-  languagesOf,
   onChange,
 }: {
   search: JobSearch;
-  /** Every job, for what the filters offer. */
-  jobs: readonly ListedJob[];
+  /** What there is among every job, for what the filters offer. */
+  all: AllOf;
   /** The country they live in, by its code, where their profile says. */
   home?: string | undefined;
   /** The languages they could work in, where their profile says. */
   speaks?: readonly string[] | undefined;
-  /** What each job asks for in languages, where that's known. */
-  languagesOf?: LanguagesOf | undefined;
   onChange: (search: JobSearch) => void;
 }) {
   // A part set to nothing is unset: the search and its address read it so.
   const set = (part: Partial<JobSearch>) => {
     onChange({ ...search, ...part });
   };
-  const sources = useMemo(() => sourcesAmong(jobs), [jobs]);
-  const moving = useMemo(() => movingAmong(jobs), [jobs]);
+  const { sources, moving, currencies } = all;
   // One the address names shows too, where they've moved since or never lived there.
   const from = [...new Set([home, search.from].filter((code) => code !== undefined))];
-  const currencies = useMemo(() => currenciesAmong(jobs), [jobs]);
-  const languages = useMemo(
-    () => languageOptions(jobs, speaks, search.languages, languagesOf),
-    [jobs, speaks, search.languages, languagesOf],
-  );
+  const languages = languageOptions(all, speaks, search.languages);
   // A source the address names that no job has now still shows, as what's chosen.
   const foundOn = [
     ...sources,

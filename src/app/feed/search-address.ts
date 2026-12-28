@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { searchFrom, searchQuery, type JobSearch } from '../../jobs/search';
 import { hrefOf, openOf, queryOf } from '../router';
-import type { JobsOrder } from './fit-order';
+import type { JobsOrder } from '../../job-board/job-list';
 
 /** The search the page's address holds now. */
 const searchNow = () => searchFrom(queryOf(location.hash));
@@ -81,7 +81,12 @@ export function useJobsAddress(): JobsList {
   const [page, setPage] = useState(pageNow);
   useEffect(() => {
     const followed = () => {
-      setSearch(searchNow());
+      // The same search stays the one it is, as a job opened from the list or a page of it turned
+      // changes the address too, and what's asked of that search would be asked again.
+      setSearch((before) => {
+        const next = searchNow();
+        return String(searchQuery(before)) === String(searchQuery(next)) ? before : next;
+      });
       setOrder(orderNow());
       setPage(pageNow());
     };

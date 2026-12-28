@@ -435,14 +435,22 @@ export const currenciesAmong = (jobs: readonly Job[], standsFor = ITSELF): strin
     ({ value }) => value,
   );
 
-/** How many jobs ask for no language but these; nothing where none asks for one. */
+/** How many jobs ask for the same languages but English, or for none. */
+export interface AskFor {
+  asked?: readonly string[];
+  count: number;
+}
+
+/** How many of these jobs ask for no language but some; nothing where none asks for one. */
 export function askingOnlyFor(
-  jobs: readonly ListedJob[],
+  jobs: readonly AskFor[],
   languages: readonly string[],
-  languagesOf: LanguagesOf = ONLY_THE_BOARD,
 ): number | undefined {
-  if (!jobs.some((job) => languagesOf(job) !== undefined)) return undefined;
-  return jobs.filter((job) => asksOnlyFor(languagesOf(job), languages)).length;
+  if (!jobs.some(({ asked }) => asked !== undefined)) return undefined;
+  return jobs.reduce(
+    (sum, { asked, count }) => sum + (asksOnlyFor(asked, languages) ? count : 0),
+    0,
+  );
 }
 
 /**

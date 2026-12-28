@@ -217,10 +217,10 @@ describe('the list over the board’s table', () => {
       moving: movingAmong(ALL),
     });
     for (const theirs of [[], ['Swedish'], ['German', 'Danish']]) {
-      const onlyThose = languages
-        .filter(({ asked: its = [] }) => its.every((one) => theirs.includes(one)))
-        .reduce((sum, { count }) => sum + count, 0);
-      expect(onlyThose).toBe(askingOnlyFor(ALL, theirs, languagesOf));
+      const onlyThose = ALL.filter((job) =>
+        (languagesOf(job) ?? []).every((one) => theirs.includes(one)),
+      );
+      expect(askingOnlyFor(languages, theirs)).toBe(onlyThose.length);
     }
     expect(languages).toHaveLength(3);
   });
@@ -319,6 +319,20 @@ describe('a list before all of it is known', () => {
     expect(list.all().tally).toBeUndefined();
     const [row] = list.page(asked()).rows ?? [];
     expect(row).toStrictEqual({ job: ALL[0], isNew: true });
+  });
+
+  it('goes best fit first without the kept ones whose fits aren’t in, and has no tally yet', () => {
+    const late = BESIDE.kept[0]?.id ?? '';
+    const known = new Map([...FITS.kept].filter(([id]) => id !== late));
+    const [list, whole] = [lists({ ...OF, fits: { ...FITS, kept: known } }), lists(OF)];
+    const page = asked({ order: 'fit', size: 500 });
+    const { rows, ...counts } = list.page(page);
+    const { rows: every = [], ...theirs } = whole.page(page);
+    expect(every.some(({ job }) => job.id === late)).toBe(true);
+    expect(rows).toEqual(every.filter(({ job }) => job.id !== late));
+    expect(counts).toEqual(theirs);
+    expect(list.all().tally).toBeUndefined();
+    expect(list.page(asked({ size: 500 })).rows).toHaveLength(ALL.length);
   });
 
   it('says no job is new where every one is, though a saved search counts them', () => {

@@ -1,6 +1,7 @@
 import { STRONG_FIT } from '../jobs/fit/fit';
 import { foundOnBoard, type Job, listingIn } from '../jobs/job';
 import {
+  type AskFor,
   currenciesAmong,
   finder,
   type JobSearch,
@@ -43,9 +44,12 @@ export interface KeptRead {
   languages?: readonly string[];
 }
 
-/** The fit of every job there is. */
+/** The fits of the jobs there are. */
 export interface ListFits {
-  /** The kept ones', by their ids. */
+  /**
+   * The kept ones', by their ids, one with none to give too. While some aren't there yet the list has
+   * no tally, and best fit first it goes without them.
+   */
   kept: ReadonlyMap<string, KeptRead>;
   /** The table's, by place, as `tableFits` gives them. */
   table: Uint8Array;
@@ -61,7 +65,7 @@ export interface ListOf {
   /** The kept ones that aren't, which are still found by their address. */
   unlisted?: Iterable<Job>;
   look: LastLook;
-  /** None until they're all worked out, nor without a profile to measure against. */
+  /** None while the list has no order by them yet, nor without a profile to measure against. */
   fits?: ListFits | undefined;
 }
 
@@ -110,7 +114,7 @@ export interface AllOf {
   currencies: string[];
   moving?: Record<Moving, number>;
   /** How many ask for each list of languages but English, and for none. */
-  languages: { asked?: readonly string[]; count: number }[];
+  languages: AskFor[];
 }
 
 export interface JobList {
@@ -207,6 +211,11 @@ function jobList(
     fitted.set(fits.table, first);
     for (const [at, { id }] of mine.entries()) fitted[at] = (fits.kept.get(id)?.score ?? -1) + 1;
   }
+  /** Whether a job's fit is still to come. */
+  const isToCome = (at: number) => {
+    const job = mine[at];
+    return job !== undefined && fits?.kept.get(job.id) === undefined;
+  };
 
   const newest = once(() =>
     newestOrder(listed, (at) => {
@@ -272,12 +281,13 @@ function jobList(
     const byLanguages = Map.groupBy(asking, ({ asked }) => asked?.join());
     return {
       count,
-      ...(fitted && {
-        tally: {
-          scored: countOf(listed, (at) => fitted[at] !== 0),
-          strong: countOf(listed, (at) => (fitted[at] ?? 0) > STRONG_FIT),
-        },
-      }),
+      ...(fitted &&
+        !mine.some((_, at) => isToCome(at)) && {
+          tally: {
+            scored: countOf(listed, (at) => fitted[at] !== 0),
+            strong: countOf(listed, (at) => (fitted[at] ?? 0) > STRONG_FIT),
+          },
+        }),
       hasKept: mine.some((job) => !isOnBoard(job)),
       boards: new Set(found.jobs.flatMap((job) => [job, ...job.alsoOn].map(({ source }) => source)))
         .size,
@@ -305,7 +315,10 @@ function jobList(
         ...{ at: on, found: its },
         fresh: tellsApart ? countOf(isFound, (at) => isNew[at] === 1) : 0,
       };
-      const inOrder = (order === 'fit' ? bestFirst() : newest())?.filter(isAmong);
+      const inOrder =
+        order === 'fit'
+          ? bestFirst()?.filter((at) => isAmong(at) && !isToCome(at))
+          : newest().filter(isAmong);
       if (inOrder === undefined) return found;
       const rows = [...inOrder.subarray(on.from, on.to)].flatMap(rowOf);
       if (order === 'newest') return { rows, ...found };

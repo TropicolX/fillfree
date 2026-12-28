@@ -1,9 +1,7 @@
 import { z } from 'zod';
 import { shortCountryName } from '../bank/standing';
 import type { SettingsRepository } from '../storage/settings';
-import type { Job } from './job';
 import {
-  finder,
   languageWords,
   payWords,
   searchFrom,
@@ -121,20 +119,6 @@ export function nameFor(search: JobSearch): string {
   const fits = name.slice(0, LONGEST_NAME + 1);
   const end = fits.lastIndexOf(' ');
   return (end > 0 ? fits.slice(0, end) : name.slice(0, LONGEST_NAME)).replace(/,$/, '');
-}
-
-/**
- * How many jobs a saved search finds that came since the person last looked, as of a moment for
- * "Posted".
- */
-export function newFor(
-  saved: SavedSearch,
-  jobs: readonly Job[],
-  isNew: (job: Job) => boolean,
-  now: number,
-): number {
-  const fits = finder(searchOf(saved), now);
-  return jobs.filter((job) => isNew(job) && fits(job)).length;
 }
 
 /** Where the saved searches are kept. */

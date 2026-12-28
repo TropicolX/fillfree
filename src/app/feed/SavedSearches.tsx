@@ -1,18 +1,19 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { Button as AriaButton, Label, Tag, TagGroup, TagList } from 'react-aria-components';
 import { ERRORS, withCode } from '../../errors/errors';
-import type { Job } from '../../jobs/job';
 import {
   MOST_SAVED,
-  newFor,
   type NotRestored,
   type NotSaved,
   type SavedSearch,
+  searchOf,
 } from '../../jobs/saved-searches';
 import type { JobSearch } from '../../jobs/search';
 import { showToast } from '../../ui/components/Toast';
 import type { Live } from '../live';
+import type { AskedJobs } from './asked-jobs';
 import styles from './search.module.css';
+import { useAnswer } from './use-answer';
 import { figure } from '../../lib/written-in';
 
 /** The searches the person saved, kept read, and the ways to change them. */
@@ -25,6 +26,8 @@ export interface SavedSearchServices {
   /** Puts one taken out back where it was; or gives why it wasn't. */
   restore: (search: SavedSearch, at: number) => Promise<NotRestored | undefined>;
 }
+
+const NONE_YET: ReadonlyMap<string, number> = new Map();
 
 /** What "Undo" says where something else changed meanwhile, so it puts nothing back. */
 const FULL_AGAIN = `${String(MOST_SAVED)} searches are saved now, so this one stays removed.`;
@@ -39,8 +42,6 @@ export function YourSearches({
   saved,
   inUse,
   jobs,
-  isNew,
-  now,
   focus,
   onFocus,
   onUse,
@@ -49,11 +50,7 @@ export function YourSearches({
   searches: SavedSearchServices;
   saved: readonly SavedSearch[];
   inUse: string | undefined;
-  jobs: readonly Job[];
-  /** Whether a job came since the person's last look before this one. */
-  isNew: (job: Job) => boolean;
-  /** When the jobs were read, for "Posted". */
-  now: number;
+  jobs: AskedJobs;
   /** One to focus once it's shown, by its ID. */
   focus: string | undefined;
   onFocus: (id: string | undefined) => void;
@@ -61,10 +58,14 @@ export function YourSearches({
   /** Once the last is removed, as focus can't go to another. */
   onEmptied: () => void;
 }) {
-  const newIn = useMemo(
-    () => new Map(saved.map((each) => [each.id, newFor(each, jobs, isNew, now)])),
-    [saved, jobs, isNew, now],
+  const ask = useCallback(
+    async (jobs: AskedJobs) => {
+      const fresh = await jobs.freshFor(saved.map(searchOf));
+      return new Map(saved.map(({ id }, at) => [id, fresh[at] ?? 0]));
+    },
+    [saved],
   );
+  const newIn = useAnswer(jobs, ask)?.is ?? NONE_YET;
   if (saved.length === 0) return null;
   const remove = async (gone: SavedSearch) => {
     let at: number | undefined;
@@ -165,7 +166,8 @@ function SavedSearchPills({
       }}
     >
       <Label className={styles['savedLabel']}>Your searches</Label>
-      <TagList className={styles['savedList']} items={saved}>
+      {/* A pill is drawn again only as its search changes, unless it's told what else it says. */}
+      <TagList className={styles['savedList']} items={saved} dependencies={[newIn]}>
         {(search) => {
           const fresh = newIn.get(search.id) ?? 0;
           return (

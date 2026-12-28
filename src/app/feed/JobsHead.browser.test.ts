@@ -8,7 +8,9 @@ import { Job } from '../../jobs/job';
 import '../../ui/fonts.css';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import { JobsHere } from './asked-jobs';
 import { FitScores, type FitInUse, type PostingsOf } from './fit-scores';
+import { feedAlone } from './job-board';
 import { JobsHead } from './JobsHead';
 import type { SinceWords } from './since-words';
 import type { Week } from './use-week';
@@ -69,6 +71,12 @@ const fitOf = (named?: string): FitInUse => ({
   ...(named !== undefined && { named }),
 });
 
+/** What the page has of these jobs for its head, with a count of their fits once they're worked out. */
+const allOf = (jobs: Job[], scores?: FitScores) =>
+  new JobsHere(feedAlone(jobs), {
+    ...{ look: { feed: 0, files: 0, startupJobs: 0 }, readAt: 0, scores },
+  }).all();
+
 /**
  * The head, once every job's fit is worked out, with the week's applications where `week`, and
  * what came since the last visit where `since`; in `countries`, where they chose some.
@@ -83,15 +91,16 @@ async function show(
 ) {
   const scores = fit && new FitScores(fit.of, postingsOf(kept));
   await scores?.askAll(jobs);
+  const all = await allOf(jobs, scores);
   const host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
   flushSync(() => {
     root?.render(
       createElement(JobsHead, {
-        jobs,
+        all,
         fit,
-        scores,
+        tally: all.tally,
         resumeVisit: 'https://setup.example/#/resume',
         week,
         since,
@@ -272,15 +281,21 @@ describe('the Jobs page’s head', () => {
     await scores.ask(jobs.slice(0, 1));
     const host = document.createElement('div');
     document.body.append(host);
-    root = createRoot(host);
+    const its = (root = createRoot(host));
     const since: SinceWords = { when: 'Since Monday:', parts: [{ words: '3 new jobs' }] };
-    flushSync(() => {
-      root?.render(createElement(JobsHead, { jobs, fit: fitOf(), scores, resumeVisit: '', since }));
-    });
+    const draw = async () => {
+      const all = await allOf(jobs, scores);
+      const read = { all, fit: fitOf(), tally: all.tally, resumeVisit: '', since };
+      flushSync(() => {
+        its.render(createElement(JobsHead, read));
+      });
+    };
+    await draw();
     await expect.element(page.getByRole('heading', { level: 1 })).toBeVisible();
     expect(head().element().textContent).toBe('Jobs');
 
     await scores.askAll(jobs);
+    await draw();
     await expect
       .element(head())
       .toMatchTextContent(/^Jobs1 fits you well\..*Since Monday: 3 new jobs\.$/u);

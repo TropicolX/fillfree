@@ -6,7 +6,8 @@ import { countriesAsked, type JobSearch } from '../../jobs/search';
 import { Button } from '../../ui/components/Button';
 import { placesToAdd, placesWords, withAdded } from './board-places';
 import styles from './board-choice.module.css';
-import type { EveryJob, JobBoard } from './job-board';
+import type { ReadOf } from './asked-jobs';
+import type { JobBoard } from './job-board';
 import { keepOnJobs, keepPlaces } from './keep-places';
 import { PlacesPopover } from './PlacesPopover';
 import { NO_BOARD } from './use-board-news';
@@ -15,6 +16,8 @@ import { useBoardFiles } from './use-board-files';
 /** What the page's search asks, for the countries it names. */
 interface Asked {
   search: JobSearch;
+  /** How many jobs are listed in all. */
+  count: number;
   /** Whether the search finds nothing, so the page has a state in the list's place. */
   nothing: boolean;
   /** The ones it names are theirs now, and the way to add them is about to go. */
@@ -50,8 +53,8 @@ interface BoardChoice {
  */
 export function useBoardChoice(
   board: JobBoard | undefined,
-  every: EveryJob | undefined,
-  { search, nothing, onAdded }: Asked,
+  every: ReadOf | undefined,
+  { search, count, nothing, onAdded }: Asked,
 ): BoardChoice {
   const read = board?.now ?? NO_BOARD;
   const index = useSyncExternalStore(read.subscribe, read.value)?.index;
@@ -88,7 +91,7 @@ export function useBoardChoice(
     },
   };
   const change = () => changedBy(<Button variant="link">Change countries</Button>);
-  const none = every.jobs.length === 0;
+  const none = count === 0;
   const getting = coming.length > 0 && files !== 'failed';
   const line = () => {
     if (getting) {

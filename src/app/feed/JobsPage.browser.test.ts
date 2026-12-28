@@ -426,8 +426,8 @@ describe('the feed’s page', () => {
   });
 
   it('adds a job to the queue at the person’s press where its page is known, and says so once it’s in', async () => {
-    const onBoard = (id: number) =>
-      job(id, 100 + id, {
+    const onBoard = (id: number, at: number) =>
+      job(id, at, {
         source: 'greenhouse',
         sourceId: `northwind/${String(id)}`,
         listing: `https://job-boards.greenhouse.io/northwind/jobs/${String(id)}`,
@@ -442,7 +442,7 @@ describe('the feed’s page', () => {
     // Newest first: a board's job, one in the queue, one the queue is done with, and one whose
     // application page isn't known.
     show(
-      () => Promise.resolve([onBoard(4), onBoard(2), onBoard(3), job(1, 50)]),
+      () => Promise.resolve([onBoard(4, 104), onBoard(2, 103), onBoard(3, 102), job(1, 50)]),
       0,
       undefined,
       queue,
@@ -589,6 +589,26 @@ describe('the feed’s page', () => {
     arrive(1);
     await expect.element(page.getByRole('button', { name: 'Show 1 new job' })).toBeVisible();
     await expect.element(rows()).toHaveLength(2);
+  });
+
+  it('never says that nothing is found as the first jobs of all come in', async () => {
+    let kept: Job[] = [];
+    const { arrive } = show(() => Promise.resolve(kept));
+    await expect.element(page.getByText('no jobs yet.', { exact: true })).toBeVisible();
+    const seen = new Set<string>();
+    const watching = new MutationObserver(() => {
+      const none = page.getByText('No jobs match this search.').elements().length;
+      seen.add(none > 0 ? 'nothing found' : rows().elements().length > 0 ? 'rows' : 'neither');
+    });
+    watching.observe(document.body, { childList: true, characterData: true, subtree: true });
+    try {
+      kept = Array.from({ length: 60 }, (_, at) => job(at, 5_000 - at));
+      arrive(60);
+      await expect.element(rows()).toHaveLength(25);
+      expect(seen).not.toContain('nothing found');
+    } finally {
+      watching.disconnect();
+    }
   });
 
   it('draws its head as a band while the jobs are read', async () => {
@@ -1003,7 +1023,7 @@ describe('the Jobs page’s search', () => {
 
     await userEvent.fill(role(), 'design');
     await expect.element(counted('1 of 3 jobs')).toBeVisible();
-    expect(titles()).toEqual(['Product Designer']);
+    await expect.poll(titles).toEqual(['Product Designer']);
     expect(location.hash).toBe('#/jobs?role=design');
     await expect.poll(said).toBe('1 of 3 jobs');
 
@@ -1015,14 +1035,17 @@ describe('the Jobs page’s search', () => {
     listening.observe(region, { childList: true, characterData: true, subtree: true });
     await userEvent.fill(role(), 'practice');
     await expect.element(counted('1 of 3 jobs')).toBeVisible();
-    expect(titles()).toEqual(['Pilotage Planner']);
+    await expect.poll(titles).toEqual(['Pilotage Planner']);
     await expect.poll(() => heard).toEqual(['', '1 of 3 jobs']);
     listening.disconnect();
+    // So is the list it opened with, gone back to.
+    await userEvent.click(page.getByRole('button', { name: 'Clear search' }));
+    await expect.poll(said).toBe('3 jobs');
 
     await userEvent.fill(role(), '');
     await userEvent.fill(page.getByRole('textbox', { name: 'Where' }), 'remote');
     await expect.element(counted('1 of 3 jobs')).toBeVisible();
-    expect(titles()).toEqual(['Senior Deckhand']);
+    await expect.poll(titles).toEqual(['Senior Deckhand']);
     expect(location.hash).toBe('#/jobs?where=remote');
   });
 
@@ -1033,7 +1056,7 @@ describe('the Jobs page’s search', () => {
     await userEvent.click(pill(/Way of working/));
     await userEvent.click(page.getByRole('option', { name: 'Hybrid' }));
     await expect.element(pill(/Hybrid/)).toBeVisible();
-    expect(titles()).toEqual(['Product Designer']);
+    await expect.poll(titles).toEqual(['Product Designer']);
     expect(location.hash).toBe('#/jobs?work=hybrid');
 
     await userEvent.click(pill(/Hybrid/));
@@ -1042,11 +1065,11 @@ describe('the Jobs page’s search', () => {
 
     await userEvent.click(pill(/Level/));
     await userEvent.click(page.getByRole('option', { name: 'Senior' }));
-    expect(titles()).toEqual(['Senior Deckhand']);
+    await expect.poll(titles).toEqual(['Senior Deckhand']);
     expect(location.hash).toBe('#/jobs?level=senior');
     // The list stays open for another, over the jobs each finds.
     await userEvent.click(page.getByRole('option', { name: 'Mid-level' }));
-    expect(titles()).toHaveLength(3);
+    await expect.poll(titles).toHaveLength(3);
     expect(location.hash).toBe('#/jobs?level=mid&level=senior');
     await userEvent.keyboard('{Escape}');
     await expect.element(pill(/Mid-level and senior/)).toBeVisible();
@@ -1060,14 +1083,14 @@ describe('the Jobs page’s search', () => {
     await expect.element(page.getByRole('option', { name: 'Remote OK (2)' })).toBeVisible();
     await userEvent.click(page.getByRole('option', { name: 'Greenhouse (1)' }));
     await expect.element(pill(/Greenhouse/)).toBeVisible();
-    expect(titles()).toEqual(['Pilotage Planner']);
+    await expect.poll(titles).toEqual(['Pilotage Planner']);
     await userEvent.click(pill(/Greenhouse/));
     await userEvent.click(page.getByRole('option', { name: 'Anywhere' }));
 
     // A job whose board doesn't say when it was posted isn't shown once a time is chosen.
     await userEvent.click(pill(/Posted/));
     await userEvent.click(page.getByRole('option', { name: 'Past week' }));
-    expect(titles()).toEqual(['Product Designer']);
+    await expect.poll(titles).toEqual(['Product Designer']);
     expect(location.hash).toBe('#/jobs?posted=week');
   });
 
@@ -1082,7 +1105,7 @@ describe('the Jobs page’s search', () => {
     );
     await userEvent.click(page.getByRole('option', { name: 'USD' }));
     // $60 an hour is $124,800 a year.
-    expect(titles()).toEqual(['Senior Deckhand']);
+    await expect.poll(titles).toEqual(['Senior Deckhand']);
     expect(location.hash).toBe('#/jobs?pay=100000&currency=USD');
     await userEvent.click(page.getByRole('button', { name: 'Done' }));
     await expect.element(pill(/\$100,000\+ a year/)).toBeVisible();
@@ -1092,7 +1115,7 @@ describe('the Jobs page’s search', () => {
     await userEvent.click(page.getByText('Only jobs that show pay'));
     await userEvent.click(page.getByRole('button', { name: 'Done' }));
     await expect.element(pill(/Shows pay/)).toBeVisible();
-    expect(titles()).toEqual(['Product Designer', 'Senior Deckhand']);
+    await expect.poll(titles).toEqual(['Product Designer', 'Senior Deckhand']);
     expect(location.hash).toBe('#/jobs?shows-pay=yes');
   });
 
@@ -1123,7 +1146,7 @@ describe('the Jobs page’s search', () => {
 
     await userEvent.click(page.getByRole('button', { name: 'Clear search' }));
     await expect.element(counted('3 jobs')).toBeVisible();
-    expect(titles()).toHaveLength(3);
+    await expect.poll(titles).toHaveLength(3);
     await expect.element(role()).toHaveValue('');
     await expect.element(role()).toHaveFocus();
     expect(location.hash).toBe('#/jobs');
@@ -1789,6 +1812,7 @@ describe('a job’s detail', () => {
       for (const width of [1_280, 1_439]) {
         await page.viewport(width, 900);
         await expect.element(posting).toBeVisible();
+        await expect.element(more).toBeVisible();
         await expect.poll(() => box(fits).left).toBeGreaterThan(box(posting).right);
         expect(box(fits).top).toBeCloseTo(box(posting).top, 0);
         // Whoever has read it and wants another finds them at its end.
@@ -1863,6 +1887,7 @@ describe('a job’s detail', () => {
       const why = article().getByText(/^Its board gave only the title/);
       const more = article().getByRole('heading', { name: 'More at Northwind Freight' });
       await expect.element(why).toBeVisible();
+      await expect.element(more).toBeVisible();
       const box = (found: Locator) => found.element().getBoundingClientRect();
       expect(box(more).left).toBe(box(why).left);
       expect(box(more).top).toBeGreaterThan(box(why).bottom);
@@ -2636,6 +2661,57 @@ describe('a job’s detail', () => {
       .element(page.getByRole('link', { name: 'Back to jobs' }))
       .toHaveAttribute('href', '#/jobs');
   });
+
+  it('never says that the one opened isn’t here as the first jobs of all come in', async () => {
+    await page.viewport(1_600, 900);
+    history.replaceState(null, '', '#/jobs/j2');
+    let kept: Job[] = [];
+    const { arrive } = show(() => Promise.resolve(kept));
+    await expect.element(page.getByRole('heading', { level: 1 })).toHaveTextContent('Jobs');
+    const beside = new Set<string>();
+    const watching = new MutationObserver(() => {
+      if (rows().elements().length === 0) return;
+      const gone = page.getByRole('heading', { name: 'That job isn’t here' }).elements().length;
+      beside.add(gone > 0 ? 'gone' : 'here');
+    });
+    watching.observe(document.body, { childList: true, characterData: true, subtree: true });
+    try {
+      kept = [job(2, 200), job(1, 100)];
+      arrive(2);
+      await expect.element(page.getByRole('article', { name: 'Fleet Planner 2' })).toBeVisible();
+      expect(beside).toEqual(new Set(['here']));
+    } finally {
+      watching.disconnect();
+      await page.viewport(414, 896);
+    }
+  });
+
+  it.each([414, 1_600])(
+    'keeps what’s open until one on another page is found, at %i pixels wide',
+    async (width) => {
+      await page.viewport(width, 900);
+      history.replaceState(null, '', '#/jobs/j1');
+      const seen = new Set<string>();
+      const look = () => {
+        const [at] = page.getByRole('article').getByRole('heading', { level: 2 }).elements();
+        seen.add(at?.textContent ?? 'none');
+      };
+      const watching = new MutationObserver(look);
+      try {
+        show(() => Promise.resolve(Array.from({ length: 60 }, (_, at) => job(at, 5_000 - at))));
+        await expect.element(page.getByRole('article', { name: 'Fleet Planner 1' })).toBeVisible();
+        watching.observe(document.body, { childList: true, characterData: true, subtree: true });
+        location.hash = '#/jobs/j40';
+        await expect.element(page.getByRole('article', { name: 'Fleet Planner 40' })).toBeVisible();
+        // What's round the first can still be coming in.
+        seen.delete('Fleet Planner 1');
+        expect([...seen]).toEqual(['Fleet Planner 40']);
+      } finally {
+        watching.disconnect();
+        await page.viewport(414, 896);
+      }
+    },
+  );
 });
 
 describe('the feed’s head', () => {
@@ -3052,6 +3128,7 @@ describe('the feed’s order', () => {
     await page.viewport(1_280, 900);
     show(() => Promise.resolve(five()), 0, undefined, undefined, undefined, fitting());
     await expect.element(order()).toHaveTextContent('Best fit first');
+    await expect.element(rows()).toHaveLength(5);
     const counted = (words: string) =>
       page.getByText(words, { exact: true }).and(page.getByRole('paragraph')).element();
     const filters = page.getByRole('group', { name: 'Filters' }).element();
@@ -3098,7 +3175,7 @@ describe('the feed’s order', () => {
 
     show(() => Promise.resolve(five()), 0, undefined, undefined, undefined, fitting());
     await expect.element(order()).toHaveTextContent('Best fit first');
-    expect(titles()).toEqual(numbers(2, 5, 4, 1, 3));
+    await expect.poll(titles).toEqual(numbers(2, 5, 4, 1, 3));
     expect(location.hash).toBe('#/jobs');
   });
 
@@ -3139,7 +3216,7 @@ describe('the feed’s order', () => {
 
     open();
     await expect.element(order()).toHaveTextContent('Newest first');
-    expect(titles()).toEqual(numbers(1, 3, 4));
+    await expect.poll(titles).toEqual(numbers(1, 3, 4));
   });
 
   it('puts the best fits first among the first jobs of all, come while it’s open', async () => {
@@ -3170,7 +3247,7 @@ describe('the feed’s order', () => {
       fitting(),
     );
     await expect.element(order()).toHaveTextContent('Newest first');
-    expect(titles()).toEqual(numbers(1, 3, 4));
+    await expect.poll(titles).toEqual(numbers(1, 3, 4));
 
     // It fits best of all, and the head now says so; the list stays newest first.
     kept = [job(6, 600), ...kept];
@@ -3186,12 +3263,12 @@ describe('the feed’s order', () => {
     history.replaceState(null, '', '#/jobs?order=newest');
     show(() => Promise.resolve(five()), 0, undefined, undefined, undefined, fitting());
     await expect.element(order()).toHaveTextContent('Newest first');
-    expect(titles()).toEqual(numbers(1, 2, 3, 4, 5));
+    await expect.poll(titles).toEqual(numbers(1, 2, 3, 4, 5));
 
     await userEvent.click(order());
     await userEvent.click(page.getByRole('option', { name: 'Best fit first' }));
     await expect.element(order()).toHaveTextContent('Best fit first');
-    expect(titles()).toEqual(numbers(2, 5, 4, 1, 3));
+    await expect.poll(titles).toEqual(numbers(2, 5, 4, 1, 3));
     expect(location.hash).toBe('#/jobs?order=fit');
 
     // A search keeps the order, and so does a job opened from it and closed.
@@ -3229,25 +3306,68 @@ describe('the feed’s order', () => {
     await expect.element(page.getByText('Putting the best fits first')).not.toBeInTheDocument();
   });
 
-  it('puts new jobs in their place by fit once they’re shown', async () => {
+  it('puts new jobs in their place by fit once theirs are in, the others in order till then', async () => {
     history.replaceState(null, '', '#/jobs?order=fit');
+    let open: () => void = () => undefined;
+    const gate = new Promise<void>((done) => {
+      open = done;
+    });
+    const theirs = fitting();
     let kept = five();
-    const { arrive } = show(
-      () => Promise.resolve(kept),
-      0,
-      undefined,
-      undefined,
-      undefined,
-      fitting(),
-    );
+    const { arrive } = show(() => Promise.resolve(kept), 0, undefined, undefined, undefined, {
+      ...theirs,
+      postings: async (ids) => {
+        if (ids.includes('j6')) await gate;
+        return theirs.postings(ids);
+      },
+    });
     await expect.poll(titles).toEqual(numbers(2, 5, 4, 1, 3));
 
-    // One fits best of all; the other as well as the first, and is newer.
-    kept = [job(7, 700), job(6, 600), ...kept];
+    // One fits best of all; the other as well as the first, and is newer. One's gone since.
+    kept = [job(7, 700), job(6, 600), ...kept.filter(({ id }) => id !== 'j4')];
     arrive(2);
     await userEvent.click(page.getByRole('button', { name: 'Show 2 new jobs' }));
+    await expect.poll(titles).toEqual(numbers(2, 5, 1, 3));
 
-    await expect.poll(titles).toEqual(numbers(6, 2, 5, 4, 7, 1, 3));
+    open();
+    await expect.poll(titles).toEqual(numbers(6, 2, 5, 7, 1, 3));
+  });
+
+  it('keeps the first order by fit where it comes in as new jobs are read', async () => {
+    history.replaceState(null, '', '#/jobs?order=fit');
+    const waits = new Map<string, () => void>();
+    const wait = (name: string) =>
+      new Promise<void>((done) => {
+        waits.set(name, done);
+      });
+    const [first, second, reading] = [wait('first'), wait('second'), wait('reading')];
+    const theirs = fitting();
+    let read = () => Promise.resolve(five());
+    const { arrive } = show(() => read(), 0, undefined, undefined, undefined, {
+      ...theirs,
+      postings: async (ids) => {
+        await (ids.includes('j6') ? second : first);
+        return theirs.postings(ids);
+      },
+    });
+    await expect.element(page.getByText('Putting the best fits first')).toBeInTheDocument();
+    read = async () => {
+      await reading;
+      return [job(6, 600), ...five()];
+    };
+    arrive(1);
+    await userEvent.click(page.getByRole('button', { name: 'Show 1 new job' }));
+    waits.get('first')?.();
+    await expect.poll(titles).toEqual(numbers(2, 5, 4, 1, 3));
+
+    waits.get('reading')?.();
+    const counted = page.getByText('6 jobs', { exact: true }).and(page.getByRole('paragraph'));
+    await expect.element(counted).toBeVisible();
+    // The rows come an answer after the count.
+    await new Promise((settle) => setTimeout(settle, 200));
+    expect(titles()).toEqual(numbers(2, 5, 4, 1, 3));
+    waits.get('second')?.();
+    await expect.poll(titles).toEqual(numbers(6, 2, 5, 4, 1, 3));
   });
 
   /** Every row as drawn: the job's number, how far down the list it starts and how tall it is. */
@@ -3365,7 +3485,7 @@ describe('the feed’s order', () => {
     await page.getByRole('option', { name: 'Newest first' }).click();
     await expect.element(order()).toHaveTextContent('Newest first');
     // The newest fits well, and is a row like the others: each a row's height, one under another.
-    expect(drawn()).toEqual([2, 3, 4, 5].map((id, at) => [numbers(id)[0], at * ROW, ROW]));
+    await expect.poll(drawn).toEqual([2, 3, 4, 5].map((id, at) => [numbers(id)[0], at * ROW, ROW]));
     root?.unmount();
     document.body.replaceChildren();
 
@@ -3405,6 +3525,29 @@ describe('the feed’s order', () => {
     send('j2');
     await expect.element(rows()).toHaveLength(5);
     expect(drawn().map(([, , height]) => height)).toEqual([ROW, BEST, ROW, ROW, ROW]);
+  });
+
+  it('keeps the card as another job is opened and closed, or a page turned, once its own is sent', async () => {
+    const { board, send } = boardOf();
+    const more = Array.from({ length: 30 }, (_, at) => job(at + 8, 50 - at));
+    shownWith({ ...fitting(), board }, [...five(), ...more]);
+    const best = () => drawn().filter(([, , height]) => height === BEST);
+    await expect.poll(best).toEqual([[numbers(2)[0], 0, BEST]]);
+    send('j2');
+    await expect.element(rows().first().getByText('In your applications')).toBeVisible();
+
+    await page.getByRole('link', { name: 'Fleet Planner 4', exact: true }).click();
+    await expect.element(page.getByRole('article', { name: 'Fleet Planner 4' })).toBeVisible();
+    await page.getByRole('link', { name: 'Back to jobs' }).click();
+    await expect.poll(best).toEqual([[numbers(2)[0], 0, BEST]]);
+
+    location.hash = '#/jobs?page=2';
+    await expect.poll(best).toEqual([]);
+    location.hash = '#/jobs';
+    await expect.poll(best).toEqual([[numbers(2)[0], 0, BEST]]);
+    // Another list has its own, less the one that's sent.
+    await page.getByRole('textbox', { name: 'Role or company' }).fill('Fleet');
+    await expect.poll(best).toEqual([[numbers(5)[0], ROW, BEST]]);
   });
 
   it('gives each search its own best job', async () => {

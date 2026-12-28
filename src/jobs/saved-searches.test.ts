@@ -3,12 +3,10 @@ import { Dexie } from 'dexie';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AppDb } from '../storage/db';
 import { SettingsRepository } from '../storage/settings';
-import { Job } from './job';
 import {
   LONGEST_NAME,
   MOST_SAVED,
   nameFor,
-  newFor,
   removeSearch,
   restoreSearch,
   savedAs,
@@ -27,21 +25,6 @@ afterEach(async () => {
   db.close();
   await Dexie.delete(db.name);
 });
-
-/** A made-up job, first kept at `at`. */
-const job = (id: number, at: number, more: Partial<Job> = {}): Job =>
-  Job.parse({
-    id: `j${String(id)}`,
-    createdAt: at,
-    updatedAt: at,
-    source: 'greenhouse',
-    sourceId: `practice/${String(id)}`,
-    title: 'Harbour Pilot',
-    company: 'Practice Studio',
-    place: 'Oslo, Norway',
-    listing: `https://job-boards.greenhouse.io/practice/jobs/${String(id)}`,
-    ...more,
-  });
 
 describe('a saved search’s name', () => {
   it('says what the search asks for, in the order the page asks it, each part once', () => {
@@ -209,21 +192,5 @@ describe('removing a saved search', () => {
 
     expect(await restoreSearch(settings, gone, 0)).toBe('full');
     expect(await settings.get('savedSearches')).toHaveLength(MOST_SAVED);
-  });
-});
-
-describe('what’s new in a saved search', () => {
-  it('counts the jobs it finds that came since the last look', async () => {
-    const saved = await saveSearch(settings, 'Remote pilots', { role: 'pilot', work: 'remote' });
-    if (typeof saved === 'string') throw new Error('It wasn’t saved.');
-    const jobs = [
-      job(1, 300, { workplace: 'remote' }),
-      job(2, 300, { workplace: 'onsite' }),
-      job(3, 300, { workplace: 'remote', title: 'Deck Officer' }),
-      job(4, 100, { workplace: 'remote' }),
-    ];
-
-    expect(newFor(saved, jobs, ({ createdAt }) => createdAt > 200, 1_000)).toBe(1);
-    expect(newFor(saved, jobs, () => true, 1_000)).toBe(2);
   });
 });
