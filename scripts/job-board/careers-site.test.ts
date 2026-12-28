@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { partNamed } from '../../src/job-board/places';
 import { boardAsker, GIVEN_UP, OUT_OF_TIME, type Answer, type Asked } from './ask';
 import { readSite, type Site } from './careers-site';
 import { rulesIn } from './robots';
@@ -392,6 +393,19 @@ describe('a careers site with more lists than there’s time for', () => {
 });
 
 describe('a page of a careers site', () => {
+  it('is kept as open to a part of the world where its page names every country there', async () => {
+    const names = [...(partNamed('apac') ?? []), 'KE'].map((name) => ({ name }));
+    const remote = { jobLocationType: 'TELECOMMUTE', applicantLocationRequirements: names };
+    const { last } = await read({ ...WEB, [ENGINEER]: jobPage('Software Engineer', remote) });
+    expect(last.jobs['jobs/1-software-engineer']?.job).toMatchObject({
+      places: ['Remote (Asia-Pacific, Kenya)'],
+      countries: ['KE'],
+      regions: ['apac'],
+      remote: true,
+    });
+    expect(last.jobs['jobs/2-backend-developer']?.job.regions).toEqual([]);
+  });
+
   it('is kept only where its data says it’s an open software job', async () => {
     const at = (name: string) => `${SITE}/jobs/${name}-software-engineer`;
     const web = {

@@ -2,10 +2,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { COUNTRY_CODES } from '../../src/bank/standing';
-import { partNamed } from '../../src/job-board/places';
 import type { Answer, Ask } from './ask';
-import { onHimalayas, openTo, readHimalayas } from './himalayas';
+import { onHimalayas, readHimalayas } from './himalayas';
 
 /* Made-up jobs, in the shape Himalayas' feed gives them. */
 
@@ -129,66 +127,6 @@ describe('a job on Himalayas', () => {
 
   it('is nowhere where the feed was never read', () => {
     expect(onHimalayas(folder, NOW)).toEqual([]);
-  });
-});
-
-describe('where a job can be done from', () => {
-  const NAMES = new Intl.DisplayNames('en', { type: 'region' });
-  const all = (part: string, ...but: string[]) =>
-    [...(partNamed(part) ?? [])]
-      .filter((code) => !but.includes(code))
-      .map((code) => NAMES.of(code) ?? code);
-
-  it.each<[string, string[], ReturnType<typeof openTo>]>([
-    [
-      'anywhere, with no country',
-      [],
-      { countries: [], regions: ['anywhere'], places: ['Anywhere'] },
-    ],
-    [
-      'its countries, as the feed names them',
-      ['Sweden', 'Virgin Islands, U.S.'],
-      { countries: ['SE', 'VI'], regions: [], places: ['Sweden', 'Virgin Islands, U.S.'] },
-    ],
-    [
-      'the countries it knows',
-      ['Sweden', 'Antarctica'],
-      { countries: ['SE'], regions: [], places: ['Sweden'] },
-    ],
-    [
-      'Europe, less those its list leaves out',
-      all('europe', 'RU', 'TR'),
-      { countries: [], regions: ['europe'], places: ['Europe'] },
-    ],
-    [
-      'the EU and one more',
-      [...all('eu', 'IS', 'LI', 'NO'), 'Kenya'],
-      { countries: ['KE'], regions: ['EU'], places: ['EU', 'Kenya'] },
-    ],
-  ])('is %s', (_, names, expected) => {
-    expect(openTo(names)).toEqual(expected);
-  });
-
-  it('isn’t a part of the world where its list leaves out more', () => {
-    const but = openTo(all('eu', 'FR'));
-    expect(but.regions).toEqual([]);
-    expect(but.countries).toHaveLength(29);
-    expect(but.places).toEqual(['29 countries']);
-  });
-
-  it('says how many more there are past six places', () => {
-    const six = ['Kenya', 'Ghana', 'Japan', 'India', 'Chile'];
-    expect(openTo([...all('eu'), ...six]).places).toEqual(['EU', ...six]);
-    expect(openTo([...all('eu'), ...six, 'Peru']).places).toEqual(['EU', '6 more countries']);
-  });
-
-  it('is anywhere with every country, and not without North America', () => {
-    const world = COUNTRY_CODES.map((code) => NAMES.of(code) ?? code);
-    expect(openTo(world).regions).toEqual(['anywhere']);
-    expect(openTo(world).countries).toEqual([]);
-    const but = openTo(world.filter((name) => name !== 'United States'));
-    expect(but.regions).toEqual(['europe', 'africa', 'latam', 'apac']);
-    expect(but.countries).toContain('CA');
   });
 });
 
