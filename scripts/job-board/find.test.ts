@@ -7,6 +7,7 @@ import { find } from './find';
 
 const ASHBY = 'com,ashbyhq,jobs)/';
 const WORKABLE = 'com,workable,apply)/';
+const BAMBOOHR = 'com,bamboohr,';
 
 let folder = '';
 beforeEach(() => {
@@ -17,7 +18,7 @@ afterEach(() => {
 });
 const read = (name: string) => JSON.parse(readFileSync(join(folder, name), 'utf8')) as unknown;
 
-/** Common Crawl with these crawls, newest first, each with employers on Ashby and Workable. */
+/** Common Crawl with these crawls, newest first, each with employers on Ashby, Workable and BambooHR. */
 function web(all: Record<string, string[] | 'down'>) {
   const asked: string[] = [];
   const send: typeof fetch = (input) => {
@@ -29,12 +30,17 @@ function web(all: Record<string, string[] | 'down'>) {
     const names = all[crawl] ?? 'down';
     if (file === 'cluster.idx') asked.push(crawl);
     if (names === 'down') return Promise.resolve(new Response('', { status: 503 }));
-    const lines = ['jobs.ashbyhq.com', 'apply.workable.com'].flatMap((host) =>
-      names.map((name) => {
-        const said = JSON.stringify({ url: `https://${host}/${name}`, status: '200' });
-        return `${host.split('.').reverse().join(',')})/${name} 2027 ${said}\n`;
-      }),
-    );
+    const lines = names
+      .flatMap((name) => [
+        `jobs.ashbyhq.com/${name}`,
+        `apply.workable.com/${name}`,
+        `${name}.bamboohr.com/careers`,
+      ])
+      .map((page) => {
+        const [host = '', path = ''] = page.split('/');
+        const said = JSON.stringify({ url: `https://${page}`, status: '200' });
+        return `${host.split('.').reverse().join(',')})/${path} 2027 ${said}\n`;
+      });
     const block = gzipSync(lines.join(''));
     return Promise.resolve(
       file === 'cluster.idx'
@@ -60,7 +66,26 @@ describe('find', () => {
 
     expect(read('employers.json')).toEqual(on('northwind', 'harbour', 'kelpline'));
     expect(read('crawls.json')).toEqual({ second: [ASHBY], first: [ASHBY] });
-    expect(said).toEqual(['second: 2 new, 2 in all', 'first: 1 new, 3 in all']);
+    expect(said).toEqual([
+      'second: 2 new, 2 in all; on job systems, 0 and 0',
+      'first: 1 new, 3 in all; on job systems, 0 and 0',
+    ]);
+  });
+
+  it('adds the sites on job systems too, each once, crawl by crawl', async () => {
+    const said: string[] = [];
+    const { send } = web({ second: ['northwind', 'harbour'], first: ['harbour', 'kelpline'] });
+    await findOn(send, [BAMBOOHR], (line) => said.push(line));
+    expect(read('on-systems.json')).toEqual(
+      ['northwind', 'harbour', 'kelpline'].map((name) => `${name}.bamboohr.com`),
+    );
+    expect(said.at(-1)).toBe('first: 0 new, 0 in all; on job systems, 1 and 3');
+
+    // A later crawl adds to them.
+    const { send: later } = web({ third: ['kelpline', 'tidewater'], second: [], first: [] });
+    await findOn(later, [BAMBOOHR]);
+    expect(read('on-systems.json')).toHaveLength(4);
+    expect(read('employers.json')).toEqual([]);
   });
 
   it('reads only the crawls it hasn’t, and leaves what’s known of an employer', async () => {

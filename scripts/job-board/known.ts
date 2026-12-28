@@ -8,8 +8,9 @@ import { namedOnPage, pageNaming } from './company';
 import { readEntries, writeEntries, writeWhole } from './kept-files';
 
 /*
- * The employers the collector knows of, kept in a folder's `employers.json`: found in crawls of the
- * web (`crawl.ts`), and taken out once their boards are gone.
+ * The employers the collector knows of, found in crawls of the web (`crawl.ts`): those with a board
+ * in a folder's `employers.json`, taken out once their boards are gone, and the sites of those on a
+ * job system in its `on-systems.json`.
  */
 
 /** An employer the collector knows of. */
@@ -34,6 +35,18 @@ export const readKnown = (folder: string): Known[] | undefined =>
 
 export const writeKnown = (folder: string, known: readonly Known[]): void => {
   writeWhole(at(folder), known);
+};
+
+const hostsAt = (folder: string) => join(folder, 'on-systems.json');
+
+/** The hosts of the employers' sites on job systems (`systems.ts`) that a folder knows of. */
+export const readHosts = (folder: string): string[] =>
+  existsSync(hostsAt(folder))
+    ? z.array(z.string()).parse(JSON.parse(readFileSync(hostsAt(folder), 'utf8')))
+    : [];
+
+export const writeHosts = (folder: string, hosts: readonly string[]): void => {
+  writeWhole(hostsAt(folder), hosts);
 };
 
 /**
