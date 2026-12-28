@@ -344,9 +344,11 @@ function jobList(
     freshFor: (search, now) => countOf(foundBy(search, now), (at) => isNew[at] === 1),
     jobAt(address) {
       const at = placeOf(address);
-      if (at !== undefined) return rowOf(at)[0];
-      const job = [...unlisted].find(isAt(address));
-      return job && { job, isNew: false };
+      const isListed = at !== undefined && at < first;
+      // One they keep that isn't listed can be the table's too, which hasn't what they've made of it.
+      const job = isListed ? undefined : [...unlisted].find(isAt(address));
+      if (job !== undefined) return { job, isNew: false };
+      return at === undefined ? undefined : rowOf(at)[0];
     },
     atCompanyOf({ id, company }, few) {
       const name = nameOf(company);

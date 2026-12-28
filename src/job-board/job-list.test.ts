@@ -272,6 +272,18 @@ describe('the list over the board’s table', () => {
     expect(some.atCompanyOf(gone, 9)).toEqual(list.atCompanyOf(gone, 9));
   });
 
+  it('finds one they keep as they keep it, where the table has it and it isn’t listed', () => {
+    const { source, sourceId } = onBoard(7);
+    const mine = kept(7, { source, sourceId, title: 'Night Purser' });
+    const there = new Uint8Array(TABLE.length).fill(1).with(7, 0);
+    const some = listsOver(TABLE)({ ...OF, there, unlisted: [mine] });
+    expect(some.jobAt(onBoard(7).id)).toEqual({ job: mine, isNew: false });
+    expect(some.jobAt(mine.id)?.job).toBe(mine);
+    // One of the table's alone is found as it is there, listed or not.
+    const alone = listsOver(TABLE)({ ...OF, there }).jobAt(onBoard(7).id);
+    expect(alone?.job).toEqual(onBoard(7));
+  });
+
   it('answers the same with the board’s jobs given beside the kept ones, over no table', () => {
     const none = listsOver(openTable(tableOf([])));
     const reads = ALL.map(

@@ -449,13 +449,18 @@ describe('the jobs read into the page', () => {
     it('leave out what’s elsewhere, and what’s gone, but for its address', async () => {
       const mine = [
         job(1, { ...named(1), id: on(1) }),
-        job(2, { ...named(4), id: on(4) }),
+        job(2, { ...named(4), id: on(4), title: 'Night Deckhand' }),
         job(3, { ...named(9), id: on(9) }),
       ];
       const there = Uint8Array.of(1, 1, 0, 0);
       const here = new JobsHere(every(mine), { ...READ, over: { ...over, there } });
       expect(await rowsOf(here)).toEqual([row(on(1)), row(on(2))]);
       for (const at of [3, 4, 9]) expect((await here.jobAt(on(at)))?.job.id).toBe(on(at));
+      // One they keep is as they keep it, and so is one they open there.
+      expect((await here.jobAt(on(4)))?.job.title).toBe('Night Deckhand');
+      await here.become(on(3), job(4, { ...named(3), id: on(3), title: 'Night Diver' }));
+      expect((await here.jobAt(on(3)))?.job.title).toBe('Night Diver');
+      expect((await here.all()).count).toBe(2);
     });
   });
 
