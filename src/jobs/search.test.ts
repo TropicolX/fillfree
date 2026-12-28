@@ -10,10 +10,12 @@ import {
   MOVING,
   type Moving,
   movingAmong,
+  namedAfterAt,
   isInAnyCountry,
   isSet,
   levelOf,
   matches,
+  mayFind,
   payWords,
   readAhead,
   searchFrom,
@@ -21,6 +23,7 @@ import {
   sourcesAmong,
   workingOf,
   yearly,
+  type AskedSearch,
   type JobSearch,
 } from './search';
 
@@ -105,6 +108,53 @@ describe('what the Jobs page’s search finds', () => {
     // A word inside another isn't the start of one.
     expect(found(jobs, { role: 'signer' })).toEqual([]);
     expect(found(jobs, { role: '  ' })).toEqual(['Product Designer', 'Fleet Planner', 'Deck Hand']);
+  });
+
+  it('finds the jobs at one company, by its name but for its legal form', () => {
+    const jobs = [
+      job({ title: 'Fleet Planner', company: 'Northwind' }),
+      job({ title: 'Purser', company: 'nørthwind, Inc.' }),
+      job({ title: 'Cook', company: 'Northwind Freight' }),
+      job({ title: 'Northwind Pilot', company: 'Kelpline' }),
+    ];
+    const at = (asked: AskedSearch) => jobs.filter(finder(asked, NOW)).map(({ title }) => title);
+    expect(at({ company: 'northwind' })).toEqual(['Fleet Planner', 'Purser']);
+    expect(at({ company: 'northwind', role: 'planner' })).toEqual(['Fleet Planner']);
+    expect(at({ company: 'kelpline', role: 'planner' })).toEqual([]);
+  });
+
+  it('reads each way its words may name a company after “at”', () => {
+    expect(namedAfterAt('at Northwind')).toEqual([{ role: '', company: 'northwind' }]);
+    expect(namedAfterAt(' Night cook AT  Pilot & Søner, Ltd. ')).toEqual([
+      { role: 'Night cook', company: 'pilot and soner' },
+    ]);
+    expect(namedAfterAt('cook at Look at Kelpwick')).toEqual([
+      { role: 'cook', company: 'look at kelpwick' },
+      { role: 'cook at Look', company: 'kelpwick' },
+    ]);
+    for (const words of [
+      undefined,
+      'Northwind',
+      'at',
+      'cook at ',
+      'at !',
+      'boat hand',
+      'at-sea cook',
+    ]) {
+      expect(namedAfterAt(words), words).toEqual([]);
+    }
+  });
+
+  it('may find one job alone by its words, or at a company they could name', () => {
+    const its = job({ title: 'Night Cook', company: 'Northwind' });
+    const may = (search: JobSearch) => mayFind(search, NOW, () => ['Swedish'])(its);
+    expect(may({ role: 'at northwind' })).toBe(true);
+    expect(may({ role: 'cook at Northwind' })).toBe(true);
+    expect(may({ role: 'cook northwind' })).toBe(true);
+    expect(may({ role: 'pilot at Northwind' })).toBe(false);
+    expect(may({ role: 'at north' })).toBe(false);
+    expect(may({ role: 'at Northwind', where: 'Leeds' })).toBe(false);
+    expect(may({ role: 'at Northwind', languages: ['English'] })).toBe(false);
   });
 
   it('finds where in the place, and “remote” as a job said to be remote', () => {

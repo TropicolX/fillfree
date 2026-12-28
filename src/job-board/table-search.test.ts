@@ -7,7 +7,7 @@ import {
   movingAmong,
   POSTED,
   sourcesAmong,
-  type JobSearch,
+  type AskedSearch,
 } from '../jobs/search';
 import type { BoardJob, EmployerJobs } from './job';
 import { listedFrom, type ListedJob } from './listed';
@@ -98,7 +98,8 @@ function madeUp(count: number) {
 }
 
 /** Each thing a search can ask, every way. */
-const EACH: { [K in keyof JobSearch]-?: readonly JobSearch[K][] } = {
+const EACH: { [K in keyof AskedSearch]-?: readonly AskedSearch[K][] } = {
+  company: ['northwind freight', 'pilot and soner', 'northwind'],
   role: [
     ...[
       'pilot',
@@ -132,7 +133,7 @@ const EACH: { [K in keyof JobSearch]-?: readonly JobSearch[K][] } = {
   posted: Object.keys(POSTED) as (keyof typeof POSTED)[],
 };
 const alone = Object.entries(EACH).flatMap(([thing, asked]) =>
-  asked.map((one): JobSearch => ({ [thing]: one })),
+  asked.map((one): AskedSearch => ({ [thing]: one })),
 );
 
 describe('searching a table of the board’s jobs', () => {
@@ -143,7 +144,7 @@ describe('searching a table of the board’s jobs', () => {
     return listedFrom(job);
   });
   const { find, kindsAmong } = searchTable(table);
-  const asList = (search: JobSearch) => {
+  const asList = (search: AskedSearch) => {
     const isFound = finder(search, NOW);
     return jobs.map((job) => Number(isFound(job)));
   };
@@ -152,15 +153,15 @@ describe('searching a table of the board’s jobs', () => {
     for (const search of alone) {
       expect([...find(search, NOW)], JSON.stringify(search)).toEqual(asList(search));
     }
-    // All but eight of those tell some of the jobs from others.
+    // All but nine of those tell some of the jobs from others.
     const telling = alone.filter((search) => new Set(asList(search)).size === 2);
-    expect(telling).toHaveLength(alone.length - 8);
+    expect(telling).toHaveLength(alone.length - 9);
   });
 
   it('finds what a list’s search does for several things together', () => {
     const pick = picker(11);
     for (let tried = 0; tried < 200; tried += 1) {
-      const search: JobSearch = Object.assign({}, pick(alone), pick(alone), pick(alone));
+      const search: AskedSearch = Object.assign({}, pick(alone), pick(alone), pick(alone));
       expect([...find(search, NOW)], JSON.stringify(search)).toEqual(asList(search));
     }
   });
@@ -182,6 +183,8 @@ describe('searching a table of the board’s jobs', () => {
     findHere({ showsPay: true }, NOW);
     findHere({ role: 'pilot' }, NOW);
     expect(jobAt).toHaveBeenCalledTimes(PAY.length);
+    findHere({ company: 'northwind freight' }, NOW);
+    expect(jobAt).toHaveBeenCalledTimes(PAY.length + EMPLOYERS.length);
   });
 
   it('never finds a job of an employer on a board this copy doesn’t know', () => {

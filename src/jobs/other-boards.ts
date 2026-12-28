@@ -96,7 +96,13 @@ export function otherBoards(
   search: JobSearch,
   { country }: { country?: string } = {},
 ): OtherBoards {
-  const role = tidy(search.role ?? '');
+  // "At" a company is this page's own way to say it: a board has the words before it and the name.
+  // One with an "and" after it is a name's own, "AT & Tide".
+  const typed = tidy(search.role ?? '');
+  const [, words = typed, company = ''] =
+    /^(.*?)(?:^|\s)at\s(?!(?:&|\+|and)\s)(.+)$/iu.exec(typed) ?? [];
+  const roles = [words, company].filter((each) => each !== '');
+  const role = roles.join(' ');
   const whereWords = whereTyped(search);
   // "remote" in "Where" is a way of working, as the search reads it, and the rest the place.
   const remote =
@@ -143,7 +149,8 @@ export function otherBoards(
   ];
   if (role === '') return { jobs };
 
-  const said = [`hiring "${role}"`, place, remote ? 'remote' : ''].filter(Boolean).join(' ');
+  const quoted = roles.map((each) => `"${each}"`);
+  const said = ['hiring', ...quoted, place, remote ? 'remote' : ''].filter(Boolean).join(' ');
   return {
     jobs,
     posts: [

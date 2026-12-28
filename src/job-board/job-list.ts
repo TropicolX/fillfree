@@ -1,6 +1,8 @@
 import { STRONG_FIT } from '../jobs/fit/fit';
+import { companyAsked } from '../jobs/company-asked';
 import { foundOnBoard, type Job, listingIn } from '../jobs/job';
 import {
+  type AskedSearch,
   type AskFor,
   currenciesAmong,
   finder,
@@ -8,6 +10,7 @@ import {
   type LanguagesOf,
   type Moving,
   movingAmong,
+  namedAfterAt,
   saysWhere,
   sourcesAmong,
 } from '../jobs/search';
@@ -139,9 +142,6 @@ export interface JobList {
   atCompanyOf: (job: Pick<Job, 'id' | 'company'>, few: number) => { jobs: Job[]; count: number };
 }
 
-/** A company's name as two of its jobs are matched on: spaces round it and case aside. */
-const nameOf = (company: string) => company.trim().toLocaleLowerCase();
-
 /**
  * Places by a whole number each has, the highest first: in the order given within one, as those from
  * `most` up are, and those from 0 down. They're counted and not compared, as sorting a million takes
@@ -218,8 +218,20 @@ function jobList(
   const outside = new Set(away);
   for (const [at, job] of mine.entries()) if (outside.has(job)) whereIs[at] = AWAY;
 
+  /** The company of each of the table's employers, as it's asked for. */
+  const companies = once(() => employers.map((employer) => companyAsked(employer?.company ?? '')));
+  const named = once(
+    () => new Set([...companies(), ...mine.map(({ company }) => companyAsked(company))]),
+  );
+  /** A search as it's looked for: at a company, where its words name one there is. */
+  const lookedFor = (search: JobSearch): AskedSearch => ({
+    ...search,
+    ...namedAfterAt(search.role).find(({ company }) => named().has(company)),
+  });
+
   /** 1 for each job a search finds, by its place, and how many more it does in other places. */
-  const lookFor = (search: JobSearch, now: number): { found: Uint8Array; elsewhere: number } => {
+  const lookFor = (typed: JobSearch, now: number): { found: Uint8Array; elsewhere: number } => {
+    const search = lookedFor(typed);
     const isFound = finder(search, now, languagesOf);
     const found = new Uint8Array(size);
     found.set(find(search, now), first);
@@ -395,13 +407,13 @@ function jobList(
       return at === undefined ? undefined : rowOf(at)[0];
     },
     atCompanyOf({ id, company }, few) {
-      const name = nameOf(company);
+      const name = companyAsked(company);
       const itself = placeOf(id);
-      const isIts = employers.map((employer) => nameOf(employer?.company ?? '') === name);
+      const isIts = companies().map((its) => its === name);
       const its = theirs.newest().filter((at) => {
         const job = mine[at];
         const isThere =
-          job === undefined ? isIts[read(jobs.employer, at)] : nameOf(job.company) === name;
+          job === undefined ? isIts[read(jobs.employer, at)] : companyAsked(job.company) === name;
         return isThere === true && at !== itself && name !== '';
       });
       return {

@@ -17,10 +17,10 @@ import type { Job } from '../../jobs/job';
 import { savedAs, searchOf } from '../../jobs/saved-searches';
 import { takesWords } from '../../jobs/other-boards';
 import {
-  finder,
   inEveryCountry,
   isSet,
   type JobSearch,
+  mayFind,
   saysWhere,
   searchQuery,
 } from '../../jobs/search';
@@ -428,7 +428,7 @@ export function JobsPage({
   // One found by the search as the list is, though it's on another page.
   const isFound = useMemo(
     () =>
-      finder(search, asks?.read.readAt ?? 0, (job) => job.said?.languages ?? openRow?.languages),
+      mayFind(search, asks?.read.readAt ?? 0, (job) => job.said?.languages ?? openRow?.languages),
     [search, asks, openRow],
   );
   const beside = wide && open !== undefined && (openJob === undefined || isFound(openJob));

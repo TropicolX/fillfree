@@ -16,7 +16,7 @@ const plain = (words: string) =>
     .trim();
 
 /** A company's legal form, as the last word of its name: never what tells two companies apart. */
-const LEGAL = new Set([
+export const LEGAL_FORMS = [
   'inc',
   'incorporated',
   'llc',
@@ -46,7 +46,8 @@ const LEGAL = new Set([
   'pty',
   'pte',
   'kk',
-]);
+];
+const LEGAL = new Set(LEGAL_FORMS);
 
 /**
  * What boards put in brackets that never tells two jobs apart: who may apply ("m/f/d", "H/F",

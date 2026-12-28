@@ -109,6 +109,28 @@ describe('the search on other boards', () => {
     });
   });
 
+  it('looks for a company named after “at” by its name, beside the words before it', () => {
+    const its = (role: string) => {
+      const found = otherBoards({ role });
+      const posts = query(found.posts?.[1]?.href)['q'];
+      return [board(found, 'linkedin')['keywords'], board(found, 'indeed')['q'], posts];
+    };
+    expect(its('at Harbour Ferries')).toEqual([
+      ...['Harbour Ferries', 'Harbour Ferries', 'hiring "Harbour Ferries"'],
+    ]);
+    expect(its(' Night purser  At Harbour Ferries')).toEqual([
+      ...['Night purser Harbour Ferries', 'Night purser Harbour Ferries'],
+      'hiring "Night purser" "Harbour Ferries"',
+    ]);
+    expect(its('cook at Look at Kelpwick')[2]).toBe('hiring "cook" "Look at Kelpwick"');
+    expect(its('cook at AT & Tide')[2]).toBe('hiring "cook" "AT & Tide"');
+    expect(its('at Andrew')[0]).toBe('Andrew');
+    const whole = ['Boat hand', 'at', 'Cook at', 'At-sea cook'];
+    for (const role of [...whole, 'AT & Tide', 'AT and Tide', 'AT + Tide']) {
+      expect(its(role)).toEqual([role, role, `hiring "${role}"`]);
+    }
+  });
+
   it('looks for no posts without a role, and keeps no quotes of the role’s own', () => {
     const placeOnly = otherBoards({ where: 'Ystad' });
     expect(placeOnly.posts).toBeUndefined();

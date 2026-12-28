@@ -1705,17 +1705,18 @@ describe('a job’s detail', () => {
     await expect.element(other).not.toMatchTextContent(/night crossings|What you bring/);
   });
 
-  it('lists three more at its company, newest first, then a search for it', async () => {
+  it('lists three more at its company, newest first, then a way to see them all', async () => {
     const island = { ...listed(1_205), company: 'Island Lines' };
     const others = [1_201, 1_202, 1_203, 1_204].map((at) => listed(at));
     history.replaceState(null, '', '#/jobs/j1200?role=fleet');
-    show(() => Promise.resolve([listed(1_200), ...others, island]));
+    const guide = { ...listed(1_206), title: 'Freight Guide at Northwind', company: 'Kelpline' };
+    show(() => Promise.resolve([listed(1_200), ...others, island, guide]));
 
     const more = article().getByRole('region', { name: 'More at Northwind Freight' });
     await expect
       .element(more)
       .toMatchTextContent(
-        /^More at Northwind Freight(Fleet Planner 120[1-3]Ystad, Sweden){3}Search for Northwind/,
+        /^More at Northwind Freight(Fleet Planner 120[1-3]Ystad, Sweden){3}See all their jobs$/,
       );
     await expect
       .element(more.getByRole('listitem').first())
@@ -1724,8 +1725,8 @@ describe('a job’s detail', () => {
       .element(more.getByRole('link', { name: 'Fleet Planner 1201' }))
       .toHaveAttribute('href', '#/jobs/j1201?role=fleet');
     await expect
-      .element(more.getByRole('link', { name: 'Search for Northwind Freight' }))
-      .toHaveAttribute('href', '#/jobs?role=Northwind+Freight');
+      .element(more.getByRole('link', { name: 'See all their jobs' }))
+      .toHaveAttribute('href', '#/jobs?role=at+Northwind+Freight');
 
     await userEvent.click(more.getByRole('link', { name: 'Fleet Planner 1201' }));
     const next = page.getByRole('article', { name: 'Fleet Planner 1201' });
@@ -1747,8 +1748,11 @@ describe('a job’s detail', () => {
 
     // The rest by the list's own search for its company.
     location.hash = '#/jobs/j1200';
-    await userEvent.click(page.getByRole('link', { name: 'Search for Northwind Freight' }));
-    await expect.element(page.getByText('5 of 6 jobs')).toBeVisible();
+    await userEvent.click(page.getByRole('link', { name: 'See all their jobs' }));
+    await expect.element(page.getByText('5 of 7 jobs')).toBeVisible();
+    await expect
+      .element(page.getByRole('textbox', { name: 'Role or company' }))
+      .toHaveValue('at Northwind Freight');
   });
 
   it('lists all of its company’s other jobs where there are three or fewer', async () => {
@@ -1757,7 +1761,9 @@ describe('a job’s detail', () => {
 
     const more = article().getByRole('region', { name: 'More at Northwind Freight' });
     await expect.element(more.getByRole('listitem')).toHaveLength(2);
-    await expect.element(more.getByRole('link', { name: /^Search for / })).not.toBeInTheDocument();
+    await expect
+      .element(more.getByRole('link', { name: 'See all their jobs' }))
+      .not.toBeInTheDocument();
   });
 
   it('leaves its company’s other jobs to the list, beside it', async () => {
@@ -2427,6 +2433,10 @@ describe('a job’s detail', () => {
       // Found by the search, it stays.
       await userEvent.fill(role, 'harbour');
       await expect.element(page.getByText('1 of 2 jobs', { exact: true })).toBeVisible();
+      await expect.element(article()).toBeVisible();
+      // At its company alone too.
+      await userEvent.fill(role, 'at Northwind Freight');
+      await expect.element(page.getByText('2 of 2 jobs', { exact: true })).toBeVisible();
       await expect.element(article()).toBeVisible();
 
       // Not found, it goes with its row, the list whole again, and typing goes on in the field.

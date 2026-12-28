@@ -3,8 +3,8 @@ import {
   checksOf,
   levelIn,
   roleWords,
+  type AskedSearch,
   type Checks,
-  type JobSearch,
   type Level,
 } from '../jobs/search';
 import { listedFrom, type ListedJob } from './listed';
@@ -48,6 +48,7 @@ const readsOf = ({ jobs, employers, isLicensedAt, wheres }: BoardTable): Reads =
     moving: (at) => (read(jobs.visa, at) * 2 + read(jobs.moves, at)) * 2 + Number(isLicensedAt(at)),
     languages: (at) => read(jobs.language, at),
     pay: (at) => read(jobs.pay, at),
+    company: (at) => read(jobs.employer, at),
     foundOn: (at) => employerOf(at)?.board ?? '',
     posted: (at) => read(jobs.posted, at),
   };
@@ -61,7 +62,7 @@ export interface OfItsKind {
 
 export interface TableSearch {
   /** 1 for each of the table's jobs that a search finds, by its place there, and 0 for the rest. */
-  find: (search: JobSearch, now: number) => Uint8Array;
+  find: (search: AskedSearch, now: number) => Uint8Array;
   /** The kinds there are, by one thing a filter reads, among the jobs with 1 at their place. */
   kindsAmong: (thing: Exclude<keyof Checks, 'role'>, among: Uint8Array) => OfItsKind[];
 }
