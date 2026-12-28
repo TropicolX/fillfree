@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { logger } from '../lib/logger';
 import type { AppDb } from '../storage/db';
 import { askHosted, unzipped } from './hosted';
+import { FORM, keptAgain, KeptTable, keptTable, readKept } from './kept-table';
 import {
   GoneFile,
   packFile,
@@ -14,13 +15,15 @@ import {
 } from './shelf-index';
 import { inOrderFor } from './shelves';
 import { TableFile } from './table';
+import { type TitledTable, withTitles } from './table-fit';
 import { addEarned, packOf } from './word-index';
 
 /*
  * The job board's shelves, kept in the browser (DESIGN 7, "Every job there is"): every table of every
  * shelf, those with the jobs in someone's own countries first, and of the words that postings ask
- * for, the packs their profile's are in. Each file is kept as it came, and as its name says what's in
- * it, one that's here is never asked for again.
+ * for, the packs their profile's are in. A table is kept in the form that's quickest to read
+ * (`kept-table.ts`) and the rest as they came. As a file's name says what's in it, one that's here is
+ * never asked for again.
  */
 
 /** How many files are asked for at once. */
@@ -40,15 +43,30 @@ const ShelvesHere = z.object({
    * some of them, and not said by an older copy of this.
    */
   isOfOne: z.boolean().optional(),
+  /** The form the tables are kept in (`FORM`): an older copy of this kept them as they came. */
+  form: z.number().optional(),
 });
 export type ShelvesHere = z.infer<typeof ShelvesHere>;
 
-/** A row of the `shelves` table: what's here, or a file by its name. */
+/** A row of the `shelves` table: what's here, or a file by its name, a table in a form of its own. */
 export const KeptShelves = z.union([
   ShelvesHere,
   z.object({ name: z.string(), bytes: z.instanceof(Uint8Array) }),
+  z.object({ name: z.string(), table: KeptTable }),
 ]);
 export type KeptShelves = z.infer<typeof KeptShelves>;
+
+/** What a file that's kept as it came says. */
+export async function fileIn(row: KeptShelves | undefined): Promise<unknown> {
+  if (row === undefined || !('bytes' in row)) throw new Error('it isn’t here');
+  return unzipped(new Uint8Array(row.bytes));
+}
+
+/** Reads a table that's here: in the form it's kept in now, or as it came. */
+export const tableIn = async (row: KeptShelves | undefined): Promise<TitledTable> =>
+  row !== undefined && 'table' in row
+    ? readKept(row.table)
+    : withTitles(TableFile.parse(await fileIn(row)));
 
 /** What someone needs of the board's files. */
 export interface Wanted {
@@ -105,11 +123,49 @@ export async function packsHere(
 const isSame = (one: Shelf, other: Shelf | undefined) =>
   JSON.stringify(one) === JSON.stringify(other);
 
-/** Whether one of a shelf's files can be read, so none that can't is kept. */
-async function check(name: string, bytes: Uint8Array<ArrayBuffer>, { gone }: Shelf) {
+/** One of a shelf's files as it's kept. One that can't be read is an error, so it never is. */
+async function rowOf(
+  name: string,
+  bytes: Uint8Array<ArrayBuffer>,
+  { gone }: Shelf,
+): Promise<KeptShelves> {
+  if (name !== gone && name.endsWith('.gz')) {
+    return { name, table: keptTable(await unzipped(bytes)) };
+  }
   if (name === gone) GoneFile.parse(await unzipped(bytes));
-  else if (name.endsWith('.gz')) TableFile.parse(await unzipped(bytes));
   else if (!addEarned(bytes, new Set(), new Uint32Array())) throw new Error(`${name} isn’t whole`);
+  return { name, bytes };
+}
+
+/**
+ * Keeps those of these shelves' tables that are here in the form of now, and says whether every one
+ * is. One that couldn't be is still read as it was.
+ */
+async function keepAgain(db: AppDb, shelves: readonly Shelf[]): Promise<boolean> {
+  let all = true;
+  // One at a time, as each can be big.
+  for (const part of new Set(shelves.flatMap(({ parts }) => parts.map((one) => one.name)))) {
+    const name = tableFile(part);
+    const row = await db.shelves.get(name);
+    if (row === undefined) continue;
+    let table: KeptTable;
+    try {
+      table = 'table' in row ? keptAgain(row.table) : keptTable(await fileIn(row));
+    } catch (error) {
+      // It's fetched again, as one that's lost is.
+      logger.warn('Job board: a table here couldn’t be read', name, error);
+      await db.shelves.delete(name);
+      continue;
+    }
+    try {
+      await db.shelves.put({ name, table });
+    } catch (error) {
+      // Such as with no room left, as it takes more.
+      logger.warn('Job board: a table here couldn’t be kept again', name, error);
+      all = false;
+    }
+  }
+  return all;
 }
 
 /**
@@ -146,8 +202,14 @@ export async function refreshShelves(
   { countries, words, isOn }: Wanted,
   send: typeof fetch = fetch,
 ): Promise<boolean> {
-  const here = new Set(await db.shelves.toCollection().primaryKeys());
   const before = await shelvesHere(db);
+  // The ones hosted too, as a refresh that was cut off can have left some that no shelf has yet.
+  let form = before === undefined ? FORM : before.form;
+  if (before !== undefined && form !== FORM) {
+    const both = [...Object.values(before.shelves), ...Object.values(hosted.shelves)];
+    if (await keepAgain(db, both)) form = FORM;
+  }
+  const here = new Set(await db.shelves.toCollection().primaryKeys());
   const { first, rest } = inOrderFor(countries, hosted.shelves);
   const order = [...first, ...rest];
 
@@ -162,7 +224,7 @@ export async function refreshShelves(
   /** Says what's here now, where that's something new to whoever is showing it: whether it was. */
   const say = async () => {
     const coming = order.filter((shelf) => shelves[shelf] === undefined);
-    const now: ShelvesHere = { name: SHELF_INDEX, at, shelves, coming, isOfOne };
+    const now: ShelvesHere = { name: SHELF_INDEX, at, shelves, coming, isOfOne, form };
     if (!hasMore && JSON.stringify(now) === last) return false;
     hasMore = false;
     last = JSON.stringify(now);
@@ -186,8 +248,7 @@ export async function refreshShelves(
         if (off.signal.aborted) return;
         // Kept here, so the browser needn't keep another.
         const bytes = new Uint8Array(await (await ask(send, name, 'no-store')).arrayBuffer());
-        await check(name, bytes, its);
-        await db.shelves.put({ name, bytes });
+        await db.shelves.put(await rowOf(name, bytes, its));
       });
       if (off.signal.aborted) return false;
       if (!isSame(its, shelves[shelf])) {

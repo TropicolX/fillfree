@@ -1,0 +1,116 @@
+import { describe, expect, it } from 'vitest';
+import { titleWords } from '../jobs/fit/asks';
+import type { BoardJob, EmployerJobs } from './job';
+import { FORM, keptAgain, KeptTable, keptTable, readKept } from './kept-table';
+import { readTable, tableOf } from './table';
+import { withTitles } from './table-fit';
+import { joined } from './table-join';
+
+const NORTHWIND = { board: 'ashby' as const, name: 'northwind', company: 'Northwind Freight' };
+const jobOf = (title: string, over: Partial<BoardJob> = {}): BoardJob => ({
+  ...{ job: `the ${title}`, title, places: [], countries: ['SE'], regions: [], remote: false },
+  ...over,
+});
+const heldOf = (...jobs: BoardJob[]): EmployerJobs[] => [{ employer: NORTHWIND, jobs }];
+/** Two jobs that say most of what one can. */
+const HELD = heldOf(
+  jobOf('Senior Harbour Pilot (Föhrhafen)', {
+    places: ['Ystad, Sweden', 'Kelpwick'],
+    postedAt: Date.parse('2027-03-01T09:00:00Z'),
+    foundAt: Date.parse('2027-03-01T10:23:07.123Z'),
+    pay: { currency: 'SEK', min: 45_000, max: 60_000.5, per: 'month' },
+    asks: {
+      ...{ title: ['harbour', 'pilot'], years: 5, degree: 'master', languages: ['Danish'] },
+      terms: [{ key: 'tide', shown: 'tide', weight: 2, asked: true }],
+    },
+  }),
+  jobOf('Night Cook'),
+  jobOf('Senior'),
+);
+/** A table with its columns of numbers in plain lists, to compare. */
+const plainOf = ({ table, titles }: ReturnType<typeof readKept>) => ({
+  ...{ ...table, version: undefined },
+  jobs: Object.fromEntries(
+    Object.entries(table.jobs).map(([name, its]) => [name, Array.from<unknown>(its)]),
+  ),
+  titles: { ...titles, counts: Array.from(titles.counts), places: Array.from(titles.places) },
+});
+
+describe('a table as it’s kept in the browser', () => {
+  it('is read back as it was, with its titles’ main words', () => {
+    const table = tableOf(HELD);
+    const kept = keptTable(table);
+    expect(plainOf(readKept(kept))).toEqual(plainOf(withTitles(table)));
+    expect(readKept(kept).titles.words).toEqual(['harbour', 'pilot', 'night', 'cook']);
+    expect(KeptTable.parse(kept)).toEqual(kept);
+    const spoilt = keptTable({ ...table, jobs: { ...table.jobs, title: ['Diver', 'Cook', ''] } });
+    expect(keptAgain({ ...kept, titles: spoilt.titles })).toEqual(kept);
+  });
+
+  it('has each column in the fewest bytes that its highest number takes', () => {
+    for (const [most, bytes] of [
+      ...[[0, 1] as const, [2 ** 8 - 1, 1] as const, [2 ** 8, 2] as const],
+      ...[[2 ** 16 - 1, 2] as const, [2 ** 16, 4] as const, [2 ** 32 - 1, 4] as const],
+    ]) {
+      const table = tableOf(HELD);
+      table.jobs.posted = [1, most, 0];
+      const { posted } = keptTable(table).numbers;
+      expect([posted.BYTES_PER_ELEMENT, ...posted]).toEqual([bytes, 1, most, 0]);
+    }
+  });
+
+  it('keeps texts apart, whatever is in them', () => {
+    const table = tableOf(heldOf(jobOf('Night\u0000 Purser'), jobOf(''), jobOf('Løper 🚢')));
+    expect(readKept(keptTable(table)).table.jobs.title).toEqual(['Night Purser', '', 'Løper 🚢']);
+  });
+
+  it('has nothing for an employer on a board this copy doesn’t know, and keeps it for one that does', () => {
+    const newer = { ...NORTHWIND, board: 'newest', deck: 4 };
+    const kept = keptTable({ ...tableOf(HELD), employers: [newer] });
+    for (const one of [kept, keptAgain(kept)]) {
+      const { table } = readKept(one);
+      expect(table.employers).toStrictEqual([undefined]);
+      expect(readTable(joined([{ table, gone: [] }]).table).jobAt(0)).toBeUndefined();
+      expect(JSON.parse(new TextDecoder().decode(one.lists))).toMatchObject({ employers: [newer] });
+    }
+  });
+
+  it('is only made of a table’s file', () => {
+    expect(() => keptTable({ ...tableOf(HELD), version: 1 })).toThrow();
+    expect(() => keptTable(undefined)).toThrow();
+  });
+
+  it('can have no jobs', () => {
+    const { table, titles } = readKept(keptTable(tableOf([])));
+    expect(table.jobs.job).toEqual([]);
+    expect(titles.words).toEqual([]);
+    expect(titles.counts).toHaveLength(0);
+  });
+
+  it('isn’t read where it isn’t whole', () => {
+    const kept = keptTable(tableOf(HELD));
+    const [one, short] = [keptTable(tableOf(heldOf(jobOf('Diver')))), 'is short'];
+    expect(() => readKept({ ...kept, title: one.title })).toThrow(short);
+    expect(() => readKept({ ...kept, job: one.job })).toThrow(short);
+    expect(() => keptAgain({ ...kept, job: one.job })).toThrow(short);
+    expect(() => readKept({ ...kept, numbers: { ...kept.numbers, pay: one.numbers.pay } })).toThrow(
+      short,
+    );
+    const titles = { ...kept.titles, counts: one.titles.counts };
+    expect(() => readKept({ ...kept, titles })).toThrow(short);
+  });
+
+  it('gets the next number when the words found in a title change', () => {
+    const found = {
+      'Senior Harbour Pilots': ['harbour', 'pilot'],
+      'Head of Tides and Moorings': ['tide', 'mooring'],
+      'Purser II (Night)': ['purser'],
+      'Cooks / Bakers, Ystad': ['cook', 'baker'],
+      'Jr. Fleet-Planning Manager - Nordhamn': ['fleet-planning', 'manager'],
+      'C++ Diver': ['c++', 'diver'],
+    };
+    const now = Object.fromEntries(Object.keys(found).map((title) => [title, titleWords(title)]));
+    // They're kept as they were found, so where `found` has to change `FORM` does too.
+    expect({ FORM, found: now }).toEqual({ FORM: 1, found });
+  });
+});

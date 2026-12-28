@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { gzipSync } from 'node:zlib';
 import { Dexie } from 'dexie';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type LogLevel, setLogSink } from '../lib/logger';
 import { AppDb } from '../storage/db';
 import type { BoardJob } from './job';
@@ -11,8 +11,10 @@ import {
   packsHere,
   refreshShelves,
   shelvesHere,
+  tableIn,
   type Wanted,
 } from './kept-shelves';
+import { FORM, readKept } from './kept-table';
 import { packFile, type Part, type Shelf, tableFile } from './shelf-index';
 import { tableOf } from './table';
 import { packOf, wordPacksOf } from './word-index';
@@ -121,6 +123,11 @@ function countSaid(): () => number {
 }
 
 const names = async () => (await db.shelves.toCollection().primaryKeys()).sort();
+/** The jobs of a table that's here in the form of now, and nothing for another. */
+const jobsIn = async (name: string) => {
+  const row = await db.shelves.get(tableFile(name));
+  return row !== undefined && 'table' in row ? readKept(row.table).table.jobs.job : undefined;
+};
 const isOn = () => Promise.resolve(true);
 const refreshFrom = async (send: typeof fetch, wanted: Omit<Wanted, 'isOn'>) =>
   refreshShelves(db, await hostedIndex(send), { ...wanted, isOn }, send);
@@ -132,7 +139,7 @@ describe('the job board’s shelves, kept in the browser', () => {
     expect(await shelvesHere(db)).toBeUndefined();
   });
 
-  it('are every shelf’s tables and lists of jobs gone, as they came', async () => {
+  it('are every shelf’s tables, in the form they’re quickest read in, and lists of jobs gone', async () => {
     const site = hosting();
     const SE = { jobs: 3, parts: [site.part('SE-a', ['1', '2', '3']), site.part('SE-b', ['4'])] };
     const others = { jobs: 1, parts: [site.part('others-a', ['5'])] };
@@ -144,12 +151,16 @@ describe('the job board’s shelves, kept in the browser', () => {
       shelves: { SE: { ...SE, gone: 'SE-gone-a.json.gz' }, others },
       coming: [],
       isOfOne: true,
+      form: FORM,
     });
     const files = ['SE-a.json.gz', 'SE-b.json.gz', 'SE-gone-a.json.gz', 'others-a.json.gz'];
     expect(await names()).toEqual([...files, 'index.json'].sort());
-    for (const name of files) {
-      expect(await db.shelves.get(name)).toEqual({ name, bytes: site.files.get(name) });
-    }
+    expect(await db.shelves.get('SE-gone-a.json.gz')).toEqual({
+      ...{ name: 'SE-gone-a.json.gz', bytes: site.files.get('SE-gone-a.json.gz') },
+    });
+    expect(await jobsIn('SE-a')).toEqual(['1', '2', '3']);
+    expect(await jobsIn('SE-b')).toEqual(['4']);
+    expect(await jobsIn('others-a')).toEqual(['5']);
     for (const row of await db.shelves.toArray()) expect(KeptShelves.parse(row)).toEqual(row);
   });
 
@@ -427,6 +438,101 @@ describe('the job board’s shelves, kept in the browser', () => {
     expect(await refresh(site, words)).toBe(true);
     expect(site.asked.length).toBeGreaterThan(10);
     expect(site.asked.filter((name) => came.includes(name))).toEqual([]);
+  });
+
+  it('are kept again in the form of now where they’re here in another, and not asked for', async () => {
+    const site = hosting();
+    const [a, b] = [site.part('SE-a', ['1', '2']), site.part('SE-b', ['3'])];
+    const [c, d] = [site.part('DE-c', ['4']), site.part('GB-d', ['5'])];
+    const gone = site.gone('SE-gone-a.json.gz', [[0]]);
+    const SE = { jobs: 2, parts: [a, b], gone };
+    // An older copy kept files as they came. It was cut off with one of Germany's here, and there's
+    // a table here that can't be read.
+    site.index({ SE, DE: { jobs: 1, parts: [c] }, GB: { jobs: 1, parts: [d] } });
+    for (const name of [tableFile('SE-a'), tableFile('SE-b'), tableFile('DE-c'), gone]) {
+      await db.shelves.put({ name, bytes: site.files.get(name) ?? new Uint8Array() });
+    }
+    await db.shelves.put({ name: tableFile('SE-b'), bytes: new Uint8Array([1, 2, 3]) });
+    await db.shelves.put({ name: 'index.json', at: 0, shelves: { SE }, coming: ['DE', 'GB'] });
+    expect(await refresh(site)).toBe(true);
+    expect(site.asked.sort()).toEqual([tableFile('GB-d'), tableFile('SE-b')]);
+    for (const [name, jobs] of Object.entries({
+      ...{ 'SE-a': ['1', '2'], 'SE-b': ['3'], 'DE-c': ['4'], 'GB-d': ['5'] },
+    })) {
+      expect(await jobsIn(name)).toEqual(jobs);
+    }
+    expect(await shelvesHere(db)).toMatchObject({ coming: [], form: FORM });
+    expect(logged).toEqual([
+      ['warn', 'Job board: a table here couldn’t be read', tableFile('SE-b')],
+    ]);
+  });
+
+  it('are kept again too where what’s hosted now can’t be had, so they stay', async () => {
+    const site = hosting();
+    const SE = { jobs: 1, parts: [site.part('SE-old', ['1'])] };
+    const old = site.files.get(tableFile('SE-old')) ?? new Uint8Array();
+    await db.shelves.put({ name: tableFile('SE-old'), bytes: old });
+    await db.shelves.put({ name: 'index.json', at: 1, shelves: { SE }, coming: [] });
+    site.index({ SE: { jobs: 1, parts: [site.part('SE-new', ['2'])] } });
+    site.files.delete(tableFile('SE-new'));
+    expect(await refresh(site)).toBe(false);
+    expect(await jobsIn('SE-old')).toEqual(['1']);
+    expect(await shelvesHere(db)).toMatchObject({ shelves: { SE }, form: FORM });
+  });
+
+  it('are left as they were where there’s no room to keep them again, and tried the next time', async () => {
+    const site = hosting();
+    const parts = [site.part('SE-a', ['1']), site.part('SE-b', ['2'])];
+    const shelves = { SE: { jobs: 2, parts } };
+    site.index(shelves);
+    for (const { name } of parts) {
+      const bytes = site.files.get(tableFile(name)) ?? new Uint8Array();
+      await db.shelves.put({ name: tableFile(name), bytes });
+    }
+    await db.shelves.put({ name: 'index.json', at: 1, shelves, coming: [] });
+    const full = new DOMException('No room', 'QuotaExceededError');
+    const put = vi.spyOn(db.shelves, 'put').mockRejectedValueOnce(full);
+    expect(await refresh(site)).toBe(true);
+    expect(await jobsIn('SE-a')).toBeUndefined();
+    const { table } = await tableIn(await db.shelves.get(tableFile('SE-a')));
+    expect(table.jobs.job).toEqual(['1']);
+    expect(await jobsIn('SE-b')).toEqual(['2']);
+    expect((await shelvesHere(db))?.form).toBeUndefined();
+    expect(logged).toEqual([
+      ['warn', 'Job board: a table here couldn’t be kept again', tableFile('SE-a')],
+    ]);
+    put.mockRestore();
+    expect(await refresh(site)).toBe(true);
+    expect(await jobsIn('SE-a')).toEqual(['1']);
+    expect((await shelvesHere(db))?.form).toBe(FORM);
+    expect(site.asked).toEqual([]);
+  });
+
+  it('are gone through again only where the form is another', async () => {
+    const site = hosting();
+    site.index({ SE: { jobs: 1, parts: [site.part('SE-a', ['1'])] } });
+    await refresh(site);
+    /** What a title's words were in some other form. */
+    const spoil = async (form: number) => {
+      const [row, here] = [await db.shelves.get(tableFile('SE-a')), await shelvesHere(db)];
+      if (row === undefined || !('table' in row) || here === undefined) throw new Error('No table');
+      const { table } = row;
+      const words = new TextEncoder().encode('sailor\u0000');
+      await db.shelves.put({ ...row, table: { ...table, titles: { ...table.titles, words } } });
+      await db.shelves.put({ ...here, form });
+    };
+    const words = async () => {
+      const row = await db.shelves.get(tableFile('SE-a'));
+      return row !== undefined && 'table' in row && readKept(row.table).titles.words;
+    };
+    await spoil(FORM);
+    await refresh(site);
+    expect(await words()).toEqual(['sailor']);
+    await spoil(FORM + 1);
+    await refresh(site);
+    expect(await words()).toEqual(['purser']);
+    expect((await shelvesHere(db))?.form).toBe(FORM);
+    expect(site.asked).toEqual([tableFile('SE-a')]);
   });
 
   it('say a shelf that hasn’t come yet is coming, and refuse a list of jobs gone that isn’t one', async () => {

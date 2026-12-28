@@ -36,14 +36,16 @@ const placeIn = <T>(list: readonly T[], value: T | undefined): number =>
 
 const BOARDS: ReadonlySet<string> = new Set(BoardEmployer.shape.board.options);
 /**
- * An employer in a table, with its entry on each register by its country's code. The tables are
- * written by the newest collector, and read by copies of fillfree that may be older: an employer on
- * a board this one doesn't know is nothing here, in its place, as the jobs go by the places.
+ * The employers in a table, each with its entry on each register by its country's code. The tables
+ * are written by the newest collector, and read by copies of fillfree that may be older: an employer
+ * on a board this one doesn't know is nothing here, in its place, as the jobs go by the places.
  */
-const FiledEmployer = z.union([
-  BoardEmployer.extend({ licensed: z.record(z.string(), z.string()).optional() }),
-  z.object({ board: z.string().refine((it) => !BOARDS.has(it)) }).transform(() => undefined),
-]);
+export const FiledEmployers = z.array(
+  z.union([
+    BoardEmployer.extend({ licensed: z.record(z.string(), z.string()).optional() }),
+    z.object({ board: z.string().refine((it) => !BOARDS.has(it)) }).transform(() => undefined),
+  ]),
+);
 
 /** A job in a table: whose it is, and its place there, by which `asksAt` says what it asks. */
 export interface FiledJob extends Omit<BoardJob, 'asks'> {
@@ -96,7 +98,7 @@ const Columns = z.object({
 export const TableFile = z
   .object({
     version: z.literal(TABLE),
-    employers: z.array(FiledEmployer),
+    employers: FiledEmployers,
     /** A job's places in its employer's words: one, or a list. */
     places: z.array(z.union([z.string(), z.array(z.string())])),
     /** Its countries' codes and its regions, a space apart, and 1 where it can be done from home. */
