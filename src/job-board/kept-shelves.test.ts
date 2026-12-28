@@ -143,6 +143,7 @@ describe('the job board’s shelves, kept in the browser', () => {
       at: 1,
       shelves: { SE: { ...SE, gone: 'SE-gone-a.json.gz' }, others },
       coming: [],
+      isOfOne: true,
     });
     const files = ['SE-a.json.gz', 'SE-b.json.gz', 'SE-gone-a.json.gz', 'others-a.json.gz'];
     expect(await names()).toEqual([...files, 'index.json'].sort());
@@ -282,6 +283,61 @@ describe('the job board’s shelves, kept in the browser', () => {
     site.index({ SE, GB, US });
     await refresh(site);
     expect(said()).toBe(5);
+  });
+
+  it('say whether they’re all as one index has them, where no job is on two', async () => {
+    const site = hosting();
+    const index = (of: string, ofGB = of) => {
+      const its = (shelf: string, name = of) => ({
+        ...{ jobs: 1, parts: [site.part(`${shelf}-${name}`, [shelf])] },
+      });
+      site.index({ SE: its('SE'), DE: its('DE'), GB: its('GB', ofGB) });
+    };
+    /** What's said as each file is asked for. */
+    let seen: unknown[] = [];
+    const send: typeof fetch = async (...asked) => {
+      seen.push((await shelvesHere(db))?.isOfOne);
+      return site.send(...asked);
+    };
+    const again = () => refreshFrom(send, { countries: ['SE'], words: NONE });
+    index('a');
+    expect(await again()).toBe(true);
+    // The first time they're all of the one there is. What's said for the index's own is nothing.
+    expect(seen).toEqual([undefined, true, true, true]);
+
+    seen = [];
+    index('b');
+    expect(await again()).toBe(true);
+    // Until the first of the next one's has come, and once they all have.
+    expect(seen).toEqual([true, true, false, false]);
+    expect((await shelvesHere(db))?.isOfOne).toBe(true);
+
+    // The others are as this one has them too, until the one that isn't has come.
+    seen = [];
+    index('b', 'new');
+    await again();
+    expect(seen).toEqual([true, true]);
+
+    index('c');
+    site.files.delete(tableFile('GB-c'));
+    expect(await again()).toBe(false);
+    expect((await shelvesHere(db))?.isOfOne).toBe(false);
+
+    // It isn't known of what an older copy of this left, until they've all been looked at.
+    index('d');
+    await again();
+    for (const [next, said] of [
+      ['d', [undefined]],
+      ['e', [undefined, false, false, false]],
+    ] as const) {
+      const { isOfOne: _, ...older } = (await shelvesHere(db)) ?? {};
+      await db.shelves.put(KeptShelves.parse(older));
+      seen = [];
+      index(next);
+      expect(await again()).toBe(true);
+      expect(seen).toEqual(said);
+      expect((await shelvesHere(db))?.isOfOne).toBe(true);
+    }
   });
 
   it('keep a shelf as it was where its files can’t be had, and go on with the others', async () => {

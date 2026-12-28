@@ -34,7 +34,7 @@ interface Text {
 /** What a filter reads of a job: any two with the same are found by it alike. */
 type Reads = Record<Exclude<keyof Checks, 'role'>, (at: number) => number | string>;
 
-const readsOf = ({ jobs, employers, jobAt, wheres }: BoardTable): Reads => {
+const readsOf = ({ jobs, employers, isLicensedAt, wheres }: BoardTable): Reads => {
   const read = (column: Uint32Array, at: number) => column[at] ?? 0;
   const employerOf = (at: number) => employers[read(jobs.employer, at)];
   return {
@@ -45,10 +45,7 @@ const readsOf = ({ jobs, employers, jobAt, wheres }: BoardTable): Reads => {
       const isOnTheList = employerOf(at)?.board === 'new-grad';
       return levelIn(jobs.title[at] ?? '', years === 0 ? undefined : years - 1, isOnTheList);
     },
-    moving: (at) => {
-      const isLicensed = jobAt(at)?.licensed !== undefined;
-      return (read(jobs.visa, at) * 2 + read(jobs.moves, at)) * 2 + Number(isLicensed);
-    },
+    moving: (at) => (read(jobs.visa, at) * 2 + read(jobs.moves, at)) * 2 + Number(isLicensedAt(at)),
     languages: (at) => read(jobs.language, at),
     pay: (at) => read(jobs.pay, at),
     foundOn: (at) => employerOf(at)?.board ?? '',

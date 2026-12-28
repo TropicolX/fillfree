@@ -35,6 +35,11 @@ const ShelvesHere = z.object({
   shelves: ShelfIndex.shape.shelves,
   /** and the names of the others there are. */
   coming: z.array(z.string()),
+  /**
+   * Whether they're all as one index has them, so no job is on two: not while a refresh has brought
+   * some of them, and not said by an older copy of this.
+   */
+  isOfOne: z.boolean().optional(),
 });
 export type ShelvesHere = z.infer<typeof ShelvesHere>;
 
@@ -97,6 +102,9 @@ export async function packsHere(
   );
 }
 
+const isSame = (one: Shelf, other: Shelf | undefined) =>
+  JSON.stringify(one) === JSON.stringify(other);
+
 /** Whether one of a shelf's files can be read, so none that can't is kept. */
 async function check(name: string, bytes: Uint8Array<ArrayBuffer>, { gone }: Shelf) {
   if (name === gone) GoneFile.parse(await unzipped(bytes));
@@ -147,13 +155,14 @@ export async function refreshShelves(
     Object.entries(before?.shelves ?? {}).filter(([shelf]) => order.includes(shelf)),
   );
   let at = before?.at ?? 0;
+  let isOfOne = before === undefined || before.isOfOne === true;
   let last = JSON.stringify(before);
   /** Whether files have come since it was last said. */
   let hasMore = false;
   /** Says what's here now, where that's something new to whoever is showing it: whether it was. */
   const say = async () => {
     const coming = order.filter((shelf) => shelves[shelf] === undefined);
-    const now: ShelvesHere = { name: SHELF_INDEX, at, shelves, coming };
+    const now: ShelvesHere = { name: SHELF_INDEX, at, shelves, coming, isOfOne };
     if (!hasMore && JSON.stringify(now) === last) return false;
     hasMore = false;
     last = JSON.stringify(now);
@@ -181,7 +190,10 @@ export async function refreshShelves(
         await db.shelves.put({ name, bytes });
       });
       if (off.signal.aborted) return false;
-      shelves[shelf] = its;
+      if (!isSame(its, shelves[shelf])) {
+        shelves[shelf] = its;
+        isOfOne = Object.entries(shelves).every(([name, one]) => isSame(one, hosted.shelves[name]));
+      }
       if (missing.length > 0) hasMore = true;
     } catch (error) {
       logger.warn('Job board: a shelf’s files couldn’t be had', shelf, error);
@@ -191,7 +203,10 @@ export async function refreshShelves(
     if (isDue && shelf !== order.at(-1)) hasSaid = (await say()) || hasSaid;
   }
 
-  if (all) at = hosted.at;
+  if (all) {
+    at = hosted.at;
+    isOfOne = true;
+  }
   await say();
   const named = new Set([SHELF_INDEX]);
   for (const its of [...Object.values(shelves), ...Object.values(hosted.shelves)]) {

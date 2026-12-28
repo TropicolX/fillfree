@@ -201,24 +201,38 @@ function licencesIn(licences: Licences | undefined, countries: readonly string[]
   return Object.fromEntries(there.map((one) => [one, licences?.[one]])) as Licences;
 }
 
+/** The columns whose every one is a number. */
+export type NumberColumn = Exclude<keyof TableFile['jobs'], 'job' | 'title'>;
+
+/** A table whose columns of numbers are packed, to go through many jobs quickly. */
+export interface OpenedTable extends Omit<TableFile, 'version' | 'jobs'> {
+  jobs: Pick<TableFile['jobs'], 'job' | 'title'> & Record<NumberColumn, Uint32Array>;
+}
+
 /** A table to read jobs from by their places in it. */
-export interface BoardTable extends Omit<TableFile, 'version' | 'jobs'> {
+export interface BoardTable extends OpenedTable {
   length: number;
-  jobs: Pick<TableFile['jobs'], 'job' | 'title'> &
-    Record<Exclude<keyof TableFile['jobs'], 'job' | 'title'>, Uint32Array>;
   /** A job, or nothing for one of an employer on a board this copy doesn't know. */
   jobAt: (at: number) => FiledJob | undefined;
   /** What it asks, for its fit, or nothing where its posting couldn't be read. */
   asksAt: (at: number) => Asked | undefined;
+  /** Whether its employer is on the register of one of its countries. */
+  isLicensedAt: (at: number) => boolean;
 }
 
-export function openTable({ jobs: columns, ...lists }: TableFile): BoardTable {
+/** Opens a table as it was written. */
+export function openTable({ version: _, jobs: columns, ...lists }: TableFile): BoardTable {
   const { job, title, ...numbers } = columns;
   const packed = Object.fromEntries(
     Object.entries(numbers).map(([name, column]) => [name, Uint32Array.from(column)]),
-  ) as Omit<BoardTable['jobs'], 'job' | 'title'>;
-  const jobs = { job, title, ...packed };
-  const { employers, places, wheres, times, pays, languages } = lists;
+  ) as Record<NumberColumn, Uint32Array>;
+  return readTable({ ...lists, jobs: { job, title, ...packed } });
+}
+
+/** Reads the jobs of an opened table. */
+export function readTable(opened: OpenedTable): BoardTable {
+  const { employers, places, wheres, times, pays, languages, jobs } = opened;
+  const { job, title } = jobs;
   const read = (column: Uint32Array, at: number) => column[at] ?? 0;
 
   const jobAt = (at: number): FiledJob | undefined => {
@@ -267,5 +281,21 @@ export function openTable({ jobs: columns, ...lists }: TableFile): BoardTable {
     };
   };
 
-  return { ...lists, length: job.length, jobs, jobAt, asksAt };
+  // Asked of every job there is, so not of a job made from the table each time.
+  const flagsOf = (isOn: (country: (typeof REGISTERS)[number]) => boolean) =>
+    REGISTERS.reduce((flags, one, at) => flags + (isOn(one) ? 2 ** at : 0), 0);
+  const registered = employers.map((employer) => {
+    const its = employer?.licensed;
+    return its === undefined ? 0 : flagsOf((one) => its[one] !== undefined);
+  });
+  const inTheirs = wheres.map(([codes]) => {
+    const countries = spaced(codes);
+    return flagsOf((one) => countries.includes(one));
+  });
+  const isLicensedAt = (at: number) => {
+    const theirs = registered[read(jobs.employer, at)] ?? 0;
+    return (theirs & (inTheirs[read(jobs.where, at)] ?? 0)) !== 0;
+  };
+
+  return { ...opened, length: job.length, jobAt, asksAt, isLicensedAt };
 }

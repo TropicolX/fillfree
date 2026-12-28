@@ -12,7 +12,7 @@ import {
   ShelfIndex,
   tableFile,
 } from '../../src/job-board/shelf-index';
-import { openTable, TableFile } from '../../src/job-board/table';
+import { readTable, TableFile } from '../../src/job-board/table';
 import { joined } from '../../src/job-board/table-join';
 import { addEarned, packOf } from '../../src/job-board/word-index';
 import { packsFor, writeShelves } from './shelf-files';
@@ -71,7 +71,7 @@ function read(name: string, words: ReadonlySet<string> = new Set()) {
     return its;
   });
   const { table, together } = joined(written);
-  const { length, jobAt } = openTable(table);
+  const { length, jobAt } = readTable(table);
   const sums = together(earned);
   return Array.from({ length }, (_, place) => ({ job: jobAt(place), earned: sums[place] }));
 }

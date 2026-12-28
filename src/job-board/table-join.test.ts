@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BoardEmployer, BoardJob, EmployerJobs } from './job';
-import { openTable, TABLE, tableOf } from './table';
+import { type BoardTable, openTable, readTable, tableOf } from './table';
 import { joined } from './table-join';
 
 const NORTHWIND = { board: 'ashby' as const, name: 'northwind', company: 'Northwind Freight' };
@@ -31,13 +31,11 @@ const THIRD = [
 ];
 
 /** What a table says of each of its jobs, less where it is there. */
-const saidIn = (held: ReturnType<typeof tableOf>) => {
-  const table = openTable(held);
-  return Array.from({ length: table.length }, (_, at) => {
+const saidIn = (table: BoardTable) =>
+  Array.from({ length: table.length }, (_, at) => {
     const { at: _place, ...job } = table.jobAt(at) ?? { at };
     return { job, asks: table.asksAt(at) };
   });
-};
 
 describe('tables joined into one', () => {
   const [first, second, third] = [tableOf(FIRST), tableOf(SECOND), tableOf(THIRD)];
@@ -48,8 +46,9 @@ describe('tables joined into one', () => {
       { table: second, gone: [] },
       { table: third, gone: [] },
     ]);
-    expect(saidIn(table)).toEqual(saidIn(tableOf([...FIRST, ...SECOND, ...THIRD])));
-    expect(saidIn(table)).toHaveLength(7);
+    const all = openTable(tableOf([...FIRST, ...SECOND, ...THIRD]));
+    expect(saidIn(readTable(table))).toEqual(saidIn(all));
+    expect(all).toHaveLength(7);
   });
 
   it('leave out the jobs that are gone from each', () => {
@@ -58,7 +57,8 @@ describe('tables joined into one', () => {
       { table: second, gone: [1] },
       { table: third, gone: [0, 1] },
     ]);
-    expect(saidIn(table)).toEqual([saidIn(first)[1], saidIn(second)[0]]);
+    const [one, other] = [first, second].map((each) => saidIn(openTable(each)));
+    expect(saidIn(readTable(table))).toEqual([one?.[1], other?.[0]]);
   });
 
   it('put together what’s known of each table’s jobs, for the ones that are left', () => {
@@ -68,11 +68,12 @@ describe('tables joined into one', () => {
     ]);
     const known = together([Uint32Array.of(10, 20, 30), Uint32Array.of(40, 50)]);
     expect(known).toEqual(Uint32Array.of(10, 30, 40, 50));
+    // Nothing is known of a table that nothing's said of.
+    expect(together([Uint32Array.of(10, 20, 30)])).toEqual(Uint32Array.of(10, 30, 0, 0));
   });
 
   it('are a table with no jobs where there are none', () => {
-    expect(joined([]).table).toEqual(tableOf([]));
-    expect(joined([]).table.version).toBe(TABLE);
+    expect(saidIn(readTable(joined([]).table))).toEqual([]);
     expect(joined([]).together([])).toEqual(new Uint32Array());
   });
 });

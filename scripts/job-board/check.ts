@@ -18,7 +18,7 @@ import {
   ShelfIndex,
   tableFile,
 } from '../../src/job-board/shelf-index';
-import { type FiledJob, openTable, TableFile } from '../../src/job-board/table';
+import { type FiledJob, readTable, TableFile } from '../../src/job-board/table';
 import { joined } from '../../src/job-board/table-join';
 import { addEarned } from '../../src/job-board/word-index';
 
@@ -38,7 +38,7 @@ export function jobsOn(folder: string, { parts, gone }: Shelf): FiledJob[] {
     table: TableFile.parse(open(folder, tableFile(name))),
     gone: without[at] ?? [],
   }));
-  const { length, jobAt } = openTable(joined(written).table);
+  const { length, jobAt } = readTable(joined(written).table);
   return Array.from({ length }, (_, at) => jobAt(at) ?? []).flat();
 }
 
