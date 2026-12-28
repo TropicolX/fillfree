@@ -10,7 +10,7 @@ import { yearly } from '../search';
 /** Pay as a sentence has it: a sign can be of several currencies, and there may be none. */
 export interface PayAsked {
   atLeast: number;
-  /** A currency's code, "$" for one of the dollars, or none. */
+  /** A currency's code, "$" or "kr" for one of several, or none. */
   mark: string | undefined;
 }
 
@@ -32,70 +32,125 @@ const MARKS: Readonly<Record<string, string>> = {
   au$: 'AUD',
   nz$: 'NZD',
   s$: 'SGD',
+  hk$: 'HKD',
+  r$: 'BRL',
   '₹': 'INR',
   rupees: 'INR',
+  '₦': 'NGN',
+  naira: 'NGN',
+  '¥': 'JPY',
+  yen: 'JPY',
+  '₪': 'ILS',
   zł: 'PLN',
+  francs: 'CHF',
+  kr: 'kr',
+  kronor: 'kr',
+  kroner: 'kr',
 };
-const CODES = 'gbp|eur|usd|cad|aud|nzd|sgd|inr|chf|sek|nok|dkk|pln|czk|jpy|ils|brl|mxn|zar|ngn|aed';
-const MARK = `(?:us|ca?|au?|nz|s)?\\$|£|€|₹|zł|${CODES}|pounds?|quid|euros?|dollars?|rupees`;
+/** The currencies a mark can be, where it's of several. */
+const SEVERAL: Readonly<Record<string, readonly string[]>> = {
+  $: ['USD', 'CAD', 'AUD', 'NZD', 'SGD', 'HKD'],
+  kr: ['SEK', 'NOK', 'DKK'],
+};
+const CODES =
+  'gbp|eur|usd|cad|aud|nzd|sgd|hkd|inr|chf|sek|nok|dkk|pln|czk|jpy|ils|brl|mxn|zar|ngn|aed';
+const MARK = String.raw`(?:us|ca?|au?|nz|s|hk|r)?\$|[£€₹₦¥₪]|zł|${CODES}|pounds?|quid|euros?|dollars?|rupees|naira|yen|francs|kr(?:on[eo]r)?`;
+/** A code before a "$" says whose it is: "CAD $120k". */
+const CODE = String.raw`(?:(?<code>${CODES})\s?(?=\$))?`;
 
-const AMOUNT = String.raw`(\d{1,3}(?:[,. ]\d{3})+|\d+(?:\.\d+)?)(\s?(?:k|thousand|grand))?`;
-const PER = String.raw`(?:\s?(?:an?|per|/)\s?(year|yr|annum|month|week|day|hour|hr))?`;
+const amount = (name: string) =>
+  String.raw`(?<${name}>\d{1,3}(?:[,. ]\d{3})+|\d+(?:\.\d+)?)(?<${name}K>\s?(?:k|thousand|grand))?`;
+const PER = String.raw`(?:\s?(?:an?|per|/)\s?(?<per>year|yr|annum|month|mo|week|wk|day|hour|hr|h)|\s(?<perly>daily|weekly|monthly|hourly|yearly|annually))?`;
 /** "Paying at least", "with a salary over": what goes before an amount. */
-const MORE = String.raw`(?:with )?(?:an? )?(?:(?:pay(?:s|ing)?|salary|salaries|earning|min(?:imum)?|at least|between|over|above|more than|starting|from|of|at)\s+|[>≥]=?\s*)*`;
+const MORE = String.raw`(?<more>(?:with )?(?:an? )?(?:(?:pay(?:s|ing)?|salary|salaries|earning|min(?:imum)?|at least|between|over|above|more than|starting|from|of|at)\s+|[>≥]=?\s*)*)`;
 /** The top of a range, which says nothing of the least: "£60k to £80k". */
-const TO = String.raw`(?:\s?(?:-|–|to|and)\s?(?:${MARK})?\s?${AMOUNT})?`;
+const TO = String.raw`(?:\s?(?:-|–|to|and)\s?(?:${MARK})?\s?${amount('top')})?`;
 
 /**
  * Pay in a sentence: what's before it, the amount's currency on either side, and the time. It's to be
- * looked for as whole words.
+ * looked for as whole words, and isn't there with a currency's sign that has no name here.
  */
-export const PAY = String.raw`(${MORE})(${MARK})?\s?(?!401k)${AMOUNT}\+?${TO}(?:\s?(${MARK}))?\+?${PER}(?: (?:salary|pay|pa|plus|or more|or above))*`;
+export const PAY = String.raw`(?<!\p{Sc}\s?)${MORE}${CODE}(?<before>${MARK})?\s?(?!401k)${amount('least')}\+?${TO}(?:\s?(?<after>${MARK}))?\+?${PER}(?!\s?\p{Sc})(?: (?:annual|salary|pay|pa|plus|or more|or above))*`;
 
-/** Of what goes before an amount, what says it's pay by itself. */
-const SAYS_PAY = /pa(?:y|id)|salar|earn|min|at least|between|over|above|more than|[>≥]/i;
-/** Before an amount that's the most they'd take. */
-const LESS = /(?:under|below|less than|up to|max(?:imum)?(?: of)?|<)\s*$/i;
+/** Of what goes before an amount, what means pay, and what only says it's the least of something. */
+const MEANS_PAY = /pay|salar|earn/i;
+const IS_LEAST = /min|at least|between|over|above|more than|[>≥]/i;
+/** What says an amount is the most they'd take, before it and after it. */
+const MOST_BEFORE =
+  /(?:(?<!\p{L})(?:under|below|(?:less|lower) than|at most|up to|max(?:imum)?|capped(?: at)?)|[<≤]=?)\s*$/iu;
+const MOST_AFTER = /^\s*(?:max(?:imum)?|tops|at most|or (?:less|under|below|lower))(?!\p{L})/iu;
+/** "No more than", "not over". */
+const NOT = /(?<!\p{L})(?:no|not)\s*$/iu;
+/**
+ * What a number that isn't pay counts: "over 10,000 users". "Staff" and "people" start a title too,
+ * as in "150k staff engineer".
+ */
+const COUNTED =
+  /^\s*(?:active |paying )?(?:employees|workers|users|customers|clients|members|subscribers|followers|students|players|downloads|stars|hours|(?:people|staff)(?!\s+(?!(?:in|at|and)\s)\p{L}))(?!\p{L})/iu;
+/** What makes one a company's money: "$5 million". */
+const MILLIONS = /^\s?(?:m|mn|million|bn|billion)(?!\p{L})/iu;
 
 const SPANS: Readonly<Record<string, Pay['per']>> = {
   month: 'month',
+  mo: 'month',
+  monthly: 'month',
   week: 'week',
+  wk: 'week',
+  weekly: 'week',
   day: 'day',
+  daily: 'day',
   hour: 'hour',
   hr: 'hour',
+  h: 'hour',
+  hourly: 'hour',
 };
 
 /** Under this it's a month's pay where nothing says for how long: "over €4,500". */
 const LEAST_A_YEAR = 10_000;
-/** Under this it's no pay at all: "over 5 years". */
+/** Under this it's no pay at all: "over £5". */
 const LEAST = 500;
 
 /** The pay a `PAY` match says, or nothing where it's some other number. */
 export function payAsked(found: RegExpExecArray): PayAsked | undefined {
-  const [, more = '', before, amount = '', scale, , topScale, after, per = ''] = found;
-  if (LESS.test(found.input.slice(0, found.index))) return undefined;
-  const mark = before ?? after;
-  // "60-80k" is sixty thousand too.
-  const isThousands = scale !== undefined || topScale !== undefined;
-  // A number with no sign and no "k" is pay only where it's said to be: not "starting 2027".
-  const isBare = mark === undefined && !isThousands;
-  if (isBare && (!SAYS_PAY.test(more) || /^(?:19|20)\d\d$/.test(amount))) return undefined;
-  const min = numberOf(amount) * (isThousands ? 1_000 : 1);
-  if (per === '' && min < LEAST) return undefined;
-  const span = SPANS[per.toLowerCase()] ?? (per === '' && min < LEAST_A_YEAR ? 'month' : 'year');
-  const atLeast = Math.round(yearly({ min, per: span } as Pay));
-  const said = mark?.toLowerCase();
-  return { atLeast, mark: said && (MARKS[said] ?? said.toUpperCase()) };
-}
+  const { more = '', code, before, least = '', leastK, topK, after, ...times } = found.groups ?? {};
+  const per = (times['per'] ?? times['perly'])?.toLowerCase();
+  const start = found.input.slice(0, found.index);
+  const end = found.input.slice(found.index + found[0].length);
+  const isMost = MOST_BEFORE.test(start) || (NOT.test(start) && IS_LEAST.test(more));
+  if (isMost || MOST_AFTER.test(end) || MILLIONS.test(end)) return undefined;
 
-const DOLLARS = new Set(['USD', 'CAD', 'AUD', 'NZD', 'SGD']);
+  const typed = numberOf(least);
+  // "60-80k" is sixty thousand too, but not "£60,000 to £80k".
+  const isThousands = leastK !== undefined || (topK !== undefined && typed < 1_000);
+  const min = typed * (isThousands ? 1_000 : 1);
+  // "$120k CAD" is Canada's.
+  const mark = code ?? (before === '$' ? (after ?? before) : (before ?? after));
+  if (mark === undefined && !MEANS_PAY.test(more)) {
+    // With nothing else to say it's pay: "60k", or "over 60,000", but not "over 700" nor a year.
+    const isLikely = isThousands || (IS_LEAST.test(more) && min >= LEAST_A_YEAR);
+    if (!(isLikely || (per !== undefined && IS_LEAST.test(more))) || COUNTED.test(end)) {
+      return undefined;
+    }
+  }
+  if (per === undefined) {
+    const isYear = mark === undefined && /^20\d\d$/.test(least);
+    if (min < LEAST || isYear) return undefined;
+  }
+  const span = per === undefined ? (min < LEAST_A_YEAR ? 'month' : 'year') : (SPANS[per] ?? 'year');
+  const said = mark?.toLowerCase();
+  return {
+    atLeast: Math.round(yearly({ min, per: span } as Pay)),
+    mark: said && (MARKS[said] ?? said.toUpperCase()),
+  };
+}
 
 /**
  * The currency pay is asked for in: as it's marked, or else the commonest that the jobs asked for are
- * paid in, of the dollars where it's only "$".
+ * paid in, of those the mark can be: the dollars for "$".
  */
 export function currencyFor(mark: string | undefined, among: readonly string[]): string {
-  if (mark !== undefined && mark !== '$') return mark;
-  const [commonest] = mark === '$' ? among.filter((code) => DOLLARS.has(code)) : among;
-  return commonest ?? 'USD';
+  const several = SEVERAL[mark ?? ''];
+  if (mark !== undefined && several === undefined) return mark;
+  const commonest = among.find((code) => several === undefined || several.includes(code));
+  return commonest ?? several?.[0] ?? 'USD';
 }
