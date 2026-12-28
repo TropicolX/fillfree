@@ -4,7 +4,7 @@ import { namesState } from '../../src/bank/states';
 import { line, MarkupPart, postingOf } from '../../src/boards/listed';
 import { factsOf, momentOf, type Workplace } from '../../src/jobs/facts';
 import { namedInList } from './company';
-import type { InList, System } from './systems';
+import type { InList, ListingEach } from './systems';
 
 /*
  * An employer's jobs on BambooHR, as its careers page there asks for them: a list of them all, and
@@ -55,7 +55,7 @@ function placeOf(job: Job): string {
   return line(town, town === '' || namesState(region) ? region : '', line(country).trim());
 }
 
-export const bamboohr: System = {
+export const bamboohr: ListingEach = {
   domain: 'bamboohr.com',
   listAt: (host) => `https://${host}/careers/list`,
   readList: (data) =>
@@ -66,12 +66,13 @@ export const bamboohr: System = {
       return [{ page: `careers/${job.id}`, said }];
     }),
   postingAt: (host, page) => `https://${host}/${page}/detail`,
+  postingIs: 'list',
   readPosting(data) {
     const job = Posting.safeParse(data).data?.result.jobOpening;
     if (job === undefined) return undefined;
     const { country } = partsOf(job);
     const code = countryCodeOf(line(country));
-    return {
+    const listed = {
       title: job.jobOpeningName,
       place: placeOf(job),
       ...(code !== undefined && { countries: [code] }),
@@ -81,6 +82,7 @@ export const bamboohr: System = {
       }),
       ...postingOf([{ markup: job.description ?? '' }]),
     };
+    return { listed };
   },
   nameAt: (host) => `https://${host}/careers/company-info`,
   readName: (data) => namedInList(Company.safeParse(data).data?.result),

@@ -3,7 +3,7 @@ import { postingAt } from '../../src/boards/posting';
 import { Employer } from '../../src/feed/employer-board';
 import { BOARDS_OWN } from '../../src/permissions/hosts';
 import { keyOf, type OnBoard } from './collect';
-import { SYSTEMS } from './systems';
+import { listsAll, SYSTEMS } from './systems';
 
 /*
  * The employers with a board, found in Common Crawl's index of the public web: no board lists its
@@ -35,8 +35,10 @@ const BOARDS_AT: readonly string[] = [
   'io,greenhouse,eu,job-boards)/',
   'io,greenhouse,job-boards)/',
 ];
-/** And those of the systems where each employer has a host of its own (`systems.ts`). */
-const SYSTEMS_AT = SYSTEMS.map(({ domain }) => `${domain.split('.').reverse().join(',')},`);
+/** The systems whose employers are found so (`systems.ts`): one that lists them all needn't be. */
+const FOUND_ON = SYSTEMS.filter((system) => !listsAll(system));
+/** Where theirs are: each has a host of its own there. */
+const SYSTEMS_AT = FOUND_ON.map(({ domain }) => `${domain.split('.').reverse().join(',')},`);
 /** All of them, in the index's order. */
 export const HOSTS: readonly string[] = [...BOARDS_AT, ...SYSTEMS_AT].sort();
 /** After every address of a host. */
@@ -116,7 +118,7 @@ function siteOf(address: string): string | undefined {
   if (!URL.canParse(address)) return undefined;
   const { hostname } = new URL(address);
   const [name = '', ...domain] = hostname.split('.');
-  const isTheirs = SYSTEMS.some((system) => system.domain === domain.join('.'));
+  const isTheirs = FOUND_ON.some((system) => system.domain === domain.join('.'));
   return isTheirs && !BOARDS_OWN.has(name) ? hostname : undefined;
 }
 

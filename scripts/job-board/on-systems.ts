@@ -1,10 +1,11 @@
 // Reads the jobs of the employers whose careers sites are on a job system (`systems.ts`).
 //
 // Run: pnpm jobs:systems <folder>
-// The folder holds `on-systems.json`, the sites' hosts, which `pnpm jobs:find` makes. What they have
-// is written to `systems/` beside it, by host, and read back the next time: a list says what's open
-// and not what it asks, so each posting is a request of its own, made once. It asks for two hours at
-// most, those with jobs first: the sites it doesn't come to wait for the next run.
+// The folder holds `on-systems.json`, the sites' hosts, which `pnpm jobs:find` makes; those on a
+// system that lists everyone's jobs together are in its lists. What they have is written to
+// `systems/` beside it, by host, and read back the next time: a list says what's open and not what it
+// asks, so each posting is a request of its own, made once. It asks for two hours at most, those
+// with jobs first: the sites it doesn't come to wait for the next run.
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { shownName } from '../../src/feed/add-employer';
@@ -13,17 +14,17 @@ import { boardAsker, wasAsked, type Ask } from './ask';
 import { KEPT_FOR, workedOut } from './collect';
 import { readEntries, writeEntries } from './kept-files';
 import { readHosts } from './known';
-import { systemOf, type InList, type System } from './systems';
+import { listsAll, systemOf, SYSTEMS, type InList, type System } from './systems';
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
 /** How long a run goes on asking. */
 const LONGEST = 2 * HOUR;
-/** How many sites are read at once, all of them at the pace of the system they're on (`ask.ts`). */
+/** How many of a system's sites are read at once, all of them at its pace (`ask.ts`). */
 const AT_ONCE = 12;
-/** How many are read before what's been found is written, in case the run is cut short. */
-const WRITTEN_EVERY = 200;
+/** How often what's been found is written, in case the run is cut short: it can take seconds. */
+const WRITTEN_EVERY = 10 * 60 * 1000;
 
 /** How long a site is left before it's read again: with jobs, with none, and once it's gone. */
 const LEFT_FOR = 10 * HOUR;
@@ -65,11 +66,48 @@ const readSites = (folder: string): Map<string, Site> => readEntries(at(folder))
 
 const jobsOf = ({ jobs }: Site): BoardJob[] => Object.values(jobs).flatMap(({ job }) => job ?? []);
 
+/** The jobs of everyone on the systems that list them together. */
+interface Together {
+  /** By their employers' hosts. */
+  lists: ReadonlyMap<string, readonly InList[]>;
+  /** Why some system's can't be read now, by its domain. */
+  unread: ReadonlyMap<string, string>;
+}
+
+/** Asks for the lists that have everyone's jobs. An employer's can be in more than one of them. */
+async function listedTogether(ask: Ask): Promise<Together> {
+  const lists = new Map<string, InList[]>();
+  const unread = new Map<string, string>();
+  for (const system of SYSTEMS.filter(listsAll)) {
+    const answers = await Promise.all(system.lists.map((file) => ask(file, 'file')));
+    const read = answers.map((answer) =>
+      answer.kind === 'answered' ? system.readLists(String(answer.data)) : undefined,
+    );
+    // Without one of them, every job in it would look closed.
+    if (read.includes(undefined)) {
+      const failed = answers.find(({ kind }) => kind !== 'answered');
+      unread.set(system.domain, failed?.kind === 'failed' ? failed.why : 'a list in another shape');
+      continue;
+    }
+    for (const [host, jobs] of read.flatMap((some) => [...(some ?? [])])) {
+      lists.set(host, [...(lists.get(host) ?? []), ...jobs]);
+    }
+  }
+  return { lists, unread };
+}
+
 /** The sites to read now: those with jobs, then the rest, each from the longest untried. */
-function dueNow(hosts: readonly string[], known: ReadonlyMap<string, Site>, now: number): string[] {
+function dueNow(
+  hosts: readonly string[],
+  known: ReadonlyMap<string, Site>,
+  { lists }: Together,
+  now: number,
+): string[] {
   const siteOf = (host: string) => known.get(host) ?? NEW;
   const hasJobs = (host: string) => jobsOf(siteOf(host)).length > 0;
   const leftFor = (host: string) => {
+    // What it has now is here already, so there's only what's new to ask for.
+    if (lists.has(host)) return 0;
     const { gone, more } = siteOf(host);
     if (gone === true) return GONE_FOR;
     if (more === true) return 0;
@@ -82,29 +120,51 @@ function dueNow(hosts: readonly string[], known: ReadonlyMap<string, Site>, now:
     );
 }
 
-/** What a site has now, or why that can't be said. */
-type Came = Site | { why: string; wasTried: boolean };
+/** Why it can't be said what a site has now, and whether it was asked. */
+interface Unread {
+  why: string;
+  wasTried: boolean;
+}
+
+/** What an employer is called until it's known: "Northwind Freight" for "northwind-freight". */
+const calledBy = (host: string) => shownName(host.split('.')[0] ?? host);
+
+/** An employer's list as it is now, where it has one of its own: or what came of asking for it. */
+async function listOf(
+  host: string,
+  system: System,
+  { lists }: Together,
+  ask: Ask,
+): Promise<readonly InList[] | 'gone' | Unread> {
+  if (listsAll(system)) return lists.get(host) ?? 'gone';
+  const answer = await ask(system.listAt(host));
+  if (answer.kind === 'gone') return 'gone';
+  if (answer.kind === 'failed') return { why: answer.why, wasTried: wasAsked(answer) };
+  return system.readList(answer.data) ?? { why: 'a list in another shape', wasTried: true };
+}
+
+/** What an employer is called, where that's to be asked for apart from its jobs. */
+async function nameOf(host: string, system: System, ask: Ask): Promise<string | undefined> {
+  if (listsAll(system)) return undefined;
+  const answer = await ask(system.nameAt(host));
+  return answer.kind === 'answered' ? system.readName(answer.data) : undefined;
+}
 
 /** What a site has now, from what it had the last time. */
 async function readSite(
   host: string,
   system: System,
   last: Site,
+  together: Together,
   ask: Ask,
   now: number,
-): Promise<Came> {
-  const list = await ask(system.listAt(host));
-  if (list.kind === 'gone') return { ...NEW, triedAt: now, gone: true };
-  if (list.kind === 'failed') return { why: list.why, wasTried: wasAsked(list) };
-  const listed = system.readList(list.data);
-  if (listed === undefined) return { why: 'a list in another shape', wasTried: true };
+): Promise<Site | Unread> {
+  const listed = await listOf(host, system, together, ask);
+  if (listed === 'gone') return { ...NEW, triedAt: now, gone: true };
+  if ('why' in listed) return listed;
 
   let { company } = last;
-  if (company === undefined && listed.length > 0) {
-    const named = await ask(system.nameAt(host));
-    company = named.kind === 'answered' ? system.readName(named.data) : undefined;
-  }
-  const calledNow = company ?? shownName(host.split('.')[0] ?? host);
+  if (company === undefined && listed.length > 0) company = await nameOf(host, system, ask);
 
   const jobs: Record<string, Kept> = {};
   let asked = 0;
@@ -114,16 +174,20 @@ async function readSite(
   const keptOf = async ({ page, said }: InList): Promise<Kept | undefined> => {
     const before = last.jobs[page];
     if (before?.said === said && now - before.readAt < POSTING_LASTS) return before;
-    const answer = asked < MOST_POSTINGS ? await ask(system.postingAt(host, page)) : undefined;
+    const answer =
+      asked < MOST_POSTINGS ? await ask(system.postingAt(host, page), system.postingIs) : undefined;
     asked += 1;
     if (answer === undefined || answer.kind === 'failed') {
       left += 1;
       return before;
     }
-    const posting = answer.kind === 'answered' ? system.readPosting(answer.data) : undefined;
-    if (posting === undefined) return { said, readAt: now };
+    const posted = answer.kind === 'answered' ? system.readPosting(answer.data) : undefined;
+    if (posted === undefined) return { said, readAt: now };
+    company = posted.company ?? company;
     // Copied out: words cut from a posting keep all of it.
-    const job = structuredClone(workedOut({ ...posting, job: page }, calledNow));
+    const job = structuredClone(
+      workedOut({ ...posted.listed, job: page }, company ?? calledBy(host)),
+    );
     return { said, readAt: now, job: { ...job, foundAt: before?.job?.foundAt ?? now } };
   };
   for (const one of listed) {
@@ -141,21 +205,24 @@ async function readSite(
 
 /** Reads the sites of a folder that are due, and says how it went. */
 export async function readSystems(folder: string, ask: Ask, now = Date.now()): Promise<string> {
-  const hosts = readHosts(folder).filter((host) => systemOf(host) !== undefined);
-  const listed = new Set(hosts);
-  const known = new Map([...readSites(folder)].filter(([host]) => listed.has(host)));
-  const due = dueNow(hosts, known, now);
-  const waiting = [...due];
+  const kept = readSites(folder);
+  const together = await listedTogether(ask);
+  const { lists, unread } = together;
+  /** Those that stay as they are, as their system's lists can't be read now. */
+  const put = [...kept.keys()].filter((host) => unread.has(systemOf(host)?.domain ?? ''));
+  const hosts = [...readHosts(folder), ...lists.keys()];
+  const listed = new Set([...hosts, ...put]);
+  const known = new Map([...kept].filter(([host]) => listed.has(host)));
+  const due = dueNow(hosts, known, together, now);
   const reasons = new Map<string, string[]>();
-  let done = 0;
+  let written = Date.now();
 
   const look = async (host: string, system: System) => {
     const last = known.get(host) ?? NEW;
     // What goes wrong with one site is told as its own reason, and the others are still read.
-    const came = await readSite(host, system, last, ask, now).catch((error: unknown): Came => ({
-      why: String(error),
-      wasTried: true,
-    }));
+    const came = await readSite(host, system, last, together, ask, now).catch(
+      (error: unknown): Unread => ({ why: String(error), wasTried: true }),
+    );
     if ('why' in came) {
       reasons.set(came.why, [...(reasons.get(came.why) ?? []), host]);
       // One the run had no time for is as due as it was.
@@ -163,30 +230,38 @@ export async function readSystems(folder: string, ask: Ask, now = Date.now()): P
     } else {
       known.set(host, came);
     }
-    done += 1;
-    if (done % WRITTEN_EVERY === 0) writeEntries(at(folder), known);
+    if (Date.now() - written < WRITTEN_EVERY) return;
+    writeEntries(at(folder), known);
+    written = Date.now();
   };
-  const work = async () => {
+  const work = async (system: System, waiting: string[]) => {
     for (let host = waiting.shift(); host !== undefined; host = waiting.shift()) {
-      const system = systemOf(host);
-      if (system !== undefined) await look(host, system);
+      await look(host, system);
     }
   };
-  await Promise.all(Array.from({ length: AT_ONCE }, work));
+  // Each system's take their own turns, so that none waits for one that's slower.
+  await Promise.all(
+    [...Map.groupBy(due, systemOf)].flatMap(([system, theirs]) =>
+      system === undefined ? [] : Array.from({ length: AT_ONCE }, () => work(system, theirs)),
+    ),
+  );
   writeEntries(at(folder), known);
 
   const withJobs = [...known.values()].map(jobsOf).filter(({ length }) => length > 0);
-  const unread = [...reasons].sort(([, a], [, b]) => b.length - a.length);
-  const read = due.length - unread.reduce((sum, [, theirs]) => sum + theirs.length, 0);
+  const why = [...reasons].sort(([, a], [, b]) => b.length - a.length);
+  const read = due.length - why.reduce((sum, [, theirs]) => sum + theirs.length, 0);
   return [
     `${String(withJobs.flat().length)} jobs on ${String(withJobs.length)} sites on job systems, of ` +
       `${String(hosts.length)}: ${String(read)} of the ${String(due.length)} due read`,
     `  ${String([...known.values()].filter(({ gone }) => gone === true).length)} are gone, and ` +
       `${String([...known.values()].filter(({ more }) => more === true).length)} have postings ` +
       'still to be read',
-    ...unread.map(
-      ([why, theirs]) =>
-        `  ${why}: ${String(theirs.length)}, such as ${theirs.slice(0, 3).join(', ')}`,
+    ...[...unread].map(
+      ([domain, reason]) => `  The lists of ${domain} couldn’t be read: ${reason}`,
+    ),
+    ...why.map(
+      ([reason, theirs]) =>
+        `  ${reason}: ${String(theirs.length)}, such as ${theirs.slice(0, 3).join(', ')}`,
     ),
   ].join('\n');
 }
@@ -195,7 +270,7 @@ export async function readSystems(folder: string, ask: Ask, now = Date.now()): P
 export const onSystems = (folder: string, now: number): EmployerJobs[] =>
   [...readSites(folder)].flatMap(([name, site]) => {
     const jobs = now - site.readAt > KEPT_FOR ? [] : jobsOf(site);
-    const company = site.company ?? shownName(name.split('.')[0] ?? name);
+    const company = site.company ?? calledBy(name);
     const employer = BoardEmployer.safeParse({ board: 'careers', name, company }).data;
     return employer === undefined || jobs.length === 0 ? [] : [{ employer, jobs }];
   });

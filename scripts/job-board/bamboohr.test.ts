@@ -59,7 +59,7 @@ describe('a list on BambooHR', () => {
 
 describe('a posting on BambooHR', () => {
   it('gives its job, with where, when and what it says', () => {
-    expect(bamboohr.readPosting(posting())).toEqual({
+    expect(bamboohr.readPosting(posting())?.listed).toEqual({
       title: 'Harbour Pilot',
       place: 'Ystad, Sweden',
       countries: ['SE'],
@@ -73,7 +73,7 @@ describe('a posting on BambooHR', () => {
     ['a state', { city: 'Portland', state: 'Oregon', addressCountry: 'United States' }, 'US'],
     ['a town by its state', { city: null, state: 'Skåne', addressCountry: 'Sweden' }, 'SE'],
   ])('says %s where it tells one place from another', (_, location, country) => {
-    const read = bamboohr.readPosting(posting({ location }));
+    const read = bamboohr.readPosting(posting({ location }))?.listed;
     expect(read?.place).toBe(
       [location.city, location.state, location.addressCountry].filter(Boolean).join(', '),
     );
@@ -83,7 +83,7 @@ describe('a posting on BambooHR', () => {
   it('is where a remote one can be done from', () => {
     const atsLocation = { country: 'Canada', state: null, province: 'Ontario', city: 'Toronto' };
     const remote = { location: NOWHERE, atsLocation, locationType: '1' };
-    expect(bamboohr.readPosting(posting(remote))).toMatchObject({
+    expect(bamboohr.readPosting(posting(remote))?.listed).toMatchObject({
       place: 'Toronto, Ontario, Canada',
       countries: ['CA'],
       workplace: 'remote',
@@ -91,7 +91,9 @@ describe('a posting on BambooHR', () => {
   });
 
   it('names no country where its employer doesn’t, nor a way of working it doesn’t know', () => {
-    const read = bamboohr.readPosting(posting({ location: { city: 'Ystad' }, locationType: '7' }));
+    const read = bamboohr.readPosting(
+      posting({ location: { city: 'Ystad' }, locationType: '7' }),
+    )?.listed;
     expect(read).toMatchObject({ place: 'Ystad' });
     expect(read).not.toHaveProperty('countries');
     expect(read).not.toHaveProperty('workplace');
