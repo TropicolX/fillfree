@@ -482,6 +482,24 @@ describe('the jobs on careers sites', () => {
     expect(after(3.1)).toEqual([]);
   });
 
+  it('are each there once where an employer has them on two sites', async () => {
+    const inTown = (town: string, title = 'Software Engineer') =>
+      jobPage('Northwind Freight AB', { title, jobLocation: { address: town } });
+    const other = 'careers.kelpline.example';
+    const web = {
+      ...hiring(BUSY, jobPage(undefined, { jobLocation: { address: 'Ystad' } })),
+      ...hiring(other, jobPage('Kelpline', { jobLocation: { address: 'Ystad' } })),
+      // Two of its own that would be the same by their names stay two.
+      ...hiring(QUIET, inTown('Ystad'), inTown('Haarlem'), inTown('Haarlem', 'Software engineer')),
+    };
+    await read(web, [BUSY, QUIET, other]);
+    expect(after(0)).toEqual([
+      ['careers', BUSY, 'Northwind Freight', FIRST],
+      ['careers', other, 'Kelpline', FIRST],
+      ['careers', QUIET, 'Northwind Freight AB', SECOND, 'jobs/3-software-engineer'],
+    ]);
+  });
+
   it('are left out where the extension couldn’t keep one by its site’s name', async () => {
     const long = `${'long.'.repeat(20)}example`;
     await read({ ...hiring(long), ...hiring(BUSY) }, [long, BUSY]);
