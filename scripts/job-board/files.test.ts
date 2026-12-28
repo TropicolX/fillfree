@@ -10,6 +10,8 @@ import type { BoardJob, Region } from '../../src/job-board/job';
 import { BoardIndex } from '../../src/job-board/places';
 import { ShelfIndex } from '../../src/job-board/shelf-index';
 import { writeFiles } from './files';
+import { writeEntries } from './kept-files';
+import { writeHeld } from './known';
 
 const NOW = Date.parse('2027-03-01T09:00:00Z');
 const EMPLOYERS = [
@@ -50,11 +52,11 @@ function filesOf(
   now = NOW,
   how?: Parameters<typeof writeFiles>[2],
 ) {
-  const held = {
-    'ashby:northwind': { readAt: NOW, jobs: northwind },
-    'lever:harbour': { readAt: NOW, jobs: harbour },
-  };
-  writeFileSync(join(folder, 'held.json'), JSON.stringify(held));
+  const held = [
+    ['ashby:northwind', { readAt: NOW, jobs: northwind }],
+    ['lever:harbour', { readAt: NOW, jobs: harbour }],
+  ] as const;
+  writeHeld(folder, new Map(held));
   const [said, onShelves] = writeFiles(folder, now, how).split('\n');
   expect(onShelves).toBeDefined();
   return said;
@@ -101,7 +103,8 @@ describe('the board’s files', () => {
       ...kept('Northwind Freight Ltd', 'Backend Engineer', '8'),
       ...kept('Brightwater', 'Senior Engineer', '9'),
     };
-    writeFileSync(join(folder, 'himalayas.json'), JSON.stringify({ readAt: NOW, jobs, front: [] }));
+    writeFileSync(join(folder, 'himalayas.json'), JSON.stringify({ readAt: NOW, front: [] }));
+    writeEntries(join(folder, 'himalayas-jobs'), Object.entries(jobs));
     filesOf([inSweden('1', 'Senior Engineer')]);
     expect(jobsOf('SE')).toEqual([
       ['Northwind Freight', '1'],
@@ -117,10 +120,7 @@ describe('the board’s files', () => {
     });
     const site = { readAt: NOW, triedAt: NOW, others: {}, refused: {} };
     const jobs = { ...page('7', 'Senior Engineer'), ...page('8', 'Backend Engineer') };
-    writeFileSync(
-      join(folder, 'careers.json'),
-      JSON.stringify({ 'careers.northwind.example': { ...site, jobs } }),
-    );
+    writeEntries(join(folder, 'careers'), [['careers.northwind.example', { ...site, jobs }]]);
     const listed = (title: string, id: string) => ({
       company: 'Northwind Freight',
       job: inSweden(id, title),
@@ -148,8 +148,7 @@ describe('the board’s files', () => {
         job(id, { places: ['Fjordvik, NO'], countries: ['NO'], ...over });
       const jobs = { 'jobs/7': { company, readAt: NOW, job: of('7', own) } };
       const site = { readAt: NOW, triedAt: NOW, others: {}, refused: {}, jobs };
-      const careers = { 'careers.northwind.example': site };
-      writeFileSync(join(folder, 'careers.json'), JSON.stringify(careers));
+      writeEntries(join(folder, 'careers'), [['careers.northwind.example', site]]);
       const list = { readAt: NOW, jobs: [{ company, job: of('8', listed) }] };
       writeFileSync(join(folder, 'new-grad.json'), JSON.stringify(list));
       filesOf([]);
@@ -370,10 +369,10 @@ describe('the board’s files', () => {
     expect(readdirSync(at())).toContain(file);
   });
 
-  it.each(['employers.json', 'held.json'])('are left as they are without %s', (name) => {
+  it.each(['employers.json', 'held'])('are left as they are without %s', (name) => {
     filesOf(many(3));
     const before = readdirSync(at());
-    rmSync(join(folder, name));
+    rmSync(join(folder, name), { recursive: true });
     expect(() => writeFiles(folder, NOW + 1)).toThrow('jobs:find and jobs:collect make them');
     expect(readdirSync(at())).toEqual(before);
     expect(index().at).toBe(NOW);

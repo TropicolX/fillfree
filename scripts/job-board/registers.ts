@@ -11,7 +11,7 @@ import { rowsOf } from '../../src/app/applications/csv-table';
 import { plainWords } from '../../src/feed/plain-words';
 import { REGISTERS } from '../../src/job-board/job';
 import { ASKED_BY } from './ask';
-import { writeWhole } from './known';
+import { writeWhole } from './kept-files';
 
 /** Each country's register: when it was read, and the employers on it by their names there. */
 export const Registers = z.partialRecord(

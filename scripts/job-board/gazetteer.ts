@@ -13,7 +13,7 @@ import { z } from 'zod';
 import { COUNTRY_CODES } from '../../src/bank/standing';
 import { plain } from '../../src/engine/fit';
 import { readZipEntry } from '../../src/resume/zip';
-import { writeWhole } from './known';
+import { writeWhole } from './kept-files';
 import { ask } from './registers';
 
 const GEONAMES = 'https://download.geonames.org/export/dump/';

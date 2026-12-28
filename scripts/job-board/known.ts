@@ -1,10 +1,11 @@
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { Employer } from '../../src/feed/employer-board';
 import type { Ask } from './ask';
 import { keyOf, type Collected, type Held } from './collect';
 import { namedOnPage, pageNaming } from './company';
+import { readEntries, writeEntries, writeWhole } from './kept-files';
 
 /*
  * The employers the collector knows of, kept in a folder's `employers.json`: found in crawls of the
@@ -23,12 +24,6 @@ export type Known = z.infer<typeof Known>;
 /** How long an employer whose board is gone is still asked for, as one can come back. */
 const GONE_FOR = 30 * 24 * 60 * 60 * 1000;
 
-/** Writes a file whole or not at all, wherever the script is cut short. */
-export function writeWhole(path: string, data: unknown): void {
-  writeFileSync(`${path}.new`, JSON.stringify(data));
-  renameSync(`${path}.new`, path);
-}
-
 const at = (folder: string) => join(folder, 'employers.json');
 
 /** A folder's employers, or nothing where it has no list yet. One it can't read is an error. */
@@ -45,10 +40,10 @@ export const writeKnown = (folder: string, known: readonly Known[]): void => {
  * What a folder's last run held, by `keyOf`, or nothing where there hasn't been one. Written by
  * these scripts alone. One that can't be read is an error: going on would lose it.
  */
-export const readHeld = (folder: string): Map<string, Held> => {
-  const from = join(folder, 'held.json');
-  if (!existsSync(from)) return new Map();
-  return new Map(Object.entries(JSON.parse(readFileSync(from, 'utf8')) as Record<string, Held>));
+export const readHeld = (folder: string): Map<string, Held> => readEntries(join(folder, 'held'));
+
+export const writeHeld = (folder: string, held: ReadonlyMap<string, Held>): void => {
+  writeEntries(join(folder, 'held'), held);
 };
 
 /**

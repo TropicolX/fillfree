@@ -8,6 +8,7 @@ import { BoardIndex } from '../../src/job-board/places';
 import { packFile, ShelfIndex, tableFile } from '../../src/job-board/shelf-index';
 import { checkFiles, checkShelves } from './check';
 import { writeFiles } from './files';
+import { writeHeld } from './known';
 
 const NOW = Date.parse('2027-03-01T09:00:00Z');
 /** Jobs in Sweden, their names as hard to shrink as real ones, so one more is a small change. */
@@ -34,8 +35,7 @@ afterEach(() => {
 });
 
 function filesOf(jobs: BoardJob[]) {
-  const held = { 'lever:harbour': { readAt: NOW, jobs } };
-  writeFileSync(join(folder, 'held.json'), JSON.stringify(held));
+  writeHeld(folder, new Map([['lever:harbour', { readAt: NOW, jobs }]]));
   writeFiles(folder, NOW);
 }
 const at = (name: string) => join(folder, 'files', '1', name);

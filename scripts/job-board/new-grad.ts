@@ -8,7 +8,7 @@ import type { Support } from '../../src/jobs/support';
 import type { Ask } from './ask';
 import { KEPT_FOR, workedOut } from './collect';
 import { namedInList } from './company';
-import { writeWhole } from './known';
+import { writeWhole } from './kept-files';
 
 /*
  * The New Grad list: new graduates' jobs in North America, kept by hand on GitHub in one file that

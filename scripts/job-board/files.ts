@@ -1,8 +1,8 @@
 // Writes the files the extension downloads (`src/job-board`) from what a collection holds.
 //
 // Run: pnpm jobs:files <folder> [--fewer]
-// From the folder's `held.json`, `employers.json` and, where it has them, `careers.json`,
-// `himalayas.json`, `new-grad.json`, `registers.json` and `gazetteer.json`, it writes `files/` beside
+// From the folder's `held/`, `employers.json` and, where it has them, `careers/`, `himalayas.json`,
+// `himalayas-jobs/`, `new-grad.json`, `registers.json` and `gazetteer.json`, it writes `files/` beside
 // them: what's to be hosted, each place's file and the index of them all. A place whose jobs have
 // changed a little keeps the file it had, with one of the changes beside it, so it needs the last
 // `files/` too. Beside those go the same jobs on their shelves (`shelf-files.ts`). Where more than a
@@ -29,7 +29,8 @@ import { onCareers } from './careers';
 import { keyOf } from './collect';
 import { readTowns } from './gazetteer';
 import { onHimalayas } from './himalayas';
-import { readHeld, readKnown, writeWhole } from './known';
+import { writeWhole } from './kept-files';
+import { readHeld, readKnown } from './known';
 import { licensedAmong } from './licensed';
 import { LICENCE, onNewGrad } from './new-grad';
 import { readRegisters } from './registers';
@@ -109,7 +110,7 @@ function heldIn(folder: string, now: number): EmployerJobs[] {
   // Going on without them would take every job off the board.
   if (known === undefined || held.size === 0) {
     throw new Error(
-      'No employers.json or no held.json there: pnpm jobs:find and jobs:collect make them',
+      'No employers.json or no held/ there: pnpm jobs:find and jobs:collect make them',
     );
   }
   const registers = readRegisters(folder);
@@ -243,7 +244,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   });
   const [folder] = positionals;
   if (folder === undefined) {
-    console.error('Which folder? It holds held.json and employers.json, and gets files/.');
+    console.error('Which folder? It holds held/ and employers.json, and gets files/.');
     process.exit(2);
   }
   console.log(writeFiles(folder, Date.now(), values));

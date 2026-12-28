@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -6,6 +6,7 @@ import { partNamed } from '../../src/job-board/places';
 import { OUT_OF_TIME, type Answer } from './ask';
 import { onCareers, readCareers } from './careers';
 import type { Site } from './careers-site';
+import { readEntries, writeEntries } from './kept-files';
 
 /* Many careers sites read into a folder. What's read of one is `careers-site.test.ts`'s. */
 
@@ -57,6 +58,8 @@ const hiring = (host: string, ...jobs: Answer[]): Web => {
 const WEB: Web = { ...hiring(BUSY), [`https://${QUIET}/sitemap.xml`]: pages(`https://${QUIET}/`) };
 
 /** Reads the sites, and gives what was asked for, in order, and what's kept. */
+const readKept = () => readEntries<Site & { whose?: string }>(join(folder, 'careers'));
+
 async function read(web: Web, hosts: string[], now = NOW) {
   writeFileSync(join(folder, 'sites.json'), JSON.stringify({ read: [], hosts }));
   const asked: { address: string; gap: number | undefined }[] = [];
@@ -70,10 +73,7 @@ async function read(web: Web, hosts: string[], now = NOW) {
     },
     now,
   );
-  const kept = JSON.parse(readFileSync(join(folder, 'careers.json'), 'utf8')) as Record<
-    string,
-    Site & { whose?: string }
-  >;
+  const kept = Object.fromEntries(readKept());
   const hostsAsked = [...new Set(asked.map(({ address }) => new URL(address).host))];
   return { said, kept, asked, hosts: hostsAsked };
 }
@@ -139,12 +139,12 @@ describe('the careers sites of a folder', () => {
 
   it('are kept where the list of them is missing', async () => {
     await read(WEB, [BUSY]);
-    const kept = () => readFileSync(join(folder, 'careers.json'), 'utf8');
-    const had = kept();
+    const had = readKept();
     rmSync(join(folder, 'sites.json'));
     const ask = () => Promise.resolve(REFUSED);
     await expect(readCareers(folder, ask, NOW + DAY)).rejects.toThrow('No sites.json there');
-    expect(kept()).toBe(had);
+    expect(had.size).toBe(1);
+    expect(readKept()).toEqual(had);
   });
 
   it('are read one after another on one domain, and at once on others', async () => {
@@ -287,7 +287,7 @@ describe('a site whose jobs are other companies’', () => {
     const jobs = inPlaces(...Array.from({ length: 10 }, () => forClient));
     const { kept } = await read(hiring(BUSY, ...jobs, LATE), [BUSY]);
     expect(kept[BUSY]).toMatchObject({ whose: 'others', jobs: {} });
-    rmSync(join(folder, 'careers.json'));
+    rmSync(join(folder, 'careers'), { recursive: true });
     const nineOnly = await read(hiring(BUSY, ...jobs.slice(1), LATE), [BUSY]);
     expect(nineOnly.kept[BUSY]).toMatchObject({ whose: 'its own' });
   });
@@ -321,7 +321,7 @@ describe('a site whose jobs are other companies’', () => {
     expect(await wasAsked(WEB, 1)).toBe(true);
     expect(await wasAsked(WEB, 2)).toBe(false);
     const closed = text('User-agent: *\nDisallow: /$');
-    rmSync(join(folder, 'careers.json'));
+    rmSync(join(folder, 'careers'), { recursive: true });
     expect(await wasAsked({ ...WEB, [`https://${BUSY}/robots.txt`]: closed }, 3)).toBe(false);
   });
 });
@@ -398,12 +398,9 @@ describe('a careers site that can’t be read', () => {
 
   it('has none to read next where every list was read and failed', async () => {
     const lists = [`https://${BUSY}/1.xml`, `https://${BUSY}/2.xml`];
-    writeFileSync(
-      join(folder, 'careers.json'),
-      JSON.stringify({
-        [BUSY]: { readAt: 0, triedAt: 0, jobs: {}, others: {}, refused: {}, lists },
-      }),
-    );
+    writeEntries(join(folder, 'careers'), [
+      [BUSY, { readAt: 0, triedAt: 0, jobs: {}, others: {}, refused: {}, lists }],
+    ]);
     const { kept } = await read(Object.fromEntries(lists.map((list) => [list, REFUSED])), [BUSY]);
     expect(kept[BUSY]).toMatchObject({ triedAt: NOW });
     expect(kept[BUSY]).not.toHaveProperty('lists');
@@ -426,7 +423,7 @@ describe('a run over careers sites', () => {
     writeFileSync(join(folder, 'sites.json'), JSON.stringify({ read: [], hosts }));
     await readCareers(folder, (address) => {
       if (address === 'https://699.example/sitemap.xml') {
-        seen.push(existsSync(join(folder, 'careers.json')));
+        seen.push(existsSync(join(folder, 'careers')));
       }
       return Promise.resolve({ kind: 'gone' });
     });
@@ -495,9 +492,8 @@ describe('the jobs on careers sites', () => {
     };
     await read(web, [BUSY, QUIET, other]);
     expect(after(0)).toEqual([
-      ['careers', BUSY, 'Northwind Freight', FIRST],
       ['careers', other, 'Kelpline', FIRST],
-      ['careers', QUIET, 'Northwind Freight AB', SECOND, 'jobs/3-software-engineer'],
+      ['careers', QUIET, 'Northwind Freight AB', FIRST, SECOND, 'jobs/3-software-engineer'],
     ]);
   });
 

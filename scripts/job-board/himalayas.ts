@@ -8,7 +8,7 @@ import { payOf, secondsOf } from '../../src/jobs/facts';
 import type { Ask } from './ask';
 import { KEPT_FOR, workedOut } from './collect';
 import { namedInList } from './company';
-import { writeWhole } from './known';
+import { readEntries, writeEntries, writeWhole } from './kept-files';
 import { ANYWHERE, countriesIn, openTo } from './open-to';
 
 /*
@@ -30,12 +30,10 @@ interface Kept {
   /** When the feed says it closes, if nobody closes it before. */
   until?: number | undefined;
 }
-/** What's kept of the feed in a folder, in `himalayas.json`. */
+/** How far the reading of the feed has got, kept in a folder's `himalayas.json`. */
 interface Feed {
   /** When its front was last read. */
   readAt: number;
-  /** Its software jobs, by the two names in each one's address there: "northwind/backend-engineer". */
-  jobs: Record<string, Kept>;
   /** The links of the jobs at its front then, for the next run to read down to. */
   front: string[];
   /** The walk of the whole that's under way. */
@@ -114,13 +112,20 @@ function keptFrom(one: InFeed, now: number): [string, Kept] | undefined {
 }
 
 const at = (folder: string) => join(folder, 'himalayas.json');
-const readFeed = (folder: string): Feed =>
+const readFeed = (folder: string): Feed & { jobs?: Record<string, Kept> } =>
   existsSync(at(folder))
     ? (JSON.parse(readFileSync(at(folder), 'utf8')) as Feed)
-    : { readAt: 0, jobs: {}, front: [] };
+    : { readAt: 0, front: [] };
+/**
+ * Its software jobs kept there, by the two names in each one's address: "northwind/backend-engineer".
+ * An earlier version kept them with the rest.
+ */
+const jobsAt = (folder: string) => join(folder, 'himalayas-jobs');
+const readJobs = (folder: string, { jobs }: ReturnType<typeof readFeed>): Map<string, Kept> =>
+  jobs === undefined ? readEntries(jobsAt(folder)) : new Map(Object.entries(jobs));
 
 /**
- * Reads on in the feed, keeps what it finds in the folder's `himalayas.json`, and says how it went.
+ * Reads on in the feed, keeps what it finds in the folder, and says how it went.
  * A job goes once a walk of the whole hasn't come by it. One updated while a walk is under way moves
  * to the front, past what's left of the walk, so each run reads the front down to what was there the
  * last time. Where it doesn't get that far, what's between isn't known, and a new walk begins there.
@@ -132,7 +137,7 @@ export async function readHimalayas(
   most = MOST_PAGES,
 ): Promise<string> {
   const feed = readFeed(folder);
-  const jobs = new Map(Object.entries(feed.jobs));
+  const jobs = readJobs(folder, feed);
   let pages = 0;
   let unread: string | undefined;
 
@@ -184,9 +189,10 @@ export async function readHimalayas(
   // With most of them passed by, it was the feed that ended early.
   const isWhole = walked && passedBy * 2 < jobs.size;
   const open = [...jobs].filter(([, { seenAt }]) => !isWhole || seenAt >= since);
+  // The jobs first: cut short between the two, the next run reads down to where this one began.
+  writeEntries(jobsAt(folder), open);
   writeWhole(at(folder), {
     readAt: now,
-    jobs: Object.fromEntries(open),
     front: top.links,
     // A place in it that means nothing any more is refused: then it begins again, as after its end.
     walk: walked || unread === 'HTTP 400' ? undefined : walk,
@@ -201,10 +207,10 @@ export async function readHimalayas(
 
 /** What Himalayas has, by employer: nothing once it hasn't been read for days. */
 export function onHimalayas(folder: string, now: number): EmployerJobs[] {
-  const { readAt, jobs } = readFeed(folder);
-  if (now - readAt > KEPT_FOR) return [];
+  const feed = readFeed(folder);
+  if (now - feed.readAt > KEPT_FOR) return [];
   const employers = new Map<string, { employer: BoardEmployer; jobs: BoardJob[] }>();
-  for (const [names, { company, job, until = Infinity }] of Object.entries(jobs)) {
+  for (const [names, { company, job, until = Infinity }] of readJobs(folder, feed)) {
     if (until <= now) continue;
     const [name = ''] = names.split('/');
     const theirs = employers.get(name) ?? {
