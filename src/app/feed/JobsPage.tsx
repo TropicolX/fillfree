@@ -241,6 +241,16 @@ function useTally({ count, tally }: AllOf): Tally | undefined {
   return now ?? kept;
 }
 
+/** The order the list opens in, by how many fit well: none while that can't be said yet. */
+function workedOut(shown: ShownJobs | undefined, tally: Tally | undefined): JobsOrder | undefined {
+  if (shown === undefined) return undefined;
+  if (shown.fit === undefined) return 'newest';
+  if (tally === undefined) return undefined;
+  if (tally.strong > 0) return 'fit';
+  // One of those whose fit is still to come could.
+  return shown.jobs.read.lacksFits === true ? undefined : 'newest';
+}
+
 /**
  * Rows held in their place while the jobs, or their order, come in, `waiting` said of them: nothing
  * where a line over them says it.
@@ -294,14 +304,9 @@ export function JobsPage({
   // Counted over every job read, as the head is, so it holds still while they search.
   const tally = useTally(all);
   // Best fit first where the head is about fit, saying "N fit you well.", unless they chose an
-  // order (DESIGN 7, "Heads that step back once learned"); none while the fits come in. Settled
-  // once a visit, so new jobs shown or fits changing don't reorder the list under them.
-  const worked =
-    now === undefined
-      ? undefined
-      : now.fit === undefined
-        ? 'newest'
-        : tally && (tally.strong > 0 ? 'fit' : 'newest');
+  // order (DESIGN 7, "Heads that step back once learned"). Settled once a visit, so new jobs shown or
+  // fits changing don't reorder the list under them: so by these jobs' own count, not one held on to.
+  const worked = workedOut(now, all.count === 0 ? undefined : all.tally);
   const [own, setOwn] = useState<JobsOrder>();
   if (own === undefined && worked !== undefined) setOwn(worked);
   // Where their countries have none there's no fit to go by, and never will be: those elsewhere come
@@ -745,6 +750,7 @@ export function JobsPage({
         all={all}
         fit={shown.fit}
         tally={tally}
+        isScoring={shown.jobs.read.lacksFits}
         resumeVisit={resumeVisit}
         week={week}
         since={shown.came}

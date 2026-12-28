@@ -135,7 +135,10 @@ export class JobsHere implements AskedJobs {
   private listed() {
     const { look, scores, over = NO_TABLE } = this.at;
     this.inList = this.jobs;
-    this.isWorkedOut = scores?.tally(this.jobs) !== undefined && this.read.lacksFits !== true;
+    // The board's come a shelf at a time, and the best of the first are worth showing before the last.
+    const { lacksFits, hasFits } = this.read;
+    this.isWorkedOut =
+      scores?.tally(this.jobs) !== undefined && (lacksFits !== true || hasFits === true);
     if (this.isWorkedOut) this.inOrder = new Set(this.jobs.map(({ id }) => id));
     const { table, there, fits = NO_FITS } = over;
     const beside = keptBeside(table, this.jobs, over);

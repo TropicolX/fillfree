@@ -428,6 +428,39 @@ describe('the jobs read into the page', () => {
       }
     });
 
+    it('go best fit first by the fits there are, while others of the board’s are to come', async () => {
+      const { scores, come } = fitting(['j5']);
+      const with1 = (hasFits: boolean, table = over.fits?.table ?? Uint8Array.of()) =>
+        [
+          every([], { lacksFits: true, hasFits }),
+          { ...READ, scores, over: { ...over, fits: { table, lacks: () => undefined } } },
+        ] as const;
+      const here = new JobsHere(...with1(true));
+      expect(here.hasOrder()).toBe(true);
+      const theirs = [row(on(1), 95), row(on(3), 55), row(on(4), 40), row(on(2))];
+      expect(await rowsOf(here, { order: 'fit' })).toEqual(theirs);
+      expect((await here.all()).tally).toEqual({ scored: 3, strong: 1 });
+
+      // With none there's no order, but the one there was before.
+      const none = new JobsHere(...with1(false));
+      expect([none.hasOrder(), await rowsOf(none, { order: 'fit' })]).toEqual([false, undefined]);
+      const [its, read] = with1(false, Uint8Array.of(0, 0, 0, 0));
+      const after = new JobsHere(its, read, here);
+      expect((await after.all()).tally).toEqual({ scored: 0, strong: 0 });
+
+      // The ones they keep are still waited for.
+      const kept = new JobsHere(every(jobs(5), { lacksFits: true, hasFits: true }), {
+        ...{ ...READ, scores, over },
+      });
+      const told = tellings(kept);
+      const working = kept.workOut(WANTED);
+      expect(await rowsOf(kept, { order: 'fit' })).toBeUndefined();
+      come();
+      await working;
+      expect(told).toHaveBeenCalledOnce();
+      expect((await kept.all()).tally).toEqual({ scored: 4, strong: 1 });
+    });
+
     it('go by the table where none are kept, with nothing to wait for', async () => {
       const { scores } = fitting();
       const here = new JobsHere(every([]), { ...READ, scores, over });

@@ -110,13 +110,15 @@ export function shelfReader({
         logger.warn('Jobs: the fits of the board’s jobs couldn’t be worked out', error);
         return undefined;
       }));
-    const lacksFitsOf = (where: number) =>
-      beside.there.some((is, at) => is === where && measured?.known[at] === 0);
+    /** Whether the fit of any where they look, or elsewhere, is known, or isn't yet. */
+    const hasAny = (where: number, known: 0 | 1) =>
+      beside.there.some((is, at) => is === where && measured?.known[at] === known);
     return {
       every: {
         ...{ jobs: [...kept], places, coming: comingTo(here.coming, places) },
         ...{ here: here.shelves, lacks: here.coming && [...here.coming] },
-        ...{ lacksFits: lacksFitsOf(THERE), lacksFitsElsewhere: lacksFitsOf(AWAY) },
+        ...{ lacksFits: hasAny(THERE, 0), hasFits: hasAny(THERE, 1) },
+        lacksFitsElsewhere: hasAny(AWAY, 0),
         theirs: them ?? [],
         newest: newestFound(kept),
         at: here.at,

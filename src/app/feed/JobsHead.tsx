@@ -42,6 +42,7 @@ export function JobsHead({
   all,
   fit,
   tally,
+  isScoring = false,
   resumeVisit,
   week,
   since,
@@ -52,8 +53,10 @@ export function JobsHead({
   all: Pick<AllOf, 'count' | 'boards' | 'hasKept'>;
   /** The fit against the profile in use; none where there's no profile to measure. */
   fit?: FitInUse | undefined;
-  /** How many of them have a fit and fit well, once every one is worked out. */
+  /** How many of them have a fit and fit well, once it can be said. */
   tally?: Tally | undefined;
+  /** Whether the fits of some are still to come, so those are of the ones there are so far. */
+  isScoring?: boolean | undefined;
   /** Setup's resume step, where there's no profile to measure against. */
   resumeVisit: string;
   /** The week's sent applications and the goal, once both are read. */
@@ -143,8 +146,8 @@ export function JobsHead({
         line={found}
         sentence={
           <>
-            {fromWords('From', '.')} {noneWellWords(count, scored, yours)}
-            {scored > 0 && (
+            {fromWords('From', '.')} {noneWellWords(count, scored, yours, { isScoring })}
+            {scored > 0 && !isScoring && (
               <>
                 {' Add employers in your field under Job feed in '}
                 <a href={CHANGE_FEED}>Settings</a>.
@@ -167,7 +170,7 @@ export function JobsHead({
   );
   const every = scored === count;
   // Beside the jobs, where what follows them is long.
-  const readable = every ? '' : ' with a posting to read';
+  const readable = every ? '' : isScoring ? ' scored so far' : ' with a posting to read';
   const long = countries !== undefined && feedToo;
   const after = long ? '' : readable;
   const sentence = (
@@ -176,7 +179,7 @@ export function JobsHead({
       {long && readable !== '' ? `${readable}, ` : ' '}
       {fromWords('from', after === '' ? ',' : '')}
       {after !== '' && `${after},`}
-      {` ${scored === 1 ? '' : 'each '}scored out of 100 for ${yours}.`}
+      {` ${scored === 1 ? '' : 'each '}${isScoring && !every ? '' : 'scored '}out of 100 for ${yours}.`}
     </>
   );
   return (
