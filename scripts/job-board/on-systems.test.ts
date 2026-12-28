@@ -77,7 +77,7 @@ describe('reading sites on job systems', () => {
     const { ask, asked } = system({ [NORTHWIND]: northwind({ 65: 'Harbour Pilot' }) });
     expect(await readSystems(folder, ask, NOW)).toBe(
       '1 jobs on 1 sites on job systems, of 1: 1 of the 1 due read\n' +
-        '  0 are gone, and 0 have postings still to be read',
+        '  0 are gone, and 0 have postings still to be read; 0 postings have no job in them',
     );
     expect(asked).toEqual(['northwind/list', 'northwind/company-info', 'northwind/65/detail']);
     expect(onSystems(folder, NOW)).toMatchObject([
@@ -119,6 +119,27 @@ describe('reading sites on job systems', () => {
     expect(later.asked).toEqual(['northwind/list']);
     await readSystems(folder, later.ask, NOW + 30 * DAY);
     expect(later.asked).toEqual(['northwind/list', 'northwind/list', 'northwind/65/detail']);
+  });
+
+  it('goes on saying when a job was posted once its posting doesn’t', async () => {
+    const { ask } = system({ [NORTHWIND]: northwind({ 65: 'Harbour Pilot' }) });
+    const dated =
+      (datePosted: string): Ask =>
+      async (address) => {
+        const answer = await ask(address);
+        if (answer.kind !== 'answered' || !address.endsWith('/detail')) return answer;
+        const { result } = answer.data as { result: { jobOpening: object } };
+        const jobOpening = { ...result.jobOpening, datePosted };
+        return { kind: 'answered', data: { result: { jobOpening } } };
+      };
+    const postedAt = async (asking: Ask, now: number) => {
+      await readSystems(folder, asking, now);
+      return onSystems(folder, now)[0]?.jobs[0]?.postedAt;
+    };
+    expect(await postedAt(dated('2027-02-10'), NOW)).toBe(Date.parse('2027-02-10'));
+    expect(await postedAt(ask, NOW + 30 * DAY)).toBe(Date.parse('2027-02-10'));
+    // Posted again.
+    expect(await postedAt(dated('2027-04-20'), NOW + 60 * DAY)).toBe(Date.parse('2027-04-20'));
   });
 
   it('keeps a job whose posting can’t be read now as it was, and asks for it in the next run', async () => {
@@ -208,7 +229,7 @@ describe('reading sites on job systems', () => {
     const { ask, asked } = system({ [NORTHWIND]: northwind({ 65: 'Diver', 66: 'Purser' }) });
     const closing: Ask = async (address) =>
       address.endsWith('/66/detail') ? { kind: 'gone' } : ask(address);
-    await readSystems(folder, closing, NOW);
+    expect(await readSystems(folder, closing, NOW)).toContain('; 1 postings have no job in them');
     expect(held()).toEqual([[NORTHWIND, 'careers/65 Diver']]);
     asked.length = 0;
     await readSystems(folder, ask, NOW + DAY);

@@ -184,10 +184,11 @@ async function readSite(
     const posted = answer.kind === 'answered' ? system.readPosting(answer.data) : undefined;
     if (posted === undefined) return { said, readAt: now };
     company = posted.company ?? company;
+    // A page can stop saying when its job was posted.
+    const postedAt = posted.listed.postedAt ?? before?.job?.postedAt;
+    const listed = { ...posted.listed, job: page, ...(postedAt !== undefined && { postedAt }) };
     // Copied out: words cut from a posting keep all of it.
-    const job = structuredClone(
-      workedOut({ ...posted.listed, job: page }, company ?? calledBy(host)),
-    );
+    const job = structuredClone(workedOut(listed, company ?? calledBy(host)));
     return { said, readAt: now, job: { ...job, foundAt: before?.job?.foundAt ?? now } };
   };
   for (const one of listed) {
@@ -250,12 +251,14 @@ export async function readSystems(folder: string, ask: Ask, now = Date.now()): P
   const withJobs = [...known.values()].map(jobsOf).filter(({ length }) => length > 0);
   const why = [...reasons].sort(([, a], [, b]) => b.length - a.length);
   const read = due.length - why.reduce((sum, [, theirs]) => sum + theirs.length, 0);
+  const postings = [...known.values()].flatMap(({ jobs }) => Object.values(jobs));
   return [
     `${String(withJobs.flat().length)} jobs on ${String(withJobs.length)} sites on job systems, of ` +
       `${String(hosts.length)}: ${String(read)} of the ${String(due.length)} due read`,
     `  ${String([...known.values()].filter(({ gone }) => gone === true).length)} are gone, and ` +
       `${String([...known.values()].filter(({ more }) => more === true).length)} have postings ` +
-      'still to be read',
+      `still to be read; ${String(postings.filter(({ job }) => job === undefined).length)} ` +
+      'postings have no job in them',
     ...[...unread].map(
       ([domain, reason]) => `  The lists of ${domain} couldn’t be read: ${reason}`,
     ),
