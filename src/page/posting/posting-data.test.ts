@@ -146,6 +146,18 @@ describe('a posting in a page’s data', () => {
     ['KELPWICK NSW 2001', 'SANTA KE', '', 'Kelpwick NSW 2001, Santa Ke'],
     ['KELPWICK LA MAR', 'KELPWICK (US)', '', 'Kelpwick La Mar, Kelpwick (US)'],
     ['KELPWICK KP1A 2BC', 'KELPWICK ON K5P 2T6', '', 'Kelpwick KP1A 2BC, Kelpwick ON K5P 2T6'],
+    ['KELP KP1', '1012 AB KELP', '', 'Kelp KP1, 1012 AB Kelp'],
+    ['KELP 1012AB', 'KELP 69003', '', 'Kelp 1012AB, Kelp 69003'],
+    ['1010 KELP', '12 HIGH ST', '', '1010 Kelp, 12 High St'],
+    ['UK - KELPWICK', 'US-REMOTE', '', 'UK - Kelpwick, US-Remote'],
+    ['UK/NORWAY', 'REMOTE IN EMEA', '', 'UK/Norway, Remote In EMEA'],
+    ['TX - KELPWICK', 'KELPWICK - TX - SOUTH', '', 'TX - Kelpwick, Kelpwick - TX - South'],
+    ['TX/NSW/LA', 'REMOTE-TX', '', 'TX/NSW/LA, Remote-TX'],
+    ['KELPWICK (KW)', 'KELPWICK - KW', '', 'Kelpwick (KW), Kelpwick - KW'],
+    ['KELPWICK/KW', 'KELPWICK (KW/SM)', '', 'Kelpwick/KW, Kelpwick (KW/SM)'],
+    ['LA KELP', 'SAINT-LA-KELP', '', 'La Kelp, Saint-la-Kelp'],
+    ['KELPWICK TX USA', 'TX 78701', '', 'Kelpwick TX USA, TX 78701'],
+    ['KELP-UPON-SEA', 'KELP-LÈS-MER', '', 'Kelp-upon-Sea, Kelp-lès-Mer'],
     ['KELPWICK', 'DE-BY', 'DEU', 'Kelpwick, DE-BY, Germany'],
     ['KP1 2AB', 'EMEA', '', 'KP1 2AB, EMEA'],
     ['1012 KELPWICK', 'Non spécifié', '', '1012 Kelpwick'],
@@ -174,6 +186,22 @@ describe('a posting in a page’s data', () => {
     const places = said === '' ? [] : [{ words: said, country: '' }];
     const posting = postingIn([script({ ...POSTING, jobLocation: { name, address } })]);
     expect(posting).toMatchObject({ place: said, places });
+  });
+
+  it.each([
+    ...'am an and de der of sur the upon'.split(' ').map((word) => `Kelp ${word} Mar`),
+    ...'au aux de du des en la le les lès on sous sur the upon'
+      .split(' ')
+      .map((word) => `Kelp-${word}-Mar`),
+    ...'UAE UK US USA APAC EMEA LATAM DACH CABA CDMX PACA'
+      .split(' ')
+      .map((code) => `${code} Kelpwick 12`),
+    'Kelpwick (NSW)',
+    "Kelp Dell'Adige",
+    'Kelpuk',
+  ])('writes “%s” so from capitals', (said) => {
+    const jobLocation = said.toUpperCase();
+    expect(postingIn([script({ ...POSTING, jobLocation })])?.place).toBe(said);
   });
 
   it('passes over a place that says nothing beside one that does', () => {

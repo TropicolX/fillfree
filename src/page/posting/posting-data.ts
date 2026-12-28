@@ -125,40 +125,41 @@ const partsOf = (value: unknown): string[] =>
     .map((part) => part.trim())
     .filter(isSaid);
 
+/** A whole name that's a state's or a region's code: "NSW", "DE-BY". */
+const CODE = /^\p{Lu}{1,3}(?:-[\p{Lu}\d]{1,3})?$/u;
 /**
- * What's in capitals wherever it's written: a state's or a country's code ("NSW", "DE-BY"), a part
- * of the world, a postcode ("1012 AB").
+ * What's in capitals wherever it stands in a name: a country's code that people write, a part of the
+ * world, and a postcode or the first half of one ("SW1A 1AA", "K5P 2T6", "1012 AB", "EC1").
  */
 const IN_CAPITALS =
-  /^(?:\p{Lu}{1,3}(?:-[\p{Lu}\d]{1,3})?|APAC|EMEA|LATAM|DACH|CABA|CDMX|PACA|(?=.*\d)(?!.*\p{L}{5}).*)$/u;
+  /(?<![\p{L}\p{M}\p{N}'’])(?:UAE|UK|USA?|APAC|EMEA|LATAM|DACH|CABA|CDMX|PACA|[a-z]{1,2}\d[a-z\d]?(?: \d[a-z][a-z\d])?|\d{4} ?[a-z]{2})(?![\p{L}\p{M}\p{N}'’])/giu;
+/** Two letters set apart by marks at the end, as any country's regions are: "MILANO (MI)". */
+const SET_APART = /(?<=\(|\/| - )\p{L}{2}(?=\)|\/|$)/gu;
 /**
- * Words in the middle of a name that never are: "City of London". Some end a country's: "Korea,
- * Republic of", "Iran (Islamic Republic of)".
+ * Where a known state's code can stand: last but for its country, before a number, or beside a mark,
+ * as in "AUSTIN TX USA", "NSW 2000" and "TX - AUSTIN". Elsewhere it can be a word, as "LA" is.
  */
-const JOINING = /(?<= )(?:(?:Am|An|And|De|Der|Of|Sur|The|Upon)(?= )|(?:Of|The)(?=\)|$)|D(?=['’]))/g;
+const STATE = /(?<=^|[ (/-])\p{L}{2,3}(?=\)|\/|$| - | USA?$| [a-z]?\d)/giu;
+/**
+ * Words in the middle of a name that never are: "City of London", "Aix-en-Provence". Some end a
+ * country's: "Korea, Republic of", "Iran (Islamic Republic of)".
+ */
+const JOINING =
+  /(?<= )(?:(?:Am|An|And|De|Der|Of|Sur|The|Upon)(?= )|(?:Of|The)(?=\)|$)|D(?=['’]))|(?<=-)(?:Aux?|D[eu]|Des|En|L[ae]|L[eè]s|On|Sous|Sur|The|Upon)(?=-)/g;
 /** A word's start after what's joined to it: "L'Aquila", but "King's Lynn" and "Xi'an". */
 const JOINED = /(?<=(?<![\p{L}\p{M}])(?:\p{L}|Dell|Sant)['’])\p{L}/gu;
-/** What may be a code after a name, or before its postcode: "AUSTIN TX", "TORONTO ON M5V 2T6". */
-const LAST = /(?<=[ (])\p{L}{2,3}(?=\)?$| [a-z]?\d)/giu;
-/** A postcode of letters and numbers, as the United Kingdom's and Canada's are. */
-const POSTCODE = /(?<= )[a-z]{1,2}\d[a-z\d]? \d[a-z][a-z\d]$/i;
-/** In capitals where it's a state's code, or a country's that's often seen: not "SANTA FE". */
-function coded(word: string): string {
-  const code = word.toUpperCase();
-  return namesState(code) || /^(?:UAE|UK|USA?)$/.test(code) ? code : word;
-}
-
 /** A name all in capitals, as it's otherwise written: "NEW YORK" is "New York". */
 const uncapped = (name: string): string =>
-  IN_CAPITALS.test(name) || name !== name.toUpperCase()
+  CODE.test(name) || name !== name.toUpperCase()
     ? name
     : name
         .toLowerCase()
         .replace(/(?<![\p{L}\p{M}\p{N}'’])\p{L}/gu, (letter) => letter.toUpperCase())
         .replace(JOINED, (letter) => letter.toUpperCase())
         .replace(JOINING, (word) => word.toLowerCase())
-        .replace(LAST, coded)
-        .replace(POSTCODE, (code) => code.toUpperCase())
+        .replace(IN_CAPITALS, (code) => code.toUpperCase())
+        .replace(SET_APART, (code) => code.toUpperCase())
+        .replace(STATE, (word) => (namesState(word.toUpperCase()) ? word.toUpperCase() : word))
         // The mark a small "İ" keeps, which isn't written.
         .replaceAll('i\u0307', 'i')
         .normalize('NFC');
