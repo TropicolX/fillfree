@@ -186,6 +186,53 @@ export function tableOf(held: readonly EmployerJobs[]): TableFile {
 }
 
 const NONE: readonly string[] = [];
+
+/** What a job asks beside its title and its words. */
+type Needs = Pick<Asked, 'years' | 'degree' | 'languages'>;
+
+/** What each of a table's jobs asks beside those, said once for all that ask the same. */
+export function needsIn({
+  jobs,
+  languages,
+}: Pick<TableOf<ArrayLike<number>>, 'jobs' | 'languages'>): {
+  /** Which of `each` is a job's, by its place in the table. */
+  of: Uint32Array;
+  each: Needs[];
+} {
+  const places = new Map<number, number>();
+  const each: Needs[] = [];
+  const of = new Uint32Array(jobs.job.length);
+  const degrees = DEGREES.length + 1;
+  for (let at = 0; at < of.length; at += 1) {
+    const [years, degree, language] = [
+      jobs.years[at] ?? 0,
+      jobs.degree[at] ?? 0,
+      jobs.language[at] ?? 0,
+    ];
+    const said = (years * (languages.length + 1) + language) * degrees + degree;
+    let place = places.get(said);
+    if (place === undefined) {
+      place = each.push(needsOf(languages, { years, degree, language })) - 1;
+      places.set(said, place);
+    }
+    of[at] = place;
+  }
+  return { of, each };
+}
+
+/** What a job asks beside its title and words, from what its columns say of it. */
+function needsOf(
+  languages: TableFile['languages'],
+  { years, degree, language }: Record<'years' | 'degree' | 'language', number>,
+): Needs {
+  const least = DEGREES[degree - 1];
+  return {
+    ...(years > 0 && { years: years - 1 }),
+    ...(least !== undefined && { degree: least }),
+    languages: languages[language - 1] ?? NONE,
+  };
+}
+
 const spaced = (list: string): string[] => (list === '' ? [] : list.split(' '));
 
 function payOf([currency, min, max, per]: TableFile['pays'][number]): Pay | undefined {
@@ -202,12 +249,15 @@ function licencesIn(licences: Licences | undefined, countries: readonly string[]
 }
 
 /** The columns whose every one is a number. */
-export type NumberColumn = Exclude<keyof TableFile['jobs'], 'job' | 'title'>;
+export const NumberColumn = Columns.omit({ job: true, title: true }).keyof();
+export type NumberColumn = z.infer<typeof NumberColumn>;
 
-/** A table whose columns of numbers are packed, to go through many jobs quickly. */
-export interface OpenedTable extends Omit<TableFile, 'version' | 'jobs'> {
-  jobs: Pick<TableFile['jobs'], 'job' | 'title'> & Record<NumberColumn, Uint32Array>;
+/** A table with its numbers in lists of a kind. */
+export interface TableOf<Numbers> extends Omit<TableFile, 'version' | 'jobs'> {
+  jobs: Pick<TableFile['jobs'], 'job' | 'title'> & Record<NumberColumn, Numbers>;
 }
+/** A table whose numbers are packed, to go through many jobs quickly. */
+export type OpenedTable = TableOf<Uint32Array>;
 
 /** A table to read jobs from by their places in it. */
 export interface BoardTable extends OpenedTable {
@@ -270,15 +320,9 @@ export function readTable(opened: OpenedTable): BoardTable {
   const asksAt = (at: number): Asked | undefined => {
     const asked = read(jobs.asked, at);
     if (asked === 0) return undefined;
-    const years = read(jobs.years, at);
-    const degree = DEGREES[read(jobs.degree, at) - 1];
-    return {
-      title: titleWords(title[at] ?? ''),
-      total: asked - 1,
-      ...(years > 0 && { years: years - 1 }),
-      ...(degree !== undefined && { degree }),
-      languages: languages[read(jobs.language, at) - 1] ?? NONE,
-    };
+    const [years, degree] = [read(jobs.years, at), read(jobs.degree, at)];
+    const needs = needsOf(languages, { years, degree, language: read(jobs.language, at) });
+    return { title: titleWords(title[at] ?? ''), total: asked - 1, ...needs };
   };
 
   // Asked of every job there is, so not of a job made from the table each time.

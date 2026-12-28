@@ -3,6 +3,7 @@ import { Profile, type ProfileInput } from '../../profiles/profile';
 import { titleWords, type PostingAsks, type Term } from './asks';
 import { fitter, tableFitter } from './fit';
 import { type Asked, scorer } from './score';
+import { manyTitles } from './titles';
 import { earnedInAll, wordShares } from './shares';
 
 const NOW = new Date('2027-03-01');
@@ -38,13 +39,15 @@ const TERMS = [
 ];
 const TITLES = ['Fleet Planner', 'Senior Harbour Pilot', 'Deckhand', 'Pilot (Night)', 'Senior'];
 
+const titleAt = (at: number) => TITLES[at % TITLES.length] ?? '';
+
 /** What postings ask, each thing in no step with the others, and some of it not at all. */
 const POSTINGS = Array.from({ length: 600 }, (_, at): PostingAsks => {
   const terms = TERMS.filter((_key, place) => (at * 5 + place * 11) % (place + 3) === 0).map(
     (key, place) => term(key, 1 + ((at + place) % 7), (at + place) % 4 !== 0),
   );
   return {
-    ...{ title: titleWords(TITLES[at % TITLES.length] ?? ''), terms: at % 13 === 5 ? [] : terms },
+    ...{ title: titleWords(titleAt(at)), terms: at % 13 === 5 ? [] : terms },
     ...(at % 4 === 1 && { years: at % 9 }),
     ...(at % 6 === 2 && { degree: at % 12 === 2 ? 'bachelor' : 'master' }),
     languages: [[], [], ['Norwegian'], ['English', 'Swedish'], ['Swedish']][at % 7] ?? [],
@@ -71,8 +74,16 @@ describe('scoring many jobs against one profile', () => {
       const fit = fitter(person);
       if (its === undefined || fit === undefined) throw new Error('Each has something to measure');
       const wanted = POSTINGS.map((asks) => fit(asks)?.score);
-      const scores = POSTINGS.map((asks) =>
-        its.score(askedOf(asks), earnedInAll(sharesFor(asks, its.words))),
+      const titled = its.titled(manyTitles(POSTINGS.map((_, at) => titleAt(at))));
+      const scores = POSTINGS.map((asks, at) =>
+        its.score({
+          ...{
+            total: earnedInAll(wordShares(asks)),
+            earned: earnedInAll(sharesFor(asks, its.words)),
+          },
+          title: asks.title.length === 0 ? undefined : titled[at],
+          ...its.met(asks),
+        }),
       );
       expect(scores).toEqual(wanted);
       // Of every sort, and none for a posting that says too little.

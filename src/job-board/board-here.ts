@@ -16,7 +16,7 @@ import { EVERYWHERE, isLeftOut, leftOutOf, placesFor, placesOf } from './places'
 import { GoneFile, type Part, type Shelf, tableFile } from './shelf-index';
 import { type KeptStartupJob, STARTUP_JOBS, startupJobsChangedAt } from './startup-jobs';
 import { type BoardTable, readTable, TableFile, tableOf } from './table';
-import { tableFits } from './table-fit';
+import { tableFits, withTitles } from './table-fit';
 import { type Joined, joined, type Written } from './table-join';
 import { AWAY, placesOf as placesIn, THERE } from './table-kept';
 import { addEarned, sharesOfOne } from './word-index';
@@ -297,10 +297,13 @@ export async function fitsHere(
         : Uint32Array.from(jobsOf(held), (job) => earnedInAll(sharesIn(job, words)));
     const its = part === undefined ? [] : packs.get(part.name);
     const isKnown = its?.every((pack) => addEarned(pack, words, earned)) ?? false;
-    return { earned, known: lengthOf(source).fill(Number(isKnown)) };
+    return {
+      fits: isKnown ? tableFits(withTitles(source.table), scoring, earned) : lengthOf(source),
+      known: lengthOf(source).fill(Number(isKnown)),
+    };
   });
   const known = Uint8Array.from(together(read.map((one) => one.known)));
-  const fits = tableFits(table, scoring, together(read.map(({ earned }) => earned)));
+  const fits = Uint8Array.from(together(read.map((one) => one.fits)));
   /** What each of their words that a job asks for earns of it, where that's known. */
   const sharesAt = (at: number) => {
     const { part, held = [] } = written[from[at] ?? 0] ?? {};
@@ -310,7 +313,7 @@ export async function fitsHere(
     return its && sharesOfOne(its, words, place);
   };
   return {
-    fits: fits.map((fit, at) => (known[at] === 1 ? fit : 0)),
+    fits,
     known,
     fitAt(at) {
       const asks = table.asksAt(at);

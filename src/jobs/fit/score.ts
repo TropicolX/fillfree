@@ -1,5 +1,6 @@
 import type { DegreeLevel } from '../../engine/degrees';
 import { againstOf, type FitAgainst } from './against';
+import { type ManyTitles, sharesOfEach } from './titles';
 
 /*
  * The number of a job's fit, from how much of each part someone has: the words it asks for, its
@@ -22,18 +23,22 @@ export const WITHOUT_LANGUAGE = 0.5;
  */
 const termsEarned = (share: number): number => 1 - (1 - share) ** 1.7;
 
-/** What each part adds up to, for a job and someone's profile. */
-export interface Counted {
-  /** What the words it asks for earn in all, and what those they use do. */
-  total: number;
-  earned: number;
-  /** How much of its title the closest of theirs has, or none where it says nothing. */
-  title: number | undefined;
+/** What a job asks beside its title and words, and what someone has of it. */
+interface Met {
   /** How many things it asks of years, a degree and languages, and how many they have. */
   asked: number;
   met: number;
   /** Whether they speak every language it asks for. */
   speaks: boolean;
+}
+
+/** What each part adds up to, for a job and someone's profile. */
+export interface Counted extends Met {
+  /** What the words it asks for earn in all, and what those they use do. */
+  total: number;
+  earned: number;
+  /** How much of its title the closest of theirs has, or none where it says nothing. */
+  title: number | undefined;
 }
 
 /** How much of each part they have, 0 to 1: of the title and terms only what the job says. */
@@ -68,8 +73,12 @@ export interface Asked {
 export interface Scorer {
   /** The profile's words, as those a posting asks for are compared. */
   words: ReadonlySet<string>;
-  /** A job's score, from what it asks and what the profile's words earn of it. */
-  score: (asks: Asked, earned: number) => number | undefined;
+  /** How much of each of many titles the closest of theirs has: NaN for one that says nothing. */
+  titled: (titles: ManyTitles) => Float64Array;
+  /** What they have of what a job asks beside its title and words. */
+  met: (asks: Pick<Asked, 'years' | 'degree' | 'languages'>) => Met;
+  /** A job's score, from what it asks and what they have of it. */
+  score: (counted: Counted) => number | undefined;
 }
 
 /**
@@ -79,21 +88,21 @@ export interface Scorer {
 export function scorer(from: FitAgainst): Scorer | undefined {
   const against = againstOf(from);
   if (against === undefined) return undefined;
-  const { words, titleShares, years: have = -1, hasDegree, speaks } = against;
+  const { words, titleSets, years: have = -1, hasDegree, speaks } = against;
   return {
     words,
-    score: ({ title, total, years, degree, languages }, earned) => {
+    titled: (titles) => sharesOfEach(titles, titleSets),
+    met: ({ years, degree, languages }) => {
       const spoken = languages.filter(speaks).length;
-      return scoreOf({
-        ...{ total, earned },
-        title: title.length === 0 ? undefined : Math.max(0, ...titleShares(title)),
+      return {
         asked: Number(years !== undefined) + Number(degree !== undefined) + languages.length,
         met:
           Number(years !== undefined && have >= years) +
           Number(degree !== undefined && hasDegree(degree)) +
           spoken,
         speaks: spoken === languages.length,
-      })?.score;
+      };
     },
+    score: (counted) => scoreOf(counted)?.score,
   };
 }

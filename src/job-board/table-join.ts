@@ -1,4 +1,4 @@
-import type { NumberColumn, OpenedTable, TableFile } from './table';
+import type { NumberColumn, OpenedTable, TableOf } from './table';
 
 /*
  * A shelf's jobs are written as a few tables: a big one, and a small one for each day since, so only
@@ -7,17 +7,17 @@ import type { NumberColumn, OpenedTable, TableFile } from './table';
 
 /** A table as it was written, and the places in it of the jobs that are gone since. */
 export interface Written {
-  table: TableFile;
+  table: TableOf<ArrayLike<number>>;
   gone: readonly number[];
 }
 
 export interface Joined {
   table: OpenedTable;
   /** Something known of each job of each table, by their places in those, for the jobs of this one. */
-  together: (each: readonly Uint32Array[]) => Uint32Array;
+  together: (each: readonly ArrayLike<number>[]) => Uint32Array;
 }
 
-type Lists = Omit<TableFile, 'version' | 'jobs'>;
+type Lists = Omit<OpenedTable, 'jobs'>;
 
 /** The list each of these columns has places in: from 0, or from 1 where a job can have none. */
 const PLACES_IN: Partial<Record<NumberColumn, { list: keyof Lists; from: 0 | 1 }>> = {
