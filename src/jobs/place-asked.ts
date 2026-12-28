@@ -133,22 +133,25 @@ export function placesAsked(where: string): PlaceAsked[] {
   }));
 }
 
+/** What words are the whole name of: a country, the few of a smaller part, or a part of the world. */
+export function placeNamed(typed: string): Pick<PlaceAsked, 'countries' | 'parts'> | undefined {
+  const name = typed.replace(/^the /i, '');
+  const words = wordsOf(name);
+  const asked = (code: string) => ({ code, words, part: PART_OF_ONE.test(name) });
+  // The browser's own names have "&": "Bosnia & Herzegovina".
+  const code = countryCodeOf(name) ?? countryCodeOf(name.replace(/ and /i, ' & '));
+  if (code !== undefined) return { countries: [asked(code)], parts: [] };
+  const part = partNamed(name);
+  if (part !== undefined) return { countries: [], parts: [{ countries: part, words }] };
+  const group = groupNamed(name);
+  return group && { countries: group.map(asked), parts: [] };
+}
+
 /** The country or part of the world named from one word on, and in how many words. */
 function namedAt(typed: readonly string[], at: number) {
   for (let long = LONGEST_NAME; long > 0; long--) {
-    const name = typed
-      .slice(at, at + long)
-      .join(' ')
-      .replace(/^the /i, '');
-    const words = wordsOf(name);
-    const asked = (code: string) => ({ code, words, part: PART_OF_ONE.test(name) });
-    // The browser's own names have "&": "Bosnia & Herzegovina".
-    const code = countryCodeOf(name) ?? countryCodeOf(name.replace(/ and /i, ' & '));
-    if (code !== undefined) return { countries: [asked(code)], parts: [], long };
-    const part = partNamed(name);
-    if (part !== undefined) return { countries: [], parts: [{ countries: part, words }], long };
-    const group = groupNamed(name);
-    if (group !== undefined) return { countries: group.map(asked), parts: [], long };
+    const named = placeNamed(typed.slice(at, at + long).join(' '));
+    if (named !== undefined) return { ...named, long };
   }
   return undefined;
 }
