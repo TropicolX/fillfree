@@ -241,14 +241,14 @@ export function comingTo(
 
 /**
  * The fit of each of the jobs against a profile, by its place in the table, as `tableFits` gives
- * them. One whose shelf's words haven't all come has none yet, and `isWhole` is whether they all
- * have: nothing for a profile that has nothing to measure.
+ * them, and which of those are known: one whose shelf's words haven't all come has none yet. Nothing
+ * for a profile that has nothing to measure.
  */
 export async function fitsHere(
   db: AppDb,
   { table, written, together }: Pick<BoardHere, 'table' | 'written' | 'together'>,
   against: FitAgainst,
-): Promise<{ fits: Uint8Array; isWhole: boolean } | undefined> {
+): Promise<{ fits: Uint8Array; known: Uint8Array } | undefined> {
   const scoring = scorer(against);
   if (scoring === undefined) return undefined;
   const { words } = scoring;
@@ -267,11 +267,11 @@ export async function fitsHere(
     const isKnown = its?.every((pack) => addEarned(pack, words, earned)) ?? false;
     return { earned, known: lengthOf(source).fill(Number(isKnown)) };
   });
-  const known = together(read.map((one) => one.known));
+  const known = Uint8Array.from(together(read.map((one) => one.known)));
   const fits = tableFits(table, scoring, together(read.map(({ earned }) => earned)));
   return {
     fits: fits.map((fit, at) => (known[at] === 1 ? fit : 0)),
-    isWhole: known.every((is) => is === 1),
+    known,
   };
 }
 

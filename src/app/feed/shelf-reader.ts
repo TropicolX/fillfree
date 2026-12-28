@@ -75,7 +75,7 @@ export function shelfReader({
       lacks: (languages: readonly string[]) => languages.find((language) => !speaks(language)),
     };
     // Those not known are once the rest of their words have come, with nothing else changed.
-    if (read.isWhole) worked = { here: here.table, against, fits };
+    if (read.known.every((is) => is === 1)) worked = { here: here.table, against, fits };
     return fits;
   };
 
