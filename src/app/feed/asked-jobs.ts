@@ -26,7 +26,7 @@ import type { EveryJob } from './job-board';
  */
 
 /** What's known of the jobs as they were read, but them. */
-export interface ReadOf extends Omit<EveryJob, 'jobs' | 'unlisted' | 'seenAt'> {
+export interface ReadOf extends Omit<EveryJob, 'jobs' | 'seenAt'> {
   /** The person's last look before this one, at each of what they come from. */
   look: LastLook;
   /** When they were read, which "Posted" counts back from. */
@@ -109,14 +109,13 @@ export class JobsHere implements AskedJobs {
   private isWorkedOut = false;
   /** Those that have their place best fit first while others' fits come in: none where none has yet. */
   private inOrder: Set<string> | undefined;
-  private readonly unlisted: readonly Job[];
   private readonly listeners = new Set<() => void>();
   private times = 0;
   /** The last page's rows whose fits aren't in, by id. */
   private awaited: readonly string[] = [];
 
   constructor(
-    { jobs, unlisted, seenAt: _, ...read }: EveryJob,
+    { jobs, seenAt: _, ...read }: EveryJob,
     private readonly at: ReadWith,
     /**
      * The ones they take the place of, with the same `scores`: where those have an order by fit, the
@@ -126,7 +125,6 @@ export class JobsHere implements AskedJobs {
   ) {
     this.read = { ...read, look: at.look, readAt: at.readAt };
     this.jobs = jobs;
-    this.unlisted = unlisted;
     if (before?.hasOrder() === true) {
       this.inOrder = new Set(jobs.map(({ id }) => id).filter((id) => at.scores?.readOf(id)));
     }
@@ -152,8 +150,7 @@ export class JobsHere implements AskedJobs {
       return { score, ...(asksFor !== undefined && { asksFor }) };
     };
     return over.lists({
-      ...{ kept: beside.kept, same: beside.same, there, look },
-      unlisted: [...this.unlisted, ...beside.unlisted],
+      ...{ kept: beside.kept, same: beside.same, unlisted: beside.unlisted, there, look },
       ...(scores && { fits: { ...fits, kept: { get: readOf }, known: this.inOrder } }),
     });
   }

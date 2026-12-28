@@ -12,7 +12,7 @@ import { pageOf } from '../lib/pages';
 import { HOUR } from './file';
 import type { BoardJob, EmployerJobs } from './job';
 import { type KeptRead, type ListFits, type ListOf, listsOver, type PageAsked } from './job-list';
-import { isOnBoard, listedFrom, type ListedJob, newestFirst } from './listed';
+import { isOnBoard, listedFrom, type ListedJob } from './listed';
 import { openTable, TableFile, tableOf } from './table';
 import { keptBeside } from './table-kept';
 
@@ -115,7 +115,9 @@ const OF: ListOf = { kept: BESIDE.kept, same: BESIDE.same, look: LOOK, fits: FIT
 const LISTED: ListedJob[] = Array.from({ length: TABLE.length }, (_, at) => at).flatMap((at) =>
   BESIDE.same.has(at) ? [] : [onBoard(at)],
 );
-const ALL: ListedJob[] = newestFirst([...BESIDE.kept, ...LISTED]);
+const newestFirst = (jobs: readonly ListedJob[]) =>
+  jobs.toSorted((one, other) => other.createdAt - one.createdAt);
+const ALL = newestFirst([...BESIDE.kept, ...LISTED]);
 const places = new Map(Array.from({ length: TABLE.length }, (_, at) => [onBoard(at).id, at]));
 const scoreOf = (job: ListedJob) =>
   isOnBoard(job) ? scoreAt(places.get(job.id) ?? -1) : FITS.kept.get(job.id)?.score;

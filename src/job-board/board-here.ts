@@ -14,8 +14,7 @@ import { sourceOf } from './listed';
 import { EVERYWHERE, isLeftOut, leftOutOf, NOWHERE_SAID, placesFor, placesOf } from './places';
 import { GoneFile, type Part, type Shelf, tableFile } from './shelf-index';
 import { SEVERAL, shelfOfCountry } from './shelves';
-import { STARTUP_JOBS, startupJobsChangedAt } from './startup-jobs';
-import { employersOf } from './startup-jobs-file';
+import { type KeptStartupJob, STARTUP_JOBS, startupJobsChangedAt } from './startup-jobs';
 import { type BoardTable, openTable, TableFile, tableOf } from './table';
 import { tableFits } from './table-fit';
 import { type Joined, joined, type Written } from './table-join';
@@ -125,6 +124,20 @@ export async function boardHere(db: AppDb, before?: BoardHere): Promise<BoardHer
     within: together(written.map((each) => lengthOf(each).map((_, at) => at))),
     twins: twinsIn(table),
   };
+}
+
+/** Startup Jobs' jobs as they're kept, by their employers. */
+function employersOf(kept: readonly KeptStartupJob[]): EmployerJobs[] {
+  const held = new Map<string, EmployerJobs & { jobs: EmployerJobs['jobs'][number][] }>();
+  for (const { employer, job } of kept) {
+    const its = held.get(employer.name) ?? {
+      employer: { board: STARTUP_JOBS, ...employer },
+      jobs: [],
+    };
+    its.jobs.push(job);
+    held.set(employer.name, its);
+  }
+  return [...held.values()];
 }
 
 /** A column for something of each of a written table's jobs. */

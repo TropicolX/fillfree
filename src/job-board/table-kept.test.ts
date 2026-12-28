@@ -1,8 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Job, type JobInput } from '../jobs/job';
-import { packed } from './file';
 import type { BoardEmployer, BoardJob, EmployerJobs } from './job';
-import { isOnBoard, listedOnBoard } from './listed';
+import { isOnBoard } from './listed';
 import { openTable, TableFile, tableOf } from './table';
 import { keptBeside, placesOf } from './table-kept';
 
@@ -93,20 +92,7 @@ describe('the kept jobs beside a table', () => {
     expect([...unlisted]).toEqual([MINE[6]]);
   });
 
-  it('are the same as beside the board’s files', () => {
-    for (const mine of [[], MINE, MINE.slice(2), MINE.slice(7)]) {
-      const wanted = listedOnBoard([packed(HELD)], mine);
-      const {
-        kept: listed,
-        same,
-        unlisted,
-        elsewhere,
-      } = keptBeside(TABLE, mine, { isWhole: true });
-      expect(listed).toEqual(wanted.kept);
-      expect(unlisted).toEqual(wanted.unlisted);
-      expect(elsewhere()).toEqual(wanted.elsewhere);
-      expect(TABLE.length - same.size).toBe(wanted.jobs.length + wanted.elsewhere.length);
-    }
+  it('are told from the board’s own they’ve kept from another source', () => {
     const { elsewhere } = keptBeside(TABLE, MINE, { isWhole: true });
     expect(elsewhere().map(({ id }) => id)).toEqual([
       'board|ashby|northwind/2',
