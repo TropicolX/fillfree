@@ -648,13 +648,23 @@ describe('the pay a sentence asks for', () => {
       expect(read(`${code} 60k monthly`)?.[0], code).toBe(720_000);
       expect(read(`${code} 60k daily`)?.[0], code).toBe(60_000);
     }
-    for (const code of ['HUF', 'ISK', 'INR', 'PKR', 'JPY', 'KES']) {
-      expect(read(`${code} 60k daily`)?.[0], code).toBe(15_600_000);
-      expect(read(`${code} 600k daily`)?.[0], code).toBe(600_000);
+    for (const mark of ['₺', 'UAH', 'TWD', 'THB', 'EGP', '₱']) {
+      expect(read(`${mark} 30k daily`)?.[0], mark).toBe(7_800_000);
+      expect(read(`${mark} 60k daily`)?.[0], mark).toBe(60_000);
     }
-    for (const mark of ['KRW', 'IDR', 'VND', 'NGN', 'ARS', 'CLP', 'colombian pesos']) {
+    for (const code of ['ISK', 'INR', 'PKR', 'JPY', 'KES']) {
+      expect(read(`${code} 60k daily`)?.[0], code).toBe(15_600_000);
+      expect(read(`${code} 200k daily`)?.[0], code).toBe(200_000);
+    }
+    expect(read('HUF 200k daily')?.[0]).toBe(52_000_000);
+    expect(read('HUF 600k daily')?.[0]).toBe(600_000);
+    for (const mark of ['KRW', 'NGN', 'ARS', 'CLP', 'colombian pesos']) {
       expect(read(`${mark} 600k daily`)?.[0], mark).toBe(156_000_000);
-      expect(read(`${mark} 60,000,000 daily`)?.[0], mark).toBe(60_000_000);
+      expect(read(`${mark} 12,000,000 daily`)?.[0], mark).toBe(12_000_000);
+    }
+    for (const code of ['IDR', 'VND']) {
+      expect(read(`${code} 12,000,000 daily`)?.[0], code).toBe(3_120_000_000);
+      expect(read(`${code} 60,000,000 daily`)?.[0], code).toBe(60_000_000);
     }
     expect(read('60000 an hour away')).toBeUndefined();
   });

@@ -220,8 +220,11 @@ const STRONG = /^(?:\$|GBP|EUR|CHF|(?:US|CA|AU|NZ|SG)D)$/;
 /** The most a year that pay by a shorter time comes to, by what the currency is worth. */
 const MOST: readonly (readonly [RegExp, number])[] = [
   [STRONG, 1_000_000],
-  [/^(?:HUF|ISK|INR|PKR|JPY|KES)$/, 50_000_000],
-  [/^(?:KRW|IDR|VND|NGN|ARS|COP|CLP)$/, 3_000_000_000],
+  [/^(?:TRY|UAH|TWD|THB|EGP|PHP)$/, 10_000_000],
+  [/^(?:ISK|INR|PKR|JPY|KES)$/, 50_000_000],
+  [/^HUF$/, 100_000_000],
+  [/^(?:KRW|NGN|ARS|COP|CLP)$/, 3_000_000_000],
+  [/^(?:IDR|VND)$/, 5_000_000_000],
   [/./, 5_000_000],
 ];
 /**
