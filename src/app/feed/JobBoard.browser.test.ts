@@ -2,13 +2,18 @@ import { Dexie } from 'dexie';
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished } from 'vitest';
 import { page } from 'vitest/browser';
 import { ShownAt } from '../../errors/Failure';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import { inApi } from '../../boards/startup-jobs.fixture';
-import { packed } from '../../job-board/file';
-import type { BoardEmployer, BoardJob, EmployerJobs } from '../../job-board/job';
+import type { BoardEmployer, BoardJob, Region } from '../../job-board/job';
+import { shelvesHere } from '../../job-board/kept-shelves';
+import { keepBoard } from '../../job-board/kept-shelves.fixture';
+import { isOnBoard } from '../../job-board/listed';
+import { EVERYWHERE, NOWHERE_SAID } from '../../job-board/places';
+import { tableFile } from '../../job-board/shelf-index';
+import { SEVERAL, shelfOf, shelfOfCountry } from '../../job-board/shelves';
 import { asksOf } from '../../jobs/fit/asks';
 import { STARTUP_JOBS, STARTUP_JOBS_CHANGED } from '../../job-board/startup-jobs';
 import { languagesOf } from '../../jobs/fit/against';
@@ -20,9 +25,10 @@ import { AppDb } from '../../storage/db';
 import { SettingsRepository } from '../../storage/settings';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
-import { type BoardRead, jobBoard, type JobBoard } from './job-board';
+import { jobBoard, type JobBoard } from './job-board';
 import { JobsPage } from './JobsPage';
-import { jobsReader } from './read-jobs';
+import { jobsReader, type ReadBoard } from './read-jobs';
+import { shelfReader } from './shelf-reader';
 import type { PostingsOf } from './fit-scores';
 
 /* The job board's jobs on the Jobs page (DESIGN 7), from files as the background keeps them. */
@@ -62,6 +68,8 @@ const fitFrom = (title: string) => {
   return `Fit ${String(asks && fitOf(asks)?.score)} of 100`;
 };
 
+/** Where a job is that doesn't say, unless it's filed under another place (`placed`). */
+const IN_SWEDEN = ['SE'];
 const job = (id: string, over: Partial<BoardJob> = {}): BoardJob => {
   const title = over.title ?? `Software Engineer ${id}`;
   const asks = asksOf({ title, company: NORTHWIND.company, place: '' }, PARTS);
@@ -69,7 +77,7 @@ const job = (id: string, over: Partial<BoardJob> = {}): BoardJob => {
     job: id,
     title,
     places: ['Ystad, Sweden'],
-    countries: ['SE'],
+    countries: IN_SWEDEN,
     regions: [],
     remote: false,
     postedAt: NOW - Number(id) * HOUR,
@@ -81,6 +89,7 @@ const job = (id: string, over: Partial<BoardJob> = {}): BoardJob => {
 
 const NONE_QUEUED = new Map();
 const NONE_SAVED: never[] = [];
+const NONE_SENT = new Set<string>();
 
 let db: AppDb;
 let settings: SettingsRepository;
@@ -133,39 +142,51 @@ afterEach(async () => {
   await Dexie.delete(db.name);
 });
 
-const gzipped = async (data: unknown) => {
-  const stream = new Blob([JSON.stringify(data)]).stream();
-  const zipped = stream.pipeThrough(new CompressionStream('gzip'));
-  return new Uint8Array(await new Response(zipped).arrayBuffer());
+/** Where a job is, by the place it's filed under where it doesn't say: a country, or a part of the world. */
+const placed = (place: string, each: BoardJob): BoardJob => {
+  if (each.countries !== IN_SWEDEN || place === EVERYWHERE) return each;
+  const isCountry = /^[A-Z]{2}$/.test(place) && place !== 'EU';
+  return {
+    ...each,
+    countries: isCountry ? [place] : [],
+    regions: isCountry || place === NOWHERE_SAID ? [] : [place as Region],
+  };
 };
 
 /**
- * Keeps a run's index and its files, as the background does: each place's there is, or only those
- * that have come.
+ * Keeps the board as a run left it, as the background does: how many jobs each place has, and the
+ * shelves with those jobs, or only the ones for the places that have come.
  */
 async function kept(
   at: number,
   places: Record<string, BoardJob[]>,
   come: readonly string[] = Object.keys(places),
 ) {
-  const files = Object.entries(places).map(([place, jobs]) => {
-    const held: EmployerJobs[] = [{ employer, jobs }];
-    return { place, jobs: jobs.length, name: `${place}-${String(at)}`, held };
-  });
-  const rows = await Promise.all(
-    files
-      .filter(({ place }) => come.includes(place))
-      .map(async ({ name, held }) => ({ name, bytes: await gzipped(packed(held)) })),
+  const counts = Object.entries(places).map(
+    ([place, { length: jobs }]) => [place, { jobs, file: `${place}-${String(at)}` }] as const,
   );
-  const index = {
-    at,
-    jobs: 9,
-    places: Object.fromEntries(files.map(({ place, jobs, name }) => [place, { jobs, file: name }])),
-  };
-  await db.transaction('rw', db.board, async () => {
-    await db.board.clear();
-    await db.board.bulkPut([...rows, { name: 'index.json', index }]);
+  await db.board.put({
+    name: 'index.json',
+    index: { at, jobs: 9, places: Object.fromEntries(counts) },
   });
+  const shelfAt = (place: string) => (/^[A-Z]{2}$/.test(place) ? shelfOfCountry(place) : SEVERAL);
+  const shelves = new Map<string, BoardJob[]>(come.map((place) => [shelfAt(place), []]));
+  if (come.length > 0) shelves.set(SEVERAL, []);
+  for (const place of come) {
+    for (const each of places[place] ?? []) {
+      const its = placed(place, each);
+      const shelf = shelfOf(its);
+      shelves.set(shelf, [...(shelves.get(shelf) ?? []), its]);
+    }
+  }
+  const all = new Set([...Object.keys(places).map(shelfAt), SEVERAL]);
+  const coming = [...all].filter((shelf) => !shelves.has(shelf));
+  const before = (await shelvesHere(db))?.at ?? 0;
+  await keepBoard(
+    db,
+    Object.fromEntries([...shelves].map(([shelf, jobs]) => [shelf, [{ employer, jobs }]])),
+    { at: coming.length === 0 ? at : before, name: String(at), coming },
+  );
 }
 
 /** Keeps Startup Jobs' jobs as the background read them, by the time any last changed. */
@@ -203,10 +224,21 @@ const keepSame = () =>
     listing: 'https://remoteok.com/remote-jobs/9',
   });
 
+/** The jobs listed with these kept ones, the newest first. */
+async function listedWith(kept: Job[]) {
+  const here = await jobsReader({
+    ...{ jobs: () => Promise.resolve(kept), board: beside() },
+    postings: () => Promise.resolve([]),
+  })({ since: 0 });
+  const newest = { search: {}, order: 'newest' as const, page: 1, size: 25, sent: NONE_SENT };
+  const { rows = [] } = await here.page(newest);
+  return rows.map(({ job }) => job);
+}
+
 /** Keeps the newest job on the board, as it is once it's opened. */
 async function keepFirst() {
-  const [first] = (await boardHere().read([])).jobs;
-  if (first === undefined) throw new Error('None is listed.');
+  const [first] = await listedWith([]);
+  if (first === undefined || !isOnBoard(first)) throw new Error('None is listed.');
   return new JobsRepository(db).keepFromBoard(first);
 }
 
@@ -219,9 +251,11 @@ const send: typeof fetch = async (input, init) => {
   return answer === undefined ? new Response(null, { status: 404 }) : Response.json(answer);
 };
 
+/** Puts the board's jobs beside the kept ones, as the page has it done. */
+const beside = () => shelfReader({ db, settings, profile: () => Promise.resolve(inUse) });
+
 const boardHere = () =>
   jobBoard(db, settings, {
-    profile: () => Promise.resolve(inUse),
     ask: () => {
       asks += 1;
       return came();
@@ -230,7 +264,7 @@ const boardHere = () =>
     send,
   });
 
-function show({ read, ...over }: Partial<JobBoard & BoardRead> = {}) {
+function show({ read = beside(), ...over }: Partial<JobBoard & { read: ReadBoard }> = {}) {
   const jobs = new JobsRepository(db);
   const board = boardHere();
   const postings: PostingsOf = (ids) => db.postings.bulkGet([...ids]);
@@ -247,12 +281,9 @@ function show({ read, ...over }: Partial<JobBoard & BoardRead> = {}) {
         createElement(JobsPage, {
           read: jobsReader({
             jobs: () => jobs.newestFirst(),
-            board: {
-              ...board,
-              read: (kept) => {
-                reads += 1;
-                return (read ?? board.read)(kept);
-              },
+            board: (...asked) => {
+              reads += 1;
+              return read(...asked);
             },
             postings,
           }),
@@ -277,6 +308,7 @@ function show({ read, ...over }: Partial<JobBoard & BoardRead> = {}) {
             return Promise.resolve({
               of: fitAgainst(profile),
               speaks: [...languagesOf(profile)],
+              against: { profile, now: new Date(NOW) },
             });
           },
           homeCountry: () => Promise.resolve(home),
@@ -1030,23 +1062,19 @@ describe('the job board on the Jobs page', () => {
     const readWith = async (places: string[]) => {
       await kept(3000, { SE: [job('1', { places })] });
       await keptThere(2000, []);
-      const board = boardHere();
       // As it was before they opened it, when only its employer's was listed.
-      expect((await board.read([])).jobs).toHaveLength(1);
-      const news = await board.newBeside([mine]);
-      return { news, jobs: (await board.read([mine])).jobs, asks: board.asks(mine) };
+      expect(await listedWith([])).toHaveLength(1);
+      return listedWith([mine]);
     };
     // One in another town of the same country is another job, and theirs stays beside it.
     const apart = await readWith(['Haarlem']);
-    expect(apart.news).toBe(1);
-    expect(apart.asks).toEqual(job('1').asks);
-    expect(new Set(apart.jobs.map(({ id }) => id))).toEqual(
+    expect(new Set(apart.map(({ id }) => id))).toEqual(
       new Set([mine.id, 'board|lever|northwind/1']),
     );
 
-    const { news, jobs } = await readWith(['Ystad']);
-    expect(news).toBe(0);
-    expect(jobs).toMatchObject([{ id: mine.id, source: 'lever', said: { countries: ['SE'] } }]);
+    expect(await readWith(['Ystad'])).toMatchObject([
+      { id: mine.id, source: 'lever', said: { countries: ['SE'] } },
+    ]);
     postings.set(`${POSTING}1`, POSTED);
     // Its employer's own board comes before Startup Jobs, key or not.
     startupJobsKey = 'sj_harbour';
@@ -1515,10 +1543,10 @@ describe('the job board on the Jobs page', () => {
     await expect.poll(titles).toEqual(['Software Engineer 2']);
   });
 
-  it('lists the feed’s where a place’s file can’t be read', async () => {
+  it('lists the feed’s where a country’s file can’t be read', async () => {
     await settings.set('boardPlaces', ['SE']);
     await kept(2000, { SE: [job('1')] });
-    await db.board.put({ name: 'SE-2000', bytes: new Uint8Array([1, 2, 3]) });
+    await db.shelves.put({ name: tableFile('SE-2000'), bytes: new Uint8Array([1, 2, 3]) });
     await fromFeed(NOW);
     show();
     await expect.element(page.getByText('1 job', { exact: true })).toBeVisible();
@@ -1526,9 +1554,95 @@ describe('the job board on the Jobs page', () => {
 
     // What a refresh brings still waits for their word.
     await kept(3000, { SE: [job('1')], EU: [job('2')] });
-    await db.board.put({ name: 'SE-3000', bytes: new Uint8Array([1, 2, 3]) });
+    await db.shelves.put({ name: tableFile('SE-3000'), bytes: new Uint8Array([1, 2, 3]) });
     await expect.element(page.getByRole('button', { name: 'Show 1 new job' })).toBeVisible();
     expect(titles()).toEqual(['Fleet Planner']);
+  });
+
+  /**
+   * Two jobs in Sweden, the newest asking for neither of what they have, with no words here yet:
+   * chosen with any others, whose jobs haven't come.
+   */
+  const withoutWords = async (...others: string[]) => {
+    await settings.set('boardPlaces', ['SE', ...others]);
+    const other = asksOf({ title: 'Night Cook', company: NORTHWIND.company, place: '' }, [
+      { headings: ['Requirements'], lines: ['Galley ovens', 'Winch repairs'] },
+    ]);
+    const places = {
+      SE: [job('1', { asks: other }), job('2')],
+      ...Object.fromEntries(others.map((place) => [place, [job('4')]])),
+    };
+    await kept(2000, places, ['SE']);
+    const names = await db.shelves.toCollection().primaryKeys();
+    await db.shelves.bulkDelete(names.filter((name) => name.startsWith('words/')));
+    return places;
+  };
+
+  it('gets the words of a profile that’s changed since, and lists by fit once they’re here', async () => {
+    const places = await withoutWords();
+    let come: (() => void) | undefined;
+    came = async () => {
+      await new Promise<void>((resolve) => {
+        come = resolve;
+      });
+      await kept(2000, places);
+      return true;
+    };
+    show();
+    await expect.element(page.getByText('2 jobs', { exact: true })).toBeVisible();
+    await expect.poll(() => asks).toBe(1);
+    await new Promise((settle) => setTimeout(settle, 200));
+    expect(titles()).toEqual([]);
+
+    come?.();
+    await expect.poll(titles).toEqual(['Software Engineer 2', 'Software Engineer 1']);
+    await expect.element(row(0).getByText(fitFrom('Software Engineer 2'))).toBeInTheDocument();
+    expect(asks).toBe(1);
+  });
+
+  it('lists by fit as soon as the words for their jobs are here, with other shelves to come', async () => {
+    const places = await withoutWords();
+    let isDone = false;
+    came = async () => {
+      await kept(2000, places);
+      return new Promise((resolve) => {
+        onTestFinished(() => {
+          isDone = true;
+          resolve(true);
+        });
+      });
+    };
+    show();
+    await expect.poll(titles).toEqual(['Software Engineer 2', 'Software Engineer 1']);
+    expect(isDone).toBe(false);
+  });
+
+  it('lists them without the fits where neither those nor another country’s jobs can be had', async () => {
+    await withoutWords('DE');
+    came = () => Promise.resolve(false);
+    show();
+    await expect.poll(titles).toEqual(['Software Engineer 1', 'Software Engineer 2']);
+  });
+
+  it('lists them without the fits that can’t be had, and asks for those no more', async () => {
+    await withoutWords();
+    came = () => Promise.resolve(false);
+    show();
+    await expect.poll(titles).toEqual(['Software Engineer 1', 'Software Engineer 2']);
+    await new Promise((settle) => setTimeout(settle, 200));
+    expect(list().getByText(fitFrom('Software Engineer 2')).elements()).toEqual([]);
+    expect(asks).toBe(1);
+  });
+
+  it('has nothing to press where a refresh brings nothing for them, and counts it as looked at', async () => {
+    await settings.set('boardPlaces', ['SE']);
+    await kept(2000, { SE: [job('1')] });
+    show();
+    await expect.poll(titles).toEqual(['Software Engineer 1']);
+    await kept(3000, { SE: [job('1')], DE: [job('4')] });
+    await expect.poll(() => settings.get('boardSeenAt')).toBe(3000);
+    await expect.element(page.getByRole('button', { name: /new job/ })).not.toBeInTheDocument();
+    expect(titles()).toEqual(['Software Engineer 1']);
   });
 });
 
@@ -2006,98 +2120,5 @@ describe('the countries their jobs are in, on the Jobs page', () => {
     await expect
       .element(page.getByRole('button', { name: 'Sweden', exact: true }))
       .not.toBeInTheDocument();
-  });
-});
-
-describe('jobBoard', () => {
-  it('says what the jobs as they were read ask for, while a refresh’s are counted', async () => {
-    await settings.set('boardPlaces', ['SE']);
-    await kept(2000, { SE: [job('1'), job('2')] });
-    const board = boardHere();
-    const { jobs } = await board.read([]);
-    const [first] = jobs;
-    if (first === undefined) throw new Error('None is listed.');
-
-    await kept(3000, { SE: [job('2'), job('3'), job('4')] });
-    expect(await board.newBeside(jobs)).toBe(2);
-    expect(board.asks(first)).toEqual(job('1').asks);
-    await board.read([]);
-    expect(board.asks(first)).toBeUndefined();
-  });
-
-  it('joins the employer’s own listing to one they’ve kept, and has no news of it', async () => {
-    await settings.set('boardPlaces', ['SE']);
-    await kept(2000, { SE: [job('2')] });
-    const mine = await keepSame();
-    const board = boardHere();
-    const { jobs } = await board.read([mine]);
-    expect(jobs.map(({ id }) => id)).toEqual([mine.id, 'board|lever|northwind/2']);
-
-    await kept(3000, { SE: [job('1'), job('2')] });
-    expect(await board.newBeside(jobs)).toBe(0);
-    expect(await db.jobs.get(mine.id)).toEqual(mine);
-    const again = await board.read([mine]);
-    expect(again.jobs.map(({ id }) => id)).toEqual([mine.id, 'board|lever|northwind/2']);
-    const listing = 'https://jobs.lever.co/northwind/1';
-    const [joined] = again.jobs;
-    expect(joined).toMatchObject({ listing, said: { countries: ['SE'] } });
-    expect(joined && board.asks(joined)).toEqual(job('1').asks);
-    expect(await db.jobs.toArray()).toMatchObject([
-      { id: mine.id, listing, alsoOn: [{ source: 'remote-ok' }] },
-    ]);
-  });
-
-  it('lists one that couldn’t be joined as the board has it, until it is', async () => {
-    await settings.set('boardPlaces', ['SE']);
-    await kept(3000, { SE: [job('1'), job('2')] });
-    const mine = await keepSame();
-    const board = boardHere();
-    const ids = async (job: Job) => (await board.read([job])).jobs.map(({ id }) => id);
-    const join = vi.spyOn(JobsRepository.prototype, 'join');
-    const apart = [mine.id, 'board|lever|northwind/1', 'board|lever|northwind/2'];
-    join.mockRejectedValueOnce(new Error('No room.'));
-    expect(await ids(mine)).toEqual(apart);
-    // Or it's found to be none they've kept, as it's one they've since let go.
-    join.mockResolvedValueOnce(undefined);
-    expect(await ids(mine)).toEqual(apart);
-    expect(await ids(mine)).toEqual([mine.id, 'board|lever|northwind/2']);
-  });
-
-  it('lists one whose own listing has gone by its employer’s, where they couldn’t be joined', async () => {
-    await settings.set('boardPlaces', ['SE']);
-    employer = { board: 'himalayas', name: 'northwind', company: 'Northwind Freight' };
-    await kept(2000, { SE: [job('1')] });
-    const mine = await keepFirst();
-    employer = NORTHWIND;
-    await kept(3000, { SE: [job('1'), job('2')] });
-    vi.spyOn(JobsRepository.prototype, 'join').mockRejectedValueOnce(new Error('No room.'));
-    const { jobs, unlisted } = await boardHere().read([mine]);
-    expect(jobs.map(({ id }) => id)).toEqual([
-      'board|lever|northwind/1',
-      'board|lever|northwind/2',
-    ]);
-    expect(unlisted.map(({ id }) => id)).toEqual([mine.id]);
-  });
-
-  it('opens its files once, and has the fits worked out from them until they change', async () => {
-    await settings.set('boardPlaces', ['SE']);
-    await kept(2000, { SE: [job('1')] });
-    const opened = vi.spyOn(db.board, 'bulkGet');
-    const board = boardHere();
-    await board.read([]);
-    const worked = board.worked(fitOf);
-    const once = opened.mock.calls.length;
-    await board.read([]);
-    expect(opened).toHaveBeenCalledTimes(once);
-    expect(board.worked(fitOf)).toBe(worked);
-    // What a refresh brought is counted, and not listed yet.
-    await kept(3000, { SE: [job('1'), job('2')] });
-    await board.newBeside([]);
-    expect(board.worked(fitOf)).toBe(worked);
-    await board.read([]);
-    const next = board.worked(fitOf);
-    expect(next).not.toBe(worked);
-    // Nor are they another profile's.
-    expect(board.worked(() => undefined)).not.toBe(next);
   });
 });

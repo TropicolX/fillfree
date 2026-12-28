@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, onTestFinished } from 'vitest';
+import { listsOver } from '../../job-board/job-list';
+import { openTable, tableOf } from '../../job-board/table';
 import { Job } from '../../jobs/job';
 import { type LogLevel, setLogSink } from '../../lib/logger';
 import type { FitInUse } from './fit-scores';
-import { type BoardRead, type EveryJob, feedAlone } from './job-board';
-import { jobsReader } from './read-jobs';
+import { type EveryJob, feedAlone } from './job-board';
+import { jobsReader, type ReadBoard } from './read-jobs';
 
 /* Every job read for the Jobs page: the feed's with the board's, in the look they're read in. */
 
@@ -21,17 +23,19 @@ const job = (id: number, over: Partial<Job> = {}): Job =>
     ...over,
   });
 const NEVER = { files: 0, startupJobs: 0 };
+const NONE = openTable(tableOf([]));
 /** A board with these jobs of its own, written at a moment, and seen before at another. */
-const boardOf = (its: readonly Job[], at = 7, seen = 5): BoardRead => ({
-  read: (kept) =>
-    Promise.resolve<EveryJob>({
-      ...{ ...feedAlone([...kept, ...its]), places: ['SE'], newest: kept[0]?.createdAt },
-      ...{ at: { ...NEVER, files: at }, seenAt: { ...NEVER, files: seen } },
-    }),
-  newBeside: (listed) => Promise.resolve(listed.length),
-  asks: () => undefined,
-  worked: () => new Map(),
-});
+const boardOf =
+  (its: readonly Job[], at = 7, seen = 5, more: Partial<EveryJob> = {}): ReadBoard =>
+  (kept) =>
+    Promise.resolve({
+      every: {
+        ...{ ...feedAlone([...kept, ...its]), places: ['SE'], newest: kept[0]?.createdAt },
+        ...{ at: { ...NEVER, files: at }, seenAt: { ...NEVER, files: seen }, ...more },
+      },
+      over: { table: NONE, lists: listsOver(NONE), isWhole: true },
+      newBeside: (listed) => Promise.resolve(listed.length),
+    });
 
 /** Scores each job by what its posting says, and counts how often it's asked to. */
 function fitting() {
@@ -75,8 +79,8 @@ describe('every job there is', () => {
   it('is the feed’s alone where there’s no board, or it can’t be read', async () => {
     const kept = [job(1, { id: 'board|lever|harbour/1' }), job(2), job(3)];
     const jobs = () => Promise.resolve(kept);
-    const read = () => Promise.reject(new Error('Database closed.'));
-    const unread = jobsReader({ jobs, board: { ...boardOf([]), read }, postings });
+    const board = () => Promise.reject(new Error('Database closed.'));
+    const unread = jobsReader({ jobs, board, postings });
     for (const reader of [jobsReader({ jobs, postings }), unread]) {
       const here = await reader({ since: 0 });
       expect((await here.all()).count).toBe(3);
@@ -94,7 +98,7 @@ describe('every job there is', () => {
     let board = boardOf([], 7, 5);
     const read = jobsReader({
       ...{ jobs: () => Promise.resolve(kept), postings },
-      board: { ...board, read: (its) => board.read(its) },
+      board: (...its) => board(...its),
     });
     const { fit, asked } = fitting();
     const before = await read({ since: 994, fit });
@@ -117,17 +121,18 @@ describe('every job there is', () => {
     expect(asked).toHaveLength(6);
   });
 
-  it('has the fit of one with no posting here from what the board says it asks', async () => {
-    const asks = () => ({ title: ['dock', 'scheduler'], terms: [], languages: [] });
+  it('waits for the fits the board hasn’t here yet, until they’ve been asked for', async () => {
     const read = jobsReader({
-      ...{ jobs: () => Promise.resolve([job(1)]), board: { ...boardOf([]), asks } },
-      postings: (ids) => Promise.resolve(ids.map(() => undefined)),
+      ...{ jobs: () => Promise.resolve([job(1)]), postings },
+      board: boardOf([], 7, 5, { lacksFits: true }),
     });
-    const { fit, asked } = fitting();
-    const here = await read({ since: 0, fit });
+    const { fit } = fitting();
+    const waiting = await read({ since: 0, fit });
+    await waiting.workOut(WANTED);
+    expect((await waiting.page(best)).rows).toBeUndefined();
+    const here = await read({ since: 0, fit, before: () => waiting, lastly: true });
     await here.workOut(WANTED);
     expect((await here.page(best)).rows?.map(({ score }) => score)).toEqual([80]);
-    expect(asked).toEqual(['dock scheduler']);
   });
 
   it('has no order by fit to go on with where the ones before had none', async () => {

@@ -37,6 +37,8 @@ export interface BoardHere {
   table: BoardTable;
   /** Makes lists over it: one maker, as it reads the table once for them all. */
   lists: (of: ListOf) => JobList;
+  /** How many shelves are here, one that can't be read among them. */
+  shelves: number;
   /** The shelves whose files haven't come: none is known before the first index has. */
   coming: ReadonlySet<string> | undefined;
   /** Whether every shelf's jobs are here, to know that one that isn't is gone. */
@@ -108,7 +110,16 @@ export async function boardHere(db: AppDb, before?: BoardHere): Promise<BoardHer
   const { table: file, together } = joined(written);
   const table = openTable(file);
   return {
-    ...{ of, at, table, lists: listsOver(table), coming, written, together },
+    ...{
+      of,
+      at,
+      table,
+      lists: listsOver(table),
+      shelves: shelves.length,
+      coming,
+      written,
+      together,
+    },
     isWhole: coming?.size === 0 && !read.includes(undefined),
     from: together(written.map((each, which) => lengthOf(each).fill(which))),
     within: together(written.map((each) => lengthOf(each).map((_, at) => at))),

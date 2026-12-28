@@ -38,11 +38,20 @@ Settings, "Sites fillfree may use". Those requests ask only for listings. To fin
 page, fillfree asks a board for the company by name.
 
 **Software jobs.** On the Jobs page, or in Settings, "Software jobs", you can choose countries, or
-everywhere, to see the open software jobs in. fillfree downloads the jobs there from
-jobs.fillfree.app, where I keep them as files that are the same for everyone, and works out which
-fit you in your browser. A request says which file it wants and nothing about you. Cloudflare, which
-hosts them, sees your address to deliver them. It downloads the list of countries as the Jobs page
-asks you where you'd work, until you've answered, and as you open that part of Settings.
+everywhere, to see the open software jobs in. Once you have, fillfree downloads every country's jobs
+from jobs.fillfree.app, those in yours first, and works out which fit you in your browser. They're
+files, the same for everyone.
+
+To score them, it also downloads which jobs ask for the words in your profile. Neither your profile
+nor any word in it is sent. The words of all the jobs are split into numbered packs, dozens of words
+or more in each, and fillfree asks for the packs yours are in. A request says which file it wants
+and nothing else about you, so it doesn't say which word it's for. All of them together do say which
+packs your words are in, which could tell your profile from someone else's.
+
+No code of mine runs there, and I keep no log of who asks for a file. Cloudflare, which hosts them,
+sees your address and the files you ask for, to deliver them. fillfree downloads the list of
+countries as the Jobs page asks you where you'd work, until you've answered, and as you open that
+part of Settings.
 
 **Startup Jobs.** For the countries you chose, fillfree also reads jobs from startup.jobs, straight
 from your browser. Without a key it reads the site's public feed, which is the same for everyone. In

@@ -17,7 +17,7 @@ import type { FitPoint, JobFit } from '../../jobs/fit/fit';
 import type { Job } from '../../jobs/job';
 import { readAhead, type JobSearch } from '../../jobs/search';
 import type { FitScores } from './fit-scores';
-import type { BoardRead, EveryJob } from './job-board';
+import type { EveryJob } from './job-board';
 
 /*
  * What the Jobs page asks of the jobs there are (DESIGN 7, "Every job there is"): never all of them,
@@ -94,7 +94,7 @@ interface ReadWith extends Pick<ReadOf, 'look' | 'readAt'> {
   /** Each one's fit, where there's a profile to measure against. */
   scores?: FitScores | undefined;
   over?: TableHere | undefined;
-  board?: Pick<BoardRead, 'newBeside'> | undefined;
+  newBeside?: ((listed: readonly Job[]) => Promise<number>) | undefined;
 }
 
 /** Jobs read into the page, asked there. */
@@ -137,7 +137,7 @@ export class JobsHere implements AskedJobs {
   private listed() {
     const { look, scores, over = NO_TABLE } = this.at;
     this.inList = this.jobs;
-    this.isWorkedOut = scores?.tally(this.jobs) !== undefined;
+    this.isWorkedOut = scores?.tally(this.jobs) !== undefined && this.read.lacksFits !== true;
     if (this.isWorkedOut) this.inOrder = new Set(this.jobs.map(({ id }) => id));
     const { table, there, fits = NO_FITS } = over;
     const beside = keptBeside(table, this.jobs, over);
@@ -269,6 +269,6 @@ export class JobsHere implements AskedJobs {
   hasOrder = () => this.inOrder !== undefined && this.list.all().count > 0;
 
   newBeside() {
-    return this.at.board?.newBeside(this.jobs) ?? Promise.resolve(0);
+    return this.at.newBeside?.(this.jobs) ?? Promise.resolve(0);
   }
 }

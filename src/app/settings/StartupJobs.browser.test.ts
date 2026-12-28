@@ -60,7 +60,7 @@ function show({ places = ['SE'], opened = false }: { places?: string[]; opened?:
     choose: () => Promise.resolve(),
     ask: () => Promise.resolve(true),
   };
-  const at = { places, index: INDEX, at: { files: 1, startupJobs: 0 } };
+  const at = { places, index: INDEX, here: 1, at: { files: 1, startupJobs: 0 } };
   const startupJobs: StartupJobsKey = {
     now: {
       subscribe: (tell) => {

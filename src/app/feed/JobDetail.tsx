@@ -3,7 +3,7 @@ import { findPlantedInstructions } from '../../ai/planted-instructions';
 import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
 import { asksOf } from '../../jobs/fit/asks';
-import { STRONG_FIT } from '../../jobs/fit/fit';
+import { type JobFit, STRONG_FIT } from '../../jobs/fit/fit';
 import { marksIn } from '../../jobs/fit/marks';
 import { onlyGoesOn } from '../../boards/new-grad';
 import { STARTUP_JOBS } from '../../job-board/startup-jobs';
@@ -27,7 +27,7 @@ import { ApplyAction } from './ApplyAction';
 import { ForThisJob } from './ForThisJob';
 import type { CloserReads } from './closer-reads';
 import { CloserReadView } from './CloserReadView';
-import type { BoardAsks, FitInUse, PostingsOf } from './fit-scores';
+import type { FitInUse, PostingsOf } from './fit-scores';
 import { FitView } from './FitView';
 import { heldWords } from './fit-words';
 import { FoundOn } from './FoundOn';
@@ -76,13 +76,14 @@ function NeedsKey({ words }: { words: string }) {
 
 export function JobDetail({
   job,
+  fitOnBoard,
   fit,
   reads,
   tailorings,
   letters,
   resumeVisit,
   postings,
-  board,
+  askPosting,
   theirs,
   readAt,
   back,
@@ -99,6 +100,8 @@ export function JobDetail({
 }: {
   /** The job, or that it isn't in the list any more. */
   job: ListedJob | 'gone';
+  /** Its fit as the job board has it, where it's there, until its posting is read. */
+  fitOnBoard?: JobFit | undefined;
   /** The fit against the profile in use; none where there's no profile to measure. */
   fit?: FitInUse | undefined;
   /** An AI's closer read of the job, where there's a fit to read it beside. */
@@ -112,10 +115,10 @@ export function JobDetail({
   /** Each job's posting as kept, by its id. */
   postings: PostingsOf;
   /**
-   * For a job on the job board: what it asks, as its file has it, and a way to ask its employer's
-   * board for its posting. None where the page has no job board.
+   * Asks its employer's board for its posting, for a job on the job board: none where the page has no
+   * job board.
    */
-  board?: { asks: BoardAsks; posting: (job: Job) => Promise<KeptPosting | undefined> } | undefined;
+  askPosting?: ((job: Job) => Promise<KeptPosting | undefined>) | undefined;
   /** The countries and regions they can work in, by their codes: none where that isn't known. */
   theirs: readonly string[];
   /** When the jobs were read, which "Posted" counts back from. */
@@ -152,19 +155,19 @@ export function JobDetail({
   const ownTitle = useThingTitle(heading);
   const titled = beside ? heading : ownTitle;
   // Nothing while what's kept is read: it's on the device, so a placeholder would only flash.
-  const { posting, again } = usePosting(job === 'gone' ? undefined : job, postings, board?.posting);
+  const { posting, again } = usePosting(job === 'gone' ? undefined : job, postings, askPosting);
   const parts = posting !== undefined && 'parts' in posting ? posting.parts : undefined;
   const hasPosting = parts !== undefined && parts.length > 0;
   // Its place is held while it's coming, so what's around it doesn't move as it does.
   const coming = posting !== undefined && 'asking' in posting;
-  // Its fit, from its posting, as its row's score is worked out; and before that's here, from what
-  // the job board's file says of it.
+  // Its fit, from its posting, as its row's score is worked out; and before that's here, as the job
+  // board has it.
   const jobFit = useMemo(() => {
     if (job === 'gone' || fit === undefined) return;
-    const read = parts !== undefined && parts.length > 0;
-    const asks = read ? asksOf(job, parts) : board?.asks(job);
+    if (parts === undefined || parts.length === 0) return fitOnBoard;
+    const asks = asksOf(job, parts);
     return asks && fit.of(asks);
-  }, [job, fit, parts, board]);
+  }, [job, fit, parts, fitOnBoard]);
   const score = jobFit?.score;
   // Where its posting says what its fit names.
   const marks = useMemo(

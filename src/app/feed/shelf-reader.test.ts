@@ -13,6 +13,7 @@ import { AppDb } from '../../storage/db';
 import { SettingsRepository } from '../../storage/settings';
 import type { AskedJobs } from './asked-jobs';
 import type { FitInUse } from './fit-scores';
+import { jobsReader, type ReadAs } from './read-jobs';
 import { shelfReader } from './shelf-reader';
 
 /* Every job there is, with the board's read from the shelves it's kept on. */
@@ -72,9 +73,10 @@ afterEach(async () => {
   await Dexie.delete(db.name);
 });
 
-const reader = (whose: Profile | undefined = profile) =>
-  shelfReader({
-    ...{ db, settings, profile: () => Promise.resolve(whose) },
+const reader = () =>
+  jobsReader({
+    jobs: () => jobs.newestFirst(),
+    board: shelfReader({ db, settings, profile: () => Promise.resolve(profile) }),
     postings: (ids) => Promise.resolve(ids.map(() => undefined)),
   });
 /** A job the feed keeps. */
@@ -104,6 +106,7 @@ describe('every job there is, with the board’s on its shelves', () => {
     const here = await reader()({ since: mine.createdAt });
     expect(await idsOf(here)).toEqual(new Set([mine.id, PILOT, COOK]));
     expect(here.read).toMatchObject({
+      here: 2,
       ...{ places: ['SE', 'NO'], coming: ['NO'], theirs: ['NO'], newest: mine.createdAt },
       ...{ at: { files: 7, startupJobs: 0 } },
       look: { feed: mine.createdAt, files: 4, startupJobs: 0 },
@@ -275,6 +278,22 @@ describe('the fits of the board’s jobs', () => {
     await keepBoard(db, { SE }, { at: 8 });
     expect(await scoreOf()).toEqual([[true, true], 2]);
     expect(await scoreOf()).toEqual([[true, true], 1]);
+  });
+
+  it('are waited for where one in the places chosen isn’t known, unless they’ve been asked for', async () => {
+    await keepBoard(db, { SE, DE }, { at: 8 });
+    const names = await db.shelves.toCollection().primaryKeys();
+    await db.shelves.bulkDelete(names.filter((name) => name.startsWith('words/SE')));
+    const lacks = async (chosen: string[], as: Partial<ReadAs> = { fit }) => {
+      await settings.set('boardPlaces', chosen);
+      const { read } = await reader()({ since: 0, ...as });
+      return read.lacksFits;
+    };
+    expect(await lacks(['SE'])).toBe(true);
+    expect(await lacks(['SE'], { fit, lastly: true })).toBe(false);
+    expect(await lacks(['DE'])).toBe(false);
+    // With no profile there's none to wait for.
+    expect(await lacks(['SE'], {})).toBe(false);
   });
 
   it('go on in their order while the fit of one they’ve kept since is still to come', async () => {

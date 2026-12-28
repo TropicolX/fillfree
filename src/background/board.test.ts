@@ -42,13 +42,13 @@ function started(chosen: readonly string[] | null, comes: () => Promise<boolean>
 }
 
 describe('the job board in the background', () => {
-  it('is refreshed every hour, for the countries chosen and the wider places they’re in', async () => {
-    const { created, ring, refreshed } = started(['SE']);
+  it('is refreshed every hour, for the places chosen', async () => {
+    const { created, ring, refreshed } = started(['SE', 'unsaid']);
     await ring(BOARD_ALARM);
     expect(created).toEqual([
       { name: BOARD_ALARM, info: { delayInMinutes: 1, periodInMinutes: 60 } },
     ]);
-    expect(refreshed).toEqual([['SE', 'EU', 'europe', 'emea', 'anywhere']]);
+    expect(refreshed).toEqual([['SE', 'unsaid']]);
     await ring('another');
     expect(refreshed).toHaveLength(1);
   });

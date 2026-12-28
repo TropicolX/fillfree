@@ -1,12 +1,15 @@
 import type { BrowserContext } from '@playwright/test';
 import { gzipSync } from 'node:zlib';
-import { packed } from '../src/job-board/file';
-import type { BoardJob, EmployerJobs } from '../src/job-board/job';
+import type { BoardEmployer, BoardJob, EmployerJobs } from '../src/job-board/job';
+import { packFile, type Shelf, tableFile } from '../src/job-board/shelf-index';
+import { shelfOf } from '../src/job-board/shelves';
+import { tableOf } from '../src/job-board/table';
+import { wordPacksOf } from '../src/job-board/word-index';
 import { asksOf } from '../src/jobs/fit/asks';
 import { JOB_BOARD } from './fixtures';
 
-/* The job board's files as they're hosted, stood in for: an index, and the files of the places
-   that have jobs here. Every employer and job is made up. */
+/* The job board's files as they're hosted, stood in for: how many jobs each country has, and the
+   shelves the jobs are on. Every employer and job is made up. */
 
 const HOUR = 3_600_000;
 const NOW = Math.floor(Date.now() / HOUR) * HOUR;
@@ -98,34 +101,89 @@ export function madeUp(
   return by.filter(({ jobs }) => jobs.length > 0);
 }
 
-/** Hosts the board: gives what was asked for, and a way to hold or fail the files. */
+/** An employer with its jobs, as they're put on a shelf one at a time. */
+interface Held {
+  employer: BoardEmployer;
+  jobs: BoardJob[];
+}
+
+/** What's hosted of a shelf: its jobs, and its files by their names. */
+interface HostedShelf {
+  shelf: Shelf;
+  files: ReadonlyMap<string, Uint8Array>;
+}
+
+/** Each shelf of a board with these jobs, by its name: a job in two of the lists is on it once. */
+function shelvesOf(lists: readonly EmployerJobs[][]): Map<string, HostedShelf> {
+  const on = new Map<string, Map<string, Held>>();
+  const seen = new Set<string>();
+  for (const { employer, jobs } of lists.flat()) {
+    for (const job of jobs) {
+      const id = `${employer.name}/${job.job}`;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const shelf = on.get(shelfOf(job)) ?? new Map<string, Held>();
+      const held: Held = shelf.get(employer.name) ?? { employer, jobs: [] };
+      held.jobs.push(job);
+      on.set(shelfOf(job), shelf.set(employer.name, held));
+    }
+  }
+  return new Map(
+    [...on].map(([name, by]) => {
+      const held = [...by.values()];
+      const count = held.reduce((sum, { jobs: its }) => sum + its.length, 0);
+      const part = {
+        ...{ name: `${name}-0123456789ab`, day: '2027-03-01', jobs: count },
+        packs: Math.min(1_024, Math.ceil(count / 80)),
+      };
+      const files = new Map<string, Uint8Array>([
+        [tableFile(part.name), gzipSync(JSON.stringify(tableOf(held)))],
+        ...wordPacksOf(held, part.packs).map(
+          (bytes, pack) => [packFile(part.name, pack), bytes] as const,
+        ),
+      ]);
+      return [name, { shelf: { jobs: count, parts: [part] }, files }];
+    }),
+  );
+}
+
+/** Hosts the board with these jobs: gives what was asked for, and a way to hold or fail the files. */
 export async function hostBoard(
   context: BrowserContext,
-  files: Record<string, EmployerJobs[]>,
+  jobs: Record<string, EmployerJobs[]>,
   { until }: { until?: (name: string) => Promise<'fails' | undefined> } = {},
 ): Promise<string[]> {
   const asked: string[] = [];
   const places = Object.fromEntries(
-    [...new Set([...Object.keys(COUNTS), ...Object.keys(files)])].map((place) => [
+    [...new Set([...Object.keys(COUNTS), ...Object.keys(jobs)])].map((place) => [
       place,
       {
-        jobs: COUNTS[place] ?? files[place]?.reduce((sum, { jobs }) => sum + jobs.length, 0) ?? 0,
+        jobs:
+          COUNTS[place] ?? jobs[place]?.reduce((sum, { jobs: its }) => sum + its.length, 0) ?? 0,
         file: `${place}-0123456789ab.json.gz`,
       },
     ]),
   );
+  const hosted = shelvesOf(Object.values(jobs));
+  const files = new Map([...hosted.values()].flatMap((shelf) => [...shelf.files]));
+  const shelves = Object.fromEntries([...hosted].map(([name, { shelf }]) => [name, shelf]));
+  const indexes: Record<string, unknown> = {
+    '/1/index.json': { at: NOW, jobs: ALL, places },
+    '/2/index.json': { at: NOW, jobs: ALL, shelves },
+  };
   await context.route(JOB_BOARD, async (route) => {
-    const name = new URL(route.request().url()).pathname.replace('/1/', '');
+    const { pathname } = new URL(route.request().url());
+    const name = pathname.replace(/^\/\d\//, '');
     asked.push(name);
+    const file = pathname.startsWith('/2/') ? files.get(name) : undefined;
     if ((await until?.(name)) === 'fails') {
       await route.fulfill({ status: 503, body: '' });
-    } else if (name === 'index.json') {
-      await route.fulfill({ json: { at: NOW, jobs: ALL, places } });
+    } else if (indexes[pathname] !== undefined) {
+      await route.fulfill({ json: indexes[pathname] });
+    } else if (file === undefined) {
+      await route.fulfill({ status: 404, body: '' });
     } else {
-      await route.fulfill({
-        contentType: 'application/gzip',
-        body: gzipSync(JSON.stringify(packed(files[name.slice(0, name.indexOf('-'))] ?? []))),
-      });
+      await route.fulfill({ contentType: 'application/octet-stream', body: Buffer.from(file) });
     }
   });
   return asked;

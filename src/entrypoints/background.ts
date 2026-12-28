@@ -5,6 +5,9 @@ import { chatGptAccount } from '../ai/chatgpt/browser-account';
 import { Connections, forWork, providerFor } from '../ai/connections';
 import { UsageLog } from '../ai/usage-log';
 import { runOnYourAi } from '../ai/your-ai';
+import { profileInUse } from '../app/answers';
+import { whoFor } from '../app/feed/board-for';
+import { fitKeeper } from '../app/feed/fit-scores';
 import { startOfDay } from '../app/panel/agent-policy';
 import { sessionHandSents } from '../app/panel/hand-sent';
 import { sessionMenuSaves } from '../app/panel/menu-saves';
@@ -12,6 +15,7 @@ import { saveRead } from '../app/panel/saving';
 import { keepAwake, type PowerApi } from '../background/awake';
 import { startCalendarReads } from '../background/calendar-reads';
 import { BoardNews, startBoard } from '../background/board';
+import { boardFiles } from '../background/board-files';
 import { FeedNews, startFeed } from '../background/feed';
 import { openOnboardingOnInstall } from '../background/first-run';
 import { handSends } from '../background/hand-sends';
@@ -25,11 +29,12 @@ import { startStartupJobs } from '../background/startup-jobs';
 import { startTotalsSend } from '../background/totals-send';
 import { queueServices } from '../background/queue-services';
 import { heldNotice, pauseNotice } from '../app/applications/queue-notices';
+import { BankRepository } from '../bank/repository';
 import { feedSources } from '../feed/feed';
 import { refresh } from '../feed/refresh';
-import { refreshBoard } from '../job-board/kept';
 import { openedStartupJobs } from '../job-board/opened-startup-jobs';
 import { STARTUP_JOBS_KEY, startupJobsReader } from '../job-board/startup-jobs';
+import { scorer } from '../jobs/fit/score';
 import { JobsRepository } from '../jobs/jobs-repository';
 import { PLACE_AND_PAY_TAKE_AT_MOST } from '../jobs/place-and-pay';
 import { postingKeeper } from '../jobs/postings';
@@ -152,9 +157,18 @@ export default defineBackground(() => {
     },
   });
   // The job board's files, for the countries the person chose (SPEC 4.3b).
+  const profileStores = { settings, profiles: new ProfilesRepository(getDb()) };
+  const fitNow = fitKeeper({ ...profileStores, bank: new BankRepository(getDb()) });
   const wantBoard = startBoard(browser.alarms, {
     chosen: () => settings.get('boardPlaces'),
-    refresh: (places) => refreshBoard(getDb(), places),
+    refresh: boardFiles({
+      db: getDb(),
+      theirs: async () => (await whoFor(() => profileInUse(profileStores), settings))?.theirs ?? [],
+      words: async () => {
+        const against = (await fitNow(new Date()))?.against;
+        return (against && scorer(against))?.words ?? new Set();
+      },
+    }),
   });
   // Startup Jobs' jobs in those countries too, from its feed or with a key of theirs.
   const onStartupJobs = {

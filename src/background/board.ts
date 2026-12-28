@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { logger } from '../lib/logger';
-import { placesFor } from '../job-board/places';
 import type { Contract } from '../messaging/protocol';
 import { oneAtATime } from './one-at-a-time';
 import { type Alarms, startRepeating } from './repeating';
@@ -31,11 +30,11 @@ export function startBoard(
   }: {
     /** The countries the person chose: null until they say. */
     chosen: () => Promise<readonly string[] | null>;
-    /** Refreshes these places' files: whether every one of them could be had. */
-    refresh: (places: readonly string[]) => Promise<boolean>;
+    /** Refreshes what's kept of the board for them: whether all of it could be had. */
+    refresh: (chosen: readonly string[]) => Promise<boolean>;
   },
 ): () => Promise<boolean> {
-  const run = oneAtATime(async () => refresh(placesFor((await chosen()) ?? [])));
+  const run = oneAtATime(async () => refresh((await chosen()) ?? []));
   const wanted = () =>
     run().catch((error: unknown) => {
       logger.warn('Job board: it couldn’t be reached', error);

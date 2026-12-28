@@ -1,6 +1,5 @@
 import type { BankRepository } from '../../bank/repository';
 import type { ProfilesRepository } from '../../profiles/profiles-repository';
-import { isOnBoard } from '../../job-board/listed';
 import { type FitAgainst, languagesOf } from '../../jobs/fit/against';
 import { asksOf, type PostingAsks } from '../../jobs/fit/asks';
 import { fitter, STRONG_FIT, type FitPoint, type JobFit } from '../../jobs/fit/fit';
@@ -36,7 +35,7 @@ type FitStores = Pick<AnswerSources, 'settings'> & {
  * Gives the fit against the profile in use and what they said they want next, as of `now`: none
  * where there's no profile in use, or it has nothing to measure. While they're the same, and the day
  * is, its `of` is the one given before, which is how the fits worked out by it are known to still be
- * right (`BoardFits`).
+ * right.
  */
 export function fitKeeper(stores: FitStores): (now: Date) => Promise<FitInUse | undefined> {
   let last:
@@ -67,9 +66,6 @@ export function fitKeeper(stores: FitStores): (now: Date) => Promise<FitInUse | 
 export const fitInUse = (stores: FitStores, now: Date): Promise<FitInUse | undefined> =>
   fitKeeper(stores)(now);
 
-/** What a job on the board asks, as its file has it: none where its file doesn't say. */
-export type BoardAsks = (job: Job) => PostingAsks | undefined;
-
 /** A job's fit as the list has it: its score, where it has one, and what fits where it fits well. */
 export interface Scored {
   score?: number;
@@ -81,19 +77,8 @@ export interface Scored {
   languages?: readonly string[];
 }
 
-/** The board's part of a list's fit scores. */
-export interface BoardFits {
-  asks: BoardAsks;
-  /**
-   * The fits worked out by `fit` before from what the board says, by what the jobs are listed as
-   * (`listedAs`), and where the next are kept: for as long as the board's files are the same.
-   */
-  worked: (fit: FitOf) => Map<string, Scored>;
-}
-
 /**
- * Every listing a job is kept as, which is what the board's part of it goes by: one kept has more
- * once it's joined to a job on the board.
+ * Every listing a job is kept as: one kept has more once it's joined to a job on the board.
  */
 const listedAs = ({ listed }: Job): string => listed.join('\n');
 
@@ -115,9 +100,8 @@ export interface Tally {
  * The fit score of each job the list draws, against the profile in use, worked out as its row is
  * first drawn, from its kept posting: the rows' postings read in one go, and each job worked out
  * once a look, as the list is read once a look, and again only where it's kept as more listings
- * than it was. A job on the board has no posting here, and what it
- * asks comes from its file. A job with no posting, or one that gives too little to measure, has
- * none; so does every job of a look whose postings couldn't be read.
+ * than it was. A job with no posting, or one that gives too little to measure, has none; so does every
+ * job of a look whose postings couldn't be read. One of the board's own is scored in its table.
  */
 export class FitScores {
   /** Each job worked out, by its id: with no score where it has none. */
@@ -131,7 +115,6 @@ export class FitScores {
   constructor(
     private readonly fit: FitOf,
     private readonly postingsOf: PostingsOf,
-    private readonly board?: BoardFits,
   ) {}
 
   /** Works out the fit of each of these jobs not asked for before as it's listed, and says so once they're in. */
@@ -145,33 +128,23 @@ export class FitScores {
     if (wanted.length === 0) return false;
     // Asked once: a row drawn again while its posting is read doesn't read it twice.
     for (const job of wanted) this.askedAs.set(job.id, listedAs(job));
-    const kept = wanted.filter((job) => !isOnBoard(job)).map(({ id }) => id);
-    const read = kept.length === 0 ? [] : await this.postingsOf(kept).catch(() => []);
-    const postings = new Map(kept.map((id, at) => [id, read[at]]));
-    const worked = this.board?.worked(this.fit);
-    for (const job of wanted) {
-      const as = listedAs(job);
+    const read = await this.postingsOf(wanted.map(({ id }) => id)).catch(() => []);
+    for (const [at, job] of wanted.entries()) {
       // Asked again meanwhile, as what it's kept as now: that has the later word.
-      if (this.askedAs.get(job.id) !== as) continue;
-      const parts = postings.get(job.id)?.parts ?? [];
-      const asks = () => (parts.length === 0 ? this.board?.asks(job) : asksOf(job, parts));
-      // One with a posting here is worked out from that, which can change without the files.
-      const inFile = parts.length === 0 ? worked : undefined;
-      const scored = inFile?.get(as) ?? this.scoredBy(asks);
-      this.scores.set(job.id, scored);
-      inFile?.set(as, scored);
+      if (this.askedAs.get(job.id) !== listedAs(job)) continue;
+      this.scores.set(job.id, this.scored(job, read[at]?.parts ?? []));
     }
     this.counted = undefined;
     return true;
   }
 
   /**
-   * A job's score, from what it asks. One that can't be measured leaves that job without one, not
-   * the rest, nor the page's count waiting on it.
+   * A job's score, from what its posting asks. One that can't be measured leaves that job without
+   * one, not the rest, nor the page's count waiting on it.
    */
-  private scoredBy(asksOfIt: () => PostingAsks | undefined): Scored {
+  private scored(job: Job, parts: KeptPosting['parts']): Scored {
     try {
-      const asks = asksOfIt();
+      const asks = parts.length === 0 ? undefined : asksOf(job, parts);
       const fit = asks && this.fit(asks);
       if (fit === undefined) return {};
       const [first] = fit.gaps;
@@ -208,7 +181,7 @@ export class FitScores {
         said = now;
         unsaid = false;
       }
-      // Reading postings lets the page draw. The board's jobs have none to read, so it's let here.
+      // Reading postings lets the page draw, but for where none is asked for.
       await new Promise((resolve) => setTimeout(resolve));
       drawn = performance.now();
     }

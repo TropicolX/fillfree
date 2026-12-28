@@ -5,15 +5,7 @@ import type { KeptPosting } from '../../jobs/postings';
 import { Profile } from '../../profiles/profile';
 import type { ProfilesRepository } from '../../profiles/profiles-repository';
 import type { SettingsRepository } from '../../storage/settings';
-import {
-  fitInUse,
-  fitKeeper,
-  FitScores,
-  type BoardAsks,
-  type FitOf,
-  type PostingsOf,
-  type Scored,
-} from './fit-scores';
+import { fitInUse, fitKeeper, FitScores, type FitOf, type PostingsOf } from './fit-scores';
 
 /* The list's fit scores, over stand-in postings and a stand-in fit. */
 
@@ -46,13 +38,6 @@ const fit: FitOf = (asks) => ({
   gaps: [],
   words: [],
 });
-
-/** The board, with the fits worked out before, by whichever fit. */
-const boardOf = (asks: BoardAsks, before = new Map<string, Scored>()) => ({
-  asks,
-  worked: () => before,
-});
-const onBoard = (id: string) => ({ ...job(id), onBoard: true }) as unknown as Job;
 
 describe('the list’s fit scores', () => {
   it('says the first language each asks for that isn’t theirs', async () => {
@@ -140,67 +125,17 @@ describe('the list’s fit scores', () => {
     expect(scores.readOf('b')).toStrictEqual({ score: 69 });
   });
 
-  it('takes what a job on the board asks from its file, and asks for no posting of it', async () => {
-    const asked: string[][] = [];
-    const term = { key: 'sonar', shown: 'Sonar', weight: 1, asked: true };
-    const scores = new FitScores(
-      fit,
-      (ids) => {
-        asked.push([...ids]);
-        return Promise.resolve(ids.map((id) => posting(id, 'Tidal modelling', 'Sonar mapping')));
-      },
-      boardOf(({ id }) => (id === 'b1' ? { title: [], terms: [term], languages: [] } : undefined)),
-    );
-    await scores.ask([onBoard('b1'), job('a'), onBoard('b2')]);
-
-    expect(asked).toEqual([['a']]);
-    // The second's file doesn't say what it asks.
-    expect(['b1', 'a', 'b2'].map((id) => scores.readOf(id)?.score)).toEqual([10, 20, undefined]);
-    expect(scores.tally([onBoard('b1'), job('a'), onBoard('b2')])?.scored).toBe(2);
-  });
-
-  it('works out a job on the board once for every list, and one with a posting for each', async () => {
-    const term = { key: 'sonar', shown: 'Sonar', weight: 1, asked: true };
-    const why = [{ kind: 'terms', terms: ['Sonar'] }] as const;
-    const measured = vi.fn<FitOf>(() => ({ score: 80, fits: why, gaps: [], words: [] }));
-    const board = boardOf(({ id }) =>
-      id === 'none' ? undefined : { title: [], terms: [term], languages: [] },
-    );
-    const jobs = [onBoard('b1'), onBoard('none'), job('a')];
-    const listed = async () => {
-      const scores = new FitScores(
-        measured,
-        (ids) => Promise.resolve(ids.map((id) => posting(id, 'Tidal modelling'))),
-        board,
-      );
-      await scores.ask(jobs);
-      return [scores.tally(jobs), scores.readOf('b1')?.why, scores.readOf('none')?.score];
-    };
-    const first = await listed();
-    expect(first).toEqual([{ scored: 2, strong: 2 }, why, undefined]);
-    expect(measured).toHaveBeenCalledTimes(2);
-    expect(await listed()).toEqual(first);
-    expect(measured).toHaveBeenCalledTimes(3);
-  });
-
   it('works out a job again once it’s kept as more listings, by what the later one asks', async () => {
-    const term = { key: 'sonar', shown: 'Sonar', weight: 1, asked: true };
-    const before = new Map<string, Scored>();
-    const board = boardOf(
-      ({ listed }) =>
-        listed.length > 1 ? { title: [], terms: [term, term], languages: [] } : undefined,
-      before,
-    );
-    const answers: (() => void)[] = [];
+    /** Each answer comes at the test's word, with a posting that says these lines, or with none. */
+    const answers: ((...lines: string[]) => void)[] = [];
     const scores = new FitScores(
       fit,
       (ids) =>
         new Promise((resolve) => {
-          answers.push(() => {
-            resolve(ids.map(() => undefined));
+          answers.push((...lines) => {
+            resolve(ids.map((id) => (lines.length === 0 ? undefined : posting(id, ...lines))));
           });
         }),
-      board,
     );
     const alone = job('a');
     const joined: Job = { ...alone, listed: [...alone.listed, 'ashby|harbour-ferries/7'] };
@@ -212,9 +147,9 @@ describe('the list’s fit scores', () => {
     // Asked for as it was and as it is, whichever is read last.
     const other = job('b');
     const both = [scores.ask([other]), scores.ask([joined, { ...other, listed: joined.listed }])];
-    answers[2]?.();
+    answers[2]?.('Tidal modelling', 'Sonar mapping');
     await both[1];
-    answers[1]?.();
+    answers[1]?.('Tidal modelling');
     await both[0];
     expect(['a', 'b'].map((id) => scores.readOf(id)?.score)).toEqual([20, 20]);
     expect(scores.tally([joined, other])).toEqual({ scored: 2, strong: 0 });
@@ -314,15 +249,9 @@ describe('every job’s fit, for the page’s count', () => {
   });
 
   it('lets the page draw as it goes, and says how far it is five times a second at most', async () => {
-    const listed = many(2000).map(({ id }) => onBoard(id));
-    let reads = 0;
-    const scores = new FitScores(
-      tidal,
-      () => {
-        reads += 1;
-        return Promise.resolve([]);
-      },
-      boardOf(() => ({ title: [], terms: [], languages: [] })),
+    const listed = many(2000);
+    const scores = new FitScores(tidal, (ids) =>
+      Promise.resolve(ids.map((id) => posting(id, 'Sonar mapping'))),
     );
     // Every look at the clock finds 13 ms gone: a hundred jobs take longer than a frame.
     let clock = 0;
@@ -339,7 +268,6 @@ describe('every job’s fit, for the page’s count', () => {
     clearInterval(drawing);
 
     expect(scores.tally(listed)).toEqual({ scored: 2000, strong: 0 });
-    expect(reads).toBe(0);
     expect(drawn).toBeGreaterThan(5);
     // Twenty hundreds in 520 ms: twice on the way, and once they're all in.
     expect(told).toBe(3);

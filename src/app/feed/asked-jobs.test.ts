@@ -506,7 +506,7 @@ describe('the jobs read into the page', () => {
   it('say how many are on the board now that aren’t among them', async () => {
     const newBeside = vi.fn(() => Promise.resolve(6));
     const listed = jobs(1, 2);
-    const here = new JobsHere(every(listed), { ...READ, board: { newBeside } });
+    const here = new JobsHere(every(listed), { ...READ, newBeside });
     expect(await here.newBeside()).toBe(6);
     expect(newBeside).toHaveBeenCalledWith(listed);
     expect(await new JobsHere(every(listed), READ).newBeside()).toBe(0);

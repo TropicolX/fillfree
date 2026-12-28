@@ -23,11 +23,14 @@ export async function keepBoard(
   held: Readonly<Record<string, readonly EmployerJobs[]>>,
   {
     at,
+    name: of = String(at),
     coming = [],
     withWords = true,
   }: {
-    /** When it was written, which its files are named by. */
+    /** When it was written. */
     at: number;
+    /** What its files are named by. */
+    name?: string;
     /** The names of the shelves that haven't come. */
     coming?: string[];
     /** Whether the packs of words have. */
@@ -36,7 +39,7 @@ export async function keepBoard(
 ): Promise<void> {
   const shelves: Record<string, Shelf> = {};
   for (const [shelf, its] of Object.entries(held)) {
-    const name = `${shelf}-${String(at)}`;
+    const name = `${shelf}-${of}`;
     const jobs = its.reduce((count, employer) => count + employer.jobs.length, 0);
     shelves[shelf] = { jobs, parts: [{ name, day: '2027-03-01', jobs, packs: PACKS }] };
     await db.shelves.put({ name: tableFile(name), bytes: await zipped(tableOf(its)) });
