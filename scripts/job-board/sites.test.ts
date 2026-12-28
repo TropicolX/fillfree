@@ -45,6 +45,18 @@ describe('a careers site', () => {
       'one with a sign before its name, or marks in it',
       named('“bätköp” ab', 'bätköp oy', 'bätköp-varv', 'bätköp & co', 'tidewater'),
     ],
+    [
+      'one with fewer of its jobs under an agency’s name than its own',
+      { companies: new Map([...companies(6), ['tidewater recruitment', 4]]) },
+    ],
+    [
+      'one whose company is given by an address with an agency’s word in it',
+      { companies: new Map([['<https://recruiting.northwind.example/#org>', 10]]) },
+    ],
+    [
+      'one whose company is given by a plain address like that',
+      { companies: new Map([['http://northwind.example/recruiting', 10]]) },
+    ],
   ])('is %s', (_, more) => {
     expect(careersAmong([seen('careers.northwind.example', more)])).toEqual([
       'careers.northwind.example',
@@ -63,6 +75,11 @@ describe('a careers site', () => {
       named('公司一', '公司二', '公司三', '公司四'),
     ],
     ['one where the most of its jobs isn’t enough', { companies: companies(8, 1, 1, 0) }],
+    ['an agency’s', { companies: new Map([['tidewater recruitment', 10]]) }],
+    [
+      'one with half of the jobs that are under a name under agencies’',
+      { companies: new Map([...companies(3), ['tidewater staffing', 2], ['confidential', 1]]) },
+    ],
     ['an employer’s page on a board', { page: 'https://jobs.lever.co/northwind/1-2-3' }],
     ['one seen without a secure address', { page: 'http://northwind.recruitee.com/o/cook' }],
   ])('isn’t %s', (_, more) => {

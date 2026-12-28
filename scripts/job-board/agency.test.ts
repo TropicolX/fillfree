@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { isForClient, isForOthers } from './agency';
+import { isAgencyName, isForClient, isForOthers } from './agency';
 
-/* Whether a site's jobs are other companies', from made-up front pages and postings. */
+/* Whether a site's jobs are other companies', from made-up front pages, postings and names. */
 
 const titled = (title: string, more = '') =>
   `<html><head><title>${title}</title>${more}</head><body><h1>Jobs</h1></body></html>`;
@@ -43,6 +43,7 @@ describe('a front page', () => {
     'Votre agence d’intérim',
     'Kelpline rekrytering och bemanning',
     'Rekryteringsbolag i Ystad',
+    'Kelplines rekryterings- och konsultbolag',
     'Kelpline, agenzia per il lavoro',
     'Trabalho temporário | Kelpline',
     'Agencja pracy Kelpline',
@@ -51,7 +52,65 @@ describe('a front page', () => {
     'Global Engineering Recruiting',
     'Harbour Ventures Job Board',
     'Kelpline: unser Jobboard',
+    'Kelpline, die Recruiting-Boutique',
+    'Kelpline Recruitment/Consulting',
+    'Recruiting the people that build ports',
+    'Retained search in Haarlem',
+    'Head hunting for shipping',
+    'Kelpline Talent Solutions',
+    'A talent agency for sailors',
+    'Workforce solutions for ports',
+    'Kelpline HR Consulting',
+    'HR-Consultants in Ystad',
+    'Connect with top employers',
+    'We connect ferries with skilled candidates',
+    'Connecting talent',
+    'Vetted full-stack developers',
+    'Pre-vetted consultants, on demand',
+    'Banen bij toonaangevende werkgevers',
+    'Werk bij toonaangevende opdrachtgevers in Haarlem',
+    'Wij matchen technici',
+    'Kelpline verbindt talent en bedrijven',
+    'Private Arbeitsvermittlung in Föhrhafen',
+    'Agences d’intérim Kelpline',
+    'Kelpline, ricerca e selezione',
+    'Ricerca &amp; selezione | Kelpline',
+    'Búsqueda y selección de personal',
+    'Reclutamiento y selección de personal',
+    'Recrutamento e Seleção | Kelpline',
+    'Portal lowongan kerja Kelpline',
+    'Lowongan Kerja Terbaru',
+    'Loker / Lowongan Kerja Terlengkap',
+    'Hire trusted freelancers',
+    'Kelpline: Plattform für Freelancer',
+    'La plateforme freelance',
+    'Freelance jobs in Haarlem',
+    'Freelance opdrachten',
+    'Trouvez votre mission freelance',
+    'Contract jobs outside the usual',
+    'Direct contracts for IT contractors',
+    'Tech-Rekrutierung | Kelpline',
+    'Kelpline SAP-Recruiting',
+    'Recruiting in der IT-Branche',
+    'Recruitment in tech | Kelpline',
   ])('is an agency’s or a job board’s: %s', (title) => {
+    expect(isForOthers(titled(title))).toBe(true);
+  });
+
+  it.each([
+    ...'talent talents candidates'.split(' ').map((who) => `Kelpline connects young ${who}`),
+    ...'top leading'.split(' ').map((who) => `Connect with the ${who} employers`),
+    ...'it qualified skilled tech technical top'
+      .split(' ')
+      .flatMap((who) => [`Connecting ${who} professionals`, `Connecting ${who} specialists`]),
+    ...'developers engineers consultants talent freelancers professionals profiles'
+      .split(' ')
+      .map((who) => `Vetted ${who}`),
+    ...'jobs missions opdrachten'.split(' ').map((what) => `Freelance ${what}`),
+    ...'jobs missions projekte opdrachten'.split(' ').map((what) => `${what} freelance`),
+    ...'ai it tech'.split(' ').map((what) => `Recruiting in ${what}`),
+    'Tech freelancers',
+  ])('is one’s by any word for who or what: %s', (title) => {
     expect(isForOthers(titled(title))).toBe(true);
   });
 
@@ -65,6 +124,51 @@ describe('a front page', () => {
     'We work with employer branding and recruiting online',
     'This page is made with hiring software, not a job board',
     'Join our talent community',
+    'Recruitment in Italy | Northwind Freight',
+    'Connect with us, and see where it takes you',
+    'Connect to us as candidates',
+    'Connect to our talent',
+    ...'acquisition communities community network team'
+      .split(' ')
+      .map((what) => `Connect with the Northwind talent ${what}`),
+    'Northwind Space Agency Recruitment',
+    'Public sector recruitment at Northwind',
+    'We are recruiting the people that build ferries',
+    'We’re recruiting the people that build ferries',
+    'Recruiting the people we need',
+    'Every ferry is vetted by our engineers',
+    'Een van de toonaangevende werkgevers van Haarlem',
+    'Proceso de selección de personal | Northwind',
+    'Los procesos de selección de personal',
+    'Proceso de reclutamiento y selección de personal',
+    'Notre processus de recrutement tech',
+    'Il processo di ricerca e selezione',
+    'I nostri processi di ricerca e selezione',
+    'Ons werving en selectieproces',
+    'Vår rekryterings- och urvalsprocess',
+    'Processos de recrutamento e seleção | Northwind',
+    'Lowongan kerja tersedia di Northwind',
+    'Permanent and contract jobs at Northwind',
+    'Insurance for IT contractors',
+    'We hire staff and IT freelancers',
+    'Connect with us as candidates',
+    'Connect with our talent team',
+    'Connecting talented people',
+    'Software that connects healthcare professionals',
+    'We connect patients with specialists',
+    'We connect employers and unions',
+    'Wij koppelen systemen',
+    'Vetted talented sailors',
+    'Kelpline IT-Recruiting software',
+    'Kelpline IT-Recruiting-Software',
+    'Die IT-Recruiting-Plattform',
+    'Unser Tech-Recruiting-Prozess',
+    'We build tools for freelancers',
+    'Meet our recruiters',
+    'Our job portal',
+    ...'process software platform team event campaign tool system website marketing'
+      .split(' ')
+      .map((what) => `Our tech recruitment ${what}`),
   ])('is an employer’s: %s', (title) => {
     expect(isForOthers(titled(title))).toBe(false);
   });
@@ -99,12 +203,71 @@ describe('a front page', () => {
     '<a href="https://cls1.bullhornstaffing.com/">Sign in</a>',
     '<style>:root { --set_bullhorn_api_global--: 1 }</style>',
     '<link href="/wp-content/plugins/leap-bullhorn-jobs/public/1.css">',
+    '<script src="https://cdn.sourceflow.co.uk/1.js"></script>',
+    '<img src="https://cdn.smartjobboard.com/1.png">',
+    '<link href="/wp-content/themes/workscout/style.css">',
   ])('is an agency’s where it’s built with what only they use: %s', (mark) => {
     expect(isForOthers(titled('Home', mark))).toBe(true);
   });
 
   it('isn’t one for an icon with the name of what they use', () => {
     expect(isForOthers(titled('Home', '<i class="fa fa-bullhorn"></i>'))).toBe(false);
+  });
+});
+
+describe('a company’s name', () => {
+  it.each([
+    'Kelpline Recruitment',
+    'kelpline it recruiting (haarlem) b.v.',
+    'Kelpline Recruiters',
+    'Ann Kelp, recruiter',
+    'Kelpline Staffing Group',
+    'Kelpline Resourcing Ltd',
+    'KELPLINE PERSONALBERATUNG GMBH',
+    'Kelpline Recrutement',
+    'Kelpline HR Consulting',
+    'Freelance-Kelpline.fr',
+    'The Kelpline Job Board',
+    'Client of Kelpline',
+    'For a client of Kelpline',
+    'Randstad Kelpwick',
+    'Robert Walters',
+    'Manpower Kelpwick',
+    'ManpowerGroup',
+    'Hays',
+    'Hays AG',
+    'Hays plc',
+    'hays professional solutions',
+    'Confidential',
+    ' confidential client ',
+    'Company Confidential',
+    'Empresa Confidencial',
+    'Confidentiel',
+  ])('is an agency’s, or says nothing of whose: %s', (name) => {
+    expect(isAgencyName(name)).toBe(true);
+  });
+
+  it.each([
+    'Northwind Freight',
+    'Northwind Freight Recruiting Team',
+    'Northwind Recruitment Department',
+    'Northwind Recruiting-Team',
+    'Northwind Client Office',
+    'Ministry of Manpower',
+    'Kelp Skills and Manpower',
+    'Kelp & Manpower',
+    'Northwind Early Careers Resourcing',
+    'Recruitly Software',
+    'Hays Ferries',
+    'Kelp & Hays',
+    'Confidential Computing Kelp',
+    'Kelpline Client Services',
+    'Northwind Careers',
+    'Northwind Human Resources',
+    'Manpowered Ferries',
+    '',
+  ])('is an employer’s: “%s”', (name) => {
+    expect(isAgencyName(name)).toBe(false);
   });
 });
 

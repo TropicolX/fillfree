@@ -9,6 +9,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { postingAt } from '../../src/boards/posting';
+import { isAgencyName } from './agency';
 import { writeWhole } from './known';
 import { PARTS, sitesIn, type Seen } from './web-data';
 
@@ -44,15 +45,25 @@ const FEW = 3;
 /** The share of a site's jobs that are under one name where it has more: the site is still its own. */
 const MOST = 0.8;
 
+/** Where a page says who's hiring by an address alone: "recruiting.kelpline.example" is no name. */
+const ADDRESS = /^<?https?:/;
+
+/** How many jobs are under some companies' names. */
+const inAll = (companies: Iterable<readonly [company: string, many: number]>): number =>
+  [...companies].reduce((sum, [, many]) => sum + many, 0);
+
 /**
- * Whether a site's jobs are one employer's, and not a job board's, as far as names can tell. One that
- * names no company is let through: of the 25 biggest such, about half are an employer's, that takes
- * it as plain. A job is only kept where its page says who's hiring, so a board like that gives none.
+ * Whether a site's jobs are one employer's, and not a job board's or an agency's, as far as names can
+ * tell. One that names no company is let through: of the 25 biggest such, about half are an
+ * employer's, that takes it as plain. A job is only kept where its page says who's hiring, so a board
+ * like that gives none.
  */
 function isOneEmployers({ jobs, companies }: Seen): boolean {
-  const names = [...Map.groupBy(companies, ([company]) => goesBy(company)).values()].map((theirs) =>
-    theirs.reduce((sum, [, many]) => sum + many, 0),
+  const agencies = inAll(
+    [...companies].filter(([name]) => !ADDRESS.test(name) && isAgencyName(name)),
   );
+  if (agencies > 0 && agencies >= inAll(companies) / 2) return false;
+  const names = [...Map.groupBy(companies, ([company]) => goesBy(company)).values()].map(inAll);
   return names.length <= FEW || Math.max(...names) > jobs * MOST;
 }
 
