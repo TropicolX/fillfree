@@ -95,7 +95,7 @@ export class JobsHere implements AskedJobs {
     this.list = this.listed();
   }
 
-  /** The jobs as a list, with their fits once every one is worked out. */
+  /** The jobs as a list, with their fits once every one is worked out: till then, what's known. */
   private listed() {
     const { look, scores } = this.at;
     this.inList = this.jobs;
@@ -104,14 +104,27 @@ export class JobsHere implements AskedJobs {
     return listOf({
       ...{ kept: this.jobs, same: new Set(), unlisted: this.unlisted, look },
       ...(scores &&
-        this.isWorkedOut && {
-          fits: {
-            kept: new Map(this.jobs.map(({ id }) => [id, scores.readOf(id) ?? {}])),
-            table: NO_TABLE,
-            lacks: () => undefined,
-          },
-        }),
+        (this.isWorkedOut
+          ? {
+              fits: {
+                kept: new Map(this.jobs.map(({ id }) => [id, scores.readOf(id) ?? {}])),
+                table: NO_TABLE,
+                lacks: () => undefined,
+              },
+            }
+          : // Or a search by language would bring back what it left out of the ones before.
+            { languages: this.languagesBy(scores) })),
     });
+  }
+
+  /** The languages each one's posting asks for, by id, of those worked out by now. */
+  private languagesBy(scores: FitScores): Map<string, readonly string[]> {
+    return new Map(
+      this.jobs.flatMap(({ id }) => {
+        const languages = scores.readOf(id)?.languages;
+        return languages === undefined ? [] : [[id, languages] as const];
+      }),
+    );
   }
 
   private tell() {

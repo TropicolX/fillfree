@@ -31,7 +31,12 @@ function fitting(hold: readonly string[] = []) {
   const held: (() => void)[] = [];
   const postingOf = (id: string): KeptPosting => ({
     ...{ jobId: id, from: `remote-ok|${id}`, stamp: '0'.repeat(64) },
-    parts: [{ headings: ['What you bring'], lines: [`Sails ${id}`] }],
+    parts: [
+      {
+        headings: ['What you bring'],
+        lines: [`Sails ${id}`, ...(/^j[28]$/.test(id) ? ['Fluent Danish is required.'] : [])],
+      },
+    ],
   });
   const scores = new FitScores(
     (asks) => {
@@ -188,6 +193,26 @@ describe('the jobs read into the page', () => {
     come();
     await working;
     expect(await idsOf(here, { order: 'fit' })).toEqual(['j9', 'j7', 'j5']);
+  });
+
+  it('go on with the languages that are known, until each of these has its fit', async () => {
+    const { scores, come } = fitting(['j9']);
+    const before = new JobsHere(every(jobs(2, 5)), { ...READ, scores });
+    const english = { search: { languages: ['English'] } };
+    // None is known on a first look, so none's left out until they all are.
+    expect(await idsOf(before, english)).toEqual(['j2', 'j5']);
+    await before.workOut(WANTED);
+    expect(await idsOf(before, english)).toEqual(['j5']);
+
+    const newest = job(9, { createdAt: 1_000 });
+    const here = new JobsHere(every([newest, ...jobs(2, 5)]), { ...READ, scores }, before);
+    const working = here.workOut(WANTED);
+    expect(await idsOf(here, english)).toEqual(['j9', 'j5']);
+    expect((await here.all()).languages).toEqual([{ count: 2 }, { asked: ['Danish'], count: 1 }]);
+
+    come();
+    await working;
+    expect(await idsOf(here, english)).toEqual(['j9', 'j5']);
   });
 
   it('work out the fit of one that has changed since the fits were worked out', async () => {

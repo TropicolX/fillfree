@@ -64,6 +64,8 @@ export interface ListOf {
   look: LastLook;
   /** None until they're all worked out, nor without a profile to measure against. */
   fits?: ListFits | undefined;
+  /** The languages that kept ones' postings ask for, by id, as far as they're known without `fits`. */
+  languages?: ReadonlyMap<string, readonly string[]> | undefined;
 }
 
 /** A job as a row has it: its languages where only its own posting says them. */
@@ -163,7 +165,7 @@ export function listsOver(table: BoardTable): (of: ListOf) => JobList {
 function jobList(
   table: BoardTable,
   { find, kindsAmong }: TableSearch,
-  { kept, same, unlisted = [], look, fits }: ListOf,
+  { kept, same, unlisted = [], look, fits, languages: known }: ListOf,
 ): JobList {
   const mine = kept.toSorted((one, other) => other.createdAt - one.createdAt);
   const first = mine.length;
@@ -172,7 +174,7 @@ function jobList(
   const read = (column: Uint32Array, at: number) => column[at - first] ?? 0;
   const employerOf = (at: number) => employers[read(jobs.employer, at)];
   const languagesOf: LanguagesOf = ({ id, said }) =>
-    said?.languages ?? fits?.kept.get(id)?.languages;
+    said?.languages ?? fits?.kept.get(id)?.languages ?? known?.get(id);
 
   /** 1 for each job a search finds, by its place. */
   const foundBy = (search: JobSearch, now: number): Uint8Array => {
