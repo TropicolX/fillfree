@@ -223,6 +223,22 @@ describe('the list over the board’s table', () => {
     expect(languages).toHaveLength(3);
   });
 
+  it('counts the languages of the jobs like one they keep by what the board says of those', () => {
+    // The first in the table that says none stands for all that say none, and its own posting does.
+    const first = Array.from({ length: TABLE.length }, (_, at) => at).find(
+      (at) => onBoard(at).said.languages === undefined,
+    );
+    const mine = same(first ?? -1, 'board');
+    const { kept: its, same: places } = keptBeside(TABLE, [mine], true);
+    const fits = { ...FITS, kept: new Map([[mine.id, { languages: ['Finnish'] }]]) };
+    const { languages } = listsOver(TABLE)({ kept: its, same: places, look: LOOK, fits }).all();
+    const silent = Array.from({ length: TABLE.length }, (_, at) => onBoard(at).said.languages);
+    expect(languages).toContainEqual({ asked: ['Finnish'], count: 1 });
+    expect(languages).toContainEqual({
+      count: silent.filter((asked) => asked === undefined).length - 1,
+    });
+  });
+
   it('finds a job by its address: its id, or one of the listings it’s kept as', () => {
     for (const job of ALL) expect(list.jobAt(job.id)).toEqual(rowOf(job));
     // One kept from the feed that the board has is at its address there too.

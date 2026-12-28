@@ -234,14 +234,21 @@ function jobList(
       ...kindsAmong(thing, listed.subarray(first)),
     ];
     const standsFor = (at: number) => kinds[at]?.count ?? 0;
-    return { kinds, jobs: kinds.map(({ job }) => job), standsFor };
+    return { jobs: kinds.map(({ job }) => job), standsFor };
   };
   const all = once((): AllOf => {
     const [found, paid, moves] = [ofEachKind('foundOn'), ofEachKind('pay'), ofEachKind('moving')];
     const moving = movingAmong(moves.jobs, moves.standsFor);
-    const byLanguages = Map.groupBy(ofEachKind('languages').kinds, ({ job }) =>
-      languagesOf(job)?.join(),
-    );
+    // By what the board says for those in the table: one they keep can stand for its kind there, and
+    // what its own posting asks for is no other job's.
+    const asking = [
+      ...mine.map((job) => ({ asked: languagesOf(job), count: 1 })),
+      ...kindsAmong('languages', listed.subarray(first)).map(({ job, count: its }) => ({
+        asked: job.said?.languages,
+        count: its,
+      })),
+    ];
+    const byLanguages = Map.groupBy(asking, ({ asked }) => asked?.join());
     return {
       count,
       ...(fitted && {
@@ -257,7 +264,7 @@ function jobList(
       currencies: currenciesAmong(paid.jobs, paid.standsFor),
       ...(moving && { moving }),
       languages: [...byLanguages.values()].map((some) => {
-        const asked = some[0] && languagesOf(some[0].job);
+        const asked = some[0]?.asked;
         return {
           ...(asked && { asked }),
           count: some.reduce((sum, { count: its }) => sum + its, 0),
