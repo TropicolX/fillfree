@@ -98,13 +98,16 @@ function placesApart(place: unknown): unknown[] {
   return addresses.map((address) => ({ ...place, address: addressFrom(address) }));
 }
 
-/** The postings a page's marks name, as a script would have them. */
+/** The things a page's marks name, with what each is mainly about, as a script would have them. */
 function markedOn(page: string): string[] {
-  const postings = thingsOn(page).map((thing) => ({
-    ...thing,
-    jobLocation: listOf(thing['jobLocation']).flatMap(placesApart),
-  }));
-  return [JSON.stringify(postings)];
+  const things = thingsOn(page)
+    .flatMap((thing) => [thing, ...listOf(thing['mainEntity']).filter(isThing)])
+    .map((thing) => ({
+      ...thing,
+      mainEntity: undefined,
+      jobLocation: listOf(thing['jobLocation']).flatMap(placesApart),
+    }));
+  return [JSON.stringify(things)];
 }
 
 /** The job a page's data says it has; none where it says none. */

@@ -293,6 +293,15 @@ describe('the job marked on a page’s own tags', () => {
     },
   );
 
+  it('is read the same where it’s what a page says it’s mainly about', () => {
+    const addresses = `${inLine('Haarlem, NL, 2011 AB')}${inLine('Kelpwick, GB')}`;
+    const page = marked(addresses);
+    const main = page.replace('class="shell"', 'itemprop="mainEntity"');
+    const whole = `<html itemscope itemtype="http://schema.org/WebPage">${main}</html>`;
+    expect(jobOnPage(whole)).toEqual(jobOnPage(page));
+    expect(jobOnPage(whole)?.listed.countries).toEqual(['NL', 'GB']);
+  });
+
   it('is where its place is called, where that has no address', () => {
     expect(placesOf(meta('name', 'Haarlem'))).toEqual([['Haarlem'], undefined]);
     const only = `${meta('name', 'Haarlem')}${address(meta('postalCode', '2011 AB'))}`;
