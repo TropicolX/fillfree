@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { logger } from '../lib/logger';
 import type { AppDb } from '../storage/db';
+import { bring } from './bring';
 import { askHosted, unzipped } from './hosted';
 import { FORM, keptAgain, KeptTable, keptTable, readKept } from './kept-table';
 import {
@@ -26,8 +27,15 @@ import { addEarned, packOf } from './word-index';
  * never asked for again.
  */
 
-/** How many files are asked for at once. */
-const AT_ONCE = 6;
+/**
+ * How many files are asked for at once: few tables, as they're big, so each comes in time on a slow
+ * line, and many packs, as they're small and nearly all the wait is for each to start coming.
+ */
+const AT_ONCE = { tables: 12, packs: 100 };
+/** How long whoever is showing the jobs goes, in milliseconds, before the ones here since are said. */
+const SAID_EVERY = 3000;
+
+const NO_WORDS: ReadonlySet<string> = new Set();
 
 /** What's here, as the index says it of what's hosted. */
 const ShelvesHere = z.object({
@@ -168,20 +176,6 @@ async function keepAgain(db: AppDb, shelves: readonly Shelf[]): Promise<boolean>
   return all;
 }
 
-/**
- * Does something for each of some names, a few at a time. Where one of them fails the rest are still
- * done, but by fewer each time, so a host that's down is asked for no more than those few.
- */
-async function forEachOf(names: readonly string[], job: (name: string) => Promise<void>) {
-  const left = [...names];
-  const work = async () => {
-    for (let name = left.shift(); name !== undefined; name = left.shift()) await job(name);
-  };
-  const ended = await Promise.allSettled(Array.from({ length: AT_ONCE }, work));
-  const failed = ended.find((one) => one.status === 'rejected');
-  if (failed !== undefined) throw failed.reason;
-}
-
 const ask = (send: typeof fetch, name: string, cache: RequestCache) =>
   askHosted(send, `${SHELF_FILES}/${name}`, cache);
 
@@ -190,11 +184,14 @@ export const hostedIndex = async (send: typeof fetch = fetch): Promise<ShelfInde
   ShelfIndex.parse(await (await ask(send, SHELF_INDEX, 'no-cache')).json());
 
 /**
- * Brings the shelves kept up to what's `hosted`: asks for the files that aren't here, a shelf at a
- * time, and lets go of the ones that aren't needed any more. A shelf is there to read once all of its
- * files are, so one that's cut off goes on from the files that came. One whose files can't be had
- * stays as it was, and is asked for again the next time. Gives whether every shelf's could be had.
- * Where they're no longer wanted, it stops there, and says and lets go of nothing.
+ * Brings the shelves kept up to what's `hosted`: asks for the files that aren't here, and lets go of
+ * the ones that aren't needed any more. Those with the jobs in their countries come first, with the
+ * packs that say how well each fits, then every other shelf's tables, then their packs, which are
+ * most of the files. A shelf is there to read once its tables are, so all the jobs can be looked
+ * among while the fits of some are still to come; one that was here before stays as it was until all
+ * of its files have come. One that's cut off goes on from the files that came, and one whose files
+ * can't be had is asked for again the next time. Gives whether every file could be had. Where they're
+ * no longer wanted, it stops there, and says and lets go of nothing.
  */
 export async function refreshShelves(
   db: AppDb,
@@ -219,51 +216,97 @@ export async function refreshShelves(
   let at = before?.at ?? 0;
   let isOfOne = before === undefined || before.isOfOne === true;
   let last = JSON.stringify(before);
-  /** Whether files have come since it was last said. */
+  let saidAt = Date.now();
+  /** Whether files have come since it was last said, for shelves that are said as they were. */
   let hasMore = false;
-  /** Says what's here now, where that's something new to whoever is showing it: whether it was. */
+  /** Says what's here now, where that's something new to whoever is showing it. */
   const say = async () => {
     const coming = order.filter((shelf) => shelves[shelf] === undefined);
-    const now: ShelvesHere = { name: SHELF_INDEX, at, shelves, coming, isOfOne, form };
-    if (!hasMore && JSON.stringify(now) === last) return false;
+    // As they are now: more can come while this is being kept.
+    const now: ShelvesHere = {
+      ...{ name: SHELF_INDEX, at, shelves: { ...shelves }, coming, isOfOne, form },
+    };
+    if (!hasMore && JSON.stringify(now) === last) return;
     hasMore = false;
     last = JSON.stringify(now);
+    saidAt = Date.now();
     await db.shelves.put(now);
-    return true;
   };
   await say();
 
-  // Whoever is showing them reads them all again each time, so not after every shelf: after the
-  // first that comes, after the last with jobs in their countries, and once they've all been asked for.
-  let hasSaid = false;
-
-  const off = new AbortController();
-  let all = true;
-  for (const [shelf, its] of order.map((name) => [name, hosted.shelves[name]] as const)) {
-    if (its === undefined) continue;
-    const missing = filesOf(its, words).filter((name) => !here.has(name));
-    try {
-      await forEachOf(missing, async (name) => {
-        if (!(await isOn())) off.abort();
-        if (off.signal.aborted) return;
-        // Kept here, so the browser needn't keep another.
-        const bytes = new Uint8Array(await (await ask(send, name, 'no-store')).arrayBuffer());
-        await db.shelves.put(await rowOf(name, bytes, its));
-      });
-      if (off.signal.aborted) return false;
-      if (!isSame(its, shelves[shelf])) {
-        shelves[shelf] = its;
-        isOfOne = Object.entries(shelves).every(([name, one]) => isSame(one, hosted.shelves[name]));
-      }
-      if (missing.length > 0) hasMore = true;
-    } catch (error) {
-      logger.warn('Job board: a shelf’s files couldn’t be had', shelf, error);
-      all = false;
+  /** What a shelf needs here to be read as it's hosted: every file, where another is read till then. */
+  const neededFor = (shelf: string, its: Shelf) =>
+    filesOf(its, shelves[shelf] === undefined ? NO_WORDS : words);
+  /** Has those of these shelves that can be read now be as they're hosted: whether any is new so. */
+  const settle = (names: readonly string[]) => {
+    let isNew = false;
+    for (const shelf of names) {
+      const its = hosted.shelves[shelf];
+      if (its === undefined || isSame(its, shelves[shelf])) continue;
+      if (!neededFor(shelf, its).every((name) => here.has(name))) continue;
+      shelves[shelf] = its;
+      isNew = true;
     }
-    const isDue = !hasSaid || shelf === first.at(-1);
-    if (isDue && shelf !== order.at(-1)) hasSaid = (await say()) || hasSaid;
+    if (isNew) {
+      isOfOne = Object.entries(shelves).every(([name, one]) => isSame(one, hosted.shelves[name]));
+    }
+    return isNew;
+  };
+
+  let hasStopped = false;
+  /** Whether they've stopped wanting them. */
+  const isOff = () => hasStopped;
+  /** Why each file that couldn't be had couldn't. */
+  const failed = new Map<string, unknown>();
+  /** The files of some shelves that aren't here, each with its shelf: the packs of tables that are. */
+  const missing = (group: readonly string[], what: 'tables' | 'packs') =>
+    new Map(
+      group.flatMap((shelf) => {
+        const its = hosted.shelves[shelf];
+        if (its === undefined) return [];
+        const parts = its.parts.filter(({ name }) => here.has(tableFile(name)));
+        const names =
+          what === 'tables' ? filesOf(its, NO_WORDS) : parts.flatMap((one) => packsOf(one, words));
+        return names.filter((name) => !here.has(name)).map((name) => [name, its] as const);
+      }),
+    );
+  /** Brings those: whether some of the shelves can be read as they're hosted for it. */
+  const bringThe = async (group: readonly string[], what: 'tables' | 'packs') => {
+    const wanted = missing(group, what);
+    const lost = await bring([...wanted.keys()], AT_ONCE[what], async (name) => {
+      if (!isOff() && !(await isOn())) hasStopped = true;
+      const its = wanted.get(name);
+      if (isOff() || its === undefined) return;
+      // Kept here, so the browser needn't keep another.
+      const bytes = new Uint8Array(await (await ask(send, name, 'no-store')).arrayBuffer());
+      await db.shelves.put(await rowOf(name, bytes, its));
+      here.add(name);
+      hasMore = true;
+      if (Date.now() - saidAt >= SAID_EVERY && settle(group)) await say();
+    });
+    for (const [name, why] of lost) failed.set(name, why);
+    return settle(group);
+  };
+
+  // Whoever is showing them reads them all again each time they're said, so it's not after each file.
+  const groups = [first.slice(0, 1), first.slice(1), rest].filter(({ length }) => length > 0);
+  for (const group of groups) {
+    const isNew = await bringThe(group, 'tables');
+    if (isOff()) return false;
+    if (isNew && missing(group, 'packs').size > 0) await say();
+    await bringThe(group, 'packs');
+    if (isOff()) return false;
+    if (group !== groups.at(-1)) await say();
   }
 
+  let all = true;
+  for (const shelf of order) {
+    const its = hosted.shelves[shelf];
+    const lost = its && filesOf(its, words).find((name) => !here.has(name));
+    if (lost === undefined) continue;
+    logger.warn('Job board: a shelf’s files couldn’t be had', shelf, failed.get(lost));
+    all = false;
+  }
   if (all) {
     at = hosted.at;
     isOfOne = true;

@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { gzipSync } from 'node:zlib';
 import { Dexie } from 'dexie';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { type LogLevel, setLogSink } from '../lib/logger';
 import { AppDb } from '../storage/db';
 import type { BoardJob } from './job';
@@ -229,7 +229,7 @@ describe('the job board’s shelves, kept in the browser', () => {
     const files = new Map(site.files);
     for (const [lost, there] of [
       [['SE'], [0, 1, 1, 2, 2]],
-      [['others'], [0, 0, 1, 2, 2]],
+      [['others'], [0, 0, 0, 2, 2]],
       [
         ['several', 'SE'],
         [0, 1, 1, 1, 1],
@@ -288,12 +288,17 @@ describe('the job board’s shelves, kept in the browser', () => {
     expect(said()).toBe(3);
     await refresh(site, THEIRS);
     expect(said()).toBe(3);
+    // A shelf that's here is said to be another once, when all of its files have come.
+    SE.parts.push(site.part('SE-b', ['2'], 64));
+    site.index({ SE });
+    await refresh(site, THEIRS);
+    expect(said()).toBe(4);
     // One that's coming, one that's here, and nothing more of the one that couldn't be had.
     const GB = { jobs: 1, parts: [{ name: 'GB-a', day: '2027-03-01', jobs: 1, packs: 1 }] };
     const US = { jobs: 9, parts: [site.part('US-a', ['7'])] };
     site.index({ SE, GB, US });
     await refresh(site);
-    expect(said()).toBe(5);
+    expect(said()).toBe(6);
   });
 
   it('say whether they’re all as one index has them, where no job is on two', async () => {
@@ -422,15 +427,19 @@ describe('the job board’s shelves, kept in the browser', () => {
     const site = hosting();
     site.index({ SE: { jobs: 2, parts: [site.part('SE-a', ['1', '2'], 40)] } });
     const words = new Set(Array.from({ length: 200 }, (_, at) => String(at)));
-    const cutOff: typeof fetch = (...asked) => {
-      site.down(site.asked.length > 20);
-      return site.send(...asked);
+    let sent = 0;
+    const cutOff: typeof fetch = async (...asked) => {
+      sent += 1;
+      return sent > 20 ? new Response(null, { status: 503 }) : site.send(...asked);
     };
     expect(await refreshFrom(cutOff, { countries: [], words })).toBe(false);
-    expect(await shelvesHere(db)).toMatchObject({ at: 0, shelves: {}, coming: ['SE'] });
+    // Its jobs are here to look among, though how well some fit isn't known.
+    expect(await shelvesHere(db)).toMatchObject({ at: 0, coming: [] });
+    expect((await shelvesHere(db))?.shelves).toHaveProperty('SE');
     const came = (await names()).filter((name) => name !== 'index.json');
     expect(came.length).toBeGreaterThan(15);
     // Nor are they let go of by another that's cut off.
+    site.down(true);
     expect(await refresh(site, words)).toBe(false);
     expect(await names()).toEqual(expect.arrayContaining(came));
     site.down(false);
@@ -544,19 +553,139 @@ describe('the job board’s shelves, kept in the browser', () => {
     expect(await shelvesHere(db)).toMatchObject({ at: 0, shelves: {}, coming: ['SE'] });
   });
 
-  it('are asked for a few at a time', async () => {
+  it('are asked for so many at a time: a few tables, or a hundred packs', async () => {
     const site = hosting();
-    site.index({ SE: { jobs: 2, parts: [site.part('SE-a', ['1', '2'], 40)] } });
-    const words = new Set(Array.from({ length: 200 }, (_, at) => String(at)));
+    const words = new Set(Array.from({ length: 2000 }, (_, at) => String(at)));
+    const parts = Array.from({ length: 30 }, (_, at) => site.part(`SE-${String(at)}`, ['1']));
+    site.index({ SE: { jobs: 30, parts } });
+    await refresh(site);
+    expect(site.asked).toHaveLength(30);
+    expect(site.most()).toBe(12);
+    site.index({ SE: { jobs: 2, parts: [site.part('SE-a', ['1', '2'], 256)] } });
     await refresh(site, words);
-    expect(site.asked.length).toBeGreaterThan(35);
-    expect(site.most()).toBe(6);
-    // One that's down isn't asked for all of them.
-    site.index({ SE: { jobs: 2, parts: [site.part('SE-b', ['1', '2'], 40)] } });
+    expect(site.asked.length).toBeGreaterThan(250);
+    expect(site.most()).toBe(100);
+    // One that's down isn't asked for all of them, nor for the packs of a table that didn't come.
+    site.index({ SE: { jobs: 2, parts: [site.part('SE-b', ['1', '2'], 256)] } });
     site.asked.length = 0;
     site.down(true);
     expect(await refresh(site, words)).toBe(false);
-    expect(site.asked.length).toBeLessThanOrEqual(6);
+    expect(site.asked).toEqual([tableFile('SE-b')]);
+  });
+
+  it('have every job here before the packs of the ones outside their countries', async () => {
+    const said = countSaid();
+    const site = hosting();
+    const its = (shelf: string, jobs: number) => ({ jobs, parts: [site.part(shelf, [shelf])] });
+    const shelves = { SE: its('SE', 5), several: its('several', 50), US: its('US', 90) };
+    site.index({ ...shelves, GB: its('GB', 70) });
+    /** What's here as each file is asked for. */
+    const seen = new Map<string, string[]>();
+    const send: typeof fetch = async (...asked) => {
+      const there = Object.keys((await shelvesHere(db))?.shelves ?? {});
+      const answer = site.send(...asked);
+      seen.set(site.asked.at(-1) ?? '', there);
+      return answer;
+    };
+    expect(await refreshFrom(send, { countries: ['SE'], words: THEIRS })).toBe(true);
+    const [tables, packs] = [tableFile, (name: string) => packFile(name, 0)];
+    expect(site.asked).toEqual([
+      ...[tables('several'), packs('several'), tables('SE'), packs('SE')],
+      ...[tables('US'), tables('GB'), packs('US'), packs('GB')],
+    ]);
+    expect(seen.get(packs('several'))).toEqual(['several']);
+    expect(seen.get(packs('SE'))).toEqual(['several', 'SE']);
+    expect(seen.get(packs('US'))).toEqual(['several', 'SE', 'US', 'GB']);
+    // That they're coming, then each lot of jobs, and each lot's fits.
+    expect(said()).toBe(7);
+  });
+
+  it('are there to look among where how well they fit can’t be had, and say it’s not all here', async () => {
+    const site = hosting();
+    const SE = { jobs: 1, parts: [site.part('SE-a', ['1'])] };
+    const US = { jobs: 1, parts: [site.part('US-a', ['7'])] };
+    site.index({ SE, US });
+    const pack = packFile('US-a', 0);
+    const lost = site.files.get(pack) ?? new Uint8Array();
+    site.files.delete(pack);
+    const why: string[] = [];
+    setLogSink((_level, _message, details) => why.push(JSON.stringify(details)));
+    expect(await refresh(site, THEIRS, ['SE'])).toBe(false);
+    expect(why).toHaveLength(1);
+    expect(why[0]).toMatch(/^\["US",.*US-a\/0\.bin answered 404/);
+    expect(await shelvesHere(db)).toMatchObject({ at: 0, shelves: { SE, US }, coming: [] });
+    expect([...(await packsHere(db, [...SE.parts, ...US.parts], THEIRS)).keys()]).toEqual(['SE-a']);
+    // It's all that's asked for the next time.
+    site.files.set(pack, lost);
+    site.asked.length = 0;
+    expect(await refresh(site, THEIRS, ['SE'])).toBe(true);
+    expect(site.asked).toEqual([pack]);
+    expect((await shelvesHere(db))?.at).toBe(1);
+  });
+
+  it('are said as they come where that takes long, not after each', async () => {
+    const site = hosting();
+    const its = (shelf: string, jobs: number) => ({ jobs, parts: [site.part(shelf, [shelf])] });
+    const names = ['US', 'GB', 'DE', 'FR', 'IN', 'CA'];
+    site.index(Object.fromEntries(names.map((name, at) => [name, its(name, 90 - at)])));
+    const start = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(start);
+    onTestFinished(() => {
+      clock.mockRestore();
+    });
+    /** How many were here each time it was said, and how many were to come. */
+    const said: [here: number, coming: number][] = [];
+    const put = vi.spyOn(db.shelves, 'put');
+    let came = 0;
+    const send: typeof fetch = async (...asked) => {
+      const answer = await site.send(...asked);
+      came += 1;
+      // Two seconds each.
+      clock.mockReturnValue(start + came * 2000);
+      return answer;
+    };
+    await refreshFrom(send, { countries: [], words: NONE });
+    for (const [row] of put.mock.calls) {
+      if ('shelves' in row) said.push([Object.keys(row.shelves).length, row.coming.length]);
+    }
+    expect(said[0]).toEqual([0, 6]);
+    expect(said.at(-1)).toEqual([6, 0]);
+    expect(said.length).toBeGreaterThan(2);
+    expect(said.length).toBeLessThan(6);
+    for (const [here, coming] of said) expect(here + coming).toBe(6);
+  });
+
+  it('stop where they’re turned off part of the way, and say nothing more', async () => {
+    const site = hosting();
+    const its = (shelf: string, jobs: number) => ({ jobs, parts: [site.part(shelf, [shelf])] });
+    site.index({ several: its('several', 9), US: its('US', 8), GB: its('GB', 7) });
+    const hosted = await hostedIndex(site.send);
+    const all = [
+      ...[tableFile('several'), packFile('several', 0), tableFile('US'), tableFile('GB')],
+      ...[packFile('US', 0), packFile('GB', 0)],
+    ];
+    for (const [until, there] of [
+      [0, []],
+      [1, ['several']],
+      [2, ['several']],
+      [3, ['several']],
+      [4, ['several', 'US', 'GB']],
+      [5, ['several', 'US', 'GB']],
+    ] as const) {
+      await db.shelves.clear();
+      site.asked.length = 0;
+      // Turned off once that many files have been asked for.
+      let looks = 0;
+      const wanted = {
+        ...{ countries: [], words: THEIRS },
+        isOn: () => Promise.resolve((looks += 1) <= until),
+      };
+      expect(await refreshShelves(db, hosted, wanted, site.send)).toBe(false);
+      expect(site.asked).toEqual(all.slice(0, until));
+      expect(Object.keys((await shelvesHere(db))?.shelves ?? {})).toEqual(there);
+      expect((await shelvesHere(db))?.at).toBe(0);
+    }
+    expect(logged).toEqual([]);
   });
 
   it('fail whole where there’s no index to be had', async () => {
