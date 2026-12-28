@@ -1683,6 +1683,9 @@ describe('the job board on the Jobs page', () => {
     const [first, low, other] = [2, 1, 4].map((id) => `Software Engineer ${String(id)}`);
     await expect.poll(titles).toEqual([first, low, other]);
     await expect.element(page.getByText('1 fits you well.')).toBeVisible();
+    await expect
+      .element(page.getByText(/^Of the 2 jobs .* scored so far, each out of 100 for/))
+      .toBeVisible();
     expect(row(2).getByText(/^Fit /).elements()).toEqual([]);
     await expect.element(page.getByRole('button', { name: /^Best fit first/ })).toBeVisible();
 
@@ -1690,6 +1693,7 @@ describe('the job board on the Jobs page', () => {
     come?.();
     await expect.poll(titles).toEqual([first, other, low]);
     await expect.element(page.getByText('2 fit you well.')).toBeVisible();
+    await expect.element(page.getByText(/^Of 3 jobs in .*, each scored out of 100/)).toBeVisible();
     await expect.element(row(1).getByText(fitFrom('Software Engineer 4'))).toBeInTheDocument();
   });
 

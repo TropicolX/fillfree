@@ -745,6 +745,7 @@ export function JobsPage({
         all={all}
         fit={shown.fit}
         tally={tally}
+        isScoring={shown.jobs.read.lacksFits}
         resumeVisit={resumeVisit}
         week={week}
         since={shown.came}
