@@ -87,7 +87,9 @@ export interface EveryJob {
   seenAt: BoardAt;
 }
 
-const newestFound = (kept: readonly Job[]) => kept.find((job) => !foundOnBoard(job))?.createdAt;
+/** When the newest the feed found was, of the kept jobs, the newest first. */
+export const newestFound = (kept: readonly Job[]): number | undefined =>
+  kept.find((job) => !foundOnBoard(job))?.createdAt;
 
 /** The feed's jobs alone, where the page has no job board, or it can't be read. */
 export const feedAlone = (kept: readonly Job[]): EveryJob => ({
@@ -114,6 +116,20 @@ export function boardFor(profile: Profile | undefined, workIn: readonly string[]
     software: roles.length === 0 || roles.some(isSoftware),
     theirs: workIn !== null && workIn.length > 0 ? workIn : home === undefined ? [] : [home],
   };
+}
+
+/** Who the board is for: nothing where that can't be read. */
+export async function whoFor(
+  profile: () => Promise<Profile | undefined>,
+  settings: Pick<SettingsRepository, 'get'>,
+): Promise<BoardFor | undefined> {
+  try {
+    const [theirs, workIn] = await Promise.all([profile(), settings.get('workIn')]);
+    return boardFor(theirs, workIn);
+  } catch (error) {
+    logger.warn('Jobs: who the job board is for couldn’t be read', error);
+    return undefined;
+  }
 }
 
 /** The board's jobs as they're read, for the page to ask of. */
@@ -263,15 +279,6 @@ export function jobBoard(
     );
     return { ...again, jobs: [...again.jobs, ...again.elsewhere] };
   };
-  const who = async () => {
-    try {
-      const [theirs, workIn] = await Promise.all([profile(), settings.get('workIn')]);
-      return boardFor(theirs, workIn);
-    } catch (error) {
-      logger.warn('Jobs: who the job board is for couldn’t be read', error);
-      return undefined;
-    }
-  };
   return {
     now: live<BoardNow | undefined>(async () => {
       const [places, index, startupJobs] = await Promise.all([
@@ -293,7 +300,7 @@ export function jobBoard(
         boardIndex(db),
         settings.get('boardSeenAt'),
         settings.get('startupJobsSeenAt'),
-        who(),
+        whoFor(profile, settings),
       ]);
       const places = chosen ?? [];
       const read = await joined(places, kept);

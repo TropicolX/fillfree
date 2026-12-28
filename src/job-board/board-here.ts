@@ -1,12 +1,13 @@
 import type { FitAgainst } from '../jobs/fit/against';
+import { type JobFit, tableFitter } from '../jobs/fit/fit';
 import { scorer } from '../jobs/fit/score';
-import { wordShares } from '../jobs/fit/shares';
+import { earnedInAll, wordShares } from '../jobs/fit/shares';
 import { listedKey } from '../jobs/job';
 import { companyKey, matchOf } from '../jobs/match';
 import { logger } from '../lib/logger';
 import type { AppDb } from '../storage/db';
 import { unzipped } from './hosted';
-import type { EmployerJobs, Region } from './job';
+import type { BoardJob, EmployerJobs, Region } from './job';
 import { type JobList, type ListOf, listsOver } from './job-list';
 import { filesOf, packsHere, shelvesHere } from './kept-shelves';
 import { sourceOf } from './listed';
@@ -19,7 +20,7 @@ import { type BoardTable, openTable, TableFile, tableOf } from './table';
 import { tableFits } from './table-fit';
 import { type Joined, joined, type Written } from './table-join';
 import { placesOf as placesIn } from './table-kept';
-import { addEarned } from './word-index';
+import { addEarned, sharesOfOne } from './word-index';
 
 /*
  * The job board as it's kept in the browser, read back as one table to list (DESIGN 7, "Every job
@@ -40,8 +41,9 @@ export interface BoardHere {
   coming: ReadonlySet<string> | undefined;
   /** Whether every shelf's jobs are here, to know that one that isn't is gone. */
   isWhole: boolean;
-  /** Which of `written` each job came from, by its place in the table. */
+  /** Which of `written` each job came from, by its place in the table, and its place in that. */
   from: Uint32Array;
+  within: Uint32Array;
   /** What the table was joined from, Startup Jobs' last. */
   written: readonly Source[];
   together: Joined['together'];
@@ -109,6 +111,7 @@ export async function boardHere(db: AppDb, before?: BoardHere): Promise<BoardHer
     ...{ of, at, table, lists: listsOver(table), coming, written, together },
     isWhole: coming?.size === 0 && !read.includes(undefined),
     from: together(written.map((each, which) => lengthOf(each).fill(which))),
+    within: together(written.map((each) => lengthOf(each).map((_, at) => at))),
     twins: twinsIn(table),
   };
 }
@@ -256,7 +259,10 @@ export async function fitsHere(
   );
   const read = written.map((source) => {
     const { part, held } = source;
-    const earned = held === undefined ? lengthOf(source) : earnedIn(held, words);
+    const earned =
+      held === undefined
+        ? lengthOf(source)
+        : Uint32Array.from(jobsOf(held), (job) => earnedInAll(sharesIn(job, words)));
     const its = part === undefined ? [] : packs.get(part.name);
     const isKnown = its?.every((pack) => addEarned(pack, words, earned)) ?? false;
     return { earned, known: lengthOf(source).fill(Number(isKnown)) };
@@ -269,18 +275,34 @@ export async function fitsHere(
   };
 }
 
-/** What some words earn in each of some employers' jobs, in the order a table of them has. */
-const earnedIn = (held: readonly EmployerJobs[], words: ReadonlySet<string>): Uint32Array =>
-  Uint32Array.from(
-    held.flatMap(({ jobs }) => jobs),
-    ({ asks }) => {
-      let earned = 0;
-      for (const [word, share] of asks === undefined ? [] : wordShares(asks)) {
-        if (words.has(word)) earned += share;
-      }
-      return earned;
-    },
-  );
+/**
+ * The fit of one of the jobs, by its place in the table, with what fits and what doesn't: what
+ * `fitsHere` has the score of, and none where that has none.
+ */
+export async function fitAt(
+  db: AppDb,
+  { table, written, from, within }: Pick<BoardHere, 'table' | 'written' | 'from' | 'within'>,
+  against: FitAgainst,
+  at: number,
+): Promise<JobFit | undefined> {
+  const fitting = tableFitter(against);
+  const asks = table.asksAt(at);
+  const source = written[from[at] ?? 0];
+  const place = within[at] ?? 0;
+  if (fitting === undefined || asks === undefined || source === undefined) return undefined;
+  const { words, fit } = fitting;
+  const { part, held = [] } = source;
+  if (part === undefined) return fit(asks, sharesIn(jobsOf(held)[place] ?? {}, words));
+  const packs = (await packsHere(db, [part], words)).get(part.name);
+  const shares = packs && sharesOfOne(packs, words, place);
+  return shares && fit(asks, shares);
+}
+
+const jobsOf = (held: readonly EmployerJobs[]) => held.flatMap(({ jobs }) => jobs);
+
+/** What each of some words that a job asks for earns of it. */
+const sharesIn = ({ asks }: Pick<BoardJob, 'asks'>, words: ReadonlySet<string>) =>
+  new Map([...wordShares(asks ?? { terms: [] })].filter(([word]) => words.has(word)));
 
 /**
  * How many of the jobs there now weren't on the board before, nor are among the ones `kept`, by
