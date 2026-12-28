@@ -113,6 +113,30 @@ test('its words and the record sit level, in the middle of the space under the h
   expect(Math.abs(record.y + record.height / 2 - (words.y + words.height / 2))).toBeLessThan(1);
 });
 
+test('in a narrow window the record stands whole under the words, on their left edge', async ({
+  page,
+  extensionId,
+}) => {
+  await atSet(page, extensionId);
+  const heading = page.getByRole('heading', { level: 1 });
+  const record = page.locator('[class*="record"]');
+  for (const [width, edge] of [
+    [700, 0],
+    // On a phone it runs nearer the window's edges than the words, the same on both sides.
+    [414, -40],
+  ] as const) {
+    await page.setViewportSize({ width, height: 896 });
+    await expect(async () => {
+      const words = await heading.boundingBox();
+      const card = await record.boundingBox();
+      if (words === null || card === null) throw new Error('Neither is on screen');
+      expect(card.x - words.x).toBeCloseTo(edge, 0);
+      expect(card.y).toBeGreaterThan(words.y + words.height);
+      expect(card.width).toBeGreaterThanOrEqual(Math.min(width - 2 * card.x, 520));
+    }).toPass();
+  }
+});
+
 test('with no name and no answers saved, it says only that they are set', async ({
   page,
   extensionId,
