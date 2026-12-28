@@ -1,7 +1,9 @@
 import { gunzipSync } from 'node:zlib';
 import { postingAt } from '../../src/boards/posting';
 import { Employer } from '../../src/feed/employer-board';
+import { BOARDS_OWN } from '../../src/permissions/hosts';
 import { keyOf, type OnBoard } from './collect';
+import { SYSTEMS } from './systems';
 
 /*
  * The employers with a board, found in Common Crawl's index of the public web: no board lists its
@@ -19,7 +21,7 @@ const indexOf = (crawl: string) =>
  * The boards' hosts, as the index has them: from the end, and in order. On Personio, Recruitee and
  * Teamtailor each employer has a host of its own, so their lines are how all of theirs start.
  */
-export const HOSTS: readonly string[] = [
+const BOARDS_AT: readonly string[] = [
   'co,lever,eu,jobs)/',
   'co,lever,jobs)/',
   'com,ashbyhq,jobs)/',
@@ -33,6 +35,10 @@ export const HOSTS: readonly string[] = [
   'io,greenhouse,eu,job-boards)/',
   'io,greenhouse,job-boards)/',
 ];
+/** And those of the systems where each employer has a host of its own (`systems.ts`). */
+const SYSTEMS_AT = SYSTEMS.map(({ domain }) => `${domain.split('.').reverse().join(',')},`);
+/** All of them, in the index's order. */
+export const HOSTS: readonly string[] = [...BOARDS_AT, ...SYSTEMS_AT].sort();
 /** After every address of a host. */
 const END = '\x7f';
 
@@ -104,13 +110,30 @@ function employerOf(address: string): OnBoard | undefined {
   return { board, name, ...(eu === true && { eu }) };
 }
 
-/** The employers a crawl saw pages of on some of the boards' hosts, each once. */
+/** The host an employer has on a system, where an address is on one: "northwind.bamboohr.com". */
+function siteOf(address: string): string | undefined {
+  // An address in the index can be any words, and one mustn't stop the rest from being read.
+  if (!URL.canParse(address)) return undefined;
+  const { hostname } = new URL(address);
+  const [name = '', ...domain] = hostname.split('.');
+  const isTheirs = SYSTEMS.some((system) => system.domain === domain.join('.'));
+  return isTheirs && !BOARDS_OWN.has(name) ? hostname : undefined;
+}
+
+/** The employers a crawl saw pages of: those on a board, and the hosts of those on a system. */
+export interface Seen {
+  employers: OnBoard[];
+  sites: string[];
+}
+
+/** The employers a crawl saw pages of on some of the boards' and the systems' hosts, each once. */
 export async function employersIn(
   crawl: string,
   send: typeof fetch = fetch,
   hosts: readonly string[] = HOSTS,
-): Promise<OnBoard[]> {
+): Promise<Seen> {
   const found = new Map<string, OnBoard>();
+  const sites = new Set<string>();
   for (const { file, from, length } of await blocksOf(crawl, hosts, send)) {
     const range = `bytes=${String(from)}-${String(from + length - 1)}`;
     const block = await got(`${indexOf(crawl)}/${file}`, send, range);
@@ -121,12 +144,15 @@ export async function employersIn(
       // Its key and its time come first, and a key can have a "{" of its own.
       const { url, status } = JSON.parse(line.replace(/^\S+ \S+ /, '')) as Record<string, string>;
       // A page that wasn't there names nobody.
-      const employer = /^[23]/.test(status ?? '') ? employerOf(url ?? '') : undefined;
+      if (url === undefined || !/^[23]/.test(status ?? '')) continue;
+      const site = siteOf(url);
+      if (site !== undefined) sites.add(site);
+      const employer = employerOf(url);
       if (employer === undefined) continue;
       // One of Greenhouse's EU employers has pages on its main site too.
       const key = keyOf(employer);
       if (employer.eu === true || !found.has(key)) found.set(key, employer);
     }
   }
-  return [...found.values()];
+  return { employers: [...found.values()], sites: [...sites] };
 }

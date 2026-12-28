@@ -1,4 +1,5 @@
-// Adds the employers that new crawls of the web saw to a folder's `employers.json` (`known.ts`).
+// Adds the employers that new crawls of the web saw to a folder's `employers.json` (`known.ts`), and
+// the careers sites on job systems to its `on-systems.json` (`systems.ts`).
 //
 // Run: pnpm jobs:find <folder>
 // The crawls read are kept in `crawls.json` beside it, each with the boards' hosts it was read for:
@@ -11,7 +12,7 @@ import { z } from 'zod';
 import { keyOf } from './collect';
 import { crawls, employersIn, HOSTS } from './crawl';
 import { writeWhole } from './kept-files';
-import { readKnown, writeKnown } from './known';
+import { readHosts, readKnown, writeHosts, writeKnown } from './known';
 
 /**
  * How many crawls to read, from the newest: two years of them. Each sees only some of the
@@ -51,18 +52,26 @@ export async function find(
   const read = existsSync(at) ? Read.parse(JSON.parse(readFileSync(at, 'utf8'))) : {};
   const known = readKnown(folder) ?? [];
   const keys = new Set(known.map(keyOf));
+  const sites = new Set(readHosts(folder));
   for (const crawl of (await crawls(send)).slice(0, NEWEST)) {
     const before = read[crawl] ?? [];
     const unread = hosts.filter((host) => !before.includes(host));
     if (unread.length === 0) continue;
-    const fresh = (await employersIn(crawl, send, unread)).filter((one) => !keys.has(keyOf(one)));
+    const seen = await employersIn(crawl, send, unread);
+    const fresh = seen.employers.filter((one) => !keys.has(keyOf(one)));
     known.push(...fresh);
     fresh.forEach((one) => keys.add(keyOf(one)));
+    const had = sites.size;
+    seen.sites.forEach((site) => sites.add(site));
     read[crawl] = [...before, ...unread];
     // After each, so one that fails loses nothing of those before it.
     writeKnown(folder, known);
+    writeHosts(folder, [...sites]);
     writeWhole(at, read);
-    say(`${crawl}: ${String(fresh.length)} new, ${String(known.length)} in all`);
+    say(
+      `${crawl}: ${String(fresh.length)} new, ${String(known.length)} in all; on job systems, ` +
+        `${String(sites.size - had)} and ${String(sites.size)}`,
+    );
   }
 }
 
