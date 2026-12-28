@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BoardJob, EmployerJobs } from '../../src/job-board/job';
+import { sharesOf } from '../../src/job-board/job-asks';
 import {
   GoneFile,
   packFile,
@@ -14,7 +15,6 @@ import {
 import { openTable, TableFile } from '../../src/job-board/table';
 import { joined } from '../../src/job-board/table-join';
 import { addEarned, packOf } from '../../src/job-board/word-index';
-import { wordShares } from '../../src/jobs/fit/shares';
 import { packsFor, writeShelves } from './shelf-files';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -105,7 +105,7 @@ describe('the shelves’ files', () => {
     expect(read('SE')[0]?.job).toMatchObject({ ...first, employer: NORTHWIND });
     expect(read('SE')[1]?.job?.employer.company).toBe('Harbour Ferries');
     expect(read('others')[0]?.job).toMatchObject({ job: '3', countries: ['NO'], foundAt: 7 });
-    const [one = 0] = wordShares(job('2').asks ?? { terms: [] }).values();
+    const [one = 0] = sharesOf(job('2').asks).values();
     const words = new Set(['tide', 'kelp2', 'kelp9']);
     expect(['SE', 'several'].map((name) => read(name, words).map(({ earned }) => earned))).toEqual([
       ...[[one, one], [2 * one]],

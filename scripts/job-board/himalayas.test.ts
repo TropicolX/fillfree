@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { sharesOf } from '../../src/job-board/job-asks';
 import { partNamed } from '../../src/job-board/places';
 import type { Answer, Ask } from './ask';
 import { onHimalayas, readHimalayas } from './himalayas';
@@ -94,7 +95,7 @@ describe('a job on Himalayas', () => {
       ],
     });
     // What its posting asks, less the line the feed ends each one with.
-    expect(only?.jobs[0]?.asks?.terms.map(({ shown }) => shown)).toEqual(['Tidal modelling']);
+    expect([...sharesOf(only?.jobs[0]?.asks).keys()]).toEqual(['tidal', 'modelling']);
   });
 
   it('is open to anywhere where it names no country, and to a part of the world by its countries', async () => {

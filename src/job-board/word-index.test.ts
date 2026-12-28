@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Term } from '../jobs/fit/asks';
-import { wordShares } from '../jobs/fit/shares';
 import type { BoardJob, EmployerJobs } from './job';
+import { sharesOf } from './job-asks';
 import { openTable, tableOf } from './table';
 import { addEarned, packOf, sharesOfOne, wordPacksOf } from './word-index';
 
@@ -68,7 +68,7 @@ describe('the job board’s index of words', () => {
     const packs = wordPacksOf(held(...jobs), 16);
     for (const some of [words, [...words, 'crew'], ['crew'], ...words.map((word) => [word])]) {
       const wanted = jobs.map(({ asks }) => {
-        const shares = wordShares(asks ?? { terms: [] });
+        const shares = sharesOf(asks);
         return some.reduce((sum, word) => sum + (shares.get(word) ?? 0), 0);
       });
       const theirs = [...new Set(some.map((word) => packOf(word, 16)))];
@@ -76,7 +76,7 @@ describe('the job board’s index of words', () => {
       expect(earnedBy(some, read, jobs.length)).toEqual(wanted);
     }
     for (const at of [0, 9, 348, 699]) {
-      const shares = [...wordShares(jobs[at]?.asks ?? { terms: [] })];
+      const shares = [...sharesOf(jobs[at]?.asks)];
       const some = new Set(['crew', ...known]);
       const theirs = shares.filter(([word]) => some.has(word));
       expect(sharesOfOne(packs, some, at)).toEqual(new Map(theirs));

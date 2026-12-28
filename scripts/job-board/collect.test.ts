@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { position, positions } from '../../src/boards/personio.fixture';
 import { feed, item } from '../../src/boards/teamtailor.fixture';
 import type { Employer } from '../../src/feed/employer-board';
+import { sharesOf } from '../../src/job-board/job-asks';
 import type { Answer, Ask } from './ask';
 import { collect, keyOf, jobsFrom, type Held } from './collect';
 import { megabytes, memoryHeld } from './memory.fixture';
@@ -109,9 +110,8 @@ describe('jobsFrom', () => {
         visa: 'yes',
         relocation: true,
         asks: {
-          title: ['software', 'engineer'],
           // Never the company's own name, nor its place's.
-          terms: [{ key: 'kotlin', shown: 'Kotlin', weight: 2, asked: true }],
+          words: '48 kotlin',
           years: 5,
           languages: [],
         },
@@ -251,7 +251,7 @@ describe('collect', () => {
         job: 'backend-developer-2',
         places: ['Haarlem, Netherlands'],
         countries: ['NL'],
-        asks: { terms: [{ key: 'kotlin' }] },
+        asks: { words: '48 kotlin' },
       },
     ]);
     expect([...now.companies]).toEqual([['recruitee:tidewater', 'Tidewater']]);
@@ -278,7 +278,7 @@ describe('collect', () => {
         title: 'Backend Developer',
         places: ['Ystad, Sweden'],
         countries: ['SE'],
-        asks: { terms: [{ key: 'kotlin' }] },
+        asks: { words: '48 kotlin' },
       },
       { job: '7', title: 'Fleet Planner' },
     ]);
@@ -313,8 +313,8 @@ describe('collect', () => {
       });
       const { held } = await collect([KELPLINE], new Map(), ask, NOW);
       expect(held.get(KEY)?.jobs).toMatchObject([
-        { job: '7', title: 'Backend Developer', asks: { terms: [{ key: 'kotlin' }] } },
-        { job: '8', title: 'QA Engineer', asks: { terms: [{ key: 'cypress' }] } },
+        { job: '7', title: 'Backend Developer', asks: { words: '48 kotlin' } },
+        { job: '8', title: 'QA Engineer', asks: { words: '48 cypress' } },
         // It has no posting in either.
         { job: '9', title: 'Fleet Planner (m/w/d)' },
       ]);
@@ -355,20 +355,20 @@ describe('collect', () => {
       const address = employer.board === 'ashby' ? at.northwind : at.harbour;
       const ask = answering({ [address]: list({ jobs: [job] }) });
       const { held: now } = await collect([employer], new Map(), ask, NOW);
-      return [...now.values()][0]?.jobs[0]?.asks?.terms.map(({ shown }) => shown);
+      return [...sharesOf([...now.values()][0]?.jobs[0]?.asks).keys()];
     };
     // As its list says, else as it was known, else by its name on the board.
     const greenhouse = { id: 7, location: null, company_name: 'Tidewater' };
-    expect(await asked(HARBOUR, greenhouse)).toEqual(['Kotlin', 'Northwind', 'Pilotage']);
+    expect(await asked(HARBOUR, greenhouse)).toEqual(['kotlin', 'northwind', 'pilotage']);
     expect(await asked({ ...NORTHWIND, company: 'Pilotage' })).toEqual([
-      'Kotlin',
-      'Northwind',
-      'Tidewater',
+      'kotlin',
+      'northwind',
+      'tidewater',
     ]);
     expect(await asked({ board: 'ashby', name: 'northwind' })).toEqual([
-      'Kotlin',
-      'Pilotage',
-      'Tidewater',
+      'kotlin',
+      'pilotage',
+      'tidewater',
     ]);
   });
 

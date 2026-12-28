@@ -96,8 +96,7 @@ describe('fromWorkable', () => {
               postedAt: Date.parse('2027-03-01T09:00:00Z'),
               visa: 'yes',
               asks: {
-                title: ['software', 'engineer'],
-                terms: [{ key: 'kotlin', shown: 'Kotlin', weight: 2, asked: true }],
+                words: '48 kotlin',
                 years: 5,
                 languages: [],
               },

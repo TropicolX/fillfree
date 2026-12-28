@@ -1,5 +1,5 @@
-import { wordShares } from '../jobs/fit/shares';
 import type { EmployerJobs } from './job';
+import { sharesOf } from './job-asks';
 import { TABLE } from './table';
 
 /*
@@ -74,7 +74,7 @@ export function wordPacksOf(held: Iterable<EmployerJobs>, packs: number): Uint8A
   let at = 0;
   for (const { jobs } of held) {
     for (const { asks } of jobs) {
-      for (const [word, share] of asks === undefined ? [] : wordShares(asks)) {
+      for (const [word, share] of sharesOf(asks)) {
         const shares = words.get(word) ?? new Map<number, number[]>();
         const its = shares.get(share) ?? [];
         its.push(at);
