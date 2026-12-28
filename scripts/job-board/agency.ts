@@ -114,7 +114,7 @@ export const isForOthers = (page: string): boolean =>
 const PLACERS = [
   'acceler8',
   'actalent',
-  'adecco',
+  '(?:fundaci[oó]n )?adecco',
   'cathcart technology',
   'cavendish professionals',
   'codeguild',
@@ -130,7 +130,6 @@ const PLACERS = [
   'job squad',
   'keepitup',
   'kelly mitchell',
-  '(?<!(?:of|and|&) )manpower(?:group)?',
   'matchtech',
   'müntener & thomas',
   'nigel frank',
@@ -157,7 +156,9 @@ const PLACERS = [
   'volt information',
   'youngcapital',
   'zachary piper',
-].map((name) => String.raw`${name}(?!\p{L})`);
+];
+/** At the start of a name, as an employer's own can end with one: "Blue Planet Group". */
+const PLACER = new RegExp(String.raw`^(?:the )?(?:${PLACERS.join('|')})(?!\p{L})`, 'iu');
 
 /**
  * What an agency's own name has. "Recruitment" is enough there, where a front page can have it of
@@ -174,17 +175,19 @@ const NAMED = anyOf([
   'empregos',
   'vacatures',
   'startup jobs',
+  String.raw`(?<!(?:of|and|&) )manpower(?:group)?(?!\p{L})`,
   // Whose it is, without saying who
   String.raw`client of(?!\p{L})`,
-  ...PLACERS,
 ]);
 /** The whole of a name, that an employer can have among other words. */
 const NAMED_ONLY =
   /^(?:futuria|good company|hays(?: (?:ag|plc|professional solutions))?|(?:company |empresa )?confiden[ct]i[ae]l(?: client)?)$/i;
 
 /** Whether the name a job is under is an agency's or a job board's, or says it won't say. */
-export const isAgencyName = (company: string): boolean =>
-  NAMED.test(company) || NAMED_ONLY.test(company.trim());
+export const isAgencyName = (company: string): boolean => {
+  const name = company.trim();
+  return NAMED.test(name) || PLACER.test(name) || NAMED_ONLY.test(name);
+};
 
 /** Up to two words between: "our multinational client", "our new shipping client". */
 const FEW = String.raw`(?:[\p{L}\d'’-]{1,30} ){0,2}`;
