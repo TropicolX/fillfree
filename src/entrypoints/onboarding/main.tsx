@@ -13,6 +13,7 @@ import { DashboardAddress, ShownAt } from '../../errors/Failure';
 import { whichBrowser } from '../../app/onboarding/pin-words';
 import { restoreBackup } from '../../app/onboarding/restore';
 import { checkedDraft, whyDraftTask } from '../../app/onboarding/why-draft';
+import { BoardNews } from '../../background/board';
 import { BankRepository } from '../../bank/repository';
 import { FilesRepository } from '../../files/files-repository';
 import { ProfilesRepository } from '../../profiles/profiles-repository';
@@ -21,6 +22,8 @@ import { importResume } from '../../resume/import';
 import { ThemeProvider } from '../../app/theme';
 import { SecretStore } from '../../secrets/secret-store';
 import { logger } from '../../lib/logger';
+import { createClient } from '../../messaging/protocol';
+import { runtimeTransport } from '../../messaging/transports';
 import { getDb } from '../../storage/db';
 import { SettingsRepository } from '../../storage/settings';
 import { CountedIn } from '../../totals/shown';
@@ -49,6 +52,11 @@ async function start() {
   const totals = new Totals(db);
   const deps = { secrets, chatgpt: chatGptAccount(), languageModel: browserLanguageModel() };
   const working = forWork(deps, connections);
+  const getJobs = () => {
+    createClient(BoardNews, runtimeTransport)('boardWanted', {}).catch((error: unknown) => {
+      logger.warn('Onboarding: the job board couldn’t be asked for', error);
+    });
+  };
   const root = document.getElementById('root');
   if (root) {
     createRoot(root).render(
@@ -75,6 +83,7 @@ async function start() {
                     toolbar={browser.action}
                     browserName={whichBrowser()}
                     totals={totals}
+                    getJobs={getJobs}
                     draftWhy={(request, signal) =>
                       runOnYourAi(whyDraftTask(request), {
                         connections,

@@ -52,7 +52,7 @@ export async function placesSeen(
   return chosen ?? placesUntilChosen(await theirCountries(profile, settings));
 }
 
-/** Whether the board is kept up to date: they've chosen countries for it, or opened the Jobs page. */
+/** Whether the board is kept up to date: they've chosen countries for it, or it's been asked for. */
 export async function isBoardInUse(
   db: AppDb,
   settings: Pick<SettingsRepository, 'get'>,
