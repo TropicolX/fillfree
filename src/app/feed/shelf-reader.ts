@@ -107,7 +107,8 @@ export function shelfReader({
     last = here;
     const places = chosen ?? [];
     const { table, lists } = here;
-    const elsewhere = keptBeside(table, found, thereIn(here, places, found)).elsewhere();
+    const beside = thereIn(here, places, found);
+    const elsewhere = keptBeside(table, found, beside).elsewhere();
     const kept = elsewhere.length === 0 ? found : await joined(found, elsewhere);
     const fits =
       against &&
@@ -125,7 +126,7 @@ export function shelfReader({
         seenAt: { files, startupJobs },
       },
       over: {
-        ...{ table, lists, fits, ...thereIn(here, places, kept) },
+        ...{ table, lists, fits, ...beside },
         fitAt:
           against &&
           ((at) =>
