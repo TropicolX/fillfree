@@ -143,21 +143,21 @@ export async function refreshShelves(
   let last = JSON.stringify(before);
   /** Whether files have come since it was last said. */
   let hasMore = false;
-  /** Says what's here now, where that's something new to whoever is showing it. */
+  /** Says what's here now, where that's something new to whoever is showing it: whether it was. */
   const say = async () => {
     const coming = order.filter((shelf) => shelves[shelf] === undefined);
     const now: ShelvesHere = { name: SHELF_INDEX, at, shelves, coming };
-    if (!hasMore && JSON.stringify(now) === last) return;
+    if (!hasMore && JSON.stringify(now) === last) return false;
     hasMore = false;
     last = JSON.stringify(now);
     await db.shelves.put(now);
+    return true;
   };
   await say();
 
   // Whoever is showing them reads them all again each time, so not after every shelf: after the
-  // first, after the last with jobs in their countries, and once they've all been asked for.
-  const saidAfter = new Set([order[0], first.at(-1)]);
-  saidAfter.delete(order.at(-1));
+  // first that comes, after the last with jobs in their countries, and once they've all been asked for.
+  let hasSaid = false;
 
   let all = true;
   for (const [shelf, its] of order.map((name) => [name, hosted.shelves[name]] as const)) {
@@ -176,7 +176,8 @@ export async function refreshShelves(
       logger.warn('Job board: a shelf’s files couldn’t be had', shelf, error);
       all = false;
     }
-    if (saidAfter.has(shelf)) await say();
+    const isDue = !hasSaid || shelf === first.at(-1);
+    if (isDue && shelf !== order.at(-1)) hasSaid = (await say()) || hasSaid;
   }
 
   if (all) at = hosted.at;

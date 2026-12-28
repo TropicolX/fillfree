@@ -203,13 +203,24 @@ describe('the job board’s shelves, kept in the browser', () => {
     expect((await shelvesHere(db))?.coming).toEqual([]);
     expect(said()).toBe(4);
 
-    // The same where the last of theirs can't be had.
-    await db.shelves.clear();
-    site.files.delete(tableFile('SE'));
-    seen = [];
-    expect(await refreshShelves(db, theirs, send)).toBe(false);
-    expect(seen.map(({ here }) => here.length)).toEqual([0, 1, 1, 2, 2]);
-    expect((await shelvesHere(db))?.coming).toEqual(['SE']);
+    // Where some of theirs can't be had: the last of them, the first asked for, all but that one.
+    const files = new Map(site.files);
+    for (const [lost, there] of [
+      [['SE'], [0, 1, 1, 2, 2]],
+      [['others'], [0, 0, 1, 2, 2]],
+      [
+        ['several', 'SE'],
+        [0, 1, 1, 1, 1],
+      ],
+    ] as const) {
+      await db.shelves.clear();
+      for (const [name, file] of files) site.files.set(name, file);
+      for (const name of lost) site.files.delete(tableFile(name));
+      seen = [];
+      expect(await refreshShelves(db, theirs, send)).toBe(false);
+      expect(seen.map(({ here }) => here.length)).toEqual(there);
+      expect((await shelvesHere(db))?.coming).toEqual(lost);
+    }
   });
 
   it('ask only for what’s new, and let go of what’s no longer needed', async () => {
