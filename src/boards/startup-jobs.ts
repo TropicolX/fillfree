@@ -19,8 +19,8 @@ const API = 'https://api.startup.jobs/v1/jobs';
 /** The most jobs its API gives at once. */
 const A_PAGE = 50;
 
-/** Its newest jobs in engineering, for anyone to read. */
-export const STARTUP_JOBS_FEED = `${STARTUP_JOBS}feeds/jobs?role=engineering`;
+/** Its newest jobs, for anyone to read. */
+export const STARTUP_JOBS_FEED = `${STARTUP_JOBS}feeds/jobs`;
 
 /** A job there, and whose it is: by the name its employer goes by there, and what it's called. */
 export interface OnStartupJobs {
@@ -45,11 +45,11 @@ function nameIn(address: string): string | undefined {
 }
 
 /**
- * Where to ask for a page of its jobs in engineering, the newest first: a country's by its code, or
- * every country's, and the page after another by that one's `next`.
+ * Where to ask for a page of its jobs, the newest first: a country's by its code, or every
+ * country's, and the page after another by that one's `next`.
  */
 export function startupJobsAt(country?: string, next?: number): string {
-  const asked = new URLSearchParams({ role: 'engineering', limit: String(A_PAGE) });
+  const asked = new URLSearchParams({ limit: String(A_PAGE) });
   if (country !== undefined) asked.set('country', country);
   if (next !== undefined) asked.set('starting_after', String(next));
   return `${API}?${asked.toString()}`;
