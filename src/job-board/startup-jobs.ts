@@ -12,6 +12,7 @@ import { heldIn } from '../boards/lookup';
 import { logger } from '../lib/logger';
 import type { AppDb } from '../storage/db';
 import type { BoardJob } from './job';
+import { isOpening } from './opening';
 import { EVERYWHERE, isLeftOut, leftOutOf } from './places';
 import { workedOutOf } from './worked-out';
 
@@ -272,7 +273,7 @@ export function startupJobsReader({
   ): Promise<KeptStartupJob[]> {
     const theirs = jobs.flatMap((one) => {
       const id = startupJobsId(one.listed.job);
-      return id === undefined ? [] : [{ id, ...one }];
+      return id === undefined || !isOpening(one.listed.title) ? [] : [{ id, ...one }];
     });
     const before = await db.startupJobs.bulkGet(theirs.map(({ id }) => id));
     const at = now();

@@ -12,6 +12,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { REGISTERS, type BoardJob, type EmployerJobs } from '../../src/job-board/job';
+import { isOpening } from '../../src/job-board/opening';
 import { NOWHERE_SAID, placesFor, placesOf } from '../../src/job-board/places';
 import { SHELF_FILES } from '../../src/job-board/shelf-index';
 import { matchOf, placesFit } from '../../src/jobs/match';
@@ -124,7 +125,8 @@ function heldIn(folder: string, now: number): EmployerJobs[] {
   const careers = without(placed(onCareers(folder, now)), own);
   const shared = without(placed([...onHimalayas(folder, now), ...onNewGrad(folder, now)]), own);
   const all = [...own, ...careers, ...without(shared, careers, canBeOne)];
-  return all.map(({ employer, jobs }) => {
+  return all.map(({ employer, jobs: listed }) => {
+    const jobs = listed.filter(({ title }) => isOpening(title));
     // Only where it has jobs, as most have none in either country.
     const entries = finders
       .filter(([country]) => jobs.some(({ countries }) => countries.includes(country)))

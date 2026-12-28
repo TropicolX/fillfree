@@ -169,6 +169,18 @@ describe('Startup Jobs with a key', () => {
     }
   });
 
+  it('keeps none whose title says there’s no job', async () => {
+    const { put, readAfter } = startupJobs('sj_harbour');
+    put('SE', [one(1), one(2, { title: 'Open Application' })]);
+    await readAfter();
+    expect(await ids()).toEqual(['1']);
+    // One an older copy kept goes as a closed one does.
+    const [kept] = await db.startupJobs.toArray();
+    if (kept !== undefined) await db.startupJobs.put({ ...kept, id: '2' });
+    await readAfter(8 * HOUR);
+    expect(await ids()).toEqual(['1']);
+  });
+
   it('asks at the pace it takes, over all of its pages and countries', async () => {
     const { put, readAfter, waited, site } = startupJobs('sj_harbour');
     site.chosen = ['SE', 'unsaid', 'DE'];

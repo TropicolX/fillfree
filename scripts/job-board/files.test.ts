@@ -82,6 +82,15 @@ describe('the board’s files', () => {
     expect(jobsOf('unsaid')).toEqual([['Northwind Freight', '2']]);
   });
 
+  it('have none whose title says there’s no job, and none of an employer with no other', () => {
+    filesOf(
+      [inSweden('1', 'Night Cook'), inSweden('2', 'General Application')],
+      [inSweden('3', 'Talent Pool: Divers')],
+    );
+    expect(indexIn(folder)).toMatchObject({ jobs: 1, places: { SE: 1 } });
+    expect(jobsOf('SE')).toEqual([['Northwind Freight', '1']]);
+  });
+
   it('have those on Himalayas, but the ones on their employer’s own board too', () => {
     const kept = (company: string, title: string, id: string) => ({
       [`${company.toLowerCase()}/${id}`]: { company, seenAt: NOW, job: inSweden(id, title) },
