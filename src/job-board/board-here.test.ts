@@ -164,6 +164,47 @@ describe('the job board kept in the browser', () => {
     expect((await boardHere(db)).isWhole).toBe(false);
   });
 
+  it('is read again once a file that was missing is here', async () => {
+    const { SE, others } = await keepSome();
+    const lost = await db.shelves.get(tableFile('SE-b'));
+    await db.shelves.delete(tableFile('SE-b'));
+    const before = await boardHere(db);
+    expect(before.isWhole).toBe(false);
+    if (lost === undefined) throw new Error('It was kept');
+    await db.shelves.put(lost);
+    await say(7, { SE, others });
+    const here = await boardHere(db, before);
+    expect(here.isWhole).toBe(true);
+    expect(namesIn(here)).toEqual([...ALL, ...STARTUPS]);
+  });
+
+  it('has a job once that’s on two shelves, as when it changed from one to the other between refreshes', async () => {
+    // Another board's employer can have the same name, and its jobs the same ids.
+    const NAMESAKE = { ...HARBOUR, name: 'northwind' };
+    const old = await keepPart('SE-a', [by(NORTHWIND, job('1'), job('2')), by(NAMESAKE, job('1'))]);
+    const later = { countries: ['SE', 'NO'], title: 'Night Purser' };
+    const moved = await keepPart('several-a', [by(NORTHWIND, job('8'), job('1', later))]);
+    const both = (one: Part, other: Part) => ({
+      SE: { jobs: 3, parts: [one] },
+      several: { jobs: 2, parts: [other] },
+    });
+    const day = '2027-03-02';
+    // The later is the one it is now, whichever shelf comes first.
+    await say(7, both(old, { ...moved, day }));
+    const here = await boardHere(db);
+    expect(namesIn(here)).toEqual(['northwind/2', 'northwind/1', 'northwind/8', 'northwind/1']);
+    const titles = (its: Here) => its.table.jobs.title;
+    expect(titles(here)).toEqual(['Purser 2', 'Purser 1', 'Purser 8', 'Night Purser']);
+    expect([...here.from]).toEqual([0, 0, 1, 1]);
+    await say(8, both({ ...old, day }, moved));
+    expect(titles(await boardHere(db))).toEqual(['Purser 1', 'Purser 2', 'Purser 1', 'Purser 8']);
+    // One that's gone from the later is still where it was.
+    const gone = await keepGone('several-gone', [[1]]);
+    const several = { jobs: 1, parts: [{ ...moved, day }], gone };
+    await say(9, { ...both(old, moved), several });
+    expect(titles(await boardHere(db))).toEqual(['Purser 1', 'Purser 2', 'Purser 1', 'Purser 8']);
+  });
+
   it('says which of the places chosen have jobs still to come', () => {
     const coming = new Set(['DE', 'others']);
     expect(comingTo({ coming }, ['SE', 'DE', 'IS', 'unsaid'])).toEqual(['DE', 'IS']);

@@ -55,6 +55,9 @@ interface Source extends Written {
   held?: readonly EmployerJobs[];
 }
 
+/** A part of a shelf. */
+type PartRead = Source & { part: Part };
+
 const NO_WORDS: ReadonlySet<string> = new Set();
 
 /** The board's jobs here, or what was read `before` where nothing has changed since. */
@@ -66,10 +69,13 @@ export async function boardHere(db: AppDb, before?: BoardHere): Promise<BoardHer
     async () => {
       const [here, startupJobs] = await Promise.all([shelvesHere(db), startupJobsChangedAt(db)]);
       const shelves = Object.entries(here?.shelves ?? {});
-      const of = JSON.stringify([shelves, here?.coming, startupJobs]);
+      const names = shelves.flatMap(([, shelf]) => filesOf(shelf, NO_WORDS));
+      // One that's lost is fetched again without the shelves being any different for it.
+      const there = new Set(await db.shelves.where('name').anyOf(names).primaryKeys());
+      const lost = names.filter((name) => !there.has(name));
+      const of = JSON.stringify([shelves, here?.coming, startupJobs, lost]);
       const isSame = of === before?.of;
-      const names = isSame ? [] : shelves.flatMap(([, shelf]) => filesOf(shelf, NO_WORDS));
-      const rows = await db.shelves.bulkGet(names);
+      const rows = await db.shelves.bulkGet(isSame ? [] : names);
       return {
         ...{ of, shelves, coming: here && new Set(here.coming) },
         at: { files: here?.at ?? 0, startupJobs },
@@ -94,7 +100,7 @@ export async function boardHere(db: AppDb, before?: BoardHere): Promise<BoardHer
   );
   const held = employersOf(startups);
   const written: Source[] = [
-    ...read.flatMap((sources) => sources ?? []),
+    ...onceEach(read.flatMap((sources) => sources ?? [])),
     { table: tableOf(held), gone: [], held },
   ];
   const { table: file, together } = joined(written);
@@ -114,7 +120,7 @@ const lengthOf = ({ table }: Written) => new Uint32Array(table.jobs.job.length);
 async function sourcesOf(
   { parts, gone }: Shelf,
   files: ReadonlyMap<string, Uint8Array>,
-): Promise<Source[]> {
+): Promise<PartRead[]> {
   const read = async (name: string) => {
     const bytes = files.get(name);
     if (bytes === undefined) throw new Error(`${name} isn’t here`);
@@ -127,6 +133,29 @@ async function sourcesOf(
       table: TableFile.parse(await read(tableFile(part.name))),
     })),
   );
+}
+
+/**
+ * A job moves to another shelf when its countries change, and a refresh brings a shelf at a time:
+ * until it has brought both, or while one can't be had, the job is on the two. It's as the later says.
+ */
+function onceEach(parts: readonly PartRead[]): PartRead[] {
+  const seen = new Set<string>();
+  const again = new Map<PartRead, number[]>();
+  for (const its of parts.toSorted((a, b) => b.part.day.localeCompare(a.part.day))) {
+    const { employers, jobs } = its.table;
+    const gone = new Set(its.gone);
+    const twice = jobs.job.flatMap((job, at) => {
+      const employer = employers[jobs.employer[at] ?? 0];
+      if (employer === undefined || gone.has(at)) return [];
+      const name = listedKey(sourceOf(employer, job));
+      if (seen.has(name)) return [at];
+      seen.add(name);
+      return [];
+    });
+    again.set(its, twice);
+  }
+  return parts.map((its) => ({ ...its, gone: [...its.gone, ...(again.get(its) ?? [])] }));
 }
 
 /**
