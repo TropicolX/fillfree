@@ -4,9 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>fillfree</title>
+    <!-- In the head and blocking, so the page is first shown drawn, not empty (between-pages.css). -->
+    <script type="module" blocking="render" src="./main.tsx"></script>
   </head>
   <body>
     <div id="root"></div>
-    <script type="module" src="./main.tsx"></script>
   </body>
 </html>

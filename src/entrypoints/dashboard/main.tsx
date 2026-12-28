@@ -125,6 +125,7 @@ import { applyTheme, resolveTheme } from '../../ui/theme';
 import '../../ui/fonts.css';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
+import '../../ui/between-pages.css';
 import { profileInUse } from '../../app/answers';
 import {
   doubtsOn,

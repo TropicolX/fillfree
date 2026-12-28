@@ -1,7 +1,8 @@
 import type { Locator, Page } from '@playwright/test';
 import { CURRENT_SCHEMA_VERSION } from '../src/storage/backup';
 import { expect, test, withMotion } from './fixtures';
-import { settled } from './onboarding-steps';
+import { backUp } from './agent-setup';
+import { giveResume, settled } from './onboarding-steps';
 
 /*
  * Onboarding's welcome (SPEC 4.1, screen 1): DESIGN 8's signature moment 1, the way in, and
@@ -119,7 +120,7 @@ test('start applying, or Enter, goes on to the resume step, and back comes back'
   await expect(page).toHaveURL(/#\/resume$/);
 });
 
-test("restores a backup and opens the dashboard, or says why a file isn't one", async ({
+test("restores a backup and welcomes them back, or says why a file isn't one", async ({
   page,
   extensionId,
 }) => {
@@ -181,9 +182,71 @@ test("restores a backup and opens the dashboard, or says why a file isn't one", 
       }),
     ),
   });
+  // It says it's back, with nothing counted that the backup hadn't, then goes on to the dashboard.
+  await expect(page.getByRole('heading', { level: 1, name: 'welcome back.' })).toBeFocused();
+  await expect(page.getByRole('region', { name: 'Your backup' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'open the dashboard' }).click();
   await expect(page).toHaveURL(`chrome-extension://${extensionId}/dashboard.html`);
   // What the backup held is what the dashboard now shows.
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+});
+
+test('a backup with things in it is welcomed back by name, with how many of each came', async ({
+  page,
+  extensionId,
+}) => {
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  await giveResume(page, 'alex-rivera.pdf');
+  const backup = await backUp(page, extensionId);
+  await open(page, extensionId);
+  await backupInput(page).setInputFiles({
+    name: 'fillfree-backup.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(backup)),
+  });
+  await expect(page.getByRole('heading', { level: 1, name: 'welcome back.' })).toBeFocused();
+  await expect(
+    page.getByText('your backup is restored, Alex. pick up where you left off.'),
+  ).toBeVisible();
+  // Only what came: no row for applications or jobs there are none of.
+  const came = page.getByRole('region', { name: 'Your backup' });
+  await expect(came.getByRole('term')).toHaveText(['Documents']);
+  await expect(came.getByRole('definition')).toHaveText(['1']);
+  // Its count on its label's line, whole, in the narrowest window with the card beside the words
+  // and on a phone, where it's under them.
+  const count = came.getByRole('definition');
+  for (const width of [840, 414]) {
+    await page.setViewportSize({ width, height: 896 });
+    const [row, label] = [await count.boundingBox(), await came.getByRole('term').boundingBox()];
+    if (row === null || label === null) throw new Error('Not on screen.');
+    expect(Math.abs(row.y + row.height / 2 - (label.y + label.height / 2))).toBeLessThan(2);
+    expect(await count.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+  }
+  // Enter goes on, as the button does.
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(`chrome-extension://${extensionId}/dashboard.html`);
+});
+
+test('the way on to the dashboard fades from one page to the other, but not with reduced motion', async ({
+  page,
+  extensionId,
+}) => {
+  // Whether the browser showed the page that opened by a transition from the one before it.
+  await page.addInitScript(() => {
+    addEventListener('pagereveal', ({ viewTransition }) => {
+      document.documentElement.dataset['faded'] = String(viewTransition !== null);
+    });
+  });
+  for (const faded of [true, false]) {
+    if (faded) await withMotion(page);
+    else await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(`chrome-extension://${extensionId}/onboarding.html#/set`);
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+    await page.getByRole('button', { name: 'open the dashboard' }).click();
+    await expect(page).toHaveURL(`chrome-extension://${extensionId}/dashboard.html`);
+    await expect(page.locator('html')).toHaveAttribute('data-faded', String(faded));
+  }
 });
 
 test('its moment plays once and settles, and reduced motion shows the same screen at once', async ({

@@ -13,6 +13,7 @@ import { Button } from '../../ui/components/Button';
 import { AiStep, type AiRead } from './AiStep';
 import { ConnectKey } from './ConnectKey';
 import { ConnectServer, isServerKind } from './ConnectServer';
+import { profileInUse } from '../answers';
 import { fixProfile, removeFromProfile, restoreToProfile } from '../profile/changes';
 import { CheckProfile } from './ProfileStep';
 import { isKeyKind } from './key-providers';
@@ -34,7 +35,9 @@ import { PracticeDone } from './PracticeDone';
 import type { PracticeOutcome } from './practice-done';
 import { PracticeStep } from './PracticeStep';
 import type { WhyDraft, WhyRequest } from './why-draft';
-import { type SetRecord, YouAreSet } from './YouAreSet';
+import type { Restored } from './restore';
+import { type Back, WelcomeBack } from './WelcomeBack';
+import { firstNameOf, type SetRecord, YouAreSet } from './YouAreSet';
 import type { BankRepository } from '../../bank/repository';
 import { PROVIDER_KINDS } from '../../ai/providers';
 import type { Totals } from '../../totals/totals';
@@ -126,7 +129,7 @@ export function Onboarding({
   /** The day's totals (SPEC 2.9), for setup's steps, its resume and the kind of AI connected. */
   totals: Pick<Totals, 'countOnce'>;
   /** Restores a backup file, or throws with what to tell the person. */
-  restore: (file: File) => Promise<void>;
+  restore: (file: File) => Promise<Restored>;
   /**
    * Reads a resume into a profile, the one named or else the one forms get, or throws a
    * ResumeError in the person's words.
@@ -184,6 +187,8 @@ export function Onboarding({
   // segment plays the medium moment there.
   const [practiceOutcome, setPracticeOutcome] = useState<PracticeOutcome>();
   const [practiceJustFinished, setPracticeJustFinished] = useState(false);
+  /** What a backup brought back, once one is restored from the welcome. */
+  const [back, setBack] = useState<Back>();
   useEffect(() => {
     const follow = () => {
       setHash(location.hash);
@@ -529,6 +534,9 @@ export function Onboarding({
     ? { onSkip: backFromVisit, skipWords: backWords }
     : { onSkip: openDashboard };
   if (bare) return null;
+  if (current === 'welcome' && back !== undefined) {
+    return <WelcomeBack back={back} onDashboard={openDashboard} />;
+  }
   if (current === 'welcome') {
     return (
       <Welcome
@@ -536,8 +544,17 @@ export function Onboarding({
           location.assign(addressOf('resume'));
         }}
         onRestore={async (file) => {
-          await restore(file);
-          openDashboard();
+          const restored = await restore(file);
+          // Whose they are is a nicety: what came back is said without it.
+          const [profile, connected] = await Promise.all([
+            profileInUse({ settings, profiles }).catch(() => undefined),
+            connections.default().catch(() => undefined),
+          ]);
+          setBack({
+            name: firstNameOf(profile?.contact.fullName ?? ''),
+            restored,
+            hadAi: connected !== undefined,
+          });
         }}
         setup={
           <SoFar step="welcome" resume={resume} ai={soFar.ai} answers={soFar.answers} done={done} />

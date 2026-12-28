@@ -5,6 +5,7 @@ import { ICON_SIZES, renderIcons, type IconSize } from './scripts/brand/render-i
 import { bundledPackages, type BundledPackage } from './scripts/build/bundled-packages';
 import { contentScriptsWithoutPageSignals } from './scripts/build/content-scripts-without-page-signals';
 import { pdfjsWithoutDynamicImport } from './scripts/build/pdfjs-without-dynamic-import';
+import { renderBlockingScripts } from './scripts/build/render-blocking-scripts';
 import { zodWithoutEval } from './scripts/build/zod-without-eval';
 import { OPTIONAL_HOSTS, REQUIRED_HOSTS } from './src/permissions/hosts';
 
@@ -43,6 +44,7 @@ export default defineConfig({
       zodWithoutEval(),
       pdfjsWithoutDynamicImport(),
       contentScriptsWithoutPageSignals(),
+      renderBlockingScripts(),
       bundledPackages(bundled, bundlerDir),
     ],
     build: {

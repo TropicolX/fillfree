@@ -1,0 +1,12 @@
+/* "Welcome back" (SPEC 4.1): what "you're set" doesn't have. */
+
+/* The headline alone says how wide the words stand, and this fills it: on one line of its own, it
+   took the room the backup's card needs beside it in a window under 1000px. */
+.lead {
+  contain: inline-size;
+}
+
+/* A sentence that goes to a line of its own whole, where the name before it is long. */
+.next {
+  display: inline-block;
+}
