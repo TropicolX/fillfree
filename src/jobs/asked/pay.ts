@@ -20,7 +20,7 @@ export interface PayAsked {
  */
 const CURRENCIES: Readonly<Record<string, string>> = {
   $: String.raw`\$|dollars?`,
-  kr: 'kr(?:on(?:or|er|a|e))?',
+  kr: String.raw`kr(?:\.|on(?:or|er|a|e))?`,
   GBP: '£|(?:british )?pounds?(?: sterling)?|quid',
   EUR: '€|euros?',
   USD: String.raw`us\$|(?:us|american) dollars?`,
@@ -32,7 +32,7 @@ const CURRENCIES: Readonly<Record<string, string>> = {
   SEK: 'swedish kr(?:on(?:or|a))?',
   NOK: 'norwegian kr(?:on(?:er|e))?',
   DKK: 'danish kr(?:on(?:er|e))?',
-  CHF: '(?:swiss )?francs?',
+  CHF: String.raw`(?:swiss )?francs?|s?fr\.`,
   PLN: 'zł|(?:polish )?zlotys?',
   CZK: 'kč|(?:czech )?korunas?',
   HUF: '(?:hungarian )?forints?',
@@ -100,16 +100,16 @@ const MARK = [...MARKS.map(([, ways]) => ways), SPACED].join('|');
 
 /** Thousands, in short or in a word. */
 const K = String.raw`\s?(?:k|thousand|grand)`;
-/** A whole amount, as its language writes it, and no part of a longer number: "€62,5k". */
+/** A whole amount, as its language writes it, and no part of a longer number: "€62,5k", "kr 450,-". */
 const amount = (name: string) =>
-  String.raw`(?<!\d[,.'’])(?<${name}>\d{1,3}(?:(?<${name}By>[,. '’\u00a0\u202f])\d{3}(?:\k<${name}By>\d{3})*)(?:[.,]\d{1,2})?(?!${K}(?!\p{L}))|\d+(?:[.,]\d{1,2})?)(?![,.'’]?\d|\s?%|(?<=(?<![\d,.'’])\d{1,3})\s\d{3}(?![\d%]))(?<${name}K>${K})?`;
+  String.raw`(?<!\d[,.'’])(?<${name}>\d{1,3}(?:(?<${name}By>[,. '’\u00a0\u202f])\d{3}(?:\k<${name}By>\d{3})*)(?:[.,]\d{1,2})?(?!${K}(?!\p{L}))|\d+(?:[.,]\d{1,2})?)(?![,.'’]?\d|\s?%|(?<=(?<![\d,.'’])\d{1,3})\s\d{3}(?![\d%]))(?<${name}K>${K})?(?:[,.:][-–—]{1,2})?`;
 /** What a title goes on with after a word for money: "£60k equity analyst", "£60k VAT manager". */
 const TITLE =
   '(?:analyst|research(?:er)?|trad(?:er|ing)|manager|operations|controller|accountant|associate|specialist|engineer|developer|administrator|director|officer|lead|partner|consultant|advis[eo]r|coordinator|assistant|planner|jobs?|roles?|positions?)';
 /** What kind of pay it is, after an amount: "gross", "base salary", "before tax", "+ VAT". */
 const WITH_IT = String.raw`(?:(?: \(?|-)(?:annual|base|basic|gross|net(?! ${TITLE})|salary|pay|rate|package|ote|(?:total )?comp(?:ensation)?|(?:before|after) tax)|\s?(?:(?:\+|plus|(?:ex|in)c?(?:l(?:uding)?)?\.?)\s?)?vat(?! ${TITLE}))*`;
 /** The time an amount is for: "a day", "(per month)", "-an-hour", "/hr", "pcm", "p.a", "daily". */
-const PER = String.raw`(?:(?!(?<=(?:${K}|\d{2}[,. ]?\d{3})(?:\s?(?:\p{Sc}|\p{L}{2,4}))?) an hour (?:away|from)(?!\p{L}))(?:(?:\s?\(?|-)(?:an?|per|each|every|p?/)[\s-]?(?:(?:working|calendar) )?(?<per>year|yr|annum|month|mo|week|wk|day|diem|hour|hr)|\s?(?:p[/.]?|/\s?)(?<short>cm|[adhwy]|(?<=[/.]\s?)m)|(?:\s?\(|[\s-])(?<perly>daily|weekly|monthly|hourly|yearly|annually|day(?=[ -]rate))))?`;
+const PER = String.raw`(?:(?:\s?\(?|-)(?:an?|per|each|every|p?/)[\s-]?(?:(?:working|calendar) )?(?<per>year|yr|annum|month|mo|week|wk|day|diem|hour|hr)|\s?(?:p[/.]?|/\s?)(?<short>cm|[adhwy]|(?<=[/.]\s?)m)|(?:\s?\(|[\s-])(?<perly>daily|weekly|monthly|hourly|yearly|annually|day(?=[ -]rate)))?`;
 
 /** Pay by its names, the time before it where it's said: "a day rate", "base salary". */
 const PAID = String.raw`(?:(?:day|daily|hourly|weekly|monthly|annual|yearly|base|basic|gross|net|total)[\s-]){0,2}(?:pay(?:s|ing)?(?: me)?|paid|salary(?: range)?|salaries|earn(?:s|ing)?|rates?|wages?|comp(?:ensation)?|package|income)`;
@@ -215,6 +215,17 @@ const currencyOf = (mark: string) => {
 const LEAST_A_YEAR = 10_000;
 /** Under this it's no pay at all: "over £5". */
 const LEAST = 500;
+/** The currencies one of which is about a dollar or more, and those that take many to make one. */
+const STRONG = /^(?:\$|GBP|EUR|CHF|(?:US|CA|AU|NZ|SG)D)$/;
+const WEAK = /^(?:HUF|ISK|INR|PKR|JPY|KRW|IDR|VND|NGN|KES|ARS|COP|CLP)$/;
+/**
+ * Whether an amount is a year's, whatever time is said beside it: "£60k an hour away", "£60k daily
+ * commute", "£60k monthly travel".
+ */
+const isAYears = (min: number, inAYear: number, mark = ''): boolean =>
+  STRONG.test(mark)
+    ? min >= 45_000 || (min >= LEAST_A_YEAR && inAYear > 2_000_000)
+    : !WEAK.test(mark) && min >= LEAST_A_YEAR && inAYear > 10_000_000;
 
 /** The pay a `PAY` match says, or nothing where it's some other number. */
 export function payAsked(found: RegExpExecArray): PayAsked | undefined {
@@ -230,7 +241,7 @@ export function payAsked(found: RegExpExecArray): PayAsked | undefined {
     after,
     ...times
   } = found.groups ?? {};
-  const per = (
+  const time = (
     times['per'] ??
     times['short'] ??
     times['perly'] ??
@@ -259,13 +270,11 @@ export function payAsked(found: RegExpExecArray): PayAsked | undefined {
   const mark =
     marks.find((said) => SEVERAL[said] === undefined) ??
     (country === undefined ? marks[0] : currencyOf(`${country}$`));
-  const span =
-    per === undefined
-      ? min < LEAST_A_YEAR
-        ? 'month'
-        : 'year'
-      : (SPANS.find(([names]) => names.test(per))?.[1] ?? 'year');
-  const atLeast = Math.round(yearly({ min, per: span } as Pay));
+  const inAYear = (per: Pay['per']) => Math.round(yearly({ min, per } as Pay));
+  const said =
+    time === undefined ? undefined : (SPANS.find(([names]) => names.test(time))?.[1] ?? 'year');
+  const per = said !== undefined && isAYears(min, inAYear(said), mark) ? undefined : said;
+  const atLeast = inAYear(per ?? (min < LEAST_A_YEAR ? 'month' : 'year'));
   if (per === undefined) {
     const isYear = mark === undefined && /^20\d\d$/.test(least);
     const isOther = min < LEAST_A_YEAR && (TO_MOVE.test(end) || OTHER_TIME.test(end));

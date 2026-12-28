@@ -593,21 +593,74 @@ describe('the pay a sentence asks for', () => {
     expect(read('£600 a nightwatch')).toEqual([7_200, 'GBP', '£600']);
   });
 
-  it('isn’t paid by the hour where that’s how far away it is', () => {
-    for (const far of ['away', 'from Leeds']) {
-      for (const [said, atLeast] of [
-        ['£60k', 60_000],
-        ['£60,000', 60_000],
-        ['60 000 €', 60_000],
-        ['60 grand', 60_000],
-        ['£60000', 60_000],
-        ['60k eur', 60_000],
-        ['€60.000', 60_000],
-      ] as const) {
-        expect(read(`${said} an hour ${far}`)?.[0], `${said} ${far}`).toBe(atLeast);
+  it('is a year’s whatever time is said beside it, where it’s too much for that', () => {
+    const far = ['an hour away', 'an hour from Leeds', 'an hour’s drive away', 'an hour commute'];
+    const other = [
+      'daily commute',
+      'weekly office visits',
+      'monthly travel',
+      'a day in the office',
+    ];
+    const amounts = ['£60k', '£60,000', '£60 grand', '£60000', '60k gbp', '£60k+', '£60k salary'];
+    for (const said of [...amounts, '£60k or more', '£60k - £80k', '£60-80k']) {
+      for (const beside of [...far, ...other]) {
+        expect(read(`${said} ${beside}`)?.[0], `${said} ${beside}`).toBe(60_000);
       }
-      expect(read(`£50 an hour ${far}`)?.[0], far).toBe(104_000);
     }
+    for (const [said, atLeast] of [
+      ['60 000 € an hour away', 60_000],
+      ['60k an hour away', 60_000],
+      ['60k daily commute', 60_000],
+      ['$45k a month', 45_000],
+      ['CHF 100’000 monthly travel', 100_000],
+      ['€12,000 a day in the office', 12_000],
+      ['600 000 kr daily commute', 600_000],
+      // What one could be paid by it.
+      ['£50 an hour from Leeds', 104_000],
+      ['£1,000 an hour', 2_080_000],
+      ['5 000 kr an hour', 10_400_000],
+      ['£7,000 a day', 1_820_000],
+      ['£30k a week', 1_560_000],
+      ['£44k a month', 528_000],
+      ['60 000 kr a month', 720_000],
+      ['60k monthly', 720_000],
+      ['₹60k monthly', 720_000],
+      ['₩15,000 an hour', 31_200_000],
+    ] as const) {
+      expect(read(said)?.[0], said).toBe(atLeast);
+    }
+    // By what one of the currency is worth.
+    for (const code of ['GBP', 'EUR', 'CHF', 'USD', 'CAD', 'AUD', 'NZD', 'SGD']) {
+      expect(read(`${code} 60k monthly`)?.[0], code).toBe(60_000);
+    }
+    for (const code of ['SEK', 'PLN', 'AED', 'ZAR', 'BRL']) {
+      expect(read(`${code} 60k monthly`)?.[0], code).toBe(720_000);
+      expect(read(`${code} 60k daily`)?.[0], code).toBe(60_000);
+    }
+    const many = ['HUF', 'ISK', 'INR', 'PKR', 'JPY', 'KRW', 'IDR', 'VND', 'NGN', 'KES', 'ARS'];
+    for (const mark of [...many, 'CLP', 'colombian pesos']) {
+      expect(read(`${mark} 60k daily`)?.[0], mark).toBe(15_600_000);
+    }
+    expect(read('60000 an hour away')).toBeUndefined();
+  });
+
+  it('is read with a currency’s dot, or a dash for no pence', () => {
+    for (const said of [
+      ...['kr. 45.000 per month', '45.000 kr. per month', 'kr.45.000 a month'],
+      ...[
+        'kr 45.000,- per month',
+        '45.000,- kr. per month',
+        '45 000:- a month',
+        'kr 45.000.-- /month',
+      ],
+      ...['Fr. 45’000 per month', 'SFr. 45’000.- per month', '45’000 Fr. a month'],
+    ]) {
+      const isSwiss = /fr/i.test(said);
+      expect(read(said)?.slice(0, 2), said).toEqual(
+        isSwiss ? [45_000, 'CHF'] : [540_000, said.includes('kr') ? 'kr' : undefined],
+      );
+    }
+    expect(read('€60.000,- in Kiel')).toEqual([60_000, 'EUR', '€60.000,-']);
   });
 
   it('is a bare number only where that’s said to be pay', () => {
