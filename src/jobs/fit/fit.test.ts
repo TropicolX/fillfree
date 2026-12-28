@@ -139,7 +139,23 @@ describe('a job’s fit against a profile', () => {
       (each) => fitOf(PLANNER, { ...ASKS, terms: each })?.score,
     );
     expect(first).toBe(last);
-    expect(first).toBe(68);
+    expect(first).toBe(70);
+  });
+
+  it('gives nothing for the small words of a term with hyphens', () => {
+    const terms = ['ECDIS', 'Quay-to-quay sailing', 'In-house charts', 'On-call'].map((shown) =>
+      term(shown, 3),
+    );
+    const says = (summary: string) => fitOf(profileOf({ ...PLANNER, summary }), { ...ASKS, terms });
+    const plain = says('Pilotage.');
+    expect(plain?.words).toEqual(['Quay-to-quay sailing', 'In-house charts', 'On-call']);
+    expect(says('Moved to work on pilotage in May.')).toEqual(plain);
+    // One with no other words is still told by them.
+    const only = { ...ASKS, terms: [term('On-to', 3)] };
+    expect(fitOf(PLANNER, only)?.words).toEqual(['On-to']);
+    expect(fitOf(profileOf({ ...PLANNER, summary: 'Moved on to pilotage.' }), only)?.words).toEqual(
+      [],
+    );
   });
 
   it('matches a term in any case, with accents or hyphens, singular or plural', () => {

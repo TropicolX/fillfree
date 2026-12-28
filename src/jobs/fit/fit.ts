@@ -1,7 +1,7 @@
 import { degreeLevel, type DegreeLevel } from '../../engine/degrees';
 import { yearsWith } from '../../engine/years';
 import type { Profile } from '../../profiles/profile';
-import { keyOf, wordsOf, type PostingAsks, type Term } from './asks';
+import { keyOf, tellingWords, wordsOf, type PostingAsks, type Term } from './asks';
 import { languageOf } from './language';
 import { languagesSpoken } from './spoken';
 import { languageNamed } from './words';
@@ -155,9 +155,9 @@ export function fitter({ profile, wants, now }: FitAgainst) {
     .filter((level) => level !== undefined)
     .map((level) => DEGREES.indexOf(level));
   const languages = languagesOf(profile);
-  /** Whether they say a term as it's said, and how many of its words they use anywhere. */
+  /** Whether they say a term as it's said, and how many of its telling words they use anywhere. */
   const readOf = (key: string) => {
-    const words = key.split(' ');
+    const words = tellingWords(key);
     return {
       words: words.length,
       found: words.filter((word) => has.has(word)).length,
