@@ -37,16 +37,16 @@ export const writeKnown = (folder: string, known: readonly Known[]): void => {
   writeWhole(at(folder), known);
 };
 
-const hostsAt = (folder: string) => join(folder, 'on-systems.json');
+const onSystemsAt = (folder: string) => join(folder, 'on-systems.json');
 
-/** The hosts of the employers' sites on job systems (`systems.ts`) that a folder knows of. */
-export const readHosts = (folder: string): string[] =>
-  existsSync(hostsAt(folder))
-    ? z.array(z.string()).parse(JSON.parse(readFileSync(hostsAt(folder), 'utf8')))
+/** The employers' sites on job systems (`systems.ts`) that a folder knows of. */
+export const readOnSystems = (folder: string): string[] =>
+  existsSync(onSystemsAt(folder))
+    ? z.array(z.string()).parse(JSON.parse(readFileSync(onSystemsAt(folder), 'utf8')))
     : [];
 
-export const writeHosts = (folder: string, hosts: readonly string[]): void => {
-  writeWhole(hostsAt(folder), hosts);
+export const writeOnSystems = (folder: string, sites: readonly string[]): void => {
+  writeWhole(onSystemsAt(folder), sites);
 };
 
 /**

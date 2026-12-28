@@ -20,7 +20,7 @@ const Whose = z.object({ name: z.string().nullish(), jobs: Theirs, offers: Their
  */
 function cleaned(name: string): string | undefined {
   const [said = ''] = name.trim().split(/\s+[-–—|]\s+/);
-  const first = said.replace(/\s+careers$/i, '');
+  const first = said.replace(/(^|\s+)careers$/i, '');
   return first === '' || first.length > 100 ? undefined : first;
 }
 
@@ -41,12 +41,28 @@ export function pageNaming({ board, name, eu }: OnBoard): string | undefined {
   return `https://jobs${eu === true ? '.eu' : ''}.lever.co/${encodeURIComponent(name)}`;
 }
 
+const titleOf = (page: string) => plainWords(/<title[^>]*>([^<]*)</i.exec(page)?.[1] ?? '');
+
+/** What a title says before a name: "Careers at Northwind", "Welcome to Northwind". */
+const BEFORE = /^(?:(?:careers|jobs|join the team) (?:at|@) (?:the )?|welcome to )/i;
+/** And after one, or with none: "Northwind Jobs", "Northwind is hiring!", "Open Positions". */
+const AFTER = /(?:^|\s+)(?:careers|jobs|open positions|(?:career )?opportunities|is hiring)[!.]?$/i;
+/** One that asks whoever reads it, and names nobody: "Join our team". */
+const ASKS = /^join (?:our|us)\b/i;
+
+/** What an employer is called in its page's title, where that has a name. */
+export function namedInTitle(page: string): string | undefined {
+  // The name's own part first, as in "Northwind Jobs | Gem" and "Northwind - Jobs".
+  const [said = ''] = titleOf(page).split(/\s+[-–—|]\s+/);
+  return ASKS.test(said) ? undefined : cleaned(said.replace(BEFORE, '').replace(AFTER, ''));
+}
+
 /**
  * What that page calls it: Ashby's title is "Northwind Jobs", Personio's "Jobs at Northwind", and
  * Lever's "Northwind".
  */
 export function namedOnPage(board: OnBoard['board'], page: string): string | undefined {
-  const title = plainWords(/<title[^>]*>([^<]*)</i.exec(page)?.[1] ?? '');
+  const title = titleOf(page);
   if (board === 'ashby') return cleaned(title.replace(/\s*Jobs$/, ''));
   return cleaned(board === 'personio' ? title.replace(/^Jobs at(\s+|$)/, '') : title);
 }

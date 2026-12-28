@@ -37,8 +37,11 @@ const BOARDS_AT: readonly string[] = [
 ];
 /** The systems whose employers are found so (`systems.ts`): one that lists them all needn't be. */
 const FOUND_ON = SYSTEMS.filter((system) => !listsAll(system));
-/** Where theirs are: each has a host of its own there. */
-const SYSTEMS_AT = FOUND_ON.map(({ domain }) => `${domain.split('.').reverse().join(',')},`);
+/** Where theirs are: on a host of each one's own there, or all on one. */
+const SYSTEMS_AT = FOUND_ON.map(
+  ({ domain, isOneHost }) =>
+    domain.split('.').reverse().join(',') + (isOneHost === true ? ')/' : ','),
+);
 /** All of them, in the index's order. */
 export const HOSTS: readonly string[] = [...BOARDS_AT, ...SYSTEMS_AT].sort();
 /** After every address of a host. */
@@ -112,17 +115,25 @@ function employerOf(address: string): OnBoard | undefined {
   return { board, name, ...(eu === true && { eu }) };
 }
 
-/** The host an employer has on a system, where an address is on one: "northwind.bamboohr.com". */
+/** The site an employer has on a system (`systems.ts`), where an address is on one. */
 function siteOf(address: string): string | undefined {
   // An address in the index can be any words, and one mustn't stop the rest from being read.
   if (!URL.canParse(address)) return undefined;
-  const { hostname } = new URL(address);
-  const [name = '', ...domain] = hostname.split('.');
-  const isTheirs = FOUND_ON.some((system) => system.domain === domain.join('.'));
+  const { hostname, pathname } = new URL(address);
+  const [, first = ''] = pathname.split('/');
+  const shared = FOUND_ON.find(
+    ({ domain, isOneHost }) => isOneHost === true && domain === hostname,
+  );
+  if (shared !== undefined) {
+    const isName = /^[\w-]+$/.test(first) && shared.nobodys?.test(first) !== true;
+    return isName ? `${hostname}/${first}` : undefined;
+  }
+  const [name = '', ...rest] = hostname.split('.');
+  const isTheirs = FOUND_ON.some(({ domain }) => domain === rest.join('.'));
   return isTheirs && !BOARDS_OWN.has(name) ? hostname : undefined;
 }
 
-/** The employers a crawl saw pages of: those on a board, and the hosts of those on a system. */
+/** The employers a crawl saw pages of: those on a board, and the sites of those on a system. */
 export interface Seen {
   employers: OnBoard[];
   sites: string[];

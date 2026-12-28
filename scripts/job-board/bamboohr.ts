@@ -85,5 +85,6 @@ export const bamboohr: ListingEach = {
     return { listed };
   },
   nameAt: (host) => `https://${host}/careers/company-info`,
+  nameIs: 'list',
   readName: (data) => namedInList(Company.safeParse(data).data?.result),
 };

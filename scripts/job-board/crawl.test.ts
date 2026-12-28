@@ -169,6 +169,24 @@ describe('employersIn', () => {
     });
   });
 
+  it('gives the sites on a system that has all of them on one host, and no customer’s trials', async () => {
+    const { send } = index([
+      BEFORE,
+      row('https://jobs.gem.com/'),
+      row('https://jobs.gem.com/careers/am9i-1'),
+      row('https://jobs.gem.com/harbour-ats-1/am9i-2'),
+      row('https://jobs.gem.com/harbour-sandbox'),
+      row('https://jobs.gem.com/kelpline/am9i-3'),
+      row('https://jobs.gem.com/kelpline/am9i-4'),
+      row('https://jobs.gem.com/northwind-com'),
+      row('https://jobs.gem.com/robots.txt'),
+    ]);
+    expect((await employersIn(CRAWL, send)).sites).toEqual([
+      'jobs.gem.com/kelpline',
+      'jobs.gem.com/northwind-com',
+    ]);
+  });
+
   it('goes on past an address that can’t be read', async () => {
     const broken = `com,bamboohr,harbour)/ 2027 ${JSON.stringify({ url: 'https://[', status: '200' })}`;
     const { send } = index([broken, row('https://northwind.bamboohr.com/careers')]);
