@@ -747,6 +747,23 @@ describe('a careers site read again', () => {
     ]);
   });
 
+  it('keeps the jobs that wait for others to have none, as they were found', async () => {
+    const some = many(80);
+    const page = (i: number) => jobPage(`Software Engineer ${String(i)}`);
+    const web = { [MAP]: pages(...some), ...all(some, page) };
+    const { last } = await read(web);
+    // Nothing was read for a while, and the first forty have closed since.
+    const now = { ...web, ...all(some.slice(0, 40), () => NO_JOB) };
+    const next = await read(now, { now: NOW + 31 * DAY, last });
+    expect(next.addresses).toHaveLength(41);
+    expect(next.jobs).toHaveLength(40);
+    const later = await read(now, { now: NOW + 32 * DAY, last: next.last });
+    expect(later.jobs).toHaveLength(40);
+    expect(Object.values(later.last.jobs).map(({ job }) => job.foundAt)).toEqual(
+      Array<number>(40).fill(NOW),
+    );
+  });
+
   it('is read for new jobs, also where the ones it has can’t all be read again in a month', async () => {
     const some = many(150);
     const web = all(some, (i) => jobPage(`Software Engineer ${String(i)}`));

@@ -9,15 +9,15 @@ const SAYS_JOB = new RegExp(
     'job|career|vacan|position|opening|opportunit|employ|hiring|recruit|posting|requisition|listing',
     'work-?(?:with|for|at)-?us|join-?(?:us|our)|apply|application|internship|apprentice|\\broles?\\b',
     // German and Dutch, then the Nordic languages.
-    'karriere|stelle|angebot|ausschreibung|ausbildung|bewerb|vacature|werken-?bij|sollicit',
-    'karri[aä]r|\\bledig|stilling|rekrytering|ty[oö]paik',
+    'karriere|(?<!her|be)stelle|angebot|ausschreibung|ausbildung|bewerb|vacature|sollicit',
+    'werken-?bij|karri[aä]r|\\bledig|stilling|rekrytering|ty[oö]paik',
     // French, Spanish, Portuguese and Italian.
     'carri[eè]re|emploi|offres?\\b|\\bpostes?\\b|recrut|empleo|trabajo|oferta|vacante|\\bvagas?\\b',
-    'carreira|emprego|trabalh|oportunid|lavor|offert[ae]|posizion|candidat',
+    'carreira|emprego|trabalh|oportunid|\\blavor|offert[ae]|posizion|candidat',
     // Polish, Czech, Slovak, Croatian, Hungarian and Romanian, then Turkish, Russian and others.
-    'karier|\\bprac[aey]|pracovn|pozic|ofert[ay]|posao|zaposl|natje[cč]aj|[aá]ll[aá]s|munka|cariere',
-    'locuri|kariyer|\\bilan|rabota|vakan|работ|ваканс|viec-?lam|tuyen-?dung|lowongan|loker',
-    'saiyo|kyujin|bosh?yu|\\bentry\\b|採用|求人|募集|招聘',
+    'karier|\\bprac[aey]|pracovn|pozic|ofert[ay]|posao|zaposl|natje[cč]aj|munka|cariere',
+    '(?<!\\p{L})[aá]ll[aá]s|locuri|kariyer|\\bilan|rabota|vakan|работ|ваканс',
+    'viec-?lam|tuyen-?dung|lowongan|loker|saiyo|kyujin|bosh?yu|\\bentry\\b|採用|求人|募集|招聘',
   ].join('|'),
   'iu',
 );
@@ -64,15 +64,20 @@ const wordsOf = (folder: string): string[] =>
     .filter((word) => word !== '' && !/\d/.test(word));
 
 /**
- * The title an address has, in small letters: the folder of it with the most words. None where each
- * has one at most, as that can be what the site calls all of its jobs: "/jobs/12".
+ * What an address says of its job, in small letters: the words of all its folders, as any of them can
+ * be the title, or a place or a section that many jobs are under. Nothing where each has one word at
+ * most, as that can be what the site calls all of its jobs: "/jobs/12".
  */
-const titleIn = (address: string): string =>
-  foldersOf(address)
+function saidIn(address: string): string {
+  const folders = foldersOf(address)
     .rest.map(wordsOf)
-    .reduce((most, words) => (words.length > Math.max(1, most.length) ? words : most), [])
-    .join(' ')
+    .filter(({ length }) => length > 0);
+  if (!folders.some(({ length }) => length > 1)) return '';
+  return folders
+    .map((words) => words.join(' '))
+    .join('/')
     .toLowerCase();
+}
 
 /** A page's name on its site: its address without the site's own. */
 export const nameIn = (address: string): string => {
@@ -121,7 +126,7 @@ const manyOf = (addresses: readonly string[], by: (address: string) => string) =
  * The pages that look like jobs', the likeliest first, each in one of its languages: the one that's
  * known already, else the English one, else one its address doesn't say is in another language, else
  * the first. One that refused is only taken where they all have. As some sites number each language
- * apart, new pages in another language are taken for the English ones with their title, where there
+ * apart, new pages in another language are taken for the English ones that say the same, where there
  * are as many of those.
  */
 export function jobsAmong(
@@ -145,17 +150,18 @@ export function jobsAmong(
   });
   const inEnglish = manyOf(
     each
-      .filter((address) => isInEnglish(address) && titleIn(address) !== '')
+      .filter((address) => isInEnglish(address) && saidIn(address) !== '')
       .filter((address) => isKnown(nameIn(address)) || hasnt(address)),
-    titleIn,
+    saidIn,
   );
-  const saidIn = (address: string) => `${foldersOf(address).version.join('/')} ${titleIn(address)}`;
-  const inOthers = manyOf(each.filter(isInAnother), saidIn);
+  const saidThere = (address: string) =>
+    `${foldersOf(address).version.join('/')} ${saidIn(address)}`;
+  const inOthers = manyOf(each.filter(isInAnother), saidThere);
   return each.filter(
     (address) =>
       isKnown(nameIn(address)) ||
       !isInAnother(address) ||
-      (inOthers.get(saidIn(address)) ?? 0) > (inEnglish.get(titleIn(address)) ?? 0),
+      (inOthers.get(saidThere(address)) ?? 0) > (inEnglish.get(saidIn(address)) ?? 0),
   );
 }
 

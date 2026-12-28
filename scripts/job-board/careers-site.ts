@@ -407,9 +407,10 @@ export async function readSite(
   const isUnasked = (address: string) =>
     known.askedAt(nameIn(address)) === 0 && !kinds.isNone(address);
   const unasked = toRead.some(isUnasked);
-  // Those there was no time for are read the next time, so only what refuses is given up on then.
+  // Those that wait are read the next time, so only what refuses is given up on then.
+  const wait = more || inVain >= ENOUGH_IN_VAIN;
   for (const name of known.jobs.keys()) {
-    if (known.isStale(name, now) && (!more || known.refused.has(name))) known.drop(name);
+    if (known.isStale(name, now) && (!wait || known.refused.has(name))) known.drop(name);
   }
   return {
     host: new URL(site).host,

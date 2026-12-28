@@ -27,12 +27,13 @@ describe('the pages that look like jobs', () => {
     expect(among([name])).toEqual([name]);
   });
 
-  it.each(['', 'about-us', 'ferries/night-pilot', 'practice/pilots', 'boats/%E0%A4%A'])(
-    'aren’t any others: %s',
-    (name) => {
-      expect(among([name])).toEqual([]);
-    },
-  );
+  it.each([
+    ...['', 'about-us', 'ferries/night-pilot', 'practice/pilots', 'boats/%E0%A4%A'],
+    // With a word for a job inside another word.
+    ...['flavors/kelp', 'dallas/quay', 'hersteller/tau', 'bestellen/tau'],
+  ])('aren’t any others: %s', (name) => {
+    expect(among([name])).toEqual([]);
+  });
 
   it('are any on a site that’s for them by its name, but for its front page', () => {
     const [front, pilot] = [
@@ -124,6 +125,14 @@ describe('the pages that look like jobs', () => {
     // By language, and not all of them at once.
     const more = [...german.slice(1), 'fr/job/R6/Store-Manager'];
     expect(among([...english, ...more])).toEqual(english);
+  });
+
+  it('are all there where all they share with an English one is a section or a place', () => {
+    const names = [
+      ...['en/open-positions/harbour-pilot', 'de/open-positions/night-diver'],
+      ...['en/job/Port-Inkwell-NS/Harbour-Pilot', 'es/job/Port-Inkwell-NS/Cook'],
+    ];
+    expect(among(names)).toEqual(names);
   });
 
   it('are all there where their addresses have no title to tell them by', () => {
