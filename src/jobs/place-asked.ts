@@ -56,10 +56,12 @@ const AFTER_NEW = /(?:^| )new(?: (?:north|south|east|west))?$/i;
 const JOINS = /^(?:or|and|&)$/i;
 
 /**
- * "OR" and "IN" in capitals where they're states: after a comma ("Portland, OR") or before a ZIP
- * code, or an "OR" right before a comma or a small "or" ("OR or WA").
+ * "OR" and "IN" in capitals where they're states: after a comma ("Portland, OR"), or before one, a
+ * semicolon, a slash, a bracket's end or a ZIP code; or an "OR" right before a small "or" ("OR or
+ * WA").
  */
-const STATE = /(?<=,\s*)(?:OR|IN)\b|\bOR(?=\s*,|\s+(?:or\b|and\b|&))|\b(?:OR|IN)(?=\s+\d{5}\b)/g;
+const STATE =
+  /(?<=,\s*)(?:OR|IN)\b|\bOR(?=\s+(?:or\b|and\b|&))|\b(?:OR|IN)(?=\s*[,;/)]|\s+\d{5}\b)/g;
 
 /** A place as it's typed, and whether it's on one side of an "or". */
 interface TypedPlace extends Pick<PlaceAsked, 'countries' | 'parts' | 'words'> {
