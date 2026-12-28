@@ -1,0 +1,129 @@
+import { describe, expect, it, vi } from 'vitest';
+import { Job, type JobInput } from '../jobs/job';
+import { packed } from './file';
+import type { BoardEmployer, BoardJob, EmployerJobs } from './job';
+import { isOnBoard, listedOnBoard } from './listed';
+import { openTable, TableFile, tableOf } from './table';
+import { keptBeside, placesOf } from './table-kept';
+
+const NORTHWIND = { board: 'ashby' as const, name: 'northwind', company: 'Northwind Freight' };
+const HARBOUR = { board: 'lever' as const, name: 'harbour', company: 'Harbour Ferries' };
+const STARTUPS = { board: 'startup-jobs' as const, name: 'pike', company: 'Pike and Harrow' };
+const PURSER = 'purser-pike-and-harrow-4711?utm_source=fillfree';
+
+const job = (id: string, over: Partial<BoardJob> = {}): BoardJob => ({
+  ...{ job: id, title: 'Purser', places: ['Ystad'], countries: ['SE'], regions: [], remote: false },
+  ...over,
+});
+const by = (employer: BoardEmployer, ...jobs: BoardJob[]): EmployerJobs => ({ employer, jobs });
+const HELD = [
+  by(NORTHWIND, job('1', { visa: 'yes' }), job('2', { title: 'Cook' }), job('a/3')),
+  by(HARBOUR, job('1', { title: 'Harbour Pilot' }), job('2'), job('3')),
+  by({ ...NORTHWIND, name: 'northwind-air', company: 'Northwind Air' }, job('1', { visa: 'no' })),
+  by(STARTUPS, job(PURSER)),
+];
+const TABLE = openTable(tableOf(HELD));
+
+let made = 0;
+/** A kept job, from another source than its employer's own board unless it says. */
+const kept = (over: Partial<JobInput> & { id?: string } = {}) => {
+  made += 1;
+  return Job.parse({
+    ...{ id: `mine ${String(made)}`, createdAt: made, updatedAt: 0, source: 'remote-ok' },
+    ...{ sourceId: String(made), title: 'Diver', company: 'Kelpline', place: '' },
+    listing: 'https://example.com/diver',
+    ...over,
+  });
+};
+const from = (source: string, sourceId: string) => kept({ source, sourceId });
+
+describe('where a table’s jobs are', () => {
+  it('is found by their listings’ names, one with a slash of its own too', () => {
+    const [startup] = [...placesOf(TABLE, ['startup-jobs|4711']).values()];
+    expect(startup).toBe(7);
+    const names = ['ashby|northwind/2', 'ashby|northwind/a/3', 'ashby|northwind-air/1'];
+    expect([...placesOf(TABLE, names)]).toEqual([
+      ['ashby|northwind/2', 1],
+      ['ashby|northwind/a/3', 2],
+      ['ashby|northwind-air/1', 6],
+    ]);
+    const none = ['lever|northwind/1', 'ashby|northwind/4', 'ashby|north/1', 'ashby', ''];
+    expect([...placesOf(TABLE, none)]).toEqual([]);
+  });
+
+  it('passes over an employer on a board this copy doesn’t know', () => {
+    const file = tableOf(HELD);
+    const [first, ...rest] = file.employers;
+    const newer = { ...file, employers: [{ ...first, board: 'newest' }, ...rest] };
+    const table = openTable(TableFile.parse(newer));
+    expect([...placesOf(table, ['ashby|northwind/1', 'lever|harbour/1']).values()]).toEqual([3]);
+    // Nor is one of its jobs taken for one they've kept.
+    const mine = kept({ title: 'Purser', company: 'Northwind Freight', place: 'Ystad' });
+    expect(keptBeside(table, [mine], true).elsewhere).toEqual([]);
+  });
+});
+
+describe('the kept jobs beside a table', () => {
+  const MINE = [
+    from('ashby', 'northwind/1'),
+    from('ashby', 'northwind-air/1'),
+    from('startup-jobs', '4711'),
+    from('ashby', 'elsewhere/1'),
+    kept(),
+    // Found on the board: one that's there, and one that's gone.
+    kept({ id: 'board|lever|harbour/1', source: 'lever', sourceId: 'harbour/1' }),
+    kept({ id: 'board|lever|harbour/9', source: 'lever', sourceId: 'harbour/9' }),
+    // Kept from another source: one job of the board's, and one that could be either of two.
+    kept({ title: 'Cook', company: 'Northwind Freight', place: 'Ystad, Sweden' }),
+    kept({ title: 'Purser', company: 'Harbour Ferries', place: 'Ystad' }),
+    // As one of two of the board's, where the other is one they've kept.
+    kept({ title: 'Purser', company: 'Northwind Freight', place: 'Ystad' }),
+  ];
+
+  it('say what the board does of each it has, and those are listed once', () => {
+    const { kept: listed, same, unlisted } = keptBeside(TABLE, MINE, true);
+    expect(listed.map(({ said }) => said?.visa)).toEqual([
+      ...['yes', 'no', ...Array.from({ length: 7 }, () => undefined)],
+    ]);
+    expect(listed.map(({ said }) => said !== undefined)).toEqual([
+      ...[true, true, true, false, false, true, false, false, false],
+    ]);
+    expect(listed.some(isOnBoard)).toBe(false);
+    expect([...same].sort()).toEqual([0, 3, 6, 7]);
+    expect([...unlisted]).toEqual([MINE[6]]);
+  });
+
+  it('are the same as beside the board’s files', () => {
+    for (const mine of [[], MINE, MINE.slice(2), MINE.slice(7)]) {
+      const wanted = listedOnBoard([packed(HELD)], mine);
+      const { kept: listed, same, unlisted, elsewhere } = keptBeside(TABLE, mine, true);
+      expect(listed).toEqual(wanted.kept);
+      expect(unlisted).toEqual(wanted.unlisted);
+      expect(elsewhere).toEqual(wanted.elsewhere);
+      expect(TABLE.length - same.size).toBe(wanted.jobs.length + wanted.elsewhere.length);
+    }
+    expect(keptBeside(TABLE, MINE, true).elsewhere.map(({ id }) => id)).toEqual([
+      'board|ashby|northwind/2',
+      'board|ashby|northwind/a/3',
+    ]);
+  });
+
+  it('go by any listing they’re kept as, and only their companies’ jobs are read', () => {
+    const { source, sourceId, listing } = from('lever', 'harbour/2');
+    const mine = kept({ company: 'Harbour', alsoOn: [{ source, sourceId, listing }] });
+    const jobAt = vi.fn(TABLE.jobAt);
+    const { kept: listed, same, elsewhere } = keptBeside({ ...TABLE, jobAt }, [mine], true);
+    expect(listed[0]?.said?.countries).toEqual(['SE']);
+    expect([...same]).toEqual([4]);
+    expect(elsewhere).toEqual([]);
+    expect(jobAt.mock.calls).toEqual([[4]]);
+  });
+
+  it('wait for the rest of the board’s before any is gone from it, or joined to one of its', () => {
+    const { kept: listed, unlisted, elsewhere } = keptBeside(TABLE, MINE, false);
+    expect(listed.map(({ id }) => id)).toEqual(MINE.map(({ id }) => id));
+    expect(listed[0]?.said?.visa).toBe('yes');
+    expect(unlisted.size).toBe(0);
+    expect(elsewhere).toEqual([]);
+  });
+});
