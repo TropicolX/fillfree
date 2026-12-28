@@ -72,7 +72,7 @@ describe('the list’s fit scores', () => {
         Promise.resolve(ids.map((id) => posting(id, 'Route planning'))),
       );
       await scores.ask([job('a')]);
-      return scores.asksFor('a');
+      return scores.readOf('a')?.asksFor;
     };
 
     expect(await asksFor(lacks('German', 'Danish'))).toBe('German');
@@ -80,7 +80,7 @@ describe('the list’s fit scores', () => {
       Promise.resolve([posting(ids[0] ?? '', 'Fluent German'), posting(ids[1] ?? '', 'Go')]),
     );
     await scores.ask([job('a'), job('b')]);
-    expect(['a', 'b', 'c'].map((id) => scores.languagesOf(id))).toEqual([
+    expect(['a', 'b', 'c'].map((id) => scores.readOf(id)?.languages)).toEqual([
       ['German'],
       undefined,
       undefined,
@@ -109,13 +109,16 @@ describe('the list’s fit scores', () => {
     await scores.ask([job('a')]);
 
     expect(asked).toEqual([['a', 'b', 'c'], ['d']]);
-    expect([scores.of('a'), scores.of('b'), scores.of('c'), scores.of('d')]).toEqual([
-      20,
-      10,
-      undefined,
-      undefined,
-    ]);
-    expect([told, scores.version()]).toEqual([2, 2]);
+    expect([
+      scores.readOf('a')?.score,
+      scores.readOf('b')?.score,
+      scores.readOf('c')?.score,
+      scores.readOf('d')?.score,
+    ]).toEqual([20, 10, undefined, undefined]);
+    // The third has none, and the last wasn't asked for with them.
+    expect(scores.readOf('c')).toEqual({});
+    expect(scores.readOf('e')).toBeUndefined();
+    expect(told).toBe(2);
   });
 
   it('keeps what fits of a job that fits well, and of no other', async () => {
@@ -133,9 +136,8 @@ describe('the list’s fit scores', () => {
       (ids) => Promise.resolve(ids.map((id) => posting(id, 'Tidal modelling'))),
     );
     await scores.ask([job('a'), job('b')]);
-    expect(scores.whyOf('a')).toEqual(fits);
-    expect(scores.whyOf('b')).toEqual([]);
-    expect(scores.whyOf('c')).toEqual([]);
+    expect(scores.readOf('a')?.why).toEqual(fits);
+    expect(scores.readOf('b')).toStrictEqual({ score: 69 });
   });
 
   it('takes what a job on the board asks from its file, and asks for no posting of it', async () => {
@@ -153,7 +155,7 @@ describe('the list’s fit scores', () => {
 
     expect(asked).toEqual([['a']]);
     // The second's file doesn't say what it asks.
-    expect(['b1', 'a', 'b2'].map((id) => scores.of(id))).toEqual([10, 20, undefined]);
+    expect(['b1', 'a', 'b2'].map((id) => scores.readOf(id)?.score)).toEqual([10, 20, undefined]);
     expect(scores.tally([onBoard('b1'), job('a'), onBoard('b2')])?.scored).toBe(2);
   });
 
@@ -172,7 +174,7 @@ describe('the list’s fit scores', () => {
         board,
       );
       await scores.ask(jobs);
-      return [scores.tally(jobs), scores.whyOf('b1'), scores.of('none')];
+      return [scores.tally(jobs), scores.readOf('b1')?.why, scores.readOf('none')?.score];
     };
     const first = await listed();
     expect(first).toEqual([{ scored: 2, strong: 2 }, why, undefined]);
@@ -205,7 +207,7 @@ describe('the list’s fit scores', () => {
     const first = scores.ask([alone]);
     answers[0]?.();
     await first;
-    expect(scores.of('a')).toBeUndefined();
+    expect(scores.readOf('a')?.score).toBeUndefined();
 
     // Asked for as it was and as it is, whichever is read last.
     const other = job('b');
@@ -214,7 +216,7 @@ describe('the list’s fit scores', () => {
     await both[1];
     answers[1]?.();
     await both[0];
-    expect(['a', 'b'].map((id) => scores.of(id))).toEqual([20, 20]);
+    expect(['a', 'b'].map((id) => scores.readOf(id)?.score)).toEqual([20, 20]);
     expect(scores.tally([joined, other])).toEqual({ scored: 2, strong: 0 });
     await scores.ask([joined]);
     expect(answers).toHaveLength(3);
@@ -224,7 +226,7 @@ describe('the list’s fit scores', () => {
     const none: KeptPosting = { ...posting('a', 'Tidal modelling'), parts: [] };
     const scores = new FitScores(fit, () => Promise.resolve([none]));
     await scores.ask([job('a')]);
-    expect(scores.of('a')).toBeUndefined();
+    expect(scores.readOf('a')?.score).toBeUndefined();
   });
 
   it('gives no scores where the postings can’t be read, and doesn’t ask for them again', async () => {
@@ -237,7 +239,7 @@ describe('the list’s fit scores', () => {
     await scores.ask([job('a')]);
     await scores.ask([job('a')]);
 
-    expect(scores.of('a')).toBeUndefined();
+    expect(scores.readOf('a')?.score).toBeUndefined();
     expect(reads).toBe(1);
   });
 });
@@ -297,7 +299,7 @@ describe('every job’s fit, for the page’s count', () => {
     );
     const jobs = many(3);
     await scores.askAll(jobs);
-    const looked = vi.spyOn(scores, 'of');
+    const looked = vi.spyOn(scores, 'readOf');
     const first = scores.tally(jobs);
     expect(first).toEqual({ scored: 3, strong: 3 });
     expect(scores.tally(jobs)).toBe(first);
@@ -325,6 +327,10 @@ describe('every job’s fit, for the page’s count', () => {
     // Every look at the clock finds 13 ms gone: a hundred jobs take longer than a frame.
     let clock = 0;
     vi.spyOn(performance, 'now').mockImplementation(() => (clock += 13));
+    let told = 0;
+    scores.subscribe(() => {
+      told += 1;
+    });
     let drawn = 0;
     const drawing = setInterval(() => {
       drawn += 1;
@@ -336,7 +342,7 @@ describe('every job’s fit, for the page’s count', () => {
     expect(reads).toBe(0);
     expect(drawn).toBeGreaterThan(5);
     // Twenty hundreds in 520 ms: twice on the way, and once they're all in.
-    expect(scores.version()).toBe(3);
+    expect(told).toBe(3);
   });
 
   it('stops once its signal is', async () => {

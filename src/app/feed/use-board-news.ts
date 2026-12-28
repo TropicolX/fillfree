@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { logger } from '../../lib/logger';
 import { samePlaces } from './board-places';
-import { sameAt, type BoardNow, type EveryJob, type JobBoard } from './job-board';
+import type { AskedJobs, ReadOf } from './asked-jobs';
+import { sameAt, type BoardNow, type JobBoard } from './job-board';
 
 /** The board's place where the page has none: nothing to read. */
 export const NO_BOARD = { subscribe: () => () => undefined, value: () => undefined };
 
 /** Whether what the page read is still what they chose, with every file it was waiting for. */
-const asChosen = ({ places, coming }: EveryJob, now: BoardNow) =>
+const asChosen = ({ places, coming }: ReadOf, now: BoardNow) =>
   coming.length === 0 && samePlaces(places, now.places ?? []);
 
 /**
@@ -17,24 +18,24 @@ const asChosen = ({ places, coming }: EveryJob, now: BoardNow) =>
  */
 export function useBoardNews(
   board: JobBoard | undefined,
-  shown: EveryJob | undefined,
+  shown: AskedJobs | undefined,
   show: () => Promise<void>,
 ): number {
   const live = board?.now ?? NO_BOARD;
   const now = useSyncExternalStore(live.subscribe, live.value);
-  const [news, setNews] = useState<{ on: EveryJob; count: number }>();
+  const [news, setNews] = useState<{ on: AskedJobs; count: number }>();
   // What it was when it was last shown: a file that hasn't come isn't looked for until something has.
   const shownAt = useRef<BoardNow>(undefined);
   useEffect(() => {
     if (board === undefined || shown === undefined || now === undefined) return;
-    if (!asChosen(shown, now)) {
+    if (!asChosen(shown.read, now)) {
       if (shownAt.current !== now) void show();
       shownAt.current = now;
       return;
     }
-    if (sameAt(now.at, shown.at)) return;
+    if (sameAt(now.at, shown.read.at)) return;
     let live = true;
-    board.newBeside(shown.jobs).then(
+    shown.newBeside().then(
       (count) => {
         if (live) setNews({ on: shown, count });
       },

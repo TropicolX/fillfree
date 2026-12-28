@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { searchFrom, searchQuery, type JobSearch } from '../../jobs/search';
 import { hrefOf, openOf, queryOf } from '../router';
-import type { JobsOrder } from './fit-order';
+import type { JobsOrder } from '../../job-board/job-list';
 
 /** The search the page's address holds now. */
 const searchNow = () => searchFrom(queryOf(location.hash));

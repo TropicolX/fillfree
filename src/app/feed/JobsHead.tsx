@@ -1,15 +1,13 @@
-import { Fragment, useMemo, type ReactNode } from 'react';
-import { isOnBoard } from '../../job-board/listed';
-import type { Job } from '../../jobs/job';
+import { Fragment, type ReactNode } from 'react';
+import type { AllOf } from '../../job-board/job-list';
 import { Highlighter } from '../../ui/components/Brand';
 import { PageHead, type HeadProgress } from '../PageHead';
 import { WeekWords } from '../WeekWords';
 import { CHANGE_FEED, hrefOf } from '../router';
-import type { FitInUse, FitScores } from './fit-scores';
+import type { FitInUse, Tally } from './fit-scores';
 import { noneWellWords } from './head-words';
 import { jobsCount } from './jobs-count';
 import type { SinceWords } from './since-words';
-import { useTally } from './use-tally';
 import type { Week } from './use-week';
 import { figure } from '../../lib/written-in';
 import styles from './jobs-head.module.css';
@@ -41,20 +39,21 @@ function Since({ since }: { since: SinceWords }) {
 }
 
 export function JobsHead({
-  jobs,
+  all,
   fit,
-  scores,
+  tally,
   resumeVisit,
   week,
   since,
   countries,
   children,
 }: {
-  /** Every job read. */
-  jobs: readonly Job[];
+  /** What there is among every job read. */
+  all: Pick<AllOf, 'count' | 'boards' | 'hasKept'>;
   /** The fit against the profile in use; none where there's no profile to measure. */
   fit?: FitInUse | undefined;
-  scores?: FitScores | undefined;
+  /** How many of them have a fit and fit well, once every one is worked out. */
+  tally?: Tally | undefined;
   /** Setup's resume step, where there's no profile to measure against. */
   resumeVisit: string;
   /** The week's sent applications and the goal, once both are read. */
@@ -66,15 +65,9 @@ export function JobsHead({
   /** The page's search. */
   children?: ReactNode;
 }) {
-  const tally = useTally(scores, jobs);
-  const boards = useMemo(
-    () =>
-      new Set(jobs.flatMap((job) => [job.source, ...job.alsoOn.map(({ source }) => source)])).size,
-    [jobs],
-  );
   // Where they're from: the countries chosen, and the feed where it has some the board doesn't; with
   // none chosen, how many boards.
-  const feedToo = useMemo(() => jobs.some((job) => !isOnBoard(job)), [jobs]);
+  const { count, boards, hasKept: feedToo } = all;
   // Its stop or comma is given with it, as the countries' button can't be parted from it.
   const fromWords = (start: 'From' | 'from', stop: '.' | ',' | '') =>
     countries === undefined ? (
@@ -99,11 +92,11 @@ export function JobsHead({
   const standing = since && <Since since={since} />;
   const found = (
     <>
-      {jobsCount(jobs.length)} <Highlighter size="step">found.</Highlighter>
+      {jobsCount(count)} <Highlighter size="step">found.</Highlighter>
     </>
   );
 
-  if (scores === undefined) {
+  if (fit === undefined) {
     return (
       <PageHead
         title="Jobs"
@@ -132,7 +125,7 @@ export function JobsHead({
         line={found}
         sentence={
           <>
-            {fromWords('From', '.')} {noneWellWords(jobs.length, scored, yours)}
+            {fromWords('From', '.')} {noneWellWords(count, scored, yours)}
             {scored > 0 && (
               <>
                 {' Add employers in your field under Job feed in '}
@@ -154,14 +147,14 @@ export function JobsHead({
       <Highlighter size="step">well.</Highlighter>
     </>
   );
-  const every = scored === jobs.length;
+  const every = scored === count;
   // Beside the jobs, where what follows them is long.
   const readable = every ? '' : ' with a posting to read';
   const long = countries !== undefined && feedToo;
   const after = long ? '' : readable;
   const sentence = (
     <>
-      {every ? `Of ${jobsCount(jobs.length)}` : `Of the ${jobsCount(scored)}`}
+      {every ? `Of ${jobsCount(count)}` : `Of the ${jobsCount(scored)}`}
       {long && readable !== '' ? `${readable}, ` : ' '}
       {fromWords('from', after === '' ? ',' : '')}
       {after !== '' && `${after},`}

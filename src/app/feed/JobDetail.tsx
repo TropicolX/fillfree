@@ -41,9 +41,6 @@ import { DOT } from '../../lib/text';
 import { jobsAddress } from './search-address';
 import { usePosting } from './use-posting';
 
-/** How many of its company's other jobs a job's detail lists. */
-const MORE_SHOWN = 3;
-
 /*
  * A job opened from the Jobs list, in the list's place or beside it: its title, who and where and
  * how it's worked with a link to each listing of it, its pay and when it was posted, its fit and an
@@ -145,8 +142,8 @@ export function JobDetail({
   learned: boolean | undefined;
   /** Puts a job in the queue, and takes it out again. */
   queueing: Queueing;
-  /** The feed's other jobs at its company, newest first: none beside the list, which has them. */
-  atCompany: readonly Job[];
+  /** The newest few other jobs at its company, and how many there are: none beside the list. */
+  atCompany: { jobs: readonly Job[]; count: number };
   /** A job's address on the page, the list's search kept. */
   addressOf: (id: string) => string;
 }) {
@@ -316,13 +313,13 @@ export function JobDetail({
             <PostingView parts={parts} marks={marks} />
           </div>
         )}
-        {atCompany.length > 0 && (
+        {atCompany.count > 0 && (
           <section className={styles['more']} aria-labelledby={`${named}-more`}>
             <h3 id={`${named}-more`} className={styles['moreHeading']}>
               More at {job.company}
             </h3>
             <ul className={styles['others']}>
-              {atCompany.slice(0, MORE_SHOWN).map((other) => (
+              {atCompany.jobs.map((other) => (
                 <li key={other.id} className={styles['other']}>
                   <a href={addressOf(other.id)} className={styles['otherTitle']}>
                     {other.title}
@@ -335,7 +332,7 @@ export function JobDetail({
             </ul>
             {/* The rest by the list's own search, so no count: it finds the name's words in
                 titles and other companies' names too. */}
-            {atCompany.length > MORE_SHOWN && (
+            {atCompany.count > atCompany.jobs.length && (
               <a className={styles['listing']} href={jobsAddress({ role: job.company })}>
                 <span data-words>Search for {job.company}</span>
               </a>

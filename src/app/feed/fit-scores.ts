@@ -123,7 +123,6 @@ export class FitScores {
   /** The last tally, kept until more fits are in: the page asks for it each time it's drawn. */
   private counted: { jobs: readonly Job[]; tally: Tally | undefined } | undefined;
   private readonly listeners = new Set<() => void>();
-  private seenCount = 0;
 
   constructor(
     private readonly fit: FitOf,
@@ -185,7 +184,6 @@ export class FitScores {
   }
 
   private say(): void {
-    this.seenCount += 1;
     for (const listener of this.listeners) listener();
   }
 
@@ -223,8 +221,9 @@ export class FitScores {
     let scored = 0;
     let strong = 0;
     for (const { id } of jobs) {
-      if (!this.scores.has(id)) return undefined;
-      const score = this.of(id);
+      const read = this.readOf(id);
+      if (read === undefined) return undefined;
+      const { score } = read;
       if (score === undefined) continue;
       scored += 1;
       if (score >= STRONG_FIT) strong += 1;
@@ -232,34 +231,16 @@ export class FitScores {
     return { scored, strong };
   }
 
-  /** A job's fit score, where it has one worked out. */
-  of(id: string): number | undefined {
-    return this.scores.get(id)?.score;
+  /** A job's fit, once it's worked out, which can find that it has none: nothing until then. */
+  readOf(id: string): Scored | undefined {
+    return this.scores.get(id);
   }
 
-  /** What fits of a job that fits well, the strongest first: none for one that doesn't. */
-  whyOf(id: string): readonly FitPoint[] {
-    return this.scores.get(id)?.why ?? [];
-  }
-
-  /** The first language a job asks for that isn't theirs, once its fit is worked out. */
-  asksFor(id: string): string | undefined {
-    return this.scores.get(id)?.asksFor;
-  }
-
-  /** The languages a job's posting asks for but English, once its fit is worked out. */
-  languagesOf(id: string): readonly string[] | undefined {
-    return this.scores.get(id)?.languages;
-  }
-
-  /** For `useSyncExternalStore`: told each time more scores are in. */
+  /** Told each time more scores are in. */
   readonly subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
     return () => {
       this.listeners.delete(listener);
     };
   };
-
-  /** For `useSyncExternalStore`: how many times scores have come in, so a row draws again. */
-  readonly version = (): number => this.seenCount;
 }

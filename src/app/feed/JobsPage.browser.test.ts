@@ -426,8 +426,8 @@ describe('the feed’s page', () => {
   });
 
   it('adds a job to the queue at the person’s press where its page is known, and says so once it’s in', async () => {
-    const onBoard = (id: number) =>
-      job(id, 100 + id, {
+    const onBoard = (id: number, at: number) =>
+      job(id, at, {
         source: 'greenhouse',
         sourceId: `northwind/${String(id)}`,
         listing: `https://job-boards.greenhouse.io/northwind/jobs/${String(id)}`,
@@ -442,7 +442,7 @@ describe('the feed’s page', () => {
     // Newest first: a board's job, one in the queue, one the queue is done with, and one whose
     // application page isn't known.
     show(
-      () => Promise.resolve([onBoard(4), onBoard(2), onBoard(3), job(1, 50)]),
+      () => Promise.resolve([onBoard(4, 104), onBoard(2, 103), onBoard(3, 102), job(1, 50)]),
       0,
       undefined,
       queue,
@@ -2636,6 +2636,31 @@ describe('a job’s detail', () => {
       .element(page.getByRole('link', { name: 'Back to jobs' }))
       .toHaveAttribute('href', '#/jobs');
   });
+
+  it.each([414, 1_600])(
+    'keeps what’s open until one on another page is found, at %i pixels wide',
+    async (width) => {
+      await page.viewport(width, 900);
+      history.replaceState(null, '', '#/jobs/j1');
+      const seen = new Set<string>();
+      const look = () => {
+        const [at] = page.getByRole('article').getByRole('heading', { level: 2 }).elements();
+        seen.add(at?.textContent ?? 'none');
+      };
+      const watching = new MutationObserver(look);
+      try {
+        show(() => Promise.resolve(Array.from({ length: 60 }, (_, at) => job(at, 5_000 - at))));
+        await expect.element(page.getByRole('article', { name: 'Fleet Planner 1' })).toBeVisible();
+        watching.observe(document.body, { childList: true, characterData: true, subtree: true });
+        location.hash = '#/jobs/j40';
+        await expect.element(page.getByRole('article', { name: 'Fleet Planner 40' })).toBeVisible();
+        expect([...seen]).toEqual(['Fleet Planner 40']);
+      } finally {
+        watching.disconnect();
+        await page.viewport(414, 896);
+      }
+    },
+  );
 });
 
 describe('the feed’s head', () => {

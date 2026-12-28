@@ -640,14 +640,23 @@ describe('the languages a job asks for', () => {
     expect(found(jobs, { languages: ['English', 'Swedish'] })).toEqual(['None', 'Swedish', 'Kept']);
     // By any of its names.
     expect(found(jobs, { languages: ['English', 'Chinese', 'Swedish'] })).toContain('Both');
-    expect(askingOnlyFor(jobs, ['English'])).toBe(2);
-    expect(askingOnlyFor(jobs, ['English', 'German'])).toBe(3);
-    expect(askingOnlyFor([asking('None'), job()], ['English'])).toBeUndefined();
     // Where it's known of one that isn't on the board, by its posting, that counts.
     const known = ({ title, said }: ListedJob) => (title === 'Kept' ? ['German'] : said?.languages);
     const fits = finder({ languages: ['English'] }, NOW, known);
     expect(jobs.filter(fits).map(({ title }) => title)).toEqual(['None']);
-    expect(askingOnlyFor(jobs, ['English'], known)).toBe(1);
+  });
+
+  it('are counted over jobs that ask for the same ones, and not where none asks for any', () => {
+    const jobs = [
+      ...[{ count: 40 }, { asked: ['Swedish'], count: 5 }],
+      ...[
+        { asked: ['Swedish', 'Mandarin'], count: 3 },
+        { asked: ['German'], count: 2 },
+      ],
+    ];
+    expect(askingOnlyFor(jobs, ['English'])).toBe(40);
+    expect(askingOnlyFor(jobs, ['English', 'Chinese', 'Swedish'])).toBe(48);
+    expect(askingOnlyFor([{ count: 40 }], ['English'])).toBeUndefined();
   });
 
   it('are kept in the address, English first and with it, and only those there are', () => {

@@ -11,18 +11,12 @@ import { VisuallyHidden } from 'react-aria-components';
 import { flushSync } from 'react-dom';
 import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
+import type { AllOf, JobsOrder, LastLook, RowOf } from '../../job-board/job-list';
 import { isOnBoard, type ListedJob } from '../../job-board/listed';
-import { foundOnBoard, listingIn, type Job } from '../../jobs/job';
+import { foundOnBoard, type Job } from '../../jobs/job';
 import { savedAs, searchOf } from '../../jobs/saved-searches';
 import { takesWords } from '../../jobs/other-boards';
-import {
-  countriesAsked,
-  finder,
-  isSet,
-  readAhead,
-  type JobSearch,
-  type LanguagesOf,
-} from '../../jobs/search';
+import { countriesAsked, finder, isSet, searchQuery, type JobSearch } from '../../jobs/search';
 import { Highlighter } from '../../ui/components/Brand';
 import { BrandFields } from '../../ui/components/BrandFields';
 import { Button } from '../../ui/components/Button';
@@ -43,17 +37,17 @@ import type { CloserReads } from './closer-reads';
 import styles from './feed.module.css';
 import { FeedList } from './FeedList';
 import { ListPages } from './ListPages';
-import { useBestJob, useFitOrder, type JobsOrder } from './fit-order';
-import { FitScores, type FitInUse, type PostingsOf } from './fit-scores';
-import { cameToBoard, feedAlone, NEVER, type EveryJob, type JobBoard } from './job-board';
+import { type AskedJobs, JobsHere } from './asked-jobs';
+import { FitScores, type FitInUse, type PostingsOf, type Tally } from './fit-scores';
+import { feedAlone, type EveryJob, type JobBoard } from './job-board';
 import { useBoardCard } from './use-board-card';
 import { useBoardChoice } from './use-board-choice';
 import { useBoardNews } from './use-board-news';
 import { JobFilters } from './JobFilters';
 import { jobsCount } from './jobs-count';
-import { useTally } from './use-tally';
 import { JobDetail } from './JobDetail';
 import { JobsHead } from './JobsHead';
+import { useAnswer } from './use-answer';
 import { YourSearches, type SavedSearchServices } from './SavedSearches';
 import { OrderPill } from './OrderPill';
 import { OtherBoards } from './OtherBoards';
@@ -65,12 +59,11 @@ import { isWide, useWide } from './wide';
 import { useSent } from './use-sent';
 import { useWeek } from './use-week';
 import { sinceWords, type CameSince, type SinceWords } from './since-words';
-import { atCompanyOf } from './at-company';
 import type { Card } from '../applications/board';
 import type { GoalServices } from '../applications/WeeklyGoal';
 import { logger } from '../../lib/logger';
-import { pageOf } from '../../lib/pages';
 import { DOT } from '../../lib/text';
+import { pageOf } from '../../lib/pages';
 import { figure } from '../../lib/written-in';
 
 /*
@@ -84,10 +77,11 @@ import { figure } from '../../lib/written-in';
  * many of all.
  */
 
-const NONE: readonly ListedJob[] = [];
-
 /** How many jobs a page of the list has (DESIGN 7, "The jobs in pages"). */
 const A_PAGE = 25;
+
+/** How many of its company's other jobs a job's page lists. */
+const AT_COMPANY = 3;
 
 /** What a search that finds nothing says. */
 const NOTHING_FOUND = 'No jobs match this search.';
@@ -181,34 +175,47 @@ export interface FeedServices {
   cameSince?: (() => Promise<CameSince | undefined>) | undefined;
 }
 
-type Shown =
-  | { is: 'loading' }
-  | { is: 'failed' }
-  /**
-   * The jobs as read at `readAt`, the person's last look before this one, `since`, and the fit
-   * against the profile in use, with each job's score, where there's a profile to measure.
-   */
-  | {
-      is: 'shown';
-      jobs: ListedJob[];
-      /** The same, with what else is known of the ones on the job board. */
-      every: EveryJob;
-      since: number;
-      readAt: number;
-      fit?: FitInUse | undefined;
-      scores?: FitScores | undefined;
-      country?: string | undefined;
-      /** What came since the last visit, as the head says it; none where nothing did. */
-      came?: SinceWords | undefined;
-    };
+/** The jobs as they were read, and what was read with them. */
+interface ShownJobs {
+  is: 'shown';
+  jobs: AskedJobs;
+  /** What there was among them then, till it's asked again. */
+  all: AllOf;
+  /** The one the address opened then: none where there's none there. */
+  opened: { at: string | undefined; row: RowOf | undefined };
+  /** The person's last look before this one, at each of what they come from. */
+  look: LastLook;
+  readAt: number;
+  /** The fit against the profile in use, with each job's score, where there's one to measure. */
+  fit?: FitInUse | undefined;
+  scores?: FitScores | undefined;
+  country?: string | undefined;
+  /** What came since the last visit, as the head says it; none where nothing did. */
+  came?: SinceWords | undefined;
+}
 
-/** The job an address opens: by its ID, or as one of the listings it's kept as. */
-function jobAt(address: string, jobs: readonly ListedJob[]): ListedJob | undefined {
-  const listing = listingIn(address);
-  return (
-    jobs.find(({ id }) => id === address) ??
-    (listing === undefined ? undefined : jobs.find(({ listed }) => listed.includes(listing)))
-  );
+type Shown = { is: 'loading' } | { is: 'failed' } | ShownJobs;
+
+const NOTHING: AllOf = {
+  ...{ count: 0, hasKept: false, boards: 0, sources: [], currencies: [], languages: [] },
+};
+const NO_OTHERS: { jobs: readonly Job[]; count: number } = { jobs: [], count: 0 };
+const NO_PAGES = pageOf(1, 0, A_PAGE);
+
+const askAll = (jobs: AskedJobs) => jobs.all();
+
+/**
+ * How many jobs have a score and fit well, once every one is worked out; after that, the last count
+ * until the next is in, so more jobs coming in don't blank the line.
+ */
+function useTally({ count, tally }: AllOf): Tally | undefined {
+  const [kept, setKept] = useState<Tally>();
+  // No jobs is no count to hold on to: the first that come are counted as on opening the page.
+  const now = count === 0 ? undefined : tally;
+  if (now !== undefined && (now.scored !== kept?.scored || now.strong !== kept.strong)) {
+    setKept(now);
+  }
+  return now ?? kept;
 }
 
 /**
@@ -257,64 +264,68 @@ export function JobsPage({
   const { sent, read: boardRead } = useSent(board);
   const { search, order: chosen, page: asked, setSearch, setOrder, toFirstPage } = useJobsAddress();
   const searching = isSet(search);
-  const all = shown.is === 'shown' ? shown.jobs : NONE;
-  const readAt = shown.is === 'shown' ? shown.readAt : 0;
-  const scores = shown.is === 'shown' ? shown.scores : undefined;
-  // Compiled once a search, so typing over thousands of jobs stays quick; "Posted" counts back
-  // from when the jobs were read, as the list is them as they were then.
+  const now = shown.is === 'shown' ? shown : undefined;
+  const asks = now?.jobs;
+  const counted = useAnswer(asks, askAll);
+  const all = (counted?.jobs === asks ? counted?.is : undefined) ?? now?.all ?? NOTHING;
   // Counted over every job read, as the head is, so it holds still while they search.
-  const tally = useTally(scores, all);
-  // A job from the feed alone says its languages in its posting, read for its fit: again once
-  // they're all in, which is when there's a count.
-  const languagesOf = useCallback<LanguagesOf>(
-    (job) => job.said?.languages ?? (tally && scores?.languagesOf(job.id)),
-    [scores, tally],
-  );
-  const fits = useMemo(() => finder(search, readAt, languagesOf), [search, readAt, languagesOf]);
-  const found = useMemo(() => (searching ? all.filter(fits) : all), [all, fits, searching]);
+  const tally = useTally(all);
   // Best fit first where the head is about fit, saying "N fit you well.", unless they chose an
   // order (DESIGN 7, "Heads that step back once learned"); none while the fits come in. Settled
   // once a visit, so new jobs shown or fits changing don't reorder the list under them.
   const worked =
-    shown.is !== 'shown'
+    now === undefined
       ? undefined
-      : scores === undefined
+      : now.scores === undefined
         ? 'newest'
         : tally && (tally.strong > 0 ? 'fit' : 'newest');
   const [own, setOwn] = useState<JobsOrder>();
   if (own === undefined && worked !== undefined) setOwn(worked);
   const order: JobsOrder | undefined = chosen ?? own ?? worked;
-  // Best fit first only where there's a profile to measure; none while the fits come in.
-  const byFit = order === 'fit' && scores !== undefined;
-  const inFitOrder = useFitOrder(all, found, byFit ? scores : undefined);
+  // Best fit first only where there's a profile to measure.
+  const byFit = order === 'fit' && now?.scores !== undefined;
   // The rows keep a column for the fits while they come in, and go without once none has one.
-  const fitColumn = scores !== undefined && tally?.scored !== 0;
+  const fitColumn = now?.scores !== undefined && tally?.scored !== 0;
+  // What's been sent as the list was put in order, so a job sent from its card stays the best.
+  const sentThen = useRef(sent);
+  useEffect(() => {
+    sentThen.current = sent;
+  }, [sent]);
   // In fit order it waits for what's been sent too, as the best of them is one that hasn't.
-  const fitted = boardRead ? inFitOrder : undefined;
-  const listed = order === undefined ? undefined : byFit ? fitted : found;
-  const best = useBestJob(byFit ? listed : undefined, scores, sent);
-  const onThis = pageOf(asked, found.length, A_PAGE);
-  const { page, pages, from, to } = onThis;
-  const onPage = useMemo(() => listed?.slice(from, to), [listed, from, to]);
-  // "New" only where it tells one job from another: where every job read is new, as on a first
-  // look, no row says it.
-  const lastLook = shown.is === 'shown' ? shown.since : 0;
-  const lastBoard = shown.is === 'shown' ? shown.every.seenAt : NEVER;
-  const isNew = useCallback(
-    (job: Job) =>
-      isOnBoard(job) ? cameToBoard(job, lastBoard) : job.createdAt > lastLook && !foundOnBoard(job),
-    [lastLook, lastBoard],
+  const isReady = !byFit || boardRead;
+  const askPage = useCallback(
+    async (jobs: AskedJobs) => {
+      const inOrder = byFit ? 'fit' : 'newest';
+      const page = await jobs.page({
+        ...{ search, order: inOrder, page: asked, size: A_PAGE },
+        sent: new Set(sentThen.current.keys()),
+      });
+      return { ...page, inOrder, isReady, search, asOf: jobs.version() };
+    },
+    [search, byFit, asked, isReady],
   );
-  const tellsApart = useMemo(() => all.some((job) => !isNew(job)), [all, isNew]);
-  const countLine = searching
-    ? `${figure(found.length)} of ${jobsCount(all.length)}`
-    : jobsCount(all.length);
+  const answered = useAnswer(asks, askPage);
+  const listed = answered?.is;
+  // The first rows shown are in the order it opens with: after that, the ones before stay until the
+  // next are here.
+  const [isOut, setIsOut] = useState(false);
+  const inThat = listed?.inOrder === (byFit ? 'fit' : 'newest');
+  const canShow = order !== undefined && listed?.isReady === true && (isOut || inThat);
+  if (canShow && !isOut) setIsOut(true);
+  const onPage = canShow ? listed.rows : undefined;
+  // What the list is of, whichever page of it is shown, so its rows glide only as that changes.
+  const listedFor = listed && String(searchQuery(listed.search));
+  const listedAs = [answered?.jobs, listed?.asOf, listedFor, listed?.inOrder];
+  const onThis = listed?.at ?? NO_PAGES;
+  const { page, pages, from } = onThis;
+  const found = listed?.found ?? 0;
   // How many of those listed are new, beside the count, as their rows say "New" (DESIGN 7, "New
   // jobs, counted").
-  const newCount = useMemo(
-    () => (tellsApart ? found.filter(isNew).length : 0),
-    [tellsApart, found, isNew],
-  );
+  const newCount = listed?.fresh ?? 0;
+  const countLine =
+    listed !== undefined && isSet(listed.search)
+      ? `${figure(found)} of ${jobsCount(all.count)}`
+      : jobsCount(all.count);
   const bar = useRef<HTMLDivElement>(null);
   const saved = useSyncExternalStore(searches.saved.subscribe, searches.saved.value);
   const inUse = savedAs(saved, search);
@@ -325,21 +336,47 @@ export function JobsPage({
   const wide = useWide();
   // Beside the list it's one of the jobs in it, so a search that doesn't find it puts it away, and
   // one that finds it again brings it back: the address keeps it. One gone from the feed says so.
-  const openJob =
-    address === undefined || shown.is !== 'shown'
-      ? undefined
-      : jobAt(address, [...all, ...shown.every.unlisted]);
-  // One joined to a job they've kept is that job, wherever its own address is still.
-  const open = openJob?.id ?? address;
-  useEffect(() => {
-    if (open !== undefined && open !== address) openInstead(open);
-  }, [open, address]);
-  const beside = wide && open !== undefined && (openJob === undefined || fits(openJob));
-  // Its company's other jobs, where the job takes the list's place: beside it, the list has them.
-  const atCompany = useMemo(
-    () => (open === undefined || wide ? NONE : atCompanyOf(all, open)),
-    [all, open, wide],
+  const askOpen = useCallback(
+    async (jobs: AskedJobs) => ({
+      at: address,
+      row: address === undefined ? undefined : await jobs.jobAt(address),
+    }),
+    [address],
   );
+  const lastOpened = useAnswer(asks, askOpen)?.is ?? now?.opened;
+  // One of the rows opens at once. Until another's found, what was open stays.
+  const inRows = onPage?.find(({ job }) => job.id === address);
+  const opened =
+    address === undefined || (lastOpened?.at !== address && inRows !== undefined)
+      ? { at: address, row: inRows }
+      : (lastOpened ?? { at: address, row: undefined });
+  const openRow = opened.row;
+  const openJob = openRow?.job;
+  // One joined to a job they've kept is that job, wherever its own address is still.
+  const open = openJob?.id ?? opened.at;
+  const isAnswered = opened.at === address;
+  useEffect(() => {
+    if (isAnswered && open !== undefined && open !== address) openInstead(open);
+  }, [isAnswered, open, address]);
+  // One found by the search as the list is, though it's on another page.
+  const isFound = useMemo(
+    () => finder(search, now?.readAt ?? 0, (job) => job.said?.languages ?? openRow?.languages),
+    [search, now?.readAt, openRow],
+  );
+  const beside = wide && open !== undefined && (openJob === undefined || isFound(openJob));
+  // Its company's other jobs, where the job takes the list's place: beside it, the list has them.
+  const itsCompany = wide ? undefined : openJob?.company;
+  const askOthers = useCallback(
+    async (jobs: AskedJobs) => ({
+      of: open,
+      ...(open === undefined || itsCompany === undefined
+        ? NO_OTHERS
+        : await jobs.atCompanyOf({ id: open, company: itsCompany }, AT_COMPANY)),
+    }),
+    [open, itsCompany],
+  );
+  const others = useAnswer(asks, askOthers)?.is;
+  const atCompany = others !== undefined && others.of === open ? others : NO_OTHERS;
   const listShown = open === undefined || wide;
   const named = useRef<HTMLHeadingElement>(null);
   // Where the list was scrolled to, kept while it's shown, and the job whose title takes focus
@@ -410,11 +447,11 @@ export function JobsPage({
   const over = useRef<HTMLDivElement>(null);
   const turningTo = useRef<number>(undefined);
   useLayoutEffect(() => {
-    if (turningTo.current !== page) return;
+    if (onPage === undefined || turningTo.current !== page) return;
     turningTo.current = undefined;
     // Never down to it, from the end of a page short enough to show it already.
     if ((over.current?.getBoundingClientRect().top ?? 0) < 0) over.current?.scrollIntoView();
-    setReturning(onPage?.[0]?.id);
+    setReturning(onPage[0]?.job.id);
   }, [page, onPage]);
 
   // Every job, and that they've been seen as they were read, not after: one kept in between is still
@@ -449,20 +486,19 @@ export function JobsPage({
           cameSince?.().catch(() => undefined),
         ]);
         const scores = fit && new FitScores(fit.of, postings, jobBoard);
-        if (!gone.signal.aborted) {
-          const readAt = Date.now();
-          setShown({
-            is: 'shown',
-            jobs: every.jobs,
-            every,
-            since,
-            readAt,
-            fit,
-            scores,
-            country,
-            came: came && sinceWords(came, readAt),
-          });
-        }
+        const readAt = Date.now();
+        const look = { feed: since, ...every.seenAt };
+        const jobs = new JobsHere(every, { look, readAt, scores, board: jobBoard });
+        const at = openOf(location.hash);
+        const [all, row] = await Promise.all([
+          jobs.all(),
+          at === undefined ? undefined : jobs.jobAt(at),
+        ]);
+        if (gone.signal.aborted) return;
+        setShown({
+          ...{ is: 'shown', jobs, all, opened: { at, row }, look, readAt, fit, scores, country },
+          came: came && sinceWords(came, readAt),
+        });
       } catch {
         if (!gone.signal.aborted) setShown({ is: 'failed' });
       }
@@ -472,45 +508,43 @@ export function JobsPage({
     };
   }, [readEvery, seenAt, jobBoard, fitAgainst, postings, homeCountry, cameSince]);
 
-  // Every job's fit, for the head's count, after the rows on screen have asked for theirs. Then its
-  // words, so a search's first key is answered as soon as the rest.
+  // Every job's fit, for the head's count, after the rows on screen have asked for theirs.
   useEffect(() => {
     const gone = new AbortController();
-    void (async () => {
-      await scores?.askAll(all, gone.signal);
-      await readAhead(all, gone.signal);
-    })();
+    void asks?.workOut(gone.signal);
     return () => {
       gone.abort();
     };
-  }, [scores, all]);
+  }, [asks]);
+  // The jobs as they are now, for what's found out of one in a while.
+  const asksNow = useRef(asks);
+  useEffect(() => {
+    asksNow.current = asks;
+  }, [asks]);
 
+  const [look, scores, hadSome] = [now?.look, now?.scores, all.count > 0];
   const showNew = useCallback(async () => {
-    const every = await readEvery(lastLook).catch(() => undefined);
+    const before = asksNow.current;
+    if (look === undefined) return;
+    const every = await readEvery(look.feed).catch(() => undefined);
     if (every === undefined) return;
+    const readAt = Date.now();
     // What came since they last looked is still what came since then.
-    setShown((now) =>
-      now.is === 'shown'
-        ? {
-            ...now,
-            jobs: every.jobs,
-            every: { ...every, seenAt: now.every.seenAt },
-            readAt: Date.now(),
-          }
-        : now,
+    const jobs = new JobsHere(
+      every,
+      { look, readAt, scores, board: jobBoard },
+      hadSome ? before : undefined,
     );
-  }, [readEvery, lastLook]);
-  const onBoard = useBoardNews(jobBoard, shown.is === 'shown' ? shown.every : undefined, showNew);
+    const all = await jobs.all();
+    setShown((now) => (now.is === 'shown' ? { ...now, jobs, all, readAt } : now));
+  }, [readEvery, look, scores, hadSome, jobBoard]);
+  const onBoard = useBoardNews(jobBoard, asks, showNew);
   const waiting = kept + onBoard;
   const cardHadFocus = useRef(false);
   const cardGone = useCallback((hadFocus: boolean) => {
     cardHadFocus.current = hadFocus;
   }, []);
-  const { card, said: listedNow } = useBoardCard(
-    jobBoard,
-    shown.is === 'shown' ? shown.every : undefined,
-    cardGone,
-  );
+  const { card, said: listedNow } = useBoardCard(jobBoard, asks?.read, all.count, cardGone);
   // They carry on from where they named the country that's now among theirs: the place they typed,
   // or the filter for a remote job from it.
   const toCountry = () => {
@@ -519,19 +553,17 @@ export function JobsPage({
     else over.current?.querySelector('button')?.focus();
   };
   // While the card waits for what they chose, it says so, and nothing else does.
-  const choice = useBoardChoice(
-    jobBoard,
-    shown.is === 'shown' && card === undefined ? shown.every : undefined,
-    { search, nothing: found.length === 0, onAdded: toCountry },
-  );
+  const choice = useBoardChoice(jobBoard, card === undefined ? asks?.read : undefined, {
+    ...{ search, count: all.count, nothing: found === 0, onAdded: toCountry },
+  });
   const { toAdd } = choice;
   // Nothing's said of what a search finds before the jobs it's for are here.
-  const awaited = found.length === 0 && choice.awaited === true;
+  const awaited = found === 0 && choice.awaited === true;
   const offered = toAdd && `${toAdd.title} ${toAdd.has}`;
   const foundNone = awaited ? '' : (offered ?? NOTHING_FOUND);
   const pageLine = pages > 1 ? `Page ${figure(page)} of ${figure(pages)}` : undefined;
   const said = useSaidOnceSettled(
-    found.length === 0 ? foundNone : [countLine, pageLine, offered].filter(Boolean).join('. '),
+    found === 0 ? foundNone : [countLine, pageLine, offered].filter(Boolean).join('. '),
     search,
   );
   const asking = card !== undefined;
@@ -539,7 +571,7 @@ export function JobsPage({
     // The card had the keyboard, and has gone: the search over the jobs has it next.
     if (!asking && cardHadFocus.current) bar.current?.querySelector('input')?.focus();
   }, [asking]);
-  useFirstShown(shown.is === 'shown' && all.length === 0 ? waiting : 0, showNew);
+  useFirstShown(now !== undefined && all.count === 0 ? waiting : 0, showNew);
 
   // A job on the board opened: kept, with its posting from its employer's board. Where it's one the
   // feed kept from elsewhere, that one is opened in its place, whether or not it's listed yet.
@@ -548,13 +580,7 @@ export function JobsPage({
       const opened = await jobBoard?.open(job);
       if (opened !== undefined && opened.job.id !== job.id) {
         const as: ListedJob = { ...opened.job, ...(isOnBoard(job) && { said: job.said }) };
-        setShown((now) => {
-          if (now.is !== 'shown') return now;
-          const isListed = now.jobs.some(({ id }) => id === as.id);
-          const rest = isListed ? now.jobs.filter((each) => each !== job) : now.jobs;
-          const jobs = rest.map((each) => (each === job || each.id === as.id ? as : each));
-          return { ...now, jobs };
-        });
+        await asksNow.current?.become(job.id, as);
         // Unless they've gone elsewhere while its employer's board was asked.
         if (openOf(location.hash) === job.id) openInstead(as.id);
       }
@@ -580,23 +606,18 @@ export function JobsPage({
   /** A job looked for, as kept: in its place in the list. */
   const find = async (job: Job) => {
     const kept = await lookUp(job);
-    setShown((now) =>
-      now.is === 'shown'
-        ? { ...now, jobs: now.jobs.map((each) => (each.id === kept.id ? kept : each)) }
-        : now,
-    );
+    await asksNow.current?.become(kept.id, kept);
   };
 
-  if (shown.is === 'loading') {
-    return (
-      <>
-        <PageHead title="Jobs" counting band />
-        <PageBody reading>
-          <Rows waiting="Loading your jobs" />
-        </PageBody>
-      </>
-    );
-  }
+  const loading = (
+    <>
+      <PageHead title="Jobs" counting band />
+      <PageBody reading>
+        <Rows waiting="Loading your jobs" />
+      </PageBody>
+    </>
+  );
+  if (shown.is === 'loading') return loading;
   if (shown.is === 'failed') {
     return (
       <PageBody plain="Jobs">
@@ -617,7 +638,7 @@ export function JobsPage({
       resumeVisit={resumeVisit}
       postings={postings}
       board={ofBoard}
-      theirs={shown.every.theirs}
+      theirs={shown.jobs.read.theirs}
       readAt={shown.readAt}
       back={jobsAddress(search, { order: chosen, page })}
       beside={beside}
@@ -640,7 +661,7 @@ export function JobsPage({
       </>
     );
   }
-  if (shown.jobs.length === 0) {
+  if (all.count === 0) {
     return (
       <>
         <PageHead
@@ -666,12 +687,13 @@ export function JobsPage({
       </>
     );
   }
+  if (listed === undefined) return loading;
   return (
     <>
       <JobsHead
-        jobs={shown.jobs}
+        all={all}
         fit={shown.fit}
-        scores={shown.scores}
+        tally={tally}
         resumeVisit={resumeVisit}
         week={week}
         since={shown.came}
@@ -685,8 +707,6 @@ export function JobsPage({
               saved={saved}
               inUse={inUse?.id}
               jobs={shown.jobs}
-              isNew={isNew}
-              now={shown.readAt}
               focus={focusSaved}
               onFocus={setFocusSaved}
               onUse={(chosen) => {
@@ -704,8 +724,8 @@ export function JobsPage({
             list moves with its search"). */}
         <GlideScope
           className={styles['feed']}
-          ready={listed !== undefined}
-          of={[listed, beside, searching, inQueue, asking, choice.line === undefined]}
+          ready={onPage !== undefined}
+          of={[...listedAs, beside, searching, inQueue, asking, choice.line === undefined]}
         >
           {card}
           {choice.line}
@@ -714,10 +734,9 @@ export function JobsPage({
           <div ref={over} className={styles['overList']}>
             <JobFilters
               search={search}
-              jobs={shown.jobs}
+              all={all}
               home={shown.country}
               speaks={shown.fit?.speaks}
-              languagesOf={languagesOf}
               onChange={setSearch}
             />
             <div className={styles['countLine']}>
@@ -731,7 +750,7 @@ export function JobsPage({
               {(searching || waiting > 0) && (
                 <div className={styles['searched']} data-glide>
                   {/* With nothing found, the state's own "Clear search" is the way. */}
-                  {searching && found.length > 0 && (
+                  {searching && found > 0 && (
                     <Button variant="link" onPress={clear}>
                       Clear search
                     </Button>
@@ -760,7 +779,7 @@ export function JobsPage({
                   )}
                 </div>
               )}
-              {scores !== undefined && order !== undefined && (
+              {shown.scores !== undefined && order !== undefined && (
                 <div className={styles['order']}>
                   <OrderPill order={order} onChange={setOrder} />
                 </div>
@@ -771,7 +790,7 @@ export function JobsPage({
           <div className={beside ? styles['beside'] : undefined} data-glide>
             {awaited ? (
               <Rows />
-            ) : found.length === 0 ? (
+            ) : found === 0 ? (
               <div data-glide>
                 {toAdd === undefined ? (
                   <NothingFound
@@ -797,14 +816,13 @@ export function JobsPage({
             ) : (
               <div>
                 <FeedList
-                  jobs={onPage}
+                  rows={onPage}
                   before={from}
-                  count={found.length}
-                  theirs={shown.every.theirs}
-                  isNew={tellsApart ? isNew : undefined}
+                  count={found}
+                  theirs={shown.jobs.read.theirs}
                   readAt={shown.readAt}
-                  scores={shown.scores}
-                  best={best}
+                  best={listed.best}
+                  why={listed.why}
                   fitColumn={fitColumn}
                   addressOf={addressOf}
                   current={open}
@@ -818,7 +836,7 @@ export function JobsPage({
                 />
                 <ListPages
                   at={onThis}
-                  count={found.length}
+                  count={found}
                   addressOf={pageAddress}
                   onTurn={(to) => {
                     turningTo.current = to;
