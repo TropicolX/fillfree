@@ -2,7 +2,15 @@ import { hostBoard, madeUp } from './board-files';
 import { CALENDARS, fillDashboard } from './dashboard-content';
 import { expect, test } from './fixtures';
 import { putSetting } from './onboarding-steps';
-import { framesScrolling, slowAndTimed, slowest, slowestTurn, TURNED_WITHIN } from './press-times';
+import {
+  BETWEEN_KEYS,
+  FOUND,
+  TURNED_WITHIN,
+  framesScrolling,
+  slowAndTimed,
+  slowest,
+  slowestTurn,
+} from './press-times';
 
 /*
  * The Jobs page with 50,000 of the job board's jobs (SPEC 4.3b), more than the board has, all of
@@ -14,8 +22,8 @@ import { framesScrolling, slowAndTimed, slowest, slowestTurn, TURNED_WITHIN } fr
 /** How long a press may take to show its answer before it feels slow. */
 const ANSWERED_WITHIN = 200;
 
-const KEYS = ['keydown', 'keyup'];
-const PRESSES = ['pointerdown', 'pointerup', 'click'];
+const KEYS = ['keydown', 'keyup', FOUND];
+const PRESSES = ['pointerdown', 'pointerup', 'click', FOUND];
 
 const JOBS = [
   ...madeUp(24_000, 'Austin, TX', { countries: ['US'] }),
@@ -61,7 +69,7 @@ test('the Jobs page answers each key and filter within 200 ms and turns the page
   const role = page.getByRole('textbox', { name: 'Role or company' });
   await role.click();
   await slowest(page, []);
-  await page.keyboard.type('backend', { delay: 250 });
+  await page.keyboard.type('backend', { delay: BETWEEN_KEYS });
   await expect(some).toBeVisible();
   await answers(KEYS);
   await role.fill('');
@@ -70,7 +78,7 @@ test('the Jobs page answers each key and filter within 200 ms and turns the page
   const where = page.getByRole('textbox', { name: 'Where', exact: true });
   await where.click();
   await slowest(page, []);
-  await page.keyboard.type('Germany', { delay: 250 });
+  await page.keyboard.type('Germany', { delay: BETWEEN_KEYS });
   await expect(some).toBeVisible();
   await answers(KEYS);
   await where.fill('');

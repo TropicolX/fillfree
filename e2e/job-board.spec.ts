@@ -27,6 +27,9 @@ test('software jobs come to the Jobs page once countries are chosen in Settings'
   await page.getByRole('link', { name: 'Jobs', exact: true }).click();
   // Those open to all of the EU come with theirs.
   await expect(page.getByText('55 jobs', { exact: true })).toBeVisible();
+  // They're gone over in a thread of their own.
+  const threads = page.workers().map((worker) => new URL(worker.url()).pathname);
+  expect(threads).toEqual(['/job-list.js']);
   await page.getByRole('textbox', { name: 'Where', exact: true }).fill('Kiel');
   await expect(page.getByText('20 of 55 jobs')).toBeVisible();
 
