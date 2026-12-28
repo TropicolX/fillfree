@@ -63,6 +63,7 @@ export async function readBackup(file: Blob): Promise<ExportFile> {
 const NOT_BACKED_UP: ReadonlySet<string> = new Set([
   'postings',
   'board',
+  'shelves',
   'startupJobs',
   'reads',
   'tailorings',

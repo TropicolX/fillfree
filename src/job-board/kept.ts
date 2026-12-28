@@ -3,6 +3,7 @@ import { logger } from '../lib/logger';
 import type { AppDb } from '../storage/db';
 import { Changes, withChanges } from './changes';
 import { BoardFile, LAYOUT, packed } from './file';
+import { askHosted, unzipped } from './hosted';
 import { BoardIndex } from './places';
 import {
   STARTUP_JOBS,
@@ -17,11 +18,7 @@ import {
  * most of which nobody opens, so they stay in their file until they're shown.
  */
 
-/** Where they're hosted: files alone, which anyone may ask for. */
-const HOSTED = `https://jobs.fillfree.app/${String(LAYOUT)}/`;
 const INDEX = 'index.json';
-/** How long a file has to come whole. */
-const LONGEST = 2 * 60 * 1000;
 
 /**
  * A row of the `board` table: the index as it's true of the files kept, a file by its name, or how
@@ -35,22 +32,9 @@ export const KeptBoard = z.union([
 ]);
 export type KeptBoard = z.infer<typeof KeptBoard>;
 
-/** Asks for a file. No cookies: nothing says who's asking. */
-async function ask(send: typeof fetch, name: string, cache: RequestCache): Promise<Response> {
-  const answer = await send(`${HOSTED}${name}`, {
-    cache,
-    credentials: 'omit',
-    signal: AbortSignal.timeout(LONGEST),
-  });
-  if (!answer.ok) throw new Error(`${name} answered ${String(answer.status)}`);
-  return answer;
-}
-
-/** What a gzipped file holds. */
-async function opened(bytes: Uint8Array<ArrayBuffer>): Promise<unknown> {
-  const whole = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-  return (await new Response(whole).json()) as unknown;
-}
+/** Asks for one of this layout's files. */
+const ask = (send: typeof fetch, name: string, cache: RequestCache) =>
+  askHosted(send, `${String(LAYOUT)}/${name}`, cache);
 
 /** The names of the files a place has. */
 const filesOf = (index: BoardIndex | undefined, place: string): string[] => {
@@ -87,7 +71,7 @@ export async function refreshBoard(
           if (here.has(name)) return undefined;
           // Kept here, so the browser needn't keep another.
           const bytes = new Uint8Array(await (await ask(send, name, 'no-store')).arrayBuffer());
-          return { name, bytes, holds: await opened(bytes) };
+          return { name, bytes, holds: await unzipped(bytes) };
         }),
       );
       // Read before they're kept, so none takes the place of one that can be.
@@ -148,7 +132,7 @@ export async function boardFile(
   if (rows.length === 0) return { of, file: packed([]) };
   const [whole, changes] = await Promise.all(
     rows.map((row) =>
-      row !== undefined && 'bytes' in row ? opened(row.bytes) : Promise.resolve(undefined),
+      row !== undefined && 'bytes' in row ? unzipped(row.bytes) : Promise.resolve(undefined),
     ),
   );
   // A place's two files are kept together or not at all.

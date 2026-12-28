@@ -1,0 +1,181 @@
+import { z } from 'zod';
+import { logger } from '../lib/logger';
+import type { AppDb } from '../storage/db';
+import { askHosted, unzipped } from './hosted';
+import {
+  GoneFile,
+  packFile,
+  type Part,
+  SHELF_FILES,
+  SHELF_INDEX,
+  type Shelf,
+  ShelfIndex,
+  tableFile,
+} from './shelf-index';
+import { inOrderFor } from './shelves';
+import { TableFile } from './table';
+import { addEarned, packOf } from './word-index';
+
+/*
+ * The job board's shelves, kept in the browser (DESIGN 7, "Every job there is"): every table of every
+ * shelf, those with the jobs in someone's own countries first, and of the words that postings ask
+ * for, the packs their profile's are in. Each file is kept as it came, and as its name says what's in
+ * it, one that's here is never asked for again.
+ */
+
+/** How many files are asked for at once. */
+const AT_ONCE = 6;
+
+/** What's here, as the index says it of what's hosted. */
+const ShelvesHere = z.object({
+  name: z.literal(SHELF_INDEX),
+  /** When the files here were written, as of the last time that all of them came: 0 until then. */
+  at: z.number(),
+  /** Each shelf whose files came, which are here but for its packs of words new since (`packsHere`), */
+  shelves: ShelfIndex.shape.shelves,
+  /** and the names of the others there are. */
+  coming: z.array(z.string()),
+});
+export type ShelvesHere = z.infer<typeof ShelvesHere>;
+
+/** A row of the `shelves` table: what's here, or a file by its name. */
+export const KeptShelves = z.union([
+  ShelvesHere,
+  z.object({ name: z.string(), bytes: z.instanceof(Uint8Array) }),
+]);
+export type KeptShelves = z.infer<typeof KeptShelves>;
+
+/** What someone needs of the board's files. */
+export interface Wanted {
+  /** The countries whose jobs they look at, for those to come first. */
+  countries: readonly string[];
+  /** Their profile's words, for the packs that say which jobs ask for them. */
+  words: ReadonlySet<string>;
+}
+
+/** The names of a part's packs that some words are in. */
+const packsOf = ({ name, packs }: Part, words: ReadonlySet<string>): string[] => {
+  const theirs = new Set([...words].map((word) => packOf(word, packs)));
+  return [...theirs].map((pack) => packFile(name, pack));
+};
+
+/** A shelf's files, less the packs of words that have none of theirs. */
+export const filesOf = ({ parts, gone }: Shelf, words: ReadonlySet<string>): string[] => [
+  ...parts.map(({ name }) => tableFile(name)),
+  ...(gone === undefined ? [] : [gone]),
+  ...parts.flatMap((part) => packsOf(part, words)),
+];
+
+/** What's here of the shelves: nothing before the first refresh. */
+export async function shelvesHere(db: AppDb): Promise<ShelvesHere | undefined> {
+  const kept = await db.shelves.get(SHELF_INDEX);
+  return kept !== undefined && 'shelves' in kept ? kept : undefined;
+}
+
+/**
+ * The packs that some words are in, of each of these parts that has all of them here. A profile's
+ * words can change before the packs for them have come, or while they can't be had, and which jobs
+ * ask for one whose pack isn't here isn't known: that's not the same as none of them asking for it.
+ */
+export async function packsHere(
+  db: AppDb,
+  parts: readonly Part[],
+  words: ReadonlySet<string>,
+): Promise<Map<string, Uint8Array[]>> {
+  const wanted = parts.map((part) => ({ name: part.name, packs: packsOf(part, words) }));
+  const rows = await db.shelves.bulkGet(wanted.flatMap(({ packs }) => packs));
+  const here = new Map(
+    rows.flatMap((row) => (row !== undefined && 'bytes' in row ? [[row.name, row.bytes]] : [])),
+  );
+  return new Map(
+    wanted.flatMap(({ name, packs }) => {
+      const its = packs.flatMap((pack) => here.get(pack) ?? []);
+      return its.length === packs.length ? [[name, its]] : [];
+    }),
+  );
+}
+
+/** Whether one of a shelf's files can be read, so none that can't is kept. */
+async function check(name: string, bytes: Uint8Array<ArrayBuffer>, { gone }: Shelf) {
+  if (name === gone) GoneFile.parse(await unzipped(bytes));
+  else if (name.endsWith('.gz')) TableFile.parse(await unzipped(bytes));
+  else if (!addEarned(bytes, new Set(), new Uint32Array())) throw new Error(`${name} isn’t whole`);
+}
+
+/**
+ * Does something for each of some names, a few at a time. Where one of them fails the rest are still
+ * done, but by fewer each time, so a host that's down is asked for no more than those few.
+ */
+async function forEachOf(names: readonly string[], job: (name: string) => Promise<void>) {
+  const left = [...names];
+  const work = async () => {
+    for (let name = left.shift(); name !== undefined; name = left.shift()) await job(name);
+  };
+  const ended = await Promise.allSettled(Array.from({ length: AT_ONCE }, work));
+  const failed = ended.find((one) => one.status === 'rejected');
+  if (failed !== undefined) throw failed.reason;
+}
+
+/**
+ * Brings the shelves kept up to what's hosted: asks for the files that aren't here, a shelf at a
+ * time, and lets go of the ones that aren't needed any more. A shelf is there to read once all of its
+ * files are, so one that's cut off goes on from the files that came. One whose files can't be had
+ * stays as it was, and is asked for again the next time. Gives whether every shelf's could be had.
+ */
+export async function refreshShelves(
+  db: AppDb,
+  { countries, words }: Wanted,
+  send: typeof fetch = fetch,
+): Promise<boolean> {
+  const ask = (name: string, cache: RequestCache) =>
+    askHosted(send, `${SHELF_FILES}/${name}`, cache);
+  // The index keeps its name, so the browser asks whether its copy is still right.
+  const hosted = ShelfIndex.parse(await (await ask(SHELF_INDEX, 'no-cache')).json());
+  const here = new Set(await db.shelves.toCollection().primaryKeys());
+  const before = await shelvesHere(db);
+  const { first, rest } = inOrderFor(countries, hosted.shelves);
+  const order = [...first, ...rest];
+
+  const shelves = Object.fromEntries(
+    Object.entries(before?.shelves ?? {}).filter(([shelf]) => order.includes(shelf)),
+  );
+  let at = before?.at ?? 0;
+  let last = JSON.stringify(before);
+  /** Says what's here now, where that's something new to whoever is showing it. */
+  const say = async (more: boolean) => {
+    const coming = order.filter((shelf) => shelves[shelf] === undefined);
+    const now: ShelvesHere = { name: SHELF_INDEX, at, shelves, coming };
+    if (!more && JSON.stringify(now) === last) return;
+    last = JSON.stringify(now);
+    await db.shelves.put(now);
+  };
+  await say(false);
+
+  let all = true;
+  for (const [shelf, its] of order.map((name) => [name, hosted.shelves[name]] as const)) {
+    if (its === undefined) continue;
+    const missing = filesOf(its, words).filter((name) => !here.has(name));
+    try {
+      await forEachOf(missing, async (name) => {
+        // Kept here, so the browser needn't keep another.
+        const bytes = new Uint8Array(await (await ask(name, 'no-store')).arrayBuffer());
+        await check(name, bytes, its);
+        await db.shelves.put({ name, bytes });
+      });
+      shelves[shelf] = its;
+      await say(missing.length > 0);
+    } catch (error) {
+      logger.warn('Job board: a shelf’s files couldn’t be had', shelf, error);
+      all = false;
+    }
+  }
+
+  if (all) at = hosted.at;
+  await say(false);
+  const named = new Set([SHELF_INDEX]);
+  for (const its of [...Object.values(shelves), ...Object.values(hosted.shelves)]) {
+    for (const name of filesOf(its, words)) named.add(name);
+  }
+  await db.shelves.bulkDelete([...here].filter((name) => !named.has(name)));
+  return all;
+}
