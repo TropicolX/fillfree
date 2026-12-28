@@ -819,6 +819,107 @@ describe('the pay a sentence asks for', () => {
     expect(read('casino paying over £60k')).toEqual([60_000, 'GBP', 'paying over £60k']);
     expect(read('no £60k')).toEqual([60_000, 'GBP', '£60k']);
   });
+
+  it('is as much with a “max” of something else, and no least with one of its own', () => {
+    for (const own of [
+      ...['3 days in', 'of 3 days in', '2-3 days in', '40h a week', '40-hour week', '40hrs'],
+      ...['37.5h a week', '10% travel', 'a day in', 'an hour away', 'a day at the office'],
+      ...['a day on site', 'a day off', 'an hour from Leeds', 'two days', 'half an hour'],
+      ...['commute an hour', 'travel 10%', 'hours 40', 'days in: 2'],
+    ]) {
+      expect(read(`£60k, max ${own}`)?.[0], own).toBe(60_000);
+    }
+    for (const time of ['a year', 'a month', 'a week', 'a day', 'an hour', 'per year', '']) {
+      expect(read(`£60k max ${time}`), time).toBeUndefined();
+      expect(read(`£60k (maximum ${time})`), time).toBeUndefined();
+    }
+    for (const most of ['as much as', 'as high as']) {
+      expect(read(`${most} £60k`), most).toBeUndefined();
+    }
+  });
+
+  it('is told from what’s paid beside it, and from a rate’s tax', () => {
+    for (const joined of [' plus', ' and', ' with', ',', ' +']) {
+      expect(read(`$150k${joined} stock options`)?.[0], joined).toBe(150_000);
+    }
+    for (const beside of [
+      ...[
+        'plus car allowance',
+        'plus pension',
+        'plus home office budget',
+        'plus a good pension',
+        'plus relocation package',
+      ],
+      ...['plus annual bonus', 'plus wellness budget', 'plus meal stipend', 'plus bonuses'],
+      ...['with travel allowance', 'and annual bonus', 'or learning budget', 'no bonus'],
+      ...['not bonus', 'remote bonus', 'hybrid allowance', 'job budget', 'roles budget'],
+      ...['good pension', 'good bonus', 'great bonus', 'generous allowance', 'an allowance'],
+      ...['a bonus', 'incl allowance', 'includes bonus', 'including allowance'],
+      ...['pension administrator', 'senior budget manager', 'grant writer', 'salary package'],
+    ]) {
+      expect(read(`£60k ${beside}`)?.[0], beside).toBe(60_000);
+    }
+    for (const part of [
+      ...['stock options', 'car allowance', 'home office budget', 'guaranteed bonus'],
+      ...['sign up bonuses', 'home-office allowance', 'meal stipend', 'pension', 'travel grant'],
+      ...['learning and development budget', 'learning & development budget', 'L&D budget'],
+      ...['relocation grant', 'moving package', 'training grant', 'learning grant'],
+      ...['housing grant', 'cash bonus', 'company bonus'],
+    ]) {
+      expect(read(`£15k ${part}`), part).toBeUndefined();
+    }
+    for (const vat of [
+      ...['+ VAT', '+VAT', 'plus VAT', 'ex VAT', 'exc. VAT', 'excl VAT', 'excluding VAT'],
+      ...['inc VAT', 'incl. VAT', 'including VAT', 'VAT'],
+    ]) {
+      for (const rate of [`£500 ${vat} a day`, `£500 a day ${vat}`]) {
+        expect(read(rate), rate).toEqual([130_000, 'GBP', rate]);
+      }
+    }
+    expect(read('£500+VAT/day')?.[0]).toBe(130_000);
+  });
+
+  it('is the least where they want nothing under it, in any words', () => {
+    for (const none of [
+      ...['no jobs', 'no job', 'no roles', 'no positions', 'no offers', 'no work', 'nothing'],
+      ...['nothing paying', 'nothing that pays', 'nothing which pays', 'not anything', 'never'],
+      ...['not something', 'jobs with nothing', 'not with a salary', 'not an offer', 'cannot go'],
+      ...['don’t show me jobs', 'doesn’t pay', 'I won’t take', "I won't take", 'can’t accept'],
+      ...['wouldn’t accept', 'isn’t for me', 'aren’t interested in', 'don’t want', 'not in'],
+      ...['won’t consider', 'not looking for', 'won’t be', 'not interested in work that pays'],
+    ]) {
+      for (const under of ['under', 'below', 'less than', 'lower than']) {
+        expect(read(`${none} ${under} £60k`)?.[0], `${none} ${under}`).toBe(60_000);
+      }
+      expect(read(`${none} over £60k`), none).toBeUndefined();
+    }
+    expect(read('no jobs under 60,000')?.[0]).toBe(60_000);
+    for (const most of ['under', 'remote jobs under', 'not senior, under', 'no office. Under']) {
+      expect(read(`${most} £60k`), most).toBeUndefined();
+    }
+  });
+
+  it('is read after a “circa”, and with a rand’s sign', () => {
+    for (const about of ['c', 'c.', 'c ', 'ca. ', 'ca ', 'circa ', 'approx ', 'approx. ']) {
+      expect(read(`${about}£60k`), about).toEqual([60_000, 'GBP', `${about}£60k`]);
+      expect(read(`${about}€60k`), about).toEqual([60_000, 'EUR', `${about}€60k`]);
+    }
+    for (const about of ['approximately', 'roughly']) {
+      expect(read(`pursers, ${about} £60k`)?.[2], about).toBe(`${about} £60k`);
+    }
+    for (const [said, atLeast, mark] of [
+      ['R600k', 600_000, 'ZAR'],
+      ['over R600,000', 600_000, 'ZAR'],
+      ['R600k - R800k', 600_000, 'ZAR'],
+      ['R$600k', 600_000, 'BRL'],
+      // "R" is a language too.
+      ['engineer in R 60k', 60_000, undefined],
+      ['60k R', 60_000, undefined],
+      ['60k R developer', 60_000, undefined],
+    ] as const) {
+      expect(read(said)?.slice(0, 2), said).toEqual([atLeast, mark]);
+    }
+  });
 });
 
 describe('the currency it’s in', () => {

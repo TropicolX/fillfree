@@ -57,7 +57,8 @@ const CURRENCIES: Readonly<Record<string, string>> = {
   SAR: '(?:saudi )?riyals?',
   QAR: 'qatari riyals?',
   EGP: 'egyptian pounds?',
-  ZAR: '(?:south african )?rands?',
+  // Its sign is a letter, and a language's name: "engineer in R 60k".
+  ZAR: String.raw`r(?=\d|(?<=^r)$)|(?:south african )?rands?`,
   NGN: '₦|(?:nigerian )?naira',
   KES: 'kenyan shillings?',
   GHS: '₵|(?:ghanaian )?cedis?',
@@ -102,8 +103,8 @@ const K = String.raw`\s?(?:k|thousand|grand)`;
 /** A whole amount, as its language writes it, and no part of a longer number: "€62,5k". */
 const amount = (name: string) =>
   String.raw`(?<!\d[,.'’])(?<${name}>\d{1,3}(?:(?<${name}By>[,. '’\u00a0\u202f])\d{3}(?:\k<${name}By>\d{3})*)(?:[.,]\d{1,2})?(?!${K}(?!\p{L}))|\d+(?:[.,]\d{1,2})?)(?![,.'’]?\d|\s?%|(?<=(?<![\d,.'’])\d{1,3})\s\d{3}(?![\d%]))(?<${name}K>${K})?`;
-/** What kind of pay it is, after an amount: "gross", "base salary", "before tax". */
-const WITH_IT = String.raw`(?:(?: \(?|-)(?:annual|base|basic|gross|net|salary|pay|rate|package|ote|(?:total )?comp(?:ensation)?|(?:before|after) tax))*`;
+/** What kind of pay it is, after an amount: "gross", "base salary", "before tax", "+ VAT". */
+const WITH_IT = String.raw`(?:(?: \(?|-)(?:annual|base|basic|gross|net|salary|pay|rate|package|ote|(?:total )?comp(?:ensation)?|(?:before|after) tax)|\s?(?:(?:\+|plus|(?:ex|in)c?(?:l(?:uding)?)?\.?)\s?)?vat)*`;
 /** The time an amount is for: "a day", "(per month)", "-an-hour", "/hr", "pcm", "p.a", "daily". */
 const PER = String.raw`(?:(?:\s?\(?|-)(?:an?|per|each|every|p?/)[\s-]?(?:(?:working|calendar) )?(?<per>year|yr|annum|month|mo|week|wk|day|diem|hour|hr)|\s?(?:p[/.]?|/\s?)(?<short>cm|[adhwy]|(?<=[/.]\s?)m)|(?:\s?\(|[\s-])(?<perly>daily|weekly|monthly|hourly|yearly|annually|day(?=[ -]rate)))?`;
 
@@ -113,11 +114,12 @@ const PAID = String.raw`(?:(?:day|daily|hourly|weekly|monthly|annual|yearly|base
 const AT_LEAST =
   'min(?:imum)?|at least|between|over|above|(?:more|higher|greater) than|(?:no|not|nothing|never) (?:(?:less|lower) than|under|below)';
 /** "Paying at least", "with a salary over", "no less than": what goes before an amount. */
-const MORE = String.raw`(?<more>(?:with )?(?:an? )?(?:(?:${PAID}|${AT_LEAST}|starting|from|of|at|is|around|about|circa)[.:]?\s+|[>≥~]=?\s*)*)`;
+const MORE = String.raw`(?<more>(?:with )?(?:an? )?(?:(?:${PAID}|${AT_LEAST}|starting|from|of|at|is|around|about|circa|approx(?:imately)?|roughly)[.:]?\s+|[>≥~]=?\s*|ca?\.?\s?(?=[£€]))*)`;
 /** What's paid beside it. */
-const EXTRAS = '(?:bonus(?:es)?|equity|stock|(?:share )?options|shares|rsus?|benefits|commission)';
+const EXTRAS =
+  '(?:bonus(?:es)?|equity|stock(?: options)?|(?:share )?options|shares|rsus?|benefits|commission)';
 /** What says so after it: "£60k or more". */
-const SAID_AFTER = String.raw`(?:plus(?! ${EXTRAS})|min(?:imum)?|(?:or|and) (?:more|above|over|higher|up(?:wards)?)|upwards)`;
+const SAID_AFTER = String.raw`(?:plus(?! (?:${EXTRAS}|(?:\p{L}[\p{L}-]* ){0,2}(?:bonus(?:es)?|allowance|stipend|budget|pension|package)))|min(?:imum)?|(?:or|and) (?:more|above|over|higher|up(?:wards)?)|upwards)`;
 const OR_MORE = `(?: ${SAID_AFTER})?`;
 /** A dash of any kind, "to", or "and" after "between". */
 const JOIN = String.raw`\s?(?:[-–—−]|(?:up )?to|(?<=(?<!\p{L})between\s(?:[^,;]|,(?=\d{3})){1,30})and)\s?`;
@@ -146,15 +148,26 @@ const MEANS_PAY = new RegExp(PAID, 'i');
 const IS_LEAST = new RegExp(`${AT_LEAST}|[>≥]`, 'i');
 const LEAST_AFTER = new RegExp(String.raw`\d\+| ${SAID_AFTER}(?!\p{L})`, 'iu');
 const PAY_AFTER = /[ -](?:salary|pay|gross|ote|comp(?:ensation)?)(?!\p{L})/iu;
-/** What says an amount is the most they'd take, before it and after it, but not "max 2 days in". */
+/**
+ * What a "max" after pay is of, where it isn't the pay: "max 2 days in", "max of 3 days", "max 40h a
+ * week", "max an hour away". "Max a year" is of the pay.
+ */
+const OF_ITS_OWN = String.raw`(?:(?:of )?\d{1,2}(?:[.,]\d)?(?:\s?[-–—]\s?\d{1,2})?(?:\s\p{L}|\s?%|-?h(?:(?:ou)?rs?)?(?!\p{L}))|(?:an?(?!\s(?:year|month|week|day|hour)(?!\p{L}|\s(?:in|on|at|off|away|from)(?!\p{L})))|one|two|three|four|five|half|commute|travel|hours|days)(?!\p{L}))`;
+/** What says an amount is the most they'd take, before it and after it. */
 const MOST_BEFORE =
-  /(?:(?<!\p{L})(?:under|below|(?:less|lower) than|at (?:the )?most|up to|max(?:imum)?|capped(?: at)?|not exceeding)[.:]?|[<≤]=?)\s*$/iu;
-const MOST_AFTER =
-  /^[.,]*\s*\(?(?:max(?:imum)?(?!\s(?:\d{1,2}(?:\s?[-–—]\s?\d{1,2})?(?:\s\p{L}|\s?%)|(?:an?|one|two|three|four|five|half|commute|travel|hours|days)(?!\p{L})))|tops|at (?:the )?most|(?:or|and) (?:less|under|below|lower)(?!\s*[\p{Sc}\d]))(?!\p{L})/iu;
+  /(?:(?<!\p{L})(?:under|below|(?:less|lower) than|at (?:the )?most|up to|as (?:much|high) as|max(?:imum)?|capped(?: at)?|not exceeding)[.:]?|[<≤]=?)\s*$/iu;
+const MOST_AFTER = new RegExp(
+  String.raw`^[.,]*\s*\(?(?:max(?:imum)?(?!\s${OF_ITS_OWN})|tops|at (?:the )?most|(?:or|and) (?:less|under|below|lower)(?!\s*[\p{Sc}\d]))(?!\p{L})`,
+  'iu',
+);
 /** The most of the next amount: "min £60k, max £80k". */
 const MOST_NEXT = /^[.,]*\s*(?:max(?:imum)?|at (?:the )?most)[.:]?\s*[\p{Sc}\d]/iu;
-/** "No more than", "not over", "nothing above". */
-const NOT = /(?<!\p{L})(?:no|not|nothing|never)\s*$/iu;
+/** "No", "not" and "won't", with what they don't want: "no jobs", "don't show me anything". */
+const NO_JOBS = String.raw`(?<!\p{L})(?:no|not|nothing|never|cannot|(?:do|does|wo|would|ca|is|are)n['’]t)(?:\s(?:jobs?|roles?|positions?|offers?|work|anything|something|that|which|with|an?|salary|pay(?:s|ing)?|show|take|accept|want|consider|interested|looking|go|be|me|in|for)){0,5}`;
+/** "No more than", "not over", "nothing that pays above": what comes next is the most. */
+const NOT = new RegExp(String.raw`${NO_JOBS}\s*$`, 'iu');
+/** "No jobs under", "won't take less than": what comes next is the least. */
+const NOT_UNDER = new RegExp(String.raw`${NO_JOBS}\s(?:under|below|(?:less|lower) than)\s*$`, 'iu');
 /**
  * What a number that isn't pay counts: "over 10,000 users". "Staff" and "people" start a title too,
  * as in "150k staff engineer".
@@ -164,9 +177,11 @@ const COUNTED =
 /** What a title goes on with after one of those: "£60k equity analyst". */
 const TITLE =
   '(?:analyst|research(?:er)?|trad(?:er|ing)|manager|operations|controller|accountant|associate|specialist|engineer|developer|administrator|director|officer|lead|partner|consultant|advis[eo]r|coordinator|assistant|planner)';
+/** What kind of bonus or allowance it is, in a word or two, but not "£60k plus" or "£60k with a". */
+const KIND = String.raw`(?:(?:learning (?:and|&) development|l&d)\s|(?:(?!(?:plus|and|with|or|no|not|an?|incl(?:uding|udes)?|remote|hybrid|jobs?|roles?|good|great|generous)\s)\p{L}[\p{L}-]*\s){0,2})`;
 /** What makes one a company's money, or only a part of the pay: "$5 million", "a £5k joining bonus". */
 const OTHER_MONEY = new RegExp(
-  String.raw`^\s?(?:(?:m|mn|million|bn|billion)|(?:(?:in|of|worth of) )?(?:(?:signing|joining|starting|welcome|retention|referral|relocation|performance|completion|year[- ]end|christmas|quarterly|cash|company) )?${EXTRAS}|signing(?! \p{L})|sign(?:ing)?[- ]on|allowance|stipend|(?:relocation|moving|travel|training|learning|housing) (?:allowance|stipend|grant|budget|package)|[am]rr|revenue|funding|budget)(?!\p{L}|&| ${TITLE}s?(?!\p{L}))`,
+  String.raw`^\s?(?:(?:m|mn|million|bn|billion)|(?:(?:in|of|worth of) )?(?:(?:cash|company) )?${EXTRAS}|${KIND}(?:bonus(?:es)?|allowance|stipend|budget)|signing(?! \p{L})|sign(?:ing)?[- ]on|(?:relocation|moving|travel|training|learning|housing) (?:grant|package)|pension|[am]rr|revenue|funding)(?!\p{L}|&| ${TITLE}s?(?!\p{L}))`,
   'iu',
 );
 
@@ -223,10 +238,12 @@ export function payAsked(found: RegExpExecArray): PayAsked | undefined {
   )?.toLowerCase();
   const start = found.input.slice(0, found.index);
   const end = found.input.slice(found.index + found[0].length);
-  const isLeast = IS_LEAST.test(more);
+  const isNotUnder = NOT_UNDER.test(start);
+  const isLeast = isNotUnder || IS_LEAST.test(more);
   // After a range it's of the top: "£60k to £80k max".
   const isMostAfter = top === '' && MOST_AFTER.test(end) && !(isLeast && MOST_NEXT.test(end));
-  const isMost = MOST_BEFORE.test(start) || (NOT.test(start) && isLeast) || isMostAfter;
+  const isMost =
+    !isNotUnder && (MOST_BEFORE.test(start) || (NOT.test(start) && isLeast) || isMostAfter);
   if (isMost || OTHER_MONEY.test(end) || OTHER_BEFORE.test(start + more)) return undefined;
 
   const typed = numberOf(least);
