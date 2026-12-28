@@ -68,9 +68,12 @@ export interface EveryJob {
   here: number;
   /**
    * Whether the fits of some of them, on the board, are still to come (`fitsHere`), and of some in
-   * other countries: the head and the order wait for theirs, and nothing does for the others'.
+   * other countries: the head and the order wait for the first of theirs that fits well, and nothing
+   * does for the others'.
    */
   lacksFits?: boolean;
+  /** Whether any of theirs on the board has its fit. */
+  hasFits?: boolean;
   lacksFitsElsewhere?: boolean;
   /** The countries they can work in as they are, as far as is known. */
   theirs: readonly string[];

@@ -135,7 +135,10 @@ export class JobsHere implements AskedJobs {
   private listed() {
     const { look, scores, over = NO_TABLE } = this.at;
     this.inList = this.jobs;
-    this.isWorkedOut = scores?.tally(this.jobs) !== undefined && this.read.lacksFits !== true;
+    // The board's come a shelf at a time, and the best of the first are worth showing before the last.
+    const { lacksFits, hasFits } = this.read;
+    this.isWorkedOut =
+      scores?.tally(this.jobs) !== undefined && (lacksFits !== true || hasFits === true);
     if (this.isWorkedOut) this.inOrder = new Set(this.jobs.map(({ id }) => id));
     const { table, there, fits = NO_FITS } = over;
     const beside = keptBeside(table, this.jobs, over);
@@ -198,7 +201,12 @@ export class JobsHere implements AskedJobs {
   };
   readonly version = () => this.times;
 
-  all = () => Promise.resolve(this.list.all());
+  all(): Promise<AllOf> {
+    const { tally, ...all } = this.list.all();
+    // That none fits well isn't known until every one has its fit.
+    const isKnown = tally !== undefined && (tally.strong > 0 || this.read.lacksFits !== true);
+    return Promise.resolve({ ...all, ...(isKnown && { tally }) });
+  }
 
   page(asked: Omit<PageAsked, 'now'>): Promise<AskedPage> {
     const { readAt, scores } = this.at;

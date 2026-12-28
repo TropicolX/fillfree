@@ -309,22 +309,22 @@ describe('the fits of the board’s jobs', () => {
     expect(await scoreOf()).toEqual([[true, true], 1]);
   });
 
-  it('are waited for where one in the places chosen isn’t known, unless they’ve been asked for', async () => {
+  it('are waited for where one in the places chosen isn’t known, unless they’ve been asked for, with whether any is', async () => {
     await keepBoard(db, { SE, DE }, { at: 8 });
     const names = await db.shelves.toCollection().primaryKeys();
     await db.shelves.bulkDelete(names.filter((name) => name.startsWith('words/SE')));
     const lacks = async (chosen: string[], as: Partial<ReadAs> = { fit }) => {
       await settings.set('boardPlaces', chosen);
       const { read } = await reader()({ since: 0, ...as });
-      return [read.lacksFits, read.lacksFitsElsewhere];
+      return [read.lacksFits, read.hasFits, read.lacksFitsElsewhere];
     };
-    expect(await lacks(['SE'])).toEqual([true, false]);
-    expect(await lacks(['SE'], { fit, lastly: true })).toEqual([false, false]);
-    expect(await lacks(['DE'])).toEqual([false, true]);
-    expect(await lacks(['DE'], { fit, lastly: true })).toEqual([false, false]);
-    expect(await lacks(['SE', 'DE'])).toEqual([true, false]);
+    expect(await lacks(['SE'])).toEqual([true, false, false]);
+    expect(await lacks(['SE'], { fit, lastly: true })).toEqual([false, false, false]);
+    expect(await lacks(['DE'])).toEqual([false, true, true]);
+    expect(await lacks(['DE'], { fit, lastly: true })).toEqual([false, true, false]);
+    expect(await lacks(['SE', 'DE'])).toEqual([true, true, false]);
     // With no profile there's none to wait for.
-    expect(await lacks(['SE'], {})).toEqual([false, false]);
+    expect(await lacks(['SE'], {})).toEqual([false, false, false]);
   });
 
   it('go on in their order while the fit of one they’ve kept since is still to come', async () => {

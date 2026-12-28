@@ -1665,6 +1665,34 @@ describe('the job board on the Jobs page', () => {
     expect(isDone).toBe(false);
   });
 
+  it('lists the best of those whose words are here while the others’ come, best fit first', async () => {
+    const places = await withoutWords('DE');
+    await kept(2000, places);
+    const all = await db.shelves.toArray();
+    const isTheirs = ({ name }: { name: string }) => name.startsWith('words/DE');
+    await db.shelves.bulkDelete(all.filter(isTheirs).map(({ name }) => name));
+    let come: (() => void) | undefined;
+    came = async () => {
+      await new Promise<void>((resolve) => {
+        come = resolve;
+      });
+      await db.shelves.bulkPut(all);
+      return true;
+    };
+    show();
+    const [first, low, other] = [2, 1, 4].map((id) => `Software Engineer ${String(id)}`);
+    await expect.poll(titles).toEqual([first, low, other]);
+    await expect.element(page.getByText('1 fits you well.')).toBeVisible();
+    expect(row(2).getByText(/^Fit /).elements()).toEqual([]);
+    await expect.element(page.getByRole('button', { name: /^Best fit first/ })).toBeVisible();
+
+    await expect.poll(() => come).toBeDefined();
+    come?.();
+    await expect.poll(titles).toEqual([first, other, low]);
+    await expect.element(page.getByText('2 fit you well.')).toBeVisible();
+    await expect.element(row(1).getByText(fitFrom('Software Engineer 4'))).toBeInTheDocument();
+  });
+
   it('lists them without the fits where neither those nor another country’s jobs can be had', async () => {
     await withoutWords('DE');
     came = () => Promise.resolve(false);
