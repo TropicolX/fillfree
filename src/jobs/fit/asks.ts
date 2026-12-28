@@ -115,6 +115,16 @@ export const keyOf = (words: readonly string[]): string =>
     .map(stem)
     .join(' ');
 
+/**
+ * The words of a term's key that say something: a small one between hyphens is in any profile's
+ * sentences, so "quay to quay" is told by "quay" alone.
+ */
+export function tellingWords(key: string): string[] {
+  const words = key.split(' ');
+  const telling = words.filter((word) => !SMALL_WORDS.has(word));
+  return telling.length > 0 ? telling : words;
+}
+
 /** A heading's part that opens with a word for needing it, or for only liking it. */
 const NEEDED_PART = /^\W*(?:required|minimum|basic|essential|mandatory|must[ -]haves?)\b/;
 const LIKED_PART = new RegExp(
