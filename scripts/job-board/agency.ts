@@ -37,7 +37,7 @@ const AGENCY = [
   // Dutch
   'uitzendbureau',
   'detacher',
-  'werving (?:&|en) selectie',
+  'werving (?:&|en) selectie(?!pro)',
   'recruitment-?bureau',
   'rekruteringskantoor',
   'bij toonaangevende (?:werk|opdracht)gevers',
@@ -48,15 +48,15 @@ const AGENCY = [
   'arbeitsvermittl',
   // French
   '(?:cabinet|agence|firme|conseil en|placement et) (?:de )?recrutement',
-  'recrutement (?:it|informatique|tech)',
+  '(?<!processus de )recrutement (?:it|informatique|tech)',
   "(?:agences?|emplois?) (?:d[’']|en )?intérim",
   // Swedish
   'bemanning',
-  'rekryterings(?:bolag|företag|byrå|- och)',
+  'rekryterings(?:bolag|företag|byrå|- och (?!urval))',
   // Italian, Spanish, Portuguese, Polish, Hungarian and Indonesian
   'agenzia (?:per il|del|di) lavoro',
-  'ricerca (?:e|&) selezione',
-  '(?<!procesos? de )selección de personal',
+  '(?<!process[io] di )ricerca (?:e|&) selezione',
+  '(?<!procesos? de (?:reclutamiento y )?)selección de personal',
   'trabalho temporário',
   '(?<!processos? de )recrutamento e seleção',
   'agencja (?:pracy|rekrutacyjna)',
@@ -119,7 +119,7 @@ const GROUPS = [
   'harvey nash',
   'insight global',
   'kelly mitchell',
-  '(?<!(?:of|and|&) )manpower',
+  '(?<!(?:of|and|&) )manpower(?:group)?',
   'matchtech',
   'nigel frank',
   'oliver james',
