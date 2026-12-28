@@ -5,7 +5,7 @@ import { Workplace, type Pay } from './facts';
 import type { ListedJob, Said } from '../job-board/listed';
 import { languageNamed, LANGUAGES } from './fit/words';
 import type { Job } from './job';
-import { companyKey } from './match';
+import { companyAsked } from './company-asked';
 import {
   ALL_COUNTRIES,
   countriesNamed,
@@ -91,12 +91,6 @@ export interface AskedSearch extends JobSearch {
   /** The company, by its name as it's asked for (`companyAsked`). */
   company?: string;
 }
-
-/**
- * A company's name as it's asked for: without its legal form, and in plain letters, as the search's
- * words are, so "Orsted" is Ørsted.
- */
-export const companyAsked = (company: string): string => plain(companyKey(company));
 
 /**
  * Each way a role's words may name a company after "at": what's asked for there, and its name.

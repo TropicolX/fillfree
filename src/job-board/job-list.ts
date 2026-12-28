@@ -1,9 +1,9 @@
 import { STRONG_FIT } from '../jobs/fit/fit';
+import { companyAsked } from '../jobs/company-asked';
 import { foundOnBoard, type Job, listingIn } from '../jobs/job';
 import {
   type AskedSearch,
   type AskFor,
-  companyAsked,
   currenciesAmong,
   finder,
   type JobSearch,
