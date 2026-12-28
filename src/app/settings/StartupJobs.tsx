@@ -13,7 +13,8 @@ import type { StartupJobsKey, StartupJobsNow } from './startup-jobs-key';
 
 /*
  * Startup Jobs, in Settings' "Job board" (DESIGN 7, "The job board on the Jobs page"): a key of
- * their own brings all it has, tried with one request before it's kept, as an AI's is.
+ * their own brings all its software jobs, the only ones it's read for (`startup-jobs.ts`), and is
+ * tried with one request before it's kept, as an AI's is.
  */
 
 /** Where a key is made, once they have an account there. */
@@ -26,12 +27,14 @@ const TAKEN_NO_MORE = 'Startup Jobs doesn’t accept your key any more. Paste a 
 
 /** What their key has brought. */
 function broughtWords({ isRead, jobs, coming }: StartupJobsNow): string {
-  if (!isRead) return 'Choose countries to see its jobs.';
-  const count = `${figure(jobs)} ${jobs === 1 ? 'job' : 'jobs'}`;
+  if (!isRead) return 'Choose countries to see its software jobs.';
+  const count = `${figure(jobs)} software ${jobs === 1 ? 'job' : 'jobs'}`;
   if (coming)
-    return jobs === 0 ? 'Its jobs are on their way.' : `${count} so far, with more coming.`;
+    return jobs === 0
+      ? 'Its software jobs are on their way.'
+      : `${count} so far, with more coming.`;
   return jobs === 0
-    ? 'It has none in your countries from the last two weeks.'
+    ? 'It has no software jobs in your countries from the last two weeks.'
     : `${count} in your countries, from the last two weeks.`;
 }
 
@@ -143,8 +146,8 @@ export function StartupJobs({
         <>
           <p className={shell['sectionText']}>
             {now.isRead
-              ? 'Its newest jobs come by themselves. A key of your own brings all of its last two weeks, each with its posting.'
-              : 'A key of your own brings the posting of a job you’ve kept from there. Once you’ve chosen countries, it brings all of its last two weeks.'}{' '}
+              ? 'Its newest software jobs come by themselves. A key of your own brings all of them from its last two weeks, each with its posting.'
+              : 'A key of your own brings the posting of a job you’ve kept from there. Once you’ve chosen countries, it brings all its software jobs from the last two weeks.'}{' '}
             It’s free with an account there.
           </p>
           <form
