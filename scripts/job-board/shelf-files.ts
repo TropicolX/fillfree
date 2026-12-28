@@ -10,6 +10,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import type { EmployerJobs } from '../../src/job-board/job';
+import { placesOf } from '../../src/job-board/places';
 import {
   packFile,
   packsFolder,
@@ -132,6 +133,15 @@ function byShelf(employers: readonly EmployerJobs[]): Map<string, EmployerJobs[]
   return shelves;
 }
 
+/** How many of some employers' jobs are in each place, by the places' names. */
+function countByPlace(held: readonly EmployerJobs[]): Record<string, number> {
+  const counts = new Map<string, number>();
+  for (const place of held.flatMap(({ jobs }) => jobs.flatMap(placesOf))) {
+    counts.set(place, (counts.get(place) ?? 0) + 1);
+  }
+  return Object.fromEntries([...counts].sort(([a], [b]) => a.localeCompare(b)));
+}
+
 /** Writes the shelves' files in a folder's `files`, and says how it went. */
 export function writeShelves(folder: string, employers: readonly EmployerJobs[], now: number) {
   const to = join(folder, 'files', SHELF_FILES);
@@ -172,7 +182,8 @@ export function writeShelves(folder: string, employers: readonly EmployerJobs[],
 
   const shelves: ShelfIndex['shelves'] = {};
   let whole = 0;
-  for (const [shelf, held] of [...byShelf(employers)].sort(([a], [b]) => a.localeCompare(b))) {
+  const onShelves = byShelf(employers);
+  for (const [shelf, held] of [...onShelves].sort(([a], [b]) => a.localeCompare(b))) {
     const was = last?.shelves[shelf];
     const { stay, gone, fresh } = nextOf(was ? tablesOf(was) : [], held, day);
     const parts = was?.parts.slice(0, stay) ?? [];
@@ -188,7 +199,8 @@ export function writeShelves(folder: string, employers: readonly EmployerJobs[],
     shelves[shelf] = its;
   }
   const jobs = Object.values(shelves).reduce((count, shelf) => count + shelf.jobs, 0);
-  writeWhole(index, { at: now, jobs, shelves } satisfies ShelfIndex);
+  const places = countByPlace([...onShelves.values()].flat());
+  writeWhole(index, { at: now, jobs, shelves, places } satisfies ShelfIndex);
 
   // The last index's stay: someone may have fetched it a moment ago, and be about to ask for them.
   const named = new Set([SHELF_INDEX, 'words']);

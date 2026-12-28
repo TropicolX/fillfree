@@ -3,14 +3,14 @@
 // Run: pnpm jobs:check <folder>
 // A place whose file or its changes can't be read, or that has another number of jobs than the index
 // says, is an error: whoever chose that place would have no jobs from it until the next files. So is a
-// shelf's, or a pack of words that can't be read.
+// shelf's, a place's count of the jobs on them, or a pack of words that can't be read.
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import { Changes, withChanges } from '../../src/job-board/changes';
 import { BoardFile, jobsIn, LAYOUT } from '../../src/job-board/file';
-import { BoardIndex, EVERYWHERE } from '../../src/job-board/places';
+import { BoardIndex, EVERYWHERE, placesOf } from '../../src/job-board/places';
 import {
   GoneFile,
   packFile,
@@ -19,7 +19,7 @@ import {
   ShelfIndex,
   tableFile,
 } from '../../src/job-board/shelf-index';
-import { TableFile } from '../../src/job-board/table';
+import { openTable, TableFile } from '../../src/job-board/table';
 import { joined } from '../../src/job-board/table-join';
 import { addEarned } from '../../src/job-board/word-index';
 
@@ -54,13 +54,19 @@ export function checkShelves(folder: string): string {
   const index = ShelfIndex.parse(JSON.parse(readFileSync(join(from, SHELF_INDEX), 'utf8')));
   let packs = 0;
   let jobs = 0;
+  const places = new Map<string, number>();
   for (const [shelf, { parts, gone, jobs: said }] of Object.entries(index.shelves)) {
     const without = gone === undefined ? [] : GoneFile.parse(open(gone));
     const written = parts.map(({ name }, at) => ({
       table: TableFile.parse(open(tableFile(name))),
       gone: without[at] ?? [],
     }));
-    const read = joined(written).table.jobs.job.length;
+    const { length: read, jobAt } = openTable(joined(written).table);
+    for (let at = 0; at < read; at += 1) {
+      for (const place of placesOf(jobAt(at) ?? { countries: [], regions: [] })) {
+        places.set(place, (places.get(place) ?? 0) + 1);
+      }
+    }
     if (read !== said) {
       throw new Error(`${shelf} has ${String(read)} jobs, where the index says ${String(said)}`);
     }
@@ -76,6 +82,14 @@ export function checkShelves(folder: string): string {
     }
   }
   if (jobs !== index.jobs) throw new Error(`The shelves don’t have all ${String(index.jobs)} jobs`);
+  const { places: counted = {} } = index;
+  for (const place of new Set([...places.keys(), ...Object.keys(counted)])) {
+    const [there, said] = [places.get(place) ?? 0, counted[place] ?? 0];
+    if (there !== said) {
+      const but = `where the index says ${String(said)}`;
+      throw new Error(`${String(there)} jobs are in ${place}, ${but}`);
+    }
+  }
   const count = Object.keys(index.shelves).length;
   return `${String(jobs)} jobs on ${String(count)} shelves, and ${String(packs)} packs of words, each read`;
 }

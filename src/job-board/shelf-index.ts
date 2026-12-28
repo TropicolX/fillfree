@@ -39,6 +39,8 @@ export const ShelfIndex = z.object({
   /** How many jobs there are in all. */
   jobs: z.number(),
   shelves: z.record(z.string(), Shelf),
+  /** How many are in each place (`placesOf`), one in several counted in each. */
+  places: z.record(z.string(), z.number()).optional(),
 });
 export type ShelfIndex = z.infer<typeof ShelfIndex>;
 

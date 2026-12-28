@@ -91,8 +91,9 @@ describe('the shelves’ files', () => {
       NOW,
     );
     expect(said).toBe('4 jobs on 3 shelves, 3 written whole');
-    const { at: when, jobs: count, shelves } = index();
+    const { at: when, jobs: count, shelves, places } = index();
     expect([when, count]).toEqual([NOW, 4]);
+    expect(places).toEqual({ NO: 2, SE: 3 });
     expect(Object.entries(shelves).map(([name, its]) => [name, its.jobs])).toEqual([
       ...[
         ['others', 1],
