@@ -1,0 +1,218 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { GIVEN_UP, OUT_OF_TIME, type Answer, type Ask } from './ask';
+import { onSystems, readSystems } from './on-systems';
+
+/* Made-up employers with careers pages on BambooHR (`bamboohr.ts`). */
+
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+const NOW = Date.parse('2027-03-01T09:00:00Z');
+const NORTHWIND = 'northwind.bamboohr.com';
+const HARBOUR = 'harbour-ferries.bamboohr.com';
+
+let folder = '';
+beforeEach(() => {
+  folder = mkdtempSync(join(tmpdir(), 'job-board-'));
+});
+afterEach(() => {
+  rmSync(folder, { recursive: true });
+});
+
+/** An employer there: its jobs' titles, by their IDs, and what it's called. */
+interface There {
+  jobs: Record<string, string>;
+  name?: string;
+}
+const where = { location: { city: 'Ystad', state: null, addressCountry: 'Sweden' } };
+
+/** The system with these employers on it, and what was asked of it, without the domain. */
+function system(all: Record<string, There | Answer>, refusing: readonly string[] = []) {
+  writeFileSync(join(folder, 'on-systems.json'), JSON.stringify(Object.keys(all)));
+  const asked: string[] = [];
+  const answered = (data: unknown): Answer => ({ kind: 'answered', data });
+  const answerTo = (address: string): Answer => {
+    const { hostname, pathname } = new URL(address);
+    const there = all[hostname];
+    if (there === undefined || refusing.some((one) => address.endsWith(one))) {
+      return { kind: 'failed', why: 'HTTP 503' };
+    }
+    if ('kind' in there) return there;
+    if (pathname === '/careers/company-info') return answered({ result: { name: there.name } });
+    if (pathname === '/careers/list') {
+      const jobs = Object.entries(there.jobs);
+      return answered({
+        result: jobs.map(([id, title]) => ({ id, jobOpeningName: title, ...where })),
+      });
+    }
+    const title = there.jobs[pathname.split('/')[2] ?? ''];
+    if (title === undefined) return { kind: 'gone' };
+    const description = '<h3>Requirements</h3><ul><li>5 years of Kotlin</li></ul>';
+    const jobOpening = { jobOpeningName: title, jobOpeningStatus: 'Open', description, ...where };
+    return answered({ result: { jobOpening } });
+  };
+  const ask: Ask = (address) => {
+    asked.push(address.replace('https://', '').replace('.bamboohr.com/careers', ''));
+    return Promise.resolve(answerTo(address));
+  };
+  return { ask, asked };
+}
+const northwind = (jobs: Record<string, string>) => ({ jobs, name: 'Northwind Freight' });
+/** The jobs a folder has at a time, by their employers. */
+const held = (now = NOW) =>
+  onSystems(folder, now).map(({ employer, jobs }) => [
+    employer.name,
+    ...jobs.map(({ job, title }) => `${job} ${title}`),
+  ]);
+
+describe('reading sites on job systems', () => {
+  it('has each job as one on its employer’s own site, with what its posting asks', async () => {
+    const { ask, asked } = system({ [NORTHWIND]: northwind({ 65: 'Harbour Pilot' }) });
+    expect(await readSystems(folder, ask, NOW)).toBe(
+      '1 jobs on 1 sites on job systems, of 1: 1 of the 1 due read\n' +
+        '  0 are gone, and 0 have postings still to be read',
+    );
+    expect(asked).toEqual(['northwind/list', 'northwind/company-info', 'northwind/65/detail']);
+    expect(onSystems(folder, NOW)).toMatchObject([
+      {
+        employer: { board: 'careers', name: NORTHWIND, company: 'Northwind Freight' },
+        jobs: [
+          {
+            job: 'careers/65',
+            title: 'Harbour Pilot',
+            places: ['Ystad, Sweden'],
+            countries: ['SE'],
+            foundAt: NOW,
+            asks: { years: 5, terms: [{ key: 'kotlin' }] },
+          },
+        ],
+      },
+    ]);
+  });
+
+  it('asks for a posting once, and for what’s new or says something else', async () => {
+    const jobs = { 65: 'Harbour Pilot', 66: 'Night Cook', 67: 'Diver' };
+    await readSystems(folder, system({ [NORTHWIND]: northwind(jobs) }).ask, NOW);
+    const now = { 65: 'Harbour Pilot', 66: 'Night Cook (Ystad)', 68: 'Purser' };
+    const later = system({ [NORTHWIND]: northwind(now) });
+    await readSystems(folder, later.ask, NOW + DAY);
+    expect(later.asked).toEqual(['northwind/list', 'northwind/66/detail', 'northwind/68/detail']);
+    expect(held(NOW + DAY)).toEqual([
+      [NORTHWIND, 'careers/65 Harbour Pilot', 'careers/66 Night Cook (Ystad)', 'careers/68 Purser'],
+    ]);
+    const kept = onSystems(folder, NOW + DAY).flatMap((each) => each.jobs);
+    expect(kept.map(({ foundAt }) => foundAt)).toEqual([NOW, NOW, NOW + DAY]);
+  });
+
+  it('reads one again after a month, whatever its list says', async () => {
+    const all = { [NORTHWIND]: northwind({ 65: 'Harbour Pilot' }) };
+    await readSystems(folder, system(all).ask, NOW);
+    const later = system(all);
+    await readSystems(folder, later.ask, NOW + 29 * DAY);
+    expect(later.asked).toEqual(['northwind/list']);
+    await readSystems(folder, later.ask, NOW + 30 * DAY);
+    expect(later.asked).toEqual(['northwind/list', 'northwind/list', 'northwind/65/detail']);
+  });
+
+  it('keeps a job whose posting can’t be read now as it was, and asks for it in the next run', async () => {
+    await readSystems(folder, system({ [NORTHWIND]: northwind({ 65: 'Diver' }) }).ask, NOW);
+    const all = { [NORTHWIND]: northwind({ 65: 'Night Diver', 66: 'Purser' }) };
+    const said = await readSystems(folder, system(all, ['/detail']).ask, NOW + DAY);
+    expect(said).toContain('1 have postings still to be read');
+    expect(held(NOW + DAY)).toEqual([[NORTHWIND, 'careers/65 Diver']]);
+    // It isn't left for as long as one that was read whole.
+    await readSystems(folder, system(all).ask, NOW + DAY + HOUR);
+    expect(held(NOW + DAY + HOUR)).toEqual([
+      [NORTHWIND, 'careers/65 Night Diver', 'careers/66 Purser'],
+    ]);
+  });
+
+  it('asks a site for so many postings a run, and for the rest in the next', async () => {
+    const jobs = Object.fromEntries(
+      Array.from({ length: 201 }, (_, at) => [String(at + 1), `Deckhand ${String(at + 1)}`]),
+    );
+    const { ask, asked } = system({ [NORTHWIND]: northwind(jobs) });
+    await readSystems(folder, ask, NOW);
+    expect(asked.filter((one) => one.endsWith('/detail'))).toHaveLength(200);
+    expect(onSystems(folder, NOW)[0]?.jobs).toHaveLength(200);
+    await readSystems(folder, ask, NOW + HOUR);
+    expect(asked.at(-1)).toBe('northwind/201/detail');
+    expect(onSystems(folder, NOW + HOUR)[0]?.jobs).toHaveLength(201);
+  });
+
+  it('reads those with jobs twice a day, those with none every few days, and gone ones seldom', async () => {
+    const { ask, asked } = system({
+      [HARBOUR]: { jobs: {}, name: 'Harbour Ferries' },
+      'gone.bamboohr.com': { kind: 'gone' },
+      [NORTHWIND]: northwind({ 65: 'Diver' }),
+    });
+    const askedAt = async (now: number) => {
+      asked.length = 0;
+      await readSystems(folder, ask, now);
+      return asked.filter((one) => one.endsWith('/list')).map((one) => one.split('/')[0]);
+    };
+    expect(await askedAt(NOW)).toEqual(['harbour-ferries', 'gone', 'northwind']);
+    // Nobody's asked what one with no jobs is called.
+    expect(asked).not.toContain('harbour-ferries/company-info');
+    expect(await askedAt(NOW + 9 * HOUR)).toEqual([]);
+    expect(await askedAt(NOW + 10 * HOUR)).toEqual(['northwind']);
+    // Those with jobs come first, then the one it's longest since.
+    expect(await askedAt(NOW + 3 * DAY)).toEqual(['northwind', 'harbour-ferries']);
+    expect(await askedAt(NOW + 60 * DAY)).toEqual(['northwind', 'gone', 'harbour-ferries']);
+  });
+
+  it('has no jobs of one that’s gone, and keeps those of one that can’t be read for a few days', async () => {
+    const all = { [NORTHWIND]: northwind({ 65: 'Diver' }), [HARBOUR]: { jobs: { 7: 'Cook' } } };
+    await readSystems(folder, system(all).ask, NOW);
+    const later = system({
+      [NORTHWIND]: { kind: 'gone' },
+      [HARBOUR]: { kind: 'answered', data: 'a page' },
+    });
+    const said = await readSystems(folder, later.ask, NOW + DAY);
+    expect(said).toContain('  1 are gone, and 0 have');
+    expect(said).toContain(`  a list in another shape: 1, such as ${HARBOUR}`);
+    expect(held(NOW + DAY)).toEqual([[HARBOUR, 'careers/7 Cook']]);
+    expect(held(NOW + 3 * DAY)).toHaveLength(1);
+    expect(held(NOW + 3 * DAY + 1)).toEqual([]);
+  });
+
+  it.each([OUT_OF_TIME, GIVEN_UP])(
+    'leaves one that wasn’t asked as due as it was: %s',
+    async (why) => {
+      await readSystems(folder, system({ [NORTHWIND]: { kind: 'failed', why } }).ask, NOW);
+      const { ask, asked } = system({ [NORTHWIND]: northwind({ 65: 'Diver' }) });
+      await readSystems(folder, ask, NOW + 1);
+      expect(asked).toContain('northwind/list');
+    },
+  );
+
+  it('calls an employer by its address until it says its name, and asks again', async () => {
+    const jobs = { 7: 'Cook' };
+    await readSystems(folder, system({ [HARBOUR]: { jobs } }).ask, NOW);
+    expect(onSystems(folder, NOW)[0]?.employer.company).toBe('Harbour Ferries');
+    const named = system({ [HARBOUR]: { jobs, name: 'Harbour Ferries AB' } });
+    await readSystems(folder, named.ask, NOW + DAY);
+    expect(onSystems(folder, NOW + DAY)[0]?.employer.company).toBe('Harbour Ferries AB');
+    await readSystems(folder, named.ask, NOW + 2 * DAY);
+    expect(named.asked.filter((one) => one.endsWith('company-info'))).toHaveLength(1);
+  });
+
+  it('goes on past a job it can’t show, and doesn’t ask for it again', async () => {
+    const { ask, asked } = system({ [NORTHWIND]: northwind({ 65: 'Diver', 66: 'Purser' }) });
+    const closing: Ask = async (address) =>
+      address.endsWith('/66/detail') ? { kind: 'gone' } : ask(address);
+    await readSystems(folder, closing, NOW);
+    expect(held()).toEqual([[NORTHWIND, 'careers/65 Diver']]);
+    asked.length = 0;
+    await readSystems(folder, ask, NOW + DAY);
+    expect(asked).toEqual(['northwind/list']);
+  });
+
+  it('forgets a site that isn’t in its list any more', async () => {
+    await readSystems(folder, system({ [NORTHWIND]: northwind({ 65: 'Diver' }) }).ask, NOW);
+    await readSystems(folder, system({}).ask, NOW + DAY);
+    expect(held(NOW + DAY)).toEqual([]);
+  });
+});
