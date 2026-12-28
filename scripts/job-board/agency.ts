@@ -107,29 +107,56 @@ export const isForOthers = (page: string): boolean =>
   SAYS_SO.test(saidOf(page)) || BUILT_FOR_THEM.test(page);
 
 /**
- * The groups that place people whose names have no word for it: those with the most sites, or the
- * most software jobs, among the ones a crawl of the web saw. Not one that only sends out people it
- * employs itself.
+ * Who places people under a name with no word for it: those with the most sites or software jobs, of
+ * the ones a crawl of the web saw and a run of the collector read. Not one that only sends out people
+ * it employs itself.
  */
-const GROUPS = [
+const PLACERS = [
+  'acceler8',
   'actalent',
   'adecco',
+  'cathcart technology',
+  'cavendish professionals',
+  'codeguild',
+  'comaen',
+  'copello',
+  'cyberunity',
   'dexian',
   'experis',
+  'greenkey resources',
   'harvey nash',
+  'hireclout',
   'insight global',
+  'job squad',
+  'keepitup',
   'kelly mitchell',
   '(?<!(?:of|and|&) )manpower(?:group)?',
   'matchtech',
+  'müntener & thomas',
   'nigel frank',
+  'oddwork',
   'oliver james',
+  'overture partners',
   'peoplebank',
+  'persona service',
+  'planet (?:group|pharma)',
+  'pridestaff',
   'randstad',
+  'recx',
   'robert (?:half|walters)',
+  'royal coders',
+  'skillfinder',
+  'system one',
   'teamlease',
+  'techknowledgehub',
   'teksystems',
+  'top stack',
+  // The system some of them use, where nobody gave it a name
+  'tracker-rms',
+  'urban linker',
   'volt information',
   'youngcapital',
+  'zachary piper',
 ].map((name) => String.raw`${name}(?!\p{L})`);
 
 /**
@@ -143,13 +170,17 @@ const NAMED = anyOf([
   '(?<!careers )resourcing',
   'freelance',
   'job ?board',
-  // Whose it is, without saying who.
+  // Portuguese and Dutch for jobs, which no employer was seen to have in its name
+  'empregos',
+  'vacatures',
+  'startup jobs',
+  // Whose it is, without saying who
   String.raw`client of(?!\p{L})`,
-  ...GROUPS,
+  ...PLACERS,
 ]);
-/** The whole of a name: an employer can have it among other words. */
+/** The whole of a name, that an employer can have among other words. */
 const NAMED_ONLY =
-  /^(?:hays(?: (?:ag|plc|professional solutions))?|(?:company |empresa )?confiden[ct]i[ae]l(?: client)?)$/i;
+  /^(?:futuria|good company|hays(?: (?:ag|plc|professional solutions))?|(?:company |empresa )?confiden[ct]i[ae]l(?: client)?)$/i;
 
 /** Whether the name a job is under is an agency's or a job board's, or says it won't say. */
 export const isAgencyName = (company: string): boolean =>
