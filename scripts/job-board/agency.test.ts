@@ -71,7 +71,6 @@ describe('a front page', () => {
     'Banen bij toonaangevende werkgevers',
     'Toonaangevende opdrachtgevers in Haarlem',
     'Wij matchen technici',
-    'Wij koppelen technici aan werk',
     'Kelpline verbindt talent en bedrijven',
     'Private Arbeitsvermittlung in Föhrhafen',
     'Agences d’intérim Kelpline',
@@ -99,9 +98,11 @@ describe('a front page', () => {
   });
 
   it.each([
-    ...'talent specialists professionals candidates employers'
+    ...'talent talents candidates'.split(' ').map((who) => `Kelpline connects young ${who}`),
+    ...'top leading'.split(' ').map((who) => `Connect with the ${who} employers`),
+    ...'it qualified skilled tech technical top'
       .split(' ')
-      .map((who) => `Kelpline connects skilled ${who}`),
+      .flatMap((who) => [`Connecting ${who} professionals`, `Connecting ${who} specialists`]),
     ...'developers engineers consultants talent freelancers professionals profiles'
       .split(' ')
       .map((who) => `Vetted ${who}`),
@@ -126,10 +127,24 @@ describe('a front page', () => {
     'Join our talent community',
     'Recruitment in Italy | Northwind Freight',
     'Connect with us, and see where it takes you',
+    'Connect with us as candidates',
+    'Connect with our talent team',
+    'Connecting talented people',
+    'Software that connects healthcare professionals',
+    'We connect patients with specialists',
+    'We connect employers and unions',
+    'Wij koppelen systemen',
+    'Vetted talented sailors',
     'Kelpline IT-Recruiting software',
+    'Kelpline IT-Recruiting-Software',
+    'Die IT-Recruiting-Plattform',
+    'Unser Tech-Recruiting-Prozess',
     'We build tools for freelancers',
     'Meet our recruiters',
     'Our job portal',
+    ...'process software platform team event campaign tool system website marketing'
+      .split(' ')
+      .map((what) => `Our tech recruitment ${what}`),
   ])('is an employer’s: %s', (title) => {
     expect(isForOthers(titled(title))).toBe(false);
   });
@@ -211,6 +226,11 @@ describe('a company’s name', () => {
     'Northwind Freight',
     'Northwind Freight Recruiting Team',
     'Northwind Recruitment Department',
+    'Northwind Recruiting-Team',
+    'Northwind Client Office',
+    'Ministry of Manpower',
+    'Kelp Skills and Manpower',
+    'Kelp & Manpower',
     'Northwind Early Careers Resourcing',
     'Recruitly Software',
     'Hays Ferries',

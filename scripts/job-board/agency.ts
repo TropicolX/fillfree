@@ -11,6 +11,11 @@ import { inCharacters, plainWords } from '../../src/feed/plain-words';
 /** Up to three words between others: "vetted full-stack developers". */
 const SOME = String.raw`(?:[\p{L}\d'’-]{1,30} ){0,3}`;
 
+/**
+ * Who an agency says it connects. Not "Connect with our talent team", nor who a product connects:
+ * "healthcare professionals", "patients with specialists".
+ */
+const CONNECTS = String.raw`connect(?:s|ing)? (?!with (?:us|our)(?!\p{L}))${SOME}(?:talents?|candidates|(?:top|leading) employers|(?:it|qualified|skilled|tech|technical|top) (?:professionals|specialists))(?!\p{L})`;
 /** What an agency calls itself, in the languages most of them do. */
 const AGENCY = [
   'recruit(?:ment|ing)[ -](?:agenc|speciali|partner|consult|expert|firm|compan|business|solution|service|boutique)',
@@ -28,8 +33,8 @@ const AGENCY = [
   'hr[ -]consult',
   'placement (?:firm|agency|consult)',
   'employment agency',
-  `connect(?:s|ing)? ${SOME}(?:talent|specialists|professionals|candidates|employers)`,
-  `(?:pre-?)?vetted ${SOME}(?:developers|engineers|consultants|talent|freelancers|professionals|profiles)`,
+  CONNECTS,
+  `(?:pre-?)?vetted ${SOME}(?:developers|engineers|consultants|talent|freelancers|professionals|profiles)(?!\\p{L})`,
   // Dutch
   'uitzendbureau',
   'detacher',
@@ -37,7 +42,7 @@ const AGENCY = [
   'recruitment-?bureau',
   'rekruteringskantoor',
   'toonaangevende (?:werk|opdracht)gevers',
-  'wij (?:matchen|koppelen)',
+  'wij matchen',
   'verbindt talent en bedrijven',
   // German
   'personal(?:beratung|vermittlung|dienstleist)',
@@ -71,7 +76,7 @@ const AGENCY = [
 /** What it recruits for: "IT recruitment". Not "our tech recruitment process", an employer's. */
 const FIELDS =
   'it|tech|technology|technical|engineering|construction|manufacturing|automation|cloud|digital|data|sap|salesforce|energy|specialist|professional|global|international|computer|assets';
-const RECRUITS = `(?:${FIELDS})[ -](?:recruit(?:ment|ing)|rekrutierung)(?! (?:process|software|platform|team|event|campaign|tool|system|website|marketing))`;
+const RECRUITS = `(?:${FIELDS})[ -](?:recruit(?:ment|ing)|rekrutierung)(?![ -](?:pro[cz]ess|software|platt?form|team|event|campaign|tool|system|website|marketing))`;
 const RECRUITS_IN = String.raw`recruit(?:ment|ing) in (?:der )?(?:ai|it|tech)(?!\p{L})`;
 
 const anyOf = (words: readonly string[]) => new RegExp(`(?<!\\p{L})(?:${words.join('|')})`, 'iu');
@@ -115,7 +120,7 @@ const GROUPS = [
   'harvey nash',
   'insight global',
   'kelly mitchell',
-  'manpower',
+  '(?<!(?:of|and|&) )manpower',
   'matchtech',
   'nigel frank',
   'oliver james',
@@ -134,13 +139,13 @@ const GROUPS = [
  */
 const NAMED = anyOf([
   ...AGENCY,
-  String.raw`recruit(?:ment|ing|ers?)(?!\p{L})(?! (?:department|team))`,
+  String.raw`recruit(?:ment|ing|ers?)(?!\p{L})(?![ -](?:department|team))`,
   'recrutement',
   '(?<!careers )resourcing',
   'freelance',
   'job ?board',
   // Whose it is, without saying who.
-  'client of',
+  String.raw`client of(?!\p{L})`,
   ...GROUPS,
 ]);
 /** The whole of a name: an employer can have it among other words. */
