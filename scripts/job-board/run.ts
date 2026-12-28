@@ -2,21 +2,21 @@
 //
 // Run: pnpm jobs:collect <folder>
 // The folder holds `employers.json` (`known.ts`), which `pnpm jobs:find` makes. What their boards
-// hold is written to `held.json` beside it, by `keyOf`, and read back the next time, for the boards
+// hold is written to `held/` beside it, by `keyOf`, and read back the next time, for the boards
 // that can't be read then. Employers whose boards are gone are taken out of `employers.json`.
 // It asks for three hours at most, those with jobs first (`due.ts`): the rest wait for the next run.
 // Workable's employers come from its feed (`workable.ts`), new ones too, and only the boards of those
 // not in it are asked. Himalayas, where many employers share one board, is read beside them into
 // `himalayas.json` (`himalayas.ts`), and so is the New Grad list, into `new-grad.json`
 // (`new-grad.ts`).
-import { join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { boardAsker, type Ask } from './ask';
 import { collect, heldNow, keyOf, together } from './collect';
 import { dueNow } from './due';
 import { readHimalayas } from './himalayas';
 import { readNewGrad } from './new-grad';
-import { readHeld, readKnown, stillKnown, withNames, writeKnown, writeWhole } from './known';
+import { readHeld, readKnown, stillKnown, withNames, writeHeld, writeKnown } from './known';
 import { fromWorkable, workableFeed, type Fed, type Feed } from './workable';
 
 /** How long a run goes on asking: what it has read is written only once it's done. */
@@ -29,7 +29,6 @@ export async function run(
   now = Date.now(),
   feed: Feed = workableFeed,
 ): Promise<string> {
-  const to = join(folder, 'held.json');
   const known = readKnown(folder);
   // Going on with none would empty what's held.
   if (known === undefined) throw new Error('No employers.json there: pnpm jobs:find makes it');
@@ -71,7 +70,7 @@ export async function run(
     ([key, { jobs }]) => [key, heldNow(jobs, before.get(key), now)] as const,
   );
   const held = new Map([...left, ...collected.held, ...fromFeed]);
-  writeWhole(to, Object.fromEntries(held));
+  writeHeld(folder, held);
   const companies = new Map([
     ...collected.companies,
     ...[...fed].map(([key, { employer }]) => [key, employer.company] as const),
@@ -104,7 +103,7 @@ export async function run(
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [folder] = process.argv.slice(2);
   if (folder === undefined) {
-    console.error('Which folder? It holds employers.json, and gets held.json.');
+    console.error('Which folder? It holds employers.json, and gets held/.');
     process.exit(2);
   }
   const ask = boardAsker(fetch, undefined, Date.now() + LONGEST);

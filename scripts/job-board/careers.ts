@@ -2,9 +2,9 @@
 //
 // Run: pnpm jobs:careers <folder>
 // The folder holds `sites.json`, which `pnpm jobs:sites` makes. What the sites have is written to
-// `careers.json` beside it, and read back the next time, so only what's new is asked for. It asks for
-// an hour at most: the sites it doesn't come to wait for the next run.
-import { existsSync, readFileSync } from 'node:fs';
+// `careers/` beside it, by their hosts, and read back the next time, so only what's new is asked for.
+// It asks for an hour at most: the sites it doesn't come to wait for the next run.
+import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BoardEmployer, type EmployerJobs } from '../../src/job-board/job';
@@ -13,7 +13,7 @@ import { isForOthers } from './agency';
 import { boardAsker, OUT_OF_TIME, type Ask } from './ask';
 import { NOBODY_NAMED, readSite, type Site, type Unread } from './careers-site';
 import { KEPT_FOR } from './collect';
-import { writeWhole } from './known';
+import { readEntries, writeEntries } from './kept-files';
 import { rulesIn, type Rules } from './robots';
 import { bare, isOneEmployers, readSites } from './sites';
 
@@ -66,14 +66,9 @@ interface Known extends Site {
 }
 const NEW: Known = { readAt: 0, triedAt: 0, jobs: {}, others: {}, refused: {} };
 
-const at = (folder: string) => join(folder, 'careers.json');
+const at = (folder: string) => join(folder, 'careers');
 /** What a folder has of its sites, by their hosts. Written by this alone. */
-const readKnown = (folder: string): Map<string, Known> =>
-  new Map(
-    existsSync(at(folder))
-      ? Object.entries(JSON.parse(readFileSync(at(folder), 'utf8')) as Record<string, Known>)
-      : [],
-  );
+const readKnown = (folder: string): Map<string, Known> => readEntries(at(folder));
 
 const jobsOf = (site: Known | undefined) => Object.values(site?.jobs ?? {});
 /** Whether there are pages of a site, or lists of them, that there was no time for: jobs, maybe. */
@@ -161,7 +156,7 @@ export async function readCareers(folder: string, ask: Ask, now = Date.now()): P
   let done = 0;
 
   const save = () => {
-    writeWhole(at(folder), Object.fromEntries(known));
+    writeEntries(at(folder), known);
   };
   const keep = (host: string, came: Known | Unread) => {
     if ('why' in came) {
@@ -262,7 +257,7 @@ export function onCareers(folder: string, now: number): EmployerJobs[] {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [folder] = process.argv.slice(2);
   if (folder === undefined) {
-    console.error('Which folder? It holds sites.json, and gets careers.json.');
+    console.error('Which folder? It holds sites.json, and gets careers/.');
     process.exit(2);
   }
   console.log(await readCareers(folder, boardAsker(fetch, undefined, Date.now() + LONGEST)));

@@ -24,7 +24,7 @@ import {
 import { shelfOf } from '../../src/job-board/shelves';
 import { openTable, TableFile, tableOf } from '../../src/job-board/table';
 import { wordPacksOf } from '../../src/job-board/word-index';
-import { writeWhole } from './known';
+import { writeWhole } from './kept-files';
 
 /** The share of a shelf's jobs that can be gone or in its small tables before it's written whole. */
 const TURNED_OVER = 1 / 3;

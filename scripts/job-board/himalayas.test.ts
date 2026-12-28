@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { partNamed } from '../../src/job-board/places';
 import type { Answer, Ask } from './ask';
 import { onHimalayas, readHimalayas } from './himalayas';
+import { readEntries } from './kept-files';
 
 /* Made-up jobs, in the shape Himalayas' feed gives them. */
 
@@ -64,7 +65,9 @@ function feedOf(jobs: readonly InFeed[], perPage = 2) {
 const named = (...names: string[]) => names.map((name) => job(name));
 /** The jobs the folder has, by name. */
 const held = (now = NOW) =>
-  onHimalayas(folder, now).flatMap(({ jobs }) => jobs.map((one) => one.job));
+  onHimalayas(folder, now)
+    .flatMap(({ jobs }) => jobs.map((one) => one.job))
+    .sort();
 
 describe('a job on Himalayas', () => {
   it('is kept as the board has jobs, by its employer', async () => {
@@ -174,7 +177,7 @@ describe('reading its feed', () => {
     expect(fourth.asked).toEqual(['', '3', '5', '7']);
     const found = onHimalayas(folder, NOW)[0]?.jobs.map(({ foundAt }) => foundAt);
     const [one, two, three] = [NOW, NOW + HOUR, NOW + 2 * HOUR];
-    expect(found).toEqual([one, one, one, one, two, two, three, three]);
+    expect(found?.sort()).toEqual([one, one, one, one, two, two, three, three]);
   });
 
   it('drops what a walk of all of it didn’t come by, once it’s through', async () => {
@@ -254,6 +257,20 @@ describe('reading its feed', () => {
       `Himalayas’ feed couldn’t be read: ${why}`,
     );
     expect(readFileSync(join(folder, 'himalayas.json'), 'utf8')).toBe(before);
+  });
+
+  it('go on from the one file an earlier version kept them all in', async () => {
+    await readHimalayas(folder, feedOf(named('1')).ask, NOW);
+    const [at, there] = [join(folder, 'himalayas.json'), join(folder, 'himalayas-jobs')];
+    const jobs = Object.fromEntries(readEntries(there));
+    const feed = JSON.parse(readFileSync(at, 'utf8')) as object;
+    writeFileSync(at, JSON.stringify({ ...feed, jobs }));
+    rmSync(there, { recursive: true });
+    const [employer] = onHimalayas(folder, NOW);
+    expect(employer?.jobs).toHaveLength(1);
+    await readHimalayas(folder, feedOf(named('2')).ask, NOW + HOUR);
+    expect(onHimalayas(folder, NOW + HOUR).flatMap((one) => one.jobs)).toHaveLength(2);
+    expect(JSON.parse(readFileSync(at, 'utf8'))).not.toHaveProperty('jobs');
   });
 
   it('is an error where what’s kept can’t be read, as going on would lose it', async () => {

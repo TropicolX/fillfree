@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Answer, Ask } from './ask';
 import { run as runWith } from './run';
 import type { Feed } from './workable';
+import { readHeld, writeHeld } from './known';
 
 const NOW = Date.parse('2027-03-01T09:00:00Z');
 const EMPLOYERS = ['northwind', 'harbour', 'brightwater'].map((name) => ({
@@ -37,11 +38,7 @@ const list = (...ids: string[]): Answer => ({
   data: { jobs: ids.map((id) => ({ id, title: 'Software Engineer', location: 'Ystad, Sweden' })) },
 });
 const busy: Answer = { kind: 'failed', why: 'HTTP 503' };
-const held = () =>
-  JSON.parse(readFileSync(join(folder, 'held.json'), 'utf8')) as Record<
-    string,
-    { readAt: number; jobs: { job: string }[] }
-  >;
+const held = () => Object.fromEntries(readHeld(folder));
 
 /** Workable's feed with these employers' jobs, each by its ID. */
 const feedOf =
@@ -70,7 +67,7 @@ describe('a run', () => {
       '2 software jobs',
       '  HTTP 503: 1, such as ashby:harbour',
     ]);
-    expect(readdirSync(folder).sort()).toEqual(['employers.json', 'held.json']);
+    expect(readdirSync(folder).sort()).toEqual(['employers.json', 'held']);
   });
 
   it('keeps what the last one found where a board can’t be read now', async () => {
@@ -243,11 +240,13 @@ describe('a run', () => {
   });
 
   it('stops where the last one’s file can’t be read, and leaves it as it is', async () => {
-    writeFileSync(join(folder, 'held.json'), '{"ashby:northwind":');
+    writeHeld(folder, new Map());
+    const file = join(folder, 'held', '7.json');
+    writeFileSync(file, '{"ashby:northwind":');
     await expect(run(folder, answering({ northwind: list('1') }), NOW)).rejects.toThrow(
       SyntaxError,
     );
-    expect(readFileSync(join(folder, 'held.json'), 'utf8')).toBe('{"ashby:northwind":');
+    expect(readFileSync(file, 'utf8')).toBe('{"ashby:northwind":');
   });
 
   it('stops where an employer isn’t one it can read', async () => {

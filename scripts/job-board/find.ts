@@ -10,7 +10,8 @@ import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { keyOf } from './collect';
 import { crawls, employersIn, HOSTS } from './crawl';
-import { readKnown, writeKnown, writeWhole } from './known';
+import { writeWhole } from './kept-files';
+import { readKnown, writeKnown } from './known';
 
 /**
  * How many crawls to read, from the newest: two years of them. Each sees only some of the
