@@ -27,6 +27,7 @@ import type { SettingsRepository } from '../../storage/settings';
 import type { NewJobs } from '../new-jobs';
 import type { FitInUse, PostingsOf } from './fit-scores';
 import { JobsPage, type FeedServices } from './JobsPage';
+import { jobsReader } from './read-jobs';
 import type { JobFit } from '../../jobs/fit/fit';
 import { lineOf, wordsIn } from '../../ui/browser-test-baseline';
 import type { Queueing } from './QueueAction';
@@ -214,7 +215,7 @@ function show(
           PageFrameContext.Provider,
           { value: frame },
           createElement(JobsPage, {
-            jobs,
+            read: jobsReader({ jobs, postings: fit.postings }),
             seenAt: () => Promise.resolve(seenAt),
             fresh: counted.fresh,
             lookUp,
