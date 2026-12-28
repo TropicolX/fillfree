@@ -1,0 +1,330 @@
+import 'fake-indexeddb/auto';
+import { gzipSync } from 'node:zlib';
+import { Dexie } from 'dexie';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { scorer } from '../jobs/fit/score';
+import { type LogLevel, setLogSink } from '../lib/logger';
+import { Profile } from '../profiles/profile';
+import { AppDb } from '../storage/db';
+import { boardHere, comingTo, fitsHere, jobsThere, newSince } from './board-here';
+import type { BoardEmployer, BoardJob, EmployerJobs } from './job';
+import { packFile, type Part, SHELF_INDEX, type Shelf, tableFile } from './shelf-index';
+import { STARTUP_JOBS_CHANGED } from './startup-jobs';
+import { openTable, tableOf } from './table';
+import { tableFits } from './table-fit';
+import { addEarned, packOf, wordPacksOf } from './word-index';
+
+/* The job board as it's kept in the browser, read back as one table. */
+
+const NORTHWIND = { board: 'ashby', name: 'northwind', company: 'Northwind Freight' } as const;
+const HARBOUR = { board: 'lever', name: 'harbour', company: 'Harbour Ferries' } as const;
+const PACKS = 3;
+const NONE: ReadonlySet<string> = new Set();
+
+let db: AppDb;
+let logged: [LogLevel, string, unknown][];
+beforeEach(() => {
+  db = new AppDb(crypto.randomUUID());
+  logged = [];
+  setLogSink((level, message, details) => logged.push([level, message, details[0]]));
+});
+afterEach(async () => {
+  db.close();
+  await Dexie.delete(db.name);
+});
+
+const asking = (...words: string[]) => ({
+  ...{ title: ['purser'], languages: [] },
+  terms: words.map((key) => ({ key, shown: key, weight: 2, asked: true })),
+});
+const job = (id: string, over: Partial<BoardJob> = {}): BoardJob => ({
+  ...{ job: id, title: `Purser ${id}`, places: [], countries: ['SE'], regions: [], remote: false },
+  asks: asking('kelp', 'tide', `quay${id}`),
+  ...over,
+});
+const by = (employer: BoardEmployer, ...jobs: BoardJob[]): EmployerJobs => ({ employer, jobs });
+const zipped = (file: unknown) => new Uint8Array(gzipSync(JSON.stringify(file)));
+
+/** Keeps the files of a part, as a refresh does. */
+async function keepPart(name: string, held: EmployerJobs[]): Promise<Part> {
+  await db.shelves.put({ name: tableFile(name), bytes: zipped(tableOf(held)) });
+  for (const [pack, bytes] of wordPacksOf(held, PACKS).entries()) {
+    await db.shelves.put({ name: packFile(name, pack), bytes: new Uint8Array(bytes) });
+  }
+  const jobs = held.reduce((count, { jobs: its }) => count + its.length, 0);
+  return { name, day: '2027-03-01', jobs, packs: PACKS };
+}
+const keepGone = async (name: string, places: number[][]) => {
+  await db.shelves.put({ name, bytes: zipped(places) });
+  return name;
+};
+/** Says what's here, as a refresh does. */
+const say = (at: number, shelves: Record<string, Shelf>, coming: string[] = []) =>
+  db.shelves.put({ name: SHELF_INDEX, at, shelves, coming });
+/** Keeps some of Startup Jobs' jobs, and says when they last changed. */
+async function keepStartups(at: number, company: string, ...jobs: BoardJob[]) {
+  const employer = { name: company, company };
+  await db.startupJobs.bulkPut(
+    jobs.map((one) => ({ id: one.job.replace(/\D/g, ''), employer, job: one, readAt: at })),
+  );
+  await db.board.put({ name: STARTUP_JOBS_CHANGED, changedAt: at });
+}
+
+type Here = Awaited<ReturnType<typeof boardHere>>;
+const namesIn = ({ table }: Here, there?: Uint8Array) =>
+  Array.from({ length: table.length }, (_, at) => at).flatMap((at) => {
+    const filed = table.jobAt(at);
+    if (filed === undefined || there?.[at] === 0) return [];
+    return [`${filed.employer.name}/${filed.job}`];
+  });
+
+/** Two shelves, one of two parts with a job gone from each, and two of Startup Jobs' jobs. */
+async function keepSome() {
+  const first = await keepPart('SE-a', [
+    by(NORTHWIND, job('1'), job('2')),
+    by(HARBOUR, job('3', { countries: ['SE', 'NO'] })),
+  ]);
+  const second = await keepPart('SE-b', [
+    by(HARBOUR, job('0'), job('4', { asks: asking('kelp') })),
+  ]);
+  const SE = { jobs: 3, parts: [first, second], gone: await keepGone('SE-gone', [[1], [0]]) };
+  const others = {
+    ...{ jobs: 1 },
+    parts: [await keepPart('others-a', [by(NORTHWIND, job('5', { countries: ['IS'] }))])],
+  };
+  await say(7, { SE, others });
+  await keepStartups(
+    9,
+    'Kelpline',
+    job('purser-51'),
+    job('purser-52', { asks: asking('tide', 'salt') }),
+  );
+  return { SE, others };
+}
+const ALL = ['northwind/1', 'harbour/3', 'harbour/4', 'northwind/5'];
+const STARTUPS = ['Kelpline/purser-51', 'Kelpline/purser-52'];
+
+describe('the job board kept in the browser', () => {
+  it('has nothing before the first of it is fetched', async () => {
+    const here = await boardHere(db);
+    expect(here.table.length).toBe(0);
+    expect(here).toMatchObject({ at: { files: 0, startupJobs: 0 }, isWhole: false });
+    expect(here.coming).toBeUndefined();
+    expect(comingTo(here, ['SE', 'DE'])).toEqual(['SE', 'DE']);
+  });
+
+  it('is every shelf’s jobs in one table but the ones gone since, and Startup Jobs’ after them', async () => {
+    await keepSome();
+    const here = await boardHere(db);
+    expect(namesIn(here)).toEqual([...ALL, ...STARTUPS]);
+    expect([...here.from]).toEqual([0, 0, 1, 2, 3, 3]);
+    expect(here).toMatchObject({ at: { files: 7, startupJobs: 9 }, isWhole: true });
+    const look = { feed: 0, files: 0, startupJobs: 0 };
+    expect(here.lists({ kept: [], same: new Set(), look }).all().count).toBe(6);
+    expect(logged).toEqual([]);
+  });
+
+  it('is what was read before until something changes, but for when it was written', async () => {
+    const { SE, others } = await keepSome();
+    const before = await boardHere(db);
+    await say(8, { SE, others });
+    const same = await boardHere(db, before);
+    expect(same).toEqual({ ...before, at: { files: 8, startupJobs: 9 } });
+    expect(same.table).toBe(before.table);
+
+    await keepStartups(10, 'Kelpline', job('purser-53'));
+    const more = await boardHere(db, same);
+    expect(more.table.length).toBe(7);
+    await say(8, { SE, others }, ['DE']);
+    expect((await boardHere(db, more)).isWhole).toBe(false);
+    await say(8, { SE: { jobs: 2, parts: SE.parts.slice(0, 1) } });
+    expect(namesIn(await boardHere(db, more)).slice(0, 3)).toEqual([
+      ...['northwind/1', 'northwind/2', 'harbour/3'],
+    ]);
+  });
+
+  it('goes without a shelf that can’t be read, and isn’t whole without it', async () => {
+    const { SE, others } = await keepSome();
+    for (const spoil of [
+      () => db.shelves.delete(tableFile('SE-b')),
+      () => db.shelves.put({ name: tableFile('SE-b'), bytes: new Uint8Array([1, 2]) }),
+      () => db.shelves.put({ name: tableFile('SE-b'), bytes: zipped({ version: 1 }) }),
+    ]) {
+      await spoil();
+      const here = await boardHere(db);
+      expect(namesIn(here)).toEqual(['northwind/5', ...STARTUPS]);
+      expect(here.isWhole).toBe(false);
+      // It's here, so nobody's told to wait for it.
+      expect(comingTo(here, ['SE'])).toEqual([]);
+      expect(logged.pop()).toEqual(['warn', 'Job board: a shelf couldn’t be read', 'SE']);
+    }
+    await say(9, { others });
+    expect((await boardHere(db)).isWhole).toBe(true);
+    await say(9, { SE: { ...SE, gone: 'lost' }, others });
+    expect((await boardHere(db)).isWhole).toBe(false);
+  });
+
+  it('says which of the places chosen have jobs still to come', () => {
+    const coming = new Set(['DE', 'others']);
+    expect(comingTo({ coming }, ['SE', 'DE', 'IS', 'unsaid'])).toEqual(['DE', 'IS']);
+    expect(comingTo({ coming }, ['everywhere', 'but:DE'])).toEqual(['everywhere', 'but:DE']);
+    expect(comingTo({ coming: new Set() }, ['everywhere'])).toEqual([]);
+    // Jobs in several countries have a shelf of their own, and those that name none are there too.
+    const several = new Set(['several']);
+    expect(comingTo({ coming: several }, ['SE', 'unsaid'])).toEqual(['SE', 'unsaid']);
+  });
+});
+
+describe('the jobs in the places chosen', () => {
+  const table = openTable(
+    tableOf([
+      by(
+        NORTHWIND,
+        job('SE'),
+        job('DE', { countries: ['DE'] }),
+        job('SE and DE', { countries: ['SE', 'DE'] }),
+        job('EU', { countries: [], regions: ['EU'] }),
+        job('apac', { countries: [], regions: ['apac'] }),
+        job('unsaid', { countries: [] }),
+      ),
+    ]),
+  );
+  const twins = new Map<number, number[]>();
+  const thereIn = (...chosen: string[]) =>
+    [...jobsThere({ table, twins }, chosen, NONE)].flatMap((is, at) =>
+      is === 1 ? [table.jobs.job[at]] : [],
+    );
+
+  it('are those there, and the ones open to a part of the world they’re in', () => {
+    expect(thereIn('SE')).toEqual(['SE', 'SE and DE', 'EU']);
+    expect(thereIn('SG')).toEqual(['apac']);
+    expect(thereIn('unsaid')).toEqual(['unsaid']);
+    expect(thereIn('DE', 'unsaid')).toEqual(['DE', 'SE and DE', 'EU', 'unsaid']);
+    expect(thereIn()).toEqual([]);
+  });
+
+  it('are every one there is for everywhere, less the ones only in places left out', () => {
+    expect(thereIn('everywhere')).toHaveLength(6);
+    expect(thereIn('everywhere', 'but:DE')).toEqual([
+      ...['SE', 'SE and DE', 'EU', 'apac', 'unsaid'],
+    ]);
+    expect(thereIn('everywhere', 'but:SE', 'but:DE', 'but:unsaid')).toEqual(['EU', 'apac']);
+  });
+
+  it('have Startup Jobs’ copy of one only where the employer’s own isn’t among them', async () => {
+    const own = { ...HARBOUR, company: 'Kelpline GmbH' };
+    const part = await keepPart('SE-a', [
+      by(
+        own,
+        job('1', { title: 'Cook' }),
+        job('2', { title: 'Diver', countries: ['DE', 'SE'] }),
+        job('3', { title: 'Deckhand', countries: ['DE'] }),
+        job('4', { title: 'Boatman', countries: [] }),
+        job('6', { title: 'Pilot' }),
+        job('7', { title: 'Pilot', countries: ['NO'] }),
+      ),
+      by(NORTHWIND, job('5', { title: 'Night Cook' })),
+    ]);
+    await say(1, { SE: { jobs: 7, parts: [part] } });
+    const titled = (id: number, title: string, countries = ['SE']) =>
+      job(`one-${String(id)}`, { title, countries });
+    await keepStartups(
+      ...[2, 'Kelpline'],
+      ...[titled(61, 'Cook'), titled(62, 'Diver'), titled(63, 'Deckhand'), titled(64, 'Boatman')],
+      ...[titled(65, 'Night Cook'), titled(66, 'Deckhand', []), titled(67, 'Pilot', ['NO', 'SE'])],
+    );
+    const here = await boardHere(db);
+    const startups = (chosen: string[], kept = NONE) =>
+      namesIn(here, jobsThere(here, chosen, kept)).filter((name) => name.startsWith('Kelpline'));
+    // The boatman's is nowhere they say, which isn't among the places here.
+    expect(startups(['SE'])).toEqual(['one-63', 'one-64', 'one-65'].map((id) => `Kelpline/${id}`));
+    expect(startups(['everywhere'])).toEqual(['one-63', 'one-65'].map((id) => `Kelpline/${id}`));
+    // One they keep stays, by its number there.
+    expect(startups(['everywhere'], new Set(['startup-jobs|61', 'lever|harbour/2']))).toEqual(
+      ['one-61', 'one-63', 'one-65'].map((id) => `Kelpline/${id}`),
+    );
+  });
+});
+
+describe('the fits of the jobs kept in the browser', () => {
+  const profile = Profile.parse({
+    ...{ id: 'p', name: 'Mine', headline: 'Purser', summary: 'Kelp and tide, and quay4.' },
+    ...{ createdAt: 0, updatedAt: 0 },
+  });
+  const against = { profile, now: new Date('2027-03-01') };
+  const scoring = scorer(against);
+  if (scoring === undefined) throw new Error('This profile has something to measure');
+
+  it('are those of the same jobs in one table with one index of words', async () => {
+    await keepSome();
+    const here = await boardHere(db);
+    const held = Array.from({ length: here.table.length }, (_, at) => {
+      const { job: id = '' } = here.table.jobAt(at) ?? {};
+      const asks = { 4: asking('kelp'), 'purser-52': asking('tide', 'salt') }[id];
+      return by(NORTHWIND, job(id, asks && { asks }));
+    });
+    const earned = new Uint32Array(held.length);
+    for (const pack of wordPacksOf(held, 1)) addEarned(pack, scoring.words, earned);
+    const wanted = tableFits(openTable(tableOf(held)), scoring, earned);
+    expect(new Set(wanted).size).toBeGreaterThan(2);
+    expect(await fitsHere(db, here, against)).toEqual({ fits: wanted, isWhole: true });
+  });
+
+  it('aren’t known for a part whose words haven’t all come', async () => {
+    await keepSome();
+    const here = await boardHere(db);
+    const { fits: whole = new Uint8Array() } = (await fitsHere(db, here, against)) ?? {};
+    await db.shelves.delete(packFile('SE-a', packOf('kelp', PACKS)));
+    const some = await fitsHere(db, here, against);
+    expect(some).toEqual({ fits: Uint8Array.of(0, 0, ...whole.slice(2)), isWhole: false });
+    expect(whole.every((fit) => fit > 0)).toBe(true);
+    // Nor for one that isn't whole itself.
+    await db.shelves.put({
+      name: packFile('SE-b', packOf('kelp', PACKS)),
+      bytes: new Uint8Array(),
+    });
+    const none = await fitsHere(db, here, against);
+    expect(none?.fits.slice(0, 3)).toEqual(Uint8Array.of(0, 0, 0));
+  });
+
+  it('are none against a profile with nothing to measure', async () => {
+    await keepSome();
+    const empty = { ...against, profile: { ...profile, headline: '', summary: '' } };
+    expect(await fitsHere(db, await boardHere(db), empty)).toBeUndefined();
+  });
+});
+
+describe('how many jobs came to the board', () => {
+  it('is the ones there now that weren’t before, in the places chosen, and not kept', async () => {
+    const { SE, others } = await keepSome();
+    const before = await boardHere(db);
+    const count = async (kept = NONE, chosen = ['SE']) => {
+      const now = await boardHere(db, before);
+      return newSince(before, now, jobsThere(now, chosen, kept), kept);
+    };
+    expect(await count()).toBe(0);
+    // Written whole again, with two more, and one they'd have to look elsewhere for.
+    const again = await keepPart('SE-c', [
+      by(NORTHWIND, job('1'), job('7'), job('8')),
+      by(HARBOUR, job('3'), job('4', { title: 'Cook' })),
+    ]);
+    const more = await keepPart('others-b', [by(NORTHWIND, job('9', { countries: ['IS'] }))]);
+    const next = { ...others, parts: [...others.parts, more] };
+    await say(8, { SE: { jobs: 5, parts: [again] }, others: next });
+    expect(await count()).toBe(2);
+    expect(await count(new Set(['ashby|northwind/7']))).toBe(1);
+    expect(await count(NONE, ['SE', 'IS'])).toBe(3);
+    expect(await count(NONE, ['IS'])).toBe(1);
+    // One of Startup Jobs' too, where its employer's own board hasn't it.
+    await keepStartups(12, 'Kelpline', job('purser-51'), job('purser-59'));
+    await keepStartups(12, 'Northwind Freight', job('purser-60', { title: 'Purser 7' }));
+    expect(await count()).toBe(3);
+    // Without the board's own, theirs is there.
+    await say(9, { SE, others });
+    expect(await count()).toBe(2);
+    // The two that were gone from what was here, come back.
+    await say(10, { SE: { jobs: 5, parts: SE.parts }, others });
+    expect(await count()).toBe(4);
+    expect(await count(new Set(['ashby|northwind/2']))).toBe(3);
+  });
+});
