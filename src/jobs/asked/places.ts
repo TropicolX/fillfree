@@ -111,15 +111,24 @@ type Joined = Place &
     town: readonly string[];
   };
 
+/** A word for looking, which is no part of a country's name: "a citizen of Norway looking in Kiel". */
+const LOOKING =
+  '(?:jobs?|roles?|work|working|looking|searching|seeking|interested|open|wanting)(?: |$)';
+/** Someone by their papers, with what they're of: "UK citizen", "citizen of the United Kingdom". */
+const CITIZEN = String.raw`(?:^| )(?:citizen|national|holder)s?(?: of (?:the )?[^\s,;]+(?: (?!${LOOKING})[^\s,;]+)?)?`;
 /**
  * The words before "in" or "from" where it's where they are, and where it could be. "Living" by itself
  * says so at the start of what they say, or of a citizen, but not in "interested in living in Kiel".
  * A "UK citizen from Leeds" could be there, but "jobs for UK citizens in Leeds" are.
  */
-const HERE =
-  /(?:(?:^| )i(?:['’]?m| am| live)(?: (?:currently|now|originally|based|living|located))*|(?:^|[,;] |(?<!ing )and |currently |now )(?:living|residing)|(?:citizen|national|holder)s?(?: of (?:the )?[^\s,;]+(?: [^\s,;]+)?)?(?: ,)? (?:(?:(?:currently|now) )?(?:living|residing|based|located)|currently|now))$/i;
-const MAYBE_HERE =
-  /(?:^| )(?:citizen|national|holder)(?: of (?:the )?[^\s,;]+(?: [^\s,;]+)?)?$|(?:^| )i(?:['’]?m| am) an?(?: (?!.*(?<!\p{L})(?:jobs?|roles?|work|positions?|openings?|(?:intern|apprentice|trainee)ships?|open|looking|searching|seeking|hunting|hoping|applying|considering|interested|want(?:ing)?|after|for|to)(?!\p{L}))[^,;]+)?$/iu;
+const HERE = new RegExp(
+  String.raw`(?:(?:^| )i(?:['’]?m| am| live)(?: (?:currently|now|originally|based|living|located))*|(?:^|[,;] |(?<!ing )and |currently |now )(?:living|residing)|${CITIZEN}(?: ,)? (?:(?:(?:currently|now) )?(?:living|residing|based|located)|currently|now))$`,
+  'i',
+);
+const MAYBE_HERE = new RegExp(
+  String.raw`${CITIZEN.replace('s?', '')}$|(?:^| )i(?:['’]?m| am) an?(?: (?!.*(?<!\p{L})(?:jobs?|roles?|work|positions?|openings?|(?:intern|apprentice|trainee)ships?|open|looking|searching|seeking|hunting|hoping|applying|considering|interested|want(?:ing)?|after|for|to)(?!\p{L}))[^,;]+)?$`,
+  'iu',
+);
 
 /**
  * The places as "Where" reads them: one with what it's in, "Leeds, UK", and an "or" between any
@@ -288,8 +297,15 @@ export function placesIn(sentence: string, towns: Towns, isRemoteAWord = false):
       isAfterOut = false;
       say(token);
     } else if (JOINS.test(token) && !isState) {
-      if (around.isBeside) around.isAfterOr = true;
-      else if (!around.isAfterIn) words.push(token);
+      if (around.isBeside) {
+        around.isAfterOr = true;
+        // "Living in Leeds or Kiel" is in either, unless another place is named.
+        const own = found.filter(({ kind, isPapers }) => kind !== 'remote' && !isPapers);
+        const isLastOwn = own.length > 0 && own.at(-1) === found.at(-1);
+        if (/^or$/i.test(token) && !isOfPapers && isLastOwn && own.every(({ isHere }) => isHere)) {
+          for (const one of own) Object.assign(one, { isHere: false, isMaybeHere: true });
+        }
+      } else if (!around.isAfterIn) words.push(token);
       // "Not working and looking for jobs in Kiel", but not "don't want to live and work in Kiel".
       const isStillOut = isAfterOut || BEFORE_ONE.test(next) || AND_OUT.test(next);
       if (/^and$/i.test(token) && !isStillOut) isOut = false;

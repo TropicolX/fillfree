@@ -489,7 +489,7 @@ describe('the places in a sentence', () => {
     // Said of nobody, it's where the jobs are.
     expect(where('pursers based in Leeds or in Kiel')[0]).toBe('Leeds or Kiel');
     expect(where('I’m in Norway, UK')[0]).toBe('UK');
-    expect(where('I’m in Leeds or UK')[0]).toBe('UK');
+    expect(where('I’m in Leeds or UK')[0]).toBe('Leeds or UK');
     expect(where('Kim in Leeds or Kiel')[0]).toBe('Leeds or Kiel');
   });
 
@@ -675,6 +675,44 @@ describe('the places in a sentence', () => {
     );
     expect(where('pursers, based in Leeds or Kiel')[0]).toBe('Leeds or Kiel');
     expect(where('UK citizen, looking in Leeds or Kiel')[0]).toBe('Leeds or Kiel');
+  });
+
+  it('is told from an employer, and from where a citizen looks', () => {
+    for (const [sentence, place] of [
+      ['jobs in Leeds or at a multinational based in Kiel', 'Leeds or Kiel'],
+      ['multinational based in Kiel, startups in Leeds', 'Kiel or Leeds'],
+      ['multinational in Kiel, startups in Leeds', 'Kiel or Leeds'],
+    ] as const) {
+      expect(where(sentence)[0], sentence).toBe(place);
+    }
+    for (const looking of [
+      ...['job', 'jobs', 'role', 'roles', 'work', 'working', 'looking', 'searching', 'seeking'],
+      ...['interested', 'open', 'wanting'],
+    ]) {
+      for (const sentence of [
+        `jobs in Kiel, citizen of Norway ${looking} in Leeds`,
+        `citizen of Norway ${looking} based in Kiel, startups in Leeds`,
+      ]) {
+        expect(where(sentence)[0], sentence).toBe('Kiel or Leeds');
+      }
+    }
+    // A name can start as one of those does.
+    expect(where('citizen of Port Workington in Leeds, jobs in Kiel')[0]).toBe('Kiel');
+  });
+
+  it('is either of two towns with an “or” between, unless another is named', () => {
+    for (const lives of [
+      ...['living in', 'I’m in', 'UK citizen, based in', 'UK citizen, currently in'],
+      ...['remote, UK citizen in', 'citizen of the UK living in'],
+    ]) {
+      expect(where(`${lives} Kiel or Leeds`)[0], lives).toBe('Kiel or Leeds');
+      expect(where(`${lives} Kiel, Leeds or Bergen`)[0], lives).toBe('Leeds or Bergen');
+    }
+    expect(where('I’m in Leeds, UK or Kiel')[0]).toBe('Leeds, UK or Kiel');
+    expect(where('I’m in Leeds, UK or Kiel, jobs in Bergen')[0]).toBe('Bergen');
+    // An "and" after where they live is where they look.
+    expect(where('I’m in Kiel and Leeds')[0]).toBe('Leeds');
+    expect(where('citizen of Norway or the UK, jobs in Kiel')[0]).toBe('Kiel');
   });
 
   it('keeps where they live beside an “or”, and where they’d like to', () => {
