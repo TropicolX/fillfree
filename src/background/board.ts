@@ -32,7 +32,7 @@ export function startBoard(
     refresh,
     counts,
   }: {
-    /** Whether there's a board to keep up to date: not before they first open the Jobs page. */
+    /** Whether there's a board to keep up to date: not before setup ends or the Jobs page opens. */
     isInUse: () => Promise<boolean>;
     /** Refreshes what's kept of the board: whether all of it could be had. */
     refresh: () => Promise<boolean>;

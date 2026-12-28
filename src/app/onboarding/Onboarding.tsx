@@ -124,11 +124,18 @@ export function Onboarding({
   browserName,
   draftWhy,
   totals,
+  getJobs,
 }: {
   connections: Connections;
   settings: Pick<SettingsRepository, 'get' | 'set' | 'update'>;
   /** The day's totals (SPEC 2.9), for setup's steps, its resume and the kind of AI connected. */
   totals: Pick<Totals, 'countOnce'>;
+  /**
+   * Has the job board's jobs downloaded. Asked for as setup's last screen shows, or a backup is in:
+   * by then it's known where they can work and what their profile says, and the jobs are most of
+   * the way here by the time the Jobs page opens.
+   */
+  getJobs: () => void;
   /** Restores a backup file, or throws with what to tell the person. */
   restore: (file: File) => Promise<Restored>;
   /**
@@ -505,6 +512,10 @@ export function Onboarding({
       });
   }, [settings, bare]);
 
+  useEffect(() => {
+    if (current === 'set') getJobs();
+  }, [current, getJobs]);
+
   const openDashboard = () => {
     void writes.kept(LEAVING_WAIT_MS).then(() => {
       location.assign(browser.runtime.getURL('/dashboard.html'));
@@ -546,6 +557,7 @@ export function Onboarding({
         }}
         onRestore={async (file) => {
           const restored = await restore(file);
+          getJobs();
           // Whose they are is a nicety: what came back is said without it.
           const [profile, connected] = await Promise.all([
             profileInUse({ settings, profiles }).catch(() => undefined),

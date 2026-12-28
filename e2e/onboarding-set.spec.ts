@@ -1,7 +1,9 @@
 import type { Page } from '@playwright/test';
+import { hostBoard, madeUp } from './board-files';
 import { expect, test, withMotion } from './fixtures';
 import { playing } from './motion';
 import { giveResume, putSetting, settled, storedSetting } from './onboarding-steps';
+import { readStore } from './storage';
 
 /*
  * Onboarding's last screen, "you're set" (SPEC 4.1, screen 9): the brand surface again, their name
@@ -111,6 +113,24 @@ test('its words and the record sit level, in the middle of the space under the h
   expect(record.y + record.height).toBeLessThanOrEqual(900);
   expect(record.x).toBeGreaterThanOrEqual(words.x + words.width);
   expect(Math.abs(record.y + record.height / 2 - (words.y + words.height / 2))).toBeLessThan(1);
+});
+
+test('the job board’s jobs are on their way before they leave, for the Jobs page to open on', async ({
+  context,
+  page,
+  extensionId,
+}) => {
+  const asked = await hostBoard(context, {
+    US: madeUp(90, 'Peachquay, GA', { countries: ['US'] }),
+  });
+  await withResumeAndAnswers(page, extensionId);
+  // Not while setup is still asking: where they can work and what they do say what to get first.
+  expect(asked).toEqual([]);
+  await atSet(page, extensionId);
+  await expect
+    .poll(() => readStore(page, 'fillfree', 'shelves'))
+    .toContain('US-0123456789ab.json.gz');
+  expect(asked).toContain('index.json');
 });
 
 test('in a narrow window the record stands whole under the words, on their left edge', async ({

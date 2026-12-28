@@ -1,8 +1,10 @@
 import type { Locator, Page } from '@playwright/test';
 import { CURRENT_SCHEMA_VERSION } from '../src/storage/backup';
+import { hostBoard, madeUp } from './board-files';
 import { expect, test, withMotion } from './fixtures';
 import { backUp } from './agent-setup';
 import { giveResume, settled } from './onboarding-steps';
+import { readStore } from './storage';
 
 /*
  * Onboarding's welcome (SPEC 4.1, screen 1): DESIGN 8's signature moment 1, the way in, and
@@ -208,6 +210,7 @@ test("restores a backup and welcomes them back, or says why a file isn't one", a
 });
 
 test('a backup with things in it is welcomed back by name, with how many of each came', async ({
+  context,
   page,
   extensionId,
 }) => {
@@ -215,6 +218,9 @@ test('a backup with things in it is welcomed back by name, with how many of each
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
   await giveResume(page, 'alex-rivera.pdf');
   const backup = await backUp(page, extensionId);
+  const asked = await hostBoard(context, {
+    US: madeUp(90, 'Peachquay, GA', { countries: ['US'] }),
+  });
   await open(page, extensionId);
   await backupInput(page).setInputFiles({
     name: 'fillfree-backup.json',
@@ -225,6 +231,11 @@ test('a backup with things in it is welcomed back by name, with how many of each
   await expect(
     page.getByText('your backup is restored, Alex. pick up where you left off.'),
   ).toBeVisible();
+  // The job board's jobs come meanwhile, for the Jobs page to open on.
+  await expect
+    .poll(() => readStore(page, 'fillfree', 'shelves'))
+    .toContain('US-0123456789ab.json.gz');
+  expect(asked).toContain('index.json');
   await expect(page.getByText(RECONNECT)).toHaveCount(0);
   // Only what came: no row for applications or jobs there are none of.
   const came = page.getByRole('region', { name: 'Your backup' });
