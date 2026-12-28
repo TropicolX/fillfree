@@ -147,7 +147,7 @@ export function JobsHead({
         sentence={
           <>
             {fromWords('From', '.')} {noneWellWords(count, scored, yours, { isScoring })}
-            {scored > 0 && (
+            {scored > 0 && !isScoring && (
               <>
                 {' Add employers in your field under Job feed in '}
                 <a href={CHANGE_FEED}>Settings</a>.

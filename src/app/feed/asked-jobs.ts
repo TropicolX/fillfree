@@ -201,12 +201,7 @@ export class JobsHere implements AskedJobs {
   };
   readonly version = () => this.times;
 
-  all(): Promise<AllOf> {
-    const { tally, ...all } = this.list.all();
-    // That none fits well isn't known until every one has its fit.
-    const isKnown = tally !== undefined && (tally.strong > 0 || this.read.lacksFits !== true);
-    return Promise.resolve({ ...all, ...(isKnown && { tally }) });
-  }
+  all = () => Promise.resolve(this.list.all());
 
   page(asked: Omit<PageAsked, 'now'>): Promise<AskedPage> {
     const { readAt, scores } = this.at;

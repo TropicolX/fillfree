@@ -441,16 +441,12 @@ describe('the jobs read into the page', () => {
       expect(await rowsOf(here, { order: 'fit' })).toEqual(theirs);
       expect((await here.all()).tally).toEqual({ scored: 3, strong: 1 });
 
-      // With none there's no order, and with none that fits well, one still can.
+      // With none there's no order, but the one there was before.
       const none = new JobsHere(...with1(false));
       expect([none.hasOrder(), await rowsOf(none, { order: 'fit' })]).toEqual([false, undefined]);
-      const low = Uint8Array.of(0, 0, 56, 41);
-      const soFar = new JobsHere(...with1(true, low));
-      expect(await soFar.all()).toMatchObject({ count: 4 });
-      expect((await soFar.all()).tally).toBeUndefined();
-      const [, read] = with1(true, low);
-      const whole = new JobsHere(every([], { lacksFits: false, hasFits: true }), read);
-      expect((await whole.all()).tally).toEqual({ scored: 2, strong: 0 });
+      const [its, read] = with1(false, Uint8Array.of(0, 0, 0, 0));
+      const after = new JobsHere(its, read, here);
+      expect((await after.all()).tally).toEqual({ scored: 0, strong: 0 });
 
       // The ones they keep are still waited for.
       const kept = new JobsHere(every(jobs(5), { lacksFits: true, hasFits: true }), {

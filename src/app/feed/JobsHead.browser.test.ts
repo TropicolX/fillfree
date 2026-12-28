@@ -180,7 +180,7 @@ describe('the Jobs page’s head', () => {
     await showSoFar({ j1: 'Sonar mapping', j2: 'Sonar charts' });
     await expect
       .element(head())
-      .toMatchTextContent(/None of the 2 scored so far fits your profile well yet\./);
+      .toMatchTextContent(/None of the 2 scored so far fits your profile well yet\.$/);
     root?.unmount();
     // Nothing's different once every one there is has its score.
     await showSoFar({ j1: 'Tidal modelling', j2: 'Sonar mapping', j3: 'Sonar charts' });

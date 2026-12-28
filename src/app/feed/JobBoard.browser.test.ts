@@ -1665,12 +1665,13 @@ describe('the job board on the Jobs page', () => {
     expect(isDone).toBe(false);
   });
 
-  it('lists the best of those whose words are here while the others’ come, best fit first', async () => {
-    const places = await withoutWords('DE');
+  /** Keeps these with no words for the jobs in Germany until told, and gives the way to tell. */
+  const wordsHeld = async (places: Record<string, BoardJob[]>) => {
+    await settings.set('boardPlaces', Object.keys(places));
     await kept(2000, places);
     const all = await db.shelves.toArray();
-    const isTheirs = ({ name }: { name: string }) => name.startsWith('words/DE');
-    await db.shelves.bulkDelete(all.filter(isTheirs).map(({ name }) => name));
+    const isHeld = ({ name }: { name: string }) => name.startsWith('words/DE');
+    await db.shelves.bulkDelete(all.filter(isHeld).map(({ name }) => name));
     let come: (() => void) | undefined;
     came = async () => {
       await new Promise<void>((resolve) => {
@@ -1679,6 +1680,21 @@ describe('the job board on the Jobs page', () => {
       await db.shelves.bulkPut(all);
       return true;
     };
+    return async () => {
+      await expect.poll(() => come).toBeDefined();
+      come?.();
+    };
+  };
+  /** One that asks for what they have none of. */
+  const unlike = (id: string) =>
+    job(id, {
+      asks: asksOf({ title: 'Night Cook', company: NORTHWIND.company, place: '' }, [
+        { headings: ['Requirements'], lines: ['Galley ovens', 'Winch repairs'] },
+      ]),
+    });
+
+  it('lists the best of those whose words are here while the others’ come, best fit first', async () => {
+    const come = await wordsHeld({ SE: [unlike('1'), job('2')], DE: [job('4')] });
     show();
     const [first, low, other] = [2, 1, 4].map((id) => `Software Engineer ${String(id)}`);
     await expect.poll(titles).toEqual([first, low, other]);
@@ -1689,12 +1705,39 @@ describe('the job board on the Jobs page', () => {
     expect(row(2).getByText(/^Fit /).elements()).toEqual([]);
     await expect.element(page.getByRole('button', { name: /^Best fit first/ })).toBeVisible();
 
-    await expect.poll(() => come).toBeDefined();
-    come?.();
+    await come();
     await expect.poll(titles).toEqual([first, other, low]);
     await expect.element(page.getByText('2 fit you well.')).toBeVisible();
     await expect.element(page.getByText(/^Of 3 jobs in .*, each scored out of 100/)).toBeVisible();
     await expect.element(row(1).getByText(fitFrom('Software Engineer 4'))).toBeInTheDocument();
+  });
+
+  it('waits to put them in order while none scored so far fits well, and another could', async () => {
+    const come = await wordsHeld({ SE: [unlike('1')], DE: [unlike('2'), job('4')] });
+    show();
+    const soFar = page.getByText(/ The one scored so far doesn’t fit your profile well yet\.$/);
+    await expect.element(soFar).toBeVisible();
+    await expect.element(page.getByText('3 jobs found.')).toBeVisible();
+    await new Promise((settle) => setTimeout(settle, 200));
+    expect(titles()).toEqual([]);
+
+    await come();
+    await expect.poll(titles).toEqual([4, 1, 2].map((id) => `Software Engineer ${String(id)}`));
+    await expect.element(soFar).not.toBeInTheDocument();
+  });
+
+  it('says none is scored yet in a country they change to while its scores come', async () => {
+    const come = await wordsHeld({ SE: [job('2')], DE: [job('4')] });
+    show();
+    await expect.element(page.getByText('1 fits you well.')).toBeVisible();
+    await settings.set('boardPlaces', ['DE']);
+    await expect.element(page.getByText('In Germany. None is scored yet.')).toBeVisible();
+    await expect.element(page.getByText('1 job found.')).toBeVisible();
+    await expect.poll(titles).toEqual(['Software Engineer 4']);
+
+    await come();
+    await expect.element(page.getByText('1 fits you well.')).toBeVisible();
+    await expect.element(row(0).getByText(fitFrom('Software Engineer 4'))).toBeInTheDocument();
   });
 
   it('lists them without the fits where neither those nor another country’s jobs can be had', async () => {
