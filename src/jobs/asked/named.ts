@@ -25,7 +25,10 @@ const LONGEST = 4;
 export const BREAK = ',';
 /** Words that are already read, which part others as a comma does. */
 export const READ = '\n';
-const isBreak = (token: string | undefined): boolean => token === BREAK || token === READ;
+/** The end of a sentence: what's after it is said anew. */
+export const STOP = ';';
+const isBreak = (token: string | undefined): boolean =>
+  token === BREAK || token === READ || token === STOP;
 /** Whether a word of a sentence starts or ends there, or a comma. */
 export const isEdge = (token: string | undefined): boolean => token === undefined || isBreak(token);
 
@@ -184,7 +187,7 @@ export function countryAfterTown(
 ): (Place & { long: number; town: readonly string[] }) | undefined {
   let end = at;
   while (/^\p{Lu}.*\p{Ll}/u.test(tokens[end] ?? '')) end++;
-  if (end === at || tokens[end] !== BREAK) return undefined;
+  if (tokens[end] !== BREAK) return undefined;
   const around = { isAfterIn: false, isBeside: false, isAfterOr: false };
   const country = placeAt(tokens, end + 1, around, towns);
   if (country?.kind !== 'country') return undefined;
