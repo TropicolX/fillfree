@@ -157,6 +157,20 @@ describe('the jobs read into the page', () => {
     expect((await here.page(asked())).rows?.map(({ score }) => score)).toEqual([10, 20, 30]);
   });
 
+  it('know their fits where the last came in before they were worked out', async () => {
+    const { scores } = fitting();
+    const here = new JobsHere(every(jobs(1, 7)), { ...READ, scores });
+    const told = tellings(here);
+    await here.page(asked());
+    await vi.waitFor(() => {
+      expect(scores.readOf('j7')).toBeDefined();
+    });
+    expect(told).not.toHaveBeenCalled();
+    await here.workOut(WANTED);
+    expect(told).toHaveBeenCalledOnce();
+    expect(await idsOf(here, { order: 'fit' })).toEqual(['j7', 'j1']);
+  });
+
   it('go on best fit first with the ones shown before, until each of these has its fit', async () => {
     const { scores, come } = fitting(['j9']);
     const before = new JobsHere(every(jobs(2, 5, 7)), { ...READ, scores });

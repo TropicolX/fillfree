@@ -171,7 +171,6 @@ describe('the list over the board’s table', () => {
         for (const [before, page] of pages.entries()) {
           expect(page, said).toMatchObject({
             ...{ at: pageOf(before + 1, found.length, 25), found: found.length },
-            count: ALL.length,
             fresh: found.filter(isNew).length,
           });
         }
@@ -315,7 +314,7 @@ describe('a list before all of it is known', () => {
     expect(rows).toBeUndefined();
     expect(counts).toEqual({
       at: pageOf(1, ALL.length, 25),
-      ...{ count: ALL.length, found: ALL.length, fresh: ALL.filter(isNew).length },
+      ...{ found: ALL.length, fresh: ALL.filter(isNew).length },
     });
     expect(list.all().tally).toBeUndefined();
     const [row] = list.page(asked()).rows ?? [];
@@ -359,9 +358,7 @@ describe('lists over one table', () => {
     const alone = none({ ...OF, same: new Set(), fits: { ...FITS, table: new Uint8Array() } });
     expect(alone.page(asked()).rows).toEqual(newestFirst(BESIDE.kept).map(rowOf));
     const empty = none({ kept: [], same: new Set(), look: LOOK });
-    expect(empty.page(asked())).toEqual({
-      ...{ at: pageOf(1, 0, 25), rows: [], count: 0, found: 0, fresh: 0 },
-    });
+    expect(empty.page(asked())).toEqual({ at: pageOf(1, 0, 25), rows: [], found: 0, fresh: 0 });
     expect(empty.all()).toStrictEqual({
       ...{ count: 0, hasKept: false, boards: 0, sources: [], currencies: [], languages: [] },
     });

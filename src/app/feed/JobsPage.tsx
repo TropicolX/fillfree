@@ -16,7 +16,7 @@ import { isOnBoard, type ListedJob } from '../../job-board/listed';
 import { foundOnBoard, type Job } from '../../jobs/job';
 import { savedAs, searchOf } from '../../jobs/saved-searches';
 import { takesWords } from '../../jobs/other-boards';
-import { countriesAsked, finder, isSet, searchQuery } from '../../jobs/search';
+import { countriesAsked, finder, isSet, type JobSearch, searchQuery } from '../../jobs/search';
 import { Highlighter } from '../../ui/components/Brand';
 import { BrandFields } from '../../ui/components/BrandFields';
 import { Button } from '../../ui/components/Button';
@@ -37,7 +37,7 @@ import type { CloserReads } from './closer-reads';
 import styles from './feed.module.css';
 import { FeedList } from './FeedList';
 import { ListPages } from './ListPages';
-import { type AskedJobs, JobsHere } from './asked-jobs';
+import { type AskedJobs, type AskedPage, JobsHere } from './asked-jobs';
 import { FitScores, type FitInUse, type PostingsOf, type Tally } from './fit-scores';
 import { feedAlone, type EveryJob, type JobBoard } from './job-board';
 import { useBoardCard } from './use-board-card';
@@ -100,9 +100,11 @@ const EMPTIED_FOR = 100;
  */
 function useSaidOnceSettled(words: string, list: string): string {
   const [said, setSaid] = useState('');
-  const opened = useRef(list);
+  // Undefined once the list has been another one, so going back to the one it opened with is said.
+  const opened = useRef<string | undefined>(list);
   useEffect(() => {
     if (list === opened.current) return;
+    opened.current = undefined;
     let refill: ReturnType<typeof setTimeout> | undefined;
     const timer = setTimeout(() => {
       flushSync(() => {
@@ -175,12 +177,24 @@ export interface FeedServices {
   cameSince?: (() => Promise<CameSince | undefined>) | undefined;
 }
 
+/** A page of the list, and what it was asked for. */
+interface Listed extends AskedPage {
+  jobs: AskedJobs;
+  /** How many times they'd told of something new by then. */
+  asOf: number;
+  search: JobSearch;
+  inOrder: JobsOrder;
+  isReady: boolean;
+}
+
 /** The jobs as they were read, and what was read with them. */
 interface ShownJobs {
   is: 'shown';
   jobs: AskedJobs;
   /** What there was among them then, till it's asked again. */
   all: AllOf;
+  /** The page of them asked for with the first jobs of all, which show with it. */
+  first?: Listed | undefined;
   /** The one the address opened then: none where there's none there. */
   opened: { at: string | undefined; row: RowOf | undefined };
   /** The person's last look before this one, at each of what they come from. */
@@ -296,7 +310,7 @@ export function JobsPage({
   // In fit order it waits for what's been sent too, as the best of them is one that hasn't.
   const isReady = !byFit || boardRead;
   const askPage = useCallback(
-    async (jobs: AskedJobs) => {
+    async (jobs: AskedJobs): Promise<Listed> => {
       const inOrder = byFit ? 'fit' : 'newest';
       const asOf = jobs.version();
       const list = [asOf, inOrder, isReady, searchQuery(search)].join(' ');
@@ -306,12 +320,16 @@ export function JobsPage({
       const page = await jobs.page({
         ...{ search, order: inOrder, page: asked, size: A_PAGE, sent: sentThen.current.ids },
       });
-      return { ...page, inOrder, isReady, search, asOf };
+      return { ...page, jobs, asOf, search, inOrder, isReady };
     },
     [search, byFit, asked, isReady],
   );
-  const answered = useAnswer(asks, askPage);
-  const listed = answered?.is;
+  const askPageNow = useRef(askPage);
+  useEffect(() => {
+    askPageNow.current = askPage;
+  }, [askPage]);
+  const answered = useAnswer(asks, askPage)?.is;
+  const listed = answered?.jobs === asks ? answered : (now?.first ?? answered);
   // The first rows shown are in the order it opens with: after that, the ones before stay until the
   // next are here.
   const [isOut, setIsOut] = useState(false);
@@ -321,7 +339,7 @@ export function JobsPage({
   const onPage = canShow ? listed.rows : undefined;
   // What the list is of, whichever page of it is shown, so its rows glide only as that changes.
   const listedFor = listed && String(searchQuery(listed.search));
-  const listedAs = [answered?.jobs, listed?.asOf, listedFor, listed?.inOrder];
+  const listedAs = [listed?.jobs, listed?.asOf, listedFor, listed?.inOrder];
   const onThis = listed?.at ?? NO_PAGES;
   const { page, pages, from } = onThis;
   const found = listed?.found ?? 0;
@@ -541,8 +559,12 @@ export function JobsPage({
       { look, readAt, scores, board: jobBoard },
       hadSome ? before : undefined,
     );
-    const all = await jobs.all();
-    setShown((now) => (now.is === 'shown' ? { ...now, jobs, all, readAt } : now));
+    // The first jobs of all show with their rows, and never as jobs that nothing's found among.
+    const [all, first] = await Promise.all([
+      jobs.all(),
+      hadSome ? undefined : askPageNow.current(jobs),
+    ]);
+    setShown((now) => (now.is === 'shown' ? { ...now, jobs, all, first, readAt } : now));
   }, [readEvery, look, scores, hadSome, jobBoard]);
   const onBoard = useBoardNews(jobBoard, asks, showNew);
   const waiting = kept + onBoard;
@@ -667,8 +689,7 @@ export function JobsPage({
       </>
     );
   }
-  // The first jobs of all show with their rows: until then the page still has none.
-  if (all.count === 0 || listed?.count === 0) {
+  if (all.count === 0) {
     return (
       <>
         <PageHead

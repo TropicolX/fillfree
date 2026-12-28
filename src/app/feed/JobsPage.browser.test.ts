@@ -1038,6 +1038,9 @@ describe('the Jobs page’s search', () => {
     await expect.poll(titles).toEqual(['Pilotage Planner']);
     await expect.poll(() => heard).toEqual(['', '1 of 3 jobs']);
     listening.disconnect();
+    // So is the list it opened with, gone back to.
+    await userEvent.click(page.getByRole('button', { name: 'Clear search' }));
+    await expect.poll(said).toBe('3 jobs');
 
     await userEvent.fill(role(), '');
     await userEvent.fill(page.getByRole('textbox', { name: 'Where' }), 'remote');

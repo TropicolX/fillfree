@@ -132,6 +132,8 @@ export class JobsHere implements AskedJobs {
       });
       gone.addEventListener('abort', leave);
       await scores.askAll(this.jobs, gone);
+      // The last of them can have come in for a page asked before this, with nobody told.
+      if (!gone.aborted && !this.isWorkedOut) this.cameIn(scores);
     }
     await readAhead(this.jobs, gone);
   }

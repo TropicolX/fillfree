@@ -92,8 +92,6 @@ export interface PageOf {
   at: Paged;
   /** None best fit first without the fits. */
   rows?: RowOf[];
-  /** How many jobs the list has, searched or not. */
-  count: number;
   /** How many the search finds in all, and how many of those are new. */
   found: number;
   fresh: number;
@@ -305,7 +303,7 @@ function jobList(
       const its = countOf(isFound, () => true);
       const on = pageOf(page, its, each);
       const found = {
-        ...{ at: on, count, found: its },
+        ...{ at: on, found: its },
         fresh: tellsApart ? countOf(isFound, (at) => isNew[at] === 1) : 0,
       };
       const inOrder = (order === 'fit' ? bestFirst() : newest())?.filter(isAmong);
