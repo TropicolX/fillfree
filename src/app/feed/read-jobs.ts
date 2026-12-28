@@ -74,7 +74,7 @@ export function jobsReader({
     const every = read?.every ?? feedAlone(kept);
     const last = await before?.();
     return new JobsHere(
-      { ...every, ...(lastly === true && { lacksFits: false }) },
+      { ...every, ...(lastly === true && { lacksFits: false, lacksFitsElsewhere: false }) },
       {
         look: last?.read.look ?? { feed: since, ...every.seenAt },
         readAt: Date.now(),

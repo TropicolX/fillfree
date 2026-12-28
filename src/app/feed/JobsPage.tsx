@@ -331,7 +331,8 @@ export function JobsPage({
   // Where their countries have none there's no fit to go by, and never will be: those elsewhere come
   // the newest first. That's no order to settle on, as theirs can still come.
   const unsettled = now !== undefined && all.count === 0 ? 'newest' : undefined;
-  const order: JobsOrder | undefined = chosen ?? own ?? worked ?? unsettled;
+  const settled = chosen ?? own ?? worked;
+  const order: JobsOrder | undefined = settled ?? unsettled;
   // Best fit first only where there's a profile to measure.
   const byFit = order === 'fit' && now?.fit !== undefined;
   // The rows keep a column for the fits while they come in, and go without once none has one.
@@ -367,11 +368,12 @@ export function JobsPage({
   const answered = useAnswer(asks, askPage)?.is;
   const listed = answered?.jobs === asks ? answered : (now?.first ?? answered);
   // The first rows shown are in the order it opens with: after that, the ones before stay until the
-  // next are here.
+  // next are here. An empty list has none, so the first jobs of all still come in that order.
   const [isOut, setIsOut] = useState(false);
   const inThat = listed?.inOrder === (byFit ? 'fit' : 'newest');
   const canShow = order !== undefined && listed?.isReady === true && (isOut || inThat);
-  if (canShow && !isOut) setIsOut(true);
+  const hasRows = (listed?.rows?.length ?? 0) > 0;
+  if (canShow && !isOut && (settled !== undefined || hasRows)) setIsOut(true);
   const onPage = canShow ? listed.rows : undefined;
   // What the list is of, whichever page of it is shown, so its rows glide only as that changes.
   const listedFor = listed && String(searchQuery(listed.search));

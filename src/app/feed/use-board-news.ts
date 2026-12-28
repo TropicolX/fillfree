@@ -15,6 +15,10 @@ export const NO_BOARD = { subscribe: () => () => undefined, value: () => undefin
 const isBehind = ({ places, lacks, here }: ReadOf, now: BoardNow) =>
   !samePlaces(places, now.places ?? []) || (lacks?.length !== 0 && now.here !== here);
 
+/** Whether some of the board's jobs are listed without their fits yet, in any country. */
+const lacksSome = (read: ReadOf | undefined) =>
+  read?.lacksFits === true || read?.lacksFitsElsewhere === true;
+
 /**
  * What comes to the job board while the page is open. The countries they've just chosen are shown at
  * once (`show`), as they asked for them, and so are the first of the board's jobs, in any country,
@@ -29,7 +33,7 @@ export function useBoardNews(
   const live = board?.now ?? NO_BOARD;
   const now = useSyncExternalStore(live.subscribe, live.value);
   const [news, setNews] = useState<{ on: AskedJobs; count: number }>();
-  const lacksFits = shown?.read.lacksFits === true;
+  const lacksFits = lacksSome(shown?.read);
   useEffect(() => {
     if (board === undefined || !lacksFits) return;
     let live = true;
@@ -58,7 +62,7 @@ export function useBoardNews(
     // One of theirs that hasn't come isn't looked for until another has.
     if (shown.read.coming.length > 0) return;
     const was = without.current;
-    without.current = shown.read.lacksFits === true ? now : undefined;
+    without.current = lacksSome(shown.read) ? now : undefined;
     if (without.current !== undefined) {
       if (was !== undefined && was !== now) void show();
       return;

@@ -1623,6 +1623,37 @@ describe('the job board on the Jobs page', () => {
     expect(asks).toBe(1);
   });
 
+  it('gets the words for the jobs in other countries too, after theirs', async () => {
+    await settings.set('boardPlaces', ['SE']);
+    const inKiel = { places: ['Kiel'], countries: ['DE'] };
+    await kept(2000, { SE: [job('1')], DE: [job('2', inKiel)] });
+    const all = await db.shelves.toArray();
+    const isWords = ({ name }: { name: string }) => name.startsWith('words/');
+    await db.shelves.bulkDelete(all.filter(isWords).map(({ name }) => name));
+    /** Puts some of them back and says so, as the background does. */
+    const back = (isOne: (name: string) => boolean) =>
+      db.shelves.bulkPut(all.filter((row) => !isWords(row) || isOne(row.name)));
+    let come: (() => void) | undefined;
+    came = async () => {
+      await back((name) => name.startsWith('words/SE'));
+      await new Promise<void>((resolve) => {
+        come = resolve;
+      });
+      await back(() => true);
+      return true;
+    };
+    show();
+    await expect.poll(titles).toEqual(['Software Engineer 1']);
+    await expect.element(row(0).getByText(fitFrom('Software Engineer 1'))).toBeInTheDocument();
+    await page.getByRole('textbox', { name: 'Where' }).fill('Kiel');
+    await expect.poll(titles).toEqual(['Software Engineer 2']);
+    expect(row(0).getByText(fitFrom('Software Engineer 2')).elements()).toEqual([]);
+
+    come?.();
+    await expect.element(row(0).getByText(fitFrom('Software Engineer 2'))).toBeInTheDocument();
+    expect(asks).toBe(1);
+  });
+
   it('lists by fit as soon as the words for their jobs are here, with other shelves to come', async () => {
     const places = await withoutWords();
     let isDone = false;

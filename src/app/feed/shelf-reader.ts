@@ -8,7 +8,7 @@ import {
 } from '../../job-board/board-here';
 import type { OnBoard } from '../../job-board/listed';
 import { comingTo } from '../../job-board/shelves';
-import { keptBeside } from '../../job-board/table-kept';
+import { AWAY, keptBeside, THERE } from '../../job-board/table-kept';
 import { againstOf, type FitAgainst } from '../../jobs/fit/against';
 import type { Job } from '../../jobs/job';
 import { JobsRepository } from '../../jobs/jobs-repository';
@@ -110,11 +110,13 @@ export function shelfReader({
         logger.warn('Jobs: the fits of the board’s jobs couldn’t be worked out', error);
         return undefined;
       }));
+    const lacksFitsOf = (where: number) =>
+      beside.there.some((is, at) => is === where && measured?.known[at] === 0);
     return {
       every: {
         ...{ jobs: [...kept], places, coming: comingTo(here.coming, places) },
         ...{ here: here.shelves, lacks: here.coming && [...here.coming] },
-        lacksFits: beside.there.some((is, at) => is === 1 && measured?.known[at] === 0),
+        ...{ lacksFits: lacksFitsOf(THERE), lacksFitsElsewhere: lacksFitsOf(AWAY) },
         offer: chosen === null ? them : undefined,
         theirs: them ?? [],
         newest: newestFound(kept),
