@@ -44,7 +44,10 @@ const tokensOf = (sentence: string): string[] =>
     sentence
       .replace(/(?<=\p{L}{3}|\p{Lu}{2}|[\d%])[.!?]+(?=\s)/gu, ' ;')
       // "US/UK citizen" is one of each.
-      .replace(/\/(?=\s*(?:[^\s/]+\s*\/\s*){0,3}[^\s/]+\s+(?:citizen|passport))/gi, ' citizen, ')
+      .replace(
+        /([^\s/]+)\s*\/(?=\s*(?:[^\s/]+\s*\/\s*){0,3}[^\s/]+\s+(?:citizen|passport))/gi,
+        (typed, name: string) => (placeNamed(name) ? `${name} citizen, ` : typed),
+      )
       .match(/\n|[,;/|]|[^\s,;/|()[\]]+/g) ?? []
   )
     .map((token) => token.replace(ENDS, ''))
@@ -63,6 +66,9 @@ const STILL_OUT =
 const AND_OUT = /^(?:live|living|work|working|based|located)$/i;
 /** What someone's a citizen of isn't where they look: "UK citizen", "with an EU passport". */
 const PAPERS = /^(?:citizen(?:s|ship)?|passports?)$/i;
+/** The same said first, and where they live: "a citizen of Norway", "a resident of Leeds". */
+const PAPERS_OF = /^(?:citizen(?:s|ship)?|passports?|nationals?|residents?)$/i;
+const OF = /^(?:of|from)$/i;
 /** Words before a place that leave it beside the one before it: "Kiel or maybe Leeds". */
 const MAYBE = /^(?:maybe|perhaps|possibly|also|even|ideally|preferably)$/i;
 /** A word after a town that's only the town: "the Leeds area", "Boston metro area". */
@@ -107,7 +113,7 @@ type Joined = Place &
 
 /** The words before "in" or "from" where it's where they are, and where it could be. */
 const HERE =
-  /(?:^| )i(?:['’]?m| am| live)(?: (?:currently|now|originally|based|living|located))*$/i;
+  /(?:^| )(?:i(?:['’]?m| am| live)(?: (?:currently|now|originally|based|living|located))*|living|residing)$/i;
 const MAYBE_HERE =
   /(?:^| )i(?:['’]?m| am) an?(?: (?!.*(?<!\p{L})(?:jobs?|roles?|work|positions?|openings?|(?:intern|apprentice|trainee)ships?|open|looking|searching|seeking|hunting|hoping|applying|considering|interested|want(?:ing)?|after|for|to)(?!\p{L}))[^,;]+)?$/iu;
 
@@ -136,11 +142,13 @@ function asked(found: readonly Joined[], towns: Towns): Omit<Placed, 'words'> {
   // "Remote from Sweden", but "remote from Sweden, Norway or Denmark" is in any of them.
   const countryOf = ({ name, kind }: Place) =>
     kind === 'region' ? undefined : placeNamed(name)?.countries[0];
-  const home = found.find((place, at) => {
+  const homes = found.filter((place, at) => {
     const next = found[at + 1];
-    const isOfSeveral = next?.isBeside === true && next.kind !== 'remote' && !place.isHere;
-    return place.isFrom && !isOfSeveral && countryOf(place) !== undefined;
+    const isInList = next?.isBeside === true && next.kind !== 'remote' && !next.isPapers;
+    return place.isFrom && !(isInList && !place.isHere) && countryOf(place) !== undefined;
   });
+  // A UK citizen living in Norway works from Norway.
+  const home = homes.find(({ isPapers }) => !isPapers) ?? homes[0];
   const from = home && countryOf(home);
   // Where they are is where they look only if no other place is named.
   const isElsewhere = found.some(({ kind, isHere }) => kind !== 'remote' && !isHere);
@@ -180,6 +188,8 @@ function leave(found: readonly Joined[]): void {
   for (const one of places) one.isHere = true;
 }
 
+const IN: Around = { isAfterIn: true, isBeside: false, isAfterOr: false };
+
 /** The countries joined to one they're a citizen of are too: "US, UK and EU citizen". */
 function countPapers(found: readonly Joined[]): void {
   const start = found.findLastIndex(({ isBeside }) => !isBeside);
@@ -208,6 +218,8 @@ export function placesIn(sentence: string, towns: Towns, isRemoteAWord = false):
   let isAfterOut = false;
   const nowhere = { isHere: false, isMaybeHere: false, isPapers: false };
   let here = nowhere;
+  /** Whether the place there is one they're "a citizen of". */
+  let isOfPapers = false;
   /** Whether they say where they look, or "remote", before who they are: "Kiel jobs, I'm a cook". */
   let isNamedFirst = false;
   const add = (
@@ -241,6 +253,9 @@ export function placesIn(sentence: string, towns: Towns, isRemoteAWord = false):
     });
     Object.assign(around, { isAfterIn: false, isBeside: true, isAfterOr: false });
   };
+
+  const isPlace = (at: number) =>
+    !BEFORE_ONE.test(tokens[at] ?? '') && placeAt(tokens, at, IN, towns) !== undefined;
 
   const say = (...some: readonly string[]) => {
     here = nowhere;
@@ -283,22 +298,31 @@ export function placesIn(sentence: string, towns: Towns, isRemoteAWord = false):
       isOut = false;
       if (isRuledOut || isRemoteAWord) say(token);
       else add({ name: 'remote', kind: 'remote', countries: [] });
+    } else if (PAPERS_OF.test(token) && OF.test(next) && isPlace(at + 2)) {
+      isOfPapers = true;
+      around.isAfterIn = true;
+      long = 2;
     } else if (place !== undefined) {
       long = place.long + (isFrom ? 1 : 0);
-      const isPapers = PAPERS.test(tokens[at + long] ?? '');
+      const [after = '', later = ''] = tokens.slice(at + long);
+      const isBefore = PAPERS.test(after) && !OF.test(later);
+      const isPapers = isBefore || isOfPapers;
+      // "A citizen of Norway and Sweden", but not "of Norway and in Leeds".
+      isOfPapers &&= JOINS.test(after) && isPlace(at + long + 1);
       if (isPapers) {
         here = { isHere: true, isMaybeHere: false, isPapers };
-        if (around.isAfterOr) countPapers(found);
+        if (isBefore && around.isAfterOr) countPapers(found);
         around.isAfterOr = false;
       }
       if (isOut) {
         say(...tokens.slice(at, at + long).filter((word) => word !== BREAK));
         isAfterOut = true;
       } else add(place, isFrom);
-      if (isPapers) {
-        long += /^holders?$/i.test(tokens[at + long + 1] ?? '') ? 2 : 1;
-        // "UK citizen and remote" isn't the UK or remote.
+      if (isBefore) long += /^holders?$/i.test(later) ? 2 : 1;
+      if (isPapers && !isOfPapers) {
+        // "UK citizen and remote" isn't the UK or remote, and "not a US citizen, Kiel" is in Kiel.
         around.isBeside = false;
+        isOut = false;
       }
     } else if (token === READ || (token === STOP && !JOINS.test(next))) {
       // What's ruled out is what was read, "without sponsorship in the UK", and so is what's in it.
