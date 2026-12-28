@@ -84,7 +84,7 @@ const MINE = [
   ...[same(4, 'board'), same(70, 'feed'), same(130, 'board'), same(71, 'feed')],
 ];
 
-const BESIDE = keptBeside(TABLE, MINE, true);
+const BESIDE = keptBeside(TABLE, MINE, { isWhole: true });
 const LOOK = { feed: hoursAgo(40), files: hoursAgo(60), startupJobs: hoursAgo(10) };
 const lacks = (languages: readonly string[]) => languages.find((one) => one !== 'German');
 const scoreAt = (at: number) => pick([undefined, 0, 35, 69, 70, 71, 100], at, 9);
@@ -105,6 +105,7 @@ const FITS: ListFits = {
       at === 1 ? {} : read(at, said?.languages ?? (at === 0 ? ['Swedish'] : undefined)),
     ]),
   ),
+  known: new Set(BESIDE.kept.map(({ id }) => id)),
   table: Uint8Array.from({ length: TABLE.length }, (_, at) => (scoreAt(at) ?? -1) + 1),
   lacks,
 };
@@ -136,6 +137,8 @@ const rowOf = (job: ListedJob) => {
     ...(asksFor !== undefined && { asksFor }),
   };
 };
+const sameCompany = (one: ListedJob, other: ListedJob) =>
+  one.company.trim().toLowerCase() === other.company.trim().toLowerCase();
 const BEST_FIRST = ALL.toSorted((one, other) => (scoreOf(other) ?? -1) - (scoreOf(one) ?? -1));
 
 const SEARCHES: JobSearch[] = [
@@ -231,9 +234,13 @@ describe('the list over the board’s table', () => {
       (at) => onBoard(at).said.languages === undefined,
     );
     const mine = same(first ?? -1, 'board');
-    const { kept: its, same: places } = keptBeside(TABLE, [mine], true);
-    const fits = { ...FITS, kept: new Map([[mine.id, { languages: ['Finnish'] }]]) };
-    const { languages } = listsOver(TABLE)({ kept: its, same: places, look: LOOK, fits }).all();
+    const { kept: its, same: places } = keptBeside(TABLE, [mine], { isWhole: true });
+    const known = {
+      known: new Set([mine.id]),
+      kept: new Map([[mine.id, { languages: ['Finnish'] }]]),
+    };
+    const of = { kept: its, same: places, look: LOOK, fits: { ...FITS, ...known } };
+    const { languages } = listsOver(TABLE)(of).all();
     const silent = Array.from({ length: TABLE.length }, (_, at) => onBoard(at).said.languages);
     expect(languages).toContainEqual({ asked: ['Finnish'], count: 1 });
     expect(languages).toContainEqual({
@@ -270,7 +277,8 @@ describe('the list over the board’s table', () => {
     const reads = ALL.map(
       (job) => [job.id, { ...rowOf(job), languages: languagesOf(job) }] as const,
     );
-    const fits = { kept: new Map(reads), table: new Uint8Array(), lacks };
+    const kept = new Map(reads);
+    const fits = { known: new Set(kept.keys()), kept, table: new Uint8Array(), lacks };
     const beside = none({ kept: ALL, same: new Set(), look: LOOK, fits });
     for (const search of SEARCHES) {
       for (const order of ['newest', 'fit'] as const) {
@@ -305,8 +313,54 @@ describe('the list over the board’s table', () => {
   });
 });
 
+describe('a list of some of a table’s jobs', () => {
+  it('has the kept ones and those, and still finds any other by its address', () => {
+    const where = (at: number) => onBoard(at).said.countries.includes('SE');
+    const there = Uint8Array.from({ length: TABLE.length }, (_, at) => Number(where(at)));
+    const some = ALL.filter((job) => !isOnBoard(job) || job.said.countries.includes('SE'));
+    expect(some.length).toBeLessThan(ALL.length / 2);
+    const list = listsOver(TABLE)({ ...OF, there });
+    expect(list.all().count).toBe(some.length);
+    expect(list.all().sources.reduce((sum, { count }) => sum + count, 0)).toBeGreaterThan(0);
+    expect(list.page(asked({ size: 500 })).rows).toEqual(some.map(rowOf));
+    const abroad = list.page(asked({ search: { where: 'germany' }, size: 500 })).rows ?? [];
+    expect(abroad.length).toBeGreaterThan(0);
+    expect(abroad.some(({ job }) => isOnBoard(job))).toBe(false);
+    const best = BEST_FIRST.filter((job) => some.includes(job));
+    expect(list.page(asked({ order: 'fit', size: 500 })).rows).toEqual(best.map(rowOf));
+    for (const job of ALL) expect(list.jobAt(job.id)).toEqual(rowOf(job));
+    const [first] = some;
+    if (first === undefined) throw new Error('There are some in Sweden');
+    const others = some.filter((job) => job !== first && sameCompany(job, first));
+    expect(list.atCompanyOf(first, 99).jobs).toEqual(others);
+  });
+});
+
 describe('a list before all of it is known', () => {
   const lists = listsOver(TABLE);
+
+  it('says what fits are in as its rows are drawn, with no order or tally by them', () => {
+    const read = new Map<string, KeptRead>();
+    const list = lists({ ...OF, fits: { ...FITS, known: undefined, kept: read } });
+    expect(list.page(asked({ order: 'fit' })).rows).toBeUndefined();
+    expect(list.all().tally).toBeUndefined();
+    const [mine] = BESIDE.kept;
+    if (mine === undefined) throw new Error('There are some kept');
+    const wide = asked({ size: 500 });
+    const wanted = ALL.map((job) => {
+      if (isOnBoard(job)) return rowOf(job);
+      return { job, isNew: isNew(job) };
+    });
+    expect(list.page(wide).rows).toEqual(wanted);
+
+    read.set(mine.id, { score: 64, asksFor: 'Swedish', languages: ['Swedish'] });
+    const row = { ...{ job: mine, isNew: isNew(mine) }, score: 64, asksFor: 'Swedish' };
+    expect(list.page(wide).rows).toEqual(wanted.map((each) => (each.job === mine ? row : each)));
+    // A search by language goes by the ones the list knew of as it was made.
+    const search: JobSearch = { languages: ['German'] };
+    const { found } = list.page(asked({ search }));
+    expect(lists(OF).page(asked({ search })).found).toBe(found - 1);
+  });
 
   it('has no order by fit, no scores and no tally until the fits are in', () => {
     const list = lists({ ...OF, fits: undefined });
@@ -323,8 +377,8 @@ describe('a list before all of it is known', () => {
 
   it('goes best fit first without the kept ones whose fits aren’t in, and has no tally yet', () => {
     const late = BESIDE.kept[0]?.id ?? '';
-    const known = new Map([...FITS.kept].filter(([id]) => id !== late));
-    const [list, whole] = [lists({ ...OF, fits: { ...FITS, kept: known } }), lists(OF)];
+    const known = new Set([...(FITS.known ?? [])].filter((id) => id !== late));
+    const [list, whole] = [lists({ ...OF, fits: { ...FITS, known } }), lists(OF)];
     const page = asked({ order: 'fit', size: 500 });
     const { rows, ...counts } = list.page(page);
     const { rows: every = [], ...theirs } = whole.page(page);

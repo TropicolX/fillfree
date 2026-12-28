@@ -1,13 +1,18 @@
 import {
   type AllOf,
+  type JobList,
+  type KeptRead,
   type LastLook,
+  type ListFits,
+  type ListOf,
   listsOver,
   type PageAsked,
   type PageOf,
   type RowOf,
 } from '../../job-board/job-list';
-import type { ListedJob } from '../../job-board/listed';
-import { openTable, tableOf } from '../../job-board/table';
+import { isOnBoard, type ListedJob } from '../../job-board/listed';
+import { type BoardTable, openTable, tableOf } from '../../job-board/table';
+import { type Has, keptBeside, placesOf } from '../../job-board/table-kept';
 import type { FitPoint } from '../../jobs/fit/fit';
 import type { Job } from '../../jobs/job';
 import { readAhead, type JobSearch } from '../../jobs/search';
@@ -55,9 +60,22 @@ export interface AskedJobs {
   newBeside: () => Promise<number>;
 }
 
-/** Lists over no table, of the jobs that are given alone. */
-const listOf = listsOver(openTable(tableOf([])));
-const NO_TABLE = new Uint8Array();
+/** The board's jobs in their table, listed beside the ones read into the page. */
+export interface TableHere extends Has {
+  table: BoardTable;
+  /** Makes lists over it (`listsOver`). */
+  lists: (of: ListOf) => JobList;
+  /** The fit of each of its jobs, where there's a profile to measure against. */
+  fits?: Pick<ListFits, 'table' | 'lacks'> | undefined;
+}
+
+const NO_JOBS = openTable(tableOf([]));
+/** No table, where every job there is has been read into the page. */
+const NO_TABLE: TableHere = { table: NO_JOBS, lists: listsOver(NO_JOBS), isWhole: false };
+const NO_FITS: Pick<ListFits, 'table' | 'lacks'> = {
+  table: new Uint8Array(),
+  lacks: () => undefined,
+};
 
 /** What the jobs were read with. */
 interface ReadWith {
@@ -66,6 +84,7 @@ interface ReadWith {
   readAt: number;
   /** Each one's fit, where there's a profile to measure against. */
   scores?: FitScores | undefined;
+  over?: TableHere | undefined;
   board?: Pick<JobBoard, 'newBeside'> | undefined;
 }
 
@@ -105,21 +124,25 @@ export class JobsHere implements AskedJobs {
 
   /** The jobs as a list, with their fits once it has an order by them. */
   private listed() {
-    const { look, scores } = this.at;
+    const { look, scores, over = NO_TABLE } = this.at;
     this.inList = this.jobs;
     this.isWorkedOut = scores?.tally(this.jobs) !== undefined;
     if (this.isWorkedOut) this.inOrder = new Set(this.jobs.map(({ id }) => id));
-    const { inOrder } = this;
-    return listOf({
-      ...{ kept: this.jobs, same: new Set(), unlisted: this.unlisted, look },
-      ...(scores &&
-        inOrder && {
-          fits: {
-            kept: new Map([...inOrder].map((id) => [id, scores.readOf(id) ?? {}])),
-            table: NO_TABLE,
-            lacks: () => undefined,
-          },
-        }),
+    const { table, there, fits = NO_FITS } = over;
+    const beside = keptBeside(table, this.jobs, over);
+    /** What its own posting says, else what the board does. */
+    const readOf = (id: string): KeptRead | undefined => {
+      const read = scores?.readOf(id);
+      const at = beside.places.get(id);
+      const score = at === undefined ? -1 : (fits.table[at] ?? 0) - 1;
+      if (read?.score !== undefined || at === undefined || score < 0) return read;
+      const asksFor = fits.lacks(table.jobAt(at)?.languages ?? []);
+      return { score, ...(asksFor !== undefined && { asksFor }) };
+    };
+    return over.lists({
+      ...{ kept: beside.kept, same: beside.same, there, look },
+      unlisted: [...this.unlisted, ...beside.unlisted],
+      ...(scores && { fits: { ...fits, kept: { get: readOf }, known: this.inOrder } }),
     });
   }
 
@@ -171,27 +194,17 @@ export class JobsHere implements AskedJobs {
     const { readAt, scores } = this.at;
     const page = this.list.page({ ...asked, now: readAt });
     const why = page.best === undefined ? undefined : scores?.readOf(page.best)?.why;
-    const isShort = scores !== undefined && page.rows !== undefined && !this.isWorkedOut;
-    return Promise.resolve({
-      ...page,
-      ...(isShort && { rows: this.withFits(page.rows ?? [], scores) }),
-      ...(why && { why }),
-    });
+    if (scores !== undefined) this.askFirst(page.rows ?? [], scores);
+    return Promise.resolve({ ...page, ...(why && { why }) });
   }
 
-  /** A page's rows with the fits known so far, and has the rest of them worked out before the others. */
-  private withFits(rows: readonly RowOf[], scores: FitScores): RowOf[] {
-    const without = rows.map(({ job }) => job).filter(({ id }) => !scores.readOf(id));
+  /** Has the fits of a page's rows that aren't known yet worked out before the others. */
+  private askFirst(rows: readonly RowOf[], scores: FitScores) {
+    // The table's own are known already.
+    const read = rows.filter(({ job }) => this.at.over === undefined || !isOnBoard(job));
+    const without = read.map(({ job }) => job).filter(({ id }) => !scores.readOf(id));
     this.awaited = without.map(({ id }) => id);
     void scores.ask(without);
-    return rows.map((row) => {
-      const { score, asksFor } = scores.readOf(row.job.id) ?? {};
-      return {
-        ...row,
-        ...(score !== undefined && { score }),
-        ...(asksFor !== undefined && { asksFor }),
-      };
-    });
   }
 
   freshFor(searches: readonly JobSearch[]) {
@@ -207,20 +220,28 @@ export class JobsHere implements AskedJobs {
   }
 
   async become(id: string, job: ListedJob): Promise<void> {
-    // One joined to a job they've kept is that one, which can be listed itself.
-    const isListed = id !== job.id && this.jobs.some((each) => each.id === job.id);
-    const rest = isListed ? this.jobs.filter((each) => each.id !== id) : this.jobs;
-    this.jobs = rest.map((each) => (each.id === id || each.id === job.id ? job : each));
+    const isRead = (its: string) => this.jobs.some((each) => each.id === its);
+    // Each of the board's own has a place, by the table's fit.
+    const hasPlace = !isRead(id) || this.inOrder?.has(id) === true;
+    if (isRead(id) || isRead(job.id)) {
+      // One joined to a job they've kept is that one, which can be listed itself.
+      const isBoth = id !== job.id && isRead(job.id);
+      const rest = isBoth ? this.jobs.filter((each) => each.id !== id) : this.jobs;
+      this.jobs = rest.map((each) => (each.id === id || each.id === job.id ? job : each));
+    } else if (placesOf((this.at.over ?? NO_TABLE).table, job.listed).size > 0) {
+      // One that was the board's alone until now.
+      this.jobs = [...this.jobs, job];
+    }
     // With its fit, or the others would lose their order while there's one without: listed as that
     // comes in, where it's a new one.
     await this.at.scores?.ask([job]);
     // In the place it had, where that's as another.
-    if (this.inOrder?.has(id) === true) this.inOrder.add(job.id);
+    if (hasPlace) this.inOrder?.add(job.id);
     if (this.inList !== this.jobs) this.changed();
   }
 
   // None among no jobs: the first that come have nothing to go on in the order of.
-  hasOrder = () => this.inOrder !== undefined && this.jobs.length > 0;
+  hasOrder = () => this.inOrder !== undefined && this.list.all().count > 0;
 
   newBeside() {
     return this.at.board?.newBeside(this.jobs) ?? Promise.resolve(0);

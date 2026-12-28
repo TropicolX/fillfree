@@ -40,52 +40,77 @@ export function placesOf(
   return places;
 }
 
+/** What a table has of the board's jobs. */
+export interface Has {
+  /** Whether they're all here: until then one that isn't in it could be still to come. */
+  isWhole: boolean;
+  /** 1 for each of its jobs that's in the places someone looks in: none where every one is. */
+  there?: Uint8Array | undefined;
+}
+
 /** The kept jobs, beside a table of the board's. */
 export interface KeptBeside {
   /** Those that are listed, each the board has with what it says of them. */
   kept: ListedJob[];
-  /** The places in the table of the jobs that are one of those, and so aren't listed again. */
+  /** Where in the table each of the kept ones it has is, by their ids. */
+  places: ReadonlyMap<string, number>;
+  /** The places in the table of the jobs that are one of the kept, and so aren't listed again. */
   same: ReadonlySet<number>;
   /**
-   * The kept ones that were found on the board and aren't in the table, so aren't listed: taken
-   * down since. None while some of the board's jobs are still to come, as they could be among them.
+   * The kept ones that were found on the board and aren't in the table now, or not in the places
+   * someone looks in, so aren't listed.
    */
   unlisted: ReadonlySet<Job>;
-  /** The board's jobs that they've kept from another source alone, to be joined to that one. */
-  elsewhere: OnBoard[];
+  /**
+   * The board's jobs, in the places someone looks in, that they've kept from another source alone,
+   * to be joined to that one.
+   */
+  elsewhere: () => OnBoard[];
 }
 
-/** The kept jobs beside a table that has the `whole` of the board's, or a part of them. */
-export function keptBeside(table: BoardTable, kept: readonly Job[], isWhole: boolean): KeptBeside {
-  const places = placesOf(
+/** The kept jobs beside a table. */
+export function keptBeside(
+  table: BoardTable,
+  kept: readonly Job[],
+  { isWhole, there }: Has,
+): KeptBeside {
+  const byName = placesOf(
     table,
     kept.flatMap(({ listed }) => listed),
   );
-  const said = (job: Job) => {
-    const at = job.listed.map((name) => places.get(name)).find((one) => one !== undefined);
+  const placesIn = ({ listed }: Job) => listed.flatMap((name) => byName.get(name) ?? []);
+  const places = new Map<string, number>();
+  const unlisted = new Set<Job>();
+  const listed = kept.flatMap((job): ListedJob[] => {
+    const its = placesIn(job);
+    const [at] = its;
+    if (at !== undefined) places.set(job.id, at);
+    const isListed =
+      at === undefined ? !isWhole : there === undefined || its.some((one) => there[one] === 1);
+    if (foundOnBoard(job) && !isListed) {
+      unlisted.add(job);
+      return [];
+    }
     const filed = at === undefined ? undefined : table.jobAt(at);
-    return filed && factsOf(filed);
-  };
-  const isThere = ({ listed }: Job) => listed.some((name) => places.has(name));
-  const unlisted = new Set(isWhole ? kept.filter((job) => foundOnBoard(job) && !isThere(job)) : []);
-  const same = new Set(places.values());
+    return [filed === undefined ? job : { ...job, said: factsOf(filed) }];
+  });
+  const same = new Set(byName.values());
   return {
-    kept: kept.flatMap((job) => {
-      if (unlisted.has(job)) return [];
-      const facts = said(job);
-      return [facts === undefined ? job : { ...job, said: facts }];
-    }),
-    same,
-    unlisted,
-    elsewhere: isWhole ? keptElsewhere(atTheirCompanies(table, kept, same), kept) : [],
+    ...{ kept: listed, places, same, unlisted },
+    elsewhere: () =>
+      isWhole ? keptElsewhere(atTheirCompanies(table, kept, same, there), kept) : [],
   };
 }
 
-/** A table's jobs at the companies the kept ones are at, less those that are one of them. */
+/**
+ * A table's jobs at the companies the kept ones are at, in the places someone looks in, less those
+ * that are one of them.
+ */
 function atTheirCompanies(
   { employers, jobs, length, jobAt }: BoardTable,
   kept: readonly Job[],
   same: ReadonlySet<number>,
+  there: Uint8Array | undefined,
 ): OnBoard[] {
   const companies = new Set(kept.map(({ company }) => companyKey(company)));
   const could = employers.map(
@@ -93,7 +118,7 @@ function atTheirCompanies(
   );
   const found: OnBoard[] = [];
   for (let at = 0; at < length; at += 1) {
-    if (could[jobs.employer[at] ?? 0] !== true || same.has(at)) continue;
+    if (could[jobs.employer[at] ?? 0] !== true || same.has(at) || there?.[at] === 0) continue;
     const job = jobAt(at);
     if (job !== undefined) found.push(listedFrom(job));
   }

@@ -46,11 +46,13 @@ export interface KeptRead {
 
 /** The fits of the jobs there are. */
 export interface ListFits {
+  /** The kept ones', by their ids, as they're known when a row is drawn. */
+  kept: Pick<ReadonlyMap<string, KeptRead>, 'get'>;
   /**
-   * The kept ones', by their ids, one with none to give too. While some aren't there yet the list has
-   * no tally, and best fit first it goes without them.
+   * The ids of the kept ones whose fits the list goes by: best fit first it's without the others, and
+   * it has no tally while there are any. None while it has no order by them yet.
    */
-  kept: ReadonlyMap<string, KeptRead>;
+  known?: ReadonlySet<string> | undefined;
   /** The table's, by place, as `tableFits` gives them. */
   table: Uint8Array;
   /** The first of a posting's languages that isn't theirs. */
@@ -62,10 +64,12 @@ export interface ListOf {
   /** The kept jobs that are listed, and the table's places of those that are one of them. */
   kept: readonly ListedJob[];
   same: ReadonlySet<number>;
+  /** 1 for each of the table's that's listed: none where every one is. */
+  there?: Uint8Array | undefined;
   /** The kept ones that aren't, which are still found by their address. */
   unlisted?: Iterable<Job>;
   look: LastLook;
-  /** None while the list has no order by them yet, nor without a profile to measure against. */
+  /** None without a profile to measure against. */
   fits?: ListFits | undefined;
 }
 
@@ -166,7 +170,7 @@ export function listsOver(table: BoardTable): (of: ListOf) => JobList {
 function jobList(
   table: BoardTable,
   { find, kindsAmong }: TableSearch,
-  { kept, same, unlisted = [], look, fits }: ListOf,
+  { kept, same, there, unlisted = [], look, fits }: ListOf,
 ): JobList {
   const mine = kept.toSorted((one, other) => other.createdAt - one.createdAt);
   const first = mine.length;
@@ -174,14 +178,23 @@ function jobList(
   const { jobs, employers, times } = table;
   const read = (column: Uint32Array, at: number) => column[at - first] ?? 0;
   const employerOf = (at: number) => employers[read(jobs.employer, at)];
-  const languagesOf: LanguagesOf = ({ id, said }) =>
-    said?.languages ?? fits?.kept.get(id)?.languages;
+  /** Whether a kept job's fit is still to come. */
+  const isToCome = (job: Pick<Job, 'id'> | undefined) =>
+    job !== undefined && fits?.known?.has(job.id) !== true;
+  // By those the list goes by, so a search by language finds the same each time it's asked.
+  const languagesOf: LanguagesOf = (job) =>
+    job.said?.languages ?? (isToCome(job) ? undefined : fits?.kept.get(job.id)?.languages);
 
   /** 1 for each job a search finds, by its place. */
   const foundBy = (search: JobSearch, now: number): Uint8Array => {
     const isFound = finder(search, now, languagesOf);
     const found = new Uint8Array(size);
     found.set(find(search, now), first);
+    if (there !== undefined) {
+      for (let at = 0; at < table.length; at += 1) {
+        if (there[at] !== 1) found[first + at] = 0;
+      }
+    }
     for (const at of same) found[first + at] = 0;
     for (const [at, job] of mine.entries()) found[at] = Number(isFound(job));
     return found;
@@ -205,18 +218,12 @@ function jobList(
   const count = countOf(listed, () => true);
   // Where every one is new, as on a first look, "New" tells no job from another, so none says it.
   const tellsApart = countOf(listed, (at) => isNew[at] === 0) > 0;
-  /** The fit of each, and one more: 0 for none. */
-  const fitted = fits && new Uint8Array(size);
+  /** The fit of each, and one more, 0 for none: once the list has an order by them. */
+  const fitted = fits?.known && new Uint8Array(size);
   if (fits && fitted) {
     fitted.set(fits.table, first);
     for (const [at, { id }] of mine.entries()) fitted[at] = (fits.kept.get(id)?.score ?? -1) + 1;
   }
-  /** Whether a job's fit is still to come. */
-  const isToCome = (at: number) => {
-    const job = mine[at];
-    return job !== undefined && fits?.kept.get(job.id) === undefined;
-  };
-
   const newest = once(() =>
     newestOrder(listed, (at) => {
       const job = mine[at];
@@ -229,6 +236,13 @@ function jobList(
     const filed = at < first ? undefined : table.jobAt(at - first);
     return mine[at] ?? (filed && listedFrom(filed));
   };
+  /** A job's fit, as it's known now. */
+  const readOf = (at: number, { id, said }: ListedJob): KeptRead | undefined => {
+    if (fits === undefined || at < first) return fits?.kept.get(id);
+    const score = (fits.table[at - first] ?? 0) - 1;
+    const asksFor = fits.lacks(said?.languages ?? []);
+    return score < 0 ? undefined : { score, ...(asksFor !== undefined && { asksFor }) };
+  };
   const rowOf = (at: number): RowOf[] => {
     const job = jobIn(at);
     if (job === undefined) return [];
@@ -237,10 +251,8 @@ function jobList(
       ...{ job, isNew: tellsApart && isNew[at] === 1 },
       ...(languages !== undefined && { languages }),
     };
-    const score = (fitted?.[at] ?? 0) - 1;
-    if (score < 0) return [row];
-    const asksFor =
-      at < first ? fits?.kept.get(job.id)?.asksFor : fits?.lacks(job.said?.languages ?? []);
+    const { score, asksFor } = readOf(at, job) ?? {};
+    if (score === undefined) return [row];
     return [{ ...row, score, ...(asksFor !== undefined && { asksFor }) }];
   };
   /** Whether a kept job is the one at an address. */
@@ -282,7 +294,7 @@ function jobList(
     return {
       count,
       ...(fitted &&
-        !mine.some((_, at) => isToCome(at)) && {
+        !mine.some(isToCome) && {
           tally: {
             scored: countOf(listed, (at) => fitted[at] !== 0),
             strong: countOf(listed, (at) => (fitted[at] ?? 0) > STRONG_FIT),
@@ -317,7 +329,7 @@ function jobList(
       };
       const inOrder =
         order === 'fit'
-          ? bestFirst()?.filter((at) => isAmong(at) && !isToCome(at))
+          ? bestFirst()?.filter((at) => isAmong(at) && !isToCome(mine[at]))
           : newest().filter(isAmong);
       if (inOrder === undefined) return found;
       const rows = [...inOrder.subarray(on.from, on.to)].flatMap(rowOf);
