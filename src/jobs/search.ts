@@ -321,10 +321,12 @@ export function finder(search: AskedSearch, now: number, languagesOf?: Languages
 
 /**
  * What a search may find, for whoever has one job and not the others: by its words, or at a company
- * they name after "at", as if there's one.
+ * they name, after "at" or by themselves, as if there's one.
  */
 export function mayFind(search: JobSearch, now: number, languagesOf?: LanguagesOf): Check {
-  const ways = [search, ...namedAfterAt(search.role).map((named) => ({ ...search, ...named }))];
+  const whole = { role: '', company: companyAsked(search.role ?? '') };
+  const names = [...namedAfterAt(search.role), ...(whole.company === '' ? [] : [whole])];
+  const ways = [search, ...names.map((named) => ({ ...search, ...named }))];
   const checks = ways.map((way) => finder(way, now, languagesOf));
   return (job) => checks.some((isRight) => isRight(job));
 }

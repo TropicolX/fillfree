@@ -1189,6 +1189,21 @@ describe('the Jobs page’s search', () => {
       await expect.poll(() => document.activeElement?.textContent).toBe('Diver');
     });
 
+    it('opens one of its jobs beside the list, though its name is typed another way', async () => {
+      await page.viewport(1600, 900);
+      try {
+        show(some, 10);
+        await userEvent.fill(role(), 'Kelpline Ltd');
+        await expect.poll(titles).toEqual(['Diver', 'Purser']);
+        await userEvent.click(page.getByRole('link', { name: 'Diver', exact: true }));
+        await expect.element(page.getByRole('heading', { name: 'Diver' })).toBeVisible();
+        expect(titles()).toEqual(['Diver', 'Purser']);
+      } finally {
+        history.replaceState(null, '', location.pathname);
+        await page.viewport(414, 896);
+      }
+    });
+
     it('says none match the rest of the search where only others’ do, with no way to them', async () => {
       const inKiel = at(6, 'Harbour Ferries', 'Purser', 'Kiel, Germany');
       show(async () => [...(await some()), inKiel], 10);

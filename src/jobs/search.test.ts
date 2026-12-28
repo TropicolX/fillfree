@@ -153,6 +153,11 @@ describe('what the Jobs page’s search finds', () => {
     expect(may({ role: 'cook northwind' })).toBe(true);
     expect(may({ role: 'pilot at Northwind' })).toBe(false);
     expect(may({ role: 'at north' })).toBe(false);
+    // All of the words may be its name, typed another way than it's listed.
+    expect(may({ role: 'Northwind Ltd' })).toBe(true);
+    expect(may({ role: 'North Ltd' })).toBe(false);
+    expect(may({ role: 'Northwind Ltd', where: 'Leeds' })).toBe(false);
+    expect(may({ role: ' ! ' })).toBe(true);
     expect(may({ role: 'at Northwind', where: 'Leeds' })).toBe(false);
     expect(may({ role: 'at Northwind', languages: ['English'] })).toBe(false);
   });
