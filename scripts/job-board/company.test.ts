@@ -23,6 +23,9 @@ describe('namedInList', () => {
   it.each([
     ['Harbour Ferries ', 'Harbour Ferries'],
     ['Harbour Ferries - Careers', 'Harbour Ferries'],
+    ['Harbour Ferries Careers', 'Harbour Ferries'],
+    ['Careers', 'Careers'],
+    ['Harbour Careers Group', 'Harbour Careers Group'],
     ['Harbour Ferries | Ystad – Internal', 'Harbour Ferries'],
     ['Pike-Harrow', 'Pike-Harrow'],
     ['H'.repeat(100), 'H'.repeat(100)],

@@ -15,11 +15,12 @@ const Theirs = z.array(z.object({ company_name: z.string().nullish() })).nullish
 const Whose = z.object({ name: z.string().nullish(), jobs: Theirs, offers: Theirs });
 
 /**
- * A name as an employer typed it, without what it adds for itself after a dash: "Northwind -
- * Careers". None where that leaves nothing, or no name anyone has.
+ * A name as an employer typed it, without what it adds for itself: "Northwind - Careers", or
+ * "Northwind Careers". None where that leaves nothing, or no name anyone has.
  */
 function cleaned(name: string): string | undefined {
-  const [first = ''] = name.trim().split(/\s+[-–—|]\s+/);
+  const [said = ''] = name.trim().split(/\s+[-–—|]\s+/);
+  const first = said.replace(/\s+careers$/i, '');
   return first === '' || first.length > 100 ? undefined : first;
 }
 

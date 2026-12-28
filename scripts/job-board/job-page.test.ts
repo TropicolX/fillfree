@@ -72,6 +72,14 @@ describe('the job on a page of an employer’s own site', () => {
     });
   });
 
+  it('is in the country its address has a three-letter code for', () => {
+    const jobLocation = [place('Föhrhafen', 'DEU'), place('Kelpwick', { name: 'GBR' })];
+    expect(jobOnPage(pageOf({ ...POSTING, jobLocation }))?.listed).toMatchObject({
+      places: ['Föhrhafen, Germany', 'Kelpwick, United Kingdom'],
+      countries: ['DE', 'GB'],
+    });
+  });
+
   it('says none of its countries where one isn’t known', () => {
     const jobLocation = [place('Haarlem', 'NL'), place('Kelpwick', 'Kelpland')];
     const { listed } = jobOnPage(pageOf({ ...POSTING, jobLocation })) ?? {};
@@ -126,6 +134,37 @@ describe('the job on a page of an employer’s own site', () => {
     const inTown = jobOnPage(pageOf({ ...town, applicantLocationRequirements: city }))?.listed;
     expect(inTown?.countries).toBeUndefined();
   });
+
+  it('may be done from the country a three-letter code is for, where it’s remote', () => {
+    const remote = {
+      jobLocationType: 'TELECOMMUTE',
+      applicantLocationRequirements: { name: 'DEU' },
+    };
+    expect(jobOnPage(pageOf({ ...POSTING, ...remote }))?.listed).toMatchObject({
+      places: ['Remote (Germany)'],
+      countries: ['DE'],
+    });
+  });
+
+  it.each([
+    ["''", 'Northwind &amp; Sons'],
+    ['NWFNWFUS', 'Northwind &amp; Sons'],
+    ['Posted on:04/ 1/2027', 'Northwind &amp; Sons'],
+  ])('is of whoever its site is, where its data has %s for a name', (name, site) => {
+    const page = pageOf({ ...POSTING, hiringOrganization: { name } });
+    const tag = `<meta content="${site}" property="og:site_name">`;
+    expect(jobOnPage(tag + page)?.company).toBe('Northwind & Sons');
+    expect(jobOnPage(page)?.company).toBe('');
+  });
+
+  it.each(['', 'NWF', 'NWFUS', 'NORTHWIND', 'Northwind'])(
+    'isn’t its site’s where its data has a name, or none: %s',
+    (name) => {
+      const page = pageOf({ ...POSTING, hiringOrganization: { name } });
+      const { company } = jobOnPage(`<meta property="og:site_name" content="Jobs">${page}`) ?? {};
+      expect(company).toBe(name);
+    },
+  );
 
   it('gives a posting in plain words a paragraph a line', () => {
     const description = 'Bring ships in.\n\nYou have <5 years &amp; sea legs.\n';
