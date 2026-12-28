@@ -42,6 +42,10 @@ Some of the new graduates’ jobs on the job board are from the
 [New Grad 2027 list](https://github.com/vanshb03/New-Grad-2027), copyright (c) 2025 Vansh Bataviya,
 under the [MIT License](https://github.com/vanshb03/New-Grad-2027/blob/dev/LICENSE.txt).
 
+Employers’ own careers sites, on the job board, are found in the [Web Data
+Commons](https://webdatacommons.org/) extraction of [Common Crawl](https://commoncrawl.org/), and
+each job from one is linked to its page there.
+
 Which country a town or a region is in, on the job board, is from
 [GeoNames](https://www.geonames.org/), licensed under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Only the names that mean one country are

@@ -7,9 +7,12 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { BoardEmployer, type EmployerJobs } from '../../src/job-board/job';
+import { matchOf } from '../../src/jobs/match';
 import { isForOthers } from './agency';
 import { boardAsker, OUT_OF_TIME, type Ask } from './ask';
 import { NOBODY_NAMED, readSite, type Site, type Unread } from './careers-site';
+import { KEPT_FOR } from './collect';
 import { writeWhole } from './known';
 import { rulesIn, type Rules } from './robots';
 import { bare, isOneEmployers, readSites } from './sites';
@@ -231,6 +234,29 @@ export async function readCareers(folder: string, ask: Ask, now = Date.now()): P
         `  ${why}: ${String(hosts.length)}, such as ${hosts.slice(0, 3).join(', ')}`,
     ),
   ].join('\n');
+}
+
+type Kept = Site['jobs'][string];
+/** What tells a job from another one on some other site: whose it is, what, and where. */
+const toldBy = ({ company, job: { title, places } }: Kept) =>
+  JSON.stringify([matchOf({ company, title }), places]);
+
+/** What a folder's careers sites have at a time, by who's hiring: a site can be for a few brands. */
+export function onCareers(folder: string, now: number): EmployerJobs[] {
+  /** The jobs on the sites before: an employer can have the same ones on two, one a language. */
+  const before = new Set<string>();
+  return [...readKnown(folder)].flatMap(([known, site]) => {
+    if (now - site.readAt > KEPT_FOR) return [];
+    const isOpen = ({ until = Infinity }: Kept) => until > now;
+    const jobs = jobsOf(site).filter((one) => isOpen(one) && !before.has(toldBy(one)));
+    const theirs = [...Map.groupBy(jobs, ({ company }) => company)].flatMap(([company, some]) => {
+      const name = site.host ?? known;
+      const employer = BoardEmployer.safeParse({ board: 'careers', name, company }).data;
+      return employer === undefined ? [] : [{ employer, some }];
+    });
+    for (const one of theirs.flatMap(({ some }) => some)) before.add(toldBy(one));
+    return theirs.map(({ employer, some }) => ({ employer, jobs: some.map(({ job }) => job) }));
+  });
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

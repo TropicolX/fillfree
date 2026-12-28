@@ -1,10 +1,11 @@
 # The job board's collector (`scripts/job-board/`): finds employers in new crawls of the web, reads
-# their boards for the software jobs they have, and writes the files the extension will download. It
-# runs about every four hours, and by hand on any branch (Actions > Jobs > Run workflow, or `gh
-# workflow run jobs.yml --ref <branch>`). Fetch what a run found with `gh run download <run> --name
-# jobs`. A run starts from what the last one on main left, so it asks no employer that's known to be
-# gone, keeps the jobs of a board that can't be read today, and writes only what has changed. A run
-# on main puts its files up at jobs.fillfree.app, once the repository has a token for it.
+# their boards and careers sites for the software jobs they have, and writes the files the extension
+# will download. It runs about every four hours, and by hand on any branch (Actions > Jobs > Run
+# workflow, or `gh workflow run jobs.yml --ref <branch>`). Fetch what a run found with `gh run
+# download <run> --name jobs`. A run starts from what the last one on main left, so it asks no
+# employer that's known to be gone, keeps the jobs of a board that can't be read today, and writes
+# only what has changed. A run on main puts its files up at jobs.fillfree.app, once the repository has
+# a token for it.
 name: Jobs
 
 on:
@@ -41,7 +42,7 @@ env:
 
 jobs:
   # A run by hand always goes on. A scheduled one does where the last on main left its files over
-  # three hours ago: they take most of an hour, so that's one about every four.
+  # three hours ago: they take over an hour, so that's one every four to five.
   due:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -85,8 +86,20 @@ jobs:
       # Which country a town is in. Nothing else waits on it either.
       - run: pnpm jobs:towns jobs
         continue-on-error: true
-      # Short of the job's own limit, which would leave no time to keep what was found.
-      - run: pnpm jobs:collect jobs
+      # The sites already known can still be read on a day that a yearly list of them can't.
+      - run: pnpm jobs:sites jobs
+        continue-on-error: true
+        timeout-minutes: 30
+      # Employers' own sites are asked for an hour, beside the boards, as they're other hosts. Where
+      # that fails, the jobs they had are still in the files for a few days.
+      - name: Read the boards, and employers' own sites
+        run: |
+          pnpm jobs:careers jobs &
+          boards=0
+          pnpm jobs:collect jobs || boards=$?
+          wait $! || echo "::warning::The careers sites weren't all read."
+          exit $boards
+        # Short of the job's own limit, which would leave no time to keep what was found.
         timeout-minutes: 300
       # Not where too many of the jobs are gone, unless whoever runs this says that's right.
       - run: pnpm jobs:files jobs ${{ inputs.fewer && '--fewer' || '' }}

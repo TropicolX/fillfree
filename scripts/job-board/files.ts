@@ -1,11 +1,12 @@
 // Writes the files the extension downloads (`src/job-board`) from what a collection holds.
 //
 // Run: pnpm jobs:files <folder> [--fewer]
-// From the folder's `held.json`, `employers.json` and, where it has them, `himalayas.json`,
-// `new-grad.json`, `registers.json` and `gazetteer.json`, it writes `files/` beside them: what's to
-// be hosted, each place's file and the index of them all. A place whose jobs have changed a little
-// keeps the file it had, with one of the changes beside it, so it needs the last `files/` too.
-// Where more than a fifth of the jobs are gone it writes nothing, unless `--fewer` says that's right.
+// From the folder's `held.json`, `employers.json` and, where it has them, `careers.json`,
+// `himalayas.json`, `new-grad.json`, `registers.json` and `gazetteer.json`, it writes `files/` beside
+// them: what's to be hosted, each place's file and the index of them all. A place whose jobs have
+// changed a little keeps the file it had, with one of the changes beside it, so it needs the last
+// `files/` too. Where more than a fifth of the jobs are gone it writes nothing, unless `--fewer` says
+// that's right.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -15,8 +16,15 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 import { changesSince } from '../../src/job-board/changes';
 import { BoardFile, LAYOUT, packed } from '../../src/job-board/file';
 import { REGISTERS, type BoardJob, type EmployerJobs } from '../../src/job-board/job';
-import { BoardIndex, EVERYWHERE, placesOf } from '../../src/job-board/places';
-import { matchOf } from '../../src/jobs/match';
+import {
+  BoardIndex,
+  EVERYWHERE,
+  NOWHERE_SAID,
+  placesFor,
+  placesOf,
+} from '../../src/job-board/places';
+import { matchOf, placesFit } from '../../src/jobs/match';
+import { onCareers } from './careers';
 import { keyOf } from './collect';
 import { readTowns } from './gazetteer';
 import { onHimalayas } from './himalayas';
@@ -48,6 +56,48 @@ const WORTH_REWRITING = 0.15;
 /** The share of the last files' jobs there have to be for a fall to be the market's, and no fault. */
 const STILL_THERE = 0.8;
 
+/** Whether two jobs can be in one country, or a part of the world and a country in it. */
+function canMeet(one: BoardJob, other: BoardJob): boolean {
+  const [some, others] = [placesOf(one), placesOf(other)];
+  return (
+    [...some, ...others].includes(NOWHERE_SAID) ||
+    placesFor(some).some((place) => others.includes(place)) ||
+    placesFor(others).some((place) => some.includes(place))
+  );
+}
+
+/**
+ * Whether a list's job can be one of the same title that its employer's site has, by where they are.
+ * One that's remote is told by its countries, as the site may give the office it's under.
+ */
+const canBeOne = (listed: BoardJob, own: BoardJob): boolean =>
+  canMeet(listed, own) &&
+  (listed.remote ||
+    [listed, own].some(({ places }) => places.length === 0) ||
+    listed.places.some((one) => own.places.some((other) => placesFit(one, other))));
+
+/**
+ * Some employers' jobs, less the ones that others have too: those of one title at one company, or of
+ * them only the ones that are the same by more than that.
+ */
+function without(
+  employers: readonly EmployerJobs[],
+  others: readonly EmployerJobs[],
+  isSame: (one: BoardJob, other: BoardJob) => boolean = () => true,
+): EmployerJobs[] {
+  const theirs = Map.groupBy(
+    others.flatMap(({ employer: { company }, jobs }) => jobs.map((job) => ({ company, job }))),
+    ({ company, job: { title } }) => matchOf({ company, title }),
+  );
+  return employers.map(({ employer, jobs }) => ({
+    employer,
+    jobs: jobs.filter((one) => {
+      const alike = theirs.get(matchOf({ company: employer.company, title: one.title })) ?? [];
+      return !alike.some(({ job }) => isSame(one, job));
+    }),
+  }));
+}
+
 /** What each employer has, by the name it's shown by. */
 function heldIn(folder: string, now: number): EmployerJobs[] {
   const held = readHeld(folder);
@@ -63,29 +113,28 @@ function heldIn(folder: string, now: number): EmployerJobs[] {
     (country) => [country, licensedAmong(registers[country]?.names ?? [])] as const,
   );
   const named = readTowns(folder);
-  /** A job whose list names no country, nor a part of the world, with its towns'. */
-  const placed = (job: BoardJob): BoardJob =>
-    job.countries.length + job.regions.length > 0
-      ? job
-      : { ...job, countries: countriesByTown(job.places, named) };
-  const own = known.map((employer) => ({
-    employer: { ...employer, company: employer.company ?? employer.name },
-    jobs: held.get(keyOf(employer))?.jobs ?? [],
-  }));
-  // One that's on its employer's own board too is the employer's: that's the shorter way to it.
-  const theirs = new Set(
-    own.flatMap(({ employer: { company }, jobs }) =>
-      jobs.map(({ title }) => matchOf({ company, title })),
-    ),
-  );
-  const shared = [...onHimalayas(folder, now), ...onNewGrad(folder, now)].map(
-    ({ employer, jobs }) => ({
+  /** Their jobs, each whose list names no country, nor a part of the world, with its towns'. */
+  const placed = (employers: readonly EmployerJobs[]): EmployerJobs[] =>
+    employers.map(({ employer, jobs }) => ({
       employer,
-      jobs: jobs.filter(({ title }) => !theirs.has(matchOf({ company: employer.company, title }))),
-    }),
+      jobs: jobs.map((job) =>
+        job.countries.length + job.regions.length > 0
+          ? job
+          : { ...job, countries: countriesByTown(job.places, named) },
+      ),
+    }));
+  const own = placed(
+    known.map((employer) => ({
+      employer: { ...employer, company: employer.company ?? employer.name },
+      jobs: held.get(keyOf(employer))?.jobs ?? [],
+    })),
   );
-  return [...own, ...shared].map(({ employer, jobs: all }) => {
-    const jobs = all.map(placed);
+  // A job in two of these is the first's. An employer's own board is asked for all of its jobs each
+  // time. Its careers site is read a page at a time, so one of a title there may not be all of them.
+  const careers = without(placed(onCareers(folder, now)), own);
+  const shared = without(placed([...onHimalayas(folder, now), ...onNewGrad(folder, now)]), own);
+  const all = [...own, ...careers, ...without(shared, careers, canBeOne)];
+  return all.map(({ employer, jobs }) => {
     // Only where it has jobs, as most have none in either country.
     const entries = finders
       .filter(([country]) => jobs.some(({ countries }) => countries.includes(country)))
