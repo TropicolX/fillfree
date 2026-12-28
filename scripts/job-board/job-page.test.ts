@@ -242,6 +242,7 @@ describe('the job marked on a page’s own tags', () => {
     ['a postcode in two parts', 'Kelpwick, GB, KW1 4GG', 'Kelpwick, United Kingdom', 'GB'],
     ['a town in two parts', ' F&ouml;hrhafen / Süd, DE ', 'Föhrhafen / Süd, Germany', 'DE'],
     ['a country alone', 'SG', 'Singapore', 'SG'],
+    ['a country by its other code', 'Kelpwick, UK', 'Kelpwick, United Kingdom', 'GB'],
   ])('is where its address says in a line, with %s', (_, line, place, country) => {
     expect(placesOf(inLine(line))).toEqual([[place], [country]]);
   });
@@ -271,6 +272,11 @@ describe('the job marked on a page’s own tags', () => {
     [['Föhrhafen', 'Schl', 'DE'], 'Föhrhafen, Germany', ['DE']],
     [['Harbourside', 'Ohio', 'US'], 'Harbourside, Ohio, United States', ['US']],
     [['Kelpwick', 'Kent', 'Un'], 'Kelpwick', undefined],
+    [['Föhrhafen', 'Schl', 'Ge'], 'Föhrhafen', undefined],
+    [['Kelpwick', 'Kent', 'XX'], 'Kelpwick', undefined],
+    [['Kelpwick', 'Kent', 'Kelpland'], 'Kelpwick, Kelpland', undefined],
+    [['Föhrhafen', 'Schl', 'de'], 'Föhrhafen, Germany', ['DE']],
+    [['Kelpwick', 'Kent', 'UK'], 'Kelpwick, United Kingdom', ['GB']],
     [['Kelpwick', 'Kentshire', 'United Kingdom'], 'Kelpwick, Kentshire, United Kingdom', ['GB']],
     [['', 'Bretagne', ''], 'Bretagne', undefined],
   ])(
@@ -296,6 +302,13 @@ describe('the job marked on a page’s own tags', () => {
       meta('jobLocation', 'Kelpwick'),
     );
     expect(jobOnPage(page)?.listed.places).toEqual(['Kelpwick']);
+  });
+
+  it('is read also where a broken page has things in things with no end', () => {
+    const things = '<div itemprop="about" itemscope>'.repeat(50_000);
+    expect(jobOnPage(`${marked(inLine('Haarlem, NL'))}${things}`)?.listed.title).toBe(
+      'Harbour Pilot',
+    );
   });
 
   it('is none where a page marks only other things', () => {

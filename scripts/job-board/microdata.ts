@@ -11,25 +11,31 @@ export type Thing = Record<string, unknown>;
 
 /**
  * A comment, a script or a style, whose words aren't the page's, or else a tag: whether it closes,
- * its name and its attributes. One whose quotes don't pair up goes to its first ">".
+ * its name and its attributes. A value in quotes can hold markup of its own, and a tag with a quote
+ * anywhere else goes to its first ">". Each way on is told by the next character, so a page takes no
+ * longer for being broken.
  */
 const TAG =
-  /<!--[\s\S]*?(?:-->|$)|<(script|style)\b[^<>]*>[\s\S]*?(?:<\/\1\b|$)|<(\/?)([a-z][a-z\d-]*)((?:[^<>"']*(?:"[^"<]*"|'[^'<]*'))*[^<>"']*|[^<>]*)>/gi;
-/** The attribute that starts a thing, which says nothing itself. */
-const IS_THING = /(?<=^|[\s"'])itemscope(?=[\s=/]|$)/i;
+  /<!--[\s\S]*?(?:-->|$)|<(script|style)\b[^<>]*>[\s\S]*?(?:<\/\1\b|$)|<(\/?)([a-z][a-z\d-]*)([^<>"'=]*(?:=(?:\s*(?:"[^"]*"|'[^']*')|(?!\s*["']))[^<>"'=]*)*|[^<>]*)>/gi;
+/** An attribute, and what it says where it says anything. */
+const ATTRIBUTE = /([^\s"'=/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"']+)))?/g;
 /** The tags that hold nothing, so that nothing closes them. */
 const ALONE = /^(?:area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr)$/;
 
-/** What an attribute of a tag says, as it reads: nothing where it isn't there. */
-function attributeIn(attributes: string, name: string): string | undefined {
-  const one = new RegExp(`(?<![\\w-])${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+))`, 'i');
-  const [, double, single, bare] = one.exec(attributes) ?? [];
-  const said = double ?? single ?? bare;
-  return said === undefined ? undefined : inCharacters(said);
+/** What a tag's attributes say, as they read, by their names: the first of each, as in a browser. */
+function attributesIn(text: string): Map<string, string> {
+  const said = new Map<string, string>();
+  for (const [, given = '', double, single, bare] of text.matchAll(ATTRIBUTE)) {
+    const name = given.toLowerCase();
+    if (!said.has(name)) said.set(name, inCharacters(double ?? single ?? bare ?? ''));
+  }
+  return said;
 }
 
 /** The most of what's in a tag that's read for a name: past it, a page didn't close the tag. */
 const LONGEST_NAME = 2000;
+/** How many things can be in one another: past it, a page didn't close them. */
+const DEEPEST = 20;
 
 /**
  * Adds what's said of a thing to it. The first word on something stands, but for the description: of
@@ -40,7 +46,7 @@ function say(of: Thing, name: string, value: string | Thing): void {
   const had = of[name];
   if (Array.isArray(had)) {
     if (typeof value !== 'string') had.push(value);
-  } else if (had === undefined) of[name] = value;
+  } else if (had === undefined || (typeof had === 'string' && had.trim() === '')) of[name] = value;
   else if (typeof value !== 'string') of[name] = typeof had === 'string' ? value : [had, value];
   else if (name === 'description' && typeof had === 'string' && value.length > had.length) {
     of[name] = value;
@@ -51,6 +57,8 @@ function say(of: Thing, name: string, value: string | Thing): void {
 interface Marked {
   /** The thing that what's in it is said of: the one it starts, or else the one it's in. */
   within: Thing | undefined;
+  /** How many things in one another that one is the last of. */
+  depth: number;
   /** What its words say of the thing it's in, where it's for them to say. */
   says: string[];
   /** Where on the page its words start. */
@@ -86,24 +94,25 @@ export function thingsOn(page: string): Thing[] {
       while (one?.isOpen === true) closeLast(tag.index);
       continue;
     }
-    const isThing = IS_THING.test(attributes);
-    const names = (attributeIn(attributes, 'itemprop') ?? '').split(/\s+/).filter(Boolean);
+    const says = /item(?:scope|prop)/i.test(attributes) ? attributesIn(attributes) : undefined;
+    const names = (says?.get('itemprop') ?? '').split(/\s+/).filter(Boolean);
+    const isThing = says?.has('itemscope') === true;
     if (!isThing && names.length === 0) {
       if (alike.length > 0) alike.push(undefined);
       continue;
     }
 
-    const of = marked.at(-1)?.within;
-    const said = attributeIn(attributes, 'content') ?? attributeIn(attributes, 'datetime');
-    const thing = isThing
-      ? { '@type': (attributeIn(attributes, 'itemtype') ?? '').split(/\s+/) }
-      : undefined;
-    if (thing && (!of || names.length === 0)) things.push(thing);
+    const { within: of, depth = 0 } = marked.at(-1) ?? {};
+    const said = says?.get('content') ?? says?.get('datetime');
+    const thing = isThing ? { '@type': (says.get('itemtype') ?? '').split(/\s+/) } : undefined;
+    const isItsOwn = thing !== undefined && (!of || names.length === 0);
+    if (isItsOwn) things.push(thing);
     const value = thing ?? said;
-    if (of && value !== undefined) for (const one of names) say(of, one, value);
+    if (of && value !== undefined && depth < DEEPEST) for (const one of names) say(of, one, value);
     if (ALONE.test(name)) continue;
     const one: Marked = {
       within: thing ?? of,
+      depth: isItsOwn ? 1 : depth + Number(isThing),
       says: value === undefined ? names : [],
       from: tag.index + whole.length,
       isOpen: true,

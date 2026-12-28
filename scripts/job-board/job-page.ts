@@ -72,14 +72,15 @@ function addressFrom(address: Thing): Thing | string {
   if (typeof streetAddress === 'string' && !hasParts) {
     const line = streetAddress.trim();
     const [, town = '', code = ''] = IN_A_LINE.exec(line) ?? [];
-    if (!COUNTRY_CODES.includes(code)) return line;
+    if (codeOf(code) === undefined) return line;
     return { addressLocality: town, addressCountry: code };
   }
   const isCut = typeof addressRegion === 'string' && /^.{4}$/u.test(addressRegion);
+  // "Ge" is of "Germany", and not Georgia's code.
   const isCountry =
     typeof addressCountry !== 'string' ||
     addressCountry.length !== 2 ||
-    COUNTRY_CODES.includes(addressCountry.toUpperCase());
+    (codeOf(addressCountry) !== undefined && !/^\p{Lu}\p{Ll}$/u.test(addressCountry));
   return {
     addressLocality,
     ...(!(isCut && !namesState(addressRegion)) && { addressRegion }),

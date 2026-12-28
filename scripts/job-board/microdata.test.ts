@@ -63,6 +63,36 @@ describe('the things a page’s markup names', () => {
     expect(one).toMatchObject({ title: 'Cook', name: 'Pastry chef' });
   });
 
+  it.each([
+    '<h1 itemprop="title"></h1>',
+    '<meta itemprop="title" content=" ">',
+    '<a itemprop="title" href="/"><img src="cook.png" alt="Cook"></a>',
+  ])('are named by the next where the first has no words: %s', (first) => {
+    expect(job(`${first}<b itemprop="title">Cook</b><b itemprop="title">Chef</b>`)).toMatchObject([
+      { title: 'Cook' },
+    ]);
+  });
+
+  it.each([
+    ['<meta itemprop="description" content="<p>Bring ships in.</p>">', '<p>Bring ships in.</p>'],
+    ["<meta content = '<b>Ships</b>' itemprop=description>", '<b>Ships</b>'],
+    ['<meta itemprop="description" content="At sea for <5 years">', 'At sea for <5 years'],
+  ])('have a description with markup in an attribute: %s', (tag, description) => {
+    expect(job(`${tag}<b itemprop="title">Cook</b>`)).toMatchObject([
+      { title: 'Cook', description },
+    ]);
+  });
+
+  it('are in one another to twenty deep, and past that a page didn’t close them', () => {
+    const page = '<div itemprop="a" itemscope><b itemprop="b">'.repeat(50);
+    const depthOf = (thing: unknown): number =>
+      typeof thing === 'object' && thing !== null && 'a' in thing ? 1 + depthOf(thing.a) : 1;
+    const [one, ...others] = thingsOn(page);
+    expect([depthOf(one), others]).toEqual([20, []]);
+    // Each that says it's of no other starts again.
+    expect(thingsOn(`${page}<div itemscope>${page}`).map(depthOf)).toEqual([20, 20]);
+  });
+
   it('are each on their own where one doesn’t say it’s of the other', () => {
     const things = thingsOn(
       `<div ${JOB}><b itemprop="title">Cook</b><div itemscope itemtype="https://schema.org/Thing">
@@ -77,6 +107,8 @@ describe('the things a page’s markup names', () => {
     ['in single quotes, or none', "<meta itemprop='title' content=Cook>"],
     ['in capitals', '<META ITEMPROP="title" CONTENT="Cook">'],
     ['after another like it', '<meta data-content="x" itemprop="title" content="Cook">'],
+    ['before the same again', '<meta itemprop="title" content="Cook" content="Chef">'],
+    ['after one that has them in it', `<b title="<i itemprop='x' itemscope>" itemprop=title>Cook`],
     ['before a sign in quotes', '<b title="a > b" itemprop="title">Cook</b>'],
     ['with a quote that has no other', '<b class=it’s" itemprop="title">Cook</b>'],
     ['after one in capitals', '<B itemprop="title">Cook</b> Chef'],
@@ -121,6 +153,10 @@ describe('the things a page’s markup names', () => {
     ['scripts with no end', '<script>'],
     ['quotes', '<a title="'],
     ['quotes in turn', `<a b='"`],
+    ['quotes with tags in them', '<a b="<'],
+    ['quotes after quotes', `<a b='<a c="`],
+    ['values', '<a b="c" '],
+    ['spaces', '<a b=      '],
     ['tags', '<b '],
     ['things in things', `<div ${JOB} itemprop="a">`],
     ['names', '<b itemprop="title">'],
