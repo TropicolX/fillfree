@@ -52,12 +52,19 @@ async function refreshed(
     theirs = [],
     words = [],
     without = [],
-  }: { theirs?: readonly string[]; words?: readonly string[]; without?: readonly string[] } = {},
+    isDown = false,
+  }: {
+    theirs?: readonly string[];
+    words?: readonly string[];
+    without?: readonly string[];
+    isDown?: boolean;
+  } = {},
 ) {
   const table = gzipSync(JSON.stringify(tableOf(held)));
   const packs = wordPacksOf(held, PACKS);
   const asked: string[] = [];
   const answer = (path: string) => {
+    if (isDown) return new Response(null, { status: 503 });
     if (path === '1/index.json') {
       return Response.json({ at: 7, jobs: 5, places: { SE: { jobs: 1, file: 'SE-7.json' } } });
     }
@@ -120,6 +127,17 @@ describe('the job board’s files', () => {
     expect([all, asked]).toEqual([true, []]);
     expect(await db.shelves.count()).toBe(0);
     expect(await db.board.toCollection().primaryKeys()).toEqual(['index.json']);
+  });
+
+  it('are let go of where the host can’t be reached, too', async () => {
+    await refreshed(['SE']);
+    await expect(refreshed([], { isDown: true })).rejects.toThrow('503');
+    expect(await db.shelves.count()).toBe(0);
+    // The ones for the countries they chose stay.
+    await refreshed(['SE']);
+    const names = await db.shelves.toCollection().primaryKeys();
+    await expect(refreshed(['SE'], { isDown: true })).rejects.toThrow('503');
+    expect(await db.shelves.toCollection().primaryKeys()).toEqual(names);
   });
 
   it('say where a shelf’s couldn’t be had, with the rest here', async () => {

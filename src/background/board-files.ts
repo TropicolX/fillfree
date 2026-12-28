@@ -24,11 +24,11 @@ export const boardFiles =
     send?: typeof fetch;
   }) =>
   async (chosen: readonly string[]): Promise<boolean> => {
+    const isNone = chosen.length === 0;
+    // First, as that's done whether or not the host can be reached.
+    if (isNone) await db.shelves.clear();
     await refreshBoard(db, [], send);
-    if (chosen.length === 0) {
-      await db.shelves.clear();
-      return true;
-    }
+    if (isNone) return true;
     // Of every country's jobs, the ones where they can work come first.
     const first = chosen.includes(EVERYWHERE)
       ? (await theirs()).flatMap((one) => (one === 'EU' ? [...(partNamed(one) ?? [])] : [one]))
