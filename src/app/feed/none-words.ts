@@ -1,0 +1,52 @@
+import type { CompanyNamed, PageOf } from '../../job-board/job-list';
+import { placesWords } from './board-places';
+import { elsewhereWords, hasOpen } from './jobs-count';
+
+/** What was found in place of none. */
+export interface NoneOf extends Pick<PageOf, 'elsewhere' | 'company'> {
+  /** Where they look, as the head says it. */
+  places: readonly string[];
+  /** Whether anything's asked for. */
+  isSearch: boolean;
+}
+
+/** What a search that finds nothing says. */
+const NOTHING_FOUND = 'No jobs match this search.';
+
+/** How many jobs a company has, where the rest of the search rules out each of them. */
+const noneMatch = (company: CompanyNamed): string =>
+  `${hasOpen(company)}, and ${company.count === 1 ? 'it doesn’t' : 'none'} match the rest of your search`;
+
+/** What's said over others' jobs, of the company that's called what was typed. */
+export const ofCompany = (company: CompanyNamed): string =>
+  company.foundAt === undefined ? noneMatch(company) : hasOpen(company);
+
+/**
+ * That nothing matches, and what to try, or that the company they named has jobs that don't match
+ * the rest; or that nothing does in their countries, and how many do in others. `said` is what's
+ * read out of it.
+ */
+export function noneFound({ places, isSearch, elsewhere, company }: NoneOf): {
+  title: string;
+  says: string;
+  said: string;
+} {
+  const whole = (title: string, says: string) => ({ title, says, said: `${title} ${says}` });
+  if (elsewhere === 0 && company !== undefined) {
+    return whole(NOTHING_FOUND, `${noneMatch(company)}.`);
+  }
+  if (elsewhere === 0) {
+    const says = 'Try fewer words, or fewer filters.';
+    return { title: NOTHING_FOUND, says, said: NOTHING_FOUND };
+  }
+  const here = places.length === 1 ? placesWords(places) : 'your countries';
+  return isSearch
+    ? whole(
+        `No jobs in ${here} match this search.`,
+        `${elsewhereWords(elsewhere)} ${elsewhere === 1 ? 'does' : 'do'}.`,
+      )
+    : whole(
+        `No jobs in ${here} right now.`,
+        `There ${elsewhere === 1 ? 'is' : 'are'} ${elsewhereWords(elsewhere)}.`,
+      );
+}

@@ -1157,6 +1157,104 @@ describe('the Jobs page’s search', () => {
     await expect.element(page.getByRole('textbox', { name: 'At least' })).toHaveValue('');
   });
 
+  describe('for a company’s name', () => {
+    const at = (id: number, company: string, title: string, place = 'Ystad, Sweden') => {
+      const its = { sourceId: `made-up/${String(id)}`, place };
+      return job(id, id, { ...its, title, company, listing: `https://example.com/${String(id)}` });
+    };
+    const some = () =>
+      Promise.resolve([
+        at(1, 'Purser', 'Night Cook'),
+        at(2, 'Purser', 'Diver', 'Leeds, England'),
+        at(3, 'Kelpline', 'Purser'),
+        at(4, 'Harbour Ferries', 'Senior Purser'),
+        at(5, 'Kelpline', 'Diver'),
+      ]);
+    const line = (words: string) => page.getByText(words, { exact: true });
+
+    it('says how many jobs it has over the others with its words, and shows them alone', async () => {
+      show(some, 10);
+      await expect.element(counted('5 jobs')).toBeVisible();
+      await userEvent.fill(role(), 'purser');
+      await expect.element(counted('4 of 5 jobs')).toBeVisible();
+      await expect.element(line('Purser has 2 jobs open.')).toBeVisible();
+      await expect.poll(said).toBe('4 of 5 jobs. Purser has 2 jobs open');
+
+      await userEvent.click(page.getByRole('button', { name: 'Show only theirs' }));
+      await expect.element(counted('2 of 5 jobs')).toBeVisible();
+      await expect.poll(titles).toEqual(['Diver', 'Night Cook']);
+      await expect.element(role()).toHaveValue('at Purser');
+      await expect.element(line('Purser has 2 jobs open.')).not.toBeInTheDocument();
+      // They go on from the first of them.
+      await expect.poll(() => document.activeElement?.textContent).toBe('Diver');
+    });
+
+    it('opens one of its jobs beside the list, though its name is typed another way', async () => {
+      await page.viewport(1600, 900);
+      try {
+        show(some, 10);
+        await userEvent.fill(role(), 'Kelpline Ltd');
+        await expect.poll(titles).toEqual(['Diver', 'Purser']);
+        await userEvent.click(page.getByRole('link', { name: 'Diver', exact: true }));
+        await expect.element(page.getByRole('heading', { name: 'Diver' })).toBeVisible();
+        expect(titles()).toEqual(['Diver', 'Purser']);
+      } finally {
+        history.replaceState(null, '', location.pathname);
+        await page.viewport(414, 896);
+      }
+    });
+
+    it('says none match the rest of the search where only others’ do, with no way to them', async () => {
+      const inKiel = at(6, 'Harbour Ferries', 'Purser', 'Kiel, Germany');
+      show(async () => [...(await some()), inKiel], 10);
+      await expect.element(counted('6 jobs')).toBeVisible();
+      await userEvent.fill(role(), 'purser');
+      await expect.element(line('Purser has 2 jobs open.')).toBeVisible();
+      await userEvent.fill(page.getByRole('textbox', { name: 'Where' }), 'kiel');
+      const none = 'Purser has 2 jobs open, and none match the rest of your search';
+      await expect.element(line(`${none}.`)).toBeVisible();
+      await expect.poll(titles).toEqual(['Purser']);
+      await expect.poll(said).toBe(`1 of 6 jobs. ${none}`);
+      expect(page.getByRole('button', { name: 'Show only theirs' }).elements()).toHaveLength(0);
+    });
+
+    it('says nothing of one where every job found is its own, or no one’s called that', async () => {
+      show(some, 10);
+      await expect.element(counted('5 jobs')).toBeVisible();
+      await userEvent.fill(role(), 'kelpline');
+      await expect.element(counted('2 of 5 jobs')).toBeVisible();
+      await expect.poll(said).toBe('2 of 5 jobs');
+      expect(page.getByText(/ open\.$/).elements()).toHaveLength(0);
+      await userEvent.fill(role(), 'diver');
+      await expect.poll(titles).toEqual(['Diver', 'Diver']);
+      await expect.poll(said).toBe('2 of 5 jobs');
+      expect(page.getByText(/ open\.$/).elements()).toHaveLength(0);
+    });
+
+    it('says how many it has where none match the rest of the search, and shows them all', async () => {
+      show(some, 10);
+      await expect.element(counted('5 jobs')).toBeVisible();
+      await userEvent.fill(role(), 'kelpline');
+      await userEvent.fill(page.getByRole('textbox', { name: 'Where' }), 'leeds');
+      const none = 'Kelpline has 2 jobs open, and none match the rest of your search.';
+      await expect.element(line(none)).toBeVisible();
+      await expect.poll(said).toBe(`No jobs match this search. ${none}`);
+      expect(page.getByRole('button', { name: 'Clear search' }).elements()).toHaveLength(1);
+
+      await userEvent.click(page.getByRole('button', { name: 'Show all 2' }));
+      await expect.poll(titles).toEqual(['Diver', 'Purser']);
+      await expect.element(role()).toHaveValue('at Kelpline');
+      await expect
+        .element(page.getByRole('textbox', { name: 'Where' }))
+        .toHaveValue('All countries');
+
+      await userEvent.fill(role(), 'harbour ferries');
+      await userEvent.fill(page.getByRole('textbox', { name: 'Where' }), 'leeds');
+      await userEvent.click(page.getByRole('button', { name: 'Show it' }));
+      await expect.poll(titles).toEqual(['Senior Purser']);
+    });
+  });
+
   it('offers "Clear search" beside the count while a search finds something', async () => {
     show(three, 10);
     await expect.element(counted('3 jobs')).toBeVisible();

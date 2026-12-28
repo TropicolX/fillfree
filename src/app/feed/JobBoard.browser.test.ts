@@ -1950,6 +1950,24 @@ describe('the countries their jobs are in, on the Jobs page', () => {
       }
     });
 
+    it('are where a company’s own are shown, where it has none in theirs', async () => {
+      await kept(2000, { SE: [], DE: places.DE });
+      await new JobsRepository(db).keep({
+        ...{ source: 'lever', sourceId: 'harbour-ferries/9', company: 'Harbour Ferries' },
+        title: 'Planner for Northwind Freight',
+        listing: 'https://jobs.lever.co/harbour-ferries/9',
+      });
+      show();
+      await role().fill('northwind freight');
+      await expect.element(page.getByText('Northwind Freight has 2 jobs open.')).toBeVisible();
+      await expect.poll(titles).toEqual(['Planner for Northwind Freight']);
+      await page.getByRole('button', { name: 'Show only theirs' }).click();
+      await expect.poll(titles).toEqual(['Software Engineer 2', 'Software Engineer 3']);
+      await expect.element(role()).toHaveValue('at Northwind Freight');
+      await expect.element(where()).toHaveValue('All countries');
+      await expect.poll(() => document.activeElement?.textContent).toBe(titles()[0]);
+    });
+
     it('wait for the last page to be told of', async () => {
       const many = Array.from({ length: 30 }, (_, at) => job(String(at + 10)));
       await kept(2000, { SE: many, DE: [job('2', inKiel)] });

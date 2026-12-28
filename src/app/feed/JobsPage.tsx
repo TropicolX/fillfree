@@ -11,7 +11,7 @@ import { VisuallyHidden } from 'react-aria-components';
 import { flushSync } from 'react-dom';
 import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
-import type { AllOf, JobsOrder, RowOf } from '../../job-board/job-list';
+import type { AllOf, CompanyNamed, JobsOrder, RowOf } from '../../job-board/job-list';
 import { isOnBoard, type ListedJob } from '../../job-board/listed';
 import type { Job } from '../../jobs/job';
 import { savedAs, searchOf } from '../../jobs/saved-searches';
@@ -29,7 +29,6 @@ import { BrandFields } from '../../ui/components/BrandFields';
 import { Button } from '../../ui/components/Button';
 import { GlideScope } from '../../ui/components/Glide';
 import { Loading, Skeleton } from '../../ui/components/Skeleton';
-import { NothingFound } from '../../ui/components/States';
 import { Toasts } from '../../ui/components/Toast';
 import type { QueueItem } from '../../queue/item';
 import type { Letters } from '../documents/letters';
@@ -48,7 +47,6 @@ import type { AskedJob, AskedJobs, AskedPage } from './asked-jobs';
 import type { FitInUse, PostingsOf, Tally } from './fit-scores';
 import type { JobBoard } from './job-board';
 import type { ReadAs, ReadJobs } from './read-jobs';
-import { placesWords } from './board-places';
 import { useBoardChoice } from './use-board-choice';
 import { useBoardNews } from './use-board-news';
 import { JobFilters } from './JobFilters';
@@ -59,6 +57,9 @@ import { JobsHead } from './JobsHead';
 import { useAnswer } from './use-answer';
 import { YourSearches, type SavedSearchServices } from './SavedSearches';
 import { OrderPill } from './OrderPill';
+import { noneFound, ofCompany } from './none-words';
+import { NoneFound } from './NoneFound';
+import { OfCompany } from './OfCompany';
 import { OtherBoards } from './OtherBoards';
 import type { Queueing } from './QueueAction';
 import { SaveSearch } from './SaveSearch';
@@ -90,30 +91,6 @@ const A_PAGE = 25;
 
 /** How many of its company's other jobs a job's page lists. */
 const AT_COMPANY = 3;
-
-/** What a search that finds nothing says. */
-const NOTHING_FOUND = 'No jobs match this search.';
-
-/**
- * What's in the list's place with none in it: that nothing matches, and what to try; or that nothing
- * does in their countries, and how many do in others.
- */
-function noneFound(places: readonly string[], elsewhere: number, searching: boolean) {
-  if (elsewhere === 0) {
-    return { title: NOTHING_FOUND, says: 'Try fewer words, or fewer filters.' };
-  }
-  const here = places.length === 1 ? placesWords(places) : 'your countries';
-  if (!searching) {
-    return {
-      title: `No jobs in ${here} right now.`,
-      says: `There ${elsewhere === 1 ? 'is' : 'are'} ${elsewhereWords(elsewhere)}.`,
-    };
-  }
-  return {
-    title: `No jobs in ${here} match this search.`,
-    says: `${elsewhereWords(elsewhere)} ${elsewhere === 1 ? 'does' : 'do'}.`,
-  };
-}
 
 /** How long the count waits to be said, so it's said once, as the typing stops. */
 const SAY_AFTER = 500;
@@ -606,17 +583,22 @@ export function JobsPage({
   const awaited = found === 0 && choice.lacks === 'coming';
   // How many more there are in other countries, said once there's no more in theirs.
   const elsewhere = listed?.elsewhere ?? 0;
-  const none = noneFound(asks?.read.places ?? [], elsewhere, isOfSearch);
+  // A company called what was typed, whose jobs others are listed with.
+  const company = listed?.company;
+  const none = {
+    ...{ places: asks?.read.places ?? [], isSearch: isOfSearch, elsewhere },
+    ...(company && { company }),
+  };
+  const theirs = found > 0 && company?.isMixed === true ? company : undefined;
   const pageLine = pages > 1 ? `Page ${figure(page)} of ${figure(pages)}` : undefined;
   const hasMore = isOfSearch && page === pages && elsewhere > 0;
   const moreLine = hasMore ? elsewhereWords(elsewhere, ' more') : undefined;
-  const foundNone = elsewhere === 0 ? none.title : `${none.title} ${none.says}`;
   const said = useSaidOnceSettled(
     awaited
       ? ''
       : found === 0
-        ? foundNone
-        : [countLine, pageLine, moreLine].filter(Boolean).join('. '),
+        ? noneFound(none).said
+        : [countLine, pageLine, theirs && ofCompany(theirs), moreLine].filter(Boolean).join('. '),
     `${String(searchQuery(search))} ${String(asked)}`,
   );
   useFirstShown(now !== undefined && all.count === 0 ? waiting : 0, showNew);
@@ -647,10 +629,18 @@ export function JobsPage({
     toFirstField();
   };
 
-  // To the first of them, from the list's top, as on a page turned to.
-  const showElsewhere = () => {
+  // To the first of them, from the list's top, as on a page turned to. There's always one: neither
+  // is offered where it would find none.
+  const showInstead = (search: JobSearch) => {
     turningTo.current = 1;
-    setSearch(inEveryCountry(search));
+    setSearch(search);
+  };
+  const showElsewhere = () => {
+    showInstead(inEveryCountry(search));
+  };
+  const showTheirs = ({ name, foundAt }: CompanyNamed) => {
+    const its = { ...search, role: `at ${name}` };
+    showInstead(foundAt === 'elsewhere' ? inEveryCountry(its) : its);
   };
 
   /** A job looked for, as kept: in its place in the list. */
@@ -786,7 +776,14 @@ export function JobsPage({
         <GlideScope
           className={styles['feed']}
           ready={onPage !== undefined}
-          of={[...listedAs, beside, searching, inQueue, choice.line === undefined]}
+          of={[
+            ...listedAs,
+            beside,
+            searching,
+            inQueue,
+            choice.line === undefined,
+            theirs && ofCompany(theirs),
+          ]}
         >
           {choice.line}
           {/* The filters, then a line of the list's own: how many it has, what to do with a search,
@@ -844,6 +841,17 @@ export function JobsPage({
                 </div>
               )}
             </div>
+            {theirs !== undefined && (
+              <OfCompany
+                says={ofCompany(theirs)}
+                onShow={
+                  theirs.foundAt &&
+                  (() => {
+                    showTheirs(theirs);
+                  })
+                }
+              />
+            )}
           </div>
           {/* One element open or not, so the list stays as it is when a job opens beside it. */}
           <div className={beside ? styles['beside'] : undefined} data-glide>
@@ -854,22 +862,7 @@ export function JobsPage({
               <div />
             ) : found === 0 ? (
               <div data-glide>
-                {elsewhere === 0 ? (
-                  <NothingFound
-                    title={none.title}
-                    action={{ label: 'Clear search', onPress: clear }}
-                  >
-                    {none.says}
-                  </NothingFound>
-                ) : (
-                  <NothingFound
-                    title={none.title}
-                    action={{ label: 'Show them', onPress: showElsewhere }}
-                    after={searching ? { label: 'Clear search', onPress: clear } : undefined}
-                  >
-                    {none.says}
-                  </NothingFound>
-                )}
+                <NoneFound of={none} search={search} onSearch={showInstead} onClear={clear} />
               </div>
             ) : onPage === undefined ? (
               <Rows
