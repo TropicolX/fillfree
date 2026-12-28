@@ -34,12 +34,13 @@ const TURNED_OVER = 1 / 3;
 const MOST_PARTS = 15;
 
 /**
- * About how many jobs there are to a pack, which is some 6 kB of words, and the most packs. There's
- * always a power of two of them, so every shelf splits the words the same way, only finer or
+ * About how many jobs there are to a pack, which is some 12 kB of words, and the most packs. Fewer
+ * jobs would mean less to fetch, but more files than can be put up (`check.ts`). There's always a
+ * power of two of them, so every shelf splits the words the same way, only finer or
  * coarser: whoever saw which packs of all of them were asked for would know no more of the words
  * than from the shelf with the most. By other numbers each would rule out words the others hadn't.
  */
-const JOBS_A_PACK = 80;
+const JOBS_A_PACK = 160;
 const MOST_PACKS = 1024;
 export const packsFor = (jobs: number): number =>
   Math.min(MOST_PACKS, 2 ** Math.max(0, Math.round(Math.log2(jobs / JOBS_A_PACK))));
