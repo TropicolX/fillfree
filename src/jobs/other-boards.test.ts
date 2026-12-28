@@ -123,7 +123,10 @@ describe('the search on other boards', () => {
       'hiring "Night purser" "Harbour Ferries"',
     ]);
     expect(its('cook at Look at Kelpwick')[2]).toBe('hiring "cook" "Look at Kelpwick"');
-    for (const role of ['Boat hand', 'at', 'Cook at', 'At-sea cook']) {
+    expect(its('cook at AT & Tide')[2]).toBe('hiring "cook" "AT & Tide"');
+    expect(its('at Andrew')[0]).toBe('Andrew');
+    const whole = ['Boat hand', 'at', 'Cook at', 'At-sea cook'];
+    for (const role of [...whole, 'AT & Tide', 'AT and Tide', 'AT + Tide']) {
       expect(its(role)).toEqual([role, role, `hiring "${role}"`]);
     }
   });

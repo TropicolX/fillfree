@@ -97,8 +97,10 @@ export function otherBoards(
   { country }: { country?: string } = {},
 ): OtherBoards {
   // "At" a company is this page's own way to say it: a board has the words before it and the name.
+  // One with an "and" after it is a name's own, "AT & Tide".
   const typed = tidy(search.role ?? '');
-  const [, words = typed, company = ''] = /^(.*?)(?:^|\s)at\s(.+)$/iu.exec(typed) ?? [];
+  const [, words = typed, company = ''] =
+    /^(.*?)(?:^|\s)at\s(?!(?:&|\+|and)\s)(.+)$/iu.exec(typed) ?? [];
   const roles = [words, company].filter((each) => each !== '');
   const role = roles.join(' ');
   const whereWords = whereTyped(search);
