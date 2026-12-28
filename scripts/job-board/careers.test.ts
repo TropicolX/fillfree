@@ -109,6 +109,8 @@ describe('the careers sites of a folder', () => {
     expect(hosts).toEqual(['notamazon.jobs']);
     // An employer's site on a job system that says so is one too.
     expect((await read({}, ['northwind.breezy.hr'])).hosts).toEqual([]);
+    // So is a job board that has a site for each town, in each of the countries it's in.
+    expect((await read({}, ['kelpwick.hh.kz', 'rabota.by', 'hh.md'])).hosts).toEqual([]);
   });
 
   it('are none on a job system whose sites are read by its own lists', async () => {
