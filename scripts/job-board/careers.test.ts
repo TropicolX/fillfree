@@ -136,6 +136,16 @@ describe('the careers sites of a folder', () => {
     expect((await read(WEB, [])).kept).toEqual({});
   });
 
+  it('are kept where the list of them is missing', async () => {
+    await read(WEB, [BUSY]);
+    const kept = () => readFileSync(join(folder, 'careers.json'), 'utf8');
+    const had = kept();
+    rmSync(join(folder, 'sites.json'));
+    const ask = () => Promise.resolve(REFUSED);
+    await expect(readCareers(folder, ask, NOW + DAY)).rejects.toThrow('No sites.json there');
+    expect(kept()).toBe(had);
+  });
+
   it('are read one after another on one domain, and at once on others', async () => {
     const web = { ...hiring('a.kelp.example'), ...hiring('b.kelp.example'), ...WEB };
     const { asked } = await read(web, ['a.kelp.example', 'b.kelp.example', BUSY]);
@@ -213,6 +223,7 @@ describe('a site whose jobs are other companies’', () => {
       inPlaces(by('Tidewater'), by('Kelpline'), by('Pike'), by('Brightwater')),
     ],
     ['ten never say who’s hiring', inPlaces(...nine(''), by(''))],
+    ['ten in a row never do, after one that has closed', inPlaces(closed, ...nine(''), by(''))],
   ])('is told by its jobs where %s', async (_, jobs) => {
     const { kept } = await read(hiring(BUSY, ...jobs), [BUSY]);
     expect(kept[BUSY]).toMatchObject({ whose: 'others', jobs: {} });
@@ -231,10 +242,31 @@ describe('a site whose jobs are other companies’', () => {
     ['the tenth says who’s hiring', inPlaces(...nine(''), by('Tidewater')), 1],
     ['one says who’s hiring, and ten don’t', inPlaces(by('Tidewater'), ...nine(''), by('')), 1],
     ['ten that say so have closed', inPlaces(closed, ...nine('Tidewater', PAST), by('Pike')), 1],
+    ['one in each ten says so', inPlaces(...nine(''), closed, by(''), by('Pike')), 1],
   ])('isn’t one where %s', async (_, jobs, many) => {
     const { kept } = await read(hiring(BUSY, ...jobs), [BUSY]);
     expect(kept[BUSY]).toMatchObject({ whose: 'its own' });
     expect(jobsOn(kept[BUSY])).toBe(many);
+  });
+
+  it('isn’t told by a few of its jobs, where there was no time for the rest', async () => {
+    const [first, ...rest] = inPlaces(forClient, ...Array.from({ length: 10 }, () => forItself));
+    const some = await read(hiring(BUSY, first ?? LATE, LATE), [BUSY]);
+    expect(some.kept[BUSY]).toMatchObject({ whose: 'its own', more: true });
+    expect(jobsOn(some.kept[BUSY])).toBe(1);
+    const all = await read(hiring(BUSY, first ?? LATE, ...rest), [BUSY], NOW + HOUR);
+    expect(jobsOn(all.kept[BUSY])).toBe(11);
+    // Its front page has been looked at.
+    expect(all.asked.map(({ address }) => address)).not.toContain(`https://${BUSY}/`);
+  });
+
+  it('is told by ten of its jobs, though there was no time for the rest', async () => {
+    const jobs = inPlaces(...Array.from({ length: 10 }, () => forClient));
+    const { kept } = await read(hiring(BUSY, ...jobs, LATE), [BUSY]);
+    expect(kept[BUSY]).toMatchObject({ whose: 'others', jobs: {} });
+    rmSync(join(folder, 'careers.json'));
+    const nineOnly = await read(hiring(BUSY, ...jobs.slice(1), LATE), [BUSY]);
+    expect(nineOnly.kept[BUSY]).toMatchObject({ whose: 'its own' });
   });
 
   it('is left for 90 days, and then looked at afresh', async () => {
@@ -291,6 +323,17 @@ describe('a careers site that can’t be read', () => {
     ]);
     expect(kept[BUSY]).toMatchObject({ more: true });
     expect((await read(WEB, [BUSY], NOW + HOUR)).hosts).toEqual([BUSY]);
+  });
+
+  it('waits its ten hours where it had more, but couldn’t be read since', async () => {
+    const first = { ...WEB, [`https://${BUSY}/jobs/1-software-engineer`]: LATE };
+    expect(jobsOn((await read(first, [BUSY])).kept[BUSY])).toBe(0);
+    const refused = { [`https://${BUSY}/robots.txt`]: REFUSED };
+    const { kept, hosts } = await read(refused, [BUSY], NOW + HOUR);
+    expect(hosts).toEqual([BUSY]);
+    expect(kept[BUSY]).toMatchObject({ more: true });
+    expect((await read(WEB, [BUSY], NOW + 10 * HOUR)).hosts).toEqual([]);
+    expect(jobsOn((await read(WEB, [BUSY], NOW + 11 * HOUR)).kept[BUSY])).toBe(1);
   });
 
   it('has the lists there was no time for read next, in ten hours, where those before fail', async () => {

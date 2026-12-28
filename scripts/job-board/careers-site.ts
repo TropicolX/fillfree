@@ -34,7 +34,7 @@ const GIVEN_UP_AFTER = 30 * DAY;
 const OTHER_LASTS = 30 * DAY;
 /** How many pages of one kind are tried in a run, where none is a job's, before the rest wait. */
 const ENOUGH_OTHERS = 5;
-/** How many of its jobs can be read that don't say who's hiring, before it's taken for all of them. */
+/** How many jobs in a row can say nothing of who's hiring, before that's taken for all of them. */
 const ENOUGH_UNNAMED = 10;
 /** How many of its pages in a row can be refused before a site is left for the run. */
 const ENOUGH_REFUSED = 3;
@@ -373,7 +373,7 @@ export async function readSite(
     }
     kinds.isJob(address);
     const company = namedInList({ name: said.company });
-    if (company === undefined) unnamed += 1;
+    unnamed = company === undefined ? unnamed + 1 : 0;
     if (unnamed >= ENOUGH_UNNAMED && known.jobs.size === 0) return { why: NOBODY_NAMED };
     const kept = company === undefined ? undefined : keptFrom(said, company, name, now);
     const of = kept && known.sameAs(name, kept.job);
