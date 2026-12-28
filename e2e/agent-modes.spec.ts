@@ -34,6 +34,8 @@ test('“Submit for me” sends what fillfree’s own answers filled, keeps it a
   serviceWorker,
   openRouter,
 }) => {
+  // Two whole applications, one after the other, which take most of the usual half minute.
+  test.setTimeout(60_000);
   await setUp(page, extensionId);
   // The open question's answer, kept from another company's form: this one asks it in the same
   // words, and only its page's title names the company it's for.
