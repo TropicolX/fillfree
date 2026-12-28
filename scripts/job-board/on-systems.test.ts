@@ -251,6 +251,59 @@ describe('reading sites on job systems', () => {
   });
 });
 
+describe('reading a system whose lists have the postings', () => {
+  const SITE = 'jobs.gem.com/northwind-com';
+  /** An employer’s list there, of its jobs’ titles by when each last changed. */
+  function gem(jobs: Record<string, string>, title = 'Careers') {
+    writeFileSync(join(folder, 'on-systems.json'), JSON.stringify([SITE]));
+    const asked: string[] = [];
+    const ask: Ask = (address, what) => {
+      if (address.startsWith('https://app.jazz.co/')) {
+        return Promise.resolve({ kind: 'failed', why: 'HTTP 502' });
+      }
+      asked.push(`${what ?? 'list'} ${address}`);
+      const list = Object.entries(jobs).map(([changed, name]) => ({
+        absolute_url: `https://${SITE}/${name.toLowerCase()}`,
+        title: name,
+        content: '<p>5 years of Kotlin</p>',
+        location: { name: 'Ystad, Sweden' },
+        updated_at: changed,
+      }));
+      const data = what === 'page' ? `<title>${title}</title>` : list;
+      return Promise.resolve({ kind: 'answered', data });
+    };
+    return { ask, asked };
+  }
+
+  it('asks for the list alone, and for the name of its employer once', async () => {
+    const { ask, asked } = gem({ 1: 'Pilot', 2: 'Cook' }, 'Northwind Freight Careers');
+    await readSystems(folder, ask, NOW);
+    await readSystems(folder, ask, NOW + DAY);
+    const list = 'list https://api.gem.com/job_board/v0/northwind-com/job_posts/';
+    expect(asked).toEqual([list, `page https://${SITE}`, list]);
+    expect(onSystems(folder, NOW + DAY)).toMatchObject([
+      {
+        employer: { board: 'careers', name: 'jobs.gem.com', company: 'Northwind Freight' },
+        jobs: [
+          { job: 'northwind-com/pilot', title: 'Pilot', countries: ['SE'], asks: { years: 5 } },
+          { job: 'northwind-com/cook', title: 'Cook', foundAt: NOW },
+        ],
+      },
+    ]);
+  });
+
+  it('has as many jobs as its list does, whatever a run asks for apart', async () => {
+    const jobs = Array.from({ length: 201 }, (_, at) => [String(at), `Diver-${String(at)}`]);
+    await readSystems(folder, gem(Object.fromEntries(jobs) as Record<string, string>).ask, NOW);
+    expect(onSystems(folder, NOW)[0]?.jobs).toHaveLength(201);
+  });
+
+  it('calls an employer by its name in the address where its page doesn’t say', async () => {
+    await readSystems(folder, gem({ 1: 'Pilot' }).ask, NOW);
+    expect(onSystems(folder, NOW)[0]?.employer.company).toBe('Northwind');
+  });
+});
+
 describe('reading a system that lists everyone’s jobs together', () => {
   /** Its lists, each of pages by their employers' names there, or none that can be read. */
   function lists(...files: (string[] | 'down')[]) {

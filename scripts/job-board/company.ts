@@ -20,7 +20,7 @@ const Whose = z.object({ name: z.string().nullish(), jobs: Theirs, offers: Their
  */
 function cleaned(name: string): string | undefined {
   const [said = ''] = name.trim().split(/\s+[-–—|]\s+/);
-  const first = said.replace(/\s+careers$/i, '');
+  const first = said.replace(/(^|\s+)careers$/i, '');
   return first === '' || first.length > 100 ? undefined : first;
 }
 
@@ -41,12 +41,22 @@ export function pageNaming({ board, name, eu }: OnBoard): string | undefined {
   return `https://jobs${eu === true ? '.eu' : ''}.lever.co/${encodeURIComponent(name)}`;
 }
 
+const titleOf = (page: string) => plainWords(/<title[^>]*>([^<]*)</i.exec(page)?.[1] ?? '');
+
+/** What a title says of itself around a name: "Careers at Northwind", "Northwind Jobs". */
+const AROUND =
+  /^(careers|jobs|join the team) (at|@) (the )?|\s+(jobs|open positions|career opportunities)$/gi;
+
+/** What an employer is called in its page's title, where that has a name. */
+export const namedInTitle = (page: string): string | undefined =>
+  cleaned(titleOf(page).replace(AROUND, ''));
+
 /**
  * What that page calls it: Ashby's title is "Northwind Jobs", Personio's "Jobs at Northwind", and
  * Lever's "Northwind".
  */
 export function namedOnPage(board: OnBoard['board'], page: string): string | undefined {
-  const title = plainWords(/<title[^>]*>([^<]*)</i.exec(page)?.[1] ?? '');
+  const title = titleOf(page);
   if (board === 'ashby') return cleaned(title.replace(/\s*Jobs$/, ''));
   return cleaned(board === 'personio' ? title.replace(/^Jobs at(\s+|$)/, '') : title);
 }

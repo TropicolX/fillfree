@@ -12,7 +12,7 @@ import { z } from 'zod';
 import { keyOf } from './collect';
 import { crawls, employersIn, HOSTS } from './crawl';
 import { writeWhole } from './kept-files';
-import { readHosts, readKnown, writeHosts, writeKnown } from './known';
+import { readOnSystems, readKnown, writeOnSystems, writeKnown } from './known';
 
 /**
  * How many crawls to read, from the newest: two years of them. Each sees only some of the
@@ -52,7 +52,7 @@ export async function find(
   const read = existsSync(at) ? Read.parse(JSON.parse(readFileSync(at, 'utf8'))) : {};
   const known = readKnown(folder) ?? [];
   const keys = new Set(known.map(keyOf));
-  const sites = new Set(readHosts(folder));
+  const sites = new Set(readOnSystems(folder));
   for (const crawl of (await crawls(send)).slice(0, NEWEST)) {
     const before = read[crawl] ?? [];
     const unread = hosts.filter((host) => !before.includes(host));
@@ -66,7 +66,7 @@ export async function find(
     read[crawl] = [...before, ...unread];
     // After each, so one that fails loses nothing of those before it.
     writeKnown(folder, known);
-    writeHosts(folder, [...sites]);
+    writeOnSystems(folder, [...sites]);
     writeWhole(at, read);
     say(
       `${crawl}: ${String(fresh.length)} new, ${String(known.length)} in all; on job systems, ` +

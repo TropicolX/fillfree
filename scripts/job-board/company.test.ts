@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { position, positions } from '../../src/boards/personio.fixture';
 import { feed, item } from '../../src/boards/teamtailor.fixture';
-import { namedInList, namedOnPage, pageNaming } from './company';
+import { namedInList, namedInTitle, namedOnPage, pageNaming } from './company';
 
 describe('namedInList', () => {
   const greenhouse = (company: unknown) => ({ jobs: [{ id: 1, company_name: company }] });
@@ -24,7 +24,7 @@ describe('namedInList', () => {
     ['Harbour Ferries ', 'Harbour Ferries'],
     ['Harbour Ferries - Careers', 'Harbour Ferries'],
     ['Harbour Ferries Careers', 'Harbour Ferries'],
-    ['Careers', 'Careers'],
+    ['Careers', undefined],
     ['Harbour Careers Group', 'Harbour Careers Group'],
     ['Harbour Ferries | Ystad – Internal', 'Harbour Ferries'],
     ['Pike-Harrow', 'Pike-Harrow'],
@@ -57,6 +57,22 @@ describe('pageNaming', () => {
     );
     expect(pageNaming({ board: 'greenhouse', name: 'harbour' })).toBeUndefined();
     expect(pageNaming({ board: 'workable', name: 'kelpline' })).toBeUndefined();
+  });
+});
+
+describe('namedInTitle', () => {
+  it.each([
+    ['Northwind Freight Careers', 'Northwind Freight'],
+    ['Northwind Freight Jobs', 'Northwind Freight'],
+    ['Careers at Northwind Freight', 'Northwind Freight'],
+    ['Jobs @ the Northwind Trust', 'Northwind Trust'],
+    ['Join the Team at Kelpline', 'Kelpline'],
+    ['Pike and Harrow Career Opportunities', 'Pike and Harrow'],
+    ['Pike and Harrow Open Positions', 'Pike and Harrow'],
+    ['Jobsworth &amp; Sons', 'Jobsworth & Sons'],
+    ['Careers', undefined],
+  ])('takes “%s” for %s', (title, company) => {
+    expect(namedInTitle(`<title>${title}</title>`)).toBe(company);
   });
 });
 

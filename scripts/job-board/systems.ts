@@ -1,20 +1,26 @@
 import type { Listed } from '../../src/boards/listed';
 import type { Asked } from './ask';
 import { bamboohr } from './bamboohr';
+import { gem } from './gem';
 import { jazzhr } from './jazzhr';
 
 /*
  * The systems employers keep their jobs on that aren't boards the extension reads for itself
- * (`src/boards/lookup.ts`): each employer has a careers site there, on a host of its own. The files
- * have their jobs as they have those on any careers site, by where each one's page is.
+ * (`src/boards/lookup.ts`): each employer has a careers site there. The files have their jobs as
+ * they have those on any careers site, by where each one's page is.
+ *
+ * A site goes by its host, "northwind.bamboohr.com", or, on a system that has all of them on one,
+ * by that and the employer's name in its addresses: "jobs.gem.com/northwind".
  */
 
 /** A job as an employer's list has it. */
 export interface InList {
-  /** Where its page is on its employer's site: "careers/65". */
+  /** Where its page is on its site's host: "careers/65". */
   page: string;
   /** What the list says of it. Its posting is read again once that's something else. */
   said: string;
+  /** Its posting, where the list has it. */
+  posting?: unknown;
 }
 
 /** A job as its posting has it, and what its employer is called there, where it says. */
@@ -23,39 +29,50 @@ export interface Posted {
   company?: string | undefined;
 }
 
-/** How a job's posting on a system is asked for, by its employer's host there and its page. */
-interface Postings {
-  /** The domain its employers' hosts are on. */
+/** What an address on a system gives: data as a list is, or a page. */
+type Gives = Extract<Asked, 'list' | 'page'>;
+
+interface Any {
+  /** The domain its employers' hosts are on, or the host all of them are on. */
   domain: string;
-  postingAt: (host: string, page: string) => string;
-  /** What that gives: data as a list is, or a page. */
-  postingIs: Extract<Asked, 'list' | 'page'>;
+  isOneHost?: true;
+  /** The names in its addresses that are no employer's: customers' trials of it, say. */
+  nobodys?: RegExp;
   /** A job from its posting: nothing where it isn't open, or can't be read. */
   readPosting: (data: unknown) => Posted | undefined;
 }
 
-/** A system where each employer has a list of its own jobs, by its host. */
-export interface ListingEach extends Postings {
-  listAt: (host: string) => string;
+/** How a job's posting is asked for, by its employer's site and its page there. */
+interface Postings {
+  postingAt: (site: string, page: string) => string;
+  postingIs: Gives;
+}
+
+/** A system where each employer has a list of its own jobs, by its site: with their postings or not. */
+export interface ListingEach extends Any, Partial<Postings> {
+  listAt: (site: string) => string;
   /** The jobs in an employer's list: nothing where it's in a shape that isn't known. */
   readList: (data: unknown) => InList[] | undefined;
   /** Where it says what an employer is called, and that. */
-  nameAt: (host: string) => string;
+  nameAt: (site: string) => string;
+  nameIs: Gives;
   readName: (data: unknown) => string | undefined;
 }
 
 /** One that lists every employer's jobs together, in a few files. */
-export interface ListingAll extends Postings {
+export interface ListingAll extends Any, Postings {
   lists: readonly string[];
-  /** The jobs in one of those, by their employers' hosts: nothing where it isn't such a file. */
+  /** The jobs in one of those, by their employers' sites: nothing where it isn't such a file. */
   readLists: (file: string) => Map<string, InList[]> | undefined;
 }
 
 export type System = ListingEach | ListingAll;
 export const listsAll = (system: System): system is ListingAll => 'lists' in system;
 
-export const SYSTEMS: readonly System[] = [bamboohr, jazzhr];
+export const SYSTEMS: readonly System[] = [bamboohr, gem, jazzhr];
 
-/** The system a host is on. */
-export const systemOf = (host: string): System | undefined =>
-  SYSTEMS.find(({ domain }) => host.endsWith(`.${domain}`));
+/** The system a site is on. */
+export const systemOf = (site: string): System | undefined =>
+  SYSTEMS.find(({ domain, isOneHost }) =>
+    isOneHost === true ? site.startsWith(`${domain}/`) : site.endsWith(`.${domain}`),
+  );
