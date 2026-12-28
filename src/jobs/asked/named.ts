@@ -23,6 +23,14 @@ const LONGEST = 4;
 
 /** What parts the words of a place's name from the next: a comma, or as much as one. */
 export const BREAK = ',';
+/** Words that are already read, which part others as a comma does. */
+export const READ = '\n';
+const isBreak = (token: string | undefined): boolean => token === BREAK || token === READ;
+/** Whether a word of a sentence starts or ends there, or a comma. */
+const isEdge = (token: string | undefined): boolean => token === undefined || isBreak(token);
+
+/** A word that's before a place: "in Berlin". */
+export const BEFORE_ONE = /^(?:in|near|around|within|across|throughout|inside)$/i;
 
 /** A place in a sentence. */
 export interface Place {
@@ -53,9 +61,10 @@ function written(name: string): string {
  */
 function stateAfter(town: string, tokens: readonly string[], at: number, towns: Towns) {
   const long = tokens[at] === BREAK ? 2 : 1;
-  const word = tokens[at + long - 1] ?? '';
+  const word =
+    tokens[at + long - 1]?.replace(/^\p{L}\.\p{L}\.$/u, (code) => code.replaceAll('.', '')) ?? '';
   if (!/^(?:[A-Z]{2,3}|(?!(?:or|in)$)[a-z]{2,3})$/.test(word)) return undefined;
-  const isJoined = long === 1 && (tokens[at + long] ?? BREAK) !== BREAK;
+  const isJoined = long === 1 && !isEdge(tokens[at + long]);
   if (isJoined && /^(?:OR|IN)$/.test(word)) return undefined;
   const state = word.toUpperCase();
   // A name of a few letters is a state's own, or a town's in short: "NY, NJ", "SF, NY".
@@ -69,6 +78,22 @@ export interface Around {
   isBeside: boolean;
   /** Whether it's an "or" or an "and". */
   isAfterOr: boolean;
+}
+
+/**
+ * Whether "OR" or "IN" is the state there: in capitals, in a list of places or after "in", with no
+ * word right beside it but a small one. So "CA, OR, WA" and "in OR", but not "Berlin, OR London".
+ */
+export function isStateAt(
+  tokens: readonly string[],
+  at: number,
+  { isAfterIn, isBeside }: Around,
+): boolean {
+  const [before = BREAK, after] = [tokens[at - 1], tokens[at + 1]];
+  const isInOne = isAfterIn || isBeside || at === 0;
+  const isAlone = before === BREAK || JOINS.test(before) || BEFORE_ONE.test(before);
+  const isOver = isEdge(after) || JOINS.test(after ?? '');
+  return /^(?:OR|IN)$/.test(tokens[at] ?? '') && isInOne && isAlone && isOver;
 }
 
 /** A country or a part of the world by its whole name, or a state by its own in full. */
@@ -113,14 +138,16 @@ function townNamed(
 export function placeAt(
   tokens: readonly string[],
   at: number,
-  { isAfterIn, isBeside, isAfterOr }: Around,
+  around: Around,
   towns: Towns,
 ): (Place & { long: number }) | undefined {
-  const isLikely = isAfterIn || isAfterOr;
+  const { isAfterIn, isBeside, isAfterOr } = around;
+  const isState = isStateAt(tokens, at, around);
+  const isLikely = isAfterIn || isAfterOr || isState;
   for (let long = Math.min(LONGEST, tokens.length - at); long > 0; long--) {
     const some = tokens.slice(at, at + long);
-    // "OR" is a place too, by the jobs in Oregon, and "Leeds &" is Leeds.
-    if (some.includes(BREAK) || JOINS.test(some.at(-1) ?? '')) continue;
+    // "Leeds &" is Leeds.
+    if (some.some(isBreak) || (JOINS.test(some.at(-1) ?? '') && !isState)) continue;
     const typed = some.join(' ');
     // "Global" begins many a title, and "us" can be the people asking: "jobs for us".
     if (/^global$/i.test(typed) && !isLikely && !isBeside) continue;
@@ -136,9 +163,13 @@ export function placeAt(
       return { name, kind: 'state', countries, long: long + after.long };
     }
     const isAtEnd = at + long === tokens.length;
-    const isApart = isLikely || tokens[at - 1] === BREAK;
+    const isApart = isLikely || isBreak(tokens[at - 1]);
     const wider = widerNamed(typed.replace(/^the /i, ''));
-    if (wider !== undefined) return { ...wider, name: written(wider.name), long };
+    if (wider !== undefined) {
+      // Victoria is a town in Canada too, by its jobs.
+      const countries = [...wider.countries, ...towns.countriesOf(typed)];
+      return { ...wider, countries, name: written(wider.name), long };
+    }
     const town = isNone ? undefined : townNamed(typed, { isLikely, isApart, isAtEnd }, towns);
     if (town !== undefined) return { ...town, long };
   }

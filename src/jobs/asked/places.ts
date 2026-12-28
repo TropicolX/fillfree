@@ -1,6 +1,15 @@
 import { namesState } from '../../bank/states';
 import { placeNamed } from '../place-asked';
-import { type Around, BREAK, JOINS, type Place, placeAt } from './named';
+import {
+  type Around,
+  BEFORE_ONE,
+  BREAK,
+  isStateAt,
+  JOINS,
+  type Place,
+  placeAt,
+  READ,
+} from './named';
 import type { Towns } from './towns';
 
 /*
@@ -20,14 +29,22 @@ export interface Placed {
   words: string[];
 }
 
-/**
- * A sentence's words. A dash or a bar by itself is a break, as is the end of a line, and a dash at a
- * word's end is dropped.
- */
+/** What's at a word's end and no part of it: quotes, a dash, and a full stop but in "U.K.". */
+const ENDS = /^[-–—:"'“”‘’¿¡]+|(?:[-–—:"'“”‘’!?…]|(?<!(?<!\p{L})\p{L})\.)+$/gu;
+
+/** A sentence's words. A dash or a bar by itself is a break, and the end of a line is `READ`. */
 const tokensOf = (sentence: string): string[] =>
   (sentence.match(/\n|[,;/|]|[^\s,;/|()[\]]+/g) ?? [])
-    .map((token) => token.replace(/^[-–—:]+|[-–—:]+$/g, ''))
-    .map((token) => (/[\p{L}\p{N}&]/u.test(token) ? token : BREAK));
+    .map((token) => token.replace(ENDS, ''))
+    .map((token) => (token === READ || /[\p{L}\p{N}&]/u.test(token) ? token : BREAK));
+
+/** What rules out the place after it. "But" does so only after "anywhere". */
+const OUT =
+  /^(?:no|not|non|never|without|outside|except|excepting|excluding|excl|besides|beyond|avoid|avoiding|minus|than|apart|aside|\p{L}+n['’]t)$/iu;
+const ANYWHERE = /^(?:any|some|every)where$/i;
+/** Words between what rules a place out and the place: "not in the UK", "don't want to work in the US". */
+const STILL_OUT =
+  /^(?:the|an?|any|from|for|of|to|at|be|is|are|based|located|live|living|work|working|want|jobs?|roles?)$/i;
 
 /**
  * What each kind of place can be in: a town in a state or a country, and a state in a country. A
@@ -80,31 +97,58 @@ export function placesIn(sentence: string, towns: Towns, isRemoteAWord = false):
   const found: Joined[] = [];
   const words: string[] = [];
   const around: Around = { isAfterIn: false, isBeside: false, isAfterOr: false };
+  /**
+   * Whether the places there are ruled out. "Where" can't leave one out, so it stays a word, and so
+   * do those it's joined to: "not in Germany or France".
+   */
+  let isOut = false;
+  let isAfterOut = false;
   const add = ({ name, kind, countries }: Place, isFrom = false) => {
     const { isBeside, isAfterOr } = around;
     found.push({ name, kind, countries, isBeside, isAfterOr, isFrom });
     Object.assign(around, { isAfterIn: false, isBeside: true, isAfterOr: false });
   };
 
+  const say = (...some: readonly string[]) => {
+    words.push(...some);
+    Object.assign(around, { isAfterIn: false, isBeside: false, isAfterOr: false });
+  };
+
   for (let at = 0; at < tokens.length;) {
     const token = tokens[at] ?? '';
+    const [before = '', next = ''] = [tokens[at - 1], tokens[at + 1]];
     const isFrom = /^from$/i.test(token);
-    const isNot = /^(?:no|not|non)$/i.test(tokens[at - 1] ?? '');
     const place = placeAt(tokens, isFrom ? at + 1 : at, around, towns);
+    const isState = place !== undefined && isStateAt(tokens, at, around);
     let long = 1;
-    if (JOINS.test(token)) {
+    if (OUT.test(token) || (/^but$/i.test(token) && ANYWHERE.test(before))) {
+      isOut = true;
+      isAfterOut = false;
+      say(token);
+    } else if (JOINS.test(token) && !isState) {
       if (around.isBeside) around.isAfterOr = true;
       else words.push(token);
-    } else if (/^(?:in|near|around|within|across)$/i.test(token)) {
+    } else if (BEFORE_ONE.test(token) && !isState) {
+      // "Outside London, in the UK" is in the UK.
+      if (isAfterOut && !JOINS.test(before)) isOut = false;
       around.isAfterIn = true;
-    } else if (/^remote$/i.test(token) && !isNot && !isRemoteAWord) {
-      add({ name: 'remote', kind: 'remote', countries: [] });
+    } else if (ANYWHERE.test(token) && BEFORE_ONE.test(next)) {
+      // "Anywhere in the UK" is the UK.
+    } else if (/^remote$/i.test(token)) {
+      isOut = false;
+      if (OUT.test(before) || isRemoteAWord) say(token);
+      else add({ name: 'remote', kind: 'remote', countries: [] });
     } else if (place !== undefined) {
-      add(place, isFrom);
       long = place.long + (isFrom ? 1 : 0);
-    } else if (token !== BREAK) {
-      words.push(token);
-      Object.assign(around, { isAfterIn: false, isBeside: false, isAfterOr: false });
+      // "From Norway to the UK" is in the UK.
+      const isLeft = isFrom && /^to$/i.test(tokens[at + long] ?? '');
+      if (isOut) {
+        say(...tokens.slice(at, at + long).filter((word) => word !== BREAK));
+        isAfterOut = true;
+      } else if (!isLeft) add(place, isFrom);
+    } else if (token !== BREAK && token !== READ) {
+      isOut &&= STILL_OUT.test(token);
+      say(token);
     }
     at += long;
   }
