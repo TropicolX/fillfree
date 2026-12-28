@@ -872,6 +872,20 @@ describe('“remote” in a sentence', () => {
     // A town's is its country's: "Leeds" alone doesn't say.
     expect(read('remote from Leeds, UK')).toEqual({ isRemote: true, from: 'GB', words: [] });
     expect(read('remote from Leeds or UK')).toMatchObject({ where: 'Leeds or UK' });
+    // However many it's in, and "Georgia" is a state by what it's in.
+    for (const [one, from] of [
+      ['Leeds, England, UK', 'GB'],
+      ['Georgia, USA', 'US'],
+      ['Georgia', 'GE'],
+    ] as const) {
+      expect(read(`remote from ${one}`), one).toEqual({ isRemote: true, from, words: [] });
+      expect(read(`I’m in ${one}, remote`), one).toMatchObject({ isRemote: true, from });
+      const words = ['purser'];
+      expect(read(`purser from ${one}, remote`), one).toEqual({ isRemote: true, from, words });
+    }
+    for (const list of ['Leeds, England, UK or Norway', 'Norway or Leeds, England, UK']) {
+      expect(read(`remote from ${list}`)).toEqual({ where: list, isRemote: true, words: [] });
+    }
     expect(read('remote from Europe')).toMatchObject({ where: 'Europe', isRemote: true });
     for (const list of ['Norway or Germany', 'Norway, Germany', 'Norway, Germany or UK']) {
       const names = list.replace(', ', ' or ');

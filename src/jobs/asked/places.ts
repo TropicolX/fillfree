@@ -162,14 +162,19 @@ function asked(found: readonly Joined[], towns: Towns): Omit<Placed, 'words'> {
   };
   /** Whether it's one of several, each with what it's in: "from Norway or from Leeds, UK". */
   const isInList = (at: number) => {
-    const start = isInOneBefore(at) ? at - 1 : at;
-    const next = found[isInOneBefore(start + 1) ? start + 2 : start + 1];
+    let [start, end] = [at, at + 1];
+    while (isInOneBefore(start)) start -= 1;
+    while (isInOneBefore(end)) end += 1;
+    const next = found[end];
     const isLast = found[start]?.isBeside === true && found[start - 1]?.kind !== 'remote';
     return isLast || (next?.isBeside === true && next.kind !== 'remote' && !next.isPapers);
   };
   /** Whether a "from" says where they are, or would work from, and not where the jobs are. */
   const isHome = (place: Joined, at: number) => place.isFrom && (place.isHere || !isInList(at));
-  const homes = found.filter((place, at) => isHome(place, at) && countryOf(place) !== undefined);
+  // The country of "Georgia, USA" is the US's, by the last of what's in one another.
+  const homes = found.filter(
+    (place, at) => isHome(place, at) && !isInOneBefore(at + 1) && countryOf(place) !== undefined,
+  );
   // A UK citizen living in Norway works from Norway.
   const home = homes.find(({ isPapers }) => !isPapers) ?? homes[0];
   const from = home && countryOf(home);
