@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { OUT_OF_TIME, type Answer } from './ask';
-import { readCareers } from './careers';
+import { onCareers, readCareers } from './careers';
 import type { Site } from './careers-site';
 
 /* Many careers sites read into a folder. What's read of one is `careers-site.test.ts`'s. */
@@ -366,5 +366,48 @@ describe('a run over careers sites', () => {
     });
     expect(said).toContain('\n  RangeError: too deep: 1, such as a.example');
     expect(said).toContain('\n  no list of its pages: 1, such as b.example');
+  });
+});
+
+describe('the jobs on careers sites', () => {
+  const [OTHER, LAST] = [{ title: 'Backend Developer' }, { title: 'Data Engineer' }];
+  /** Who has jobs there a while after they're read, where, and which. */
+  const after = (days: number) =>
+    onCareers(folder, NOW + days * DAY).map(({ employer: { board, name, company }, jobs }) => [
+      board,
+      name,
+      company,
+      ...jobs.map(({ job }) => job),
+    ]);
+  const [FIRST, SECOND] = ['jobs/1-software-engineer', 'jobs/2-software-engineer'];
+
+  it('are by who’s hiring, at the host their pages are on', async () => {
+    const theirs = `www.${BUSY}`;
+    const web = {
+      ...hiring(theirs, jobPage(), jobPage('Northwind Air', OTHER), jobPage(undefined, LAST)),
+      [`https://${BUSY}/robots.txt`]: text('', `https://${theirs}/robots.txt`),
+    };
+    await read(web, [BUSY, QUIET]);
+    expect(after(0)).toEqual([
+      ['careers', theirs, 'Northwind Freight', FIRST, 'jobs/3-software-engineer'],
+      ['careers', theirs, 'Northwind Air', SECOND],
+    ]);
+  });
+
+  it('are there until they close, or their site hasn’t been read for three days', async () => {
+    const closing = jobPage(undefined, { ...OTHER, validThrough: '2027-01-11' });
+    await read(hiring(BUSY, jobPage(), closing), [BUSY]);
+    expect(after(1)).toEqual([['careers', BUSY, 'Northwind Freight', FIRST, SECOND]]);
+    expect(after(3)).toEqual([['careers', BUSY, 'Northwind Freight', FIRST]]);
+    // Asked for again since, but not read.
+    await read({ [`https://${BUSY}/robots.txt`]: REFUSED }, [BUSY], NOW + 3 * DAY);
+    expect(after(3)).toHaveLength(1);
+    expect(after(3.1)).toEqual([]);
+  });
+
+  it('are left out where the extension couldn’t keep one by its site’s name', async () => {
+    const long = `${'long.'.repeat(20)}example`;
+    await read({ ...hiring(long), ...hiring(BUSY) }, [long, BUSY]);
+    expect(after(0)).toEqual([['careers', BUSY, 'Northwind Freight', FIRST]]);
   });
 });

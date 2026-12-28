@@ -106,6 +106,35 @@ describe('the board’s files', () => {
     expect(index().jobs).toBe(3);
   });
 
+  it('have those on careers sites, but not twice what a board or another list has too', () => {
+    const page = (id: string, title: string) => ({
+      [`jobs/${id}`]: { company: 'Northwind Freight AB', readAt: NOW, job: inSweden(id, title) },
+    });
+    const site = { readAt: NOW, triedAt: NOW, others: {}, refused: {} };
+    const jobs = { ...page('7', 'Senior Engineer'), ...page('8', 'Backend Engineer') };
+    writeFileSync(
+      join(folder, 'careers.json'),
+      JSON.stringify({ 'careers.northwind.example': { ...site, jobs } }),
+    );
+    const listed = (title: string, id: string) => ({
+      company: 'Northwind Freight',
+      job: inSweden(id, title),
+    });
+    writeFileSync(
+      join(folder, 'new-grad.json'),
+      JSON.stringify({
+        readAt: NOW,
+        jobs: [listed('Backend Engineer', '9'), listed('Engineer, New Grad', '10')],
+      }),
+    );
+    filesOf([inSweden('1', 'Senior Engineer')]);
+    expect(jobsOf('SE')).toEqual([
+      ['Northwind Freight', '1'],
+      ['Northwind Freight AB', '8'],
+      ['Northwind Freight', '10'],
+    ]);
+  });
+
   it('have the New Grad list’s jobs but those on their employers’ own boards, with its licence', () => {
     const kept = (company: string, title: string, id: string) => ({
       company,

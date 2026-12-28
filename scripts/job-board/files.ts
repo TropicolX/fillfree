@@ -1,11 +1,12 @@
 // Writes the files the extension downloads (`src/job-board`) from what a collection holds.
 //
 // Run: pnpm jobs:files <folder> [--fewer]
-// From the folder's `held.json`, `employers.json` and, where it has them, `himalayas.json`,
-// `new-grad.json`, `registers.json` and `gazetteer.json`, it writes `files/` beside them: what's to
-// be hosted, each place's file and the index of them all. A place whose jobs have changed a little
-// keeps the file it had, with one of the changes beside it, so it needs the last `files/` too.
-// Where more than a fifth of the jobs are gone it writes nothing, unless `--fewer` says that's right.
+// From the folder's `held.json`, `employers.json` and, where it has them, `careers.json`,
+// `himalayas.json`, `new-grad.json`, `registers.json` and `gazetteer.json`, it writes `files/` beside
+// them: what's to be hosted, each place's file and the index of them all. A place whose jobs have
+// changed a little keeps the file it had, with one of the changes beside it, so it needs the last
+// `files/` too. Where more than a fifth of the jobs are gone it writes nothing, unless `--fewer` says
+// that's right.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -17,6 +18,7 @@ import { BoardFile, LAYOUT, packed } from '../../src/job-board/file';
 import { REGISTERS, type BoardJob, type EmployerJobs } from '../../src/job-board/job';
 import { BoardIndex, EVERYWHERE, placesOf } from '../../src/job-board/places';
 import { matchOf } from '../../src/jobs/match';
+import { onCareers } from './careers';
 import { keyOf } from './collect';
 import { readTowns } from './gazetteer';
 import { onHimalayas } from './himalayas';
@@ -48,6 +50,22 @@ const WORTH_REWRITING = 0.15;
 /** The share of the last files' jobs there have to be for a fall to be the market's, and no fault. */
 const STILL_THERE = 0.8;
 
+/** Some employers' jobs, with others' but the ones that the first have too. */
+function joined(first: readonly EmployerJobs[], others: readonly EmployerJobs[]) {
+  const theirs = new Set(
+    first.flatMap(({ employer: { company }, jobs }) =>
+      jobs.map(({ title }) => matchOf({ company, title })),
+    ),
+  );
+  return [
+    ...first,
+    ...others.map(({ employer, jobs }) => ({
+      employer,
+      jobs: jobs.filter(({ title }) => !theirs.has(matchOf({ company: employer.company, title }))),
+    })),
+  ];
+}
+
 /** What each employer has, by the name it's shown by. */
 function heldIn(folder: string, now: number): EmployerJobs[] {
   const held = readHeld(folder);
@@ -72,20 +90,12 @@ function heldIn(folder: string, now: number): EmployerJobs[] {
     employer: { ...employer, company: employer.company ?? employer.name },
     jobs: held.get(keyOf(employer))?.jobs ?? [],
   }));
-  // One that's on its employer's own board too is the employer's: that's the shorter way to it.
-  const theirs = new Set(
-    own.flatMap(({ employer: { company }, jobs }) =>
-      jobs.map(({ title }) => matchOf({ company, title })),
-    ),
-  );
-  const shared = [...onHimalayas(folder, now), ...onNewGrad(folder, now)].map(
-    ({ employer, jobs }) => ({
-      employer,
-      jobs: jobs.filter(({ title }) => !theirs.has(matchOf({ company: employer.company, title }))),
-    }),
-  );
-  return [...own, ...shared].map(({ employer, jobs: all }) => {
-    const jobs = all.map(placed);
+  // A job in two of these is the first's. An employer's own board is asked for all of its jobs each
+  // time, its careers site a page at a time, and the last two are other people's lists.
+  const shared = [...onHimalayas(folder, now), ...onNewGrad(folder, now)];
+  const all = joined(joined(own, onCareers(folder, now)), shared);
+  return all.map(({ employer, jobs: theirs }) => {
+    const jobs = theirs.map(placed);
     // Only where it has jobs, as most have none in either country.
     const entries = finders
       .filter(([country]) => jobs.some(({ countries }) => countries.includes(country)))
