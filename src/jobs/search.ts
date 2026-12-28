@@ -205,6 +205,9 @@ function readOf(job: ListedJob): Read {
   return made;
 }
 
+/** The words of a job's title and its company's name. */
+export const roleWordsOf = (job: ListedJob): readonly string[] => readOf(job).role;
+
 /** How long `readAhead` reads before it lets the page draw, in milliseconds. */
 const A_WHILE = 8;
 
