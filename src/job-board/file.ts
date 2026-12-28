@@ -139,7 +139,8 @@ export function packed(held: readonly EmployerJobs[]): BoardFile {
 
 const spaced = (list: string): string[] => (list === '' ? [] : list.split(' '));
 
-export function payOf([currency, min, max, per]: [string, number, number, number]): Pay | undefined {
+export function payOf([currency, min, max, per]: [string, number, number, number]):
+  Pay | undefined {
   const span = PER[per - 1];
   if (span === undefined) return undefined;
   return { currency, per: span, ...(min > 0 && { min }), ...(max > 0 && { max }) };
