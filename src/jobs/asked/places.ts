@@ -58,6 +58,7 @@ const ANYWHERE = /^(?:any|some|every)where$/i;
 const STILL_OUT =
   /^(?:the|an?|any|from|for|of|to|at|be|is|are|based|located|live|living|work|working|want|need|show|me|looking|searching|interested|open|fully|jobs?|roles?)$/i;
 
+const AND_OUT = /^(?:live|living|work|working|based|located)$/i;
 /** What someone's a citizen of isn't where they look: "UK citizen", "with an EU passport". */
 const PAPERS = /^(?:citizen(?:s|ship)?|passports?)$/i;
 /** Words before a place that leave it beside the one before it: "Kiel or maybe Leeds". */
@@ -247,8 +248,9 @@ export function placesIn(sentence: string, towns: Towns, isRemoteAWord = false):
     } else if (JOINS.test(token) && !isState) {
       if (around.isBeside) around.isAfterOr = true;
       else if (!around.isAfterIn) words.push(token);
-      // "Not working and looking for jobs in Kiel".
-      if (/^and$/i.test(token) && !isAfterOut) isOut = false;
+      // "Not working and looking for jobs in Kiel", but not "don't want to live and work in Kiel".
+      const isStillOut = isAfterOut || BEFORE_ONE.test(next) || AND_OUT.test(next);
+      if (/^and$/i.test(token) && !isStillOut) isOut = false;
     } else if (BEFORE_ONE.test(token) && !isState) {
       // "Outside London, in the UK" is in the UK.
       if (isAfterOut && !JOINS.test(before)) isOut = false;
@@ -266,13 +268,20 @@ export function placesIn(sentence: string, towns: Towns, isRemoteAWord = false):
     } else if (place !== undefined) {
       long = place.long + (isFrom ? 1 : 0);
       const isPapers = PAPERS.test(tokens[at + long] ?? '');
-      if (isPapers) here = { isHere: true, isMaybeHere: false };
+      if (isPapers) {
+        here = { isHere: true, isMaybeHere: false };
+        // "US and UK citizen".
+        const joined = around.isAfterOr ? found.at(-1) : undefined;
+        if (joined && joined.kind !== 'remote') {
+          Object.assign(joined, { isHere: true, isFrom: true });
+        }
+      }
       if (isOut) {
         say(...tokens.slice(at, at + long).filter((word) => word !== BREAK));
         isAfterOut = true;
       } else add(place, isFrom);
       if (isPapers) long += /^holders?$/i.test(tokens[at + long + 1] ?? '') ? 2 : 1;
-    } else if (token === READ || token === STOP) {
+    } else if (token === READ || (token === STOP && !JOINS.test(next))) {
       // What's ruled out is what was read, "without sponsorship in the UK", and so is what's in it.
       isOut = false;
       say();
@@ -286,7 +295,7 @@ export function placesIn(sentence: string, towns: Towns, isRemoteAWord = false):
       (isEdge(tokens[at + 1]) || JOINS.test(next) || AREA.test(next))
     ) {
       // "The London area" is London, but "London area manager" isn't.
-    } else if (token === BREAK) {
+    } else if (token === BREAK || token === STOP) {
       // "Not working, looking for jobs in Kiel" is in Kiel.
       if (!isAfterOut && !OUT.test(before)) isOut = false;
     } else {

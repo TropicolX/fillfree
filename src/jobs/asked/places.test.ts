@@ -324,6 +324,12 @@ describe('the places in a sentence', () => {
     expect(where('not, in Kiel')).toEqual([undefined, 'not Kiel']);
     expect(where('not in Norway and Kiel')).toEqual([undefined, 'not Norway and Kiel']);
     expect(where('not working or living in Kiel')[0]).toBeUndefined();
+    for (const two of ['in and around', 'to live and work in', 'working and living in']) {
+      expect(where(`not ${two} Kiel, jobs in Leeds`)[0], two).toBe('Leeds');
+    }
+    expect(where('not based and located in Kiel')[0]).toBeUndefined();
+    expect(where('not to work and live in Kiel')[0]).toBeUndefined();
+    expect(where('not working and based in Kiel')[0]).toBeUndefined();
     // Nor what's after another word, or where it's in.
     expect(where('not a purser in Kiel')).toEqual(['Kiel', 'not a purser']);
     expect(where('not only in Kiel')).toEqual(['Kiel', 'not only']);
@@ -479,6 +485,12 @@ describe('the places in a sentence', () => {
         expect(where(sentence)[1], sentence).not.toMatch(/citizen|passport|holder/i);
       }
     }
+    expect(where('US and UK citizen, jobs in Kiel')[0]).toBe('Kiel');
+    expect(where('US or EU passport holder looking in Kiel')[0]).toBe('Kiel');
+    expect(where('jobs in Kiel, UK citizen')[0]).toBe('Kiel');
+    expect(where('Kiel, UK citizen')[0]).toBe('Kiel');
+    expect(where('Kiel or remote and UK citizen')[0]).toBe('Kiel or remote');
+    expect(read('I’m a UK and EU citizen, remote')).toMatchObject({ isRemote: true, from: 'GB' });
     expect(where('pursers for UK citizens')).toEqual(['UK', 'pursers for']);
     expect(where('UK holder')).toEqual(['UK', 'holder']);
     expect(where('no UK citizens. Kiel')).toEqual(['Kiel', 'no UK']);
@@ -496,6 +508,16 @@ describe('the places in a sentence', () => {
       }
     }
     expect(where('at least 3. Kiel. Leeds')).toEqual(['Kiel or Leeds', 'at least 3']);
+    // Unless the next one goes on with an "or".
+    for (const more of ['. Or remote', '; or remote', '. And remote']) {
+      expect(read(`purser in Kiel${more}`), more).toEqual({
+        where: 'Kiel or remote',
+        isRemote: false,
+        words: ['purser'],
+      });
+    }
+    expect(where('not in Kiel. Or Leeds')[0]).toBeUndefined();
+    expect(where('not working. Or looking in Leeds')[0]).toBe('Leeds');
     expect(where('not 100%. Kiel')[0]).toBe('Kiel');
     expect(where('not 3. Kiel')[0]).toBe('Kiel');
     // But not at a short word's stop: "St. Louis".
