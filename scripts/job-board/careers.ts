@@ -16,6 +16,7 @@ import { KEPT_FOR } from './collect';
 import { readEntries, writeEntries } from './kept-files';
 import { rulesIn, type Rules } from './robots';
 import { bare, isOneEmployers, readSites } from './sites';
+import { systemOf } from './systems';
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -38,12 +39,13 @@ const ENOUGH_TO_TELL = 10;
 
 /**
  * Sites whose terms of use, read in December 2026, keep programs out of them or their jobs from being
- * listed elsewhere, by their domains.
+ * listed elsewhere, by their domains. Some are job systems', with a site there for each employer.
  */
 const LEFT_OUT = [
   'amazon.jobs',
   'apple.com',
   'bcg.com',
+  'breezy.hr',
   'careers.microsoft.com',
   'citi.com',
   'ford.com',
@@ -51,13 +53,17 @@ const LEFT_OUT = [
   'hp.com',
   'indeed.com',
   'insight.com',
+  'join.com',
+  'kula.ai',
   'lockheedmartinjobs.com',
   'metacareers.com',
   'morganstanley.com',
   'nvidia.com',
   'starbucks.com',
 ];
+/** Whether a site is one of those, or on a job system whose sites are read by its own lists. */
 const isLeftOut = (host: string) =>
+  systemOf(host) !== undefined ||
   LEFT_OUT.some((domain) => host === domain || host.endsWith(`.${domain}`));
 
 /** What's kept of a site, with whose jobs it has, where that's been looked at. */
