@@ -6,7 +6,7 @@ import { packed, type BoardFile } from './file';
 import type { EmployerJobs } from './job';
 import type { PlaceFile } from './kept';
 import { EVERYWHERE } from './places';
-import { STARTUP_JOBS, startupJobsChangedAt } from './startup-jobs';
+import { type KeptStartupJob, STARTUP_JOBS, startupJobsChangedAt } from './startup-jobs';
 
 /*
  * Startup Jobs' jobs as the Jobs page reads them: a file like the hosted ones, made from what this
@@ -19,21 +19,27 @@ export interface StartupJobsFile extends PlaceFile {
   at: number;
 }
 
+/** Its jobs as they're kept, by their employers. */
+export function employersOf(kept: readonly KeptStartupJob[]): EmployerJobs[] {
+  const held = new Map<string, EmployerJobs & { jobs: EmployerJobs['jobs'][number][] }>();
+  for (const { employer, job } of kept) {
+    const its = held.get(employer.name) ?? {
+      employer: { board: STARTUP_JOBS, ...employer },
+      jobs: [],
+    };
+    its.jobs.push(job);
+    held.set(employer.name, its);
+  }
+  return [...held.values()];
+}
+
 /** Its jobs as they're kept now: what was `read` before, where they haven't changed since. */
 export const startupJobsFile = (db: AppDb, read?: StartupJobsFile): Promise<StartupJobsFile> =>
   db.transaction('r', db.board, db.startupJobs, async () => {
     const at = await startupJobsChangedAt(db);
     if (read?.at === at) return read;
-    const held = new Map<string, EmployerJobs & { jobs: EmployerJobs['jobs'][number][] }>();
-    for (const { employer, job } of await db.startupJobs.toArray()) {
-      const its = held.get(employer.name) ?? {
-        employer: { board: STARTUP_JOBS, ...employer },
-        jobs: [],
-      };
-      its.jobs.push(job);
-      held.set(employer.name, its);
-    }
-    return { of: String(at), at, file: packed([...held.values()]) };
+    const held = employersOf(await db.startupJobs.toArray());
+    return { of: String(at), at, file: packed(held) };
   });
 
 const codesIn = (countries: string) => (countries === '' ? [] : countries.split(' '));

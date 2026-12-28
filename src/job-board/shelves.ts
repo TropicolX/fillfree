@@ -19,7 +19,7 @@ export const OTHERS = 'others';
 export const SEVERAL = 'several';
 
 /** The shelf a country's jobs are on. */
-const shelfOfCountry = (country: string): string => (OWN.has(country) ? country : OTHERS);
+export const shelfOfCountry = (country: string): string => (OWN.has(country) ? country : OTHERS);
 
 /** The shelf a job is on. */
 export function shelfOf({ countries, regions }: Pick<Where, 'countries' | 'regions'>): string {
