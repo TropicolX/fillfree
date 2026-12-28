@@ -49,7 +49,6 @@ import type { FitInUse, PostingsOf, Tally } from './fit-scores';
 import type { JobBoard } from './job-board';
 import type { ReadAs, ReadJobs } from './read-jobs';
 import { placesWords } from './board-places';
-import { useBoardCard } from './use-board-card';
 import { useBoardChoice } from './use-board-choice';
 import { useBoardNews } from './use-board-news';
 import { JobFilters } from './JobFilters';
@@ -602,19 +601,12 @@ export function JobsPage({
   );
   const onBoard = useBoardNews(jobBoard, asks, showNew);
   const waiting = kept + onBoard;
-  const cardHadFocus = useRef(false);
-  const cardGone = useCallback((hadFocus: boolean) => {
-    cardHadFocus.current = hadFocus;
-  }, []);
-  const { card, said: listedNow } = useBoardCard(jobBoard, asks?.read, all.count, cardGone);
-  // While the card waits for what they chose, it says so, and nothing else does.
-  const asRead = card === undefined ? asks?.read : undefined;
-  const choice = useBoardChoice(jobBoard, asRead, search, all.everywhere);
+  const choice = useBoardChoice(jobBoard, asks?.read, search, all.everywhere);
   // Nothing's said of what a search finds before the jobs it's for are here.
   const awaited = found === 0 && choice.lacks === 'coming';
   // How many more there are in other countries, said once there's no more in theirs.
   const elsewhere = listed?.elsewhere ?? 0;
-  const none = noneFound(asRead?.places ?? [], elsewhere, isOfSearch);
+  const none = noneFound(asks?.read.places ?? [], elsewhere, isOfSearch);
   const pageLine = pages > 1 ? `Page ${figure(page)} of ${figure(pages)}` : undefined;
   const hasMore = isOfSearch && page === pages && elsewhere > 0;
   const moreLine = hasMore ? elsewhereWords(elsewhere, ' more') : undefined;
@@ -627,11 +619,6 @@ export function JobsPage({
         : [countLine, pageLine, moreLine].filter(Boolean).join('. '),
     `${String(searchQuery(search))} ${String(asked)}`,
   );
-  const asking = card !== undefined;
-  useEffect(() => {
-    // The card had the keyboard, and has gone: the search over the jobs has it next.
-    if (!asking && cardHadFocus.current) bar.current?.querySelector('input')?.focus();
-  }, [asking]);
   useFirstShown(now !== undefined && all.count === 0 ? waiting : 0, showNew);
 
   // A job on the board opened: kept, with its posting from its employer's board. Where it's one the
@@ -725,6 +712,19 @@ export function JobsPage({
       </>
     );
   }
+  if (all.everywhere === 0 && choice.lacks === 'coming') {
+    return (
+      <>
+        <PageHead title="Jobs" counting band />
+        <PageBody reading>
+          <div className={styles['feed']}>
+            {choice.line}
+            <Rows />
+          </div>
+        </PageBody>
+      </>
+    );
+  }
   if (all.everywhere === 0) {
     return (
       <>
@@ -739,12 +739,9 @@ export function JobsPage({
           picture={<BrandFields still />}
         />
         <PageBody empty>
-          {/* The card is in the same place here as over the list, so it's the same card, with what
-              they've ticked, once the first jobs come in under it. */}
-          <GlideScope className={styles['feed']} ready of={[asking, choice.line === undefined]}>
-            {card}
-            {!asking && choice.line}
-            {!asking && <EmptyFeed employers={employers} />}
+          <GlideScope className={styles['feed']} ready of={[choice.line === undefined]}>
+            {choice.line}
+            <EmptyFeed employers={employers} />
             <Toasts />
           </GlideScope>
         </PageBody>
@@ -789,9 +786,8 @@ export function JobsPage({
         <GlideScope
           className={styles['feed']}
           ready={onPage !== undefined}
-          of={[...listedAs, beside, searching, inQueue, asking, choice.line === undefined]}
+          of={[...listedAs, beside, searching, inQueue, choice.line === undefined]}
         >
-          {card}
           {choice.line}
           {/* The filters, then a line of the list's own: how many it has, what to do with a search,
               and the order it's in (DESIGN 7, "Filters for moving and starting out"). */}
@@ -810,7 +806,6 @@ export function JobsPage({
                 {pageLine !== undefined && <p className={styles['onPage']}>{DOT + pageLine}</p>}
               </div>
               <VisuallyHidden role="status">{said}</VisuallyHidden>
-              <VisuallyHidden role="status">{listedNow}</VisuallyHidden>
               {(searching || waiting > 0) && (
                 <div className={styles['searched']} data-glide>
                   {/* With nothing found, the state's own "Clear search" is the way. */}

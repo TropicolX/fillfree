@@ -27,52 +27,71 @@ beforeEach(() => {
 
 const every = () => Promise.resolve(true);
 
-/** The board started for the countries chosen, with the places each refresh was for. */
-function started(chosen: readonly string[] | null, comes: () => Promise<boolean> = every) {
+/** The board started, with what was asked for of it, in turn. */
+function started(isInUse: boolean, comes: () => Promise<boolean> = every) {
   const { api, created, ring } = alarms();
-  const refreshed: (readonly string[])[] = [];
+  const asked: string[] = [];
   const wanted = startBoard(api, {
-    chosen: () => Promise.resolve(chosen),
-    refresh: (places) => {
-      refreshed.push(places);
+    isInUse: () => Promise.resolve(isInUse),
+    refresh: () => {
+      asked.push('all');
       return comes();
     },
+    counts: async () => {
+      asked.push('counts');
+      await comes();
+    },
   });
-  return { created, ring, refreshed, wanted };
+  return { created, ring, asked, wanted };
 }
 
 describe('the job board in the background', () => {
-  it('is refreshed every hour, for the places chosen', async () => {
-    const { created, ring, refreshed } = started(['SE', 'unsaid']);
+  it('is refreshed every hour while it’s in use', async () => {
+    const { created, ring, asked } = started(true);
     await ring(BOARD_ALARM);
     expect(created).toEqual([
       { name: BOARD_ALARM, info: { delayInMinutes: 1, periodInMinutes: 60 } },
     ]);
-    expect(refreshed).toEqual([['SE', 'unsaid']]);
+    expect(asked).toEqual(['all']);
     await ring('another');
-    expect(refreshed).toHaveLength(1);
+    expect(asked).toHaveLength(1);
   });
 
-  it.each([
-    ['until they say', null],
-    ['where they chose none', []],
-  ])('isn’t asked for by itself %s, and is at a page’s word', async (_, chosen) => {
-    const { ring, refreshed, wanted } = started(chosen);
+  it('isn’t asked for by itself until then, and is at a page’s word', async () => {
+    const { ring, asked, wanted } = started(false);
     await ring(BOARD_ALARM);
-    expect(refreshed).toEqual([]);
+    expect(asked).toEqual([]);
     expect(await wanted()).toBe(true);
-    expect(refreshed).toEqual([[]]);
+    expect(asked).toEqual(['all']);
+  });
+
+  it('gives how many jobs each country has alone, to choose from', async () => {
+    const { asked, wanted } = started(false);
+    expect(await wanted('counts')).toBe(true);
+    expect(asked).toEqual(['counts']);
+  });
+
+  it('is refreshed one at a time', async () => {
+    let [under, most] = [0, 0];
+    const { wanted } = started(true, async () => {
+      most = Math.max(most, (under += 1));
+      await new Promise((resolve) => setTimeout(resolve));
+      under -= 1;
+      return true;
+    });
+    expect(await Promise.all([wanted(), wanted(), wanted()])).toEqual([true, true, true]);
+    expect(most).toBe(1);
   });
 
   it('says where a country’s files couldn’t be had', async () => {
-    const { wanted } = started(['SE'], () => Promise.resolve(false));
+    const { wanted } = started(true, () => Promise.resolve(false));
     expect(await wanted()).toBe(false);
   });
 
   it('says where it couldn’t be reached, and why in the log', async () => {
     const down = () => Promise.reject(new Error('index.json answered 503'));
-    const { ring, wanted } = started(['SE'], down);
-    expect(await wanted()).toBe(false);
+    const { ring, wanted } = started(true, down);
+    expect(await wanted('counts')).toBe(false);
     await ring(BOARD_ALARM);
     expect(logged).toEqual([
       'warn: Job board: it couldn’t be reached',

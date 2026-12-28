@@ -8,7 +8,6 @@ import {
 import { logger } from '../../lib/logger';
 import type { SecretStore } from '../../secrets/secret-store';
 import type { AppDb } from '../../storage/db';
-import type { SettingsRepository } from '../../storage/settings';
 import { live, type Live } from '../live';
 
 /*
@@ -37,13 +36,14 @@ export interface StartupJobsKey {
 
 export function startupJobsKey({
   db,
-  settings,
+  places,
   secrets,
   ask,
   send = fetch,
 }: {
   db: AppDb;
-  settings: Pick<SettingsRepository, 'get'>;
+  /** The places whose jobs on the board they see: none where it isn't in use. */
+  places: () => Promise<readonly string[]>;
   secrets: Pick<SecretStore, 'get' | 'set' | 'delete'>;
   /** Has the background read what's wanted now. */
   ask: () => Promise<unknown>;
@@ -59,13 +59,13 @@ export function startupJobsKey({
   };
   return {
     now: live<StartupJobsNow | undefined>(async () => {
-      const [key, refused, places] = await Promise.all([
+      const [key, refused, its] = await Promise.all([
         secrets.get(STARTUP_JOBS_KEY),
         startupJobsRefused(db),
-        settings.get('boardPlaces'),
+        places(),
       ]);
       const stands = key === undefined ? 'none' : refused ? 'refused' : 'kept';
-      return { key: stands, ...(await startupJobsHere(db, places ?? [])) };
+      return { key: stands, ...(await startupJobsHere(db, its)) };
     }, undefined),
     async keep(key) {
       // What no key has, such as a space inside it, can't be sent.

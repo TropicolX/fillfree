@@ -1,4 +1,4 @@
-import { useSyncExternalStore, type ReactNode } from 'react';
+import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Button as AriaButton } from 'react-aria-components';
 import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
@@ -51,12 +51,11 @@ export function useBoardChoice(
   const counts = useSyncExternalStore(read.subscribe, read.value)?.counts;
   const places = every?.places ?? [];
   const coming = every === undefined || places.length === 0 ? [] : comingFor(search, every);
-  // Asked for once, whichever they are, and again where it couldn't be had and a search needs it.
-  const lacks = places.length === 0 ? [] : (every?.lacks ?? ['the index']);
-  const { files, again } = useBoardFiles(
-    board?.ask,
-    lacks.length === 0 ? '' : [...lacks, 'for', ...coming].join(' '),
-  );
+  // Asked for once, whichever they are, and again as another is needed: not as each of them comes.
+  const [wanted, setWanted] = useState(coming);
+  if (coming.some((place) => !wanted.includes(place))) setWanted(coming);
+  const isWhole = places.length === 0 || every?.lacks?.length === 0;
+  const { files, again } = useBoardFiles(board?.ask, isWhole ? '' : ['for', ...wanted].join(' '));
   if (board === undefined || every === undefined || places.length === 0) return {};
   // The head counts the jobs in their countries, so it names only the ones that are here.
   const here = places.filter((place) => !every.coming.includes(place));

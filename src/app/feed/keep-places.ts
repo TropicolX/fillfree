@@ -20,15 +20,16 @@ export async function keepPlaces(
 
 /**
  * The same from the Jobs page, where choosing none takes the way to choose with it: says where to
- * find it again.
+ * find it again, and has what's here of the board let go.
  */
 export async function keepOnJobs(
-  board: Pick<JobBoard, 'choose'>,
+  board: Pick<JobBoard, 'choose' | 'ask'>,
   places: readonly string[],
 ): Promise<boolean> {
   const kept = await keepPlaces(board, places);
   if (kept && places.length === 0) {
     showToast({ text: 'You can turn the job board on in Settings, under Jobs and reminders.' });
+    void board.ask();
   }
   return kept;
 }

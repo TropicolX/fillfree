@@ -15,9 +15,11 @@ import { foundOnBoard, type Job } from '../../jobs/job';
 import { JobsRepository } from '../../jobs/jobs-repository';
 import { postingKeeper, type KeptPosting, type PostingToFetch } from '../../jobs/postings';
 import { logger } from '../../lib/logger';
+import type { Profile } from '../../profiles/profile';
 import type { AppDb } from '../../storage/db';
 import type { SettingsRepository } from '../../storage/settings';
 import { live, type Live } from '../live';
+import { placesSeen } from './board-for';
 
 /*
  * The job board's part of the Jobs page (DESIGN 7, "The job board on the Jobs page"): the countries
@@ -40,10 +42,10 @@ const NEVER: BoardAt = { files: 0, startupJobs: 0 };
 export const sameAt = (one: BoardAt, other: BoardAt): boolean =>
   one.files === other.files && one.startupJobs === other.startupJobs;
 
-/** What they chose, and how many jobs each place has, once the background has asked. */
+/** Whose jobs they see, and how many each place has, once the background has asked. */
 export interface BoardNow {
-  /** The countries they chose: null until they say. */
-  places: readonly string[] | null;
+  /** The countries they chose, or start with: none where they turned the board off. */
+  places: readonly string[];
   counts: JobsByPlace | undefined;
   /** How many of its shelves are here. */
   here: number;
@@ -55,8 +57,8 @@ export interface EveryJob {
   /** The kept ones, the newest first. */
   jobs: ListedJob[];
   /**
-   * The countries they chose, and of those, the ones whose jobs haven't all come yet: any left out of
-   * everywhere with it. One whose shelf is here and can't be read isn't still to come.
+   * The countries they chose or start with, and of those, the ones whose jobs haven't all come yet:
+   * any left out of everywhere with it. One whose shelf is here and can't be read isn't still to come.
    */
   places: readonly string[];
   coming: readonly string[];
@@ -70,8 +72,6 @@ export interface EveryJob {
    */
   lacksFits?: boolean;
   lacksFitsElsewhere?: boolean;
-  /** Until they choose: the countries to ask with ticked. None where that can't be read. */
-  offer?: readonly string[] | undefined;
   /** The countries they can work in as they are, as far as is known. */
   theirs: readonly string[];
   /** When the newest the feed found was: none where it's found none. */
@@ -111,10 +111,10 @@ export interface JobBoard {
   /** Keeps the countries they chose: none is no job board. */
   choose: (places: readonly string[]) => Promise<void>;
   /**
-   * Has the background get how many jobs each place has, and every shelf that isn't here with the packs of their
-   * profile's words: whether all of it came.
+   * Has the background get how many jobs each place has, and every shelf that isn't here with the
+   * packs of their profile's words, or the counts alone: whether all of it came.
    */
-  ask: () => Promise<boolean>;
+  ask: (only?: 'counts') => Promise<boolean>;
   /** They've looked at the board as it was written at a moment. */
   seen: (at: BoardAt) => void;
   /**
@@ -130,11 +130,14 @@ export function jobBoard(
   settings: Pick<SettingsRepository, 'get' | 'set'>,
   {
     ask,
+    profile,
     startupJobsKey,
     send = fetch,
   }: {
-    /** Asks the background for the files. */
-    ask: () => Promise<boolean>;
+    /** Asks the background for the files, or the counts alone. */
+    ask: (only?: 'counts') => Promise<boolean>;
+    /** The profile in use, where there's one. */
+    profile: () => Promise<Profile | undefined>;
     /** Their key for Startup Jobs, where they've given one. */
     startupJobsKey: () => Promise<string | undefined>;
     send?: typeof fetch;
@@ -173,7 +176,7 @@ export function jobBoard(
   return {
     now: live<BoardNow | undefined>(async () => {
       const [places, counts, shelves, startupJobs] = await Promise.all([
-        settings.get('boardPlaces'),
+        placesSeen(profile, settings),
         jobsByPlace(db),
         shelvesHere(db),
         startupJobsChangedAt(db),
@@ -182,8 +185,8 @@ export function jobBoard(
       return { places, counts, here, at: { files: shelves?.at ?? 0, startupJobs } };
     }, undefined),
     choose: (places) => settings.set('boardPlaces', [...places]),
-    ask: () =>
-      ask().catch((error: unknown) => {
+    ask: (only) =>
+      ask(only).catch((error: unknown) => {
         logger.warn('Jobs: the background wasn’t asked for the job board', error);
         return false;
       }),

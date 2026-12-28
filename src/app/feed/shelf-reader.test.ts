@@ -22,7 +22,7 @@ const NORTHWIND = { board: 'ashby', name: 'northwind', company: 'Northwind Freig
 const HARBOUR = { board: 'lever', name: 'harbour', company: 'Harbour Ferries' } as const;
 const WANTED = new AbortController().signal;
 
-const profile = Profile.parse({
+const sailor = Profile.parse({
   ...{ id: 'p', createdAt: 0, updatedAt: 0, name: 'Pilotage' },
   contact: { location: { country: 'Sweden' } },
   ...{ headline: 'Harbour Pilot', summary: 'I pilot ships in with sonar.' },
@@ -31,7 +31,7 @@ const profile = Profile.parse({
   ],
   skills: [{ id: 's', name: 'Tidal charts' }],
 });
-const against: FitAgainst = { profile, now: new Date('2027-03-02') };
+const against: FitAgainst = { profile: sailor, now: new Date('2027-03-02') };
 const fit: FitInUse = { of: fitter(against) ?? (() => undefined), against };
 
 const asking = (languages: string[], ...terms: string[]) => ({
@@ -57,11 +57,14 @@ const PILOT = 'board|ashby|northwind/1';
 const COOK = 'board|ashby|northwind/2';
 
 let db: AppDb;
+/** The profile in use. */
+let profile: Profile | undefined;
 let settings: SettingsRepository;
 let jobs: JobsRepository;
 let logged: [LogLevel, string][];
 beforeEach(() => {
   db = new AppDb(crypto.randomUUID());
+  profile = sailor;
   settings = new SettingsRepository(db);
   jobs = new JobsRepository(db);
   logged = [];
@@ -111,7 +114,6 @@ describe('every job there is, with the board’s on its shelves', () => {
       ...{ at: { files: 7, startupJobs: 0 } },
       look: { feed: mine.createdAt, files: 4, startupJobs: 0 },
     });
-    expect(here.read.offer).toBeUndefined();
     // The board's came since they last looked at it, and the feed's hadn't.
     const { rows = [] } = await here.page(newest);
     expect(rows.map((row) => row.isNew)).toEqual([false, true, true]);
@@ -137,20 +139,36 @@ describe('every job there is, with the board’s on its shelves', () => {
     expect((await here.jobAt(PILOT))?.job.id).toBe(PILOT);
   });
 
-  it('lists none of the board’s until the places are chosen, and says where they’d start from', async () => {
+  it('starts with where they can work, else where they live, else everywhere', async () => {
+    await keepBoard(db, { SE, DE }, { at: 7 });
+    const read = reader();
+    const here = await read({ since: 0 });
+    expect(here.read).toMatchObject({ places: ['SE'], coming: [], theirs: ['SE'] });
+    expect(await idsOf(here)).toEqual(new Set([PILOT, COOK]));
+
+    await settings.set('workIn', ['DE']);
+    expect((await read({ since: 0 })).read.places).toEqual(['DE']);
+
+    await settings.set('workIn', null);
+    profile = undefined;
+    const anywhere = await read({ since: 0 });
+    expect(anywhere.read).toMatchObject({ places: ['everywhere'], theirs: [] });
+    expect((await idsOf(anywhere)).size).toBeGreaterThan(2);
+  });
+
+  it('lists none of the board’s where they turned it off', async () => {
     await keepBoard(db, { SE }, { at: 7 });
     await settings.set('boardPlaces', ['SE']);
     await keepOne(await reader()({ since: 0 }), PILOT);
     const mine = await fromFeed();
 
-    await settings.set('boardPlaces', null);
+    await settings.set('boardPlaces', []);
     // Nor is one they've opened, though it could be among those still to come.
     await keepBoard(db, { DE }, { at: 8, coming: ['SE'] });
     const here = await reader()({ since: 0, fit });
     expect(await idsOf(here)).toEqual(new Set([mine.id]));
     expect((await here.jobAt(PILOT))?.job.id).toBe(PILOT);
     expect(here.read).toMatchObject({ places: [], coming: [], theirs: ['SE'] });
-    expect(here.read.offer).toEqual(['SE']);
     // None is new to someone who doesn't look there.
     await keepBoard(db, { SE, DE }, { at: 9 });
     expect(await here.newBeside()).toBe(0);
@@ -334,7 +352,7 @@ describe('the fits of the board’s jobs', () => {
   });
 
   it('are none against a profile with nothing to measure', async () => {
-    const empty = { ...profile, headline: '', summary: '', experience: [], skills: [] };
+    const empty = { ...sailor, headline: '', summary: '', experience: [], skills: [] };
     const here = await reader()({
       ...{ since: 0, fit: { of: () => undefined, against: { ...against, profile: empty } } },
     });

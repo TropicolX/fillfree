@@ -6,7 +6,7 @@ import { Connections, forWork, providerFor } from '../ai/connections';
 import { UsageLog } from '../ai/usage-log';
 import { runOnYourAi } from '../ai/your-ai';
 import { profileInUse } from '../app/answers';
-import { theirCountries } from '../app/feed/board-for';
+import { isBoardInUse, placesInUse, placesSeen, theirCountries } from '../app/feed/board-for';
 import { fitKeeper } from '../app/feed/fit-scores';
 import { startOfDay } from '../app/panel/agent-policy';
 import { sessionHandSents } from '../app/panel/hand-sent';
@@ -15,7 +15,7 @@ import { saveRead } from '../app/panel/saving';
 import { keepAwake, type PowerApi } from '../background/awake';
 import { startCalendarReads } from '../background/calendar-reads';
 import { BoardNews, startBoard } from '../background/board';
-import { boardFiles } from '../background/board-files';
+import { boardCounts, boardFiles } from '../background/board-files';
 import { FeedNews, startFeed } from '../background/feed';
 import { openOnboardingOnInstall } from '../background/first-run';
 import { handSends } from '../background/hand-sends';
@@ -156,14 +156,18 @@ export default defineBackground(() => {
       return undefined;
     },
   });
-  // The job board's files, for the countries the person chose (SPEC 4.3b).
+  // The job board's files, once the Jobs page has asked for them or they've chosen countries for it
+  // (SPEC 4.3b).
   const profileStores = { settings, profiles: new ProfilesRepository(getDb()) };
+  const inUse = () => profileInUse(profileStores);
   const fitNow = fitKeeper({ ...profileStores, bank: new BankRepository(getDb()) });
   const wantBoard = startBoard(browser.alarms, {
-    chosen: () => settings.get('boardPlaces'),
+    isInUse: () => isBoardInUse(getDb(), settings),
+    counts: () => boardCounts(getDb()),
     refresh: boardFiles({
       db: getDb(),
-      theirs: async () => (await theirCountries(() => profileInUse(profileStores), settings)) ?? [],
+      places: () => placesSeen(inUse, settings),
+      theirs: async () => (await theirCountries(inUse, settings)) ?? [],
       words: async () => {
         const against = (await fitNow(new Date()))?.against;
         return (against && scorer(against))?.words ?? new Set();
@@ -179,7 +183,7 @@ export default defineBackground(() => {
   const readOpened = openedStartupJobs(onStartupJobs);
   const readListed = startupJobsReader({
     ...onStartupJobs,
-    chosen: () => settings.get('boardPlaces'),
+    places: () => placesInUse(getDb(), inUse, settings),
   });
   const readStartupJobs = startStartupJobs(
     browser.alarms,
@@ -190,10 +194,11 @@ export default defineBackground(() => {
     () => browser.runtime.getPlatformInfo(),
   );
   listen(BoardNews, {
-    boardWanted: async () => {
-      // It takes minutes with a key, so nothing waits on it.
-      void readStartupJobs();
-      return { came: await wantBoard() };
+    boardWanted: async ({ only }) => {
+      const came = await wantBoard(only);
+      // After it, as that's when the board is in use. It takes minutes with a key, so nothing waits.
+      if (only === undefined) void readStartupJobs();
+      return { came };
     },
   });
   // The calendars, read every hour for interviews (SPEC 4.12).

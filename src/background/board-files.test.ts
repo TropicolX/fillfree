@@ -10,7 +10,7 @@ import { tableOf } from '../job-board/table';
 import { packOf, wordPacksOf } from '../job-board/word-index';
 import { type LogLevel, setLogSink } from '../lib/logger';
 import { AppDb } from '../storage/db';
-import { boardFiles } from './board-files';
+import { boardCounts, boardFiles } from './board-files';
 
 /* What a refresh of the job board brings, from a stand-in for where it's hosted. */
 
@@ -80,10 +80,11 @@ async function refreshed(
     return new Response(new Uint8Array(pack ?? table));
   };
   const all = await boardFiles({
-    ...{ db, theirs: () => Promise.resolve(theirs), words: () => Promise.resolve(new Set(words)) },
+    ...{ db, places: () => Promise.resolve(chosen), theirs: () => Promise.resolve(theirs) },
+    words: () => Promise.resolve(new Set(words)),
     send: ((input: string) =>
       Promise.resolve(answer(new URL(input).pathname.slice(1)))) as typeof fetch,
-  })(chosen);
+  })();
   /** The shelves, in the order their tables were asked for. */
   const order = asked.flatMap((path) => {
     const name = SHELVES.find((shelf) => path === `2/${tableFile(`${shelf}-7`)}`);
@@ -126,15 +127,18 @@ describe('the job board’s files', () => {
     expect(await db.board.toCollection().primaryKeys()).toEqual(['jobs by place']);
   });
 
-  it('are let go of where the host can’t be reached, too', async () => {
-    await refreshed(['SE']);
-    await expect(refreshed([], { isDown: true })).rejects.toThrow('503');
-    expect(await db.shelves.count()).toBe(0);
-    // The ones for the countries they chose stay.
+  it('stay where the host can’t be reached', async () => {
     await refreshed(['SE']);
     const names = await db.shelves.toCollection().primaryKeys();
     await expect(refreshed(['SE'], { isDown: true })).rejects.toThrow('503');
     expect(await db.shelves.toCollection().primaryKeys()).toEqual(names);
+  });
+
+  it('can be left for later, with how many jobs each country has', async () => {
+    const index = { at: 7, jobs: 5, shelves: {}, places: { SE: 1 } };
+    await boardCounts(db, () => Promise.resolve(Response.json(index)));
+    expect(await jobsByPlace(db)).toMatchObject({ jobs: 5, places: { SE: 1 } });
+    expect(await db.shelves.count()).toBe(0);
   });
 
   it('say where a shelf’s couldn’t be had, with the rest here', async () => {

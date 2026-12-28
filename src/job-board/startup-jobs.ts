@@ -91,8 +91,8 @@ const LONGEST = 30_000;
 
 export interface StartupJobsDeps {
   db: AppDb;
-  /** The places the person chose for the job board: null until they say. */
-  chosen: () => Promise<readonly string[] | null>;
+  /** The places whose jobs on the board they see: none where it isn't in use. */
+  places: () => Promise<readonly string[]>;
   /** Their key, where they've given one. */
   key: () => Promise<string | undefined>;
   /** Reads a posting's markup into its parts. */
@@ -189,7 +189,7 @@ export async function startupJobsChangedAt(db: AppDb): Promise<number> {
  */
 export function startupJobsReader({
   db,
-  chosen,
+  places: seen,
   key,
   parts,
   send = fetch,
@@ -221,8 +221,8 @@ export function startupJobsReader({
     }
   }
 
-  /** The places chosen now, as they're asked for: another's may be by the time an answer's here. */
-  const wanted = async () => askedFor((await chosen()) ?? []);
+  /** The places as they are now, as they're asked for: another's may be by the time an answer's here. */
+  const wanted = async () => askedFor(await seen());
 
   /** Whether it stands as this last wrote it: not once all's been deleted, or a backup restored. */
   const isMine = async () =>

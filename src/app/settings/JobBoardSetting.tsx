@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 import { ERRORS } from '../../errors/errors';
 import { Failure } from '../../errors/Failure';
 import { Button } from '../../ui/components/Button';
@@ -33,11 +33,14 @@ export function JobBoardSetting({
 }) {
   const now = useSyncExternalStore(board.now.subscribe, board.now.value);
   const counts = now?.counts;
+  // The jobs themselves are for the Jobs page to ask for, or for a choice made here.
+  const askCounts = useCallback(() => board.ask('counts'), [board]);
   const { files, again } = useBoardFiles(
-    board.ask,
+    askCounts,
     now !== undefined && counts === undefined ? 'the counts' : '',
   );
   const chosen = now?.places ?? [];
+  const change = chosen.length > 0 ? 'Change countries' : 'Choose countries';
   return (
     <SettingsSection
       id="settings-job-board"
@@ -60,9 +63,7 @@ export function JobBoardSetting({
                 void keepPlaces(board, places).then((kept) => (kept ? board.ask() : undefined));
               }}
             >
-              <Button variant="secondary">
-                {chosen.length > 0 ? 'Change countries' : 'Choose countries'}
-              </Button>
+              <Button variant="secondary">{change}</Button>
             </PlacesPopover>
           ) : files === 'failed' ? (
             <>
@@ -73,7 +74,7 @@ export function JobBoardSetting({
             </>
           ) : (
             <Button variant="secondary" isPending>
-              Choose countries
+              {change}
             </Button>
           )}
           {startupJobs !== undefined && <StartupJobs startupJobs={startupJobs} opened={opened} />}

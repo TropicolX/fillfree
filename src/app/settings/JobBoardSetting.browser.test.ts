@@ -6,7 +6,7 @@ import { ShownAt } from '../../errors/Failure';
 import { expectReportIt } from '../../errors/report-it.fixture';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
-import type { BoardNow } from '../feed/job-board';
+import type { BoardNow, JobBoard } from '../feed/job-board';
 import { JobBoardSetting } from './JobBoardSetting';
 
 /* Settings' "Job board": the countries whose jobs they see, to turn on, change and turn off. */
@@ -29,7 +29,7 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-function show(at: BoardNow, ask: () => Promise<boolean> = () => Promise.resolve(true)) {
+function show(at: BoardNow, ask: JobBoard['ask'] = () => Promise.resolve(true)) {
   now = at;
   const board = {
     now: {
@@ -98,19 +98,25 @@ describe('Settings’ “Job board”', () => {
 
   it('says where the countries couldn’t be had, and tries again', async () => {
     let comes = false;
-    show({ places: null, counts: undefined, here: 1, at: AT }, () => {
+    const asked = new Set<unknown>();
+    show({ places: ['SE'], counts: undefined, here: 0, at: AT }, (only) => {
+      asked.add(only);
       if (comes) {
-        now = { places: null, counts: COUNTS, here: 1, at: AT };
+        now = { places: ['SE'], counts: COUNTS, here: 0, at: AT };
         changed();
       }
       return Promise.resolve(comes);
     });
+    // The ones the list starts with are said before they've chosen any.
+    await expect.element(page.getByText('Sweden', { exact: true })).toBeVisible();
     await expect.element(page.getByRole('alert')).toBeVisible();
     await expectReportIt('E611', 'settings');
     comes = true;
     await page.getByRole('button', { name: 'Try again' }).click();
     await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
-    await page.getByRole('button', { name: 'Choose countries' }).click();
+    await page.getByRole('button', { name: 'Change countries' }).click();
     await expect.element(page.getByRole('option', { name: /^Sweden/ })).toBeVisible();
+    // Opening Settings downloads no jobs.
+    expect([...asked]).toEqual(['counts']);
   });
 });

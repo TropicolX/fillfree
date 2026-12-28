@@ -1,14 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { REGIONS } from '../../bank/standing';
 import type { JobsByPlace } from '../../job-board/places';
 import {
   boxesTicked,
   chosenNow,
-  firstPlaces,
   placesFound,
   placesToChoose,
   placesWords,
   theirOwn,
-  withPicked,
 } from './board-places';
 
 /** So many jobs in each of these places, and everywhere. */
@@ -73,49 +72,6 @@ describe('the countries the job board’s jobs are in', () => {
     expect(ids(placesFound(places, typed))).toEqual(found.split(' '));
   });
 
-  it('are offered first as the ones they can work in, ticked, then the biggest', () => {
-    const first = firstPlaces(COUNTS, ['SE']);
-    expect(first.ticked).toEqual(['SE']);
-    expect(ids(first.offered)).toEqual('SE US GB DE IN CA everywhere'.split(' '));
-    expect(ids(firstPlaces(COUNTS, []).offered)).toEqual('US GB DE IN CA AU everywhere'.split(' '));
-    expect(firstPlaces(COUNTS, []).ticked).toEqual([]);
-  });
-
-  it('are offered from the EU before the others, unticked, where they can work in all of it', () => {
-    const first = firstPlaces(COUNTS, ['NZ', 'EU']);
-    expect(first.ticked).toEqual(['NZ']);
-    expect(ids(first.offered)).toEqual('NZ DE PL FR SE US everywhere'.split(' '));
-  });
-
-  it('are every one of theirs, however many, with everywhere after them', () => {
-    const theirs = 'SE NO DK FI DE FR NL BE IT ES'.split(' ');
-    const first = firstPlaces(countsOf({ SE: 3, US: 9, everywhere: 12 }), theirs);
-    expect(first.ticked).toEqual(theirs);
-    expect(ids(first.offered)).toEqual([...theirs, 'everywhere']);
-  });
-
-  it('have the ones picked from every one in place of the last not picked', () => {
-    const { offered } = firstPlaces(COUNTS, ['SE']);
-    const picked = (...places: string[]) => ids(withPicked(COUNTS, offered, places));
-    expect(picked('SE', 'NZ', 'CA')).toEqual('SE US GB DE CA NZ everywhere'.split(' '));
-    // Unpicked there, one offered stays offered.
-    expect(picked('US')).toEqual(ids(offered));
-    const many = 'NZ FR PL NO DK FI IT ES'.split(' ');
-    expect(picked('SE', ...many)).toEqual(['SE', ...many, 'everywhere']);
-    // Everywhere is always offered, last.
-    const every = countsOf({ SE: 3, US: 9, DE: 2, everywhere: 12 });
-    const first = firstPlaces(every, ['SE']).offered;
-    expect(ids(first)).toEqual('SE US DE everywhere'.split(' '));
-    expect(ids(withPicked(every, first, ['FR', 'NO', 'IT']))).toEqual(
-      'FR NO IT everywhere'.split(' '),
-    );
-    expect(ids(withPicked(every, first, ['everywhere']))).toEqual(ids(first));
-    // One left out of it is there to tick again.
-    expect(ids(withPicked(every, first, ['everywhere', 'but:FR']))).toEqual(
-      'SE US FR everywhere'.split(' '),
-    );
-  });
-
   describe('ticked and unticked', () => {
     const FOUR = countsOf({ SE: 3, DE: 2, FR: 1, EU: 5, everywhere: 9 });
     /** What's chosen after pressing each box in turn, as the list ticks and unticks them. */
@@ -159,8 +115,6 @@ describe('the countries the job board’s jobs are in', () => {
     });
 
     it('take in a country with no jobs yet, which can be left out like any other', () => {
-      // One they can work in is offered whether or not the board has jobs there.
-      expect(ids(firstPlaces(FOUR, ['NZ']).offered)).toContain('NZ');
       expect(boxesTicked(['everywhere'])).toContain('NZ');
       expect(boxesTicked(['everywhere', 'but:DE'])).toContain('NZ');
       expect(press(['NZ'], 'everywhere', 'NZ')).toEqual(['everywhere', 'but:NZ']);
@@ -202,6 +156,16 @@ describe('the countries the job board’s jobs are in', () => {
     [['everywhere', 'but:unsaid'], 'all countries'],
   ])('are said back in a sentence: %j', (chosen, words) => {
     expect(placesWords(chosen)).toBe(words);
+  });
+
+  it('are the EU and EEA by one name, with every country of it', () => {
+    const eu = REGIONS['EU']?.members ?? [];
+    expect(placesWords(eu)).toBe('the EU and EEA');
+    expect(placesWords(['GB', ...eu, 'KE'])).toBe('the EU and EEA, the United Kingdom and Kenya');
+    expect(placesWords(['everywhere', ...eu.map((id) => `but:${id}`)])).toBe(
+      'all countries but the EU and EEA',
+    );
+    expect(placesWords(eu.slice(1))).toBe('Belgium, Bulgaria and 27 more');
   });
 
   it('are all named where there’s room for them', () => {

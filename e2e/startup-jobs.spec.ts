@@ -7,7 +7,9 @@ import { readStore } from './storage';
 /** Chooses Sweden in Settings, which has the background read what's there. */
 async function chooseSweden(page: Page, extensionId: string) {
   await page.goto(`chrome-extension://${extensionId}/dashboard.html#/settings/jobs`);
-  await page.getByRole('button', { name: 'Choose countries' }).click();
+  await page.getByRole('button', { name: 'Change countries' }).click();
+  // With no profile it's every country, until they say.
+  await page.getByRole('option', { name: /^Everywhere/ }).click();
   await page.getByRole('option', { name: /^Sweden/ }).click();
   await page.getByRole('button', { name: 'Done' }).click();
 }

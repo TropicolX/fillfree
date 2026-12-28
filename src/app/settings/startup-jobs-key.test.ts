@@ -4,13 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { STARTUP_JOBS, STARTUP_JOBS_KEY } from '../../job-board/startup-jobs';
 import { SecretStore } from '../../secrets/secret-store';
 import { AppDb } from '../../storage/db';
-import { SettingsRepository } from '../../storage/settings';
 import { startupJobsKey, type StartupJobsNow } from './startup-jobs-key';
 
 /* A person's own key for Startup Jobs: tried, kept, taken away and put back. */
 
 let db: AppDb;
-let settings: SettingsRepository;
+/** The places whose jobs on the board they see. */
+let places: readonly string[];
 let secrets: SecretStore;
 /** What it was asked, with which key, and what it answers with: nothing where it can't be had. */
 let asked: { address: string; key: string | null }[];
@@ -18,7 +18,7 @@ let status: number | undefined;
 let ask: ReturnType<typeof vi.fn<() => Promise<unknown>>>;
 beforeEach(() => {
   db = new AppDb(crypto.randomUUID());
-  settings = new SettingsRepository(db);
+  places = [];
   secrets = new SecretStore();
   asked = [];
   status = 200;
@@ -36,7 +36,8 @@ const send: typeof fetch = (input, init) => {
   if (status === undefined) return Promise.reject(new TypeError('Failed to fetch'));
   return Promise.resolve(new Response('{}', { status }));
 };
-const service = () => startupJobsKey({ db, settings, secrets, ask, send });
+const service = () =>
+  startupJobsKey({ db, places: () => Promise.resolve(places), secrets, ask, send });
 
 const DAY = 24 * 60 * 60 * 1000;
 /** Startup Jobs' own row, as the background keeps how its reading stands. */
@@ -118,7 +119,7 @@ describe('a person’s own key for Startup Jobs', () => {
 
   it('says how it stands, with the jobs here from the countries chosen', async () => {
     const at = Date.now();
-    await settings.set('boardPlaces', ['SE', 'NO']);
+    places = ['SE', 'NO'];
     await standsAt({ key: 'none', isRead: true, jobs: 0, coming: true });
     await secrets.set(STARTUP_JOBS_KEY, 'sj_harbour');
     await inCountry('1', 'SE');
@@ -137,7 +138,7 @@ describe('a person’s own key for Startup Jobs', () => {
   });
 
   it('counts none in a country left out of everywhere', async () => {
-    await settings.set('boardPlaces', ['everywhere', 'but:DE']);
+    places = ['everywhere', 'but:DE'];
     await inCountry('1', 'SE');
     await inCountry('2', 'DE');
     await stands({ read: { 'all:everywhere': { wholeAt: Date.now() } } });
@@ -147,7 +148,7 @@ describe('a person’s own key for Startup Jobs', () => {
   it('says where it’s read for no place they chose', async () => {
     await standsAt({ key: 'none', isRead: false, jobs: 0, coming: false });
     // The jobs that name no country are the board's alone: Startup Jobs is asked by country.
-    await settings.set('boardPlaces', ['unsaid']);
+    places = ['unsaid'];
     await secrets.set(STARTUP_JOBS_KEY, 'sj_harbour');
     await standsAt({ key: 'kept', isRead: false, jobs: 0, coming: false });
   });
