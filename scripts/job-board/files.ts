@@ -11,9 +11,11 @@ import { rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { shownName } from '../../src/feed/add-employer';
 import { REGISTERS, type BoardJob, type EmployerJobs } from '../../src/job-board/job';
 import { isOpening } from '../../src/job-board/opening';
 import { NOWHERE_SAID, placesFor, placesOf } from '../../src/job-board/places';
+import { goesBy } from '../../src/job-board/none-open';
 import { SHELF_FILES } from '../../src/job-board/shelf-index';
 import { matchOf, placesFit } from '../../src/jobs/match';
 import { onCareers } from './careers';
@@ -88,8 +90,23 @@ function without(
   }));
 }
 
-/** What each employer has, by the name it's shown by. */
-function heldIn(folder: string, now: number): EmployerJobs[] {
+/**
+ * The names of the employers that have nothing open, of those whose own list says all that is, and
+ * none that has a job somewhere else. One known only by its board's name for it has that as words.
+ */
+function noneOpenAt(own: readonly EmployerJobs[], all: readonly EmployerJobs[]): string[] {
+  const jobsAt = new Set(
+    all.flatMap(({ employer, jobs }) => (jobs.length > 0 ? [goesBy(employer.company)] : [])),
+  );
+  const names = own.map(({ employer: { name, company } }) =>
+    company === name ? shownName(name) : company.trim(),
+  );
+  const none = new Map(names.map((name) => [goesBy(name), name]));
+  return [...none].flatMap(([by, name]) => (by === '' || jobsAt.has(by) ? [] : [name])).sort();
+}
+
+/** What each employer has, by the name it's shown by, and the names of those with nothing open. */
+function heldIn(folder: string, now: number): { employers: EmployerJobs[]; none: string[] } {
   const held = readHeld(folder);
   const known = readKnown(folder);
   // Going on without them would take every job off the board.
@@ -114,10 +131,12 @@ function heldIn(folder: string, now: number): EmployerJobs[] {
       ),
     }));
   const own = placed([
-    ...known.map((employer) => ({
-      employer: { ...employer, company: employer.company ?? employer.name },
-      jobs: held.get(keyOf(employer))?.jobs ?? [],
-    })),
+    // One whose board couldn't be read isn't here: nobody knows what it has.
+    ...known.flatMap((employer) => {
+      const its = held.get(keyOf(employer));
+      const company = employer.company ?? employer.name;
+      return its === undefined ? [] : [{ employer: { ...employer, company }, jobs: its.jobs }];
+    }),
     ...onSystems(folder, now),
   ]);
   // A job in two of these is the first's. An employer's own board is asked for all of its jobs each
@@ -125,7 +144,7 @@ function heldIn(folder: string, now: number): EmployerJobs[] {
   const careers = without(placed(onCareers(folder, now)), own);
   const shared = without(placed([...onHimalayas(folder, now), ...onNewGrad(folder, now)]), own);
   const all = [...own, ...careers, ...without(shared, careers, canBeOne)];
-  return all.map(({ employer, jobs: listed }) => {
+  const employers = all.map(({ employer, jobs: listed }) => {
     const jobs = listed.filter(({ title }) => isOpening(title));
     // Only where it has jobs, as most have none in either country.
     const entries = finders
@@ -135,6 +154,7 @@ function heldIn(folder: string, now: number): EmployerJobs[] {
     const licensed = entries.length > 0 && { licensed: Object.fromEntries(entries) };
     return { employer: { ...employer, ...licensed }, jobs };
   });
+  return { employers, none: noneOpenAt(own, employers) };
 }
 
 /**
@@ -142,7 +162,8 @@ function heldIn(folder: string, now: number): EmployerJobs[] {
  * having `fewer` is said to be right.
  */
 export function writeFiles(folder: string, now = Date.now(), { fewer = false } = {}): string {
-  const said = writeShelves(folder, heldIn(folder, now), now, { fewer });
+  const { employers, none } = heldIn(folder, now);
+  const said = writeShelves(folder, employers, now, { fewer, none });
   const to = join(folder, 'files');
   writeFileSync(join(to, '_headers'), HEADERS);
   writeFileSync(join(to, 'robots.txt'), ROBOTS);

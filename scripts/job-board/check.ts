@@ -3,12 +3,14 @@
 // Run: pnpm jobs:check <folder>
 // A shelf whose tables can't be read, or that has another number of jobs than the index says, is an
 // error: whoever chose a country on it would have no jobs from there until the next files. So is a
-// place's count of the jobs on them, or a pack of words that can't be read. And more files than can
-// be put up are one before they're sent, and not part of the way through.
+// place's count of the jobs on them, a pack of words that can't be read, or a company said to have
+// nothing open that has a job. And more files than can be put up are one before they're sent, and not
+// part of the way through.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
+import { goesBy, NoneOpen } from '../../src/job-board/none-open';
 import { placesOf } from '../../src/job-board/places';
 import {
   GoneFile,
@@ -54,6 +56,8 @@ export function checkShelves(folder: string, most = MOST_FILES): string {
   ).length;
   if (files > most) throw new Error(`There are ${String(files)} files, of at most ${String(most)}`);
   const index = indexIn(folder);
+  const none = NoneOpen.parse(index.none === undefined ? [] : open(folder, index.none));
+  const quiet = new Map(none.map((name) => [goesBy(name), name]));
   let packs = 0;
   let jobs = 0;
   const places = new Map<string, number>();
@@ -63,6 +67,8 @@ export function checkShelves(folder: string, most = MOST_FILES): string {
       const but = `where the index says ${String(shelf.jobs)}`;
       throw new Error(`${name} has ${String(read.length)} jobs, ${but}`);
     }
+    const one = read.find(({ employer }) => quiet.has(goesBy(employer.company)));
+    if (one) throw new Error(`${one.employer.company} has jobs, and is said to have none`);
     jobs += read.length;
     for (const place of read.flatMap(placesOf)) places.set(place, (places.get(place) ?? 0) + 1);
     for (const part of shelf.parts) {
@@ -85,7 +91,8 @@ export function checkShelves(folder: string, most = MOST_FILES): string {
   }
   const count = Object.keys(index.shelves).length;
   const there = `${String(jobs)} jobs on ${String(count)} shelves, and ${String(packs)} packs of words`;
-  return `${there}, each read, in ${String(files)} files`;
+  const names = none.length > 0 ? `, and ${String(none.length)} companies with none` : '';
+  return `${there}, each read, in ${String(files)} files${names}`;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

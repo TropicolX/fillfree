@@ -307,14 +307,20 @@ export async function readSystems(folder: string, ask: Ask, now = Date.now()): P
   ].join('\n');
 }
 
-/** What a folder's sites on job systems have at a time, each as an employer's own careers site. */
+/**
+ * What a folder's sites on job systems have at a time, each as an employer's own careers site: one
+ * whose list has nothing is there with no jobs, and one that says nothing now isn't there.
+ */
 export const onSystems = (folder: string, now: number): EmployerJobs[] =>
   [...readSites(folder)].flatMap(([site, last]) => {
-    const jobs = now - last.readAt > KEPT_FOR ? [] : jobsOf(last);
+    if (now - last.readAt > KEPT_FOR) return [];
+    const jobs = jobsOf(last);
     const company = last.company ?? calledBy(site);
     const [name] = site.split('/');
     const employer = BoardEmployer.safeParse({ board: 'careers', name, company }).data;
-    return employer === undefined || jobs.length === 0 ? [] : [{ employer, jobs }];
+    // One with postings that are still to be read, or that say nothing, may have some open.
+    const isUnsaid = last.more === true || Object.keys(last.jobs).length > 0;
+    return employer === undefined || (jobs.length === 0 && isUnsaid) ? [] : [{ employer, jobs }];
   });
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

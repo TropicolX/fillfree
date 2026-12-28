@@ -204,6 +204,24 @@ describe('reading sites on job systems', () => {
     expect(held(NOW + 3 * DAY + 1)).toEqual([]);
   });
 
+  it('has one whose list has nothing with no jobs, and not one whose postings don’t say', async () => {
+    const all = {
+      [HARBOUR]: { jobs: {} },
+      [NORTHWIND]: { jobs: { 65: 'Diver' } },
+      'gone.bamboohr.com': { kind: 'gone' as const },
+    };
+    // Its one posting can't be read yet, and then has no job in it that can be shown.
+    await readSystems(folder, system(all, ['/65/detail']).ask, NOW);
+    expect(held()).toEqual([[HARBOUR]]);
+    const { ask } = system(all);
+    const closing: Ask = (address, type) =>
+      address.endsWith('/65/detail') ? Promise.resolve({ kind: 'gone' }) : ask(address, type);
+    await readSystems(folder, closing, NOW + 1);
+    expect(held()).toEqual([[HARBOUR]]);
+    expect(onSystems(folder, NOW)[0]?.employer.company).toBe('Harbour Ferries');
+    expect(held(NOW + 3 * DAY + 1)).toEqual([]);
+  });
+
   it.each([OUT_OF_TIME, GIVEN_UP])(
     'leaves one that wasn’t asked as due as it was: %s',
     async (why) => {

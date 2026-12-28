@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BoardJob, Region } from '../../src/job-board/job';
 import { EVERYWHERE, placesOf } from '../../src/job-board/places';
@@ -246,6 +247,82 @@ describe('the board’s files', () => {
     expect(jobsOf('SE')).toEqual([['Northwind Freight', '2']]);
     expect(jobsOf('EU')).toEqual([['Northwind Freight', '3']]);
     expect(jobsOf('unsaid')).toEqual([['Northwind Freight', '4']]);
+  });
+
+  describe('name the companies with nothing open,', () => {
+    /** The names, as the last files have them. */
+    const none = () => {
+      const { none: name } = indexIn(folder);
+      return name && (JSON.parse(gunzipSync(readFileSync(at(`2/${name}`))).toString()) as unknown);
+    };
+    /** Knows of some employers on Lever, by the names their boards have, and what each is called. */
+    const know = (companies: Record<string, string | undefined>) => {
+      const known = Object.entries(companies).map(([name, company]) => ({
+        ...{ board: 'lever', name },
+        ...(company !== undefined && { company }),
+      }));
+      writeFileSync(join(folder, 'employers.json'), JSON.stringify([...EMPLOYERS, ...known]));
+    };
+    const holds = (held: Record<string, BoardJob[]>, now = NOW) => {
+      const its = Object.entries(held).map(([name, jobs]) => {
+        return [name === 'northwind' ? 'ashby:northwind' : `lever:${name}`, { readAt: NOW, jobs }];
+      });
+      writeHeld(folder, new Map(its as [string, { readAt: number; jobs: BoardJob[] }][]));
+      return writeFiles(folder, now, { fewer: true });
+    };
+
+    it('each once, as it’s written, or by its board’s name for it as words', () => {
+      know({ 'pilot-soner': undefined, kelpline: ' Kelpline B.V. ', kelp: 'Kelpline', x: '!' });
+      const said = holds({ harbour: [inSweden('1')], kelpline: [], kelp: [], x: [] });
+      expect(said).toBe('1 jobs on 1 shelves, 1 written whole, and 1 companies with none');
+      expect(none()).toEqual(['Kelpline']);
+      holds({ harbour: [inSweden('1')], 'pilot-soner': [], kelpline: [] });
+      expect(none()).toEqual(['Kelpline B.V.', 'Pilot Soner']);
+    });
+
+    it('with those whose only postings are for no job, but not where one may have been missed', () => {
+      // Its board couldn't be read. A careers site is read a page at a time.
+      know({ kelpline: 'Kelpline' });
+      const page = { company: 'Pellworm Tides', readAt: NOW, job: inSweden('8', 'Talent Pool') };
+      const site = { readAt: NOW, triedAt: NOW, others: {}, refused: {} };
+      const jobs = { 'jobs/8': page };
+      writeEntries(join(folder, 'careers'), [['careers.pellworm.example', { ...site, jobs }]]);
+      holds({ harbour: [inSweden('1')], northwind: [inSweden('2', 'General Application')] });
+      expect(none()).toEqual(['Northwind Freight']);
+    });
+
+    it('and none that has a job on another board, or on a list', () => {
+      know({ kelpline: 'Kelpline', brightwater: 'Brightwater', harbourside: 'Harbourside' });
+      const listed = { company: 'Bright Water Ltd', job: inSweden('9') };
+      writeFileSync(join(folder, 'new-grad.json'), JSON.stringify({ readAt: NOW, jobs: [listed] }));
+      writeEntries(join(folder, 'systems'), [
+        ['kelpline.bamboohr.com', { ...{ readAt: NOW, triedAt: NOW, jobs: {} } }],
+        [
+          'harbourside.bamboohr.com',
+          {
+            ...{ company: 'Harbourside AB', readAt: NOW, triedAt: NOW },
+            jobs: { 'careers/7': { said: '', readAt: NOW, job: inSweden('careers/7') } },
+          },
+        ],
+        ['fjordvik.bamboohr.com', { readAt: NOW, triedAt: NOW, jobs: {} }],
+      ]);
+      holds({ harbour: [inSweden('1')], brightwater: [], harbourside: [] });
+      expect(none()).toEqual(['Fjordvik', 'Kelpline']);
+    });
+
+    it('in a file of its own, which stays for whoever has the index before', () => {
+      holds({ harbour: [inSweden('1')], northwind: [] });
+      const first = indexIn(folder).none ?? '';
+      expect(first).toMatch(/^none-[\da-f]{12}\.json\.gz$/);
+      // The same as long as they're the same, and none where every one has jobs.
+      holds({ harbour: [inSweden('1')], northwind: [] }, NOW + 1);
+      expect(indexIn(folder).none).toBe(first);
+      holds({ harbour: [inSweden('1')], northwind: [inSweden('2')] });
+      expect(indexIn(folder)).not.toHaveProperty('none');
+      expect(readdirSync(at('2'))).toContain(first);
+      holds({ harbour: [inSweden('1')], northwind: [inSweden('2')] });
+      expect(readdirSync(at('2'))).not.toContain(first);
+    });
   });
 
   it('can be asked for by any page, and kept for good by the names that change with them', () => {
