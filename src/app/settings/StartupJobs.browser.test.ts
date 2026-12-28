@@ -7,10 +7,10 @@ import { expectReportIt } from '../../errors/report-it.fixture';
 import { Toasts } from '../../ui/components/Toast';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
-import { SoftwareJobs } from './SoftwareJobs';
+import { JobBoardSetting } from './JobBoardSetting';
 import type { StartupJobsKey, StartupJobsNow } from './startup-jobs-key';
 
-/* Their own key for Startup Jobs in Settings' "Software jobs": pasted, tried, kept and removed. */
+/* Their own key for Startup Jobs in Settings' "Job board": pasted, tried, kept and removed. */
 
 const COUNTS = { jobs: 1, places: { SE: 1 } };
 
@@ -79,7 +79,7 @@ function show({ places = ['SE'], opened = false }: { places?: string[]; opened?:
     createElement(
       ShownAt.Provider,
       { value: { step: 'settings' } },
-      createElement(SoftwareJobs, { board, startupJobs, opened }),
+      createElement(JobBoardSetting, { board, startupJobs, opened }),
       createElement(Toasts),
     ),
   );
@@ -98,7 +98,9 @@ describe('Settings’ key for Startup Jobs', () => {
     await expect.element(part()).not.toBeInTheDocument();
     stands(NONE);
     await expect.element(part()).toBeVisible();
-    await expect.element(part()).toMatchTextContent(/Its newest jobs come by themselves\./);
+    await expect
+      .element(part())
+      .toMatchTextContent(/Its newest software jobs come by themselves\./);
     await expect.element(field()).toHaveAttribute('type', 'password');
     await expect
       .element(page.getByRole('link', { name: 'Get a key' }))
@@ -128,7 +130,7 @@ describe('Settings’ key for Startup Jobs', () => {
     await expect
       .element(part().getByRole('status'))
       .toMatchTextContent(
-        /^Your key is saved\. 244 jobs in your countries, from the last two weeks\.$/,
+        /^Your key is saved\. 244 software jobs in your countries, from the last two weeks\.$/,
       );
     expect(tried).toEqual(['sj_harbour']);
     await expect.element(field()).not.toBeInTheDocument();
@@ -140,11 +142,11 @@ describe('Settings’ key for Startup Jobs', () => {
         .element(part().getByRole('status'))
         .toHaveTextContent(`Your key is saved. ${words}`);
     };
-    await said({ jobs: 0, coming: true }, 'Its jobs are on their way.');
-    await said({ jobs: 1, coming: true }, '1 job so far, with more coming.');
-    await said({ jobs: 1240, coming: true }, '1,240 jobs so far, with more coming.');
-    await said({ jobs: 1 }, '1 job in your countries, from the last two weeks.');
-    await said({ jobs: 0 }, 'It has none in your countries from the last two weeks.');
+    await said({ jobs: 0, coming: true }, 'Its software jobs are on their way.');
+    await said({ jobs: 1, coming: true }, '1 software job so far, with more coming.');
+    await said({ jobs: 1240, coming: true }, '1,240 software jobs so far, with more coming.');
+    await said({ jobs: 1 }, '1 software job in your countries, from the last two weeks.');
+    await said({ jobs: 0 }, 'It has no software jobs in your countries from the last two weeks.');
   });
 
   it('says what’s wrong with one beside it, and takes the next', async () => {
@@ -234,7 +236,7 @@ describe('Settings’ key for Startup Jobs', () => {
     await save().click();
     await expect
       .element(part().getByRole('status'))
-      .toMatchTextContent(/^Your key is saved\. Choose countries to see its jobs\.$/);
+      .toMatchTextContent(/^Your key is saved\. Choose countries to see its software jobs\.$/);
 
     // Opened for nothing now: a key they have can still be removed, and the keyboard keeps its place.
     root.unmount();

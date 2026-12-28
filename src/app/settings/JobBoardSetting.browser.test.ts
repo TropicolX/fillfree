@@ -7,9 +7,9 @@ import { expectReportIt } from '../../errors/report-it.fixture';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import type { BoardNow } from '../feed/job-board';
-import { SoftwareJobs } from './SoftwareJobs';
+import { JobBoardSetting } from './JobBoardSetting';
 
-/* Settings' "Software jobs": the countries whose jobs they see, to turn on, change and turn off. */
+/* Settings' "Job board": the countries whose jobs they see, to turn on, change and turn off. */
 
 const AT = { files: 1000, startupJobs: 0 };
 const COUNTS = { jobs: 1_400, places: { DE: 1140, SE: 260 } };
@@ -51,12 +51,12 @@ function show(at: BoardNow, ask: () => Promise<boolean> = () => Promise.resolve(
     createElement(
       ShownAt.Provider,
       { value: { step: 'settings' } },
-      createElement(SoftwareJobs, { board }),
+      createElement(JobBoardSetting, { board }),
     ),
   );
 }
 
-describe('Settings’ “Software jobs”', () => {
+describe('Settings’ “Job board”', () => {
   it('turns them on in the countries they choose, and off with none', async () => {
     let asked = 0;
     show({ places: [], counts: COUNTS, here: 1, at: AT }, () => {

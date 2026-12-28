@@ -17,7 +17,7 @@ import type { Profile } from '../../profiles/profile';
 import type { AppDb } from '../../storage/db';
 import type { SettingsRepository } from '../../storage/settings';
 import type { TableHere } from './asked-jobs';
-import { whoFor } from './board-for';
+import { theirCountries } from './board-for';
 import { newestFound } from './job-board';
 import type { ReadBoard } from './read-jobs';
 
@@ -96,7 +96,7 @@ export function shelfReader({
       settings.get('boardPlaces'),
       settings.get('boardSeenAt'),
       settings.get('startupJobsSeenAt'),
-      whoFor(profile, settings),
+      theirCountries(profile, settings),
     ]);
     last = here;
     const places = chosen ?? [];
@@ -116,7 +116,7 @@ export function shelfReader({
         here: here.shelves,
         lacksFits: beside.there.some((is, at) => is === 1 && measured?.known[at] === 0),
         offer: chosen === null ? them : undefined,
-        theirs: them?.theirs ?? [],
+        theirs: them ?? [],
         newest: newestFound(kept),
         at: here.at,
         seenAt: { files, startupJobs },

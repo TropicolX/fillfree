@@ -5,9 +5,9 @@ import type { PostingAsks } from '../jobs/fit/asks';
 import type { Support } from '../jobs/support';
 
 /*
- * A job on the job board (SPEC 4.3b): software jobs from employers' own boards and careers sites,
- * from Himalayas and from the New Grad list, collected by `scripts/job-board` and put in files the
- * extension downloads, and from Startup Jobs, which each browser reads for itself.
+ * A job on the job board (SPEC 4.3b): from employers' own boards and careers sites, from Himalayas
+ * and from the New Grad list, collected by `scripts/job-board` and put in files the extension
+ * downloads, or from Startup Jobs, which each browser reads for itself.
  */
 
 /** A part of the world a job can be done from, where its employer names no country. */
@@ -30,7 +30,7 @@ export type Licences = Partial<Record<(typeof REGISTERS)[number], string>>;
 /** What the board says of a job that other sources don’t: where it can be done, and moving there. */
 export interface BoardFacts extends Where, Support {}
 
-/** A software job. Its page is its board's, by the names it and its employer go by there. */
+/** A job there. Its page is its board's, by the names it and its employer go by there. */
 export interface BoardJob extends Facts, BoardFacts {
   /** The board's own name for it. */
   job: string;

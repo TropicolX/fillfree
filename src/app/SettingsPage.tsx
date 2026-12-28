@@ -23,7 +23,7 @@ import { SavedScope } from './settings/Saved';
 import settings from './settings/settings-page.module.css';
 import { SavedAnswersSetting } from './settings/SavedAnswersSetting';
 import { SettingsSection } from './settings/SettingsSection';
-import { SoftwareJobs } from './settings/SoftwareJobs';
+import { JobBoardSetting } from './settings/JobBoardSetting';
 import type { Standing } from './settings/standing';
 import { Sites } from './settings/Sites';
 import { Usage } from './settings/Usage';
@@ -129,7 +129,7 @@ export function SettingsPage({
     jobs: (
       <>
         {feed.jobBoard !== undefined && (
-          <SoftwareJobs
+          <JobBoardSetting
             board={feed.jobBoard}
             startupJobs={startupJobs}
             opened={focus === 'startup-jobs'}

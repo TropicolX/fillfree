@@ -36,7 +36,7 @@ export function useBoardCard(
     setAnswer(undefined);
     setSaid(`${jobsCount(count)} listed.`);
   }
-  const offer = answer === undefined && every?.offer?.software === true ? every.offer : undefined;
+  const offer = answer === undefined ? every?.offer : undefined;
   const { files, again } = useBoardFiles(
     board?.ask,
     offer !== undefined ? 'the counts' : chose && read ? (every?.coming ?? []).join(' ') : '',
@@ -47,7 +47,7 @@ export function useBoardCard(
   if (board === undefined || unreached || (offer === undefined && !chose)) {
     return { card: undefined, said };
   }
-  const theirs = answer?.theirs ?? offer?.theirs ?? [];
+  const theirs = answer?.theirs ?? offer ?? [];
   const choose = (places: readonly string[]) => {
     setAnswer({ places, theirs });
     void keepOnJobs(board, places).then((kept) => {

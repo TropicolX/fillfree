@@ -396,7 +396,7 @@ test('another part of Settings comes in from its tile’s side, and the one it o
       }
       return 'still';
     });
-  await expect(first).toHaveText('Software jobs');
+  await expect(first).toHaveText('Job board');
   expect(await cameIn()).toBe('still');
 
   await part(page, 'Look and help').click();

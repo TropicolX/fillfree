@@ -585,7 +585,7 @@ describe('the job board on the Jobs page', () => {
     await expect.element(ways()).toHaveTextContent('Remote from Germany');
     await expect
       .element(
-        page.getByText('Germany isn’t among the countries you chose. It has 1 software job.', {
+        page.getByText('Germany isn’t among the countries you chose. It has 1 job.', {
           exact: true,
         }),
       )
@@ -1736,17 +1736,12 @@ describe('the countries their jobs are in, on the Jobs page', () => {
     }
   });
 
-  it('asks someone whose work isn’t software nothing, and someone with no profile yet', async () => {
+  it('asks someone in any trade, and someone with no profile yet', async () => {
     await kept(2000, { SE: [job('1')] });
     inUse = Profile.parse({ ...PROFILE, headline: 'Ward nurse' });
     show();
-    await expect
-      .element(page.getByText('Your first jobs land here after the next read.'))
-      .toBeVisible();
-    await expect.element(page.getByText(/^No software jobs/)).not.toBeInTheDocument();
-    await expect.element(card()).not.toBeInTheDocument();
-    expect(asks).toBe(0);
-    // They've not looked at it either: the first they choose won't all be new.
+    await expect.element(card()).toBeVisible();
+    // They've not looked at the board by being asked: the first they choose won't all be new.
     expect(await settings.get('boardSeenAt')).toBe(0);
     root?.unmount();
     document.body.innerHTML = '';
@@ -1763,7 +1758,7 @@ describe('the countries their jobs are in, on the Jobs page', () => {
     await expect.element(card()).not.toBeInTheDocument();
     await expect
       .element(
-        page.getByText('You can turn software jobs on in Settings, under Jobs and reminders.'),
+        page.getByText('You can turn the job board on in Settings, under Jobs and reminders.'),
       )
       .toBeVisible();
     await expect.poll(() => settings.get('boardPlaces')).toEqual([]);
@@ -1980,14 +1975,12 @@ describe('the countries their jobs are in, on the Jobs page', () => {
       await expect
         .element(page.getByText('Germany isn’t among the countries you chose.'))
         .toBeVisible();
-      await expect.element(page.getByText('It has 2 software jobs.')).toBeVisible();
+      await expect.element(page.getByText('It has 2 jobs.')).toBeVisible();
       await expect.element(page.getByRole('button', { name: 'Clear search' })).toBeVisible();
       await expect.element(page.getByText('No jobs match this search.')).not.toBeInTheDocument();
       // Read out once they've stopped typing, as what the search found.
       await expect
-        .element(
-          page.getByText('Germany isn’t among the countries you chose. It has 2 software jobs.'),
-        )
+        .element(page.getByText('Germany isn’t among the countries you chose. It has 2 jobs.'))
         .toHaveAttribute('role', 'status');
       await add().click();
 
@@ -2032,17 +2025,14 @@ describe('the countries their jobs are in, on the Jobs page', () => {
       await where().fill('Germany');
 
       await expect.poll(titles).toEqual(['Fleet Planner']);
-      const line = page.getByText(
-        'Germany isn’t among the countries you chose. It has 2 software jobs.',
-        {
-          exact: true,
-        },
-      );
+      const line = page.getByText('Germany isn’t among the countries you chose. It has 2 jobs.', {
+        exact: true,
+      });
       await expect.element(line).toBeVisible();
       await expect
         .element(
           page.getByText(
-            '1 of 2 jobs. Germany isn’t among the countries you chose. It has 2 software jobs.',
+            '1 of 2 jobs. Germany isn’t among the countries you chose. It has 2 jobs.',
           ),
         )
         .toBeInTheDocument();
@@ -2097,12 +2087,12 @@ describe('the countries their jobs are in, on the Jobs page', () => {
     await kept(2000, { SE: [job('1')] });
     await settings.set('boardPlaces', ['IS']);
     show();
-    await expect.element(page.getByText('No software jobs in Iceland right now.')).toBeVisible();
+    await expect.element(page.getByText('No jobs in Iceland right now.')).toBeVisible();
     await page.getByRole('button', { name: 'Change countries' }).click();
     await page.getByRole('option', { name: /^Sweden/ }).click();
     await page.getByRole('button', { name: 'Done' }).click();
     await expect.poll(titles).toEqual(['Software Engineer 1']);
-    await expect.element(page.getByText(/^No software jobs/)).not.toBeInTheDocument();
+    await expect.element(page.getByText(/^No jobs/)).not.toBeInTheDocument();
   });
 
   it('says they’re on their way where there’s no job to list yet', async () => {

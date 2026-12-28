@@ -13,15 +13,14 @@ import { StartupJobs } from './StartupJobs';
 import type { StartupJobsKey } from './startup-jobs-key';
 
 /*
- * Settings' "Software jobs" (DESIGN 7, "The job board on the Jobs page"): the countries whose jobs
- * they see, to change, and where someone the Jobs page doesn't ask, or who said "Not now", turns
- * them on.
+ * Settings' "Job board" (DESIGN 7, "The job board on the Jobs page"): the countries whose jobs
+ * they see, to change, and where someone who said "Not now" on the Jobs page turns them on.
  */
 
 /** Words with their first letter a capital, as they stand alone. */
 const asSentence = (words: string) => `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
 
-export function SoftwareJobs({
+export function JobBoardSetting({
   board,
   startupJobs,
   opened = false,
@@ -41,8 +40,8 @@ export function SoftwareJobs({
   const chosen = now?.places ?? [];
   return (
     <SettingsSection
-      id="settings-software"
-      title="Software jobs"
+      id="settings-job-board"
+      title="Job board"
       lead="Open jobs from thousands of employers, in the countries you’d work in. They’re matched to your profile in this browser, so your profile isn’t sent."
     >
       {now !== undefined && (

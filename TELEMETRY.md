@@ -123,8 +123,8 @@ E601 E602 E603 E604 E605 E606 E607 E608 E609 E610 E611 E612
 ## Where they go
 
 Reports go to `https://totals.fillfree.app/report`, a small Cloudflare Worker whose code is in
-`worker/` in this repo. It's the only server of fillfree's that anything is sent to: the software
-jobs at `https://jobs.fillfree.app` are files that are only downloaded.
+`worker/` in this repo. It's the only server of fillfree's that anything is sent to: the job
+board's files at `https://jobs.fillfree.app` are only downloaded.
 
 - It adds each report's counts to that day's totals, by the Worker's own day in UTC, and adds one
   each under `reports`, `version: <version>` (`version: other` for one that isn't released),

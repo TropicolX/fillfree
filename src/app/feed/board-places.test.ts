@@ -223,15 +223,15 @@ describe('a country a search names that isn’t one of theirs', () => {
     expect(add('berlin germany', ['SE'])).toEqual({
       ids: ['DE'],
       title: 'Germany isn’t among the countries you chose.',
-      has: 'It has 60 software jobs.',
+      has: 'It has 60 jobs.',
       add: 'Add Germany',
     });
     expect(add('uk', ['SE'], countsOf({ GB: 2_619 }))).toMatchObject({
       title: 'The United Kingdom isn’t among the countries you chose.',
-      has: 'It has 2,619 software jobs.',
+      has: 'It has 2,619 jobs.',
       add: 'Add the United Kingdom',
     });
-    expect(add('Sweden', ['DE'], countsOf({ SE: 1 }))?.has).toBe('It has 1 software job.');
+    expect(add('Sweden', ['DE'], countsOf({ SE: 1 }))?.has).toBe('It has 1 job.');
     // By a part of it, which has no jobs of its own to count.
     expect(add('Scotland', ['SE'])?.add).toBe('Add the United Kingdom');
   });
@@ -240,7 +240,7 @@ describe('a country a search names that isn’t one of theirs', () => {
     expect(add('Sweden, Germany, France or Germany', ['SE'])).toEqual({
       ids: ['DE', 'FR'],
       title: 'Germany and France aren’t among the countries you chose.',
-      has: 'Each has software jobs.',
+      has: 'Each has jobs.',
       add: 'Add them',
     });
     expect(add('Sweden or Germany', ['SE'])?.ids).toEqual(['DE']);
@@ -258,7 +258,7 @@ describe('a country a search names that isn’t one of theirs', () => {
     expect(add('Europe', ['PL'])).toEqual({
       ids: ['GB', 'DE', 'FR', 'SE'],
       title: 'The United Kingdom, Germany and 2 more aren’t among the countries you chose.',
-      has: 'Each has software jobs.',
+      has: 'Each has jobs.',
       add: 'Add them',
     });
     // As they were typed, where each is named.

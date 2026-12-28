@@ -37,8 +37,8 @@ LinkedIn, fillfree fills Easy Apply only when you ask it to.
 Settings, "Sites fillfree may use". Those requests ask only for listings. To find a job's own
 page, fillfree asks a board for the company by name.
 
-**Software jobs.** On the Jobs page, or in Settings, "Software jobs", you can choose countries, or
-everywhere, to see the open software jobs in. Once you have, fillfree downloads every country's jobs
+**The job board.** On the Jobs page, or in Settings, "Job board", you can choose countries, or
+everywhere, to see the open jobs in. Once you have, fillfree downloads every country's jobs
 from jobs.fillfree.app, those in yours first, and works out which fit you in your browser. They're
 files, the same for everyone.
 
@@ -55,7 +55,7 @@ part of Settings.
 
 **Startup Jobs.** For the countries you chose, fillfree also reads jobs from startup.jobs, straight
 from your browser. Without a key it reads the site's public feed, which is the same for everyone. In
-Settings, "Software jobs", you can add a key of your own, from an account there, and fillfree tries
+Settings, "Job board", you can add a key of your own, from an account there, and fillfree tries
 it with one request before saving it. From then on its requests carry your key, so Startup Jobs can
 tell they're yours: they say which countries you chose, and which job a posting is asked for. They
 say nothing of your profile, and your key goes to Startup Jobs alone.
@@ -109,7 +109,7 @@ or another kind of AI.
 - **Settings, "Anonymous totals"**: turn them off, which deletes what's counted and not sent yet,
   and see each report this browser sent in the last 30 days. In Firefox, its add-ons manager turns
   them off too.
-- **Settings, "Software jobs"**: "Remove key" deletes your key for Startup Jobs, and "Change
+- **Settings, "Job board"**: "Remove key" deletes your key for Startup Jobs, and "Change
   countries" changes what's read, or stops it.
 - **Settings, "Your data"**: download a backup (without your keys), restore one, or "Delete all my
   data", which deletes everything fillfree keeps, keys and sign-ins included.
