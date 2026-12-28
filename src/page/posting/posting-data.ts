@@ -135,7 +135,9 @@ const IN_CAPITALS =
  * Words in the middle of a name that never are: "City of London". Some end a country's: "Korea,
  * Republic of", "Iran (Islamic Republic of)".
  */
-const JOINING = /(?<= )(?:(?:Am|An|And|De|Der|Of|Sur|The|Upon)(?= )|(?:Of|The)(?=\)|$))/g;
+const JOINING = /(?<= )(?:(?:Am|An|And|De|Der|Of|Sur|The|Upon)(?= )|(?:Of|The)(?=\)|$)|D(?=['’]))/g;
+/** A word's start after what's joined to it: "L'Aquila", but "King's Lynn" and "Xi'an". */
+const JOINED = /(?<=(?<![\p{L}\p{M}])(?:\p{L}|Dell|Sant)['’])\p{L}/gu;
 /**
  * A name all in capitals, as it's otherwise written: "NEW YORK" is "New York". Two letters at the
  * end are a state's code ("AUSTIN TX").
@@ -146,9 +148,17 @@ const uncapped = (name: string): string =>
     : name
         .toLowerCase()
         .replace(/(?<![\p{L}\p{M}\p{N}'’])\p{L}/gu, (letter) => letter.toUpperCase())
+        .replace(JOINED, (letter) => letter.toUpperCase())
         .replace(JOINING, (word) => word.toLowerCase())
         .replace(/ (?!of$)\p{L}{2}$/u, (code) => code.toUpperCase())
         .normalize('NFC');
+
+/** A place in words, part by part: "PELLWORTH, KENT, UK" is "Pellworth, Kent, UK". */
+const inWords = (place: string): string =>
+  place
+    .split(/\s*,\s*/)
+    .map(uncapped)
+    .join(', ');
 
 /** The countries of the United Kingdom, which say more than its own name does. */
 const IN_THE_UK = /^(?:england|scotland|wales|northern ireland)$/i;
@@ -159,9 +169,9 @@ const plain = (name: string): string =>
 
 /** A place as a `Place` gives it: its town, region and country, each once, else its name. */
 function placeOf(value: unknown): string {
-  if (!isNode(value)) return wordsOf(value);
+  if (!isNode(value)) return inWords(wordsOf(value));
   const address = value['address'];
-  if (!isNode(address)) return [wordsOf(address), nameOf(value)].find(isSaid) ?? '';
+  if (!isNode(address)) return inWords([wordsOf(address), nameOf(value)].find(isSaid) ?? '');
   const country = uncapped(countryOf(address['addressCountry']));
   const parts = [...partsOf(address['addressLocality']), ...partsOf(address['addressRegion'])]
     .map(uncapped)
@@ -170,7 +180,7 @@ function placeOf(value: unknown): string {
   const all = [...parts, ...(country === '' ? [] : [country])];
   const keys = all.map(plain);
   const each = all.filter((_, at) => keys.indexOf(keys[at] ?? '') === at);
-  return each.length > 0 ? each.join(', ') : nameOf(value);
+  return each.length > 0 ? each.join(', ') : inWords(nameOf(value));
 }
 
 /** The places a posting names, each once. */
@@ -198,10 +208,10 @@ function fromIn(posting: Node): PostingData['from'] {
     .map((place) =>
       isNode(place) && place['@type'] !== undefined && !isA(place, 'Country')
         ? {
-            words: nameOf(place),
+            words: inWords(nameOf(place)),
             country: isA(place, 'State') ? countryOfItsState(nameOf(place)) : '',
           }
-        : { words: countryOf(place), country: countryIn(place) },
+        : { words: inWords(countryOf(place)), country: countryIn(place) },
     )
     .filter(({ words }) => isSaid(words));
 }

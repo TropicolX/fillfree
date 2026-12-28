@@ -131,13 +131,16 @@ describe('a posting in a page’s data', () => {
     ['Kelpwick', 'UN SPECIFIED', 'EGYPT', 'Kelpwick, Egypt'],
     [',,', '-', 'CA', 'Canada'],
     ['Kelpwick,', '10117', '', 'Kelpwick'],
-    ['N/A', '', '', 'Head office'],
-    ['N/A', 'null', 'N/A', 'Head office'],
+    ['N/A', '', '', 'Head Office'],
+    ['N/A', 'null', 'N/A', 'Head Office'],
     ['Kelpwick', '', 'UN SPECIFIED', 'Kelpwick'],
     ['Kelpwick', '', ['-', 'NL'], 'Kelpwick, Netherlands'],
     // Written in capitals.
     ['CITY OF PELLWORTH', 'KENT', 'UK', 'City of Pellworth, Kent, United Kingdom'],
-    ['SAINT-KELPWICK 2E', 'L’ÎLE', 'FRANCE', 'Saint-Kelpwick 2e, L’île, France'],
+    ['SAINT-KELPWICK 2E', 'L’ÎLE', 'FRANCE', 'Saint-Kelpwick 2e, L’Île, France'],
+    ["O'KELP", "KELP D'OR", "CÔTE D'IVOIRE", "O'Kelp, Kelp d'Or, Côte d'Ivoire"],
+    ["KELP'S LYNN", "'S-KELPWICK", '', "Kelp's Lynn, 's-Kelpwick"],
+    ["KE'LP", "SANT'KELP", '', "Ke'lp, Sant'Kelp"],
     ['İNKUM', '', 'Turkey', 'İnkum, Turkey'],
     ['NEW KELPWICK TX', 'NSW', '', 'New Kelpwick TX, NSW'],
     ['KELPWICK', 'DE-BY', 'DEU', 'Kelpwick, DE-BY, Germany'],
@@ -150,7 +153,7 @@ describe('a posting in a page’s data', () => {
     ['McKelpwick, near Leith', '', '', 'McKelpwick, near Leith'],
   ])('writes a place in %j, %j, %j as “%s”', (locality, region, country, said) => {
     const jobLocation = {
-      name: 'Head office',
+      name: 'HEAD OFFICE',
       address: { addressLocality: locality, addressRegion: region, addressCountry: country },
     };
     expect(postingIn([script({ ...POSTING, jobLocation })])?.place).toBe(said);
@@ -160,6 +163,8 @@ describe('a posting in a page’s data', () => {
     ['N/A', 'Head office', 'Head office'],
     ['Kelpwick', 'Head office', 'Kelpwick'],
     ['-', 'null', ''],
+    ['HARBOUR HOUSE, NSW ,UK', '', 'Harbour House, NSW, UK'],
+    ['', 'HEAD OFFICE,PELLWORTH', 'Head Office, Pellworth'],
   ])('names a place with %j for an address and %j for a name “%s”', (address, name, said) => {
     const places = said === '' ? [] : [{ words: said, country: '' }];
     const posting = postingIn([script({ ...POSTING, jobLocation: { name, address } })]);
@@ -167,7 +172,7 @@ describe('a posting in a page’s data', () => {
   });
 
   it('passes over a place that says nothing beside one that does', () => {
-    const jobLocation = ['N/A', { name: 'null', address: { addressLocality: '-' } }, 'Kelpwick'];
+    const jobLocation = ['N/A', { name: 'null', address: { addressLocality: '-' } }, 'KELPWICK'];
     expect(postingIn([script({ ...POSTING, jobLocation })])).toMatchObject({
       place: 'Kelpwick',
       places: [{ words: 'Kelpwick', country: '' }],
@@ -175,13 +180,15 @@ describe('a posting in a page’s data', () => {
   });
 
   it('takes a remote job’s countries as any other’s, and none for what says nothing', () => {
-    const from = ['DEU', 'N/A', { '@type': 'State', name: 'Unspecified' }, 'NO'];
+    const state = (name: string) => ({ '@type': 'State', name });
+    const from = ['DEU', 'N/A', state('Unspecified'), state('NEW YORK'), 'NORWAY'];
     const remote = { jobLocationType: 'TELECOMMUTE', applicantLocationRequirements: from };
     expect(postingIn([script({ ...POSTING, jobLocation: [], ...remote })])).toMatchObject({
-      place: 'Remote (Germany, Norway)',
+      place: 'Remote (Germany, New York, Norway)',
       from: [
         { words: 'Germany', country: 'DE' },
-        { words: 'Norway', country: 'NO' },
+        { words: 'New York', country: 'US' },
+        { words: 'Norway', country: 'NORWAY' },
       ],
     });
   });
