@@ -825,13 +825,18 @@ describe('the pay a sentence asks for', () => {
       ...['3 days in', 'of 3 days in', '2-3 days in', '40h a week', '40-hour week', '40hrs'],
       ...['37.5h a week', '10% travel', 'a day in', 'an hour away', 'a day at the office'],
       ...['a day on site', 'a day off', 'an hour from Leeds', 'two days', 'half an hour'],
+      ...['of one day in', 'of three days in', '45min commute', '30mins away', '5 miles away'],
+      ...['30-minute commute', '30km away', '10mi away', '10mile commute', '10miles away'],
       ...['commute an hour', 'travel 10%', 'hours 40', 'days in: 2'],
     ]) {
-      expect(read(`£60k, max ${own}`)?.[0], own).toBe(60_000);
+      for (const most of ['max', 'maximum', 'at most', 'at the most']) {
+        expect(read(`£60k, ${most} ${own}`)?.[0], `${most} ${own}`).toBe(60_000);
+      }
     }
     for (const time of ['a year', 'a month', 'a week', 'a day', 'an hour', 'per year', '']) {
       expect(read(`£60k max ${time}`), time).toBeUndefined();
       expect(read(`£60k (maximum ${time})`), time).toBeUndefined();
+      expect(read(`£60k at most ${time}`), time).toBeUndefined();
     }
     for (const most of ['as much as', 'as high as']) {
       expect(read(`${most} £60k`), most).toBeUndefined();
@@ -854,7 +859,12 @@ describe('the pay a sentence asks for', () => {
       ...['with travel allowance', 'and annual bonus', 'or learning budget', 'no bonus'],
       ...['not bonus', 'remote bonus', 'hybrid allowance', 'job budget', 'roles budget'],
       ...['good pension', 'good bonus', 'great bonus', 'generous allowance', 'an allowance'],
-      ...['a bonus', 'incl allowance', 'includes bonus', 'including allowance'],
+      ...['a bonus', 'incl allowance', 'includes bonus', 'including allowance', 'inc bonus'],
+      ...['inclusive of bonus', 'inclusive bonus', 'ex bonus', 'exc bonus', 'excl bonus'],
+      ...['excluding bonus', 'exclusive bonus', 'without bonus', 'before bonus'],
+      ...['offer bonus', 'offers bonus', 'offering bonus', 'that bonus', 'has bonus'],
+      ...['have bonus', 'having bonus', 'pension jobs', 'pension job', 'equity roles'],
+      ...['equity role', 'revenue positions', 'revenue position'],
       ...['pension administrator', 'senior budget manager', 'grant writer', 'salary package'],
     ]) {
       expect(read(`£60k ${beside}`)?.[0], beside).toBe(60_000);
@@ -876,6 +886,10 @@ describe('the pay a sentence asks for', () => {
         expect(read(rate), rate).toEqual([130_000, 'GBP', rate]);
       }
     }
+    // A title's own words aren't taken with it.
+    for (const title of ['VAT manager', 'net developer']) {
+      expect(read(`£60k ${title}`), title).toEqual([60_000, 'GBP', '£60k']);
+    }
     expect(read('£500+VAT/day')?.[0]).toBe(130_000);
   });
 
@@ -885,6 +899,12 @@ describe('the pay a sentence asks for', () => {
       ...['nothing paying', 'nothing that pays', 'nothing which pays', 'not anything', 'never'],
       ...['not something', 'jobs with nothing', 'not with a salary', 'not an offer', 'cannot go'],
       ...['don’t show me jobs', 'doesn’t pay', 'I won’t take', "I won't take", 'can’t accept'],
+      ...[
+        'dont want to earn',
+        'wont get',
+        'don’t show me any jobs that pay',
+        'not willing to be paid',
+      ],
       ...['wouldn’t accept', 'isn’t for me', 'aren’t interested in', 'don’t want', 'not in'],
       ...['won’t consider', 'not looking for', 'won’t be', 'not interested in work that pays'],
     ]) {
@@ -900,7 +920,7 @@ describe('the pay a sentence asks for', () => {
   });
 
   it('is read after a “circa”, and with a rand’s sign', () => {
-    for (const about of ['c', 'c.', 'c ', 'ca. ', 'ca ', 'circa ', 'approx ', 'approx. ']) {
+    for (const about of ['c', 'c.', 'c. ', 'ca. ', 'ca ', 'circa ', 'approx ', 'approx. ']) {
       expect(read(`${about}£60k`), about).toEqual([60_000, 'GBP', `${about}£60k`]);
       expect(read(`${about}€60k`), about).toEqual([60_000, 'EUR', `${about}€60k`]);
     }
@@ -919,6 +939,8 @@ describe('the pay a sentence asks for', () => {
     ] as const) {
       expect(read(said)?.slice(0, 2), said).toEqual([atLeast, mark]);
     }
+    // And so is "C".
+    expect(read('engineer in C £60k')).toEqual([60_000, 'GBP', '£60k']);
   });
 });
 
