@@ -1923,6 +1923,8 @@ describe('the countries their jobs are in, on the Jobs page', () => {
       show({ choose: () => Promise.reject(new Error('Full.')) });
       await expect.poll(titles).toEqual(['Software Engineer 1']);
       await where().fill('Germany');
+      // It's offered over the list until the search is answered, and in the list's place then.
+      await expect.element(page.getByText('0 of 1 job', { exact: true })).toBeVisible();
       await add().click();
 
       await expect.element(page.getByText(/Code E10[0-9]/)).toBeVisible();
