@@ -16,7 +16,7 @@ import { KEPT_FOR } from './collect';
 import { readEntries, writeEntries } from './kept-files';
 import { rulesIn, type Rules } from './robots';
 import { bare, isOneEmployers, readSites } from './sites';
-import { systemOf } from './systems';
+import { SYSTEMS } from './systems';
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -63,8 +63,9 @@ const LEFT_OUT = [
 ];
 /** Whether a site is one of those, or on a job system whose sites are read by its own lists. */
 const isLeftOut = (host: string) =>
-  systemOf(host) !== undefined ||
-  LEFT_OUT.some((domain) => host === domain || host.endsWith(`.${domain}`));
+  [...LEFT_OUT, ...SYSTEMS.map(({ domain }) => domain)].some(
+    (domain) => host === domain || host.endsWith(`.${domain}`),
+  );
 
 /** What's kept of a site, with whose jobs it has, where that's been looked at. */
 interface Known extends Site {

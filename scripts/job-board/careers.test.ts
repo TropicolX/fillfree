@@ -106,7 +106,8 @@ describe('the careers sites of a folder', () => {
 
   it('are none on a job system whose sites are read by its own lists', async () => {
     const web = { ...WEB, ...hiring('northwind.applytojob.com') };
-    const { hosts } = await read(web, [BUSY, 'northwind.applytojob.com']);
+    // Gem has all of its employers' on one host.
+    const { hosts } = await read(web, [BUSY, 'northwind.applytojob.com', 'jobs.gem.com']);
     expect(hosts).toEqual([BUSY]);
     // Nor are the jobs it had here kept.
     writeEntries(join(folder, 'careers'), [['northwind.applytojob.com', readKept().get(BUSY)]]);
