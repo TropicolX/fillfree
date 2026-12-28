@@ -43,6 +43,8 @@ const tokensOf = (sentence: string): string[] =>
   (
     sentence
       .replace(/(?<=\p{L}{3}|\p{Lu}{2}|[\d%])[.!?]+(?=\s)/gu, ' ;')
+      // "US/UK citizen" is one of each.
+      .replace(/\/(?=\s*(?:[^\s/]+\s*\/\s*){0,3}[^\s/]+\s+(?:citizen|passport))/gi, ' citizen, ')
       .match(/\n|[,;/|]|[^\s,;/|()[\]]+/g) ?? []
   )
     .map((token) => token.replace(ENDS, ''))
@@ -91,12 +93,14 @@ function isWithin(one: Place, other: Place, towns: Towns): boolean {
 
 /** A place, and how it follows the one before it. */
 type Joined = Place &
-  Pick<Around, 'isBeside' | 'isAfterOr'> & {
+  Around & {
     isFrom: boolean;
     /** Whether it's where they are, or are leaving: "I live in Norway", "from Norway to Leeds". */
     isHere: boolean;
     /** Whether that's so if another place is named: "I'm a cook in Leeds, looking for one in Kiel". */
     isMaybeHere: boolean;
+    /** Whether they're a citizen of it. */
+    isPapers: boolean;
     /** The words of a town before it that no listed job is in. */
     town: readonly string[];
   };
@@ -138,9 +142,11 @@ function asked(found: readonly Joined[], towns: Towns): Omit<Placed, 'words'> {
     return place.isFrom && !isOfSeveral && countryOf(place) !== undefined;
   });
   const from = home && countryOf(home);
-  const isFromOne = isRemote && !isRemoteAPlace && from !== undefined;
   // Where they are is where they look only if no other place is named.
   const isElsewhere = found.some(({ kind, isHere }) => kind !== 'remote' && !isHere);
+  // "UK citizen, remote" works from the UK, but a UK citizen looking in Norway may be there.
+  const isFromOne =
+    isRemote && !isRemoteAPlace && from !== undefined && !(isElsewhere && home?.isPapers);
   const where = whereOf(
     found.filter(
       (place) =>
@@ -161,7 +167,7 @@ function asked(found: readonly Joined[], towns: Towns): Omit<Placed, 'words'> {
 function hereAt(tokens: readonly string[], at: number) {
   const before = tokens.slice(0, at).filter((word) => word !== READ);
   const said = before.join(' ');
-  return { isHere: HERE.test(said), isMaybeHere: MAYBE_HERE.test(said) };
+  return { isHere: HERE.test(said), isMaybeHere: MAYBE_HERE.test(said), isPapers: false };
 }
 
 /** At "to", the places a "from" started are the ones they're leaving: "from Leeds, UK to Norway". */
@@ -172,6 +178,16 @@ function leave(found: readonly Joined[]): void {
   const places = left < 0 ? [] : found.slice(left);
   if (!places.slice(1).every(({ isBeside }) => isBeside)) return;
   for (const one of places) one.isHere = true;
+}
+
+/** The countries joined to one they're a citizen of are too: "US, UK and EU citizen". */
+function countPapers(found: readonly Joined[]): void {
+  const start = found.findLastIndex(({ isBeside }) => !isBeside);
+  const other = found.findLastIndex(({ kind }) => kind === 'town' || kind === 'remote');
+  const joined = found.slice(Math.max(start, other + 1));
+  // "Jobs in Kiel or Norway and UK citizen" is where they look, and then who they are.
+  if (joined.some(({ isAfterIn, isAfterOr }) => isAfterIn || isAfterOr)) return;
+  for (const one of joined) Object.assign(one, { isHere: true, isFrom: true, isPapers: true });
 }
 
 /**
@@ -190,7 +206,7 @@ export function placesIn(sentence: string, towns: Towns, isRemoteAWord = false):
    */
   let isOut = false;
   let isAfterOut = false;
-  const nowhere = { isHere: false, isMaybeHere: false };
+  const nowhere = { isHere: false, isMaybeHere: false, isPapers: false };
   let here = nowhere;
   /** Whether they say where they look, or "remote", before who they are: "Kiel jobs, I'm a cook". */
   let isNamedFirst = false;
@@ -198,12 +214,12 @@ export function placesIn(sentence: string, towns: Towns, isRemoteAWord = false):
     { name, kind, countries, town = [] }: Place & { town?: readonly string[] },
     isFrom = false,
   ) => {
-    const { isBeside, isAfterOr } = around;
+    const { isAfterIn, isBeside, isAfterOr } = around;
     if (!isBeside) {
       for (const one of found)
         if (one.isMaybeHere) Object.assign(one, { isHere: true, isFrom: true });
     }
-    const place = { name, kind, countries, isBeside, isAfterOr };
+    const place = { name, kind, countries, isAfterIn, isBeside, isAfterOr };
     const last = isBeside ? found.at(-1) : undefined;
     // "To the UK from Norway".
     const isLeft = isFrom && last !== undefined && last.kind !== 'remote';
@@ -213,6 +229,7 @@ export function placesIn(sentence: string, towns: Towns, isRemoteAWord = false):
     const isSecond = here.isMaybeHere && isNamedFirst;
     const isHere = here.isHere || isLeft || isStillHere || isSecond;
     const isMaybeHere = here.isMaybeHere || last?.isMaybeHere === true;
+    const { isPapers } = here;
     here = nowhere;
     found.push({
       ...place,
@@ -220,6 +237,7 @@ export function placesIn(sentence: string, towns: Towns, isRemoteAWord = false):
       isFrom: isFrom || isHere || (isIn && last.isFrom),
       isHere,
       isMaybeHere,
+      isPapers,
     });
     Object.assign(around, { isAfterIn: false, isBeside: true, isAfterOr: false });
   };
@@ -269,18 +287,19 @@ export function placesIn(sentence: string, towns: Towns, isRemoteAWord = false):
       long = place.long + (isFrom ? 1 : 0);
       const isPapers = PAPERS.test(tokens[at + long] ?? '');
       if (isPapers) {
-        here = { isHere: true, isMaybeHere: false };
-        // "US and UK citizen".
-        const joined = around.isAfterOr ? found.at(-1) : undefined;
-        if (joined && joined.kind !== 'remote') {
-          Object.assign(joined, { isHere: true, isFrom: true });
-        }
+        here = { isHere: true, isMaybeHere: false, isPapers };
+        if (around.isAfterOr) countPapers(found);
+        around.isAfterOr = false;
       }
       if (isOut) {
         say(...tokens.slice(at, at + long).filter((word) => word !== BREAK));
         isAfterOut = true;
       } else add(place, isFrom);
-      if (isPapers) long += /^holders?$/i.test(tokens[at + long + 1] ?? '') ? 2 : 1;
+      if (isPapers) {
+        long += /^holders?$/i.test(tokens[at + long + 1] ?? '') ? 2 : 1;
+        // "UK citizen and remote" isn't the UK or remote.
+        around.isBeside = false;
+      }
     } else if (token === READ || (token === STOP && !JOINS.test(next))) {
       // What's ruled out is what was read, "without sponsorship in the UK", and so is what's in it.
       isOut = false;

@@ -489,8 +489,43 @@ describe('the places in a sentence', () => {
     expect(where('US or EU passport holder looking in Kiel')[0]).toBe('Kiel');
     expect(where('jobs in Kiel, UK citizen')[0]).toBe('Kiel');
     expect(where('Kiel, UK citizen')[0]).toBe('Kiel');
+    for (const papers of ['US, UK and EU citizen', 'US/UK passport', 'US / UK / EU Citizens']) {
+      expect(where(`${papers}, jobs in Kiel`), papers).toEqual(['Kiel', 'jobs']);
+      expect(where(`jobs in Norway or Kiel. ${papers}`)[0], papers).toBe('Norway or Kiel');
+    }
+    expect(where('no US/UK citizens. Kiel')[0]).toBe('Kiel');
+  });
+
+  it('keeps where they look, joined to what they’re a citizen of', () => {
+    for (const place of ['Kiel', 'Kiel or Leeds', 'Germany or Norway', 'Norway']) {
+      expect(where(`jobs in ${place} and UK citizen`)[0], place).toBe(place);
+      expect(where(`UK citizen and jobs in ${place}`)[0], place).toBe(place);
+    }
+    expect(where('jobs in Kiel, US and UK citizen')[0]).toBe('Kiel');
     expect(where('Kiel or remote and UK citizen')[0]).toBe('Kiel or remote');
-    expect(read('I’m a UK and EU citizen, remote')).toMatchObject({ isRemote: true, from: 'GB' });
+    expect(where('Kiel or remote, US and UK citizen')[0]).toBe('Kiel or remote');
+    expect(where('pursers, Germany or Norway and UK citizen')[0]).toBe('Germany or Norway');
+    expect(where('pursers, Norway. US and UK citizen')[0]).toBe('Norway');
+    expect(where('pursers, Norway, UK citizen')[0]).toBe('Norway');
+  });
+
+  it('takes remote work to be done from the country they’re a citizen of', () => {
+    for (const sentence of [
+      'I’m a UK and EU citizen, remote',
+      ...['remote, UK citizen', 'remote and UK citizen', 'UK citizen and remote'],
+      'UK/US citizen and fully remote',
+    ]) {
+      const { where: place, isRemote, from } = read(sentence);
+      expect([place, isRemote, from], sentence).toEqual([undefined, true, 'GB']);
+    }
+    // But not where they look in another one.
+    for (const sentence of [
+      ...['UK citizen, remote jobs in Norway', 'remote in Norway, UK citizen'],
+      'US and UK citizen, remote in Norway',
+    ]) {
+      const { where: place, isRemote, from } = read(sentence);
+      expect([place, isRemote, from], sentence).toEqual(['Norway', true, undefined]);
+    }
     expect(where('pursers for UK citizens')).toEqual(['UK', 'pursers for']);
     expect(where('UK holder')).toEqual(['UK', 'holder']);
     expect(where('no UK citizens. Kiel')).toEqual(['Kiel', 'no UK']);
