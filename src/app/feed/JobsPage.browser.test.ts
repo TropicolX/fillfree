@@ -2662,6 +2662,30 @@ describe('a job’s detail', () => {
       .toHaveAttribute('href', '#/jobs');
   });
 
+  it('never says that the one opened isn’t here as the first jobs of all come in', async () => {
+    await page.viewport(1_600, 900);
+    history.replaceState(null, '', '#/jobs/j2');
+    let kept: Job[] = [];
+    const { arrive } = show(() => Promise.resolve(kept));
+    await expect.element(page.getByRole('heading', { level: 1 })).toHaveTextContent('Jobs');
+    const beside = new Set<string>();
+    const watching = new MutationObserver(() => {
+      if (rows().elements().length === 0) return;
+      const gone = page.getByRole('heading', { name: 'That job isn’t here' }).elements().length;
+      beside.add(gone > 0 ? 'gone' : 'here');
+    });
+    watching.observe(document.body, { childList: true, characterData: true, subtree: true });
+    try {
+      kept = [job(2, 200), job(1, 100)];
+      arrive(2);
+      await expect.element(page.getByRole('article', { name: 'Fleet Planner 2' })).toBeVisible();
+      expect(beside).toEqual(new Set(['here']));
+    } finally {
+      watching.disconnect();
+      await page.viewport(414, 896);
+    }
+  });
+
   it.each([414, 1_600])(
     'keeps what’s open until one on another page is found, at %i pixels wide',
     async (width) => {

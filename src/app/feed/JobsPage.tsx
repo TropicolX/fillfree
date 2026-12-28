@@ -218,6 +218,12 @@ const NO_PAGES = pageOf(1, 0, A_PAGE);
 
 const askAll = (jobs: AskedJobs) => jobs.all();
 
+/** The job the address opens now, among these. */
+async function openedIn(jobs: AskedJobs): Promise<ShownJobs['opened']> {
+  const at = openOf(location.hash);
+  return { at, row: at === undefined ? undefined : await jobs.jobAt(at) };
+}
+
 /**
  * How many jobs have a score and fit well, once every one is worked out; after that, the last count
  * until the next is in, so more jobs coming in don't blank the line.
@@ -367,7 +373,13 @@ export function JobsPage({
     }),
     [address],
   );
-  const lastOpened = useAnswer(asks, askOpen)?.is ?? now?.opened;
+  const foundOpen = useAnswer(asks, askOpen);
+  // Until these jobs have answered, it's the one asked for with them, where that's still the address:
+  // the ones before may not have had it.
+  const lastOpened =
+    foundOpen?.jobs !== asks && now?.opened.at === address
+      ? now?.opened
+      : (foundOpen?.is ?? now?.opened);
   // One of the rows opens at once. Until another's found, what was open stays.
   const inRows = onPage?.find(({ job }) => job.id === address);
   const opened =
@@ -513,14 +525,10 @@ export function JobsPage({
         const readAt = Date.now();
         const look = { feed: since, ...every.seenAt };
         const jobs = new JobsHere(every, { look, readAt, scores, board: jobBoard });
-        const at = openOf(location.hash);
-        const [all, row] = await Promise.all([
-          jobs.all(),
-          at === undefined ? undefined : jobs.jobAt(at),
-        ]);
+        const [all, opened] = await Promise.all([jobs.all(), openedIn(jobs)]);
         if (gone.signal.aborted) return;
         setShown({
-          ...{ is: 'shown', jobs, all, opened: { at, row }, look, readAt, fit, scores, country },
+          ...{ is: 'shown', jobs, all, opened, look, readAt, fit, scores, country },
           came: came && sinceWords(came, readAt),
         });
       } catch {
@@ -559,12 +567,14 @@ export function JobsPage({
       { look, readAt, scores, board: jobBoard },
       hadSome ? before : undefined,
     );
-    // The first jobs of all show with their rows, and never as jobs that nothing's found among.
-    const [all, first] = await Promise.all([
+    // The first jobs of all show with their rows and the one that's open, and never as jobs that
+    // nothing's found among.
+    const [all, opened, first] = await Promise.all([
       jobs.all(),
+      openedIn(jobs),
       hadSome ? undefined : askPageNow.current(jobs),
     ]);
-    setShown((now) => (now.is === 'shown' ? { ...now, jobs, all, first, readAt } : now));
+    setShown((now) => (now.is === 'shown' ? { ...now, jobs, all, opened, first, readAt } : now));
   }, [readEvery, look, scores, hadSome, jobBoard]);
   const onBoard = useBoardNews(jobBoard, asks, showNew);
   const waiting = kept + onBoard;
