@@ -396,14 +396,14 @@ describe('a page of a careers site', () => {
   it('is kept as open to a part of the world where its page names every country there', async () => {
     const names = [...(partNamed('apac') ?? []), 'KE'].map((name) => ({ name }));
     const remote = { jobLocationType: 'TELECOMMUTE', applicantLocationRequirements: names };
-    const { last } = await read({ ...WEB, [ENGINEER]: jobPage('Software Engineer', remote) });
-    expect(last.jobs['jobs/1-software-engineer']?.job).toMatchObject({
+    const { last } = await read({ ...WEB, [DEVELOPER]: jobPage('Backend Developer', remote) });
+    expect(last.jobs['jobs/2-backend-developer']?.job).toMatchObject({
       places: ['Remote (Asia-Pacific, Kenya)'],
       countries: ['KE'],
       regions: ['apac'],
       remote: true,
     });
-    expect(last.jobs['jobs/2-backend-developer']?.job.regions).toEqual([]);
+    expect(last.jobs['jobs/1-software-engineer']?.job.regions).toEqual([]);
   });
 
   it('is kept only where its data says it’s an open software job', async () => {
