@@ -1,6 +1,6 @@
 # The job board's collector (`scripts/job-board/`): finds employers in new crawls of the web, reads
-# their boards for the jobs they have, and their careers sites for the software ones, and writes the
-# files the extension will download. It runs about every four hours, and by hand on any branch
+# their boards and careers sites for the jobs they have, and writes the files the extension will
+# download. It runs about every four hours, and by hand on any branch
 # (Actions > Jobs > Run workflow, or `gh workflow run jobs.yml --ref <branch>`). Fetch what a run
 # found with `gh run download <run> --name jobs`. A run starts from what the last one on main left, so
 # it asks no employer that's known to be gone, keeps the jobs of a board that can't be read today, and
@@ -94,7 +94,7 @@ jobs:
       - run: pnpm jobs:sites jobs
         continue-on-error: true
         timeout-minutes: 30
-      # Employers' own sites are asked for an hour, and those on job systems for two, beside the
+      # Employers' own sites, and those on job systems, are asked for two hours each, beside the
       # boards, as they're other hosts. Where either fails, the jobs they had are still in the files
       # for a few days.
       - name: Read the boards, and employers' own sites

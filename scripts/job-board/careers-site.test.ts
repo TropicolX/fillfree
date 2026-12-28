@@ -34,7 +34,7 @@ const jobPage = (title: string, more: object = {}) =>
       ...more,
     })}</script>`,
   );
-const NO_JOB = text('<title>Our software engineers</title>');
+const NO_JOB = text('<title>Our harbour pilots</title>');
 
 /** What there is on the web, by address; there's nothing at any other. */
 type Web = Record<string, Answer>;
@@ -81,6 +81,7 @@ async function read(web: Web, { now = NOW, last = NEW, robots = '' } = {}) {
 const MAP = `${SITE}/sitemap.xml`;
 const ENGINEER = `${SITE}/jobs/1-software-engineer`;
 const DEVELOPER = `${SITE}/jobs/2-backend-developer`;
+const PILOT = `${SITE}/jobs/3-harbour-pilot`;
 const WEB: Web = {
   [MAP]: pages(ENGINEER, DEVELOPER),
   [ENGINEER]: jobPage('Software Engineer'),
@@ -107,21 +108,23 @@ async function reallyAsked(
   const site = await came;
   return 'why' in site ? last : site;
 }
-/** So many pages that look like software jobs'. */
+/** So many pages that look like jobs'. */
 const many = (length: number, folder = 'jobs') =>
   Array.from({ length }, (_, i) => `${SITE}/${folder}/${String(i)}-software-engineer`);
 const all = (addresses: string[], page: (i: number) => Answer): Web =>
   Object.fromEntries(addresses.map((address, i) => [address, page(i)]));
 
 describe('an employer’s careers site', () => {
-  it('is read by its list, then each software job’s page', async () => {
+  it('is read by its list, then each job’s page', async () => {
     const { came, asked } = await read({
       ...WEB,
-      [MAP]: pages(`${SITE}/`, `${SITE}/about-us`, ENGINEER, `${SITE}/jobs/3-harbour-pilot`),
+      [MAP]: pages(`${SITE}/`, ENGINEER, PILOT),
+      [PILOT]: jobPage('Harbour Pilot'),
     });
     expect(asked).toEqual([
       { address: MAP, what: 'file', gap: 0 },
       { address: ENGINEER, what: 'page', gap: 0 },
+      { address: PILOT, what: 'page', gap: 0 },
     ]);
     expect(came).not.toHaveProperty('more');
     expect(came).toMatchObject({
@@ -143,6 +146,7 @@ describe('an employer’s careers site', () => {
             asks: { years: 5 },
           },
         },
+        'jobs/3-harbour-pilot': { job: { title: 'Harbour Pilot' } },
       },
     });
   });
@@ -406,18 +410,20 @@ describe('a page of a careers site', () => {
     expect(last.jobs['jobs/1-software-engineer']?.job.regions).toEqual([]);
   });
 
-  it('is kept only where its data says it’s an open software job', async () => {
+  it('is kept only where its data says it’s an open job, and whose', async () => {
     const at = (name: string) => `${SITE}/jobs/${name}-software-engineer`;
     const web = {
       [MAP]: pages(at('1'), at('2'), at('3'), at('4'), at('5')),
       [at('1')]: jobPage('Software Engineer', { validThrough: '2027-02-01' }),
       [at('2')]: NO_JOB,
-      [at('3')]: jobPage('Harbour Pilot'),
+      [at('3')]: { kind: 'gone' as const },
       [at('4')]: jobPage('Software Engineer', { validThrough: '2027-01-05' }),
       [at('5')]: jobPage('Backend Developer', { hiringOrganization: undefined }),
     };
     const { last, jobs } = await read(web);
     expect(jobs).toEqual(['jobs/1-software-engineer']);
+    const was = Object.values(last.others).map((other) => other.was);
+    expect(was).toEqual(['no job', 'gone', 'not one to keep', 'not one to keep']);
     // The others aren't asked for again for a month.
     expect((await read(web, { now: NOW + DAY, last })).addresses).toEqual([MAP]);
     expect((await read(web, { now: NOW + 31 * DAY, last })).addresses).toContain(at('2'));
@@ -505,12 +511,45 @@ describe('a page of a careers site', () => {
     const posts = many(9, 'blog');
     const web = { ...WEB, [MAP]: pages(...posts, ENGINEER), ...all(posts, () => NO_JOB) };
     const { last, jobs, addresses } = await read(web);
-    expect(addresses).toEqual([MAP, ...posts.slice(0, 5), ENGINEER]);
+    expect(addresses).toEqual([MAP, ENGINEER, ...posts.slice(0, 5)]);
     expect(jobs).toEqual(['jobs/1-software-engineer']);
     const next = await read(web, { now: NOW + DAY, last });
     expect(next.addresses).toEqual([MAP, ...posts.slice(5)]);
     const third = await read(web, { now: NOW + 2 * DAY, last: next.last });
     expect(third.addresses).toEqual([MAP]);
+  });
+
+  it('waits for the next time once forty in a row were no job’s, of whatever kinds', async () => {
+    // Each in a folder of its own name, so no two are of one kind.
+    const names = Array.from({ length: 60 }, (_, i) => `${SITE}/${'k'.repeat(i + 1)}/harbour`);
+    const web = {
+      [MAP]: pages(...names.slice(0, 30), ENGINEER, ...names.slice(30)),
+      ...all(names, () => NO_JOB),
+      [ENGINEER]: jobPage('Software Engineer'),
+    };
+    const { last, addresses } = await read(web);
+    expect(addresses).toEqual([MAP, ENGINEER, ...names.slice(0, 40)]);
+    expect(last).not.toHaveProperty('more');
+    const next = await read(web, { now: NOW + DAY, last });
+    expect(next.addresses).toEqual([MAP, ...names.slice(40)]);
+    // They're no longer in a row with a job between them.
+    const between = { ...web, [names[30] ?? '']: jobPage('Harbour Pilot') };
+    expect((await read(between)).addresses).toEqual([MAP, ENGINEER, ...names]);
+  });
+
+  it('comes first where it’s of a kind the site is known to have its jobs on', async () => {
+    const [cook, diver] = [`${SITE}/crew/1-cook`, `${SITE}/crew/2-diver`];
+    const web = { [cook]: jobPage('Cook'), [diver]: jobPage('Diver'), [PILOT]: jobPage('Pilot') };
+    const { last } = await read({ ...web, [MAP]: pages(cook) });
+    const next = { ...web, [MAP]: pages(PILOT, cook, diver) };
+    const { addresses } = await read(next, { now: NOW + DAY, last });
+    expect(addresses).toEqual([MAP, diver, PILOT]);
+  });
+
+  it('is read again where only software jobs were kept when it was last read', async () => {
+    const last = { ...NEW, others: { 'jobs/3-harbour-pilot': { seenAt: NOW } } };
+    const web = { [MAP]: pages(PILOT), [PILOT]: jobPage('Harbour Pilot') };
+    expect((await read(web, { now: NOW + DAY, last })).jobs).toEqual(['jobs/3-harbour-pilot']);
   });
 
   it.each([
@@ -549,7 +588,7 @@ describe('a page of a careers site', () => {
     };
     const { last, jobs, asked } = await read(web);
     expect([asked.length, jobs.length]).toEqual([21, 8]);
-    expect(Object.values(last.others).filter(({ gone }) => gone)).toHaveLength(6);
+    expect(Object.values(last.others).filter(({ was }) => was === 'gone')).toHaveLength(6);
   });
 
   it('counts as none of its kind where it only led to itself, written otherwise', async () => {
@@ -688,24 +727,41 @@ describe('a careers site read again', () => {
   });
 
   it('keeps the jobs it had no time to read again after a month, as they were found', async () => {
-    const some = many(170);
+    const some = many(520);
     const web = {
       [MAP]: pages(...some),
       ...all(some, (i) => jobPage(`Software Engineer ${String(i)}`)),
     };
     const first = await read(web);
     const whole = await read(web, { now: NOW + DAY, last: first.last });
-    expect(whole.jobs).toHaveLength(170);
-    // Nothing was read for a while, and a run has time for 150.
+    expect(whole.jobs).toHaveLength(520);
+    // Nothing was read for a while, and a run has time for 500.
     const next = await read(web, { now: NOW + 40 * DAY, last: whole.last });
-    expect(next.addresses).toHaveLength(151);
+    expect(next.addresses).toHaveLength(501);
     const { last, addresses } = await read(web, { now: NOW + 41 * DAY, last: next.last });
     expect(addresses).toHaveLength(21);
     const found = Object.values(last.jobs).map(({ job: { foundAt = 0 } }) => foundAt - NOW);
     expect(found.toSorted()).toEqual([
-      ...Array<number>(150).fill(0),
+      ...Array<number>(500).fill(0),
       ...Array<number>(20).fill(DAY),
     ]);
+  });
+
+  it('keeps the jobs that wait for others to have none, as they were found', async () => {
+    const some = many(80);
+    const page = (i: number) => jobPage(`Software Engineer ${String(i)}`);
+    const web = { [MAP]: pages(...some), ...all(some, page) };
+    const { last } = await read(web);
+    // Nothing was read for a while, and the first forty have closed since.
+    const now = { ...web, ...all(some.slice(0, 40), () => NO_JOB) };
+    const next = await read(now, { now: NOW + 31 * DAY, last });
+    expect(next.addresses).toHaveLength(41);
+    expect(next.jobs).toHaveLength(40);
+    const later = await read(now, { now: NOW + 32 * DAY, last: next.last });
+    expect(later.jobs).toHaveLength(40);
+    expect(Object.values(later.last.jobs).map(({ job }) => job.foundAt)).toEqual(
+      Array<number>(40).fill(NOW),
+    );
   });
 
   it('is read for new jobs, also where the ones it has can’t all be read again in a month', async () => {
@@ -744,7 +800,7 @@ describe('a careers site read again', () => {
 
   it('gives up on what refused after a month, also where there’s more to read', async () => {
     const { last } = await read(WEB);
-    const added = many(160, 'open');
+    const added = many(510, 'open');
     const web = {
       [MAP]: pages(ENGINEER, DEVELOPER, ...added),
       [ENGINEER]: failed(),
@@ -859,16 +915,16 @@ describe('a careers site read again', () => {
 
 describe('a careers site with more pages than there’s time for', () => {
   it('goes on from there the next time', async () => {
-    const some = many(160);
+    const some = many(510);
     const web = {
       [MAP]: pages(...some),
       ...all(some, (i) => jobPage(`Software Engineer ${String(i)}`)),
     };
     const { last, jobs } = await read(web);
-    expect(jobs).toHaveLength(150);
+    expect(jobs).toHaveLength(500);
     expect(last.more).toBe(true);
     const next = await read(web, { last });
-    expect(next.jobs).toHaveLength(160);
+    expect(next.jobs).toHaveLength(510);
     expect(next.addresses).toHaveLength(11);
     expect(next.last).not.toHaveProperty('more');
     expect([last.unasked, next.last.unasked]).toEqual([true, undefined]);

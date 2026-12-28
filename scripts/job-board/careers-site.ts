@@ -1,26 +1,25 @@
 import type { BoardJob } from '../../src/job-board/job';
-import { isSoftware } from '../../src/job-board/software';
 import { isForClient } from './agency';
 import { GIVEN_UP, wasAsked, type Ask } from './ask';
 import { workedOut } from './collect';
 import { namedInList } from './company';
 import { jobOnPage, type JobPage } from './job-page';
 import type { Rules } from './robots';
-import { likeliest, nameIn, shapeOf, softwareAmong } from './site-pages';
+import { jobsAmong, likeliest, nameIn, shapeOf } from './site-pages';
 import { readSitemap } from './sitemap';
 
 /*
  * One employer's own careers site. It lists its pages for search engines, and says what a job is in
  * the job's own page, the same way as all the others do. So it's read as a search engine reads it:
- * its sitemaps, then the pages whose addresses say they're software jobs, each once. What they said
- * is kept, so the next time there's only what's new to ask for.
+ * its sitemaps, then the pages whose addresses say they're jobs, each once. What they said is kept,
+ * so the next time there's only what's new to ask for.
  */
 
 const DAY = 24 * 60 * 60 * 1000;
 
 /** The most sitemaps a site is asked for in a run, and the most pages. */
 const MOST_FILES = 16;
-const MOST_PAGES = 150;
+const MOST_PAGES = 500;
 /** The most sitemaps kept for the runs after, where there are more than that. */
 const MOST_LEFT = 500;
 /** How long a run spends on one site, the half of it at most on its sitemaps. */
@@ -34,6 +33,8 @@ const GIVEN_UP_AFTER = 30 * DAY;
 const OTHER_LASTS = 30 * DAY;
 /** How many pages of one kind are tried in a run, where none is a job's, before the rest wait. */
 const ENOUGH_OTHERS = 5;
+/** How many pages in a row can have no job, of whatever kinds, before the rest wait. */
+const ENOUGH_IN_VAIN = 40;
 /** How many jobs in a row can say nothing of who's hiring, before that's taken for all of them. */
 const ENOUGH_UNNAMED = 10;
 /** How many of its pages in a row can be refused before a site is left for the run. */
@@ -54,12 +55,15 @@ interface Kept {
   forClient?: true;
 }
 
-/** A page that looks like a software job's, and had none to keep when it was read. */
+/** A page that looks like a job's, and had none to keep when it was read. */
 interface Other {
   /** When that was. */
   seenAt: number;
-  /** Whether it was gone. */
-  gone?: true;
+  /**
+   * Why: it was gone, had no job on it, had one that's closed or doesn't say whose it is, or was
+   * another page of one. None on those from when only software jobs were kept, which may be jobs.
+   */
+  was?: 'gone' | 'no job' | 'not one to keep' | 'the same';
   /** The job it says the same as, by its name, where it's another page of one. */
   of?: string;
 }
@@ -71,7 +75,7 @@ export interface Site {
   /** When its list was last read, and when that was last tried. */
   readAt: number;
   triedAt: number;
-  /** Its software jobs, by where each is on the site: "jobs/1-harbour-pilot". */
+  /** Its jobs, by where each is on the site: "jobs/1-harbour-pilot". */
   jobs: Record<string, Kept>;
   /** Its other pages that were read, by the same. */
   others: Record<string, Other>;
@@ -149,14 +153,14 @@ async function listOf(
   return { pages: [...pages], whole: missed === 0 && left.length === 0, left };
 }
 
-/** What a job's page says, as it's kept: none where it isn't a software job, or is closed. */
+/** What a job's page says, as it's kept: none where it's closed. */
 function keptFrom(
   { listed, regions, until }: JobPage,
   company: string,
   name: string,
   now: number,
 ): Omit<Kept, 'readAt'> | undefined {
-  if (!isSoftware(listed.title) || (until !== undefined && until <= now)) return undefined;
+  if (until !== undefined && until <= now) return undefined;
   // Copied out: words cut from a page keep all of it.
   const where = regions && { regions };
   const job = structuredClone({ ...workedOut({ ...listed, job: name }, company), ...where });
@@ -170,11 +174,12 @@ function keptFrom(
 
 /** Which kinds of a site's pages are jobs', by how their addresses are written. */
 class Kinds {
-  #jobs = new Set<string>();
+  /** How the addresses of its jobs are written. */
+  readonly jobs = new Set<string>();
   #others = new Map<string, number>();
 
   isJob(address: string): void {
-    this.#jobs.add(shapeOf(address));
+    this.jobs.add(shapeOf(address));
   }
 
   isOther(address: string): void {
@@ -185,7 +190,7 @@ class Kinds {
   /** Whether enough like it were tried, and none was a job's. */
   isNone(address: string): boolean {
     const shape = shapeOf(address);
-    return !this.#jobs.has(shape) && (this.#others.get(shape) ?? 0) >= ENOUGH_OTHERS;
+    return !this.jobs.has(shape) && (this.#others.get(shape) ?? 0) >= ENOUGH_OTHERS;
   }
 }
 
@@ -218,8 +223,10 @@ class Known {
     );
     this.others = new Map(
       Object.entries(last.others).filter(
-        ([name, { seenAt, of }]) =>
-          isRemembered(name, seenAt) && (of === undefined || this.jobs.has(of)),
+        ([name, { seenAt, was, of }]) =>
+          was !== undefined &&
+          isRemembered(name, seenAt) &&
+          (of === undefined || this.jobs.has(of)),
       ),
     );
     this.refused = new Map(
@@ -305,11 +312,11 @@ export async function readSite(
   if ('why' in list) return list;
   const wasThere = (name: string) =>
     Object.hasOwn(last.jobs, name) ||
-    (Object.hasOwn(last.others, name) && last.others[name]?.gone !== true);
+    (Object.hasOwn(last.others, name) && last.others[name]?.was !== 'gone');
   /** A page that's gone can still be listed, beside the same job's in another language. */
   const isGone = (address: string) => {
     const other = last.others[nameIn(address)];
-    return other?.gone === true && now - other.seenAt < OTHER_LASTS;
+    return other?.was === 'gone' && now - other.seenAt < OTHER_LASTS;
   };
   const at = (name: string) => `${site}/${name}`;
   /** Its jobs' pages may be in a list that wasn't read, and the same in another language in one. */
@@ -318,13 +325,17 @@ export async function readSite(
     .map(([name]) => at(name))
     .filter(rules.mayAsk);
   const there = [...list.pages, ...still].filter((address) => !isGone(address));
-  const pages = softwareAmong(there, wasThere, (name) => Object.hasOwn(last.refused, name));
+  const kinds = new Kinds();
+  for (const name of Object.keys(last.jobs)) kinds.isJob(at(name));
+  const pages = jobsAmong(there, {
+    isKnown: wasThere,
+    hasRefused: (name) => Object.hasOwn(last.refused, name),
+    shapes: kinds.jobs,
+  });
   const listed = new Set(pages.map(nameIn));
   /** One that isn't listed may be in a list that couldn't be read, if it can still be asked for. */
   const mayStay = (name: string) => listed.has(name) || (!list.whole && rules.mayAsk(at(name)));
   const known = new Known(last, listed, mayStay, now);
-  const kinds = new Kinds();
-  for (const name of Object.keys(last.jobs)) kinds.isJob(at(name));
 
   const unlisted = [...known.jobs.keys()].filter((name) => !listed.has(name)).map(at);
   // From the one it's longest since, so each gets its turn, however many refuse or have no job.
@@ -342,9 +353,11 @@ export async function readSite(
   let left = MOST_PAGES;
   let refused = 0;
   let unnamed = 0;
+  let inVain = 0;
   let more = false;
   for (const address of toRead) {
     if (kinds.isNone(address)) continue;
+    if (inVain >= ENOUGH_IN_VAIN) break;
     if (refused >= ENOUGH_REFUSED) break;
     const answer = left > 0 ? await ask(address, 'page', within) : undefined;
     if (answer === undefined || !wasAsked(answer)) {
@@ -363,7 +376,7 @@ export async function readSite(
     refused = 0;
     known.refused.delete(name);
     if (answer.kind !== 'answered') {
-      known.setAside(name, { seenAt: now, gone: true });
+      known.setAside(name, { seenAt: now, was: 'gone' });
       continue;
     }
 
@@ -372,9 +385,11 @@ export async function readSite(
       // A closed job's can lead to the site's search page, and not say that it's gone.
       const isGone = answer.from !== undefined && shapeOf(answer.from) !== shapeOf(address);
       if (!isGone) kinds.isOther(address);
-      known.setAside(name, { seenAt: now, ...(isGone && { gone: true }) });
+      inVain += 1;
+      known.setAside(name, { seenAt: now, was: isGone ? 'gone' : 'no job' });
       continue;
     }
+    inVain = 0;
     kinds.isJob(address);
     const company = namedInList({ name: said.company });
     unnamed = company === undefined ? unnamed + 1 : 0;
@@ -382,7 +397,8 @@ export async function readSite(
     const kept = company === undefined ? undefined : keptFrom(said, company, name, now);
     const of = kept && known.sameAs(name, kept.job);
     if (kept === undefined || of !== undefined) {
-      known.setAside(name, { seenAt: now, ...(of !== undefined && { of }) });
+      const was = of === undefined ? 'not one to keep' : 'the same';
+      known.setAside(name, { seenAt: now, was, ...(of !== undefined && { of }) });
       continue;
     }
     const foundAt = known.jobs.get(name)?.job.foundAt ?? now;
@@ -391,9 +407,10 @@ export async function readSite(
   const isUnasked = (address: string) =>
     known.askedAt(nameIn(address)) === 0 && !kinds.isNone(address);
   const unasked = toRead.some(isUnasked);
-  // Those there was no time for are read the next time, so only what refuses is given up on then.
+  // Those that wait are read the next time, so only what refuses is given up on then.
+  const wait = more || inVain >= ENOUGH_IN_VAIN;
   for (const name of known.jobs.keys()) {
-    if (known.isStale(name, now) && (!more || known.refused.has(name))) known.drop(name);
+    if (known.isStale(name, now) && (!wait || known.refused.has(name))) known.drop(name);
   }
   return {
     host: new URL(site).host,

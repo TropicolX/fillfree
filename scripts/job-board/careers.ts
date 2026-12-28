@@ -1,9 +1,9 @@
-// Reads employers' own careers sites (`careers-site.ts`) for the software jobs on them.
+// Reads employers' own careers sites (`careers-site.ts`) for the jobs on them.
 //
 // Run: pnpm jobs:careers <folder>
 // The folder holds `sites.json`, which `pnpm jobs:sites` makes. What the sites have is written to
 // `careers/` beside it, by their hosts, and read back the next time, so only what's new is asked for.
-// It asks for an hour at most: the sites it doesn't come to wait for the next run.
+// It asks for two hours at most: the sites it doesn't come to wait for the next run.
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,13 +22,13 @@ const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
 /** How long a run goes on asking. */
-const LONGEST = HOUR;
+const LONGEST = 2 * HOUR;
 /** How many sites are read at once. Each is asked for one page at a time. */
 const AT_ONCE = 96;
 /** How many are read before what's been found is written, in case the run is cut short. */
 const WRITTEN_EVERY = 500;
 
-/** How long a site is left before it's read again: with software jobs, and with none. */
+/** How long a site is left before it's read again: with jobs, and with none. */
 const LEFT_FOR = 10 * HOUR;
 const QUIET_FOR = 6 * DAY;
 /** And one whose jobs are other companies': it may have changed, but hardly ever does. */
@@ -81,7 +81,7 @@ const jobsOf = (site: Known | undefined) => Object.values(site?.jobs ?? {});
 /** Whether there are pages of a site, or lists of them, that there was no time for: jobs, maybe. */
 const isInPart = ({ more, lists }: Site) => more === true || lists !== undefined;
 
-/** The sites to read now: those with software jobs, then the rest, each from the longest untried. */
+/** The sites to read now: those with jobs, then the rest, each from the longest untried. */
 function dueNow(hosts: readonly string[], known: ReadonlyMap<string, Known>, now: number) {
   const hasJobs = (host: string) => jobsOf(known.get(host)).length > 0;
   const triedAt = (host: string) => known.get(host)?.triedAt ?? 0;
@@ -228,7 +228,7 @@ export async function readCareers(folder: string, ask: Ask, now = Date.now()): P
   const unread = [...reasons].sort(([, a], [, b]) => b.length - a.length);
   const read = due.length - unread.reduce((sum, [, hosts]) => sum + hosts.length, 0);
   return [
-    `${String(withJobs.flat().length)} software jobs on ${String(withJobs.length)} careers sites of ` +
+    `${String(withJobs.flat().length)} jobs on ${String(withJobs.length)} careers sites of ` +
       `${String(sites.length)}, ${String(read)} of the ${String(due.length)} due read`,
     `  ${String(all.filter(({ whose }) => whose === 'others').length)} with other companies’ jobs`,
     ...unread.map(
