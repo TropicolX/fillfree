@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { PER } from '../jobs/facts';
 import { titleWords } from '../jobs/fit/asks';
 import type { Asked } from '../jobs/fit/score';
-import { wordShares } from '../jobs/fit/shares';
+import { earnedInAll, wordShares } from '../jobs/fit/shares';
 import {
   DEGREES,
   FiledEmployer,
@@ -98,11 +98,7 @@ function listOf<T>() {
 }
 
 /** What the words a job asks for earn in all. */
-const askedIn = ({ asks }: BoardJob): number | undefined =>
-  asks &&
-  wordShares(asks)
-    .values()
-    .reduce((sum, share) => sum + share, 0);
+const askedIn = ({ asks }: BoardJob): number | undefined => asks && earnedInAll(wordShares(asks));
 
 /** Puts employers' jobs in a table. The same jobs in the same order make the same one. */
 export function tableOf(held: readonly EmployerJobs[]): TableFile {
