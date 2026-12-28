@@ -122,6 +122,19 @@ describe('the shelves’ files', () => {
     expect(shelf()).toEqual(was.shelves['SE']);
   });
 
+  it('stay as they are whatever order an employer’s facts are in', () => {
+    // As the collector has one that `find.ts` gave no company: its board's name for it goes last.
+    const eu = { board: 'lever', name: 'brightwater', eu: true, company: 'brightwater' } as const;
+    const held = [
+      { employer: NORTHWIND, jobs: jobs(0, 40) },
+      { employer: { ...eu, readAt: 7 }, jobs: jobs(0, 5) },
+    ];
+    writeShelves(folder, held, NOW);
+    const { shelves } = index();
+    writeShelves(folder, held, NOW + DAY);
+    expect(index().shelves).toEqual(shelves);
+  });
+
   it('write a job again whose degree changes, or whose employer’s name does', () => {
     const wants = (degree?: 'bachelor') => {
       const { asks = { terms: [], title: [], languages: [] } } = job('1');

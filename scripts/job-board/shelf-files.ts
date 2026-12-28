@@ -86,7 +86,9 @@ export function nextOf(
   held: readonly EmployerJobs[],
   day: string,
 ): Next {
-  const now = saidIn(tableOf(held));
+  // Read as one that's hosted is, so what's the same is said the same: an employer's facts are in the
+  // order the layout has them, with nothing it hasn't.
+  const now = saidIn(TableFile.parse(tableOf(held)));
   // Today's is written again with what's come since, but not the big one.
   const isToday = last.length > 1 && last.at(-1)?.day === day;
   const staying = isToday ? last.slice(0, -1) : last;
