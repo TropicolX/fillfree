@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
@@ -303,14 +303,49 @@ describe('the shelves’ files', () => {
     expect(Object.keys(index().shelves)).toEqual(['others']);
   });
 
-  it('have about eighty jobs to a pack, one at least and 1,024 at most', () => {
+  it('have about eighty jobs to a pack, in a power of two of them from one to 1,024', () => {
     const packs = (count: number) => {
       const held: EmployerJobs[] = [{ employer: NORTHWIND, jobs: jobs(0, count) }];
       rmSync(at(), { recursive: true, force: true });
       writeShelves(folder, held, NOW);
       return shelf().parts[0]?.packs;
     };
-    expect([1, 39, 160, 800].map(packs)).toEqual([1, 1, 2, 10]);
-    expect([81_880, 1_000_000].map(packsFor)).toEqual([1024, 1024]);
+    expect([1, 39, 160, 800].map(packs)).toEqual([1, 1, 2, 8]);
+    expect([700, 1_000, 60_000, 1_000_000].map(packsFor)).toEqual([8, 16, 1024, 1024]);
+  });
+
+  it('say no more of the words someone asks for than the biggest shelf’s packs do', () => {
+    const theirs = ['tide', 'kelp', 'winch'];
+    const words = Array.from({ length: 5_000 }, (_, each) => `word${String(each)}`);
+    /** The words that are in packs asked for of every one of these shelves, by their jobs. */
+    const couldBe = (...shelves: number[]) =>
+      words.filter((word) =>
+        shelves.map(packsFor).every((packs) => {
+          const asked = new Set(theirs.map((each) => packOf(each, packs)));
+          return asked.has(packOf(word, packs));
+        }),
+      );
+    expect(couldBe(30_000).length).toBeGreaterThan(10);
+    expect(couldBe(30_000, 8_000, 3_500, 1_300, 700, 300)).toEqual(couldBe(30_000));
+  });
+
+  it('are written whole where a table’s packs were counted another way', () => {
+    write(NOW, ...jobs(0, 240));
+    const before = index();
+    const [part] = before.shelves['SE']?.parts ?? [];
+    if (part === undefined) throw new Error('It has no table.');
+    writeFileSync(
+      at('index.json'),
+      JSON.stringify({ ...before, shelves: { SE: { jobs: 240, parts: [{ ...part, packs: 3 }] } } }),
+    );
+    write(NOW + DAY, ...jobs(0, 241));
+    expect(partsOf()).toEqual([['2027-03-02', 241, 0]]);
+    expect(shelf().parts[0]?.packs).toBe(4);
+    // And then goes on from it.
+    write(NOW + 2 * DAY, ...jobs(0, 242));
+    expect(partsOf()).toEqual([
+      ['2027-03-02', 241, 0],
+      ['2027-03-03', 1, 0],
+    ]);
   });
 });
