@@ -177,9 +177,11 @@ function asked(found: readonly Joined[], towns: Towns): Omit<Placed, 'words'> {
   );
   // A UK citizen living in Norway works from Norway.
   const home = homes.find(({ isPapers }) => !isPapers) ?? homes[0];
-  // "Atlanta, Georgia" is in the US, by the jobs in Atlanta.
-  const before = home && found[found.indexOf(home) - 1];
-  const inBoth = home?.countries.find((code) => before?.countries.includes(code) === true);
+  // "Atlanta, Georgia" is in the US, by the jobs in Atlanta, but "in the US, I'm in Lebanon" isn't.
+  const homeAt = home?.isBeside === true ? found.indexOf(home) : -1;
+  const before = isInOneBefore(homeAt) ? found[homeAt - 1] : undefined;
+  const town = before?.isFrom === true ? before : undefined;
+  const inBoth = home?.countries.find((code) => town?.countries.includes(code) === true);
   const from = home && (inBoth ?? countryOf(home)?.code);
   // Where they are is where they look only if no other place is named.
   const isElsewhere = found.some(({ kind, isHere }) => kind !== 'remote' && !isHere);

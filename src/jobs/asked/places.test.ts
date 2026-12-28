@@ -16,7 +16,7 @@ const TOWNS = townsAmong([
   ...jobsIn('Bergen, KA', 'Bergen, HR', 'Calder, PA'),
   ...jobsInOne('CA', 'Victoria, BC, Canada'),
   ...jobsIn('St. Inkwell, MO'),
-  ...jobsInOne('US', 'Peachquay, Georgia'),
+  ...jobsInOne('US', 'Peachquay, Georgia', 'Lebanon, NH'),
   ...jobsInOne('GE', 'Saltwell, Georgia'),
   ...jobsIn('Kiel', 'Kiel').map((job) => ({ ...job, title: 'Purser or Cook' })),
   ...jobsIn('Kiel', 'Kiel').map((job) => ({ ...job, title: 'HR Pilot, PA' })),
@@ -895,6 +895,15 @@ describe('“remote” in a sentence', () => {
     ] as const) {
       expect(read(`remote from ${one}`), one).toEqual({ isRemote: true, from, words: [] });
       expect(read(`I’m in ${one}, remote`), one).toMatchObject({ isRemote: true, from });
+    }
+    // One with a US town's name is itself, though a place said apart from it is in the US.
+    for (const said of [
+      ...['jobs in the US, I’m in Lebanon, remote', 'US citizen living in Lebanon, remote'],
+      ...['remote jobs in Peachquay, I’m in Lebanon', 'remote jobs in the US from Lebanon'],
+      ...['remote jobs in Peachquay from Lebanon', 'remote jobs in Peachquay, from Lebanon'],
+      'purser from Peachquay now living in Lebanon, remote',
+    ]) {
+      expect(read(said), said).toMatchObject({ isRemote: true, from: 'LB' });
     }
     for (const list of ['Leeds, England, UK or Norway', 'Norway or Leeds, England, UK']) {
       expect(read(`remote from ${list}`)).toEqual({ where: list, isRemote: true, words: [] });
