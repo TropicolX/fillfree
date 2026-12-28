@@ -69,8 +69,7 @@ import { tailorings } from '../../app/documents/tailorings';
 import { closerReads } from '../../app/feed/closer-reads';
 import { jobBoard } from '../../app/feed/job-board';
 import { fitKeeper, type PostingsOf } from '../../app/feed/fit-scores';
-import { jobsReader } from '../../app/feed/read-jobs';
-import { shelfReader } from '../../app/feed/shelf-reader';
+import { jobsInWorker } from '../../app/feed/jobs-worker';
 import { employerAt } from '../../feed/add-employer';
 import { removeSearch, restoreSearch, saveSearch } from '../../jobs/saved-searches';
 import { pagesFor } from '../../app/pages';
@@ -670,11 +669,7 @@ async function start() {
     },
     startupJobs: startupJobsKey({ db: getDb(), settings, secrets, ask: askForBoard }),
     feed: {
-      read: jobsReader({
-        jobs: () => jobs.newestFirst(),
-        board: shelfReader({ db: getDb(), settings, profile: inUse }),
-        postings,
-      }),
+      read: jobsInWorker(browser.runtime.getURL('/job-list.js')),
       jobBoard: board,
       seenAt: () => settings.get('feedSeenAt'),
       fresh,

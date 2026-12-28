@@ -1,7 +1,15 @@
 import type { Page } from '@playwright/test';
 import { putSetting } from './onboarding-steps';
 import { expect, test } from './fixtures';
-import { framesScrolling, slowAndTimed, slowest, slowestTurn, TURNED_WITHIN } from './press-times';
+import {
+  BETWEEN_KEYS,
+  FOUND,
+  TURNED_WITHIN,
+  framesScrolling,
+  slowAndTimed,
+  slowest,
+  slowestTurn,
+} from './press-times';
 import { putRecord } from './storage';
 
 /*
@@ -137,9 +145,9 @@ test('the Jobs page answers each key and filter within 200 ms and turns the page
   await role.click();
   await slowest(page, []);
   // The first key is the search's first: what's read of each job is worked out then.
-  await page.keyboard.type('harbour pilot', { delay: 150 });
+  await page.keyboard.type('harbour pilot', { delay: BETWEEN_KEYS });
   await expect(count('1,500 of 6,000 jobs')).toBeVisible();
-  expect(await slowest(page, ['keydown', 'keyup'])).toBeLessThan(ANSWERED_WITHIN);
+  expect(await slowest(page, ['keydown', 'keyup', FOUND])).toBeLessThan(ANSWERED_WITHIN);
 
   await role.fill('');
   await expect(count('6,000 jobs')).toBeVisible();
@@ -150,7 +158,8 @@ test('the Jobs page answers each key and filter within 200 ms and turns the page
     .click();
   await page.getByRole('option', { name: 'Remote', exact: true }).click();
   await expect(count('1,500 of 6,000 jobs')).toBeVisible();
-  expect(await slowest(page, ['pointerdown', 'pointerup', 'click'])).toBeLessThan(ANSWERED_WITHIN);
+  const kinds = ['pointerdown', 'pointerup', 'click', FOUND];
+  expect(await slowest(page, kinds)).toBeLessThan(ANSWERED_WITHIN);
   await page
     .getByRole('group', { name: 'Filters' })
     .getByRole('button', { name: /^Remote/ })
