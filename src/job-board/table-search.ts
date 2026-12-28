@@ -56,8 +56,21 @@ const readsOf = ({ jobs, employers, jobAt, wheres }: BoardTable): Reads => {
   };
 };
 
-/** Searches a table: 1 for each of its jobs that a search finds, by its place there, and 0 for the rest. */
-export function tableFinder(table: BoardTable): (search: JobSearch, now: number) => Uint8Array {
+/** One of a kind of job, by one thing a filter reads, and how many jobs of that kind there are. */
+export interface OfItsKind {
+  job: ListedJob;
+  count: number;
+}
+
+export interface TableSearch {
+  /** 1 for each of the table's jobs that a search finds, by its place there, and 0 for the rest. */
+  find: (search: JobSearch, now: number) => Uint8Array;
+  /** The kinds there are, by one thing a filter reads, among the jobs with 1 at their place. */
+  kindsAmong: (thing: Exclude<keyof Checks, 'role'>, among: Uint8Array) => OfItsKind[];
+}
+
+/** Searches a table, and says what kinds of job it has. */
+export function searchTable(table: BoardTable): TableSearch {
   const { length, jobs, employers } = table;
   const reads = readsOf(table);
   /** The jobs this copy knows the board of: no search finds the others. */
@@ -67,7 +80,8 @@ export function tableFinder(table: BoardTable): (search: JobSearch, now: number)
 
   // Each worked out once, for the first search that asks.
   const kinds: Partial<Record<keyof Reads, Kinds>> = {};
-  const kindsBy = (thing: keyof Reads): Kinds => {
+  const kindsBy = (thing: keyof Reads): Kinds => (kinds[thing] ??= sorted(thing));
+  const sorted = (thing: keyof Reads): Kinds => {
     const readIt = reads[thing];
     const places = new Map<number | string, number>();
     const of = new Uint32Array(length);
@@ -112,17 +126,28 @@ export function tableFinder(table: BoardTable): (search: JobSearch, now: number)
     }
   };
 
-  return (search, now) => {
+  const find: TableSearch['find'] = (search, now) => {
     const found = known.slice();
     for (const word of roleWords(search)) keepWith(found, word);
     const { role: _, ...checks } = checksOf(search, now);
     for (const [name, isRight] of Object.entries(checks)) {
       const thing = name as keyof Reads;
-      const { of, one } = (kinds[thing] ??= kindsBy(thing));
+      const { of, one } = kindsBy(thing);
       const right = Uint8Array.from(one, (job) => Number(isRight(job)));
       for (let at = 0; at < length; at += 1)
         found[at] = (found[at] ?? 0) & (right[of[at] ?? 0] ?? 0);
     }
     return found;
   };
+  const kindsAmong: TableSearch['kindsAmong'] = (thing, among) => {
+    const { of, one } = kindsBy(thing);
+    const counts = one.map(() => 0);
+    for (let at = 0; at < length; at += 1) {
+      const kind = of[at] ?? 0;
+      if (among[at] === 1) counts[kind] = (counts[kind] ?? 0) + 1;
+    }
+    const some = one.map((job, kind) => ({ job, count: counts[kind] ?? 0 }));
+    return some.filter(({ count }) => count > 0);
+  };
+  return { find, kindsAmong };
 }
