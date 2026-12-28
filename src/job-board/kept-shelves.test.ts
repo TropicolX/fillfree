@@ -571,6 +571,47 @@ describe('the job board’s shelves, kept in the browser', () => {
     site.down(true);
     expect(await refresh(site, words)).toBe(false);
     expect(site.asked).toEqual([tableFile('SE-b')]);
+    // But for the first of theirs, whose packs are asked for with it, as many as are at once.
+    site.asked.length = 0;
+    expect(await refresh(site, words, ['SE'])).toBe(false);
+    expect(site.asked).toHaveLength(101);
+  });
+
+  it('have the first of theirs come with its packs beside it, and no other', async () => {
+    const site = hosting();
+    const its = (shelf: string, jobs: number) => ({ jobs, parts: [site.part(shelf, [shelf])] });
+    const shelves = { SE: its('SE', 50), several: its('several', 5), US: its('US', 90) };
+    site.index(shelves);
+    /** Lets go of each table as the test says. */
+    const held = new Map<string, () => void>();
+    const send = (async (address: string, init?: RequestInit) => {
+      const answer = await site.send(address, init);
+      const name = address.replace(SITE, '');
+      if (name.endsWith('.gz')) {
+        await new Promise<void>((resolve) => {
+          held.set(name, resolve);
+        });
+      }
+      return answer;
+    }) as typeof fetch;
+    const working = refreshFrom(send, { countries: ['SE'], words: THEIRS });
+    const come = async (shelf: string) => {
+      const name = tableFile(shelf);
+      await vi.waitFor(() => {
+        expect(held.has(name)).toBe(true);
+      });
+      await new Promise((settle) => setTimeout(settle, 20));
+      const asked = [...site.asked];
+      held.get(name)?.();
+      return asked;
+    };
+    const theirs = [tableFile('SE'), packFile('SE', 0)];
+    expect(await come('SE')).toEqual(theirs);
+    const several = [...theirs, tableFile('several')];
+    expect(await come('several')).toEqual(several);
+    expect(await come('US')).toEqual([...several, packFile('several', 0), tableFile('US')]);
+    expect(await working).toBe(true);
+    expect(site.asked.at(-1)).toBe(packFile('US', 0));
   });
 
   it('have every job here before the packs of the ones outside their countries', async () => {
@@ -593,11 +634,11 @@ describe('the job board’s shelves, kept in the browser', () => {
       ...[tables('several'), packs('several'), tables('SE'), packs('SE')],
       ...[tables('US'), tables('GB'), packs('US'), packs('GB')],
     ]);
-    expect(seen.get(packs('several'))).toEqual(['several']);
+    expect(seen.get(packs('several'))).toEqual([]);
     expect(seen.get(packs('SE'))).toEqual(['several', 'SE']);
     expect(seen.get(packs('US'))).toEqual(['several', 'SE', 'US', 'GB']);
-    // That they're coming, then each lot of jobs, and each lot's fits.
-    expect(said()).toBe(7);
+    // That they're coming, then each lot of jobs, and each lot's fits: the first's at once.
+    expect(said()).toBe(6);
   });
 
   it('are there to look among where how well they fit can’t be had, and say it’s not all here', async () => {
@@ -666,7 +707,7 @@ describe('the job board’s shelves, kept in the browser', () => {
     ];
     for (const [until, there] of [
       [0, []],
-      [1, ['several']],
+      [1, []],
       [2, ['several']],
       [3, ['several']],
       [4, ['several', 'US', 'GB']],
