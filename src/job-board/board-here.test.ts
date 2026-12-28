@@ -8,6 +8,7 @@ import { Profile } from '../profiles/profile';
 import { AppDb } from '../storage/db';
 import { boardHere, fitsHere, jobsThere, newSince } from './board-here';
 import type { BoardEmployer, BoardJob, EmployerJobs } from './job';
+import { keptTable, readKept } from './kept-table';
 import { packFile, type Part, SHELF_INDEX, type Shelf, tableFile } from './shelf-index';
 import { comingTo } from './shelves';
 import { STARTUP_JOBS_CHANGED } from './startup-jobs';
@@ -49,7 +50,7 @@ const zipped = (file: unknown) => new Uint8Array(gzipSync(JSON.stringify(file)))
 
 /** Keeps the files of a part, as a refresh does. */
 async function keepPart(name: string, held: EmployerJobs[]): Promise<Part> {
-  await db.shelves.put({ name: tableFile(name), bytes: zipped(tableOf(held)) });
+  await db.shelves.put({ name: tableFile(name), table: keptTable(tableOf(held)) });
   for (const [pack, bytes] of wordPacksOf(held, PACKS).entries()) {
     await db.shelves.put({ name: packFile(name, pack), bytes: new Uint8Array(bytes) });
   }
@@ -127,6 +128,27 @@ describe('the job board kept in the browser', () => {
     expect(logged).toEqual([]);
   });
 
+  it('is the same from tables that an older copy of this kept as they came', async () => {
+    await keepSome();
+    const now = await boardHere(db);
+    for (const row of await db.shelves.toArray()) {
+      if (!('table' in row)) continue;
+      const { table } = readKept(row.table);
+      const jobs = Object.entries(table.jobs).map(([name, its]) => [
+        name,
+        Array.from<unknown>(its),
+      ]);
+      const file = { ...tableOf([]), ...table, jobs: Object.fromEntries(jobs) as unknown };
+      await db.shelves.put({ name: row.name, bytes: zipped(file) });
+    }
+    const older = await boardHere(db);
+    expect(older.table.jobs).toEqual(now.table.jobs);
+    expect(older.written.map(({ titles }) => titles.words)).toEqual(
+      now.written.map(({ titles }) => titles.words),
+    );
+    expect(older.isWhole).toBe(true);
+  });
+
   it('is what was read before until something changes, but for when it was written', async () => {
     const { SE, others } = await keepSome();
     const before = await boardHere(db);
@@ -148,10 +170,12 @@ describe('the job board kept in the browser', () => {
 
   it('goes without a shelf that can’t be read, and isn’t whole without it', async () => {
     const { SE, others } = await keepSome();
+    const short = keptTable(tableOf([by(NORTHWIND, job('3'))]));
     for (const spoil of [
       () => db.shelves.delete(tableFile('SE-b')),
       () => db.shelves.put({ name: tableFile('SE-b'), bytes: new Uint8Array([1, 2]) }),
       () => db.shelves.put({ name: tableFile('SE-b'), bytes: zipped({ version: 1 }) }),
+      () => db.shelves.put({ name: tableFile('SE-b'), table: { ...short, job: new Uint8Array() } }),
     ]) {
       await spoil();
       const here = await boardHere(db);

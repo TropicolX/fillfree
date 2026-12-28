@@ -1,5 +1,6 @@
 import type { AppDb } from '../storage/db';
 import type { EmployerJobs } from './job';
+import { keptTable } from './kept-table';
 import { packFile, SHELF_INDEX, type Shelf, tableFile } from './shelf-index';
 import { tableOf } from './table';
 import { wordPacksOf } from './word-index';
@@ -10,12 +11,6 @@ import { wordPacksOf } from './word-index';
  */
 
 const PACKS = 3;
-
-async function zipped(file: unknown): Promise<Uint8Array<ArrayBuffer>> {
-  const whole = new Blob([JSON.stringify(file)]).stream();
-  const answer = new Response(whole.pipeThrough(new CompressionStream('gzip')));
-  return new Uint8Array(await answer.arrayBuffer());
-}
 
 /** Keeps a board of these jobs, by the names of their shelves, in place of the one that was here. */
 export async function keepBoard(
@@ -42,7 +37,7 @@ export async function keepBoard(
     const name = `${shelf}-${of}`;
     const jobs = its.reduce((count, employer) => count + employer.jobs.length, 0);
     shelves[shelf] = { jobs, parts: [{ name, day: '2027-03-01', jobs, packs: PACKS }] };
-    await db.shelves.put({ name: tableFile(name), bytes: await zipped(tableOf(its)) });
+    await db.shelves.put({ name: tableFile(name), table: keptTable(tableOf(its)) });
     for (const [pack, bytes] of withWords ? wordPacksOf(its, PACKS).entries() : []) {
       await db.shelves.put({ name: packFile(name, pack), bytes: new Uint8Array(bytes) });
     }

@@ -6,17 +6,16 @@ import { listedKey } from '../jobs/job';
 import { companyKey, matchOf } from '../jobs/match';
 import { logger } from '../lib/logger';
 import type { AppDb } from '../storage/db';
-import { unzipped } from './hosted';
 import type { BoardJob, EmployerJobs, Region } from './job';
 import { sharesOf } from './job-asks';
 import { type JobList, type ListOf, listsOver } from './job-list';
-import { filesOf, packsHere, shelvesHere } from './kept-shelves';
+import { fileIn, filesOf, type KeptShelves, packsHere, shelvesHere, tableIn } from './kept-shelves';
 import { sourceOf } from './listed';
 import { EVERYWHERE, isLeftOut, leftOutOf, placesFor, placesOf } from './places';
 import { GoneFile, type Part, type Shelf, tableFile } from './shelf-index';
 import { type KeptStartupJob, STARTUP_JOBS, startupJobsChangedAt } from './startup-jobs';
-import { type BoardTable, readTable, TableFile, tableOf } from './table';
-import { tableFits, withTitles } from './table-fit';
+import { type BoardTable, readTable, tableOf } from './table';
+import { tableFits, type TitledTable, withTitles } from './table-fit';
 import { type Joined, joined, type Written } from './table-join';
 import { AWAY, placesOf as placesIn, THERE } from './table-kept';
 import { addEarned, sharesOfOne } from './word-index';
@@ -53,7 +52,7 @@ export interface BoardHere {
 }
 
 /** A table that was joined with others: a part of a shelf, or Startup Jobs' jobs as they're kept. */
-interface Source extends Written {
+interface Source extends Written, TitledTable {
   part?: Part;
   held?: readonly EmployerJobs[];
 }
@@ -82,9 +81,7 @@ export async function boardHere(db: AppDb, before?: BoardHere): Promise<BoardHer
       return {
         ...{ of, shelves, coming: here && new Set(here.coming), isOfOne: here?.isOfOne },
         at: { files: here?.at ?? 0, startupJobs },
-        files: new Map(
-          rows.flatMap((row) => (row && 'bytes' in row ? [[row.name, row.bytes]] : [])),
-        ),
+        files: new Map(rows.flatMap((row) => (row === undefined ? [] : [[row.name, row]]))),
         startups: isSame ? [] : await db.startupJobs.toArray(),
       };
     },
@@ -105,7 +102,7 @@ export async function boardHere(db: AppDb, before?: BoardHere): Promise<BoardHer
   const parts = read.flatMap((sources) => sources ?? []);
   const written: Source[] = [
     ...(isOfOne === true ? parts : onceEach(parts)),
-    { table: tableOf(held), gone: [], held },
+    { ...withTitles(tableOf(held)), gone: [], held },
   ];
   const { table: opened, together } = joined(written);
   const table = readTable(opened);
@@ -147,18 +144,13 @@ const lengthOf = ({ table }: Written) => new Uint32Array(table.jobs.job.length);
 /** A shelf's parts, from their files. */
 async function sourcesOf(
   { parts, gone }: Shelf,
-  files: ReadonlyMap<string, Uint8Array>,
+  files: ReadonlyMap<string, KeptShelves>,
 ): Promise<PartRead[]> {
-  const read = async (name: string) => {
-    const bytes = files.get(name);
-    if (bytes === undefined) throw new Error(`${name} isn’t here`);
-    return unzipped(new Uint8Array(bytes));
-  };
-  const places = gone === undefined ? [] : GoneFile.parse(await read(gone));
+  const places = gone === undefined ? [] : GoneFile.parse(await fileIn(files.get(gone)));
   return Promise.all(
     parts.map(async (part, at) => ({
       ...{ part, gone: places[at] ?? [] },
-      table: TableFile.parse(await read(tableFile(part.name))),
+      ...(await tableIn(files.get(tableFile(part.name)))),
     })),
   );
 }
@@ -298,7 +290,7 @@ export async function fitsHere(
     const its = part === undefined ? [] : packs.get(part.name);
     const isKnown = its?.every((pack) => addEarned(pack, words, earned)) ?? false;
     return {
-      fits: isKnown ? tableFits(withTitles(source.table), scoring, earned) : lengthOf(source),
+      fits: isKnown ? tableFits(source, scoring, earned) : lengthOf(source),
       known: lengthOf(source).fill(Number(isKnown)),
     };
   });
