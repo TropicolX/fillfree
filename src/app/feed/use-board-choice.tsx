@@ -115,7 +115,7 @@ export function useBoardChoice(
     if (none) {
       return (
         <>
-          <p className={styles['says']}>No software jobs in {placesWords(here)} right now.</p>
+          <p className={styles['says']}>No jobs in {placesWords(here)} right now.</p>
           {change()}
         </>
       );

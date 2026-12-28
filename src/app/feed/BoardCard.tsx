@@ -94,7 +94,7 @@ export function BoardCard({
       aria-labelledby={title}
     >
       <div className={styles['asks']}>
-        <ForYou>Software jobs</ForYou>
+        <ForYou>Job board</ForYou>
         <Asked id={title}>Where would you work?</Asked>
         <p className={styles['says']}>
           {counts === undefined

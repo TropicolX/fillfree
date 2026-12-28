@@ -122,7 +122,7 @@ describe('the list of countries', () => {
     expect(list.element().getBoundingClientRect().height).toBeCloseTo(height);
     await find().fill('atlantis');
     await expect
-      .element(page.getByText('No country by that name has software jobs right now.'))
+      .element(page.getByText('No country by that name has jobs right now.'))
       .toBeVisible();
   });
 

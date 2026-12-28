@@ -7,10 +7,10 @@ import { expectReportIt } from '../../errors/report-it.fixture';
 import { Toasts } from '../../ui/components/Toast';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
-import { SoftwareJobs } from './SoftwareJobs';
+import { JobBoardSetting } from './JobBoardSetting';
 import type { StartupJobsKey, StartupJobsNow } from './startup-jobs-key';
 
-/* Their own key for Startup Jobs in Settings' "Software jobs": pasted, tried, kept and removed. */
+/* Their own key for Startup Jobs in Settings' "Job board": pasted, tried, kept and removed. */
 
 const COUNTS = { jobs: 1, places: { SE: 1 } };
 
@@ -79,7 +79,7 @@ function show({ places = ['SE'], opened = false }: { places?: string[]; opened?:
     createElement(
       ShownAt.Provider,
       { value: { step: 'settings' } },
-      createElement(SoftwareJobs, { board, startupJobs, opened }),
+      createElement(JobBoardSetting, { board, startupJobs, opened }),
       createElement(Toasts),
     ),
   );

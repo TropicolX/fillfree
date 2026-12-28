@@ -261,7 +261,7 @@ export function placesToAdd(
     return {
       ids,
       title: `${title} aren’t among the countries you chose.`,
-      has: 'Each has software jobs.',
+      has: 'Each has jobs.',
       add: 'Add them',
     };
   }
@@ -269,7 +269,7 @@ export function placesToAdd(
   return {
     ids,
     title: `${title} isn’t among the countries you chose.`,
-    has: `It has ${jobs === 1 ? '1 software job' : `${figure(jobs)} software jobs`}.`,
+    has: `It has ${jobs === 1 ? '1 job' : `${figure(jobs)} jobs`}.`,
     add: `Add ${names}`,
   };
 }

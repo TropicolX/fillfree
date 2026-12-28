@@ -6,7 +6,7 @@ import { Connections, forWork, providerFor } from '../ai/connections';
 import { UsageLog } from '../ai/usage-log';
 import { runOnYourAi } from '../ai/your-ai';
 import { profileInUse } from '../app/answers';
-import { whoFor } from '../app/feed/board-for';
+import { theirCountries } from '../app/feed/board-for';
 import { fitKeeper } from '../app/feed/fit-scores';
 import { startOfDay } from '../app/panel/agent-policy';
 import { sessionHandSents } from '../app/panel/hand-sent';
@@ -163,7 +163,7 @@ export default defineBackground(() => {
     chosen: () => settings.get('boardPlaces'),
     refresh: boardFiles({
       db: getDb(),
-      theirs: async () => (await whoFor(() => profileInUse(profileStores), settings))?.theirs ?? [],
+      theirs: async () => (await theirCountries(() => profileInUse(profileStores), settings)) ?? [],
       words: async () => {
         const against = (await fitNow(new Date()))?.against;
         return (against && scorer(against))?.words ?? new Set();

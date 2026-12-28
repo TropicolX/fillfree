@@ -12,7 +12,7 @@ import styles from './startup-jobs.module.css';
 import type { StartupJobsKey, StartupJobsNow } from './startup-jobs-key';
 
 /*
- * Startup Jobs, in Settings' "Software jobs" (DESIGN 7, "The job board on the Jobs page"): a key of
+ * Startup Jobs, in Settings' "Job board" (DESIGN 7, "The job board on the Jobs page"): a key of
  * their own brings all it has, tried with one request before it's kept, as an AI's is.
  */
 

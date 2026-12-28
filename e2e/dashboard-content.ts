@@ -212,7 +212,7 @@ export async function fillDashboard(page: Page, context: BrowserContext, extensi
   await context.route(`${CALENDARS}/**`, (route) =>
     route.fulfill({ contentType: 'text/calendar; charset=utf-8', body: CALENDAR }),
   );
-  // The countries there are to choose, for Settings' "Software jobs".
+  // The countries there are to choose, for Settings' "Job board".
   await hostBoard(context, {});
   await page.goto(`chrome-extension://${extensionId}/onboarding.html#/resume`);
   await giveResume(page);

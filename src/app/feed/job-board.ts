@@ -18,7 +18,6 @@ import { logger } from '../../lib/logger';
 import type { AppDb } from '../../storage/db';
 import type { SettingsRepository } from '../../storage/settings';
 import { live, type Live } from '../live';
-import type { BoardFor } from './board-for';
 
 /*
  * The job board's part of the Jobs page (DESIGN 7, "The job board on the Jobs page"): the countries
@@ -65,8 +64,8 @@ export interface EveryJob {
   here: number;
   /** Whether the fits of some of them, on the board, are still to come (`fitsHere`). */
   lacksFits?: boolean;
-  /** Until they choose: who they are to the board, for whether to ask, and with which ticked. */
-  offer?: BoardFor | undefined;
+  /** Until they choose: the countries to ask with ticked. None where that can't be read. */
+  offer?: readonly string[] | undefined;
   /** The countries they can work in as they are, as far as is known. */
   theirs: readonly string[];
   /** When the newest the feed found was: none where it's found none. */

@@ -28,7 +28,7 @@ export async function keepOnJobs(
 ): Promise<boolean> {
   const kept = await keepPlaces(board, places);
   if (kept && places.length === 0) {
-    showToast({ text: 'You can turn software jobs on in Settings, under Jobs and reminders.' });
+    showToast({ text: 'You can turn the job board on in Settings, under Jobs and reminders.' });
   }
   return kept;
 }

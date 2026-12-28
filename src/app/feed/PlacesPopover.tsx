@@ -122,7 +122,7 @@ function PlacesPanel({
             if (keys !== 'all') onTicked(chosenNow(counts, ticked, keys));
           }}
           renderEmptyState={() => (
-            <p className={styles['none']}>No country by that name has software jobs right now.</p>
+            <p className={styles['none']}>No country by that name has jobs right now.</p>
           )}
         >
           {(place) => <PlaceRow place={place} />}

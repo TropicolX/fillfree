@@ -135,7 +135,7 @@ describe('the card that asks where they’d work', () => {
     expect(found()).toEqual(['Côte d’Ivoire3 jobs']);
     await find.fill('atlantis');
     await expect
-      .element(page.getByText('No country by that name has software jobs right now.'))
+      .element(page.getByText('No country by that name has jobs right now.'))
       .toBeVisible();
     // However it's closed, it's what they ticked.
     await userEvent.keyboard('{Escape}');

@@ -3,7 +3,7 @@ import { hostBoard, madeUp } from './board-files';
 import { expect, test } from './fixtures';
 import { putSetting, settled } from './onboarding-steps';
 
-test('software jobs come to the Jobs page once countries are chosen in Settings', async ({
+test('the job board’s jobs come to the Jobs page once countries are chosen in Settings', async ({
   context,
   page,
   extensionId,
@@ -59,7 +59,7 @@ test('a country named in “Where” that isn’t theirs is offered, and its job
   await expect(
     page.getByText('Germany isn’t among the countries you chose.', { exact: true }),
   ).toBeVisible();
-  await expect(page.getByText('It has 1,140 software jobs.', { exact: true })).toBeVisible();
+  await expect(page.getByText('It has 1,140 jobs.', { exact: true })).toBeVisible();
   expect(await violations(page)).toEqual([]);
 
   await page.getByRole('button', { name: 'Add Germany' }).click();

@@ -137,7 +137,7 @@ describe('every job there is, with the board’s on its shelves', () => {
     expect((await here.jobAt(PILOT))?.job.id).toBe(PILOT);
   });
 
-  it('lists none of the board’s until the places are chosen, and says who to offer it to', async () => {
+  it('lists none of the board’s until the places are chosen, and says where they’d start from', async () => {
     await keepBoard(db, { SE }, { at: 7 });
     await settings.set('boardPlaces', ['SE']);
     await keepOne(await reader()({ since: 0 }), PILOT);
@@ -150,7 +150,7 @@ describe('every job there is, with the board’s on its shelves', () => {
     expect(await idsOf(here)).toEqual(new Set([mine.id]));
     expect((await here.jobAt(PILOT))?.job.id).toBe(PILOT);
     expect(here.read).toMatchObject({ places: [], coming: [], theirs: ['SE'] });
-    expect(here.read.offer).toEqual({ software: false, theirs: ['SE'] });
+    expect(here.read.offer).toEqual(['SE']);
     // None is new to someone who doesn't look there.
     await keepBoard(db, { SE, DE }, { at: 9 });
     expect(await here.newBeside()).toBe(0);
