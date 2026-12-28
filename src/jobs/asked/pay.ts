@@ -74,14 +74,16 @@ const WHOSE =
   '(?:us|american|canadian|australian|new zealand|singapore|hong kong|british|swiss|indian|nigerian|polish|south african|swedish|norwegian|danish|czech|brazilian|mexican|israeli)';
 const MARK = String.raw`(?:(?:${CODES})\s?|us|ca?|au?|nz|s|hk|r)?\$|[£€₹₦¥₪]|zł|${CODES}|(?:${WHOSE} )?(?:pounds?(?: sterling)?|euros?|dollars?|rupees?|naira|francs?|zlotys?|rands?|korunas?|dirhams?|reais|pesos?|shekels?|kr(?:on(?:or|er|a|e))?)|quid|yen`;
 
+/** Thousands, in short or in a word. */
+const K = String.raw`\s?(?:k|thousand|grand)`;
 /** A whole amount, as its language writes it, and no part of a longer number: "€62,5k". */
 const amount = (name: string) =>
-  String.raw`(?<!\d[,.'’])(?<${name}>\d{1,3}(?:(?<${name}By>[,. '’\u00a0\u202f])\d{3}(?:\k<${name}By>\d{3})*)(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?![,.'’]?\d|\s?%|(?<=(?<![\d,.'’])\d{1,3})\s\d{3}(?![\d%]))(?<${name}K>\s?(?:k|thousand|grand))?`;
+  String.raw`(?<!\d[,.'’])(?<${name}>\d{1,3}(?:(?<${name}By>[,. '’\u00a0\u202f])\d{3}(?:\k<${name}By>\d{3})*)(?:[.,]\d{1,2})?(?!${K}(?!\p{L}))|\d+(?:[.,]\d{1,2})?)(?![,.'’]?\d|\s?%|(?<=(?<![\d,.'’])\d{1,3})\s\d{3}(?![\d%]))(?<${name}K>${K})?`;
 /** The time an amount is for: "a day", "each month", "/hr", "pcm", "p.a", "daily". */
-const PER = String.raw`(?:\s?(?:an?|per|each|every|/)\s?(?<per>year|yr|annum|month|mo|week|wk|day|hour|hr)|\s?(?:p[/.]?|/\s?)(?<short>cm|[adhwy]|(?<=[/.]\s?)m)|\s(?<perly>daily|weekly|monthly|hourly|yearly|annually|day(?= rate)))?`;
+const PER = String.raw`(?:(?: (?:gross|net))?(?:\s?(?:an?|per|each|every|/)\s?(?<per>year|yr|annum|month|mo|week|wk|day|hour|hr)|\s?(?:p[/.]?|/\s?)(?<short>cm|[adhwy]|(?<=[/.]\s?)m)|\s(?<perly>daily|weekly|monthly|hourly|yearly|annually|day(?=[ -]rate))))?`;
 
 /** Pay by its names, the time before it where it's said: "a day rate", "base salary". */
-const PAID = String.raw`(?:(?:day|daily|hourly|weekly|monthly|annual|yearly|base|basic|gross|total)\s)?(?:pay(?:s|ing)?(?: me)?|paid|salary(?: range)?|salaries|earn(?:s|ing)?|rates?|wages?|comp(?:ensation)?|package|income)`;
+const PAID = String.raw`(?:(?:day|daily|hourly|weekly|monthly|annual|yearly|base|basic|gross|net|total)[\s-]){0,2}(?:pay(?:s|ing)?(?: me)?|paid|salary(?: range)?|salaries|earn(?:s|ing)?|rates?|wages?|comp(?:ensation)?|package|income)`;
 /** What says an amount is the least, before it. */
 const AT_LEAST =
   'min(?:imum)?|at least|between|over|above|(?:more|higher|greater) than|(?:no|not|nothing|never) (?:(?:less|lower) than|under|below)';
@@ -91,17 +93,23 @@ const MORE = String.raw`(?<more>(?:with )?(?:an? )?(?:(?:${PAID}|${AT_LEAST}|sta
 const EXTRAS = '(?:bonus(?:es)?|equity|stock|options|benefits|commission)';
 /** What says so after it: "£60k or more". */
 const OR_MORE = String.raw`(?: (?:plus(?! ${EXTRAS})|min(?:imum)?|(?:or|and) (?:more|above|over|higher|up(?:wards)?)|upwards))?`;
+const JOIN = String.raw`\s?(?:-|–|(?:up )?to|(?<=(?<!\p{L})between\s(?:[^,;]|,(?=\d{3})){1,30})and)\s?`;
+/**
+ * A year or a level before pay is no least of a range: "2027 - £60k", "engineer 2 - £500 a day". But
+ * "5-10k" is one, so a level is a digit with a currency or 20 and more after it.
+ */
+const APART = String.raw`(?!(?<=(?<!(?:\p{Sc}|${CODES})\s?|[\d.,'’])(?:20[23]\d|\d(?=${JOIN}(?:(?:${MARK})\s?|(?!1?\d(?!\d|[,. ]\d{3})))\d)))${JOIN})`;
 /**
  * The top of a range, which says nothing of the least: "£60k to £80k". "And" joins two only after
  * "between", so "level 3 and £60k" is no range.
  */
-const TO = String.raw`(?:(?:\s?(?<leastMark>${MARK}))?\+?\s?(?:-|–|(?:up )?to|(?<=(?<!\p{L})between\s(?:[^,;]|,(?=\d{3})){1,30})and)\s?(?<topMark>${MARK})?\s?${amount('top')})?`;
+const TO = String.raw`(?:${APART}(?:\s?(?<leastMark>${MARK}))?\+?${JOIN}(?<topMark>${MARK})?\s?${amount('top')})?`;
 
 /**
  * Pay in a sentence: what's before it, the amount's currency on either side, and the time. It's to be
  * looked for as whole words, and isn't there with a currency's sign that has no name here.
  */
-export const PAY = String.raw`(?<!\p{Sc}\s?)${MORE}(?<before>${MARK})?\s?(?!401k)${amount('least')}\+?${TO}(?:\s?(?<after>${MARK}))?\+?${OR_MORE}${PER}(?!\s?\p{Sc})(?: (?:annual|base|basic|gross|salary|pay|rate|package|ote|(?:total )?comp(?:ensation)?))*${OR_MORE}(?:(?: plus| and| with|,| ?\+) ${EXTRAS})*`;
+export const PAY = String.raw`(?<!\p{Sc}\s?)${MORE}(?<before>${MARK})?\s?(?!401k|(?:\d|20[23]\d)\s(?:(?:${MARK})\s?\d|day[ -]rate))${amount('least')}\+?${TO}(?:\s?(?<after>${MARK}))?\+?${OR_MORE}${PER}(?!\s?\p{Sc})(?:[ -](?:annual|base|basic|gross|net|salary|pay|rate|package|ote|(?:total )?comp(?:ensation)?|(?:before|after) tax))*${OR_MORE}(?:(?: plus| and| with|,| ?\+) ${EXTRAS})*`;
 
 /** Of what goes before an amount, what means pay, and what only says it's the least of something. */
 const MEANS_PAY = new RegExp(PAID, 'i');
@@ -121,11 +129,16 @@ const NOT = /(?<!\p{L})(?:no|not|nothing|never)\s*$/iu;
  */
 const COUNTED =
   /^\s*(?:active |paying )?(?:employees|workers|users|customers|clients|members|subscribers|followers|students|players|downloads|stars|hours|(?:people|staff)(?!\s+(?!(?:in|at|and|or|who|that|which|with|working|on|for|across|to|worldwide|globally)(?!\p{L}))\p{L}))(?!\p{L})/iu;
-/** What makes one a company's money, or only a part of the pay: "$5 million", "a £5k bonus". */
+/** What makes one a company's money, or only a part of the pay: "$5 million", "a £5k joining bonus". */
 const OTHER_MONEY = new RegExp(
-  String.raw`^\s?(?:(?:m|mn|million|bn|billion)|(?:sign(?:ing|[- ]on) )?${EXTRAS}|[am]rr|revenue|funding|budget)(?!\p{L})`,
+  String.raw`^\s?(?:(?:m|mn|million|bn|billion)|(?:(?:sign(?:ing|[- ]on)|joining|welcome|retention|referral|relocation) )?${EXTRAS}|allowance|stipend|(?:relocation|moving|travel|training|learning|housing) (?:allowance|stipend|grant|budget|package)|[am]rr|revenue|funding|budget)(?!\p{L})`,
   'iu',
 );
+
+const OTHER_BEFORE =
+  /(?<!\p{L})(?:bonus|allowance|stipend|grant|budget|funding|revenue|relocation(?: package)?) (?:of|worth) $/iu;
+/** Only a small amount is for moving: "£5k relocation", but not "£60k relocation help". */
+const TO_MOVE = /^\s?(?:relocation|moving)(?!\p{L})/iu;
 
 /** The times that aren't a year, by the letter or two their names start with. */
 const SPANS: readonly (readonly [RegExp, Pay['per']])[] = [
@@ -179,7 +192,7 @@ export function payAsked(found: RegExpExecArray): PayAsked | undefined {
   // After a range it's of the top: "£60k to £80k max".
   const isMostAfter = top === '' && MOST_AFTER.test(end) && !(isLeast && MOST_NEXT.test(end));
   const isMost = MOST_BEFORE.test(start) || (NOT.test(start) && isLeast) || isMostAfter;
-  if (isMost || OTHER_MONEY.test(end)) return undefined;
+  if (isMost || OTHER_MONEY.test(end) || OTHER_BEFORE.test(start + more)) return undefined;
 
   const typed = numberOf(least);
   if (Number.isNaN(typed)) return undefined;
@@ -200,7 +213,8 @@ export function payAsked(found: RegExpExecArray): PayAsked | undefined {
   const atLeast = Math.round(yearly({ min, per: span } as Pay));
   if (per === undefined) {
     const isYear = mark === undefined && /^20\d\d$/.test(least);
-    if (min < LEAST || isYear) return undefined;
+    const isToMove = min < LEAST_A_YEAR && TO_MOVE.test(end);
+    if (min < LEAST || isYear || isToMove) return undefined;
   }
   if (mark === undefined && !MEANS_PAY.test(more)) {
     // With nothing else to say it's pay: "60k", "over 5k", "over 60,000" or "500 a day", but not "a
