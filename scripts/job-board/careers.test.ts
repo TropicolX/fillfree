@@ -146,6 +146,22 @@ describe('the careers sites of a folder', () => {
     expect(await at(NOW + 6 * DAY)).toEqual([BUSY, QUIET]);
   });
 
+  it('are left for ten hours with none, where a page may have a job that wasn’t kept', async () => {
+    const other = { triedAt: NOW, readAt: NOW, jobs: {}, refused: {} };
+    writeEntries(join(folder, 'careers'), [
+      [
+        QUIET,
+        { ...other, others: { 'jobs/1': { seenAt: NOW }, 'jobs/2': { seenAt: NOW, was: 'gone' } } },
+      ],
+      [BUSY, { ...other, others: { 'jobs/2': { seenAt: NOW, was: 'gone' } } }],
+    ]);
+    const at = async (now: number) => (await read(WEB, [QUIET, BUSY], now)).hosts;
+    expect(await at(NOW + 9 * HOUR)).toEqual([]);
+    expect(await at(NOW + 10 * HOUR)).toEqual([QUIET]);
+    // Every page of it has been read for any kind since.
+    expect(await at(NOW + 20 * HOUR)).toEqual([]);
+  });
+
   it('are read from the one it’s longest since it was tried', async () => {
     const other = 'careers.kelpline.example';
     await read(WEB, [QUIET]);
