@@ -122,6 +122,11 @@ describe('the pages that look like jobs', () => {
     const german = ['R3', 'R4', 'R5'].map((id) => `de/job/${id}/Store-Manager`);
     expect(among([...english, ...german])).toEqual([...english, ...german]);
     expect(among([...english, ...german.slice(1)])).toEqual(english);
+    // Also where a job has one number in every language.
+    const both = ['en/job/R1/Store-Manager', 'de/job/R1/Store-Manager'];
+    expect(among([...both, 'de/job/R2/Store-Manager'])).toEqual([
+      ...['en/job/R1/Store-Manager', 'de/job/R2/Store-Manager'],
+    ]);
     // By language, and not all of them at once.
     const more = [...german.slice(1), 'fr/job/R6/Store-Manager'];
     expect(among([...english, ...more])).toEqual(english);

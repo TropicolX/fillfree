@@ -156,7 +156,8 @@ export function jobsAmong(
   );
   const saidThere = (address: string) =>
     `${foldersOf(address).version.join('/')} ${saidIn(address)}`;
-  const inOthers = manyOf(each.filter(isInAnother), saidThere);
+  // Of all the pages, as those with an address in English too are no longer in `each`.
+  const inOthers = manyOf([...versions.values()].flat().filter(isInAnother), saidThere);
   return each.filter(
     (address) =>
       isKnown(nameIn(address)) ||
