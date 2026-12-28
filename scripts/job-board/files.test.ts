@@ -8,6 +8,7 @@ import { Changes, withChanges } from '../../src/job-board/changes';
 import { BoardFile, jobsIn } from '../../src/job-board/file';
 import type { BoardJob, Region } from '../../src/job-board/job';
 import { BoardIndex } from '../../src/job-board/places';
+import { ShelfIndex } from '../../src/job-board/shelf-index';
 import { writeFiles } from './files';
 
 const NOW = Date.parse('2027-03-01T09:00:00Z');
@@ -54,7 +55,9 @@ function filesOf(
     'lever:harbour': { readAt: NOW, jobs: harbour },
   };
   writeFileSync(join(folder, 'held.json'), JSON.stringify(held));
-  return writeFiles(folder, now, how);
+  const [said, onShelves] = writeFiles(folder, now, how).split('\n');
+  expect(onShelves).toBeDefined();
+  return said;
 }
 const at = (name = '') => join(folder, 'files', '1', name);
 const index = () => BoardIndex.parse(JSON.parse(readFileSync(at('index.json'), 'utf8')));
@@ -292,9 +295,19 @@ describe('the board’s files', () => {
         '  Access-Control-Allow-Origin: *',
         '/*.gz',
         '  Cache-Control: public, max-age=31536000, immutable',
+        '/2/words/*',
+        '  Cache-Control: public, max-age=31536000, immutable',
         '',
       ].join('\n'),
     );
+  });
+
+  it('have the same jobs on shelves beside them', () => {
+    filesOf([job('1', { countries: ['SE', 'GB'] }), inSweden('2')], [inSweden('3')]);
+    const from = join(folder, 'files', '2', 'index.json');
+    const { at: when, jobs, shelves } = ShelfIndex.parse(JSON.parse(readFileSync(from, 'utf8')));
+    expect([when, jobs]).toEqual([NOW, 3]);
+    expect([shelves['SE']?.jobs, shelves['several']?.jobs]).toEqual([2, 1]);
   });
 
   it('are for the extension, and no search engine’s', () => {

@@ -1,0 +1,196 @@
+// Writes the files the extension is to download next (`src/job-board/shelves.ts`), beside today's
+// (`files.ts`): the board's jobs on their shelves, each a big table and a small one for each day since,
+// with the words their postings ask for in packs.
+//
+// A table that's hosted is never changed, as whoever has it won't ask for it again. So each run says
+// which of its jobs are gone, and writes the ones that are new or that changed in that day's table.
+// Once a third of a shelf has turned over that way it's written whole again.
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { gunzipSync, gzipSync } from 'node:zlib';
+import type { EmployerJobs } from '../../src/job-board/job';
+import {
+  packFile,
+  packsFolder,
+  type Part,
+  type Shelf,
+  SHELF_FILES,
+  SHELF_INDEX,
+  ShelfIndex,
+  tableFile,
+} from '../../src/job-board/shelf-index';
+import { shelfOf } from '../../src/job-board/shelves';
+import { openTable, TableFile, tableOf } from '../../src/job-board/table';
+import { wordPacksOf } from '../../src/job-board/word-index';
+import { writeWhole } from './known';
+
+/** The share of a shelf's jobs that can be gone or in its small tables before it's written whole. */
+const TURNED_OVER = 1 / 3;
+/** The most tables a shelf is in, as each is another file or two to fetch. */
+const MOST_PARTS = 15;
+
+/** About how many jobs there are to a pack, which is some 6 kB of words, and the most packs. */
+const JOBS_A_PACK = 80;
+const MOST_PACKS = 1024;
+export const packsFor = (jobs: number): number =>
+  Math.min(MOST_PACKS, Math.max(1, Math.round(jobs / JOBS_A_PACK)));
+
+const countOf = (held: readonly EmployerJobs[]) =>
+  held.reduce((count, { jobs }) => count + jobs.length, 0);
+
+/** Some employers' jobs that are right, by each one's place among them, and no employer without any. */
+function only(held: readonly EmployerJobs[], isRight: (at: number) => boolean): EmployerJobs[] {
+  let at = -1;
+  return held
+    .map(({ employer, jobs }) => ({
+      employer,
+      jobs: jobs.filter(() => {
+        at += 1;
+        return isRight(at);
+      }),
+    }))
+    .filter(({ jobs }) => jobs.length > 0);
+}
+
+/** A job's name among all the board's. */
+const nameOf = ({ board, name }: EmployerJobs['employer'], job: string) =>
+  `${board}:${name}/${job}`;
+
+/** Each job of a table by its name, and all that's said of it but when it was found. */
+function saidIn(table: TableFile): { name: string; said: string }[] {
+  const { length, jobAt, asksAt } = openTable(table);
+  return Array.from({ length }, (_, place) => {
+    const filed = jobAt(place);
+    if (filed === undefined) return { name: '', said: '' };
+    const { at: _at, foundAt: _foundAt, employer, ...job } = filed;
+    // The words it asks for change too often to follow: they're read again when a shelf's written
+    // whole, and as the job is opened. What the filters and the row say of it is all here.
+    const degree = asksAt(place)?.degree;
+    return { name: nameOf(employer, job.job), said: JSON.stringify([employer, job, degree]) };
+  });
+}
+
+/** How a shelf goes on from the tables it's in. */
+interface Next {
+  /** How many of the tables stay, from the first, and the jobs of each that are gone. */
+  stay: number;
+  gone: number[][];
+  /** The jobs to write in a table after those. */
+  fresh: EmployerJobs[];
+}
+
+/** What to write so that a shelf's tables, written on their days, have the jobs held now. */
+export function nextOf(
+  last: readonly { day: string; table: TableFile }[],
+  held: readonly EmployerJobs[],
+  day: string,
+): Next {
+  // Read as one that's hosted is, so what's the same is said the same: an employer's facts are in the
+  // order the layout has them, with nothing it hasn't.
+  const now = saidIn(TableFile.parse(tableOf(held)));
+  // Today's is written again with what's come since, but not the big one.
+  const isToday = last.length > 1 && last.at(-1)?.day === day;
+  const staying = isToday ? last.slice(0, -1) : last;
+  const left = new Map(now.map(({ name, said }, at) => [name, { said, at }]));
+  const gone = staying.map(({ table }) =>
+    saidIn(table).flatMap(({ name, said }, at) => {
+      if (left.get(name)?.said !== said) return [at];
+      left.delete(name);
+      return [];
+    }),
+  );
+  const isFresh = new Set([...left.values()].map(({ at }) => at));
+  const goneCount = gone.reduce((count, its) => count + its.length, 0);
+  const inFirst = staying[0] ? staying[0].table.jobs.job.length - (gone[0]?.length ?? 0) : 0;
+  const isTurnedOver = goneCount + (now.length - inFirst) > now.length * TURNED_OVER;
+  if (isTurnedOver || staying.length + Math.min(1, isFresh.size) > MOST_PARTS) {
+    return { stay: 0, gone: [], fresh: [...held] };
+  }
+  return { stay: staying.length, gone, fresh: only(held, (at) => isFresh.has(at)) };
+}
+
+/** Employers' jobs by shelf, in the employers' order, one that's there twice only once. */
+function byShelf(employers: readonly EmployerJobs[]): Map<string, EmployerJobs[]> {
+  const shelves = new Map<string, EmployerJobs[]>();
+  const names = new Set<string>();
+  for (const { employer, jobs } of employers) {
+    const once = jobs.filter(({ job }) => {
+      const name = nameOf(employer, job);
+      return !names.has(name) && names.add(name);
+    });
+    for (const [shelf, its] of Map.groupBy(once, shelfOf)) {
+      shelves.set(shelf, [...(shelves.get(shelf) ?? []), { employer, jobs: its }]);
+    }
+  }
+  return shelves;
+}
+
+/** Writes the shelves' files in a folder's `files`, and says how it went. */
+export function writeShelves(folder: string, employers: readonly EmployerJobs[], now: number) {
+  const to = join(folder, 'files', SHELF_FILES);
+  mkdirSync(join(to, 'words'), { recursive: true });
+  const index = join(to, SHELF_INDEX);
+  const last = existsSync(index)
+    ? ShelfIndex.parse(JSON.parse(readFileSync(index, 'utf8')))
+    : undefined;
+  const day = new Date(now).toISOString().slice(0, 10);
+
+  /** What a shelf is in now: nothing where a table of it is lost, so it's written whole. */
+  const tablesOf = ({ parts }: Shelf) => {
+    if (!parts.every(({ name }) => existsSync(join(to, tableFile(name))))) return [];
+    return parts.map((part) => {
+      const bytes = readFileSync(join(to, tableFile(part.name)));
+      return { day: part.day, table: TableFile.parse(JSON.parse(gunzipSync(bytes).toString())) };
+    });
+  };
+  const writePart = (shelf: string, held: readonly EmployerJobs[]): Part => {
+    const jobs = countOf(held);
+    const table = gzipSync(JSON.stringify(tableOf(held)), { level: 9 });
+    const packs = wordPacksOf(held, packsFor(jobs));
+    // By its words too: two tables can say the same of jobs that ask for other ones.
+    const hash = createHash('sha256').update(table);
+    for (const pack of packs) hash.update(pack);
+    const name = `${shelf}-${hash.digest('hex').slice(0, 12)}`;
+    writeFileSync(join(to, tableFile(name)), table);
+    mkdirSync(join(to, packsFolder(name)), { recursive: true });
+    for (const [pack, bytes] of packs.entries())
+      writeFileSync(join(to, packFile(name, pack)), bytes);
+    return { name, day, jobs, packs: packs.length };
+  };
+
+  const shelves: ShelfIndex['shelves'] = {};
+  let whole = 0;
+  for (const [shelf, held] of [...byShelf(employers)].sort(([a], [b]) => a.localeCompare(b))) {
+    const was = last?.shelves[shelf];
+    const { stay, gone, fresh } = nextOf(was ? tablesOf(was) : [], held, day);
+    const parts = was?.parts.slice(0, stay) ?? [];
+    if (fresh.length > 0) parts.push(writePart(shelf, fresh));
+    if (stay === 0) whole += 1;
+    const its: Shelf = { jobs: countOf(held), parts };
+    if (gone.some(({ length }) => length > 0)) {
+      const bytes = gzipSync(JSON.stringify(gone), { level: 9 });
+      const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 12);
+      its.gone = `${shelf}-gone-${hash}.json.gz`;
+      writeFileSync(join(to, its.gone), bytes);
+    }
+    shelves[shelf] = its;
+  }
+  const jobs = Object.values(shelves).reduce((count, shelf) => count + shelf.jobs, 0);
+  writeWhole(index, { at: now, jobs, shelves } satisfies ShelfIndex);
+
+  // The last index's stay: someone may have fetched it a moment ago, and be about to ask for them.
+  const named = new Set([SHELF_INDEX, 'words']);
+  for (const { parts, gone } of [shelves, last?.shelves ?? {}].flatMap(Object.values<Shelf>)) {
+    for (const { name } of parts) named.add(tableFile(name)).add(packsFolder(name));
+    if (gone !== undefined) named.add(gone);
+  }
+  for (const file of [
+    ...readdirSync(to),
+    ...readdirSync(join(to, 'words')).map((name) => packsFolder(name)),
+  ]) {
+    if (!named.has(file)) rmSync(join(to, file), { recursive: true });
+  }
+  const count = Object.keys(shelves).length;
+  return `${String(jobs)} jobs on ${String(count)} shelves, ${String(whole)} written whole`;
+}
