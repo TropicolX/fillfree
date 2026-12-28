@@ -177,7 +177,10 @@ function asked(found: readonly Joined[], towns: Towns): Omit<Placed, 'words'> {
   );
   // A UK citizen living in Norway works from Norway.
   const home = homes.find(({ isPapers }) => !isPapers) ?? homes[0];
-  const from = home && countryOf(home);
+  // "Atlanta, Georgia" is in the US, by the jobs in Atlanta.
+  const before = home && found[found.indexOf(home) - 1];
+  const inBoth = home?.countries.find((code) => before?.countries.includes(code) === true);
+  const from = home && (inBoth ?? countryOf(home)?.code);
   // Where they are is where they look only if no other place is named.
   const isElsewhere = found.some(({ kind, isHere }) => kind !== 'remote' && !isHere);
   // "UK citizen, remote" works from the UK, but a UK citizen in Leeds, or looking there, is there.
@@ -197,7 +200,7 @@ function asked(found: readonly Joined[], towns: Towns): Omit<Placed, 'words'> {
   return {
     ...(where !== '' && { where }),
     isRemote: isRemote && !isRemoteAPlace,
-    ...(isFromOne && { from: from.code }),
+    ...(isFromOne && { from }),
   };
 }
 

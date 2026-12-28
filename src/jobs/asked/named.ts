@@ -18,8 +18,8 @@ const NO_TOWN =
 /** How far a town is trusted to be one after "in", for `isTown`. */
 const AFTER_IN = 10;
 
-/** The most words in a place's name. */
-const LONGEST = 4;
+/** The most words in a place's name: "the United States of America". */
+const LONGEST = 5;
 
 /** What parts the words of a place's name from the next: a comma, or as much as one. */
 export const BREAK = ',';

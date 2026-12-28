@@ -16,6 +16,8 @@ const TOWNS = townsAmong([
   ...jobsIn('Bergen, KA', 'Bergen, HR', 'Calder, PA'),
   ...jobsInOne('CA', 'Victoria, BC, Canada'),
   ...jobsIn('St. Inkwell, MO'),
+  ...jobsInOne('US', 'Peachquay, Georgia'),
+  ...jobsInOne('GE', 'Saltwell, Georgia'),
   ...jobsIn('Kiel', 'Kiel').map((job) => ({ ...job, title: 'Purser or Cook' })),
   ...jobsIn('Kiel', 'Kiel').map((job) => ({ ...job, title: 'HR Pilot, PA' })),
   ...jobsInOne('GB', 'Saltmarsh', 'Saltmarsh, UK'),
@@ -43,6 +45,9 @@ describe('the places in a sentence', () => {
       ['purser in the nordics', 'Nordics'],
       ['purser near South Africa', 'South Africa'],
       ['purser within Bosnia and Herzegovina', 'Bosnia and Herzegovina'],
+      ['purser in the United States of America', 'United States of America'],
+      ['The United States of America purser', 'United States of America'],
+      ['purser in the United Arab Emirates', 'United Arab Emirates'],
       ['purser europe', 'Europe'],
     ] as const) {
       expect(where(sentence), sentence).toEqual([places, 'purser']);
@@ -882,6 +887,14 @@ describe('“remote” in a sentence', () => {
       expect(read(`I’m in ${one}, remote`), one).toMatchObject({ isRemote: true, from });
       const words = ['purser'];
       expect(read(`purser from ${one}, remote`), one).toEqual({ isRemote: true, from, words });
+    }
+    // A town's own country says which "Georgia" it's in.
+    for (const [one, from] of [
+      ['Peachquay, Georgia', 'US'],
+      ['Saltwell, Georgia', 'GE'],
+    ] as const) {
+      expect(read(`remote from ${one}`), one).toEqual({ isRemote: true, from, words: [] });
+      expect(read(`I’m in ${one}, remote`), one).toMatchObject({ isRemote: true, from });
     }
     for (const list of ['Leeds, England, UK or Norway', 'Norway or Leeds, England, UK']) {
       expect(read(`remote from ${list}`)).toEqual({ where: list, isRemote: true, words: [] });
