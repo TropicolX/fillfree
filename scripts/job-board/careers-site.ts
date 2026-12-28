@@ -297,10 +297,15 @@ const inTurns = <T>(some: readonly T[], others: readonly T[]): T[] => [
   ...others.slice(some.length),
 ];
 
+/** What's to be known of a site to read it: its rules, and how its jobs' pages were once written. */
+export interface Guide extends Rules {
+  shapes?: readonly string[];
+}
+
 /** What a site has now, by its origin, from what it had the last time. */
 export async function readSite(
   site: string,
-  rules: Rules,
+  { shapes = [], ...rules }: Guide,
   last: Site,
   ask: Ask,
   now: number,
@@ -330,7 +335,7 @@ export async function readSite(
   const pages = jobsAmong(there, {
     isKnown: wasThere,
     hasRefused: (name) => Object.hasOwn(last.refused, name),
-    shapes: kinds.jobs,
+    shapes: kinds.jobs.union(new Set(shapes)),
   });
   const listed = new Set(pages.map(nameIn));
   /** One that isn't listed may be in a list that couldn't be read, if it can still be asked for. */

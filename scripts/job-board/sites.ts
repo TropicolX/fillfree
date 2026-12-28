@@ -16,17 +16,25 @@ import { PARTS, sitesIn, type Seen } from './web-data';
 const Sites = z.object({
   /** The files that have been read. */
   read: z.array(z.string()),
-  /** The sites, by their hosts. */
-  hosts: z.array(z.string()),
+  /** The sites, by their hosts, each with how most of its jobs' pages were written (`shapeOf`). */
+  sites: z.record(z.string(), z.array(z.string())),
 });
 type Sites = z.infer<typeof Sites>;
+/**
+ * As a version before had them: only the sites with a software job, so the files are to be read again
+ * for the others.
+ */
+const Older = z.object({ hosts: z.array(z.string()) }).transform(({ hosts }): Sites => ({
+  read: [],
+  sites: Object.fromEntries(hosts.map((host) => [host, []])),
+}));
 
 const at = (folder: string) => join(folder, 'sites.json');
 /** What a folder has of them: nothing yet where it has no file. */
 export const readSites = (folder: string): Sites =>
   existsSync(at(folder))
-    ? Sites.parse(JSON.parse(readFileSync(at(folder), 'utf8')))
-    : { read: [], hosts: [] };
+    ? z.union([Sites, Older]).parse(JSON.parse(readFileSync(at(folder), 'utf8')))
+    : { read: [], sites: {} };
 
 /** First words that many companies' names share, in the languages boards were seen to have them in. */
 const COMMON =
@@ -70,22 +78,33 @@ export function isOneEmployers({ jobs, companies }: Pick<Seen, 'jobs' | 'compani
 /** A host without the "www." that many answer with and without. */
 export const bare = (host: string): string => host.replace(/^www\./, '');
 
+/** How many ways of writing its jobs' pages are kept of a site. */
+const MOST_KEPT = 3;
+/** The ways most of a site's jobs' pages were written, less any that's one page's own: "cook". */
+const mostWritten = ({ shapes }: Seen): string[] =>
+  [...shapes]
+    .filter(([shape]) => shape.includes('*'))
+    .toSorted(([, a], [, b]) => b - a)
+    .slice(0, MOST_KEPT)
+    .map(([shape]) => shape);
+
 /**
- * The careers sites among those a crawl saw: one employer's, with a software job then, and not on a
- * hiring board there's a reader for. One seen with "www." and without is the one that had more.
+ * The careers sites among those a crawl saw, by their hosts, each with how its jobs' pages were
+ * written: one employer's, and not on a hiring board there's a reader for. One seen with "www." and
+ * without is the one that had more jobs.
  */
-export function careersAmong(seen: readonly Seen[]): string[] {
+export function careersAmong(seen: readonly Seen[]): Sites['sites'] {
   const theirs = seen.filter(
     (site) =>
-      site.software > 0 &&
-      isOneEmployers(site) &&
-      postingAt(site.page.replace(/^http:/, 'https:')) === undefined,
+      isOneEmployers(site) && postingAt(site.page.replace(/^http:/, 'https:')) === undefined,
   );
-  return [...Map.groupBy(theirs, ({ host }) => bare(host)).values()].flatMap((twins) =>
-    twins
-      .toSorted((a, b) => b.software - a.software)
-      .slice(0, 1)
-      .map(({ host }) => host),
+  return Object.fromEntries(
+    [...Map.groupBy(theirs, ({ host }) => bare(host)).values()].flatMap((twins) =>
+      twins
+        .toSorted((a, b) => b.jobs - a.jobs)
+        .slice(0, 1)
+        .map((site) => [site.host, mostWritten(site)] as const),
+    ),
   );
 }
 
@@ -95,15 +114,20 @@ export async function findSites(
   say: (line: string) => void,
   send: typeof fetch = fetch,
 ): Promise<void> {
-  const sites = readSites(folder);
+  const { read, sites } = readSites(folder);
   // One after another: asked for several at once, their server refuses.
-  for (const part of PARTS.filter((one) => !sites.read.includes(one))) {
+  for (const part of PARTS.filter((one) => !read.includes(one))) {
     const found = careersAmong(await sitesIn(part, send));
-    sites.read.push(part);
-    sites.hosts.push(...found);
+    read.push(part);
+    // One that's known by its other name, with "www." or without, goes on as it's kept.
+    const known = new Map(Object.keys(sites).map((host) => [bare(host), host]));
+    for (const [host, shapes] of Object.entries(found)) {
+      sites[known.get(bare(host)) ?? host] = shapes;
+    }
     // After each, so one that fails loses nothing of those before it.
-    writeWhole(at(folder), sites);
-    say(`${part}: ${String(found.length)} careers sites, ${String(sites.hosts.length)} in all`);
+    writeWhole(at(folder), { read, sites } satisfies Sites);
+    const [many, all] = [found, sites].map((some) => String(Object.keys(some).length));
+    say(`${part}: ${many} careers sites, ${all} in all`);
   }
 }
 

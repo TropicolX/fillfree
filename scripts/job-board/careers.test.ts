@@ -1,7 +1,7 @@
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { partNamed } from '../../src/job-board/places';
 import { OUT_OF_TIME, type Answer } from './ask';
 import { onCareers, readCareers } from './careers';
@@ -10,7 +10,8 @@ import { readEntries, writeEntries } from './kept-files';
 
 /* Many careers sites read into a folder. What's read of one is `careers-site.test.ts`'s. */
 
-const HOUR = 60 * 60 * 1000;
+const MINUTE = 60 * 1000;
+const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 const NOW = Date.UTC(2027, 0, 11);
 const BUSY = 'careers.northwind.example';
@@ -60,8 +61,14 @@ const WEB: Web = { ...hiring(BUSY), [`https://${QUIET}/sitemap.xml`]: pages(`htt
 /** Reads the sites, and gives what was asked for, in order, and what's kept. */
 const readKept = () => readEntries<Site & { whose?: string }>(join(folder, 'careers'));
 
-async function read(web: Web, hosts: string[], now = NOW) {
-  writeFileSync(join(folder, 'sites.json'), JSON.stringify({ read: [], hosts }));
+/** Has a folder know of some sites, with how their jobs' pages were once written. */
+const know = (hosts: string[], shapes: string[] = []) => {
+  const sites = Object.fromEntries(hosts.map((host) => [host, shapes]));
+  writeFileSync(join(folder, 'sites.json'), JSON.stringify({ read: [], sites }));
+};
+
+async function read(web: Web, hosts: string[], now = NOW, shapes?: string[]) {
+  know(hosts, shapes);
   const asked: { address: string; gap: number | undefined }[] = [];
   const said = await readCareers(
     folder,
@@ -102,6 +109,8 @@ describe('the careers sites of a folder', () => {
     expect(hosts).toEqual(['notamazon.jobs']);
     // An employer's site on a job system that says so is one too.
     expect((await read({}, ['northwind.breezy.hr'])).hosts).toEqual([]);
+    // So is a job board that has a site for each town, in each of the countries it's in.
+    expect((await read({}, ['kelpwick.hh.kz', 'rabota.by', 'hh.md'])).hosts).toEqual([]);
   });
 
   it('are none on a job system whose sites are read by its own lists', async () => {
@@ -430,23 +439,34 @@ describe('a careers site that can’t be read', () => {
 
 describe('a run over careers sites', () => {
   it('writes what it has as it goes, in case it’s cut short', async () => {
-    const hosts = Array.from({ length: 700 }, (_, i) => `${String(i)}.example`);
+    vi.useFakeTimers({ toFake: ['Date'], now: NOW });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    know(Array.from({ length: 300 }, (_, i) => `${String(i)}.example`));
     const seen: boolean[] = [];
-    writeFileSync(join(folder, 'sites.json'), JSON.stringify({ read: [], hosts }));
     await readCareers(folder, (address) => {
-      if (address === 'https://699.example/sitemap.xml') {
+      const at = ['https://200.example/sitemap.xml', 'https://299.example/sitemap.xml'];
+      if (at.includes(address)) {
         seen.push(existsSync(join(folder, 'careers')));
+        vi.setSystemTime(NOW + 10 * MINUTE);
       }
       return Promise.resolve({ kind: 'gone' });
     });
-    expect(seen).toEqual([true]);
+    expect(seen).toEqual([false, true]);
+  });
+
+  it('asks for the pages written as a site’s jobs were when it was found', async () => {
+    const site = 'northwind.example';
+    const job = `https://${site}/crew/1-night-pilot`;
+    const web = { [`https://${site}/sitemap.xml`]: pages(job), [job]: jobPage() };
+    expect(jobsOn((await read(web, [site])).kept[site])).toBe(0);
+    const { kept } = await read(web, [site], NOW + 8 * DAY, ['crew/*']);
+    expect(jobsOn(kept[site])).toBe(1);
   });
 
   it('goes on where something goes wrong with a site, and says what', async () => {
-    writeFileSync(
-      join(folder, 'sites.json'),
-      JSON.stringify({ read: [], hosts: ['a.example', 'b.example'] }),
-    );
+    know(['a.example', 'b.example']);
     const said = await readCareers(folder, (address) => {
       if (address.startsWith('https://a.')) throw new RangeError('too deep');
       return Promise.resolve({ kind: 'gone' });
