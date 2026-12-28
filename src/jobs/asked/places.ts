@@ -117,9 +117,9 @@ type Joined = Place &
  * A "UK citizen from Leeds" could be there, but "jobs for UK citizens in Leeds" are.
  */
 const HERE =
-  /(?:(?:^| )i(?:['’]?m| am| live)(?: (?:currently|now|originally|based|living|located))*|(?:^|[,;] |(?<!working )and |currently |now )(?:living|residing)|(?:citizen|holder)s? (?:(?:currently|now) )?(?:living|residing|based|located))$/i;
+  /(?:(?:^| )i(?:['’]?m| am| live)(?: (?:currently|now|originally|based|living|located))*|(?:^|[,;] |(?<!ing )and |currently |now )(?:living|residing)|(?:citizen|national|holder)s?(?: of (?:the )?[^\s,;]+(?: [^\s,;]+)?)?(?: ,)? (?:(?:(?:currently|now) )?(?:living|residing|based|located)|currently|now))$/i;
 const MAYBE_HERE =
-  /(?:^| )(?:citizen|holder)$|(?:^| )i(?:['’]?m| am) an?(?: (?!.*(?<!\p{L})(?:jobs?|roles?|work|positions?|openings?|(?:intern|apprentice|trainee)ships?|open|looking|searching|seeking|hunting|hoping|applying|considering|interested|want(?:ing)?|after|for|to)(?!\p{L}))[^,;]+)?$/iu;
+  /(?:^| )(?:citizen|national|holder)(?: of (?:the )?[^\s,;]+(?: [^\s,;]+)?)?$|(?:^| )i(?:['’]?m| am) an?(?: (?!.*(?<!\p{L})(?:jobs?|roles?|work|positions?|openings?|(?:intern|apprentice|trainee)ships?|open|looking|searching|seeking|hunting|hoping|applying|considering|interested|want(?:ing)?|after|for|to)(?!\p{L}))[^,;]+)?$/iu;
 
 /**
  * The places as "Where" reads them: one with what it's in, "Leeds, UK", and an "or" between any
@@ -156,15 +156,17 @@ function asked(found: readonly Joined[], towns: Towns): Omit<Placed, 'words'> {
   const from = home && countryOf(home);
   // Where they are is where they look only if no other place is named.
   const isElsewhere = found.some(({ kind, isHere }) => kind !== 'remote' && !isHere);
-  // "UK citizen, remote" works from the UK, but a UK citizen looking in Norway may be there.
+  // "UK citizen, remote" works from the UK, but a UK citizen in Leeds, or looking there, is there.
+  const isBesidesPapers = found.some(({ kind, isPapers }) => kind !== 'remote' && !isPapers);
   const isFromOne =
-    isRemote && !isRemoteAPlace && from !== undefined && !(isElsewhere && home?.isPapers);
+    isRemote && !isRemoteAPlace && from !== undefined && !(isBesidesPapers && home?.isPapers);
   const where = whereOf(
     found.filter(
       (place) =>
         (place.kind !== 'remote' || isRemoteAPlace) &&
         !(isFromOne && place.isFrom) &&
-        !(isElsewhere && place.isHere),
+        !(isElsewhere && place.isHere) &&
+        !(isBesidesPapers && place.isPapers),
     ),
     towns,
   );
@@ -231,10 +233,8 @@ export function placesIn(sentence: string, towns: Towns, isRemoteAWord = false):
     { name, kind, countries, town = [] }: Place & { town?: readonly string[] },
     isFrom = false,
   ) => {
-    const { isAfterIn, isBeside } = around;
+    const { isAfterIn, isBeside, isAfterOr } = around;
     const last = isBeside ? found.at(-1) : undefined;
-    // "I live in Leeds and want remote work", with or without the words between.
-    const isAfterOr = around.isAfterOr && !(kind === 'remote' && last?.isHere === true);
     if (!isBeside) {
       for (const one of found)
         if (one.isMaybeHere) Object.assign(one, { isHere: true, isFrom: true });
@@ -305,6 +305,8 @@ export function placesIn(sentence: string, towns: Towns, isRemoteAWord = false):
     } else if (/^remote$/i.test(token)) {
       const isRuledOut = isOut && !isAfterOut;
       isOut = false;
+      // "I live in Leeds and want remote work", with or without the words between.
+      if (/^(?:and|&)$/i.test(before) && found.at(-1)?.isHere === true) around.isAfterOr = false;
       if (isRuledOut || isRemoteAWord) say(token);
       else add({ name: 'remote', kind: 'remote', countries: [] });
     } else if (PAPERS_OF.test(token) && OF.test(next) && placeOf(at + 2) !== undefined) {
@@ -327,6 +329,7 @@ export function placesIn(sentence: string, towns: Towns, isRemoteAWord = false):
         (JOINS.test(after) ||
           ((after === BREAK || /^in$/i.test(after)) && isWithin(place, other, towns)));
       if (isPapers) {
+        isNamedFirst = found.some(({ isHere }) => !isHere);
         here = { isHere: true, isMaybeHere: false, isPapers: isBefore || !isResident };
         if (isBefore && around.isAfterOr) countPapers(found);
         around.isAfterOr = false;

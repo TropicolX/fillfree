@@ -640,6 +640,61 @@ describe('the places in a sentence', () => {
     expect(where('passport officer in Kiel')).toEqual(['Kiel', 'passport officer']);
   });
 
+  it('takes where a citizen lives before what they’re a citizen of', () => {
+    // Said by itself, a town with no country is where they look.
+    for (const sentence of ['UK citizen living in Kiel', 'EU citizen, based in Kiel']) {
+      expect(where(sentence)[0], sentence).toBe('Kiel');
+    }
+    for (const sentence of [
+      ...['UK citizen based in Kiel, remote', 'UK citizen, I’m in Kiel, remote pursers'],
+      ...['remote, UK citizen living in Kiel', 'citizen of the UK living in Kiel, remote'],
+    ]) {
+      const { where: place, isRemote, from } = read(sentence);
+      expect([place, isRemote, from], sentence).toEqual(['Kiel', true, undefined]);
+    }
+    // With what they're a citizen of between, or a comma, or after where they look.
+    for (const lives of [
+      ...['citizen of the UK living in', 'citizens of the United Kingdom based in'],
+      ...['national of Norway residing in', 'UK citizen, based in', 'UK citizen, living in'],
+      ...['citizen of the UK, now located in', 'UK citizen, currently in', 'UK citizen, now in'],
+      ...['UK citizen from', 'citizen of the UK from', 'national of the UK in'],
+    ]) {
+      expect(where(`${lives} Leeds, pursers in Kiel`)[0], lives).toBe('Kiel');
+      expect(where(`pursers in Kiel, ${lives} Norway`)[0], lives).toBe('Kiel');
+    }
+    expect(read('citizen of the UK living in Norway, remote')).toMatchObject({ from: 'NO' });
+    expect(read('UK citizen, currently in Norway, remote')).toMatchObject({ from: 'NO' });
+    expect(read('national of the UK residing in Norway, remote')).toMatchObject({ from: 'NO' });
+    expect(where('citizen of the United Kingdom from Leeds, pursers in Kiel')[0]).toBe('Kiel');
+    // With two countries they're a citizen of.
+    expect(where('living in Kiel. US and UK citizen')[0]).toBe('Kiel');
+    expect(where('US and UK citizen in the UK')[0]).toBe('UK');
+    // Who a job's for isn't where it is, and others are based where they look.
+    expect(where('citizen of the UK interested in living in Kiel or Leeds')[0]).toBe(
+      'Kiel or Leeds',
+    );
+    expect(where('pursers, based in Leeds or Kiel')[0]).toBe('Leeds or Kiel');
+    expect(where('UK citizen, looking in Leeds or Kiel')[0]).toBe('Leeds or Kiel');
+  });
+
+  it('keeps where they live beside an “or”, and where they’d like to', () => {
+    for (const [sentence, place] of [
+      ['living in Kiel or remote', 'Kiel or remote'],
+      ['I’m in Leeds, UK or remote', 'Leeds, UK or remote'],
+      ['I’m in Norway or remote', 'Norway or remote'],
+      ['interested in relocating and living in Leeds or Kiel', 'Leeds or Kiel'],
+    ] as const) {
+      expect(read(sentence), sentence).toMatchObject({ where: place, isRemote: false });
+    }
+    // What they're a citizen of is no place to look, so an "or" beside it joins nothing.
+    expect(read('UK citizen or remote')).toMatchObject({ isRemote: true, from: 'GB' });
+    for (const and of ['and', '&']) {
+      const { where: place, isRemote, from } = read(`I’m in Leeds, UK ${and} remote`);
+      expect([place, isRemote, from], and).toEqual([undefined, true, 'GB']);
+    }
+    expect(where('pursers in Kiel and living in Leeds')[0]).toBe('Kiel');
+  });
+
   it('ends with its sentence', () => {
     for (const first of [
       'I’m a purser in Leeds',
