@@ -13,7 +13,7 @@ const phrase = (...said: string[]) => new RegExp(`${START}(?:${said.join('|')})$
  * Not where the words after it make it a job of its own, "Talent Pipeline Program Manager". After
  * a little word they say who it's for, "Talent Pool for Engineers", and it's still no job.
  */
-const NO_ROLE = String.raw`(?!(?: (?!(?:for|at|in|to|and)${END})\p{L}+)? (?:manage|special|partner|lead|coordinat|recruit|build|associate|analy|sourc|engineer|develop|support|consult|architect))`;
+const NO_ROLE = String.raw`(?!(?: (?!(?:for|at|in|to|and)${END})\p{L}+)? (?:manage|special|partner|lead|coordinat|recruit|build|associate|analy|sourc|engineer|develop|support|consult|architect|director|president|officer|assistant|administrat|head of|vp))`;
 
 const NOT_ONE = [
   // To be asked later, or for any job there may be.

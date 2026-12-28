@@ -136,7 +136,10 @@ const ROLES = [
   ...['Manager', 'Specialist', 'Partner', 'Lead', 'Coordinator', 'Recruiter', 'Builder'].flatMap(
     (role) => [`Talent Community ${role}`, `Talent Pool Operations ${role}`],
   ),
-  ...['Associate', 'Analyst', 'Sourcer'].map((role) => `Talent Pipeline ${role}`),
+  ...['Associate', 'Analyst', 'Sourcer', 'Director', 'President', 'Officer', 'Assistant'].map(
+    (role) => `Talent Pipeline ${role}`,
+  ),
+  ...['Administrator', 'Head of Ports', 'VP'].map((role) => `Talent Network ${role}`),
   ...['Director', 'Manager', 'Head', 'Lead', 'Vice President', 'Specialist', 'Recruiter'].flatMap(
     (role) => [`${role}, Talent Network - Ports`, `${role} of Talent Pipeline`],
   ),
