@@ -3,6 +3,7 @@ import { yearsWith } from '../../engine/years';
 import type { Profile } from '../../profiles/profile';
 import { keyOf, tellingWords, wordsOf, type PostingAsks, type Term } from './asks';
 import { languageOf } from './language';
+import { countedTerms, shareOf } from './shares';
 import { languagesSpoken } from './spoken';
 import { languageNamed } from './words';
 
@@ -82,9 +83,6 @@ const WITHOUT_LANGUAGE = 0.5;
  * all of them, all.
  */
 const termsEarned = (share: number): number => 1 - (1 - share) ** 1.7;
-
-/** How finely a term's weight is shared: into whole numbers, so any order adds up to the same. */
-const SHARES = 24;
 
 const DEGREES: readonly DegreeLevel[] = ['associate', 'bachelor', 'master', 'doctorate'];
 
@@ -186,16 +184,13 @@ export function fitter({ profile, wants, now }: FitAgainst) {
 
     // The key terms, by weight: those it asks for, where it says what it asks. A term's weight is
     // shared evenly over its words, and each they use anywhere earns its share.
-    const anyAsked = asks.terms.some((term) => term.asked);
-    const matched: string[] = [];
+    const matched = asks.terms.filter((term) => read(term).whole).map(({ shown }) => shown);
     const missing: string[] = [];
     let total = 0;
     let credited = 0;
-    for (const term of asks.terms) {
-      const { words, found, whole } = read(term);
-      if (whole) matched.push(term.shown);
-      if (anyAsked && !term.asked) continue;
-      const share = Math.round((term.weight * SHARES) / words);
+    for (const term of countedTerms(asks.terms)) {
+      const { words, found } = read(term);
+      const share = shareOf(term, words);
       total += share * words;
       credited += share * found;
       if (found / words < 0.5) missing.push(term.shown);

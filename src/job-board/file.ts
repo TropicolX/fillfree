@@ -22,16 +22,16 @@ import {
 /** The layout below. One that changes gets the next number, and a file with another isn't read. */
 export const LAYOUT = 1;
 
-const HOUR = 60 * 60 * 1000;
+export const HOUR = 60 * 60 * 1000;
 /** A term's weight is in quarters. */
 const QUARTERS = 4;
 
-const WORKPLACES = ['remote', 'hybrid', 'onsite'] as const;
-const VISAS = ['yes', 'no'] as const;
-const DEGREES: readonly DegreeLevel[] = ['associate', 'bachelor', 'master', 'doctorate'];
+export const WORKPLACES = ['remote', 'hybrid', 'onsite'] as const;
+export const VISAS = ['yes', 'no'] as const;
+export const DEGREES: readonly DegreeLevel[] = ['associate', 'bachelor', 'master', 'doctorate'];
 
 /** A value's place in its list, from 1: 0 is for none. */
-const placeOf = <T>(list: readonly T[], value: T | undefined): number =>
+export const placeOf = <T>(list: readonly T[], value: T | undefined): number =>
   value === undefined ? 0 : list.indexOf(value) + 1;
 
 /** A job's values, each 0 where its employer doesn't say. */
@@ -79,7 +79,7 @@ const BOARDS: ReadonlySet<string> = new Set(BoardEmployer.shape.board.options);
  * written by the newest collector, and read by copies of fillfree that may be older: an employer on
  * a board this one doesn't know is nothing here, in its place, as the rows go by the places.
  */
-const FiledEmployer = z.union([
+export const FiledEmployer = z.union([
   BoardEmployer.extend({ licensed: z.record(z.string(), z.string()).optional() }),
   z.object({ board: z.string().refine((it) => !BOARDS.has(it)) }).transform(() => undefined),
 ]);
@@ -139,7 +139,7 @@ export function packed(held: readonly EmployerJobs[]): BoardFile {
 
 const spaced = (list: string): string[] => (list === '' ? [] : list.split(' '));
 
-function payOf([currency, min, max, per]: [string, number, number, number]): Pay | undefined {
+export function payOf([currency, min, max, per]: [string, number, number, number]): Pay | undefined {
   const span = PER[per - 1];
   if (span === undefined) return undefined;
   return { currency, per: span, ...(min > 0 && { min }), ...(max > 0 && { max }) };
@@ -194,7 +194,7 @@ export interface FiledJob extends Omit<BoardJob, 'asks'> {
 }
 
 /** An employer's licences in some countries: none is said of a job where it has no use. */
-function licencesIn(licences: Licences | undefined, countries: readonly string[]) {
+export function licencesIn(licences: Licences | undefined, countries: readonly string[]) {
   const there = REGISTERS.filter((one) => licences?.[one] !== undefined && countries.includes(one));
   if (there.length === 0) return undefined;
   return Object.fromEntries(there.map((one) => [one, licences?.[one]])) as Licences;
