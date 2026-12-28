@@ -716,11 +716,15 @@ describe('the places in a sentence', () => {
       ['jobs in Bergen, I’m a purser in Kiel or Leeds', 'Bergen'],
       ['jobs in Bergen, I’m in Kiel, Germany or Leeds', 'Bergen'],
       ['moving to Leeds from Bergen or Kiel', 'Leeds'],
+      ['moving to Leeds from Bergen or from Kiel', 'Leeds'],
       ['to the UK from Norway or Sweden', 'UK'],
       ['jobs in Bergen, I’m in Kiel or remote', 'Bergen or remote'],
     ] as const) {
       expect(where(sentence)[0], sentence).toBe(place);
     }
+    // Each could have a "from" of its own.
+    expect(where('jobs from Kiel or from Leeds')[0]).toBe('Kiel or Leeds');
+    expect(where('jobs in Kiel or from Leeds')[0]).toBe('Kiel or Leeds');
     // An "and" after where they live is where they look.
     expect(where('I’m in Kiel and Leeds')[0]).toBe('Leeds');
     expect(where('citizen of Norway or the UK, jobs in Kiel')[0]).toBe('Kiel');
@@ -870,6 +874,11 @@ describe('“remote” in a sentence', () => {
     expect(read('remote from Europe')).toMatchObject({ where: 'Europe', isRemote: true });
     for (const list of ['Norway or Germany', 'Norway, Germany', 'Norway, Germany or UK']) {
       const names = list.replace(', ', ' or ');
+      expect(read(`remote from ${list}`)).toEqual({ where: names, isRemote: true, words: [] });
+    }
+    const lists = ['Norway or from Germany', 'Norway, UK and from Germany', 'Norway, from Germany'];
+    for (const list of lists) {
+      const names = list.replaceAll(/,? (?:(?:or|and) )?from |, /g, ' or ');
       expect(read(`remote from ${list}`)).toEqual({ where: names, isRemote: true, words: [] });
     }
     expect(read('remote from the Nordics')).toMatchObject({ where: 'Nordics', isRemote: true });

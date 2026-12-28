@@ -156,8 +156,11 @@ function asked(found: readonly Joined[], towns: Towns): Omit<Placed, 'words'> {
   const countryOf = ({ name, kind }: Place) =>
     kind === 'region' ? undefined : placeNamed(name)?.countries[0];
   const homes = found.filter((place, at) => {
-    const next = found[at + 1];
-    const isInList = next?.isBeside === true && next.kind !== 'remote' && !next.isPapers;
+    const [before, next] = [found[at - 1], found[at + 1]];
+    const isIn = before !== undefined && !place.isAfterOr && isWithin(before, place, towns);
+    const isLast = place.isBeside && before?.kind !== 'remote' && !isIn;
+    const isListed = next?.isBeside === true && next.kind !== 'remote' && !next.isPapers;
+    const isInList = isLast || isListed;
     return place.isFrom && !(isInList && !place.isHere) && countryOf(place) !== undefined;
   });
   // A UK citizen living in Norway works from Norway.
@@ -249,8 +252,9 @@ export function placesIn(sentence: string, towns: Towns, isRemoteAWord = false):
         if (one.isMaybeHere) Object.assign(one, { isHere: true, isFrom: true });
     }
     const place = { name, kind, countries, isAfterIn, isBeside, isAfterOr };
-    // "To the UK from Norway".
-    const isLeft = isFrom && last !== undefined && last.kind !== 'remote';
+    // "To the UK from Norway", but "from the UK or from Norway" is either, unless they're there.
+    const isEither = (isAfterOr || last?.isFrom === true) && last?.isHere === false;
+    const isLeft = isFrom && last !== undefined && last.kind !== 'remote' && !isEither;
     // "I'm in Leeds, UK" and "from Leeds, UK" are one place each.
     const isIn = last !== undefined && !isAfterOr && isWithin(last, place, towns);
     const isStillHere = isIn && last.isHere;
