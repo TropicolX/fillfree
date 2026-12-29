@@ -146,6 +146,10 @@ export function isAskFirstPage(address: string): boolean {
   return ASK_FIRST_PAGES.some((pattern) => covers(pattern, url));
 }
 
+/** Whether an address is on one of the sites fillfree requires (`REQUIRED_HOSTS`). */
+export const isRequiredSite = (url: URL): boolean =>
+  REQUIRED_HOSTS.some(({ pattern }) => covers(pattern, url));
+
 /**
  * Whether fillfree's page script may be put into a page at this address, once the browser lets
  * fillfree use its site (`src/app/panel/page-script.ts`): any web page but those of the sites
@@ -156,7 +160,7 @@ export function takesPageScript(address: string): boolean {
   if (!URL.canParse(address)) return false;
   const url = new URL(address);
   if (url.protocol !== 'https:' && url.protocol !== 'http:') return false;
-  return !REQUIRED_HOSTS.some(({ pattern }) => covers(pattern, url));
+  return !isRequiredSite(url);
 }
 
 /**

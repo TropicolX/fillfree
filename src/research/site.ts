@@ -43,7 +43,7 @@ const spelled = (name: string) => plain(name).replace(/[^a-z0-9]/g, '');
  * A host's domain, and its name: the part before its ending, whatever the ending (".com", ".io",
  * or two parts, as ".co.uk"). Nothing for an address by number, or a host with no ending.
  */
-function domainOf(host: string): { name: string; domain: string } | undefined {
+export function domainOf(host: string): { name: string; domain: string } | undefined {
   const parts = host.toLowerCase().replace(/\.$/, '').split('.');
   const last = parts.at(-1) ?? '';
   if (/^\d*$/.test(last)) return undefined;

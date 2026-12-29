@@ -25,13 +25,40 @@ const NAMES: Readonly<Record<FeedBoard, (words: readonly string[]) => string[]>>
 };
 
 /** An employer there is, with the jobs it has open. */
-interface Found {
+export interface Found {
   employer: Employer;
   jobs: readonly Listed[];
 }
 
 /** What came of looking: `no-answer` is where none of the boards could be asked. */
 export type LookedFor = ({ is: 'found' } & Found) | { is: 'not-found' } | { is: 'no-answer' };
+
+/** Asks as `send` does, and tells whether it has asked and none of it was answered. */
+export function heard(send: typeof fetch) {
+  let answers = 0;
+  let requests = 0;
+  const asking: typeof fetch = async (input, init) => {
+    requests += 1;
+    const answer = await send(input, init);
+    answers += 1;
+    return answer;
+  };
+  return { asking, isSilent: () => requests > 0 && answers === 0 };
+}
+
+/** An employer by its name on a board, with its jobs, or nothing where the board has none of it. */
+export async function foundAs(
+  { board, name, company }: { board: FeedBoard; name: string; company: string },
+  send: typeof fetch,
+  eu = false,
+): Promise<Found | undefined> {
+  const employer = Employer.safeParse({ board, name, company }).data;
+  if (employer === undefined) return undefined;
+  const jobs = await listedOn(board, name, send, eu, WAIT);
+  if (jobs === undefined) return undefined;
+  const isInEu = eu || jobs.some((job) => job.eu === true);
+  return { employer: isInEu ? { ...employer, eu: true } : employer, jobs };
+}
 
 /**
  * Looks for a company on every board the feed reads, all at once, and asks each for one name after
@@ -46,24 +73,14 @@ export async function findEmployer(
   const asked = companyAsked(company.replace(/['’]/g, ''));
   if (asked === '') return { is: 'not-found' };
   const words = asked.split(' ');
-  let answers = 0;
-  let requests = 0;
-  const asking: typeof fetch = async (input, init) => {
-    requests += 1;
-    const answer = await send(input, init);
-    answers += 1;
-    return answer;
-  };
+  const { asking, isSilent } = heard(send);
   const lookOn = async (board: FeedBoard, eu = false): Promise<Found[]> => {
     const found: Found[] = [];
     for (const name of new Set(NAMES[board](words))) {
-      const employer = Employer.safeParse({ board, name, company }).data;
-      if (employer === undefined) continue;
-      const jobs = await listedOn(board, name, asking, eu, WAIT);
-      if (jobs === undefined) continue;
-      const isInEu = eu || jobs.some((job) => job.eu === true);
-      found.push({ employer: isInEu ? { ...employer, eu: true } : employer, jobs });
-      if (jobs.length > 0) break;
+      const one = await foundAs({ board, name, company }, asking, eu);
+      if (one === undefined) continue;
+      found.push(one);
+      if (one.jobs.length > 0) break;
     }
     return found;
   };
@@ -71,5 +88,5 @@ export async function findEmployer(
   const found = await Promise.all([...boards.map((board) => lookOn(board)), lookOn('lever', true)]);
   const [most] = found.flat().sort((one, other) => other.jobs.length - one.jobs.length);
   if (most !== undefined) return { is: 'found', ...most };
-  return { is: requests > 0 && answers === 0 ? 'no-answer' : 'not-found' };
+  return { is: isSilent() ? 'no-answer' : 'not-found' };
 }
