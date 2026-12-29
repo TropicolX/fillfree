@@ -7,12 +7,18 @@ import { plain } from '../engine/fit';
  * town's is left out: "Madras" is one in Oregon.
  */
 
+/** With its own state or country, "LA" or "KL" says no other place. */
+const LOS_ANGELES = 'los angeles|la ca|l a ca|la california|l a california';
+const KUALA_LUMPUR = 'kuala lumpur|kl malaysia|k l malaysia';
+const WASHINGTON = 'washington dc|washington d c|washington district of columbia';
+
 /** Each town's names, in plain letters. */
 export const TOWNS = [
   // North America.
+  LOS_ANGELES,
   'new york|new york city|nyc|n y c',
   'san francisco|sf|s f',
-  'washington dc|washington d c|washington district of columbia',
+  WASHINGTON,
   'philadelphia|philly',
   'oklahoma city|okc',
   'st louis|saint louis',
@@ -93,6 +99,7 @@ export const TOWNS = [
   'hanoi|ha noi',
   'haiphong|hai phong',
   'malacca|melaka',
+  KUALA_LUMPUR,
   'beijing|peking',
   'tel aviv|tel aviv yafo|tel aviv jaffa',
   'raanana|ra anana',
@@ -109,19 +116,17 @@ export const TOWNS = [
   ].map((town) => `${town}|${town} city`),
 ];
 
-const WASHINGTON = 'dc|washington dc|washington d c|washington district of columbia';
-
 /**
  * Short names that are the town's only where nothing else is typed, and that say another place in an
  * employer's words: "New Orleans, LA", "Kochi, KL", "Bogotá, D.C.".
  */
 const ALONE: Readonly<Record<string, string>> = {
-  la: 'los angeles',
-  'l a': 'los angeles',
-  kl: 'kuala lumpur',
-  'k l': 'kuala lumpur',
-  dc: WASHINGTON,
-  'd c': WASHINGTON,
+  la: LOS_ANGELES,
+  'l a': LOS_ANGELES,
+  kl: KUALA_LUMPUR,
+  'k l': KUALA_LUMPUR,
+  dc: `dc|${WASHINGTON}`,
+  'd c': `dc|${WASHINGTON}`,
 };
 
 /** A town's names, each as its words: a place with any one of them is there. */

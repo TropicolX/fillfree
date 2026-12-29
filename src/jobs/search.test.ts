@@ -246,6 +246,8 @@ describe('what the Jobs page’s search finds', () => {
       job({ title: 'In Romania', place: 'Bucharest, Romania' }),
       job({ title: 'In Louisiana', place: 'Kelpwick, LA' }),
       job({ title: 'In Los Angeles', place: 'Los Angeles, CA' }),
+      job({ title: 'In LA', place: 'LA, CA' }),
+      job({ title: 'In a town by its start', place: 'Lafjord, CA' }),
       job({ title: 'By its two halves', place: 'Angeles; Los Kelpwick' }),
     ];
     const cologne = ['By one name', 'By another', 'In two places'];
@@ -255,7 +257,9 @@ describe('what the Jobs page’s search finds', () => {
     expect(found(jobs, { where: 'Naples' })).toEqual(['In Florida', 'In Italy']);
     expect(found(jobs, { where: 'Naples, FL' })).toEqual(['In Florida']);
     expect(found(jobs, { where: 'Rome' })).toEqual([]);
-    expect(found(jobs, { where: 'LA' })).toEqual(['In Los Angeles']);
+    for (const where of ['LA', 'L.A.', 'LA, CA', 'Los Angeles', 'Los Angeles, CA']) {
+      expect(found(jobs, { where }), where).toEqual(['In Los Angeles', 'In LA']);
+    }
     expect(found(jobs, { where: 'Kelpwick, LA' })).toEqual(['In Louisiana']);
   });
 
