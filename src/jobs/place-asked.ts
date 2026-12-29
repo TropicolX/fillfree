@@ -72,6 +72,8 @@ const AFTER_NEW = /(?:^| )new(?: (?:north|south|east|west))?$/i;
 
 /** A word that joins two places. */
 const JOINS = /^(?:or|and|&)$/i;
+/** The end of the one state's name that has such a word in it: "Newfoundland and Labrador". */
+const NAME_ENDS = /^labrador$/i;
 
 /**
  * "OR" and "IN" in capitals where they're states: after a comma ("Portland, OR"), or before one, a
@@ -132,7 +134,7 @@ function typedPlaces(where: string): TypedPlace[] {
     const word = typed[at] ?? '';
     const next = typed[at + 1];
     if (next !== undefined && JOINS.test(word)) {
-      end(/^or$/i.test(word), at);
+      end(/^or$/i.test(word), NAME_ENDS.test(next) ? at + 2 : at);
       at++;
       from = at;
       continue;

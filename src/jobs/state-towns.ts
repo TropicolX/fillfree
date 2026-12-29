@@ -83,6 +83,20 @@ export const TOWNS: Readonly<Record<string, Readonly<Record<string, string>>>> =
   },
 };
 
+/**
+ * Those that are better known in another country, by that one's code: they have more jobs there than
+ * in the state they're under.
+ */
+const BETTER_KNOWN: Readonly<Record<string, readonly string[]>> = {
+  AU: ['sydney', 'north sydney'],
+  GB: ['london', 'liverpool', 'peterborough'],
+  PR: ['san juan'],
+  US: ['richmond', 'bedford', 'berwick'],
+};
+/** Whether a town is one of those in a country. */
+export const isAlsoIn = (country: string, town: string): boolean =>
+  BETTER_KNOWN[country]?.includes(town) === true;
+
 /** The state a town is in, by its country and its name in plain letters. */
 const HOMES: ReadonlyMap<string, ReadonlyMap<string, string>> = new Map(
   Object.entries(TOWNS).map(([country, states]) => [

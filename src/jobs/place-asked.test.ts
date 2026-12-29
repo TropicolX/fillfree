@@ -322,6 +322,8 @@ describe('what “Where” asks for', () => {
       expect(inState(where), where).toEqual(reno);
     }
     expect(inState('Prince Edward Island')).toEqual([['CA-PE', '']]);
+    expect(inState('Newfoundland and Labrador')[0]).toEqual(['CA-NL', '']);
+    expect(inState('Gander, Newfoundland and Labrador')[0]).toEqual(['CA-NL', 'gander']);
     expect(inState('Peru, IN')).toEqual([['US-IN', 'peru']]);
     expect(inState('USA, Texas')).toEqual([['US-TX', '']]);
     expect(inState('NYC, NY')).toEqual([['US-NY', 'new york']]);

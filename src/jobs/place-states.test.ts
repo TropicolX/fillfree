@@ -62,6 +62,13 @@ describe('a town asked for with its state', () => {
       'United States, Nevada, Kelpwick',
       'Kelpwick Office',
       'Remote; Kelpwick',
+      'Kelpwick NV US',
+      'Kelpwick Nevada USA',
+      'Kelpwick NV Office',
+      'Kelpwick Nevada Office, United States',
+      'US-Nevada-Kelpwick',
+      'Nevada-Kelpwick',
+      'US > Nevada > Kelpwick',
     ];
     for (const where of [
       'Kelpwick, NV',
@@ -93,6 +100,16 @@ describe('a town asked for with its state', () => {
       'US - Utah - Kelpwick',
       'Utah, Kelpwick',
       'Kelpwick UT 84401',
+      'Kelpwick, UT 84401',
+      'Kelpwick, UT 84401-1234',
+      'Kelpwick OR 97701',
+      'Kelpwick OR United States',
+      'UT: Kelpwick',
+      'UT (Kelpwick)',
+      'UT [Kelpwick]',
+      'UT - Kelpwick',
+      'UT – Kelpwick',
+      'UT > Kelpwick',
       'Kelpwick UT 84401-1234, USA',
       'Kelpwick (UT)',
       'Kelpwick, UT; Ogden, NV',
@@ -103,10 +120,21 @@ describe('a town asked for with its state', () => {
       'Kelpwick, UT • Ogden, NV',
       'Kelpwick, UT or Ogden, NV',
       'Kelpwick, UT and Ogden, NV',
-      'Kelpwick, Norway',
+      'Kelpwick, UT · Ogden, NV',
+      'Kelpwick UT US',
+      'Kelpwick Utah USA',
+      'Kelpwick UT Office',
+      'Kelpwick U.T. Office',
+      'Kelpwick Utah Office',
+      'Kelpwick, Utah Office',
+      'US-Utah-Kelpwick',
+      'US > Utah > Kelpwick',
+      'Kelpwick North Carolina Office',
+      'Kelpwickton',
       'Ogden, NV',
     ];
     none('Kelpwick, NV', places);
+    none('Kelpwick, NV', ['Kelpwick, Norway', 'Kelpwick Norway'], ['US', 'NO']);
     none('Kelpwick, NV', ['Kelpwick', 'Kelpwick, Norway'], ['NO']);
     none('Kelpwick, NV', ['Kelpwick, Norway; Ogden, UT'], ['US', 'NO']);
     none('Kelpwick, NV', ['Kelpwick Prince Edward Island'], ['US', 'CA']);
@@ -128,9 +156,10 @@ describe('a town asked for with its state', () => {
       'Ogden, UT | Kelpwick',
       'Ogden, UT • Kelpwick',
       'Kelpwick OR Ogden',
+      'Kelpwick CO-OP',
       'Kelpwick | Oslo, Norway',
     ]);
-    all('Kelpwick, NV', ['Barrie, Canada, ON, Kelpwick'], ['CA', 'US']);
+    all('Reno, NV', ['Barrie, Canada, ON, Reno'], ['CA', 'US']);
   });
 
   it('isn’t in the state where it’s known to be in another', () => {
@@ -146,12 +175,41 @@ describe('a town asked for with its state', () => {
   });
 
   it('is in the state that’s said last', () => {
-    all('Kelpwick, OK', ['Kelpwick Texas, OK', 'Kelpwick, OK']);
-    none('Kelpwick, TX', ['Kelpwick Texas, OK']);
+    all('Kelpwick, OK', ['Kelpwick Texas, OK', 'Kelpwick, OK', 'Kelpwick TX OK']);
+    none('Kelpwick, TX', ['Kelpwick Texas, OK', 'Kelpwick TX OK']);
+  });
+
+  it('is in no state for a town’s name that has one’s in it', () => {
+    all('Kansas City, MO', ['Kansas City', 'Kansas City Office', 'Kansas City, Missouri']);
+    none('Kansas City, MO', ['Kansas City, KS', 'Kansas City Kansas']);
+    all('Port Washington, NY', ['Port Washington', 'Port Washington, New York']);
+    all('Lebanon, NH', ['Lebanon', 'West Lebanon, United States']);
+  });
+
+  it('is read by the states of the job’s own country', () => {
+    const canadas = ['Kelpwick, Ontario, CA', 'Kelpwick, CA', 'CA-Kelpwick', 'Kelpwick Canada'];
+    all('Kelpwick, ON', canadas, ['CA']);
+    all('Victoria, BC', ['Victoria', 'Victoria, Canada', 'Victoria, British Columbia'], ['CA']);
+    all('Kelpwick, NL', ['Kelpwick, Newfoundland and Labrador'], ['CA']);
+    all('Kelpwick, Newfoundland and Labrador', ['Kelpwick, NL', 'Kelpwick'], ['CA']);
+  });
+
+  it('isn’t taken for one in the state where its job is in several countries', () => {
+    none('London, ON', ['London; Barrie', 'London, United Kingdom'], ['GB', 'CA']);
+    all('London, ON', ['London, Canada', 'London, Ontario; Leeds'], ['GB', 'CA']);
+    none('Kelpwick, NV', ['Kelpwick; Oslo'], ['US', 'NO']);
+    all(
+      'Kelpwick, NV',
+      ['Kelpwick, USA; Oslo', 'Kelpwick USA; Oslo', 'Kelpwick United States; Oslo'],
+      ['US', 'NO'],
+    );
+    all('Reno, NV', ['Reno; Oslo', 'Reno Office; Oslo'], ['US', 'NO']);
+    all('Sydney, NSW', ['Sydney; Oslo'], ['AU', 'NO']);
   });
 
   it('is found by any of its names, and by a word that’s shortened', () => {
     all('St. Kelp, MN', ['Saint Kelp, Minnesota', 'Saint Kelp', 'St Kelp, Minnesota']);
+    none('St. Kelp, MN', ['Kelp, Saint Paul, Minnesota', 'Saint Kelpwick, Minnesota']);
     all('NYC, NY', ['New York, New York', 'New York City', 'New York']);
     all('New York, NY', ['New York, New York', 'New York City', 'New York, NY', 'NYC']);
     all('LA, CA', ['Los Angeles', 'Los Angeles, California']);
@@ -180,6 +238,8 @@ describe('a state asked for alone', () => {
       'Boise',
       'Boise, United States',
       'Remote; Boise',
+      'US-Boise',
+      'Boise-HQ, US',
       'Ogden, UT; Boise, ID',
     ];
     for (const where of ['Idaho', 'ID', 'Idaho, USA', 'United States, Idaho', 'Idaho State']) {
@@ -200,6 +260,22 @@ describe('a state asked for alone', () => {
     all('Quebec', ['Kelpwick, Québec', 'Kelpwick, QC', 'Kelpwick, Quebec', 'Lévis'], ['CA']);
     all('NL', ['Kelpwick, Newfoundland and Labrador', 'Kelpwick, NL, Canada'], ['CA']);
     all('PE', ['Kelpwick Prince Edward Island'], ['CA']);
+    all('Newfoundland and Labrador', ['Kelpwick, NL', 'Newfoundland and Labrador'], ['CA']);
+  });
+
+  it('is one of several that are written out', () => {
+    const places = ['Utah, Idaho, Iowa', 'Remote - Idaho, Utah, Iowa', 'Iowa, Utah, Idaho'];
+    for (const where of ['Idaho', 'UT', 'IA']) all(where, [...places, 'UT, ID, IA']);
+    all('MO', ['Nevada, Missouri']);
+    none('NV', ['Nevada, Missouri', 'Nevada, MO']);
+  });
+
+  it('isn’t by a town that’s better known in another of its job’s countries', () => {
+    none('Ontario', ['London; Oslo'], ['GB', 'CA', 'NO']);
+    none('Nova Scotia', ['Sydney; Barrie'], ['AU', 'CA']);
+    all('Nova Scotia', ['Sydney', 'Sydney, Canada'], ['CA']);
+    all('Ontario', ['London; Oslo'], ['CA', 'NO']);
+    all('Nevada', ['Reno; Oslo'], ['US', 'NO']);
   });
 
   it('isn’t the town of the same name', () => {

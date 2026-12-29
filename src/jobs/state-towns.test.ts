@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { statesNamed, stateName } from '../bank/states';
 import { plain } from '../engine/fit';
-import { homeOf, TOWNS, townsOf } from './state-towns';
+import { homeOf, isAlsoIn, TOWNS, townsOf } from './state-towns';
 
 /* The large towns employers write with no state, and the state each is in. */
 
@@ -36,6 +36,12 @@ describe('the towns written with no state', () => {
     expect(homeOf('SE', 'ystad')).toBeUndefined();
     expect(townsOf('US', 'TAS')).toEqual([]);
     expect(townsOf('SE', 'M')).toEqual([]);
+  });
+
+  it('say which are better known in another country, and in which', () => {
+    expect(isAlsoIn('GB', 'london')).toBe(true);
+    expect(isAlsoIn('US', 'london')).toBe(false);
+    expect(isAlsoIn('SE', 'london')).toBe(false);
   });
 
   it('leave out one that’s in several, whose state isn’t known', () => {
