@@ -77,7 +77,9 @@ export function domainOf(host: string): { name: string; domain: string } | undef
   const isSecond =
     (/^[a-z]{2}$/.test(last) && SECOND.has(second)) || SECOND_IN.get(last)?.has(second) === true;
   const twoPart = before !== 'www' && isSecond;
-  const at = parts.length - (twoPart ? 3 : 2);
+  // A school's is under its area's: "harbourhigh.kent.sch.uk".
+  const isByArea = last === 'uk' && second === 'sch' && (parts.at(-4) ?? 'www') !== 'www';
+  const at = parts.length - (isByArea ? 4 : twoPart ? 3 : 2);
   const name = parts[at];
   return name === undefined ? undefined : { name, domain: parts.slice(at).join('.') };
 }

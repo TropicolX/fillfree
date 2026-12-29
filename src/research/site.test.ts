@@ -19,14 +19,22 @@ describe('a company’s own site, as its posting links to it', () => {
     expect(domainOf('https://practicestudio.co.uk/')).toBe('practicestudio.co.uk');
     expect(domainOf('https://www.practicestudio.com.au/')).toBe('practicestudio.com.au');
     const everywhere = ['or.jp', 'ne.jp', 'go.ke', 'govt.nz', 'gob.mx'];
-    for (const ending of [...everywhere, 'qc.ca', 'on.ca', 'gv.at', 'asso.fr', 'school.nz']) {
+    expect(domainOf('https://careers.practicestudio.co.uk/')).toBe('practicestudio.co.uk');
+    const alone = ['sch.id', 'qc.ca', 'on.ca', 'gv.at', 'asso.fr', 'school.nz', 'pellworth.sch.uk'];
+    for (const ending of [...everywhere, ...alone]) {
       const domain = `practicestudio.${ending}`;
       expect(domainOf(`https://www.${domain}/`)).toBe(domain);
+      expect(domainOf(`https://careers.${domain}/`)).toBe(domain);
     }
     expect(domainOf('https://www.go.se/about', 'Go')).toBe('go.se');
     // Some are an ending in one country alone, and a company's own name in another.
     expect(domainOf('https://harbour.school.se/', 'School')).toBe('school.se');
     expect(domainOf('https://www.on.ca/', 'On')).toBe('on.ca');
+    // An area's own, which none of its schools is.
+    for (const at of ['', 'www.']) {
+      expect(domainOf(`https://${at}pellworth.sch.uk/`, 'Pellworth')).toBe('pellworth.sch.uk');
+    }
+    expect(domainOf('https://harbour.pellworth.sch.uk/', 'Pellworth')).toBeUndefined();
     expect(domainOf('https://practicestudiohq.com/')).toBe('practicestudiohq.com');
     expect(domainOf('https://getpracticestudio.com/')).toBe('getpracticestudio.com');
     expect(domainOf('https://practicestudiocareers.com/')).toBe('practicestudiocareers.com');
