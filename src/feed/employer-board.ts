@@ -113,7 +113,7 @@ export function employerBoard(employer: Employer): Source {
     async jobs(send = fetch) {
       const listed = (await listedOn(board, name, send, eu === true, FEED_WAIT)) ?? [];
       const fetchOf = board === 'greenhouse' ? greenhouseFetcher(name, send) : undefined;
-      return listed.flatMap(({ job, title, place, posting, revised, ...facts }) => {
+      return listed.flatMap(({ job, title, place, posting, revised, eu: _, ...facts }) => {
         const listing = listingOf({
           source: board,
           sourceId: `${name}/${job}`,
