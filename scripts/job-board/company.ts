@@ -18,7 +18,7 @@ const Whose = z.object({ name: z.string().nullish(), jobs: Theirs, offers: Their
  * A name as an employer typed it, without what it adds for itself: "Northwind - Careers", or
  * "Northwind Careers". None where that leaves nothing, or no name anyone has.
  */
-function cleaned(name: string): string | undefined {
+export function cleaned(name: string): string | undefined {
   const [said = ''] = name.trim().split(/\s+[-–—|]\s+/);
   const first = said.replace(/(^|\s+)careers$/i, '');
   return first === '' || first.length > 100 ? undefined : first;
@@ -41,7 +41,8 @@ export function pageNaming({ board, name, eu }: OnBoard): string | undefined {
   return `https://jobs${eu === true ? '.eu' : ''}.lever.co/${encodeURIComponent(name)}`;
 }
 
-const titleOf = (page: string) => plainWords(/<title[^>]*>([^<]*)</i.exec(page)?.[1] ?? '');
+/** A page's title, or `''`. */
+export const titleOf = (page: string) => plainWords(/<title[^<>]*>([^<]*)</i.exec(page)?.[1] ?? '');
 
 /** What a title says before a name: "Careers at Northwind", "Welcome to Northwind". */
 const BEFORE = /^(?:(?:careers|jobs|join the team) (?:at|@) (?:the )?|welcome to )/i;
