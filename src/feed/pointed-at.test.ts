@@ -179,7 +179,6 @@ describe('an employer by where someone points', () => {
   const manyOn = (at: string, page: string) => ({
     'https://harbours.example/': `${link('/careers')}${link('https://jobs.lever.co/tidewater')}`,
     'https://harbours.example/careers': link('https://jobs.lever.co/tidewater'),
-    'https://harbours.example/jobs/open': link('https://jobs.ashbyhq.com/kelpline'),
     [`https://${at}`]: page,
   });
   const onMany = (company: string, at: string, page: string) => {
@@ -203,14 +202,22 @@ describe('an employer by where someone points', () => {
     expect(asked()).not.toContain(`${LEVER}/tidewater`);
   });
 
-  it.each(['Kelpline', 'Kelp & Line'])(
-    'follows the links on %s’s page there, though the site’s own jobs are named first',
-    async (company) => {
-      const at = 'harbours.example/company/kelpline';
-      const { looked } = onMany(company, at, link('https://harbours.example/jobs/open'));
-      expect(await looked).toMatchObject({ is: 'found', employer: { ...KELPLINE, company } });
-    },
-  );
+  it.each([
+    ['Kelpline', 'kelpline'],
+    ['Kelpline Ports', 'kelpline-ports'],
+    ['Kelp & Line', 'kelpline'],
+    ['Kelp & Line', 'kelpandline'],
+  ])('finds %s as “%s” on its page there, past the site’s own jobs', async (company, name) => {
+    const at = 'harbours.example/company/4711';
+    const pages = {
+      ...manyOn(at, link('/company/4711/jobs')),
+      'https://harbours.example/company/4711/jobs': link(`https://jobs.ashbyhq.com/${name}`),
+    };
+    const { send } = web(pages, { [`${LEVER}/tidewater`]: 5, [`${ASHBY}/${name}`]: 1 });
+    const site = { is: 'site', address: `https://${at}`, domain: 'harbours.example' } as const;
+    const looked = await employerPointedAt(company, site, send);
+    expect(looked).toMatchObject({ is: 'found', employer: { board: 'ashby', name, company } });
+  });
 
   it.each([
     ['the domain, with the company’s name in it', `${SITE}/ports/list`, 'kelpline.example'],

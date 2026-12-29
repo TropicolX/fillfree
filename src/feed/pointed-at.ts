@@ -111,8 +111,7 @@ const spelled = (name: string) => companyAsked(name).replaceAll(' ', '');
 /** The ways a company's own can be spelled: "Harbour & Pilot" is "harbourpilot" too. */
 const spellings = (company: string) => {
   const words = companyAsked(company).split(' ');
-  const ways = [words, words.filter((word) => word !== 'and')].map((way) => way.join(''));
-  return ways.filter((way) => way !== '');
+  return [words, words.filter((word) => word !== 'and')].map((way) => way.join(''));
 };
 
 /** What a site's own address has beside its domain: the way to its front page, or to its jobs. */
