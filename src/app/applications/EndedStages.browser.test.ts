@@ -1,12 +1,12 @@
 import { createElement, Fragment, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import type { Stage } from '../../tracker/record';
-import { withMotion } from '../../ui/browser-test-motion';
+import { keepAnimations, withMotion } from '../../ui/browser-test-motion';
 import { pressInRow } from '../../ui/components/row-ways.fixture';
 import { Toasts } from '../../ui/components/Toast';
 import { BoardSection } from './BoardSection';
@@ -348,18 +348,6 @@ describe('what’s ended, along the board’s foot', () => {
     await expect.element(showRejected(1)).toHaveFocus();
   });
 
-  /**
-   * Every glide made from now on, by the part it's on, kept as it's made: one that's over has left
-   * `getAnimations`, and on a slow run a press can take twice as long as the glide it starts (702ms
-   * in Firefox, against 320ms).
-   */
-  const keepGlides = () => {
-    const animate = vi.spyOn(Element.prototype, 'animate');
-    return (part: Element | null | undefined) =>
-      animate.mock.results.flatMap((made, at) =>
-        made.type === 'return' && animate.mock.contexts[at] === part ? [made.value] : [],
-      );
-  };
   const framesOf = (glide: Animation | undefined) =>
     (glide?.effect as KeyframeEffect | undefined)?.getKeyframes() ?? [];
 
@@ -369,7 +357,7 @@ describe('what’s ended, along the board’s foot', () => {
     await show([...cards(1, 'saved'), ...cards(1, 'applied'), ...cards(1, 'rejected')]);
     // Held from before, as its name is odd while its count is on its way from one to two.
     const well = wellOf('Rejected 1');
-    const glidesOf = keepGlides();
+    const glidesOf = keepAnimations();
     const tile = () => well.querySelector('[data-glide="applied0"]');
     const applied = page.getByRole('grid', { name: 'Applied 1' }).getByRole('row');
     const from = applied.element().querySelector('[data-size="card"]')?.getBoundingClientRect();
@@ -396,7 +384,7 @@ describe('what’s ended, along the board’s foot', () => {
     const undo = page.getByRole('button', { name: 'Undo' });
     await expect.element(undo).toBeVisible();
     await Promise.all(document.getAnimations().map((each) => each.finished.catch(() => undefined)));
-    const glidesOf = keepGlides();
+    const glidesOf = keepAnimations();
     await undo.click();
     const back = () =>
       [...document.querySelectorAll('[role="row"]')].find((each) =>
@@ -423,7 +411,7 @@ describe('what’s ended, along the board’s foot', () => {
     await withMotion();
     await show([...cards(1, 'applied'), ...cards(8, 'rejected')], { height: 600 });
     const well = wellOf('Rejected 8');
-    const glidesOf = keepGlides();
+    const glidesOf = keepAnimations();
     await showRejected(8).click();
     await expect.poll(() => glidesOf(well).length).toBe(1);
     await glidesOf(well)[0]?.finished;
@@ -435,7 +423,7 @@ describe('what’s ended, along the board’s foot', () => {
     await withMotion();
     await show([...cards(1, 'applied'), ...cards(8, 'rejected')], { height: 900 });
     const well = wellOf('Rejected 8');
-    const glidesOf = keepGlides();
+    const glidesOf = keepAnimations();
     await showRejected(8).click();
     await expect.poll(() => glidesOf(well).length).toBe(1);
     const [opening] = glidesOf(well);
@@ -456,7 +444,7 @@ describe('what’s ended, along the board’s foot', () => {
     await withMotion();
     await show([...cards(1, 'applied'), ...cards(8, 'rejected')], { height: 900 });
     const well = wellOf('Rejected 8');
-    const glidesOf = keepGlides();
+    const glidesOf = keepAnimations();
     await showRejected(8).click();
     await expect.poll(() => glidesOf(well).length).toBe(1);
     expect(framesOf(glidesOf(well)[0])[0]?.['height']).toBe('60px');

@@ -8,7 +8,7 @@ import '../../ui/tokens.css';
 import '../../ui/base.css';
 import { ShownAt } from '../../errors/Failure';
 import { ApplicationRecord, type Contact, type Stage, type Step } from '../../tracker/record';
-import { withMotion } from '../../ui/browser-test-motion';
+import { keepAnimations, withMotion } from '../../ui/browser-test-motion';
 import { Toasts } from '../../ui/components/Toast';
 import type { Live } from '../live';
 import { shortDay } from '../short-day';
@@ -259,6 +259,7 @@ describe('an application gone quiet, on its page', () => {
     show({ over: { contacts: [AMA] } });
     await expect.element(write()).toBeVisible();
 
+    const startedOn = keepAnimations();
     await userEvent.click(write());
     await expect.element(note()).toBeVisible();
 
@@ -266,7 +267,7 @@ describe('an application gone quiet, on its page', () => {
     await expect
       .poll(
         () =>
-          (card?.getAnimations() ?? [])
+          startedOn(card)
             .flatMap((each) =>
               each.effect instanceof KeyframeEffect ? each.effect.getKeyframes() : [],
             )

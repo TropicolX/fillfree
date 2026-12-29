@@ -1,12 +1,12 @@
 import { createElement, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import '../../ui/tokens.css';
 import '../../ui/base.css';
 import type { ApplicationRecord, Step } from '../../tracker/record';
-import { withMotion } from '../../ui/browser-test-motion';
+import { keepAnimations, withMotion } from '../../ui/browser-test-motion';
 import { GlideScope } from '../../ui/components/Glide';
 import { Toasts } from '../../ui/components/Toast';
 import { shortDay } from '../short-day';
@@ -335,19 +335,10 @@ describe('the next steps due across applications', () => {
     });
   /** The first frame of each animation running on `element`. */
   const starts = (element: Element | undefined) => firstFrames(element?.getAnimations() ?? []);
-  /**
-   * Every animation started from now on, kept as it's made: a glide that has finished by the time a
-   * test looks has left `getAnimations`, and a held moment's end gives the page 200ms, a glide's
-   * own length, so on a slow run it had (the glide read 166ms in, 183ms in Firefox).
-   */
-  const keepAnimations = () => {
-    const animate = vi.spyOn(Element.prototype, 'animate');
-    return (element: Element | undefined) =>
-      firstFrames(
-        animate.mock.results.flatMap((made, at) =>
-          made.type === 'return' && animate.mock.contexts[at] === element ? [made.value] : [],
-        ),
-      );
+  /** The first frame of each animation started on an element from now on. */
+  const keepStarts = () => {
+    const startedOn = keepAnimations();
+    return (element: Element | undefined) => firstFrames(startedOn(element));
   };
   const seven = () => [
     record('d', {
@@ -367,7 +358,7 @@ describe('the next steps due across applications', () => {
       (rowOf('Step 1')?.getBoundingClientRect().top ?? 0);
 
     await tick('Step 1');
-    const startedOn = keepAnimations();
+    const startedOn = keepStarts();
     await moments.pass();
     await expect.element(box('Step 1')).not.toBeInTheDocument();
 
