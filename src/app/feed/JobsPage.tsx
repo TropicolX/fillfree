@@ -324,15 +324,20 @@ export function JobsPage({
   // order (DESIGN 7, "Heads that step back once learned"). Settled once a visit, so new jobs shown or
   // fits changing don't reorder the list under them: so by these jobs' own count, not one held on to.
   const worked = workedOut(now, all.count === 0 ? undefined : all.tally);
-  const [own, setOwn] = useState<JobsOrder>();
-  if (own === undefined && worked !== undefined) setOwn(worked);
+  const [own, setOwn] = useState<{ order: JobsOrder; isOfLeft: boolean }>();
+  // What the list as it was left opened in stands only until the jobs there are now settle it.
+  const isOfLeft = asks?.read.isAsLeft === true;
+  const isToSettle = own === undefined || (own.isOfLeft && !isOfLeft);
+  if (isToSettle && worked !== undefined) setOwn({ order: worked, isOfLeft });
+  else if (isToSettle && own !== undefined && all.count === 0) setOwn(undefined);
   // Where their countries have none there's no fit to go by, and never will be: those elsewhere come
   // the newest first. That's no order to settle on, as theirs can still come.
   const unsettled = now !== undefined && all.count === 0 ? 'newest' : undefined;
-  const settled = chosen ?? own ?? worked;
+  const settled = chosen ?? own?.order ?? worked;
   const order: JobsOrder | undefined = settled ?? unsettled;
   // Best fit first only where there's a profile to measure.
   const byFit = order === 'fit' && now?.fit !== undefined;
+  const inOrder: JobsOrder = byFit ? 'fit' : 'newest';
   // The rows keep a column for the fits while they come in, and go without once none has one.
   const fitColumn = now?.fit !== undefined && tally?.scored !== 0;
   const sentNow = useRef(sent);
@@ -346,7 +351,6 @@ export function JobsPage({
   const isReady = !byFit || boardRead;
   const askPage = useCallback(
     async (jobs: AskedJobs): Promise<Listed> => {
-      const inOrder = byFit ? 'fit' : 'newest';
       const asOf = jobs.version();
       const list = [asOf, inOrder, isReady, searchQuery(search)].join(' ');
       if (sentThen.current?.jobs !== jobs || sentThen.current.list !== list) {
@@ -357,7 +361,7 @@ export function JobsPage({
       });
       return { ...page, jobs, asOf, search, inOrder, isReady };
     },
-    [search, byFit, asked, isReady],
+    [search, inOrder, asked, isReady],
   );
   const askPageNow = useRef(askPage);
   useEffect(() => {
@@ -365,11 +369,14 @@ export function JobsPage({
   }, [askPage]);
   const answered = useAnswer(asks, askPage)?.is;
   const lastListed = answered?.jobs === asks ? answered : (now?.first ?? answered);
-  // The list as it was left stays until there's another with its rows: the first of what there is now
-  // can have none, while the fits of the jobs they've kept are worked out.
+  // The list as it was left stays until there's another with its rows, in the order that's settled:
+  // the first of what there is now can have none, while the fits of the jobs they've kept are worked
+  // out, and those say the order.
   const [left, setLeft] = useState<Listed>();
   const isLeft = lastListed?.jobs.read.isAsLeft === true;
-  const isTaken = !isLeft && lastListed?.rows !== undefined;
+  const isSettled = !isToSettle || (chosen ?? unsettled) !== undefined;
+  const isInOrder = isSettled && lastListed?.inOrder === inOrder;
+  const isTaken = !isLeft && isInOrder && lastListed.rows !== undefined;
   if (isLeft ? left !== lastListed : isTaken && left !== undefined) {
     setLeft(isLeft ? lastListed : undefined);
   }
@@ -377,16 +384,15 @@ export function JobsPage({
   // The first rows shown are in the order it opens with: after that, the ones before stay until the
   // next are here. An empty list has none, so the first jobs of all still come in that order.
   const [isOut, setIsOut] = useState(false);
-  const inThat = listed?.inOrder === (byFit ? 'fit' : 'newest');
+  const inThat = listed?.inOrder === inOrder;
   const canShow = order !== undefined && listed?.isReady === true && (isOut || inThat);
   const hasRows = (listed?.rows?.length ?? 0) > 0;
   if (canShow && !isOut && (settled !== undefined || hasRows)) setIsOut(true);
   const onPage = canShow ? listed.rows : undefined;
-  // Kept as it opens before any search, with every fit known, so it's there the next time.
-  const isScored = now?.fit === undefined || all.tally !== undefined;
+  // Kept as it would open now, before any search and with every fit known, so it's there the next time.
   const isPlain = listed !== undefined && !isSet(listed.search) && listed.at.page === 1;
-  const isAsOpened = isPlain && inThat && chosen === undefined;
-  const opensWith = isAsOpened && isScored && listed.jobs === asks ? listed : undefined;
+  const isAsOpened = isPlain && listed.inOrder === worked && listed.jobs === asks;
+  const opensWith = isAsOpened ? listed : undefined;
   useKeptAsLeft(asLeft, now?.fit, all, opensWith);
   // What the list is of, whichever page of it is shown, so its rows glide only as that changes.
   const listedFor = listed && String(searchQuery(listed.search));

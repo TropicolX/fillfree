@@ -174,6 +174,89 @@ describe('the list as it was left', () => {
     await expect.poll(titles).toEqual(['Cook', 'Diver', 'Pilot']);
   });
 
+  it.each([
+    ['one of them fits well now', { pilot: 10, diver: 20 }, { diver: 95 }, ['Diver', 'Pilot']],
+    ['none fits well any more', { pilot: 82, diver: 91 }, {}, ['Pilot', 'Diver']],
+  ])(
+    'has the order settled by the jobs there are now, where %s',
+    async (_, before, scores, then) => {
+      await openAndLeave(fitBy(before));
+      const posting = Promise.withResolvers<undefined>();
+      const postings: PostingsOf = async (ids) => {
+        await posting.promise;
+        return POSTINGS(ids);
+      };
+      const reading = Promise.withResolvers<undefined>();
+      const jobs = [PILOT, DIVER, COOK];
+      open({ ...fitBy(scores), jobs, postings, until: reading.promise });
+      const asLeft = then.toReversed();
+      await expect.poll(titles).toEqual(asLeft);
+      const seen = new Set<string>();
+      const watch = new MutationObserver(() => seen.add(titles().join()));
+      watch.observe(document.body, { subtree: true, childList: true, characterData: true });
+      // Not in the order it was in, with the new one first, while the fits are worked out.
+      reading.resolve(undefined);
+      await new Promise((done) => setTimeout(done, 300));
+      expect(titles()).toEqual(asLeft);
+      posting.resolve(undefined);
+      const all = then[0] === 'Diver' ? ['Diver', 'Cook', 'Pilot'] : ['Cook', ...then];
+      await expect.poll(titles).toEqual(all);
+      watch.disconnect();
+      seen.delete(asLeft.join());
+      expect([...seen]).toEqual([all.join()]);
+    },
+  );
+
+  it('is let go of where their places have no jobs now, for the newest elsewhere', async () => {
+    const scored = fitBy({ pilot: 82, diver: 91 });
+    await openAndLeave(scored);
+    const reading = Promise.withResolvers<undefined>();
+    const read: ReadJobs = async (as) => {
+      await reading.promise;
+      const jobs = await jobsReader({
+        jobs: () => Promise.resolve([COOK, PILOT, DIVER]),
+        postings: POSTINGS,
+      })(as);
+      const all = await jobs.all();
+      return Object.assign(jobs, {
+        all: () => Promise.resolve({ ...all, count: 0, tally: undefined }),
+      });
+    };
+    open({ ...scored, read });
+    await expect.poll(titles).toEqual(['Diver', 'Pilot']);
+    reading.resolve(undefined);
+    location.hash = '#/jobs?where=ystad';
+    await expect.poll(titles).toEqual(['Cook', 'Pilot', 'Diver']);
+  });
+
+  it('is of no order but the one the page would open in next', async () => {
+    const keep = vi.fn(kept().keep);
+    const jobs = [PILOT, DIVER];
+    let hear: () => void = vi.fn();
+    let count = 0;
+    open({
+      ...{ jobs, asLeft: { ...kept(), keep }, ...fitBy({ cook: 95 }) },
+      fresh: {
+        subscribe: (listener) => {
+          hear = listener;
+          return () => undefined;
+        },
+        ...{ count: () => count, seen: vi.fn() },
+      },
+    });
+    await expect.poll(() => keep.mock.lastCall?.[1].order).toBe('newest');
+    keep.mockClear();
+    jobs.push(COOK);
+    count = 1;
+    hear();
+    await page.getByRole('button', { name: 'Show 1 new job' }).click();
+    // The list stays the newest first for this visit, and the next opens best fit first.
+    await expect.element(page.getByText('1 fits you well.')).toBeVisible();
+    await new Promise((done) => setTimeout(done, 900));
+    expect(titles()).toEqual(['Cook', 'Pilot', 'Diver']);
+    expect(keep).not.toHaveBeenCalled();
+  });
+
   it('has a search wait for the jobs there are now', async () => {
     await openAndLeave();
     const reading = Promise.withResolvers<undefined>();

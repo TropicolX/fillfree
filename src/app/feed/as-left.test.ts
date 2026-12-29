@@ -167,6 +167,8 @@ describe('the list as it was left', () => {
       places: () => Promise.reject(new Error('No settings')),
     });
     expect(await unread.read(FIT, NEVER)).toBeUndefined();
+    // One closed while it's still opening can open after that.
+    await db.open();
     db.close({ disableAutoOpen: true });
     await leftIn().keep(FIT, OPENING);
     expect(logged).toEqual([

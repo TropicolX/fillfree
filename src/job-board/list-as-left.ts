@@ -1,4 +1,5 @@
 import type { FitPoint } from '../jobs/fit/fit';
+import type { AppDb } from '../storage/db';
 import type { AllOf, JobsOrder, LastLook, PageOf } from './job-list';
 
 /*
@@ -30,4 +31,11 @@ export interface KeptAsLeft extends Opening {
   name: typeof LIST_AS_LEFT;
   /** What it was the list for: whose it was, and where they looked. */
   of: string;
+}
+
+/** Deletes it where the job board's jobs were in it, for someone who has turned the board off. */
+export async function deleteBoardsLeft(db: Pick<AppDb, 'board'>): Promise<void> {
+  const left = await db.board.get(LIST_AS_LEFT);
+  if (left?.name !== LIST_AS_LEFT || left.known.places.length === 0) return;
+  await db.board.delete(LIST_AS_LEFT);
 }
