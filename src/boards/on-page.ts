@@ -79,13 +79,28 @@ const LINK = /<a\s((?:[^<>"']|"[^"]*"|'[^']*')*)>([\s\S]*?)(?=<\/?a[\s>]|$)/giu;
 const HREF =
   /^(?:[^"']|"[^"]*"|'[^']*')*?(?<![\w:-])href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"']+))/iu;
 
+/** A tag that says what a page's addresses are by, with what the tag has. */
+const BASE = /<base\s((?:[^<>"']|"[^"]*"|'[^']*')*)>/iu;
+
+/** The address a tag's attributes give, or none as `''`. */
+function hrefIn(attributes: string): string {
+  const [, quoted, single, bare] = HREF.exec(attributes) ?? [];
+  return unescaped(quoted ?? single ?? bare ?? '');
+}
+
+/** What the addresses on a page are by: where it is, unless it says another. */
+function baseOf(markup: string, at: string): URL {
+  const base = hrefIn(BASE.exec(markup)?.[1] ?? '');
+  return new URL(URL.canParse(base, at) ? base : '', at);
+}
+
 /** Where the links on a page go, and the markup each says it in. */
 export function* linksOn(markup: string, at: string): Generator<[to: URL, said: string]> {
+  const base = baseOf(markup, at);
   for (const [, attributes = '', said = ''] of markup.matchAll(LINK)) {
-    const [, quoted, single, bare] = HREF.exec(attributes) ?? [];
-    const href = unescaped(quoted ?? single ?? bare ?? '');
-    if (!URL.canParse(href, at)) continue;
-    const to = new URL(href, at);
+    const href = hrefIn(attributes);
+    if (!URL.canParse(href, base)) continue;
+    const to = new URL(href, base);
     to.hash = '';
     // Not an email address or a phone number, nor the site's app, whose links can have its host.
     if (/^https?:$/.test(to.protocol)) yield [to, said];

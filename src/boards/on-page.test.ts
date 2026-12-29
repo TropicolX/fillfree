@@ -241,6 +241,21 @@ describe('the pages of a site a page links to for its jobs', () => {
     expect(pagesOn(page)).toEqual(['jobs/9', 'careers', 'careers/purser'].map((to) => HOME + to));
   });
 
+  it.each([
+    ['another folder', '<base href="/en/">', 'en/careers'],
+    ['another folder, among other attributes', "<base target='_top' href=/en/>", 'en/careers'],
+    ['nowhere', '<base target="_top">', 'team/careers'],
+    ['an address that isn’t one', '<base href="https://[/">', 'team/careers'],
+  ])('reads an address by what the page says they’re by: %s', (_, base, page) => {
+    expect(pagesOn(`${base}<a href="careers">Careers</a>`, `${HOME}team/crew`)).toEqual([
+      HOME + page,
+    ]);
+  });
+
+  it('finds none where what they’re by can lead nowhere', () => {
+    expect(pagesOn('<base href="about:blank"><a href="careers">Careers</a>')).toEqual([]);
+  });
+
   it('reads an escaped address', () => {
     expect(pagesOn('<a href="/careers?a=1&amp;b=2">Careers</a>')).toEqual([
       `${HOME}careers?a=1&b=2`,
@@ -254,6 +269,7 @@ it.each([
   ['links whose quotes are in one another', `<a '"`],
   ['links with none', '<a x '],
   ['tags in a link that never end', '<a href=x><b'],
+  ['tags that say what addresses are by and never end', '<base href="'],
   ['signs', '<'],
   ['slashes', '//'],
   ['addresses with nothing after them', 'https://. '],

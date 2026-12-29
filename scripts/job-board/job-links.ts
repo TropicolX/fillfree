@@ -40,7 +40,8 @@ function pageOf(at: URL, to: URL): string | undefined {
   if (bare(to.host) !== bare(at.host) || IS_FILE.test(to.pathname)) {
     return undefined;
   }
-  const page = new URL(`${to.pathname}${to.search}`, at);
+  // By the host the site is read at, and whole, as a path can start with two slashes.
+  const page = new URL(`${at.origin}${to.pathname}${to.search}`);
   for (const name of [...page.searchParams.keys()]) {
     if (IS_TRACK.test(name)) page.searchParams.delete(name);
   }

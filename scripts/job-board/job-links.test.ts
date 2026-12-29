@@ -67,6 +67,18 @@ describe('the links to jobs on a site’s lists of them', () => {
     ).toEqual(['/jobs/pilot']);
   });
 
+  it('are read whole where a path starts with two slashes, which isn’t a host then', () => {
+    const links = [link(`${SITE}//`), link(`${SITE}//careers/night-pilot`)];
+    expect(pages(...links)).toEqual(['//careers/night-pilot']);
+  });
+
+  it('are at the host the site is read at, by what its page says its addresses are by', () => {
+    const base = '<base href="https://www.kelpline.example/">';
+    expect(among([base, link('jobs/pilot')], `${SITE}/careers/`)).toEqual([
+      ['/jobs/pilot', ['Read more']],
+    ]);
+  });
+
   it('are each once, without where a visitor came from, with all that’s said to go there', () => {
     const lists = [
       { at: `${SITE}/`, markup: link('/jobs/?id=7&utm_source=front#top', 'Purser') },
