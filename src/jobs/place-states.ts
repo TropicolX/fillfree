@@ -32,11 +32,8 @@ const BETWEEN = /\/|\s(?:or|Or|OR(?=\s+[A-Z][a-z])(?!\s+United)|[Aa]nd(?! Labrad
 const PARTS = /[,()[\]:>]|\s[-–—]+\s/;
 /** A ZIP code after a state, or Australia's. */
 const ZIP = /\s\d{4,5}(?:-\d{4})?$/;
-/**
- * Codes in capitals with no comma beside them: "Austin TX", "Kelpwick N.S.W. Office", and "ME US".
- * "LA Office" is in Los Angeles.
- */
-const CODES = /(?:(?<=\s)|^(?!LA\s)(?=\S+\s))(?:[A-Z]{2,3}|(?:[A-Z]\.){2,3})(?!\S)/g;
+/** Codes in capitals with no comma beside them: "Austin TX", "Kelpwick N.S.W. Office", and "ME US". */
+const CODES = /(?:(?<=\s)|^(?=\S+\s))(?:[A-Z]{2,3}|(?:[A-Z]\.){2,3})(?!\S)/g;
 /** The most words a state's name is written in: "Australian Capital Territory". */
 const LONGEST_STATE = 3;
 /** And a country's: "United States of America". */
@@ -61,6 +58,12 @@ const SIDES: ReadonlySet<string> = new Set(['north', 'south', 'east', 'west']);
 const COMMA_FIRST = /^[^-–—([:>,]*,/;
 /** Los Angeles, and not Louisiana, by itself or before its state. */
 const LA = 'LA';
+/** What's before that where it's in a place's words: "Greater LA Area". */
+const ITS_AREAS: ReadonlySet<string> = new Set([...SIDES, 'greater', 'downtown']);
+/** Whether a code in a part says no state, by what's before it: "108th Ave NE", "Downtown LA". */
+const isNone = (code: string, before: string) =>
+  (code === 'NE' && /\d/.test(before)) ||
+  (code === LA && plainWords(before).every((word) => ITS_AREAS.has(word)));
 /** A state and its town, as in "Austin, New York". */
 const NEW_YORK = 'new york';
 
@@ -131,7 +134,7 @@ class Reading {
     return this.#place
       .split(BETWEEN_LISTS)
       .flatMap((list) => list.split(BETWEEN))
-      .flatMap((said) => said.split(PARTS))
+      .flatMap((said) => this.#parts(said))
       .some(
         (part) =>
           this.#country(part, []).includes(country) ||
@@ -172,6 +175,7 @@ class Reading {
   #within(part: string, next: string, isBeforeOne: boolean): readonly State[] {
     const coded = [...part.matchAll(CODES)].map(({ 0: code, index }) => {
       const [before, after] = [part.slice(0, index), part.slice(index + code.length)];
+      if (isNone(code, before)) return [];
       return this.#statesAt([before, code, after || next], 1);
     });
     const last = coded.findLast((states) => states.length > 0);
@@ -209,6 +213,14 @@ class Reading {
     return (isDashed ? pieces : [part.trim()]).flatMap((one) => one.replace(ZIP, '') || []);
   }
 
+  /** The parts of a place, with the codes among them in capitals. */
+  #parts(said: string): string[] {
+    return said
+      .split(PARTS)
+      .flatMap((part) => this.#pieces(part))
+      .map((part) => (SMALL_CODE.test(part) ? part.toUpperCase() : part));
+  }
+
   /** Whether a part is a town by the name of a state, as "Nevada, MO" and "LA, CA" are. */
   #isTown(parts: readonly string[], at: number): boolean {
     const part = parts[at] ?? '';
@@ -222,10 +234,7 @@ class Reading {
 
   /** Reads what's between two commas or none as places: each ends where it says its state. */
   places(said: string): Written[] {
-    const parts = said
-      .split(PARTS)
-      .flatMap((part) => this.#pieces(part))
-      .map((part) => (SMALL_CODE.test(part) ? part.toUpperCase() : part));
+    const parts = this.#parts(said);
     const places: Written[] = [];
     let now: string[][] = [];
     let countries: string[] = [];

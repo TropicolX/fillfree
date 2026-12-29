@@ -399,6 +399,17 @@ describe('a town asked for with its state', () => {
     none('Texas', ['Kelpwick, tx', 'Kelpwick, Txa']);
   });
 
+  it('is in no state for a street’s side, or for Los Angeles by its letters', () => {
+    const streets = ['108th Ave NE, Kelpwick, WA', '400 NE 5th St, Kelpwick, WA', '7 Quay Rd NE'];
+    none('Nebraska', streets);
+    all('Kelpwick, WA', streets.slice(0, 2));
+    all('Nebraska', ['Kelpwick NE', 'Kelpwick NE 68102', 'Pier 7, Kelpwick NE']);
+    all('Nevada', ['7 Quay Rd Kelpwick NV 89501']);
+    const angeles = ['Greater LA Area', 'Downtown LA', 'East LA', 'West LA, CA', 'LA Office'];
+    none('Louisiana', angeles);
+    all('Louisiana', ['Kelpwick LA', 'Kelpwick LA Office', 'Remote LA', 'Greater Kelpwick LA']);
+  });
+
   it('is read by the states of the job’s own country', () => {
     const canadas = ['Kelpwick, Ontario, CA', 'Kelpwick, CA', 'CA-Kelpwick', 'Kelpwick Canada'];
     all('Kelpwick, ON', canadas, ['CA']);
@@ -423,6 +434,11 @@ describe('a town asked for with its state', () => {
     );
     all('Reno, NV', ['Reno; Oslo', 'Reno Office; Oslo', 'North Reno; Oslo'], ['US', 'NO']);
     none('Reno, NV', ['Reno, NO; Kelpwick, US'], ['US', 'NO']);
+    all(
+      'Kelpwick, CA',
+      ['Kelpwick, Ca; Pellworth, On', 'Kelpwick, CA; Pellworth, ON'],
+      ['US', 'CA'],
+    );
     all('Sydney, NSW', ['Sydney; Oslo'], ['AU', 'NO']);
   });
 
