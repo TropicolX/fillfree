@@ -12,8 +12,7 @@ import type { BoardEmployer } from '../../src/job-board/job';
 import { domainOf } from '../../src/research/site';
 import { boardAsker, wasAsked, type Answer, type Ask } from './ask';
 import { keepsOut } from './careers';
-import { keyOf } from './collect';
-import { hiringIn, type Hiring } from './hiring';
+import { hiringIn, hiringKey, onItsOwn, type Hiring } from './hiring';
 import { jobOnPage } from './job-page';
 import { readEntries, writeEntries } from './kept-files';
 import { readLeads, webAddress, type Lead } from './leads';
@@ -77,7 +76,7 @@ interface Found {
 }
 
 const at = (folder: string) => join(folder, 'logos', 'found');
-/** What a folder has found, by each employer's key (`keyOf`). */
+/** What a folder has found, by each employer's key (`hiringKey`). */
 export const readLogos = (folder: string): Map<string, Found> => readEntries(at(folder));
 
 /** An employer to look at: a careers site can be a few companies', whose logo is the same there. */
@@ -93,10 +92,11 @@ interface Looked {
 /** Who has jobs, each once, by the most jobs. */
 function lookedAt(hiring: readonly Hiring[]): Looked[] {
   const all = new Map<string, Looked>();
-  for (const { employer, jobs, job } of hiring) {
-    const key = keyOf(employer);
+  for (const one of hiring) {
+    const { jobs, job } = one;
+    const key = hiringKey(one);
     const before = all.get(key);
-    if (before === undefined) all.set(key, { key, employer, jobs, job });
+    if (before === undefined) all.set(key, { key, employer: onItsOwn(one), jobs, job });
     else before.jobs += jobs;
   }
   return [...all.values()].toSorted((a, b) => b.jobs - a.jobs);

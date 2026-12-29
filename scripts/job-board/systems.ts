@@ -72,6 +72,12 @@ export const listsAll = (system: System): system is ListingAll => 'lists' in sys
 
 export const SYSTEMS: readonly System[] = [bamboohr, gem, jazzhr, pinpoint];
 
+/** The site a job is on, by its host and its page there: an employer's own on a host of many. */
+export function siteOf(host: string, page: string): string {
+  const isShared = SYSTEMS.some(({ domain, isOneHost }) => isOneHost === true && domain === host);
+  return isShared ? `${host}/${page.split('/')[0] ?? ''}` : host;
+}
+
 /** The system a site is on. */
 export const systemOf = (site: string): System | undefined =>
   SYSTEMS.find(({ domain, isOneHost }) =>

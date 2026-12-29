@@ -4,12 +4,15 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BoardEmployer, BoardJob } from '../../src/job-board/job';
+import { logoPackOf } from '../../src/job-board/logo-packs';
+import { companyAsked } from '../../src/jobs/company-asked';
 import { type Answer, type Asked, GIVEN_UP, OUT_OF_TIME, type Within } from './ask';
 import { keyOf } from './collect';
 import { writeFiles } from './files';
 import { writeEntries } from './kept-files';
 import { writeHeld } from './known';
 import { addLeads, type Lead } from './leads';
+import { logoPacks } from './logo-packs';
 import { findLogos, laneOf, look, readLogos } from './logos';
 
 /* Finding the logos of many employers. How each board's page is read is `logo-places.test.ts`'s. */
@@ -734,6 +737,49 @@ describe('the logos of a folder’s employers', () => {
     expect((await later(0)).toSorted()).toEqual([`https://${site}/apply`, BOARD]);
     expect(await later(1)).toEqual([`https://${site}/apply`]);
     expect(await later(2)).toEqual([]);
+  });
+
+  it('are each employer’s own on Gem, which has them all on one host', async () => {
+    hiring([[northwind(), 1]]);
+    const names = ['harbour', 'kelpline', 'tidewater'];
+    const companies = ['Harbour Ferries', 'Kelpline', 'Tidewater'];
+    writeEntries(
+      join(folder, 'systems'),
+      names.map((name, at) => {
+        const job = { job: `${name}/7`, title: `Diver ${name}`, places: [], countries: ['SE'] };
+        const its = { said: '', readAt: NOW, job: { ...job, regions: [], remote: false } };
+        const kept = {
+          readAt: NOW,
+          triedAt: NOW,
+          company: companies[at],
+          jobs: { [job.job]: its },
+        };
+        return [`jobs.gem.com/${name}`, kept] as const;
+      }),
+    );
+    writeFiles(folder, NOW);
+    const page = (picture: string) => answered(`<meta property="og:image" content="${picture}"/>`);
+    const drawn = { [`${SITE}/1`]: RED, [`${SITE}/2`]: GREEN, [`${SITE}/3`]: BLUE };
+    /** The colour each company's logo has, where its page on Gem has this one of the pictures. */
+    const shown = async (...pictures: number[]) => {
+      const pages = names.map((name, at) => [
+        `https://jobs.gem.com/${name}`,
+        page(`${SITE}/${String(pictures[at])}`),
+      ]);
+      const web = { ...drawn, ...(Object.fromEntries(pages) as Web) };
+      rmSync(join(folder, 'logos'), { recursive: true, force: true });
+      await findLogos(folder, asker(web).ask, NOW);
+      const { packs } = logoPacks(folder, { fewer: true });
+      return Promise.all(
+        companies.map(companyAsked).map((asked) => {
+          const its = packs[logoPackOf(asked)]?.[asked];
+          return colourOf(its?.images[its.of['careers:jobs.gem.com'] ?? 0]);
+        }),
+      );
+    };
+    expect(await shown(1, 2, 3)).toEqual(['red', 'green', 'blue']);
+    // One that unrelated companies share is nobody's there either.
+    expect(await shown(1, 1, 1)).toEqual([undefined, undefined, undefined]);
   });
 
   it('are looked for on a careers site’s jobs too, where a run before that found none', async () => {
