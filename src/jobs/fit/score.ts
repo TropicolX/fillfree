@@ -1,6 +1,7 @@
 import type { DegreeLevel } from '../../engine/degrees';
 import { againstOf, type FitAgainst } from './against';
-import { type ManyTitles, sharesOfEach } from './titles';
+import type { ManyWords } from '../many-words';
+import { sharesOfEach } from './titles';
 
 /*
  * The number of a job's fit, from how much of each part someone has: the words it asks for, its
@@ -74,7 +75,7 @@ export interface Scorer {
   /** The profile's words, as those a posting asks for are compared. */
   words: ReadonlySet<string>;
   /** How much of each of many titles the closest of theirs has: NaN for one that says nothing. */
-  titled: (titles: ManyTitles) => Float64Array;
+  titled: (titles: ManyWords) => Float64Array;
   /** What they have of what a job asks beside its title and words. */
   met: (asks: Pick<Asked, 'years' | 'degree' | 'languages'>) => Met;
   /** A job's score, from what it asks and what they have of it. */

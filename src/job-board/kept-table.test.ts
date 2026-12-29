@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { plainWords } from '../engine/fit';
 import { titleWords } from '../jobs/fit/asks';
+import type { ManyWords } from '../jobs/many-words';
 import type { BoardJob, EmployerJobs } from './job';
 import { FORM, keptAgain, KeptTable, keptTable, readKept } from './kept-table';
 import { readTable, tableOf } from './table';
@@ -27,24 +29,39 @@ const HELD = heldOf(
   jobOf('Night Cook'),
   jobOf('Senior'),
 );
+const listed = (its: ManyWords) => ({
+  ...{ ...its, counts: Array.from(its.counts), places: Array.from(its.places) },
+});
 /** A table with its columns of numbers in plain lists, to compare. */
-const plainOf = ({ table, titles }: ReturnType<typeof readKept>) => ({
+const plainOf = ({ table, titles, words }: ReturnType<typeof readKept>) => ({
   ...{ ...table, version: undefined },
   jobs: Object.fromEntries(
     Object.entries(table.jobs).map(([name, its]) => [name, Array.from<unknown>(its)]),
   ),
-  titles: { ...titles, counts: Array.from(titles.counts), places: Array.from(titles.places) },
+  titles: listed(titles),
+  words: { titles: listed(words().titles), companies: listed(words().companies) },
 });
 
 describe('a table as it’s kept in the browser', () => {
-  it('is read back as it was, with its titles’ main words', () => {
+  it('is read back as it was, with its titles’ main words and the ones it’s searched by', () => {
     const table = tableOf(HELD);
     const kept = keptTable(table);
     expect(plainOf(readKept(kept))).toEqual(plainOf(withTitles(table)));
     expect(readKept(kept).titles.words).toEqual(['harbour', 'pilot', 'night', 'cook']);
     expect(KeptTable.parse(kept)).toEqual(kept);
     const spoilt = keptTable({ ...table, jobs: { ...table.jobs, title: ['Diver', 'Cook', ''] } });
-    expect(keptAgain({ ...kept, titles: spoilt.titles })).toEqual(kept);
+    expect(keptAgain({ ...kept, titles: spoilt.titles, words: spoilt.words })).toEqual(kept);
+    const { titles, companies } = readKept(kept).words();
+    expect(titles.words).toEqual([...['senior', 'harbour', 'pilot', 'fohrhafen', 'night', 'cook']]);
+    expect(companies.words).toEqual(['northwind', 'freight']);
+  });
+
+  it('is read in the form before this one, and kept again in this', () => {
+    const kept = keptTable(tableOf(HELD));
+    const { words: _, ...before } = kept;
+    expect(KeptTable.parse(before)).toEqual(before);
+    expect(plainOf(readKept(before))).toEqual(plainOf(readKept(kept)));
+    expect(keptAgain(before)).toEqual(kept);
   });
 
   it('has each column in the fewest bytes that its highest number takes', () => {
@@ -72,7 +89,12 @@ describe('a table as it’s kept in the browser', () => {
       expect(table.employers).toStrictEqual([undefined]);
       expect(readTable(joined([{ table, gone: [] }]).table).jobAt(0)).toBeUndefined();
       expect(JSON.parse(new TextDecoder().decode(one.lists))).toMatchObject({ employers: [newer] });
+      expect(readKept(one).words().companies.words).toEqual(['northwind', 'freight']);
     }
+    // One on such a board needn't say its company as the others do.
+    const { company: _, ...nameless } = newer;
+    const without = keptTable({ ...tableOf(HELD), employers: [nameless] });
+    expect(listed(readKept(without).words().companies)).toMatchObject({ words: [], counts: [0] });
   });
 
   it('is only made of a table’s file', () => {
@@ -98,9 +120,19 @@ describe('a table as it’s kept in the browser', () => {
     );
     const titles = { ...kept.titles, counts: one.titles.counts };
     expect(() => readKept({ ...kept, titles })).toThrow(short);
+    for (const words of [
+      { ...kept.words, titles: one.words?.titles },
+      { ...kept.words, companies: { ...one.words?.companies, counts: new Uint8Array(2) } },
+    ]) {
+      expect(() => readKept({ ...kept, words: words as KeptTable['words'] })).toThrow(short);
+    }
   });
 
   it('gets the next number when the words found in a title change', () => {
+    const everyWord = {
+      'Senior Harbour Pilots': ['senior', 'harbour', 'pilots'],
+      'Löper II (C++), Føroyar': ['loper', 'ii', 'c', 'foroyar'],
+    };
     const found = {
       'Senior Harbour Pilots': ['harbour', 'pilot'],
       'Head of Tides and Moorings': ['tide', 'mooring'],
@@ -111,6 +143,9 @@ describe('a table as it’s kept in the browser', () => {
     };
     const now = Object.fromEntries(Object.keys(found).map((title) => [title, titleWords(title)]));
     // They're kept as they were found, so where `found` has to change `FORM` does too.
-    expect({ FORM, found: now }).toEqual({ FORM: 1, found });
+    expect({ FORM, found: now }).toEqual({ FORM: 2, found });
+    for (const [title, words] of Object.entries(everyWord)) {
+      expect(plainWords(title)).toEqual(words);
+    }
   });
 });

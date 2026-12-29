@@ -18,6 +18,7 @@ import { type BoardTable, readTable, tableOf } from './table';
 import { tableFits, type TitledTable, withTitles } from './table-fit';
 import { type Joined, joined, type Written } from './table-join';
 import { AWAY, placesOf as placesIn, THERE } from './table-kept';
+import { sayingIn } from './table-words';
 import { addEarned, sharesOfOne } from './word-index';
 
 /*
@@ -111,7 +112,9 @@ export async function boardHere(db: AppDb, before?: BoardHere): Promise<BoardHer
       of,
       at,
       table,
-      lists: listsOver(table),
+      lists: listsOver(table, (word) =>
+        together(written.map((one) => sayingIn(one.table, one.words)(word))),
+      ),
       shelves: shelves.length,
       coming,
       written,

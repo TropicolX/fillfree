@@ -1,5 +1,5 @@
 import { countriesIn, countryCodeOf } from '../bank/standing';
-import { plain } from '../engine/fit';
+import { plainWords } from '../engine/fit';
 import type { Where } from '../job-board/job';
 import type { ListedJob } from '../job-board/listed';
 import { partNamed, takesIn } from '../job-board/places';
@@ -49,9 +49,6 @@ export interface PlaceAsked {
 export const ALL_COUNTRIES = 'All countries';
 const EVERY = /^(?:all|any|every) countr(?:y|ies)$|^everywhere$/i;
 
-/** The words of a place, as words are compared: no case, no accents. */
-const wordsOf = (text: string): string[] => plain(text).split(' ').filter(Boolean);
-
 /** The most words a country's name is written in: "United States of America". */
 const LONGEST_NAME = 4;
 
@@ -97,7 +94,7 @@ function typedPlaces(where: string): TypedPlace[] {
   let isEither = false;
   const end = (isOr: boolean) => {
     const last = places.at(-1);
-    const said = wordsOf(left.join(' '));
+    const said = plainWords(left.join(' '));
     const alone =
       parts.length + towns.length > 0
         ? undefined
@@ -167,7 +164,7 @@ export function placesAsked(where: string): PlaceAsked[] {
 /** What words are the whole name of: a country, the few of a smaller part, or a part of the world. */
 export function placeNamed(typed: string): Pick<PlaceAsked, 'countries' | 'parts'> | undefined {
   const name = typed.replace(/^the /i, '');
-  const words = wordsOf(name);
+  const words = plainWords(name);
   const asked = (code: string) => ({ code, words, part: PART_OF_ONE.test(name) });
   // The browser's own names have "&": "Bosnia & Herzegovina".
   const code = countryCodeOf(name) ?? countryCodeOf(name.replace(/ and /i, ' & '));
@@ -285,7 +282,7 @@ export function isInPart(job: ListedJob, placeWords: readonly string[], asked: P
   const { countries, regions } = whereOf(job);
   if (countries.some((code) => part.has(code))) return true;
   // Named only in what it rules out, it isn't there.
-  if (hasName(placeWords, asked.words)) return hasName(wordsOf(ruledIn(job.place)), asked.words);
+  if (hasName(placeWords, asked.words)) return hasName(plainWords(ruledIn(job.place)), asked.words);
   const isWider = regions.length > 0 || isAnywhere(job);
   return isWider && [...part].some((code) => isOpenTo(job, code));
 }

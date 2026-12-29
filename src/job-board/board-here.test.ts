@@ -3,6 +3,7 @@ import { gzipSync } from 'node:zlib';
 import { Dexie } from 'dexie';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { scorer } from '../jobs/fit/score';
+import type { ManyWords } from '../jobs/many-words';
 import { type LogLevel, setLogSink } from '../lib/logger';
 import { Profile } from '../profiles/profile';
 import { AppDb } from '../storage/db';
@@ -73,6 +74,13 @@ async function keepStartups(at: number, company: string, ...jobs: BoardJob[]) {
   await db.board.put({ name: STARTUP_JOBS_CHANGED, changedAt: at });
 }
 
+/** Many texts' words with their numbers in plain lists, to compare. */
+const listed = (its: ManyWords): ManyWords => ({
+  words: [...its.words],
+  counts: Array.from(its.counts),
+  places: Array.from(its.places),
+});
+
 type Here = Awaited<ReturnType<typeof boardHere>>;
 const namesIn = ({ table }: Here, there?: Uint8Array) =>
   Array.from({ length: table.length }, (_, at) => at).flatMap((at) => {
@@ -80,6 +88,13 @@ const namesIn = ({ table }: Here, there?: Uint8Array) =>
     if (filed === undefined || there?.[at] === 0) return [];
     return [`${filed.employer.name}/${filed.job}`];
   });
+/** The titles of the jobs that some words find. */
+const foundIn = ({ lists }: Here, role: string) => {
+  const look = { feed: 0, files: 0, startupJobs: 0 };
+  const asked = { search: { role }, now: 0, order: 'newest', page: 1, size: 9 } as const;
+  const { rows } = lists({ kept: [], same: new Set(), look }).page({ ...asked, sent: new Set() });
+  return rows?.map(({ job }) => job.title);
+};
 
 /** Two shelves, one of two parts with a job gone from each, and two of Startup Jobs' jobs. */
 async function keepSome() {
@@ -128,6 +143,28 @@ describe('the job board kept in the browser', () => {
     expect(logged).toEqual([]);
   });
 
+  it('is searched by the words of every table it came from, each job in its own place', async () => {
+    await keepSome();
+    const here = await boardHere(db);
+    const found = (role: string) => foundIn(here, role);
+    // By a title, by an employer's name, and by both, with the ones gone from before them.
+    expect(found('4')).toEqual(['Purser 4']);
+    expect(found('harbour')).toEqual(['Purser 3', 'Purser 4']);
+    expect(found('NORTH pur')).toEqual(['Purser 1', 'Purser 5']);
+    expect(found('kelpl')).toEqual(['Purser purser-51', 'Purser purser-52']);
+    expect(found('2')).toEqual([]);
+  });
+
+  it('is searched by the words kept with a table, not by reading each title again', async () => {
+    await keepSome();
+    const name = tableFile('others-a');
+    const row = await db.shelves.get(name);
+    if (row === undefined || !('table' in row)) throw new Error('No table');
+    const { words } = keptTable(tableOf([by(NORTHWIND, job('5', { title: 'Diver' }))]));
+    await db.shelves.put({ name, table: { ...row.table, words } });
+    expect(foundIn(await boardHere(db), 'diver')).toEqual(['Purser 5']);
+  });
+
   it('is the same from tables that an older copy of this kept as they came', async () => {
     await keepSome();
     const now = await boardHere(db);
@@ -143,6 +180,12 @@ describe('the job board kept in the browser', () => {
     }
     const older = await boardHere(db);
     expect(older.table.jobs).toEqual(now.table.jobs);
+    expect(older.written.map(({ words }) => words())).toEqual(
+      now.written.map(({ words }) => ({
+        titles: listed(words().titles),
+        companies: listed(words().companies),
+      })),
+    );
     expect(older.written.map(({ titles }) => titles.words)).toEqual(
       now.written.map(({ titles }) => titles.words),
     );

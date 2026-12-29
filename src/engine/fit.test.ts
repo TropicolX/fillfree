@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Field, FieldOption } from '../page/snapshot/fields';
-import { codeAlone, dialFit, fit, fitYesNo, holdsValue, plain } from './fit';
+import { codeAlone, dialFit, fit, fitYesNo, holdsValue, plain, plainWords } from './fit';
 
 const field = (more: Partial<Field> = {}): Field => ({
   id: 'e1',
@@ -35,6 +35,16 @@ describe('text as it’s compared', () => {
     expect(plain('STRASSE')).toBe(plain('Straẞe'));
     expect(plain('Æbelø Œuvre')).toBe('aebelo oeuvre');
     expect(plain('Đakovo, Þingvellir, Diyarbakır')).toBe('dakovo thingvellir diyarbakir');
+  });
+
+  it('are the same words whether they’re in plain letters or not', () => {
+    for (const text of [
+      ...['Night Purser (Ystad), 2nd  class', 'C++/C# Diver_3', '', ' - ', 'Purser\u00a0II\tNight'],
+      ...['Löpare i Föhrhafen', 'Night\u2013Purser', '航海士 Purser', 'Cook\u2003Baker', 'ß'],
+    ]) {
+      expect(plainWords(text)).toEqual(plain(text).split(' ').filter(Boolean));
+    }
+    expect(plainWords('Night Purser (Ystad), 2nd')).toEqual(['night', 'purser', 'ystad', '2nd']);
   });
 });
 
