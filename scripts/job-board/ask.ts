@@ -233,6 +233,8 @@ function inTime() {
     done: () => {
       clearTimeout(next);
       clearTimeout(end);
+      // An answer that wasn't read to its end would keep its connection open.
+      stop.abort();
     },
   };
 }

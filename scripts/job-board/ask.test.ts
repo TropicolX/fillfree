@@ -401,6 +401,24 @@ describe('a busy host', () => {
     expect(times).toEqual([0, each + 2000, 2 * each + 12_000, 3 * each + 42_000]);
   });
 
+  it.each([
+    ['refuses', 'list', { status: 403 }],
+    ['leads elsewhere', 'lead', { status: 302, headers: { location: '/harbour' } }],
+  ] as const)(
+    'isn’t left sending an answer that’s not read, where it %s',
+    async (_, what, init) => {
+      const signals: (AbortSignal | null | undefined)[] = [];
+      const ask = boardAsker((_address, { signal } = {}) => {
+        signals.push(signal);
+        return Promise.resolve(new Response('a long page', init));
+      });
+      const answer = ask(at('a'), what);
+      await vi.runAllTimersAsync();
+      await answer;
+      expect(signals.map((signal) => signal?.aborted)).toEqual([true]);
+    },
+  );
+
   it('is left alone for good once it goes on not answering', async () => {
     const { send, asked } = host(status(429));
     const answers = await askAll(
