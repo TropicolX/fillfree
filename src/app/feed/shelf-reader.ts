@@ -17,7 +17,7 @@ import type { Profile } from '../../profiles/profile';
 import type { AppDb } from '../../storage/db';
 import type { SettingsRepository } from '../../storage/settings';
 import type { TableHere } from './asked-jobs';
-import { placesUntilChosen, theirCountries } from './board-for';
+import { placesSeen, theirCountries } from './board-for';
 import { newestFound } from './job-board';
 import type { ReadBoard } from './read-jobs';
 
@@ -91,15 +91,14 @@ export function shelfReader({
   };
 
   return async (found, against) => {
-    const [here, chosen, files, startupJobs, them] = await Promise.all([
+    const [here, places, files, startupJobs, them] = await Promise.all([
       boardHere(db, last),
-      settings.get('boardPlaces'),
+      placesSeen(settings),
       settings.get('boardSeenAt'),
       settings.get('startupJobsSeenAt'),
       theirCountries(profile, settings),
     ]);
     last = here;
-    const places = chosen ?? placesUntilChosen(them);
     const { table, lists } = here;
     const beside = thereIn(here, places, found);
     const elsewhere = keptBeside(table, found, beside).elsewhere();

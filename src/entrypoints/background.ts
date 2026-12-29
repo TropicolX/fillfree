@@ -166,7 +166,7 @@ export default defineBackground(() => {
     counts: () => boardCounts(getDb()),
     refresh: boardFiles({
       db: getDb(),
-      places: () => placesSeen(inUse, settings),
+      places: () => placesSeen(settings),
       theirs: async () => (await theirCountries(inUse, settings)) ?? [],
       words: async () => {
         const against = (await fitNow(new Date()))?.against;
@@ -183,7 +183,7 @@ export default defineBackground(() => {
   const readOpened = openedStartupJobs(onStartupJobs);
   const readListed = startupJobsReader({
     ...onStartupJobs,
-    places: () => placesInUse(getDb(), inUse, settings),
+    places: () => placesInUse(getDb(), settings),
   });
   const readStartupJobs = startStartupJobs(
     browser.alarms,

@@ -317,7 +317,6 @@ async function start() {
   const fitNow = fitKeeper({ ...profileStores, bank });
   const board = jobBoard(getDb(), settings, {
     ask: askForBoard,
-    profile: inUse,
     startupJobsKey: () => secrets.get(STARTUP_JOBS_KEY),
   });
   const postings: PostingsOf = (ids) => getDb().postings.bulkGet([...ids]);
@@ -675,12 +674,12 @@ async function start() {
     },
     startupJobs: startupJobsKey({
       ...{ db: getDb(), secrets, ask: askForBoard },
-      places: () => placesInUse(getDb(), inUse, settings),
+      places: () => placesInUse(getDb(), settings),
     }),
     feed: {
       read: jobsInWorker(browser.runtime.getURL('/job-list.js')),
       asLeft: listAsLeft({
-        ...{ db: getDb(), places: () => placesSeen(inUse, settings) },
+        ...{ db: getDb(), places: () => placesSeen(settings) },
         version: browser.runtime.getManifest().version,
       }),
       jobBoard: board,

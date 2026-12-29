@@ -127,9 +127,7 @@ describe('Settings’ key for Startup Jobs', () => {
     await userEvent.keyboard('{Enter}');
     await expect
       .element(part().getByRole('status'))
-      .toMatchTextContent(
-        /^Your key is saved\. 244 jobs in your countries, from the last two weeks\.$/,
-      );
+      .toMatchTextContent(/^Your key is saved\. 244 jobs from the last two weeks\.$/);
     expect(tried).toEqual(['sj_harbour']);
     await expect.element(field()).not.toBeInTheDocument();
     await expect.element(heading()).toHaveFocus();
@@ -143,8 +141,8 @@ describe('Settings’ key for Startup Jobs', () => {
     await said({ jobs: 0, coming: true }, 'Its jobs are on their way.');
     await said({ jobs: 1, coming: true }, '1 job so far, with more coming.');
     await said({ jobs: 1240, coming: true }, '1,240 jobs so far, with more coming.');
-    await said({ jobs: 1 }, '1 job in your countries, from the last two weeks.');
-    await said({ jobs: 0 }, 'It has no jobs in your countries from the last two weeks.');
+    await said({ jobs: 1 }, '1 job from the last two weeks.');
+    await said({ jobs: 0 }, 'It has no jobs from the last two weeks.');
   });
 
   it('says what’s wrong with one beside it, and takes the next', async () => {
