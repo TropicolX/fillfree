@@ -37,7 +37,9 @@ export function addLeads(folder: string, said: ReadonlyMap<string, Lead>): void 
 export function webAddress(said: unknown): string | undefined {
   if (typeof said !== 'string' || said.trim() === '') return undefined;
   const whole = /^[a-z][a-z\d+.-]*:/i.test(said.trim()) ? said.trim() : `https://${said.trim()}`;
-  const { protocol, hostname, href } = URL.canParse(whole) ? new URL(whole) : {};
+  const { protocol, username, hostname = '', href } = URL.canParse(whole) ? new URL(whole) : {};
   const isOnTheWeb = protocol === 'https:' || protocol === 'http:';
-  return isOnTheWeb && hostname?.includes('.') === true ? href : undefined;
+  // An email address, "N.A." and "1.5" can each be read as one, and none of them is.
+  const isSites = username === '' && /\.[a-z][a-z\d-]+$/.test(hostname);
+  return isOnTheWeb && isSites ? href : undefined;
 }

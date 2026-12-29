@@ -204,12 +204,12 @@ export async function fromWorkable(
     if (name === undefined) return;
     const employer: Employer = { board: 'workable', name, company };
     const same = fed.get(keyOf(employer));
-    fed.set(
-      keyOf(employer),
-      same
-        ? { ...same, jobs: [...same.jobs, ...jobs] }
-        : { employer, jobs, ...(site !== undefined && { site }) },
-    );
+    const its = same?.site ?? site;
+    fed.set(keyOf(employer), {
+      employer: same?.employer ?? employer,
+      jobs: [...(same?.jobs ?? []), ...jobs],
+      ...(its !== undefined && { site: its }),
+    });
   });
   return fed;
 }

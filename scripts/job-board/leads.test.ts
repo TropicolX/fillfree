@@ -40,6 +40,7 @@ describe('webAddress', () => {
     ['https://harbour.example/about', 'https://harbour.example/about'],
     [' http://harbour.example ', 'http://harbour.example/'],
     ['harbour.example', 'https://harbour.example/'],
+    ['harbour.xn--p1ai', 'https://harbour.xn--p1ai/'],
     ['www.harbour.example/en', 'https://www.harbour.example/en'],
   ])('reads %s', (said, address) => {
     expect(webAddress(said)).toBe(address);
@@ -56,6 +57,10 @@ describe('webAddress', () => {
     ['https://'],
     ['https://localhost/'],
     ['mailto:hello@harbour.example'],
+    ['hello@harbour.example'],
+    ['N.A.'],
+    ['Inc.'],
+    ['1.5'],
     ['data:image/png;base64,AAAA'],
     ['Harbour Ferries.'],
   ])('reads none in %j', (said) => {
