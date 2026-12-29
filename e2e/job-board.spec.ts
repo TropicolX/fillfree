@@ -443,6 +443,8 @@ test('the list is there as the page opens again, before its jobs have been gone 
   await expect(page.getByText('30 jobs', { exact: true })).toBeVisible();
   const leftNow = () => readStore(page, 'fillfree', 'board', LIST_AS_LEFT);
   await expect.poll(leftNow).toBeDefined();
+  // From a page without the list, as that one keeps it more than once and would write over this.
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html#/set`);
   // With a count of its own, to tell it from the one that takes its place.
   const left = (await leftNow()) as KeptAsLeft;
   const page_ = { ...left.page, found: 29 };
@@ -461,7 +463,7 @@ test('the list is there as the page opens again, before its jobs have been gone 
       if (said !== undefined && counts.at(-1) !== said) counts.push(said);
     }).observe(document, { childList: true, subtree: true, characterData: true });
   });
-  await page.reload();
+  await page.goto(`chrome-extension://${extensionId}/dashboard.html#/jobs`);
   await expect(page.getByText('30 jobs', { exact: true })).toBeVisible();
   const counts = await page.evaluate(() => (globalThis as unknown as { counts: string[] }).counts);
   expect(counts).toEqual(['29 jobs', '30 jobs']);
