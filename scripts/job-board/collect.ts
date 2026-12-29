@@ -54,16 +54,27 @@ function whereOf({
   return { countries, regions, remote, places: remote || offices.length === 0 ? said : offices };
 }
 
+/** Where a posting has styles: in a tag for them, and on its others. */
+const STYLES = /<style\b[\s\S]*?(?:<\/style\b[^<>]*>|$)|\sstyle\s*=\s*(?:"[^"]*"|'[^']*')/gi;
+
 /**
- * A posting in parts, or as if there were none where it can't be read: a broken style in one of its
- * own is an error to jsdom, which a browser passes over, and a run reads tens of thousands.
+ * A posting in parts. A broken style is an error to jsdom, which a browser passes over, so one that
+ * can't be read is read without its styles. Where that fails too it's as if there were none: a run
+ * reads tens of thousands.
  */
 function partsOf(posting: readonly Markup[]): PostingPart[] {
-  try {
-    return readPosting(posting);
-  } catch {
-    return [];
-  }
+  const read = (pieces: readonly Markup[]) => {
+    try {
+      return readPosting(pieces);
+    } catch {
+      return undefined;
+    }
+  };
+  const unstyled = ({ markup, ...more }: Markup) => ({
+    ...more,
+    markup: markup.replace(STYLES, ''),
+  });
+  return read(posting) ?? read(posting.map(unstyled)) ?? [];
 }
 
 /** A job a company's board lists, with what its posting says worked out. */
