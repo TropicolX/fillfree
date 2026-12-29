@@ -6,7 +6,8 @@
 // writes `files/` beside them, which is what's to be hosted: the jobs on their shelves
 // (`shelf-files.ts`), and what's said of them all. It needs the last `files/` too, as a shelf that
 // has changed a little keeps the files it had. Where more than a fifth of the jobs are gone it
-// writes nothing, unless `--fewer` says that's right.
+// writes nothing, unless `--fewer` says that's right. What the jobs' titles are like goes in the
+// folder's `titles.json` (`known-titles.ts`).
 import { rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,6 +24,7 @@ import { keyOf, type Held } from './collect';
 import { readTowns } from './gazetteer';
 import { onHimalayas } from './himalayas';
 import { readHeld, readKnown, type Known } from './known';
+import { titlesOf, writeTitles } from './known-titles';
 import { licensedAmong } from './licensed';
 import { LICENCE, onNewGrad } from './new-grad';
 import { onSystems, type OnSystem } from './on-systems';
@@ -204,6 +206,7 @@ export function writeFiles(folder: string, now = Date.now(), { fewer = false } =
   writeFileSync(join(to, 'licences.txt'), LICENCE);
   // Those of the layout before the shelves, a file for each place, which nothing reads now.
   rmSync(join(to, '1'), { recursive: true, force: true });
+  writeTitles(folder, titlesOf(employers));
   return said;
 }
 
